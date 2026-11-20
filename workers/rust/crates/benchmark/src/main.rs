@@ -13,6 +13,7 @@ mod generators_thermal_structural;
 mod headless_cases;
 mod isolation;
 mod models;
+mod paired;
 mod protocol_cases;
 mod runner;
 mod runner_dynamic;
@@ -96,17 +97,26 @@ fn run() -> Result<(), String> {
         return Ok(());
     }
 
-    let report = match config.case_isolation {
-        CaseIsolation::Process => build_isolated_report(&selected_ids, &config)?,
-        CaseIsolation::InProcess => build_in_process_report(&selected_ids, &config),
+    let (report, paired_baseline) = if config.paired_baseline_executable.is_some() {
+        let (current, baseline) = paired::build_reports(&selected_ids, &config)?;
+        (current, Some(baseline))
+    } else {
+        let report = match config.case_isolation {
+            CaseIsolation::Process => build_isolated_report(&selected_ids, &config)?,
+            CaseIsolation::InProcess => build_in_process_report(&selected_ids, &config),
+        };
+        (report, None)
     };
 
     // Snapshot the input first: callers may reuse its path for the current report.
-    let baseline = config
-        .baseline_compare
-        .as_deref()
-        .map(load_baseline_report)
-        .transpose();
+    let baseline = match paired_baseline {
+        Some(baseline) => Ok(Some(baseline)),
+        None => config
+            .baseline_compare
+            .as_deref()
+            .map(load_baseline_report)
+            .transpose(),
+    };
 
     // Retain completed measurements even when comparison or regression gates fail.
     if let Some(path) = &config.baseline_out {

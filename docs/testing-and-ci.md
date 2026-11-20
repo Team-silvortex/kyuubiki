@@ -456,12 +456,14 @@ eager mounting. Historical operator qualification records are checked against
 their own release snapshot; the active roadmap and evidence kits must still
 agree with each other. Upgrading the product line does not relabel old evidence.
 
-The CI performance gate measures the PR base (or the previous push revision) and
-the current revision sequentially on the same runner, with the same pinned
-toolchain, `core/large` cases, 31 repeats, and per-case process isolation. Larger
-workloads and more samples reduce the influence of brief shared-runner stalls;
-the Rust job has a 35-minute budget for tests plus both measurements. It retains
-both reports, the comparison, and commit IDs. Completed current measurements are
+The CI performance gate builds the PR base (or the previous push revision) and
+the current revision before measuring either. It alternates adjacent single-sample
+AB/BA pairs on the same runner, using the pinned toolchain, all six `core/large`
+cases and 31 samples per revision. Every sample has its own child process; there
+is no retry-until-green or sample filtering. The Rust job retains its 35-minute
+budget. Both reports, the comparison, commit IDs and a flushed JSONL record of
+every attempt are uploaded. A failed child or changed workload shape fails the
+paired run instead of yielding a silently incomplete comparison. Completed current measurements are
 written even when comparison loading or a regression gate fails; this does not
 turn a failed gate into success. If input and output paths coincide, the original
 baseline is loaded before writing the current report. The existing 25% median
@@ -471,8 +473,16 @@ branch as the base; comparing a revision against itself is rejected. This is an
 incremental regression gate, not a replacement for retained release benchmarks
 on qualified hardware. Historical measurements are not rewritten to match the
 current report schema or memory accounting mode.
-See the [sampling and gate follow-up](../reports/ci-benchmark-gate-20261028.md)
-for the observed CI failure, local controls and shared-runner limitations.
+Paired sampling uses `--paired-baseline-executable`, `--paired-baseline-out` and
+`--paired-samples-out`, plus the existing current `--baseline-out`. It cannot be
+combined with a saved `--baseline-compare`, shape-only mode, in-process isolation
+or multiple preconditioners. Output paths must be distinct and cannot overwrite
+either executable. RSS is the maximum of per-sample child high-water marks,
+reported as `isolated_sample_process_high_water_mark`, not the old shared-repeat
+process scope. The existing saved-baseline mode is unchanged.
+See the [initial sampling follow-up](../reports/ci-benchmark-gate-20261028.md)
+and [interleaved sampling correction](../reports/ci-benchmark-pairing-20261120.md)
+for failures, controls and the remaining shared-runner limitations.
 
 Current GitHub Actions jobs are intentionally separated:
 

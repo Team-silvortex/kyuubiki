@@ -16,6 +16,9 @@ Options:
   --solver-preconditioner <name>        jacobi|sgs|ic0|auto|all|compare (default: auto)
   --baseline-out <path>                 Write a baseline report
   --baseline-compare <path>             Compare against a baseline report
+  --paired-baseline-executable <path>   Alternate single samples with this prebuilt binary
+  --paired-baseline-out <path>          Write the newly measured paired baseline
+  --paired-samples-out <path>           Retain every paired attempt as JSONL
   --compare-report-out <path>           Write the comparison report
   --fail-on-median-regression-pct <n>   Reject median-time regression above n
   --fail-on-rss-regression-pct <n>      Reject RSS regression above n
@@ -36,6 +39,9 @@ pub(crate) struct BenchmarkConfig {
     pub(crate) profile: BenchmarkProfile,
     pub(crate) baseline_out: Option<String>,
     pub(crate) baseline_compare: Option<String>,
+    pub(crate) paired_baseline_executable: Option<String>,
+    pub(crate) paired_baseline_out: Option<String>,
+    pub(crate) paired_samples_out: Option<String>,
     pub(crate) compare_report_out: Option<String>,
     pub(crate) solver_preconditioner: String,
     pub(crate) progress: bool,
@@ -75,6 +81,9 @@ impl Default for BenchmarkConfig {
             profile: BenchmarkProfile::TenK,
             baseline_out: None,
             baseline_compare: None,
+            paired_baseline_executable: None,
+            paired_baseline_out: None,
+            paired_samples_out: None,
             compare_report_out: None,
             solver_preconditioner: "auto".to_string(),
             progress: false,
@@ -177,6 +186,15 @@ impl BenchmarkConfig {
                     config.baseline_compare =
                         Some(required_value(&mut args, "--baseline-compare")?);
                 }
+                "--paired-baseline-executable" => {
+                    config.paired_baseline_executable = Some(required_value(&mut args, &arg)?);
+                }
+                "--paired-baseline-out" => {
+                    config.paired_baseline_out = Some(required_value(&mut args, &arg)?);
+                }
+                "--paired-samples-out" => {
+                    config.paired_samples_out = Some(required_value(&mut args, &arg)?);
+                }
                 "--compare-report-out" => {
                     config.compare_report_out =
                         Some(required_value(&mut args, "--compare-report-out")?);
@@ -215,6 +233,7 @@ impl BenchmarkConfig {
         }
 
         validate_solver_preconditioner(&config.solver_preconditioner)?;
+        crate::paired::validate_options(&config)?;
         validate_comparison_options(&config)?;
         if config.case_filter.is_some() && config.exact_case_id.is_some() {
             return Err("--case and --case-exact cannot be combined".to_string());
@@ -227,7 +246,10 @@ fn validate_comparison_options(config: &BenchmarkConfig) -> Result<(), String> {
     let comparison_output_requested = config.compare_report_out.is_some()
         || config.fail_on_median_regression_pct.is_some()
         || config.fail_on_rss_regression_pct.is_some();
-    if comparison_output_requested && config.baseline_compare.is_none() {
+    if comparison_output_requested
+        && config.baseline_compare.is_none()
+        && config.paired_baseline_executable.is_none()
+    {
         return Err(
             "comparison reports and regression gates require --baseline-compare".to_string(),
         );

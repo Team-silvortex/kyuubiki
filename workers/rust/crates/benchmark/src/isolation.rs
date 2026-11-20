@@ -86,7 +86,7 @@ fn tag_preconditioner_result(result: &mut BenchmarkResult) {
     result.id = format!("{}#{preconditioner}", result.id);
 }
 
-fn run_child(
+pub(crate) fn run_child(
     executable: &Path,
     case_id: &str,
     preconditioner: &str,
@@ -105,6 +105,14 @@ fn run_child(
     let output = command
         .output()
         .map_err(|error| format!("failed to start isolated benchmark child: {error}"))?;
+    decode_child(&output, case_id, config)
+}
+
+fn decode_child(
+    output: &std::process::Output,
+    case_id: &str,
+    config: &BenchmarkConfig,
+) -> Result<BenchmarkResult, String> {
     let report = serde_json::from_slice::<BenchmarkReport>(&output.stdout).map_err(|error| {
         let status = output.status.code().map_or_else(
             || "terminated by signal".to_string(),
@@ -118,6 +126,18 @@ fn run_child(
             format!("isolated benchmark child {status}: {detail}; invalid JSON report: {error}")
         }
     })?;
+    if !output.status.success() {
+        return Err(format!(
+            "isolated benchmark child failed: {}",
+            output.status
+        ));
+    }
+    if report.repeat != config.repeat
+        || report.profile != config.profile
+        || report.matrix != config.matrix
+    {
+        return Err("isolated benchmark child returned a mismatched workload configuration".into());
+    }
     let mut cases = report.cases.into_iter();
     let result = cases
         .next()
@@ -130,6 +150,9 @@ fn run_child(
             "isolated benchmark child returned '{}' for requested case '{case_id}'",
             result.id
         ));
+    }
+    if result.repeat != config.repeat {
+        return Err("isolated benchmark child returned a mismatched repeat count".into());
     }
     Ok(result)
 }
@@ -198,6 +221,47 @@ fn failed_child_result(
 mod tests {
     use super::{build_isolated_report_with, child_args, failed_child_result};
     use crate::config::BenchmarkConfig;
+
+    #[cfg(unix)]
+    #[test]
+    fn child_success_json_cannot_mask_nonzero_exit_or_mismatched_envelope() {
+        use std::os::unix::process::ExitStatusExt;
+        let config = BenchmarkConfig::default();
+        let mut result = successful_result("case", None);
+        result.repeat = config.repeat;
+        let report = crate::models::BenchmarkReport {
+            repeat: config.repeat,
+            profile: config.profile,
+            matrix: config.matrix.clone(),
+            generated_at_unix_s: 0,
+            rss_scope: crate::models::SHARED_PROCESS_RSS_SCOPE.into(),
+            cases: vec![result],
+            preconditioner_comparisons: Vec::new(),
+        };
+        for scenario in ["exit", "profile", "matrix", "repeat", "case-repeat"] {
+            let mut changed = report.clone();
+            match scenario {
+                "profile" => changed.profile = crate::config::BenchmarkProfile::Medium,
+                "matrix" => changed.matrix = "other".into(),
+                "repeat" => changed.repeat += 1,
+                "case-repeat" => changed.cases[0].repeat += 1,
+                _ => {}
+            }
+            let output = std::process::Output {
+                status: std::process::ExitStatus::from_raw(if scenario == "exit" {
+                    256
+                } else {
+                    0
+                }),
+                stdout: serde_json::to_vec(&changed).unwrap(),
+                stderr: Vec::new(),
+            };
+            assert!(
+                super::decode_child(&output, "case", &config).is_err(),
+                "{scenario}"
+            );
+        }
+    }
 
     #[test]
     fn comparison_mode_runs_each_supported_preconditioner_in_isolation() {
