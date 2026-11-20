@@ -74,8 +74,7 @@ fn unresolved_lifecycle_records_block_new_downloader_attachment() {
     for kind in ["initialization", "staging", "retirement"] {
         let fixture = Fixture::new();
         let owner = OperatorPackageGenerationSession::open(&fixture.cache).unwrap();
-        let generation = owner.generations_root.join("generation");
-        fs::create_dir(&generation).unwrap();
+        let generation = download_generation_fixture(&owner);
         let record = fixture.block(&owner, kind);
         assert!(
             acquire_download_session_lease(&generation).is_err(),
@@ -84,7 +83,7 @@ fn unresolved_lifecycle_records_block_new_downloader_attachment() {
         assert_eq!(fs::read(&record).unwrap(), b"unresolved record");
         fs::remove_file(record).unwrap();
         let lease = acquire_download_session_lease(&generation).unwrap();
-        FileExt::unlock(&lease).unwrap();
+        drop(lease);
     }
 }
 
@@ -138,8 +137,7 @@ fn lifecycle_admission_never_revokes_existing_downloader_lease() {
         let fixture = Fixture::new();
         let owner = OperatorPackageGenerationSession::open(&fixture.cache).unwrap();
         let root = owner.session_root.clone();
-        let generation = owner.generations_root.join("downloading");
-        fs::create_dir(&generation).unwrap();
+        let generation = download_generation_fixture(&owner);
         fs::write(generation.join("partial"), b"keep").unwrap();
         let existing = acquire_download_session_lease(&generation).unwrap();
         let record = fixture.block(&owner, kind);
@@ -155,7 +153,6 @@ fn lifecycle_admission_never_revokes_existing_downloader_lease() {
             1
         );
         assert!(root.exists());
-        FileExt::unlock(&existing).unwrap();
         drop(existing);
         replacement.refresh_stale_sessions().unwrap();
         assert!(!root.exists());
@@ -166,6 +163,8 @@ fn lifecycle_admission_never_revokes_existing_downloader_lease() {
 }
 
 mod generation_cleanup;
+mod metadata;
+mod missing_namespaces;
 mod namespaces;
 
 #[test]
@@ -173,8 +172,7 @@ fn matching_but_uncommitted_initialization_blocks_admission_until_owner_closes()
     let fixture = Fixture::new();
     let owner = OperatorPackageGenerationSession::open(&fixture.cache).unwrap();
     let root = owner.session_root.clone();
-    let generation = owner.generations_root.join("generation");
-    fs::create_dir(&generation).unwrap();
+    let generation = download_generation_fixture(&owner);
     let path = fixture
         .cache
         .join(CACHE_GENERATIONS_DIRECTORY)
@@ -191,7 +189,7 @@ fn matching_but_uncommitted_initialization_blocks_admission_until_owner_closes()
     assert!(acquire_download_session_lease(&generation).is_err());
     assert!(owner.refresh_stale_sessions().is_err());
     assert_eq!(owner.janitor_report().retained_active_session_count, 1);
-    fs::remove_dir(generation).unwrap();
+    fs::remove_dir_all(generation).unwrap();
     drop(owner);
     assert!(root.join(SESSION_MARKER_FILE).is_file());
     assert!(path.is_file());

@@ -1,6 +1,8 @@
 use super::*;
 use std::time::Instant;
 
+mod interruption;
+
 struct Fixture {
     cache: PathBuf,
     session: Arc<OperatorPackageGenerationSession>,

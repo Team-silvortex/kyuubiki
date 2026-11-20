@@ -71,7 +71,7 @@ fn fetch_error(mut error: ProcessError) -> ProcessError {
 }
 
 pub(super) fn execute(request: FetchRequest) -> Result<wire::Reply, (wire::FailureKind, String)> {
-    // Independently hold the cache alive even if the Agent exits before this process does.
+    // Hold both session and generation alive, even if the Agent exits before this process does.
     let _session = crate::operator_package_generation_session::acquire_download_session_lease(
         &request.store_root,
     )
@@ -162,6 +162,26 @@ mod tests {
         assert_eq!(fetch["session_recovery"]["catalog_wait_ms"], 2000);
         assert_eq!(fetch["session_recovery"]["automatic_replay"], false);
         assert_eq!(
+            fetch["session_recovery"]["abandoned_cleanup_unwind"],
+            "restore_unacknowledged_batch_and_isolate_entry_panics"
+        );
+        assert_eq!(
+            fetch["session_recovery"]["lifecycle_namespace_loss"],
+            "reject_operations_and_recovery_until_original_records_restored"
+        );
+        assert_eq!(
+            fetch["session_recovery"]["lifecycle_namespace_bootstrap"],
+            "empty_known_catalog_directories_only"
+        );
+        assert_eq!(
+            fetch["session_recovery"]["completed_session_identity"],
+            "bounded_marker_matching_id_cache_and_nonzero_owner"
+        );
+        assert_eq!(
+            fetch["session_recovery"]["completed_session_lease"],
+            "bounded_regular_exact_session_id_line_before_lock"
+        );
+        assert_eq!(
             fetch["session_recovery"]["abandoned_cleanup_retry_ms"],
             1_000
         );
@@ -220,6 +240,14 @@ mod tests {
         assert_eq!(
             fetch["session_recovery"]["retiring_generation_admission"],
             "reject_new_downloader_attachment"
+        );
+        assert_eq!(
+            fetch["session_recovery"]["generation_download_lease"],
+            "shared_identity_marker_and_session_lease"
+        );
+        assert_eq!(
+            fetch["session_recovery"]["generation_cleanup_lease"],
+            "exclusive_identity_before_retirement_publication"
         );
     }
 }

@@ -484,6 +484,88 @@ See the [initial sampling follow-up](../reports/ci-benchmark-gate-20261028.md)
 and [interleaved sampling correction](../reports/ci-benchmark-pairing-20261120.md)
 for failures, controls and the remaining shared-runner limitations.
 
+The [dense LU zero-multiplier study](../reports/dense-zero-elimination-performance-20261120.md)
+uses that paired harness in release mode for a production-kernel optimization.
+It retains signed-zero/full-factor bit comparisons and a dense-input control;
+its bounded six-case speedups do not qualify large sparse or installed Agent paths.
+The same record's row-state follow-up measures incremental gains against that
+first optimization, including negative-zero creation and pivot-metadata regressions.
+Its subsequent lazy pivot-tail follow-up compares against that row-state version,
+retaining exact subnormal coefficients, post-fill-in bounds, signed-zero bit parity,
+and separate full-factorization dense/diagonal controls. Neither follow-up changes
+the timing/RSS gates or qualifies the full Agent research workflow.
+The dense direct route now emits `solve_spd_dense_convert`, `solve_spd_dense_factor`,
+`solve_spd_dense_substitution`, `solve_spd_dense_refinement` and
+`solve_spd_dense_validation` and `solve_spd_dense_release` timings. Refinement
+includes its residual checks and any correction solves. Release measures disposal
+of the successful direct solve's factor, not a prepared factor retained for reuse.
+Valid nested timers take precedence over the parent
+`solve_spd_system` total when selecting a hotspot; absent or invalid nested times
+fall back to the available outer timer. Per-stage RSS remains the surrounding
+profiler's snapshot, not a measurement of allocations within each dense phase.
+The same study records single-score pivot selection and two rejected alternatives,
+including adverse control results rather than presenting them as optimizations.
+Its independent zero-row allocation follow-up compares both conversion-only and
+conversion-plus-factorization costs, then checks the full paired solve. It retains
+signed-zero/nonfinite copy semantics and cancellation/replay coverage; it does not
+claim a reduced dense-memory complexity or a general allocator speedup.
+The [runtime FMA follow-up](../reports/dense-fma-dispatch-performance-20261120.md)
+checks a CPU-detected x86_64 specialization against the same portable factor loop
+and the original reference. It records signed-zero/range bits, partial writes on
+failure, checkpoint/cancellation parity and fresh-process paired case timings.
+The portable path remains available; no global `target-cpu=native` requirement
+or unsafe memory access is introduced. Old non-FMA x86 hardware and Windows
+execution are not qualified by the Linux FMA host and Mac ARM64 regressions.
+Its subsequent four-entry batching study compares against that scalar FMA version,
+not the older runtime-call implementation. It verifies every failure lane and
+uncommitted suffix on overflow, chunk remainders and negative-zero state before
+using the complete paired solve to assess gains; the space-frame regression is
+retained rather than omitted. Batching remains limited to the checked x86_64
+FMA path, while baseline targets retain scalar updates.
+The [cold conversion and metadata study](../reports/dense-conversion-metadata-performance-20261120.md)
+adds fresh-process conversion/factorization controls with minor-fault counters.
+It rejects two conversion alternatives and a slower floating-point scan, then
+measures an exact bit-order metadata reduction against the preceding executable.
+Tests retain nonfinite-before-singular error precedence, signed-zero flags through
+exact scaling, and frozen-reference factor/solve bits. Time gains and increased
+whole-process RSS are both recorded; this does not qualify large-scale or Agent
+execution. The opt-in controls remain separate from normal CI timing assertions.
+The [storage lifecycle follow-up](../reports/dense-storage-lifecycle-performance-20261120.md)
+records three rejected packed-storage experiments and keeps the preceding row
+storage in production. The cold-process control also records solve, factor release
+and `lifecycle_ms`; its original `total_ms` remains conversion plus factorization.
+Whole-solve timing is the decision metric, not a faster conversion phase alone.
+Release is eligible for hotspot selection with an allocation-lifecycle hint, and
+invalid/cancelled solves still cannot emit a successful six-phase profile.
+
+The [triangular substitution follow-up](../reports/triangular-substitution-performance-20261120.md)
+skips exact zero coefficients only after finite-operand validation, preserving
+signed-zero accumulation, nonzero-product underflow recovery and original
+cancellation indices. Frozen-reference tests compare bits, errors, range traces
+and visited indices. A broader either-operand shortcut was rejected after slowing
+the dense control. Two final complete-solve campaigns retain both gains and the
+truss/short-axial limitations; the shared banded and chain paths remain covered by
+the solver regressions. The repeated-row timing control is opt-in, not a CI speed
+assertion or an installed-Agent/large-scale performance qualification.
+
+The [FMA batch-width follow-up](../reports/dense-batch-width-performance-20261120.md)
+retains eight-entry batches plus a four-entry remainder and up to three scalar
+entries in the runtime-checked x86_64 FMA route. It preserves ordered failure
+replay and compares every committed bit/state with the preceding four-entry kernel.
+The report includes rejected eager checks, scalar-only remainders and a closure
+construction that passed numerical checks but failed the performance gate. Explicit
+arithmetic retains the hardware compilation context; no global CPU flags or unsafe
+indexing are added. Complete-solve gains are repeatable for the bounded truss case,
+not universal; short-row regressions and noisy controls remain in the record.
+
+The [input-metadata follow-up](../reports/dense-input-metadata-performance-20261120.md)
+rejects deriving metadata during sparse-to-dense scatter: numerical parity passed,
+but two complete-solve campaigns regressed truss. Cold controls did not establish
+a general gain. The production implementation was restored and its rebuilt Linux
+binary matches the preceding baseline hash. Candidate-only tests and snapshots
+are diagnostic artifacts, not shipped backends or additional qualified coverage.
+Passing a broad regression gate alone is not an optimization acceptance criterion.
+
 Current GitHub Actions jobs are intentionally separated:
 
 - `web-test`

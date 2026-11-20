@@ -1,0 +1,255 @@
+{
+  "$schema": "../../../schemas/module-function-coverage-evidence.schema.json",
+  "schema_version": "kyuubiki.module-function-coverage-evidence/v2",
+  "summary": "Named current Store-to-Agent and native isolation acceptance requirements. Evidence claims remain in current-store-native-qualification-scopes.json; retain distinct proof scopes without promoting partial or historical journeys.",
+  "qualification_requirements": [
+    {
+      "id": "sdk-native-result-local-contract",
+      "module_id": "sdk-operator", "paradigm": "validation", "dimension": "contract",
+      "scope": "macos-arm64+linux-x86_64/source-sdk/exact-result-identity-and-success-envelope",
+      "target": "verified", "claims": ["native-result-identity-source-regression"],
+      "basis": ["docs/operator-store-integration.html", "docs/operator-sdk.md"],
+      "acceptance": "Retain the November 13 real red-to-green registry, direct JSON adapter and ABI export/decode regressions. Reject wrong, blank or padded result identities and success envelopes carrying an error; never relabel a result. This proves attribution, not numerical correctness or arbitrary direct handler calls."
+    },
+    {
+      "id": "agent-native-result-local-recovery",
+      "module_id": "runtime-agent-cli", "paradigm": "validation", "dimension": "execution",
+      "scope": "macos-arm64+linux-x86_64/source-agent/native-result-rejection-and-healthy-next-task",
+      "target": "verified", "claims": ["native-result-identity-source-regression"],
+      "basis": ["docs/operator-store-integration.html"],
+      "acceptance": "Retain actual source-built Agents rejecting wrong/empty IDs and contradictory success with original task identity, non-retryable failure, child exit and a separate healthy follow-up. Earlier valid template execution alone does not verify bad-result rejection; no current installed App claim follows."
+    },
+    {
+      "id": "agent-unix-owned-process-local-recovery",
+      "module_id": "runtime-agent-cli", "paradigm": "validation", "dimension": "recovery",
+      "scope": "macos-arm64+linux-x86_64/source-agent/per-call-owned-process-group-faults",
+      "target": "verified", "claims": ["native-unix-owned-process-source-regression"],
+      "basis": ["docs/operator-store-integration.html"],
+      "acceptance": "Retain source-native crash, constructor hang, deadline, cancellation, parent SIGKILL and owned-descendant cleanup with healthy next tasks. The group is established before plugin loading. Escaped process groups, hostile native code, host power loss, simultaneous watchdog failure and Windows are outside this bounded verification."
+    },
+    {
+      "id": "agent-bounded-pending-cancellation-local-recovery",
+      "module_id": "runtime-agent-cli", "paradigm": "validation", "dimension": "recovery",
+      "scope": "macos-arm64+linux-x86_64/source-agent/local-tls/bounded-legacy-pending-cancel",
+      "target": "verified", "claims": ["agent-bounded-pending-cancellation-source-regression"],
+      "basis": ["docs/operator-store-integration.html"],
+      "acceptance": "Retain bounded 1024-entry/256-byte pending cancellation, duplicate idempotency, no eviction, atomic one-shot consumption and active/exact cancellation at capacity. Source Agents use local TLS to reject excess IDs, preserve intents across rejected execution admission, consume all retained IDs and run healthy follow-ups. Unit tests prove registration rejection skips package cleanup and cleanup failure does not undo accepted cancellation. Restart explicitly loses these process-local intents; this does not verify durable cancellation, installed GUI/SDK, hostile-client availability, or retention of real job-scoped packages over TLS."
+    },
+    {
+      "id": "agent-package-cleanup-contention-local-recovery",
+      "module_id": "runtime-agent-cli", "paradigm": "validation", "dimension": "recovery",
+      "scope": "macos-arm64+linux-x86_64/source-agent/loopback/stalled-fetch-cleanup-lock-admission",
+      "target": "verified", "claims": ["agent-package-cleanup-contention-source-regression"],
+      "basis": ["docs/operator-store-integration.html"],
+      "acceptance": "Keep cancellation registration independent of package lifecycle lock admission. A stalled HTTP resolution must not delay cancellation acknowledgment; explicit cleanup returns a typed busy error without mutation, capacity stays occupied until execution exits, then cleanup-only retry and a healthy same-job solve succeed. Unit tests reject poisoned locks and invalid identities. This is not a total fetch/filesystem deadline, actual bound-package retention, TLS contention, installed GUI/SDK, power-loss or Windows qualification."
+    },
+    {
+      "id": "agent-supervised-package-fetch-local-recovery",
+      "module_id": "runtime-agent-cli", "paradigm": "validation", "dimension": "recovery",
+      "scope": "macos-arm64+linux-x86_64/source-agent/loopback/supervised-download-cancel-and-deadline",
+      "target": "verified", "claims": ["agent-supervised-package-fetch-source-regression"],
+      "basis": ["docs/operator-store-integration.html"],
+      "acceptance": "Terminate and reap a stalled download before terminal failure; verify socket closure, unpublished-generation cleanup including an injected incomplete file, no automatic retry and healthy same-job execution. Exercise header stalls, partial resolution bodies and total timeout without cancellation; unit-test cancellable/bounded lifecycle waiting. This does not qualify HTTPS faults, large real artifact writes, parent loss during download, power loss, installed GUI/SDK, Windows or a hard filesystem deadline."
+    },
+    {
+      "id": "agent-large-download-restart-local-recovery",
+      "module_id": "runtime-agent-cli", "paradigm": "validation", "dimension": "recovery",
+      "scope": "macos-arm64+linux-x86_64/source-agent/loopback/64mib-download-16mib-prefix-cancel-truncate-sigkill-restart",
+      "target": "verified", "claims": ["agent-large-download-restart-source-regression"],
+      "basis": ["docs/operator-store-integration.html"],
+      "acceptance": "Observe real 16 MiB partial files from a declared 64 MiB entrypoint before cancellation, HTTP truncation and owned-Agent SIGKILL. Require downloader exit, no publication/replay, startup stale-session removal, and explicit re-fetch/execute of a real template. Separately verify a complete 64 MiB synthetic artifact through Installer without executing it. This does not qualify physical power loss, all orphan/restart races, parallel janitors, HTTPS faults, Windows, installed GUI/SDK or whole-process memory bounds."
+    },
+    {
+      "id": "agent-orphan-download-coordination-local-recovery",
+      "module_id": "runtime-agent-cli", "paradigm": "validation", "dimension": "recovery",
+      "scope": "macos-arm64+linux-x86_64/source-agent/local-filesystem/suspended-orphan-and-concurrent-session-cleanup",
+      "target": "verified", "claims": ["agent-orphan-download-coordination-source-regression"],
+      "basis": ["docs/operator-store-integration.html"],
+      "acceptance": "Hold a real downloader stopped across owned-Agent SIGKILL and replacement startup; retain its partial file while the independent child lease survives. After child exit, explicit generation preparation reaps the deferred session and executes a real template without harming live peers. Four independently started Agents must claim one stale cleanup exactly once and execute separately. Bound catalog lock waiting, retain the stable lock inode and prevent late child admission from recreating deleted sessions. Not all schedules, mixed binaries, NFS, Windows, power loss or installed GUI/SDK qualification."
+    },
+    {
+      "id": "agent-session-initialization-local-recovery",
+      "module_id": "runtime-agent-cli", "paradigm": "validation", "dimension": "recovery",
+      "scope": "macos-arm64+linux-x86_64/source-session-initializer/local-filesystem/owned-child-sigkill-and-prefix-recovery",
+      "target": "verified", "claims": ["agent-session-initialization-source-regression"],
+      "basis": ["docs/operator-store-integration.html"],
+      "acceptance": "Kill owned native test children running production session initialization at ten committed-intent creation boundaries and two cleanup boundaries. Recover matching incomplete metadata non-recursively, retain live leases, foreign or nonempty contents and symlinks. A legacy torn JSON intent without a staging commitment must remain reported; unknown old partial sessions stay untouched. Require idempotent cleanup and independent proof revocation. These test-build barriers do not qualify full Agent startup at every boundary, physical power loss, mixed binaries, network filesystems, Windows, installed GUI/SDK or adversarial concurrent filesystem mutation."
+    },
+    {
+      "id": "agent-initialization-staging-local-recovery",
+      "module_id": "runtime-agent-cli", "paradigm": "validation", "dimension": "recovery",
+      "scope": "macos-arm64+linux-x86_64/source-session-initializer/local-filesystem/content-bound-staging-no-replace-publication",
+      "target": "verified", "claims": ["agent-initialization-staging-source-regression"],
+      "basis": ["docs/operator-store-integration.html"],
+      "acceptance": "Kill owned test children after staging creation, partial write, file sync, no-replace publication and staging unlink. Recover only reconstructible identity/SHA-256/prefix matches with unambiguous session/final-record state; preserve collisions, corrupt bytes, foreign caches, unexpected sessions, symlinks and active leases. Keep staging and session cleanup counts distinct and idempotent; reject unsafe rename publication in a negative control. Depends on same-directory hard-link support, not authentication against local writers. Excludes power loss, all filesystem failures, concurrent hostile mutation, mixed versions, network filesystems, Windows and installed GUI/SDK acceptance."
+    },
+    {
+      "id": "agent-initialization-io-failure-local-recovery",
+      "module_id": "runtime-agent-cli", "paradigm": "validation", "dimension": "recovery",
+      "scope": "macos-arm64+linux-x86_64/source-session-initializer/local-filesystem/short-write-permissions-injected-sync-error",
+      "target": "verified", "claims": ["agent-initialization-io-failure-source-regression"],
+      "basis": ["docs/operator-store-integration.html"],
+      "acceptance": "Reject target inspection errors before creating an intent. Use an owned subprocess file-size limit to observe a real 96-byte partial staging file without publication or session creation. Inject sync failure only in test builds. Under non-root Unix permissions, deny inspection, publication, staging unlink, initialization commit and incomplete cleanup; preserve existing records/live peers, then restore permission and verify explicit idempotent recovery. Run the ignored permission qualification explicitly. This is not actual ENOSPC, physical sync failure, whole-Agent startup, power loss, all filesystem errors, hostile mutation, NFS, Windows or installed GUI/SDK qualification."
+    },
+    {
+      "id": "agent-session-retirement-local-recovery",
+      "module_id": "runtime-agent-cli", "paradigm": "validation", "dimension": "recovery",
+      "scope": "macos-arm64+linux-x86_64/source-session-janitor/local-filesystem/recorded-payload-and-metadata-retirement",
+      "target": "verified", "claims": ["agent-session-retirement-source-regression"],
+      "basis": ["docs/operator-store-integration.html"],
+      "acceptance": "Reproduce metadata loss during legacy whole-root recursive removal under real non-root permission denial. Publish an independent hard link to validated identity without replacement before payload deletion. Test injected failures and owned-child SIGKILL at six publication/payload/lease/marker/directory boundaries; require explicit idempotent cleanup, active-lease retention, no new downloader admission and one concurrent cleanup claim. Qualify real permission denial during payload deletion, record publication and final unlink. Preserve conflicting initialization, malformed/foreign records, unknown root entries and unsafe symlinks; never reclaim legacy unrecorded missing identity. Not every whole-Agent startup boundary, directory-entry power-loss durability, all I/O schedules, hostile mutation, mixed versions, network filesystems, Windows or installed GUI/SDK acceptance."
+    },
+    {
+      "id": "agent-session-lifecycle-admission-local-recovery",
+      "module_id": "runtime-agent-cli", "paradigm": "validation", "dimension": "recovery",
+      "scope": "macos-arm64+linux-x86_64/source-session-lifecycle/normal-close-generation-preparation-downloader-admission-generation-cleanup",
+      "target": "verified", "claims": ["agent-session-lifecycle-admission-source-regression"],
+      "basis": ["docs/operator-store-integration.html"],
+      "acceptance": "Reproduce pre-fix normal-close deletion and new preparation/downloader admission despite unresolved initialization, plus retired/prepared generation deletion despite unresolved records, changed session identity or a busy catalog. Share final/staging/retirement and completed-session identity rules; reject zero owner IDs and malformed complete leases, preserve existing lease holders, and resume queued cleanup only after original lease repair; keep identity checks and owned-generation deletion under the same catalog lock. Verify no blocked preparation, explicit retry after resolution, existing lease survival, healthy peer independence, valid-but-uncommitted initialization, abandoned-generation restart reclamation and normal-close retention. Reject file/symlink record namespaces and real non-root unreadable initialization directories. Missing namespaces must block admission, close, generation cleanup and startup recovery without silent recreation; only empty known catalogs permit bootstrap, and original namespace restoration enables retry without losing queued ownership or bypassing unresolved records. Publish diagnostics before returning a preparation error. This is cleanup admission, not generation-internal partial-deletion recovery, revocation of execution, hostile filesystem races, mixed versions, physical power loss, network filesystems, Windows or installed GUI/SDK journeys."
+    },
+    {
+      "id": "agent-generation-partial-cleanup-local-recovery",
+      "module_id": "runtime-agent-cli", "paradigm": "validation", "dimension": "recovery",
+      "scope": "macos-arm64+linux-x86_64/source-generation-cleanup/local-filesystem/identity-journal-ordered-deletion-retry",
+      "target": "verified", "claims": ["agent-generation-partial-cleanup-source-regression"],
+      "basis": ["docs/operator-store-integration.html"],
+      "acceptance": "Before payload deletion require an exclusive generation-identity lease and retain a no-replace sibling hard link under session catalog coordination. Downloaders hold both session and generation shared leases; two holders prevent retirement publication without blocking healthy siblings. Reject malformed, missing or foreign generation identity and release session locks after failed admission. Resume errors and owned-child SIGKILL at five record/payload/marker/root boundaries; require real non-root permission failures at payload deletion, publication, root removal and final record unlink. Keep queued ownership after final unlink failure, deny late downloader attachment, preserve active peers and reject ambiguous or legacy missing identities. Missing marker is permitted only with a valid record and an empty root. Abandoned preparations recover after session closure, not through live orphan adoption. Excludes every whole-Agent boundary, live retries for dropped preparations, Windows sharing errors, hostile mutation, all I/O errors, physical power loss, network filesystems, mixed versions and installed GUI/SDK qualification."
+    },
+    {
+      "id": "agent-abandoned-generation-retry-local-recovery",
+      "module_id": "runtime-agent-cli", "paradigm": "validation", "dimension": "recovery",
+      "scope": "macos-arm64+linux-x86_64/source-abandoned-preparation/session-owned-weak-worker-bounded-retry",
+      "target": "verified", "claims": ["agent-abandoned-generation-retry-source-regression"],
+      "basis": ["docs/operator-store-integration.html"],
+      "acceptance": "Reproduce dropped-preparation cleanup remaining unreclaimed on the next preparation, then retain immutable identity in a session-owned queue. Reuse lifecycle/catalog checks for bounded, deduplicated, rotating batches; retry while idle and before preparation without downloading or executing work. Verify all five partial-cleanup boundaries, worker restart and spawn-failure fallback, healthy active-generation protection, ambiguous identity and lifecycle retention, real non-root permission repair, and weak-reference session release with stale-session fallback. A surviving downloader generation lease must retain queued payload; release or SIGKILL of an owned lease-holder subprocess enables background reclamation without restarting the parent session or harming healthy peers. Excludes all real downloader schedules, Windows, installed GUI/SDK acceptance, arbitrary thread panic, hostile mutation, physical power loss, mixed versions, network filesystems and all I/O schedules. The retry interval does not bound filesystem operation duration."
+    },
+    {
+      "id": "agent-cleanup-retry-interruption-local-recovery",
+      "module_id": "runtime-agent-cli", "paradigm": "validation", "dimension": "recovery",
+      "scope": "macos-arm64+linux-x86_64/source-retry-queue/cleanup-unwind-and-fresh-process-session-recovery",
+      "target": "verified", "claims": ["agent-cleanup-retry-interruption-source-regression"],
+      "basis": ["docs/operator-store-integration.html"],
+      "acceptance": "Reproduce phantom pending ownership after a detached batch unwinds. Return unfinished entries with a drop guard; acknowledge removals exactly once, preserve concurrent arrivals and deduplicate in-flight roots. Isolate entry unwind and contain batch unwind without requiring another request. Inject seven queue/payload/metadata/ack boundaries; SIGKILL an owned process running the real retry worker, then open Agent sessions in fresh processes using only disk state. Require live-peer retention, one stale-session reclamation, reset volatile counts, second-start idempotence and ambiguous-session retention until original identity repair. This is source-level session startup qualification, not all installed Agent entrypoints. Excludes panic=abort, double panic, OOM, memory corruption, faults outside the cleanup frame, hostile mutation, power loss, network filesystems, mixed versions and Windows."
+    },
+    {
+      "id": "mac-linux-ssh-variant-deployment",
+      "module_id": "runtime-agent-cli", "paradigm": "deployment_update", "dimension": "execution",
+      "scope": "macos-arm64/linux-x86_64/ssh-tunnel/trusted-template-stage-deploy-restart-execute",
+      "target": "verified", "claims": ["mac-linux-ssh-template-deployment-regression"],
+      "basis": ["docs/operator-store-integration.html"],
+      "acceptance": "Preserve the November 13 two-host Installer-managed empty-store journey: stage a real Linux template, explicit project enablement, upload via a verified SSH loopback tunnel, pending restart, explicit managed restart, digest-bound ready and sum=14, plus conflict without replacement. This predates the later isolation regressions and is not a fresh current-build rerun, native TLS, Linux ARM64, Store account or installed GUI journey."
+    },
+    {
+      "id": "workbench-real-store-account-session",
+      "module_id": "workbench-shell", "paradigm": "runtime_api", "dimension": "execution",
+      "scope": "macos/installed-workbench/deployed-oidc/register-login-callback-session-revocation",
+      "target": "qualified", "claims": ["workbench-shared-account-native-session"],
+      "basis": ["docs/operator-store-integration.html"],
+      "acceptance": "Use an authorized test account and registered public client against the deployed HTTPS issuer with verified CA. Qualify browser registration handoff, callback identity, expiry, refresh, logout/revocation and stale-session rejection without exposing tokens. Isolated HTTPS fixtures and registration links do not close real account acceptance."
+    },
+    {
+      "id": "workbench-real-store-authorized-download",
+      "module_id": "workbench-shell", "paradigm": "security", "dimension": "security",
+      "scope": "macos/installed-workbench/deployed-store/entitlement-grant-download-recovery",
+      "target": "qualified", "claims": ["workbench-native-authorized-store-download"],
+      "basis": ["docs/operator-store-integration.html"],
+      "acceptance": "Qualify real entitlement denial, consent, one idempotent quota grant, signed fixed-platform download, expired session, lost grant reply and App reopen using independent trust pins. Verify no duplicate quota consumption or cross-account reuse. Test-signed fixtures or staging uploads are not public authorized download proof."
+    },
+    {
+      "id": "installer-public-signed-store-install",
+      "module_id": "runtime-installer", "paradigm": "sdk_operator", "dimension": "security",
+      "scope": "current-installer/deployed-store/published-signature-download-install-receipt",
+      "target": "qualified", "claims": [],
+      "basis": ["docs/operator-store-integration.html"],
+      "acceptance": "Install an actually published package with independently provisioned verification key, exact platform/digests and revocation checks. Preserve denial and interrupted install evidence without consuming another grant. Isolated local signing tests, retained old package installation and backend draft sealing cannot certify this production-source chain."
+    },
+    {
+      "id": "workbench-pwdt-store-agent-journey",
+      "module_id": "workbench-shell", "paradigm": "validation", "dimension": "execution",
+      "scope": "macos/installed-workbench/pwdt/store-enable-deploy-execute-recover",
+      "target": "qualified", "claims": [],
+      "basis": ["docs/operator-store-integration.html", "docs/tutorial-pwdt-automation.html"],
+      "acceptance": "Through the matching installed shell, frontend and runtime, perform the GUI and actual WASM PWDT project flow from exact catalog reference to platform staging, enablement, remote readiness, execution and explicit recovery. Lost replies, logout and context changes must preserve identity without blind replay. Browser bridge mocks, host Python and separate native tests do not form this whole journey."
+    },
+    {
+      "id": "agent-linux-variant-native-tls",
+      "module_id": "runtime-agent-cli", "paradigm": "deployment_update", "dimension": "execution",
+      "scope": "macos-arm64/linux-x86_64/native-tls-token/package-deployment-recovery",
+      "target": "qualified", "claims": ["mac-linux-native-tls-template-deployment-regression"],
+      "basis": ["docs/operator-store-integration.html", "docs/book-ch04-runtime-modes.html"],
+      "acceptance": "Repeat actual cross-host upload, response-loss reconciliation, explicit restart and execution over native TLS with verified server identity and Agent token. Exercise credential denial/rotation and process identity replacement; do not send Store credentials to Agent. The verified SSH tunnel path and local TLS gateway tests remain separate evidence."
+    },
+    {
+      "id": "agent-linux-arm64-variant-execution",
+      "module_id": "runtime-agent-cli", "paradigm": "sdk_operator", "dimension": "abi_compatibility",
+      "scope": "linux-aarch64/current-agent/native-variant-load-execute-recover",
+      "target": "qualified", "claims": [],
+      "basis": ["docs/operator-store-integration.html"],
+      "acceptance": "Build a real Linux ARM64 library and run it on a matching Agent with ABI/system-library compatibility, exact digest readiness, execution, fault rejection and healthy follow-up. ELF header fixtures and Linux x86_64 execution cannot qualify ARM64."
+    },
+    {
+      "id": "agent-windows-owned-process-isolation",
+      "module_id": "runtime-agent-cli", "paradigm": "sdk_operator", "dimension": "recovery",
+      "scope": "windows/current-agent/per-call-process-tree-crash-cancel-parent-loss",
+      "target": "qualified", "claims": [],
+      "basis": ["docs/operator-store-integration.html"],
+      "acceptance": "Qualify current Windows native process-tree ownership and termination, including descendants, constructor faults, hang, cancellation and parent loss, then a healthy distinct task. Current direct-child cleanup and historical Windows in-process ABI smoke are not Job Object/tree lifecycle qualification."
+    },
+    {
+      "id": "agent-unix-installed-isolation",
+      "module_id": "runtime-agent-cli", "paradigm": "sdk_operator", "dimension": "recovery",
+      "scope": "macos+linux/installed-current-agent/isolated-package-fault-recovery",
+      "target": "qualified", "claims": ["linux-installed-native-soak-recovery"],
+      "basis": ["docs/operator-store-integration.html"],
+      "acceptance": "Package and install the current per-call isolation implementation through Installer into disposable owned services, then repeat source fault/result-admission cases, authority/receipt checks and healthy tasks using matching GUI/SDK artifacts. Earlier installation and later separate source tests do not imply installed closure; avoid restarting daily services for calibration."
+    },
+    {
+      "id": "agent-isolation-whole-call-performance",
+      "module_id": "runtime-agent-cli", "paradigm": "benchmark", "dimension": "benchmark",
+      "scope": "current-agent/per-call-native-host/load-ipc-decode-cleanup-concurrent-budget",
+      "target": "qualified", "claims": ["linux-native-isolation-whole-call-benchmark"],
+      "basis": ["docs/operator-store-integration.html", "docs/operator-sdk.md"],
+      "acceptance": "Measure complete isolated-call latency including spawn, load, IPC, result validation and cleanup; record repeated p50/p95, throughput, memory/process/descriptor peaks and saturation recovery on representative small/large payloads. Test-only single cases, old resident-host ABI timing and 1M solver-node benchmarks cannot substitute."
+    },
+    {
+      "id": "installer-project-operator-controlled-replacement",
+      "module_id": "runtime-installer", "paradigm": "sdk_operator", "dimension": "recovery",
+      "scope": "project-pinned-operators/bundle-migration/explicit-version-replacement-recovery",
+      "target": "qualified", "claims": [],
+      "basis": ["docs/operator-store-integration.html"],
+      "acceptance": "Carry enabled package/platform pins with a movable project bundle, preflight dependencies, explicitly replace a conflicting version through managed lifecycle and recover to a usable exact identity without overwriting active packages or accumulating backups. Conflict rejection and local-only enablement are implemented boundaries, not migration/replacement functionality."
+    },
+    {
+      "id": "headless-package-deployment-published-parity",
+      "module_id": "sdk-headless", "paradigm": "sdk_headless", "dimension": "sdk_parity",
+      "scope": "published-rust-python-elixir/agent-package-deployment/pins-and-recovery",
+      "target": "qualified", "claims": [],
+      "basis": ["docs/operator-store-integration.html"],
+      "acceptance": "Expose and verify the new native workspace deployment contract in separately distributed Rust, Python and Elixir Headless packages: exact platform/process pins, bounded chunks, reply-loss inspect, conflict/activation failure and no automatic restart. Existing general language parity and the workspace Rust helper do not qualify this new API. PWDT remains a separate GUI control surface."
+    },
+    {
+      "id": "orchestra-store-project-package-supply",
+      "module_id": "orchestra-control-plane", "paradigm": "workflow_composition", "dimension": "execution",
+      "scope": "current-orchestra/project-store-pin/catalog-admission-bound-agent-execution",
+      "target": "qualified", "claims": [],
+      "basis": ["docs/operator-store-integration.html", "docs/operator-library-centralization.md"],
+      "acceptance": "Connect an enabled project Store pin to an independently authorized Orchestra catalog admission/readiness receipt, then dispatch to its bound Agent which pulls only the needed exact package. Preserve single-controller authority and lost-reply recovery. The old bound-Orchestra fetch test and new direct upload path do not imply their project supply-chain integration; Store remains distribution, never execution control."
+    },
+    {
+      "id": "installer-multiplatform-store-publication",
+      "module_id": "runtime-installer", "paradigm": "deployment_update", "dimension": "execution",
+      "scope": "five-target-native-candidates/deployed-store/author-upload-review-explicit-publish",
+      "target": "qualified", "claims": ["operator-release-native-candidate"],
+      "basis": ["docs/operator-store-integration.html", ".github/workflows/operator-store-release-candidate.yml"],
+      "acceptance": "Retain real target-native build/test artifacts, exact manifest/library mapping and author upload/resume/finalize followed by independent signature review and explicit publication. Run on each supported target rather than counting synthetic headers. The isolated macOS package backend sealing exercise does not close public submission, review approval or multi-platform execution."
+    },
+    {
+      "id": "sdk-current-isolated-abi-qualification",
+      "module_id": "sdk-operator", "paradigm": "sdk_operator", "dimension": "abi_compatibility",
+      "scope": "current-sdk-and-host/per-call-isolation/supported-native-abi-matrix",
+      "target": "qualified", "claims": [],
+      "basis": ["docs/operator-sdk.md", "docs/operator-store-integration.html"],
+      "acceptance": "Qualify current independently built plugin/host pairs with stable JSON C ABI, matching allocator/free behavior, valid old package compatibility, malformed results and explicit faults in the new per-call execution model. Preserve old ABI receipts at their original revisions; they cannot certify new isolation behavior across every target or malicious-code containment."
+    }
+  ]
+}

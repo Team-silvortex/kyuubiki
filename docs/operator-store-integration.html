@@ -808,9 +808,25 @@ cargo test --locked --offline --manifest-path workers/rust/Cargo.toml -p kyuubik
             已放弃的代次也可在会话退出后由恢复扫描回收，不重放算子任务。</li>
           <li>记录目录必须是真实目录，不能用普通文件或符号链接代替；无法读取初始化目录、无法排除暂存记录时明确拒绝。
             整个共享记录目录损坏或不可读时不能保证其他会话继续工作，不能把这个全局问题当成“没有记录”。</li>
+          <li>初始化或清理记录目录消失也不是“没有记录”。已有会话遇到缺失时，关闭、下载附着、代次准备、
+            代次清理与启动恢复均保留现场并返回错误，不自动补一个空目录。只有会话目录和其余已知记录目录全部为空、
+            且没有未知目录项时，才允许首次或中断后的目录初始化。</li>
+          <li>应恢复原记录目录及其内容，而不是通过创建空目录绕过检查。原目录恢复后，显式准备或启动可继续；
+            已入队的放弃代次由后台自动重试，无需重放研究任务。原记录仍有冲突时，继续保持阻断。</li>
+          <li>完整会话的身份与租约校验由下载、代次操作和回收共用。身份必须匹配目录名、缓存根和 schema，
+            且 owner PID 非零；租约必须是有界普通文件，内容精确等于当前会话的
+            <code>session_id=&lt;id&gt;\n</code>。空白、截断、其他会话内容、尾随数据、超限与符号链接均不放行。</li>
+          <li>加锁使用已读取并验证的同一个租约句柄；校验失败不撤销既有持有者，也不改写损坏内容。
+            已登记清理但仍存在租约时，继续回收前同样验证。恢复原租约后可以重试，后台待清理条目不会丢失。
+            这不是以 PID 存活性判定归属，也不是对恶意本机写入者的认证。</li>
+          <li>未完成初始化仍使用独立的创建意图与前缀证明；完整会话的精确租约规则不套用到合法半写残留。
+            已证明负载删完、租约已按顺序删除的恢复边界，也不要求重新伪造租约。</li>
         </ul>
         <p class="docs-copy">只读 <code>session_recovery</code> 中的 <code>session_admission</code>、
-          <code>normal_close</code> 与 <code>generation_cleanup</code> 公开这些边界。源码测试覆盖关闭、下载附着、实际代次创建与删除、显式恢复、存续租约以及真实权限拒绝。
+          <code>normal_close</code>、<code>generation_cleanup</code>、<code>lifecycle_namespace_loss</code>、
+          <code>lifecycle_namespace_bootstrap</code>、<code>completed_session_identity</code>
+          与 <code>completed_session_lease</code> 公开这些边界。源码测试覆盖关闭、下载附着、实际代次创建与删除、
+          显式恢复、存续租约、记录目录缺失与恢复、空白目录初始化以及真实权限拒绝。
           这是当前本地生命周期入口的检查，不是阻止已有计算继续执行；代次内部部分删除的有限恢复验收见下一节，
           也不证明恶意并发文件修改、混合版本、断电、网络文件系统、Windows 或已安装 GUI/SDK 全链路。</p>
         <pre class="docs-code"><code>cargo test --locked --offline --manifest-path workers/rust/Cargo.toml -p kyuubiki-cli --bin kyuubiki-cli operator_package_generation_session::admission_tests
@@ -818,7 +834,7 @@ cargo test --locked --offline --manifest-path workers/rust/Cargo.toml -p kyuubik
 cargo test --locked --offline --manifest-path workers/rust/Cargo.toml -p kyuubiki-cli --bin kyuubiki-cli generation_cleanup_requires_readable_initialization_records -- --ignored --test-threads=1</code></pre>
         <h3 id="agent-generation-partial-cleanup">代次目录部分删除后的恢复</h3>
         <p class="docs-copy">代次清理不再对整个根目录直接递归删除。通过会话身份和生命周期复核后，
-          先将已验证标记硬链接到同级 <code>.kyuubiki-retired-&lt;generation-id&gt;.json</code>，
+          先取得代次身份文件的独占租约，再将已验证标记硬链接到同级 <code>.kyuubiki-retired-&lt;generation-id&gt;.json</code>，
           再删除负载，最后删除内部标记、空根目录和同级记录。该记录不复制算子负载，完成后立即删除，
           不是永久备份；不能创建硬链接时，不进入负载删除。</p>
         <ul class="docs-list">
@@ -827,17 +843,24 @@ cargo test --locked --offline --manifest-path workers/rust/Cargo.toml -p kyuubik
             根目录已删也必须验证并删除最后一条记录，不能直接报告成功并丢弃重试句柄。</li>
           <li>记录存在即拒绝新下载者附着到该代次，包括损坏记录；同一会话中的健康代次不受此限制。
             冲突身份、异常链接及没有记录的旧缺标记目录不被猜测性接管。</li>
+          <li>下载者同时持有会话和代次共享租约。只保护整个会话不足以阻止单代次误删；
+            清理拿不到代次独占锁时，不发布清理记录、不删除负载，放弃准备的代次保留在重试队列。
+            最后一个下载者释放后，后台可继续回收，同一会话的健康代次不受阻。</li>
+          <li>代次锁复用现有身份文件，不新增永久锁文件。下载准入要求有界、可解析且匹配会话和目录名称的身份；
+            失败不泄漏会话锁。最终删除标记前先关闭代次句柄，但持续持有目录协调锁，避免开放新的准入窗口。</li>
           <li>专属测试进程在五个清理边界被强制终止后，由持有独占会话租约的旧会话扫描回收残留，
             不删除仍有活跃租约的会话。放弃准备后的清理失败现在由下一节的会话队列接续；
             队列随会话关闭后，剩余目录仍由旧会话扫描回收，不扫描接管活跃会话中的未知目录。</li>
         </ul>
         <p class="docs-copy">只读 <code>session_recovery.generation_retirement</code> 和
-          <code>retiring_generation_admission</code> 公布上述规则。验收包含普通用户真实权限拒绝、
+          <code>retiring_generation_admission</code> 公布清理规则，<code>generation_download_lease</code> 与
+          <code>generation_cleanup_lease</code> 公布双层租约边界。专属租约子进程被 SIGKILL 后，
+          父会话不重启也可后台回收，健康代次保留；这不是所有真实下载调度的穷尽证明。验收还包含普通用户真实权限拒绝、
           部分负载删除、记录发布、根目录删除、最后记录删除，以及重试队列保留所有权。
           这是 Mac/Linux 本地文件系统源码验收，不是所有已安装 Agent 路径、Windows 文件共享错误、
           物理断电持久性、网络文件系统、混合版本或恶意并发写入的证明。清理耗时不受目录锁等待预算约束。</p>
         <pre class="docs-code"><code>cargo test --locked --offline --manifest-path workers/rust/Cargo.toml -p kyuubiki-cli --bin kyuubiki-cli operator_package_generation::cleanup_tests
-cargo test --locked --offline --manifest-path workers/rust/Cargo.toml -p kyuubiki-cli --bin kyuubiki-cli operator_package_generation::cleanup_tests -- --ignored --skip generation_cleanup_crash_child --test-threads=1
+cargo test --locked --offline --manifest-path workers/rust/Cargo.toml -p kyuubiki-cli --bin kyuubiki-cli operator_package_generation::cleanup_tests -- --ignored --skip generation_cleanup_crash_child --skip generation_download_lease_child --test-threads=1
 cargo test --locked --offline --manifest-path workers/rust/Cargo.toml -p kyuubiki-cli --bin kyuubiki-cli retirement_queue_retains_owner_after_final_record_unlink_permission_failure -- --ignored --test-threads=1</code></pre>
         <h3 id="agent-abandoned-generation-retry">放弃准备后的在线清理重试</h3>
         <p class="docs-copy">准备对象释放时若清理失败，不再丢掉代次身份。会话保存待清理目录与不可变身份，
@@ -859,9 +882,30 @@ cargo test --locked --offline --manifest-path workers/rust/Cargo.toml -p kyuubik
         </ul>
         <p class="docs-copy">源码验收覆盖五个部分删除边界、空闲后台恢复、工作线程再次启动、创建失败兜底、
           去重与失败批次轮转、生命周期拒绝、活跃代次保护、会话释放和普通用户真实权限拒绝。
-          这不是 Windows、已安装 GUI/SDK 全链路、物理断电、任意线程恐慌或所有文件系统错误的完整证明。</p>
+          清理帧内可展开 panic 和新进程恢复的有限验收见下一节；这不是 Windows、已安装 GUI/SDK 全链路、
+          物理断电或所有文件系统错误的完整证明。</p>
         <pre class="docs-code"><code>cargo test --locked --offline --manifest-path workers/rust/Cargo.toml -p kyuubiki-cli --bin kyuubiki-cli operator_package_generation::retry
 cargo test --locked --offline --manifest-path workers/rust/Cargo.toml -p kyuubiki-cli --bin kyuubiki-cli abandoned_cleanup_retries_real_permission_failure_while_session_is_live -- --ignored --test-threads=1</code></pre>
+        <h3 id="agent-cleanup-retry-interruption">后台清理中断与新进程恢复</h3>
+        <p class="docs-copy">已复现的旧问题：整批条目离开队列后发生 panic，待清理计数仍在，
+          但条目已经丢失，后续准备也无法继续回收。现在批次持有独立归还保护，只有确认完成的条目才退出计数；
+          未完成条目在普通失败或栈展开时都回到队列，不覆盖重试期间新到达的条目。</p>
+        <ul class="docs-list">
+          <li>单个代次的可展开 panic 被隔离，同批健康条目仍能清理；整个清理帧的栈展开也被截住，
+            不把异常继续传给研究请求或终止后台工作线程。已有身份、会话与目录锁校验不放宽。</li>
+          <li>公开只读策略 <code>abandoned_cleanup_unwind</code>，并输出
+            <code>operator_generation_cleanup_unwind</code> 结构化事件，记录本批捕获次数和重试策略，
+            不将捕获当成成功。Rust 默认 panic 日志仍可能出现。</li>
+          <li>测试在取出批次、发布清理记录、首个负载删除、全部负载删除、标记删除、目录删除和完成确认后
+            注入 panic；检查计数准确、途中新增条目保留，以及没有新请求时后台仍可继续。</li>
+          <li>另在七个边界强制终止持有真实后台线程的专属测试进程，再启动全新进程调用 Agent 会话恢复入口。
+            新进程只依赖磁盘和租约，保留活跃会话，第二次启动不重复计数，内存队列计数不冒充跨重启历史。
+            会话身份损坏时保留残留，恢复原身份后才继续回收。</li>
+        </ul>
+        <p class="docs-copy">上述是 Mac/Linux 源码与进程故障验收，不等同于已安装 Agent 的所有启动入口或 GUI/SDK 全链路。
+          <code>panic=abort</code>、双重 panic、OOM、内存破坏、清理帧以外的任意线程故障和物理断电不受
+          <code>catch_unwind</code> 保护；强制终止后的恢复也不证明断电时目录项已持久化。</p>
+        <pre class="docs-code"><code>cargo test --locked --offline --manifest-path workers/rust/Cargo.toml -p kyuubiki-cli --bin kyuubiki-cli operator_package_generation::retry::tests::interruption</code></pre>
         <h3 id="agent-tls-control-latency">TLS 短帧控制链路延迟</h3>
         <p class="docs-copy">2026-11-13：大量取消请求暴露了 Linux 冷连接延迟。独立三轮、每轮 32 次测试保持相同的
           TLS 1.3、完整握手、token 认证和分拆长度头/正文；只在双端握手前启用 <code>TCP_NODELAY</code>。

@@ -50,6 +50,8 @@ pub(super) fn remove(generation: &OwnedOperatorPackageGeneration) -> Result<(), 
     }
     if missing(root)? {
         if recorded {
+            let lease = lease::exclusive(&record, &generation.marker)?;
+            drop(lease);
             fs::remove_file(&record).map_err(|error| error.to_string())?;
         }
         return Ok(());
@@ -69,13 +71,17 @@ pub(super) fn remove(generation: &OwnedOperatorPackageGeneration) -> Result<(), 
     {
         return Err("generation lost identity before payload removal".into());
     }
+    let lease = lease::exclusive(
+        if marker_missing { &record } else { &marker },
+        &generation.marker,
+    )?;
     if !recorded {
         // No replacement, partial JSON write, or loss of identity during root deletion.
         fs::hard_link(&marker, &record)
             .map_err(|error| format!("cannot publish generation retirement: {error}"))?;
         validate_identity(&record, &generation.marker)?;
     }
-    checkpoint("record-published", root)?;
+    checkpoint("record-published", generation)?;
     let mut entries = fs::read_dir(root)
         .map_err(|e| e.to_string())?
         .collect::<Result<Vec<_>, _>>()
@@ -91,20 +97,29 @@ pub(super) fn remove(generation: &OwnedOperatorPackageGeneration) -> Result<(), 
             fs::remove_file(entry.path())
         }
         .map_err(|error| format!("cannot remove retired generation payload: {error}"))?;
-        checkpoint("payload-entry-removed", root)?;
+        checkpoint("payload-entry-removed", generation)?;
     }
-    checkpoint("payload-removed", root)?;
+    checkpoint("payload-removed", generation)?;
+    // Windows requires closing the marker handle before unlink. Catalog ownership still excludes admission.
+    drop(lease);
     if !marker_missing {
         fs::remove_file(&marker).map_err(|error| error.to_string())?;
     }
-    checkpoint("marker-removed", root)?;
+    checkpoint("marker-removed", generation)?;
     fs::remove_dir(root).map_err(|error| error.to_string())?;
-    checkpoint("directory-removed", root)?;
+    checkpoint("directory-removed", generation)?;
     fs::remove_file(record).map_err(|error| error.to_string())
 }
 
-fn checkpoint(_stage: &str, _root: &Path) -> Result<(), String> {
+fn checkpoint(_stage: &str, _generation: &OwnedOperatorPackageGeneration) -> Result<(), String> {
     #[cfg(test)]
-    super::cleanup_tests::checkpoint(_stage, _root)?;
+    {
+        super::retry::test_hooks::checkpoint(
+            &_generation.session,
+            _stage,
+            &_generation.generation_root,
+        );
+        super::cleanup_tests::checkpoint(_stage, &_generation.generation_root)?;
+    }
     Ok(())
 }

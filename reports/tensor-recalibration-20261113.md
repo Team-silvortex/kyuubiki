@@ -955,3 +955,250 @@ panic, hostile local mutation, every filesystem error/interleaving, mixed binari
 or network filesystems. The interval and batch size do not bound filesystem I/O
 duration. No App/runtime update, daily service restart, commit/push or paid model
 API was performed.
+
+## Cleanup Retry Interruption And Fresh-Process Recovery
+
+Completed and revalidated on 2026-11-20. An executed pre-fix regression injected
+unwind after three entries were detached from the pending queue. Even after
+catching the panic externally and retrying, counts remained three pending and
+zero removed: the entries were lost while their deduplication ownership survived.
+This was phantom pending work, not merely a transient filesystem refusal.
+
+A batch guard now retains detached entries until acknowledged removal. Its drop
+returns unfinished entries behind later arrivals, removes completed identities
+and advances the removal count exactly once. A sweep-level unwind boundary keeps
+the batch recoverable; individual cleanup unwind is isolated so healthy siblings
+can progress in the same sweep. Existing immutable identity, session lifecycle
+and catalog checks remain in force. The queue mutex is not held over filesystem
+operations, and the sweep guard still excludes overlapping retries.
+
+The read-only `abandoned_cleanup_unwind` policy and structured
+`operator_generation_cleanup_unwind` event describe retention and retry rather
+than reporting an exception as success. There is no task replay, package download
+or new admission of unknown directories. Fault hooks are per-session, one-shot
+and compiled only for tests; no production environment switch injects failures.
+
+Six new parent tests cover seven boundaries: batch detachment, record publication,
+first payload removal, all payload removal, internal marker removal, root removal
+and completion acknowledgment. The arrival test uses actual two-thread
+coordination: a detached sweep pauses while another thread adds a duplicate
+in-flight identity and a new entry, then the sweep unwinds. Both legitimate
+entries remain retryable without duplication. Separate cases verify exact counts,
+healthy-sibling progress and background recovery without another request.
+
+At each of the seven boundaries, a dedicated process running the actual cleanup
+worker is forcibly terminated with SIGKILL. Fresh processes then call the Agent
+session startup recovery entry using disk state, not the previous memory queue.
+The first startup reclaims one stale session, the second reclaims none, and a
+live peer retains its payload. Session-local queue counts reset rather than
+pretending to be durable totals. An additional case corrupts the stale session
+identity after partial deletion: startup retains it until the original identity
+is explicitly restored, then another fresh process reclaims it safely.
+
+Mac ARM64 and physical Linux x86_64 each passed 434 Agent unit tests, nine explicit
+non-root permission tests and 12 download/cancellation/template integrations.
+The 14 default-ignored entries comprise those nine permission qualifications and
+five subprocess harnesses exercised by their parent tests. Mac also passed 422
+native-tool tests, strict CLI test-target lint, formatting, dynamic-package
+contract self-tests, documentation validation and the source/document size audit.
+No retry/cleanup/queue fixture directories remained on either host. Linux daily
+service process identities matched the baseline for this revalidation; isolated
+test builds did not restart or replace them.
+
+The independent `agent-cleanup-retry-interruption-source-regression` claim and
+local-recovery scope bring the tensor to 498 claims / 485 proven and 33 / 77 named
+scenarios met, with 44 open. Revoking this proof reopens its own scope without
+revoking ordinary abandoned retry, partial-generation cleanup or session
+retirement. Coordinate coverage remains 48 / 77, with 29 evidence gaps, 23 P0
+gaps and blocked release readiness. This narrow improvement does not certify
+the entire recovery coordinate.
+
+Qualification is limited to current source-level local Mac/Linux cleanup unwind
+and fresh-process session startup. It does not cover all installed Agent startup
+entrypoints or GUI/SDK journeys, `panic=abort`, double panic, OOM, memory corruption,
+faults outside the cleanup frame, hostile mutation, all I/O schedules, physical
+power-loss durability, network filesystems, mixed binaries or Windows. SIGKILL
+does not establish that directory entries survive loss of power. The earlier
+lifecycle namespace and downloader metadata audit candidates remain open.
+No App/runtime update, daily service restart, commit/push or paid model API was
+performed.
+
+## Missing Lifecycle Namespace Recovery
+
+Completed on 2026-11-20. Four executed pre-fix regressions failed: a missing record
+namespace allowed new downloader admission, normal close could remove its empty
+owner, startup could recreate an empty namespace and bypass a hidden stale-session
+barrier, and incomplete catalog bootstrap accepted ambiguous existing contents.
+The original directory and records were moved into an owned test location, not
+deleted; this reproduces loss of the expected namespace without destroying evidence.
+
+Record lookup now requires a real directory. Initialization publication, retirement
+publication and recovery no longer silently create record namespaces. Startup
+preflights both namespaces before running either recovery phase; preparation,
+download admission, generation cleanup and normal close retain state when one is
+missing. The error directs the caller to restore the original lifecycle records.
+An empty replacement directory is not a reconstruction of lost records and must
+not be presented as a repair procedure.
+
+Catalog bootstrap is separate from lookup. Under catalog coordination, it may
+create missing record directories only when all existing entries are known real
+directories and each is empty. This permits a fresh cache and an interrupted
+empty bootstrap, but not existing sessions, pending records or unknown entries.
+Two old I/O tests now assert that the bootstrapped namespace remains empty before
+and after failed target inspection, rather than equating directory existence with
+creation of a recovery record. Their no-write requirement remains enforced.
+
+Six new regression tests cover both record namespaces, initialization/staging/
+retirement barriers, downloader attachment, live generation cleanup, preparation,
+normal close, startup recovery and empty-layout initialization. Restoring the
+original directory does not bypass unresolved records: those still block until
+resolved, and later cleanup is counted once. A failed abandoned preparation stays
+queued while its namespace is missing; after restoration the actual background
+worker reclaims it without another request. Existing downloader lease handles
+are not revoked. Missing shared namespaces intentionally block dependent peers;
+this is distinct from isolating one session's unresolved record.
+
+Mac ARM64 and physical Linux x86_64 each passed 440 Agent unit tests, nine explicit
+non-root permission tests and 12 download/cancellation/template integrations.
+Mac also passed 422 native-tool tests, strict CLI test-target lint, formatting,
+dynamic-package contract self-tests, documentation checks and the 800-line source /
+2000-line documentation audit. The relevant admission, initialization and generation
+test fixtures left no temporary directories. No App/runtime update, daily service
+restart, commit/push or paid model API was performed.
+
+The existing `agent-session-lifecycle-admission-source-regression` evidence now
+requires these six tests and the published `lifecycle_namespace_loss` and
+`lifecycle_namespace_bootstrap` policies; no new completed coordinate is claimed.
+The tensor remains at 498 claims / 485 proven, 33 / 77 named scenarios met,
+48 / 77 coordinates met, 29 evidence gaps, 23 P0 gaps and blocked release readiness.
+This closes the earlier missing-record-directory audit candidate. Differences in
+downloader versus retirement validation of malformed owner/lease metadata remain
+open. Scope is source-level local Mac/Linux behavior, not installed GUI/SDK or all
+Agent startup journeys, hostile concurrent mutation, all I/O schedules, power-loss
+durability, mixed-version migration, network filesystems or Windows.
+
+## Completed Session Metadata Consistency
+
+Completed on 2026-11-20. Four executed pre-fix regressions confirmed inconsistent
+completed-session admission: a zero-owner marker admitted a downloader, an empty
+lease admitted another holder, live generation operations accepted a damaged
+lease, and stale-session recovery removed payload despite an empty lease. The
+last case actually counted one removed session where retention was required;
+this was not inferred solely from code inspection.
+
+The shared `identity` helper now owns bounded regular-file reads, marker identity
+validation and the complete lease contract. Download admission and retirement
+both require a matching session ID/cache/schema and a nonzero owner PID. Normal
+close, generation preparation and owned-generation cleanup also recheck the
+complete lease. Empty, truncated, foreign, trailing-data and oversized leases
+are rejected without rewriting their contents. File paths must not be symlinks;
+the opened handle is checked again for type and size, and reads stop at the
+metadata bound plus one byte to detect growth. Download and retirement lock the
+same handle whose exact `session_id=<id>\n` content was validated.
+
+Recorded retirement validates any remaining lease both before payload deletion
+and after the payload is already gone. A malformed remaining lease retains the
+session and independent record until the original bytes are restored. A proven
+later retirement stage whose lease was already removed remains recoverable; it
+does not invent a replacement lease. Incomplete initialization keeps its separate
+intent/prefix contract, while reusing the bounded reader and full intent identity
+validation. Existing partial-write and process-interruption recovery tests remain
+enabled. One old stale-session fixture now writes the actual generated lease
+line instead of the unrelated `stale` sentinel.
+
+Seven new regressions cover the four reproduced gaps, a matching-content lease
+symlink, interrupted retirement with a malformed remaining lease, and background
+retry after original lease repair without a new request. Existing downloader
+locks survive rejected admission; cleanup is not guessed from owner PID liveness.
+Recovery retains payload and metadata on refusal, then counts successful explicit
+repair once. The background queue retains ownership until it can complete cleanup.
+
+Mac ARM64 and physical Linux x86_64 each passed 447 Agent unit tests, nine explicit
+non-root permission tests and 12 related download/cancellation/template integration
+tests. The 14 default-ignored unit entries still comprise nine permission tests
+and five subprocess harnesses driven by parent tests. Mac passed 422 native-tool
+tests, strict CLI test-target lint, formatting, dynamic-package contract self-tests,
+documentation checks and the source/document size audit. A recursive checksum
+comparison confirmed matching recovery source on both hosts. Relevant fixture
+directories were absent after testing, and daily Linux service process identities
+remained unchanged.
+
+The existing lifecycle-admission and session-retirement evidence claims now
+require the shared helper, metadata regressions and read-only
+`completed_session_identity` / `completed_session_lease` policies. No new completed
+coordinate is claimed: totals remain 498 claims / 485 proven, 33 / 77 named scopes
+met, 48 / 77 coordinates met, 29 evidence gaps and 23 P0 gaps, with release readiness
+blocked. This closes the earlier downloader/retirement owner-and-lease consistency
+candidate within the tested boundaries, not every metadata failure mode.
+
+This is source-level local Mac/Linux qualification, not installed GUI/SDK or all
+Agent restart journeys, Windows, network filesystems, mixed-version migration,
+arbitrary concurrent filesystem mutation or physical power-loss durability. Lease
+text is not authentication, and matching text does not establish inode identity
+against a malicious local writer replacing files. No App/runtime update, daily
+service restart, commit/push or paid model API was performed.
+
+## Generation Downloader Lifetime
+
+Completed on 2026-11-20. Two executed pre-fix regressions showed that a downloader's
+session lease did not protect its individual generation from live-session cleanup.
+Owned-generation removal succeeded while shared download holders remained alive;
+dropping a preparation removed its payload instead of retaining one queued entry.
+These are controlled production-helper lifetime regressions, not a claim that the
+normal supervisor already reproduces that overlap in every real download: it
+normally terminates and reaps the downloader before returning.
+
+The downloader now owns a composite lease: the existing session lease plus a shared
+lock on the validated generation identity file. The generation handle closes before
+the session handle, so whole-session retirement cannot overtake that protection.
+The new `operator_package_generation/lease` module reuses existing marker files,
+without creating persistent per-generation lock files or coupling Store policy to
+execution. Admission requires a bounded regular identity with matching schema,
+session ID and generation directory name. Missing, empty, truncated, oversized,
+foreign or non-file identities are rejected, not silently recreated.
+
+Generation cleanup takes an exclusive marker lease before publishing retirement
+or deleting payload. A busy generation remains untouched and retryable; healthy
+siblings are independent. Later cleanup stages use the hard-linked retirement
+identity when the internal marker is already absent. The marker handle closes
+before final unlink while catalog coordination still excludes new download
+admission. Existing incomplete-deletion and permission-repair paths are retained.
+Read-only recovery policy exposes `generation_download_lease` and
+`generation_cleanup_lease`.
+
+Five new parent regressions cover two independent shared holders, background retry
+after abandonment/release, invalid generation identity, exclusive-lock refusal
+without a leaked session lock, and a real owned lease-holder subprocess killed
+with SIGKILL. In the last case the parent session stays open, the background worker
+reclaims the abandoned generation exactly once without a new request, and a
+healthy sibling's payload survives. An additional ignored entry is the child
+harness, explicitly driven by that parent test. Older downloader fixtures now
+create valid managed generations rather than unmarked placeholder directories.
+
+Mac ARM64 and physical Linux x86_64 each passed 452 Agent unit tests, nine explicit
+non-root permission tests and 12 download/cancellation/template integrations.
+The 15 default-ignored unit entries comprise those nine permission tests and six
+subprocess harnesses exercised by parent tests. Mac also passed 422 native-tool
+tests, strict CLI test-target lint, formatting and dynamic-package contract
+self-tests. Relevant recovery source checksums matched across hosts, relevant
+temporary fixture directories were absent, and daily Linux service process
+identities were unchanged. No App/runtime update, commit/push or paid model API
+was performed.
+
+The existing generation-partial-cleanup and abandoned-retry evidence now require
+the new lease implementation, policies and tests. No new completed coordinate is
+claimed: the tensor still reports 29 evidence gaps and 23 P0 gaps, with release
+readiness blocked. This is local Mac/Linux source qualification, not every real
+download schedule, installed GUI/SDK acceptance, Windows, network filesystems,
+mixed-version migration, arbitrary hostile file replacement or physical power-loss
+durability. The cross-process case kills a dedicated lease holder, not a daily
+Agent or a real artifact-download process; existing real-download integration
+coverage remains separately recorded above.
+
+The organization audit caught the expanded Store/native evidence shard at 805
+lines. Its 31 named acceptance requirements moved unchanged into
+`current-store-native-qualification-requirements.json`, while the 20 evidence
+claims remain in `current-store-native-qualification-scopes.json`. Both are loaded
+by the tensor include list and checked together; no claim ID, acceptance target or
+qualification count changes. The resulting files have 554 and 255 lines. This is a
+data-layout split, not a relaxation of the 800-line source/configuration cap.

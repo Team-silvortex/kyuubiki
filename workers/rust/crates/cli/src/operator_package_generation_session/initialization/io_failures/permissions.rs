@@ -65,11 +65,12 @@ fn real_permission_failures_preserve_records_and_allow_explicit_retry() {
 
 fn failed_inspection() {
     let fixture = Fixture::new("permission-inspection");
+    assert_eq!(fs::read_dir(fixture.intents()).unwrap().count(), 0);
     let catalog = CatalogLease::acquire(&fixture.cache).unwrap();
     let denied = DeniedDirectory::now(&fixture.sessions, 0o000);
     let error = begin(&fixture.sessions, &marker(&fixture), &catalog).unwrap_err();
     assert!(error.contains("inspect"), "{error}");
-    assert!(!fixture.intents().exists());
+    assert_eq!(fs::read_dir(fixture.intents()).unwrap().count(), 0);
     drop(denied);
 }
 

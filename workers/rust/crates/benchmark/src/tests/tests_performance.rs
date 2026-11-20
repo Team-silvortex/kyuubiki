@@ -402,6 +402,25 @@ fn iterative_structural_cases_expose_solver_hotspot_stages() {
 }
 
 #[test]
+fn dense_cases_expose_nested_phases_through_the_benchmark_report() {
+    let cases = benchmark_cases(BenchmarkProfile::Medium, "core");
+    let selected = cases.iter().filter(|case| {
+        case.id.starts_with("truss-roof-") || case.id.starts_with("plane-panel-")
+    }).collect::<Vec<_>>();
+    assert_eq!(selected.len(), 2);
+    let report = crate::runner::build_report(&selected, 1, BenchmarkProfile::Medium, "core", "auto");
+    for result in &report.cases {
+        assert!(result.ok, "{:?}", result.error);
+        for label in ["solve_spd_dense_convert", "solve_spd_dense_factor",
+            "solve_spd_dense_substitution", "solve_spd_dense_refinement", "solve_spd_dense_validation", "solve_spd_dense_release"] {
+            assert!(result.memory_stages.iter().any(|stage| stage.label == label &&
+                stage.elapsed_ms.is_some_and(|elapsed| elapsed.is_finite() && elapsed >= 0.0)), "{label}");
+        }
+        assert!(result.hotspot_label.as_deref().is_some_and(|label| label.starts_with("solve_spd_dense_")));
+    }
+}
+
+#[test]
 fn plane_quad_benchmark_exposes_solver_hotspot_stages() {
     let cases = benchmark_cases(BenchmarkProfile::TenK, "mechanical-core");
     let selected = cases

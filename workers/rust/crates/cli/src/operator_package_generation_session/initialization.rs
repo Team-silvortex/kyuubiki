@@ -1,7 +1,7 @@
 //! Creation intent precedes the session directory; recovery never recursively deletes it.
+use super::identity::{read_regular, valid_session_id};
 use super::*;
 use std::collections::HashSet;
-use std::io::Read;
 mod staging;
 
 pub(super) const DIRECTORY: &str = "initializations";
@@ -21,9 +21,7 @@ pub(super) struct Recovery {
 }
 
 pub(super) fn has_pending_records(sessions: &Path, id: &str) -> Result<bool, String> {
-    let Some(directory) = lifecycle::record_directory(sessions, DIRECTORY)? else {
-        return Ok(false);
-    };
+    let directory = lifecycle::record_directory(sessions, DIRECTORY)?;
     if !missing(&directory.join(format!("{id}.json")))? {
         return Ok(true);
     }
@@ -37,14 +35,7 @@ pub(super) fn has_pending_records(sessions: &Path, id: &str) -> Result<bool, Str
 }
 
 fn directory(sessions: &Path) -> Result<PathBuf, String> {
-    let parent = sessions.parent().ok_or("session catalog has no parent")?;
-    let path = parent.join(DIRECTORY);
-    create_managed_directory(&path, "session initialization records")?;
-    let path = canonical_directory(&path, "session initialization records")?;
-    if path.parent() != Some(parent) {
-        return Err("session initialization records escaped their catalog".into());
-    }
-    Ok(path)
+    lifecycle::record_directory(sessions, DIRECTORY)
 }
 
 pub(super) fn begin(
@@ -130,40 +121,13 @@ fn read_intent(path: &Path, cache: &Path) -> Result<Intent, String> {
     let intent: Intent = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
     let marker = &intent.session;
     let id = &marker.session_id;
+    identity::validate_marker(marker, id, cache)?;
     if intent.schema_version != SCHEMA
-        || marker.schema_version != SESSION_MARKER_SCHEMA
-        || marker.owner_pid == 0
-        || marker.cache_store_root != cache.display().to_string()
-        || !valid_session_id(id)
         || path.file_name().and_then(|name| name.to_str()) != Some(&format!("{id}.json"))
     {
         return Err("session initialization identity mismatch".into());
     }
     Ok(intent)
-}
-
-fn valid_session_id(id: &str) -> bool {
-    id.starts_with("session-")
-        && id
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-}
-
-fn read_regular(path: &Path) -> Result<Vec<u8>, String> {
-    let metadata = path.symlink_metadata().map_err(|error| error.to_string())?;
-    if !metadata.is_file() || metadata.len() > MAX_MARKER_BYTES {
-        return Err("initialization entry must be a bounded regular file".into());
-    }
-    let mut bytes = Vec::new();
-    File::open(path)
-        .map_err(|error| error.to_string())?
-        .take(MAX_MARKER_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|error| error.to_string())?;
-    if bytes.len() as u64 > MAX_MARKER_BYTES {
-        return Err("initialization entry grew beyond its limit".into());
-    }
-    Ok(bytes)
 }
 
 fn missing(path: &Path) -> Result<bool, String> {

@@ -1,6 +1,10 @@
 use crate::linear_binary_scale::{restore, split_finite};
 use crate::solver_control::{SolverStage, check_cancellation, checkpoint, checkpoint_chunk};
 
+#[cfg(test)]
+#[path = "linear_substitution_zero_tests.rs"]
+mod zero_tests;
+
 pub(crate) enum SubnormalResult {
     RejectErasure,
     /// Reduction has no unknown-rounding budget: restoring the exponent must be reversible.
@@ -31,10 +35,18 @@ where
         if !coefficient.is_finite() || !value.is_finite() {
             return Err("triangular substitution contains a non-finite operand".into());
         }
-        let product = coefficient * value;
-        needs_range |= coefficient != 0.0 && value != 0.0 && !product.is_normal();
-        sum += product;
-        needs_range |= !sum.is_finite() || sum.is_subnormal();
+        if coefficient == 0.0 {
+            // Finite zero products cannot change a nonzero sum. Keep signed-zero addition.
+            if sum == 0.0 {
+                sum += coefficient * value;
+            }
+        } else {
+            let product = coefficient * value;
+            // Nonzero operands can underflow to zero; those still require range recovery.
+            needs_range |= value != 0.0 && !product.is_normal();
+            sum += product;
+            needs_range |= !sum.is_finite() || sum.is_subnormal();
+        }
         if (index + 1) % 1024 == 0 {
             check_cancellation()?;
         }

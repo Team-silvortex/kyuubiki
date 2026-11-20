@@ -47,6 +47,7 @@ fn marker(fixture: &Fixture) -> SessionMarker {
 #[test]
 fn failed_target_inspection_never_creates_initialization_records() {
     let fixture = Fixture::new("target-inspection-io");
+    assert_eq!(fs::read_dir(fixture.intents()).unwrap().count(), 0);
     fs::remove_dir(&fixture.sessions).unwrap();
     fs::write(&fixture.sessions, b"keep").unwrap();
     let catalog = CatalogLease::acquire(&fixture.cache).unwrap();
@@ -54,8 +55,9 @@ fn failed_target_inspection_never_creates_initialization_records() {
         begin(&fixture.sessions, &marker(&fixture), &catalog).is_err(),
         "an ENOTDIR/inspection failure must not be treated as a missing target"
     );
-    assert!(
-        !fixture.intents().exists(),
+    assert_eq!(
+        fs::read_dir(fixture.intents()).unwrap().count(),
+        0,
         "failed inspection created a recovery record"
     );
     assert_eq!(fs::read(&fixture.sessions).unwrap(), b"keep");

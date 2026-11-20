@@ -11,6 +11,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 mod cleanup;
+mod lease;
+pub(crate) use lease::MarkerLease as GenerationDownloadLease;
 pub(crate) mod retry;
 
 const GENERATION_MARKER_FILE: &str = "kyuubiki-agent-generation.json";
@@ -183,8 +185,11 @@ pub(crate) fn remove_owned_operator_package_generation(
         .with_generation_cleanup(|| cleanup::remove(generation))
 }
 
-pub(crate) fn ensure_generation_download_ready(root: &Path) -> Result<(), String> {
-    cleanup::ensure_download_ready(root)
+pub(crate) fn acquire_generation_download_lease(
+    root: &Path,
+    session_id: &str,
+) -> Result<GenerationDownloadLease, String> {
+    lease::shared(root, session_id)
 }
 
 fn next_generation_id() -> Result<String, String> {
@@ -211,17 +216,26 @@ fn write_marker(root: &Path, marker: &GenerationMarker) -> Result<(), String> {
 }
 
 fn read_marker_file(path: &Path) -> Result<GenerationMarker, String> {
-    reject_symlink(path, "operator package generation marker")?;
     let metadata = path
+        .symlink_metadata()
+        .map_err(|error| format!("failed to inspect {}: {error}", path.display()))?;
+    if !metadata.is_file() || metadata.len() == 0 || metadata.len() > MAX_MARKER_BYTES {
+        return Err("operator package generation marker has an invalid size".into());
+    }
+    let mut file = fs::File::open(path)
+        .map_err(|error| format!("failed to open {}: {error}", path.display()))?;
+    read_marker_handle(path, &mut file)
+}
+
+fn read_marker_handle(path: &Path, file: &mut fs::File) -> Result<GenerationMarker, String> {
+    let metadata = file
         .metadata()
         .map_err(|error| format!("failed to inspect {}: {error}", path.display()))?;
     if !metadata.is_file() || metadata.len() == 0 || metadata.len() > MAX_MARKER_BYTES {
         return Err("operator package generation marker has an invalid size".to_string());
     }
     let mut payload = Vec::new();
-    fs::File::open(path)
-        .map_err(|error| format!("failed to open {}: {error}", path.display()))?
-        .take(MAX_MARKER_BYTES + 1)
+    file.take(MAX_MARKER_BYTES + 1)
         .read_to_end(&mut payload)
         .map_err(|error| format!("failed to read {}: {error}", path.display()))?;
     if payload.len() as u64 > MAX_MARKER_BYTES {

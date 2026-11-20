@@ -1,6 +1,7 @@
 //! A retained identity outlives payload deletion and the final metadata unlink window.
+use super::identity::{parse_marker, read_regular as regular_bytes, valid_session_id};
 use super::*;
-use std::{collections::HashSet, io::Read};
+use std::collections::HashSet;
 
 pub(super) const DIRECTORY: &str = "retirements";
 
@@ -11,14 +12,7 @@ pub(super) struct Recovery {
 }
 
 fn directory(sessions: &Path) -> Result<PathBuf, String> {
-    let parent = sessions.parent().ok_or("session catalog has no parent")?;
-    let path = parent.join(DIRECTORY);
-    create_managed_directory(&path, "session retirement records")?;
-    let path = canonical_directory(&path, "session retirement records")?;
-    if path.parent() != Some(parent) {
-        return Err("session retirement records escaped their catalog".into());
-    }
-    Ok(path)
+    lifecycle::record_directory(sessions, DIRECTORY)
 }
 
 fn missing(path: &Path) -> Result<bool, String> {
@@ -29,48 +23,9 @@ fn missing(path: &Path) -> Result<bool, String> {
     }
 }
 
-fn regular_bytes(path: &Path) -> Result<Vec<u8>, String> {
-    let metadata = path.symlink_metadata().map_err(|error| error.to_string())?;
-    if !metadata.is_file() || metadata.len() > MAX_MARKER_BYTES {
-        return Err("retirement metadata must be a bounded regular file".into());
-    }
-    let mut bytes = Vec::new();
-    File::open(path)
-        .map_err(|error| error.to_string())?
-        .take(MAX_MARKER_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|error| error.to_string())?;
-    if bytes.len() as u64 > MAX_MARKER_BYTES {
-        return Err("retirement metadata grew beyond its limit".into());
-    }
-    Ok(bytes)
-}
-
 pub(super) fn has_record(sessions: &Path, id: &str) -> Result<bool, String> {
-    let Some(directory) = lifecycle::record_directory(sessions, DIRECTORY)? else {
-        return Ok(false);
-    };
+    let directory = lifecycle::record_directory(sessions, DIRECTORY)?;
     Ok(!missing(&directory.join(format!("{id}.json")))?)
-}
-
-fn valid_id(id: &str) -> bool {
-    id.starts_with("session-")
-        && id
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-}
-
-fn identity(bytes: &[u8], id: &str, cache: &Path) -> Result<SessionMarker, String> {
-    let marker: SessionMarker = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
-    if !valid_id(id)
-        || marker.session_id != id
-        || marker.owner_pid == 0
-        || marker.schema_version != SESSION_MARKER_SCHEMA
-        || marker.cache_store_root != cache.display().to_string()
-    {
-        return Err("retirement identity mismatch".into());
-    }
-    Ok(marker)
 }
 
 struct Lease(File);
@@ -80,14 +35,8 @@ impl Drop for Lease {
     }
 }
 
-fn lock(root: &Path) -> Result<Option<Lease>, String> {
-    let path = root.join(SESSION_LEASE_FILE);
-    regular_bytes(&path)?;
-    let file = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(&path)
-        .map_err(|error| error.to_string())?;
+fn lock(root: &Path, id: &str) -> Result<Option<Lease>, String> {
+    let file = identity::open_lease(root, id)?;
     match file.try_lock_exclusive() {
         Ok(()) => Ok(Some(Lease(file))),
         Err(error) if is_lock_contention(&error) => Ok(None),
@@ -125,8 +74,8 @@ pub(super) fn reap(
         .file_name()
         .and_then(|v| v.to_str())
         .ok_or("invalid session name")?;
-    identity(&bytes, id, cache)?;
-    let Some(lease) = lock(root)? else {
+    parse_marker(&bytes, id, cache)?;
+    let Some(lease) = lock(root, id)? else {
         return Ok(SessionReapOutcome::Active);
     };
     let records = directory(root.parent().ok_or("session has no catalog")?)?;
@@ -155,7 +104,7 @@ pub(super) fn recover(
         let Some(id) = name
             .to_str()
             .and_then(|n| n.strip_suffix(".json"))
-            .filter(|id| valid_id(id))
+            .filter(|id| valid_session_id(id))
         else {
             recovery.report.retained_invalid_session_count += 1;
             continue;
@@ -183,7 +132,7 @@ fn resume(
     cache: &Path,
 ) -> Result<SessionReapOutcome, String> {
     let bytes = regular_bytes(record)?;
-    identity(&bytes, id, cache)?;
+    parse_marker(&bytes, id, cache)?;
     if missing(root)? {
         fs::remove_file(record).map_err(|e| e.to_string())?;
         return Ok(SessionReapOutcome::Removed);
@@ -200,7 +149,7 @@ fn resume(
     let lease = if lease_missing {
         None
     } else {
-        let Some(lease) = lock(root)? else {
+        let Some(lease) = lock(root, id)? else {
             return Ok(SessionReapOutcome::Active);
         };
         Some(lease)

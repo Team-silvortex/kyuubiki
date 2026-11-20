@@ -172,12 +172,15 @@ completed solve or production qualification. Source anchors:
 | Process lifecycle, budgets and IPC | [Supervisor](../workers/rust/crates/cli/src/operator_package_process.rs) | One call per child, cancellation, termination and reap; no hidden retry |
 | Cancellable package acquisition | [Download adapter](../workers/rust/crates/cli/src/operator_package_process/fetch.rs) | Reuses Installer in a supervised child; unpublished-generation storage, no plugin loading or new service |
 | Package cache recovery coordination | [Session leases](../workers/rust/crates/cli/src/operator_package_generation_session.rs) | Agent/downloader shared leases; bounded catalog coordination; cleanup never guesses ownership from PID |
+| Session metadata contract | [Identity validation](../workers/rust/crates/cli/src/operator_package_generation_session/identity.rs) | Bounded regular metadata, matching session/cache/schema and nonzero owner; completed leases require an exact session-ID line on the handle to be locked; incomplete initialization keeps its own prefix proof |
 | Session initialization recovery | [Creation intent](../workers/rust/crates/cli/src/operator_package_generation_session/initialization.rs) | Reject path inspection errors before intent creation; exact metadata-prefix and lease checks; non-recursive cleanup of proven incomplete sessions |
 | Initialization record publication | [Staging protocol](../workers/rust/crates/cli/src/operator_package_generation_session/initialization/staging.rs) | Content-bound prefix recovery; synced no-replace publication; staging cleanup never deletes sessions |
 | Completed session retirement | [Retirement protocol](../workers/rust/crates/cli/src/operator_package_generation_session/retirement.rs) | Retain independent identity before payload deletion; metadata last; resume only matching records and available leases; conflicting initialization blocks both janitors |
-| Session lifecycle entry checks | [Lifecycle guard](../workers/rust/crates/cli/src/operator_package_generation_session/lifecycle.rs) | Normal close, generation preparation, downloader admission and owned-generation cleanup reject unresolved per-session records; cleanup also checks session identity and holds catalog coordination through deletion; failed namespace inspection is not absence |
+| Session lifecycle entry checks | [Lifecycle guard](../workers/rust/crates/cli/src/operator_package_generation_session/lifecycle.rs) | Normal close, generation preparation, downloader admission and owned-generation cleanup reject unresolved per-session records; cleanup holds catalog coordination through deletion; missing namespaces block operations/recovery, and only an empty known catalog permits namespace bootstrap |
 | Generation partial cleanup | [Generation retirement](../workers/rust/crates/cli/src/operator_package_generation/cleanup.rs) | Retain sibling identity before deleting payload, then marker/root/record; keep failed queue ownership and refuse late downloaders |
+| Generation downloader lifetime | [Marker leases](../workers/rust/crates/cli/src/operator_package_generation/lease.rs) | Downloader holds both session and generation shared locks; cleanup needs the generation exclusive lock before retirement publication; reuse identity files rather than add persistent lock files |
 | Abandoned preparation retry | [Session cleanup queue](../workers/rust/crates/cli/src/operator_package_generation/retry.rs) | Queue immutable identity after failed drop cleanup; weak worker retries bounded batches in a live session, with preparation fallback and pending/removed counts; session closure retains the stale-session recovery path |
+| Retry interruption boundary | [Retry interruption tests](../workers/rust/crates/cli/src/operator_package_generation/retry/tests/interruption.rs) | Return unfinished detached batches during unwind, isolate individual cleanup failures, and verify disk-only session recovery in a fresh process after worker-owner termination |
 | Child-only loading and ABI execution | [Private worker](../workers/rust/crates/cli/src/operator_package_process/worker.rs) | Private to the supervisor; no Agent listener, Store or Orchestra startup |
 | Low-level registry and ABI | [Engine host](../workers/rust/crates/engine/src/operator_sdk_host.rs) | Direct embedding stays in-process; not a security sandbox |
 | Crash/hang/parent-loss evidence | [Process tests](../workers/rust/crates/cli/tests/operator_process_isolation.rs) and [fault fixture](../workers/rust/crates/cli/tests/fixtures/operator_process_fault.rs) | Synthetic libraries only; never distributed as operator packages |
@@ -317,6 +320,12 @@ Run `make check-module-function-coverage-tensor` for the working-tree result rat
 than copying a growing sequence of historical counts into this map. A successful
 structural check does not imply release readiness. Local tests, same-host TCP,
 installed journeys, multi-host partitions and host power loss are distinct scopes.
+
+Store/native evidence claims and named acceptance requirements are separate shards
+under `config/architecture/module-function-coverage-evidence`: respectively
+`current-store-native-qualification-scopes.json` and
+`current-store-native-qualification-requirements.json`. The tensor loads both;
+file separation must not change IDs, grades or counts.
 
 The active cross-shell GUI report is
 `releases/usability-evidence/current/desktop-ui-validation.json`;

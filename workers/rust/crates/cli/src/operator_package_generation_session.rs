@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 mod coordination;
+mod identity;
 mod initialization;
 mod lifecycle;
 mod retirement;
@@ -251,7 +252,9 @@ fn prepare_sessions_root(cache_store_root: &Path) -> Result<PathBuf, String> {
     }
     let sessions_root = cache_generations_root.join(SESSIONS_DIRECTORY);
     create_managed_directory(&sessions_root, "operator package sessions root")?;
-    canonical_directory(&sessions_root, "operator package sessions root")
+    let sessions_root = canonical_directory(&sessions_root, "operator package sessions root")?;
+    lifecycle::prepare_record_directories(&sessions_root)?;
+    Ok(sessions_root)
 }
 
 fn reap_stale_sessions(
@@ -260,6 +263,7 @@ fn reap_stale_sessions(
     excluded: Option<&Path>,
     catalog: &CatalogLease,
 ) -> Result<GenerationJanitorReport, String> {
+    lifecycle::validate_record_directories(sessions_root)?;
     let initialization = initialization::recover(sessions_root, cache_store_root, catalog)?;
     let retirement = retirement::recover(
         sessions_root,
@@ -334,8 +338,11 @@ fn is_lock_contention(error: &std::io::Error) -> bool {
 }
 
 fn session_identity_matches(root: &Path, expected: &SessionMarker) -> Result<bool, String> {
-    Ok(read_marker(root)? == *expected
-        && root.file_name().and_then(|value| value.to_str()) == Some(expected.session_id.as_str()))
+    if read_marker(root)? != *expected {
+        return Ok(false);
+    }
+    identity::open_lease(root, &expected.session_id)?;
+    Ok(true)
 }
 
 fn write_marker(root: &Path, marker: &SessionMarker) -> Result<(), String> {
@@ -355,22 +362,16 @@ fn write_marker(root: &Path, marker: &SessionMarker) -> Result<(), String> {
 }
 
 fn read_marker(root: &Path) -> Result<SessionMarker, String> {
-    let path = root.join(SESSION_MARKER_FILE);
-    reject_symlink(&path, "operator package session marker")?;
-    let metadata = path
-        .metadata()
-        .map_err(|error| format!("failed to inspect {}: {error}", path.display()))?;
-    if !metadata.is_file() || metadata.len() == 0 || metadata.len() > MAX_MARKER_BYTES {
-        return Err("operator package session marker has an invalid size".to_string());
-    }
-    let payload =
-        fs::read(&path).map_err(|error| format!("failed to read {}: {error}", path.display()))?;
-    let marker: SessionMarker = serde_json::from_slice(&payload)
-        .map_err(|error| format!("failed to parse {}: {error}", path.display()))?;
-    if marker.schema_version != SESSION_MARKER_SCHEMA {
-        return Err("unsupported operator package session marker schema".to_string());
-    }
-    Ok(marker)
+    let id = root
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or("invalid session name")?;
+    let cache = root.ancestors().nth(3).ok_or("session has no cache root")?;
+    identity::parse_marker(
+        &identity::read_regular(&root.join(SESSION_MARKER_FILE))?,
+        id,
+        cache,
+    )
 }
 
 fn next_session_id() -> Result<String, String> {
@@ -420,7 +421,16 @@ fn directory_is_empty(path: &Path) -> Result<bool, String> {
         .is_none())
 }
 
-pub(crate) fn acquire_download_session_lease(generation: &Path) -> Result<File, String> {
+#[derive(Debug)]
+pub(crate) struct DownloadSessionLease {
+    // Drop the generation lock before the session lock allows whole-session retirement.
+    _generation: crate::operator_package_generation::GenerationDownloadLease,
+    _session: File,
+}
+
+pub(crate) fn acquire_download_session_lease(
+    generation: &Path,
+) -> Result<DownloadSessionLease, String> {
     let generation = canonical_directory(generation, "download generation")?;
     let generations = generation
         .parent()
@@ -439,26 +449,21 @@ pub(crate) fn acquire_download_session_lease(generation: &Path) -> Result<File, 
     }
     let catalog = CatalogLease::acquire(cache)?;
     let marker = read_marker(session)?;
-    if marker.cache_store_root != cache.display().to_string()
-        || !session_identity_matches(session, &marker)?
-    {
-        return Err("download session identity mismatch".into());
-    }
     lifecycle::ensure_ready(sessions, &marker.session_id, &catalog)?;
-    crate::operator_package_generation::ensure_generation_download_ready(&generation)?;
-    let lease_path = session.join(SESSION_LEASE_FILE);
-    reject_symlink(&lease_path, "download session lease")?;
-    let lease = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(&lease_path)
-        .map_err(|error| format!("cannot open download session lease: {error}"))?;
+    let lease = identity::open_lease(session, &marker.session_id)?;
     FileExt::try_lock_shared(&lease)
         .map_err(|error| format!("download session lease unavailable: {error}"))?;
+    let generation_lease = crate::operator_package_generation::acquire_generation_download_lease(
+        &generation,
+        &marker.session_id,
+    )?;
     if !generation.is_dir() {
         return Err("download generation was removed before admission".into());
     }
-    Ok(lease)
+    Ok(DownloadSessionLease {
+        _generation: generation_lease,
+        _session: lease,
+    })
 }
 
 pub(crate) fn recovery_policy() -> serde_json::Value {
@@ -476,16 +481,36 @@ pub(crate) fn recovery_policy() -> serde_json::Value {
         "completed_cleanup":"hard_link_identity_before_payload_then_lease_marker_directory_record",
         "invalid_retirement":"retain_and_protect_session_without_recursive_fallback",
         "session_admission":"no_unresolved_initialization_staging_or_retirement",
+        "completed_session_identity":"bounded_marker_matching_id_cache_and_nonzero_owner",
+        "completed_session_lease":"bounded_regular_exact_session_id_line_before_lock",
+        "lifecycle_namespace_loss":"reject_operations_and_recovery_until_original_records_restored",
+        "lifecycle_namespace_bootstrap":"empty_known_catalog_directories_only",
         "normal_close":"retain_session_when_lifecycle_records_are_unresolved",
         "generation_cleanup":"matching_session_identity_and_no_pending_records_under_catalog",
         "generation_retirement":"sibling_identity_link_before_payload_marker_directory_record",
         "retiring_generation_admission":"reject_new_downloader_attachment",
+        "generation_download_lease":"shared_identity_marker_and_session_lease",
+        "generation_cleanup_lease":"exclusive_identity_before_retirement_publication",
         "abandoned_generation_cleanup":"session_queue_weak_worker_and_before_preparation",
         "abandoned_cleanup_retry_ms":crate::operator_package_generation::retry::INTERVAL_MS,
         "abandoned_cleanup_batch_limit":crate::operator_package_generation::retry::BATCH_LIMIT,
         "abandoned_cleanup_shutdown":"release_queue_with_session_then_stale_session_recovery",
+        "abandoned_cleanup_unwind":"restore_unacknowledged_batch_and_isolate_entry_panics",
         "rescan":"startup_and_before_explicit_generation_preparation", "automatic_replay":false
     })
+}
+
+#[cfg(test)]
+fn download_generation_fixture(session: &Arc<OperatorPackageGenerationSession>) -> PathBuf {
+    let prepared = crate::operator_package_generation::prepare_operator_package_generation(
+        session.clone(),
+        &session.cache_store_root.join("packages"),
+        "operator.next",
+    )
+    .unwrap();
+    let root = prepared.store_root().to_path_buf();
+    drop(prepared.commit());
+    root
 }
 
 #[cfg(test)]
@@ -527,8 +552,7 @@ mod tests {
         fs::create_dir_all(root.join("packages")).unwrap();
         let parent = OperatorPackageGenerationSession::open(&root).unwrap();
         let stale = parent.session_root.clone();
-        let generation = parent.generations_root.join("downloading");
-        fs::create_dir(&generation).unwrap();
+        let generation = download_generation_fixture(&parent);
         let writer = acquire_download_session_lease(&generation).unwrap();
         drop(parent);
         let replacement = OperatorPackageGenerationSession::open(&root).unwrap();
@@ -537,7 +561,6 @@ mod tests {
             1
         );
         assert!(stale.exists());
-        FileExt::unlock(&writer).unwrap();
         drop(writer);
         replacement.refresh_stale_sessions().unwrap();
         assert!(!stale.exists());
@@ -653,7 +676,11 @@ mod tests {
             },
         )
         .expect("write stale marker");
-        fs::write(root.join(SESSION_LEASE_FILE), b"stale\n").expect("write stale lease");
+        fs::write(
+            root.join(SESSION_LEASE_FILE),
+            format!("session_id={session_id}\n"),
+        )
+        .expect("write stale lease");
         fs::create_dir(root.join(SESSION_GENERATIONS_DIRECTORY)).expect("create stale generations");
         root
     }

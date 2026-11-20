@@ -174,6 +174,7 @@ fn retirement_failures_at_each_boundary_resume_without_double_count_or_replay() 
 
 #[cfg(unix)]
 mod crash;
+mod metadata;
 #[cfg(unix)]
 mod permissions;
 mod safety;

@@ -22,8 +22,7 @@ fn exercise_replaced_directory(kind: &str, replace: impl FnOnce(&Path, &Path)) {
     let fixture = Fixture::new();
     let owner = OperatorPackageGenerationSession::open(&fixture.cache).unwrap();
     let root = owner.session_root.clone();
-    let generation = owner.generations_root.join("generation");
-    fs::create_dir(&generation).unwrap();
+    let generation = download_generation_fixture(&owner);
     let path = fixture.cache.join(CACHE_GENERATIONS_DIRECTORY).join(kind);
     let restored = ReplacedDirectory::move_aside(path.clone());
     replace(&path, &fixture.root);
@@ -32,7 +31,7 @@ fn exercise_replaced_directory(kind: &str, replace: impl FnOnce(&Path, &Path)) {
         "download accepted unsafe {kind}"
     );
     assert!(owner.refresh_stale_sessions().is_err());
-    fs::remove_dir(generation).unwrap();
+    fs::remove_dir_all(generation).unwrap();
     drop(owner);
     assert!(
         root.join(SESSION_MARKER_FILE).exists(),
@@ -87,8 +86,7 @@ fn unreadable_initialization_records_retain_owner_until_explicit_retry() {
     let fixture = Fixture::new();
     let owner = OperatorPackageGenerationSession::open(&fixture.cache).unwrap();
     let root = owner.session_root.clone();
-    let generation = owner.generations_root.join("generation");
-    fs::create_dir(&generation).unwrap();
+    let generation = download_generation_fixture(&owner);
     let directory = fixture
         .cache
         .join(CACHE_GENERATIONS_DIRECTORY)
@@ -101,7 +99,7 @@ fn unreadable_initialization_records_retain_owner_until_explicit_retry() {
     fs::set_permissions(&directory, fs::Permissions::from_mode(0o100)).unwrap();
     assert!(acquire_download_session_lease(&generation).is_err());
     assert!(owner.refresh_stale_sessions().is_err());
-    fs::remove_dir(generation).unwrap();
+    fs::remove_dir_all(generation).unwrap();
     drop(owner);
     assert!(root.join(SESSION_MARKER_FILE).is_file());
     drop(restore);

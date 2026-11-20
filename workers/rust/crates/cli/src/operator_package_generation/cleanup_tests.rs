@@ -1,5 +1,6 @@
 use super::*;
 use std::cell::RefCell;
+mod downloaders;
 
 thread_local! { static FAILURE: RefCell<Option<(&'static str, PathBuf)>> = const { RefCell::new(None) }; }
 

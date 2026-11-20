@@ -86,8 +86,11 @@ CA/client/signing handoff and authorized test-account cases from the backend,
 not Agent credentials or new Store execution authority. This practical sequence
 does not alter the release weights or erase recovery/numerical/platform work.
 
-The new registry is
-`config/architecture/module-function-coverage-evidence/current-store-native-qualification-scopes.json`.
+The Store/native evidence registry is
+`config/architecture/module-function-coverage-evidence/current-store-native-qualification-scopes.json`;
+its named acceptance requirements are in the sibling
+`current-store-native-qualification-requirements.json`. Both load through the tensor
+include list; splitting the files does not change claim IDs or qualification grades.
 Existing general, solver and recovery registries remain active. The JSON report
 contains dimension grades, exact-scope gaps and the full release planning queue; the
 [HTML chapter](book-ch03-architecture-boundaries.html#tensor-calibration) explains

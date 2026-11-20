@@ -1,6 +1,8 @@
 use self::linear_ic0::IncompleteCholesky;
 use crate::linear_dense::{DenseLu, zero_matrix};
-use crate::linear_solver_profile::{SpdPreconditioner, SpdSolveOptions, SpdSolveProfile};
+use crate::linear_solver_profile::{
+    SpdPreconditioner, SpdSolveOptions, SpdSolveProfile, SpdSolveStage,
+};
 use crate::linear_spd::solve_spd_compressed;
 use crate::solver_control::{SolverStage, check_cancellation, checkpoint, checkpoint_chunk};
 use std::time::Instant;
@@ -31,6 +33,18 @@ mod constraint_consistency_tests;
 #[cfg(test)]
 #[path = "linear_prescribed_cancellation_tests.rs"]
 mod prescribed_cancellation_tests;
+
+#[cfg(test)]
+#[path = "linear_dense_profile_tests.rs"]
+mod dense_profile_tests;
+
+#[cfg(test)]
+#[path = "linear_dense_allocation_tests.rs"]
+mod dense_allocation_tests;
+
+#[cfg(test)]
+#[path = "linear_dense_conversion_benchmark.rs"]
+mod dense_conversion_benchmark;
 
 #[path = "linear_constraint_validation.rs"]
 mod constraint_validation;
@@ -324,10 +338,20 @@ pub(crate) fn solve_spd_system_profile_with_options(
         });
     }
     if size <= 1024 {
-        let factor = DenseLu::factor(sparse_to_dense(matrix))?;
+        let started = Instant::now();
+        let dense = sparse_to_dense(matrix);
+        let convert_ms = started.elapsed().as_secs_f64() * 1000.0;
+        let started = Instant::now();
+        let factor = DenseLu::factor(dense)?;
+        let factor_ms = started.elapsed().as_secs_f64() * 1000.0;
+        let started = Instant::now();
         let solution = factor.solve(rhs)?;
+        let substitute_ms = started.elapsed().as_secs_f64() * 1000.0;
+        let started = Instant::now();
         let solution = refine_dense_solution(matrix, rhs, solution, &factor)?;
-        return validate_spd_solution(
+        let refine_ms = started.elapsed().as_secs_f64() * 1000.0;
+        let started = Instant::now();
+        let mut profile = validate_spd_solution(
             matrix,
             rhs,
             SpdSolveProfile {
@@ -337,7 +361,23 @@ pub(crate) fn solve_spd_system_profile_with_options(
                 residual_norm: 0.0,
                 stages: Vec::new(),
             },
-        );
+        )?;
+        let validate_ms = started.elapsed().as_secs_f64() * 1000.0;
+        let started = Instant::now();
+        drop(factor);
+        let release_ms = started.elapsed().as_secs_f64() * 1000.0;
+        profile.stages = [
+            ("solve_spd_dense_convert", convert_ms),
+            ("solve_spd_dense_factor", factor_ms),
+            ("solve_spd_dense_substitution", substitute_ms),
+            ("solve_spd_dense_refinement", refine_ms),
+            ("solve_spd_dense_validation", validate_ms),
+            ("solve_spd_dense_release", release_ms),
+        ]
+        .into_iter()
+        .map(|(label, elapsed_ms)| SpdSolveStage { label, elapsed_ms })
+        .collect();
+        return Ok(profile);
     }
     let scaling = scaling::diagonal_sparse_scaling(matrix)?;
     let scaled_rhs = scaling::scale_sparse_rhs(rhs, &scaling)?;

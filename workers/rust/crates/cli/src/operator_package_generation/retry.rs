@@ -1,6 +1,7 @@
 //! Only failed preparations enter here; never rediscover or activate generations.
 use super::*;
 use std::collections::VecDeque;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Mutex, MutexGuard, TryLockError, Weak};
 use std::time::Duration;
 
@@ -26,6 +27,43 @@ struct State {
 pub(crate) struct RetryQueue {
     state: Mutex<State>,
     sweep: Mutex<()>,
+    #[cfg(test)]
+    hooks: test_hooks::Hooks,
+}
+
+struct Batch<'a> {
+    queue: &'a RetryQueue,
+    entries: Vec<Pending>,
+    removed: BTreeSet<PathBuf>,
+}
+
+impl<'a> Batch<'a> {
+    fn take(queue: &'a RetryQueue) -> Self {
+        let entries = {
+            let mut state = queue.state();
+            let count = state.pending.len().min(BATCH_LIMIT);
+            state.pending.drain(..count).collect()
+        };
+        Self {
+            queue,
+            entries,
+            removed: BTreeSet::new(),
+        }
+    }
+}
+
+impl Drop for Batch<'_> {
+    fn drop(&mut self) {
+        let mut state = self.queue.state();
+        for pending in self.entries.drain(..) {
+            if self.removed.contains(&pending.root) {
+                state.known.remove(&pending.root);
+                state.removed = state.removed.saturating_add(1);
+            } else {
+                state.pending.push_back(pending);
+            }
+        }
+    }
 }
 
 impl RetryQueue {
@@ -55,39 +93,46 @@ impl RetryQueue {
             Err(TryLockError::WouldBlock) => return,
             Err(TryLockError::Poisoned(error)) => error.into_inner(),
         };
-        let batch: Vec<_> = {
-            let mut state = self.state();
-            let count = state.pending.len().min(BATCH_LIMIT);
-            state.pending.drain(..count).collect()
-        };
-        if batch.is_empty() {
-            return;
-        }
-        let mut removed = BTreeSet::new();
-        // Acquire the catalog once per batch, outside the queue mutex. Failure
-        // preserves every entry; no second cleanup path bypasses admission.
-        let _ = session.with_generation_cleanup(|| {
-            for pending in &batch {
-                let generation = OwnedOperatorPackageGeneration {
-                    generation_root: pending.root.clone(),
-                    generations_root: pending.generations_root.clone(),
-                    marker: pending.marker.clone(),
-                    session: session.clone(),
-                };
-                if cleanup::remove(&generation).is_ok() {
-                    removed.insert(pending.root.clone());
+        let mut panics = 0;
+        let outcome = catch_unwind(AssertUnwindSafe(|| {
+            // The guard returns unacknowledged entries even when the sweep unwinds.
+            let mut batch = Batch::take(self);
+            let Some(first) = batch.entries.first() else {
+                return;
+            };
+            checkpoint(session, "batch-detached", &first.root);
+            let _ = session.with_generation_cleanup(|| {
+                for pending in &batch.entries {
+                    let generation = OwnedOperatorPackageGeneration {
+                        generation_root: pending.root.clone(),
+                        generations_root: pending.generations_root.clone(),
+                        marker: pending.marker.clone(),
+                        session: session.clone(),
+                    };
+                    // A single failing cleanup must not starve healthy siblings.
+                    match catch_unwind(AssertUnwindSafe(|| cleanup::remove(&generation))) {
+                        Ok(Ok(())) => {
+                            batch.removed.insert(pending.root.clone());
+                            checkpoint(session, "entry-completed", &pending.root);
+                        }
+                        Ok(Err(_)) => {}
+                        Err(_) => panics += 1,
+                    }
                 }
-            }
-            Ok(())
-        });
-        let mut state = self.state();
-        for pending in batch {
-            if removed.contains(&pending.root) {
-                state.known.remove(&pending.root);
-                state.removed = state.removed.saturating_add(1);
-            } else {
-                state.pending.push_back(pending);
-            }
+                Ok(())
+            });
+        }));
+        panics += usize::from(outcome.is_err());
+        if panics != 0 {
+            eprintln!(
+                "{}",
+                serde_json::json!({
+                    "event": "operator_generation_cleanup_unwind",
+                    "caught_count": panics,
+                    "recovery": "retain_unfinished_entries_and_retry",
+                    "automatic_replay": false
+                })
+            );
         }
     }
 
@@ -123,6 +168,11 @@ impl RetryQueue {
     }
 }
 
+fn checkpoint(_session: &OperatorPackageGenerationSession, _stage: &str, _root: &Path) {
+    #[cfg(test)]
+    _session.abandoned_generations.hooks.run(_stage, _root);
+}
+
 fn run_worker(weak: Weak<OperatorPackageGenerationSession>) {
     loop {
         std::thread::sleep(Duration::from_millis(INTERVAL_MS));
@@ -139,5 +189,7 @@ fn run_worker(weak: Weak<OperatorPackageGenerationSession>) {
     }
 }
 
+#[cfg(test)]
+pub(super) mod test_hooks;
 #[cfg(test)]
 mod tests;

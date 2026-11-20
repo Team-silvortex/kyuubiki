@@ -3,6 +3,7 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
 const SHARD: &str = "config/architecture/module-function-coverage-evidence/current-store-native-qualification-scopes.json";
+const REQUIREMENTS: &str = "config/architecture/module-function-coverage-evidence/current-store-native-qualification-requirements.json";
 
 fn current() -> (PathBuf, Value, Value, Value, Value) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -13,13 +14,20 @@ fn current() -> (PathBuf, Value, Value, Value, Value) {
     let tensor =
         includes::load_tensor_with_includes(&root, read_json(&root, super::TENSOR_PATH).unwrap())
             .unwrap();
-    let shard = read_json(&root, SHARD).expect("current Store/native scopes must be registered");
-    assert!(
-        tensor["evidence_includes"]
-            .as_array()
-            .unwrap()
-            .contains(&json!(SHARD))
-    );
+    let mut shard =
+        read_json(&root, SHARD).expect("current Store/native scopes must be registered");
+    let requirements =
+        read_json(&root, REQUIREMENTS).expect("Store/native requirements must exist");
+    for path in [SHARD, REQUIREMENTS] {
+        assert!(
+            tensor["evidence_includes"]
+                .as_array()
+                .unwrap()
+                .contains(&json!(path))
+        );
+    }
+    assert!(shard.get("qualification_requirements").is_none());
+    shard["qualification_requirements"] = requirements["qualification_requirements"].clone();
     let topology = read_json(&root, super::TOPOLOGY_PATH).unwrap();
     let matrix = read_json(&root, super::MATRIX_PATH).unwrap();
     validate_tensor_config(&root, &tensor, &topology, &matrix).unwrap();
@@ -42,6 +50,7 @@ const RETAINED: &[&str] = &[
     "agent-session-lifecycle-admission-local-recovery",
     "agent-generation-partial-cleanup-local-recovery",
     "agent-abandoned-generation-retry-local-recovery",
+    "agent-cleanup-retry-interruption-local-recovery",
     "mac-linux-ssh-variant-deployment",
 ];
 
@@ -61,6 +70,35 @@ const OPEN: &[&str] = &[
     "installer-multiplatform-store-publication",
     "sdk-current-isolated-abi-qualification",
 ];
+
+#[test]
+fn cleanup_retry_interruption_proof_stays_independent_of_normal_retry() {
+    let (_, mut tensor, _, _, shard) = current();
+    for claim in tensor["evidence_claims"].as_array_mut().unwrap() {
+        if claim["id"] == "agent-cleanup-retry-interruption-source-regression" {
+            claim["status"] = json!("partial");
+        }
+    }
+    assert_eq!(
+        scope(
+            &tensor,
+            &shard,
+            "agent-cleanup-retry-interruption-local-recovery"
+        )["met"],
+        false
+    );
+    for independent in [
+        "agent-abandoned-generation-retry-local-recovery",
+        "agent-generation-partial-cleanup-local-recovery",
+        "agent-session-retirement-local-recovery",
+    ] {
+        assert_eq!(
+            scope(&tensor, &shard, independent)["met"],
+            true,
+            "{independent}"
+        );
+    }
+}
 
 #[test]
 fn abandoned_retry_proof_does_not_promote_or_replace_partial_cleanup_proof() {

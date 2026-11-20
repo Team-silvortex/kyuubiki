@@ -298,9 +298,25 @@ Retired-generation removal and abandoned-preparation drop must enter through
 then retain the catalog lock through deletion. Failed cleanup keeps its owned
 generation for a later retry or stale-session recovery; do not replay execution.
 Keep these entry-point and namespace regressions in `admission_tests`, with
-generation cleanup cases in its `generation_cleanup` child module. This is not
+generation cleanup cases in its `generation_cleanup` child module and missing
+namespace/bootstrap cases in `missing_namespaces`. Record lookup and recovery
+must not recreate a missing namespace. Only catalog initialization may create
+missing record directories, after checking that all existing known directories
+are empty and no unknown entries exist. An established nonempty catalog must
+retain its state until the original record namespace is restored; an empty
+replacement is not evidence that no record existed. This is not
 proof for generation-internal partial deletion, physical power loss or hostile
 filesystem races; generation cleanup has its own bounded proof below.
+
+The sibling `identity` helper owns bounded metadata reads and the completed
+session identity/lease contract. Downloader admission, owned-generation checks
+and retirement must agree on session ID, cache root, schema and nonzero owner,
+and compare a remaining lease with the exact generated session-ID line. Validate
+the same handle that will be locked; never repair metadata by guessing its bytes.
+Incomplete initialization retains its separate intent/prefix proof, while sharing
+the bounded file reader and full intent identity validation. Keep malformed-lease
+regressions in `admission_tests/metadata` and `retirement_tests/metadata`; PID
+liveness and local-writer authentication are not supplied by this contract.
 
 `operator_package_generation/cleanup` owns resumable generation deletion. Under
 the existing session cleanup guard, retain the validated marker as a no-replace
@@ -311,6 +327,20 @@ recorded generation without blocking a healthy sibling. Do not replace this with
 whole-root recursive deletion or infer ownership from a missing marker. Keep
 error/permission/crash/safety tests in `cleanup_tests`, and runtime retry-queue
 tests in `operator_package_runtime/retirement_tests`.
+
+`operator_package_generation/lease` reuses the generation identity file as its
+shared/exclusive lease. Downloaders validate and hold both session and generation
+handles; release the generation handle before the session handle. A session lease
+alone does not protect one generation from the live-session janitor. Cleanup must
+obtain the exclusive generation lease before publishing retirement or touching
+payload, retaining busy ownership for retry. Resume through the hard-linked record
+if the marker has already been removed. Close the marker handle before final
+unlink for Windows compatibility, while still holding catalog coordination to
+exclude new admission. Do not introduce replacement locks or accept naked legacy
+generation directories. `cleanup_tests/downloaders` covers two shared holders,
+identity rejection, lock release on failed admission and background recovery after
+an owned downloader-lease subprocess is killed; this is not all download schedules
+or Windows runtime qualification.
 
 `operator_package_generation/retry` owns failed-preparation cleanup, not runtime
 activation. The session owns the identity-only queue; its lazy worker holds a
@@ -325,6 +355,16 @@ worker cannot. Closing the session releases the queue, leaving remaining data
 to the existing stale-session protocol. Do not infer ownership by scanning live
 directories or enqueue committed/active generations. This is not live orphan
 adoption, a permanent backup, or a power-loss guarantee.
+
+Detached retry batches retain ownership with a drop guard: only acknowledged
+removals leave `known`; unfinished entries return behind concurrent arrivals,
+including during unwind. Isolate each generation's unwind so one broken cleanup
+does not starve healthy entries, and contain batch-level unwind before returning
+to a request or the worker loop. Keep fault hooks test-only and per-session.
+`retry/tests/interruption` covers queue accounting and fresh-process recovery
+after killing the actual retry worker's owner at seven boundaries. Its replacement
+process exercises Agent session startup code, not the installed GUI or every RPC
+entrypoint. Abort, memory corruption and physical power loss are not unwind.
 
 Use `cli/tests/operator_process_isolation.rs` for actual crash/hang/cancel and
 parent-loss checks. Compile its synthetic library from `tests/fixtures` into an
