@@ -52,7 +52,7 @@ defmodule KyuubikiWeb.MixProject do
       # Native statement cleanup must not block a scheduler behind a busy writer.
       {:exqlite, "~> 0.42.0"},
       {:postgrex, "~> 0.20"},
-      {:plug, "~> 1.19"},
+      {:plug, "~> 1.20.4"},
       {:bandit, "~> 1.14.1"}
     ]
   end

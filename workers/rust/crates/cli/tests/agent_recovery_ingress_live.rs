@@ -55,10 +55,10 @@ fn general_connection(agent: &LiveAgent) -> Result<TcpStream, Box<dyn Error>> {
     }
 }
 
-fn policy(agent: &LiveAgent, ready: impl Fn(&Value) -> bool) -> Result<Value, Box<dyn Error>> {
+fn policy(stream: &mut TcpStream, ready: impl Fn(&Value) -> bool) -> Result<Value, Box<dyn Error>> {
     let deadline = Instant::now() + Duration::from_secs(2);
     loop {
-        let response = rpc(agent, "describe_agent", json!({}))?;
+        let response = exchange(stream, "describe_agent", json!({}))?;
         let policy = &successful_result(&response, "recovery")["request_ingress"];
         if ready(policy) {
             return Ok(policy.clone());
@@ -74,26 +74,38 @@ fn policy(agent: &LiveAgent, ready: impl Fn(&Value) -> bool) -> Result<Value, Bo
 fn recovery_controls_survive_general_byte_exhaustion_without_admitting_work()
 -> Result<(), Box<dyn Error>> {
     let mut agent = LiveAgent::start_with_durable_store()?;
-    agent.restart_with_ingress_limits(4096, 4096, 5000, 8)?;
+    agent.restart_with_ingress_limits(4096, 4096, 5000, 2)?;
     fs::write(&agent.hold_path, "held-work")?;
     let admission = rpc(&agent, "submit_durable_agent_task", task('a', "held-work"))?;
     let original = successful_result(&admission, "recovery");
     assert_eq!(original["status"], "running");
-    let mut stalled = connect(&agent)?;
+    let mut stalled = general_connection(&agent)?;
+    let mut general = general_connection(&agent)?;
+    // Observe via a third, reserve-only connection: polling must not acquire
+    // the general byte permit before the stalled frame has been admitted.
+    let mut observer = connect(&agent)?;
+    policy(&mut observer, |v| {
+        v["recovery_reserve"]["active_connections"] == 1 && v["general_reserved_request_bytes"] == 0
+    })?;
     stalled.write_all(&4096_u32.to_be_bytes())?;
-    let snapshot = policy(&agent, |v| {
-        v["reserved_request_bytes"].as_u64().unwrap() >= 4096
+    let snapshot = policy(&mut observer, |v| {
+        v["general_reserved_request_bytes"] == 4096
     })?;
     assert_eq!(snapshot["recovery_reserve"]["authentication"], false);
+    drop(observer);
 
     let identity = json!({"execution_id":"a".repeat(32), "expected_store_id":original["store_id"]});
-    let inspected = rpc(&agent, "fetch_durable_agent_execution", identity.clone())?;
+    let inspected = exchange(
+        &mut general,
+        "fetch_durable_agent_execution",
+        identity.clone(),
+    )?;
     assert_eq!(
         successful_result(&inspected, "recovery")["status"],
         "running"
     );
-    let listed = rpc(
-        &agent,
+    let listed = exchange(
+        &mut general,
         "list_durable_agent_executions",
         json!({
             "limit":24, "expected_store_id":original["store_id"]
@@ -106,22 +118,26 @@ fn recovery_controls_survive_general_byte_exhaustion_without_admitting_work()
     let mut foreign = identity.clone();
     foreign["expected_store_id"] = json!("f".repeat(32));
     assert_eq!(
-        rpc(&agent, "fetch_durable_agent_execution", foreign)?["ok"],
+        exchange(&mut general, "fetch_durable_agent_execution", foreign)?["ok"],
         false
     );
 
-    let rejected = rpc(
-        &agent,
+    let rejected = exchange(
+        &mut general,
         "submit_durable_agent_task",
         task('b', "must-not-run"),
     )?;
     assert_eq!(rejected["ok"], false);
     assert_eq!(rejected["error"]["code"], "agent_recovery_ingress_only");
+    // Rejecting non-control work on a recovery frame also closes its socket.
+    assert_eq!(general.read(&mut [0])?, 0);
+    drop(general);
     assert_eq!(support::fetch(&agent, 'b')?["status"], "not_found");
+    let mut general = general_connection(&agent)?;
     let mut cancellation = identity;
     cancellation["process_instance_id"] = original["process_instance_id"].clone();
     cancellation["request_digest"] = original["request_digest"].clone();
-    let cancelled = rpc(&agent, "cancel_durable_agent_execution", cancellation)?;
+    let cancelled = exchange(&mut general, "cancel_durable_agent_execution", cancellation)?;
     assert_eq!(
         successful_result(&cancelled, "recovery")["status"],
         "requested"
@@ -130,15 +146,17 @@ fn recovery_controls_survive_general_byte_exhaustion_without_admitting_work()
     let terminal = support::wait_status(&agent, 'a', "failed")?;
     assert_eq!(terminal["response"]["error"]["code"], "cancelled");
     drop(stalled);
-    policy(&agent, |v| {
-        v["reserved_request_bytes"].as_u64().unwrap() < 4096
+    policy(&mut general, |v| {
+        v["general_reserved_request_bytes"].as_u64().unwrap() < 4096
     })?;
     fs::remove_file(&agent.hold_path)?;
-    rpc(
-        &agent,
+    let admission = exchange(
+        &mut general,
         "submit_durable_agent_task",
         task('b', "explicit-new-work"),
     )?;
+    successful_result(&admission, "recovery");
+    drop(general);
     assert_eq!(
         support::wait_status(&agent, 'b', "completed")?["response"]["result"]["max_stress"],
         10.0

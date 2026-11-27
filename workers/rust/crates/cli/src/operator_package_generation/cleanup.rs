@@ -75,12 +75,18 @@ pub(super) fn remove(generation: &OwnedOperatorPackageGeneration) -> Result<(), 
         if marker_missing { &record } else { &marker },
         &generation.marker,
     )?;
-    if !recorded {
+    let lease = if !recorded {
         // No replacement, partial JSON write, or loss of identity during root deletion.
         fs::hard_link(&marker, &record)
             .map_err(|error| format!("cannot publish generation retirement: {error}"))?;
-        validate_identity(&record, &generation.marker)?;
-    }
+        // Windows locks apply to the file, including reads through another hard link.
+        // The catalog guard and published record exclude new downloads throughout
+        // the handoff; recheck identity and reacquire before touching any payload.
+        drop(lease);
+        lease::exclusive(&record, &generation.marker)?
+    } else {
+        lease
+    };
     checkpoint("record-published", generation)?;
     let mut entries = fs::read_dir(root)
         .map_err(|e| e.to_string())?
