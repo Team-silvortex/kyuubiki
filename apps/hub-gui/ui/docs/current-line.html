@@ -10,12 +10,11 @@
     <main class="docs-shell docs-stack">
       <section class="docs-hero">
         <div class="docs-kicker">Mirror · Chapter 2</div>
-        <h1>daji 3.7.8</h1>
+        <h1>daji 3.8.4</h1>
         <p class="docs-copy">
-          The current development point is <code>daji 3.7.8</code>.
-          The local macOS build target is the same version; actual installation
-          checks live in the release snapshot. This shelf is a short mirror of
-          the central chapter, reviewed November 4, 2026.
+          The current development point is <code>daji 3.8.4</code>.
+          The internal macOS Workbench candidate follows development. It does not replace
+          the stable Hub, Installer or runtime. Reviewed November 27, 2026.
         </p>
         <div class="docs-links">
           <a class="docs-link" href="../../../../docs/book-ch02-version-line.html">Open central chapter</a>
@@ -28,11 +27,12 @@
         <ul class="docs-list">
           <li>Source package metadata targets <code>3.7.8</code>.</li>
           <li><strong>Installation:</strong> three independent arm64 shells and a native runtime payload; consult the snapshot for completed checks and their limits.</li>
-          <li><strong>Git history:</strong> f28de0dd is named daji 3.7.7. The local build uses base 3fe22542 plus the working-tree overlay, not a clean release commit.</li>
+          <li><strong>Candidate:</strong> RC1 build 3080401 uses checkpoint 0e2ff1e4 plus local changes. The build number identifies that artifact, not later edits.</li>
           <li><strong>Evidence:</strong> source regressions, installed startup, remote CI and public distribution are separate claims.</li>
         </ul>
         <div class="docs-links">
-          <a class="docs-link" href="../../../../releases/snapshots/3.7.7.json">Current installation snapshot</a>
+          <a class="docs-link" href="../../../../releases/snapshots/3.7.8.json">Recorded stable installation</a>
+          <a class="docs-link" href="../../../../docs/lab-workbench-rc1-card.html">Workbench lab candidate operator card</a>
           <a class="docs-link" href="../../../../docs/current-line.md#version-and-evidence-ledger">Complete version ledger</a>
         </div>
       </section>
@@ -50,7 +50,7 @@
           <li>Discover model IDs, retain keys only in memory and review generated plans before execution.</li>
         </ul>
         <p class="docs-copy">
-          The current local tensor still records 18 P0 gaps and blocked readiness.
+          The <a href="../../../../reports/tensor-recalibration-20261127.md">November 27 pilot calibration</a> recorded 24 P0 gaps and blocked readiness.
           Trace correctness and passing source tests do not qualify every physical
           model, installed platform or distributed recovery scenario.
         </p>

@@ -34,7 +34,7 @@ The module/function/evidence tensor is now the first navigation gate for this
 roadmap. Run `make check-module-function-coverage-tensor` before claiming a
 roadmap area is closed.
 
-The active profile is `daji-3-7-hardening`; package/book metadata is `3.7.8`.
+The active profile is `daji-3-7-hardening`; the book and Workbench lab candidate target `3.8.4`. The stable package baseline is `3.7.8`.
 The [November 27 review](../reports/tensor-recalibration-20261127.md) replays
 the six-case evidence archive and compares the same working tree before and
 after registering the lab pilot. The [November 13 Store/native review](../reports/tensor-recalibration-20261113.md)

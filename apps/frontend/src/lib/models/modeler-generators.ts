@@ -1,193 +1,116 @@
 import type {
-  PlaneQuad2dJobInput,
-  PlaneTriangle2dJobInput,
-  Truss2dJobInput,
-  TrussElementInput,
-  TrussNodeInput,
+  PlaneQuad2dJobInput, PlaneTriangle2dJobInput, Truss2dJobInput, TrussElementInput, TrussNodeInput,
 } from "@/lib/api";
 import type { ParametricPanelConfig, ParametricTrussConfig } from "@/lib/models/modeler-types";
+import { createMaterialDefinition, findMaterialPreset } from "../materials/materials.ts";
 
-export function generateRectangularPanelMesh(config: ParametricPanelConfig): PlaneTriangle2dJobInput {
-  const width = Math.max(0.2, config.width);
-  const height = Math.max(0.2, config.height);
-  const divisionsX = Math.max(1, Math.round(config.divisionsX));
-  const divisionsY = Math.max(1, Math.round(config.divisionsY));
-  const thickness = Math.max(0.001, config.thickness);
-  const modulus = Math.max(0.1, config.youngsModulusGpa) * 1.0e9;
-  const poissonRatio = Math.min(0.49, Math.max(0.01, config.poissonRatio));
-  const loadY = config.loadY;
+// Interactive mesh generation limits, not limits on imported models or Agent execution.
+export const MAX_PANEL_DIVISIONS = 128;
+export const MAX_TRUSS_BAYS = 256;
 
+function positive(field: string, value: number) {
+  if (!Number.isFinite(value) || value <= 0) throw new RangeError(`${field}: expected a finite value > 0`);
+}
+
+function count(field: string, value: number, min: number, max: number) {
+  if (!Number.isSafeInteger(value) || value < min || value > max) {
+    throw new RangeError(`${field}: expected an integer in [${min}, ${max}]`);
+  }
+}
+
+function meshMaterial(gpa: number, preset: string, poisson?: number) {
+  const pa = gpa * 1e9;
+  positive("youngsModulusGpa (converted to Pa)", pa);
+  const named = findMaterialPreset(preset);
+  const matches = named?.modulusGpa === gpa && (poisson === undefined || named.poissonRatio === poisson);
+  return createMaterialDefinition(matches ? preset : "custom", 1, { youngs_modulus: pa, poisson_ratio: poisson });
+}
+
+function panelGrid(config: ParametricPanelConfig, prefix: string, preset: string) {
+  const { divisionsX: nx, divisionsY: ny, width, height, thickness, loadY, poissonRatio } = config;
+  count("divisionsX", nx, 1, MAX_PANEL_DIVISIONS);
+  count("divisionsY", ny, 1, MAX_PANEL_DIVISIONS);
+  positive("width", width);
+  positive("height", height);
+  positive("thickness", thickness);
+  if (width < nx * Number.MIN_VALUE || height < ny * Number.MIN_VALUE) throw new RangeError("grid spacing is not representable");
+  if (!(poissonRatio > -1 && poissonRatio < 0.5)) throw new RangeError("poissonRatio: expected -1 < value < 0.5");
+  const edgeLoad = loadY / (ny + 1);
+  if (!Number.isFinite(loadY) || (loadY !== 0 && edgeLoad === 0)) throw new RangeError("loadY: invalid distributed load");
+  const material = meshMaterial(config.youngsModulusGpa, preset, poissonRatio);
+  const properties = { thickness, youngs_modulus: material.youngs_modulus, poisson_ratio: poissonRatio, material_id: material.id };
   const nodes: PlaneTriangle2dJobInput["nodes"] = [];
+  for (let row = 0; row <= ny; row++) {
+    for (let col = 0; col <= nx; col++) {
+      nodes.push({
+        id: `${prefix}${nodes.length}`, x: width * (col / nx), y: height * (row / ny),
+        fix_x: col === 0, fix_y: col === 0, load_x: 0, load_y: col === nx ? edgeLoad : 0,
+      });
+    }
+  }
+  return { nodes, material, properties };
+}
+
+function eachCell({ divisionsX: nx, divisionsY: ny }: ParametricPanelConfig, visit: (a: number, b: number, c: number, d: number) => void) {
+  for (let row = 0; row < ny; row++) {
+    for (let col = 0; col < nx; col++) {
+      const a = row * (nx + 1) + col;
+      visit(a, a + 1, a + nx + 2, a + nx + 1);
+    }
+  }
+}
+
+export function generateRectangularPanelMesh(config: ParametricPanelConfig, preset = "custom"): PlaneTriangle2dJobInput {
+  const { nodes, material, properties } = panelGrid(config, "p", preset);
   const elements: PlaneTriangle2dJobInput["elements"] = [];
-  const dx = width / divisionsX;
-  const dy = height / divisionsY;
-
-  for (let row = 0; row <= divisionsY; row += 1) {
-    for (let col = 0; col <= divisionsX; col += 1) {
-      const index = row * (divisionsX + 1) + col;
-      const onLeftEdge = col === 0;
-      const onRightEdge = col === divisionsX;
-      nodes.push({
-        id: `p${index}`,
-        x: round(col * dx),
-        y: round(row * dy),
-        fix_x: onLeftEdge,
-        fix_y: onLeftEdge,
-        load_x: 0,
-        load_y: onRightEdge ? loadY / (divisionsY + 1) : 0,
-      });
-    }
-  }
-
-  for (let row = 0; row < divisionsY; row += 1) {
-    for (let col = 0; col < divisionsX; col += 1) {
-      const n0 = row * (divisionsX + 1) + col;
-      const n1 = n0 + 1;
-      const n2 = n0 + divisionsX + 1;
-      const n3 = n2 + 1;
-      const base = elements.length;
-      elements.push({
-        id: `pt${base}`,
-        node_i: n0,
-        node_j: n1,
-        node_k: n3,
-        thickness,
-        youngs_modulus: modulus,
-        poisson_ratio: poissonRatio,
-      });
-      elements.push({
-        id: `pt${base + 1}`,
-        node_i: n0,
-        node_j: n3,
-        node_k: n2,
-        thickness,
-        youngs_modulus: modulus,
-        poisson_ratio: poissonRatio,
-      });
-    }
-  }
-
-  return { nodes, elements };
+  eachCell(config, (a, b, c, d) => {
+    elements.push({ id: `pt${elements.length}`, node_i: a, node_j: b, node_k: c, ...properties });
+    elements.push({ id: `pt${elements.length}`, node_i: a, node_j: c, node_k: d, ...properties });
+  });
+  return { nodes, elements, materials: [material] };
 }
 
-export function generateRectangularQuadPanelMesh(config: ParametricPanelConfig): PlaneQuad2dJobInput {
-  const width = Math.max(0.2, config.width);
-  const height = Math.max(0.2, config.height);
-  const divisionsX = Math.max(1, Math.round(config.divisionsX));
-  const divisionsY = Math.max(1, Math.round(config.divisionsY));
-  const thickness = Math.max(0.001, config.thickness);
-  const modulus = Math.max(0.1, config.youngsModulusGpa) * 1.0e9;
-  const poissonRatio = Math.min(0.49, Math.max(0.01, config.poissonRatio));
-  const loadY = config.loadY;
-
-  const nodes: PlaneQuad2dJobInput["nodes"] = [];
+export function generateRectangularQuadPanelMesh(config: ParametricPanelConfig, preset = "custom"): PlaneQuad2dJobInput {
+  const { nodes, material, properties } = panelGrid(config, "q", preset);
   const elements: PlaneQuad2dJobInput["elements"] = [];
-  const dx = width / divisionsX;
-  const dy = height / divisionsY;
-
-  for (let row = 0; row <= divisionsY; row += 1) {
-    for (let col = 0; col <= divisionsX; col += 1) {
-      const index = row * (divisionsX + 1) + col;
-      const onLeftEdge = col === 0;
-      const onRightEdge = col === divisionsX;
-      nodes.push({
-        id: `q${index}`,
-        x: round(col * dx),
-        y: round(row * dy),
-        fix_x: onLeftEdge,
-        fix_y: onLeftEdge,
-        load_x: 0,
-        load_y: onRightEdge ? loadY / (divisionsY + 1) : 0,
-      });
-    }
-  }
-
-  for (let row = 0; row < divisionsY; row += 1) {
-    for (let col = 0; col < divisionsX; col += 1) {
-      const n0 = row * (divisionsX + 1) + col;
-      const n1 = n0 + 1;
-      const n2 = n0 + divisionsX + 2;
-      const n3 = n0 + divisionsX + 1;
-      const base = elements.length;
-      elements.push({
-        id: `pq${base}`,
-        node_i: n0,
-        node_j: n1,
-        node_k: n2,
-        node_l: n3,
-        thickness,
-        youngs_modulus: modulus,
-        poisson_ratio: poissonRatio,
-      });
-    }
-  }
-
-  return { nodes, elements };
+  eachCell(config, (a, b, c, d) => {
+    elements.push({ id: `pq${elements.length}`, node_i: a, node_j: b, node_k: c, node_l: d, ...properties });
+  });
+  return { nodes, elements, materials: [material] };
 }
 
-export function generatePrattTruss(config: ParametricTrussConfig): Truss2dJobInput {
-  const bays = Math.max(2, Math.round(config.bays));
-  const span = Math.max(1, config.span);
-  const height = Math.max(0.2, config.height);
-  const bayWidth = span / bays;
-  const modulus = Math.max(0.1, config.youngsModulusGpa) * 1.0e9;
-  const area = Math.max(1.0e-5, config.area);
-  const loadY = config.loadY;
-
+export function generatePrattTruss(config: ParametricTrussConfig, preset = "custom"): Truss2dJobInput {
+  const { bays, span, height, area, loadY } = config;
+  count("bays", bays, 2, MAX_TRUSS_BAYS);
+  positive("span", span);
+  positive("height", height);
+  positive("area", area);
+  if (span < (2 * bays) * Number.MIN_VALUE) throw new RangeError("bay midpoints are not representable");
+  if (!Number.isFinite(loadY)) throw new RangeError("loadY: expected a finite value");
+  const material = meshMaterial(config.youngsModulusGpa, preset);
   const nodes: TrussNodeInput[] = [];
   const elements: TrussElementInput[] = [];
-
-  for (let index = 0; index <= bays; index += 1) {
+  for (let i = 0; i <= bays; i++) {
     nodes.push({
-      id: `b${index}`,
-      x: round(index * bayWidth),
-      y: 0,
-      fix_x: index === 0,
-      fix_y: index === 0 || index === bays,
-      load_x: 0,
-      load_y: 0,
+      id: `b${i}`, x: span * (i / bays), y: 0,
+      fix_x: i === 0, fix_y: i === 0 || i === bays, load_x: 0, load_y: 0,
     });
   }
-
-  for (let index = 0; index < bays; index += 1) {
+  for (let i = 0; i < bays; i++) {
     nodes.push({
-      id: `t${index}`,
-      x: round(index * bayWidth + bayWidth / 2),
-      y: round(height),
-      fix_x: false,
-      fix_y: false,
-      load_x: 0,
-      load_y: index === Math.floor((bays - 1) / 2) ? loadY : 0,
+      id: `t${i}`, x: span * ((i + 0.5) / bays), y: height, fix_x: false, fix_y: false,
+      load_x: 0, load_y: i === Math.floor((bays - 1) / 2) ? loadY : 0,
     });
   }
-
-  for (let index = 0; index < bays; index += 1) {
-    elements.push(member(`bb${index}`, index, index + 1, area, modulus));
-  }
-
-  for (let index = 0; index < bays - 1; index += 1) {
-    elements.push(member(`tt${index}`, bays + 1 + index, bays + 2 + index, area, modulus));
-  }
-
-  for (let index = 0; index < bays; index += 1) {
-    const top = bays + 1 + index;
-    elements.push(member(`v${index}`, index + 1, top, area, modulus));
-    elements.push(member(`d${index}`, index, top, area, modulus));
-  }
-
-  return { nodes, elements };
-}
-
-function member(id: string, nodeI: number, nodeJ: number, area: number, youngsModulus: number): TrussElementInput {
-  return {
-    id,
-    node_i: nodeI,
-    node_j: nodeJ,
-    area,
-    youngs_modulus: youngsModulus,
+  const member = (id: string, a: number, b: number) => {
+    elements.push({ id, node_i: a, node_j: b, area, youngs_modulus: material.youngs_modulus, material_id: material.id });
   };
-}
-
-function round(value: number): number {
-  return Math.round(value * 1000) / 1000;
+  for (let i = 0; i < bays; i++) member(`bb${i}`, i, i + 1);
+  for (let i = 0; i < bays - 1; i++) member(`tt${i}`, bays + 1 + i, bays + 2 + i);
+  for (let i = 0; i < bays; i++) {
+    const top = bays + 1 + i;
+    member(`v${i}`, i + 1, top);
+    member(`d${i}`, i, top);
+  }
+  return { nodes, elements, materials: [material] };
 }

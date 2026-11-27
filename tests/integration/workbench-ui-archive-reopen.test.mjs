@@ -80,6 +80,20 @@ test("export archived cases, close the session, reopen from file without backend
     archive = await readFile(await (await download).path());
   });
   // usingWorkbench now supplies a fresh browser context and clears the mock backend.
+  await reopenArchive(cases, archive);
+  if (output) await writeFile(output, archive, { flag: "wx" });
+});
+
+const handoff = process.env.KYUUBIKI_PILOT_HANDOFF_ARCHIVE;
+test("read the existing Hub handoff archive against the six retained Linux cases", {
+  skip: !handoff && "set KYUUBIKI_PILOT_HANDOFF_ARCHIVE to the pilot export",
+  timeout: 150_000,
+}, async () => {
+  assert.ok(pilot, "handoff acceptance requires KYUUBIKI_PILOT_LINUX_RUN, not synthetic cases");
+  await reopenArchive(await casesForRehearsal(), await readFile(handoff));
+});
+
+async function reopenArchive(cases, archive) {
   await usingWorkbench(async (page, library) => {
     await openWorkbench(page);
     await exchange(page);
@@ -138,5 +152,4 @@ test("export archived cases, close the session, reopen from file without backend
     assert.equal(runtime.state.adminJobs.length, 0);
     assert.equal(library.writes.length, 0);
   });
-  if (output) await writeFile(output, archive, { flag: "wx" });
-});
+}

@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 import {
   KYUUBIKI_PRODUCT_VERSION,
@@ -18,4 +20,29 @@ test("frontend product identity follows the package manifest", async () => {
   assert.equal(brand.releaseVersion, metadata.version);
   assert.equal(KYUUBIKI_PRODUCT_VERSION_LABEL, `${brand.releaseCodename} ${metadata.version}`);
   assert.equal(WORKBENCH_LANGUAGE_PACK_TARGET_APP_VERSION, metadata.version);
+});
+
+test("dev, stable export and lab export show their own identity without retargeting the stable package", async () => {
+  const root = new URL("../../", import.meta.url);
+  const read = async (p: string) => JSON.parse(await readFile(new URL(p, root), "utf8"));
+  const dev = (await read("../../docs/book-manifest.json")).current_development_version;
+  const stable = (await read("package.json")).version;
+  const { releaseCodename } = await read("public/brand.json");
+  const rc = (await read("../workbench-gui/src-tauri/tauri.lab-rc1.conf.json")).version;
+  for (const [event, expectedLabel, expectedProduct] of [
+    ["dev", dev, stable], ["build", stable, stable], ["build:lab-rc1", rc, rc],
+  ]) {
+    const output = execFileSync(process.execPath, ["--import", "./test/support/register-alias-loader.mjs", "--input-type=module", "-e", `
+      import config from "./next.config.mjs";
+      import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from "next/constants.js";
+      delete process.env.NEXT_PUBLIC_KYUUBIKI_DEV_DISPLAY_VERSION;
+      delete process.env.NEXT_PUBLIC_KYUUBIKI_LAB_VERSION;
+      const phase = process.env.NODE_ENV === "development" ? PHASE_DEVELOPMENT_SERVER : PHASE_PRODUCTION_BUILD;
+      Object.assign(process.env, config(phase).env);
+      const v = await import("./src/lib/product-version.ts");
+      console.log(JSON.stringify([v.KYUUBIKI_DISPLAY_VERSION_LABEL, v.KYUUBIKI_PRODUCT_VERSION]));
+    `], { cwd: fileURLToPath(root), encoding: "utf8",
+      env: { ...process.env, NODE_ENV: event === "dev" ? "development" : "production", npm_lifecycle_event: event } });
+    assert.deepEqual(JSON.parse(output), [releaseCodename + " " + expectedLabel, expectedProduct], event);
+  }
 });

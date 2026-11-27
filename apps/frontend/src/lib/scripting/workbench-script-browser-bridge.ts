@@ -622,7 +622,10 @@ export function createWorkbenchPwdtBrowserBridge({
 }
 
 export function buildWorkbenchPyodideBridge(input: WorkbenchPwdtBrowserBridgeInput) {
-  const pwdt = createWorkbenchPwdtBrowserBridge(input);
+  return pythonAdapter(createWorkbenchPwdtBrowserBridge(input), input.appendOutput);
+}
+
+function pythonAdapter(pwdt: WorkbenchPwdtBrowserBridge, appendOutput?: (line: string) => void) {
   return {
     invoke: async (action: string, payloadJson?: string) => {
       const payload =
@@ -636,7 +639,7 @@ export function buildWorkbenchPyodideBridge(input: WorkbenchPwdtBrowserBridgeInp
     macros_json: () => JSON.stringify(pwdt.macros()),
     recipes_json: () => JSON.stringify(pwdt.recipes()),
     ui_contract_json: () => JSON.stringify(pwdt.uiContract()),
-    log: (message: string) => input.appendOutput?.(message),
+    log: (message: string) => appendOutput?.(message),
     sleep: pwdt.sleep,
   };
 }
@@ -644,22 +647,7 @@ export function buildWorkbenchPyodideBridge(input: WorkbenchPwdtBrowserBridgeInp
 export function installWorkbenchPwdtBrowserBridge(input: WorkbenchPwdtBrowserBridgeInput) {
   if (typeof window === "undefined") return () => {};
   const pwdt = createWorkbenchPwdtBrowserBridge(input);
-  const pyodideBridge = {
-    invoke: async (action: string, payloadJson?: string) => {
-      const payload =
-        payloadJson && payloadJson.trim().length > 0
-          ? (JSON.parse(payloadJson) as Record<string, unknown>)
-          : {};
-      return JSON.stringify(await pwdt.invoke(action, payload));
-    },
-    state_json: pwdt.stateJson,
-    actions_json: () => JSON.stringify(pwdt.actions()),
-    macros_json: () => JSON.stringify(pwdt.macros()),
-    recipes_json: () => JSON.stringify(pwdt.recipes()),
-    ui_contract_json: () => JSON.stringify(pwdt.uiContract()),
-    log: (message: string) => input.appendOutput?.(message),
-    sleep: pwdt.sleep,
-  };
+  const pyodideBridge = pythonAdapter(pwdt, input.appendOutput);
   window.__kyuubikiPwdt = pwdt;
   window.__kyuubikiBridge = pyodideBridge;
   return () => {

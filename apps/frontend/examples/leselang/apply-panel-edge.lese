@@ -1,0 +1,8 @@
+// The trusted host fixes both the edge and the operation before the VM starts.
+fn main() = bind(button: gui.find(name: "apply_edge"), body: bind(
+  before: gui.observe(target: button), body: choose(
+    when: field(value: before, name: "enabled"),
+    then: bind(sent: gui.click(target: button, expected_revision: field(value: before, name: "revision")),
+      body: bind(report: gui.find(name: "edge_report"),
+        body: bind(after: gui.observe(target: report), body: field(value: after, name: "value")))),
+    otherwise: "not_available")))

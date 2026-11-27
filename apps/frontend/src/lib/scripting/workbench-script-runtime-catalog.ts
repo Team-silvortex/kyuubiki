@@ -164,6 +164,26 @@ export const WORKBENCH_SCRIPT_ACTIONS: WorkbenchScriptActionDefinition[] = [
     },
   },
   {
+    id: "model/inspectPanelEdge", category: "model", risk: "normal",
+    summary: { en: "Read one straight outer edge of the editor mesh, its resultant (N), supports and edit token.", zh: "读取当前网格直边的节点数、合力（N）、约束数及编辑令牌。" },
+    payloadExample: { edge: "right" },
+  },
+  {
+    id: "model/applyPanelEdge", category: "model", risk: "normal",
+    summary: { en: "Replace supports or distribute a total force by boundary segment length. One undo step.", zh: "批量替换边约束或按边段长度分配指定总力，可一步撤销。" },
+    payloadExample: { edge: "right", edgeToken: "<from inspect>", edit: { kind: "totalLoad", x: 0, y: -1 } },
+  },
+  {
+    id: "model/checkPanelMeshes", category: "model", risk: "normal",
+    summary: { en: "Check three grids from reference, draft generator inputs, or the editor mesh with declared edge conditions.", zh: "从基准板、生成器参数或已声明边界的编辑网格发起三档收敛检查。" },
+    payloadExample: { contextId: "<panelConvergence.contextId>", revision: 0, source: "reference" },
+  },
+  {
+    id: "model/refinePanelMesh", category: "model", risk: "normal",
+    summary: { en: "Refine one level after the observed job; never repeat earlier solves.", zh: "从已观测任务继续加密一档，不重复求解旧网格。" },
+    payloadExample: { contextId: "<panelConvergence.contextId>", revision: 5, afterJobId: "<last row jobId>" },
+  },
+  {
     id: "model/listPendingSaves", category: "model", risk: "normal",
     summary: { en: "List bounded pending save identities for the current backend. No geometry or credentials.", zh: "列出当前后端待确认保存的有限元数据，不含几何或凭证。" },
   },

@@ -56,7 +56,7 @@ help:
 	@echo "  make build-workbench-language-pack-catalog Regenerate the built-in Workbench language-pack catalog from source JSON packs"
 	@echo "  make check-doc-book Verify the centralized book and Hub mirrors for version/link/text drift"
 	@echo "  make check-doc-inventory Verify every docs and Hub shelf page is indexed"
-	@echo "  make sync-doc-book-version Sync hand-maintained book entry pages to the current shipping version"
+	@echo "  make sync-doc-book-version Sync book development labels and stable shipping labels separately"
 	@echo "  make check-toolchains Verify Docker, Mix, Node, Rust, and lab defaults against config/toolchains.json"
 	@echo "  make check-elixir-self-host Verify Elixir/Mix/OTP and self-host orchestrator env contracts"
 	@echo "  make check-module-topology Verify strict architecture module topology, benchmark lanes, and security lanes"

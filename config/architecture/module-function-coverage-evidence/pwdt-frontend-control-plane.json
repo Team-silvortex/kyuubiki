@@ -5,6 +5,18 @@
   "paradigm_contract_evidence": {
     "product_surface": [
       {
+        "id": "window-local-gui-automation-contract",
+        "modules": ["hub-shell", "workbench-shell", "installer-shell"],
+        "files": [
+          "apps/desktop-shared/src/gui-automation.ts",
+          "apps/frontend/src/lib/scripting/workbench-gui-host.ts",
+          "apps/desktop-shared/src/leselang-gui-observation.ts",
+          "tests/integration/desktop-gui-navigation-closure.test.mjs",
+          "tests/integration/workbench-ui-pwdt-runtime.test.mjs"
+        ],
+        "required_text": ["kyuubiki.gui-automation/v1", "GUI_CONTEXT_CHANGED", "installWorkbenchGuiHost", "createLeselangPageObservation", "verifyGuiHost"]
+      },
+      {
         "id": "workbench-pwdt-browser-bridge-contract",
         "modules": [
           "workbench-shell"
@@ -63,6 +75,19 @@
       }
     ],
     "validation": [
+      {
+        "id": "hub-leselang-navigation-readback",
+        "modules": ["hub-shell"],
+        "files": [
+          "apps/hub-gui/examples/leselang/open-tools.lese",
+          "apps/hub-gui/examples/leselang/open-project-library.lese",
+          "apps/hub-gui/examples/leselang/lookup-library-project.lese",
+          "tests/integration/hub-leselang-lookup.shared.mjs",
+          "apps/hub-gui/ui/app.js",
+          "tests/integration/hub-leselang-navigation.test.mjs"
+        ],
+        "required_text": ["createHubLeselangSessionControls", "gui.observe", "assertVisiblePage", "interrupted.report.result", "projects/library", "changedTab.report.result", "project_lookup", "load_failed", "not_found"]
+      },
       {
         "id": "workbench-pwdt-parity-test-contract",
         "modules": [

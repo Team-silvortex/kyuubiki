@@ -32,7 +32,7 @@ export const PWDT_SURFACE_DESCRIPTORS: Record<PwdtHostSurface, PwdtSurfaceDescri
     canEditDsl: false,
     canRecordMacros: false,
     canInvokeFrontendActions: false,
-    role: "Launcher and project-history stub surface; opens Workbench for full Pwdt runs.",
+    role: "Launches Workbench for Python; local Hub navigation and status use the language-neutral GUI host.",
   },
   installer: {
     surface: "installer",
@@ -41,7 +41,7 @@ export const PWDT_SURFACE_DESCRIPTORS: Record<PwdtHostSurface, PwdtSurfaceDescri
     canEditDsl: false,
     canRecordMacros: false,
     canInvokeFrontendActions: false,
-    role: "Future restricted diagnostics console for installer-safe actions only.",
+    role: "No Python runtime. Installer already exposes navigation and read-only diagnostics through its GUI host.",
   },
 };
 

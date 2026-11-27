@@ -10,6 +10,8 @@ type HubWorkloadElements = {
 type HubWorkloadState = {
   workloadFilter: string;
   workloadFamilyFilter: string;
+  activeSection?: string;
+  projectsPage?: string;
 };
 
 type ProjectBundleSummary = {
@@ -34,6 +36,7 @@ type HubWorkloadRuntimeContext = {
   ensureRemoteHostTrust: (url: string | undefined, actionLabel: string) => boolean;
   inferDownloadFilename: (url: string | undefined) => string;
   invokeTauri: (command: string, args?: Record<string, unknown>) => Promise<string>;
+  handoffMessage: (key: string, values?: Record<string, unknown>) => string;
   loadHubWorkloadLibrary: () => HubWorkloadEntry[];
   mergeHubWorkloadLibrary: (existing: unknown[], incoming: unknown[]) => HubWorkloadEntry[];
   normalizeHubWorkloadEntry: (entry: unknown) => HubWorkloadEntry | null;
@@ -42,7 +45,7 @@ type HubWorkloadRuntimeContext = {
   projectSummaryFromInspectPayload: (raw: string) => ProjectBundleSummary;
   renderAssistantContext: () => void;
   renderHubAssistantLocalCards: () => void;
-  renderHubWorkloadLibrary: (entries?: HubWorkloadEntry[]) => void;
+  renderHubWorkloadLibrary: () => void;
   runAction: (action: string) => Promise<unknown>;
   saveHubWorkloadLibrary: (entries: HubWorkloadEntry[]) => void;
   setWorkloadLibraryOutput: (value: string) => void;
@@ -122,22 +125,38 @@ export async function downloadRemoteWorkloadBundle(
   context.setWorkloadLibraryOutput(`downloaded ${entry.label} as ${filename}`);
 }
 
+async function inspectWorkloadTarget(context: HubWorkloadRuntimeContext, entry: HubWorkloadEntry, path: string) {
+  const inputBefore = context.elements.projectBundlePath?.value;
+  const { activeSection, projectsPage } = context.state;
+  const identity = context.workloadIdentity(entry);
+  const raw = await context.invokeTauri("project_bundle_inspect", { payload: { path } });
+  const summary = context.projectSummaryFromInspectPayload(raw);
+  if (typeof summary.projectId !== "string" || !summary.projectId.trim() ||
+      (entry.projectId && summary.projectId !== entry.projectId)) {
+    throw new Error(context.handoffMessage("handoffWrongId", { expected: entry.projectId || "--", actual: summary.projectId || "--" }));
+  }
+  if (context.state.activeSection !== activeSection || context.state.projectsPage !== projectsPage ||
+      context.elements.projectBundlePath?.value !== inputBefore ||
+      !context.loadHubWorkloadLibrary().some(current => context.workloadIdentity(current) === identity)) {
+    throw new Error(context.handoffMessage("handoffChanged"));
+  }
+  return summary;
+}
+
 export async function openWorkloadInWorkbench(
   context: HubWorkloadRuntimeContext,
   entry: HubWorkloadEntry,
-): Promise<void> {
-  if (!entry.bundlePath) {
-    throw new Error("This workload does not have a local bundle path yet.");
-  }
+): Promise<string> {
+  if (!entry.bundlePath || !entry.projectId) throw new Error(context.handoffMessage("handoffAttachFirst"));
+  await inspectWorkloadTarget(context, entry, entry.bundlePath);
 
-  const bundleInput = context.elements.projectBundlePath;
-  if (bundleInput) {
-    bundleInput.value = entry.bundlePath;
+  const outcome = asRecord(await context.runAction("open-workbench"));
+  if (outcome.action !== "open-workbench" || outcome.status !== "completed") {
+    throw new Error(context.handoffMessage("handoffNotLaunched", { status: outcome.status || "--" }));
   }
-  context.renderAssistantContext();
-  context.renderHubAssistantLocalCards();
-  context.setWorkloadLibraryOutput(`loaded ${entry.label} into the bundle path and opening Workbench`);
-  await context.runAction("open-workbench");
+  const message = context.handoffMessage("handoffLaunchReceipt", { id: entry.projectId, path: entry.bundlePath });
+  context.setWorkloadLibraryOutput(message);
+  return message;
 }
 
 export async function attachCurrentBundleToWorkload(
@@ -149,8 +168,7 @@ export async function attachCurrentBundleToWorkload(
     throw new Error("Fill in the current bundle path before attaching it to this workload.");
   }
 
-  const inspectRaw = await context.invokeTauri("project_bundle_inspect", { payload: { path: bundlePath } });
-  const summary = context.projectSummaryFromInspectPayload(inspectRaw);
+  const summary = await inspectWorkloadTarget(context, entry, bundlePath);
   updateHubWorkloadEntry(context, entry, (candidate) => ({
     ...candidate,
     bundlePath,
@@ -176,7 +194,7 @@ export function saveHubWorkloadLibrary(
   entries: HubWorkloadEntry[],
 ): void {
   context.persistHubWorkloadLibrary(entries);
-  context.renderHubWorkloadLibrary(entries);
+  context.renderHubWorkloadLibrary();
 }
 
 export function matchesWorkloadFamilyFilter(
@@ -329,7 +347,8 @@ export async function importHubWorkloadLibrary(
 
   const raw = await file.text();
   const parsed = asRecord(JSON.parse(raw));
-  const imported = Array.isArray(parsed.workloads) ? parsed.workloads : [];
+  if (!Array.isArray(parsed.workloads)) throw new Error("Expected a workloads array in the Hub library export");
+  const imported = parsed.workloads;
   const normalized = imported
     .map((entry: unknown) => {
       const candidate = asRecord(entry);
@@ -339,6 +358,7 @@ export async function importHubWorkloadLibrary(
       });
     })
     .filter((entry): entry is HubWorkloadEntry => Boolean(entry));
+  if (normalized.length !== imported.length) throw new Error("Invalid entry in Hub library export");
   const next = context.mergeHubWorkloadLibrary(context.loadHubWorkloadLibrary(), normalized);
   context.saveHubWorkloadLibrary(next);
   context.setWorkloadLibraryOutput(`imported ${normalized.length} workload entries into the Hub library`);

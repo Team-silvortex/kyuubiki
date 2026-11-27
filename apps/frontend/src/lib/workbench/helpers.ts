@@ -496,7 +496,9 @@ export function serializeCurrentModel(
         : studyKind === "thermal_truss_2d"
           ? round((thermalTrussModel.elements[0]?.youngs_modulus ?? 0) / 1.0e9)
         : studyKind === "truss_2d"
-          ? parametric.youngsModulusGpa
+          ? (trussModel.elements[0] ? trussModel.elements[0].youngs_modulus / 1e9 : parametric.youngsModulusGpa)
+          : studyKind === "plane_triangle_2d" || studyKind === "plane_quad_2d"
+            ? ((planeModel.elements[0] as { youngs_modulus?: number } | undefined)?.youngs_modulus ?? 0) / 1e9
           : studyKind === "thermal_truss_3d"
             ? round((thermalTruss3dModel.elements[0]?.youngs_modulus ?? 0) / 1.0e9)
           : studyKind === "truss_3d"

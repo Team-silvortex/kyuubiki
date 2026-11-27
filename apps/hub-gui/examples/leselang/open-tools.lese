@@ -1,0 +1,19 @@
+// A click acknowledgement is not evidence that the Hub changed pages.
+fn open_tools(page: object) = bind(
+  button: gui.find(name: "open_tools"), body: bind(
+    before: gui.observe(target: button), body: choose(
+      when: field(value: before, name: "enabled"),
+      then: bind(sent: gui.click(target: button, expected_revision: field(value: before, name: "revision")),
+        body: choose(when: sent, then: bind(after: gui.observe(target: page),
+          body: eq(left: field(value: after, name: "value"), right: "tools")), otherwise: false)),
+      otherwise: false
+    )
+  )
+)
+fn main() = bind(
+  page: gui.find(name: "current_page"), body: bind(
+    start: gui.observe(target: page), body: choose(
+      when: eq(left: field(value: start, name: "value"), right: "projects"),
+      then: open_tools(page: page), otherwise: false
+    ))
+)

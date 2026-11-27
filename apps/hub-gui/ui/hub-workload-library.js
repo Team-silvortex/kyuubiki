@@ -11,14 +11,21 @@ function numberValue(value) {
     return Number.isFinite(Number(value)) ? Number(value) : 0;
 }
 export function loadHubWorkloadLibrary(storageKey) {
-    try {
-        const raw = window.localStorage.getItem(storageKey);
-        const parsed = raw ? JSON.parse(raw) : [];
-        return Array.isArray(parsed) ? parsed : [];
-    }
-    catch {
+    const raw = window.localStorage.getItem(storageKey);
+    if (raw === null)
         return [];
-    }
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed))
+        throw new Error("Invalid stored workload library");
+    return parsed.map(row => {
+        if (!row || typeof row !== "object" || Array.isArray(row) ||
+            (row.projectId != null && typeof row.projectId !== "string"))
+            throw new Error("Invalid stored workload entry");
+        const entry = normalizeHubWorkloadEntry(row);
+        if (!entry)
+            throw new Error("Invalid stored workload entry");
+        return entry;
+    });
 }
 export function persistHubWorkloadLibrary(storageKey, entries, limit) {
     window.localStorage.setItem(storageKey, JSON.stringify(entries.slice(0, limit)));
@@ -89,7 +96,7 @@ export function mergeHubWorkloadLibrary(existingEntries, incomingEntries, limit)
 export function projectSummaryFromInspectPayload(raw) {
     const parsed = asRecord(JSON.parse(raw));
     return {
-        projectId: stringValue(parsed.project_id),
+        projectId: typeof parsed.project_id === "string" ? parsed.project_id : "",
         projectName: stringValue(parsed.project_name),
         schema: stringValue(parsed.schema),
         layout: stringValue(parsed.layout),
@@ -202,7 +209,7 @@ export function normalizeRemoteWorkloadCatalogPayload(payload, catalogUrl) {
             sourceKind: "remote-catalog",
             sourceLabel: candidate.sourceLabel || catalog.sourceLabel || catalogUrl,
             bundlePath: candidate.bundlePath || candidate.bundle_path || "",
-            downloadUrl: candidate.downloadUrl || candidate.download_url || catalogUrl,
+            downloadUrl: candidate.downloadUrl || candidate.download_url || "",
             projectId: candidate.projectId || candidate.project_id || "",
             projectName: candidate.projectName || candidate.project_name || "",
             schema: candidate.schema || "",

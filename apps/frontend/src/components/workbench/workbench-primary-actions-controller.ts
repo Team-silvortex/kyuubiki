@@ -31,12 +31,10 @@ import {
   openWorkbenchSample,
 } from "@/components/workbench/workbench-sample-import-controller";
 import { runWorkbenchAnalysis } from "@/components/workbench/workbench-run-controller";
+import { captureWorkbenchApiAuthority } from "@/lib/api/auth-context";
+import { createPanelMeshSeries, type PanelCheck } from "@/lib/models/panel-convergence";
 import { workbenchProjectContextChangedError, type WorkbenchProjectContext } from "@/lib/workbench/project-context";
 import { invalidHistoryResult } from "./workbench-history-result-kind";
-import {
-  ensurePlaneModelMaterials,
-  ensureTrussModelMaterials,
-} from "@/lib/workbench/material-commands";
 import { dismissWorkbenchAlert, upsertWorkbenchAlert } from "@/components/workbench/workbench-alert-state";
 import { scientific, serializeCurrentModel } from "@/lib/workbench/helpers";
 import type {
@@ -156,6 +154,33 @@ type PrimaryActionsControllerDeps = {
 };
 
 export function createWorkbenchPrimaryActionsController(deps: PrimaryActionsControllerDeps) {
+  const checkPanelConvergence: PanelCheck = (parameters, signal) => {
+    const kind = deps.studyKind;
+    if (kind !== "plane_triangle_2d" && kind !== "plane_quad_2d") throw new Error("Expected a structural panel.");
+    const ownsProject = deps.projectContext.capture();
+    const ownsTarget = captureWorkbenchApiAuthority("/api/v1/fem", "/api/v1/jobs", "/api/direct-mesh/tasks", "/api/direct-mesh/tasks/inspect");
+    const isCurrent = () => !signal.aborted && ownsProject() && ownsTarget();
+    const noop = () => {};
+    return createPanelMeshSeries({ kind, ...(parameters ? { parameters } : { editor: deps.planeModel }), isCurrent, solve: async (planeModel) => {
+      let displacement: number = NaN;
+      const outcome = await runWorkbenchAnalysis({
+        ...deps, planeModel, copy: deps.t, labels: deps.t, isCurrent,
+        selectedProjectId: null, selectedVersionId: null, trussDiagnostics: null, jobPollTokenRef: { current: 0 },
+        setMessage: noop, setJob: noop, setSystemAlerts: noop, setDirectMeshExecution: noop,
+        refreshJobHistory: async () => {},
+        setResult: result => {
+          displacement = result && "max_displacement" in result && "nodes" in result && "elements" in result &&
+            result.nodes.length === planeModel.nodes.length && result.elements.length === planeModel.elements.length
+            ? result.max_displacement : NaN;
+        },
+      });
+      if (!outcome.ok) throw outcome.error;
+      if (outcome.completion !== "terminal" || outcome.status !== "completed") {
+        throw new Error(`No completed result for ${outcome.jobId} (${outcome.status}); inspect the job before retrying.`);
+      }
+      return { displacement, jobId: outcome.jobId };
+    } });
+  };
   async function refreshResults() {
     await refreshWorkbenchResults({
       resultRefreshSeqRef: deps.resultRefreshSeqRef,
@@ -417,10 +442,11 @@ export function createWorkbenchPrimaryActionsController(deps: PrimaryActionsCont
   };
 
   const generateModel = () => {
+    const nextModel = generatePrattTruss(deps.parametric, deps.activeMaterial);
     deps.recordHistory(deps.t.generateAction);
-    const nextModel = ensureTrussModelMaterials(generatePrattTruss(deps.parametric), deps.activeMaterial);
     deps.setStudyKind("truss_2d");
     deps.setTrussModel(nextModel);
+    if (nextModel.materials?.[0]?.name === "Custom") deps.setActiveMaterial("custom");
     deps.setSelectedNode(null);
     deps.setSelectedElement(null);
     deps.setSelectedModelId(null);
@@ -430,18 +456,17 @@ export function createWorkbenchPrimaryActionsController(deps: PrimaryActionsCont
     deps.setLoadedModelName("parametric-pratt-truss");
     deps.setMessage(deps.t.generatedModel);
     deps.setSidebarSection("model");
+    resetActiveResult(deps.setResult, deps.setJob);
   };
 
   const generatePanelModel = () => {
+    const nextModel = deps.studyKind === "plane_quad_2d"
+      ? generateRectangularQuadPanelMesh(deps.panelParametric, deps.activeMaterial)
+      : generateRectangularPanelMesh(deps.panelParametric, deps.activeMaterial);
     deps.recordHistory(deps.t.generateAction);
-    const nextModel = ensurePlaneModelMaterials(
-      deps.studyKind === "plane_quad_2d"
-        ? generateRectangularQuadPanelMesh(deps.panelParametric)
-        : generateRectangularPanelMesh(deps.panelParametric),
-      deps.activeMaterial,
-    );
     deps.setStudyKind(deps.studyKind === "plane_quad_2d" ? "plane_quad_2d" : "plane_triangle_2d");
     deps.setPlaneModel(nextModel);
+    if (nextModel.materials?.[0]?.name === "Custom") deps.setActiveMaterial("custom");
     deps.setSelectedNode(null);
     deps.setSelectedElement(null);
     deps.setSelectedModelId(null);
@@ -613,6 +638,9 @@ export function createWorkbenchPrimaryActionsController(deps: PrimaryActionsCont
 
   return {
     refreshResults,
+    checkPanelConvergence,
+    panelCheckScope: JSON.stringify([deps.selectedProjectId, deps.selectedVersionId, deps.frontendRuntimeMode,
+      deps.directMeshEndpointsText, deps.directMeshSelectionMode, deps.projectContext.current().modelId]),
     runAnalysis,
     openHistoryJob,
     importModel,

@@ -92,6 +92,7 @@ checkpoints/
 /results/
 # Local exports and packages; frozen lab records belong under evidence/.
 /outputs/
+/apps/frontend/out-lab-rc1/
 
 # Integration fixture runtime state
 tests/integration/remote-ssh-fixture/runtime/

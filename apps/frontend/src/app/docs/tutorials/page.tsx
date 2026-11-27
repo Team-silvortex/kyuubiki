@@ -1,10 +1,10 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { Metadata } from "next";
-import { KYUUBIKI_PRODUCT_VERSION_LABEL } from "@/lib/product-version";
+import { KYUUBIKI_DISPLAY_VERSION_LABEL } from "@/lib/product-version";
 
 export const metadata: Metadata = {
-  title: `Tutorial Paths | ${KYUUBIKI_PRODUCT_VERSION_LABEL}`,
+  title: `Tutorial Paths | ${KYUUBIKI_DISPLAY_VERSION_LABEL}`,
   description: "Task-first onboarding for Workbench, PWDT, Rust Headless, and the Rust Operator SDK.",
 };
 
@@ -67,7 +67,7 @@ export default function TutorialPathsPage() {
         <header style={heroStyle}>
           <div style={heroGridStyle}>
             <div>
-              <p style={eyebrowStyle}>{KYUUBIKI_PRODUCT_VERSION_LABEL} / tutorial routes</p>
+              <p style={eyebrowStyle}>{KYUUBIKI_DISPLAY_VERSION_LABEL} / tutorial routes</p>
               <h1 style={titleStyle}>Finish one loop before adding scale.</h1>
               <p style={heroCopyStyle}>
                 These paths begin with an observable result and end with retained evidence. They

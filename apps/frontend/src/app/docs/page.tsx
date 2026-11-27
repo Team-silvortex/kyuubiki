@@ -1,10 +1,10 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { Metadata } from "next";
-import { KYUUBIKI_PRODUCT_VERSION_LABEL } from "@/lib/product-version";
+import { KYUUBIKI_DISPLAY_VERSION_LABEL } from "@/lib/product-version";
 
 export const metadata: Metadata = {
-  title: `Workflow Docs | ${KYUUBIKI_PRODUCT_VERSION_LABEL}`,
+  title: `Workflow Docs | ${KYUUBIKI_DISPLAY_VERSION_LABEL}`,
   description: "Task tutorials plus architecture and contract references for the daji workflow system.",
 };
 
@@ -45,7 +45,7 @@ export default function DocsPage() {
   return (
     <main style={mainStyle}>
       <div style={{ maxWidth: 980, margin: "0 auto" }}>
-        <p style={eyebrowStyle}>{KYUUBIKI_PRODUCT_VERSION_LABEL}</p>
+        <p style={eyebrowStyle}>{KYUUBIKI_DISPLAY_VERSION_LABEL}</p>
         <h1 style={{ fontSize: "clamp(2rem, 4vw, 3.4rem)", margin: "0 0 12px" }}>
           Workflow Docs
         </h1>

@@ -1,0 +1,3 @@
+// The caller chooses the exact project ID when granting this read-only control.
+fn main() = bind(target: gui.find(name: "project_lookup"), body: bind(
+  observed: gui.observe(target: target), body: field(value: observed, name: "value")))

@@ -1,3 +1,6 @@
+import { installShellAutomation } from "./shared/gui-automation.js";
+import { createLeselangHubControls, createLeselangLibraryLookup } from "./shared/leselang-gui-observation.js";
+import { mountGuiCommandPanel } from "./shared/gui-command-panel.js";
 import {
   applyDesktopState,
   invokeTauri,
@@ -364,6 +367,7 @@ const {
   saveHubWorkloadLibrary,
   syncLocalControlPlaneWorkloads,
   syncRemoteWorkloadCatalog,
+  lookupLibraryProject,
 } = createHubWorkloadPanel({
   appendTextElement,
   downloadHubBlob,
@@ -619,6 +623,31 @@ watchDesktopLanguagePreference({
     setEventMessage(`language synced: ${language} · ${packResult.status}`, "language:sync");
   },
 });
+const guiShell = installShellAutomation({
+  surface: "hub",
+  pages: elements.navItems.map(item => item.dataset.target),
+  page: () => state.activeSection,
+  navigate: setSection,
+  tabs: {
+    list: section => section === "projects"
+      ? elements.projectsPageButtons.map(button => button.dataset.projectsPage)
+      : elements.panelPageButtons.filter(button => button.dataset.panelPageGroup === section).map(button => button.dataset.panelPage),
+    current: section => section === "projects" ? state.projectsPage : state.panelPages[section],
+    open: (section, tab) => section === "projects" ? setProjectsPage(tab) : setPanelPage(section, tab),
+  },
+  commands: {
+    "runtime/refreshStatus": async () => {
+      if (!await refreshRuntimeStatus()) throw new Error("Hub runtime status unavailable");
+    },
+  },
+});
+export function createHubLeselangSessionControls(profile = "tools") {
+  return createLeselangHubControls(guiShell, profile);
+}
+export function createHubLeselangProjectLookup(projectId) {
+  return createLeselangLibraryLookup(guiShell.host, projectId, lookupLibraryProject);
+}
+mountGuiCommandPanel(document.querySelector("[data-gui-command-panel]"), guiShell.host);
 window.__kyuubikiHubAppReadyAt = Date.now();
 setEventMessage("Hub app module ready.", "app:ready");
 void reportPackagedBootReady();

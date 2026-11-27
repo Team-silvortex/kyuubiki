@@ -404,6 +404,8 @@ function createIsolatedFrontendWorkspace() {
       },
     });
     cpSync(path.join(ROOT, "assets"), path.join(repoRoot, "assets"), { recursive: true });
+    mkdirSync(path.join(repoRoot, "docs"), { recursive: true });
+    cpSync(path.join(ROOT, "docs/book-manifest.json"), path.join(repoRoot, "docs/book-manifest.json"));
     cpSync(path.join(ROOT, "apps/desktop-shared/src"), path.join(repoRoot, "apps/desktop-shared/src"), { recursive: true });
     symlinkSync(
       path.join(FRONTEND_ROOT, "node_modules"),

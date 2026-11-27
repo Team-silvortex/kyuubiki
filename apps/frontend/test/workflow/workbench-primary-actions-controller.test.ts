@@ -66,6 +66,44 @@ function controllerDeps(overrides: Record<string, unknown> = {}) {
   } as unknown as Parameters<typeof createWorkbenchPrimaryActionsController>[0];
 }
 
+for (const studyKind of ["truss_2d", "plane_triangle_2d", "plane_quad_2d"]) {
+  test(`${studyKind} regeneration replaces only a valid mesh and exports committed properties`, () => {
+    const truss = studyKind === "truss_2d";
+    const parametric = { bays: 3, span: 0.04023, height: 0.01537, area: 5e-7, loadY: -1, youngsModulusGpa: 0.045123 };
+    const panelParametric = { ...parametric, width: parametric.span, divisionsX: 4, divisionsY: 3, thickness: 0.00035, poissonRatio: -0.22 };
+    const calls: string[] = [];
+    const noop = () => {};
+    let exported: string | undefined;
+    const deps = controllerDeps({
+      studyKind, parametric, panelParametric, activeMaterial: "210",
+      recordHistory: () => calls.push("history"), setStudyKind: noop,
+      setSelectedNode: noop, setSelectedElement: noop, setSelectedModelId: noop, setSelectedVersionId: noop,
+      setModelVersions: noop, setMemberDraftNodes: noop, setLoadedModelName: noop, setSidebarSection: noop,
+      setActiveMaterial: (v: string) => { deps.activeMaterial = v; },
+      setTrussModel: (v: typeof deps.trussModel) => { deps.trussModel = v; calls.push("mesh"); },
+      setPlaneModel: (v: typeof deps.planeModel) => { deps.planeModel = v; calls.push("mesh"); },
+      setJob: (value: unknown) => { assert.equal(value, null); calls.push("job cleared"); },
+      setResult: (value: unknown) => { assert.equal(value, null); calls.push("result cleared"); },
+      round: Math.round, downloadTextFile: (_name: string, json: string) => { exported = json; },
+    });
+    const controller = createWorkbenchPrimaryActionsController(deps);
+    const generate = truss ? controller.generateModel : controller.generatePanelModel;
+    const input = truss ? parametric : panelParametric;
+    input.height = 0;
+    assert.throws(generate, /height/);
+    assert.deepEqual(calls, []);
+    input.height = 0.01537;
+    generate();
+    assert.deepEqual(calls, ["history", "mesh", "result cleared", "job cleared"]);
+    parametric.youngsModulusGpa = 999; // An unapplied editor draft must not leak into exports.
+    controller.downloadModel();
+    const saved = JSON.parse(exported!);
+    assert.equal(saved.material, "custom");
+    assert.equal(saved.youngs_modulus_gpa, 0.045123);
+    assert.equal(saved.elements[0].youngs_modulus, saved.materials[0].youngs_modulus);
+  });
+}
+
 test("selected cancellation needs the verified record, not an editor draft or live observation", async () => {
   const calls: string[] = [], transitions: Promise<void>[] = [];
   const controller = createWorkbenchPrimaryActionsController(controllerDeps({

@@ -19,7 +19,7 @@ function fixture(t, handlers, onEvent = () => {}) {
     addEventListener: (type, listener) => listeners.set(type, listener),
     dispatchEvent: (event) => { events.push(event.detail); onEvent(event.detail); },
   };
-  bindInstallerActionHandlers(handlers);
+  const dispatch = bindInstallerActionHandlers(handlers);
   const button = (action, disabled = false) => {
     const attributes = new Map();
     return {
@@ -30,7 +30,7 @@ function fixture(t, handlers, onEvent = () => {}) {
     };
   };
   const click = (target) => listeners.get("click")({ target: { closest: () => target } });
-  return { button, click, events };
+  return { button, click, dispatch, events };
 }
 
 function deferred() {
@@ -38,6 +38,23 @@ function deferred() {
   const promise = new Promise((done, fail) => { resolve = done; reject = fail; });
   return { promise, resolve, reject };
 }
+
+test("automation and manual Installer actions share ownership and failure reporting", async t => {
+  const pending = deferred();
+  let mutations = 0;
+  const { button, click, dispatch } = fixture(t, {
+    doctor: () => pending.promise,
+    install: () => { mutations++; },
+  });
+  const reading = dispatch("doctor");
+  await click(button("install"));
+  await assert.rejects(dispatch("doctor"), /busy/);
+  assert.equal(mutations, 0);
+  pending.reject(new Error("doctor unavailable"));
+  await assert.rejects(reading, /doctor unavailable/);
+  await click(button("install"));
+  assert.equal(mutations, 1);
+});
 
 test("installer failure settles without replacing the last successful action", async (t) => {
   const { button, click, events } = fixture(t, {

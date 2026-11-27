@@ -68,7 +68,7 @@ fn replacement_rule_updates_product_line_tokens() {
 
 #[test]
 fn sync_rules_update_every_version_surface() {
-    let replacements = sync_replacements("2.2.8", "moxi 2.x", "2.2");
+    let replacements = sync_replacements("2.2.8", "2.1.7", "moxi 2.x", "2.2");
     let apply = |path: &str, text: &str| {
         replacements
             .iter()
@@ -81,16 +81,16 @@ fn sync_rules_update_every_version_surface() {
     assert_eq!(
         apply(
             "docs/book.html",
-            "Version line: moxi 2.x; Current development: 2.0.0"
+            "Version line: moxi 2.x; Current development: 2.0.0; Shipping version: 2.0.1"
         ),
-        "Version line: moxi 2.x; Current development: 2.2.8"
+        "Version line: moxi 2.x; Current development: 2.2.8; Shipping version: 2.1.7"
     );
     assert_eq!(
         apply(
             "apps/hub-gui/ui/docs/installation-integrity.html",
             "Shipping version: 2.0.0"
         ),
-        "Shipping version: 2.2.8"
+        "Shipping version: 2.1.7"
     );
     assert_eq!(
         apply(
@@ -109,7 +109,7 @@ fn semver_minor_keeps_major_and_minor() {
 
 #[test]
 fn daji_minor_sync_updates_current_source_copy_without_relabeling_installed_history() {
-    let replacements = sync_replacements("3.5.0", "daji 3.5.0", "3.5");
+    let replacements = sync_replacements("3.5.0", "3.5.0", "daji 3.5.0", "3.5");
     for (path, before, expected) in [
         (
             "apps/hub-gui/ui/docs/current-line.html",
@@ -139,7 +139,7 @@ fn daji_minor_sync_updates_current_source_copy_without_relabeling_installed_hist
 
 #[test]
 fn daji_patch_sync_preserves_historical_versions() {
-    let rules = sync_replacements("3.0.1", "daji 3.0.1", "3.0");
+    let rules = sync_replacements("3.0.1", "3.0.1", "daji 3.0.1", "3.0");
     let (_, rules) = rules
         .iter()
         .find(|(path, _)| *path == "docs/book.html")
@@ -154,7 +154,7 @@ fn daji_patch_sync_preserves_historical_versions() {
 #[test]
 fn ui_contract_sync_updates_release_line_without_changing_protocol_version() {
     for (version, minor) in [("3.2.1", "3.2"), ("3.3.0", "3.3")] {
-        let replacements = sync_replacements(version, &format!("daji {version}"), minor);
+        let replacements = sync_replacements(version, "3.1.2", &format!("daji {version}"), minor);
         for (path, before, after) in [
             (
                 "docs/ui-automation-contract.html",

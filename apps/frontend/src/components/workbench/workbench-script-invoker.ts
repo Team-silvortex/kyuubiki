@@ -95,6 +95,8 @@ export function createWorkbenchScriptInvoker(options: Record<string, any> & Pick
         downloadProjectBundleZip: options.downloadProjectBundleZip,
         generateModel: options.generateModel,
         generatePanelModel: options.generatePanelModel,
+        runPanelCheck: options.runPanelCheck,
+        panelEdgeAction: options.panelEdgeAction,
         serializeCurrentModel: options.serializeCurrentModel,
         projectLibraryBackendService: options.projectLibraryBackendService,
         projectRequiredLabel: options.projectRequiredLabel,

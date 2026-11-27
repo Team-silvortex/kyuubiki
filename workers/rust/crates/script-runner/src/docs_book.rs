@@ -129,17 +129,23 @@ pub(crate) fn run_sync_doc_book_version(root: &Path, args: Vec<OsString>) -> Run
     }
 
     let channels = read_json(root, UPDATE_CHANNELS_PATH)?;
-    let shipping_version = match options.version {
-        Some(version) => version,
-        None => channels
-            .get("shipping_version")
-            .and_then(Value::as_str)
-            .ok_or_else(|| {
-                "deploy/update-channels.json must declare shipping_version for docs-book sync"
-                    .to_string()
-            })?
-            .to_string(),
-    };
+    let shipping_version = channels
+        .get("shipping_version")
+        .and_then(Value::as_str)
+        .ok_or("update channels must declare shipping_version")?;
+    let manifest = read_json(root, BOOK_MANIFEST_PATH)?;
+    let development = options
+        .version
+        .as_deref()
+        .or_else(|| {
+            manifest
+                .get("current_development_version")
+                .and_then(Value::as_str)
+        })
+        .ok_or("book manifest must declare current_development_version")?;
+    if version_token_len(development, VersionKind::Semver) != Some(development.len()) {
+        return Err(format!("invalid development version: {development}"));
+    }
     let brand = read_json(root, "assets/brand/brand.json")?;
     let codename = brand
         .get("releaseCodename")
@@ -147,10 +153,10 @@ pub(crate) fn run_sync_doc_book_version(root: &Path, args: Vec<OsString>) -> Run
         .ok_or("brand metadata must declare releaseCodename")?;
     let version_line = options
         .line
-        .unwrap_or_else(|| format!("{codename} {shipping_version}"));
-    let minor_line = semver_minor(&shipping_version)?;
+        .unwrap_or_else(|| format!("{codename} {development}"));
+    let minor_line = semver_minor(development)?;
 
-    let replacements = sync_replacements(&shipping_version, &version_line, &minor_line);
+    let replacements = sync_replacements(development, shipping_version, &version_line, &minor_line);
     let mut updated_files = Vec::new();
     for (relative_path, rules) in replacements {
         let absolute_path = root.join(relative_path);
@@ -520,6 +526,7 @@ impl ReplacementRule {
 }
 
 fn sync_replacements(
+    development: &str,
     shipping_version: &str,
     version_line: &str,
     minor_line: &str,
@@ -531,7 +538,7 @@ fn sync_replacements(
             vec![
                 line_rule(&format!("One book for {codename} "), "", display_version),
                 line_rule(&format!("Version line: {codename} "), "", display_version),
-                semver_rule("Current development: ", "", shipping_version),
+                semver_rule("Current development: ", "", development),
                 semver_rule("Shipping version: ", "", shipping_version),
                 minor_rule("Current prep: ", "", &format!("{minor_line}.x")),
             ],
@@ -544,20 +551,16 @@ fn sync_replacements(
                     "\"",
                     display_version,
                 ),
-                semver_rule(
-                    "\"current_development_version\": \"",
-                    "\"",
-                    shipping_version,
-                ),
+                semver_rule("\"current_development_version\": \"", "\"", development),
                 semver_rule("\"shipping_version\": \"", "\"", shipping_version),
             ],
         ),
         (
             "docs/book-ch02-version-line.html",
             vec![
-                semver_rule("current checkpoint is ", " inside", shipping_version),
-                semver_rule("At the current ", " checkpoint", shipping_version),
-                semver_rule("<h2>Daji ", " checkpoint</h2>", shipping_version),
+                semver_rule("current checkpoint is ", " inside", development),
+                semver_rule("At the current ", " checkpoint", development),
+                semver_rule("<h2>Daji ", " checkpoint</h2>", development),
                 semver_rule(
                     &format!("Source and package metadata now target <code>{codename} "),
                     "</code>",
@@ -567,11 +570,7 @@ fn sync_replacements(
         ),
         (
             "docs/model-research-onboarding.html",
-            vec![semver_rule(
-                &format!(">{codename} "),
-                " -",
-                shipping_version,
-            )],
+            vec![semver_rule(&format!(">{codename} "), " -", development)],
         ),
         (
             "docs/tutorials.html",
@@ -581,12 +580,12 @@ fn sync_replacements(
                     "</div>",
                     display_version,
                 ),
-                semver_rule("Current development: ", "", shipping_version),
+                semver_rule("Current development: ", "", development),
             ],
         ),
         (
             "docs/component-integrity-protocol.html",
-            vec![semver_rule("Current development: ", "", shipping_version)],
+            vec![semver_rule("Current development: ", "", development)],
         ),
         (
             "docs/installation-integrity-contract.html",
@@ -601,7 +600,7 @@ fn sync_replacements(
         ),
         (
             "docs/navigation-matrix.html",
-            vec![semver_rule("Current development: ", "", shipping_version)],
+            vec![semver_rule("Current development: ", "", development)],
         ),
         (
             "docs/ui-automation-contract.html",
@@ -628,18 +627,19 @@ fn sync_replacements(
                     display_version,
                 ),
                 line_rule(&format!("Current line: {codename} "), "", display_version),
-                semver_rule("Current development: ", "", shipping_version),
+                semver_rule("Current development: ", "", development),
+                semver_rule("Shipping version: ", "", shipping_version),
             ],
         ),
         (
             "apps/hub-gui/ui/docs/current-line.html",
             vec![
                 line_rule(&format!("<h1>{codename} "), "</h1>", display_version),
-                semver_rule("Current ", " checkpoint", shipping_version),
+                semver_rule("Current ", " checkpoint", development),
                 line_rule(
                     &format!("The current development point is <code>{codename} "),
                     "</code>",
-                    shipping_version,
+                    development,
                 ),
                 semver_rule(
                     "Source package metadata targets <code>",

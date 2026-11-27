@@ -10,6 +10,8 @@
     "cli": "../../scripts/kyuubiki",
     "dev": "next dev",
     "build": "next build",
+    "build:lab-rc1": "next build",
+    "postbuild:lab-rc1": "node ./lab-candidate-build.mjs",
     "start": "cargo run --manifest-path ../../workers/rust/Cargo.toml -p kyuubiki-desktop-runtime --bin kyuubiki-runtime -- serve-frontend --root out",
     "lint": "next lint",
     "test:unit": "../../scripts/kyuubiki frontend-unit-test",

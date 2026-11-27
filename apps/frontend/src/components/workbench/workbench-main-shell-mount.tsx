@@ -8,6 +8,7 @@ import { buildWorkbenchUiChunkRuntimeAttrs } from "@/components/workbench/workbe
 import { scheduleWorkbenchSidebarChunkPrefetch } from "@/components/workbench/workbench-sidebar-chunk-loader";
 import type { SidebarSection } from "@/components/workbench/workbench-types";
 import { installWorkbenchPwdtBrowserBridge } from "@/lib/scripting/workbench-script-runtime";
+import { installWorkbenchGuiHost } from "@/lib/scripting/workbench-gui-host";
 import { WorkbenchPanelResizeHandle } from "./workbench-panel-resize-handle";
 
 const WorkbenchAssistantFloat = lazy(() =>
@@ -43,11 +44,16 @@ export function WorkbenchMainShellMount(props: WorkbenchMainShellMountProps) {
 
   useEffect(() => {
     if (!bridgeReady) return undefined;
-    return installWorkbenchPwdtBrowserBridge({
+    const { host, dispose } = installWorkbenchGuiHost({
       getSnapshot: () => getScriptSnapshotRef.current(),
       invokeAction: (action, payload, source, note) =>
         invokeScriptActionRef.current(action, payload, source, note),
     });
+    const detachPwdt = installWorkbenchPwdtBrowserBridge({
+      getSnapshot: host.state,
+      invokeAction: (id, payload) => host.invoke(id, payload),
+    });
+    return () => { detachPwdt(); dispose(); };
   }, [bridgeReady]);
 
   useEffect(

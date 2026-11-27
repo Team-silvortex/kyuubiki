@@ -66,6 +66,7 @@ export async function refreshRuntimeStatusPanel({
     applyDesktopState(localRuntimeStatus, payload.rendered, { kind: "health" });
     applyDesktopState(observeRuntimeStatus, payload.rendered, { kind: "health" });
     onRuntimeReport?.({ rendered: payload.rendered, summary: payload.summary });
+    return true;
   } catch (error) {
     const message = String(error);
     renderRuntimeStatusPlane(runtimeStatusPlane, null);
@@ -73,6 +74,7 @@ export async function refreshRuntimeStatusPanel({
     applyDesktopState(localRuntimeStatus, message, { kind: "health" });
     applyDesktopState(observeRuntimeStatus, message, { kind: "health" });
     onRuntimeReport?.({ rendered: message, summary: null, failed: true });
+    return false;
   }
 }
 

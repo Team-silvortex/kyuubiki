@@ -132,9 +132,11 @@ export function createHubShellPanel(context) {
   function setProjectsPage(page) {
     context.state.projectsPage =
       page === "library" || page === "bundles" || page === "guides" ? page : "start";
-    renderProjectsPages();
     if (context.state.activeSection === "projects") {
+      renderProjectsPages();
       activateStreamChunk("section:projects", `projects:${context.state.projectsPage}`);
+    } else {
+      setSection("projects");
     }
     if (
       context.state.projectsPage === "library"

@@ -24,17 +24,17 @@
       </section>
 
       <section class="docs-card docs-section" id="current-checkpoint">
-        <h2>Daji 3.7.8 checkpoint</h2>
+        <h2>Daji 3.8.4 checkpoint</h2>
         <p class="docs-copy">
-          Reviewed November 4, 2026. Version labels describe different things;
+          Reviewed November 27, 2026. Version labels describe different things;
           verify the relevant source before reproducing a result.
-          Source and package metadata now target <code>daji 3.7.8</code>.
+          The Workbench lab candidate targets <code>daji 3.8.4</code>; this does not advance the stable release channel.
         </p>
         <ul class="docs-list">
-          <li><strong>Package and book baseline:</strong> the development point above, as recorded in the current manifests.</li>
+          <li><strong>Book and package baselines:</strong> the book follows development; stable manifests remain at 3.7.8.</li>
           <li><strong>Local macOS target:</strong> three independent arm64 shells and the native runtime. Consult the current snapshot for actual installation and startup results; the October 24 installation remains historical evidence.</li>
-          <li><strong>Git checkpoint:</strong> commit fb93e316 is titled daji 3.7.8; this alignment reconciles package metadata with that existing version.</li>
-          <li><strong>Source provenance:</strong> base fb93e316 plus version alignment and local packaging evidence. This is not a clean-commit artifact or a claim that remote CI tested the overlay.</li>
+          <li><strong>Git checkpoint:</strong> commit 0e2ff1e4 is titled daji 3.8.4.</li>
+          <li><strong>Lab candidate:</strong> the checkpoint plus the candidate version correction; not a clean-commit artifact or remote CI qualification.</li>
         </ul>
         <p class="docs-copy">
           The installation record is not a live health check. Local installation
@@ -51,6 +51,7 @@
       <section class="docs-card docs-section" id="source-progress">
         <h2>Latest source work</h2>
         <ul class="docs-list">
+          <li><strong>Workbench modeling:</strong> PWDT and Leselang can refine the current editor mesh using declared edge conditions. The <a href="./lab-first-pilot.html#edited-panel">local Agent run</a> preserved the edge force; its displacement did not converge. This is source evidence, not an RC1 acceptance result.</li>
           <li><strong>Agent access:</strong> native TLS/token transport, Rust SDK configuration and endpoint-bound Workbench controls; authenticated multi-host Mesh acceptance is still open.</li>
           <li><strong>Workspace store and PWDT:</strong> grouped catalog browsing and exact recipe source/version matching. Production account, subscription and publishing integration remains separate backend work.</li>
           <li><strong>Model API:</strong> model discovery, manual selection, cancellation, memory-only credentials and a bounded native gateway. A real OpenAI smoke check verified a reviewed-plan contract, not autonomous research; new UI copy is EN/ZH/JA with fallback in other locales.</li>
@@ -100,9 +101,9 @@
       <section class="docs-card docs-section" id="readiness">
         <h2>What remains open</h2>
         <p class="docs-copy">
-          The November 4 local tensor readback has 13 modules, 11 paradigms,
-          zero structural gaps, two maturity gaps, 23 evidence-grade gaps and
-          18 P0 gaps. Daji remains blocked. Structural success is not numerical,
+          The <a href="../reports/tensor-recalibration-20261127.md">November 27 pilot calibration</a> recorded 13 modules, 11 paradigms,
+          zero structural gaps and 30 coordinates below target, including
+          24 P0 gaps. Daji remains blocked. Structural success is not numerical,
           installed-platform or release qualification.
         </p>
         <ul class="docs-list">

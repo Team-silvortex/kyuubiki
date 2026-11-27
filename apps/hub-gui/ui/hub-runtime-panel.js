@@ -65,7 +65,7 @@ export function createHubRuntimePanel(context) {
   }
 
   async function refreshRuntimeStatus() {
-    await refreshRuntimeStatusPanel({
+    const refreshed = await refreshRuntimeStatusPanel({
       invokeTauri: context.invokeTauri,
       orchestratorBaseUrl: context.currentOrchestratorBaseUrl(),
       setRuntimeStatusOutput: context.setRuntimeStatusOutput,
@@ -77,6 +77,7 @@ export function createHubRuntimePanel(context) {
     });
     context.renderAssistantContext();
     context.renderHubAssistantLocalCards();
+    return refreshed;
   }
 
   async function refreshHotRuntimeStatus() {

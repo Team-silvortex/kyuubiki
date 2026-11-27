@@ -81,7 +81,10 @@ pub(super) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
         .resolve("pilot/project.json", BaseDirectory::Resource)?;
     let routes = catalog(&serde_json::from_slice(&fs::read(seed)?)?)?;
     WebviewWindowBuilder::new(app, "lab-review", WebviewUrl::App("index.html".into()))
-        .title("Kyuubiki Workbench Lab RC1 | 3.7.8 | Offline")
+        .title(format!(
+            "Kyuubiki Workbench Lab RC1 | {} | Offline",
+            app.package_info().version
+        ))
         .inner_size(1440., 920.)
         .min_inner_size(860., 600.)
         .on_navigation(|url| matches!((url.scheme(), url.host_str()), ("tauri", Some("localhost"))))

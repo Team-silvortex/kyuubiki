@@ -1,0 +1,12 @@
+// Report arrival in the Library tab, not just arrival in the Projects section.
+fn main() = bind(location: gui.find(name: "current_location"), body: bind(
+  start: gui.observe(target: location), body: choose(
+    when: eq(left: field(value: start, name: "value"), right: "projects/start"),
+    then: bind(button: gui.find(name: "open_library"), body: bind(
+      before: gui.observe(target: button), body: choose(
+        when: field(value: before, name: "enabled"),
+        then: bind(sent: gui.click(target: button, expected_revision: field(value: before, name: "revision")),
+          body: choose(when: sent, then: bind(after: gui.observe(target: location),
+            body: eq(left: field(value: after, name: "value"), right: "projects/library")), otherwise: false)),
+        otherwise: false))),
+    otherwise: false)))

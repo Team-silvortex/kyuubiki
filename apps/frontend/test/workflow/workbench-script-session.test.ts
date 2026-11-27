@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createWorkbenchScriptSession } from "../../src/lib/scripting/workbench-script-session.ts";
 import { buildLiveWorkbenchPythonBridge } from "../../src/lib/scripting/workbench-script-live-bridge.ts";
-import { createWorkbenchPwdtBrowserBridge } from "../../src/lib/scripting/workbench-script-browser-bridge.ts";
+import { installWorkbenchGuiHost } from "../../src/lib/scripting/workbench-gui-host.ts";
 
 test("PWDT execution status and bounded output survive panel unsubscribe and resubscribe", () => {
   const session = createWorkbenchScriptSession();
@@ -33,12 +33,12 @@ test("Python bridge reads live root state after its author panel has gone away",
   const previousWindow = globalThis.window;
   let snapshot = { jobStatus: null as string | null, sidebarSection: "system" };
   const calls: string[] = [];
-  const controller = createWorkbenchPwdtBrowserBridge({
+  const fakeWindow = {} as Window & typeof globalThis;
+  globalThis.window = fakeWindow;
+  const { host, dispose } = installWorkbenchGuiHost({
     getSnapshot: () => snapshot,
     invokeAction: async (action) => { calls.push(action); return { ok: true }; },
   });
-  const fakeWindow = { __kyuubikiPwdt: controller } as Window & typeof globalThis;
-  globalThis.window = fakeWindow;
   try {
     const bridge = buildLiveWorkbenchPythonBridge(() => {});
     assert.equal(JSON.parse(bridge.state_json()).jobStatus, null);
@@ -46,10 +46,18 @@ test("Python bridge reads live root state after its author panel has gone away",
     assert.equal(JSON.parse(bridge.state_json()).jobStatus, "completed");
     await bridge.invoke("runtime/refreshAll");
     assert.deepEqual(calls, ["runtime/refreshAll"]);
-    delete fakeWindow.__kyuubikiPwdt;
+    const request = (op: string, extra = {}) => JSON.stringify({ version: host.version, surface: "workbench", op, ...extra });
+    const catalog = JSON.parse(await host.request(request("describe"))).result;
+    assert.ok(catalog.actions.some((entry: { id: string }) => entry.id === "job/run"));
+    const reply = await host.request(request("invoke", { action: "nav/setSidebarSection", payload: { section: "model" } }));
+    assert.equal(JSON.parse(reply).ok, true);
+    assert.equal(JSON.parse(await host.request("{")).ok, false);
+    assert.equal(JSON.parse(await host.request(request("invoke", { action: "constructor" }))).ok, false);
+    dispose();
+    assert.equal(JSON.parse(await host.request(request("state"))).ok, false);
     assert.throws(() => bridge.state_json(), /WORKBENCH_CONTEXT_CHANGED/);
     await assert.rejects(bridge.invoke("job/run"), /WORKBENCH_CONTEXT_CHANGED/);
-    assert.equal(calls.length, 1);
+    assert.deepEqual(calls, ["runtime/refreshAll", "nav/setSidebarSection"]);
     assert.throws(() => buildLiveWorkbenchPythonBridge(() => {}), /WORKBENCH_CONTEXT_CHANGED/);
   } finally {
     if (previousWindow) globalThis.window = previousWindow;

@@ -43,7 +43,7 @@ type RenderHubWorkloadLibraryListParams = {
   removedWorkloadMessage: string;
   renderAssistantContext: () => void;
   renderHubAssistantLocalCards: () => void;
-  openWorkloadInWorkbench: (entry: HubWorkloadEntry) => Promise<unknown>;
+  openWorkloadInWorkbench: (entry: HubWorkloadEntry) => Promise<string>;
   formatHubOperatorError: (error: unknown, options?: Record<string, unknown>) => string;
   runAction: (action: string) => Promise<unknown> | unknown;
   downloadRemoteWorkloadBundle: (entry: HubWorkloadEntry) => Promise<unknown>;
@@ -265,6 +265,7 @@ export function renderHubWorkloadLibraryList(params: RenderHubWorkloadLibraryLis
 
     const useButton = document.createElement("button");
     useButton.type = "button";
+    useButton.disabled = !entry.bundlePath;
     useButton.className = "desktop-shell-button-ghost";
     useButton.textContent = hubCopy().dynamic?.workloadUse || hubI18nEn.dynamic?.workloadUse || "Use";
     useButton.addEventListener("click", () => {
@@ -281,14 +282,21 @@ export function renderHubWorkloadLibraryList(params: RenderHubWorkloadLibraryLis
     const workbenchButton = document.createElement("button");
     workbenchButton.type = "button";
     workbenchButton.className = "desktop-shell-button-ghost";
-    workbenchButton.textContent = hubCopy().dynamic?.workloadOpenWorkbench || hubI18nEn.dynamic?.workloadOpenWorkbench || "Open in Workbench";
-    workbenchButton.disabled = !entry.bundlePath;
+    const handoffNote = document.createElement("div");
+    handoffNote.className = "desktop-shell-note";
+    handoffNote.setAttribute("role", "status");
+    workbenchButton.textContent = hubCopy().dynamic?.handoffLaunch || hubI18nEn.dynamic.handoffLaunch;
+    workbenchButton.disabled = !entry.bundlePath || !entry.projectId;
+    if (workbenchButton.disabled) handoffNote.textContent = hubCopy().dynamic?.handoffAttachFirst || hubI18nEn.dynamic.handoffAttachFirst;
     workbenchButton.addEventListener("click", () => {
-      void openWorkloadInWorkbench(entry).catch((error) => {
-        setWorkloadLibraryOutput(formatHubOperatorError(error, {
+      workbenchButton.disabled = true;
+      void openWorkloadInWorkbench(entry).then(message => { handoffNote.textContent = message; }).catch((error) => {
+        const message = formatHubOperatorError(error, {
           actionLabel: "Opening this workload in Workbench",
-        }));
-      });
+        });
+        handoffNote.textContent = message;
+        setWorkloadLibraryOutput(message);
+      }).finally(() => { workbenchButton.disabled = false; });
     });
 
     const inspectButton = document.createElement("button");
@@ -340,9 +348,11 @@ export function renderHubWorkloadLibraryList(params: RenderHubWorkloadLibraryLis
       : hubCopy().dynamic?.workloadAttach || hubI18nEn.dynamic?.workloadAttach || "Attach current bundle";
     attachButton.addEventListener("click", () => {
       void attachCurrentBundleToWorkload(entry).catch((error) => {
-        setWorkloadLibraryOutput(formatHubOperatorError(error, {
+        const message = formatHubOperatorError(error, {
           actionLabel: "Attaching the current bundle",
-        }));
+        });
+        handoffNote.textContent = message;
+        setWorkloadLibraryOutput(message);
       });
     });
 
@@ -357,7 +367,7 @@ export function renderHubWorkloadLibraryList(params: RenderHubWorkloadLibraryLis
     });
 
     controls.append(useButton, workbenchButton, inspectButton, validateButton, downloadButton, attachButton, removeButton);
-    shell.append(summary, controls);
+    shell.append(summary, controls, handoffNote);
     fragment.appendChild(shell);
   });
 

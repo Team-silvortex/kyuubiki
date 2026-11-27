@@ -1,6 +1,72 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { generatePrattTruss } from "../../src/lib/models/modeler-generators.ts";
+import { generatePrattTruss, generateRectangularPanelMesh, generateRectangularQuadPanelMesh } from "../../src/lib/models/modeler-generators.ts";
+
+const smallPanel = {
+  width: 0.04023, height: 0.01537, thickness: 0.00035, divisionsX: 4, divisionsY: 3,
+  youngsModulusGpa: 0.045, poissonRatio: -0.22, loadY: -12,
+};
+
+test("interactive generators reject invalid or unbounded inputs instead of repairing them", () => {
+  for (const generate of [generateRectangularPanelMesh, generateRectangularQuadPanelMesh]) {
+    for (const patch of [
+      { divisionsX: Infinity }, { divisionsX: 10 ** 9 }, { divisionsY: 1.5 }, { divisionsY: 0 },
+      { width: -1 }, { height: 0 }, { thickness: NaN }, { youngsModulusGpa: Number.MAX_VALUE },
+      { poissonRatio: -1 }, { poissonRatio: 0.5 }, { poissonRatio: NaN }, { loadY: Infinity },
+    ]) assert.throws(() => generate({ ...smallPanel, ...patch }), RangeError);
+  }
+  const truss = { bays: 3, span: 0.8, height: 0.2, area: 1e-4, youngsModulusGpa: 70, loadY: 0 };
+  for (const patch of [{ bays: Infinity }, { bays: 1.5 }, { span: NaN }, { area: 0 }, { loadY: NaN }]) {
+    assert.throws(() => generatePrattTruss({ ...truss, ...patch }), RangeError);
+  }
+  assert.equal(generatePrattTruss(truss, "70").materials?.[0]?.name, "Aluminum");
+  assert.equal(generatePrattTruss(truss, "210").materials?.[0]?.name, "Custom");
+});
+
+for (const generate of [generateRectangularPanelMesh, generateRectangularQuadPanelMesh]) {
+  test(`${generate.name} preserves SI dimensions, material, supports and applied load`, () => {
+    for (const poissonRatio of [-0.22, 0]) {
+      const mesh = generate({ ...smallPanel, poissonRatio });
+      assert.equal(mesh.nodes.at(-1)?.x, smallPanel.width);
+      assert.equal(mesh.nodes.at(-1)?.y, smallPanel.height);
+      assert.equal(mesh.nodes[1].x, smallPanel.width / 4);
+      let area = 0;
+      for (const element of mesh.elements) {
+        const ids = [element.node_i, element.node_j, element.node_k];
+        if ("node_l" in element) ids.push(element.node_l as number);
+        const signedArea = ids.reduce((sum, id, i) => {
+          const a = mesh.nodes[id], b = mesh.nodes[ids[(i + 1) % ids.length]];
+          return sum + a.x * b.y - a.y * b.x;
+        }, 0) / 2;
+        assert.ok(signedArea > 0);
+        area += signedArea;
+        assert.equal(element.thickness, smallPanel.thickness);
+        assert.equal(element.youngs_modulus, 45e6);
+        assert.equal(element.poisson_ratio, poissonRatio);
+        const material = mesh.materials?.find((m) => m.id === element.material_id);
+        assert.equal(material?.youngs_modulus, element.youngs_modulus);
+        assert.equal(material?.poisson_ratio, poissonRatio);
+      }
+      assert.ok(Math.abs(area / (smallPanel.width * smallPanel.height) - 1) < 1e-14);
+      for (const node of mesh.nodes) {
+        assert.equal(node.fix_x, node.x === 0);
+        assert.equal(node.fix_y, node.x === 0);
+        assert.equal(node.load_y, node.x === smallPanel.width ? -3 : 0);
+      }
+    }
+  });
+}
+
+test("small truss retains physical coordinates, section and stiffness after serialization", () => {
+  const mesh = generatePrattTruss({ bays: 4, span: 0.04023, height: 0.00957, area: 6e-7, youngsModulusGpa: 0.045, loadY: -1 });
+  const copy: typeof mesh = JSON.parse(JSON.stringify(mesh));
+  assert.equal(copy.nodes[4].x, 0.04023);
+  assert.equal(copy.nodes[5].x, 0.04023 / 8);
+  assert.equal(copy.nodes[5].y, 0.00957);
+  assert.equal(copy.elements[0].area, 6e-7);
+  assert.equal(copy.elements[0].youngs_modulus, 45e6);
+  assert.equal(copy.materials?.find((m) => m.id === copy.elements[0].material_id)?.youngs_modulus, 45e6);
+});
 
 function model(bays: number) {
   return generatePrattTruss({

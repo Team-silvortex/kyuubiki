@@ -137,6 +137,12 @@ export function bindHubAppEvents({
     true,
   );
 
+  function followProjectsShortcut(button, destination) {
+    setProjectsPage(destination);
+    if (elements.assistantPanel?.contains(button)) setAssistantPanelOpen(false);
+    elements.projectsPageButtons.find(tab => tab.dataset.projectsPage === destination)?.focus();
+  }
+
   document.addEventListener("click", async (event) => {
     const button = event.target?.closest?.("[data-mainline-action]");
     if (!button) {
@@ -150,7 +156,7 @@ export function bindHubAppEvents({
       return;
     }
     if (action === "library" || action === "bundles" || action === "guides") {
-      setProjectsPage(action);
+      followProjectsShortcut(button, action);
       return;
     }
     if (action === "open-workbench") {
@@ -172,7 +178,7 @@ export function bindHubAppEvents({
   
   elements.projectsTargetButtons.forEach((button) => {
     button.addEventListener("click", () => {
-      setProjectsPage(button.dataset.projectsTarget || "start");
+      followProjectsShortcut(button, button.dataset.projectsTarget || "start");
       applyDesktopState(elements.actionState, "active", { kind: "activity" });
       setOperationOutput(hubDynamic("openedHomeTarget", { page: button.dataset.projectsTarget || "start" }));
     });

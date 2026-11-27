@@ -7,14 +7,14 @@ h1{font-size:1.6rem;margin:0}h2{font-size:1.1rem;border-bottom:2px solid #387986
 li{margin:.4rem 0}table{border-collapse:collapse;width:100%}td,th{border:1px solid #82949b;padding:.28rem;text-align:left}
 code{overflow-wrap:anywhere}small{color:#435860}@media print{body{font-size:11pt;margin:0}tr,li{break-inside:avoid}}
 </style>
-<main><small>内部试点 · Apple Silicon · 3.7.8 / build 3070801 · 操作员版</small>
+<main><small>内部试点 · Apple Silicon · 3.8.4 / build 3080401 · 操作员版</small>
 <h1>把六工况带出 Workbench，再从文件读回来</h1>
 <p>由未参与开发的人独立操作。只需候选 DMG、Finder 和这张卡，不用终端、账号、源码或 Agent。
 这是已计算的名义预测，不是实物测量；请勿交给盲测读数人员。可打印卡片手填，也可在独立记录中填写同样的字段。</p>
 <h2>① 安装并导出</h2>
 <ol>
 <li>在获准使用内部测试件的 Apple Silicon Mac 上打开 DMG。将 <b>Kyuubiki Workbench Lab RC1.app</b> 拖到“应用程序”，弹出 DMG。
-从“应用程序”启动这份 App；窗口标题必须含 <b>Lab RC1 | 3.7.8 | Offline</b>。若有同名候选或被系统策略拦截，停下记录；不要覆盖已有安装或关闭安全保护。</li>
+从“应用程序”启动这份 App；窗口标题必须含 <b>Lab RC1 | 3.8.4 | Offline</b>。若出现 3.7.8、已有同名候选或被系统策略拦截，停下记录；不要覆盖已有安装或关闭安全保护。</li>
 <li>左栏打开历史库 <b>History / Library</b>，进入 <b>Models → Saved</b>，选 <b>T3-F1</b>。画面应为 1D beam，含 clamp、mid、tip。不要点 Run Study 或 Save。</li>
 <li>在同一历史库切到 <b>Projects → Exchange → Project ZIP</b>。记下点击时间。在 Finder 的“下载”中找到这次新生成的
 <code>Cantilever pilot - Linux nominal predictions.kyuubiki</code>（重名可能带序号）。移入一个新的空文件夹，记录名称和字节数。不要改扩展名，不要用别人导出的包。</li>

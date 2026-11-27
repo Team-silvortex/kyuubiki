@@ -10,16 +10,16 @@
     <main class="docs-shell docs-stack">
       <section class="docs-hero">
         <div class="docs-kicker">Tutorial 03 · Python WASM DSL Tooling</div>
-        <h1>Automate the fixed Workbench UI</h1>
+        <h1>Automate the product UI, with or without Python</h1>
         <p class="docs-copy">
           PWDT runs Python through Pyodide inside the WebView and invokes the same
-          product-owned actions as the GUI. It is the frontend automation surface,
+          product-owned actions as the GUI. It is a Workbench language adapter,
           not a solver SDK and not a replacement for headless service control.
         </p>
         <div class="docs-meta">
           <span class="docs-chip">Workbench: full console</span>
-          <span class="docs-chip">Hub: launcher only</span>
-          <span class="docs-chip">Installer: restricted surface planned</span>
+          <span class="docs-chip">Hub: Tools / GUI Automation</span>
+          <span class="docs-chip">Installer: Output / GUI Automation</span>
           <span class="docs-chip">No DOM guessing</span>
         </div>
         <div class="docs-links">
@@ -29,6 +29,113 @@
         </div>
       </section>
 
+      <section class="docs-card docs-section" id="gui-language-contract">
+        <h2>One window, one capability catalog</h2>
+        <p>In Hub / Tools or Installer / Output, expand <b>GUI Automation · JSON</b> and run
+          the prefilled request. No Python, model, backend SDK or terminal is needed for discovery or navigation.
+          Try this in Installer; it switches to the actual Integrity tab without running a repair:</p>
+        <pre class="docs-code">{"version":"kyuubiki.gui-automation/v1","surface":"installer","op":"invoke","action":"nav/open","payload":{"page":"integrity"}}</pre>
+        <p>Use <code>op: "describe"</code> for the action IDs, examples and risk; use <code>op: "state"</code> for a
+          fresh snapshot. To execute from another language in the same WebView, bind one function:
+          <code>await window.__kyuubikiGui.request(requestJson)</code>. It returns a JSON string.
+          Reject a mismatched surface/version; treat <code>ok: false</code> as a failed call. On success inspect
+          the action result and the refreshed state before proceeding. An acknowledged call is not proof that a study succeeded.</p>
+        <ul class="docs-list">
+          <li><b>hub:</b> all five main sections, their tabs and runtime status refresh. Use
+            <code>nav/openTab</code> with <code>{"page":"projects","tab":"library"}</code>;
+            <code>state</code> lists the valid tab IDs for the active section.</li>
+          <li><b>installer:</b> all eight tabs, doctor, integrity inspection and runtime status refresh.
+            The catalog does not expose installation, repair, certificates, environment values or arbitrary native commands.</li>
+          <li><b>workbench-shell:</b> the desktop wrapper controls its two pages, not another frame.</li>
+          <li><b>workbench:</b> the analysis WebView exposes its existing registered actions and confirmation rules.
+            Python recipes, macros and the legacy PWDT bridge remain available here.</li>
+        </ul>
+        <p><b>Leselang / Hub:</b> by default a trusted session registers the two controls returned by
+          <code>createHubLeselangSessionControls()</code>: <code>current_page</code> (read-only text) and
+          <code>open_tools</code> (one navigation button). The example
+          <code>apps/hub-gui/examples/leselang/open-tools.lese</code> starts on Projects, submits one click
+          at the observed button revision, then reads the page again. It returns true only if that read says
+          <code>tools</code>. Starting elsewhere, or switching away before the final read, returns false without retrying.</p>
+        <p>For the project library, register <code>createHubLeselangSessionControls("library")</code> instead.
+          This profile exposes only <code>current_location</code> and <code>open_library</code>.
+          Run <code>apps/hub-gui/examples/leselang/open-project-library.lese</code> from Projects / Start.
+          It verifies <code>projects/library</code>, not merely <code>projects</code>; if someone selects
+          Bundle tools before readback, it returns false and leaves their selection alone.
+          Arrival does not assert that a catalog has finished loading or that any workload is installed.</p>
+        <p>After arrival, a trusted caller can grant <code>createHubLeselangProjectLookup(projectId)</code> and run
+          <code>apps/hub-gui/examples/leselang/lookup-library-project.lese</code>. It returns a string, not a success bit:
+          <code>found</code> means the exact ID is in the managed Hub index; <code>not_found</code> means the index
+          was read successfully without that ID. Neither consults the unrelated workflow catalog, visible-card limit
+          or text filter. <code>loading</code> means an intake is in progress; <code>load_failed</code> means the last
+          intake or the index read failed. Do not turn either into a negative result. <code>not_in_library</code>
+          means the operator has navigated away. The read cannot sync, import or start a job.</p>
+        <p>To test with the real six-case evidence rather than a synthetic fixture, also set
+          <code>KYUUBIKI_PILOT_PROJECT_JSON</code> to the RC1 app's <code>Contents/Resources/pilot/project.json</code>.
+          The integration checks the pinned digest, six case IDs and matching result IDs, then serves its metadata via
+          a controlled catalog. It does not seed the installed Hub or assert the project was already registered there.</p>
+        <p>To reproduce from the repository root, set <code>KYUUBIKI_LESELANG_ROOT</code> to a trusted local
+          Leselang checkout with its JavaScript SDK built and its Rust <code>agent_worker</code> built in the lean profile.
+          Run <code>node --test tests/integration/hub-leselang-navigation.test.mjs</code>.
+          This uses the Rust VM and the Hub UI in Chromium, with native services simulated; without the checkout
+          the integration test is skipped. It does not install a VM in the desktop app or expose native commands.</p>
+      </section>
+      <section class="docs-card docs-section">
+        <h2 id="panel-boundaries">Modeling: apply and verify boundary conditions before solving</h2>
+        <p>In a structural plane triangle or quadrilateral study, open <b>Model / Tools / Generate / Boundary conditions · editor mesh</b>.
+          Select a straight outer side (left/right = minimum/maximum X; bottom/top = minimum/maximum Y). The readback reports
+          the number of nodes, fixed X/Y counts and signed resultant in newtons. Exact axis alignment and a continuous chain
+          of exterior element edges are required. A lone vertex, gap or ambiguous segment is not a selectable edge.</p>
+        <p>Total force replaces both force components on the selected nodes, including shared corners. It represents uniform force
+          per unit edge length, not equal force per node or pressure per unit area. For two segments of lengths 1 and 3 cm,
+          a total Fy of −1 N gives nodal Fy values −0.125, −0.5 and −0.375 N. Support edits replace the two restraint flags
+          without changing loads. Each change invalidates the old result and makes one undo entry. Use the ordinary study
+          solve for this edited mesh, or select <b>Editor mesh with declared edges</b> in Mesh convergence. Draft and reference
+          check the generator instead and must not be used as evidence about editor boundary changes.</p>
+        <p>PWDT: <a href="../apps/frontend/examples/pwdt/panel-edge-load.py">apply and independently read back an edge load</a>.
+          Use <code>model/inspectPanelEdge</code> to obtain an <code>edgeToken</code> for this mesh and side, then
+          <code>model/applyPanelEdge</code> with either <code>{kind:"totalLoad",x:0,y:-1}</code> or
+          <code>{kind:"supports",x:true,y:true}</code> as the edit. After a change, inspect again before another edit;
+          do not retry a stale token. No command submits a solve or saves the model implicitly.</p>
+        <p>Leselang: the trusted embedder awaits <code>window.__kyuubikiPanelEdgeLeseControls("left", {kind:"supports",x:true,y:true})</code>
+          and registers its controls with the Bridge. <a href="../apps/frontend/examples/leselang/apply-panel-edge.lese">apply-panel-edge.lese</a>
+          can apply only that edit and read its receipt. Omit the edit to grant only a read-only observation.
+          For a fresh inspection after editing or undo, bind a new observation. The guest cannot choose another edge, load or endpoint.</p>
+      </section>
+      <section class="docs-card docs-section">
+        <h2 id="panel-convergence">Modeling: hand a mesh check from PWDT to Leselang</h2>
+        <p>Select a structural plane triangle or quadrilateral study. Run
+          <a href="../apps/frontend/examples/pwdt/check-panel.py">the PWDT reference-panel example</a> in the Python console.
+          It checks three grids without replacing the current model. Read <code>ky.state()["panelConvergence"]</code>
+          from any sidebar. Outside these two study kinds it is null. The observation belongs to the open workspace, not a saved project receipt.</p>
+        <p>For editor conditions, use <code>model/checkPanelMeshes</code> with <code>source: "editor"</code> (Leselang grant:
+          <code>"editor"</code>). First declare each loaded and supported edge, even if its existing numbers already match.
+          This mode checks a complete, axis-aligned rectangular lattice of quads or consistently oriented triangle pairs;
+          nonuniform spacing is supported and each child inherits its parent element properties. Before submitting, it
+          reconstructs the coarse boundary values from the declarations and checks every node. Unexplained nodal loads
+          or supports, extra nodal fields without a transfer rule, and loads declared on adjacent sides sharing a corner
+          cannot be refined in this mode.
+          No fallback to the generator is performed. Edge intent is local to that editor mesh and its undo history;
+          after reopening/importing, declare the edges again. Each accepted row exposes <code>boundaries</code> with
+          counts, fixed X/Y counts, length and signed resultant in N. Adjacent observations include their shared corner;
+          do not sum these readbacks as independent forces.</p>
+        <p>For your own generator inputs, use <code>model/checkPanelMeshes</code> with <code>source: "draft"</code>.
+          Both that action and <code>model/refinePanelMesh</code> require the current <code>contextId</code> and
+          <code>revision</code>; refinement also requires <code>afterJobId</code> from the last observed row.
+          Neither accepts an arbitrary mesh or endpoint. By default the action waits for completion. With <code>wait: false</code>
+          it acknowledges admission only; read the observation for progress, not the general job status. A stale request is not retried.</p>
+        <p>A trusted Workbench embedder registers the two controls from <code>window.__kyuubikiPanelLeseControls("refine")</code>
+          with its Leselang Bridge, then runs <a href="../apps/frontend/examples/leselang/check-panel.lese">check-panel.lese</a>.
+          Each grant permits at most one submission for its observed revision. Use the <code>"reference"</code> profile on an idle
+          structural panel to start instead. The VM sees a button and a read-only status, not a generic dispatcher.
+          A click admits work; poll with <a href="../apps/frontend/examples/leselang/observe-panel.lese">observe-panel.lese</a>,
+          never by clicking again. <code>budget_exhausted</code> means the displacement is still unstable and the next grid
+          would exceed the budget. <code>failed</code> means no verdict; previous valid rows remain available.
+          <code>stable</code> qualifies peak displacement only. Editing the mesh or changing study, project or generator inputs invalidates the old grant.</p>
+        <p>Regression: <code>node --test tests/integration/workbench-ui-panel-convergence.test.mjs</code>.
+          By default this uses an isolated browser and solver fixture. Set <code>KYUUBIKI_LESELANG_ROOT</code> as above for the real VM,
+          <code>KYUUBIKI_PANEL_WASM_PYTHON=1</code> for the Python console with its pinned Pyodide runtime, and
+          <code>KYUUBIKI_PANEL_LOCAL_AGENT=1</code> to submit the four unlinked reference solves to the installed local service.</p>
+      </section>
       <section class="docs-card docs-section">
         <h2>Resize the workspace without changing the UI contract</h2>
         <p>On desktop, drag the separators beside the tool sidebar and inspector, or above the expanded report, to resize these built-in panels. The viewport keeps a minimum share of the window and fits the model inside the remaining space. Compact stacked layouts hide the separators without erasing your desktop preferences.</p>

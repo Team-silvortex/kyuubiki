@@ -3,6 +3,8 @@
 export type WorkbenchScriptLanguage = string;
 
 export type WorkbenchScriptSnapshot = {
+  panelEdgeModelId?: string | null;
+  panelConvergence?: import("../models/panel-check-session").PanelCheckSnapshot | null;
   studyKind: string;
   sidebarSection: string;
   studyTab: string;

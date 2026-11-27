@@ -1,6 +1,40 @@
 import { renderHubWorkloadLibraryList, renderWorkloadFilters as renderWorkloadFiltersModule } from "./hub-workload-list.js";
 import { attachCurrentBundleToWorkload as attachCurrentBundleToWorkloadModule, clearHubWorkloadLibrary as clearHubWorkloadLibraryModule, currentWorkloadLibrarySearchQuery as currentWorkloadLibrarySearchQueryModule, downloadRemoteWorkloadBundle as downloadRemoteWorkloadBundleModule, exportHubWorkloadLibrary as exportHubWorkloadLibraryModule, importHubWorkloadLibrary as importHubWorkloadLibraryModule, matchesWorkloadFamilyFilter as matchesWorkloadFamilyFilterModule, matchesWorkloadFilter as matchesWorkloadFilterModule, matchesWorkloadSearchQuery as matchesWorkloadSearchQueryModule, openWorkloadInWorkbench as openWorkloadInWorkbenchModule, registerCurrentBundleAsWorkload as registerCurrentBundleAsWorkloadModule, saveHubWorkloadLibrary as saveHubWorkloadLibraryModule, syncLocalControlPlaneWorkloads as syncLocalControlPlaneWorkloadsModule, syncRemoteWorkloadCatalog as syncRemoteWorkloadCatalogModule, } from "./hub-workload-runtime.js";
 export function createHubWorkloadPanel(context) {
+    let phase = "ready";
+    function snapshot() {
+        if (phase !== "ready")
+            return { phase, entries: [] };
+        try {
+            return { phase, entries: context.loadHubWorkloadLibrary() };
+        }
+        catch {
+            return { phase: "load_failed", entries: [] };
+        }
+    }
+    function lookupLibraryProject(projectId) {
+        const data = snapshot();
+        if (data.phase !== "ready")
+            return data.phase;
+        return data.entries.some(entry => entry.projectId === projectId) ? "found" : "not_found";
+    }
+    async function load(action) {
+        if (phase === "loading")
+            throw new Error("Workload library is already loading");
+        phase = "loading";
+        try {
+            renderHubWorkloadLibrary();
+            await action();
+            phase = "ready";
+        }
+        catch (error) {
+            phase = "load_failed";
+            throw error;
+        }
+        finally {
+            renderHubWorkloadLibrary();
+        }
+    }
     const workloadRuntimeContext = () => ({
         downloadHubBlob: context.downloadHubBlob,
         downloadHubJson: context.downloadHubJson,
@@ -9,6 +43,7 @@ export function createHubWorkloadPanel(context) {
         ensureRemoteHostTrust: context.ensureRemoteHostTrust,
         inferDownloadFilename: context.inferDownloadFilename,
         invokeTauri: context.invokeTauri,
+        handoffMessage: (key, values = {}) => context.hubMessage(context.hubCopy().dynamic?.[key] || context.hubI18n.en.dynamic[key], values),
         loadHubWorkloadLibrary: context.loadHubWorkloadLibrary,
         mergeHubWorkloadLibrary: context.mergeHubWorkloadLibrary,
         normalizeHubWorkloadEntry: context.normalizeHubWorkloadEntry,
@@ -29,11 +64,23 @@ export function createHubWorkloadPanel(context) {
     async function downloadRemoteWorkloadBundle(entry) {
         return downloadRemoteWorkloadBundleModule(workloadRuntimeContext(), entry);
     }
-    async function openWorkloadInWorkbench(entry) {
-        return openWorkloadInWorkbenchModule(workloadRuntimeContext(), entry);
+    let handoffBusy = false;
+    async function handoff(action) {
+        if (handoffBusy)
+            throw new Error(workloadRuntimeContext().handoffMessage("handoffBusy"));
+        handoffBusy = true;
+        try {
+            return await action();
+        }
+        finally {
+            handoffBusy = false;
+        }
+    }
+    function openWorkloadInWorkbench(entry) {
+        return handoff(() => openWorkloadInWorkbenchModule(workloadRuntimeContext(), entry));
     }
     async function attachCurrentBundleToWorkload(entry) {
-        return attachCurrentBundleToWorkloadModule(workloadRuntimeContext(), entry);
+        return handoff(() => attachCurrentBundleToWorkloadModule(workloadRuntimeContext(), entry));
     }
     function saveHubWorkloadLibrary(entries) {
         return saveHubWorkloadLibraryModule(workloadRuntimeContext(), entries);
@@ -56,7 +103,21 @@ export function createHubWorkloadPanel(context) {
             state: context.state,
         });
     }
-    function renderHubWorkloadLibrary(entries = context.loadHubWorkloadLibrary()) {
+    function renderHubWorkloadLibrary() {
+        const { phase: status, entries } = snapshot();
+        const list = context.elements.workloadLibraryList;
+        if (list) {
+            list.dataset.loadState = status;
+            list.setAttribute("aria-busy", String(status === "loading"));
+        }
+        if (status !== "ready") {
+            const key = status === "loading" ? "managedWorkloadsLoading" : "managedWorkloadsLoadFailed";
+            if (list) {
+                list.replaceChildren();
+                context.renderEmptyHistoryState(list, context.hubCopy().dynamic?.[key] || context.hubI18n.en.dynamic[key]);
+            }
+            return;
+        }
         const domainLabel = context.localizedWorkloadFilterLabel(context.state.workloadFilter);
         const familyLabel = context.localizedWorkloadFamilyFilterLabel(context.state.workloadFamilyFilter);
         const query = currentWorkloadLibrarySearchQuery();
@@ -113,24 +174,30 @@ export function createHubWorkloadPanel(context) {
         });
     }
     async function registerCurrentBundleAsWorkload() {
-        return registerCurrentBundleAsWorkloadModule(workloadRuntimeContext());
+        return load(() => registerCurrentBundleAsWorkloadModule(workloadRuntimeContext()));
     }
     async function syncRemoteWorkloadCatalog(urlOverride = "") {
-        return syncRemoteWorkloadCatalogModule(workloadRuntimeContext(), urlOverride);
+        return load(() => syncRemoteWorkloadCatalogModule(workloadRuntimeContext(), urlOverride));
     }
     async function syncLocalControlPlaneWorkloads() {
-        return syncLocalControlPlaneWorkloadsModule(workloadRuntimeContext());
+        return load(() => syncLocalControlPlaneWorkloadsModule(workloadRuntimeContext()));
     }
     function exportHubWorkloadLibrary() {
         return exportHubWorkloadLibraryModule(workloadRuntimeContext());
     }
     async function importHubWorkloadLibrary(file) {
-        return importHubWorkloadLibraryModule(workloadRuntimeContext(), file);
+        if (file)
+            return load(() => importHubWorkloadLibraryModule(workloadRuntimeContext(), file));
     }
     function clearHubWorkloadLibrary() {
-        return clearHubWorkloadLibraryModule(workloadRuntimeContext());
+        if (phase === "loading")
+            throw new Error("Workload library is already loading");
+        clearHubWorkloadLibraryModule(workloadRuntimeContext());
+        phase = "ready";
+        renderHubWorkloadLibrary();
     }
     return {
+        lookupLibraryProject,
         clearHubWorkloadLibrary,
         exportHubWorkloadLibrary,
         importHubWorkloadLibrary,

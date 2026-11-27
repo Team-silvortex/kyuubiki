@@ -210,6 +210,9 @@ function hubMockSource() {
             };
           case "hub_direct_mesh_regression_snapshot":
             return directMeshSnapshot;
+          case "service_status":
+            if (window.__mockHubStatusUnavailable) throw new Error("offline fixture");
+            return { rendered: "services available", summary: { overall_status: "healthy", entries: [] } };
           case "hub_regression_gate_report":
             return regressionGateReport;
           case "launch_workbench_gui":

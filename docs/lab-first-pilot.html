@@ -57,6 +57,35 @@
           三者存在，不等于这版安装包已经在实验室完成过一次研究。</p>
       </section>
 
+      <section class="docs-card docs-section" id="panel-mesh-check">
+        <h2>建模预演：什么时候不能采用网格上的最大位移？</h2>
+        <p>这是独立的二维基准板，不是下面的悬臂梁六工况。在 Workbench 的平面结构研究中打开
+          “模型 → 工具 → 生成 → 网格收敛检查”，选“40.23 mm 基准板”，比较三档网格。
+          若提示尚未稳定，选“继续加密至 32 × 24”。只新增这一档；不要手改初始划分代替续算，
+          否则生成器分配右边界节点力的位置会改变。</p>
+        <p>2026-11-27，本机编排服务与 Agent 求解：板长 40.23 mm、高 15.37 mm、厚 0.35 mm，
+          弹性模量 45 MPa、泊松比 −0.22。左边固定，右边四个原始节点各施加 −0.25 mN 竖向力。
+          4 × 3、8 × 6、16 × 12、32 × 24 四档最大位移（μm）：</p>
+        <ul class="docs-list">
+          <li>三角形：2.50973、3.99405、4.74105、4.99583。最后两次相对变化为 15.76%、5.10%。</li>
+          <li>四边形：3.89056、4.69945、4.97872、5.07411。最后两次为 5.61%、1.88%，只有一次低于阈值。</li>
+        </ul>
+        <p>两者都<b>尚未达到连续两次不超过 2%</b>的位移判据。下一档 64 × 48 是 3,185 个节点，
+          超过交互检查的 1,024 节点预算，未提交。预算用尽不等于收敛，求解失败也不是不收敛；
+          两种情况均不能据此给出最终位移，更不能据此确认应力或实验精度。</p>
+      </section>
+
+      <section class="docs-card docs-section" id="edited-panel">
+        <h2>编辑网格预演：加密后还是同一块板吗？</h2>
+        <p>这是 3.8.4 开发工作树的另一组算例，不是上面的基准板，也不是固定 RC1 安装包的验收。
+          100 × 40 × 1 mm 的板在距底边 10 mm 处划分，使用四边形单元。PWDT 在右边施加 −1 N 总竖向力，
+          Leselang 固定左边并启动“当前编辑网格及已声明的边”检查，本机 Agent 逐档求解。</p>
+        <p>1 × 2、2 × 4、4 × 8 三档的最大位移分别为 0.2985、0.6275、0.8855 μm。首档与编辑器普通求解一致，
+          三档的右边合力均为 −1 N。最后两档相差 29.1%，<b>位移尚未收敛</b>，不能作为实验预测值。
+          重开项目后需重新声明受力边和约束边；不要把节点力自动解释成分布载荷。
+          详见<a href="tutorial-pwdt-automation.html#panel-convergence">自动化动作和适用边界</a>。</p>
+      </section>
+
       <section class="docs-card docs-section" id="week-one">
         <h2>第 1 周已跑：本机 Agent 的六次名义预测</h2>
         <p>2026-11-27，使用源码构建的 macOS Rust Agent 和
@@ -121,10 +150,21 @@ cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab
             此包含预测值，不交给盲测读数人员。</li>
         </ol>
         <p><b>固定安装版已备好，独立验收待回收：</b>仅向未参与开发的操作员提供 Apple Silicon RC1 磁盘映像和
-          <a href="lab-workbench-rc1-card.html">可离线打印的操作卡</a>。版本 3.7.8，构建号 3070801；
+          <a href="lab-workbench-rc1-card.html">可离线打印的操作卡</a>。版本 3.8.4，构建号 3080401；旧候选不再用于验收。
           <a href="../reports/workbench-lab-rc1-macos-20261127.md">复核人记录</a>包含安装包指纹和回收方法，不作为操作员答案。</p>
         <p>通用测试无需实验数据。复跑这批真实回包时，在仓库根目录执行以下命令；目标文件必须不存在：</p>
         <pre><code>KYUUBIKI_PILOT_LINUX_RUN=tmp/cantilever-linux-week2-20261127 KYUUBIKI_PILOT_REOPEN_ARCHIVE=tmp/new-cantilever-review.kyuubiki node --test tests/integration/workbench-ui-archive-reopen.test.mjs</code></pre>
+        <h3 id="hub-handoff">从 Hub 项目库交接已有归档（开发版）</h3>
+        <ol class="docs-list">
+          <li>找到项目 ID <code>pilot-beam-1795778445877596000</code>。同名不算匹配；目录里有条目也不等于本机有包。
+            若不能启动，先在“项目包工具”选择本地归档，回到项目库关联。ID 不符时保持原绑定，不用改名或覆盖原包。</li>
+          <li>选择“核对项目包并启动工作台”。Hub 使用原生检查器核对文件中的项目 ID。启动回执不代表工作台选中了该项目；
+            按上面的“结果 · 只读”步骤，手动打开刚才核对的同一文件。若需核实这是否是首战的同一批结果，还要核对摘要，不只看 ID。</li>
+          <li>复核人可设置 <code>KYUUBIKI_PILOT_HANDOFF_ARCHIVE</code> 为留存的导出文件，
+            <code>KYUUBIKI_PILOT_LINUX_RUN</code> 为原 Linux 工况目录，再运行
+            <code>node --test tests/integration/workbench-ui-archive-reopen.test.mjs</code>。
+            回归用独立浏览器会话从已有文件读取六个工况，并检查位移、单位和无后端写入；不是现场人员验收。</li>
+        </ol>
       </section>
 
       <section class="docs-card docs-section" id="calendar">

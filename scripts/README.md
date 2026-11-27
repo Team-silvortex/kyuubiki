@@ -76,8 +76,9 @@ their implementation history. UI build/browser-test tooling remains separate.
   `apps/hub-gui/ui/docs/README.md`.
 - `kyuubiki-script-runner sync-doc-book-version`
   Native docs-book version synchronizer used by `make sync-doc-book-version`.
-  It keeps the `--version` and `--line` options from the legacy Node script
-  while making the standard Make path independent of Node.
+  Development labels follow the book manifest (`--version` overrides the
+  development version; `--line` overrides its display line). Shipping labels
+  always follow the update-channel manifest; this command does not promote a release.
 - `kyuubiki-script-runner check-toolchain-contract`
   Native toolchain drift check for `config/toolchains.json`, Rust toolchain
   pins, Docker bases, Elixir constraints, embedded runtime references, remote

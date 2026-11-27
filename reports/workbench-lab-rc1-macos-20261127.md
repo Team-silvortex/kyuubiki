@@ -1,4 +1,4 @@
-# Workbench Lab RC1: frozen macOS candidate (2026-11-27)
+# Workbench 3.8.4 Lab RC1: frozen macOS candidate (2026-11-27)
 
 **Developer preflight passed. Independent installed-app acceptance pending.**
 This candidate tests export and read-only reopen of existing results, not
@@ -12,13 +12,18 @@ HTML card. Copy it to an approved Apple Silicon Mac. There is no Developer ID
 or Apple notarization; if local policy prevents launch, record the block rather
 than changing the system's protections. Keep the regular Workbench installation.
 
-- Artifact directory: `outputs/workbench-lab-3.7.8-rc1-macos-arm64/`
-- DMG: `Kyuubiki-Workbench-3.7.8-lab-rc1-macos-arm64.dmg`
-- Identifier: `com.kyuubiki.workbench.labrc1`; version 3.7.8, build 3070801, arm64.
-- DMG SHA-256: `327c21a59c0c443cf36c2d24137f86bc9ee0e6177ca15990dda9228d4282c1d2`
-- Operator card SHA-256: `8da51faeec350fd13b735c78f63e5e3d82a18692dfcc665ce7a371f0d13d9ab7`
-- Mach-O SHA-256: `bc369a53749412745c4e14d9a716bfdcad74807bc9a04c5f6cc030f3354d3941`
+- Artifact directory: `outputs/workbench-lab-3.8.4-rc1-macos-arm64/`
+- DMG: `Kyuubiki-Workbench-3.8.4-lab-rc1-macos-arm64.dmg`
+- Identifier: `com.kyuubiki.workbench.labrc1`; version 3.8.4, build 3080401, arm64.
+- DMG SHA-256: `7d79bbb3a791b3efa6aa5de45e513541e5119af79b3b9003562b5d7199640277`
+- Operator card SHA-256: `c46c6015ac513dbf1c2adfc6c9ff525e7282994ee74a2984789d4a6051a620bd`
+- Mach-O SHA-256: `001b50842dbe9d19292239a9d89f4969573ea8ba76700143489c9bce237bdd56`
 - Embedded project.json SHA-256: `a9fb44d4012de1ae4fbb047a88d4cb8212bf3bf7db9e38ba1e76bf7f0da44ea4`
+
+Do not distribute the superseded 3.7.8 / 3070801 image (SHA-256
+`327c21a59c0c443cf36c2d24137f86bc9ee0e6177ca15990dda9228d4282c1d2`).
+This replacement uses Git checkpoint `0e2ff1e4` plus the lab alignment changes;
+the simulation input and original Linux results did not change.
 
 The frontend is the Workbench production static build. The candidate-only Rust
 feature supplies a read-only catalog from the sealed Linux run. The project ZIP
@@ -34,6 +39,8 @@ Results · Read-only in the macOS file chooser. The reader showed 6 jobs, 6 resu
 and a signed tip value for T3-F1. The exported project, models, versions, job/result
 records and the individual analysis entries matched the frozen input. The DMG
 passed `hdiutil verify` and its copied app passed `codesign --verify --deep --strict`.
+The window title and page rail both showed 3.8.4. The freshly exported file
+hashed to `0495e9070ccdc12d1fe977d802d41a36a373daee7ca0caf916448df42cb7dc17`.
 This was a private staging installation, not a test by an independent operator.
 
 Use the [blank card](../docs/lab-workbench-rc1-card.html) on the installed app.

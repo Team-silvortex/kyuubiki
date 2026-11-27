@@ -6,6 +6,24 @@ import {
 
 installProjectWorkbenchTestHooks();
 
+test("language-neutral Workbench actions do not need the legacy PWDT globals or Pyodide", async () => {
+  await usingWorkbench(async page => {
+    await openWorkbench(page);
+    const reply = await page.evaluate(async () => {
+      delete window.__kyuubikiPwdt;
+      delete window.__kyuubikiBridge;
+      if (window.loadPyodide) throw new Error("Unexpected Python runtime");
+      return JSON.parse(await window.__kyuubikiGui.request(JSON.stringify({
+        version: "kyuubiki.gui-automation/v1", surface: "workbench", op: "invoke",
+        action: "nav/setSidebarSection", payload: { section: "library" },
+      })));
+    });
+    assert.equal(reply.ok, true);
+    await page.waitForFunction(() => window.__kyuubikiGui.state().sidebarSection === "library");
+    await page.locator('[data-workbench-library-tab="projects"]').waitFor({ state: "visible" });
+  });
+});
+
 test("Workbench PWDT switches every study kind without an empty model or client crash", { timeout: 90_000 }, async () => {
   await usingWorkbench(async (page) => {
     await openWorkbench(page);

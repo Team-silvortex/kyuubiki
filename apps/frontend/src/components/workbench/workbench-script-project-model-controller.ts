@@ -49,6 +49,8 @@ type ScriptProjectModelControllerDeps = {
   downloadProjectBundleZip: () => Promise<WorkbenchDownloadResult>;
   generateModel: () => void;
   generatePanelModel: () => void;
+  runPanelCheck?: (action: string, payload: Record<string, unknown>) => Promise<Record<string, unknown>>;
+  panelEdgeAction?: (action: string, payload: Record<string, unknown>) => Record<string, unknown>;
   serializeCurrentModel: () => Record<string, unknown>;
   projectLibraryBackendService: WorkbenchProjectLibraryBackendService;
   projectRequiredLabel: string;
@@ -98,6 +100,8 @@ async function executeWorkbenchScriptProjectModelAction({
   downloadProjectBundleZip,
   generateModel,
   generatePanelModel,
+  runPanelCheck,
+  panelEdgeAction,
   serializeCurrentModel,
   projectLibraryBackendService,
   projectRequiredLabel,
@@ -238,6 +242,14 @@ async function executeWorkbenchScriptProjectModelAction({
       generatePanelModel();
       return { ok: true, action };
     }
+    case "model/checkPanelMeshes":
+    case "model/refinePanelMesh":
+      if (!runPanelCheck) throw new Error("Panel check unavailable.");
+      return { ok: true, action, panelConvergence: await runPanelCheck(action, payload) };
+    case "model/inspectPanelEdge":
+    case "model/applyPanelEdge":
+      if (!panelEdgeAction) throw new Error("Panel boundary editing unavailable.");
+      return { ok: true, action, boundary: panelEdgeAction(action, payload) };
     case "model/save":
     case "model/saveAs": {
       if (!selectedProjectId) {

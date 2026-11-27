@@ -8,6 +8,8 @@ import { lineResultFieldValue, localMaterialLabel } from "@/components/workbench
 import { WorkbenchMaterialLibraryCard } from "@/components/workbench/model/workbench-material-library-card";
 import { WorkbenchModelToolsCard } from "@/components/workbench/model/workbench-model-tools-card";
 import { WorkbenchParametricCard } from "@/components/workbench/model/workbench-parametric-card";
+import { WorkbenchPanelConvergence } from "@/components/workbench/model/workbench-panel-convergence";
+import { WorkbenchPanelEdge } from "@/components/workbench/model/workbench-panel-edge";
 import { WorkbenchTruss3dTreeCard } from "@/components/workbench/model/workbench-truss3d-tree-card";
 import { MATERIAL_PRESETS } from "@/lib/materials";
 import { fixed, scientific } from "@/lib/workbench/helpers";
@@ -347,6 +349,7 @@ export function buildWorkbenchModelContent(props: Record<string, any>) {
 
   const modelGenerateContent: ReactNode =
     !isTruss3d && !isFrameLike && !isBeam && !isTorsion && !isThermal ? (
+      <>
       <WorkbenchParametricCard
         isPlane={isPlane}
         title={isPlane ? t.panelGenerator : t.parametric}
@@ -368,6 +371,12 @@ export function buildWorkbenchModelContent(props: Record<string, any>) {
         onParametricChange={handleParametricChange}
         onGenerate={isPlane ? generatePanelModel : generateModel}
       />
+      {props.edgeBinding && <WorkbenchPanelEdge language={language} binding={props.edgeBinding} action={props.panelEdgeAction} />}
+      {props.panelSession && <WorkbenchPanelConvergence
+        language={language} session={props.panelSession}
+        check={props.checkPanelConvergence}
+      />}
+      </>
     ) : null;
 
   const modelTreeContent: ReactNode = isTruss3d ? (

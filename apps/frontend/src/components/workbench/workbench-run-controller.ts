@@ -73,6 +73,7 @@ type WorkbenchRunLabels = Pick<
 >;
 
 type RunWorkbenchAnalysisArgs = {
+  isCurrent?: () => boolean;
   axialForm: AxialFormState;
   beamModel: BeamStudyJobInput;
   directMeshEndpointsText: string;
@@ -110,6 +111,7 @@ type RunWorkbenchAnalysisArgs = {
 };
 
 async function pollWorkbenchJob({
+  isCurrent,
   jobId,
   kind,
   jobPollTokenRef,
@@ -121,6 +123,7 @@ async function pollWorkbenchJob({
   copy,
   labels,
 }: {
+  isCurrent: () => boolean;
   jobId: string;
   kind: StudyKind;
   jobPollTokenRef: MutableRefObject<number>;
@@ -136,12 +139,12 @@ async function pollWorkbenchJob({
   let consecutiveErrors = 0;
 
   for (let attempt = 0; attempt < 40; attempt += 1) {
-    if (pollToken !== jobPollTokenRef.current) return { state: "superseded" };
+    if (!isCurrent() || pollToken !== jobPollTokenRef.current) return { state: "superseded" };
 
     try {
       const payload = await runBackendService.fetchJob(jobId);
 
-      if (pollToken !== jobPollTokenRef.current) return { state: "superseded" };
+      if (!isCurrent() || pollToken !== jobPollTokenRef.current) return { state: "superseded" };
 
       if (payload.job?.job_id !== jobId) throw new Error("Polling response belongs to a different job.");
       consecutiveErrors = 0;
@@ -179,6 +182,7 @@ async function pollWorkbenchJob({
 }
 
 export async function runWorkbenchAnalysis({
+  isCurrent = () => true,
   axialForm,
   beamModel,
   directMeshEndpointsText,
@@ -214,11 +218,12 @@ export async function runWorkbenchAnalysis({
   trussDiagnostics,
   trussModel,
 }: RunWorkbenchAnalysisArgs): Promise<WorkbenchRunOperationResult> {
+  if (!isCurrent()) throw new Error("Run context changed before submission.");
   const runToken = ++jobPollTokenRef.current;
   const ownsDirectAuthority = frontendRuntimeMode === "direct_mesh_gui"
     ? captureWorkbenchApiAuthority("/api/direct-mesh/tasks", "/api/direct-mesh/tasks/inspect") : () => true;
   const ownsDirectRun = () => {
-    try { return runToken === jobPollTokenRef.current && ownsDirectAuthority(); } catch { return false; }
+    try { return isCurrent() && runToken === jobPollTokenRef.current && ownsDirectAuthority(); } catch { return false; }
   };
   const precheckErrors = trussDiagnostics?.blockingMessages ?? [];
   if (precheckErrors.length > 0) {
@@ -278,7 +283,7 @@ export async function runWorkbenchAnalysis({
     return observeWorkbenchDurableRun({ ...created, service: runBackendService.durableDirect,
       isCurrent: ownsDirectRun, setJob, setResult, setMessage });
   }
-  if (runToken !== jobPollTokenRef.current) throw new Error(`Job observation was superseded: ${created.envelope.job.job_id}`);
+  if (!isCurrent() || runToken !== jobPollTokenRef.current) throw new Error(`Job observation was superseded: ${created.envelope.job.job_id}`);
   setJob(created.envelope.job);
 
   if (created.envelope.result) {
@@ -313,6 +318,7 @@ export async function runWorkbenchAnalysis({
   await refreshJobHistory();
   if (runToken !== jobPollTokenRef.current) throw new Error(`Job observation was superseded: ${created.envelope.job.job_id}`);
   const outcome = await pollWorkbenchJob({
+    isCurrent,
     jobId: created.envelope.job.job_id,
     kind: studyKind,
     jobPollTokenRef,

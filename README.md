@@ -5,7 +5,8 @@ simulation runtime. Its long-term direction is to become a Blender-like
 engineering environment for finite-element research: visual when that helps,
 headless when automation matters, and open at every protocol boundary.
 
-> The current package and book baseline is **daji 3.7.8**.
+> Current development and the internal Workbench lab candidate are **daji 3.8.4** (checkpoint `0e2ff1e4`).
+> The stable distribution manifests remain at **3.7.8**; the lab candidate is not a channel promotion.
 > The local macOS desktop/runtime installation is **daji 3.7.8**, verified November 4, 2026.
 > Installation evidence and its limits live in the [current release snapshot](releases/snapshots/3.7.8.json).
 > Building or installing locally does not publish download artifacts or SDKs.
@@ -14,10 +15,10 @@ headless when automation matters, and open at every protocol boundary.
 
 Start with the [HTML status chapter](docs/book-ch02-version-line.html) and
 [version/evidence ledger](docs/current-line.md#version-and-evidence-ledger).
-The November 4, 2026 alignment follows version-named Git checkpoint `fb93e316`
-(`daji 3.7.8`), with that base commit and the version-alignment working-tree overlay.
-It is not a clean-commit artifact. Historical experiments keep their original
-scope rather than becoming new production qualification.
+For the frozen offline candidate, use the [RC1 operator card](docs/lab-workbench-rc1-card.html).
+For later work on the same development version, see the
+[edited-panel mesh check](docs/lab-first-pilot.html#edited-panel). Its local
+Agent results do not qualify the installed candidate or the physical model.
 
 | Current workstream | Available progress | Remaining acceptance boundary |
 | --- | --- | --- |

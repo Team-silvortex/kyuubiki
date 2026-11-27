@@ -1,3 +1,4 @@
+import { installShellAutomation } from "./shared/gui-automation.js";
 import {
   applyDesktopState,
   invokeTauri,
@@ -507,6 +508,12 @@ document.addEventListener("click", async (event) => {
     await refreshLog();
 });
 
+installShellAutomation({
+  surface: "workbench-shell",
+  pages: Array.from(elements.shellTabs, button => button.dataset.shellPage),
+  page: () => state.shellPage,
+  navigate: setShellPage,
+});
 for (const button of elements.shellTabs) {
   button.addEventListener("click", () => {
     setShellPage(button.dataset.shellPage);

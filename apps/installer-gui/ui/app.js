@@ -1,3 +1,5 @@
+import { installShellAutomation } from "./shared/gui-automation.js";
+import { mountGuiCommandPanel } from "./shared/gui-command-panel.js";
 import {
   invokeTauri as invoke,
   listenTauri as listen,
@@ -380,7 +382,7 @@ import { renderInstallerSetupCopy } from "./installer-setup-copy.js";
       renderDesktopLanguagePreference();
     },
   });
-  bindInstallerSidebarTabs();
+  const navigation = bindInstallerSidebarTabs();
   ids("storage-mode").addEventListener("change", (event) => setModeCard(event.target.value));
   ui.releasePlatformSelect?.addEventListener("change", (event) => syncReleaseTarget(event.target.value));
   bindInstallerSensitiveFields(ids, SENSITIVE_ENV_FIELD_IDS);
@@ -582,7 +584,16 @@ import { renderInstallerSetupCopy } from "./installer-setup-copy.js";
     "clear-output": () => setOutput(""),
   };
 
-  bindInstallerActionHandlers(actionHandlers);
+  const dispatch = bindInstallerActionHandlers(actionHandlers);
+  const { host } = installShellAutomation({
+    surface: "installer", ...navigation,
+    commands: {
+      "diagnostics/doctor": () => dispatch("doctor"),
+      "integrity/inspect": () => dispatch("refresh-integrity"),
+      "runtime/refreshStatus": () => dispatch("service-status"),
+    },
+  });
+  mountGuiCommandPanel(document.querySelector("[data-gui-command-panel]"), host);
   void reportPackagedBootReady();
 
   void runInstallerStartup({

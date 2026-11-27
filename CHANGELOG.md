@@ -1,5 +1,17 @@
 # Changelog
 
+## daji 3.8.4 (development)
+
+November 27, 2026. Workbench development and the fixed macOS lab RC1 share
+the version number, not the same contents. The stable packages and last
+recorded three-shell installation remain at 3.7.8.
+
+- The [RC1 operator card](docs/lab-workbench-rc1-card.html) identifies build
+  3080401 for the offline six-case cantilever export and reopen exercise.
+- Later source work adds [editor mesh convergence](docs/lab-first-pilot.html#edited-panel)
+  through PWDT and Leselang. The nonuniform panel kept its right-edge resultant
+  at −1 N on three grids; displacement did not meet the 2% stability criterion.
+
 ## daji 3.7.1
 
 October 24, 2026. Local desktop refresh and version reconciliation.

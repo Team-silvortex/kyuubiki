@@ -1,0 +1,3 @@
+// Observe again after an admitted solve; do not submit a second job to poll it.
+fn main() = bind(status: gui.find(name: "panel_status"),
+  body: bind(s: gui.observe(target: status), body: field(value: s, name: "value")))

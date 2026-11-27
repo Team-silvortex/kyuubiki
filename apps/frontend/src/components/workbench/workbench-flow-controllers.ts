@@ -1,5 +1,8 @@
 "use client";
 
+import { useLayoutEffect, useMemo } from "react";
+import { createPanelCheckSession } from "@/lib/models/panel-check-session";
+import { createPanelEdgeBinding, panelSide, type PanelEdgeEdit } from "@/lib/models/panel-edge";
 import { useWorkbenchAssistantController } from "@/components/workbench/workbench-assistant-controller";
 import { createWorkbenchPrimaryActionsController } from "@/components/workbench/workbench-primary-actions-controller";
 import { createWorkbenchScriptInvoker } from "@/components/workbench/workbench-script-invoker";
@@ -119,6 +122,26 @@ export function useWorkbenchFlowControllers(props: Record<string, any>) {
     adminDataEffects: props.adminDataEffects,
   });
 
+  const panelSession = useMemo(() => props.studyKind === "plane_triangle_2d" || props.studyKind === "plane_quad_2d"
+    ? createPanelCheckSession(props.studyKind, props.panelParametric) : null,
+  [props.studyKind, props.panelParametric, props.planeModel, primaryActionsController.panelCheckScope]);
+  useLayoutEffect(() => panelSession?.attach(), [panelSession]);
+  const structural = props.studyKind === "plane_triangle_2d" || props.studyKind === "plane_quad_2d";
+  const edgeBinding = useMemo(() => structural ? createPanelEdgeBinding(props.planeModel) : null,
+    [structural, props.studyKind, props.planeModel, primaryActionsController.panelCheckScope]);
+  useLayoutEffect(() => edgeBinding?.attach(), [edgeBinding]);
+  const panelEdgeAction = (action: string, payload: Record<string, unknown>) => {
+    if (!edgeBinding) throw new Error("Expected a structural panel study.");
+    const edge = panelSide(payload.edge);
+    if (action === "model/inspectPanelEdge" && Object.keys(payload).length === 1) return edgeBinding.inspect(edge);
+    if (action !== "model/applyPanelEdge" || Object.keys(payload).length !== 3) throw new Error("Invalid panel edge request.");
+    return edgeBinding.apply(edge, payload.edgeToken, payload.edit as PanelEdgeEdit, model => {
+      props.recordHistory(props.t.editNodeAction);
+      props.resetActiveResult();
+      props.setPlaneModel(model);
+    });
+  };
+
   const assistantController = useWorkbenchAssistantController({
     t: props.t,
     language: props.language,
@@ -229,6 +252,16 @@ export function useWorkbenchFlowControllers(props: Record<string, any>) {
     downloadProjectBundleZip: props.downloadProjectBundleZip,
     generateModel: primaryActionsController.generateModel,
     generatePanelModel: primaryActionsController.generatePanelModel,
+    panelEdgeAction,
+    runPanelCheck: async (action: string, { wait = true, ...payload }: Record<string, unknown>) => {
+      if (!panelSession) throw new Error("Expected a structural panel study.");
+      if (typeof wait !== "boolean") throw new Error("Expected boolean wait.");
+      const completion = panelSession.invoke(action, payload, primaryActionsController.checkPanelConvergence);
+      if (wait) return completion;
+      // A short-lived language grant acknowledges admission; terminal failure lives in the shared snapshot.
+      void completion.catch(() => {});
+      return structuredClone(panelSession.getSnapshot());
+    },
     serializeCurrentModel: () =>
       serializeCurrentModel(
         props.studyKind,
@@ -324,6 +357,6 @@ export function useWorkbenchFlowControllers(props: Record<string, any>) {
     batchModelController,
     assistantController,
     invokeScriptAction,
-    primaryActionsController,
+    primaryActionsController: { ...primaryActionsController, panelSession, edgeBinding, panelEdgeAction },
   };
 }
