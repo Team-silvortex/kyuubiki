@@ -28,6 +28,11 @@ export async function usingWorkbench(run) {
   runtime.state.adminJobs.length = 0;
   runtime.state.adminResults.length = 0;
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
+  // This fixture runs an immutable source snapshot. Do not let a Next dev rebuild
+  // navigate away mid-operation; only intercept its HMR socket, not application traffic.
+  const hmrUrl = new URL("/_next/webpack-hmr", runtime.frontendUrl);
+  hmrUrl.protocol = "ws:";
+  await context.routeWebSocket(url => url.origin === hmrUrl.origin && url.pathname === hmrUrl.pathname, () => {});
   const page = await context.newPage();
   const errors = [];
   const navigations = [];

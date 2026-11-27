@@ -90,7 +90,8 @@ uploads/
 artifacts/
 checkpoints/
 /results/
-/outputs/workbench-lab-*-macos-arm64/
+# Local exports and packages; frozen lab records belong under evidence/.
+/outputs/
 
 # Integration fixture runtime state
 tests/integration/remote-ssh-fixture/runtime/
