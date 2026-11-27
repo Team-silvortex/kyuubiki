@@ -134,6 +134,7 @@ pub(crate) fn run_node_command(
                 "tests/integration/workbench-ui-model-connection.test.mjs",
                 "tests/integration/workbench-ui-functional-recovery.test.mjs",
                 "tests/integration/workbench-ui-project-boundaries.test.mjs",
+                "tests/integration/workbench-ui-archive-reopen.test.mjs",
                 "tests/integration/workbench-ui-checkpoint-recovery.test.mjs",
                 "tests/integration/workbench-ui-durable-direct-recovery.test.mjs",
                 "tests/integration/workbench-ui-checkpoint-reopen.test.mjs",

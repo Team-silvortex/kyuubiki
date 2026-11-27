@@ -5,6 +5,13 @@ use crate::solver_control::{SolverStage, check_cancellation, checkpoint, checkpo
 #[path = "linear_substitution_zero_tests.rs"]
 mod zero_tests;
 
+#[cfg(test)]
+#[path = "linear_substitution_chunk_tests.rs"]
+mod chunk_tests;
+
+#[cfg(test)]
+pub(crate) use chunk_tests::reference as scalar_reference;
+
 pub(crate) enum SubnormalResult {
     RejectErasure,
     /// Reduction has no unknown-rounding budget: restoring the exponent must be reversible.
@@ -31,25 +38,16 @@ where
     }
     let mut sum = -0.0_f64;
     let mut needs_range = false;
-    for (index, (coefficient, value)) in operands.clone().enumerate() {
-        if !coefficient.is_finite() || !value.is_finite() {
-            return Err("triangular substitution contains a non-finite operand".into());
+    let mut remaining = operands.clone();
+    // Preserve the original polling boundaries without testing each short-row entry.
+    while remaining.len() >= 1024 {
+        for (coefficient, value) in remaining.by_ref().take(1024) {
+            accumulate_ordinary(coefficient, value, &mut sum, &mut needs_range)?;
         }
-        if coefficient == 0.0 {
-            // Finite zero products cannot change a nonzero sum. Keep signed-zero addition.
-            if sum == 0.0 {
-                sum += coefficient * value;
-            }
-        } else {
-            let product = coefficient * value;
-            // Nonzero operands can underflow to zero; those still require range recovery.
-            needs_range |= value != 0.0 && !product.is_normal();
-            sum += product;
-            needs_range |= !sum.is_finite() || sum.is_subnormal();
-        }
-        if (index + 1) % 1024 == 0 {
-            check_cancellation()?;
-        }
+        check_cancellation()?;
+    }
+    for (coefficient, value) in remaining {
+        accumulate_ordinary(coefficient, value, &mut sum, &mut needs_range)?;
     }
     let numerator = rhs - sum;
     let result = numerator / pivot;
@@ -61,6 +59,31 @@ where
         return Ok(result);
     }
     solve_scaled_rhs_row(split_finite(rhs), operands, pivot, stage)
+}
+
+#[inline(always)]
+fn accumulate_ordinary(
+    coefficient: f64,
+    value: f64,
+    sum: &mut f64,
+    needs_range: &mut bool,
+) -> Result<(), String> {
+    if !coefficient.is_finite() || !value.is_finite() {
+        return Err("triangular substitution contains a non-finite operand".into());
+    }
+    if coefficient == 0.0 {
+        // Finite zero products cannot change a nonzero sum. Keep signed-zero addition.
+        if *sum == 0.0 {
+            *sum += coefficient * value;
+        }
+    } else {
+        let product = coefficient * value;
+        // Nonzero operands can underflow to zero; those still require range recovery.
+        *needs_range |= value != 0.0 && !product.is_normal();
+        *sum += product;
+        *needs_range |= !sum.is_finite() || sum.is_subnormal();
+    }
+    Ok(())
 }
 
 /// The RHS may have a wider exponent than f64; restore only the final quotient.

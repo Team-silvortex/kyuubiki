@@ -14,6 +14,82 @@ fn requirement() -> Value {
         "claims": [], "basis": ["Cargo.toml"], "acceptance": "Retain the actual installed Windows journey"})
 }
 
+#[test]
+fn pilot_cross_host_evidence_is_revocable_and_cannot_certify_the_lab_journey() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(4)
+        .unwrap();
+    let mut tensor = super::includes::load_tensor_with_includes(
+        root,
+        super::read_json(root, super::TENSOR_PATH).unwrap(),
+    )
+    .unwrap();
+    let proof = "rust-headless-cantilever-cross-host-replay";
+    let scenario = |tensor: &Value, module: &str, paradigm: &str, id: &str| {
+        qualifications::evaluate(tensor, module, paradigm)
+            .into_iter()
+            .find(|r| r["id"] == id)
+            .unwrap_or_else(|| panic!("missing pilot scenario {id}"))
+    };
+    let nominal = |t: &Value| {
+        scenario(
+            t,
+            "sdk-headless",
+            "sdk_headless",
+            "pilot-cantilever-cross-host-nominal",
+        )
+    };
+    assert_eq!(nominal(&tensor)["met"], true);
+    tensor["evidence_claims"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|c| c["id"] != proof);
+    assert_eq!(
+        nominal(&tensor)["met"],
+        false,
+        "unrelated SDK runs cannot replace the pilot"
+    );
+    tensor["evidence_claims"] = json!([{
+        "id": proof, "status": "proven", "grade": "verified", "modules": ["sdk-headless"],
+        "paradigms": ["sdk_headless"], "dimensions": ["execution"]
+    }]);
+    assert_eq!(nominal(&tensor)["achieved_grade"], "verified");
+    for (module, paradigm, id) in [
+        (
+            "runtime-agent-cli",
+            "validation",
+            "pilot-cantilever-interruption-recovery",
+        ),
+        (
+            "runtime-installer",
+            "deployment_update",
+            "pilot-cantilever-release-install-identity",
+        ),
+        (
+            "workbench-shell",
+            "validation",
+            "pilot-cantilever-project-reopen",
+        ),
+        (
+            "runtime-engine-solver",
+            "validation",
+            "pilot-cantilever-blind-specimen-comparison",
+        ),
+        (
+            "sdk-headless",
+            "sdk_headless",
+            "modal-current-headless-production-journey",
+        ),
+    ] {
+        assert_eq!(
+            scenario(&tensor, module, paradigm, id)["achieved_grade"],
+            "unassessed",
+            "{id}"
+        );
+    }
+}
+
 fn grade(tensor: &Value, status: &str) -> Value {
     evidence_grade::evaluate(&CellEvaluationInput {
         tensor,

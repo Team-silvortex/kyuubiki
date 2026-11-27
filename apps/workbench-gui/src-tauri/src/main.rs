@@ -262,8 +262,14 @@ fn set_global_language_preference(
     })
 }
 
+#[cfg(feature = "lab-candidate")]
+mod lab_candidate;
+
 fn main() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(feature = "lab-candidate")]
+    let builder = builder.setup(lab_candidate::setup);
+    builder
         .manage(kyuubiki_desktop_runtime::store_identity::StoreIdentity::default())
         .manage(kyuubiki_desktop_runtime::store_download::StoreDownloads::default())
         .invoke_handler(tauri::generate_handler![

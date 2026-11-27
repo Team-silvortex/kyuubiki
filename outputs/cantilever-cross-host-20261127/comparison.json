@@ -1,0 +1,259 @@
+{
+  "units": "m",
+  "absolute_tolerance_m": 1e-12,
+  "relative_tolerance": 1e-09,
+  "manifest_sha256": {
+    "local": "56619d79e44144f930400e8ec95487f5586bf2f20b539914ac0d5ebd5f10c466",
+    "remote": "46a3c680f9a4e9d9b7f97f22b22352e0035896139edcf541cb49eef7abb52782"
+  },
+  "agent_ids": [
+    "lab-week1-beam",
+    "kyuubiki-lab-solver"
+  ],
+  "run_ids": [
+    "beam-1795777860016898000",
+    "beam-1795778445877596000"
+  ],
+  "rows": [
+    {
+      "case": "T3-F1",
+      "node": "clamp",
+      "local_m": 0.0,
+      "remote_m": 0.0,
+      "analytic_m": 0.0,
+      "abs_error_m": {
+        "mac_vs_linux": 0.0,
+        "mac_vs_analytic": 0.0,
+        "linux_vs_analytic": 0.0
+      },
+      "passed": true
+    },
+    {
+      "case": "T3-F1",
+      "node": "mid",
+      "local_m": -0.0001341921631776703,
+      "remote_m": -0.00013419216317766996,
+      "analytic_m": -0.00013419216317767042,
+      "abs_error_m": {
+        "mac_vs_linux": 3.2526065174565133e-19,
+        "mac_vs_analytic": 1.3552527156068805e-19,
+        "linux_vs_analytic": 4.607859233063394e-19
+      },
+      "passed": true
+    },
+    {
+      "case": "T3-F1",
+      "node": "tip",
+      "local_m": -0.00042941492216854495,
+      "remote_m": -0.0004294149221685438,
+      "analytic_m": -0.00042941492216854533,
+      "abs_error_m": {
+        "mac_vs_linux": 1.1384122811097797e-18,
+        "mac_vs_analytic": 3.7947076036992655e-19,
+        "linux_vs_analytic": 1.5178830414797062e-18
+      },
+      "passed": true
+    },
+    {
+      "case": "T3-F2",
+      "node": "clamp",
+      "local_m": 0.0,
+      "remote_m": 0.0,
+      "analytic_m": 0.0,
+      "abs_error_m": {
+        "mac_vs_linux": 0.0,
+        "mac_vs_analytic": 0.0,
+        "linux_vs_analytic": 0.0
+      },
+      "passed": true
+    },
+    {
+      "case": "T3-F2",
+      "node": "mid",
+      "local_m": -0.0002683843263553406,
+      "remote_m": -0.0002683843263553399,
+      "analytic_m": -0.00026838432635534085,
+      "abs_error_m": {
+        "mac_vs_linux": 6.505213034913027e-19,
+        "mac_vs_analytic": 2.710505431213761e-19,
+        "linux_vs_analytic": 9.215718466126788e-19
+      },
+      "passed": true
+    },
+    {
+      "case": "T3-F2",
+      "node": "tip",
+      "local_m": -0.0008588298443370899,
+      "remote_m": -0.0008588298443370876,
+      "analytic_m": -0.0008588298443370907,
+      "abs_error_m": {
+        "mac_vs_linux": 2.2768245622195593e-18,
+        "mac_vs_analytic": 7.589415207398531e-19,
+        "linux_vs_analytic": 3.0357660829594124e-18
+      },
+      "passed": true
+    },
+    {
+      "case": "T3-F3",
+      "node": "clamp",
+      "local_m": 0.0,
+      "remote_m": 0.0,
+      "analytic_m": 0.0,
+      "abs_error_m": {
+        "mac_vs_linux": 0.0,
+        "mac_vs_analytic": 0.0,
+        "linux_vs_analytic": 0.0
+      },
+      "passed": true
+    },
+    {
+      "case": "T3-F3",
+      "node": "mid",
+      "local_m": -0.0005367686527106812,
+      "remote_m": -0.0005367686527106799,
+      "analytic_m": -0.0005367686527106817,
+      "abs_error_m": {
+        "mac_vs_linux": 1.3010426069826053e-18,
+        "mac_vs_analytic": 5.421010862427522e-19,
+        "linux_vs_analytic": 1.8431436932253575e-18
+      },
+      "passed": true
+    },
+    {
+      "case": "T3-F3",
+      "node": "tip",
+      "local_m": -0.0017176596886741798,
+      "remote_m": -0.0017176596886741753,
+      "analytic_m": -0.0017176596886741813,
+      "abs_error_m": {
+        "mac_vs_linux": 4.553649124439119e-18,
+        "mac_vs_analytic": 1.5178830414797062e-18,
+        "linux_vs_analytic": 6.071532165918825e-18
+      },
+      "passed": true
+    },
+    {
+      "case": "T4-F1",
+      "node": "clamp",
+      "local_m": 0.0,
+      "remote_m": 0.0,
+      "analytic_m": 0.0,
+      "abs_error_m": {
+        "mac_vs_linux": 0.0,
+        "mac_vs_analytic": 0.0,
+        "linux_vs_analytic": 0.0
+      },
+      "passed": true
+    },
+    {
+      "case": "T4-F1",
+      "node": "mid",
+      "local_m": -5.6612318840579785e-05,
+      "remote_m": -5.6612318840579555e-05,
+      "analytic_m": -5.661231884057971e-05,
+      "abs_error_m": {
+        "mac_vs_linux": 2.303929616531697e-19,
+        "mac_vs_analytic": 7.453889935837843e-20,
+        "linux_vs_analytic": 1.5585406229479126e-19
+      },
+      "passed": true
+    },
+    {
+      "case": "T4-F1",
+      "node": "tip",
+      "local_m": -0.00018115942028985524,
+      "remote_m": -0.00018115942028985453,
+      "analytic_m": -0.00018115942028985507,
+      "abs_error_m": {
+        "mac_vs_linux": 7.047314121155779e-19,
+        "mac_vs_analytic": 1.6263032587282567e-19,
+        "linux_vs_analytic": 5.421010862427522e-19
+      },
+      "passed": true
+    },
+    {
+      "case": "T4-F2",
+      "node": "clamp",
+      "local_m": 0.0,
+      "remote_m": 0.0,
+      "analytic_m": 0.0,
+      "abs_error_m": {
+        "mac_vs_linux": 0.0,
+        "mac_vs_analytic": 0.0,
+        "linux_vs_analytic": 0.0
+      },
+      "passed": true
+    },
+    {
+      "case": "T4-F2",
+      "node": "mid",
+      "local_m": -0.00011322463768115957,
+      "remote_m": -0.00011322463768115911,
+      "analytic_m": -0.00011322463768115942,
+      "abs_error_m": {
+        "mac_vs_linux": 4.607859233063394e-19,
+        "mac_vs_analytic": 1.4907779871675686e-19,
+        "linux_vs_analytic": 3.1170812458958252e-19
+      },
+      "passed": true
+    },
+    {
+      "case": "T4-F2",
+      "node": "tip",
+      "local_m": -0.0003623188405797105,
+      "remote_m": -0.00036231884057970907,
+      "analytic_m": -0.00036231884057971015,
+      "abs_error_m": {
+        "mac_vs_linux": 1.4094628242311558e-18,
+        "mac_vs_analytic": 3.2526065174565133e-19,
+        "linux_vs_analytic": 1.0842021724855044e-18
+      },
+      "passed": true
+    },
+    {
+      "case": "T4-F3",
+      "node": "clamp",
+      "local_m": 0.0,
+      "remote_m": 0.0,
+      "analytic_m": 0.0,
+      "abs_error_m": {
+        "mac_vs_linux": 0.0,
+        "mac_vs_analytic": 0.0,
+        "linux_vs_analytic": 0.0
+      },
+      "passed": true
+    },
+    {
+      "case": "T4-F3",
+      "node": "mid",
+      "local_m": -0.00022644927536231914,
+      "remote_m": -0.00022644927536231822,
+      "analytic_m": -0.00022644927536231884,
+      "abs_error_m": {
+        "mac_vs_linux": 9.215718466126788e-19,
+        "mac_vs_analytic": 2.981555974335137e-19,
+        "linux_vs_analytic": 6.2341624917916505e-19
+      },
+      "passed": true
+    },
+    {
+      "case": "T4-F3",
+      "node": "tip",
+      "local_m": -0.000724637681159421,
+      "remote_m": -0.0007246376811594181,
+      "analytic_m": -0.0007246376811594203,
+      "abs_error_m": {
+        "mac_vs_linux": 2.8189256484623115e-18,
+        "mac_vs_analytic": 6.505213034913027e-19,
+        "linux_vs_analytic": 2.168404344971009e-18
+      },
+      "passed": true
+    }
+  ],
+  "max_abs_error_m": {
+    "mac_vs_linux": 4.553649124439119e-18,
+    "mac_vs_analytic": 1.5178830414797062e-18,
+    "linux_vs_analytic": 6.071532165918825e-18
+  },
+  "passed": true
+}

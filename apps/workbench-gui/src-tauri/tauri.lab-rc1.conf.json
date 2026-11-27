@@ -1,0 +1,17 @@
+{
+  "productName": "Kyuubiki Workbench Lab RC1",
+  "identifier": "com.kyuubiki.workbench.labrc1",
+  "build": { "frontendDist": "../../frontend/out" },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": false,
+    "security": {
+      "capabilities": [],
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'none'"
+    }
+  },
+  "bundle": {
+    "resources": { "../../../tmp/workbench-lab-rc1/project.json": "pilot/project.json" },
+    "macOS": { "bundleVersion": "3070801", "signingIdentity": "-" }
+  }
+}

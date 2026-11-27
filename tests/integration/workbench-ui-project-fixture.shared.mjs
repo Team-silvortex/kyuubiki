@@ -55,10 +55,10 @@ export function invoke(page, action, payload = {}) {
   return page.evaluate(({ action, payload }) => window.__kyuubikiPwdt.invoke(action, payload), { action, payload });
 }
 
-export async function openWorkbench(page) {
+export async function openWorkbench(page, selectedProjectId = PROJECT_ID) {
   await page.goto(workbenchUrl(runtime), { waitUntil: "networkidle", timeout: 60_000 });
   await page.waitForFunction(() => Boolean(window.__kyuubikiPwdt));
-  await page.evaluate(() => window.__kyuubikiPwdt.waitForState({ selectedProjectId: "qualification-project" }));
+  await page.evaluate((id) => window.__kyuubikiPwdt.waitForState({ selectedProjectId: id }), selectedProjectId);
 }
 
 export async function exportProject(page) {

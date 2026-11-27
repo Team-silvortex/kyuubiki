@@ -22,6 +22,10 @@ test = true
 name = "model_driven_thermal_reference"
 test = true
 
+[[example]]
+name = "cantilever_lab_pilot"
+test = true
+
 [profile.dev]
 debug = "line-tables-only"
 

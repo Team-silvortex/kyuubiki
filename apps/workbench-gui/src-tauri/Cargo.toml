@@ -5,6 +5,9 @@ edition = "2024"
 license = "MIT"
 build = "build.rs"
 
+[features]
+lab-candidate = []
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

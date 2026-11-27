@@ -90,6 +90,7 @@ uploads/
 artifacts/
 checkpoints/
 /results/
+/outputs/workbench-lab-*-macos-arm64/
 
 # Integration fixture runtime state
 tests/integration/remote-ssh-fixture/runtime/

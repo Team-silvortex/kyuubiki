@@ -7,6 +7,7 @@
   "evidence_includes": [
     "config/architecture/module-function-coverage-evidence/current-qualification-scopes.json",
     "config/architecture/module-function-coverage-evidence/current-solver-qualification-scopes.json",
+    "config/architecture/module-function-coverage-evidence/lab-cantilever-qualification.json",
     "config/architecture/module-function-coverage-evidence/current-recovery-qualification-scopes.json",
     "config/architecture/module-function-coverage-evidence/current-store-native-qualification-scopes.json",
     "config/architecture/module-function-coverage-evidence/current-store-native-qualification-requirements.json",

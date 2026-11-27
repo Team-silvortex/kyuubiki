@@ -15,6 +15,7 @@
         "workers/rust/crates/solver/src/linear_dense_elimination_tests.rs",
         "workers/rust/crates/solver/src/linear_dense_tail_span_tests.rs",
         "workers/rust/crates/solver/src/linear_dense_pivot_tests.rs",
+        "workers/rust/crates/solver/src/linear_dense_pivot_reduction_tests.rs",
         "workers/rust/crates/solver/src/linear_algebra.rs",
         "workers/rust/crates/solver/src/linear_dense_profile_tests.rs",
         "workers/rust/crates/solver/src/linear_dense_allocation_tests.rs",
@@ -25,6 +26,7 @@
         "workers/rust/crates/solver/src/linear_dense_metadata_tests.rs",
         "workers/rust/crates/solver/src/linear_substitution.rs",
         "workers/rust/crates/solver/src/linear_substitution_zero_tests.rs",
+        "workers/rust/crates/solver/src/linear_substitution_chunk_tests.rs",
         "workers/rust/crates/benchmark/src/runner_hotspot.rs",
         "workers/rust/crates/benchmark/src/tests/tests_performance.rs",
         "reports/dense-zero-elimination-performance-20261120.md",
@@ -33,7 +35,9 @@
         "reports/dense-storage-lifecycle-performance-20261120.md",
         "reports/triangular-substitution-performance-20261120.md",
         "reports/dense-batch-width-performance-20261120.md",
-        "reports/dense-input-metadata-performance-20261120.md"
+        "reports/dense-input-metadata-performance-20261120.md",
+        "reports/dense-pivot-reduction-performance-20261120.md",
+        "reports/substitution-checkpoints-performance-20261127.md"
       ],
       "required_text": [
         "zero_elimination_preserves_fma_signed_zero_and_extreme_finite_bits",
@@ -56,6 +60,10 @@
         "pivot_scores_preserve_last_ties_subnormals_and_overflow_ordering",
         "scored_pivots_keep_negative_pivots_permutations_and_solve_bits",
         "paired_pivot_score_factorization_cost",
+        "direct_pivot_reduction_keeps_suffix_ties_and_excludes_consumed_rows",
+        "direct_pivot_reduction_keeps_zero_and_underflow_ties_after_positive_candidates",
+        "direct_pivot_reduction_keeps_adjacent_quotients_underflow_and_overflow",
+        "paired_direct_pivot_reduction_cost",
         "dense_profile_exposes_disjoint_phases_without_changing_solution_bits",
         "dense_profile_does_not_emit_success_after_cancellation_and_replays_cleanly",
         "dense_profile_keeps_invalid_input_rejection_and_empty_system_semantics",
@@ -90,6 +98,10 @@
         "zero_substitution_keeps_ordinary_rounding_and_cancellation_bits",
         "zero_substitution_keeps_cancellation_at_original_zero_operand_indices",
         "paired_zero_substitution_cost",
+        "chunked_substitution_preserves_bits_at_poll_boundaries_and_remainders",
+        "chunked_substitution_keeps_error_precedence_and_cancel_consumption",
+        "chunked_substitution_preserves_range_replay_and_invalid_input_boundaries",
+        "paired_chunked_substitution_cost",
         "dense_cases_expose_nested_phases_through_the_benchmark_report",
         "hotspot_summary_exposes_dense_phase_instead_of_parent_timer",
         "hotspot_summary_retains_wrapper_when_no_kernel_is_available",
@@ -100,7 +112,8 @@
         "This is bounded storage-lifecycle diagnostic evidence, not a new solver speedup,",
         "This is bounded triangular-substitution performance evidence, not 1M-scale,",
         "This is bounded FMA batch-width performance evidence, not 1M-scale,",
-        "This is bounded input-metadata diagnostic evidence, not a new solver speedup,"
+        "This is bounded input-metadata diagnostic evidence, not a new solver speedup,",
+        "This is bounded pivot-selection performance evidence, not 1M-scale,"
       ]
     },
     {

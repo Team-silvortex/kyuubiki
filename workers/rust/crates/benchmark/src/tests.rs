@@ -22,6 +22,23 @@ mod tests {
     mod spring_recovery;
 
     #[test]
+    #[ignore = "exports the actual catalog input for the solver row diagnostic"]
+    fn export_truss_roof_large_row_probe() {
+        let case = benchmark_cases(BenchmarkProfile::Large, "core")
+            .into_iter()
+            .find(|case| case.id == "truss-roof-large")
+            .unwrap();
+        let BenchmarkWorkload::Truss2d(request) = case.workload else {
+            panic!("expected 2D truss");
+        };
+        let json = serde_json::to_vec(&request).unwrap();
+        let decoded: kyuubiki_protocol::SolveTruss2dRequest =
+            serde_json::from_slice(&json).unwrap();
+        assert_eq!(serde_json::to_vec(&decoded).unwrap(), json);
+        fs::write(std::env::var_os("KYUUBIKI_TRUSS_ROW_INPUT").unwrap(), json).unwrap();
+    }
+
+    #[test]
     fn exposes_default_benchmark_config() {
         let config = BenchmarkConfig::default();
 

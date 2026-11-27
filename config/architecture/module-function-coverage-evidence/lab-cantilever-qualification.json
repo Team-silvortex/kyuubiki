@@ -1,0 +1,73 @@
+{
+  "$schema": "../../../schemas/module-function-coverage-evidence.schema.json",
+  "schema_version": "kyuubiki.module-function-coverage-evidence/v2",
+  "summary": "First laboratory pilot: one nominal static cantilever comparison on two Agent runs. Retain this as Rust Headless execution evidence only. The pilot still needs release-artifact identity, interruption recovery, non-developer project reopen and a blind physical comparison.",
+  "evidence_claims": [
+    {
+      "id": "rust-headless-cantilever-cross-host-replay",
+      "status": "proven", "grade": "verified",
+      "modules": ["sdk-headless"], "paradigms": ["sdk_headless"], "dimensions": ["execution"],
+      "files": [
+        "sdks/rust/examples/cantilever_lab_pilot.rs", "scripts/compare-cantilever-pilot.py",
+        "docs/lab-first-pilot.html", "reports/tensor-recalibration-20261127.md"
+      ],
+      "required_text": [
+        "client.solve_study(\"beam_1d\", input)", "response[\"input\"] == model",
+        "mac_vs_linux", "linux_vs_analytic", "kyuubiki-lab-solver",
+        "56619d79e44144f930400e8ec95487f5586bf2f20b539914ac0d5ebd5f10c466",
+        "46a3c680f9a4e9d9b7f97f22b22352e0035896139edcf541cb49eef7abb52782",
+        "2d831302b692376a9eda04d2729c013334e54b10aaabdfa85927b1a639bdc869"
+      ]
+    },
+    {
+      "id": "workbench-cantilever-browser-export-reopen",
+      "status": "proven", "grade": "verified",
+      "modules": ["workbench-shell"], "paradigms": ["validation"], "dimensions": ["execution"],
+      "files": ["apps/frontend/src/lib/projects/project-analysis-reader.ts",
+        "apps/frontend/src/components/workbench/library/workbench-archive-reader.tsx",
+        "tests/integration/workbench-ui-archive-reopen.test.mjs", "docs/lab-first-pilot.html"],
+      "required_text": ["readProjectAnalysis", "inspect-results", "smallNodalDisplacements",
+        "export archived cases, close the session, reopen from file without backend history",
+        "97c0d229bc960e27a77b8521f0a4b3af5a35113a223b31e35182fd0324eb414a"]
+    }
+  ],
+  "qualification_requirements": [
+    {
+      "id": "pilot-cantilever-cross-host-nominal", "module_id": "sdk-headless",
+      "paradigm": "sdk_headless", "dimension": "execution", "target": "verified",
+      "scope": "rust-headless/mac-arm64-to-installed-linux-x86_64/ssh/six-static-beam-cases",
+      "claims": ["rust-headless-cantilever-cross-host-replay"],
+      "basis": ["docs/lab-first-pilot.html", "reports/tensor-recalibration-20261127.md"],
+      "acceptance": "Match the six SI models except for job identity, verify each input and result digest, and compare signed clamp, midspan and tip displacements across two different Agent runs and against the independent closed form at the preregistered tolerance."
+    },
+    {
+      "id": "pilot-cantilever-release-install-identity", "module_id": "runtime-installer",
+      "paradigm": "deployment_update", "dimension": "contract", "target": "qualified",
+      "scope": "lab-pilot/release-pinned/cold-install-mac-linux/artifact-identity", "claims": [],
+      "basis": ["docs/lab-first-pilot.html"],
+      "acceptance": "Cold install the fixed release on a disposable Mac/Linux setup; bind the published package and running binary digests, version and Agent identity to the run. A systemd installation path and stable PID do not identify release bytes."
+    },
+    {
+      "id": "pilot-cantilever-interruption-recovery", "module_id": "runtime-agent-cli",
+      "paradigm": "validation", "dimension": "recovery", "target": "qualified",
+      "scope": "lab-pilot/installed-agent/disconnect-process-stop-lost-reply/original-job", "claims": [],
+      "basis": ["docs/lab-first-pilot.html"],
+      "acceptance": "On a disposable installed Agent exercise client disconnect, forced Agent stop and lost result acknowledgement separately; retain the original result or explicitly unresolved job, never silently resubmit or attach a result to a different input."
+    },
+    {
+      "id": "pilot-cantilever-project-reopen", "module_id": "workbench-shell",
+      "paradigm": "validation", "dimension": "execution", "target": "qualified",
+      "scope": "lab-pilot/installed-workbench/non-developer/project-export-close-reopen",
+      "claims": ["workbench-cantilever-browser-export-reopen"],
+      "basis": ["docs/lab-first-pilot.html"],
+      "acceptance": "An independent operator uses the installed workflow to export, close and reopen a result project and verify original case identities, inputs, units and displacements. Offline replay of the evidence tarball is not project reopen."
+    },
+    {
+      "id": "pilot-cantilever-blind-specimen-comparison", "module_id": "runtime-engine-solver",
+      "paradigm": "validation", "dimension": "numerical_validation", "target": "qualified",
+      "scope": "lab-pilot/rectangular-cantilever/blind-specimen/uncertainty-and-decision", "claims": [],
+      "basis": ["docs/lab-first-pilot.html"],
+      "acceptance": "Freeze measured geometry, material source, predictions and uncertainty rules before unblinding. Retain independent re-clamp readings and an auditable accept, reject or indeterminate decision against the 1 mm limit. Numerical agreement or an empty worksheet is not measurement."
+    }
+  ]
+}

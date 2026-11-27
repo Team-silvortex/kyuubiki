@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workbench Lab RC1 · 独立操作卡</title>
+<style>
+body{font:16px/1.55 sans-serif;color:#162b37;max-width:54rem;margin:2rem auto;padding:0 1rem}
+h1{font-size:1.6rem;margin:0}h2{font-size:1.1rem;border-bottom:2px solid #387986}
+li{margin:.4rem 0}table{border-collapse:collapse;width:100%}td,th{border:1px solid #82949b;padding:.28rem;text-align:left}
+code{overflow-wrap:anywhere}small{color:#435860}@media print{body{font-size:11pt;margin:0}tr,li{break-inside:avoid}}
+</style>
+<main><small>内部试点 · Apple Silicon · 3.7.8 / build 3070801 · 操作员版</small>
+<h1>把六工况带出 Workbench，再从文件读回来</h1>
+<p>由未参与开发的人独立操作。只需候选 DMG、Finder 和这张卡，不用终端、账号、源码或 Agent。
+这是已计算的名义预测，不是实物测量；请勿交给盲测读数人员。可打印卡片手填，也可在独立记录中填写同样的字段。</p>
+<h2>① 安装并导出</h2>
+<ol>
+<li>在获准使用内部测试件的 Apple Silicon Mac 上打开 DMG。将 <b>Kyuubiki Workbench Lab RC1.app</b> 拖到“应用程序”，弹出 DMG。
+从“应用程序”启动这份 App；窗口标题必须含 <b>Lab RC1 | 3.7.8 | Offline</b>。若有同名候选或被系统策略拦截，停下记录；不要覆盖已有安装或关闭安全保护。</li>
+<li>左栏打开历史库 <b>History / Library</b>，进入 <b>Models → Saved</b>，选 <b>T3-F1</b>。画面应为 1D beam，含 clamp、mid、tip。不要点 Run Study 或 Save。</li>
+<li>在同一历史库切到 <b>Projects → Exchange → Project ZIP</b>。记下点击时间。在 Finder 的“下载”中找到这次新生成的
+<code>Cantilever pilot - Linux nominal predictions.kyuubiki</code>（重名可能带序号）。移入一个新的空文件夹，记录名称和字节数。不要改扩展名，不要用别人导出的包。</li>
+</ol>
+<h2>② 退出、重开、逐项取证</h2>
+<ol start="4"><li>用 <b>⌘Q</b> 完全退出，不是只关闭面板。从“应用程序”再次打开 RC1。</li>
+<li>进入 <b>History / Library → Projects → Exchange → Results · Read-only</b>，选刚才移出的文件。
+不要点相邻的 <b>Import project · Models</b>，也不要用预置的 Jobs 列表代替文件重开。</li>
+<li>只读面板应显示 Jobs: 6、Results: 6。逐个选任务，从任务详情抄任务标识、载荷和厚度，从节点表抄 tip 的<b>带符号</b>数值及表头单位。
+保留导出文件和面板截图（勿截取账号、其他项目或私密路径）。任何缺项、旧结果混入、单位错误、无法导出或不能重开均记失败，不用猜数补齐。</li></ol>
+<table><thead><tr><th>工况</th><th>任务 ID（可拆公共前缀）</th><th>厚度 / 载荷</th><th>tip 读数 / 原单位</th></tr></thead>
+<tbody><tr><th>T3-F1</th><td></td><td></td><td></td></tr><tr><th>T3-F2</th><td></td><td></td><td></td></tr>
+<tr><th>T3-F3</th><td></td><td></td><td></td></tr><tr><th>T4-F1</th><td></td><td></td><td></td></tr>
+<tr><th>T4-F2</th><td></td><td></td><td></td></tr><tr><th>T4-F3</th><td></td><td></td><td></td></tr></tbody></table>
+<p>操作员代号：________　macOS：________　日期/时区：________　是否参与开发：________<br>
+候选 build：________　开始/导出/重开时间：________________　Jobs/Results：____ / ____<br>
+文件名及大小：________________　任务公共前缀：________________　开发者是否代操作：________<br>
+操作员结论（通过 / 失败 / 受阻）：________　首个异常步骤及原文：________________</p>
+<p><b>交回：</b>本人记录、本人导出的 .kyuubiki、截图。只有复核人将文件内容与封存基准核对一致后才可签收；
+开发机预演、文件存在或看到成功提示都不能代签。</p></main></html>

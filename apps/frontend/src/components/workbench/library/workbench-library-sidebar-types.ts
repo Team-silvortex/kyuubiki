@@ -43,6 +43,10 @@ export type JobRow = {
 };
 
 export type LibraryLabels = {
+  close: string;
+  initialFailed: string;
+  workflowPackageInstallRulesReadonlyLabel: string;
+  nodes: string;
   refresh: string;
   historyHint: string;
   importModel: string;

@@ -1,5 +1,6 @@
 "use client";
 
+import { WorkbenchArchiveReader } from "./workbench-archive-reader";
 import type {
   ProjectPage,
   WorkbenchLibrarySidebarProps,
@@ -127,7 +128,7 @@ export function WorkbenchLibraryProjectsPanel({
             </button>
           </div>
           <label className="import-box">
-            <span>{labels.importProject}</span>
+            <span>{labels.importProject} · {labels.tabs.models}</span>
             <small>{labels.importProjectHint}</small>
             <input
               data-workbench-library-project-action="import"
@@ -140,6 +141,7 @@ export function WorkbenchLibraryProjectsPanel({
               }}
             />
           </label>
+          <WorkbenchArchiveReader labels={labels} />
         </>
       )}
     </section>

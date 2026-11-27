@@ -16,12 +16,20 @@ mod range_tests;
 mod substitution_tests;
 
 #[cfg(test)]
+#[path = "linear_dense_truss_row_probe.rs"]
+mod truss_row_probe;
+
+#[cfg(test)]
 #[path = "linear_dense_elimination_tests.rs"]
 mod elimination_tests;
 
 #[cfg(test)]
 #[path = "linear_dense_pivot_tests.rs"]
 mod pivot_tests;
+
+#[cfg(test)]
+#[path = "linear_dense_pivot_reduction_tests.rs"]
+mod pivot_reduction_tests;
 
 #[cfg(test)]
 #[path = "linear_dense_dispatch_tests.rs"]
@@ -181,6 +189,8 @@ impl DenseLu {
             checkpoint(SolverStage::DenseSubstitution, size + (size - row))?;
         }
 
+        #[cfg(test)]
+        truss_row_probe::capture(self, vector, &solution);
         Ok(solution)
     }
 }
@@ -215,14 +225,25 @@ fn active_tail_len(pivot: &[f64]) -> usize {
         .map_or(0, |index| index + 1)
 }
 
-#[inline]
+#[inline(always)]
 fn select_pivot(matrix: &[Vec<f64>], scales: &[f64], pivot: usize) -> usize {
     // Keep the exact division and last-equal winner, but score each candidate only once.
-    (pivot..matrix.len())
-        .map(|row| (row, matrix[row][pivot].abs() / scales[row]))
-        .max_by(|(_, left), (_, right)| left.total_cmp(right))
-        .expect("pivot range should not be empty")
-        .0
+    let mut best = pivot;
+    let mut score = matrix[pivot][pivot].abs() / scales[pivot];
+    for row in pivot + 1..matrix.len() {
+        let value = matrix[row][pivot];
+        // Validated scales are finite and positive. Zero cannot beat a positive score;
+        // retain division/comparison when all scores are zero, including underflow ties.
+        if value == 0.0 && score > 0.0 {
+            continue;
+        }
+        let candidate = value.abs() / scales[row];
+        if candidate.total_cmp(&score).is_ge() {
+            best = row;
+            score = candidate;
+        }
+    }
+    best
 }
 
 #[inline(always)]

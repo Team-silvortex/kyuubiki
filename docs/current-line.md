@@ -220,11 +220,12 @@ earlier report counts must not be added.
 
 ## Current Acceptance Queue
 
-The [November 13 recalibration](../reports/tensor-recalibration-20261113.md)
+The [November 27 recalibration](../reports/tensor-recalibration-20261127.md)
 covers 13 modules, 11 paradigms and 77 required coordinates: zero structural
-gaps, two maturity gaps, 29 evidence-grade gaps and 23 P0 gaps. Eighteen new
-Store/native scenarios retain four bounded achievements and expose fourteen
-open obligations; 48/77 coordinates and 20/64 named scenarios meet their targets.
+gaps, two maturity gaps, 30 evidence-grade gaps and 24 P0 coordinate gaps.
+47/77 coordinates and 34/82 named scenarios meet their targets. The nominal
+Mac-to-Linux cantilever run is verified, but installed artifact identity,
+project reopen, interruption recovery and blind measurement need their own proof.
 This is not code coverage or a product regression. Daji readiness remains
 `blocked`; passing the structural checker is not release qualification.
 Generate the current queue instead of treating this dated summary as permanent:

@@ -566,6 +566,22 @@ binary matches the preceding baseline hash. Candidate-only tests and snapshots
 are diagnostic artifacts, not shipped backends or additional qualified coverage.
 Passing a broad regression gate alone is not an optimization acceptance criterion.
 
+The [pivot-selection follow-up](../reports/dense-pivot-reduction-performance-20261120.md)
+uses an inlined scan to skip exact-zero scores only after a positive incumbent is
+known. Exact division, nonzero subnormal handling and last-equal pivot selection
+remain covered by reference tests. Three complete campaigns show bounded planar
+gains, not a universal speedup: truss's small regressions, inconsistent heat totals
+and increased process RSS remain visible. Direct-only and non-inlined candidates
+were rejected; isolated scan timings do not replace complete-solve validation.
+
+The [substitution polling study](../reports/substitution-checkpoints-performance-20261127.md)
+checks the same cancellation boundaries after removing the per-operand index
+test. It compares result bits, failure precedence, iterator consumption and
+range replay; the complete-solve report also retains the adverse truss timings.
+The [actual truss row replay](../reports/truss-substitution-rows-20261127.md)
+separates forward and backward substitution and records lengths, nonzero
+coefficients and paired timings down to individual post-pivot factor rows.
+
 Current GitHub Actions jobs are intentionally separated:
 
 - `web-test`

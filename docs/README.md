@@ -52,6 +52,8 @@ Start with the book for context, or a tutorial for a concrete completion contrac
 - [book-ch08-reading-paths.html](book-ch08-reading-paths.html)
 - [tutorials.html](tutorials.html)
 - [tutorial-first-research.html](tutorial-first-research.html)
+- [lab-first-pilot.html](lab-first-pilot.html): cantilever pilot, cross-host evidence and laboratory acceptance criteria.
+- [lab-workbench-rc1-card.html](lab-workbench-rc1-card.html): printable independent-operator card for the pinned offline macOS Workbench candidate.
 - [tutorial-composite-workflow.html](tutorial-composite-workflow.html)
 - [tutorial-pwdt-automation.html](tutorial-pwdt-automation.html)
 - [tutorial-headless-rust.html](tutorial-headless-rust.html)

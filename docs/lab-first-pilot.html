@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kyuubiki · 实验室首轮试点</title>
+    <link rel="stylesheet" href="../apps/hub-gui/ui/docs/docs.css" />
+  </head>
+  <body>
+    <main class="docs-shell docs-stack">
+      <header class="docs-hero">
+        <div class="docs-kicker">Daji · 研究试点 · 2026-11-27 排期基线</div>
+        <h1>用一次盲预测，决定原型支架的厚度</h1>
+        <p class="docs-copy">一位没有参与开发的研究者，应能从安装包开始，预测两个试件的变形，
+          在看见读数前封存结果，再用实测决定是否接受预测。不要求猜对；要求证据足以说明为什么接受、
+          拒绝或暂不下结论。本方案面向低载静态试件，不是产品承载认证。</p>
+        <div class="docs-links">
+          <a class="docs-link" href="#calendar">五周交付表</a>
+          <a class="docs-link" href="#cross-host">Mac / Linux 六工况复核</a>
+          <a class="docs-link" href="#decision">进场与结题条件</a>
+          <a class="docs-link" href="./tutorial-first-research.html">Workbench 首次研究教程</a>
+        </div>
+      </header>
+
+      <section class="docs-card docs-section" id="experiment">
+        <h2>首题：薄支架能否满足位移要求？</h2>
+        <p>用直的矩形金属条代表支架伸出段，一端夹紧，在自由端施加已知的竖向载荷。同批铝材、
+          同宽、同有效长度，只改厚度。首轮设计要求暂定为：在 2 N 增量端载荷下，
+          端部增量挠度不超过 1.00 mm。实验室确认量具、夹具及允许载荷后再冻结参数。</p>
+        <p>选这个题而非双层热弯曲，是因为位移可以直接量，解析解也能独立算。
+          即使结果不对，也能分别排查单位、夹持滑移、截面方向和求解链路，不必同时反推材料参数与热边界。</p>
+        <p>以下只是<b>名义尺寸下的解析预测</b>，不是实测，也不是新试件的 Agent 求解结果。
+          取有效长度 200 mm、宽度 20 mm、假设弹性模量 69 GPa。矩形截面绕薄向弯曲，
+          <code>I = b t³ / 12</code>，自由端挠度幅值 <code>|u| = F L³ / (3 E I)</code>；
+          求解输入统一用 m、N、Pa。参考
+          <a href="https://ocw.mit.edu/courses/2-002-mechanics-and-materials-ii-spring-2004/bc25a56b5a91ad29ca5c7419616686f7_lec2.pdf">MIT 端载悬臂梁讲义</a>。</p>
+        <ul class="docs-list">
+          <li><b>3 mm：</b>0.5、1、2 N 对应 0.429、0.859、1.718 mm。名义预测不满足 2 N 位移要求。</li>
+          <li><b>4 mm：</b>相同载荷对应 0.181、0.362、0.725 mm。名义预测满足要求。等载挠度比应约为 0.422。</li>
+        </ul>
+        <p>正式运行必须换成实测截面、夹口到加载点的距离和有来源的材料参数。实验员记录加载点、
+          测头位置、仪器分辨率与不确定度；以夹好试件及空载挂具后的读数为零，记录加载、卸载和回零。
+          测试至少独立重新夹装三次，而非只对同一装夹连读三次。若用预试件校准夹具或材料，
+          另留未用于拟合的试件或工况作盲测。夹具和操作由实验室负责人确认。</p>
+      </section>
+
+      <section class="docs-card docs-section">
+        <h2>已有证据与边界</h2>
+        <p>11 月 27 日的工作树上，<code>make check-module-function-coverage-tensor</code> 通过结构检查；
+          <a href="../reports/tensor-recalibration-20261127.md">登记本次试点后</a>，仍有 2 个成熟度缺口、
+          30 个坐标未达证据目标，其中 24 个为 P0，Daji 全局状态仍为 blocked。
+          不把“整个产品合格”当作五周目标，也不为这次试点调低张量门槛。</p>
+        <p><a href="../workers/rust/crates/solver/tests/beam_1d_review.rs">现有悬臂梁回归</a>本次已重跑通过：
+          它检查位移、转角、弯矩、应力及应变能，但用的是另一个算例。仓库也有
+          <a href="../apps/frontend/public/models/cantilever-beam-1d.json">Workbench 梁示例</a>和
+          <a href="../sdks/rust/src/solver_rpc.rs">Rust Headless 梁 RPC</a>。
+          三者存在，不等于这版安装包已经在实验室完成过一次研究。</p>
+      </section>
+
+      <section class="docs-card docs-section" id="week-one">
+        <h2>第 1 周已跑：本机 Agent 的六次名义预测</h2>
+        <p>2026-11-27，使用源码构建的 macOS Rust Agent 和
+          <a href="../sdks/rust/examples/cantilever_lab_pilot.rs">官方 Rust Headless SDK 示例</a>。
+          两个梁单元、三个节点；检查固定端、中点和自由端的有向位移（向上为正）。
+          六组均满足 <code>|差| ≤ 10⁻¹² m + 10⁻⁹ × |解析值|</code>；这是数值对照阈值，不是实验允许误差。</p>
+        <ul class="docs-list">
+          <li>依次施加 0.5、1、2 N：3 mm 梁的端部结果为 −0.429415、−0.858830、−1.717660 mm；
+            4 mm 梁为 −0.181159、−0.362319、−0.724638 mm。</li>
+          <li>最大端部绝对差 2.17 × 10⁻¹⁸ m。最高载荷的位移比为 0.421875，与厚度三次方关系一致。
+            这一次只验证本机计算；Linux 安装服务的独立复跑见下节，两次均不是试件实测。</li>
+        </ul>
+        <p>从仓库根目录运行。第一个命令在独立终端启动测试 Agent，端口须空闲；
+          第二个命令完成后关闭这个测试进程。已存在的输出目录不会被覆盖。</p>
+        <pre><code>cargo run --locked --manifest-path workers/rust/Cargo.toml -p kyuubiki-cli -- agent --host 127.0.0.1 --port 31872 --agent-id lab-week1-beam
+cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- 127.0.0.1:31872 lab-week1-beam tmp/beam-round-01</code></pre>
+        <p>本轮 ID：<code>beam-1795777860016898000</code>。保留六份输入、六份求解结果和汇总；
+          汇总文件 <code>predictions.json</code> 的 SHA-256 为
+          <code>56619d79e44144f930400e8ec95487f5586bf2f20b539914ac0d5ebd5f10c466</code>。
+          复跑会产生新的运行 ID 和摘要，应比较工况与数值，而非要求文件摘要不变。</p>
+        <p>现场只发空白读数表，不发本预测页。按工况 ID（如 T3-F1）和装夹 ID（如 T3-R2）关联；
+          每种厚度独立夹装三次、每次测三档载荷。读数锁定后由复核人揭盲。</p>
+      </section>
+
+      <section class="docs-card docs-section" id="cross-host">
+        <h2>安装态 Linux Agent：六工况跨机复核</h2>
+        <p>2026-11-27，由 arm64 Mac 上的同一份官方 Rust Headless SDK 3.7.8 示例，经已验证主机密钥的 SSH
+          回环转发向 x86_64 Linux Agent <code>kyuubiki-lab-solver</code> 发送六个独立任务。
+          入口是正在运行的 <code>kyuubiki-agent.service</code>，启动路径为安装树
+          <code>runtime/current/bin/kyuubiki-cli</code>，没有在 Linux 上临时编译或拉起替代求解器。
+          前后 Agent ID、systemd 实例和 PID 一致，重启计数为 0。</p>
+        <p>每个工况核验了两份输入和两份原始结果的 SHA-256；除任务 ID 外，两边请求相同，回包回显的模型也相同。
+          <a href="../scripts/compare-cantilever-pilot.py">离线复核脚本</a>不读取 SDK 的通过标记，而是按节点 ID 检查有向位移：
+          以有理数计算 <code>u(x) = −F x² (3L − x) / (6 E I)</code> 后再舍入到浮点数。
+          对固定端、中点和自由端分别做本机对解析、远端对解析、本机对远端三项检查，沿用第 1 周容差。</p>
+        <p>18 个节点值的 54 项对照均通过。最大绝对差分别是：Mac 对解析 1.52 × 10⁻¹⁸ m，
+          Linux 对解析 6.07 × 10⁻¹⁸ m，Mac 对 Linux 4.55 × 10⁻¹⁸ m。
+          这些是独立复核值；SDK 内用浮点数逐步计算解析式，末位可以不同。不能据此推断两平台结果逐位相同。</p>
+        <p>Linux 运行 ID：<code>beam-1795778445877596000</code>；远端结果汇总的 SHA-256：
+          <code>46a3c680f9a4e9d9b7f97f22b22352e0035896139edcf541cb49eef7abb52782</code>。
+          将证据包解开后可在无网络环境执行：</p>
+        <pre><code>python3 scripts/compare-cantilever-pilot.py tmp/cantilever-lab-week1-20261127 tmp/cantilever-linux-week2-20261127 replay.json</code></pre>
+        <p>本轮只验收该已安装服务的位移求解链路。没有读取服务账号下的二进制做发布摘要比对，
+          未测试冷安装、故障恢复或项目包重开，也没有打开盲测记录表填入预测值。</p>
+      </section>
+
+      <section class="docs-card docs-section" id="project-reopen">
+        <h2>结果包重开：浏览器预演与独立验收</h2>
+        <p>2026-11-27，使用原 Linux 运行的六份输入、六份结果和已封存的摘要，在隔离的项目库中重建案例索引。
+          由 Workbench 的“项目 ZIP”按钮导出 <code>cantilever-linux-review.kyuubiki</code>，SHA-256：
+          <code>97c0d229bc960e27a77b8521f0a4b3af5a35113a223b31e35182fd0324eb414a</code>。
+          项目和版本索引是为此次预演生成的，不是从正式数据库恢复的历史；求解输入、原任务 ID 和结果来自原运行，没有重新计算。</p>
+        <ol class="docs-list">
+          <li>关闭原会话，在新的 Workbench 会话中进入“历史 / 项目 / 项目交换”。
+            在“结果 · 只读”中选择文件，不用创建项目或启动求解。相邻的“导入项目”用于重建可编辑模型，不会恢复后台任务。</li>
+          <li>确认有 6 个任务、6 份结果。逐个选择工况，查看原任务 ID、来源 Agent、输入与单位。
+            小型节点表保留有向位移和原单位；例如 T3-F3 的自由端约为 −0.00171766 <b>m</b>，不是 mm。
+            展开“任务”和“结果”可复查包内原始字段。没有结果的工况不能显示为零位移。</li>
+          <li>预演已关闭浏览器上下文并清空测试后台历史，再由新会话从文件读回六组完整数据。
+            本机已安装的壳报告 3.7.8，本次未替换其前端，也没有独立人员操作。
+            正式验收须由未参与开发的人在固定安装版本中独立导出、关闭并重开，记录版本和摘要。
+            此包含预测值，不交给盲测读数人员。</li>
+        </ol>
+        <p><b>固定安装版已备好，独立验收待回收：</b>仅向未参与开发的操作员提供 Apple Silicon RC1 磁盘映像和
+          <a href="lab-workbench-rc1-card.html">可离线打印的操作卡</a>。版本 3.7.8，构建号 3070801；
+          <a href="../reports/workbench-lab-rc1-macos-20261127.md">复核人记录</a>包含安装包指纹和回收方法，不作为操作员答案。</p>
+        <p>通用测试无需实验数据。复跑这批真实回包时，在仓库根目录执行以下命令；目标文件必须不存在：</p>
+        <pre><code>KYUUBIKI_PILOT_LINUX_RUN=tmp/cantilever-linux-week2-20261127 KYUUBIKI_PILOT_REOPEN_ARCHIVE=tmp/new-cantilever-review.kyuubiki node --test tests/integration/workbench-ui-archive-reopen.test.mjs</code></pre>
+      </section>
+
+      <section class="docs-card docs-section" id="calendar">
+        <h2>五周倒排：每周留一件别人能复核的东西</h2>
+        <p>以 2026-11-30 开工、2027-01 上旬进场为排程假设，并非已预约。
+          若实验室开放时间变化，整体平移；不要压缩独立复跑或取消盲测。</p>
+        <ol class="docs-list">
+          <li><b>第 1 周 · 11/30–12/06 · 算子负责人 + 实验联络人：</b>确认试件、夹具、量具和数据权限。
+            交付一份 SI 输入清单、独立解析对照、可从官方 Headless SDK 重跑的两厚度三载荷样例和空白记录表。
+            核对位移符号、数量级、随载荷线性变化、随厚度变化的比例；错误单位或缺参数不得产出可发布结论。</li>
+          <li><b>第 2 周 · 12/07–12/13 · Installer / Agent：</b>用固定版本的安装包搭起 Mac 工作站和一台
+            Linux Agent。由 Installer 部署，通过已验证的受保护连接运行同一输入；本地与远端按预登记容差比较。
+            交付安装清单、二进制及输入摘要、实际 Agent 身份和一次可导出、关闭后可重新打开的结果包。
+            不要求公共商店、模型 API 或在目标机拉源码编译。</li>
+          <li><b>第 3 周 · 12/14–12/20 · SDK / 恢复：</b>在一次研究中分别断开客户端、强制结束测试 Agent、
+            模拟结果回执丢失。交付逐次运行 ID 和恢复记录：只能取回原结果，或明确报告未决并要求人工处理；
+            不得静默重派、重复计数或把旧结果归到新输入。确认导出不带凭证，清理临时产物不删原始数据。</li>
+          <li><b>第 4 周 · 12/21–12/27 · 非开发者试用 + 实验负责人：</b>给一位未参与开发的人安装包、
+            试件说明和一页操作卡，不给源代码。由其从空项目完成一次求解、导出、重开、复查。
+            预演读数与回零；在看到正式读数前签定输入、误差预算和盲测工况。开发者代点或临时修库都记作阻塞。</li>
+          <li><b>第 5 周 · 12/28–01/03 · 发布负责人：</b>冻结候选包，只修影响首题的错误；受影响的证据必须重跑。
+            用相同发布物再做一次冷安装和彩排，验证回退到上一可用安装包并能读取保留的项目副本。
+            留出年末假期缓冲；未拿到现场条件确认，不把目标日期写成承诺。</li>
+        </ol>
+      </section>
+
+      <section class="docs-card docs-section" id="decision">
+        <h2>两道验收，不混为一个绿灯</h2>
+        <p><b>进场：</b>负责人能指出哪份安装包、输入和结果属于本次试验；独立操作员完成一轮；
+          解析对照、跨机一致性和中断恢复均留有原始记录。影响正确性、数据归属、凭证或不可恢复丢失的缺陷未清零，不放行。
+          远程未通过时，可经实验负责人确认做本地单机预演，但不能计作远程验收。没有合格量具只做软件演练。</p>
+        <p><b>科学结论：</b>开测前分别冻结数值容差、实验比对的允许误差及不确定度算法，禁止看过数据再放宽。
+          记录有效长度和厚度的不确定度（两者都是三次方影响）、材料来源、夹具重复性和仪器误差。
+          在最高载荷下，用“平均实测挠度 ± 约定的扩展不确定度”与 1.00 mm 比较：上界不超过门槛才判满足；
+          下界已超过才判不满足；跨线就判未决。即使厚度选对，也要独立检查各工况预测误差，不能用排名代替精度。</p>
+        <p><b>每轮交付：</b>安装包版本与摘要、项目/材料版本和 SI 输入、预测封存时间与摘要、运行及 Agent ID、
+          原始读数及回零、偏差与不确定度、审核人和结论。保留一份可复核的脱敏证据包，大型临时网格和重复构建产物不入 Git。
+          未获许可的实验数据不离开实验室。</p>
+        <p><b>延期清单：</b>通用算子扩面、1M 节点优化、多机 Mesh、商店登录和模型 API 均不在关键路径；
+          遇到会影响本试验正确性或可恢复性的问题才插队。首题通过后，再用热传导或双层材料问题检验第二类物理。</p>
+      </section>
+    </main>
+  </body>
+</html>

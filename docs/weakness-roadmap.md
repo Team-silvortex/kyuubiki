@@ -18,6 +18,10 @@ The goal is to make the strongest current capabilities repeatable, explainable,
 recoverable, and honest enough for selected early research and industrial
 partners.
 
+For the next laboratory visit, use the [five-week first pilot](lab-first-pilot.html):
+one prototype decision, a blind physical comparison and an installed recovery
+rehearsal. Its go/no-go decision does not change the global release gates.
+
 Use the [early Daji mainline](current-line.md#early-daji-mainline) as the
 acceptance journey. Research agents control work through the official Headless
 SDKs; Rust Agents execute admitted tasks. GUI/PWDT, Headless control, and
@@ -31,37 +35,35 @@ roadmap. Run `make check-module-function-coverage-tensor` before claiming a
 roadmap area is closed.
 
 The active profile is `daji-3-7-hardening`; package/book metadata is `3.7.8`.
-The [November 13 review](../reports/tensor-recalibration-20261113.md) uses the
-working-tree overlay based on `f04ec479`, not a new installed qualification.
-The [version ledger](current-line.md#version-and-evidence-ledger) keeps the
-November 4 installation distinct. All 478 prior claims remain unchanged;
-three narrow verified claims bring the total to 481 (468 proven, 12 partial,
-one open). Broad Store and native-isolation claims remain partial.
+The [November 27 review](../reports/tensor-recalibration-20261127.md) replays
+the six-case evidence archive and compares the same working tree before and
+after registering the lab pilot. The [November 13 Store/native review](../reports/tensor-recalibration-20261113.md)
+remains historical. The [version ledger](current-line.md#version-and-evidence-ledger)
+keeps installation separate from source and SDK versions.
 
-| Measure | Same-tree before review | November 13 calibration |
+| Measure | Same-tree before review | November 27 calibration |
 | --- | ---: | ---: |
 | Required coordinates | 77 | 77 |
-| Coordinates meeting every configured target | 54 (70.1%) | 48 (62.3%) |
+| Coordinates meeting every configured target | 48 (62.3%) | 47 (61.0%) |
 | Structural gaps | 0 | 0 |
 | Required-dimension presence gaps | 2 | 2 |
-| Below-target or scope-incomplete coordinates | 23 | 29 |
-| P0 coordinates at target | 37 / 55 | 32 / 55 |
-| P1 coordinates at target | 17 / 22 | 16 / 22 |
+| Below-target or scope-incomplete coordinates | 29 | 30 |
+| P0 coordinates at target | 32 / 55 | 31 / 55 |
+| P1 coordinates at target | 16 / 22 | 16 / 22 |
 | Dimension-score progress | 94.0% | 94.0% |
-| Named scenarios at target | 16 / 46 | 20 / 64 |
+| Named scenarios at target | 33 / 77 | 34 / 82 |
 
-Eighteen new scenarios retain four bounded source/SSH achievements and expose
-fourteen open Store/native obligations. The six newly incomplete coordinates
-are Workbench runtime API/security, Agent deployment/Worker SDK, Installer Worker
-SDK and Operator SDK authoring/ABI acceptance. No feature was removed or old
-proof discarded. The 44 open scenarios overlap 29 coordinate gaps, including
-23 P0. Neither percentage is code coverage, supported physics or reliability;
+The nominal cross-host beam run adds one verified claim; cold installation
+identity, interruption recovery, non-developer project reopen and blind specimen
+comparison remain open. Only Agent validation newly falls below target.
+The 48 open scenarios overlap 30 coordinate gaps, including 24 P0.
+Neither percentage is code coverage, supported physics or reliability;
 the registry remains a reviewed subset. Release readiness remains `blocked`;
 the external usability gate, targets and priority weights are unchanged.
 
-The release-weighted queue now starts with `sdk-headless/sdk_headless`,
-`workbench-shell/validation`, `runtime-protocol/sdk_operator`,
-`runtime-agent-cli/sdk_operator`, then `runtime-engine-solver/validation`.
+The release-weighted queue now starts with `workbench-shell/validation`,
+`sdk-headless/sdk_headless`, `runtime-engine-solver/validation`,
+`runtime-installer/deployment_update`, then `runtime-protocol/sdk_operator`.
 The two missing required dimensions remain protocol Worker-SDK security and
 Workbench/Headless execution evidence. PWDT is not Headless: do not relabel
 GUI automation or delete requirements to turn the score green.
