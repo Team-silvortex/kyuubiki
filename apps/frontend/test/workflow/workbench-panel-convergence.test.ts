@@ -34,17 +34,18 @@ test("an observation cannot launch twice, outlive its workspace or leak late res
   const detach = session.attach();
   const { contextId, revision } = session.getSnapshot();
   const start = { contextId, revision, source: "reference" };
-  const gate = Promise.withResolvers<void>();
+  let releaseGate!: () => void;
+  const gate = new Promise<void>((resolve) => { releaseGate = resolve; });
   let jobs = 0;
   const check = (_: unknown, signal: AbortSignal) => createPanelMeshSeries({ ...defaults, isCurrent: () => !signal.aborted,
-    solve: async () => { jobs++; await gate.promise; return { displacement: 1, jobId: "late" }; } });
+    solve: async () => { jobs++; await gate; return { displacement: 1, jobId: "late" }; } });
   const pending = session.invoke("model/checkPanelMeshes", start, check);
   assert.throws(() => session.invoke("model/checkPanelMeshes", start, check), /stale/);
   assert.throws(() => session.invoke("model/checkPanelMeshes", { ...start, revision: session.getSnapshot().revision }, check), /running/);
   detach();
   const other = createPanelCheckSession(defaults.kind, REFERENCE_PANEL);
   assert.throws(() => other.invoke("model/checkPanelMeshes", start, check), /stale/);
-  gate.resolve();
+  releaseGate();
   await assert.rejects(pending, /superseded/);
   assert.equal(jobs, 1);
   assert.deepEqual(other.getSnapshot().rows, []);
