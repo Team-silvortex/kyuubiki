@@ -7,7 +7,7 @@
     { "$ref": "#/$defs/axialBarModelV1" },
     { "$ref": "#/$defs/truss2dModelV1" },
     { "$ref": "#/$defs/truss3dModelV1" },
-    { "$ref": "#/$defs/planeTriangle2dModelV1" }
+    { "$ref": "#/$defs/structuralPanelModelV1" }
   ],
   "$defs": {
     "baseModelV1": {
@@ -297,7 +297,7 @@
       },
       "additionalProperties": false
     },
-    "planeTriangleElementV1": {
+    "planeElementFieldsV1": {
       "type": "object",
       "required": ["id", "node_i", "node_j", "node_k", "thickness", "youngs_modulus", "poisson_ratio"],
       "properties": {
@@ -309,68 +309,67 @@
         "youngs_modulus": { "type": "number", "exclusiveMinimum": 0 },
         "poisson_ratio": { "type": "number" },
         "material_id": { "type": "string", "minLength": 1 }
+      }
+    },
+    "planeTriangleElementV1": {
+      "$ref": "#/$defs/planeElementFieldsV1",
+      "unevaluatedProperties": false
+    },
+    "planeQuadElementV1": {
+      "$ref": "#/$defs/planeElementFieldsV1",
+      "required": ["node_l"],
+      "properties": { "node_l": { "type": "integer", "minimum": 0 } },
+      "unevaluatedProperties": false
+    },
+    "panelEdgeConditionsV1": {
+      "type": "object",
+      "required": ["schema_version", "rules"],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": { "const": "kyuubiki.panel-edge-conditions/v1" },
+        "rules": {
+          "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true,
+          "description": "Ordered declarations. Each edge/kind occurs at most once. Replay must agree with the saved nodal fields.",
+          "items": {
+            "type": "object", "required": ["edge", "edit"], "additionalProperties": false,
+            "properties": {
+              "edge": { "enum": ["left", "right", "top", "bottom"] },
+              "edit": {
+                "type": "object", "required": ["kind", "x", "y"],
+                "oneOf": [
+                  { "properties": { "kind": { "const": "totalLoad" }, "x": { "type": "number" }, "y": { "type": "number" } }, "additionalProperties": false },
+                  { "properties": { "kind": { "const": "supports" }, "x": { "type": "boolean" }, "y": { "type": "boolean" } }, "additionalProperties": false }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "structuralPanelModelV1": {
+      "type": "object",
+      "required": ["model_schema_version", "kind", "name", "youngs_modulus_gpa", "nodes", "elements"],
+      "properties": {
+        "model_schema_version": { "const": "kyuubiki.model/v1" },
+        "kind": { "enum": ["plane_triangle_2d", "plane_quad_2d"] },
+        "name": { "type": "string", "minLength": 1 },
+        "material": { "type": "string", "minLength": 1 },
+        "materials": { "type": "array", "items": { "$ref": "#/$defs/materialDefV1" } },
+        "youngs_modulus_gpa": { "type": "number", "exclusiveMinimum": 0 },
+        "poisson_ratio": { "type": "number" },
+        "analysis_metadata": { "type": "object" },
+        "panel_edge_conditions": { "$ref": "#/$defs/panelEdgeConditionsV1" },
+        "nodes": { "type": "array", "minItems": 3, "items": { "$ref": "#/$defs/planeNodeV1" } },
+        "elements": { "type": "array", "minItems": 1 }
       },
+      "if": { "properties": { "kind": { "const": "plane_quad_2d" } } },
+      "then": { "properties": { "nodes": { "minItems": 4 }, "elements": { "items": { "$ref": "#/$defs/planeQuadElementV1" } } } },
+      "else": { "properties": { "elements": { "items": { "$ref": "#/$defs/planeTriangleElementV1" } } } },
       "additionalProperties": false
     },
     "planeTriangle2dModelV1": {
-      "allOf": [
-        { "$ref": "#/$defs/baseModelV1" },
-        {
-          "type": "object",
-          "required": [
-            "model_schema_version",
-            "kind",
-            "name",
-            "youngs_modulus_gpa",
-            "nodes",
-            "elements"
-          ],
-          "properties": {
-            "model_schema_version": {
-              "type": "string",
-              "const": "kyuubiki.model/v1"
-            },
-            "kind": {
-              "type": "string",
-              "const": "plane_triangle_2d"
-            },
-            "name": {
-              "type": "string",
-              "minLength": 1
-            },
-            "material": {
-              "type": "string",
-              "minLength": 1
-            },
-            "materials": {
-              "type": "array",
-              "minItems": 1,
-              "items": {
-                "$ref": "#/$defs/materialDefV1"
-              }
-            },
-            "youngs_modulus_gpa": {
-              "type": "number",
-              "exclusiveMinimum": 0
-            },
-            "nodes": {
-              "type": "array",
-              "minItems": 3,
-              "items": {
-                "$ref": "#/$defs/planeNodeV1"
-              }
-            },
-            "elements": {
-              "type": "array",
-              "minItems": 1,
-              "items": {
-                "$ref": "#/$defs/planeTriangleElementV1"
-              }
-            }
-          },
-          "additionalProperties": false
-        }
-      ]
+      "$ref": "#/$defs/structuralPanelModelV1",
+      "properties": { "kind": { "const": "plane_triangle_2d" } }
     }
   }
 }

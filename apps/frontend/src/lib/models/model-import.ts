@@ -31,6 +31,7 @@ import { assertImportedModelIntegrity } from "@/lib/models/model-import-integrit
 export type * from "@/lib/models/model-import-types";
 import type { ImportedModel } from "@/lib/models/model-import-types";
 import { assertSupportedVersion } from "@/lib/models/model-import-utils";
+import { restorePanelEdges } from "./panel-edge.ts";
 
 function parseModelByKind(raw: Record<string, unknown>, kind: string): ImportedModel {
   switch (kind) {
@@ -103,5 +104,12 @@ export function parsePlaygroundModel(text: string): ImportedModel {
       ? "truss_2d"
       : "axial_bar_1d";
 
-  return assertImportedModelIntegrity(parseModelByKind(raw, kind));
+  const imported = assertImportedModelIntegrity(parseModelByKind(raw, kind));
+  if (raw.panel_edge_conditions !== undefined) {
+    if (imported.kind !== "plane_triangle_2d" && imported.kind !== "plane_quad_2d") {
+      throw new Error("panel_edge_conditions require a structural plane model");
+    }
+    restorePanelEdges(imported.model, raw.panel_edge_conditions);
+  }
+  return imported;
 }

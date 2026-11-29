@@ -114,10 +114,17 @@
           reconstructs the coarse boundary values from the declarations and checks every node. Unexplained nodal loads
           or supports, extra nodal fields without a transfer rule, and loads declared on adjacent sides sharing a corner
           cannot be refined in this mode.
-          No fallback to the generator is performed. Edge intent is local to that editor mesh and its undo history;
-          after reopening/importing, declare the edges again. Each accepted row exposes <code>boundaries</code> with
+          No fallback to the generator is performed. Each accepted row exposes <code>boundaries</code> with
           counts, fixed X/Y counts, length and signed resultant in N. Adjacent observations include their shared corner;
           do not sum these readbacks as independent forces.</p>
+        <p>To continue after closing Workbench, save the model or export the project as <code>.kyuubiki</code>.
+          The saved model version and workspace snapshot can carry <code>panel_edge_conditions</code>
+          (<code>kyuubiki.panel-edge-conditions/v1</code>): ordered edge totals in N and X/Y support flags, not solver
+          input, previous results or authorization. On reopening, Workbench checks these declarations against the mesh;
+          it never rewrites nodal values to make a file pass. Older files with only nodal data still open but require
+          an explicit declaration before checking the editor mesh. Read <code>boundary.declarations</code> using
+          <code>model/inspectPanelEdge</code> (see the <a href="../apps/frontend/examples/pwdt/inspect-reopened-panel.py">read-only PWDT example</a>).
+          Use a fresh Leselang <code>"editor"</code> grant to start a new series; old grants and job receipts are not restored.</p>
         <p>For your own generator inputs, use <code>model/checkPanelMeshes</code> with <code>source: "draft"</code>.
           Both that action and <code>model/refinePanelMesh</code> require the current <code>contextId</code> and
           <code>revision</code>; refinement also requires <code>afterJobId</code> from the last observed row.

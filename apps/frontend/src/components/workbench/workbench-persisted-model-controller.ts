@@ -147,6 +147,12 @@ async function importProjectBundleInScope(file: File, effects: PersistedModelCon
     const workspacePayload = bundle.workspace_snapshot ?? activeVersion?.payload ?? activeModel?.payload;
     // Validate the payload before creating persistent records or changing the active workspace.
     const importedWorkspace = workspacePayload ? parsePlaygroundModel(JSON.stringify(workspacePayload)) : null;
+    // A bad declaration in an inactive version must not be committed behind a valid workspace.
+    for (const records of [bundle.models, bundle.model_versions]) for (const { payload } of records) {
+      if (payload !== workspacePayload && payload && Object.hasOwn(payload, "panel_edge_conditions")) {
+        parsePlaygroundModel(JSON.stringify(payload));
+      }
+    }
     if (!isCurrent() || !ownsSource()) return;
     const createdProject = await effects.createProject({
       name: bundle.project.name,

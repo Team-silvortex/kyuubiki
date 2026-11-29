@@ -172,13 +172,19 @@ export function applyImportedWorkbenchModel(imported: ImportedWorkbenchModel, ef
   }
 
   if (
-    imported.kind === "plane_triangle_2d" ||
-    imported.kind === "plane_quad_2d" ||
     imported.kind === "thermal_plane_triangle_2d" ||
     imported.kind === "thermal_plane_quad_2d"
   ) {
     effects.setStudyKind(imported.kind);
     effects.setPlaneModel(ensurePlaneModelMaterials(imported.model, imported.material));
+    effects.setActiveMaterial(imported.material);
+    return;
+  }
+
+  if (imported.kind === "plane_quad_2d" || imported.kind === "plane_triangle_2d") {
+    effects.setStudyKind(imported.kind);
+    // The parser has already resolved model materials and validated this exact mesh's declarations.
+    effects.setPlaneModel(imported.model);
     effects.setActiveMaterial(imported.material);
     return;
   }

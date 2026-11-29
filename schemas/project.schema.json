@@ -56,7 +56,7 @@
         { "$ref": "model.schema.json#/$defs/axialBarModelV1" },
         { "$ref": "model.schema.json#/$defs/truss2dModelV1" },
         { "$ref": "model.schema.json#/$defs/truss3dModelV1" },
-        { "$ref": "model.schema.json#/$defs/planeTriangle2dModelV1" },
+        { "$ref": "model.schema.json#/$defs/structuralPanelModelV1" },
         { "type": "null" }
       ]
     },
@@ -236,7 +236,7 @@
             { "$ref": "model.schema.json#/$defs/axialBarModelV1" },
             { "$ref": "model.schema.json#/$defs/truss2dModelV1" },
             { "$ref": "model.schema.json#/$defs/truss3dModelV1" },
-            { "$ref": "model.schema.json#/$defs/planeTriangle2dModelV1" }
+            { "$ref": "model.schema.json#/$defs/structuralPanelModelV1" }
           ]
         },
         "latest_version_id": { "type": ["string", "null"] },
@@ -273,7 +273,7 @@
             { "$ref": "model.schema.json#/$defs/axialBarModelV1" },
             { "$ref": "model.schema.json#/$defs/truss2dModelV1" },
             { "$ref": "model.schema.json#/$defs/truss3dModelV1" },
-            { "$ref": "model.schema.json#/$defs/planeTriangle2dModelV1" }
+            { "$ref": "model.schema.json#/$defs/structuralPanelModelV1" }
           ]
         },
         "inserted_at": { "type": "string", "format": "date-time" },

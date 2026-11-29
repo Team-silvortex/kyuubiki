@@ -124,12 +124,26 @@ function parseElectrostaticPlaneQuadElement(raw: unknown, index: number): Electr
   const element = (raw ?? {}) as Record<string, unknown>;
   return { id: requiredString(element.id, `elements[${index}].id`), node_i: requiredNonNegativeInteger(element.node_i, `elements[${index}].node_i`), node_j: requiredNonNegativeInteger(element.node_j, `elements[${index}].node_j`), node_k: requiredNonNegativeInteger(element.node_k, `elements[${index}].node_k`), node_l: requiredNonNegativeInteger(element.node_l, `elements[${index}].node_l`), thickness: requiredNumber(element.thickness, `elements[${index}].thickness`), permittivity: requiredNumber(element.permittivity, `elements[${index}].permittivity`), material_id: optionalString(element.material_id) };
 }
+function structuralPlaneFields(raw: Record<string, unknown>, material: string, modulus: number, poisson: number) {
+  const declared = raw.panel_edge_conditions !== undefined;
+  // A saved editor model with no material_id uses the element's own E and nu.
+  // Do not replace them with an inferred material when reopening the exact study.
+  const materials = parseMaterials(raw, material, modulus, declared && Array.isArray(raw.materials) ? undefined : poisson);
+  const nodes = Array.isArray(raw.nodes) ? raw.nodes.map((node, i) => {
+    if (declared && (!node || !["x", "y", "load_x", "load_y"].every(k => Number.isFinite(node[k])) ||
+        typeof node.fix_x !== "boolean" || typeof node.fix_y !== "boolean" ||
+        Object.keys(node).some(k => !["id","x","y","fix_x","fix_y","load_x","load_y"].includes(k)))) {
+      throw new Error(`panel_edge_conditions: invalid or unsupported saved node at index ${i}`);
+    }
+    return parsePlaneNode(node, i);
+  }) : [];
+  return { materials, nodes, defaultMaterialId: declared ? undefined : materials[0]?.id };
+}
 export function parsePlaneTriangle2dV1(raw: Record<string, unknown>): ImportedPlaneTriangle2dModel {
   const material = normalizeMaterial(raw.material);
   const youngsModulusGpa = requiredNumber(raw.youngs_modulus_gpa, "youngs_modulus_gpa");
-  const materials = parseMaterials(raw, material, youngsModulusGpa, Array.isArray(raw.elements) && raw.elements.length > 0 ? numberOrZero(((raw.elements[0] ?? {}) as Record<string, unknown>).poisson_ratio) : 0.33);
-  const nodes = Array.isArray(raw.nodes) ? raw.nodes.map(parsePlaneNode) : [];
-  const defaultMaterialId = materials[0]?.id;
+  const { nodes, materials, defaultMaterialId } = structuralPlaneFields(raw, material, youngsModulusGpa,
+    Array.isArray(raw.elements) && raw.elements.length ? numberOrZero(raw.elements[0]?.poisson_ratio) : 0.33);
   const elements = Array.isArray(raw.elements) ? raw.elements.map(parsePlaneElement).map((element) => ({ ...element, material_id: element.material_id ?? defaultMaterialId })) : [];
   if (nodes.length < 3) throw new Error("nodes must contain at least three entries");
   if (elements.length < 1) throw new Error("elements must contain at least one entry");
@@ -139,9 +153,7 @@ export function parsePlaneQuad2dV1(raw: Record<string, unknown>): ImportedPlaneQ
   const material = normalizeMaterial(raw.material);
   const youngsModulusGpa = requiredNumber(raw.youngs_modulus_gpa, "youngs_modulus_gpa");
   const poissonRatio = requiredNumber(raw.poisson_ratio ?? 0.33, "poisson_ratio");
-  const materials = parseMaterials(raw, material, youngsModulusGpa, poissonRatio);
-  const nodes = Array.isArray(raw.nodes) ? raw.nodes.map(parsePlaneNode) : [];
-  const defaultMaterialId = materials[0]?.id;
+  const { nodes, materials, defaultMaterialId } = structuralPlaneFields(raw, material, youngsModulusGpa, poissonRatio);
   const elements = Array.isArray(raw.elements) ? raw.elements.map(parsePlaneQuadElement).map((element) => ({ ...element, material_id: element.material_id ?? defaultMaterialId })) : [];
   if (nodes.length < 4) throw new Error("nodes must contain at least four entries");
   if (elements.length < 1) throw new Error("elements must contain at least one entry");

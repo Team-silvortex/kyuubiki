@@ -41,6 +41,7 @@ import type {
   ProjectAssetReferenceRecord,
 } from "@/lib/projects/project-format";
 import { buildAnalysisMetadata } from "@/lib/models/modeler-analysis";
+import { savedPanelEdges } from "./panel-edge.ts";
 import { MODEL_SCHEMA_VERSION, type StudyKind } from "@/lib/models/modeler-types";
 
 type ExportStudyPayload = {
@@ -98,6 +99,7 @@ export function exportStudyModel(kind: StudyKind, payload: ExportStudyPayload): 
         : { material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.plane.materials ?? payload.materials }),
       nodes: payload.plane.nodes,
       elements: payload.plane.elements,
+      ...((kind === "plane_quad_2d" || kind === "plane_triangle_2d") ? savedPanelEdges(payload.plane) : {}),
     }, null, 2);
   }
   if (kind === "truss_2d" && payload.truss) {

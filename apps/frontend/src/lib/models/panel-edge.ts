@@ -8,11 +8,45 @@ export type PanelEdgeReceipt = {
 };
 
 export type PanelRule = { edge: PanelSide; edit: PanelEdgeEdit };
-// Solver payloads contain nodal values only. Undo retains the immutable mesh object;
-// deserialized meshes must explicitly declare their edge intent again.
-const editorRules = new WeakMap<PanelModel, PanelRule[]>();
-export function panelRules(model: PanelModel): PanelRule[] {
+// Editor-only intent. The model serializer, not the solver request, carries it across sessions.
+const editorRules = new WeakMap<object, PanelRule[]>();
+export function panelRules(model: object): PanelRule[] {
   return structuredClone(editorRules.get(model) ?? []);
+}
+const schema = "kyuubiki.panel-edge-conditions/v1";
+export function savedPanelEdges(model: object) {
+  return editorRules.has(model) ? { panel_edge_conditions: { schema_version: schema, rules: panelRules(model) } } : {};
+}
+
+function record(v: unknown): v is Record<string, unknown> {
+  return v !== null && typeof v === "object" && !Array.isArray(v);
+}
+function assertEdit(v: unknown): asserts v is PanelEdgeEdit {
+  requireEdge(record(v) && Object.keys(v).length === 3 &&
+    (v.kind === "totalLoad" ? Number.isFinite(v.x) && Number.isFinite(v.y) :
+      v.kind === "supports" && typeof v.x === "boolean" && typeof v.y === "boolean"), "invalid edit");
+}
+export function restorePanelEdges(model: PanelModel, data: unknown) {
+  requireEdge(record(data) && Object.keys(data).length === 2 && data.schema_version === schema &&
+    Array.isArray(data.rules) && data.rules.length > 0 && data.rules.length <= 8, "invalid saved boundary declarations");
+  let replay = model;
+  const seen = new Set<string>(), rules: PanelRule[] = [];
+  for (const r of data.rules) {
+    requireEdge(record(r) && Object.keys(r).length === 2, "invalid saved boundary rule");
+    const edge = panelSide(r.edge);
+    assertEdit(r.edit);
+    const key = edge + ":" + r.edit.kind;
+    requireEdge(!seen.has(key), "duplicate saved boundary declaration: " + key);
+    seen.add(key);
+    rules.push({ edge, edit: { ...r.edit } });
+    replay = preparePanelEdge(replay, edge).edit(r.edit).model;
+  }
+  // Keep independent nodal edits outside the declared fields. Shared corners follow declaration order.
+  requireEdge(model.nodes.every((n, i) => {
+    const other = replay.nodes[i];
+    return n.fix_x === other.fix_x && n.fix_y === other.fix_y && n.load_x === other.load_x && n.load_y === other.load_y;
+  }), "saved boundary declaration disagrees with nodal forces or supports");
+  editorRules.set(model, rules);
 }
 
 function requireEdge(ok: unknown, message: string): asserts ok {
@@ -92,9 +126,7 @@ export function preparePanelEdge(model: PanelModel, edge: PanelSide) {
   return {
     before: inspect(model.nodes),
     edit(input: PanelEdgeEdit) {
-      requireEdge(input && Object.keys(input).length === 3 &&
-        (input.kind === "totalLoad" ? Number.isFinite(input.x) && Number.isFinite(input.y) :
-          input.kind === "supports" && typeof input.x === "boolean" && typeof input.y === "boolean"), "invalid edit");
+      assertEdit(input);
       let nodes = model.nodes;
       indices.forEach((id, k) => {
         const n = nodes[id];
@@ -129,7 +161,8 @@ export function createPanelEdgeBinding(model: PanelModel) {
   return {
     id,
     attach() { live = true; return () => { live = false; }; },
-    inspect(edge: PanelSide) { return { ...prepare(edge).before, edgeToken: id + ":" + edge }; },
+    inspect(edge: PanelSide) { return { ...prepare(edge).before, edgeToken: id + ":" + edge,
+      declarations: panelRules(model).filter(r => r.edge === edge).map(r => r.edit) }; },
     apply(edge: PanelSide, edgeToken: unknown, edit: PanelEdgeEdit, commit: (model: PanelModel) => void) {
       requireEdge(edgeToken === id + ":" + edge, "stale or mismatched observation");
       const result = prepare(edge).edit(edit);
