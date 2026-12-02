@@ -2,6 +2,7 @@
 
 import { buildWorkbenchMainShellProps } from "@/components/workbench/workbench-main-shell-props";
 import type { WorkbenchRuntimeRecoveryState } from "./workbench-runtime-recovery";
+import { solidFaceScope } from "@/lib/workbench/solid-face-workspace";
 
 type WorkbenchMainShellCompositionProps = Record<string, any> & {
   runtimeRecovery: WorkbenchRuntimeRecoveryState;
@@ -37,6 +38,7 @@ export function buildWorkbenchMainShellComposition(props: WorkbenchMainShellComp
     executeAssistantPlan: assistantAudit.executeAssistantPlan,
     invokeScriptAction,
     getScriptSnapshot: () => ({ ...assistantAudit.getScriptSnapshot(),
+      solidFaceScope: solidFaceScope(flowControllers.primaryActionsController.solidProject),
       panelEdgeModelId: flowControllers.primaryActionsController.edgeBinding?.id ?? null,
       panelConvergence: flowControllers.primaryActionsController.panelSession?.getSnapshot() ?? null }),
     setAssistantApiKey: shellState.setAssistantApiKey,

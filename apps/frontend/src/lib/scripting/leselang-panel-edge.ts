@@ -9,7 +9,8 @@ export async function createLeselangEdgeControls(host: Host, edge: PanelSide, ed
   const modelId = () => (host.state() as { panelEdgeModelId?: string }).panelEdgeModelId;
   const captured = modelId();
   if (!captured) throw new Error("Expected a structural panel.");
-  const { boundary } = await host.invoke("model/inspectPanelEdge", { edge }) as {
+  const { boundary } = await host.invoke("model/inspectPanelEdge",
+    operation && "atM" in operation ? { edge, atM: operation.atM } : { edge }) as {
     boundary: PanelEdgeReceipt & { edgeToken: string };
   };
   if (modelId() !== captured || boundary.edgeToken !== captured + ":" + edge) throw new Error("Panel edge changed.");

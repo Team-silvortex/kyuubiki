@@ -2,6 +2,7 @@ import { generateRectangularPanelMesh, generateRectangularQuadPanelMesh, MAX_PAN
 import type { ParametricPanelConfig } from "./modeler-types";
 import type { PanelEdgeReceipt, PanelModel } from "./panel-edge";
 import { editorPanelFamily } from "./panel-editor-refinement.ts";
+import type { PanelForceBalance } from "./panel-force-balance";
 
 export type PanelKind = "plane_triangle_2d" | "plane_quad_2d";
 export type PanelMesh = ReturnType<typeof generateRectangularPanelMesh> | ReturnType<typeof generateRectangularQuadPanelMesh>;
@@ -15,12 +16,13 @@ export const MAX_CHECK_NODES = 1024;
 export type MeshLevel = {
   nx: number; ny: number; nodes: number; elements: number; displacement: number; change: number | null; jobId: string;
   boundaries?: PanelEdgeReceipt[];
+  forceBalance?: PanelForceBalance | null;
 };
 export type PanelCheck = (parameters: ParametricPanelConfig | null, signal: AbortSignal) => ReturnType<typeof createPanelMeshSeries>;
 
 export function createPanelMeshSeries(options: {
   kind: PanelKind; isCurrent: () => boolean;
-  solve: (mesh: PanelMesh) => Promise<{ displacement: number; jobId: string }>;
+  solve: (mesh: PanelMesh) => Promise<{ displacement: number; jobId: string; forceBalance?: PanelForceBalance | null }>;
 } & ({ parameters: ParametricPanelConfig; editor?: never } | { editor: PanelModel; parameters?: never })) {
   const base = options.parameters && { ...options.parameters };
   const editor = options.editor && editorPanelFamily(options.editor, options.kind, MAX_CHECK_NODES);
@@ -50,7 +52,7 @@ export function createPanelMeshSeries(options: {
     const { nx, ny } = grid(factor);
     const mesh = prepared ?? (editor ? editor.mesh(factor) : generatorMesh(factor));
     const boundaries = editor?.boundaries(mesh);
-    const { displacement, jobId } = await options.solve(mesh);
+    const { displacement, jobId, forceBalance } = await options.solve(mesh);
     if (!options.isCurrent()) throw new Error("Mesh check superseded.");
     if (!Number.isFinite(displacement) || displacement <= 0) throw new Error("Expected positive finite maximum displacement for the loaded panel.");
     const change = previous === undefined ? null : Math.abs(displacement - previous) / displacement;
@@ -58,7 +60,7 @@ export function createPanelMeshSeries(options: {
     previous = displacement;
     factor *= 2;
     onLevel({ nx, ny, nodes: mesh.nodes.length, elements: mesh.elements.length, displacement, change, jobId,
-      ...(boundaries ? { boundaries } : {}) });
+      ...(boundaries ? { boundaries, forceBalance: forceBalance ?? null } : {}) });
   }
   return {
     get nextGrid() { return grid(factor); },

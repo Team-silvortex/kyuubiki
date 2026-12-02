@@ -265,10 +265,12 @@ export type ElectrostaticPlaneQuad2dResult = {
   input: ElectrostaticPlaneQuad2dJobInput;
 };
 
+type StructuralPlaneResultNode = { index: number; id: string; x: number; y: number; ux: number; uy: number;
+  displacement_magnitude: number; reaction_x?: number; reaction_y?: number };
 export type PlaneTriangle2dResult = {
   max_displacement: number;
   max_stress: number;
-  nodes: Array<{ index: number; id: string; x: number; y: number; ux: number; uy: number; displacement_magnitude: number }>;
+  nodes: StructuralPlaneResultNode[];
   elements: Array<{
     index: number;
     id: string;
@@ -323,7 +325,7 @@ export type ThermalPlaneTriangle2dResult = {
 export type PlaneQuad2dResult = {
   max_displacement: number;
   max_stress: number;
-  nodes: Array<{ index: number; id: string; x: number; y: number; ux: number; uy: number; displacement_magnitude: number }>;
+  nodes: StructuralPlaneResultNode[];
   elements: Array<{
     index: number;
     id: string;

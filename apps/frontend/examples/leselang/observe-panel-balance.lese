@@ -1,0 +1,3 @@
+// Last completed editor grid only. Reading this receipt never submits another job.
+fn main() = bind(report: gui.find(name: "panel_force_balance"),
+  body: bind(s: gui.observe(target: report), body: field(value: s, name: "value")))

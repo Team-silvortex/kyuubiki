@@ -1,0 +1,2 @@
+fn main() = bind(report: gui.find(name: "face_report"),
+  body: bind(s: gui.observe(target: report), body: field(value: s, name: "value")))

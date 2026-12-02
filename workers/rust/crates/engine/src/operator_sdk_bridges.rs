@@ -367,6 +367,11 @@ pub(crate) fn register_bridge_transform_operators(
     descriptor: fn(&str) -> OperatorDescriptor,
 ) {
     registry
+        .register_json(crate::solid_face_loads::FaceLoadOperator(descriptor(
+            crate::solid_face_loads::ID,
+        )))
+        .expect("solid tetra face load bridge should register");
+    registry
         .register_json(HeatToThermoQuadBridgeOperator {
             descriptor: descriptor("bridge.temperature_field_to_thermo_quad_2d"),
         })

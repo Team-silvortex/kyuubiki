@@ -50,6 +50,14 @@
     "active_version_id": {
       "type": ["string", "null"]
     },
+    "solid_face_case": {
+      "type":"object", "additionalProperties":false, "required":["schema_version","seed","faces"],
+      "properties": {
+        "schema_version":{"const":"kyuubiki.solid-face-case/v1"},
+        "seed":{"const":"solid-tetra-box-2x1x0.5-321/v1"},
+        "faces":{"type":"array","maxItems":6,"items":{"$ref":"solid-tetra-face-loads.schema.json#/properties/faces/items"}}
+      }
+    },
     "workspace_snapshot": {
       "type": ["object", "null"],
       "oneOf": [

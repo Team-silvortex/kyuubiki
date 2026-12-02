@@ -343,10 +343,34 @@ defmodule KyuubikiWeb.WorkflowBuiltinOperatorRegistry do
     heat_to_thermo_bridge_specs() ++
       electrostatic_to_heat_bridge_specs() ++
       magnetostatic_to_heat_bridge_specs() ++
+      [solid_face_load_spec()] ++
       Enum.map(WorkflowSummaryOperatorSpecs.transform_specs(), &transform_spec/1) ++
       Enum.map(@transform_specs, &transform_spec/1) ++
       Enum.map(@extract_specs, &extract_spec/1) ++
       Enum.map(@export_specs, &export_spec/1)
+  end
+
+  defp solid_face_load_spec do
+    %{
+      "id" => "bridge.solid_tetra_face_loads",
+      "kind" => "workflow_bridge",
+      "domain" => "mechanical",
+      "family" => "solid_tetra_face_loads",
+      "summary" => "Distribute global face resultants (N) over an unloaded tetrahedral mesh.",
+      "capability_tags" => ["partial", "workflow_bridge", "surface_load", "tetra", "3d"],
+      "model_artifact_type" => "study_model/solid_tetra_3d",
+      "model_dataset_value" => "solid_tetra_3d_model",
+      "config_schema" => %{
+        "schema" => "kyuubiki.bridge-contract.solid_tetra_face_loads.v1",
+        "version" => "1"
+      },
+      "config_example" => %{
+        "faces" => [
+          %{"side" => "x_max", "total_force_n" => [2, -4, 3]},
+          %{"side" => "z_max", "total_force_n" => [6, 1, -2]}
+        ]
+      }
+    }
   end
 
   defp heat_to_thermo_bridge_specs do

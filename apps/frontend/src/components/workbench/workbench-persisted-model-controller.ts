@@ -16,6 +16,7 @@ import { captureWorkbenchApiAuthority } from "@/lib/api/auth-context";
 import { getWorkbenchLibraryMutations, runWorkbenchLibraryTransition, WorkbenchLibraryWritePendingError } from "./workbench-library-mutations";
 import { getWorkbenchLibraryMutationPendingLabel } from "./workbench-library-mutation-copy";
 import { parsePlaygroundModel } from "@/lib/models/model-import";
+import { solidFaceSlot } from "@/lib/workbench/solid-face-workspace";
 import { saveWorkbenchMacroPreset, saveWorkbenchSnippetPreset } from "@/lib/scripting/workbench-script-runtime";
 import { isSensitivePresetSaveError } from "@/lib/scripting/workbench-script-preset-security";
 import {
@@ -246,6 +247,7 @@ async function importProjectBundleInScope(file: File, effects: PersistedModelCon
       }
 
       if (!ownsSource()) return;
+      if (bundle.solid_face_case) solidFaceSlot(effects.projectContext, createdProject.project.project_id).write(bundle.solid_face_case);
       await effects.refreshProjects(false, undefined, { preserveSelection: true });
       if (!isCurrent() || !ownsSource()) return;
       if (!manifestPersisted) {

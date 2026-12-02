@@ -15,6 +15,7 @@ import type { JobResultRecord, JobState } from "@/lib/api/fem-shared";
 import { exportProjectBundle } from "@/lib/models/modeler";
 import { listWorkbenchMacroPresets, listWorkbenchSnippetPresets } from "@/lib/scripting/workbench-script-runtime";
 import { readWorkspaceStoreManifest } from "@/lib/workbench/store-manifest";
+import { solidFaceSlot } from "@/lib/workbench/solid-face-workspace";
 import type { WorkbenchProjectContext, WorkbenchProjectRefresh } from "@/lib/workbench/project-context";
 import type { RemoveConfirmedWorkbenchLibraryRecord } from "./workbench-library-record-recovery";
 import type { ModelRecord, ModelVersionRecord, ProjectRecord } from "@/lib/api/project-types";
@@ -166,6 +167,7 @@ export function createWorkbenchProjectStorageController({
       throw new Error(t.projectRequired);
     }
 
+    const solidFaceCase = solidFaceSlot(projectContext, selectedProject.project_id).snapshot();
     const modelDetailsSettled = await Promise.allSettled(
       selectedProjectModels.map(async (model) => {
         const modelEnvelope = await projectLibraryBackendService.fetchModel(model.model_id);
@@ -211,6 +213,7 @@ export function createWorkbenchProjectStorageController({
         activeModelId: selectedModelId,
         activeVersionId: selectedVersionId,
         workspaceSnapshot: serializeCurrentModel(),
+        solidFaceCase,
         automationPresets: listWorkbenchMacroPresets(selectedProject.project_id),
         snippetPresets: listWorkbenchSnippetPresets(selectedProject.project_id),
         storeManifest: readWorkspaceStoreManifest(selectedProject.project_id),

@@ -91,6 +91,19 @@ pub(crate) fn sparse_residual_vector(
 }
 
 /// Final physical reactions need product tails even when a plain residual rounds to zero.
+pub(crate) fn sparse_row_reaction(
+    row: &[(usize, f64)],
+    applied: f64,
+    solution: &[f64],
+) -> Result<f64, String> {
+    let reaction =
+        -range::scaled_row(row, applied, solution, SolverStage::SparseResidualRow)?.residual;
+    if !reaction.is_finite() {
+        return Err("support reaction is outside the representable range".into());
+    }
+    Ok(reaction)
+}
+
 pub(crate) fn sparse_scaled_residual_vector(
     matrix: &SparseMatrix,
     rhs: &[f64],

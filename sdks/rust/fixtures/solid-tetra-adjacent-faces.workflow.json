@@ -1,0 +1,24 @@
+{
+  "schema_version": "kyuubiki.workflow-graph/v1",
+  "id": "workflow.solid-tetra-adjacent-faces",
+  "name": "Solid tetrahedron mesh: adjacent exterior face resultants",
+  "version": "1.0.0",
+  "entry_nodes": ["seed"], "output_nodes": ["output"],
+  "defaults": {"cache_policy":"cached","orchestrated":false},
+  "nodes": [
+    {"id":"seed","kind":"input","inputs":[],"outputs":[{"id":"model","artifact_type":"study_model/solid_tetra_3d"}]},
+    {"id":"faces","kind":"transform","operator_id":"bridge.solid_tetra_face_loads",
+     "config":{"faces":[{"side":"x_max","total_force_n":[2,-4,3]},{"side":"z_max","total_force_n":[6,1,-2]}]},
+     "inputs":[{"id":"source","artifact_type":"study_model/solid_tetra_3d"}],
+     "outputs":[{"id":"bridged_model","artifact_type":"study_model/solid_tetra_3d"}]},
+    {"id":"solid","kind":"solve","operator_id":"solve.solid_tetra_3d",
+     "inputs":[{"id":"model","artifact_type":"study_model/solid_tetra_3d"}],
+     "outputs":[{"id":"result","artifact_type":"result/solid_tetra_3d"}]},
+    {"id":"output","kind":"output","inputs":[{"id":"result","artifact_type":"result/solid_tetra_3d"}],"outputs":[]}
+  ],
+  "edges": [
+    {"id":"seed_faces","from":{"node":"seed","port":"model"},"to":{"node":"faces","port":"source"},"artifact_type":"study_model/solid_tetra_3d"},
+    {"id":"faces_solid","from":{"node":"faces","port":"bridged_model"},"to":{"node":"solid","port":"model"},"artifact_type":"study_model/solid_tetra_3d"},
+    {"id":"solid_output","from":{"node":"solid","port":"result"},"to":{"node":"output","port":"result"},"artifact_type":"result/solid_tetra_3d"}
+  ]
+}

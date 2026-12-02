@@ -14,6 +14,7 @@ defmodule KyuubikiWeb.WorkflowNativeOperatorRuntime do
   alias KyuubikiWeb.WorkflowTaskDigestPolicy
 
   @operators %{
+    "bridge.solid_tetra_face_loads" => "transform",
     "extract.transport_result_diagnostics" => "extract",
     "extract.thermal_result_diagnostics" => "extract",
     "extract.electrostatic_result_diagnostics" => "extract",

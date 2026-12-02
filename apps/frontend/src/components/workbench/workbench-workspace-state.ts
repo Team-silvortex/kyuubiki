@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type SetStateAction } from "react";
+import { applyPanelModelUpdate } from "@/lib/models/panel-edge";
 import { createWorkbenchFeedback, withWorkbenchFeedbackInvalidation } from "./workbench-feedback";
 import type { WorkbenchAlertItem } from "@/components/workbench/workbench-alert-strip";
 import type { WorkbenchNoticeItem } from "@/components/workbench/workbench-notice-state";
@@ -142,7 +143,10 @@ export function useWorkbenchWorkspaceState(params: {
   const [thermalTruss3dModel, setThermalTruss3dModel] =
     useState<ThermalTruss3dStudyJobInput>(defaultThermalTruss3d);
   const [truss3dModel, setTruss3dModel] = useState<Truss3dJobInput>(defaultTruss3d);
-  const [planeModel, setPlaneModel] = useState<PlaneStudyJobInput>(defaultPlaneTriangle);
+  const [planeModel, setRawPlaneModel] = useState<PlaneStudyJobInput>(defaultPlaneTriangle);
+  const [setPlaneModel] = useState(() => (update: SetStateAction<PlaneStudyJobInput>) => {
+    setRawPlaneModel(current => applyPanelModelUpdate(current, update));
+  });
   const [frameModel, setFrameModel] = useState<FrameStudyJobInput>(defaultFrame2d);
   const [beamModel, setBeamModel] = useState<BeamStudyJobInput>(defaultBeam1d);
   const [torsionModel, setTorsionModel] = useState(defaultTorsion1d);

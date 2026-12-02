@@ -330,19 +330,116 @@
         "rules": {
           "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true,
           "description": "Ordered declarations. Each edge/kind occurs at most once. Replay must agree with the saved nodal fields.",
-          "items": {
-            "type": "object", "required": ["edge", "edit"], "additionalProperties": false,
-            "properties": {
-              "edge": { "enum": ["left", "right", "top", "bottom"] },
-              "edit": {
-                "type": "object", "required": ["kind", "x", "y"],
-                "oneOf": [
-                  { "properties": { "kind": { "const": "totalLoad" }, "x": { "type": "number" }, "y": { "type": "number" } }, "additionalProperties": false },
-                  { "properties": { "kind": { "const": "supports" }, "x": { "type": "boolean" }, "y": { "type": "boolean" } }, "additionalProperties": false }
-                ]
-              }
-            }
-          }
+          "items": { "$ref": "#/$defs/panelEdgeRuleV1" }
+        }
+      }
+    },
+    "panelEdgeRuleV1": {
+      "type": "object", "required": ["edge", "edit"], "additionalProperties": false,
+      "properties": {
+        "edge": { "enum": ["left", "right", "top", "bottom"] },
+        "edit": {
+          "type": "object", "required": ["kind", "x", "y"],
+          "oneOf": [
+            { "properties": { "kind": { "const": "totalLoad" }, "x": { "type": "number" }, "y": { "type": "number" } }, "additionalProperties": false },
+            { "properties": { "kind": { "const": "supports" }, "x": { "type": "boolean" }, "y": { "type": "boolean" } }, "additionalProperties": false }
+          ]
+        }
+      }
+    },
+    "panelEdgeConditionsV2": {
+      "type": "object", "required": ["schema_version", "rules"], "additionalProperties": false,
+      "properties": {
+        "schema_version": { "const": "kyuubiki.panel-edge-conditions/v2" },
+        "rules": {
+          "type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true,
+          "description": "Ordered overwrites. A point is keyed by edge and its absolute along-edge coordinate in metres, not by vertex index.",
+          "items": { "$ref": "#/$defs/panelEdgeRuleV2" }
+        }
+      }
+    },
+    "panelEdgeRuleV2": { "oneOf": [
+            { "$ref": "#/$defs/panelEdgeRuleV1" },
+            { "type": "object", "required": ["edge", "edit"], "additionalProperties": false,
+              "properties": {
+                "edge": { "enum": ["left", "right", "top", "bottom"] },
+                "edit": { "type": "object", "required": ["kind", "atM", "x", "y"], "additionalProperties": false,
+                  "properties": { "kind": { "const": "pointSupport" }, "atM": { "type": "number" },
+                    "x": { "type": "boolean" }, "y": { "type": "boolean" } } }
+              } }
+    ] },
+    "panelEdgeConditionsV3": {
+      "type": "object", "required": ["schema_version", "rules"], "additionalProperties": false,
+      "properties": {
+        "schema_version": { "const": "kyuubiki.panel-edge-conditions/v3" },
+        "rules": {
+          "type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true,
+          "description": "Point forces in N are superposed on the distributed force at an exact physical vertex, once per vertex. Zero removes the point force and is not serialized.",
+          "items": { "oneOf": [
+            { "$ref": "#/$defs/panelEdgeRuleV2" },
+            { "type": "object", "required": ["edge", "edit"], "additionalProperties": false,
+              "properties": {
+                "edge": { "enum": ["left", "right", "top", "bottom"] },
+                "edit": { "type": "object", "required": ["kind", "atM", "x", "y"], "additionalProperties": false,
+                  "properties": { "kind": { "const": "pointLoad" }, "atM": { "type": "number" },
+                    "x": { "type": "number" }, "y": { "type": "number" } },
+                  "not": { "properties": { "x": { "const": 0 }, "y": { "const": 0 } } } }
+              } }
+          ] }
+        }
+      }
+    },
+    "panelEdgeConditionsV4": {
+      "type": "object", "required": ["schema_version", "rules"], "additionalProperties": false,
+      "properties": {
+        "schema_version": { "const": "kyuubiki.panel-edge-conditions/v4" },
+        "rules": {
+          "type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true,
+          "description": "Each edge has at most one distributed force (totalLoad or spanLoad). A span is an increasing, in-bounds interval in metres. x and y are total force components in N.",
+          "items": { "oneOf": [
+            { "$ref": "#/$defs/panelEdgeConditionsV3/properties/rules/items" },
+            { "type": "object", "required": ["edge", "edit"], "additionalProperties": false,
+              "properties": {
+                "edge": { "enum": ["left", "right", "top", "bottom"] },
+                "edit": { "type": "object", "required": ["kind", "fromM", "toM", "x", "y"], "additionalProperties": false,
+                  "properties": { "kind": { "const": "spanLoad" }, "fromM": { "type": "number" },
+                    "toM": { "type": "number" }, "x": { "type": "number" }, "y": { "type": "number" } } }
+              } }
+          ] }
+        }
+      }
+    },
+    "panelEdgeConditionsV5": {
+      "type": "object", "required": ["schema_version", "rules"], "additionalProperties": false,
+      "properties": {
+        "schema_version": { "const": "kyuubiki.panel-edge-conditions/v5" },
+        "rules": {
+          "type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true,
+          "description": "One distribution per edge. spanLoads replaces it atomically with up to 16 intervals. Each distinct (fromM,toM) lies inside the edge; partially overlapping intervals superpose. x,y are signed total forces in N per interval.",
+          "items": { "oneOf": [
+            { "$ref": "#/$defs/panelEdgeConditionsV4/properties/rules/items" },
+            { "type": "object", "required": ["edge", "edit"], "additionalProperties": false,
+              "properties": {
+                "edge": { "enum": ["left", "right", "top", "bottom"] },
+                "edit": { "type": "object", "required": ["kind", "spans"], "additionalProperties": false,
+                  "properties": { "kind": { "const": "spanLoads" },
+                    "spans": { "type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true,
+                      "items": { "type": "object", "required": ["fromM","toM","x","y"], "additionalProperties": false,
+                        "properties": { "fromM": { "type": "number" }, "toM": { "type": "number" },
+                          "x": { "type": "number" }, "y": { "type": "number" } } } } } }
+              } }
+          ] }
+        }
+      }
+    },
+    "panelEdgeConditionsV6": {
+      "type": "object", "required": ["schema_version", "rules"], "additionalProperties": false,
+      "properties": {
+        "schema_version": { "const": "kyuubiki.panel-edge-conditions/v6" },
+        "rules": {
+          "type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true,
+          "description": "One distribution per side. At a shared vertex sum each incident edge contribution and at most one point force exactly once. Supports still apply in declaration order.",
+          "items": { "$ref": "#/$defs/panelEdgeConditionsV5/properties/rules/items" }
         }
       }
     },
@@ -358,7 +455,7 @@
         "youngs_modulus_gpa": { "type": "number", "exclusiveMinimum": 0 },
         "poisson_ratio": { "type": "number" },
         "analysis_metadata": { "type": "object" },
-        "panel_edge_conditions": { "$ref": "#/$defs/panelEdgeConditionsV1" },
+        "panel_edge_conditions": { "oneOf": [{ "$ref": "#/$defs/panelEdgeConditionsV1" }, { "$ref": "#/$defs/panelEdgeConditionsV2" }, { "$ref": "#/$defs/panelEdgeConditionsV3" }, { "$ref": "#/$defs/panelEdgeConditionsV4" }, { "$ref": "#/$defs/panelEdgeConditionsV5" }, { "$ref": "#/$defs/panelEdgeConditionsV6" }] },
         "nodes": { "type": "array", "minItems": 3, "items": { "$ref": "#/$defs/planeNodeV1" } },
         "elements": { "type": "array", "minItems": 1 }
       },

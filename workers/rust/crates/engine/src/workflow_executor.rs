@@ -13,6 +13,7 @@ pub use crate::workflow_solve_executor::{
 };
 
 const SUPPORTED_TRANSFORM_OPERATORS: &[&str] = &[
+    crate::solid_face_loads::ID,
     "bridge.temperature_field_to_thermo_quad_2d",
     "bridge.temperature_field_to_thermo_triangle_2d",
     "bridge.electrostatic_field_to_heat_quad_2d",
@@ -176,7 +177,8 @@ pub fn run_transform_operator(
     }
 
     match operator_id {
-        "bridge.temperature_field_to_thermo_quad_2d"
+        crate::solid_face_loads::ID
+        | "bridge.temperature_field_to_thermo_quad_2d"
         | "bridge.temperature_field_to_thermo_triangle_2d"
         | "bridge.electrostatic_field_to_heat_quad_2d"
         | "bridge.electrostatic_field_to_heat_triangle_2d"

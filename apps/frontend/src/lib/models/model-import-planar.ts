@@ -33,6 +33,7 @@ import {
   parseMaterials,
   requiredNonNegativeInteger,
   requiredNumber,
+  requiredPoissonRatio,
   requiredString,
 } from "@/lib/models/model-import-utils";
 
@@ -98,7 +99,8 @@ function parsePlaneElement(raw: unknown, index: number): PlaneTriangle2dJobInput
 }
 function parsePlaneQuadElement(raw: unknown, index: number): PlaneQuad2dJobInput["elements"][number] {
   const element = (raw ?? {}) as Record<string, unknown>;
-  return { id: requiredString(element.id, `elements[${index}].id`), node_i: requiredNonNegativeInteger(element.node_i, `elements[${index}].node_i`), node_j: requiredNonNegativeInteger(element.node_j, `elements[${index}].node_j`), node_k: requiredNonNegativeInteger(element.node_k, `elements[${index}].node_k`), node_l: requiredNonNegativeInteger(element.node_l, `elements[${index}].node_l`), thickness: requiredNumber(element.thickness, `elements[${index}].thickness`), youngs_modulus: requiredNumber(element.youngs_modulus, `elements[${index}].youngs_modulus`), poisson_ratio: requiredNumber(element.poisson_ratio, `elements[${index}].poisson_ratio`), material_id: optionalString(element.material_id) };
+  return { ...parsePlaneElement(raw, index), node_l: requiredNonNegativeInteger(element.node_l, `elements[${index}].node_l`),
+    poisson_ratio: requiredPoissonRatio(element.poisson_ratio, `elements[${index}].poisson_ratio`) };
 }
 function parseThermalPlaneElement(raw: unknown, index: number): ThermalPlaneTriangle2dJobInput["elements"][number] {
   const element = (raw ?? {}) as Record<string, unknown>;
@@ -152,7 +154,7 @@ export function parsePlaneTriangle2dV1(raw: Record<string, unknown>): ImportedPl
 export function parsePlaneQuad2dV1(raw: Record<string, unknown>): ImportedPlaneQuad2dModel {
   const material = normalizeMaterial(raw.material);
   const youngsModulusGpa = requiredNumber(raw.youngs_modulus_gpa, "youngs_modulus_gpa");
-  const poissonRatio = requiredNumber(raw.poisson_ratio ?? 0.33, "poisson_ratio");
+  const poissonRatio = requiredPoissonRatio(raw.poisson_ratio ?? 0.33, "poisson_ratio");
   const { nodes, materials, defaultMaterialId } = structuralPlaneFields(raw, material, youngsModulusGpa, poissonRatio);
   const elements = Array.isArray(raw.elements) ? raw.elements.map(parsePlaneQuadElement).map((element) => ({ ...element, material_id: element.material_id ?? defaultMaterialId })) : [];
   if (nodes.length < 4) throw new Error("nodes must contain at least four entries");

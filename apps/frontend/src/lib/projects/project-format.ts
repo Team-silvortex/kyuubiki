@@ -3,6 +3,7 @@ import type { JobResultRecord, ModelRecord, ModelVersionRecord, ProjectRecord } 
 import { extractAnalysisMetadata } from "@/lib/projects/project-format-analysis";
 import { buildProjectBundleReadme } from "@/lib/projects/project-bundle-readme";
 import type { WorkspaceStoreManifest } from "@/lib/workbench/store-manifest";
+import { parseSolidFaceCase, type SolidFaceCase } from "../models/solid-face-case.ts";
 import {
   LEGACY_PROJECT_SCHEMA_VERSION,
   PROJECT_FORMAT_PATHS,
@@ -69,6 +70,7 @@ export type ProjectAssetReferenceRecord = {
 };
 
 export type ProjectBundle = {
+  solid_face_case?: SolidFaceCase;
   project_schema_version: string;
   exported_at?: string;
   project_file_manifest?: ProjectFileManifest;
@@ -143,6 +145,7 @@ function normalizeBundle(raw: Partial<ProjectBundle>): ProjectBundle {
     active_model_id: raw.active_model_id ?? null,
     active_version_id: raw.active_version_id ?? null,
     workspace_snapshot: raw.workspace_snapshot ?? null,
+    ...(Object.hasOwn(raw, "solid_face_case") ? { solid_face_case: parseSolidFaceCase(raw.solid_face_case) } : {}),
     automation_presets: raw.automation_presets ?? [],
     snippet_presets: raw.snippet_presets ?? [],
     store_manifest: raw.store_manifest ?? null,

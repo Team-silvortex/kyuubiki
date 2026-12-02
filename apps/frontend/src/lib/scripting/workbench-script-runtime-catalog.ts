@@ -164,13 +164,32 @@ export const WORKBENCH_SCRIPT_ACTIONS: WorkbenchScriptActionDefinition[] = [
     },
   },
   {
+    id: "model/inspectSolidFace", category: "model", risk: "normal",
+    summary:{en:"Read the selected project's box face and its declared force (N).",zh:"读取当前项目实体面和已声明的总力 (N)。"},
+    payloadExample:{side:"z_max"},
+  }, {
+    id: "model/setSolidFace", category: "model", risk: "normal",
+    summary:{en:"Replace one face resultant with a fresh observation, or remove it with null.",zh:"使用当前回读令牌替换一个面的合力，传 null 可移除。"},
+    payloadExample:{side:"z_max",faceToken:"<from inspection>",total_force_n:[6,1,-2]},
+  }, {
+    id: "model/prepareSolidFaceWorkflow", category: "model", risk: "normal",
+    summary:{en:"Build the native workflow and unloaded solid seed from the project's face declarations, without submitting a job.",zh:"从当前项目的面载荷准备原生工作流与未加载网格，不提交任务。"},
+    payloadExample:{side:"z_max",faceToken:"<from inspection>"},
+  }, {
+    id: "model/checkSolidMeshes", category:"model",risk:"normal",
+    summary:{en:"Solve three unloaded reference-box meshes with the current face loads; compare maximum displacement.",
+      zh:"用当前面载荷求解三档基准块网格，对比最大位移。"}, payloadExample:{side:"x_max",faceToken:"<from inspection>"},
+  }, {
+    id:"model/inspectSolidMeshes",category:"model",risk:"normal",
+    summary:{en:"Read this solid case's mesh-check status and results without running it.",zh:"回读当前实体工况的网格检查状态与结果，不发起计算。"},
+  }, {
     id: "model/inspectPanelEdge", category: "model", risk: "normal",
-    summary: { en: "Read one straight outer edge of the editor mesh, its resultant (N), supports and edit token.", zh: "读取当前网格直边的节点数、合力（N）、约束数及编辑令牌。" },
+    summary: { en: "Read edge forces, supports and edit token. Supply atM to inspect a single vertex.", zh: "读取边合力、约束和编辑令牌。传入沿边坐标 atM 可回读单个节点。" },
     payloadExample: { edge: "right" },
   },
   {
     id: "model/applyPanelEdge", category: "model", risk: "normal",
-    summary: { en: "Replace supports or distribute a total force by boundary segment length. One undo step.", zh: "批量替换边约束或按边段长度分配指定总力，可一步撤销。" },
+    summary: { en: "Set supports, vertex forces, or one edge distribution (whole edge, interval or list of signed intervals). One undo step.", zh: "设置支承、节点集中力或边分布力（整边、单区间或一组有方向的区间），可一步撤销。" },
     payloadExample: { edge: "right", edgeToken: "<from inspect>", edit: { kind: "totalLoad", x: 0, y: -1 } },
   },
   {

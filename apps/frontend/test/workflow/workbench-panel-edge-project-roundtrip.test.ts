@@ -3,7 +3,9 @@ import test from "node:test";
 import { parsePlaygroundModel } from "../../src/lib/models/model-import.ts";
 import { buildStudyModelPayload } from "../../src/lib/models/modeler-export.ts";
 import { editorPanelFamily } from "../../src/lib/models/panel-editor-refinement.ts";
-import { createPanelEdgeBinding, panelRules, type PanelModel, type PanelRule } from "../../src/lib/models/panel-edge.ts";
+import { applyPanelModelUpdate, createPanelEdgeBinding, panelRules, type PanelModel, type PanelRule } from "../../src/lib/models/panel-edge.ts";
+import { applyMaterialToPlaneModel, updateMaterialInPlaneModel } from "../../src/lib/workbench/material-commands.ts";
+import { updatePlaneElement, updatePlaneNode } from "../../src/lib/workbench/plane-commands.ts";
 import { generateRectangularPanelMesh, generateRectangularQuadPanelMesh } from "../../src/lib/models/modeler-generators.ts";
 import { REFERENCE_PANEL } from "../../src/lib/models/panel-convergence.ts";
 import { resolvePlaneTriangle2dJobInput } from "../../src/lib/api/fem-2d-surface.ts";
@@ -30,6 +32,19 @@ function reopen(data: unknown) {
   return opened.model;
 }
 for (const kind of ["plane_triangle_2d","plane_quad_2d"] as const) {
+  test(kind + ": assignment, modulus and thickness changes retain the declared case, not the old properties", () => {
+    const { model } = make(kind);
+    const assigned = applyPanelModelUpdate(model, m => applyMaterialToPlaneModel(m, "m", "all", null));
+    const stiffer = applyPanelModelUpdate(assigned, m => updateMaterialInPlaneModel(m, "m", "youngs_modulus", 90e9));
+    const thicker = applyPanelModelUpdate(stiffer, m => updatePlaneElement(m, 0, "thickness", 0.09));
+    const data = buildStudyModelPayload(kind, {name: "Changed plate", material: "70", youngsModulusGpa: 70, plane: thicker});
+    const opened = reopen(data);
+    assert.deepEqual(panelRules(opened), [fixed, load]);
+    const refined = resolvePlaneTriangle2dJobInput(editorPanelFamily(opened, kind, 1024).mesh(2));
+    assert.ok(refined.elements.every(e => e.youngs_modulus === 90e9));
+    assert.equal(refined.elements.filter(e => e.thickness === 0.09).length, 4);
+    assert.notEqual(model.elements[0].thickness, 0.09);
+  });
   test(kind + ": same declarations and solver inputs after model serialization", () => {
     const { model, data } = make(kind);
     const target = reopen(data);
@@ -44,6 +59,18 @@ for (const kind of ["plane_triangle_2d","plane_quad_2d"] as const) {
     assert.throws(() => editorPanelFamily(reopen(old), kind, 1024), /declare/);
   });
 }
+test("replacements, nodal edits and changed connectivity cannot acquire the previous declarations", () => {
+  const { model } = make("plane_quad_2d");
+  const other = make("plane_quad_2d", [load]).model;
+  assert.deepEqual(panelRules(applyPanelModelUpdate(model, other)), [load]);
+  assert.deepEqual(panelRules(applyPanelModelUpdate(model, { ...model })), []);
+  const moved = applyPanelModelUpdate(model, m => updatePlaneNode(m, 0, "x", 0.1));
+  assert.deepEqual(panelRules(moved), []);
+  const rewired = applyPanelModelUpdate(model, m => ({ ...m, elements: m.elements.map((e, i) =>
+    i === 0 ? { ...e, node_l: e.node_i } : e) } as PanelModel));
+  assert.deepEqual(panelRules(rewired), []);
+  assert.deepEqual(panelRules(model), [fixed, load]);
+});
 test("partial and overlapping declarations survive in order without acquiring new intent", () => {
   const top: PanelRule = { edge: "top", edit: { kind: "supports", x: false, y: true } };
   const { data } = make("plane_quad_2d", [fixed, top]);

@@ -188,18 +188,18 @@ defmodule KyuubikiWeb.WorkflowOperatorCatalog do
       "inputs" => [
         port_descriptor(
           "source",
-          "result/#{family}_bridge_source",
+          Map.get(spec, "model_artifact_type", "result/#{family}_bridge_source"),
           "Upstream workflow bridge payload",
-          "upstream_result",
+          Map.get(spec, "model_dataset_value", "upstream_result"),
           "kyuubiki.operator.#{family}.bridge_input"
         )
       ],
       "outputs" => [
         port_descriptor(
           "bridged_model",
-          "model/#{family}",
+          Map.get(spec, "model_artifact_type", "model/#{family}"),
           "Downstream bridged model payload",
-          "bridged_model",
+          Map.get(spec, "model_dataset_value", "bridged_model"),
           "kyuubiki.operator.#{family}.bridge_output"
         )
       ],

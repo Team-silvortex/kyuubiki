@@ -134,6 +134,8 @@ export function useWorkbenchFlowControllers(props: Record<string, any>) {
     if (!edgeBinding) throw new Error("Expected a structural panel study.");
     const edge = panelSide(payload.edge);
     if (action === "model/inspectPanelEdge" && Object.keys(payload).length === 1) return edgeBinding.inspect(edge);
+    if (action === "model/inspectPanelEdge" && Object.keys(payload).length === 2 &&
+      typeof payload.atM === "number" && Number.isFinite(payload.atM)) return edgeBinding.inspect(edge, payload.atM);
     if (action !== "model/applyPanelEdge" || Object.keys(payload).length !== 3) throw new Error("Invalid panel edge request.");
     return edgeBinding.apply(edge, payload.edgeToken, payload.edit as PanelEdgeEdit, model => {
       props.recordHistory(props.t.editNodeAction);
@@ -357,6 +359,7 @@ export function useWorkbenchFlowControllers(props: Record<string, any>) {
     batchModelController,
     assistantController,
     invokeScriptAction,
-    primaryActionsController: { ...primaryActionsController, panelSession, edgeBinding, panelEdgeAction },
+    primaryActionsController: { ...primaryActionsController, panelSession, edgeBinding, panelEdgeAction,
+      solidProject:{ctx:props.projectContext, id:props.selectedProjectId, mode:props.frontendRuntimeMode} },
   };
 }

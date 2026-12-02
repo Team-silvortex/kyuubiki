@@ -1,0 +1,3 @@
+// Read the support diagnosis without admitting a job or changing the model.
+fn main() = bind(issue: gui.find(name: "panel_support_issue"),
+  body: bind(s: gui.observe(target: issue), body: field(value: s, name: "value")))

@@ -1,0 +1,3 @@
+// The host grants read access to one edge. No clicks or model writes.
+fn main() = bind(report: gui.find(name: "edge_report"),
+  body: bind(s: gui.observe(target: report), body: field(value: s, name: "value")))

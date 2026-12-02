@@ -29,7 +29,7 @@ export function numberOrZero(value: unknown): number {
 }
 
 export function requiredPoissonRatio(value: unknown, name: string): number {
-  const number = Number(value);
+  const number = typeof value === "number" || (typeof value === "string" && value.trim() !== "") ? Number(value) : NaN;
   if (!Number.isFinite(number) || number <= -1 || number >= 0.5) {
     throw new Error(`${name} must be a finite number between -1 and 0.5`);
   }

@@ -1,6 +1,6 @@
 use std::{borrow::Cow, time::Instant};
 
-use crate::linear_algebra::{SparseMatrix, add_at};
+use crate::linear_algebra::{SparseMatrix, add_at, sparse_row_reaction};
 use crate::linear_solver_profile::{SpdPreconditioner, SpdSolveOptions};
 use crate::plane_2d_math::{plane_triangle_state, precompute_plane_triangle_element};
 use crate::plane_2d_profile::{
@@ -118,7 +118,7 @@ fn solve_plane_triangle_2d_internal(
     }
 
     stage_started = Instant::now();
-    let nodes = build_plane_nodes(&request.nodes, &displacements)?;
+    let nodes = build_plane_nodes(&request.nodes, &displacements, &global_stiffness)?;
     let elements = try_collect_results(
         SolverStage::ResultElements,
         request
@@ -298,7 +298,7 @@ fn solve_plane_quad_2d_internal(
     }
 
     stage_started = Instant::now();
-    let nodes = build_plane_nodes(&request.nodes, &displacements)?;
+    let nodes = build_plane_nodes(&request.nodes, &displacements, &global_stiffness)?;
     let elements = build_plane_quad_elements(request.as_ref(), &computed_elements, &displacements)?;
     let total_strain_energy = quad_total_strain_energy(&elements, &request.elements)?;
     let max_strain_energy_density = max_quad_strain_energy_density(&elements);
@@ -389,6 +389,7 @@ fn build_plane_quad_elements(
 fn build_plane_nodes(
     nodes: &[PlaneNodeInput],
     displacements: &[f64],
+    original: &SparseMatrix,
 ) -> Result<Vec<PlaneNodeResult>, String> {
     try_collect_results(
         SolverStage::ResultNodes,
@@ -410,6 +411,26 @@ fn build_plane_nodes(
                 ux,
                 uy,
                 displacement_magnitude,
+                reaction_x: node
+                    .fix_x
+                    .then(|| {
+                        sparse_row_reaction(
+                            original.row_entries(2 * index),
+                            node.load_x,
+                            displacements,
+                        )
+                    })
+                    .transpose()?,
+                reaction_y: node
+                    .fix_y
+                    .then(|| {
+                        sparse_row_reaction(
+                            original.row_entries(2 * index + 1),
+                            node.load_y,
+                            displacements,
+                        )
+                    })
+                    .transpose()?,
             })
         }),
     )

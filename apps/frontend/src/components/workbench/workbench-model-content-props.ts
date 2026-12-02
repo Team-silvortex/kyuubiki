@@ -22,6 +22,7 @@ export function buildWorkbenchModelContentProps(props: Record<string, any>) {
     checkPanelConvergence: props.checkPanelConvergence,
     panelSession: props.panelSession,
     edgeBinding: props.edgeBinding,
+    solidProject: props.solidProject,
     panelEdgeAction: props.panelEdgeAction,
     isTruss3d: props.isTruss3d,
     isFrameLike: props.isFrameLike,

@@ -404,6 +404,10 @@ function createIsolatedFrontendWorkspace() {
       },
     });
     cpSync(path.join(ROOT, "assets"), path.join(repoRoot, "assets"), { recursive: true });
+    for (const name of ["solid-tetra-adjacent-faces.workflow.json","solid-tetra-unloaded-box.json"]) {
+      const fixture = path.join("sdks/rust/fixtures", name);
+      cpSync(path.join(ROOT, fixture), path.join(repoRoot, fixture));
+    }
     mkdirSync(path.join(repoRoot, "docs"), { recursive: true });
     cpSync(path.join(ROOT, "docs/book-manifest.json"), path.join(repoRoot, "docs/book-manifest.json"));
     cpSync(path.join(ROOT, "apps/desktop-shared/src"), path.join(repoRoot, "apps/desktop-shared/src"), { recursive: true });

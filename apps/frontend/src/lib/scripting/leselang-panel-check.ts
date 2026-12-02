@@ -25,6 +25,18 @@ export function createLeselangPanelControls(host: Host, profile: Profile) {
       s.status === "unstable" && s.next?.allowed === true);
   }
   return {
+    panel_force_balance: { read() {
+      const s = current(), last = s.rows.at(-1);
+      const value = { checkStatus: s.status, jobId: last?.jobId ?? null,
+        status: last?.forceBalance ? "available" : last?.boundaries ? "not_reported" : "not_checked",
+        balance: last?.forceBalance ?? null };
+      return { role: "text_field", title: "Latest grid force balance", value: JSON.stringify(value),
+        enabled: true, editable: false, clicks: 0 };
+    } },
+    panel_support_issue: { read() {
+      return { role: "text_field", title: "Panel support issue", value: current().supportIssue ?? "none",
+        enabled: true, editable: false, clicks: 0 };
+    } },
     panel_status: { read() {
       const s = current();
       const value = s.status === "unstable" && s.next?.allowed === false ? "budget_exhausted" : s.status;

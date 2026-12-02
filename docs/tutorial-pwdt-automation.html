@@ -85,7 +85,8 @@
           Select a straight outer side (left/right = minimum/maximum X; bottom/top = minimum/maximum Y). The readback reports
           the number of nodes, fixed X/Y counts and signed resultant in newtons. Exact axis alignment and a continuous chain
           of exterior element edges are required. A lone vertex, gap or ambiguous segment is not a selectable edge.</p>
-        <p>Total force replaces both force components on the selected nodes, including shared corners. It represents uniform force
+        <p>Total force replaces the selected side's distributed contribution. At a shared corner, both sides contribute
+          once to the same node; clearing one side preserves the other side's share and any declared point force. A whole-edge load represents uniform force
           per unit edge length, not equal force per node or pressure per unit area. For two segments of lengths 1 and 3 cm,
           a total Fy of −1 N gives nodal Fy values −0.125, −0.5 and −0.375 N. Support edits replace the two restraint flags
           without changing loads. Each change invalidates the old result and makes one undo entry. Use the ordinary study
@@ -93,13 +94,108 @@
           check the generator instead and must not be used as evidence about editor boundary changes.</p>
         <p>PWDT: <a href="../apps/frontend/examples/pwdt/panel-edge-load.py">apply and independently read back an edge load</a>.
           Use <code>model/inspectPanelEdge</code> to obtain an <code>edgeToken</code> for this mesh and side, then
-          <code>model/applyPanelEdge</code> with either <code>{kind:"totalLoad",x:0,y:-1}</code> or
-          <code>{kind:"supports",x:true,y:true}</code> as the edit. After a change, inspect again before another edit;
+          <code>model/applyPanelEdge</code> with <code>{kind:"totalLoad",x:0,y:-1}</code> for a distributed load or
+          <code>{kind:"supports",x:true,y:true}</code> for a whole-edge restraint. After a change, inspect again before another edit;
           do not retry a stale token. No command submits a solve or saves the model implicitly.</p>
+        <p><b>Simply supported plate:</b> start with an unrestrained mesh, or explicitly release the generator's fixed
+          left edge first. Inspect the bottom edge: <code>rangeM</code> contains its two endpoint coordinates. Choose
+          <i>Single vertex support</i>, fix X and Y at the start (pin), then fix only Y at the end (horizontal roller).
+          In scripts use <code>{kind:"pointSupport",atM:start,x:true,y:true}</code> and
+          <code>{kind:"pointSupport",atM:end,x:false,y:true}</code> with separate fresh tokens.
+          <code>atM</code> is the actual X coordinate on top/bottom or Y on left/right, in metres; interior edge vertices
+          are supported too. There is no nearest-node snapping. Read back one vertex with
+          <code>model/inspectPanelEdge</code> and <code>{edge:"bottom",atM:start}</code>. See
+          <a href="../apps/frontend/examples/pwdt/inspect-pin-roller.py">the read-only PWDT example</a>.
+          Overlapping support edits replace both flags in declaration order. A point restraint stays on that one vertex
+          during refinement; it is not spread along the edge. Interior-of-plate supports are not covered by this action.</p>
+        <p><b>Eccentric loading:</b> choose <i>Concentrated force at a vertex</i> on the loaded edge or apply
+          <code>{kind:"pointLoad",atM:-0.07,x:0,y:-4}</code> to an existing vertex. Its force is in N, not N/m.
+          Replacing that declaration changes only the point contribution; zero in both axes removes it. An existing
+          distributed edge force is retained. Inspect <code>point.loadX</code> and <code>point.loadY</code> for the
+          combined nodal force, or <code>declarations</code> for the separate contributions. For a horizontal span
+          from −0.10 to 0.02 m with −1 N distributed uniformly and −4 N at −0.07 m, vertical reactions should
+          be +3.5 N at the pin and +1.5 N at the roller on every refinement. Run the
+          <a href="../apps/frontend/examples/pwdt/check-eccentric-panel.py">read-only PWDT reaction check</a> after reopening and solving.
+          This is an equilibrium check, not a
+          convergence claim about peak stress at a point load.</p>
+        <p><b>Uniform loading over part of an edge:</b> select <i>Uniform force over an interval</i>, or use
+          <code>{kind:"spanLoad",fromM:-0.094,toM:-0.082,x:0,y:-4}</code>. Enter the total force in N on that
+          interval, not a pressure or a line intensity. Coordinates are absolute X on the top/bottom or Y on the
+          left/right, in metres; both must lie on the edge, but neither has to be a vertex. The solver receives
+          equivalent forces at the two nodes of each intersected segment. A coarse node outside the interval may
+          therefore carry force; the resultant acts at the interval midpoint. A new interval or whole-edge force
+          replaces the previous distribution on that edge, and leaves separately declared point loads intact.</p>
+        <p><b>Several loaded intervals on one edge:</b> choose <i>Multiple uniform load intervals</i>. Add, edit or
+          remove one row at a time. Each row describes its own signed total force in N, not an intensity. To set the
+          distribution in one undoable operation from PWDT or Leselang, pass this edit with a fresh edge token:</p>
+        <pre><code>{"kind":"spanLoads","spans":[
+  {"fromM":-0.094,"toM":-0.082,"x":0,"y":-4},
+  {"fromM":-0.028,"toM":-0.004,"x":0,"y":4}
+]}</code></pre>
+        <p>The list replaces the previous distributed load, not the supports or point loads. Use 1–16 distinct
+          intervals; overlapping parts add. For identical endpoints edit the original row instead. To clear all
+          distributed loads, remove the last row in the GUI or set a zero whole-edge force. The saved declaration
+          contains the physical coordinates, not a list of coarse node indices. After reopening, inspect the top
+          edge with <a href="../apps/frontend/examples/leselang/observe-panel-edge.lese">the read-only Leselang program</a>
+          and run the <a href="../apps/frontend/examples/pwdt/check-eccentric-panel.py">PWDT balance check</a> on
+          the editor grids. On a 0.12 m span starting at −0.10 m, the example has zero net force but a +0.288 N·m
+          moment about the left support. Expected vertical reactions: left +2.4 N, right −2.4 N. These are bilateral
+          restraints: the negative reaction is not a prediction of contact or lift-off.</p>
+        <p><b>Two adjacent loaded sides:</b> on a 0.12 m wide, 0.02 m high plate, declare total force
+          (2, −4) N on top and (6, −3) N on the right. On a uniform 2 × 1 grid the top-right node receives
+          (3.5, −2.5) N. Inspecting the top endpoint or the right endpoint shows the <em>same</em> nodal force,
+          not two forces to sum. After exporting and reopening the project, run the editor mesh check and the
+          <a href="../apps/frontend/examples/pwdt/check-adjacent-panel.py">read-only PWDT two-edge check</a>.
+          On all three grids expect (8, −7) N and −0.7 N·m about the bottom-left pin.
+          The pin reaction is (−8, 7/6) N and the bottom-right roller reaction is +35/6 N vertically.
+          The corner's share decreases with refinement; the force, moment and support reactions do not.</p>
         <p>Leselang: the trusted embedder awaits <code>window.__kyuubikiPanelEdgeLeseControls("left", {kind:"supports",x:true,y:true})</code>
           and registers its controls with the Bridge. <a href="../apps/frontend/examples/leselang/apply-panel-edge.lese">apply-panel-edge.lese</a>
           can apply only that edit and read its receipt. Omit the edit to grant only a read-only observation.
           For a fresh inspection after editing or undo, bind a new observation. The guest cannot choose another edge, load or endpoint.</p>
+        <h3 id="solid-face-loads">3D solids: two adjacent loaded faces</h3>
+        <p>The panel-edge commands above are 2D only. For a 3D linear tetrahedral solid, use the
+          <a href="../sdks/rust/fixtures/solid-tetra-adjacent-faces.workflow.json">native workflow</a> with the
+          <a href="../sdks/rust/fixtures/solid-tetra-unloaded-box.json">unloaded seed mesh</a> as the input artifact
+          named <code>seed</code>. The transform <code>bridge.solid_tetra_face_loads</code> produces a nodal model
+          for <code>solve.solid_tetra_3d</code>. Keep the unloaded mesh and the graph, not just the assembled
+          output: on refinement supply the new unloaded mesh to the same graph. Feeding an already loaded mesh
+          back into the transform is rejected.</p>
+        <p>Each <a href="../schemas/solid-tetra-face-loads.schema.json">face declaration</a> gives a bounding-plane
+          selector (<code>x_min</code> through <code>z_max</code>) and a signed global X/Y/Z total force in N,
+          not pressure in Pa. Only exterior triangles lying exactly on that plane are loaded, with uniform force
+          per area. Shared ridge nodes receive their shares from both faces; moments are taken over unique
+          mesh nodes. The example's 2 × 1 × 0.5 m box has resultant (8, −3, 1) N and moment
+          (1, −0.5, −11) N·m about its origin. Under its specified three supports the reaction components are
+          A: (−8, −2.5, 0.25) N, B: (+5.5 Y, −0.25 Z) N, C: (−1 Z) N.</p>
+        <p>In Workbench, select a project and open <strong>Model → Tools → Generate → 3D solid · face loads</strong>.
+          Pick a face on the box (or choose it in the list), enter global Fx, Fy, Fz in N and apply.
+          For this example, apply (6, 1, −2) on <code>z_max</code> and (2, −4, 3) on <code>x_max</code>.
+          Apply or discard a pending edit before switching faces or submitting. This pilot uses the fixed reference
+          box and supports; it does not replace the active study or interpret the current editor mesh as a solid.</p>
+        <p>Export the project as <code>.kyuubiki</code>. Import that file in a fresh session to restore the
+          face declarations, not previously distributed nodal forces. In orchestrated mode, choose
+          <strong>Submit solid workflow</strong>; a job ID acknowledges submission, not solver success.
+          Read the completed job's <code>output.result</code> for the assembled input and support reactions.</p>
+        <p>For automation see the scoped Leselang examples
+          <a href="../apps/frontend/examples/leselang/set-solid-face.lese">set a face</a> and
+          <a href="../apps/frontend/examples/leselang/inspect-solid-face.lese">inspect a face</a>, and
+          the <a href="../apps/frontend/examples/pwdt/check-solid-faces.py">PWDT reopen check</a>.
+          An edit requires a fresh observation after any other edit or after reopening.</p>
+        <p>To check displacement, apply the loads and choose <strong>Check three mesh levels</strong> in the same card.
+          Workbench runs three jobs in sequence (8, 27, 125 nodes; 6, 48, 384 tetrahedra). Each starts with an
+          unloaded mesh, the same physical face resultants, material and three point supports. The table reports the
+          maximum displacement magnitude in metres and the change relative to the finer value. Both successive changes
+          must be at most 2% to show “stable”. This is not an error bound or a local stress check; point supports can make
+          a peak especially sensitive to refinement. A failed or unobserved job is not a convergence result. Inspect
+          job history before retrying. Editing a face invalidates the table; reopening restores declarations, not a verdict.</p>
+        <p><a href="../apps/frontend/examples/pwdt/check-solid-meshes.py">Run the same series from PWDT</a> or bind
+          a read-only solid face observation and <a href="../apps/frontend/examples/leselang/inspect-solid-meshes.lese">inspect
+          the latest mesh report with Leselang</a>. No runtime jobs are dispatched by the read-only observation.</p>
+        <p>Run <code>cargo test --manifest-path workers/rust/Cargo.toml -p kyuubiki-engine --test solid_adjacent_faces</code>
+          to replay the graph on uniform and graded meshes. This checks static equilibrium, not local stress
+          convergence. Arbitrary refinement levels, curved faces, arbitrary surface patches, shell elements
+          and local pressure directions are outside this Workbench pilot.</p>
       </section>
       <section class="docs-card docs-section">
         <h2 id="panel-convergence">Modeling: hand a mesh check from PWDT to Leselang</h2>
@@ -112,29 +208,60 @@
           This mode checks a complete, axis-aligned rectangular lattice of quads or consistently oriented triangle pairs;
           nonuniform spacing is supported and each child inherits its parent element properties. Before submitting, it
           reconstructs the coarse boundary values from the declarations and checks every node. Unexplained nodal loads
-          or supports, extra nodal fields without a transfer rule, and loads declared on adjacent sides sharing a corner
-          cannot be refined in this mode.
+          or supports and extra nodal fields without a transfer rule cannot be refined in this mode. Adjacent sides
+          with additive declarations are supported for whole-edge loads, intervals and lists of intervals.
+          The check also rejects supports that leave the connected plate free to translate or rotate, before submitting
+          even the coarse job. PWDT exposes the reason in <code>panelConvergence.supportIssue</code>:
+          <code>free_xy</code>, <code>free_x</code>, <code>free_y</code> or <code>free_rotation</code>.
+          For rotation, restrain X at different Y coordinates or Y at different X coordinates, consistent with the
+          physical fixture. Passing this test does not certify stiffness conditioning or the fixture design.
           No fallback to the generator is performed. Each accepted row exposes <code>boundaries</code> with
           counts, fixed X/Y counts, length and signed resultant in N. Adjacent observations include their shared corner;
-          do not sum these readbacks as independent forces.</p>
+          do not sum these readbacks as independent forces. For the whole plate use <code>forceBalance.appliedN</code>,
+          which counts each node only once.</p>
+        <p><b>Support reactions (structural editor grids):</b> the native solver returns
+          <code>reaction_x</code> / <code>reaction_y</code> in N on fixed axes only, from the corresponding
+          original stiffness rows times the solved displacement minus the applied nodal force. The sign is the
+          force exerted by the support on the plate. In PWDT read <code>ky.state()["panelConvergence"]["rows"][-1]["forceBalance"]</code>
+          after a completed level. Workbench shows these measurements under the latest boundary readback.
+          <code>residualN</code> is applied force plus reaction. <code>appliedMomentNm</code> and
+          <code>reactionMomentNm</code> are signed out-of-plane moments about <code>originM</code> (the first mesh
+          vertex); <code>residualMomentNm</code> is their net moment. Totals include all supports; at most eight
+          vertex locations and reaction pairs are shown. A free axis in a preview is null, not a measured zero.
+          Older solvers without reaction fields give a null balance, not an inferred reaction. An incomplete reaction
+          report is rejected. <a href="../apps/frontend/examples/leselang/observe-panel-balance.lese">Observe the latest
+          balance with Leselang</a> without submitting a job. Equilibrium readback does not establish mesh convergence.
+          To validate a new native build without replacing the installed runtime, run the panel-edge browser test with
+          <code>KYUUBIKI_PANEL_RPC_PORT</code> set to the loopback development Agent's port, instead of
+          <code>KYUUBIKI_PANEL_LOCAL_AGENT</code>. The test job adapter uses the official Python SDK for the solve;
+          it does not test the HTTP scheduler in this mode.</p>
         <p>To continue after closing Workbench, save the model or export the project as <code>.kyuubiki</code>.
           The saved model version and workspace snapshot can carry <code>panel_edge_conditions</code>
-          (<code>kyuubiki.panel-edge-conditions/v1</code>): ordered edge totals in N and X/Y support flags, not solver
+          (<code>kyuubiki.panel-edge-conditions/v1</code> for whole edges; <code>v2</code> for point supports; <code>v3</code> for point forces; <code>v4</code> for one loaded interval; <code>v5</code> for interval lists; <code>v6</code> for additive adjacent loads,
+          up to 32 ordered rules in total): edge forces in N and X/Y support flags, not solver
           input, previous results or authorization. On reopening, Workbench checks these declarations against the mesh;
-          it never rewrites nodal values to make a file pass. Older files with only nodal data still open but require
+          it never rewrites nodal values to make a file pass. Pre-v6 adjacent loads keep their saved last-side-wins
+          corner forces. To switch them to additive corners, explicitly reapply a distributed load, inspect the
+          updated corner and save. Until then, point-load editing and editor refinement are blocked for that case.
+          Older files with only nodal data still open but require
           an explicit declaration before checking the editor mesh. Read <code>boundary.declarations</code> using
           <code>model/inspectPanelEdge</code> (see the <a href="../apps/frontend/examples/pwdt/inspect-reopened-panel.py">read-only PWDT example</a>).
+          Editing material properties or element thickness preserves these declarations on the same mesh. Editing nodes
+          or changing connectivity requires declaring the edges again; replacing a model uses only the incoming declarations.
           Use a fresh Leselang <code>"editor"</code> grant to start a new series; old grants and job receipts are not restored.</p>
         <p>For your own generator inputs, use <code>model/checkPanelMeshes</code> with <code>source: "draft"</code>.
           Both that action and <code>model/refinePanelMesh</code> require the current <code>contextId</code> and
           <code>revision</code>; refinement also requires <code>afterJobId</code> from the last observed row.
           Neither accepts an arbitrary mesh or endpoint. By default the action waits for completion. With <code>wait: false</code>
           it acknowledges admission only; read the observation for progress, not the general job status. A stale request is not retried.</p>
-        <p>A trusted Workbench embedder registers the two controls from <code>window.__kyuubikiPanelLeseControls("refine")</code>
+        <p>A trusted Workbench embedder registers the controls from <code>window.__kyuubikiPanelLeseControls("refine")</code>
           with its Leselang Bridge, then runs <a href="../apps/frontend/examples/leselang/check-panel.lese">check-panel.lese</a>.
           Each grant permits at most one submission for its observed revision. Use the <code>"reference"</code> profile on an idle
-          structural panel to start instead. The VM sees a button and a read-only status, not a generic dispatcher.
-          A click admits work; poll with <a href="../apps/frontend/examples/leselang/observe-panel.lese">observe-panel.lese</a>,
+          structural panel to start instead. The VM sees a button and read-only status and support diagnostics, not a generic dispatcher.
+          A click admits work; poll with <a href="../apps/frontend/examples/leselang/observe-panel.lese">observe-panel.lese</a>.
+          Read the support diagnosis without submitting another job using
+          <a href="../apps/frontend/examples/leselang/observe-panel-support.lese">observe-panel-support.lese</a>
+          (<code>none</code> means no support issue was reported). Poll by observing,
           never by clicking again. <code>budget_exhausted</code> means the displacement is still unstable and the next grid
           would exceed the budget. <code>failed</code> means no verdict; previous valid rows remain available.
           <code>stable</code> qualifies peak displacement only. Editing the mesh or changing study, project or generator inputs invalidates the old grant.</p>

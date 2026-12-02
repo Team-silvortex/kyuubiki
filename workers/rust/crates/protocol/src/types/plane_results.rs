@@ -14,6 +14,11 @@ pub struct PlaneNodeResult {
     pub ux: f64,
     pub uy: f64,
     pub displacement_magnitude: f64,
+    /// Force exerted by the support on the plate, in N; absent on free axes or legacy results.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reaction_x: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reaction_y: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -23,6 +23,7 @@ mod operator_sdk_parameter_sweep;
 mod operator_sdk_quality_objective;
 mod operator_sdk_runtime;
 mod operator_sdk_workflow_extensions;
+mod solid_face_loads;
 mod structural_quality;
 mod thermal_diagnostics;
 mod thermal_quality;

@@ -143,6 +143,7 @@ export function buildStudyModelPayload(kind: StudyKind, payload: ExportStudyPayl
 }
 
 export function exportProjectBundle(payload: {
+  solidFaceCase?: import("./solid-face-case").SolidFaceCase | null;
   project: ProjectRecord;
   models: ModelRecord[];
   modelVersions: ModelVersionRecord[];
@@ -168,6 +169,7 @@ export function exportProjectBundle(payload: {
       active_model_id: payload.activeModelId ?? null,
       active_version_id: payload.activeVersionId ?? null,
       workspace_snapshot: payload.workspaceSnapshot ?? null,
+      ...(payload.solidFaceCase ? { solid_face_case: payload.solidFaceCase } : {}),
       automation_presets: payload.automationPresets ?? [],
       snippet_presets: payload.snippetPresets ?? [],
       store_manifest: payload.storeManifest ?? null,

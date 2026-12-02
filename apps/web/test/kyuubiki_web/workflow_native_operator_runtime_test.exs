@@ -113,6 +113,22 @@ defmodule KyuubikiWeb.WorkflowNativeOperatorRuntimeTest do
     refute WorkflowNativeOperatorRuntime.supports?("extract", "extract.unknown")
   end
 
+  test "solid face transform dispatches a workflow_bridge with the original faces and solid ports" do
+    id = "bridge.solid_tetra_face_loads"
+    assert {:ok, %{"operator" => op}} = WorkflowOperatorCatalog.fetch(id)
+    assert [%{"id" => "source", "artifact_type" => "study_model/solid_tetra_3d"}] = op["inputs"]
+
+    assert [%{"id" => "bridged_model", "artifact_type" => "study_model/solid_tetra_3d"}] =
+             op["outputs"]
+
+    config = op["config_example"]
+    assert {:ok, %{"ready" => true}} = run(Client, config, "transform", id)
+    assert_receive {:task, task, _}
+    assert task["operator"]["kind"] == "workflow_bridge"
+    assert task["config"] == config
+    assert task["runtime_hints"]["execution_mode"] == "agent_native"
+  end
+
   test "explicit typed workflow tasks are sealed without normalizing configuration" do
     encoding = KyuubikiWeb.TaskDigestV2.encoding()
     config = %{"witness" => [1, 1.0, -0.0, 0.0, 1.0e-30]}

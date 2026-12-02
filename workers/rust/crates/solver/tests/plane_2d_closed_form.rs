@@ -6,6 +6,34 @@ use kyuubiki_protocol::{
 use kyuubiki_solver::{solve_plane_quad_2d, solve_plane_triangle_2d};
 
 #[test]
+fn pin_and_roller_reactions_balance_eccentric_loads_including_load_on_support() {
+    let mut tri = triangle_patch();
+    tri.nodes[0].load_x = 2.0;
+    tri.nodes[0].load_y = -7.0;
+    tri.nodes[2].load_x = 3.0;
+    tri.nodes[2].load_y = -4.0;
+    tri.nodes[3].fix_x = false;
+    tri.nodes[3].load_y = -6.0;
+    let mut quad = quad_patch();
+    quad.nodes = tri.nodes.clone();
+    for nodes in [
+        solve_plane_quad_2d(&quad).unwrap().nodes,
+        solve_plane_triangle_2d(&tri).unwrap().nodes,
+    ] {
+        // Moments about the pin give Ry(roller) = 4 + 3; total applied Fy = -17.
+        assert_close(nodes[0].reaction_x.unwrap(), -5.0, 1e-11);
+        assert_close(nodes[0].reaction_y.unwrap(), 10.0, 1e-11);
+        assert_close(nodes[1].reaction_y.unwrap(), 7.0, 1e-11);
+        assert!(nodes[1].reaction_x.is_none());
+        assert!(
+            nodes[2..]
+                .iter()
+                .all(|n| n.reaction_x.is_none() && n.reaction_y.is_none())
+        );
+    }
+}
+
+#[test]
 fn plane_triangle_2d_matches_retained_patch_stiffness_reference() {
     let result = solve_plane_triangle_2d(&triangle_patch()).expect("triangle patch should solve");
 

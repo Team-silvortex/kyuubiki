@@ -6,6 +6,15 @@ use kyuubiki_protocol::OperatorDescriptor;
 
 pub(crate) fn bridge_descriptors() -> Vec<OperatorDescriptor> {
     let mut descriptors = vec![
+        built_in_explicit_bridge_descriptor(
+            crate::solid_face_loads::ID,
+            "mechanical",
+            "solid_tetra_face_loads",
+            "Distribute global face resultants (N) over the exterior triangles of an unloaded tetrahedral mesh.",
+            &["partial", "workflow_bridge", "surface_load", "tetra", "3d"],
+            ("study_model/solid_tetra_3d", "solid_tetra_3d_model"),
+            ("study_model/solid_tetra_3d", "solid_tetra_3d_model"),
+        ),
         built_in_bridge_descriptor(
             "bridge.temperature_field_to_thermo_quad_2d",
             "thermo_mechanical",

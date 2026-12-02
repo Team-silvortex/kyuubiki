@@ -1,5 +1,7 @@
 import type { PlaneNodeInput, PlaneTriangleElementInput } from "../api/fem-2d-surface";
-import { panelRules, preparePanelEdge, type PanelModel } from "./panel-edge.ts";
+import { legacyPanelCorners, panelRules, preparePanelEdge, replayPanelRules, type PanelModel } from "./panel-edge.ts";
+import { checkPanelSupports } from "./panel-support-check.ts";
+import { isDistributed } from "./panel-span-load.ts";
 import type { PanelKind } from "./panel-convergence";
 
 type Face = PlaneTriangleElementInput & { node_l?: number };
@@ -33,15 +35,10 @@ export function editorPanelFamily(model: PanelModel, kind: PanelKind, maxNodes: 
   for (const n of model.nodes) for (const key of Object.keys(n)) {
     check(nodeFields.has(key), "no refinement rule for node field: " + key);
   }
-  const loads = rules.filter(r => r.edit.kind === "totalLoad");
-  check(loads.some(r => r.edit.x || r.edit.y), "a nonzero declared edge load is required.");
-  const vertical = (s: string) => s === "left" || s === "right";
-  check(!loads.some(a => loads.some(b => vertical(a.edge) !== vertical(b.edge))),
-    "loads on adjacent edges overwrite a shared corner; a common resultant is not defined.");
-  function replay(mesh: PanelModel) {
-    for (const { edge, edit } of rules) mesh = preparePanelEdge(mesh, edge).edit(edit).model;
-    return mesh;
-  }
+  check(rules.some(({ edit }) => edit.kind === "spanLoads" ? edit.spans.some(s => s.x || s.y) :
+    (edit.kind === "pointLoad" || isDistributed(edit)) && (edit.x || edit.y)),
+    "a nonzero declared edge load is required.");
+  check(!legacyPanelCorners(model), "legacy shared corners: reapply a distributed load to use additive corners before refinement.");
   const clearNode = (n: PlaneNodeInput) => ({ ...n, load_x: 0, load_y: 0, fix_x: false, fix_y: false });
   const xs = axis(model.nodes.map(n => n.x)), ys = axis(model.nodes.map(n => n.y));
   const nx = xs.length - 1, ny = ys.length - 1, quad = kind === "plane_quad_2d";
@@ -71,11 +68,12 @@ export function editorPanelFamily(model: PanelModel, kind: PanelKind, maxNodes: 
   check(cells.every(c => quad ? c.has(15) : c.size === 2 && ((c.has(7) && c.has(13)) || (c.has(11) && c.has(14)))),
     "incomplete or overlapping rectangular cells.");
   const base = { nodes: model.nodes, elements: model.elements, materials: model.materials };
-  const coarse = replay({ ...base, nodes: base.nodes.map(clearNode) });
+  const coarse = replayPanelRules({ ...base, nodes: base.nodes.map(clearNode) }, rules);
   check(base.nodes.every((n, i) => {
     const c = coarse.nodes[i];
     return n.load_x === c.load_x && n.load_y === c.load_y && n.fix_x === c.fix_x && n.fix_y === c.fix_y;
   }), "declared edges do not reproduce all editor nodal forces and supports; no jobs submitted.");
+  checkPanelSupports(base.nodes);
 
   const sides = [...new Set(rules.map(r => r.edge))];
   return { nx, ny, boundaries: (mesh: PanelModel) => sides.map(s => preparePanelEdge(mesh, s).before), mesh(factor: number): PanelModel {
@@ -105,6 +103,6 @@ export function editorPanelFamily(model: PanelModel, kind: PanelKind, maxNodes: 
         }
       }
     }
-    return replay({ nodes, elements, materials: base.materials });
+    return replayPanelRules({ nodes, elements, materials: base.materials }, rules);
   } };
 }

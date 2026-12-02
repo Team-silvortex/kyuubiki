@@ -26,6 +26,7 @@ export function buildWorkbenchModelContentComposition(props: Record<string, any>
     checkPanelConvergence: primaryActionsController.checkPanelConvergence,
     panelSession: primaryActionsController.panelSession,
     edgeBinding: primaryActionsController.edgeBinding,
+    solidProject: primaryActionsController.solidProject,
     panelEdgeAction: primaryActionsController.panelEdgeAction,
     isTruss3d: studyResultDerived.isTruss3d,
     isFrameLike: studyResultDerived.isFrameLike,

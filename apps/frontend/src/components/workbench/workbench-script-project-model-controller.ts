@@ -13,6 +13,7 @@ import { workbenchLibraryRecordSources } from "./workbench-library-record-source
 import { isWorkbenchAdminRecordSourceCurrent } from "./workbench-admin-record-source";
 import { getWorkbenchAdminRecordSourceChangedLabel } from "./workbench-admin-record-source-copy";
 import { workbenchProjectContextChangedError } from "@/lib/workbench/project-context";
+import { prepareCurrentSolidWorkflow, solidFaceAction } from "@/lib/workbench/solid-face-workspace";
 import { captureWorkbenchLibraryWriteSource, type WorkbenchLibraryWriteKind } from "./workbench-library-write-source";
 import { getWorkbenchLibraryMutations, resolveWorkbenchLibraryMutationTarget, WorkbenchLibraryWritePendingError } from "./workbench-library-mutations";
 import { getWorkbenchLibraryMutationPendingLabel } from "./workbench-library-mutation-copy";
@@ -246,6 +247,19 @@ async function executeWorkbenchScriptProjectModelAction({
     case "model/refinePanelMesh":
       if (!runPanelCheck) throw new Error("Panel check unavailable.");
       return { ok: true, action, panelConvergence: await runPanelCheck(action, payload) };
+    case "model/prepareSolidFaceWorkflow":
+      return {ok:true, action, ...await prepareCurrentSolidWorkflow(projectContext, selectedProjectId, payload)};
+    case "model/checkSolidMeshes":
+    case "model/inspectSolidMeshes": {
+      const {checkSolidMeshes,solidMeshSession}=await import("@/lib/workbench/solid-mesh-check");
+      if (action==="model/checkSolidMeshes") return {ok:true,action,check:await checkSolidMeshes(projectContext,selectedProjectId,payload)};
+      if (Object.keys(payload).length || !selectedProjectId || projectContext.current().projectId!==selectedProjectId ||
+          !projectContext.capture()()) throw new Error("Expected a selected solid project.");
+      return {ok:true,action,check:structuredClone(solidMeshSession(projectContext,selectedProjectId).snapshot())};
+    }
+    case "model/inspectSolidFace":
+    case "model/setSolidFace":
+      return {ok:true, action, solid:solidFaceAction(projectContext, selectedProjectId, action, payload)};
     case "model/inspectPanelEdge":
     case "model/applyPanelEdge":
       if (!panelEdgeAction) throw new Error("Panel boundary editing unavailable.");

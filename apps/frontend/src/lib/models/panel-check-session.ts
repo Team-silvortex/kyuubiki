@@ -1,11 +1,13 @@
 import type { ParametricPanelConfig } from "./modeler-types";
 import { REFERENCE_PANEL, type MeshLevel, type PanelCheck, type PanelKind } from "./panel-convergence.ts";
+import { PanelSupportError, type PanelSupportIssue } from "./panel-support-check.ts";
 
 type Source = "draft" | "reference" | "editor";
 type Status = "idle" | "running" | "stable" | "unstable" | "failed";
 export type PanelCheckSnapshot = {
   contextId: string; revision: number; kind: PanelKind; source: Source; parameters: ParametricPanelConfig | null;
   status: Status; rows: MeshLevel[]; next: ReturnType<PanelCheck>["nextGrid"] | null; targetLevels: number; error: string;
+  supportIssue: PanelSupportIssue | null;
 };
 export type PanelSession = ReturnType<typeof createPanelCheckSession>;
 
@@ -15,7 +17,7 @@ export function createPanelCheckSession(kind: PanelKind, draft: ParametricPanelC
   const contextId = "panel-" + Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16).padStart(8, "0")).join("");
   const initial = (source: Source): PanelCheckSnapshot => ({
     contextId, revision: 0, kind, source, parameters: source === "editor" ? null : { ...(source === "reference" ? REFERENCE_PANEL : draft) },
-    status: "idle", rows: [], next: null, targetLevels: 3, error: "",
+    status: "idle", rows: [], next: null, targetLevels: 3, error: "", supportIssue: null,
   });
   let state = initial("draft"), live = true;
   let series: ReturnType<PanelCheck> | null = null;
@@ -60,7 +62,8 @@ export function createPanelCheckSession(kind: PanelKind, draft: ParametricPanelC
     } catch (error) {
       if (!active.signal.aborted) {
         series = null;
-        publish({ status: "failed", error: error instanceof Error ? error.message : String(error) });
+        publish({ status: "failed", error: error instanceof Error ? error.message : String(error),
+          supportIssue: error instanceof PanelSupportError ? error.issue : null });
       }
       throw error;
     }

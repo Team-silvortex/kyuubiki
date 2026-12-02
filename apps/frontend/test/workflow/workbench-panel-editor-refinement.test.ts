@@ -49,7 +49,8 @@ test("declaration is not inferred from nodal equality or silently restored on im
   assert.notEqual(model, withLoad);
   assert.equal(declare(model, "left", fixed), model);
   assert.throws(() => editorPanelFamily(structuredClone(model), "plane_quad_2d", 1024), /declare the loaded/);
-  assert.throws(() => editorPanelFamily(declare(model, "top", force), "plane_quad_2d", 1024), /shared corner/);
+  const adjacent = editorPanelFamily(declare(model, "top", force), "plane_quad_2d", 1024).mesh(2);
+  assert.equal(adjacent.nodes.reduce((sum,n) => sum+n.load_y,0), -16);
 });
 
 test("reversed connectivity and collapsed fine coordinates cannot dispatch even the coarse job", async () => {
@@ -74,3 +75,28 @@ test("editor refinement does not drop unrecognized nodal constraints on the fine
   const model = declare(declare(src, "left", fixed), "right", force);
   assert.throws(() => editorPanelFamily(model, "plane_quad_2d", 1024), /no refinement rule for node field: prescribed_ux/);
 });
+
+for (const kind of ["plane_triangle_2d", "plane_quad_2d"] as const) {
+  test(kind + ": refuse rigid-body modes before dispatch, including rotation with both axes restrained", async () => {
+    const generate = kind === "plane_quad_2d" ? generateRectangularQuadPanelMesh : generateRectangularPanelMesh;
+    const free = declare(declare(generate({ ...cfg, divisionsY: 2, loadY: 0 }), "left",
+      { kind: "supports", x: false, y: false }), "right", force);
+    const supports = (m: PanelModel, side: PanelSide, x: boolean, y: boolean) =>
+      declare(m, side, { kind: "supports", x, y });
+    const bottomX = supports(free, "bottom", true, false);
+    const leftY = supports(free, "left", false, true);
+    for (const [editor, issue] of [[free, "free_xy"], [bottomX, "free_y"], [leftY, "free_x"],
+      [supports(bottomX, "left", false, true), "free_rotation"]] as const) {
+      let jobs = 0;
+      await assert.rejects(async () => {
+        await createPanelMeshSeries({ kind, editor, isCurrent: () => true, solve: async () => {
+          jobs++; return { displacement: 1, jobId: String(jobs) };
+        } }).advance(() => {});
+      }, { name: "PanelSupportError", issue });
+      assert.equal(jobs, 0);
+    }
+    assert.doesNotThrow(() => editorPanelFamily(supports(leftY, "left", true, true), kind, 1024));
+    // Orthogonal rollers, without a clamped edge, are also sufficient here.
+    assert.doesNotThrow(() => editorPanelFamily(supports(supports(free, "left", true, false), "bottom", false, true), kind, 1024));
+  });
+}

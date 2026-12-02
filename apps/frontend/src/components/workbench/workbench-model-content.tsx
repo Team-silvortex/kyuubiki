@@ -16,6 +16,7 @@ import { fixed, scientific } from "@/lib/workbench/helpers";
 import { classifyStudyKindDomain } from "@/lib/workbench/view-models";
 
 const WorkbenchModelBatchCard = dynamic(() => import("./model/workbench-model-batch-card").then((module) => module.WorkbenchModelBatchCard));
+const SolidFaceCard = dynamic(() => import("./model/workbench-solid-face-card").then(m => m.SolidFaceCard));
 
 export function buildWorkbenchModelContent(props: Record<string, any>) {
   const {
@@ -495,7 +496,8 @@ export function buildWorkbenchModelContent(props: Record<string, any>) {
     modelStudyContent,
     modelStudioContent,
     modelMaterialsContent,
-    modelGenerateContent,
+    modelGenerateContent: <>{modelGenerateContent}{props.solidProject && <SolidFaceCard key={props.solidProject.id}
+      {...props.solidProject} language={language} />}</>,
     modelTreeContent,
   };
 }

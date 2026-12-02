@@ -33,6 +33,7 @@ import {
 import { runWorkbenchAnalysis } from "@/components/workbench/workbench-run-controller";
 import { captureWorkbenchApiAuthority } from "@/lib/api/auth-context";
 import { createPanelMeshSeries, type PanelCheck } from "@/lib/models/panel-convergence";
+import { panelForceBalance, type PanelForceBalance } from "@/lib/models/panel-force-balance";
 import { workbenchProjectContextChangedError, type WorkbenchProjectContext } from "@/lib/workbench/project-context";
 import { invalidHistoryResult } from "./workbench-history-result-kind";
 import { dismissWorkbenchAlert, upsertWorkbenchAlert } from "@/components/workbench/workbench-alert-state";
@@ -163,6 +164,7 @@ export function createWorkbenchPrimaryActionsController(deps: PrimaryActionsCont
     const noop = () => {};
     return createPanelMeshSeries({ kind, ...(parameters ? { parameters } : { editor: deps.planeModel }), isCurrent, solve: async (planeModel) => {
       let displacement: number = NaN;
+      let forceBalance: PanelForceBalance | null = null;
       const outcome = await runWorkbenchAnalysis({
         ...deps, planeModel, copy: deps.t, labels: deps.t, isCurrent,
         selectedProjectId: null, selectedVersionId: null, trussDiagnostics: null, jobPollTokenRef: { current: 0 },
@@ -172,13 +174,16 @@ export function createWorkbenchPrimaryActionsController(deps: PrimaryActionsCont
           displacement = result && "max_displacement" in result && "nodes" in result && "elements" in result &&
             result.nodes.length === planeModel.nodes.length && result.elements.length === planeModel.elements.length
             ? result.max_displacement : NaN;
+          if (!parameters && Number.isFinite(displacement) && result && "nodes" in result && "input" in result) {
+            forceBalance = panelForceBalance(planeModel.nodes, result.nodes, result.input);
+          }
         },
       });
       if (!outcome.ok) throw outcome.error;
       if (outcome.completion !== "terminal" || outcome.status !== "completed") {
         throw new Error(`No completed result for ${outcome.jobId} (${outcome.status}); inspect the job before retrying.`);
       }
-      return { displacement, jobId: outcome.jobId };
+      return { displacement, jobId: outcome.jobId, forceBalance };
     } });
   };
   async function refreshResults() {
