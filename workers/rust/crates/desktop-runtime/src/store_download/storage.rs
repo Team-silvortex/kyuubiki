@@ -66,8 +66,16 @@ pub(super) fn directory(path: &Path) -> Result<()> {
 }
 pub(super) struct Store {
     pub root: PathBuf,
-    _lock: File,
+    lock: File,
 }
+
+impl Drop for Store {
+    fn drop(&mut self) {
+        // Release ownership even if a concurrent fork still holds the open file description.
+        let _ = FileExt::unlock(&self.lock);
+    }
+}
+
 impl Store {
     pub fn open(root: PathBuf) -> Result<Self> {
         directory(&root)?;
@@ -88,7 +96,7 @@ impl Store {
             return Err("unsafe_download_storage");
         }
         lock.try_lock_exclusive().map_err(|_| "download_busy")?;
-        Ok(Self { root, _lock: lock })
+        Ok(Self { root, lock })
     }
     pub fn path(&self, id: &str) -> Result<PathBuf> {
         if !digest(id) {
@@ -253,4 +261,20 @@ pub(super) fn list(root: &Path) -> Result<Vec<Record>> {
     }
     records.sort_by(|a, b| a.id.cmp(&b.id));
     Ok(records)
+}
+
+#[cfg(all(test, unix))]
+#[test]
+fn store_lifetime_not_duplicate_descriptor_lifetime_controls_writer_lock() {
+    let disk = super::tests::Sandbox::new();
+    let first = Store::open(disk.0.clone()).unwrap();
+    // A fork before exec retains the same open file description, just like this duplicate.
+    let duplicate = first.lock.try_clone().unwrap();
+    assert_eq!(Store::open(disk.0.clone()).err(), Some("download_busy"));
+    drop(first);
+    let second = Store::open(disk.0.clone()).unwrap();
+    drop(duplicate);
+    assert_eq!(Store::open(disk.0.clone()).err(), Some("download_busy"));
+    drop(second);
+    assert!(Store::open(disk.0.clone()).is_ok());
 }

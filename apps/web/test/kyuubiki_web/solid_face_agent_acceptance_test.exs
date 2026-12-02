@@ -38,7 +38,9 @@ defmodule KyuubikiWeb.SolidFaceAgentAcceptanceTest do
                mesh,
                node["config"],
                node,
-               %{}, client: Loopback)
+               %{},
+               client: Loopback
+             )
 
     assert {:ok, result} = Loopback.rpc("solve_solid_tetra_3d", loaded)
 

@@ -1,9 +1,9 @@
 use super::*;
 use std::fs;
 
-struct Sandbox(PathBuf);
+pub(super) struct Sandbox(pub(super) PathBuf);
 impl Sandbox {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let mut bytes = [0; 32];
         SystemRandom::new().fill(&mut bytes).unwrap();
         Self(std::env::temp_dir().join(format!(
