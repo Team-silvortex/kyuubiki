@@ -7,7 +7,7 @@ import { observeSolidForWork, solidFaceSlot } from "./solid-face-workspace";
 import { observeSolidLevel, probeVerdict, SOLID_CHANGE_LIMIT } from "../models/solid-mesh-observation";
 import { checkSupportBalance } from "../models/solid-support-balance";
 import type { SolidSupport, SolidLevel } from "../models/solid-face-workflow";
-import { clampBoundary, type SolidClamp } from "../models/solid-face-case";
+import { boxFaceResultant, clampBoundary, type SolidClamp } from "../models/solid-face-case";
 import { axialFaces, axialProfiles, axialYoungsModulus, observeAxialReference, type AxialReference } from "../models/solid-axial-reference";
 import { shearFaces, shearProfile, observeShearReference } from "../models/solid-shear-reference";
 import type { SolidReferenceOutput } from "../models/solid-reference-elements";
@@ -55,11 +55,12 @@ export async function checkSolidMeshes(ctx:WorkbenchProjectContext,id:string|nul
     throw new Error("Expected an orchestrated project and a current solid face observation.");
   const state=observeSolidForWork(ctx,id,p);
   const faces=bend ? bendingFaces() : axial ? axialFaces() : ref ? shearFaces() : state.faces;
-  if (!faces.some(f=>f.total_force_n.some(value=>value!==0))) throw new Error("Declare a nonzero face load first.");
+  const hasPressure=faces.some(f=>"pressure_pa" in f);
+  if (!faces.some(f=>boxFaceResultant(f).some(value=>value!==0))) throw new Error("Declare a nonzero face load first.");
   const clamp=state.support==="three_points" ? "clamp_x_min" : state.support;
   const boundary=clampBoundary(clamp);
   if (!ref && !bend && (compare || state.support!=="three_points") &&
-      !faces.some(f=>f.side!==boundary.side && f.total_force_n.some(v=>v!==0)))
+      !faces.some(f=>f.side!==boundary.side && boxFaceResultant(f).some(v=>v!==0)))
     throw new Error(`To compare displacements, apply a nonzero load outside the clamped ${boundary.side} face.`);
   const session=solidMeshSession(ctx,id);
   if (session.snapshot().status==="running") throw new Error("Solid mesh check is already running.");
@@ -101,7 +102,7 @@ export async function checkSolidMeshes(ctx:WorkbenchProjectContext,id:string|nul
         if (response.job.status==="completed") {
           const result=response.result?.artifacts?.["output.result"];
           const observed=observeSolidLevel(mesh,result,previous?.probe);
-          const balance=compare || ref || bend || support!=="three_points" ? checkSupportBalance(mesh.nodes,faces,result!) : undefined;
+          const balance=compare || ref || bend || hasPressure || support!=="three_points" ? checkSupportBalance(mesh.nodes,faces,result!) : undefined;
           const exact=axial ? observeAxialReference(mesh.elements,result!,axial) : undefined;
           const shear=ref==="pure_shear_xy" ? observeShearReference(mesh.elements,result!) : undefined;
           const bending=bend?observeCantilever(mesh,result!,previous?.bending):undefined;

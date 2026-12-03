@@ -3,6 +3,7 @@ import box from "../../../../../sdks/rust/fixtures/solid-tetra-unloaded-box.json
 import type { WorkflowGraphDefinition } from "../api/workflow-types";
 import { clampBoundary, type FaceDeclaration, type ProjectSolidSupport } from "./solid-face-case";
 import type { BendingGrid } from "./solid-bending-axes";
+import { rotatedReferenceFace, type specimenRotation } from "./solid-reference-rotation";
 
 export const solidLevels = [1, 2, 4] as const;
 export type SolidLevel = typeof solidLevels[number];
@@ -32,11 +33,14 @@ function boxMesh(level: SolidLevel|BendingGrid): typeof box {
   return {nodes,elements};
 }
 
-export function prepareSolidWorkflow(faces: FaceDeclaration[], level: SolidLevel|BendingGrid = 1, support:SolidSupport = "three_points") {
+export function prepareSolidWorkflow(faces: FaceDeclaration[], level: SolidLevel|BendingGrid = 1,
+  support:SolidSupport = "three_points", rotate?:ReturnType<typeof specimenRotation>) {
   if (!faces.length) throw new Error("solid_face_case: declare at least one face before preparing a solve");
+  if (rotate && (support === "three_points" || support === "symmetry_min_planes"))
+    throw new Error("Rotation requires a fully clamped face; directional support constraints cannot rotate with this model.");
   const graph: WorkflowGraphDefinition = structuredClone(template);
   const bridge = graph.nodes.find(n => n.operator_id === "bridge.solid_tetra_face_loads")!;
-  bridge.config = {faces:structuredClone(faces)};
+  bridge.config = {faces:rotate ? faces.map(face=>rotatedReferenceFace(face,rotate)) : structuredClone(faces)};
   const seed=boxMesh(level);
   if (support==="symmetry_min_planes") {
     for (const n of seed.nodes) { n.fix_x=n.x===0; n.fix_y=n.y===0; n.fix_z=n.z===0; }
@@ -44,5 +48,6 @@ export function prepareSolidWorkflow(faces: FaceDeclaration[], level: SolidLevel
     const {axis,coordinate}=clampBoundary(support);
     for (const n of seed.nodes) n.fix_x=n.fix_y=n.fix_z=(n[axis]===coordinate);
   }
+  if (rotate) for (const n of seed.nodes) [n.x,n.y,n.z]=rotate([n.x,n.y,n.z]);
   return {graph, input_artifacts:{seed}};
 }

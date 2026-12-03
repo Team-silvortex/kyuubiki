@@ -29,3 +29,11 @@ test("reject stale support, free-dof reaction, and a wrong moment even with the 
   offset.nodes.find(n=>n.id==="2")!.reaction_x=-2;
   assert.throws(()=>checkSupportBalance(nodes,faces,offset),/moment balance/);
 });
+
+test("outward pressure yields the same audited force and moment as an axial resultant",()=>{
+  const pressure:FaceDeclaration[]=[{side:"x_max",pressure_pa:-8}];
+  assert.deepEqual(checkSupportBalance(nodes,pressure,result()),checkSupportBalance(nodes,faces,result()));
+  const duplicate=result();
+  duplicate.nodes.push(duplicate.nodes[0]);
+  assert.throws(()=>checkSupportBalance(nodes,pressure,duplicate),/Incomplete/);
+});

@@ -1,5 +1,5 @@
 import { captureWorkbenchApiAuthority, readFrontendRuntimeModeFromWindow } from "../api/auth-context";
-import type { FaceDeclaration, SolidSide } from "../models/solid-face-case";
+import { boxFaceResultant, type FaceDeclaration, type SolidSide } from "../models/solid-face-case";
 import { solidMeshPreview } from "../models/solid-mesh-preview";
 import type { WorkbenchProjectContext } from "./project-context";
 import { observeSolidForWork, solidFaceAction, solidFaceSlot } from "./solid-face-workspace";
@@ -31,15 +31,17 @@ function observe(ctx:WorkbenchProjectContext,id:string|null,p:Record<string,unkn
   if (p.useExample!==undefined && typeof p.useExample!=="boolean") throw new Error("Invalid example option.");
   if (!state.faces.length && p.useExample!==true) throw new Error("Declare a face load or explicitly select the example.");
   const faces=state.faces.length ? state.faces : example;
-  if (!faces.some(f=>f.total_force_n.some(n=>n!==0))) throw new Error("Declare a nonzero face load first.");
+  if (!faces.some(f=>boxFaceResultant(f).some(n=>n!==0))) throw new Error("Declare a nonzero face load first.");
   return {state,faces};
 }
 
 export async function prepareSolidAutomationJobs(ctx:WorkbenchProjectContext,id:string|null,p:Record<string,unknown>) {
-  if (Object.keys(p).some(k=>!["side","faceToken","useExample"].includes(k))) throw new Error("Invalid plan options.");
+  if (Object.keys(p).some(k=>!["side","faceToken","useExample","rotation"].includes(k))) throw new Error("Invalid plan options.");
   const {prepareSolidWorkflow,solidLevels}=await import("../models/solid-face-workflow");
+  const {specimenRotation}=await import("../models/solid-reference-rotation");
   const {state,faces}=observe(ctx,id,p);
-  return {format:"kyuubiki.solid-refinement-jobs/v1",jobs:solidLevels.map(level=>prepareSolidWorkflow(faces,level,state.support))};
+  const rotate=specimenRotation(p.rotation);
+  return {format:"kyuubiki.solid-refinement-jobs/v1",jobs:solidLevels.map(level=>prepareSolidWorkflow(faces,level,state.support,rotate))};
 }
 
 export async function runSolidAutomation(ctx:WorkbenchProjectContext,id:string|null,p:Record<string,unknown>) {

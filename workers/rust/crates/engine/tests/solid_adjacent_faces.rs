@@ -7,6 +7,8 @@ use serde_json::{Value, json};
 const GRAPH: &str =
     include_str!("../../../../../sdks/rust/fixtures/solid-tetra-adjacent-faces.workflow.json");
 const OP: &str = "bridge.solid_tetra_face_loads";
+#[path = "solid_adjacent_faces/oriented_planes.rs"]
+mod oriented_planes;
 
 fn seed(n: usize, graded: bool) -> Value {
     let mut nodes = Vec::new();
@@ -123,6 +125,94 @@ fn uniaxial_traction_reproduces_the_affine_field_on_each_mesh() {
 #[test]
 fn symmetry_planes_allow_both_poisson_contractions_on_each_mesh() {
     check_axial_field(0.30);
+}
+
+#[test]
+fn signed_six_face_pressure_reproduces_hydrostatic_stress_volume_strain_and_energy() {
+    let young = 7e10;
+    let nu = 0.27;
+    for (n, graded, p, stretch) in [
+        (1, false, 700., 1.),
+        (2, true, -700., 1.5),
+        (4, false, 700., 1.),
+    ] {
+        let mut mesh = seed(n, graded);
+        for node in mesh["nodes"].as_array_mut().unwrap() {
+            node["x"] = json!(stretch * node["x"].as_f64().unwrap());
+        }
+        let mut graph: Value = serde_json::from_str(GRAPH).unwrap();
+        let faces = ["x_min", "x_max", "y_min", "y_max", "z_min", "z_max"]
+            .map(|side| json!({"side":side,"pressure_pa":p}));
+        graph["nodes"][1]["config"] = json!({"faces":faces});
+        let solved = run_workflow_graph(WorkflowGraphRunRequest {
+            graph: serde_json::from_value(graph).unwrap(),
+            input_artifacts: BTreeMap::from([("seed".into(), mesh)]),
+        })
+        .unwrap();
+        let r: SolveSolidTetra3dResult =
+            serde_json::from_value(solved.artifacts["output.result"].clone()).unwrap();
+        let strain = -(1. - 2. * nu) * p / young;
+        let check = |value: f64, target: f64, scale: f64| {
+            assert!(
+                (value - target).abs() <= scale.abs() * 1e-8,
+                "grid {n}, p={p}: {value} != {target}"
+            )
+        };
+        let mut work = 0.;
+        for (node, u) in r.input.nodes.iter().zip(&r.nodes) {
+            assert_eq!(node.id, u.id);
+            for (x, d) in [(node.x, u.ux), (node.y, u.uy), (node.z, u.uz)] {
+                check(d, strain * x, strain * 2. * stretch);
+            }
+            near([u.reaction_x, u.reaction_y, u.reaction_z], [0.; 3]);
+            work += node.load_x * u.ux + node.load_y * u.uy + node.load_z * u.uz;
+        }
+        for e in &r.elements {
+            for value in [e.stress_x, e.stress_y, e.stress_z] {
+                check(value, -p, p);
+            }
+            for value in [e.shear_xy, e.shear_yz, e.shear_zx] {
+                check(value, 0., p);
+            }
+            check(e.strain_x + e.strain_y + e.strain_z, 3. * strain, strain);
+        }
+        let energy = -1.5 * p * strain * stretch; // initial volume is 1 m^3
+        check(r.total_strain_energy, energy, energy);
+        check(work / 2., energy, energy);
+    }
+}
+
+#[test]
+fn pressure_matches_equivalent_resultant_with_adjacent_tangential_force() {
+    let model = seed(2, true);
+    let mixed = |face: Value| json!({"faces":[face,{"side":"y_max","total_force_n":[1,2,3]}]});
+    let assemble = |face: Value| run_transform_operator(OP, model.clone(), mixed(face));
+    for (side, force) in [
+        ("x_min", [60, 0, 0]),
+        ("x_max", [-60, 0, 0]),
+        ("y_min", [0, 120, 0]),
+        ("z_min", [0, 0, 240]),
+        ("z_max", [0, 0, -240]),
+    ] {
+        let p = assemble(json!({"side":side,"pressure_pa":120})).unwrap();
+        let f = assemble(json!({"side":side,"total_force_n":force})).unwrap();
+        for (a, b) in p["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .zip(f["nodes"].as_array().unwrap())
+        {
+            let loads = |n: &Value| ["load_x", "load_y", "load_z"].map(|k| n[k].as_f64().unwrap());
+            near(loads(a), loads(b));
+        }
+    }
+    for face in [
+        json!({"side":"z_min"}),
+        json!({"side":"z_min","pressure_pa":null}),
+        json!({"side":"z_min","pressure_pa":120,"total_force_n":[0,0,240]}),
+    ] {
+        assert!(assemble(face).is_err());
+    }
 }
 
 fn check_axial_field(nu: f64) {

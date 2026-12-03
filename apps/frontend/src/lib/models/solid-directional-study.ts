@@ -26,6 +26,7 @@ export function recoverDirectionalStudy(runId:string,result:StudyResult) {
   const artifacts=studyArtifacts(result,directionalStudyId),record=parseSolidFaceCase(artifacts["case_output.case"]);
   const [face]=record.faces,expected=bendingFaces()[0];
   if (record.support!==bendingProfile.support || record.faces.length!==1 || face.side!==expected.side ||
+      !("total_force_n" in face) || !("total_force_n" in expected) ||
       !expected.total_force_n.every((v,i)=>face.total_force_n[i]===v)) throw new Error("Directional cantilever case mismatch.");
   type Row={grid:BendingGrid;parent:number|null;nodes:number;elements:number;bending:ReturnType<typeof observeCantilever>};
   const rows:Row[]=[];

@@ -10,7 +10,7 @@ pub(crate) fn bridge_descriptors() -> Vec<OperatorDescriptor> {
             crate::solid_face_loads::ID,
             "mechanical",
             "solid_tetra_face_loads",
-            "Distribute global face resultants (N) over the exterior triangles of an unloaded tetrahedral mesh.",
+            "Distribute global face resultants (N) or inward-positive normal pressure (Pa) over exterior tetrahedral facets.",
             &["partial", "workflow_bridge", "surface_load", "tetra", "3d"],
             ("study_model/solid_tetra_3d", "solid_tetra_3d_model"),
             ("study_model/solid_tetra_3d", "solid_tetra_3d_model"),

@@ -11,6 +11,59 @@ import { verifyLeseSolidStudy } from "./workbench-solid-leselang.shared.mjs";
 import { verifySolidEditConflict } from "./workbench-solid-edit-conflict.shared.mjs";
 
 installProjectWorkbenchTestHooks();
+test("face pressure retains Pa across GUI, scoped automation, project reopen and refinement", {timeout:120_000}, async()=>{
+  let bundle;
+  await usingWorkbench(async page=>{
+    await openWorkbench(page);
+    await page.evaluate(()=>window.__kyuubikiPwdt.openSidebar("model"));
+    await page.evaluate(()=>window.__kyuubikiPwdt.openTabs({modelTab:"tools",modelToolsPage:"generate"}));
+    const card=page.locator("[data-solid-face-card]");
+    if (await card.getAttribute("open")===null) await card.locator(":scope > summary").click();
+    await card.getByLabel("Load type").selectOption("pressure");
+    await card.getByRole("spinbutton",{name:"Normal pressure (Pa)"}).fill("700");
+    await card.getByRole("button",{name:"Apply pressure"}).click();
+    const read=async(side)=>(await invoke(page,"model/inspectSolidFace",{side})).solid;
+    const axial=await read("x_max");
+    assert.equal(axial.pressure_pa,700);
+    assert.deepEqual(axial.total_force_n,[-350,0,0]);
+    const side="z_min",before=await read(side);
+    await assert.rejects(invoke(page,"model/setSolidFace",{side,faceToken:before.faceToken,pressure_pa:-12,total_force_n:[0,0,-24]}),/invalid edit/);
+    if (process.env.KYUUBIKI_LESELANG_ROOT) {
+      const reply=await runPanelLese(page,process.env.KYUUBIKI_LESELANG_ROOT,"set-solid-face.lese",{side,edit:{pressure_pa:-12}});
+      assert.equal(reply.clicks,1); assert.equal(JSON.parse(reply.value).pressure_pa,-12);
+    } else await invoke(page,"model/setSolidFace",{side,faceToken:before.faceToken,pressure_pa:-12});
+    assert.deepEqual((await read(side)).total_force_n,[0,0,-24]);
+    bundle=await exportProject(page);
+    assert.deepEqual(bundle.solid_face_case.faces,[{side:"x_max",pressure_pa:700},{side,pressure_pa:-12}]);
+  });
+  await usingWorkbench(async page=>{
+    await openWorkbench(page);
+    await importProject(page,bundle);
+    const {solid}=await invoke(page,"model/inspectSolidFace",{side:"x_max"});
+    assert.deepEqual(solid.faces,bundle.solid_face_case.faces);
+    const {plan}=await invoke(page,"model/prepareSolidModelingJobs",{side:solid.side,faceToken:solid.faceToken});
+    assert.deepEqual(plan.jobs.map(j=>j.input_artifacts.seed.nodes.length),[8,27,125]);
+    for (const j of plan.jobs) assert.deepEqual(j.graph.nodes.find(n=>n.operator_id==="bridge.solid_tetra_face_loads").config.faces,solid.faces);
+    const rotation={axis:"z",angleDegrees:30};
+    const prepare=face=>invoke(page,"model/prepareSolidModelingJobs",{side:face.side,faceToken:face.faceToken,rotation});
+    await assert.rejects(prepare(solid),/fully clamped/);
+    const fixed=(await invoke(page,"model/setSolidSupport",{side:solid.side,faceToken:solid.faceToken,support:"clamp_x_min"})).solid;
+    await assert.rejects(prepare(solid),/stale/);
+    const rotated=(await prepare(fixed)).plan;
+    for (const [i,job] of rotated.jobs.entries()) {
+      const [axial,bottom]=job.graph.nodes.find(n=>n.operator_id==="bridge.solid_tetra_face_loads").config.faces;
+      assert.equal(axial.pressure_pa,700);
+      const [nx,ny,nz]=axial.side.outward_normal;
+      assert.ok(Math.abs(nx-Math.sqrt(3)/2)<1e-12 && Math.abs(ny-0.5)<1e-12 && nz===0);
+      assert.deepEqual(bottom,{side:{outward_normal:[0,0,-1],tolerance_m:1e-10},pressure_pa:-12});
+      const nodes=job.input_artifacts.seed.nodes, tip=nodes.find(n=>n.id==="B");
+      assert.ok(Math.abs(tip.x-Math.sqrt(3))<1e-12 && Math.abs(tip.y-1)<1e-12);
+      assert.equal(nodes.filter(n=>n.fix_x && n.fix_y && n.fix_z).length,[4,9,25][i]);
+    }
+    const exported=await exportProject(page);
+    assert.deepEqual(exported.solid_face_case,{...bundle.solid_face_case,support:"clamp_x_min"});
+  });
+});
 test("solid draft survives automation and navigation until the operator applies or discards it",
   {timeout:90_000},verifySolidEditConflict);
 test("durable three-grid study survives a closed Workbench and cannot reuse its old result", {

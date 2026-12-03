@@ -1,4 +1,4 @@
-import type { FaceDeclaration, FaceVector } from "./solid-face-case";
+import { boxFaceResultant, type FaceDeclaration, type FaceVector } from "./solid-face-case.ts";
 
 type SupportNode = {id:string; x:number; y:number; z:number; fix_x:boolean; fix_y:boolean; fix_z:boolean};
 type LoadedNode = SupportNode & {load_x:number; load_y:number; load_z:number};
@@ -15,12 +15,13 @@ export function checkSupportBalance(seed:SupportNode[], faces:FaceDeclaration[],
   for (const f of faces) {
     const center:FaceVector=[1,0.5,0.25],axis="xyz".indexOf(f.side[0]);
     center[axis]*=f.side.endsWith("min") ? 0 : 2;
-    sum(force,f.total_force_n); sum(moment,cross(center,f.total_force_n));
-    scale+=Math.hypot(...f.total_force_n);
+    const resultant=boxFaceResultant(f);
+    sum(force,resultant); sum(moment,cross(center,resultant));
+    scale+=Math.hypot(...resultant);
   }
   if (!Number.isFinite(scale) || scale<=0) throw new Error("Unsupported face load scale.");
   const loaded=new Map(result.input?.nodes?.map(n=>[n.id,n])), reactions=new Map(result.nodes.map(n=>[n.id,n]));
-  if (loaded.size!==seed.length || result.input.nodes.length!==seed.length || reactions.size!==seed.length)
+  if (loaded.size!==seed.length || result.input.nodes.length!==seed.length || reactions.size!==seed.length || result.nodes.length!==seed.length)
     throw new Error("Incomplete support or reaction result.");
   for (const s of seed) {
     const n=loaded.get(s.id),r=reactions.get(s.id);

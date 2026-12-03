@@ -168,9 +168,11 @@
           for <code>solve.solid_tetra_3d</code>. Keep the unloaded mesh and the graph, not just the assembled
           output: on refinement supply the new unloaded mesh to the same graph. Feeding an already loaded mesh
           back into the transform is rejected.</p>
-        <p>Each <a href="../schemas/solid-tetra-face-loads.schema.json">face declaration</a> gives a bounding-plane
-          selector (<code>x_min</code> through <code>z_max</code>) and a signed global X/Y/Z total force in N,
-          not pressure in Pa. Only exterior triangles lying exactly on that plane are loaded, with uniform force
+        <p>Each <a href="../schemas/solid-tetra-face-loads.schema.json">face declaration</a> gives an exterior plane
+          and exactly one of a global X/Y/Z total force
+          (<code>total_force_n</code>, N) or a uniform normal pressure (<code>pressure_pa</code>, Pa).
+          Positive pressure acts into the solid and negative pressure acts outward.
+          With <code>x_min</code> through <code>z_max</code>, only exterior triangles lying exactly on that bounding plane are loaded, with uniform force
           per area. Shared ridge nodes receive their shares from both faces; moments are taken over unique
           mesh nodes. The example's 2 × 1 × 0.5 m box has resultant (8, −3, 1) N and moment
           (1, −0.5, −11) N·m about its origin. Under its specified three supports the reaction components are
@@ -180,6 +182,23 @@
           For this example, apply (6, 1, −2) on <code>z_max</code> and (2, −4, 3) on <code>x_max</code>.
           Apply or discard a pending edit before switching faces or submitting. This pilot uses the fixed reference
           box; it does not replace the active study or interpret the current editor mesh as a solid.</p>
+        <p>For pressure, select <strong>Load type → Normal pressure (Pa)</strong>. For example, 700 Pa on
+          <code>x_max</code> of the reference box acts over 0.5 m², giving (−350, 0, 0) N. The project stores
+          700 Pa, not −350 N: refining the same face preserves its resultant, while changing its area in a
+          native workflow changes the resultant proportionally. This is a load on the undeformed mesh, not
+          follower pressure. Use a fresh face token in PWDT, or bind <code>{pressure_pa: 700}</code> to
+          <a href="../apps/frontend/examples/leselang/set-solid-face.lese">set-solid-face.lese</a>.</p>
+        <pre><code>face = (await ky.invoke("model/inspectSolidFace", {"side": "x_max"}))["solid"]
+updated = (await ky.invoke("model/setSolidFace", {
+    "side": "x_max", "faceToken": face["faceToken"], "pressure_pa": 700
+}))["solid"]
+assert updated["pressure_pa"] == 700 and updated["total_force_n"] == [-350, 0, 0]</code></pre>
+        <p>For inclined planar faces on a native mesh, use e.g.
+          <code>"side": {"outward_normal": [1, 1, 0], "tolerance_m": 1e-10}</code>. The bridge normalizes
+          the direction and selects the outermost plane along it. Use a tolerance above numerical
+          noise but smaller than the spacing to the next layer. No matching triangles, a nonparallel facet
+          or two declarations covering the same triangle are errors. This is not a selector for internal
+          interfaces or curved surfaces.</p>
         <p><strong>Project support</strong> selects three point supports (the default for older projects)
           or a full clamp on any one of the six box faces. Select the support independently of the load face.
           This selection is saved in the project together with
@@ -189,6 +208,16 @@
           <code>model/setSolidSupport</code> with <code>clamp_</code> followed by the face name (for example <code>clamp_z_max</code>), or
           <code>"three_points"</code>. In Leselang, bind a solid edit with
           <code>{support: "clamp_x_min"}</code> and <a href="../apps/frontend/examples/leselang/set-solid-support.lese">apply and read back the support</a>.</p>
+        <p>To prepare a rotated copy of a fully clamped specimen for the SDK, inspect its face again
+          and run the command below. The three job inputs rotate about the world origin (right-hand rule);
+          the clamp follows the mesh, force vectors follow the specimen, and pressure stays in Pa.
+          This does not submit jobs, rotate the viewer or change the saved project. Rotating directional
+          point supports would require local constraint axes and is not supported.</p>
+        <pre><code>face = (await ky.invoke("model/inspectSolidFace", {"side": "x_max"}))["solid"]
+plan = (await ky.invoke("model/prepareSolidModelingJobs", {
+    "side": face["side"], "faceToken": face["faceToken"],
+    "rotation": {"axis": "z", "angleDegrees": 30}
+}))["plan"]</code></pre>
         <p>Export the project as <code>.kyuubiki</code>. Import that file in a fresh session to restore the
           face declarations, not previously distributed nodal forces. In orchestrated mode, choose
           <strong>Submit solid workflow</strong>; a job ID acknowledges submission, not solver success.

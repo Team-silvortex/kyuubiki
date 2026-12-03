@@ -4,7 +4,7 @@ import { solidControlAccess } from "./leselang-solid-face.ts";
 
 type Host = Pick<ReturnType<typeof installGuiAutomation>["host"],"surface"|"state"|"invoke">;
 export type SolidCheckGrant = {side:SolidSide; force:FaceVector; support:SolidClamp}|{study:"cantilever_axes"};
-type Face = {scope:string; faceToken:string; side:SolidSide; total_force_n:FaceVector|null; support:string};
+type Face = {scope:string; faceToken:string; side:SolidSide; total_force_n:FaceVector|null; pressure_pa?:number; support:string};
 type Stage = "support"|"load"|"start"|"submitting"|"submitted"|"failed";
 
 // The admission grant is single-use. Only Orchestra can issue a recoverable runId.
@@ -44,7 +44,7 @@ export async function createSolidCheckControls(host:Host, grant:SolidCheckGrant)
       stage="load";
     }),
     study_load:button("load","Set study face load",async()=>{
-      if (!force!.every((v,i)=>face.total_force_n?.[i]===v))
+      if (face.pressure_pa!==undefined || !force!.every((v,i)=>face.total_force_n?.[i]===v))
         face=(await host.invoke("model/setSolidFace",{side,faceToken:face.faceToken,total_force_n:force}) as {solid:Face}).solid;
       stage="start";
     })}),

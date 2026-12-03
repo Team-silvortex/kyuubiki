@@ -165,11 +165,11 @@ export const WORKBENCH_SCRIPT_ACTIONS: WorkbenchScriptActionDefinition[] = [
   },
   {
     id: "model/inspectSolidFace", category: "model", risk: "normal",
-    summary:{en:"Read the selected project's box face and its declared force (N).",zh:"读取当前项目实体面和已声明的总力 (N)。"},
+    summary:{en:"Read the face declaration and its reference-box resultant (N).",zh:"读取受力面声明及其在基准块上的合力 (N)。"},
     payloadExample:{side:"z_max"},
   }, {
     id: "model/setSolidFace", category: "model", risk: "normal",
-    summary:{en:"Replace one face resultant with a fresh observation, or remove it with null.",zh:"使用当前回读令牌替换一个面的合力，传 null 可移除。"},
+    summary:{en:"Set total_force_n (N) or pressure_pa (Pa, positive inward), not both. Remove with total_force_n:null.",zh:"用 total_force_n (N) 或 pressure_pa (Pa，正值向内) 声明载荷，二选一。传 total_force_n:null 可移除。"},
     payloadExample:{side:"z_max",faceToken:"<from inspection>",total_force_n:[6,1,-2]},
   }, {
     id: "model/setSolidSupport", category: "model", risk: "normal",
@@ -181,7 +181,7 @@ export const WORKBENCH_SCRIPT_ACTIONS: WorkbenchScriptActionDefinition[] = [
     payloadExample:{side:"x_max",faceToken:"<from inspection>",mode:"live",useExample:true},
   }, {
     id: "model/prepareSolidModelingJobs", category:"model", risk:"normal",
-    summary:{en:"Prepare three SDK job inputs without modifying the project or submitting.",zh:"生成三档无头 SDK 输入；不改项目、不提交任务。"},
+    summary:{en:"Prepare three SDK jobs without submitting or changing the project. For a full-face clamp, optional rotation: {axis, angleDegrees} rotates the specimen and its loads.",zh:"生成三档 SDK 输入，不提交、不改项目。整面固支时，可用 rotation: {axis, angleDegrees} 将试件和载荷一并旋转。"},
     payloadExample:{side:"x_max",faceToken:"<from inspection>",useExample:true},
   }, {
     id: "model/prepareSolidFaceWorkflow", category: "model", risk: "normal",

@@ -1,5 +1,5 @@
 import type { WorkflowGraphDefinition } from "../api/workflow-types";
-import { faceCase,parseSolidFaceCase,clampBoundary,type FaceDeclaration,type ProjectSolidSupport } from "./solid-face-case";
+import { boxFaceResultant,faceCase,parseSolidFaceCase,clampBoundary,type FaceDeclaration,type ProjectSolidSupport } from "./solid-face-case";
 import { prepareSolidWorkflow,solidLevels } from "./solid-face-workflow";
 import { observeSolidLevel,probeVerdict,SOLID_CHANGE_LIMIT,type ProbeReading } from "./solid-mesh-observation";
 import { checkSupportBalance,type SupportResult } from "./solid-support-balance";
@@ -8,7 +8,7 @@ import type { SolidLevelOutput } from "./solid-mesh-observation";
 export const solidStudyId="workflow.solid-refinement-v1";
 
 export function prepareSolidStudy(faces:FaceDeclaration[],support:ProjectSolidSupport) {
-  const loaded=faces.filter(f=>f.total_force_n.some(v=>v!==0));
+  const loaded=faces.filter(f=>boxFaceResultant(f).some(v=>v!==0));
   if (!loaded.length || (support!=="three_points" && loaded.every(f=>f.side===clampBoundary(support).side)))
     throw new Error("Declare a nonzero load outside the fixed support first.");
   return assembleSolidStudy(solidStudyId,"Three-grid solid refinement","study_case/solid_refinement",faceCase(faces,support),

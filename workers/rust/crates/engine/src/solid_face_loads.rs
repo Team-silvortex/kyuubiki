@@ -6,6 +6,8 @@ use kyuubiki_protocol::{
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
+mod plane;
+use plane::Selector;
 
 pub(crate) const ID: &str = "bridge.solid_tetra_face_loads";
 pub(crate) struct FaceLoadOperator(pub OperatorDescriptor);
@@ -17,13 +19,17 @@ struct Config {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct FaceLoad {
-    side: String,
-    total_force_n: [f64; 3],
+#[serde(untagged, deny_unknown_fields)]
+enum FaceLoad {
+    Resultant {
+        side: Selector,
+        total_force_n: [f64; 3],
+    },
+    Pressure {
+        side: Selector,
+        pressure_pa: f64,
+    },
 }
-
-const SIDES: [&str; 6] = ["x_min", "x_max", "y_min", "y_max", "z_min", "z_max"];
 
 fn checked_add(a: f64, b: f64) -> Result<f64, String> {
     let sum = a + b;
@@ -37,7 +43,13 @@ fn distribute(mut seed: Value, config: Value) -> Result<Value, String> {
     if !config
         .get("faces")
         .and_then(Value::as_array)
-        .is_some_and(|faces| faces.iter().all(Value::is_object))
+        .is_some_and(|faces| {
+            faces.iter().all(|f| {
+                f.is_object()
+                    && f.get("side")
+                        .is_some_and(|v| v.is_string() || v.is_object())
+            })
+        })
     {
         return Err("expected a faces list of face declaration objects".into());
     }
@@ -45,15 +57,19 @@ fn distribute(mut seed: Value, config: Value) -> Result<Value, String> {
     if !(1..=6).contains(&config.faces.len()) {
         return Err("expected one to six face loads".into());
     }
-    let mut sides = BTreeMap::new();
+    let mut sides = Vec::new();
     for face in config.faces {
-        let side = SIDES
-            .iter()
-            .position(|s| *s == face.side)
-            .ok_or_else(|| format!("unknown face selector: {}", face.side))?;
-        if sides.insert(side, face.total_force_n).is_some() {
-            return Err(format!("duplicate face selector: {}", face.side));
-        }
+        let selector = match &face {
+            FaceLoad::Resultant { side, .. } | FaceLoad::Pressure { side, .. } => side,
+        };
+        sides.push((selector.resolve()?, face));
+    }
+    sides.sort_by(|(a, _), (b, _)| a.compare(b));
+    if sides
+        .windows(2)
+        .any(|pair| pair[0].0.compare(&pair[1].0).is_eq())
+    {
+        return Err("duplicate face selector".into());
     }
     let mesh = SolveSolidTetra3dRequest::deserialize(&seed).map_err(|e| e.to_string())?;
     if mesh.nodes.len() < 4 || mesh.elements.is_empty() {
@@ -78,11 +94,10 @@ fn distribute(mut seed: Value, config: Value) -> Result<Value, String> {
         return Err("degenerate solid seed bounds".into());
     }
     let mut nodal = vec![[0.0; 3]; coords.len()];
-    for (side, force) in sides {
-        let axis = side / 2;
-        let plane = bounds[axis][side % 2];
-        let (u, v) = ((axis + 1) % 3, (axis + 2) % 3);
-        let mut triangles = BTreeSet::new();
+    let mut triangles = BTreeSet::new();
+    for (side, load) in sides {
+        let on_plane = side.members(&coords, &bounds)?;
+        let outward = side.outward();
         let mut weights = BTreeMap::new();
         let mut total = 0.0;
         for e in &mesh.elements {
@@ -93,39 +108,69 @@ fn distribute(mut seed: Value, config: Value) -> Result<Value, String> {
             }
             // On an extremal plane, three vertices of a nondegenerate tetrahedron
             // define an exterior facet. Do not create faces from the node cloud.
-            let mut on = ids.into_iter().filter(|&i| coords[i][axis] == plane);
+            let mut on = ids.into_iter().filter(|&i| on_plane[i]);
             let (Some(a), Some(b), Some(c)) = (on.next(), on.next(), on.next()) else {
                 continue;
             };
-            if on.next().is_some() || !triangles.insert([a, b, c]) {
+            if on.next().is_some() {
                 return Err(format!(
-                    "degenerate or duplicate exterior facet on {}",
-                    SIDES[side]
+                    "all tetrahedron vertices on {}; degenerate cell or excessive tolerance",
+                    side.label()
+                ));
+            }
+            if !triangles.insert([a, b, c]) {
+                return Err(format!(
+                    "overlapping selectors or duplicate exterior facet on {}",
+                    side.label()
                 ));
             }
             let [p, q, r] = [a, b, c].map(|i| coords[i]);
-            let twice_area = ((q[u] - p[u]) * (r[v] - p[v]) - (q[v] - p[v]) * (r[u] - p[u])).abs();
-            if !twice_area.is_finite() || twice_area == 0.0 {
-                return Err(format!("unrepresentable triangle area on {}", SIDES[side]));
+            let opposite = ids
+                .into_iter()
+                .find(|&i| !on_plane[i])
+                .expect("fourth vertex is off the plane");
+            let twice_area = side.twice_area(p, q, r, coords[opposite])?;
+            if matches!(load, FaceLoad::Resultant { .. }) {
+                total = checked_add(total, twice_area)?;
             }
-            total = checked_add(total, twice_area)?;
             for i in [a, b, c] {
-                let w = weights.entry(i).or_insert(0.0);
+                let w = weights.entry(i).or_insert(0.);
                 *w = checked_add(*w, twice_area)?;
             }
         }
         if weights.is_empty() {
-            return Err(format!("no exterior triangles on {}", SIDES[side]));
+            return Err(format!("no exterior triangles on {}", side.label()));
         }
         for (i, area) in weights {
             // Integral of each linear triangle shape function is one third of its area.
-            let weight = (area / total) / 3.0;
-            for (out, component) in nodal[i].iter_mut().zip(force) {
-                let share = weight * component;
-                if component != 0.0 && share == 0.0 {
-                    return Err("equivalent nodal force underflows".into());
+            match &load {
+                FaceLoad::Pressure { pressure_pa, .. } => {
+                    let magnitude = if pressure_pa.abs() >= area {
+                        (pressure_pa / 6.) * area
+                    } else {
+                        (area / 6.) * pressure_pa
+                    };
+                    for (out, n) in nodal[i].iter_mut().zip(outward) {
+                        let share = -magnitude * n;
+                        if *pressure_pa != 0. && n != 0. && share == 0. {
+                            return Err("equivalent nodal pressure force underflows".into());
+                        }
+                        *out = checked_add(*out, share)?;
+                    }
                 }
-                *out = checked_add(*out, share)?;
+                FaceLoad::Resultant {
+                    total_force_n: force,
+                    ..
+                } => {
+                    let weight = (area / total) / 3.0;
+                    for (out, &component) in nodal[i].iter_mut().zip(force) {
+                        let share = weight * component;
+                        if component != 0.0 && share == 0.0 {
+                            return Err("equivalent nodal force underflows".into());
+                        }
+                        *out = checked_add(*out, share)?;
+                    }
+                }
             }
         }
     }

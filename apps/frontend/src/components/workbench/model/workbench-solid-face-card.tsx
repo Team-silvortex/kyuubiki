@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useSyncExternalStore } from "react";
-import { clampBoundary, clampForSide, solidSides, type FaceVector, type SolidClamp, type SolidSide } from "@/lib/models/solid-face-case";
+import { boxFaceResultant, clampBoundary, clampForSide, solidSides, type SolidClamp, type SolidSide } from "@/lib/models/solid-face-case";
 import type { WorkbenchProjectContext } from "@/lib/workbench/project-context";
 import { solidFaceAction, solidFaceSlot, prepareCurrentSolidWorkflow } from "@/lib/workbench/solid-face-workspace";
 import { captureWorkbenchApiAuthority } from "@/lib/api/auth-context";
@@ -14,7 +14,8 @@ import { SolidBackgroundStudy } from "./solid-background-study";
 type Props = {ctx:WorkbenchProjectContext; id:string | null; language:string; mode:string};
 const copy = {
   en:{title:"3D solid · face loads",select:"Select a project to edit its solid case.",view:"Opposite view",
-    hint:"Reference box · 2 × 1 × 0.5 m · 6 tetrahedra. Global force per face (N), not pressure.",
+    hint:"Reference box · 2 × 1 × 0.5 m · 6 tetrahedra. Positive pressure acts inward; negative pressure acts outward.",
+    loadKind:"Load type",totalForce:"Total force (N)",pressure:"Normal pressure (Pa)",applyPressure:"Apply pressure",
     face:"Face",apply:"Apply force",remove:"Remove",run:"Submit solid workflow",saved:"Export the project (.kyuubiki) to keep these declarations.",
     check:"Check three mesh levels", running:"Checking peak and center displacements", stable:"Peak displacement stable: both changes ≤ 2%.",
     reference:"Solver references · tension and shear",axialTitle:"Uniaxial tension",referenceRun:"Verify analytical solution (3 jobs)",
@@ -45,7 +46,8 @@ const copy = {
     none:"No faces loaded",discard:"Discard edit",editing:"Apply or discard this edit before switching faces or submitting.",
     queued:"Submitted job",direct:"Switch to orchestrated mode to submit this workflow.", submitError:"Check job history before retrying."},
   zh:{title:"三维实体 · 面载荷",select:"请先选择项目，再编辑实体工况。",view:"查看对侧",
-    hint:"基准块 · 2 × 1 × 0.5 m · 6 个四面体。输入每个面在全局坐标下的总力（N），不是压力。",
+    hint:"基准块 · 2 × 1 × 0.5 m · 6 个四面体。法向压力取正时朝内，取负时朝外。",
+    loadKind:"载荷类型",totalForce:"总力（N）",pressure:"法向压力（Pa）",applyPressure:"应用压力",
     face:"受力面",apply:"应用载荷",remove:"移除",run:"提交实体工作流",saved:"导出项目（.kyuubiki）即可保留这些声明。",
     check:"检查三档网格",running:"正在核对最大位移",stable:"最大位移已稳定：两次变化均不超过 2%。",
     reference:"求解器基准 · 拉伸与剪切",axialTitle:"单轴拉伸",referenceRun:"核验解析解（3 个任务）",
@@ -103,14 +105,16 @@ function Editor({ctx,id,mode,c,language}:Props & {id:string;c:typeof copy.en}) {
   const faces = data?.faces ?? [];
   const support=data?.support ?? "three_points";
   const comparedFace=clampBoundary(support==="three_points" ? "clamp_x_min" : support).side;
-  const loaded=faces.filter(f=>f.total_force_n.some(v=>v!==0));
+  const loaded=faces.filter(f=>boxFaceResultant(f).some(v=>v!==0));
   const offClamp=loaded.some(f=>f.side!==comparedFace);
   function clampLabel(clamp:SolidClamp) {
     const {side,areaM2}=clampBoundary(clamp);
     return `${c.area} ${side} · ${areaM2} m²`;
   }
-  const force = faces.find(f=>f.side===side)?.total_force_n;
-  const values = draft?.values ?? (force ?? [0,0,0]).map(String);
+  const face=faces.find(f=>f.side===side);
+  const force=face?boxFaceResultant(face):null;
+  const pressure=draft?!!draft.pressure:!!face && "pressure_pa" in face;
+  const values=draft?.values ?? (face && "pressure_pa" in face?[face.pressure_pa]:force??[0,0,0]).map(String);
   const dirty = draft!==null;
   const solving = busy || check.status==="running" || active;
   const locked = dirty || solving;
@@ -158,15 +162,21 @@ function Editor({ctx,id,mode,c,language}:Props & {id:string;c:typeof copy.en}) {
     <div className="button-row"><button type="button" disabled={locked} onClick={()=>select(solidSides[solidSides.indexOf(side)^1])}>{c.view}</button>
       <label>{c.face} <select disabled={locked} value={side} onChange={e=>select(e.target.value as SolidSide)}>
         {solidSides.map(s=><option key={s}>{s}</option>)}</select></label></div>
-    <ForceForm c={c} values={values} set={values=>{if (editorCurrent()) slot.editDraft(side,values);}}
+    <label>{c.loadKind} <select value={pressure?"pressure":"force"} disabled={locked} onChange={e=>{
+      if (!editorCurrent()) return;
+      const next=e.target.value==="pressure";
+      slot.editDraft(side,next?[""]:(force??[0,0,0]).map(String),next);
+    }}><option value="force">{c.totalForce}</option><option value="pressure">{c.pressure}</option></select></label>
+    <ForceForm c={c} pressure={pressure} values={values} set={values=>{if (editorCurrent()) slot.editDraft(side,values,pressure);}}
       discard={()=>{if (editorCurrent()) {select(side);slot.discardDraft();}}} dirty={dirty} busy={solving} applied={!!force}
       apply={value=>{try {
         if (!editorCurrent()) return;
         if (dirty && value!==null) {select(side);slot.applyDraft(side);}
-        else solidFaceAction(ctx,id,"model/setSolidFace",{side,faceToken:read().faceToken,total_force_n:value});
+        else solidFaceAction(ctx,id,"model/setSolidFace",{side,faceToken:read().faceToken,
+          ...(pressure && value!==null ? {pressure_pa:value[0]}:{total_force_n:value})});
         report("");}
         catch(err){report(String(err));}}}/>
-    <ul>{faces.map(f=><li key={f.side}>{f.side}: ({f.total_force_n.join(", ")}) N</li>)}</ul>
+    <ul>{faces.map(f=><li key={f.side}>{f.side}: {"pressure_pa" in f && <>{f.pressure_pa} Pa · </>}({boxFaceResultant(f).join(", ")}) N</li>)}</ul>
     <label>{c.support} <select aria-label={c.support} disabled={locked} value={support} onChange={e=>{
           try {solidFaceAction(ctx,id,"model/setSolidSupport",{side,faceToken:read().faceToken,support:e.target.value});report("");}
           catch(err){report(String(err));}
@@ -236,13 +246,13 @@ function Editor({ctx,id,mode,c,language}:Props & {id:string;c:typeof copy.en}) {
 
 function percent(change:number|null) { return change===null ? "" : `(${(100*change).toFixed(2)}%)`; }
 
-function ForceForm({c,values,set,discard,dirty,busy,applied,apply}:{c:typeof copy.en;values:string[];set:(v:string[])=>void;
-  discard:()=>void;dirty:boolean;busy:boolean;applied:boolean;apply:(f:FaceVector|null)=>void}) {
-  return <form onSubmit={e=>{e.preventDefault();apply(values.map(Number) as FaceVector);}}>
+function ForceForm({c,values,set,discard,dirty,busy,applied,apply,pressure}:{c:typeof copy.en;values:string[];set:(v:string[])=>void;
+  discard:()=>void;dirty:boolean;busy:boolean;applied:boolean;pressure:boolean;apply:(f:number[]|null)=>void}) {
+  return <form onSubmit={e=>{e.preventDefault();apply(values.map(Number));}}>
     <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:6}}>
-      {values.map((v,i)=><label key={i}>F{"xyz"[i]} (N)<input style={{width:"100%",minWidth:0}} type="number"
+      {values.map((v,i)=><label key={i}>{pressure?c.pressure:`F${"xyz"[i]} (N)`}<input style={{width:"100%",minWidth:0}} type="number"
         required disabled={busy} step="any" value={v} onChange={e=>set(values.map((n,j)=>i===j?e.target.value:n))}/></label>)}</div>
-    <div className="button-row"><button type="submit" disabled={busy}>{c.apply}</button>
+    <div className="button-row"><button type="submit" disabled={busy}>{pressure?c.applyPressure:c.apply}</button>
       {dirty && <button type="button" onClick={discard}>{c.discard}</button>}
       <button type="button" disabled={busy || dirty || !applied} onClick={()=>apply(null)}>{c.remove}</button></div>
     {dirty && <p>{c.editing}</p>}

@@ -1,3 +1,4 @@
+import { rotationCoefficients } from "../models/axis-rotation.ts";
 import {
   batchAssert, batchAxis, finiteBatchNumber, type BatchAxis, type BatchModel, type BatchNode,
 } from "./model-batch-selection.ts";
@@ -97,12 +98,7 @@ export function createBatchGeometryTransform(model: BatchModel, indices: number[
     batchAxis(operation.axis);
     batchAssert(spatial || operation.axis === "z", "unsupported_axis");
     finiteBatchNumber(operation.angleDegrees);
-    const degrees = operation.angleDegrees % 360;
-    // Exact quarter turns avoid introducing tiny coordinate drift into orthogonal constructions.
-    const quarter = degrees / 90;
-    const quadrant = ((quarter % 4) + 4) % 4;
-    const cosine = Number.isInteger(quarter) ? [1, 0, -1, 0][quadrant] : Math.cos(degrees * Math.PI / 180);
-    const sine = Number.isInteger(quarter) ? [0, 1, 0, -1][quadrant] : Math.sin(degrees * Math.PI / 180);
+    const { degrees, cosine, sine } = rotationCoefficients(operation.angleDegrees);
     const [a, b] = operation.axis === "x" ? ["y", "z"] as const
       : operation.axis === "y" ? ["z", "x"] as const : ["x", "y"] as const;
     transform = degrees === 0 ? (node) => node : (node) => ({ ...node,

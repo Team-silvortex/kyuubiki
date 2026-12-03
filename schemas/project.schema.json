@@ -56,7 +56,10 @@
         "schema_version":{"const":"kyuubiki.solid-face-case/v1"},
         "seed":{"const":"solid-tetra-box-2x1x0.5-321/v1"},
         "support":{"enum":["three_points","clamp_x_min","clamp_x_max","clamp_y_min","clamp_y_max","clamp_z_min","clamp_z_max"],"default":"three_points"},
-        "faces":{"type":"array","maxItems":6,"items":{"$ref":"solid-tetra-face-loads.schema.json#/properties/faces/items"}}
+        "faces":{"type":"array","maxItems":6,"items":{"allOf":[
+          {"$ref":"solid-tetra-face-loads.schema.json#/properties/faces/items"},
+          {"properties":{"side":{"type":"string"}}}
+        ]}}
       }
     },
     "workspace_snapshot": {

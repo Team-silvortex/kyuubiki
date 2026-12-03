@@ -1,16 +1,23 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "kyuubiki.bridge-contract.solid_tetra_face_loads.v1",
-  "title": "Uniform global force resultants on exterior faces of an unloaded linear tetrahedral mesh",
+  "title": "Uniform total forces or normal pressures on exterior faces of an unloaded linear tetrahedral mesh",
   "type": "object", "additionalProperties": false, "required": ["faces"],
   "properties": {
     "faces": {
       "type":"array", "minItems":1, "maxItems":6,
-      "description":"Each side may occur only once; the bridge checks uniqueness by side.",
+      "description":"Selectors must not cover the same exterior triangle twice. Shared edges or nodes are allowed.",
       "items":{
-        "type":"object", "additionalProperties":false, "required":["side","total_force_n"],
+        "type":"object", "additionalProperties":false, "required":["side"],
+        "oneOf":[{"required":["total_force_n"]},{"required":["pressure_pa"]}],
         "properties":{
-          "side":{"enum":["x_min","x_max","y_min","y_max","z_min","z_max"]},
+          "side":{"oneOf":[{"enum":["x_min","x_max","y_min","y_max","z_min","z_max"]},{
+            "type":"object","additionalProperties":false,"required":["outward_normal","tolerance_m"],
+            "properties":{"outward_normal":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number"},"not":{"const":[0,0,0]}},
+              "tolerance_m":{"type":"number","exclusiveMinimum":0}},
+            "description":"Exterior supporting plane at maximum projection along the nonzero outward normal. Distance tolerance is in metres and must resolve a single layer. Only parallel triangles are accepted."
+          }]},
+          "pressure_pa":{"type":"number","description":"Uniform normal pressure in Pa over actual exterior facets. Positive points into the solid; negative is suction."},
           "total_force_n":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number"},
             "description":"Signed global X/Y/Z resultant in N, distributed uniformly over this side's exterior triangles."}
         }
