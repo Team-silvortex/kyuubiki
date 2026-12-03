@@ -1,8 +1,8 @@
 # Current Architecture Map
 
 This is the compact navigation map for the current `daji 3.x` line, reviewed
-on November 13, 2026 against the source tree, workspace Store, native admission
-and recovery boundaries. It describes ownership and call paths, not installed qualification.
+on December 2, 2026 against the workspace manifests, topology and modeling
+call paths. It describes ownership and call paths, not installed qualification.
 Version declarations belong to the manifests and [current line](current-line.md),
 not a second release timeline in this navigation map.
 
@@ -17,7 +17,7 @@ flowchart LR
   Hub["Hub: entry and workload routing"]
   UI["Workbench: authoring and visualization"]
   Installer["Installer: deployment and integrity"]
-  PWDT["PWDT: fixed UI automation"]
+  GUI["Fixed GUI actions: PWDT / scoped Leselang clients"]
   SDK["Headless SDKs: Rust / Python / Elixir"]
   Control["Orchestra: scheduling and persistence"]
   Agent["Rust Agent: admission, Mesh and receipts"]
@@ -29,7 +29,7 @@ flowchart LR
 
   Hub --> UI
   Hub --> Installer
-  PWDT --> UI
+  GUI --> UI
   UI --> Control
   UI -->|direct gateway| Agent
   SDK --> Control
@@ -66,6 +66,22 @@ The three native desktop shells remain independent applications. Share native
 lifecycle logic and UI assets instead of merging their user-facing roles.
 Mobile/WebView clients use remote capabilities and do not imply local Agent or
 Orchestra deployment. See [app-runtime-boundaries.md](app-runtime-boundaries.md).
+
+### Workbench modeling path
+
+The GUI and its language adapters share project commands. For the 3D reference
+box the [project boundary](../apps/frontend/src/lib/workbench/solid-face-workspace.ts)
+owns face declarations and stale-edit tokens; the [mesh study](../apps/frontend/src/lib/workbench/solid-mesh-check.ts)
+submits and observes jobs in orchestrated mode. The project saves loads, not
+assembled nodal forces, job receipts or an old convergence verdict. On replay the
+[native face-load operator](../workers/rust/crates/engine/src/solid_face_loads.rs)
+assembles the load for the current mesh. Workbench compares returned fields;
+it does not run a browser-side FEM solver. This path does not qualify direct or Mesh mode.
+
+The [2D panel-edge suite](../tests/integration/workbench-ui-panel-edge.test.mjs)
+and [3D solid suite](../tests/integration/workbench-ui-solid-model.test.mjs)
+exercise different modeling contracts. Both use the same PWDT harness; neither
+replaces [native graph and equilibrium tests](../workers/rust/crates/engine/tests/solid_adjacent_faces.rs).
 
 ## Control Plane
 
@@ -272,9 +288,10 @@ not durable process-restart or host-power-loss evidence.
   consumer, not a mandatory gateway for users writing their own applications.
 - Worker / Operator SDK is Rust-only and extends executable operators. It does
   not install arbitrary frontend UI or replace the Headless SDK.
-- PWDT is the frontend Python WASM automation surface. Workbench hosts the full
-  Pyodide console; Hub's launcher/stub and Installer's planned restricted
-  diagnostics are not equivalent execution hosts.
+- Workbench hosts the PWDT Python WASM console. Hub and Installer expose
+  scoped GUI Automation JSON commands, not another Pyodide console.
+  Leselang consumes granted controls; an observation is not a write or
+  service credential. See the [per-window capabilities](tutorial-pwdt-automation.html#gui-language-contract).
 
 See [headless-sdks.md](headless-sdks.md), [operator-sdk.md](operator-sdk.md) and
 [the book reading paths](book-ch08-reading-paths.html).

@@ -1728,7 +1728,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-agent-transport"
-version = "3.7.8"
+version = "3.8.5"
 dependencies = [
  "rustls",
  "serde",
@@ -1740,7 +1740,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-desktop-runtime"
-version = "3.7.8"
+version = "3.8.5"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -1760,7 +1760,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-engine"
-version = "3.7.8"
+version = "3.8.5"
 dependencies = [
  "kyuubiki-operator-sdk",
  "kyuubiki-protocol",
@@ -1773,7 +1773,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-hub-gui"
-version = "3.7.8"
+version = "3.8.5"
 dependencies = [
  "kyuubiki-desktop-runtime",
  "kyuubiki-installer",
@@ -1787,7 +1787,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-installer"
-version = "3.7.8"
+version = "3.8.5"
 dependencies = [
  "fs2",
  "kyuubiki-engine",
@@ -1802,7 +1802,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-operator-sdk"
-version = "3.7.8"
+version = "3.8.5"
 dependencies = [
  "kyuubiki-platform",
  "kyuubiki-protocol",
@@ -1812,7 +1812,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-platform"
-version = "3.7.8"
+version = "3.8.5"
 dependencies = [
  "libc",
  "windows-sys 0.52.0",
@@ -1820,7 +1820,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-project-bundle"
-version = "3.7.8"
+version = "3.8.5"
 dependencies = [
  "chrono",
  "serde",
@@ -1832,7 +1832,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-protocol"
-version = "3.7.8"
+version = "3.8.5"
 dependencies = [
  "serde",
  "serde_json",
@@ -1841,7 +1841,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-solver"
-version = "3.7.8"
+version = "3.8.5"
 dependencies = [
  "kyuubiki-protocol",
  "libc",

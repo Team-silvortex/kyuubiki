@@ -1,5 +1,13 @@
 # Changelog
 
+## daji 3.8.5
+
+Align desktop, runtime, SDK, language-pack and book versions. Workbench can
+retain solid face loads and project supports, show or suppress intermediate
+modeling frames, and export the same three refinement jobs for a headless SDK.
+This source baseline does not publish binaries or replace the sealed 3.8.4
+lab candidate. See the [version ledger](docs/current-line.md#version-and-evidence-ledger).
+
 ## daji 3.8.4 (development)
 
 November 27, 2026. Workbench development and the fixed macOS lab RC1 share

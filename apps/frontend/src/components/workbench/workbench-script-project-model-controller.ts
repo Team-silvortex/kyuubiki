@@ -247,6 +247,13 @@ async function executeWorkbenchScriptProjectModelAction({
     case "model/refinePanelMesh":
       if (!runPanelCheck) throw new Error("Panel check unavailable.");
       return { ok: true, action, panelConvergence: await runPanelCheck(action, payload) };
+    case "model/runSolidModeling":
+    case "model/prepareSolidModelingJobs": {
+      const {runSolidAutomation,prepareSolidAutomationJobs}=await import("@/lib/workbench/solid-modeling-automation");
+      return action==="model/runSolidModeling"
+        ? {ok:true,action,check:await runSolidAutomation(projectContext,selectedProjectId,payload)}
+        : {ok:true,action,plan:await prepareSolidAutomationJobs(projectContext,selectedProjectId,payload)};
+    }
     case "model/prepareSolidFaceWorkflow":
       return {ok:true, action, ...await prepareCurrentSolidWorkflow(projectContext, selectedProjectId, payload)};
     case "model/checkSolidMeshes":
@@ -259,6 +266,7 @@ async function executeWorkbenchScriptProjectModelAction({
     }
     case "model/inspectSolidFace":
     case "model/setSolidFace":
+    case "model/setSolidSupport":
       return {ok:true, action, solid:solidFaceAction(projectContext, selectedProjectId, action, payload)};
     case "model/inspectPanelEdge":
     case "model/applyPanelEdge":

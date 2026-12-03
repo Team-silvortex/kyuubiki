@@ -1,22 +1,22 @@
 # daji 3.x
 
 This is the active-status entrypoint, not an accumulated release diary.
-The current development point in this line is `daji 3.8.4`.
+The current development point in this line is `daji 3.8.5`.
 Read the [HTML chapter](book-ch02-version-line.html) for a WebView-friendly
 summary, or choose a task in the [documentation map](README.md).
 
 ## Version And Evidence Ledger
 
-Reviewed November 27, 2026. Distinguish these identities before reproducing a run:
+Reviewed December 3, 2026. Distinguish these identities before reproducing a run:
 
 | Identity | Recorded state | Authority |
 | --- | --- | --- |
 | Active product line | `daji 3.x`, hardening profile `daji-3-7-hardening` | [Version policy](../config/version-line-policy.json), [brand](../assets/brand/brand.json) |
-| Development and lab candidate | `3.8.4`, RC1 build 3080401 | [Book manifest](book-manifest.json), [operator card](lab-workbench-rc1-card.html) |
-| Stable package baseline | `3.7.8` | [Release index](../releases/index.json) |
-| Local macOS installation | `3.7.8`, three arm64 shells and native runtime, verified November 4 | [Current snapshot](../releases/snapshots/3.7.8.json), [installation report](../reports/daji-3.7.8-local-rebuild-20261104.md) |
-| Previous installed baseline | `3.7.7`, November 4 | [Historical installation report](../reports/daji-3.7.7-local-rebuild-20261104.md) |
-| Latest version-named Git checkpoint | `0e2ff1e4`, subject `daji 3.8.4` | Git history; not by itself an installation |
+| Development and package baseline | `3.8.5` | [Book manifest](book-manifest.json), [source release snapshot](../releases/snapshots/3.8.5.json) |
+| Sealed lab candidate | `3.8.4`, RC1 build 3080401; new build configuration 3080501 has no installation evidence | [Operator card for the sealed build](lab-workbench-rc1-card.html) |
+| Last recorded macOS installation | `3.8.5`, three arm64 shells and native runtime, verified December 3 | [Installation snapshot](../releases/snapshots/3.8.5.json), [installed startup receipts](../releases/usability-evidence/3.8.5/macos-installed-desktop-smoke.json) |
+| Previous installed baseline | `3.7.8`, November 4 | [Historical installation report](../reports/daji-3.7.8-local-rebuild-20261104.md) |
+| Latest version-named Git checkpoint | `94b64bfe`, subject `daji 3.8.5` | Git history; not by itself an installation |
 | Candidate provenance | `0e2ff1e4` plus lab version-alignment changes | Working-tree build, not a clean release commit |
 | CI versus local evidence | Committed Bandit/CI fixes are separate from local overlay verification | Do not attribute remote CI results to uncommitted code |
 
@@ -38,7 +38,7 @@ execution/publication in Engine and Agent; the GUI is not runtime authority.
 | PWDT package identity | Match recipe/runtime source and version exactly before using a stored script | Reject mismatched provenance rather than falling back to another catalog; PWDT remains GUI automation, not the Headless SDK |
 | Model API connection | Model discovery/manual selection, native same-origin gateway, cancellation, endpoint-change fencing and memory-only keys | Workbench browser/native tests plus one bounded real OpenAI plan request on November 4; no automatic action execution, no scientific qualification. [Guide](book-ch07-trust-and-safety.html#model-api-connection) |
 | Model configuration and bounded research | Grouped service/model controls, collapsed details, searchable catalog, stale-response and locale-notice fixes; Rust SDK boundary-case identities and numerical-band classification | Production export checked at desktop/mobile widths; a separate 26-workflow synthetic research round passed deterministic gates and advisory review. Not general material qualification. [Research evidence](../reports/model-research-boundary-and-connection-20261104.md) |
-| Distribution alignment | Development display and book follow 3.8.4; stable package, SDK and language-pack targets remain 3.7.8 | RC1 is a fixed artifact. Later source changes are not part of its recorded installation or acceptance. |
+| Distribution alignment | Development display, book, source packaging manifests, SDKs and language packs target 3.8.5 | No binary publication or installed upgrade is implied. The sealed RC1 is a fixed artifact. |
 | Editor mesh convergence | PWDT and Leselang reapply declared edges on rectangular plate meshes and read back the resultants at each level | [Three-grid local Agent run](lab-first-pilot.html#edited-panel): same coarse peak as ordinary solve, but the displacement was not stable. |
 | Harmonic assembly and arithmetic | Preserve coefficient/product tails, original-equation checks and checked complex ranges | Selected source kernels and manufactured/physical fixtures, not general physical qualification |
 | Workflow payload ownership | Move owned inputs and final-port values without redundant copies | In-process ownership; required independent retained copies remain |

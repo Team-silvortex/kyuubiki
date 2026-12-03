@@ -167,6 +167,7 @@ pub(crate) fn run_node_command(
                 "tests/integration/workbench-ui-library-mutation-flight.test.mjs",
                 "tests/integration/workbench-ui-import-source-recovery.test.mjs",
                 "tests/integration/workbench-ui-import-mutation-flight.test.mjs",
+                "tests/integration/workbench-ui-solid-model.test.mjs",
             ],
         ),
         _ => return None,

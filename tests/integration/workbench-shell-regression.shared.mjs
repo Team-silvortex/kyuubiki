@@ -44,6 +44,7 @@ function workbenchMockSource() {
     "<!doctype html>",
     "<html><body style='margin:0;background:#111827;color:#dbe7f5;font-family:sans-serif'>",
     "<main style='padding:24px'>Embedded workbench mock</main>",
+    "<button id='edge-action' style='position:fixed;right:8px;bottom:8px' onclick='this.textContent=\"clicked\"'>Edge action</button>",
     "</body></html>",
   ].join("");
   const workbenchUrl = `data:text/html;charset=utf-8,${encodeURIComponent(embeddedHtml)}`;

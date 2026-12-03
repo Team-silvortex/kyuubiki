@@ -460,48 +460,45 @@ button:hover {
 }
 
 .shell-shell--workbench .viewer {
-  min-height: 100dvh;
+  height: 100dvh;
+  flex: none;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
   gap: 0;
 }
 
 .shell-shell--workbench .viewer__toolbar {
-  position: fixed;
-  left: var(--desktop-content-gutter);
-  right: var(--desktop-content-gutter);
-  bottom: clamp(12px, 1.6vw, 20px);
-  z-index: 3;
-  gap: 0;
-  padding: 0;
+  gap: 8px;
+  padding: 3px 10px 4px;
   border: 0;
+  border-top: 1px solid var(--line);
   border-radius: 0;
-  background: transparent;
+  background: var(--panel);
   box-shadow: none;
-  width: auto;
 }
 
 .shell-shell--workbench .viewer__dock-icon,
-.shell-shell--workbench .viewer__headline,
+.shell-shell--workbench .viewer__headline span,
 .shell-shell--workbench .viewer__reload-button {
   display: none;
 }
 
+.shell-shell--workbench .viewer__headline {
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
 .shell-shell--workbench .viewer__back-button {
-  min-width: 84px;
-  padding: 10px 14px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(193, 79, 61, 0.96), rgba(167, 57, 42, 0.98));
-  border-color: rgba(132, 38, 26, 0.42);
-  box-shadow: 0 14px 30px rgba(119, 42, 31, 0.26);
-  color: #fff8f6;
+  min-height: 30px;
+  padding: 3px 14px;
   font-size: 13px;
 }
 
-.shell-shell--workbench .viewer__back-button:hover {
-  background: linear-gradient(180deg, rgba(205, 88, 70, 0.98), rgba(176, 62, 46, 1));
-}
-
 .shell-shell--workbench #workbench-frame {
-  min-height: 100dvh;
+  height: 100%;
+  min-height: 0;
   border: 0;
   border-radius: 0;
   box-shadow: none;
@@ -555,9 +552,4 @@ button:hover {
     min-height: 0;
   }
 
-  .shell-shell--workbench .viewer__toolbar {
-    left: var(--desktop-content-gutter);
-    right: var(--desktop-content-gutter);
-    bottom: clamp(8px, 2vw, 12px);
-  }
 }

@@ -1,6 +1,6 @@
 import type { WorkbenchProjectContext } from "./project-context";
 import { captureWorkbenchApiAuthority } from "../api/auth-context";
-import { faceCase, faceVector, parseSolidFaceCase, solidSide, type SolidFaceCase, type SolidSide } from "../models/solid-face-case";
+import { faceCase, faceVector, parseSolidFaceCase, projectSolidSupport, solidSide, type SolidFaceCase, type SolidSide } from "../models/solid-face-case";
 
 function newSlot() {
   let data: SolidFaceCase | null = null;
@@ -48,17 +48,23 @@ export function solidFaceAction(ctx: WorkbenchProjectContext, id: string | null,
       slot.leases.set(side,lease);
     }
     const data = structuredClone(slot.snapshot() ?? faceCase([]));
-    return {...data, projectId:id, side, scope:slot.scope(ctx), faceToken:lease.token,
+    return {...data, support:data.support ?? "three_points", projectId:id, side, scope:slot.scope(ctx), faceToken:lease.token,
       total_force_n:data.faces.find(f => f.side === side)?.total_force_n ?? null};
   };
   if (action === "model/inspectSolidFace" && Object.keys(p).length === 1) return read();
-  if (action !== "model/setSolidFace" || Object.keys(p).length !== 3 || !Object.hasOwn(p,"total_force_n"))
+  const setSupport = action === "model/setSolidSupport";
+  if ((!setSupport && action !== "model/setSolidFace") || Object.keys(p).length !== 3 ||
+      !Object.hasOwn(p,setSupport ? "support" : "total_force_n"))
     throw new Error("solid_face_case: invalid edit");
   const lease = slot.leases.get(side);
   if (!lease?.current() || lease.token !== p.faceToken) throw new Error("solid_face_case: stale or mismatched observation");
+  if (setSupport) {
+    slot.write(faceCase(slot.snapshot()?.faces ?? [], projectSolidSupport(p.support)));
+    return read();
+  }
   const faces = (slot.snapshot()?.faces ?? []).filter(f => f.side !== side);
   if (p.total_force_n !== null) faces.push({side,total_force_n:faceVector(p.total_force_n)});
-  slot.write(faceCase(faces));
+  slot.write(faceCase(faces,slot.snapshot()?.support));
   return read();
 }
 
@@ -67,5 +73,5 @@ export async function prepareCurrentSolidWorkflow(ctx: WorkbenchProjectContext, 
   const {prepareSolidWorkflow} = await import("../models/solid-face-workflow");
   const current = solidFaceAction(ctx,id,"model/inspectSolidFace",{side:p.side});
   if (current.faceToken !== p.faceToken) throw new Error("solid_face_case: stale or mismatched observation");
-  return prepareSolidWorkflow(current.faces);
+  return prepareSolidWorkflow(current.faces,1,current.support);
 }

@@ -172,13 +172,25 @@ export const WORKBENCH_SCRIPT_ACTIONS: WorkbenchScriptActionDefinition[] = [
     summary:{en:"Replace one face resultant with a fresh observation, or remove it with null.",zh:"使用当前回读令牌替换一个面的合力，传 null 可移除。"},
     payloadExample:{side:"z_max",faceToken:"<from inspection>",total_force_n:[6,1,-2]},
   }, {
+    id: "model/setSolidSupport", category: "model", risk: "normal",
+    summary:{en:"Keep three point supports or fully clamp one box face (clamp_x_min through clamp_z_max), independently of the selected load face.",zh:"使用三点支承，或固支基准块的任一整面（clamp_x_min 至 clamp_z_max）；不改变所选受力面。"},
+    payloadExample:{side:"z_min",faceToken:"<from inspection>",support:"clamp_z_max"},
+  }, {
+    id: "model/runSolidModeling", category:"model", risk:"normal",
+    summary:{en:"Run three solid grids with live or quiet presentation. useExample:true seeds loads only on an empty case.",zh:"以演示或静默方式运行三档实体网格。useExample:true 仅在空工况中写入示例载荷。"},
+    payloadExample:{side:"x_max",faceToken:"<from inspection>",mode:"live",useExample:true},
+  }, {
+    id: "model/prepareSolidModelingJobs", category:"model", risk:"normal",
+    summary:{en:"Prepare three SDK job inputs without modifying the project or submitting.",zh:"生成三档无头 SDK 输入；不改项目、不提交任务。"},
+    payloadExample:{side:"x_max",faceToken:"<from inspection>",useExample:true},
+  }, {
     id: "model/prepareSolidFaceWorkflow", category: "model", risk: "normal",
     summary:{en:"Build the native workflow and unloaded solid seed from the project's face declarations, without submitting a job.",zh:"从当前项目的面载荷准备原生工作流与未加载网格，不提交任务。"},
     payloadExample:{side:"z_max",faceToken:"<from inspection>"},
   }, {
     id: "model/checkSolidMeshes", category:"model",risk:"normal",
-    summary:{en:"Solve three unloaded reference-box meshes with the current face loads; compare maximum displacement.",
-      zh:"用当前面载荷求解三档基准块网格，对比最大位移。"}, payloadExample:{side:"x_max",faceToken:"<from inspection>"},
+    summary:{en:"Use study:'cantilever_bending' for uniform refinement or 'cantilever_axes' for five matched length/thickness grids. Use compareSupports:true for support comparison, or reference: uniaxial_tension, uniaxial_poisson, pure_shear_xy.",
+      zh:"study 可选 cantilever_bending（均匀加密）或 cantilever_axes（五档长度与厚度对照）；compareSupports:true 对照支承；reference 可选 uniaxial_tension、uniaxial_poisson 或 pure_shear_xy。"}, payloadExample:{side:"x_max",faceToken:"<from inspection>"},
   }, {
     id:"model/inspectSolidMeshes",category:"model",risk:"normal",
     summary:{en:"Read this solid case's mesh-check status and results without running it.",zh:"回读当前实体工况的网格检查状态与结果，不发起计算。"},

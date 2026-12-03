@@ -454,13 +454,17 @@
         </section>
       </main>
 
-      <div id="hub-assistant-slot"></div>
-
-      <aside aria-live="polite" class="hub-event-bar" id="hub-event-bar">
-        <span class="hub-event-bar__label">event</span>
-        <strong class="hub-event-bar__message" id="hub-event-message">Hub event monitor is ready.</strong>
-        <code class="hub-event-bar__meta" id="hub-event-meta">idle</code>
+      <aside class="hub-event-bar" id="hub-event-bar">
+        <div aria-live="polite" class="hub-event-bar__status">
+          <span class="hub-event-bar__label">event</span>
+          <strong class="hub-event-bar__message" id="hub-event-message">Hub event monitor is ready.</strong>
+          <code class="hub-event-bar__meta" id="hub-event-meta">idle</code>
+        </div>
+        <button aria-controls="hub-assistant-panel" aria-expanded="false" class="hub-assistant-fab" id="hub-assistant-fab" type="button">
+          <img alt="Assistant mark" class="hub-assistant-fab__mark" src="./assets/kyuubiki-app.png" />
+        </button>
       </aside>
+      <div id="hub-assistant-slot"></div>
     </div>
 
     <script src="./hub-boot-probe.js"></script>

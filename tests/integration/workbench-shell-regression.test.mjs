@@ -38,6 +38,26 @@ test(
         }
       }
 
+      const viewerPage = await browser.newPage();
+      try {
+        await viewerPage.goto(environment.workbenchUrl, { waitUntil: "networkidle" });
+        const edge = viewerPage.frameLocator("#workbench-frame").locator("#edge-action");
+        for (const [width, height] of [[1440, 900], [1080, 760], [820, 620], [390, 844]]) {
+          await viewerPage.setViewportSize({ width, height });
+          const frame = await viewerPage.locator("#workbench-frame").boundingBox();
+          const dock = await viewerPage.locator(".viewer__toolbar").boundingBox();
+          assert.ok(dock.y >= frame.y + frame.height - 1, `Return toolbar covers embedded controls at ${width}`);
+          assert.ok(dock.y + dock.height <= height + 1 && frame.height >= height - 46,
+            `Shell chrome displaced the workspace at ${width}`);
+          await edge.click({ timeout: 3000 });
+          assert.equal(await edge.textContent(), "clicked");
+        }
+        await viewerPage.locator(".viewer__back-button").click();
+        await viewerPage.waitForSelector('[data-shell-pane="control"]:not(.hidden)');
+      } finally {
+        await viewerPage.close();
+      }
+
       const failurePage = await browser.newPage();
       try {
         await failurePage.goto(environment.workbenchUrl, { waitUntil: "networkidle", timeout: 60_000 });

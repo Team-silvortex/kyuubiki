@@ -116,6 +116,194 @@ fn persisted_graph_reassembles_shared_ridge_and_recovers_six_support_components(
 }
 
 #[test]
+fn uniaxial_traction_reproduces_the_affine_field_on_each_mesh() {
+    check_axial_field(0.0);
+}
+
+#[test]
+fn symmetry_planes_allow_both_poisson_contractions_on_each_mesh() {
+    check_axial_field(0.30);
+}
+
+fn check_axial_field(nu: f64) {
+    for (n, graded) in [(1, false), (2, false), (4, false), (2, true)] {
+        let mut mesh = seed(n, graded);
+        for node in mesh["nodes"].as_array_mut().unwrap() {
+            for (flag, axis) in [("fix_x", "x"), ("fix_y", "y"), ("fix_z", "z")] {
+                node[flag] = json!(node[if nu == 0.0 { "x" } else { axis }].as_f64() == Some(0.0));
+            }
+        }
+        for element in mesh["elements"].as_array_mut().unwrap() {
+            element["poisson_ratio"] = json!(nu);
+        }
+        let mut graph: Value = serde_json::from_str(GRAPH).unwrap();
+        graph["nodes"][1]["config"] = json!({"faces":[{"side":"x_max","total_force_n":[350,0,0]}]});
+        let run = run_workflow_graph(WorkflowGraphRunRequest {
+            graph: serde_json::from_value(graph).unwrap(),
+            input_artifacts: BTreeMap::from([("seed".into(), mesh)]),
+        })
+        .unwrap();
+        let r: SolveSolidTetra3dResult =
+            serde_json::from_value(run.artifacts["output.result"].clone()).unwrap();
+        assert_eq!(r.nodes.len(), (n + 1).pow(3));
+        assert_eq!(r.elements.len(), 6 * n.pow(3));
+        for node in &r.nodes {
+            let dy = node.uy + nu * node.y * 1e-8;
+            let dz = node.uz + nu * node.z * 1e-8;
+            assert!((node.ux - node.x * 1e-8).hypot(dy).hypot(dz) < 2e-16);
+            if nu != 0.0 {
+                assert!(dy.abs() <= nu * 1e-16 && dz.abs() <= nu * 0.5e-16);
+                assert!(node.reaction_y.abs() < 350e-8 && node.reaction_z.abs() < 350e-8);
+            }
+        }
+        for e in &r.elements {
+            for error in [
+                e.strain_x - 1e-8,
+                e.strain_y + nu * 1e-8,
+                e.strain_z + nu * 1e-8,
+                e.gamma_xy,
+                e.gamma_yz,
+                e.gamma_zx,
+            ] {
+                assert!(
+                    error.abs() <= 1e-16,
+                    "element {}: strain error {error}",
+                    e.id
+                );
+            }
+            for error in [
+                e.stress_x - 700.,
+                e.stress_y,
+                e.stress_z,
+                e.shear_xy,
+                e.shear_yz,
+                e.shear_zx,
+            ] {
+                assert!(
+                    error.abs() < 7e-6,
+                    "element {}: stress error {error} Pa",
+                    e.id
+                );
+            }
+        }
+        near(r.equilibrium.reaction_force, [-350., 0., 0.]);
+        assert!((r.total_strain_energy - 3.5e-6).abs() < 3.5e-14);
+    }
+}
+
+#[test]
+fn balanced_shear_faces_reproduce_signed_engineering_shear_and_energy() {
+    for (n, graded, sign) in [
+        (1, false, 1.),
+        (2, false, 1.),
+        (4, false, 1.),
+        (2, true, -1.),
+    ] {
+        let mut mesh = seed(n, graded);
+        for e in mesh["elements"].as_array_mut().unwrap() {
+            e["poisson_ratio"] = json!(0.30);
+        }
+        let mut graph: Value = serde_json::from_str(GRAPH).unwrap();
+        graph["nodes"][1]["config"] = json!({"faces":[
+          {"side":"x_min","total_force_n":[0,-350.*sign,0]}, {"side":"x_max","total_force_n":[0,350.*sign,0]},
+          {"side":"y_min","total_force_n":[-700.*sign,0,0]}, {"side":"y_max","total_force_n":[700.*sign,0,0]}]});
+        let run = run_workflow_graph(WorkflowGraphRunRequest {
+            graph: serde_json::from_value(graph).unwrap(),
+            input_artifacts: BTreeMap::from([("seed".into(), mesh)]),
+        })
+        .unwrap();
+        let r: SolveSolidTetra3dResult =
+            serde_json::from_value(run.artifacts["output.result"].clone()).unwrap();
+        assert_eq!(r.nodes.len(), (n + 1).pow(3));
+        assert_eq!(r.elements.len(), 6 * n.pow(3));
+        for node in &r.nodes {
+            assert!(
+                (node.ux - sign * 2.6e-8 * node.y)
+                    .hypot(node.uy)
+                    .hypot(node.uz)
+                    < 2.6e-16
+            );
+            near([node.reaction_x, node.reaction_y, node.reaction_z], [0.; 3]);
+        }
+        for e in &r.elements {
+            for d in [
+                e.shear_xy - sign * 700.,
+                e.shear_yz,
+                e.shear_zx,
+                e.stress_x,
+                e.stress_y,
+                e.stress_z,
+            ] {
+                assert!(d.abs() < 7e-6, "shear stress field error: {d}");
+            }
+            for d in [
+                e.gamma_xy - sign * 2.6e-8,
+                e.gamma_yz,
+                e.gamma_zx,
+                e.strain_x,
+                e.strain_y,
+                e.strain_z,
+            ] {
+                assert!(d.abs() < 2.6e-16, "engineering strain field error: {d}");
+            }
+        }
+        near(r.equilibrium.applied_force, [0.; 3]);
+        assert!((r.total_strain_energy - 9.1e-6).abs() < 9.1e-14);
+    }
+}
+
+#[test]
+fn cantilever_reverses_deflection_and_scales_energy_quadratically() {
+    let mut mesh = seed(4, false);
+    for p in mesh["nodes"].as_array_mut().unwrap() {
+        let fixed = p["x"].as_f64() == Some(0.0);
+        for key in ["fix_x", "fix_y", "fix_z"] {
+            p[key] = json!(fixed);
+        }
+    }
+    for e in mesh["elements"].as_array_mut().unwrap() {
+        e["poisson_ratio"] = json!(0.30);
+    }
+    let solve = |fz: f64| {
+        let mut graph: Value = serde_json::from_str(GRAPH).unwrap();
+        graph["nodes"][1]["config"] = json!({"faces":[{"side":"x_max","total_force_n":[0,0,fz]}]});
+        let run = run_workflow_graph(WorkflowGraphRunRequest {
+            graph: serde_json::from_value(graph).unwrap(),
+            input_artifacts: BTreeMap::from([("seed".into(), mesh.clone())]),
+        })
+        .unwrap();
+        let r: SolveSolidTetra3dResult =
+            serde_json::from_value(run.artifacts["output.result"].clone()).unwrap();
+        let mut work = 0.;
+        let mut reaction_moment = [0.; 3];
+        for (p, u) in r.input.nodes.iter().zip(&r.nodes) {
+            assert_eq!(p.id, u.id);
+            work += p.load_z * u.uz;
+            moment(
+                &mut reaction_moment,
+                [p.x, p.y, p.z],
+                [u.reaction_x, u.reaction_y, u.reaction_z],
+            );
+        }
+        near(r.equilibrium.reaction_force, [0., 0., -fz]);
+        near(reaction_moment, [-0.5 * fz, 2. * fz, 0.]);
+        let tip = r
+            .nodes
+            .iter()
+            .find(|p| (p.x, p.y, p.z) == (2., 0.5, 0.25))
+            .unwrap()
+            .uz;
+        assert!(
+            fz * tip > 0. && work > 0. && (r.total_strain_energy * 2. / work - 1.).abs() < 1e-8
+        );
+        (tip, r.total_strain_energy)
+    };
+    let (tip, energy) = solve(-350.);
+    let (reverse, scaled) = solve(700.);
+    assert!((reverse / tip + 2.).abs() < 1e-8 && (scaled / energy - 4.).abs() < 1e-8);
+}
+
+#[test]
 fn face_order_is_irrelevant_and_ambiguous_or_reapplied_loads_are_rejected() {
     let graph: Value = serde_json::from_str(GRAPH).unwrap();
     let cfg = &graph["nodes"][1]["config"];

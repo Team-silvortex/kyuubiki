@@ -154,6 +154,43 @@ test("compact desktop windows keep navigation shallow and work visible", async (
     }
 
 
+    await t.test("Hub event text and assistant keep separate hit areas after resize", async () => {
+      const page = await browser.newPage();
+      try {
+        await loadAt(page, environment.hubUrl, COMPACT_VIEWPORT);
+        const fab = page.locator("#hub-assistant-fab");
+        await page.waitForSelector('html[data-hub-ready="true"]');
+        for (const [width, height, dir] of [[1440, 900, "ltr"], [1080, 760, "ltr"], [820, 620, "ltr"], [390, 844, "rtl"]]) {
+          await page.setViewportSize({ width, height });
+          const layout = await page.evaluate((direction) => {
+            document.documentElement.dir = direction;
+            const rect = (el) => el.getBoundingClientRect();
+            const btn = document.querySelector("#hub-assistant-fab");
+            const texts = ["#hub-event-message", "#hub-event-meta"].map(selector => {
+              const el = document.querySelector(selector);
+              el.textContent = "long-runtime-status/".repeat(30);
+              return el;
+            });
+            const button = rect(btn);
+            const disjoint = texts.every(el => {
+              const box = rect(el);
+              return box.width > 0 && box.left >= 0 && box.right <= innerWidth + 1
+                && (box.right <= button.left + 1 || box.left >= button.right - 1);
+            });
+            const bar = rect(document.querySelector(".hub-event-bar"));
+            return { disjoint, bounded: bar.bottom <= innerHeight + 1 && bar.height <= 72,
+              buttonHit: btn.contains(document.elementFromPoint(button.x + button.width / 2, button.y + button.height / 2)) };
+          }, dir);
+          assert.deepEqual(layout, { disjoint: true, bounded: true, buttonHit: true }, `Hub footer at ${width} ${dir}`);
+          await fab.click();
+          await page.locator("#hub-assistant-close").click();
+          assert.equal(await fab.getAttribute("aria-expanded"), "false");
+        }
+      } finally {
+        await page.close();
+      }
+    });
+
     await t.test("installer mobile", async () => {
       const page = await browser.newPage();
       try {

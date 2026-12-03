@@ -1,0 +1,39 @@
+{
+  "version": "3.8.5",
+  "codename": "daji",
+  "line": "3.x",
+  "status": "current",
+  "date": "2026-12-03",
+  "git_commit": "c1403f2c",
+  "summary": "Align the three desktop shells, native runtime, official SDKs, language packs and documentation on daji 3.8.5. Solid modeling supports live and quiet Workbench runs and exported headless refinement jobs.",
+  "docs": {
+    "current_line": "docs/current-line.md",
+    "version_line": "docs/version-line.md",
+    "packaging": "docs/packaging-and-deployment.md"
+  },
+  "verification": {
+    "source_revision_role": "Base commit plus working-tree changes, not an immutable release tag.",
+    "desktop_packaging": {
+      "status": "built and installed",
+      "platform": "macos-aarch64",
+      "kind": "app",
+      "installed_startup": {"passed": 3, "failed": 0},
+      "packaged_startup": {"passed": 3, "failed": 0},
+      "startup_report": "releases/usability-evidence/3.8.5/macos-installed-desktop-smoke.json",
+      "signature_verification": "strict recursive local verification passed for all three ad-hoc signed bundles",
+      "installed_digest_comparison": "all three installed executables are byte-identical to their build outputs"
+    },
+    "runtime_payload": {
+      "status": "sealed, installed, activated and started",
+      "previous_active_version": "3.7.8",
+      "manifest_sha256": "75af1dc11c4c74a2ad0b6caa6e2659c3537ce1d608ba6b40037fd08eaf85c116",
+      "installed_manifest_digest_comparison": "matches the sealed payload",
+      "served_frontend_brand_version": "3.8.5",
+      "orchestra_health": "two ready Agents; healthy watchdog; zero active or queued jobs"
+    },
+    "qualification": "Local macOS application startup and runtime health only; not lab candidate acceptance, physics validation or public release qualification.",
+    "previous_installation_record": "releases/snapshots/3.7.8.json",
+    "public_distribution": "not performed",
+    "registry_publication": "not performed"
+  }
+}

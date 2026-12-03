@@ -488,7 +488,41 @@ Repository cleanup does not uninstall desktop apps or manage installed runtime
 data. Use Installer lifecycle/storage operations for those separate locations.
 Container build contexts exclude temporary research outputs and local env files.
 
-### Latest Local Maintenance: November 13, 2026
+### Latest Local Maintenance: December 2, 2026
+
+Of the 38.33 GiB in the checkout, 29.83 GiB was under `workers/` before
+cleanup. The existing native policy removed 37,479 regenerable entries
+(11.06 GiB of logical file lengths). Before editing documentation or running
+browser tests, the same allocated-size walk measured:
+
+| Allocated KiB (`du -k -d 1 .`) | Before | After |
+| --- | ---: | ---: |
+| Whole checkout | 40,190,192 | 32,532,164 |
+| `workers/` | 31,279,948 | 23,996,112 |
+| `sdks/` | 819,332 | 764,264 |
+| `apps/` | 896,360 | 577,236 |
+| Shared `target/` | 6,746,312 | 6,746,312 |
+
+Net checkout reduction: **7.30 GiB**. The volume's available space went from
+6.03 to 13.16 GiB at those observations. Allocated size, filesystem free space
+and the cleaner's logical byte count are distinct measurements. The aggregate
+content digest of all tracked and non-ignored untracked files matched before
+and after deletion. No installed services, release bundles, dependency
+libraries, research data, Git objects or remote disks were cleaned.
+
+The [compact architecture map](current-architecture-map.md#workbench-modeling-path)
+now separates modeling commands, project declarations, native execution and
+result checks. The 2D panel and 3D solid browser suites have separate entries
+in the existing workflow test lane. No new service, crate or topology module
+was needed. This maintenance pass does not change evidence grades.
+
+Both browser suites passed (7 panel and 6 solid cases, fixture backends).
+The native workflow runner also selected the new solid suite as its own
+shard and passed all 6 cases with the offline WASM Python distribution.
+After rebuilding the runner and removing regenerated caches, the final walk
+reported 32,533,320 KiB (31.03 GiB); the native preview found no candidates.
+
+### Previous Local Maintenance: November 13, 2026
 
 The native cleanup removed 84,199 regenerable entries after the Agent tests and
 builds finished. The preview's 23.00 GiB was logical size, not recovered space.

@@ -3,11 +3,13 @@ import { WORKBENCH_SCRIPT_ACTIONS } from "./workbench-script-runtime-catalog.ts"
 import { createLeselangPanelControls } from "./leselang-panel-check.ts";
 import { createLeselangEdgeControls } from "./leselang-panel-edge.ts";
 import type { PanelSide, PanelEdgeEdit } from "../models/panel-edge";
-import { createSolidFaceControls } from "./leselang-solid-face.ts";
-import type { SolidSide, FaceVector } from "../models/solid-face-case";
+import { createSolidFaceControls, type SolidEdit } from "./leselang-solid-face.ts";
+import type { SolidSide } from "../models/solid-face-case";
+import { createSolidCheckControls, type SolidCheckGrant } from "./leselang-solid-check.ts";
 
 declare global {
-  interface Window { __kyuubikiSolidFaceLeseControls?: (side:SolidSide,edit?:FaceVector|null)=>ReturnType<typeof createSolidFaceControls> }
+  interface Window { __kyuubikiSolidCheckLeseControls?: (grant:SolidCheckGrant)=>ReturnType<typeof createSolidCheckControls> }
+  interface Window { __kyuubikiSolidFaceLeseControls?: (side:SolidSide,edit?:SolidEdit)=>ReturnType<typeof createSolidFaceControls> }
   interface Window { __kyuubikiPanelLeseControls?: (profile: "reference" | "editor" | "refine") => ReturnType<typeof createLeselangPanelControls> }
   interface Window { __kyuubikiPanelEdgeLeseControls?: (side: PanelSide, edit?: PanelEdgeEdit) => ReturnType<typeof createLeselangEdgeControls> }
 }
@@ -26,9 +28,12 @@ export function installWorkbenchGuiHost(input: {
   window.__kyuubikiPanelLeseControls = controls;
   const edgeControls = (side: PanelSide, edit?: PanelEdgeEdit) => createLeselangEdgeControls(installation.host, side, edit);
   window.__kyuubikiPanelEdgeLeseControls = edgeControls;
-  const solid = (s:SolidSide,f?:FaceVector|null) => createSolidFaceControls(installation.host,s,f);
+  const solid = (s:SolidSide,edit?:SolidEdit) => createSolidFaceControls(installation.host,s,edit);
   window.__kyuubikiSolidFaceLeseControls = solid;
+  const check=(grant:SolidCheckGrant)=>createSolidCheckControls(installation.host,grant);
+  window.__kyuubikiSolidCheckLeseControls=check;
   return { host: installation.host, dispose() {
+    if (window.__kyuubikiSolidCheckLeseControls===check) delete window.__kyuubikiSolidCheckLeseControls;
     if (window.__kyuubikiSolidFaceLeseControls === solid) delete window.__kyuubikiSolidFaceLeseControls;
     if (window.__kyuubikiPanelLeseControls === controls) delete window.__kyuubikiPanelLeseControls;
     if (window.__kyuubikiPanelEdgeLeseControls === edgeControls) delete window.__kyuubikiPanelEdgeLeseControls;

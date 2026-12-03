@@ -8,5 +8,9 @@ bridge = next(n for n in workflow["graph"]["nodes"] if n.get("operator_id") == "
 assert {f["side"]: f["total_force_n"] for f in bridge["config"]["faces"]} == expected
 seed = workflow["input_artifacts"]["seed"]
 assert len(seed["elements"]) == 6 and len(seed["nodes"]) == 8
+if face["support"] != "three_points":
+    _, axis, end = face["support"].split("_")
+    coordinate = (min if end == "min" else max)(n[axis] for n in seed["nodes"])
+    assert all(all(n["fix_" + a] == (n[axis] == coordinate) for a in "xyz") for n in seed["nodes"])
 assert all(n["load_x"] == n["load_y"] == n["load_z"] == 0 for n in seed["nodes"])
 ky.log("verified-solid-faces:", sorted(expected), "with unloaded tetrahedral seed")

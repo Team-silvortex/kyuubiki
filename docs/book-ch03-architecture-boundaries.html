@@ -47,7 +47,7 @@
       <section class="docs-card docs-section" id="source-ownership">
         <h2>One owner per responsibility</h2>
         <p class="docs-copy">
-          The November 13, 2026 organization review separates three views:
+          The December 2, 2026 organization review separates three views:
           13 logical topology modules, 17 Rust workspace crates, and independently
           deployed processes. They are not the same count. Engine and Solver are
           libraries used by the Agent; keeping their responsibilities separate
@@ -57,6 +57,11 @@
         <ul class="docs-list">
           <li>GUI and Headless SDKs are clients. PWDT automates the fixed UI;
             the Rust-only Worker / Operator SDK extends executable operators.</li>
+          <li>Workbench, Hub and Installer expose different fixed GUI capabilities.
+            Workbench modeling persists project declarations, not a solved mesh.
+            A study submits the declared loads and mesh to Orchestra and observes
+            the Agent's results. Reading the report through Leselang does not
+            re-run the solver or change the project.</li>
           <li>Orchestra owns coordination and persistence. Direct Agent and
             explicit offline Mesh paths are separate supported architecture
             paths, not requests to embed Orchestra in the GUI.</li>
@@ -85,6 +90,7 @@
           <a class="docs-link" href="./current-architecture-map.md">Compact source map</a>
           <a class="docs-link" href="./project-architecture-organization.md">Source and disk ownership</a>
           <a class="docs-link" href="./runtime-doc-ownership.md">Documentation ownership</a>
+          <a class="docs-link" href="./tutorial-pwdt-automation.html#solid-face-loads">Follow a modeling declaration through a real solve</a>
           <a class="docs-link" href="./operator-store-integration.html">Store implementation and backend handoff</a>
           <a class="docs-link" href="./operator-store-integration.html#native-process-isolation">Native operator process boundary</a>
         </div>
@@ -185,7 +191,7 @@
         </p>
         <p class="docs-copy">
           Tensor v5 uses the daji-3-7-hardening profile. Package/book metadata
-          is aligned to 3.7.8; the version ledger separates source and installation without
+          is aligned to 3.8.5; the version ledger separates source and installation without
           promoting retained evidence grades. The three axes remain module,
           function paradigm, and scoped evidence depth: 13 modules, 11
           paradigms, and 77 required coordinates. Recalculation reviews retained

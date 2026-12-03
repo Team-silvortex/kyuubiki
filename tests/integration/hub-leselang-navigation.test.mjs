@@ -7,6 +7,8 @@ import { pathToFileURL } from "node:url";
 import { assertNoPageErrors, chromium, createDesktopShellRegressionEnvironment } from "./desktop-shell-regression.shared.mjs";
 import { launchIntegrationBrowser } from "./playwright-browser.shared.mjs";
 import { verifyLeselangProjectLookup } from "./hub-leselang-lookup.shared.mjs";
+import { routeLeselangBridge } from "./leselang-browser-bridge.shared.mjs";
+import { describeLeselang } from "./leselang-version.shared.mjs";
 
 const root = process.env.KYUUBIKI_LESELANG_ROOT;
 const sample = new URL("../../apps/hub-gui/examples/leselang/open-tools.lese", import.meta.url);
@@ -15,6 +17,7 @@ test("Leselang VM navigates the real Hub and reads the visible destination", {
   skip: root ? false : "set KYUUBIKI_LESELANG_ROOT to a built Leselang checkout",
   timeout: 60_000,
 }, async t => {
+  t.diagnostic("Leselang: "+JSON.stringify(await describeLeselang(root)));
   const dist = path.resolve(root, "packages/javascript/dist");
   const { createNodeAgentTransport } = await import(pathToFileURL(path.join(dist, "node/index.js")));
   const source = await readFile(sample, "utf8");
@@ -26,8 +29,7 @@ test("Leselang VM navigates the real Hub and reads the visible destination", {
   t.after(() => browser.close());
   const page = await browser.newPage();
   // Serve just the real SDK Bridge implementation, only on this test page.
-  const sdk = new URL("/__test_leselang_bridge.js", desktop.hubUrl).href;
-  await page.route(sdk, route => route.fulfill({ path: path.join(dist, "bridge.js"), contentType: "text/javascript" }));
+  const {sdk}=await routeLeselangBridge(page,desktop.hubUrl,dist);
   await page.goto(desktop.hubUrl, { waitUntil: "networkidle" });
   async function assertVisiblePage(current, other) {
     await page.locator(`#${current}-panel`).waitFor({ state: "visible" });

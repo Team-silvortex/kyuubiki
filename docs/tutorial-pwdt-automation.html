@@ -78,6 +78,13 @@
           Run <code>node --test tests/integration/hub-leselang-navigation.test.mjs</code>.
           This uses the Rust VM and the Hub UI in Chromium, with native services simulated; without the checkout
           the integration test is skipped. It does not install a VM in the desktop app or expose native commands.</p>
+        <p><strong>Following Leselang upgrades:</strong> the tested December 3 baseline is project 0.2.5,
+          upstream HEAD <code>07007c2</code>, JS bridge package 0.1.0. This acceptance used a development
+          checkout with local changes, not an independently built release artifact. The Hub navigation and
+          Workbench solid-study tests report the checkout revision, dirty flag, bridge entry and worker SHA-256,
+          and check the worker's actual <code>javascript.registered</code> catalog before running the VM.
+          When upgrading, rebuild both the SDK and worker from the intended revision and rerun both tests;
+          a matching npm package version alone does not qualify an upgrade.</p>
       </section>
       <section class="docs-card docs-section">
         <h2 id="panel-boundaries">Modeling: apply and verify boundary conditions before solving</h2>
@@ -172,19 +179,44 @@
           Pick a face on the box (or choose it in the list), enter global Fx, Fy, Fz in N and apply.
           For this example, apply (6, 1, −2) on <code>z_max</code> and (2, −4, 3) on <code>x_max</code>.
           Apply or discard a pending edit before switching faces or submitting. This pilot uses the fixed reference
-          box and supports; it does not replace the active study or interpret the current editor mesh as a solid.</p>
+          box; it does not replace the active study or interpret the current editor mesh as a solid.</p>
+        <p><strong>Project support</strong> selects three point supports (the default for older projects)
+          or a full clamp on any one of the six box faces. Select the support independently of the load face.
+          This selection is saved in the project together with
+          the face loads. Ordinary submission and all three refinement levels use it; the independent
+          analytical references keep their own boundary conditions.
+          In PWDT, inspect a face and pass its <code>side</code> and fresh <code>faceToken</code> to
+          <code>model/setSolidSupport</code> with <code>clamp_</code> followed by the face name (for example <code>clamp_z_max</code>), or
+          <code>"three_points"</code>. In Leselang, bind a solid edit with
+          <code>{support: "clamp_x_min"}</code> and <a href="../apps/frontend/examples/leselang/set-solid-support.lese">apply and read back the support</a>.</p>
         <p>Export the project as <code>.kyuubiki</code>. Import that file in a fresh session to restore the
           face declarations, not previously distributed nodal forces. In orchestrated mode, choose
           <strong>Submit solid workflow</strong>; a job ID acknowledges submission, not solver success.
           Read the completed job's <code>output.result</code> for the assembled input and support reactions.</p>
+        <p>Run the dedicated browser suite with <code>node --test tests/integration/workbench-ui-solid-model.test.mjs</code>.
+          By default it uses workflow fixtures. For live results set <code>KYUUBIKI_SOLID_WORKFLOW_HTTP_PORT</code>
+          to the local test Orchestra port connected to your test Agent. Enable PWDT and Leselang separately
+          for interpreter and bridge evidence. The separate <code>workbench-ui-panel-edge.test.mjs</code>
+          suite owns 2D edge declarations and reopen/refinement regressions.</p>
         <p>For automation see the scoped Leselang examples
           <a href="../apps/frontend/examples/leselang/set-solid-face.lese">set a face</a> and
           <a href="../apps/frontend/examples/leselang/inspect-solid-face.lese">inspect a face</a>, and
           the <a href="../apps/frontend/examples/pwdt/check-solid-faces.py">PWDT reopen check</a>.
           An edit requires a fresh observation after any other edit or after reopening.</p>
+        <p><strong>Automated modeling</strong> offers two presentations of the same three-grid run.
+          <strong>Show each step</strong> follows the actual selected face and draws the surface edges
+          of each submitted mesh. <strong>Quiet run</strong> skips those frames; the final report is the same.
+          On an empty case the labeled example action adds two face loads; existing project loads and
+          supports are never replaced. A failure does not undo edits already applied or cancel submitted jobs.
+          Try the <a href="../apps/frontend/examples/pwdt/run-solid-modeling.py">PWDT example</a>.
+          For execution without any WebView, choose <strong>Export 3 jobs for the headless SDK</strong>
+          (no submission or model edits), then, with the official Python SDK installed, run
+          <code>python sdks/python/examples/run_solid_modeling.py solid-refinement-jobs.json</code>
+          against your Orchestra via <code>KYUUBIKI_BASE_URL</code>. It reports job IDs and measured peak
+          displacements; it does not run the Workbench probe/mesh verification UI.</p>
         <p>To check displacement, apply the loads and choose <strong>Check three mesh levels</strong> in the same card.
           Workbench runs three jobs in sequence (8, 27, 125 nodes; 6, 48, 384 tetrahedra). Each starts with an
-          unloaded mesh, the same physical face resultants, material and three point supports. The table reports the
+          unloaded mesh and the same face resultants, material and selected project support. The table reports the
           maximum displacement magnitude in metres and the change relative to the finer value. Both successive changes
           must be at most 2% to show “stable”. This is not an error bound or a local stress check; point supports can make
           a peak especially sensitive to refinement. A failed or unobserved job is not a convergence result. Inspect
@@ -192,9 +224,114 @@
         <p><a href="../apps/frontend/examples/pwdt/check-solid-meshes.py">Run the same series from PWDT</a> or bind
           a read-only solid face observation and <a href="../apps/frontend/examples/leselang/inspect-solid-meshes.lese">inspect
           the latest mesh report with Leselang</a>. No runtime jobs are dispatched by the read-only observation.</p>
+        <p>To <strong>drive a new clamped study</strong>, the trusted Workbench host binds
+          <code>await window.__kyuubikiSolidCheckLeseControls({side:"x_max",force:[350,0,0],support:"clamp_x_min"})</code>.
+          Register those controls and run <a href="../apps/frontend/examples/leselang/check-solid-study.lese">check-solid-study.lese</a>.
+          It sets the declared clamp and face resultant (preserving loads on other faces), then submits the three levels.
+          Keep the <em>same controls</em> and repeat the program for read-only polling; do not create a new grant to poll.
+          Match the returned <code>runId</code>. A running or failed study has no final rows. A completed study returns
+          three job IDs, peak displacements, reaction forces and moments. An unstable result is a valid observation,
+          not approval of that mesh. A project or declaration change invalidates the observation; closing the page
+          is not job cancellation. This path requires an orchestrated Workbench and does not save the project.</p>
+        <p>With <code>KYUUBIKI_LESELANG_ROOT</code> set, run
+          <code>node --test --test-name-pattern="Leselang drives a scoped" tests/integration/workbench-ui-solid-model.test.mjs</code>.
+          Set <code>KYUUBIKI_SOLID_WORKFLOW_HTTP_PORT</code> to a local Orchestra test port to run the first three
+          jobs on the native solver. The second run deliberately injects a failure, even in native mode.</p>
+        <p>The second observation is fixed at the undeformed box center (1, 0.5, 0.25) m. On the coarse
+          grid this is halfway along the common tetrahedral edge: average the two endpoint <em>vectors</em>
+          before taking the magnitude. The other two grids have a node there. Each row exposes
+          <code>probe.u</code> (global X/Y/Z in metres), its magnitude and the vector change
+          <code>||u_fine − u_coarse|| / ||u_fine||</code>. A zero finer magnitude has no relative change;
+          it cannot establish stability. <code>probeStatus</code> is separate from the peak verdict.
+          <code>peak.position</code> is the undeformed location of a maximum node; for exact ties the
+          first node in seed order is displayed, and <code>peak.ties</code> gives the count.</p>
+        <p>For the adjacent-face loads and three point supports specified above, the native 8/27/125-node
+          runs measured center magnitudes of 0.316, 0.837 and 1.953 nm. The vector changes were 62.85%
+          and 57.23%. The peak moved from (2, 1, 0.5) m to (2, 1, 0) m and stayed there on the final grid.
+          Neither observation met the 2% criterion. These are reproducible results of the reference model,
+          not measured material data or a diagnosis of the underlying cause.</p>
+        <p><strong>Compare supports (6 jobs)</strong> runs the three point-support grids, then the same
+          three grids with all translations fixed on the selected clamp face (x_min if the project uses points).
+          The areas for X, Y and Z faces are 0.5, 1 and 2 m², respectively. The clamp replaces
+          the point constraints; its 4, 9 and 25 nodes cover the same physical area. This diagnostic does
+          not edit the project. Use a nonzero load outside the clamped face to compare displacements. The
+          <a href="../apps/frontend/examples/pwdt/compare-solid-supports.py">PWDT comparison</a> returns
+          point results in <code>rows</code> and clamp results in <code>area.rows</code>. Each row verifies
+          the support flags and the applied and reaction forces and moments about the origin. The comparison
+          only reports stable if both peak and center pass in both series.</p>
+        <p>With the example loads and the x_min clamp the center magnitudes were 0.511, 0.695 and 1.219 nm; its
+          vector changes were 29.75% and 44.80%, versus 62.85% and 57.23% for the points. Neither
+          series converged by the stated criterion. These are different mechanical boundary conditions:
+          compare refinement trends within each series, not the two final values as if one were exact.</p>
+        <p>To test the solver independently of project loads, expand <strong>Solver references · tension and shear</strong>
+          and select <strong>Verify analytical solution (3 jobs)</strong> in an orchestrated project. The
+          <a href="../apps/frontend/examples/pwdt/check-solid-axial-reference.py">PWDT reference script</a> runs the
+          same workflow. The check clamps x_min, applies 350 N uniformly along +X at x_max, leaves the
+          other faces traction-free and sets E = 70 GPa and Poisson ratio = 0 on a separate mesh.
+          The cross-section is 0.5 m² and length is 2 m. The exact displacement is (10⁻⁸ x, 0, 0) m
+          with x in metres: 10 nm at the center and 20 nm at the loaded end. The axial stress is
+          700 Pa throughout, all five other stress components vanish, and the total strain energy is 3.5 µJ.</p>
+        <p>Each row reports the largest nodal displacement-vector error, largest absolute component error
+          over all element stresses, and absolute total energy error. The acceptance limits are 10⁻⁸ times
+          the reference scales (20 nm, 700 Pa, 3.5 µJ), with force and moment balance checked separately.
+          <code>verified</code> requires all three grids to pass, not merely agree with one another.
+          <code>outside_tolerance</code> means a completed result disagreed with the analytical field;
+          a failed job or incomplete result does not qualify. This verifies one affine solution, not the
+          accuracy of a bending or mixed-load research model.</p>
+        <p>For nonzero Poisson contraction, select <strong>Verify free contraction (3 jobs)</strong>
+          or run the <a href="../apps/frontend/examples/pwdt/check-solid-poisson-reference.py">PWDT contraction example</a>.
+          It uses the same block, axial force and modulus but sets Poisson ratio to 0.30. Instead of clamping
+          the end, it restrains only X on x_min, Y on y_min, and Z on z_min. At intersections those
+          restraints combine; tangential motion remains free wherever it is not independently restrained.
+          No project load declarations are replaced. The center displacement in nanometres is
+          <strong>(10, −1.5, −0.75)</strong>; the far corner is (20, −3, −1.5). A displacement magnitude
+          alone cannot distinguish contraction from expansion. Transverse strains are both −3 × 10⁻⁹,
+          while transverse stresses, shear components and transverse reactions vanish. The report checks
+          each transverse displacement against its own full-span contraction, all six strains against
+          the axial strain scale and each transverse reaction against the applied force. Inspect the
+          same report through Leselang with <code>model/inspectSolidMeshes</code>.</p>
+        <p><strong>Verify pure shear (3 jobs)</strong> applies opposite tangential resultants:
+          ±350 N along Y on the X faces and ±700 N along X on the Y faces (positive on each max face).
+          The three point supports remove rigid motion without resisting the exact displacement.
+          Although net force and moment vanish, the XY shear stress is 700 Pa throughout the block.
+          For E = 70 GPa and ν = 0.30, the engineering shear strain γ = τ/G = 2.6 × 10⁻⁸,
+          twice the tensor component ε<sub>xy</sub>. The exact field is (γy, 0, 0) m:
+          13 nm along +X at the center, with 9.1 μJ of stored energy in the whole block.
+          The <a href="../apps/frontend/examples/pwdt/check-solid-shear-reference.py">PWDT shear example</a>
+          checks all three grids. This is a uniform-stress reference, not a bending or torsion convergence test.</p>
+        <p><strong>Cantilever bending · mesh study</strong> is separate from the exact-field references.
+          Run <strong>Check cantilever bending (3 jobs)</strong> or the
+          <a href="../apps/frontend/examples/pwdt/check-solid-cantilever.py">PWDT bending example</a>.
+          The same box (E = 70 GPa, ν = 0.30) is clamped at x_min with −350 N uniformly distributed
+          along Z on x_max. The tip reading is signed Z displacement at (2, 0.5, 0.25) m: the end-face
+          diagonal midpoint on the coarse mesh, then an actual node. The program also integrates the
+          uniform traction against the computed displacement over every end-face triangle and checks
+          <code>2U = fᵀu</code>. This is a discrete energy consistency check, not proof of mesh accuracy.</p>
+        <p>On 8, 27 and 125 nodes the measured tip deflections were −0.09829, −0.24443 and −0.57422 µm;
+          total energies were 17.179, 42.746 and 100.354 µJ. The last changes were 57.43% and 57.41%
+          (relative to the finer value). Both changes must be at most 2% on both refinement steps to
+          report <code>stable</code>. Here <code>unstable</code> is the correct completed result;
+          an inconsistent load, support or energy instead fails the study. This finite 3D block is not
+          treated as an exact slender-beam solution. The study leaves project face loads unchanged.</p>
+        <p><strong>Compare length vs thickness (5 jobs)</strong> isolates one subdivision count at a time.
+          Start at 2×2×2, then compare 4×2×2 with 2×2×4 and 8×2×2 with 2×2×8 (X, Y, Z).
+          Width, restraints, material, end traction and observation point are unchanged. The last pair each
+          costs 81 nodes and 192 tetrahedra. End-center Z displacement was −0.68532 µm for length refinement
+          and −0.26367 µm for thickness refinement; energies were 119.840 and 46.103 µJ.
+          Row percentages compare to the previous grid <em>on the same branch</em>, relative to the newer value.
+          The final direction ranking instead compares absolute changes against the shared 2×2×2 baseline:
+          180.38% versus 7.87% for deflection. Length mattered more for this mesh and load. This is sensitivity,
+          not an error estimate: <code>compared</code> does not imply convergence, nor rule out an interaction
+          between length and thickness. The <a href="../apps/frontend/examples/pwdt/compare-solid-bending-axes.py">PWDT comparison</a>
+          checks the grid budgets and parent comparisons.</p>
+        <p>When a complete report exceeds Leselang's 4096-byte string limit, <code>mesh_report</code> returns
+          a <code>kyuubiki.mesh-report.parts/v1</code> manifest instead of inline JSON. Keep the same scoped
+          controls, use the <a href="../apps/frontend/examples/leselang/inspect-solid-mesh-part.lese">part reader</a>
+          for each listed name, and concatenate the values in order on the consumer side. Check the UTF-8
+          byte length against <code>bytes</code> before parsing the JSON. Short reports remain inline.</p>
         <p>Run <code>cargo test --manifest-path workers/rust/Cargo.toml -p kyuubiki-engine --test solid_adjacent_faces</code>
-          to replay the graph on uniform and graded meshes. This checks static equilibrium, not local stress
-          convergence. Arbitrary refinement levels, curved faces, arbitrary surface patches, shell elements
+          to check equilibrium and replay the analytical reference on uniform and graded meshes.
+          Arbitrary refinement levels, curved faces, arbitrary surface patches, shell elements
           and local pressure directions are outside this Workbench pilot.</p>
       </section>
       <section class="docs-card docs-section">

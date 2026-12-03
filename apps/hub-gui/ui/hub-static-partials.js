@@ -445,10 +445,6 @@
     [
       "hub-assistant-slot",
       String.raw`
-      <button aria-controls="hub-assistant-panel" aria-expanded="false" class="hub-assistant-fab" id="hub-assistant-fab" type="button">
-        <img alt="Assistant mark" class="hub-assistant-fab__mark" src="./assets/kyuubiki-app.png" />
-      </button>
-
       <section aria-hidden="true" class="hub-assistant-overlay hidden" id="hub-assistant-panel">
         <article class="hub-assistant-sheet hub-card desktop-shell-surface-card">
           <div class="hub-card__intro">

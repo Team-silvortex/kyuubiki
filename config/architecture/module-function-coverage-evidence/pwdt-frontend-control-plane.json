@@ -76,6 +76,17 @@
     ],
     "validation": [
       {
+        "id": "workbench-leselang-scoped-solid-study",
+        "modules": ["workbench-shell"],
+        "files": [
+          "apps/frontend/examples/leselang/check-solid-study.lese",
+          "apps/frontend/src/lib/scripting/leselang-solid-check.ts",
+          "tests/integration/workbench-solid-leselang.shared.mjs",
+          "tests/integration/leselang-version.shared.mjs"
+        ],
+        "required_text": ["study_report", "model/checkSolidMeshes", "reactionMoment", "started2.report.runId", "interrupted test solve", "workerSha256"]
+      },
+      {
         "id": "hub-leselang-navigation-readback",
         "modules": ["hub-shell"],
         "files": [

@@ -1,0 +1,3 @@
+// Supply a control name from the mesh_report manifest, on the same scoped snapshot.
+fn main(part: string) = bind(report: gui.find(name: part),
+  body: bind(s: gui.observe(target: report), body: field(value: s, name: "value")))
