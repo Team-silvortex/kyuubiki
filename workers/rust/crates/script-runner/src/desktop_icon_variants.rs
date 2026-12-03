@@ -47,8 +47,9 @@ pub(crate) fn run_generate_desktop_icon_variants(
         print_help();
         return Ok(0);
     }
-    if !args.is_empty() {
-        return Err("generate-desktop-icon-variants does not accept arguments".to_string());
+    let linux_only = args.len() == 1 && args[0] == "--linux-sizes";
+    if !args.is_empty() && !linux_only {
+        return Err("expected no arguments or --linux-sizes".to_string());
     }
     if host_platform().as_str() != "macos" {
         return Err("desktop icon variant generation requires macOS sips/iconutil/AppKit".into());
@@ -58,9 +59,38 @@ pub(crate) fn run_generate_desktop_icon_variants(
     let base_png = asset_dir.join("kyuubiki.png");
     let swift_script = root.join("scripts/generate_desktop_icon_badge.swift");
     for variant in ICON_VARIANTS {
-        generate_variant(root, &asset_dir, &base_png, &swift_script, variant)?;
+        if !linux_only {
+            generate_variant(root, &asset_dir, &base_png, &swift_script, variant)?;
+        }
+        let source = asset_dir.join(format!("kyuubiki-{}.png", variant.app_key));
+        let icons = root
+            .join("apps")
+            .join(variant.target_app)
+            .join("src-tauri/icons/linux");
+        std::fs::create_dir_all(&icons).map_err(|e| e.to_string())?;
+        for size in ["32", "48", "128", "256"] {
+            run_status(
+                root,
+                "sips",
+                [
+                    "-z".into(),
+                    size.into(),
+                    size.into(),
+                    source.as_os_str().into(),
+                    "--out".into(),
+                    icons.join(format!("{size}.png")).into_os_string(),
+                ],
+            )?;
+        }
     }
-    sync_shared_runtime_icons(root, &base_png)?;
+    if !linux_only {
+        sync_shared_runtime_icons(root, &base_png)?;
+    } else {
+        println!(
+            "generated Linux menu sizes for Hub, Installer and Workbench (32, 48, 128, 256 px)"
+        );
+        return Ok(0);
+    }
 
     println!("generated desktop icon variants:");
     for variant in ICON_VARIANTS {
@@ -256,7 +286,7 @@ fn remove_file_if_exists(path: &Path) -> RunnerResult<()> {
 fn print_help() {
     println!(
         "generate-desktop-icon-variants\n\n\
-Usage:\n  ./scripts/kyuubiki generate-desktop-icon-variants\n\n\
+Usage:\n  ./scripts/kyuubiki generate-desktop-icon-variants [--linux-sizes]\n\n\
 Generates Hub, Installer, and Workbench desktop icon variants from \
 assets/icons/app/kyuubiki.png, then syncs Tauri, runtime UI, dock, and \
 frontend public icon copies. Requires macOS swift, sips, and iconutil."

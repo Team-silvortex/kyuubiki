@@ -16,6 +16,7 @@
           拒绝或暂不下结论。本方案面向低载静态试件，不是产品承载认证。</p>
         <div class="docs-links">
           <a class="docs-link" href="#calendar">五周交付表</a>
+          <a class="docs-link" href="#preflight">进场前验收进度</a>
           <a class="docs-link" href="#cross-host">Mac / Linux 六工况复核</a>
           <a class="docs-link" href="#decision">进场与结题条件</a>
           <a class="docs-link" href="./tutorial-first-research.html">Workbench 首次研究教程</a>
@@ -192,6 +193,62 @@ cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab
             用相同发布物再做一次冷安装和彩排，验证回退到上一可用安装包并能读取保留的项目副本。
             留出年末假期缓冲；未拿到现场条件确认，不把目标日期写成承诺。</li>
         </ol>
+      </section>
+
+      <section class="docs-card docs-section" id="preflight">
+        <h2>12 月 3 日进度：六工况跑对了，才谈安装态复现</h2>
+        <p><b>本次补齐：</b>对 11 月 27 日封存的 Mac、Linux 原始输入和回包做离线复核。现在按名义工况逐项检查
+          SI 坐标、夹持自由度、端载荷、单元连接、弹性模量、截面惯性矩和截面模量；位移还必须对应正确测点。
+          两台机器犯同一个输入错误，不再算作通过。此工具只适用于本页六个名义工况，不用于批准任意实测几何。</p>
+        <p>除原有 54 项有向位移对照，还核对了各工况的最大弯矩（FL）、最大弯曲应力（FLt / 2I）和总应变能
+          （F²L³ / 6EI）。每个量都作 Mac 对解析、Linux 对解析、Mac 对 Linux 三项比较：新增 54 项均通过。
+          这三种量的参考值均非零，容差为各自解析值的 10⁻⁹；不混用位移绝对容差，更不是实验误差预算。
+          封存文件未修改；新版审计会多输出 <code>mechanics</code>，与历史比较报告不是同一文件。</p>
+        <p>从仓库根目录运行 <code>make test-lab-cantilever-evidence</code> 即可无网络复核，临时副本用完即删。
+          回归特意保留正确位移、将两端应变能同时翻倍，确认即使文件摘要匹配也不能通过。
+          另用开发版 SDK 3.8.5 在一次性本机 Agent 运行六工况（<code>beam-1796295882449914000</code>），
+          18 项力学量检查通过。这是本机实跑，不是 Linux 新版本部署或现场验收。</p>
+        <ol class="docs-list">
+          <li><b>冷安装：</b>macOS arm64 的本地封存载荷已通过下方验收；还缺有独立来源摘要的 Linux x86_64
+            安装载荷和发布包交付证据。保留 3.8.4 RC1 的独立操作卡；若更换候选，应重新冻结并验证，不沿用旧签收。</li>
+          <li><b>中断演练：</b>macOS 固定安装版的三种中断已实测，见<a href="#interruptions">原作业恢复记录</a>；
+            Linux 候选仍待独立执行，不能从 Mac 的结果推定通过。</li>
+          <li><b>仍需现场配合：</b>未参与开发的人独立导出重开；实验负责人确认夹具、量具、试件尺寸、
+            材料来源和不确定度规则。未取得这些证据，不签发进场放行，也不宣称厚度已经过实验验证。</li>
+        </ol>
+        <h3 id="cold-install">Mac 冷装 3.8.5：确认究竟是哪一份 Agent 算的</h3>
+        <p>本轮从<a href="../config/lab-cantilever-runtime-candidates.json">预先固定的载荷清单摘要</a>出发，
+          用载荷自带的原生 Installer，在空的临时用户目录安装。首个激活记录是 generation 1、无前版。
+          通过系统 <code>proc_pidpath</code> 在六工况前后核对同一个子进程的映像路径和文件摘要；
+          Rust SDK 另核对回环端点的 Agent 身份。未替换工作站的实际安装，也未在实验服务器上停服。</p>
+        <p><a href="../evidence/lab-cantilever/cold-macos-arm64-3.8.5-20261203/cold-install.json">运行记录</a>：
+          <code>beam-1796296528860689000</code>，六工况均通过。仅保留载荷清单、六份输入、六份结果及摘要，
+          临时安装树已回收。这里固定的是本地封存的运行时目录，不是网络下载包的摘要、发布签名或公证证明。
+          也不是 3.8.4 离线 Workbench RC1 的安装验收。</p>
+        <p>复核现有证据不需要联网、安装程序或启动 Agent。若要实际复跑，在 Mac 准备上述同一封存载荷
+          和当前官方 SDK 示例，输出到<b>不存在</b>的目录。缺少已复核的候选摘要时会拒绝运行，而不是就地生成摘要充作依据。</p>
+        <pre><code>python3 -B scripts/check-cantilever-cold-install.py verify evidence/lab-cantilever/cold-macos-arm64-3.8.5-20261203
+cargo build --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot
+python3 -B scripts/check-cantilever-cold-install.py run dist/macos sdks/rust/target/debug/examples/cantilever_lab_pilot tmp/new-mac-cold-run</code></pre>
+        <h3 id="interruptions">中断后先查原作业，不要重跑</h3>
+        <p>新版 Rust 示例在发请求前落盘保存作业 ID 和输入，核对实际回包、物理模型和解析解后才写收据。
+          从新进程运行 <code>cantilever_lab_pilot --inspect 原运行目录</code> 不联网、不改文件、不补发作业。
+          返回码 0 表示六项已核验且有总表，2 表示不完整或数值未通过，1 表示记录无效或读取失败。
+          即使目录里有结果文件，缺少匹配收据也不能当成成功。此入口适用于含 <code>run-intent.json</code> 的新记录。</p>
+        <p><a href="../evidence/lab-cantilever/interruptions-macos-arm64-3.8.5-20261203/interruptions.json">macOS 三次独立演练</a>：
+          先在同一安装版正常完成六项，再分别在第二项丢弃 Agent 已返回的成功终帧、终止客户端、
+          强停 Agent。后两种都在 Agent 接单后、求解前暂停，以带原作业 ID 的心跳为准；不以普通进度帧推断正在计算。
+          三次重开均为 T3-F1 已核验、T3-F2 结果未决、后四项尚未提交。重启后的 Agent 映像摘要相同、进程号不同，
+          只探测身份，未重派。这不是在 CPU 计算中途断电的验收，也不表示未决任务实际失败。</p>
+        <pre><code>python3 -B scripts/check-cantilever-cold-install.py verify --interruptions evidence/lab-cantilever/interruptions-macos-arm64-3.8.5-20261203</code></pre>
+        <h3>Linux 桌面入口：包内检查与实验验收分开</h3>
+        <p>12 月 3 日在 Ubuntu x86_64 用锁定版 Tauri 分别生成 Hub、Installer、Workbench 的测试 deb。
+          三个菜单项都通过系统桌面条目检查；启动文件与角色一致，H、I、W 图标的五档尺寸均逐份比对。
+          指错程序、串用其他角色图标或漏装 48 像素图标时，验证会拒绝。
+          在同一环境可用 <code>make test-linux-deb-launchers</code> 复跑。</p>
+        <p>这是 0.0.0 惰性测试程序的打包演练，不是 3.8.5 安装签收。原有 2.19.0 桌面未替换。
+          收到固定的 Linux 发布包与独立摘要后，还要实际从桌面菜单启动三个应用，确认图标、窗口归属及
+          Workbench 导出重开；Linux Agent 的六工况与中断演练须另跑。</p>
       </section>
 
       <section class="docs-card docs-section" id="decision">

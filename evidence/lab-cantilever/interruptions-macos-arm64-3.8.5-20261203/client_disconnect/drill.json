@@ -1,0 +1,53 @@
+{
+  "scenario": "client_disconnect",
+  "second_case_last_frame_at_fixture": "heartbeat",
+  "forwarded_jobs": [
+    "beam-1796297283380439000-T3-F1",
+    "beam-1796297283380439000-T3-F2"
+  ],
+  "client_exit": -9,
+  "inspection": {
+    "agent_id": "lab-cold-b8ad2ebe4f554104b81b5ddd583bd875",
+    "cases": [
+      {
+        "case": "T3-F1",
+        "job_id": "beam-1796297283380439000-T3-F1",
+        "state": "verified"
+      },
+      {
+        "case": "T3-F2",
+        "job_id": "beam-1796297283380439000-T3-F2",
+        "state": "outcome_unknown"
+      },
+      {
+        "case": "T3-F3",
+        "job_id": "beam-1796297283380439000-T3-F3",
+        "state": "not_started"
+      },
+      {
+        "case": "T4-F1",
+        "job_id": "beam-1796297283380439000-T4-F1",
+        "state": "not_started"
+      },
+      {
+        "case": "T4-F2",
+        "job_id": "beam-1796297283380439000-T4-F2",
+        "state": "not_started"
+      },
+      {
+        "case": "T4-F3",
+        "job_id": "beam-1796297283380439000-T4-F3",
+        "state": "not_started"
+      }
+    ],
+    "run_id": "beam-1796297283380439000",
+    "status": "incomplete"
+  },
+  "original_files_sha256": {
+    "T3-F1-receipt.json": "b021bb2f097ef0c9334dfe43f9cbe13296cfbc25a1613486a197722bd8005f9f",
+    "T3-F2-input.json": "8b3ab0b973d9634cc38e585515f686bf43e7e9347891898f62cf88da6b62022f",
+    "T3-F1-input.json": "4939c782082fff46f61fe27cf36c51067e4087ec3fe3ba54986872127310c92b",
+    "T3-F1-result.json": "0a56afd90c7303907602af58f4957c8d83a1825be46e1cd1c83238e2004eb946",
+    "run-intent.json": "fc45a9b1744555f1d05341364f7e7c7632661a20aea9623998a2d7d49d9476c1"
+  }
+}

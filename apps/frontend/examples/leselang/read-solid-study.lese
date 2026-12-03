@@ -1,0 +1,3 @@
+// The host binds a fresh, read-only observation for one Orchestra run ID.
+fn main() = bind(report: gui.find(name: "study_report"), body:
+  bind(state: gui.observe(target: report), body: field(value: state, name: "value")))

@@ -5,9 +5,10 @@ import { createLeselangEdgeControls } from "./leselang-panel-edge.ts";
 import type { PanelSide, PanelEdgeEdit } from "../models/panel-edge";
 import { createSolidFaceControls, type SolidEdit } from "./leselang-solid-face.ts";
 import type { SolidSide } from "../models/solid-face-case";
-import { createSolidCheckControls, type SolidCheckGrant } from "./leselang-solid-check.ts";
+import { createSolidCheckControls,createSolidStudyObservation, type SolidCheckGrant } from "./leselang-solid-check.ts";
 
 declare global {
+  interface Window { __kyuubikiSolidStudyLeseReport?: (id:string)=>ReturnType<typeof createSolidStudyObservation> }
   interface Window { __kyuubikiSolidCheckLeseControls?: (grant:SolidCheckGrant)=>ReturnType<typeof createSolidCheckControls> }
   interface Window { __kyuubikiSolidFaceLeseControls?: (side:SolidSide,edit?:SolidEdit)=>ReturnType<typeof createSolidFaceControls> }
   interface Window { __kyuubikiPanelLeseControls?: (profile: "reference" | "editor" | "refine") => ReturnType<typeof createLeselangPanelControls> }
@@ -32,7 +33,10 @@ export function installWorkbenchGuiHost(input: {
   window.__kyuubikiSolidFaceLeseControls = solid;
   const check=(grant:SolidCheckGrant)=>createSolidCheckControls(installation.host,grant);
   window.__kyuubikiSolidCheckLeseControls=check;
+  const report=(id:string)=>createSolidStudyObservation(installation.host,id);
+  window.__kyuubikiSolidStudyLeseReport=report;
   return { host: installation.host, dispose() {
+    if (window.__kyuubikiSolidStudyLeseReport===report) delete window.__kyuubikiSolidStudyLeseReport;
     if (window.__kyuubikiSolidCheckLeseControls===check) delete window.__kyuubikiSolidCheckLeseControls;
     if (window.__kyuubikiSolidFaceLeseControls === solid) delete window.__kyuubikiSolidFaceLeseControls;
     if (window.__kyuubikiPanelLeseControls === controls) delete window.__kyuubikiPanelLeseControls;

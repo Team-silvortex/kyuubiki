@@ -1,0 +1,44 @@
+{
+  "schema_version": "kyuubiki.lab-cold-install/v1",
+  "platform": "macos-arm64",
+  "version": "3.8.5",
+  "scope": "locally frozen sealed runtime payload, not a published download",
+  "manifest_sha256": "75af1dc11c4c74a2ad0b6caa6e2659c3537ce1d608ba6b40037fd08eaf85c116",
+  "verified_executables": {
+    "bin/kyuubiki-cli": "872f53ff7552ec00a1ba029829e57ef2ad9014eb0b484c4537ec4a9611767270",
+    "bin/kyuubiki-installer": "878fe8b823e9501069c5474038a74ef1b91063267e365b00b96d48ae992b6a05"
+  },
+  "process_before": {
+    "pid": 31092,
+    "image_in_runtime": "bin/kyuubiki-cli",
+    "sha256": "872f53ff7552ec00a1ba029829e57ef2ad9014eb0b484c4537ec4a9611767270",
+    "source": "proc_pidpath"
+  },
+  "process_after": {
+    "pid": 31092,
+    "image_in_runtime": "bin/kyuubiki-cli",
+    "sha256": "872f53ff7552ec00a1ba029829e57ef2ad9014eb0b484c4537ec4a9611767270",
+    "source": "proc_pidpath"
+  },
+  "cold_activation": {
+    "schema_version": "kyuubiki.runtime-activation/v1",
+    "generation": 1,
+    "version": "3.8.5",
+    "previous_version": null,
+    "relative_path": "versions/3.8.5",
+    "platform": "macos"
+  },
+  "sdk_example_sha256": "d0b3f1773c3f760675966676ecb2ef34dd889c554e4e81c604a81c51929f3e34",
+  "sdk_definition_sha256": "ad6609268e3f6e59d0312a50405a59bfa7f9cc6c47d7943e7344f678391d94fa",
+  "run_id": "beam-1796297283163893000",
+  "agent_id": "lab-cold-b8ad2ebe4f554104b81b5ddd583bd875",
+  "predictions_sha256": "761f8f6b3e7860b33cc11c887d408bb75325591a82843adff96734a9d81ce8e8",
+  "job_ids": [
+    "beam-1796297283163893000-T3-F1",
+    "beam-1796297283163893000-T3-F2",
+    "beam-1796297283163893000-T3-F3",
+    "beam-1796297283163893000-T4-F1",
+    "beam-1796297283163893000-T4-F2",
+    "beam-1796297283163893000-T4-F3"
+  ]
+}

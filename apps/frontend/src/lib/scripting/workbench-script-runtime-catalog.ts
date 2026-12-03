@@ -188,6 +188,14 @@ export const WORKBENCH_SCRIPT_ACTIONS: WorkbenchScriptActionDefinition[] = [
     summary:{en:"Build the native workflow and unloaded solid seed from the project's face declarations, without submitting a job.",zh:"从当前项目的面载荷准备原生工作流与未加载网格，不提交任务。"},
     payloadExample:{side:"z_max",faceToken:"<from inspection>"},
   }, {
+    id:"model/startSolidStudy",category:"model",risk:"normal",
+    summary:{en:"Submit three project grids, or study: cantilever_axes for five fixed reference grids, as one recoverable job.",zh:"提交一项可恢复研究：默认使用项目三档网格；study: cantilever_axes 使用五个独立基准网格。"},
+    payloadExample:{side:"x_max",faceToken:"<from inspection>"},
+  }, {
+    id:"model/readSolidStudy",category:"model",risk:"normal",
+    summary:{en:"Recover a solid study by its Orchestra ID without submitting.",zh:"按 Orchestra 研究 ID 只读恢复实体研究结果。"},
+    payloadExample:{runId:"<from admission>"},
+  }, {
     id: "model/checkSolidMeshes", category:"model",risk:"normal",
     summary:{en:"Use study:'cantilever_bending' for uniform refinement or 'cantilever_axes' for five matched length/thickness grids. Use compareSupports:true for support comparison, or reference: uniaxial_tension, uniaxial_poisson, pure_shear_xy.",
       zh:"study 可选 cantilever_bending（均匀加密）或 cantilever_axes（五档长度与厚度对照）；compareSupports:true 对照支承；reference 可选 uniaxial_tension、uniaxial_poisson 或 pure_shear_xy。"}, payloadExample:{side:"x_max",faceToken:"<from inspection>"},

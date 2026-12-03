@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { usingWorkbench, openWorkbench, invoke } from "./workbench-ui-project-fixture.shared.mjs";
 import { runPanelLese } from "./workbench-panel-leselang.shared.mjs";
 
-function bendingFixture(seed,level,badEnergy) {
+export function bendingFixture(seed,level,badEnergy) {
   const ny=new Set(seed.nodes.map(p=>p.y)).size-1,nz=new Set(seed.nodes.map(p=>p.z)).size-1;
   const deflection=-(level+1)*1e-7; // Synthetic field for the offline UI test.
   const nodes=seed.nodes.map(p=>{
@@ -66,8 +66,10 @@ export async function checkSolidBending(t,runPython,axes=false) {
     const card=page.locator("[data-solid-face-card]");
     for (const d of [card,card.locator("[data-solid-bending-controls]")])
       if (await d.getAttribute("open")===null) await d.locator(":scope > summary").click();
-    const button=card.getByRole("button",{name:axes?"Compare length vs thickness (5 jobs)":"Check cantilever bending (3 jobs)"});
-    if (!wasm) await button.click();
+    // PWDT's interactive five-job diagnostic remains available independently of the background GUI.
+    const run=async()=>axes?invoke(page,"model/checkSolidMeshes",{side:"x_max",faceToken:(await inspect()).faceToken,study:"cantilever_axes"}):
+      card.getByRole("button",{name:"Check cantilever bending (3 jobs)"}).click();
+    if (!wasm) await run();
     await card.locator(axes?'[data-solid-study="cantilever_axes"][data-solid-check="compared"]':'[data-solid-study="cantilever_bending"][data-solid-check="unstable"]').waitFor();
     const {check}=await invoke(page,"model/inspectSolidMeshes");
     assert.deepEqual(check.rows.map(r=>r.bending.tipMethod),axes?Array(5).fill("node"):["edge_midpoint","node","node"]);
@@ -86,7 +88,8 @@ export async function checkSolidBending(t,runPython,axes=false) {
       const report=await runPanelLese(page,process.env.KYUUBIKI_LESELANG_ROOT,"inspect-solid-meshes.lese",{side:"x_max"});
       assert.equal(report.clicks,0);assert.deepEqual(JSON.parse(report.value),check);
     }
-    bad=true;await button.click();await card.locator('[data-solid-check="failed"]').waitFor();
+    bad=true;if (axes) await assert.rejects(run(),/external work/);else await run();
+    await card.locator('[data-solid-check="failed"]').waitFor();
     const {check:failed}=await invoke(page,"model/inspectSolidMeshes");
     assert.match(failed.error,/external work/);assert.equal(failed.rows.length,axes?2:0);
     assert.equal(failed.axisComparison,undefined);

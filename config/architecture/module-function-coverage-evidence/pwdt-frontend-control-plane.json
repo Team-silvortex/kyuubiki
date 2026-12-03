@@ -80,11 +80,17 @@
         "modules": ["workbench-shell"],
         "files": [
           "apps/frontend/examples/leselang/check-solid-study.lese",
+          "apps/frontend/examples/leselang/read-solid-study.lese",
+          "apps/frontend/examples/leselang/compare-cantilever-axes.lese",
           "apps/frontend/src/lib/scripting/leselang-solid-check.ts",
+          "apps/frontend/src/lib/models/solid-study-graph.ts",
+          "apps/frontend/src/lib/models/solid-directional-study.ts",
+          "tests/integration/workbench-durable-axes.shared.mjs",
+          "apps/frontend/src/lib/workbench/durable-solid-study.ts",
           "tests/integration/workbench-solid-leselang.shared.mjs",
           "tests/integration/leselang-version.shared.mjs"
         ],
-        "required_text": ["study_report", "model/checkSolidMeshes", "reactionMoment", "started2.report.runId", "interrupted test solve", "workerSha256"]
+        "required_text": ["study_report", "model/startSolidStudy", "model/readSolidStudy", "case_output.case", "reactionMoment", "interrupted test solve", "workerSha256", "checkDirectionalReport", "workflow.solid-cantilever-axes-v1"]
       },
       {
         "id": "hub-leselang-navigation-readback",

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/module-function-coverage-evidence.schema.json",
   "schema_version": "kyuubiki.module-function-coverage-evidence/v2",
-  "summary": "First laboratory pilot: one nominal static cantilever comparison on two Agent runs. Retain this as Rust Headless execution evidence only. The pilot still needs release-artifact identity, interruption recovery, non-developer project reopen and a blind physical comparison.",
+  "summary": "First laboratory pilot: nominal cantilever SI inputs, displacement, moment, stress and energy audited on two archived Agent runs. This is computational evidence only. Release-artifact identity, interruption recovery, non-developer reopen and blind physical measurements remain separate gates.",
   "evidence_claims": [
     {
       "id": "rust-headless-cantilever-cross-host-replay",
@@ -9,15 +9,38 @@
       "modules": ["sdk-headless"], "paradigms": ["sdk_headless"], "dimensions": ["execution"],
       "files": [
         "sdks/rust/examples/cantilever_lab_pilot.rs", "scripts/compare-cantilever-pilot.py",
+        "tests/integration/test_cantilever_pilot_audit.py",
         "docs/lab-first-pilot.html", "reports/tensor-recalibration-20261127.md"
       ],
       "required_text": [
-        "client.solve_study(\"beam_1d\", input)", "response[\"input\"] == model",
+        "client.solve_study(\"beam_1d\", input.clone())", "response[\"input\"] == model",
+        "test_both_hosts_submit_same_wrong_section_and_echo_it", "mechanical_relative_tolerance",
         "mac_vs_linux", "linux_vs_analytic", "kyuubiki-lab-solver",
         "56619d79e44144f930400e8ec95487f5586bf2f20b539914ac0d5ebd5f10c466",
         "46a3c680f9a4e9d9b7f97f22b22352e0035896139edcf541cb49eef7abb52782",
         "2d831302b692376a9eda04d2729c013334e54b10aaabdfa85927b1a639bdc869"
       ]
+    },
+    {
+      "id": "pilot-macos-arm64-cold-installed-six-cases",
+      "status": "proven", "grade": "verified",
+      "modules": ["runtime-installer"], "paradigms": ["deployment_update"], "dimensions": ["contract"],
+      "files": ["config/lab-cantilever-runtime-candidates.json", "scripts/check-cantilever-cold-install.py",
+        "evidence/lab-cantilever/cold-macos-arm64-3.8.5-20261203/cold-install.json",
+        "tests/integration/test_cantilever_cold_install.py", "docs/lab-first-pilot.html"],
+      "required_text": ["proc_pidpath", "install-runtime-payload", "test_process_replacement_is_not_the_original_execution",
+        "75af1dc11c4c74a2ad0b6caa6e2659c3537ce1d608ba6b40037fd08eaf85c116",
+        "dff3c5273e2d1188f535faef30a041ea952b9ec52ff7ee2bc1ff9a1d141d73bf"]
+    },
+    {
+      "id": "pilot-macos-installed-agent-interruptions",
+      "status": "proven", "grade": "verified",
+      "modules": ["runtime-agent-cli"], "paradigms": ["validation"], "dimensions": ["recovery"],
+      "files": ["sdks/rust/examples/cantilever_lab/journal.rs", "scripts/lib/cantilever_interruption.py",
+        "evidence/lab-cantilever/interruptions-macos-arm64-3.8.5-20261203/interruptions.json",
+        "tests/integration/test_cantilever_cold_install.py", "docs/lab-first-pilot.html"],
+      "required_text": ["outcome_unknown", "test_receipt_from_other_attempt_even_with_updated_digest",
+        "no original admitted job heartbeat", "beam-1796297283163893000", "test_retry_is_not_recovery"]
     },
     {
       "id": "workbench-cantilever-browser-export-reopen",
@@ -38,19 +61,20 @@
       "scope": "rust-headless/mac-arm64-to-installed-linux-x86_64/ssh/six-static-beam-cases",
       "claims": ["rust-headless-cantilever-cross-host-replay"],
       "basis": ["docs/lab-first-pilot.html", "reports/tensor-recalibration-20261127.md"],
-      "acceptance": "Match the six SI models except for job identity, verify each input and result digest, and compare signed clamp, midspan and tip displacements across two different Agent runs and against the independent closed form at the preregistered tolerance."
+      "acceptance": "Verify each input/result digest and the physical SI model on each host independently. Compare signed clamp, midspan and tip displacements, maximum bending moment, maximum stress and total strain energy across two different Agent runs and against the independent closed forms. Do not qualify interruption recovery or physical measurement from this audit."
     },
     {
       "id": "pilot-cantilever-release-install-identity", "module_id": "runtime-installer",
       "paradigm": "deployment_update", "dimension": "contract", "target": "qualified",
-      "scope": "lab-pilot/release-pinned/cold-install-mac-linux/artifact-identity", "claims": [],
+      "scope": "lab-pilot/release-pinned/cold-install-mac-linux/artifact-identity", "claims": ["pilot-macos-arm64-cold-installed-six-cases"],
       "basis": ["docs/lab-first-pilot.html"],
       "acceptance": "Cold install the fixed release on a disposable Mac/Linux setup; bind the published package and running binary digests, version and Agent identity to the run. A systemd installation path and stable PID do not identify release bytes."
     },
     {
       "id": "pilot-cantilever-interruption-recovery", "module_id": "runtime-agent-cli",
       "paradigm": "validation", "dimension": "recovery", "target": "qualified",
-      "scope": "lab-pilot/installed-agent/disconnect-process-stop-lost-reply/original-job", "claims": [],
+      "scope": "lab-pilot/installed-agent/disconnect-process-stop-lost-reply/original-job",
+      "claims": ["pilot-macos-installed-agent-interruptions"],
       "basis": ["docs/lab-first-pilot.html"],
       "acceptance": "On a disposable installed Agent exercise client disconnect, forced Agent stop and lost result acknowledgement separately; retain the original result or explicitly unresolved job, never silently resubmit or attach a result to a different input."
     },

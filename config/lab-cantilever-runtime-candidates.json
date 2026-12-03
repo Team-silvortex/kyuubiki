@@ -1,0 +1,10 @@
+{
+  "schema_version": "kyuubiki.lab-runtime-candidates/v1",
+  "candidates": {
+    "macos-arm64": {
+      "version": "3.8.5",
+      "distribution": "locally frozen sealed runtime payload, not a published download",
+      "manifest_sha256": "75af1dc11c4c74a2ad0b6caa6e2659c3537ce1d608ba6b40037fd08eaf85c116"
+    }
+  }
+}

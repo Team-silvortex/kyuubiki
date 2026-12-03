@@ -167,10 +167,8 @@ pub fn run_desktop_release(paths: &RepoPaths, rest: Vec<OsString>) -> RunnerResu
         return Ok(build);
     }
     verify_runtime_payload(paths, platform)?;
-    let verify = run_desktop_verify(paths, rest)?;
-    if verify != 0 {
-        return Ok(verify);
-    }
+    verify_desktop_stage(paths, platform)?;
+    verify_desktop_icons(paths, platform)?;
     verify_distribution_artifacts(paths, platform)?;
     Ok(0)
 }
@@ -202,6 +200,9 @@ pub fn run_desktop_verify(paths: &RepoPaths, rest: Vec<OsString>) -> RunnerResul
         DesktopTarget::Platform(platform) => {
             verify_desktop_stage(paths, platform)?;
             verify_desktop_icons(paths, platform)?;
+            if platform == Platform::Linux && host_platform() == Platform::Linux {
+                crate::desktop_install::verify_linux_artifacts(&paths.root)?;
+            }
         }
     }
     Ok(0)

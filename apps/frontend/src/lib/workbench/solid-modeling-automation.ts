@@ -2,7 +2,7 @@ import { captureWorkbenchApiAuthority, readFrontendRuntimeModeFromWindow } from 
 import type { FaceDeclaration, SolidSide } from "../models/solid-face-case";
 import { solidMeshPreview } from "../models/solid-mesh-preview";
 import type { WorkbenchProjectContext } from "./project-context";
-import { solidFaceAction, solidFaceSlot } from "./solid-face-workspace";
+import { observeSolidForWork, solidFaceAction, solidFaceSlot } from "./solid-face-workspace";
 import { checkSolidMeshes, solidMeshSession } from "./solid-mesh-check";
 
 type Mode = "live" | "quiet";
@@ -27,8 +27,7 @@ export function solidAutomation(ctx:WorkbenchProjectContext,id:string) {
   return s;
 }
 function observe(ctx:WorkbenchProjectContext,id:string|null,p:Record<string,unknown>) {
-  const state=solidFaceAction(ctx,id,"model/inspectSolidFace",{side:p.side});
-  if (state.faceToken!==p.faceToken) throw new Error("Solid face observation is stale.");
+  const state=observeSolidForWork(ctx,id,p);
   if (p.useExample!==undefined && typeof p.useExample!=="boolean") throw new Error("Invalid example option.");
   if (!state.faces.length && p.useExample!==true) throw new Error("Declare a face load or explicitly select the example.");
   const faces=state.faces.length ? state.faces : example;
@@ -51,9 +50,9 @@ export async function runSolidAutomation(ctx:WorkbenchProjectContext,id:string|n
   const s=solidAutomation(ctx,id), slot=solidFaceSlot(ctx,id);
   if (modelingActive(s.snapshot()) || solidMeshSession(ctx,id).snapshot().status==="running") throw new Error("Solid modeling is already running.");
   const authority=captureWorkbenchApiAuthority("/api/v1/workflows/graph/jobs","/api/v1/jobs");
-  let revision=slot.revision();
+  let scope=state.scope;
   const guard=()=>{
-    if (!s.current() || !slot.currentAuthority() || !authority() || slot.revision()!==revision) throw new Error("Solid modeling superseded.");
+    if (!s.current() || !slot.currentAuthority() || !authority() || slot.draft() || slot.controlScope(ctx)!==scope) throw new Error("Solid modeling superseded.");
   };
   async function show(phase:Phase,side:SolidSide) {
     if (mode==="live") {
@@ -71,7 +70,7 @@ export async function runSolidAutomation(ctx:WorkbenchProjectContext,id:string|n
       const at=solidFaceAction(ctx,id,"model/inspectSolidFace",{side:face.side});
       if (!state.faces.length) {
         solidFaceAction(ctx,id,"model/setSolidFace",{...face,faceToken:at.faceToken});
-        revision=slot.revision();
+        scope=slot.controlScope(ctx);
       }
       await show(state.faces.length?"observed":"applied",face.side);
     }

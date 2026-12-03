@@ -1,0 +1,8 @@
+// Bind a fixed cantilever_axes grant. This program cannot change project loads or supports.
+fn receipt() = bind(report: gui.find(name: "study_report"), body:
+  bind(state: gui.observe(target: report), body: field(value: state, name: "value")))
+fn main() = bind(start: gui.find(name: "study_start"), body:
+  bind(before: gui.observe(target: start), body: choose(
+    when: field(value: before, name: "enabled"),
+    then: bind(sent: gui.click(target: start, expected_revision: field(value: before, name: "revision")), body: receipt()),
+    otherwise: receipt())))

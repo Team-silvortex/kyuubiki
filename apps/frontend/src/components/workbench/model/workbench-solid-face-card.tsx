@@ -9,6 +9,7 @@ import { submitWorkflowGraphJob } from "@/lib/api/runtime-client";
 import { solidMeshSession, checkSolidMeshes, type SolidReference, type SolidStudy } from "@/lib/workbench/solid-mesh-check";
 import { modelingActive,solidAutomation } from "@/lib/workbench/solid-modeling-automation";
 import { SolidAutomationControls } from "./solid-automation-controls";
+import { SolidBackgroundStudy } from "./solid-background-study";
 
 type Props = {ctx:WorkbenchProjectContext; id:string | null; language:string; mode:string};
 const copy = {
@@ -19,7 +20,7 @@ const copy = {
     reference:"Solver references · tension and shear",axialTitle:"Uniaxial tension",referenceRun:"Verify analytical solution (3 jobs)",
     shearTitle:"Pure XY shear",shearRun:"Verify pure shear (3 jobs)",shearHint:"Four balanced face loads. Expected: 700 Pa shear stress, engineering shear strain 2.6 × 10⁻⁸ and 13 nm center displacement along +X.",
     bend:"Cantilever bending · mesh study",bendRun:"Check cantilever bending (3 jobs)",
-    axesRun:"Compare length vs thickness (5 jobs)",axisDone:"Directional comparison complete, not a convergence verdict.",
+    axisDone:"Directional comparison complete, not a convergence verdict.",
     axisHint:"Same node and element counts per pair. Row changes use the previous grid on that axis.",
     axisSummary:"Larger change from the common baseline at the final budget",tip:"Tip deflection",stored:"Energy",
     length:"length (X)",thickness:"thickness (Z)",tie:"indistinguishable",
@@ -50,7 +51,7 @@ const copy = {
     reference:"求解器基准 · 拉伸与剪切",axialTitle:"单轴拉伸",referenceRun:"核验解析解（3 个任务）",
     shearTitle:"XY 纯剪切",shearRun:"核验纯剪切（3 个任务）",shearHint:"四个面的切向力自平衡。理论剪应力为 700 Pa，工程剪应变为 2.6 × 10⁻⁸，中心沿 +X 移动 13 nm。",
     bend:"悬臂弯曲 · 网格加密",bendRun:"检查悬臂弯曲（3 个任务）",
-    axesRun:"对比长度与厚度加密（5 个任务）",axisDone:"已完成分方向对照；这不是收敛判定。",
+    axisDone:"已完成分方向对照；这不是收敛判定。",
     axisHint:"每对网格的节点数和单元数相同。表内变化率以同方向的上一档网格为对照。",
     axisSummary:"在最后一档规模下，相对共同基线变化更大的方向",tip:"端部挠度",stored:"应变能",
     length:"长度（X）",thickness:"厚度（Z）",tie:"无可区分的差异",
@@ -85,14 +86,17 @@ export function SolidFaceCard(props:Props) {
 const noUpdates=()=>()=>{};
 function Editor({ctx,id,mode,c,language}:Props & {id:string;c:typeof copy.en}) {
   const slot = solidFaceSlot(ctx,id);
+  const owns=ctx.capture();
+  const editorCurrent=()=>owns() && ctx.current().projectId===id && slot.currentAuthority();
   const automation=solidAutomation(ctx,id);
   const frame=useSyncExternalStore(automation.subscribe,automation.snapshot,automation.snapshot);
   const active=modelingActive(frame), quiet=active && frame.mode==="quiet";
   const data = useSyncExternalStore(quiet?noUpdates:slot.subscribe,slot.snapshot,() => null);
+  const draft = useSyncExternalStore(slot.subscribe,slot.draft,() => null);
   const session = solidMeshSession(ctx,id);
   const check = useSyncExternalStore(quiet?noUpdates:session.subscribe,session.snapshot,session.snapshot);
   const [manualSide,select] = useState<SolidSide>("x_max");
-  const side=active && frame.side ? frame.side : manualSide;
+  const side=draft?.side ?? (active && frame.side ? frame.side : manualSide);
   const opposite = side.endsWith("_min");
   const [message,report] = useState(""), [busy,setBusy] = useState(false);
   const pending = useRef(false);
@@ -106,10 +110,8 @@ function Editor({ctx,id,mode,c,language}:Props & {id:string;c:typeof copy.en}) {
     return `${c.area} ${side} · ${areaM2} m²`;
   }
   const force = faces.find(f=>f.side===side)?.total_force_n;
-  const key = side + slot.revision();
-  const [draft,setDraft] = useState<{key:string; values:string[]} | null>(null);
-  const values = draft?.key === key ? draft.values : (force ?? [0,0,0]).map(String);
-  const dirty = values.some((v,i)=>!v.trim() || Number(v)!==(force?.[i] ?? 0));
+  const values = draft?.values ?? (force ?? [0,0,0]).map(String);
+  const dirty = draft!==null;
   const solving = busy || check.status==="running" || active;
   const locked = dirty || solving;
   // The pilot solid has six axis-aligned faces. Draw only the three facing the camera.
@@ -128,9 +130,9 @@ function Editor({ctx,id,mode,c,language}:Props & {id:string;c:typeof copy.en}) {
     pending.current = true; setBusy(true); report("");
     const owns = ctx.capture(), authority = captureWorkbenchApiAuthority("/api/v1/workflows/graph/jobs");
     try {
-      const revision = slot.revision();
+      const scope = slot.controlScope(ctx);
       const input = await prepareCurrentSolidWorkflow(ctx,id,{side,faceToken:read().faceToken});
-      if (!owns() || !authority() || revision !== slot.revision()) return;
+      if (!owns() || !authority() || slot.draft() || scope !== slot.controlScope(ctx)) return;
       const {job} = await submitWorkflowGraphJob(input.graph,input.input_artifacts);
       if (!job?.job_id) throw new Error(c.submitError);
       if (owns() && authority()) report(c.queued + ": " + job.job_id);
@@ -156,8 +158,13 @@ function Editor({ctx,id,mode,c,language}:Props & {id:string;c:typeof copy.en}) {
     <div className="button-row"><button type="button" disabled={locked} onClick={()=>select(solidSides[solidSides.indexOf(side)^1])}>{c.view}</button>
       <label>{c.face} <select disabled={locked} value={side} onChange={e=>select(e.target.value as SolidSide)}>
         {solidSides.map(s=><option key={s}>{s}</option>)}</select></label></div>
-    <ForceForm c={c} values={values} set={values=>setDraft({key,values})} discard={()=>setDraft(null)} dirty={dirty} busy={solving} applied={!!force}
-      apply={value=>{try {solidFaceAction(ctx,id,"model/setSolidFace",{side,faceToken:read().faceToken,total_force_n:value});report("");}
+    <ForceForm c={c} values={values} set={values=>{if (editorCurrent()) slot.editDraft(side,values);}}
+      discard={()=>{if (editorCurrent()) {select(side);slot.discardDraft();}}} dirty={dirty} busy={solving} applied={!!force}
+      apply={value=>{try {
+        if (!editorCurrent()) return;
+        if (dirty && value!==null) {select(side);slot.applyDraft(side);}
+        else solidFaceAction(ctx,id,"model/setSolidFace",{side,faceToken:read().faceToken,total_force_n:value});
+        report("");}
         catch(err){report(String(err));}}}/>
     <ul>{faces.map(f=><li key={f.side}>{f.side}: ({f.total_force_n.join(", ")}) N</li>)}</ul>
     <label>{c.support} <select aria-label={c.support} disabled={locked} value={support} onChange={e=>{
@@ -169,8 +176,8 @@ function Editor({ctx,id,mode,c,language}:Props & {id:string;c:typeof copy.en}) {
     </select></label>
     <p>{faces.length ? c.saved : c.none}</p>
     <button type="button" disabled={locked || !faces.length || mode!=="orchestrated_gui"} onClick={()=>void submit()}>{c.run}</button>
-    <button type="button" disabled={!canCheck || !loaded.length || (support!=="three_points" && !offClamp)}
-      onClick={()=>checkMeshes(false)}>{c.check}</button>
+    <SolidBackgroundStudy ctx={ctx} id={id} side={side} canStart={canCheck && !!loaded.length && (support==="three_points" || offClamp)}
+      canCompare={canCheck} orchestrated={mode==="orchestrated_gui"} language={language}/>
     <button type="button" disabled={!canCheck || !offClamp}
       onClick={()=>checkMeshes(true)}>{c.compare}</button>
     {loaded.length>0 && !offClamp && <p>{c.fixedOnly} ({comparedFace})</p>}
@@ -181,8 +188,7 @@ function Editor({ctx,id,mode,c,language}:Props & {id:string;c:typeof copy.en}) {
       <p><strong>{c.shearTitle}</strong> · {c.shearHint}</p>
       <button type="button" disabled={!canCheck} onClick={()=>checkMeshes(false,"pure_shear_xy")}>{c.shearRun}</button></details>
     <details data-solid-bending-controls><summary>{c.bend}</summary><p>{c.bendHint}</p>
-      <button type="button" disabled={!canCheck} onClick={()=>checkMeshes(false,"cantilever_bending")}>{c.bendRun}</button>
-      <button type="button" disabled={!canCheck} onClick={()=>checkMeshes(false,"cantilever_axes")}>{c.axesRun}</button></details>
+      <button type="button" disabled={!canCheck} onClick={()=>checkMeshes(false,"cantilever_bending")}>{c.bendRun}</button></details>
     {!dirty && check.status!=="idle" && <section aria-live="polite" data-solid-check={check.status} data-solid-reference={check.reference} data-solid-study={check.study}>
       {check.study && <strong>{c.bend}</strong>}
       {check.reference && <strong>{check.reference==="pure_shear_xy"?c.shearTitle:check.reference==="uniaxial_poisson"?c.poissonTitle:c.axialTitle}</strong>}

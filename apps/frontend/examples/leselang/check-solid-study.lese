@@ -1,5 +1,5 @@
 // Reuse the same controls: the first call sets the declarations and submits;
-// subsequent calls only observe this study, never the workspace's last result.
+// subsequent calls return its admission receipt. Use read-solid-study.lese by ID for results.
 fn click_once(target: object) = bind(before: gui.observe(target: target), body:
   gui.click(target: target, expected_revision: field(value: before, name: "revision")))
 fn read_study() = bind(report: gui.find(name: "study_report"), body:

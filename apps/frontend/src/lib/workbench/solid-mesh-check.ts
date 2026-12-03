@@ -3,7 +3,7 @@ import { fetchJobStatus, submitWorkflowGraphJob } from "../api/runtime-client";
 import type { JobEnvelope } from "../api/fem-shared";
 import { isWorkflowRunActiveStatus } from "../api/job-status";
 import type { WorkbenchProjectContext } from "./project-context";
-import { solidFaceAction, solidFaceSlot } from "./solid-face-workspace";
+import { observeSolidForWork, solidFaceSlot } from "./solid-face-workspace";
 import { observeSolidLevel, probeVerdict, SOLID_CHANGE_LIMIT } from "../models/solid-mesh-observation";
 import { checkSupportBalance } from "../models/solid-support-balance";
 import type { SolidSupport, SolidLevel } from "../models/solid-face-workflow";
@@ -53,8 +53,7 @@ export async function checkSolidMeshes(ctx:WorkbenchProjectContext,id:string|nul
   if (!id || !Object.hasOwn(p,"side") || !Object.hasOwn(p,"faceToken") || Object.keys(p).length!==(compare||ref||bend?3:2) ||
       readFrontendRuntimeModeFromWindow()!=="orchestrated_gui")
     throw new Error("Expected an orchestrated project and a current solid face observation.");
-  const state=solidFaceAction(ctx,id,"model/inspectSolidFace",{side:p.side});
-  if (state.faceToken!==p.faceToken) throw new Error("Solid face observation is stale.");
+  const state=observeSolidForWork(ctx,id,p);
   const faces=bend ? bendingFaces() : axial ? axialFaces() : ref ? shearFaces() : state.faces;
   if (!faces.some(f=>f.total_force_n.some(value=>value!==0))) throw new Error("Declare a nonzero face load first.");
   const clamp=state.support==="three_points" ? "clamp_x_min" : state.support;
@@ -64,10 +63,10 @@ export async function checkSolidMeshes(ctx:WorkbenchProjectContext,id:string|nul
     throw new Error(`To compare displacements, apply a nonzero load outside the clamped ${boundary.side} face.`);
   const session=solidMeshSession(ctx,id);
   if (session.snapshot().status==="running") throw new Error("Solid mesh check is already running.");
-  const slot=solidFaceSlot(ctx,id), rev=slot.revision(), owns=ctx.capture();
+  const slot=solidFaceSlot(ctx,id), owns=ctx.capture();
   const authority=captureWorkbenchApiAuthority("/api/v1/workflows/graph/jobs","/api/v1/jobs");
   function guard() {
-    if (!owns() || slot.revision()!==rev || !authority()) throw new Error("Solid mesh check superseded.");
+    if (!owns() || slot.draft() || slot.controlScope(ctx)!==state.scope || !authority()) throw new Error("Solid mesh check superseded.");
   }
   const profile=bend?bendingProfile:axial?{...axialProfiles[axial],young:axialYoungsModulus}:ref?shearProfile:undefined;
   const profiles:SolidSupport[]=compare ? ["three_points",clamp] : [profile?.support??state.support];

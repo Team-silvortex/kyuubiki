@@ -214,29 +214,42 @@
           <code>python sdks/python/examples/run_solid_modeling.py solid-refinement-jobs.json</code>
           against your Orchestra via <code>KYUUBIKI_BASE_URL</code>. It reports job IDs and measured peak
           displacements; it does not run the Workbench probe/mesh verification UI.</p>
-        <p>To check displacement, apply the loads and choose <strong>Check three mesh levels</strong> in the same card.
-          Workbench runs three jobs in sequence (8, 27, 125 nodes; 6, 48, 384 tetrahedra). Each starts with an
-          unloaded mesh and the same face resultants, material and selected project support. The table reports the
+        <p>In an orchestrated project, apply the loads and choose <strong>Check three grids in background</strong>.
+          Copy the <strong>Study ID</strong>: it is the single Orchestra job receipt for all three grids
+          (8, 27, 125 nodes; 6, 48, 384 tetrahedra). After admission you can close Workbench.
+          Reopen the same project on the same Orchestra, enter the ID and select <strong>Read study</strong>.
+          Reading uses the recorded case, not the reopened editor's declarations, and never submits a job.
+          Each grid starts with an unloaded mesh and the same face resultants, material and support. The table reports the
           maximum displacement magnitude in metres and the change relative to the finer value. Both successive changes
           must be at most 2% to show “stable”. This is not an error bound or a local stress check; point supports can make
           a peak especially sensitive to refinement. A failed or unobserved job is not a convergence result. Inspect
-          job history before retrying. Editing a face invalidates the table; reopening restores declarations, not a verdict.</p>
-        <p><a href="../apps/frontend/examples/pwdt/check-solid-meshes.py">Run the same series from PWDT</a> or bind
+          the project's job history before retrying a submission without a receipt; the request might have reached Orchestra.</p>
+        <p>In PWDT, use <code>model/startSolidStudy</code> with an observed face and
+          <code>model/readSolidStudy</code> with the returned <code>runId</code> for the background path.
+          For the window-bound diagnostics instead, <a href="../apps/frontend/examples/pwdt/check-solid-meshes.py">run the interactive series from PWDT</a> or bind
           a read-only solid face observation and <a href="../apps/frontend/examples/leselang/inspect-solid-meshes.lese">inspect
           the latest mesh report with Leselang</a>. No runtime jobs are dispatched by the read-only observation.</p>
         <p>To <strong>drive a new clamped study</strong>, the trusted Workbench host binds
           <code>await window.__kyuubikiSolidCheckLeseControls({side:"x_max",force:[350,0,0],support:"clamp_x_min"})</code>.
           Register those controls and run <a href="../apps/frontend/examples/leselang/check-solid-study.lese">check-solid-study.lese</a>.
-          It sets the declared clamp and face resultant (preserving loads on other faces), then submits the three levels.
-          Keep the <em>same controls</em> and repeat the program for read-only polling; do not create a new grant to poll.
+          It sets the declared clamp and face resultant (preserving loads on other faces), then submits one graph.
+          To observe it, bind <code>await window.__kyuubikiSolidStudyLeseReport(runId)</code> and run
+          <a href="../apps/frontend/examples/leselang/read-solid-study.lese">read-solid-study.lese</a>.
+          This read-only program also works in a fresh window. Do not replay the submission program to poll.
+          If a human is editing a face force, <code>draft_conflict</code> means no new study should start.
+          Reading the face still returns its committed load, not the draft. The operator can return to the
+          face card in the same project to apply or discard the edit. After either choice, observe again and
+          obtain a fresh grant; do not replay a click captured before the edit. This is a local Workbench
+          rule, not a lock on Agent jobs or independent headless SDK clients.
           Match the returned <code>runId</code>. A running or failed study has no final rows. A completed study returns
-          three job IDs, peak displacements, reaction forces and moments. An unstable result is a valid observation,
-          not approval of that mesh. A project or declaration change invalidates the observation; closing the page
-          is not job cancellation. This path requires an orchestrated Workbench and does not save the project.</p>
+          three output records under the original job ID, with peak displacements, center probes, reaction forces
+          and moments. An unstable result is a valid observation, not approval of that mesh. Changing the editor later
+          does not change this record. Submitting the study is not a substitute for saving the project.</p>
         <p>With <code>KYUUBIKI_LESELANG_ROOT</code> set, run
-          <code>node --test --test-name-pattern="Leselang drives a scoped" tests/integration/workbench-ui-solid-model.test.mjs</code>.
-          Set <code>KYUUBIKI_SOLID_WORKFLOW_HTTP_PORT</code> to a local Orchestra test port to run the first three
-          jobs on the native solver. The second run deliberately injects a failure, even in native mode.</p>
+          <code>node --test --test-name-pattern="durable three-grid" tests/integration/workbench-ui-solid-model.test.mjs</code>.
+          Set <code>KYUUBIKI_SOLID_WORKFLOW_HTTP_PORT</code> to a local Orchestra test port for the native solver.
+          The test closes the submitting browser context, opens a fresh one and reads the receipt without another
+          submission. Failed, foreign and incomplete replies are simulated separately to check rejection.</p>
         <p>The second observation is fixed at the undeformed box center (1, 0.5, 0.25) m. On the coarse
           grid this is halfway along the common tetrahedral edge: average the two endpoint <em>vectors</em>
           before taking the magnitude. The other two grids have a node there. Each row exposes
@@ -313,7 +326,16 @@
           report <code>stable</code>. Here <code>unstable</code> is the correct completed result;
           an inconsistent load, support or energy instead fails the study. This finite 3D block is not
           treated as an exact slender-beam solution. The study leaves project face loads unchanged.</p>
-        <p><strong>Compare length vs thickness (5 jobs)</strong> isolates one subdivision count at a time.
+        <p><strong>Compare cantilever length vs thickness in background</strong> submits five grids as
+          one Orchestra job. Keep the Study ID. Close Workbench, reopen the same project on the same
+          Orchestra, then use <strong>Read study</strong>; this neither edits project loads nor submits again.
+          In PWDT use <code>model/startSolidStudy</code> with an observed face token and
+          <code>study:"cantilever_axes"</code>, then <code>model/readSolidStudy</code> with its receipt.
+          In Leselang bind <code>await window.__kyuubikiSolidCheckLeseControls({study:"cantilever_axes"})</code>
+          and run <a href="../apps/frontend/examples/leselang/compare-cantilever-axes.lese">compare-cantilever-axes.lese</a>.
+          After reopening, bind the receipt to the same read-only controls as in the three-grid study and
+          run <a href="../apps/frontend/examples/leselang/read-solid-study.lese">read-solid-study.lese</a>.</p>
+        <p>The comparison isolates one subdivision count at a time.
           Start at 2×2×2, then compare 4×2×2 with 2×2×4 and 8×2×2 with 2×2×8 (X, Y, Z).
           Width, restraints, material, end traction and observation point are unchanged. The last pair each
           costs 81 nodes and 192 tetrahedra. End-center Z displacement was −0.68532 µm for length refinement
@@ -322,8 +344,8 @@
           The final direction ranking instead compares absolute changes against the shared 2×2×2 baseline:
           180.38% versus 7.87% for deflection. Length mattered more for this mesh and load. This is sensitivity,
           not an error estimate: <code>compared</code> does not imply convergence, nor rule out an interaction
-          between length and thickness. The <a href="../apps/frontend/examples/pwdt/compare-solid-bending-axes.py">PWDT comparison</a>
-          checks the grid budgets and parent comparisons.</p>
+          between length and thickness. The separate <a href="../apps/frontend/examples/pwdt/compare-solid-bending-axes.py">interactive PWDT comparison</a>
+          checks the grid budgets and parent comparisons; that five-job diagnostic requires the window to remain open.</p>
         <p>When a complete report exceeds Leselang's 4096-byte string limit, <code>mesh_report</code> returns
           a <code>kyuubiki.mesh-report.parts/v1</code> manifest instead of inline JSON. Keep the same scoped
           controls, use the <a href="../apps/frontend/examples/leselang/inspect-solid-mesh-part.lese">part reader</a>

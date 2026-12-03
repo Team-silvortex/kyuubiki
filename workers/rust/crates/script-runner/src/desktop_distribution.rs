@@ -28,7 +28,8 @@ pub(crate) fn verify_distribution_artifacts(
 ) -> RunnerResult<()> {
     match platform {
         Platform::Macos => verify_macos_artifacts(paths),
-        Platform::Windows | Platform::Linux => Ok(()),
+        Platform::Linux => crate::desktop_install::verify_linux_artifacts(&paths.root),
+        Platform::Windows => Ok(()),
     }
 }
 

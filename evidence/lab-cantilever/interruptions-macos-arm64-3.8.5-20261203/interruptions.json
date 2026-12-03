@@ -1,0 +1,18 @@
+{
+  "schema": "kyuubiki.lab-interruption/v1",
+  "agent_id": "lab-cold-b8ad2ebe4f554104b81b5ddd583bd875",
+  "manifest_sha256": "75af1dc11c4c74a2ad0b6caa6e2659c3537ce1d608ba6b40037fd08eaf85c116",
+  "baseline_run_id": "beam-1796297283163893000",
+  "original_pid": 31092,
+  "restarted_image": {
+    "pid": 31112,
+    "image_in_runtime": "bin/kyuubiki-cli",
+    "sha256": "872f53ff7552ec00a1ba029829e57ef2ad9014eb0b484c4537ec4a9611767270",
+    "source": "proc_pidpath"
+  },
+  "run_ids": [
+    "beam-1796297283325947000",
+    "beam-1796297283380439000",
+    "beam-1796297284477171000"
+  ]
+}

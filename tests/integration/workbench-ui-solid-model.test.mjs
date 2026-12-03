@@ -8,11 +8,16 @@ import { checkSolidBending } from "./workbench-panel-solid-bending.shared.mjs";
 import { runPython } from "./workbench-pwdt-script.shared.mjs";
 import { verifySolidPresentations } from "./workbench-solid-presentation.shared.mjs";
 import { verifyLeseSolidStudy } from "./workbench-solid-leselang.shared.mjs";
+import { verifySolidEditConflict } from "./workbench-solid-edit-conflict.shared.mjs";
 
 installProjectWorkbenchTestHooks();
-test("Leselang drives a scoped three-grid study and cannot reuse its old result", {
-  timeout:180_000,skip:!process.env.KYUUBIKI_LESELANG_ROOT && "requires the real Leselang VM",
+test("solid draft survives automation and navigation until the operator applies or discards it",
+  {timeout:90_000},verifySolidEditConflict);
+test("durable three-grid study survives a closed Workbench and cannot reuse its old result", {
+  timeout:180_000,
 },verifyLeseSolidStudy);
+test("durable directional cantilever survives close and reopen with one admission",
+  {timeout:180_000},t=>verifyLeseSolidStudy(t,true));
 test("reopened z_max clamp drives the exported grids and the support comparison", {timeout:180_000}, async t=>{
   const inspect=async page=>(await invoke(page,"model/inspectSolidFace",{side:"z_min"})).solid;
   let bundle;
@@ -316,11 +321,12 @@ test("solid face picking and scoped automation survive a .kyuubiki round trip wi
       assert.ok(r.balance.reactionMoment.every((v,i)=>Math.abs(v-[-1,0.5,11][i])<1e-8));
     }
     await card.getByLabel("Project support",{exact:true}).selectOption("three_points");
+    const localCheck=async()=>invoke(page,"model/checkSolidMeshes",{side:"x_max",faceToken:(await inspect(page,"x_max")).faceToken});
     assert.equal((await invoke(page,"model/inspectSolidMeshes")).check.status,"idle");
     if (process.env.KYUUBIKI_PANEL_WASM_PYTHON==="1") {
       await runPython(page,"check-solid-meshes.py","verified-solid-meshes:");
       await show(page);
-    } else await card.getByRole("button",{name:"Check three mesh levels"}).click();
+    } else await localCheck();
     const status=card.locator("[data-solid-check]:not([data-solid-check=running])");
     await status.waitFor({timeout:90_000});
     assert.equal(await status.getAttribute("data-solid-check"),"unstable",await status.innerText());
@@ -381,7 +387,7 @@ test("solid face picking and scoped automation survive a .kyuubiki round trip wi
     }
     // Known identical fixture peaks exercise the positive decision independently of the physical case.
     synthetic=true;
-    await card.getByRole("button",{name:"Check three mesh levels"}).click();
+    await localCheck();
     await card.locator('[data-solid-check="stable"]').waitFor();
     const {check:fixture}=await invoke(page,"model/inspectSolidMeshes");
     assert.equal(fixture.probeStatus,"stable");
@@ -398,7 +404,7 @@ test("solid face picking and scoped automation survive a .kyuubiki round trip wi
     assert.deepEqual([partial.rows.length,partial.area.rows.length,count],[3,0,20]);
     // A foreign receipt cannot produce a successful comparison or trigger the next dispatch.
     corrupt=true;
-    await card.getByRole("button",{name:"Check three mesh levels"}).click();
+    await assert.rejects(localCheck(),/Mismatched solid job receipt/);
     await card.locator('[data-solid-check="failed"]').filter({hasText:"Mismatched solid job receipt"}).waitFor();
     assert.equal(count,21);
     const {faceToken}=await inspect(page,"x_max");

@@ -1,0 +1,8 @@
+{
+  "agent_id": "lab-cold-b8ad2ebe4f554104b81b5ddd583bd875",
+  "definition_sha256": "ad6609268e3f6e59d0312a50405a59bfa7f9cc6c47d7943e7344f678391d94fa",
+  "method": "solve_beam_1d",
+  "run_id": "beam-1796297284477171000",
+  "schema": "kyuubiki.cantilever-attempt/v1",
+  "sdk_version": "3.8.5"
+}

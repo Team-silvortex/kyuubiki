@@ -114,8 +114,9 @@ export function submitWorkflowGraphJob(
   graph: WorkflowGraphDefinition,
   inputArtifacts: Record<string, unknown>,
   responseOptions: WorkflowGraphResponseOptions | undefined = defaultWorkflowGraphResponseOptions(graph),
+  projectId?: string,
 ): Promise<JobEnvelope<WorkflowGraphJobResult>> {
-  return defaultRuntimeApiClient.submitWorkflowGraphJob(graph, inputArtifacts, responseOptions);
+  return defaultRuntimeApiClient.submitWorkflowGraphJob(graph, inputArtifacts, responseOptions, projectId);
 }
 
 export { compactWorkflowResponseOptions };
@@ -231,11 +232,12 @@ export function createRuntimeApiClient(request: RuntimeRequestJson) {
       graph: WorkflowGraphDefinition,
       inputArtifacts: Record<string, unknown>,
       responseOptions: WorkflowGraphResponseOptions | undefined = defaultWorkflowGraphResponseOptions(graph),
+      projectId?: string,
     ) {
       return request<JobEnvelope<WorkflowGraphJobResult>>("/api/v1/workflows/graph/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ graph, input_artifacts: inputArtifacts, ...(responseOptions ? { response_options: responseOptions } : {}) }),
+        body: JSON.stringify({ graph, input_artifacts: inputArtifacts, ...(projectId && {project_id:projectId}), ...(responseOptions ? { response_options: responseOptions } : {}) }),
       });
     },
     updateJobRecord(

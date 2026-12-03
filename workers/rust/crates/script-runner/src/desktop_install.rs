@@ -8,6 +8,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::RunnerResult;
 use crate::desktop::{Platform, host_platform};
+mod linux_launcher;
 
 #[derive(Clone, Copy)]
 struct AppDefinition {
@@ -89,20 +90,23 @@ fn install_linux_debs(root: &Path) -> RunnerResult<u8> {
 
     let source_root = root.join("target/desktop-cache/linux/release/bundle/deb");
     let debs = collect_debs(&source_root)?;
-    if debs.len() != app_definitions().len() {
-        return Err(format!(
-            "Linux desktop install requires exactly three .deb files, found {} in {}",
-            debs.len(),
-            source_root.display()
-        ));
-    }
+    let staged = stage_debs_for_apt(&debs)?;
+    verify_linux_package_set(root, &staged.packages)?;
+    let expected_version = shipping_version(root)?;
+    apply_linux_debs(&staged, &expected_version)
+}
 
+pub(crate) fn verify_linux_artifacts(root: &Path) -> RunnerResult<()> {
+    let debs = collect_debs(&root.join("target/desktop-cache/linux/release/bundle/deb"))?;
+    verify_linux_package_set(root, &debs)
+}
+
+fn verify_linux_package_set(root: &Path, debs: &[PathBuf]) -> RunnerResult<()> {
     let expected_version = shipping_version(root)?;
     let architecture = command_stdout("/usr/bin/dpkg", &["--print-architecture"])?;
-    let mut packages = Vec::new();
     for app in app_definitions() {
         let mut matching = Vec::new();
-        for deb in &debs {
+        for deb in debs {
             if deb_field(deb, "Package")? == app.linux_package_name {
                 matching.push(deb.clone());
             }
@@ -127,10 +131,36 @@ fn install_linux_debs(root: &Path) -> RunnerResult<u8> {
                 package_architecture
             ));
         }
-        packages.push(package);
+        let extraction = TemporaryPackageDir::new("inspect")?;
+        let output = Command::new("/usr/bin/dpkg-deb")
+            .arg("--extract")
+            .arg(&package)
+            .arg(&extraction.root)
+            .output()
+            .map_err(|e| e.to_string())?;
+        if !output.status.success() {
+            return Err(format!(
+                "could not extract {}: {}",
+                package.display(),
+                String::from_utf8_lossy(&output.stderr)
+            ));
+        }
+        let role = app.linux_package_name.trim_start_matches("kyuubiki-");
+        linux_launcher::verify(
+            root,
+            &extraction.root,
+            app.product_name,
+            app.executable_name,
+            role,
+        )?;
     }
+    println!(
+        "verified three Linux desktop packages: metadata, launcher, executable and role icons"
+    );
+    Ok(())
+}
 
-    let staged = stage_debs_for_apt(&packages)?;
+fn apply_linux_debs(staged: &TemporaryPackageDir, expected_version: &str) -> RunnerResult<u8> {
     let status = Command::new("/usr/bin/sudo")
         .args([
             "-n",
@@ -175,11 +205,20 @@ fn collect_debs(source_root: &Path) -> RunnerResult<Vec<PathBuf>> {
             source_root.display()
         )
     })?;
-    let mut debs = entries
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| path.extension().and_then(|value| value.to_str()) == Some("deb"))
-        .collect::<Vec<_>>();
+    let mut debs = Vec::new();
+    for entry in entries {
+        let path = entry.map_err(|error| error.to_string())?.path();
+        if path.extension().is_some_and(|ext| ext == "deb") {
+            debs.push(path);
+        }
+    }
+    if debs.len() != app_definitions().len() {
+        return Err(format!(
+            "Linux desktop set requires exactly three .deb files in {}, found {}",
+            source_root.display(),
+            debs.len()
+        ));
+    }
     debs.sort();
     Ok(debs)
 }
@@ -195,21 +234,33 @@ impl Drop for TemporaryPackageDir {
     }
 }
 
+impl TemporaryPackageDir {
+    fn new(purpose: &str) -> RunnerResult<Self> {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!(
+            "kyuubiki-desktop-{purpose}-{}-{nonce}",
+            std::process::id()
+        ));
+        let builder = fs::DirBuilder::new();
+        #[cfg(unix)]
+        let mut builder = builder;
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+        builder
+            .create(&root)
+            .map_err(|e| format!("failed to create desktop {purpose} directory: {e}"))?;
+        Ok(Self {
+            root,
+            packages: Vec::new(),
+        })
+    }
+}
+
 fn stage_debs_for_apt(packages: &[PathBuf]) -> RunnerResult<TemporaryPackageDir> {
-    let nonce = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_nanos();
-    let root = std::env::temp_dir().join(format!(
-        "kyuubiki-desktop-install-{}-{nonce}",
-        std::process::id()
-    ));
-    fs::create_dir(&root)
-        .map_err(|error| format!("failed to create apt staging directory: {error}"))?;
-    let mut staged = TemporaryPackageDir {
-        root,
-        packages: Vec::new(),
-    };
+    let mut staged = TemporaryPackageDir::new("install")?;
     #[cfg(unix)]
     fs::set_permissions(&staged.root, fs::Permissions::from_mode(0o755))
         .map_err(|error| format!("failed to protect apt staging directory: {error}"))?;

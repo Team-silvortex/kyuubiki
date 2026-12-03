@@ -1,0 +1,109 @@
+{
+  "elements": [
+    {
+      "id": "span-0",
+      "index": 0,
+      "length": 0.1,
+      "max_bending_stress": 13333333.33333332,
+      "moment_i": 0.3999999999999996,
+      "moment_j": -0.19999999999999962,
+      "node_i": 0,
+      "node_j": 1,
+      "shear_force_i": 2.0,
+      "shear_force_j": -2.0,
+      "strain_energy": 0.001502952227589905
+    },
+    {
+      "id": "span-1",
+      "index": 1,
+      "length": 0.1,
+      "max_bending_stress": 6666666.666666666,
+      "moment_i": 0.19999999999999996,
+      "moment_j": 0.0,
+      "node_i": 1,
+      "node_j": 2,
+      "shear_force_i": 2.0,
+      "shear_force_j": -2.0,
+      "strain_energy": 0.0002147074610842726
+    }
+  ],
+  "input": {
+    "elements": [
+      {
+        "distributed_load_y": 0.0,
+        "id": "span-0",
+        "moment_of_inertia": 4.5e-11,
+        "node_i": 0,
+        "node_j": 1,
+        "section_modulus": 3e-8,
+        "youngs_modulus": 69000000000.0
+      },
+      {
+        "distributed_load_y": 0.0,
+        "id": "span-1",
+        "moment_of_inertia": 4.5e-11,
+        "node_i": 1,
+        "node_j": 2,
+        "section_modulus": 3e-8,
+        "youngs_modulus": 69000000000.0
+      }
+    ],
+    "nodes": [
+      {
+        "fix_rz": true,
+        "fix_y": true,
+        "id": "clamp",
+        "load_y": 0.0,
+        "moment_z": 0.0,
+        "x": 0.0
+      },
+      {
+        "fix_rz": false,
+        "fix_y": false,
+        "id": "mid",
+        "load_y": 0.0,
+        "moment_z": 0.0,
+        "x": 0.1
+      },
+      {
+        "fix_rz": false,
+        "fix_y": false,
+        "id": "tip",
+        "load_y": -2.0,
+        "moment_z": 0.0,
+        "x": 0.2
+      }
+    ]
+  },
+  "max_displacement": 0.0017176596886741798,
+  "max_moment": 0.3999999999999996,
+  "max_rotation": 0.012882447665056349,
+  "max_stress": 13333333.33333332,
+  "nodes": [
+    {
+      "displacement_magnitude": 0.0,
+      "id": "clamp",
+      "index": 0,
+      "rz": 0.0,
+      "uy": 0.0,
+      "x": 0.0
+    },
+    {
+      "displacement_magnitude": 0.0005367686527106812,
+      "id": "mid",
+      "index": 1,
+      "rz": -0.009661835748792258,
+      "uy": -0.0005367686527106812,
+      "x": 0.1
+    },
+    {
+      "displacement_magnitude": 0.0017176596886741798,
+      "id": "tip",
+      "index": 2,
+      "rz": -0.012882447665056349,
+      "uy": -0.0017176596886741798,
+      "x": 0.2
+    }
+  ],
+  "total_strain_energy": 0.0017176596886741774
+}

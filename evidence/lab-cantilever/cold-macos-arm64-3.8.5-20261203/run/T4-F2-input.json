@@ -1,0 +1,49 @@
+{
+  "elements": [
+    {
+      "distributed_load_y": 0.0,
+      "id": "span-0",
+      "moment_of_inertia": 1.0666666666666667e-10,
+      "node_i": 0,
+      "node_j": 1,
+      "section_modulus": 5.3333333333333334e-8,
+      "youngs_modulus": 69000000000.0
+    },
+    {
+      "distributed_load_y": 0.0,
+      "id": "span-1",
+      "moment_of_inertia": 1.0666666666666667e-10,
+      "node_i": 1,
+      "node_j": 2,
+      "section_modulus": 5.3333333333333334e-8,
+      "youngs_modulus": 69000000000.0
+    }
+  ],
+  "job_id": "beam-1796296528860689000-T4-F2",
+  "nodes": [
+    {
+      "fix_rz": true,
+      "fix_y": true,
+      "id": "clamp",
+      "load_y": 0.0,
+      "moment_z": 0.0,
+      "x": 0.0
+    },
+    {
+      "fix_rz": false,
+      "fix_y": false,
+      "id": "mid",
+      "load_y": 0.0,
+      "moment_z": 0.0,
+      "x": 0.1
+    },
+    {
+      "fix_rz": false,
+      "fix_y": false,
+      "id": "tip",
+      "load_y": -1.0,
+      "moment_z": 0.0,
+      "x": 0.2
+    }
+  ]
+}

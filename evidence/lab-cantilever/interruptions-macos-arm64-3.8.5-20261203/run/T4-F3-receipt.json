@@ -1,0 +1,40 @@
+{
+  "agent_id": "lab-cold-b8ad2ebe4f554104b81b5ddd583bd875",
+  "case": "T4-F3",
+  "check": {
+    "abs_error_m": 5.421010862427522e-19,
+    "analytic_mid_uy_m": -0.00022644927536231887,
+    "analytic_tip_uy_m": -0.0007246376811594204,
+    "clamp_uy_m": 0.0,
+    "mechanics": {
+      "max_moment": {
+        "analytic": 0.4,
+        "passed": true,
+        "unit": "N m",
+        "value": 0.4000000000000006
+      },
+      "max_stress": {
+        "analytic": 7500000.000000001,
+        "passed": true,
+        "unit": "Pa",
+        "value": 7500000.00000001
+      },
+      "total_strain_energy": {
+        "analytic": 0.0007246376811594204,
+        "passed": true,
+        "unit": "J",
+        "value": 0.0007246376811594216
+      }
+    },
+    "mid_uy_m": -0.00022644927536231914,
+    "passed": true,
+    "relative_error": 7.48099499014998e-16,
+    "tip_uy_m": -0.000724637681159421,
+    "within_nominal_tip_limit": true
+  },
+  "downward_force_n": 2.0,
+  "input_sha256": "fd3e16f56fe1449fe62720a44857a1dafa437c2b07271ba07b7a5d7cb9d75adc",
+  "job_id": "beam-1796297283163893000-T4-F3",
+  "result_sha256": "e257c6c56df452f2fbf8a21b9e51ae0a4496e8b0821b3506bdc0d842ca644ce1",
+  "thickness_mm": 4
+}

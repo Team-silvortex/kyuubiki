@@ -256,6 +256,11 @@ async function executeWorkbenchScriptProjectModelAction({
     }
     case "model/prepareSolidFaceWorkflow":
       return {ok:true, action, ...await prepareCurrentSolidWorkflow(projectContext, selectedProjectId, payload)};
+    case "model/startSolidStudy":
+    case "model/readSolidStudy": {
+      const {startSolidStudy,readSolidStudy}=await import("@/lib/workbench/durable-solid-study");
+      return {ok:true,action,study:await (action==="model/startSolidStudy"?startSolidStudy:readSolidStudy)(projectContext,selectedProjectId,payload)};
+    }
     case "model/checkSolidMeshes":
     case "model/inspectSolidMeshes": {
       const {checkSolidMeshes,solidMeshSession}=await import("@/lib/workbench/solid-mesh-check");

@@ -297,6 +297,7 @@ fn agent_runtime_mode(config: &AgentConfig) -> &'static str {
 pub(crate) fn build_progress_frames(
     model_name: &str,
     request_id: &str,
+    job_id: Option<&str>,
     node_count: usize,
 ) -> Vec<RpcProgress> {
     let steps = [
@@ -326,7 +327,7 @@ pub(crate) fn build_progress_frames(
         .into_iter()
         .enumerate()
         .map(|(index, (stage, progress, message))| {
-            let mut event = ProgressEvent::new("solver-session", stage, progress);
+            let mut event = ProgressEvent::new(job_id.unwrap_or(request_id), stage, progress);
             event.iteration = Some((index + 1) as u64);
             event.residual = Some(1.0 / ((index + 2) as f64));
             event.peak_memory = Some(512 + (index as u64) * 128);
@@ -348,6 +349,18 @@ pub(crate) fn extract_job_id(params: &serde_json::Value) -> Option<String> {
 #[cfg(test)]
 mod cancellation_tests {
     use super::*;
+
+    #[test]
+    fn progress_keeps_transport_and_job_identities_separate() {
+        for (request, job) in [("rpc-1", Some("pilot-T3-F2")), ("rpc-2", None)] {
+            let frames = build_progress_frames("beam", request, job, 3);
+            assert!(!frames.is_empty());
+            for frame in frames {
+                assert_eq!(frame.id, request);
+                assert_eq!(frame.progress.job_id, job.unwrap_or(request));
+            }
+        }
+    }
 
     #[test]
     fn transport_cancellation_is_scoped_to_one_request_generation() {

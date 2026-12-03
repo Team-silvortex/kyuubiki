@@ -12,7 +12,8 @@ export async function runPanelLese(page, root, program, boundary, profile = "ref
   const { createNodeAgentTransport } = await import(pathToFileURL(path.join(dist, "node/index.js")));
   const source = await readFile(new URL("../../apps/frontend/examples/leselang/" + program, import.meta.url), "utf8");
   const controls = existingControls ?? await page.evaluateHandle(async ({ boundary, profile }) =>
-    boundary?.side ? await window.__kyuubikiSolidFaceLeseControls(boundary.side, boundary.edit ?? boundary.force)
+    boundary?.runId ? await window.__kyuubikiSolidStudyLeseReport(boundary.runId)
+      : boundary?.side ? await window.__kyuubikiSolidFaceLeseControls(boundary.side, boundary.edit ?? boundary.force)
       : boundary ? await window.__kyuubikiPanelEdgeLeseControls(boundary.edge, boundary.edit)
       : window.__kyuubikiPanelLeseControls(profile), {boundary,profile});
   const {sdk,close}=await routeLeselangBridge(page,page.url(),dist);

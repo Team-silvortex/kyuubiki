@@ -1,0 +1,13 @@
+{
+  "bundle": {
+    "category": "Education",
+    "shortDescription": "Model, simulate and inspect engineering studies.",
+    "icon": [
+      "icons/kyuubiki-app.png",
+      "icons/linux/32.png",
+      "icons/linux/48.png",
+      "icons/linux/128.png",
+      "icons/linux/256.png"
+    ]
+  }
+}

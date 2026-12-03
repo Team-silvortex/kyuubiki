@@ -157,7 +157,21 @@ are not retained documentation or guaranteed files in a clean checkout:
 
 Suggested verification:
 
-- confirm `.png` is present in each Tauri icon directory
+- On Ubuntu, `desktop-verify linux` and `desktop-release linux` unpack all three
+  release debs without installing them. Each must match the shipping version
+  and host architecture, and contain its own visible desktop launcher, executable
+  and role-badged H/I/W icons at 32, 48, 128, 256 and 1024 px in hicolor.
+  The native install command also checks the staged debs before invoking apt.
+- To exercise packaging without any release binaries: on Ubuntu install the
+  locked Hub build dependencies (`npm ci --prefix apps/hub-gui`) and ensure
+  Rust, dpkg and `desktop-file-validate` are available; run
+  `make test-linux-deb-launchers`. This bundles an inert 0.0.0 fixture with
+  each real Tauri configuration, checks package metadata, and rejects swapped
+  or missing icons and misdirected launchers. It does not launch a GUI or
+  qualify the production runtime. No root privileges are needed for the test.
+- The Linux PNG sizes are checked in. After changing a canonical role badge,
+  regenerate them on the asset-authoring Mac with
+  `./scripts/kyuubiki generate-desktop-icon-variants --linux-sizes`.
 - confirm staged manifest declares `appimage`, `deb`, and `rpm`
 - confirm runtime scaffold exists under `dist/linux`
 

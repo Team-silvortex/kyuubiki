@@ -4,6 +4,7 @@ export type WorkbenchScriptLanguage = string;
 
 export type WorkbenchScriptSnapshot = {
   solidFaceScope?:string|null;
+  solidFaceDraftConflict?:boolean;
   panelEdgeModelId?: string | null;
   panelConvergence?: import("../models/panel-check-session").PanelCheckSnapshot | null;
   studyKind: string;

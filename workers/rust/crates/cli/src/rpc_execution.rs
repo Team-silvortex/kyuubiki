@@ -332,8 +332,12 @@ where
                     );
                 }
             };
-            let progress_frames =
-                build_progress_frames(model_name, &request_id, node_count(&params));
+            let progress_frames = build_progress_frames(
+                model_name,
+                &request_id,
+                maybe_job_id.as_deref(),
+                node_count(&params),
+            );
             stop_heartbeat(heartbeat);
             if !guard.result_publication_allowed() {
                 return cancelled_reply(

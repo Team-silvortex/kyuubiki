@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createSolidCheckControls, type SolidCheckGrant } from "../../src/lib/scripting/leselang-solid-check.ts";
 
-const grant:SolidCheckGrant={side:"x_max",support:"clamp_x_min",force:[1,0,0]};
+const grant={side:"x_max",support:"clamp_x_min",force:[1,0,0]} satisfies SolidCheckGrant;
 const commit={commit:(mutate:()=>void)=>mutate()};
 function fixture() {
   let scope="initial";
@@ -22,6 +22,7 @@ test("invalid solid grants and changed project scopes never dispatch a solve",as
     await assert.rejects(createSolidCheckControls(host,bad),/nonzero face load/);
   assert.deepEqual(calls,[]);
   const c=await createSolidCheckControls(host,grant);
+  assert.ok(c.study_support && c.study_load);
   assert.equal(c.study_start.read().enabled,false);
   await assert.rejects(c.study_start.click(commit),/stale/);
   await c.study_support.click(commit);
@@ -35,9 +36,21 @@ test("invalid solid grants and changed project scopes never dispatch a solve",as
 test("a failed admission is terminal for its grant, including repeated clicks",async()=>{
   const {host,calls}=fixture();
   const c=await createSolidCheckControls(host,grant);
-  await c.study_support.click(commit);await c.study_load.click(commit);await c.study_start.click(commit);
+  assert.ok(c.study_support && c.study_load);
+  await c.study_support.click(commit);await c.study_load.click(commit);
+  await assert.rejects(c.study_start.click(commit),/unavailable/);
   await assert.rejects(c.study_start.click(commit),/stale/);
   const {runId,status,error,rows}=JSON.parse(c.study_report.read().value);
-  assert.ok(runId);assert.equal(status,"failed");assert.match(error,/unavailable/);assert.equal(rows,undefined);
-  assert.deepEqual(calls,["model/inspectSolidFace","model/checkSolidMeshes"]);
+  assert.equal(runId,undefined);assert.equal(status,"failed");assert.match(error,/unavailable/);assert.equal(rows,undefined);
+  assert.deepEqual(calls,["model/inspectSolidFace","model/startSolidStudy"]);
+});
+
+test("directional grant has no project edit controls and can submit at most once",async()=>{
+  const {host,calls}=fixture();
+  const c=await createSolidCheckControls(host,{study:"cantilever_axes"});
+  assert.deepEqual(Object.keys(c).sort(),["study_report","study_start"]);
+  await assert.rejects(c.study_start.click(commit),/unavailable/);
+  assert.equal(c.study_start.read().enabled,false);
+  await assert.rejects(c.study_start.click(commit),/stale/);
+  assert.deepEqual(calls,["model/inspectSolidFace","model/startSolidStudy"]);
 });
