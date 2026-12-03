@@ -256,6 +256,8 @@ pub enum RpcMethod {
     SolveFrame3d,
     #[serde(rename = "solve_solid_tetra_3d")]
     SolveSolidTetra3d,
+    #[serde(rename = "solve_solid_tetra_p2")]
+    SolveSolidTetraP2,
     #[serde(rename = "solve_modal_frame_3d")]
     SolveModalFrame3d,
     #[serde(rename = "solve_plane_triangle_2d")]

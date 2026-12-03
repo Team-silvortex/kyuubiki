@@ -64,6 +64,7 @@ mod workflow_reporting;
 mod workflow_result_admission;
 mod workflow_security;
 mod workflow_solve_executor;
+pub use workflow_solve_executor::solve_tetra_p2_payload;
 mod workflow_summary_transforms;
 mod workflow_summary_validation;
 mod workflow_sweep_axes;

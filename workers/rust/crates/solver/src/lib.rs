@@ -113,6 +113,7 @@ mod solid_tetra_3d;
 mod solid_tetra_3d_element;
 mod solid_tetra_3d_geometry;
 mod solid_tetra_3d_validation;
+pub mod solid_tetra_p2;
 pub mod solver_control;
 mod solver_postprocess;
 mod spring;

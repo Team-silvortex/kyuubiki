@@ -10,14 +10,14 @@ type Frame=ReturnType<ReturnType<typeof solidAutomation>["snapshot"]>;
 const words={
   en:{title:"Automated modeling",live:"Show each step",quiet:"Quiet run",example:"Apply two example loads and run 3 grids",
     current:"Inspect current loads and run 3 grids",export:"Export 3 jobs for the headless SDK",
-    rotation:"Export orientation",original:"As modeled",axis:"Rotation axis",angle:"Angle (degrees)",
+    rotation:"SDK export",order:"Export element order",original:"As modeled",axis:"Rotation axis",angle:"Angle (degrees)",
     note:"Export only. The specimen, clamp and loads rotate together; the project stays unchanged.",
     clamp:"A rotated export requires a fully clamped face.",
     idle:"",preparing:"Preparing the case",selecting:"Selecting face",applied:"Load applied",observed:"Load confirmed",
     checking:"Checking 3 grids",completed:"Run complete",failed:"Run stopped",stable:"peak stable",unstable:"peak not stable"},
   zh:{title:"自动化建模",live:"逐步演示",quiet:"静默运行",example:"应用两个示例面载荷，运行三档网格",
     current:"核对当前面载荷，运行三档网格",export:"导出三档任务供无头 SDK 使用",
-    rotation:"导出姿态",original:"按建模姿态",axis:"旋转轴",angle:"角度（度）",
+    rotation:"SDK 导出",order:"导出单元阶次",original:"按建模姿态",axis:"旋转轴",angle:"角度（度）",
     note:"仅影响导出：试件、固支和载荷一起旋转，不修改当前项目。",
     clamp:"要导出旋转姿态，请先将一个整面设为固支。",
     idle:"",preparing:"准备工况",selecting:"正在选择受力面",applied:"面载荷已应用",observed:"已核对面载荷",
@@ -29,6 +29,7 @@ export function SolidAutomationControls({ctx,id,language,frame,empty,locked,orch
   const c=language.startsWith("zh")?words.zh:words.en, active=modelingActive(frame);
   const [mode,choose]=useState<"live"|"quiet">("live"), [error,setError]=useState("");
   const [axis,setAxis]=useState(""), [angle,setAngle]=useState("30");
+  const [order,setOrder]=useState("P1");
   const invalidRotation=!!axis && (!clamped || angle.trim()==="" || !Number.isFinite(Number(angle)));
   const panel=useRef<HTMLDetailsElement>(null);
   useEffect(()=>{
@@ -48,8 +49,8 @@ export function SolidAutomationControls({ctx,id,language,frame,empty,locked,orch
       if (exportOnly) {
         if (invalidRotation) return;
         const rotation=axis?{axis,angleDegrees:Number(angle)}:undefined;
-        const plan=await prepareSolidAutomationJobs(ctx,id,{...payload,rotation});
-        const name=rotation?`solid-refinement-${axis}-${rotation.angleDegrees}deg.json`:"solid-refinement-jobs.json";
+        const plan=await prepareSolidAutomationJobs(ctx,id,{...payload,rotation,elementOrder:order});
+        const name=`solid-refinement${order==="P2"?"-p2":""}-${rotation?`${axis}-${rotation.angleDegrees}deg`:"jobs"}.json`;
         if (owns()) downloadBlobFile(name,new Blob([JSON.stringify(plan)],{type:"application/json"}));
       } else await runSolidAutomation(ctx,id,{...payload,mode});
     } catch(e) {if (owns()) setError(e instanceof Error?e.message:String(e));}
@@ -62,7 +63,9 @@ export function SolidAutomationControls({ctx,id,language,frame,empty,locked,orch
       <button type="button" disabled={!orchestrated} onClick={()=>void start(false)}>{empty?c.example:c.current}</button>
     </fieldset>
     <fieldset disabled={locked || active}><legend>{c.rotation}</legend>
-      <div className="button-row"><label>{c.axis} <select disabled={!clamped && !axis} value={axis} onChange={e=>setAxis(e.target.value)}>
+      <div className="button-row"><label>{c.order} <select value={order} onChange={e=>setOrder(e.target.value)}>
+        <option value="P1">P1 · Tet4</option><option value="P2">P2 · Tet10</option></select></label>
+      <label>{c.axis} <select disabled={!clamped && !axis} value={axis} onChange={e=>setAxis(e.target.value)}>
         <option value="">{c.original}</option>
         {["x","y","z"].map(a=><option key={a} value={a} disabled={!clamped}>{a.toUpperCase()}</option>)}
       </select></label>

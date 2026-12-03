@@ -182,11 +182,11 @@ export const WORKBENCH_SCRIPT_ACTIONS: WorkbenchScriptActionDefinition[] = [
   }, {
     id: "model/prepareSolidModelingJobs", category:"model", risk:"normal",
     summary:{en:"Prepare three SDK jobs without submitting or changing the project. For a full-face clamp, optional rotation: {axis, angleDegrees} rotates the specimen and its loads.",zh:"生成三档 SDK 输入，不提交、不改项目。整面固支时，可用 rotation: {axis, angleDegrees} 将试件和载荷一并旋转。"},
-    payloadExample:{side:"x_max",faceToken:"<from inspection>",useExample:true},
+    payloadExample:{side:"x_max",faceToken:"<from inspection>",useExample:true,elementOrder:"P2"},
   }, {
     id: "model/prepareSolidFaceWorkflow", category: "model", risk: "normal",
-    summary:{en:"Prepare but do not submit a solid job with project loads and support. Optional grid: [nx,ny,nz], divisions 1,2,4,8; at most 135 nodes. tetSplit: reference (default), mirror_y or symmetric_y (even ny).",zh:"按项目载荷和支承生成实体作业，不提交。可选 grid: [nx,ny,nz]，每轴取 1、2、4、8，最多 135 节点。tetSplit 可选 reference（默认）、mirror_y（整网镜像）或 symmetric_y（宽度对称剖分，ny 须为偶数）。"},
-    payloadExample:{side:"z_max",faceToken:"<from inspection>"},
+    summary:{en:"Prepare but do not submit a solid job with project loads and support. Optional grid: [nx,ny,nz], divisions 1,2,4,8; at most 225 nodes. tetSplit: reference (default), mirror_y or symmetric_y (even ny).",zh:"按项目载荷和支承生成实体作业，不提交。可选 grid: [nx,ny,nz]，每轴取 1、2、4、8，最多 225 节点。tetSplit 可选 reference（默认）、mirror_y（整网镜像）或 symmetric_y（宽度对称剖分，ny 须为偶数）。"},
+    payloadExample:{side:"z_max",faceToken:"<from inspection>",elementOrder:"P2"},
   }, {
     id:"model/startSolidStudy",category:"model",risk:"normal",
     summary:{en:"Submit three project grids, or study: cantilever_axes for five fixed reference grids, as one recoverable job.",zh:"提交一项可恢复研究：默认使用项目三档网格；study: cantilever_axes 使用五个独立基准网格。"},

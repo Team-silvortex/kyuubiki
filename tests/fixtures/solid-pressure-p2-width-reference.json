@@ -1,0 +1,17 @@
+{
+  "scope": "Candidate same-mesh implementation reference, not continuum or laboratory validation",
+  "method": "scikit-fem 12.0.2, vector quadratic Lagrange tetrahedra on affine geometry",
+  "specimen_m": [2, 1, 0.5],
+  "tetSplit": "symmetric_y",
+  "youngs_modulus_Pa": 70000000000,
+  "poisson_ratio": 0.27,
+  "clamp": "x_min, all displacement components including edge midpoints",
+  "pressure_Pa_inward_positive": {"x_max": 700, "z_min": -12},
+  "probes_m": {"B": [2, 0, 0], "bottom_mid": [2, 0.5, 0], "center": [2, 0.5, 0.25]},
+  "same_mesh_relative_tolerance": 1e-7,
+  "width_change_screen_pct": 2,
+  "grids": {
+    "8x2x4": {"dofs_before_constraints": 2295, "B_nm": 42.838709308, "bottom_mid_nm": 42.847772908, "center_nm": 39.304865486, "center_uz_nm": -33.927381199, "energy_uJ": 3.649784180},
+    "8x4x4": {"dofs_before_constraints": 4131, "B_nm": 42.887394460, "bottom_mid_nm": 42.893984379, "center_nm": 39.348286154, "center_uz_nm": -33.974865270, "energy_uJ": 3.650884780}
+  }
+}

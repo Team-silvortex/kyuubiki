@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="../apps/hub-gui/ui/docs/docs.css" />
   </head>
   <body>
-    <main class="docs-shell docs-stack">
+    <main class="docs-shell docs-stack docs-automation-tutorial">
       <section class="docs-hero">
         <div class="docs-kicker">Tutorial 03 · Python WASM DSL Tooling</div>
         <h1>Automate the product UI, with or without Python</h1>
@@ -263,7 +263,7 @@ plan = (await ky.invoke("model/prepareSolidModelingJobs", {
           <p>With the same project and a fresh face token, request a single job with
             <code>await ky.invoke("model/prepareSolidFaceWorkflow", {"side": face["side"], "faceToken": face["faceToken"], "grid": [4, 2, 2]})</code>.
             The three integers count cells along specimen length X, width Y and thickness Z. This only prepares a job.
-            Omit the grid for the original six tetrahedra. Each division must be 1, 2, 4 or 8; the reference-box builder permits at most 135 nodes. This budget does not change the three default study grids.</p>
+            Omit the grid for the original six tetrahedra. Each division must be 1, 2, 4 or 8; the reference-box builder permits at most 225 nodes. This budget does not change the three default study grids.</p>
           <table><caption>Original orientation and both pressures. Probe coordinates are unchanged; signed B displacement is vertical, free-end center is a magnitude.</caption>
             <thead><tr><th>Grid X × Y × Z</th><th>Nodes / tetrahedra</th><th>B, u_z (nm)</th><th>Free-end center (nm)</th><th>Peak (nm)</th><th>Energy (µJ)</th></tr></thead>
             <tbody><tr><td>1 × 1 × 1</td><td>8 / 6</td><td>−5.296</td><td>18.828</td><td>20.748</td><td>3.21379</td></tr>
@@ -371,6 +371,91 @@ plan = (await ky.invoke("model/prepareSolidModelingJobs", {
             The three displacement probes fail the 2% change screen relative to either parent;
             energy passes it relative to the X-only parent but not the Z-only parent.</p>
         </details>
+        <details id="solid-pressure-independent"><summary>Does an independent solver agree on the same tetrahedra?</summary>
+          <p>The optional <a href="../scripts/check-solid-pressure-reference.py">scikit-fem comparison</a>
+            uses the unloaded Workbench coordinates, connectivity, homogeneous material and two declared
+            face pressures. It integrates the pressure on exterior facets, clamps the X-min plane and
+            assembles its own vector P1 linear elasticity system. It does not solve with Rust's nodal loads
+            or stiffness. It compares every displacement, nodal load, reaction, element energy and the
+            total energy, using a max absolute difference limit of 10<sup>−9</sup> times the largest
+            absolute reference component for each field.</p>
+          <table><caption>Same project, local macOS run. Values shown are from the independent solver.</caption>
+            <thead><tr><th>Grid</th><th>Peak displacement (nm)</th><th>Total strain energy (µJ)</th></tr></thead>
+            <tbody><tr><td>4 × 2 × 2</td><td>27.279603</td><td>3.516207</td></tr>
+              <tr><td>8 × 2 × 2</td><td>30.736242</td><td>3.567226</td></tr>
+              <tr><td>4 × 2 × 4</td><td>28.308977</td><td>3.515753</td></tr>
+              <tr><td>8 × 2 × 4</td><td>34.603817</td><td>3.586781</td></tr>
+              <tr><td>8 × 4 × 4</td><td>34.674845</td><td>3.591065</td></tr></tbody>
+          </table>
+          <p>On the joint grid the largest nodal displacement component difference was 5.1 × 10<sup>−11</sup> nm;
+            the total energy relative difference was 1.1 × 10<sup>−13</sup>. This checks the discrete
+            implementation for these loads. It is not evidence of mesh convergence or agreement with a physical specimen.</p>
+          <p>From the checkout, with the usual Workbench browser-test prerequisites, use a disposable venv
+            (tested with Python 3.13). No Python packages are required by the product or ordinary browser tests:</p>
+          <pre><code>python3.13 -m venv tmp/solid-reference
+tmp/solid-reference/bin/python -m pip install scikit-fem==12.0.2 numpy==2.5.5 scipy==1.18.1
+KYUUBIKI_SOLID_REFERENCE_PYTHON="$PWD/tmp/solid-reference/bin/python" node --test --test-name-pattern="face pressure retains" tests/integration/workbench-ui-solid-model.test.mjs</code></pre>
+          <p>Set <code>KYUUBIKI_LESELANG_ROOT</code> to your local Leselang checkout to drive the second
+            face declaration through its VM as well. Field comparisons fail the test on mismatch;
+            <code>solid-independent-reference</code> reports measured errors and package versions.</p>
+        </details>
+        <details id="solid-pressure-order"><summary>How much of the mesh sensitivity comes from linear tetrahedra?</summary>
+          <p>The <a href="#solid-pressure-independent">same optional comparison</a> also solves each
+            exported mesh with scikit-fem's quadratic displacement basis (P2). Geometry, material,
+            pressures and physical probes are unchanged; the default workflow uses P1. The reference
+            independently checks the equivalent edge forces on each pressure face, fixes all displacement
+            components on the clamped face including edge midpoints, and balances forces and moments.
+            The energy of the P1 field lifted into P2 equals its original energy.</p>
+          <figure class="docs-order-plot">
+            <svg viewBox="0 0 420 148" width="100%" role="img" aria-labelledby="solid-order-plot">
+              <title id="solid-order-plot">Free-end face center displacement in nm. Each row connects P1 (open circle) to P2 (filled circle) on the same mesh.</title>
+              <g fill="currentColor" font-size="12">
+                <text x="5" y="20">4 × 2 × 2</text><text x="5" y="41">8 × 2 × 2</text>
+                <text x="5" y="62">4 × 2 × 4</text><text x="5" y="83">8 × 2 × 4</text>
+                <text x="5" y="104">8 × 4 × 4</text>
+                <text x="100" y="139" text-anchor="middle">0</text><text x="170" y="139" text-anchor="middle">10</text>
+                <text x="240" y="139" text-anchor="middle">20</text><text x="310" y="139" text-anchor="middle">30</text>
+                <text x="380" y="139" text-anchor="middle">40 nm</text>
+              </g>
+              <g stroke="currentColor" fill="none">
+                <path d="M100 120H380 M100 118v5 M170 118v5 M240 118v5 M310 118v5 M380 118v5"/>
+                <path d="M279 16H372 M300 37H375 M285 58H372 M325 79H375 M325 100H375"/>
+                <circle cx="275" cy="16" r="4"/><circle cx="296" cy="37" r="4"/>
+                <circle cx="281" cy="58" r="4"/><circle cx="321" cy="79" r="4"/><circle cx="321" cy="100" r="4"/>
+              </g>
+              <g fill="currentColor"><circle cx="372" cy="16" r="4"/><circle cx="375" cy="37" r="4"/>
+                <circle cx="372" cy="58" r="4"/><circle cx="375" cy="79" r="4"/><circle cx="375" cy="100" r="4"/></g>
+            </svg>
+            <figcaption>End-face center displacement magnitude. Open: P1. Filled: P2. Only the last two rows isolate width refinement.</figcaption>
+          </figure>
+          <table><caption>Fixed probes and integrated total strain energy, independent P2 solve</caption>
+            <thead><tr><th>Grid</th><th>B (nm)</th><th>Bottom-edge midpoint (nm)</th><th>Face center (nm)</th><th>Center u_z (nm)</th><th>Energy (µJ)</th></tr></thead>
+            <tbody><tr><td>4 × 2 × 2</td><td>42.329</td><td>42.344</td><td>38.815</td><td>−33.381</td><td>3.640449</td></tr>
+              <tr><td>8 × 2 × 2</td><td>42.767</td><td>42.782</td><td>39.236</td><td>−33.848</td><td>3.648995</td></tr>
+              <tr><td>4 × 2 × 4</td><td>42.403</td><td>42.413</td><td>38.885</td><td>−33.461</td><td>3.640593</td></tr>
+              <tr><td>8 × 2 × 4</td><td>42.839</td><td>42.848</td><td>39.305</td><td>−33.927</td><td>3.649784</td></tr>
+              <tr><td>8 × 4 × 4</td><td>42.887</td><td>42.894</td><td>39.348</td><td>−33.975</td><td>3.650885</td></tr></tbody>
+          </table>
+          <p>On the joint grid, P1 has 405 displacement DOFs and P2 has 2,295 before constraints.
+            P2 changes the center magnitude by +24.56% relative to P1, but by only +0.18% versus
+            8 × 2 × 2 and +1.08% versus 4 × 2 × 4 with P2. The fixed probes and energy pass the
+            2% change screen along these two paths.</p>
+          <p id="solid-pressure-width-reference">Doubling only the width to 8 × 4 × 4 gives 225 vertices,
+            768 tetrahedra and 4,131 P2 displacement DOFs before constraints. Relative to 8 × 2 × 4,
+            P2 changes B by +0.1136%, the bottom midpoint by +0.1079%, the face center by +0.1105%,
+            the magnitude of its downward component by +0.1400%, and energy by +0.0302%. The
+            <a href="../tests/fixtures/solid-pressure-p2-width-reference.json">candidate reference fixture</a>
+            distinguishes same-mesh reproduction from the 2% inter-grid change screen. These results do
+            not bound continuum error, establish peak stress convergence, or qualify a physical specimen.</p>
+          <p><strong>Native Tet10 check.</strong> The browser regression passes both unloaded Workbench
+            meshes to the Rust quadratic kernel. It uses the declared pressures rather than reusing
+            P1 nodal loads, and clamps the edge midpoints as well as the corners on the fixed face.
+            On both meshes it checks the three probe magnitudes, signed center displacement and energy
+            against the stored independent results (relative tolerance 10<sup>−7</sup>), plus applied
+            and reaction forces and moments about the origin. A separate uniform-tension patch tests
+            the analytical displacement at every node, including Poisson contraction, and total energy.
+            This is same-mesh numerical verification, not experimental validation.</p>
+        </details>
         <p>For automation see the scoped Leselang examples
           <a href="../apps/frontend/examples/leselang/set-solid-face.lese">set a face</a> and
           <a href="../apps/frontend/examples/leselang/inspect-solid-face.lese">inspect a face</a>, and
@@ -387,6 +472,17 @@ plan = (await ky.invoke("model/prepareSolidModelingJobs", {
           <code>python sdks/python/examples/run_solid_modeling.py solid-refinement-jobs.json</code>
           against your Orchestra via <code>KYUUBIKI_BASE_URL</code>. It reports job IDs and measured peak
           displacements; it does not run the Workbench probe/mesh verification UI.</p>
+        <figure id="solid-sdk-order"><img loading="lazy" src="./assets/screenshots/solid-sdk-element-order.png"
+          alt="SDK export controls with P2 · Tet10 selected above the export button" />
+          <figcaption>Workbench development build, macOS browser: choose the element order in SDK export,
+            then export the three jobs. This setting does not change live or quiet runs.</figcaption></figure>
+        <p>P1 (Tet4) remains the default. Choosing P2 (Tet10) exports <code>solid-refinement-p2-jobs.json</code>.
+          Automation can pass <code>elementOrder: "P2"</code> to <code>model/prepareSolidModelingJobs</code>
+          or <code>model/prepareSolidFaceWorkflow</code>. Send the graph and its input artifacts together.
+          The P2 graph calls <code>solve.solid_tetra_p2</code> on an unloaded seed with face declarations;
+          use a matching Agent, not a legacy P1 bridge. Read <code>artifacts["output.result"].element_order</code>
+          to confirm execution. P2 elements list four corners followed by the midpoints AB, AC, AD, BC, BD, CD;
+          P2 does not yet produce the P1 stress fields.</p>
         <p>In an orchestrated project, apply the loads and choose <strong>Check three grids in background</strong>.
           Copy the <strong>Study ID</strong>: it is the single Orchestra job receipt for all three grids
           (8, 27, 125 nodes; 6, 48, 384 tetrahedra). After admission you can close Workbench.

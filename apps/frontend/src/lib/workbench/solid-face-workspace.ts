@@ -121,10 +121,10 @@ export function observeSolidForWork(ctx:WorkbenchProjectContext,id:string|null,p
 }
 
 export async function prepareCurrentSolidWorkflow(ctx: WorkbenchProjectContext, id: string | null, p: Record<string,unknown>) {
-  if (!Object.hasOwn(p,"side") || !Object.hasOwn(p,"faceToken") || Object.keys(p).some(k=>!["side","faceToken","grid","tetSplit"].includes(k)))
+  if (!Object.hasOwn(p,"side") || !Object.hasOwn(p,"faceToken") || Object.keys(p).some(k=>!["side","faceToken","grid","tetSplit","elementOrder"].includes(k)))
     throw new Error("solid_face_case: invalid workflow request");
-  const {prepareSolidWorkflow,referenceGrid,referenceTetSplit} = await import("../models/solid-face-workflow");
+  const {prepareSolidWorkflow,referenceGrid,referenceTetSplit,elementOrder} = await import("../models/solid-face-workflow");
   const current=observeSolidForWork(ctx,id,p);
   return prepareSolidWorkflow(current.faces,Object.hasOwn(p,"grid")?referenceGrid(p.grid):1,current.support,
-    undefined,Object.hasOwn(p,"tetSplit")?referenceTetSplit(p.tetSplit):"reference");
+    undefined,Object.hasOwn(p,"tetSplit")?referenceTetSplit(p.tetSplit):"reference",elementOrder(p.elementOrder));
 }

@@ -21,6 +21,9 @@ defmodule KyuubikiWeb.WorkflowOperatorRuntimeTest do
 
         "solve_frame_3d" ->
           {:ok, %{"solver" => "frame_3d", "payload" => payload}}
+
+        "solve_solid_tetra_p2" ->
+          {:ok, %{"element_order" => "P2"}}
       end
     end
 
@@ -82,6 +85,13 @@ defmodule KyuubikiWeb.WorkflowOperatorRuntimeTest do
   test "rejects unsupported solve operators" do
     assert {:error, {:unsupported_workflow_solve_operator, "solve.unknown"}} =
              WorkflowOperatorRuntime.run_solve_operator("solve.unknown", %{})
+  end
+
+  test "Tet10 dispatches by its own RPC, not the legacy tetrahedron method" do
+    payload = %{"element_order" => "P2", "faces" => [%{"side" => "x_max", "pressure_pa" => 700}]}
+    assert {:ok, %{"element_order" => "P2"}} =
+             WorkflowOperatorRuntime.run_solve_operator("solve.solid_tetra_p2", payload)
+    assert_receive {:solve_request, "solve_solid_tetra_p2", ^payload, _opts}
   end
 
   test "typed solve forwards a dispatch guard outside the serialized model" do

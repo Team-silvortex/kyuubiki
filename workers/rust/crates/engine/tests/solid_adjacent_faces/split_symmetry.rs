@@ -90,6 +90,7 @@ pub(super) fn report_grid(mesh: &Solid, grid: [usize; 3]) {
         [_, 2, 2] => "length",
         [4, 4, 2] | [4, 2, 4] => "transverse",
         [8, 2, 4] => "combined",
+        [8, 4, 4] => "width",
         _ => panic!("unexpected grid in fixed refinement study: {grid:?}"),
     };
     println!("solid-symmetric-{series}={row}");

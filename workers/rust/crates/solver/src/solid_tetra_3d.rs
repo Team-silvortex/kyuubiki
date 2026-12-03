@@ -167,6 +167,7 @@ fn solve_solid_tetra_3d_internal(
     let (total_volume, total_strain_energy) = result_totals(&elements)?;
 
     Ok(SolveSolidTetra3dResult {
+        element_order: Default::default(),
         input: request.into_owned(),
         total_volume,
         max_displacement: nodes

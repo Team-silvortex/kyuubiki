@@ -68,6 +68,7 @@ impl RpcProtocolDescriptor {
                 RpcMethod::SolveTruss3d,
                 RpcMethod::SolveFrame3d,
                 RpcMethod::SolveSolidTetra3d,
+                RpcMethod::SolveSolidTetraP2,
                 RpcMethod::SolveModalFrame3d,
                 RpcMethod::SolvePlaneTriangle2d,
                 RpcMethod::SolveThermalPlaneTriangle2d,
@@ -312,6 +313,11 @@ impl AgentDescriptor {
                 capability(
                     "solid-tetra-3d",
                     RpcMethod::SolveSolidTetra3d,
+                    &["solid", "tetra", "space", "mesh", "cpu"],
+                ),
+                capability(
+                    "solid-tetra-p2",
+                    RpcMethod::SolveSolidTetraP2,
                     &["solid", "tetra", "space", "mesh", "cpu"],
                 ),
                 capability(

@@ -69,6 +69,13 @@ fn solver_descriptors() -> Vec<OperatorDescriptor> {
             &["verified", "mechanical", "solid", "tetra", "3d"],
         ),
         built_in_solver_descriptor(
+            "solve.solid_tetra_p2",
+            "mechanical",
+            "solid_tetra_p2",
+            "Straight-sided quadratic tetrahedra with face pressure, resultant and support declarations.",
+            &["screening", "mechanical", "solid", "tetra", "3d"],
+        ),
+        built_in_solver_descriptor(
             "solve.thermal_frame_3d",
             "thermo_mechanical",
             "thermal_frame_3d",

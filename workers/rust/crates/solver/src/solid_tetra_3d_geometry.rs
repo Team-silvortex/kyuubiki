@@ -61,18 +61,19 @@ impl TetraGeometry {
         12.0 * (self.determinant.abs() / 2.0).powf(2.0 / 3.0) / squared_sum
     }
 
-    pub(crate) fn strain_matrix(&self) -> [[f64; 12]; 6] {
+    pub(crate) fn barycentric_gradients(&self) -> [[f64; 3]; 4] {
         let [a, b, c] = self.edges;
         let gradients = [self.first_cofactor, cross(c, a), cross(a, b)]
             .map(|cofactor| cofactor.map(|value| (value / self.determinant) / self.scale));
         let first = std::array::from_fn(|axis| {
             -(gradients[0][axis] + gradients[1][axis] + gradients[2][axis])
         });
+        [first, gradients[0], gradients[1], gradients[2]]
+    }
+
+    pub(crate) fn strain_matrix(&self) -> [[f64; 12]; 6] {
         let mut matrix = [[0.0; 12]; 6];
-        for (node, [x, y, z]) in [first, gradients[0], gradients[1], gradients[2]]
-            .into_iter()
-            .enumerate()
-        {
+        for (node, [x, y, z]) in self.barycentric_gradients().into_iter().enumerate() {
             let offset = node * 3;
             matrix[0][offset] = x;
             matrix[1][offset + 1] = y;

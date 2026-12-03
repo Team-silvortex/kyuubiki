@@ -560,6 +560,14 @@ fn handle_request_in(request: RpcRequest, writer: ExecutionContext<'_>) -> Agent
             |params| params.nodes.len(),
             solve_solid_tetra_3d,
         ),
+        RpcMethod::SolveSolidTetraP2 => run_solver::<serde_json::Value, _, _, _>(
+            request,
+            writer,
+            "3d quadratic solid tetra",
+            "solid tetra P2 result",
+            |p| p["nodes"].as_array().map_or(0, Vec::len),
+            kyuubiki_engine::solve_tetra_p2_payload,
+        ),
         RpcMethod::SolveModalFrame3d => run_solver::<SolveModalFrame3dRequest, _, _, _>(
             request,
             writer,

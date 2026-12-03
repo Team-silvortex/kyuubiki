@@ -100,6 +100,27 @@ document is good; it ensures no document is invisible.
 6. Avoid absolute local paths, machine-specific commands, or chat-only context
    in source docs.
 
+### Screenshots for user-facing changes
+
+When a documented GUI action, layout or visible result changes, include a
+current screenshot in the owning HTML tutorial in the same patch. Pick the
+moment a reader needs to recognize: where to act, or how to tell it worked.
+For example, show the selected loaded face and the resulting convergence
+report, not three shots of the same toolbar. One or two figures usually suffice.
+Version-only edits, CI fixes and headless contracts do not need decorative images.
+
+Capture the running UI with a shareable example project. Crop unrelated chrome,
+keep labels legible, and exclude credentials, usernames, private paths and host
+addresses. Caption each figure with the action, expected visible result and the
+build/platform captured; distinguish a development WebView from an installed
+app. A screenshot illustrates the workflow, not solver accuracy or release acceptance.
+
+Keep the optimized PNG or WebP under `docs/assets/screenshots/` with a
+descriptive filename and a relative link. Use `<figure>`, meaningful
+`alt` text and `<figcaption>`; keep the instructions and key numerical
+results in text as well. Open the rendered page at normal reading width and,
+if it ships in the app, verify the image loads in the offline help viewer.
+
 ## Daji Maintenance Posture
 
 During the active `daji 3.x` line, documentation changes should close one of

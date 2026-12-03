@@ -189,6 +189,21 @@ h3 {
   gap: 16px;
 }
 
+.docs-automation-tutorial {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+
+.docs-automation-tutorial pre,
+.docs-automation-tutorial details {
+  overflow-x: auto;
+}
+
+.docs-order-plot {
+  margin-inline: 0;
+  max-width: 36rem;
+}
+
 .docs-list {
   margin-top: 12px;
   padding-left: 18px;

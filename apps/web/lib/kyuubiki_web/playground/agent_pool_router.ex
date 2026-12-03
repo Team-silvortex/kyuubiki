@@ -400,5 +400,6 @@ defmodule KyuubikiWeb.Playground.AgentPoolRouter do
   defp preferred_tags("solve_frame_2d"), do: ["frame", "beam", "bending"]
   defp preferred_tags("solve_frame_3d"), do: ["frame", "space", "beam", "bending"]
   defp preferred_tags("solve_solid_tetra_3d"), do: ["solid", "tetra", "space", "mesh"]
+  defp preferred_tags("solve_solid_tetra_p2"), do: ["solid", "tetra", "space", "mesh"]
   defp preferred_tags(_method), do: ["general", "cpu"]
 end

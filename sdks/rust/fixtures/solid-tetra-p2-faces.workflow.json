@@ -1,0 +1,15 @@
+{
+  "schema_version":"kyuubiki.workflow-graph/v1",
+  "id":"workflow.solid-tetra-p2-faces","name":"Quadratic solid with exterior face declarations",
+  "version":"1.0.0","entry_nodes":["seed"],"output_nodes":["output"],
+  "defaults":{"cache_policy":"cached","orchestrated":false},
+  "nodes":[
+    {"id":"seed","kind":"input","inputs":[],"outputs":[{"id":"model","artifact_type":"study_model/solid_tetra_p2"}]},
+    {"id":"solid","kind":"solve","operator_id":"solve.solid_tetra_p2","inputs":[{"id":"model","artifact_type":"study_model/solid_tetra_p2"}],"outputs":[{"id":"result","artifact_type":"result/solid_tetra_p2"}]},
+    {"id":"output","kind":"output","inputs":[{"id":"result","artifact_type":"result/solid_tetra_p2"}],"outputs":[]}
+  ],
+  "edges":[
+    {"id":"seed_solid","from":{"node":"seed","port":"model"},"to":{"node":"solid","port":"model"},"artifact_type":"study_model/solid_tetra_p2"},
+    {"id":"solid_output","from":{"node":"solid","port":"result"},"to":{"node":"output","port":"result"},"artifact_type":"result/solid_tetra_p2"}
+  ]
+}

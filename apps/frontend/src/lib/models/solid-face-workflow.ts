@@ -1,14 +1,20 @@
 import template from "../../../../../sdks/rust/fixtures/solid-tetra-adjacent-faces.workflow.json";
+import quadratic from "../../../../../sdks/rust/fixtures/solid-tetra-p2-faces.workflow.json";
 import box from "../../../../../sdks/rust/fixtures/solid-tetra-unloaded-box.json";
 import type { WorkflowGraphDefinition } from "../api/workflow-types";
-import { clampBoundary, type FaceDeclaration, type ProjectSolidSupport } from "./solid-face-case";
+import { clampBoundary, type FaceDeclaration, type ProjectSolidSupport, type SolidSide } from "./solid-face-case";
 import { rotatedReferenceFace, type specimenRotation } from "./solid-reference-rotation";
 
 export const solidLevels = [1, 2, 4] as const;
+export function elementOrder(value:unknown):"P1"|"P2" {
+  if (value===undefined || value==="P1") return "P1";
+  if (value==="P2") return value;
+  throw new RangeError("Expected elementOrder P1 or P2.");
+}
 export type SolidLevel = typeof solidLevels[number];
 export type SolidSupport = ProjectSolidSupport | "symmetry_min_planes";
 type ReferenceGrid = readonly [number,number,number];
-const referenceNodeBudget = 135;
+const referenceNodeBudget = 225;
 type TetSplit = "reference" | "mirror_y" | "symmetric_y";
 export function referenceTetSplit(value:unknown): TetSplit {
   if (value==="reference" || value==="mirror_y" || value==="symmetric_y") return value;
@@ -50,7 +56,7 @@ function boxMesh(level: SolidLevel|ReferenceGrid, split:TetSplit): typeof box {
 }
 
 export function prepareSolidWorkflow(faces: FaceDeclaration[], level: SolidLevel|ReferenceGrid = 1,
-  support:SolidSupport = "three_points", rotate?:ReturnType<typeof specimenRotation>,split:TetSplit="reference") {
+  support:SolidSupport = "three_points", rotate?:ReturnType<typeof specimenRotation>,split:TetSplit="reference",order:"P1"|"P2"="P1") {
   if (!faces.length) throw new Error("solid_face_case: declare at least one face before preparing a solve");
   if (rotate && (support === "three_points" || support === "symmetry_min_planes"))
     throw new Error("Rotation requires a fully clamped face; directional support constraints cannot rotate with this model.");
@@ -65,5 +71,13 @@ export function prepareSolidWorkflow(faces: FaceDeclaration[], level: SolidLevel
     for (const n of seed.nodes) n.fix_x=n.fix_y=n.fix_z=(n[axis]===coordinate);
   }
   if (rotate) for (const n of seed.nodes) [n.x,n.y,n.z]=rotate([n.x,n.y,n.z]);
+  if (order==="P2") {
+    const faceSupport=(side:SolidSide,fix:boolean[])=>({side:rotate?rotatedReferenceFace({side,pressure_pa:0},rotate).side:side,fix});
+    const supports=support==="three_points"?[]:support==="symmetry_min_planes"
+      ? (["x_min","y_min","z_min"] as const).map((s,i)=>faceSupport(s,[0,1,2].map(a=>a===i)))
+      : [faceSupport(clampBoundary(support).side,[true,true,true])];
+    const graph:WorkflowGraphDefinition=structuredClone(quadratic);
+    return {graph,input_artifacts:{seed:{...seed,element_order:order,faces:rotate?faces.map(f=>rotatedReferenceFace(f,rotate)):structuredClone(faces),supports}}};
+  }
   return {graph, input_artifacts:{seed}};
 }

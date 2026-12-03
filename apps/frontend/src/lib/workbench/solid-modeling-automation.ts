@@ -36,12 +36,12 @@ function observe(ctx:WorkbenchProjectContext,id:string|null,p:Record<string,unkn
 }
 
 export async function prepareSolidAutomationJobs(ctx:WorkbenchProjectContext,id:string|null,p:Record<string,unknown>) {
-  if (Object.keys(p).some(k=>!["side","faceToken","useExample","rotation"].includes(k))) throw new Error("Invalid plan options.");
-  const {prepareSolidWorkflow,solidLevels}=await import("../models/solid-face-workflow");
+  if (Object.keys(p).some(k=>!["side","faceToken","useExample","rotation","elementOrder"].includes(k))) throw new Error("Invalid plan options.");
+  const {prepareSolidWorkflow,solidLevels,elementOrder}=await import("../models/solid-face-workflow");
   const {specimenRotation}=await import("../models/solid-reference-rotation");
   const {state,faces}=observe(ctx,id,p);
   const rotate=specimenRotation(p.rotation);
-  return {format:"kyuubiki.solid-refinement-jobs/v1",jobs:solidLevels.map(level=>prepareSolidWorkflow(faces,level,state.support,rotate))};
+  return {format:"kyuubiki.solid-refinement-jobs/v1",jobs:solidLevels.map(level=>prepareSolidWorkflow(faces,level,state.support,rotate,"reference",elementOrder(p.elementOrder)))};
 }
 
 export async function runSolidAutomation(ctx:WorkbenchProjectContext,id:string|null,p:Record<string,unknown>) {

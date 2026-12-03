@@ -55,6 +55,16 @@ test("face pressure retains Pa across GUI, scoped automation, project reopen and
     await assert.rejects(prepare(solid),/stale/);
     const original=(await invoke(page,"model/prepareSolidModelingJobs",{side:fixed.side,faceToken:fixed.faceToken})).plan;
     const originalPath=await downloadPlan(page,exportPanel,"solid-refinement-jobs.json",original);
+    const grant={side:fixed.side,faceToken:fixed.faceToken};
+    await assert.rejects(invoke(page,"model/prepareSolidModelingJobs",{...grant,elementOrder:"P9"}),/P1 or P2/);
+    const order=exportPanel.getByLabel("Export element order");
+    assert.equal(await order.inputValue(),"P1");
+    await order.selectOption("P2");
+    if (process.env.KYUUBIKI_SOLID_ORDER_SCREENSHOT)
+      await exportPanel.getByRole("group",{name:"SDK export"}).screenshot({path:process.env.KYUUBIKI_SOLID_ORDER_SCREENSHOT});
+    const p2=(await invoke(page,"model/prepareSolidModelingJobs",{...grant,elementOrder:"P2"})).plan;
+    const p2Path=await downloadPlan(page,exportPanel,"solid-refinement-p2-jobs.json",p2);
+    await order.selectOption("P1");
     await axis.selectOption("z");
     const angle=exportPanel.getByLabel("Angle (degrees)");
     await angle.fill("");
@@ -63,7 +73,8 @@ test("face pressure retains Pa across GUI, scoped automation, project reopen and
     const rotated=(await prepare(fixed)).plan;
     const rotatedPath=await downloadPlan(page,exportPanel,"solid-refinement-z-30deg.json",rotated);
     const directions=await directionalJobs(page,{side:fixed.side,faceToken:fixed.faceToken},original.jobs[1]);
-    if (process.env.KYUUBIKI_SOLID_NATIVE_EXPORT==="1") await checkNativeExports(t,originalPath,rotatedPath,directions);
+    if (process.env.KYUUBIKI_SOLID_NATIVE_EXPORT==="1" || process.env.KYUUBIKI_SOLID_REFERENCE_PYTHON)
+      await checkNativeExports(t,originalPath,rotatedPath,directions,p2Path);
     for (const [i,job] of rotated.jobs.entries()) {
       const [axial,bottom]=job.graph.nodes.find(n=>n.operator_id==="bridge.solid_tetra_face_loads").config.faces;
       assert.equal(axial.pressure_pa,700);

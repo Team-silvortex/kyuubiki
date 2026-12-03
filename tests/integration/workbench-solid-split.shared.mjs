@@ -74,8 +74,9 @@ export async function prepareSplitCases(page,grant,references) {
   assert.equal(crossesParentFaces(parent,parent),false);
   for (const branch of symmetric_y.slice(2))
     assert.ok(crossesParentFaces(parent,branch.input_artifacts.seed),"these single-axis splits are not nested");
-  const joint=[8,2,4];
-  symmetric_y.push(await checked("symmetric_y",joint,await prepare("reference",joint)));
+  for (const grid of [[8,2,4],[8,4,4]]) {
+    symmetric_y.push(await checked("symmetric_y",grid,await prepare("reference",grid)));
+  }
   return {symmetric_y,mirror_y:await checked("mirror_y",[8,2,2],references[2])};
 }
 

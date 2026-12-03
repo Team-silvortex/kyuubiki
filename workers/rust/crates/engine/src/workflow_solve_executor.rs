@@ -23,6 +23,7 @@ pub const SUPPORTED_SOLVE_OPERATORS: &[&str] = &[
     "solve.thermal_truss_2d",
     "solve.frame_3d",
     "solve.solid_tetra_3d",
+    "solve.solid_tetra_p2",
     "solve.plane_triangle_2d",
     "solve.thermal_plane_triangle_2d",
     "solve.plane_quad_2d",
@@ -89,8 +90,15 @@ pub fn solve_operator_runtime_manifest() -> Value {
     })
 }
 
+pub fn solve_tetra_p2_payload(payload: &Value) -> Result<Value, String> {
+    let mut result = crate::solid_face_loads::quadratic::execute(payload)?;
+    attach_solver_provenance(&mut result, "solve.solid_tetra_p2")?;
+    Ok(result)
+}
+
 pub fn run_solve_operator(operator_id: &str, payload: Value) -> Result<Value, String> {
     match operator_id {
+        "solve.solid_tetra_p2" => solve_tetra_p2_payload(&payload),
         "solve.bar_1d" => encode_solve_result(
             solve(EngineSolveRequest::Bar1d(decode(payload)?))?,
             |result| match result {

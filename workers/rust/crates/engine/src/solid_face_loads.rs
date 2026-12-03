@@ -7,6 +7,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 mod plane;
+pub(crate) mod quadratic;
 use plane::Selector;
 
 pub(crate) const ID: &str = "bridge.solid_tetra_face_loads";
@@ -96,50 +97,19 @@ fn distribute(mut seed: Value, config: Value) -> Result<Value, String> {
     let mut nodal = vec![[0.0; 3]; coords.len()];
     let mut triangles = BTreeSet::new();
     for (side, load) in sides {
-        let on_plane = side.members(&coords, &bounds)?;
         let outward = side.outward();
         let mut weights = BTreeMap::new();
         let mut total = 0.0;
-        for e in &mesh.elements {
-            let mut ids = [e.node_a, e.node_b, e.node_c, e.node_d];
-            ids.sort_unstable();
-            if ids[3] >= coords.len() || ids.windows(2).any(|w| w[0] == w[1]) {
-                return Err(format!("invalid tetrahedron connectivity: {}", e.id));
-            }
-            // On an extremal plane, three vertices of a nondegenerate tetrahedron
-            // define an exterior facet. Do not create faces from the node cloud.
-            let mut on = ids.into_iter().filter(|&i| on_plane[i]);
-            let (Some(a), Some(b), Some(c)) = (on.next(), on.next(), on.next()) else {
-                continue;
-            };
-            if on.next().is_some() {
-                return Err(format!(
-                    "all tetrahedron vertices on {}; degenerate cell or excessive tolerance",
-                    side.label()
-                ));
-            }
-            if !triangles.insert([a, b, c]) {
-                return Err(format!(
-                    "overlapping selectors or duplicate exterior facet on {}",
-                    side.label()
-                ));
-            }
-            let [p, q, r] = [a, b, c].map(|i| coords[i]);
-            let opposite = ids
-                .into_iter()
-                .find(|&i| !on_plane[i])
-                .expect("fourth vertex is off the plane");
-            let twice_area = side.twice_area(p, q, r, coords[opposite])?;
+        for (vertices, twice_area) in
+            selected_facets(&side, &mesh, &coords, &bounds, &mut triangles)?
+        {
             if matches!(load, FaceLoad::Resultant { .. }) {
                 total = checked_add(total, twice_area)?;
             }
-            for i in [a, b, c] {
+            for i in vertices {
                 let w = weights.entry(i).or_insert(0.);
                 *w = checked_add(*w, twice_area)?;
             }
-        }
-        if weights.is_empty() {
-            return Err(format!("no exterior triangles on {}", side.label()));
         }
         for (i, area) in weights {
             // Integral of each linear triangle shape function is one third of its area.
@@ -185,6 +155,53 @@ fn distribute(mut seed: Value, config: Value) -> Result<Value, String> {
         }
     }
     Ok(seed)
+}
+
+fn selected_facets(
+    side: &plane::Plane,
+    mesh: &SolveSolidTetra3dRequest,
+    coords: &[[f64; 3]],
+    bounds: &[[f64; 2]; 3],
+    triangles: &mut BTreeSet<[usize; 3]>,
+) -> Result<Vec<([usize; 3], f64)>, String> {
+    let on_plane = side.members(coords, bounds)?;
+    let mut facets = Vec::new();
+    for e in &mesh.elements {
+        let mut ids = [e.node_a, e.node_b, e.node_c, e.node_d];
+        ids.sort_unstable();
+        if ids[3] >= coords.len() || ids.windows(2).any(|w| w[0] == w[1]) {
+            return Err(format!("invalid tetrahedron connectivity: {}", e.id));
+        }
+        // On an extremal plane, three vertices of a nondegenerate tetrahedron
+        // define an exterior facet. Do not create faces from the node cloud.
+        let mut on = ids.into_iter().filter(|&i| on_plane[i]);
+        let (Some(a), Some(b), Some(c)) = (on.next(), on.next(), on.next()) else {
+            continue;
+        };
+        if on.next().is_some() {
+            return Err(format!(
+                "all tetrahedron vertices on {}; degenerate cell or excessive tolerance",
+                side.label()
+            ));
+        }
+        if !triangles.insert([a, b, c]) {
+            return Err(format!(
+                "overlapping selectors or duplicate exterior facet on {}",
+                side.label()
+            ));
+        }
+        let [p, q, r] = [a, b, c].map(|i| coords[i]);
+        let opposite = ids
+            .into_iter()
+            .find(|&i| !on_plane[i])
+            .expect("fourth vertex is off the plane");
+        let twice_area = side.twice_area(p, q, r, coords[opposite])?;
+        facets.push(([a, b, c], twice_area));
+    }
+    if facets.is_empty() {
+        return Err(format!("no exterior triangles on {}", side.label()));
+    }
+    Ok(facets)
 }
 
 impl JsonOperator for FaceLoadOperator {

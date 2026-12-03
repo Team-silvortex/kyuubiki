@@ -1,4 +1,6 @@
 use super::*;
+#[path = "native_quadratic.rs"]
+mod native_quadratic;
 #[path = "refinement_diagnostics.rs"]
 mod refinement_diagnostics;
 #[path = "split_symmetry.rs"]
@@ -8,7 +10,8 @@ mod split_symmetry;
 struct DirectionalExports {
     directions: [WorkflowGraphRunRequest; 7],
     mirror_y: WorkflowGraphRunRequest,
-    symmetric_y: [WorkflowGraphRunRequest; 6],
+    symmetric_y: [WorkflowGraphRunRequest; 7],
+    quadratic: [WorkflowGraphRunRequest; 2],
 }
 
 fn exported_jobs(variable: &str) -> [WorkflowGraphRunRequest; 3] {
@@ -75,6 +78,23 @@ fn rotate([x, y, z]: [f64; 3]) -> [f64; 3] {
 #[ignore = "invoked by the Workbench browser test with two actual downloads"]
 fn browser_downloads_solve_in_both_orientations() {
     let baseline = exported_jobs("KYUUBIKI_TEST_SOLID_ORIGINAL");
+    for (job, n) in exported_jobs("KYUUBIKI_TEST_SOLID_P2")
+        .into_iter()
+        .zip([1, 2, 4])
+    {
+        let r = native_quadratic::run(job);
+        assert_eq!(
+            r["nodes"].as_array().unwrap().len(),
+            (2 * n + 1usize).pow(3)
+        );
+        assert!(
+            r["elements"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|c| c.as_array().unwrap().len() == 10)
+        );
+    }
     let rotated = exported_jobs("KYUUBIKI_TEST_SOLID_ROTATED");
     let path = std::env::var_os("KYUUBIKI_TEST_SOLID_DIRECTIONS")
         .expect("directional job handoff required");
@@ -82,7 +102,11 @@ fn browser_downloads_solve_in_both_orientations() {
         directions,
         mirror_y,
         symmetric_y,
+        quadratic,
     } = serde_json::from_reader(std::fs::File::open(path).unwrap()).unwrap();
+    for (job, dims) in quadratic.into_iter().zip([[8, 2, 4], [8, 4, 4]]) {
+        native_quadratic::check(job, dims);
+    }
     let mut directions = directions.into_iter();
     let mut split_jobs = Some((mirror_y, symmetric_y));
     // 700 Pa over x_max (0.5 m²); -12 Pa over z_min (2 m²). Moments about the model origin.
@@ -170,11 +194,23 @@ fn browser_downloads_solve_in_both_orientations() {
                     [4, 4, 2],
                     [4, 2, 4],
                     [8, 2, 4],
+                    [8, 4, 4],
                 ];
                 for (dimensions, job) in grids.into_iter().zip(symmetric_jobs) {
                     assert_eq!(job.graph, graph);
                     let symmetric = solve_export(job, dimensions);
                     split_symmetry::report_grid(&symmetric, dimensions);
+                    if matches!(dimensions, [4 | 8, 2, 2 | 4] | [8, 4, 4]) {
+                        if let Some(dir) = std::env::var_os("KYUUBIKI_TEST_SOLID_REFERENCE_DIR")
+                            .filter(|path| !path.is_empty())
+                        {
+                            let [nx, ny, nz] = dimensions;
+                            let path = std::path::PathBuf::from(dir)
+                                .join(format!("native-{nx}x{ny}x{nz}.json"));
+                            serde_json::to_writer(std::fs::File::create(path).unwrap(), &symmetric)
+                                .unwrap();
+                        }
+                    }
                     if dimensions == grid {
                         split_symmetry::check(&full, &mirror, &symmetric);
                     }

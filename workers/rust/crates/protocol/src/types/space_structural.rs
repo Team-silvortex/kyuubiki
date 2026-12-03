@@ -249,9 +249,29 @@ pub struct SolidTetra3dElementInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(from = "LinearTetraInput")]
 pub struct SolveSolidTetra3dRequest {
     pub nodes: Vec<SolidTetra3dNodeInput>,
     pub elements: Vec<SolidTetra3dElementInput>,
+}
+
+// Preserve the legacy untagged input, but never interpret an explicitly
+// quadratic corner mesh as a linear model with its face loads missing.
+#[derive(Deserialize)]
+struct LinearTetraInput {
+    #[serde(default, rename = "element_order")]
+    _order: LinearTetraOrder,
+    nodes: Vec<SolidTetra3dNodeInput>,
+    elements: Vec<SolidTetra3dElementInput>,
+}
+
+impl From<LinearTetraInput> for SolveSolidTetra3dRequest {
+    fn from(input: LinearTetraInput) -> Self {
+        Self {
+            nodes: input.nodes,
+            elements: input.elements,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -324,8 +344,16 @@ pub struct SolidTetra3dQualityResult {
     pub watch_terms: Vec<String>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub enum LinearTetraOrder {
+    #[default]
+    P1,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SolveSolidTetra3dResult {
+    #[serde(default)]
+    pub element_order: LinearTetraOrder,
     pub input: SolveSolidTetra3dRequest,
     pub nodes: Vec<SolidTetra3dNodeResult>,
     pub elements: Vec<SolidTetra3dElementResult>,
