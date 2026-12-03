@@ -145,7 +145,7 @@ function Editor({ctx,id,mode,c,language}:Props & {id:string;c:typeof copy.en}) {
     } finally { pending.current = false; setBusy(false); }
   }
   const controls=<SolidAutomationControls ctx={ctx} id={id} language={language} frame={frame}
-    empty={!faces.length} locked={locked} orchestrated={mode==="orchestrated_gui"}/>;
+    empty={!faces.length} locked={locked} orchestrated={mode==="orchestrated_gui"} clamped={support!=="three_points"}/>;
   return <div>{controls}{!quiet && <><p>{c.hint}</p>
     {frame.preview ? <svg data-solid-mesh-preview={frame.preview.nodes} viewBox="16 2 172 110"
       style={{width:"100%",maxHeight:180}} aria-label={c.grid+": "+frame.preview.nodes+" / "+frame.preview.elements}>

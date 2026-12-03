@@ -1,3 +1,4 @@
+use super::operator_host_fixture::temp_dir;
 use crate::{
     BuiltInOperatorRegistryKind, ExternalOperatorHostConfig,
     built_in_registry_with_external_packages,
@@ -6,8 +7,6 @@ use kyuubiki_operator_sdk::{
     OperatorPackageActivator, OperatorPackageLoadError, OperatorPackageLoadPlan, OperatorRegistry,
 };
 use std::fs;
-use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 struct NoopActivator;
 
@@ -196,14 +195,4 @@ fn reject_package(
         Ok(_) => panic!("{panic_message}"),
         Err(error) => error,
     }
-}
-
-fn temp_dir(label: &str) -> PathBuf {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("system time")
-        .as_nanos();
-    let dir = std::env::temp_dir().join(format!("kyuubiki-engine-{label}-{unique}"));
-    fs::create_dir_all(&dir).expect("create temp dir");
-    dir
 }

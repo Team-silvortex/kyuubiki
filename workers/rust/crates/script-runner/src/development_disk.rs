@@ -18,11 +18,13 @@ const CARGO_ROOTS: &[&str] = &[
     "apps/workbench-gui/src-tauri/target",
 ];
 const FRONTEND_CACHE: &str = "apps/frontend/.next/cache";
+const COLD_DEBUG_DIRS: &[&str] = &["deps", ".fingerprint", "build"];
 
 #[derive(Default)]
 struct Options {
     apply: bool,
     test_binaries: bool,
+    cold_debug: bool,
 }
 
 #[derive(Debug)]
@@ -35,10 +37,11 @@ struct Candidate {
 pub(crate) fn run(root: &Path, args: Vec<OsString>) -> Result<u8> {
     if args.iter().any(|arg| arg == "--help" || arg == "-h") {
         println!(
-            "usage: dev-disk [--apply] [--test-binaries]\n\
+            "usage: dev-disk [--apply] [--test-binaries | --cold-debug]\n\
             Preview regenerable incremental, Rust object and frontend build caches.\n\
             --apply removes the previewed caches; --test-binaries also removes hashed Cargo executables.\n\
-            Dependency libraries, top-level tools, exports and installed apps are retained."
+            --cold-debug also drops debug dependency libraries, fingerprints and build script output.\n\
+            Top-level tools, releases, exports and installed apps are retained."
         );
         return Ok(0);
     }
@@ -50,7 +53,7 @@ pub(crate) fn run(root: &Path, args: Vec<OsString>) -> Result<u8> {
     } else {
         Vec::new()
     };
-    let candidates = plan(&root, options.test_binaries)?;
+    let candidates = plan(&root, &options)?;
     if options.apply {
         ensure_no_tracked_outputs(&root)?;
     }
@@ -66,7 +69,9 @@ pub(crate) fn run(root: &Path, args: Vec<OsString>) -> Result<u8> {
     );
     println!(
         "Scope: debug incremental caches, *.rcgu.o, {FRONTEND_CACHE}{}.",
-        if options.test_binaries {
+        if options.cold_debug {
+            ", entire debug deps, .fingerprint and build directories (next build is cold)"
+        } else if options.test_binaries {
             ", hashed Cargo executables"
         } else {
             ""
@@ -81,6 +86,7 @@ fn parse_options(args: &[OsString]) -> Result<Options> {
         match arg.to_str() {
             Some("--apply") => options.apply = true,
             Some("--test-binaries") => options.test_binaries = true,
+            Some("--cold-debug") => options.cold_debug = true,
             _ => {
                 return Err(format!(
                     "unsupported dev-disk option: {}",
@@ -116,7 +122,7 @@ fn lock_builds(root: &Path) -> Result<Vec<File>> {
     Ok(locks)
 }
 
-fn plan(root: &Path, binaries: bool) -> Result<Vec<Candidate>> {
+fn plan(root: &Path, options: &Options) -> Result<Vec<Candidate>> {
     let mut candidates = Vec::new();
     for cargo_root in CARGO_ROOTS {
         let profile = root.join(cargo_root).join("debug");
@@ -125,6 +131,13 @@ fn plan(root: &Path, binaries: bool) -> Result<Vec<Candidate>> {
         }
         let incremental = profile.join("incremental");
         add_directory(root, incremental, &mut candidates)?;
+        if options.cold_debug {
+            // Invalidate fingerprints with their artifacts, not individual dependency versions.
+            for name in COLD_DEBUG_DIRS {
+                add_directory(root, profile.join(name), &mut candidates)?;
+            }
+            continue;
+        }
         let deps = profile.join("deps");
         if !checked_exists(root, &deps)? {
             continue;
@@ -139,7 +152,7 @@ fn plan(root: &Path, binaries: bool) -> Result<Vec<Candidate>> {
                 continue;
             };
             let object = name.ends_with(".rcgu.o");
-            let binary = binaries && is_cargo_binary(name, &entry.path())?;
+            let binary = options.test_binaries && is_cargo_binary(name, &entry.path())?;
             if object || binary {
                 candidates.push(Candidate {
                     path: entry.path(),

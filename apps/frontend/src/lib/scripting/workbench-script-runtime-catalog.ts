@@ -185,7 +185,7 @@ export const WORKBENCH_SCRIPT_ACTIONS: WorkbenchScriptActionDefinition[] = [
     payloadExample:{side:"x_max",faceToken:"<from inspection>",useExample:true},
   }, {
     id: "model/prepareSolidFaceWorkflow", category: "model", risk: "normal",
-    summary:{en:"Build the native workflow and unloaded solid seed from the project's face declarations, without submitting a job.",zh:"从当前项目的面载荷准备原生工作流与未加载网格，不提交任务。"},
+    summary:{en:"Prepare but do not submit a solid job with project loads and support. Optional grid: [nx,ny,nz], divisions 1,2,4,8; at most 135 nodes. tetSplit: reference (default), mirror_y or symmetric_y (even ny).",zh:"按项目载荷和支承生成实体作业，不提交。可选 grid: [nx,ny,nz]，每轴取 1、2、4、8，最多 135 节点。tetSplit 可选 reference（默认）、mirror_y（整网镜像）或 symmetric_y（宽度对称剖分，ny 须为偶数）。"},
     payloadExample:{side:"z_max",faceToken:"<from inspection>"},
   }, {
     id:"model/startSolidStudy",category:"model",risk:"normal",

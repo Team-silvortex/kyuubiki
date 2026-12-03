@@ -2,18 +2,32 @@ import template from "../../../../../sdks/rust/fixtures/solid-tetra-adjacent-fac
 import box from "../../../../../sdks/rust/fixtures/solid-tetra-unloaded-box.json";
 import type { WorkflowGraphDefinition } from "../api/workflow-types";
 import { clampBoundary, type FaceDeclaration, type ProjectSolidSupport } from "./solid-face-case";
-import type { BendingGrid } from "./solid-bending-axes";
 import { rotatedReferenceFace, type specimenRotation } from "./solid-reference-rotation";
 
 export const solidLevels = [1, 2, 4] as const;
 export type SolidLevel = typeof solidLevels[number];
 export type SolidSupport = ProjectSolidSupport | "symmetry_min_planes";
+type ReferenceGrid = readonly [number,number,number];
+const referenceNodeBudget = 135;
+type TetSplit = "reference" | "mirror_y" | "symmetric_y";
+export function referenceTetSplit(value:unknown): TetSplit {
+  if (value==="reference" || value==="mirror_y" || value==="symmetric_y") return value;
+  throw new RangeError("Expected tetrahedral split reference, mirror_y or symmetric_y.");
+}
 
-function boxMesh(level: SolidLevel|BendingGrid): typeof box {
-  if (level === 1) return structuredClone(box);
-  const [nx,ny,nz]=typeof level==="number"?[level,level,level]:level;
-  if (![nx,ny,nz].every(n=>[1,2,4,8].includes(n)) || (nx+1)*(ny+1)*(nz+1)>125)
-    throw new RangeError("Unsupported reference solid refinement.");
+export function referenceGrid(value:unknown): ReferenceGrid {
+  if (!Array.isArray(value) || value.length !== 3)
+    throw new RangeError("Expected three solid grid divisions [nx,ny,nz].");
+  const [nx,ny,nz]=value;
+  if (![nx,ny,nz].every(n=>[1,2,4,8].includes(n)) || (nx+1)*(ny+1)*(nz+1)>referenceNodeBudget)
+    throw new RangeError(`Unsupported reference solid refinement (1,2,4,8 divisions per axis; at most ${referenceNodeBudget} nodes).`);
+  return [nx,ny,nz];
+}
+
+function boxMesh(level: SolidLevel|ReferenceGrid, split:TetSplit): typeof box {
+  const [nx,ny,nz]=referenceGrid(typeof level==="number"?[level,level,level]:level);
+  if (split==="reference" && nx===1 && ny===1 && nz===1) return structuredClone(box);
+  if (split==="symmetric_y" && ny%2!==0) throw new RangeError("symmetric_y requires an even number of width divisions.");
   const nodes: typeof box.nodes = [], elements: typeof box.elements = [];
   const index = (i:number,j:number,k:number) => (i*(ny+1)+j)*(nz+1)+k;
   const origin = box.nodes[0], far = box.nodes[7];
@@ -25,23 +39,25 @@ function boxMesh(level: SolidLevel|BendingGrid): typeof box {
       fix_x:corner?.fix_x ?? false, fix_y:corner?.fix_y ?? false, fix_z:corner?.fix_z ?? false,
       load_x:0,load_y:0,load_z:0});
     if (i===nx || j===ny || k===nz) continue;
-    // Tile the same six tetrahedra: neighboring cells must agree on their face diagonals.
-    const local = (c:number) => index(i+(c>>2),j+((c>>1)&1),k+(c&1));
-    for (const e of box.elements) elements.push({...e,id:`${i}:${j}:${k}:${e.id}`,
-      node_a:local(e.node_a),node_b:local(e.node_b),node_c:local(e.node_c),node_d:local(e.node_d)});
+    // Flip only the local y bit. Swapping two vertices restores the signed volume;
+    // the two halves still share the same x-z face diagonals on their interface.
+    const flip=split==="mirror_y" || (split==="symmetric_y" && j>=ny/2);
+    const local = (c:number) => index(i+(c>>2),j+(((c>>1)&1)^Number(flip)),k+(c&1));
+    for (const e of box.elements) elements.push({...e,id:nx===1&&ny===1&&nz===1 ? e.id : `${i}:${j}:${k}:${e.id}`,
+      node_a:local(e.node_a),node_b:local(flip?e.node_c:e.node_b),node_c:local(flip?e.node_b:e.node_c),node_d:local(e.node_d)});
   }
   return {nodes,elements};
 }
 
-export function prepareSolidWorkflow(faces: FaceDeclaration[], level: SolidLevel|BendingGrid = 1,
-  support:SolidSupport = "three_points", rotate?:ReturnType<typeof specimenRotation>) {
+export function prepareSolidWorkflow(faces: FaceDeclaration[], level: SolidLevel|ReferenceGrid = 1,
+  support:SolidSupport = "three_points", rotate?:ReturnType<typeof specimenRotation>,split:TetSplit="reference") {
   if (!faces.length) throw new Error("solid_face_case: declare at least one face before preparing a solve");
   if (rotate && (support === "three_points" || support === "symmetry_min_planes"))
     throw new Error("Rotation requires a fully clamped face; directional support constraints cannot rotate with this model.");
   const graph: WorkflowGraphDefinition = structuredClone(template);
   const bridge = graph.nodes.find(n => n.operator_id === "bridge.solid_tetra_face_loads")!;
   bridge.config = {faces:rotate ? faces.map(face=>rotatedReferenceFace(face,rotate)) : structuredClone(faces)};
-  const seed=boxMesh(level);
+  const seed=boxMesh(level,split);
   if (support==="symmetry_min_planes") {
     for (const n of seed.nodes) { n.fix_x=n.x===0; n.fix_y=n.y===0; n.fix_z=n.z===0; }
   } else if (support!=="three_points") {

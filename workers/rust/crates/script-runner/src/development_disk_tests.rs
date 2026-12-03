@@ -50,7 +50,11 @@ fn development_cleanup_preview_and_apply_preserve_sources_libraries_tools_and_re
     .iter()
     .map(|p| fixture.write(p))
     .collect();
-    let candidates = plan(&fixture.0, true).unwrap();
+    let options = Options {
+        test_binaries: true,
+        ..Default::default()
+    };
+    let candidates = plan(&fixture.0, &options).unwrap();
     assert!(
         removed.iter().all(|p| p.exists()),
         "preview must not mutate files"
@@ -59,7 +63,7 @@ fn development_cleanup_preview_and_apply_preserve_sources_libraries_tools_and_re
     assert!(removed.iter().all(|p| !p.exists()));
     assert!(preserved.iter().all(|p| p.exists()));
     assert!(
-        plan(&fixture.0, true).unwrap().is_empty(),
+        plan(&fixture.0, &options).unwrap().is_empty(),
         "repeat cleanup is idempotent"
     );
 }
@@ -69,9 +73,20 @@ fn development_cleanup_keeps_test_binaries_until_explicitly_requested() {
     let fixture = Fixture::new();
     let binary = fixture.write("workers/rust/target/debug/deps/test-ab0123456789abcd.exe");
     fixture.write("workers/rust/target/debug/deps/test-ab0123456789abcd.d");
-    apply(&fixture.0, &plan(&fixture.0, false).unwrap()).unwrap();
+    apply(&fixture.0, &plan(&fixture.0, &Options::default()).unwrap()).unwrap();
     assert!(binary.exists());
-    apply(&fixture.0, &plan(&fixture.0, true).unwrap()).unwrap();
+    apply(
+        &fixture.0,
+        &plan(
+            &fixture.0,
+            &Options {
+                test_binaries: true,
+                ..Default::default()
+            },
+        )
+        .unwrap(),
+    )
+    .unwrap();
     assert!(!binary.exists());
 }
 
@@ -133,11 +148,43 @@ fn development_cleanup_rejects_symlinked_roots_and_does_not_follow_child_links()
     let parent = fixture.0.join("workers/rust/target/debug");
     fs::create_dir_all(&parent).unwrap();
     symlink(&outside.0, parent.join("incremental")).unwrap();
-    assert!(plan(&fixture.0, false).unwrap_err().contains("symlink"));
+    assert!(
+        plan(&fixture.0, &Options::default())
+            .unwrap_err()
+            .contains("symlink")
+    );
     fs::remove_file(parent.join("incremental")).unwrap();
     fs::create_dir(parent.join("incremental")).unwrap();
     symlink(&outside.0, parent.join("incremental/outside")).unwrap();
-    let candidates = plan(&fixture.0, false).unwrap();
+    let candidates = plan(&fixture.0, &Options::default()).unwrap();
     apply(&fixture.0, &candidates).unwrap();
     assert_eq!(fs::read(keep).unwrap(), b"fixture");
+}
+
+#[test]
+fn cold_debug_is_opt_in_and_preserves_tools_releases_and_evidence() {
+    let f = Fixture::new();
+    let options = parse_options(&["--cold-debug".into()]).unwrap();
+    assert!(!options.apply);
+    let caches = [
+        "deps/libold.rlib",
+        ".fingerprint/crate/probe",
+        "build/crate/out/header",
+    ];
+    let output = "workers/rust/target/debug/";
+    let paths = caches.map(|name| f.write(&format!("{output}{name}")));
+    let kept = [
+        "workers/rust/target/debug/kyuubiki-cli",
+        "target/desktop-cache/macos/release/deps/libgui.rlib",
+        "sdks/rust/fixtures/model.json",
+        "tmp/run/receipt.json",
+    ]
+    .map(|p| f.write(p));
+    assert!(plan(&f.0, &Options::default()).unwrap().is_empty());
+    let candidates = plan(&f.0, &options).unwrap();
+    assert!(paths.iter().all(|p| p.is_file()));
+    apply(&f.0, &candidates).unwrap();
+    assert!(paths.iter().all(|p| !p.exists()));
+    assert!(kept.iter().all(|p| p.is_file()));
+    assert!(plan(&f.0, &options).unwrap().is_empty());
 }

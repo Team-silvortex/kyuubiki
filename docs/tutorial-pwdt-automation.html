@@ -208,8 +208,11 @@ assert updated["pressure_pa"] == 700 and updated["total_force_n"] == [-350, 0, 0
           <code>model/setSolidSupport</code> with <code>clamp_</code> followed by the face name (for example <code>clamp_z_max</code>), or
           <code>"three_points"</code>. In Leselang, bind a solid edit with
           <code>{support: "clamp_x_min"}</code> and <a href="../apps/frontend/examples/leselang/set-solid-support.lese">apply and read back the support</a>.</p>
-        <p>To prepare a rotated copy of a fully clamped specimen for the SDK, inspect its face again
-          and run the command below. The three job inputs rotate about the world origin (right-hand rule);
+        <p>To export jobs for a fully clamped specimen, open <strong>Automated modeling → Export orientation</strong>.
+          Leave <strong>As modeled</strong> selected for the baseline. To export a rotated copy, select
+          X, Y or Z, enter an angle in degrees and click <strong>Export 3 jobs for the headless SDK</strong>.
+          The live and quiet run buttons still use the project orientation. To prepare the same inputs
+          with PWDT, inspect the face and run the command below. The three job inputs rotate about the world origin (right-hand rule);
           the clamp follows the mesh, force vectors follow the specimen, and pressure stays in Pa.
           This does not submit jobs, rotate the viewer or change the saved project. Rotating directional
           point supports would require local constraint axes and is not supported.</p>
@@ -227,6 +230,147 @@ plan = (await ky.invoke("model/prepareSolidModelingJobs", {
           to the local test Orchestra port connected to your test Agent. Enable PWDT and Leselang separately
           for interpreter and bridge evidence. The separate <code>workbench-ui-panel-edge.test.mjs</code>
           suite owns 2D edge declarations and reopen/refinement regressions.</p>
+        <p>To check the actual downloaded files locally without Orchestra or an installed Agent, run
+          <code>KYUUBIKI_SOLID_NATIVE_EXPORT=1 node --test --test-name-pattern="face pressure retains" tests/integration/workbench-ui-solid-model.test.mjs</code>
+          with the browser dependencies and locked Rust dependencies available. This solves the original
+          and 30° rotated downloads on all three grids and compares force, moment, reactions, nodal
+          displacement and strain energy. Rotation invariance alone does not establish mesh convergence.</p>
+        <details id="solid-pressure-refinement"><summary>Measured example: why the peak grows with refinement</summary>
+          <p>Reference box 2 × 1 × 0.5 m, E = 70 GPa, ν = 0.27, full clamp at x = 0.
+            Use 700 Pa on x_max and −12 Pa on z_min; the resultant is (−350, 0, −24) N.
+            Coordinates below are in the original specimen frame. Displacements are vector magnitudes.</p>
+          <table><caption>Same exported case, three tetrahedral meshes</caption>
+            <thead><tr><th>Nodes / tetrahedra</th><th>Body center (nm)</th><th>Free-end center (nm)</th><th>Peak (nm)</th><th>Strain energy (µJ)</th></tr></thead>
+            <tbody><tr><td>8 / 6</td><td>8.498</td><td>18.828</td><td>20.748</td><td>3.2138</td></tr>
+              <tr><td>27 / 48</td><td>9.609</td><td>21.048</td><td>23.201</td><td>3.3960</td></tr>
+              <tr><td>125 / 384</td><td>11.530</td><td>25.814</td><td>28.598</td><td>3.5147</td></tr></tbody>
+          </table>
+          <p>The probes are fixed at (1, 0.5, 0.25) and (2, 0.5, 0.25) m. On the coarse mesh
+            each lies midway along an actual element edge: interpolate displacement components before
+            taking their norm. On both finer meshes they are nodes. The unique peak stays at corner
+            B (2, 0, 0) m; restricting the fine-grid search to the preceding grid's nodes gives the same peak.</p>
+          <p>The regression also solves each pressure separately on each original mesh. At B the bottom
+            pressure alone gives vertical displacements of −3.336, −7.142 and −15.732 nm; under end
+            pressure alone the axial displacements are −19.420, −19.976 and −19.981 nm. The two
+            displacement fields sum to the full solution at every node. Energy is checked against both
+            half the external nodal force–displacement product and integrated element energy.</p>
+          <p>These results point to under-resolved transverse bending, not a peak moving to a new node.
+            From 27 to 125 nodes energy increases 3.49% but peak displacement increases 23.26%
+            (relative to the 27-node values). The finest peak is not a converged reference. These three
+            isotropic refinements do not by themselves isolate a locking mechanism or the controlling mesh direction.</p>
+        </details>
+        <details id="solid-pressure-direction"><summary>Which direction matters for the pressure-loaded box?</summary>
+          <p>With the same project and a fresh face token, request a single job with
+            <code>await ky.invoke("model/prepareSolidFaceWorkflow", {"side": face["side"], "faceToken": face["faceToken"], "grid": [4, 2, 2]})</code>.
+            The three integers count cells along specimen length X, width Y and thickness Z. This only prepares a job.
+            Omit the grid for the original six tetrahedra. Each division must be 1, 2, 4 or 8; the reference-box builder permits at most 135 nodes. This budget does not change the three default study grids.</p>
+          <table><caption>Original orientation and both pressures. Probe coordinates are unchanged; signed B displacement is vertical, free-end center is a magnitude.</caption>
+            <thead><tr><th>Grid X × Y × Z</th><th>Nodes / tetrahedra</th><th>B, u_z (nm)</th><th>Free-end center (nm)</th><th>Peak (nm)</th><th>Energy (µJ)</th></tr></thead>
+            <tbody><tr><td>1 × 1 × 1</td><td>8 / 6</td><td>−5.296</td><td>18.828</td><td>20.748</td><td>3.21379</td></tr>
+              <tr><td>2 × 1 × 1</td><td>12 / 12</td><td>−9.359</td><td>21.004</td><td>23.025</td><td>3.40575</td></tr>
+              <tr><td>1 × 2 × 1</td><td>12 / 12</td><td>−5.414</td><td>18.672</td><td>20.380</td><td>3.20418</td></tr>
+              <tr><td>1 × 1 × 2</td><td>12 / 12</td><td>−4.750</td><td>18.662</td><td>20.560</td><td>3.20260</td></tr>
+              <tr><td>2 × 2 × 2</td><td>27 / 48</td><td>−9.573</td><td>21.048</td><td>23.201</td><td>3.39598</td></tr>
+              <tr><td>4 × 2 × 2</td><td>45 / 96</td><td>−16.660</td><td>25.037</td><td>27.667</td><td>3.51452</td></tr>
+              <tr><td>2 × 4 × 2</td><td>45 / 96</td><td>−9.538</td><td>21.011</td><td>22.915</td><td>3.39353</td></tr>
+              <tr><td>2 × 2 × 4</td><td>45 / 96</td><td>−9.133</td><td>20.858</td><td>23.033</td><td>3.38762</td></tr></tbody>
+          </table>
+          <p>At either starting grid, doubling X gives the largest change in B's vertical displacement.
+            Under bottom pressure alone, going from 2 × 2 × 2 to 4 × 2 × 2 changes B from −7.142 to −13.880 nm;
+            doubling Y alone gives −7.020 nm and doubling Z alone gives −7.512 nm. On the grids in this table
+            the combined-load peak stays at B (2, 0, 0) m. Relative to 4 × 4 × 4, the 4 × 2 × 2 result differs by only 0.004% in
+            total energy but 3.26% in peak displacement. Prioritize length refinement for this mesh family;
+            these comparisons neither certify convergence nor identify a specific locking mechanism.</p>
+        </details>
+        <details id="solid-pressure-length"><summary>Does the next length-only step narrow the displacement increments?</summary>
+          <p>Keep two divisions in Y and Z, with the same full clamp, material and pressures. Both
+            B (2, 0, 0) and the free-end face center (2, 0.5, 0.25) m are nodes on all three grids.
+            Track the same nodes rather than assuming that B always has the largest displacement.</p>
+          <table><caption>Fixed-point displacement (nm) and total strain energy (µJ); negative u_z is downward.</caption>
+            <thead><tr><th>Grid</th><th>B magnitude</th><th>B u_z</th><th>End-center magnitude</th><th>End-center u_z</th><th>Energy</th></tr></thead>
+            <tbody><tr><td>2 × 2 × 2</td><td>23.201</td><td>−9.573</td><td>21.048</td><td>−8.708</td><td>3.39598</td></tr>
+              <tr><td>4 × 2 × 2</td><td>27.667</td><td>−16.660</td><td>25.037</td><td>−15.610</td><td>3.51452</td></tr>
+              <tr><td>8 × 2 × 2</td><td>30.999</td><td>−21.290</td><td>28.292</td><td>−20.260</td><td>3.56702</td></tr></tbody>
+          </table>
+          <p>Relative to each preceding grid, magnitude growth slows from 19.25% to 12.04% at B,
+            and from 18.95% to 13.00% at the end center. Energy growth falls from 3.49% to 1.49%.
+            The last energy change is below 2%, but the fixed-point displacements are not. On the
+            finest grid (81 nodes, 192 tetrahedra), the unique peak is 31.058 nm at the opposite
+            bottom corner (2, 1, 0) m, only 0.059 nm above B. That corner already existed on the
+            preceding grid. Narrower increments are not a converged three-dimensional result.</p>
+        </details>
+        <details id="solid-pressure-width-split"><summary>Is the larger displacement at one corner physical or caused by the tetrahedral split?</summary>
+          <p>At 8 × 2 × 2, keep the same two pressures, material, clamp and 81 nodes.
+            Pass <code>"tetSplit": "mirror_y"</code> to <code>model/prepareSolidFaceWorkflow</code> to reflect the
+            tetrahedral connectivity along Y. Use <code>"symmetric_y"</code> to reflect only the upper half
+            across the width midplane (even Y divisions required). Omitting the option keeps the reference
+            split. Neither option adds symmetry constraints, changes the loads or averages solutions.</p>
+          <table><caption>Native solves of Workbench jobs. Corner values are displacement magnitudes; center lateral displacement is signed.</caption>
+            <thead><tr><th>Split</th><th>B (nm)</th><th>Opposite bottom corner (nm)</th><th>End-center u_y (nm)</th><th>Energy (µJ)</th></tr></thead>
+            <tbody><tr><td>Reference</td><td>30.999</td><td>31.058</td><td>+0.698</td><td>3.567020</td></tr>
+              <tr><td>Mirrored</td><td>31.058</td><td>30.999</td><td>−0.698</td><td>3.567020</td></tr>
+              <tr><td>Width-symmetric</td><td>30.710</td><td>30.710</td><td>≈ 0</td><td>3.567226</td></tr></tbody>
+          </table>
+          <p>The entire displacement, applied load and reaction fields pass the reflection check for this
+            width-symmetric physical case. On the symmetric mesh the largest displacement is 30.736 nm
+            at the bottom-edge midpoint (2, 0.5, 0) m, not at the face center (2, 0.5, 0.25) m.
+            Reversing the split explains which corner wins on the original mesh; it does not show the peak
+            magnitude has converged. Compare fixed physical probes on successive grids before using it.</p>
+        </details>
+        <details id="solid-pressure-symmetric-length"><summary>With the width bias removed, is length refinement enough?</summary>
+          <p>In the same reopened project, prepare one job for each <code>grid</code> below using
+            <code>model/prepareSolidFaceWorkflow</code> with <code>tetSplit: "symmetric_y"</code> each time.
+            Only X divisions change. B (2, 0, 0), the free-end bottom-edge midpoint (2, 0.5, 0) and
+            the free-end face center (2, 0.5, 0.25) m are actual nodes on every grid.</p>
+          <table><caption>Fixed-point displacement magnitudes (nm) and total strain energy (µJ)</caption>
+            <thead><tr><th>Grid</th><th>B</th><th>Bottom-edge midpoint</th><th>Face center</th><th>Energy</th><th>Peak site(s)</th></tr></thead>
+            <tbody><tr><td>2 × 2 × 2</td><td>22.555</td><td>22.428</td><td>20.960</td><td>3.39576</td><td>Both bottom corners</td></tr>
+              <tr><td>4 × 2 × 2</td><td>27.280</td><td>27.269</td><td>24.990</td><td>3.51621</td><td>Both bottom corners</td></tr>
+              <tr><td>8 × 2 × 2</td><td>30.710</td><td>30.736</td><td>28.059</td><td>3.56723</td><td>Bottom-edge midpoint</td></tr></tbody>
+          </table>
+          <p>All three solves balance the loads and moments, with center lateral displacement below
+            2 × 10<sup>−13</sup> nm. The last refinement changes energy by 1.45%, but changes the
+            three fixed displacements by 12.58%, 12.72% and 12.28% relative to the preceding grid.
+            Energy passes a 2% change screen; none of the three displacements do. This screen measures
+            inter-grid change, not error against an exact solution. Y and Z remain unrefined.</p>
+        </details>
+        <details id="solid-pressure-symmetric-axes"><summary>Which direction matters most at 4 × 2 × 2?</summary>
+          <p>With the same clamp, pressures and <code>tetSplit: "symmetric_y"</code>, double one
+            subdivision count at a time. Each branch has 192 tetrahedra; the width and thickness branches
+            even have the same node count (75). Compare the physical coordinates, not the node indices.</p>
+          <table><caption>Changes relative to the same 4 × 2 × 2 baseline, not to the preceding row.
+            Displacements are magnitudes at the three fixed nodes above.</caption>
+            <thead><tr><th>Refined axis / grid</th><th>B</th><th>Bottom-edge midpoint</th><th>Face center</th><th>Total energy</th><th>Peak site(s)</th></tr></thead>
+            <tbody><tr><td>X / 8 × 2 × 2</td><td>+12.58%</td><td>+12.72%</td><td>+12.28%</td><td>+1.4510%</td><td>Bottom-edge midpoint</td></tr>
+              <tr><td>Y / 4 × 4 × 2</td><td>−0.10%</td><td>−0.05%</td><td>−0.01%</td><td>+0.0316%</td><td>Bottom-edge midpoint</td></tr>
+              <tr><td>Z / 4 × 2 × 4</td><td>+3.77%</td><td>+3.69%</td><td>+3.33%</td><td>−0.0129%</td><td>Both bottom corners</td></tr></tbody>
+          </table>
+          <p>For this baseline, displacement is most sensitive to length, then thickness. The width
+            branch changes which node wins despite changing each fixed probe by less than 0.11%.
+            These single-axis splits do not simply subdivide the parent tetrahedra: fine cells cross
+            coarse faces. Do not require monotonic energy as for a nested refinement; all branches are
+            checked against external work, force and moment balance. A small energy change is not a
+            bound on displacement error, and the separate percentages should not be added.</p>
+        </details>
+        <details id="solid-pressure-length-thickness"><summary>Does adding the separate X and Z changes predict a joint refinement?</summary>
+          <p>Keep the width-symmetric split, clamp, material, pressures and physical probes above.
+            Prepare <code>grid: [8,2,4]</code> with <code>tetSplit: "symmetric_y"</code>: 135 nodes and 384 tetrahedra.
+            Compare it with both single-axis parents, not just the original 4 × 2 × 2 grid.</p>
+          <table><caption>Joint native solve and changes relative to each parent.
+            The additive estimate is the X-only result plus the Z-only result minus the common baseline.</caption>
+            <thead><tr><th>Quantity</th><th>8 × 2 × 4</th><th>Additive estimate</th><th>vs. 8 × 2 × 2 (add Z)</th><th>vs. 4 × 2 × 4 (add X)</th></tr></thead>
+            <tbody><tr><td>B magnitude (nm)</td><td>34.599</td><td>31.740</td><td>+12.66%</td><td>+22.22%</td></tr>
+              <tr><td>Bottom-edge midpoint (nm)</td><td>34.604</td><td>31.743</td><td>+12.58%</td><td>+22.38%</td></tr>
+              <tr><td>Face center (nm)</td><td>31.554</td><td>28.891</td><td>+12.46%</td><td>+22.20%</td></tr>
+              <tr><td>Total strain energy (µJ)</td><td>3.58678</td><td>3.56677</td><td>+0.55%</td><td>+2.02%</td></tr></tbody>
+          </table>
+          <p>The face-center vertical component is −24.609 nm, versus −21.266 nm from adding the
+            separate increments: the discrepancy is present in a signed component as well as in
+            the magnitude. The new peak is at the bottom-edge midpoint, only 0.00445 nm above B. The conditional
+            changes are mesh sensitivity, not a material nonlinearity or a bound on the true error.
+            The three displacement probes fail the 2% change screen relative to either parent;
+            energy passes it relative to the X-only parent but not the Z-only parent.</p>
+        </details>
         <p>For automation see the scoped Leselang examples
           <a href="../apps/frontend/examples/leselang/set-solid-face.lese">set a face</a> and
           <a href="../apps/frontend/examples/leselang/inspect-solid-face.lese">inspect a face</a>, and

@@ -9,6 +9,8 @@ const GRAPH: &str =
 const OP: &str = "bridge.solid_tetra_face_loads";
 #[path = "solid_adjacent_faces/oriented_planes.rs"]
 mod oriented_planes;
+#[path = "solid_adjacent_faces/workbench_exports.rs"]
+mod workbench_exports;
 
 fn seed(n: usize, graded: bool) -> Value {
     let mut nodes = Vec::new();

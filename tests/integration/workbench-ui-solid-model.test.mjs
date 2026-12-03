@@ -9,9 +9,10 @@ import { runPython } from "./workbench-pwdt-script.shared.mjs";
 import { verifySolidPresentations } from "./workbench-solid-presentation.shared.mjs";
 import { verifyLeseSolidStudy } from "./workbench-solid-leselang.shared.mjs";
 import { verifySolidEditConflict } from "./workbench-solid-edit-conflict.shared.mjs";
+import { checkNativeExports, directionalJobs, downloadPlan, openSolidExport } from "./workbench-solid-export.shared.mjs";
 
 installProjectWorkbenchTestHooks();
-test("face pressure retains Pa across GUI, scoped automation, project reopen and refinement", {timeout:120_000}, async()=>{
+test("face pressure retains Pa across GUI, scoped automation, project reopen and refinement", {timeout:300_000}, async t=>{
   let bundle;
   await usingWorkbench(async page=>{
     await openWorkbench(page);
@@ -47,9 +48,22 @@ test("face pressure retains Pa across GUI, scoped automation, project reopen and
     const rotation={axis:"z",angleDegrees:30};
     const prepare=face=>invoke(page,"model/prepareSolidModelingJobs",{side:face.side,faceToken:face.faceToken,rotation});
     await assert.rejects(prepare(solid),/fully clamped/);
+    const exportPanel=await openSolidExport(page);
+    const axis=exportPanel.getByLabel("Rotation axis");
+    assert.ok(await axis.isDisabled());
     const fixed=(await invoke(page,"model/setSolidSupport",{side:solid.side,faceToken:solid.faceToken,support:"clamp_x_min"})).solid;
     await assert.rejects(prepare(solid),/stale/);
+    const original=(await invoke(page,"model/prepareSolidModelingJobs",{side:fixed.side,faceToken:fixed.faceToken})).plan;
+    const originalPath=await downloadPlan(page,exportPanel,"solid-refinement-jobs.json",original);
+    await axis.selectOption("z");
+    const angle=exportPanel.getByLabel("Angle (degrees)");
+    await angle.fill("");
+    assert.ok(await exportPanel.getByRole("button",{name:/Export 3 jobs/}).isDisabled());
+    await angle.fill("30");
     const rotated=(await prepare(fixed)).plan;
+    const rotatedPath=await downloadPlan(page,exportPanel,"solid-refinement-z-30deg.json",rotated);
+    const directions=await directionalJobs(page,{side:fixed.side,faceToken:fixed.faceToken},original.jobs[1]);
+    if (process.env.KYUUBIKI_SOLID_NATIVE_EXPORT==="1") await checkNativeExports(t,originalPath,rotatedPath,directions);
     for (const [i,job] of rotated.jobs.entries()) {
       const [axial,bottom]=job.graph.nodes.find(n=>n.operator_id==="bridge.solid_tetra_face_loads").config.faces;
       assert.equal(axial.pressure_pa,700);

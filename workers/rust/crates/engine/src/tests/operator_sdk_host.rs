@@ -1,3 +1,4 @@
+use super::operator_host_fixture::temp_dir;
 use crate::{
     BuiltInOperatorRegistryKind, ExternalOperatorHostConfig, ExternalOperatorTrustPolicy,
     built_in_registry_with_external_packages, load_external_operator_packages_with_deferred_host,
@@ -15,7 +16,6 @@ use kyuubiki_protocol::{
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 struct StaticExternalOperator {
     descriptor: kyuubiki_protocol::OperatorDescriptor,
@@ -541,14 +541,4 @@ fn loads_prebuilt_template_cdylib_through_dynamic_host() {
     assert_eq!(result.summary["count"].as_u64(), Some(3));
     assert_eq!(result.summary["sum"].as_f64(), Some(14.0));
     assert_eq!(result.summary["max"].as_f64(), Some(8.0));
-}
-
-fn temp_dir(label: &str) -> PathBuf {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("system time")
-        .as_nanos();
-    let dir = std::env::temp_dir().join(format!("kyuubiki-engine-{label}-{unique}"));
-    fs::create_dir_all(&dir).expect("create temp dir");
-    dir
 }

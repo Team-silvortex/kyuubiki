@@ -100,6 +100,15 @@ checked-in evidence, generated exports and installed applications. Cargo output
 locks prevent cleanup during a Rust build; tracked files or symlinked cache
 ancestors cause refusal. The next affected build regenerates removed artifacts.
 
+If old hashed libraries and metadata dominate the checkout after many revisions,
+first preview `./scripts/kyuubiki dev-disk --cold-debug`. After stopping local
+builds, tests and frontend development servers, add `--apply` to run it. This
+also removes the allowlisted debug profiles' entire `deps`, `.fingerprint` and
+`build` directories together. The next build recompiles its dependencies; use
+the ordinary warm cleanup during daily iteration. Named top-level executables,
+release/packaging outputs, installed runtimes, credentials and research records
+are outside the cold cleanup. No global Cargo, npm or browser cache is purged.
+
 Preview sizes are logical bytes: incremental files can be hard-linked to the
 objects in `deps`, so summing them overstates freed disk space. Measure actual
 space with filesystem usage before and after cleanup. Repeated on-disk test
