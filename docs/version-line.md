@@ -8,11 +8,11 @@ The active product identity is defined by the
 
 - codename: `daji`
 - active line: `3.x`
-- current development point: `daji 3.8.5`
+- current development point: `daji 3.8.7`
 - current documentation target: `daji 3.8.x` line
 - source packaging target: `daji 3.8.5`; lab build configuration: 3080501, not an installed candidate
 - last recorded macOS installation: `daji 3.8.5`, verified December 3, 2026 in the [installation snapshot](../releases/snapshots/3.8.5.json); previous runtime `3.7.8` is retained for rollback
-- latest version-named Git checkpoint: `94b64bfe`, subject `daji 3.8.5`; not by itself an installed version
+- latest version-named Git checkpoint: `7bec0260`, subject `daji 3.8.7`; not by itself an installed version
 - sealed 3.8.4 candidate provenance: base `0e2ff1e4` plus lab version-alignment overlay, build 3080401
 - first version: `3.0.0`
 - terminal version: `3.20.9`
@@ -28,8 +28,8 @@ the active Daji line. This transition does not assert that every planned moxi
 patch was shipped.
 
 Current development documentation follows `docs/book-manifest.json` and is
-aligned on `3.8.5`. Desktop/runtime manifests, first-party SDK package metadata,
-brand mirrors, the repository update catalog, and language-pack targets use the same version.
+aligned on `3.8.7`. Desktop/runtime manifests, first-party SDK package metadata,
+brand mirrors, the repository update catalog, and language-pack targets remain on `3.8.5`.
 Workbench's development server displays the book's development version. Ordinary
 packaged builds use their package version; the fixed lab build uses its candidate
 configuration. A change to the development badge does not retarget language packs.

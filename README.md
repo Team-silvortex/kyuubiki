@@ -5,8 +5,8 @@ simulation runtime. Its long-term direction is to become a Blender-like
 engineering environment for finite-element research: visual when that helps,
 headless when automation matters, and open at every protocol boundary.
 
-> Current source and package manifests: **daji 3.8.5**. See the [release snapshot](releases/snapshots/3.8.5.json).
-> The sealed Workbench lab RC1 is still **3.8.4** (build 3080401); it is not evidence of a 3.8.5 installation.
+> Current development checkpoint: **daji 3.8.7**. Package manifests and the [shipping snapshot](releases/snapshots/3.8.5.json) remain **3.8.5**.
+> The sealed Workbench lab RC1 is still **3.8.4** (build 3080401); it does not qualify later development builds.
 > The local macOS desktop apps and runtime were installed and verified as **daji 3.8.5** on December 3, 2026.
 > All three installed shells returned interactive [startup receipts](releases/usability-evidence/3.8.5/macos-installed-desktop-smoke.json).
 > Building or installing locally does not publish download artifacts or SDKs.
