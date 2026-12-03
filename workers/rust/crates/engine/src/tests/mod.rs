@@ -1,9 +1,9 @@
 mod bridges;
 mod bridges_electrostatic;
 mod core;
+mod operator_host_fixture;
 mod operator_sdk_host;
 mod operator_sdk_host_security;
-mod operator_host_fixture;
 mod operator_sdk_material_margins;
 mod operator_sdk_runtime;
 mod operator_sdk_runtime_cfd;

@@ -356,7 +356,8 @@ defmodule KyuubikiWeb.WorkflowBuiltinOperatorRegistry do
       "kind" => "workflow_bridge",
       "domain" => "mechanical",
       "family" => "solid_tetra_face_loads",
-      "summary" => "Distribute global face resultants (N) or inward-positive normal pressure (Pa) over exterior tetrahedral facets.",
+      "summary" =>
+        "Distribute global face resultants (N) or inward-positive normal pressure (Pa) over exterior tetrahedral facets.",
       "capability_tags" => ["partial", "workflow_bridge", "surface_load", "tetra", "3d"],
       "model_artifact_type" => "study_model/solid_tetra_3d",
       "model_dataset_value" => "solid_tetra_3d_model",
