@@ -64,6 +64,7 @@ export type LibraryLabels = {
   createProject: string;
   updateProject: string;
   deleteProject: string;
+  exportProject: string;
   exportProjectJson: string;
   exportProjectZip: string;
   importProject: string;

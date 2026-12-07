@@ -137,6 +137,8 @@ defmodule KyuubikiWeb.Analysis do
            WorkflowGraphResponse.resolve_options(graph, Map.get(normalized, "response_options")),
          {:ok, job_context} <- AnalysisJobSupport.derive_job_context(params),
          orchestration_context <- WorkflowJobRunner.orchestration_context_from_params(params),
+         orchestration_context <-
+           KyuubikiWeb.Orchestra.WorkflowResume.context(orchestration_context, normalized),
          {:ok, job} <-
            WorkflowJobRunner.admit(
              AnalysisJobSupport.new_job_attrs(job_context),

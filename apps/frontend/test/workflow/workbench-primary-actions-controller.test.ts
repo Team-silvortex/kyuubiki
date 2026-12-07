@@ -316,7 +316,7 @@ test("primary run action converts backend errors into explicit failures", async 
   assert.equal(result.ok, false);
   if (result.ok) assert.fail("backend failure must not report success");
   assert.equal(result.error.message, "backend unavailable");
-  assert.deepEqual(messages, ["dispatching", "backend unavailable"]);
+  assert.deepEqual(messages, ["Direct mesh …", "backend unavailable"]);
 });
 
 for (const failed of [false, true]) {

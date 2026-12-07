@@ -250,7 +250,7 @@ test("polling recovers from a mismatched frame without exposing it or resubmitti
 });
 
 for (const absent of [null, undefined]) {
-  test(`terminal ${absent} result clears an earlier progress result and rejects completion`, async (t) => {
+  test(`partial frames are not results and terminal ${absent} rejects completion`, async (t) => {
     useImmediateBrowserTimers(t);
     const results: unknown[] = [];
     const preview = { partial: true };
@@ -264,7 +264,38 @@ for (const absent of [null, undefined]) {
           : { job: job("completed"), result: absent } as never,
       },
     })), /did not include a result/u);
-    assert.deepEqual(results, [null, preview, null]);
+    assert.deepEqual(results, [null, null, null]);
     assert.equal(polls, 2);
   });
 }
+
+for (const backend of ["direct_mesh", "orchestrated"] as const) {
+  test(`${backend}: failure payload is never published as a result or labelled completed`, async () => {
+    const results: unknown[] = [], messages: string[] = [];
+    const failure = {job:job("failed", "solver stopped"), result:{partial:true}};
+    await assert.rejects(runWorkbenchAnalysis(runArgs({
+      frontendRuntimeMode:backend === "direct_mesh" ? "direct_mesh_gui" : "orchestrated_gui",
+      setResult:value=>results.push(value), setMessage:value=>messages.push(value),
+      runBackendService:{
+        submitRun:async()=>backend === "direct_mesh"
+          ? {backend,envelope:{...failure,direct_mesh:{endpoint:"agent:5001",strategy:"healthiest"}}} as never
+          : {backend,envelope:{job:job("queued"),result:{stale:true}}} as never,
+        fetchJob:async()=>failure as never,
+      },
+    })), /solver stopped/);
+    assert.ok(results.every(value=>value===null));
+    assert.ok(!messages.some(message=>message.includes("direct complete")));
+  });
+}
+
+test("detaching preserves the last observed phase, not the admission phase", async (t) => {
+  useImmediateBrowserTimers(t);
+  const outcome = await runWorkbenchAnalysis(runArgs({
+    frontendRuntimeMode:"orchestrated_gui",
+    runBackendService:{
+      submitRun:async()=>({backend:"orchestrated",envelope:{job:job("queued")}}),
+      fetchJob:async()=>({job:{...job("queued"),status:"solving"}}),
+    },
+  }));
+  assert.deepEqual(outcome,{ok:true,backend:"orchestrated",completion:"detached",jobId:"job-a",status:"solving"});
+});

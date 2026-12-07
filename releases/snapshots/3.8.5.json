@@ -2,7 +2,7 @@
   "version": "3.8.5",
   "codename": "daji",
   "line": "3.x",
-  "status": "current",
+  "status": "archived",
   "date": "2026-12-03",
   "git_commit": "c1403f2c",
   "summary": "Align the three desktop shells, native runtime, official SDKs, language packs and documentation on daji 3.8.5. Solid modeling supports live and quiet Workbench runs and exported headless refinement jobs.",

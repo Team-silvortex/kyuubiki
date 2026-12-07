@@ -26,6 +26,14 @@ fn exported_jobs(variable: &str) -> [WorkflowGraphRunRequest; 3] {
     plan.jobs
 }
 
+#[test]
+#[ignore = "receives a submitted Workbench job from the presentation regression"]
+fn browser_tet10_receipt() {
+    let path = std::env::var_os("KYUUBIKI_TEST_SOLID_JOB").unwrap();
+    let request = serde_json::from_reader(std::fs::File::open(path).unwrap()).unwrap();
+    println!("tet10-receipt={}", native_quadratic::run(request));
+}
+
 fn solve_export(
     request: WorkflowGraphRunRequest,
     [nx, ny, nz]: [usize; 3],

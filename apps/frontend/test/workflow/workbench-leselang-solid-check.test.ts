@@ -54,3 +54,17 @@ test("directional grant has no project edit controls and can submit at most once
   await assert.rejects(c.study_start.click(commit),/stale/);
   assert.deepEqual(calls,["model/inspectSolidFace","model/startSolidStudy"]);
 });
+
+test("explicit resume is Tet10-only and forwards the failed ID just once",async()=>{
+  const {host}=fixture();
+  await assert.rejects(createSolidCheckControls(host,{...grant,resumeFrom:"previous"}),/Tet10/);
+  const admissions:unknown[]=[];
+  const resumeHost={...host,async invoke(action:string,payload:unknown){
+    if(action!=="model/startSolidStudy") return host.invoke(action);
+    admissions.push(payload);return {study:{runId:"next",status:"submitted"}};
+  }};
+  const c=await createSolidCheckControls(resumeHost,{...grant,elementOrder:"P2",resumeFrom:"previous"});
+  await c.study_support!.click(commit);await c.study_load!.click(commit);await c.study_start.click(commit);
+  await assert.rejects(c.study_start.click(commit),/stale/);
+  assert.deepEqual(admissions,[{side:"x_max",faceToken:"token",elementOrder:"P2",resumeFrom:"previous"}]);
+});

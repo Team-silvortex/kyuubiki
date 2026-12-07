@@ -4,15 +4,21 @@ import { prepareSolidWorkflow,solidLevels } from "./solid-face-workflow";
 import { observeSolidLevel,probeVerdict,SOLID_CHANGE_LIMIT,type ProbeReading } from "./solid-mesh-observation";
 import { checkSupportBalance,type SupportResult } from "./solid-support-balance";
 import type { SolidLevelOutput } from "./solid-mesh-observation";
+import { observeQuadraticLevel } from "./solid-quadratic-observation";
 
 export const solidStudyId="workflow.solid-refinement-v1";
+export const quadraticStudyId="workflow.solid-refinement-p2-v1";
+type Order="P1"|"P2";
 
-export function prepareSolidStudy(faces:FaceDeclaration[],support:ProjectSolidSupport) {
+export function prepareSolidStudy(faces:FaceDeclaration[],support:ProjectSolidSupport,order:Order="P1") {
   const loaded=faces.filter(f=>boxFaceResultant(f).some(v=>v!==0));
   if (!loaded.length || (support!=="three_points" && loaded.every(f=>f.side===clampBoundary(support).side)))
     throw new Error("Declare a nonzero load outside the fixed support first.");
-  return assembleSolidStudy(solidStudyId,"Three-grid solid refinement","study_case/solid_refinement",faceCase(faces,support),
-    solidLevels.map(level=>({key:String(level),plan:prepareSolidWorkflow(faces,level,support)})));
+  const record=faceCase(faces,support), quadratic=order==="P2";
+  return assembleSolidStudy(quadratic?quadraticStudyId:solidStudyId,"Three-grid solid refinement",
+    quadratic?"study_case/solid_refinement_p2":"study_case/solid_refinement",
+    quadratic?{element_order:"P2",face_case:record}:record,
+    solidLevels.map(level=>({key:String(level),plan:prepareSolidWorkflow(faces,level,support,undefined,"reference",order)})));
 }
 
 export function assembleSolidStudy(id:string,name:string,caseType:string,record:unknown,
@@ -34,7 +40,7 @@ export function assembleSolidStudy(id:string,name:string,caseType:string,record:
   return {graph,input_artifacts};
 }
 
-type Seed=ReturnType<typeof prepareSolidWorkflow>["input_artifacts"]["seed"];
+type Seed=Pick<ReturnType<typeof prepareSolidWorkflow>["input_artifacts"]["seed"],"nodes"|"elements"> & {element_order?:unknown};
 export function archivedSeed(value:unknown,level:number|readonly [number,number,number]):Seed {
   const [nx,ny,nz]=typeof level==="number"?[level,level,level]:level;
   const count=(nx+1)*(ny+1)*(nz+1);
@@ -57,20 +63,42 @@ export function studyArtifacts(result:StudyResult|undefined,id:string) {
   return result.artifacts;
 }
 export function recoverSolidStudy(runId:string,result:StudyResult|undefined) {
-  const artifacts=studyArtifacts(result,solidStudyId), record=parseSolidFaceCase(artifacts["case_output.case"]), support=record.support??"three_points";
+  const quadratic=result?.workflow_id===quadraticStudyId, elementOrder:Order=quadratic?"P2":"P1";
+  const artifacts=studyArtifacts(result,quadratic?quadraticStudyId:solidStudyId);
+  const raw=artifacts["case_output.case"] as {element_order?:unknown;face_case?:unknown}|null;
+  if (quadratic && raw?.element_order!=="P2") throw new Error("Missing P2 order in archived solid study.");
+  const record=parseSolidFaceCase(quadratic?raw!.face_case:raw),support=record.support??"three_points";
   let probe:ProbeReading|undefined, previous:number|undefined;
   const rows=solidLevels.map(level=>{
     const output="output_"+level+".result";
-    const solved=artifacts[output] as (SolidLevelOutput & SupportResult)|undefined;
+    const solved=artifacts[output] as (SolidLevelOutput & SupportResult & {element_order?:unknown})|undefined;
     const mesh=archivedSeed(artifacts["seed_"+level+".model"],level);
-    const observation=observeSolidLevel(mesh,solved,probe);
-    const balance=checkSupportBalance(mesh.nodes,record.faces,solved!);
+    if (quadratic) {
+      // The archived v1 reference box has a fixed mesh, material, and clamp at each level.
+      const expected=prepareSolidWorkflow(record.faces,level,support,undefined,"reference","P2").input_artifacts.seed;
+      if (!sameSeedFields(mesh,expected)) throw new Error("Archived Tet10 seed disagrees with the case at level "+level+".");
+    } else if ((mesh.element_order!==undefined && mesh.element_order!=="P1") || (solved?.element_order!==undefined && solved.element_order!=="P1")) {
+      throw new Error("Linear solid study contains a non-P1 mesh or result.");
+    }
+    const p2=quadratic?observeQuadraticLevel(mesh,record.faces,support,solved,probe):undefined;
+    const observation=p2??observeSolidLevel(mesh,solved,probe);
+    const balance=p2?.balance??checkSupportBalance(mesh.nodes,record.faces,solved!);
     const change=previous===undefined?null:Math.abs(observation.displacement-previous)/observation.displacement;
     if (change!==null && !Number.isFinite(change)) throw new Error("Unrepresentable displacement change.");
     previous=observation.displacement; probe=observation.probe;
-    return {output,nodes:mesh.nodes.length,elements:mesh.elements.length,displacement:previous,change,
+    return {output,nodes:p2?.nodes??mesh.nodes.length,elements:mesh.elements.length,displacement:previous,change,...(p2 && {energyJ:p2.energyJ}),
       peak:observation.peak,probe,reaction:balance.reaction,reactionMoment:balance.reactionMoment};
   });
   return {runId,status:rows.slice(1).every(r=>r.change!==null && r.change<=SOLID_CHANGE_LIMIT)?"stable" as const:"unstable" as const,
-    support,probeStatus:probeVerdict(rows),rows};
+    elementOrder,faces:record.faces,support,probeStatus:probeVerdict(rows),rows};
+}
+
+// Compare JSON fields, not serialization order: the native engine may reorder object keys.
+function sameSeedFields(actual:unknown,expected:unknown):boolean {
+  if (actual===expected) return true;
+  if (Array.isArray(expected)) return Array.isArray(actual) && actual.length===expected.length &&
+    expected.every((item,i)=>sameSeedFields(actual[i],item));
+  if (!expected || typeof expected!=="object" || !actual || typeof actual!=="object" || Array.isArray(actual)) return false;
+  const a=actual as Record<string,unknown>;
+  return Object.keys(a).length===Object.keys(expected).length && Object.entries(expected).every(([k,v])=>Object.hasOwn(a,k) && sameSeedFields(a[k],v));
 }

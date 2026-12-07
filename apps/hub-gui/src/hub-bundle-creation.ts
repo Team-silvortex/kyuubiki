@@ -7,6 +7,7 @@ type CreationContext = {
   invokeTauri: (command: string, payload?: Record<string, unknown>) => Promise<unknown>;
   runActionWithOptions: (action: string, options: { skipConfirmation: boolean; bundleCreate: CreatePayload }) => Promise<HubActionOutcome>;
   setProjectBundlePath: (path: string) => void;
+  showBundleTools: () => void;
   language: () => string;
   isBusy: () => boolean;
 };
@@ -44,15 +45,20 @@ export function bindHubBundleCreation(context: CreationContext) {
   const name = get<HTMLInputElement>("bundle-create-name");
   const directory = get<HTMLInputElement>("bundle-create-directory");
   const target = get<HTMLOutputElement>("bundle-create-target");
+  const targetDetails = get<HTMLDetailsElement>("bundle-target-details");
   const error = get<HTMLParagraphElement>("bundle-create-error");
   const submitButton = get<HTMLButtonElement>("bundle-create-submit");
   const browse = get<HTMLButtonElement>("bundle-create-browse");
   const openButton = get<HTMLButtonElement>("bundles-action-browse");
   const newButton = get<HTMLButtonElement>("bundles-action-create");
+  const homeCreate = get<HTMLButtonElement>("home-project-create");
+  const homeOpen = get<HTMLButtonElement>("home-project-open");
+  const homeFeedback = get<HTMLParagraphElement>("home-project-feedback");
   const cancel = get<HTMLButtonElement>("bundle-create-cancel");
   const feedback = get<HTMLParagraphElement>("bundle-feedback");
   let pending = false;
   let choosing = false;
+  let opener = newButton;
   const copy = () => bundleCreationCopy(context.language());
 
   function showError(message: string) {
@@ -62,7 +68,8 @@ export function bindHubBundleCreation(context: CreationContext) {
 
   function update() {
     const next = bundleCreationTarget(directory.value, name.value);
-    target.textContent = next.valid ? next.payload.path : "...";
+    target.textContent = next.valid ? next.payload.path : "";
+    targetDetails.hidden = !next.valid;
     submitButton.disabled = pending || choosing || context.isBusy() || !next.valid;
     name.disabled = directory.disabled = cancel.disabled = pending || choosing;
     browse.disabled = pending || choosing;
@@ -77,8 +84,11 @@ export function bindHubBundleCreation(context: CreationContext) {
     showError(invalidInput ? copy().invalid : "");
   }
 
-  function open() {
+  function open(button: HTMLButtonElement) {
     if (context.isBusy() || pending || choosing) return;
+    opener = button;
+    targetDetails.open = false;
+    homeFeedback.textContent = "";
     if (!directory.value) {
       const active = get<HTMLInputElement>("project-bundle-path").value;
       const slash = active.startsWith("/") ? active.lastIndexOf("/")
@@ -94,15 +104,17 @@ export function bindHubBundleCreation(context: CreationContext) {
   function close() {
     if (!pending && !choosing) {
       dialog.close();
-      newButton.focus();
+      opener.focus();
     }
   }
 
-  async function pick(kind: "directory" | "bundle") {
+  async function pick(kind: "directory" | "bundle", fromHome = false) {
     if (pending || choosing || context.isBusy()) return;
     choosing = true;
-    openButton.disabled = true;
+    openButton.disabled = homeOpen.disabled = true;
+    if (fromHome) homeFeedback.textContent = "";
     update();
+    let navigated = false;
     try {
       const path = await context.invokeTauri("project_bundle_pick_path", {
         payload: { kind, initialPath: kind === "directory" ? directory.value : get<HTMLInputElement>("project-bundle-path").value },
@@ -114,20 +126,27 @@ export function bindHubBundleCreation(context: CreationContext) {
         showError("");
       } else {
         context.setProjectBundlePath(path);
+        if (fromHome) {
+          context.showBundleTools();
+          navigated = true;
+        }
         feedback.dataset.bundleCopy = "ready";
         feedback.textContent = copy().ready;
+        if (fromHome) get<HTMLButtonElement>("bundles-action-inspect").focus();
       }
     } catch (failure) {
       const message = String(failure);
       if (kind === "directory") showError(message);
+      else if (fromHome) homeFeedback.textContent = message;
       else {
         delete feedback.dataset.bundleCopy;
         feedback.textContent = message;
       }
     } finally {
       choosing = false;
-      openButton.disabled = false;
+      openButton.disabled = homeOpen.disabled = false;
       update();
+      if (!navigated) (kind === "directory" ? browse : fromHome ? homeOpen : openButton).focus();
     }
   }
 
@@ -158,6 +177,7 @@ export function bindHubBundleCreation(context: CreationContext) {
       get<HTMLDetailsElement>("bundle-result-details").open = false;
       dialog.close();
       name.value = "";
+      if (opener === homeCreate) context.showBundleTools();
       get<HTMLButtonElement>("bundles-action-inspect").focus();
     } catch (failure) {
       showError(String(failure));
@@ -169,7 +189,9 @@ export function bindHubBundleCreation(context: CreationContext) {
 
   name.addEventListener("input", edit);
   directory.addEventListener("input", edit);
-  newButton.addEventListener("click", open);
+  newButton.addEventListener("click", () => open(newButton));
+  homeCreate.addEventListener("click", () => open(homeCreate));
+  homeOpen.addEventListener("click", () => void pick("bundle", true));
   cancel.addEventListener("click", close);
   browse.addEventListener("click", () => void pick("directory"));
   openButton.addEventListener("click", () => void pick("bundle"));

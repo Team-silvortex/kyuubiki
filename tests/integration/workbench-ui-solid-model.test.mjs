@@ -7,6 +7,7 @@ import { checkSolidShear } from "./workbench-panel-solid-shear.shared.mjs";
 import { checkSolidBending } from "./workbench-panel-solid-bending.shared.mjs";
 import { runPython } from "./workbench-pwdt-script.shared.mjs";
 import { verifySolidPresentations } from "./workbench-solid-presentation.shared.mjs";
+import { verifyQuadraticPresentations } from "./workbench-solid-quadratic-presentation.shared.mjs";
 import { verifyLeseSolidStudy } from "./workbench-solid-leselang.shared.mjs";
 import { verifySolidEditConflict } from "./workbench-solid-edit-conflict.shared.mjs";
 import { checkNativeExports, directionalJobs, downloadPlan, openSolidExport } from "./workbench-solid-export.shared.mjs";
@@ -57,11 +58,11 @@ test("face pressure retains Pa across GUI, scoped automation, project reopen and
     const originalPath=await downloadPlan(page,exportPanel,"solid-refinement-jobs.json",original);
     const grant={side:fixed.side,faceToken:fixed.faceToken};
     await assert.rejects(invoke(page,"model/prepareSolidModelingJobs",{...grant,elementOrder:"P9"}),/P1 or P2/);
-    const order=exportPanel.getByLabel("Export element order");
+    const order=exportPanel.getByLabel("Element order");
     assert.equal(await order.inputValue(),"P1");
     await order.selectOption("P2");
     if (process.env.KYUUBIKI_SOLID_ORDER_SCREENSHOT)
-      await exportPanel.getByRole("group",{name:"SDK export"}).screenshot({path:process.env.KYUUBIKI_SOLID_ORDER_SCREENSHOT});
+      await exportPanel.screenshot({path:process.env.KYUUBIKI_SOLID_ORDER_SCREENSHOT});
     const p2=(await invoke(page,"model/prepareSolidModelingJobs",{...grant,elementOrder:"P2"})).plan;
     const p2Path=await downloadPlan(page,exportPanel,"solid-refinement-p2-jobs.json",p2);
     await order.selectOption("P1");
@@ -94,6 +95,8 @@ test("solid draft survives automation and navigation until the operator applies 
 test("durable three-grid study survives a closed Workbench and cannot reuse its old result", {
   timeout:180_000,
 },verifyLeseSolidStudy);
+test("durable Tet10 project recovers its archived order, loads and three results without resubmission",
+  {timeout:180_000},t=>verifyLeseSolidStudy(t,false,true));
 test("durable directional cantilever survives close and reopen with one admission",
   {timeout:180_000},t=>verifyLeseSolidStudy(t,true));
 test("reopened z_max clamp drives the exported grids and the support comparison", {timeout:180_000}, async t=>{
@@ -159,6 +162,7 @@ test("reopened z_max clamp drives the exported grids and the support comparison"
   });
 });
 test("live, quiet and exported solid modeling jobs share inputs without rendering quiet frames",{timeout:240_000},verifySolidPresentations);
+test("Tet10 live and quiet runs validate all three native mesh levels and reject incompatible receipts",{timeout:300_000},verifyQuadraticPresentations);
 test("cantilever direction comparison shares the base and compares each axis against its own parent",{timeout:180_000},t=>checkSolidBending(t,runPython,true));
 test("cantilever bending distinguishes unstable refinement from invalid strain energy",{timeout:180_000},t=>checkSolidBending(t,runPython));
 test("pure XY shear reference rejects tensor strain reported as engineering strain",{timeout:180_000},t=>checkSolidShear(t,runPython));

@@ -23,6 +23,13 @@ export function buildWorkbenchMainShellComposition(props: WorkbenchMainShellComp
     assistantWindowOpen: shellState.assistantWindowOpen,
     setAssistantWindowOpen: shellState.setAssistantWindowOpen,
     job: workspaceState.job,
+    runPreview: {
+      modelName: workspaceState.loadedModelName, kind: workspaceState.studyKind,
+      mode: shellState.frontendRuntimeMode, endpoints: shellState.directMeshEndpointsText,
+      strategy: shellState.directMeshSelectionMode,
+      beam: workspaceState.studyKind === "beam_1d" ? workspaceState.beamModel : undefined,
+      tipForce: workspaceState.studyKind === "axial_bar_1d" ? workspaceState.axialForm.tipForce : undefined,
+    },
     hasAnyResult: studyResultDerived.hasAnyResult,
     frontendRuntimeMode: shellState.frontendRuntimeMode,
     studyKind: workspaceState.studyKind,

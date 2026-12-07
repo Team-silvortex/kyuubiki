@@ -38,6 +38,13 @@
             <div class="hub-card__eyebrow" id="brand-hub-role">Operator shell</div>
             <h1 id="section-title">Home</h1>
             <p id="section-copy" class="desktop-shell-note">Start with one clear path: bring work in, inspect it once, then move into Workbench.</p>
+            <div class="hub-project-launch" id="home-project-launch" hidden>
+              <div class="hub-bundle-entry-actions">
+                <button class="desktop-shell-button-primary" id="home-project-create" type="button" data-bundle-copy="create" aria-haspopup="dialog" aria-controls="bundle-create-dialog">New project</button>
+                <button id="home-project-open" type="button" data-bundle-copy="open">Open project...</button>
+              </div>
+              <p id="home-project-feedback" class="hub-bundle-feedback" role="status"></p>
+            </div>
           </div>
           <div class="hub-head__aside">
             <div class="hub-head__status">
@@ -53,10 +60,13 @@
               <div class="desktop-shell-note" id="shell-action-status-label">Action status</div>
               <strong class="desktop-shell-state" data-desktop-state="activity" id="hub-action-state">idle</strong>
             </div>
-            <div class="hub-actions desktop-shell-action-row">
+            <details class="hub-runtime-disclosure">
+              <summary data-bundle-copy="advanced">Advanced tools</summary>
+              <div class="hub-actions desktop-shell-action-row">
               <button class="desktop-shell-button-primary" data-action="start-local" id="hero-start-local">Start local stack</button>
               <button data-action="validate-env" id="hero-validate-env">Validate env</button>
-            </div>
+              </div>
+            </details>
           </div>
         </header>
 

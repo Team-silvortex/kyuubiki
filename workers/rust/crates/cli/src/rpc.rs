@@ -560,14 +560,26 @@ fn handle_request_in(request: RpcRequest, writer: ExecutionContext<'_>) -> Agent
             |params| params.nodes.len(),
             solve_solid_tetra_3d,
         ),
-        RpcMethod::SolveSolidTetraP2 => run_solver::<serde_json::Value, _, _, _>(
-            request,
-            writer,
-            "3d quadratic solid tetra",
-            "solid tetra P2 result",
-            |p| p["nodes"].as_array().map_or(0, Vec::len),
-            kyuubiki_engine::solve_tetra_p2_payload,
-        ),
+        RpcMethod::SolveSolidTetraP2 => {
+            if let Err(code) = crate::agent_solver_build::check_required(&request.params) {
+                return AgentReply::Stream(
+                    Vec::new(),
+                    RpcResponse::error(
+                        request.id,
+                        code,
+                        "Tet10 resume requires the original Agent solver build",
+                    ),
+                );
+            }
+            run_solver::<serde_json::Value, _, _, _>(
+                request,
+                writer,
+                "3d quadratic solid tetra",
+                "solid tetra P2 result",
+                |p| p["nodes"].as_array().map_or(0, Vec::len),
+                crate::agent_solver_build::solve_tet10,
+            )
+        }
         RpcMethod::SolveModalFrame3d => run_solver::<SolveModalFrame3dRequest, _, _, _>(
             request,
             writer,

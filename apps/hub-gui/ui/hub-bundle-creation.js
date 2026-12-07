@@ -32,15 +32,20 @@ export function bindHubBundleCreation(context) {
     const name = get("bundle-create-name");
     const directory = get("bundle-create-directory");
     const target = get("bundle-create-target");
+    const targetDetails = get("bundle-target-details");
     const error = get("bundle-create-error");
     const submitButton = get("bundle-create-submit");
     const browse = get("bundle-create-browse");
     const openButton = get("bundles-action-browse");
     const newButton = get("bundles-action-create");
+    const homeCreate = get("home-project-create");
+    const homeOpen = get("home-project-open");
+    const homeFeedback = get("home-project-feedback");
     const cancel = get("bundle-create-cancel");
     const feedback = get("bundle-feedback");
     let pending = false;
     let choosing = false;
+    let opener = newButton;
     const copy = () => bundleCreationCopy(context.language());
     function showError(message) {
         error.textContent = message;
@@ -48,7 +53,8 @@ export function bindHubBundleCreation(context) {
     }
     function update() {
         const next = bundleCreationTarget(directory.value, name.value);
-        target.textContent = next.valid ? next.payload.path : "...";
+        target.textContent = next.valid ? next.payload.path : "";
+        targetDetails.hidden = !next.valid;
         submitButton.disabled = pending || choosing || context.isBusy() || !next.valid;
         name.disabled = directory.disabled = cancel.disabled = pending || choosing;
         browse.disabled = pending || choosing;
@@ -61,9 +67,12 @@ export function bindHubBundleCreation(context) {
         const invalidInput = !next.valid && (next.field === "name" ? name.value : directory.value);
         showError(invalidInput ? copy().invalid : "");
     }
-    function open() {
+    function open(button) {
         if (context.isBusy() || pending || choosing)
             return;
+        opener = button;
+        targetDetails.open = false;
+        homeFeedback.textContent = "";
         if (!directory.value) {
             const active = get("project-bundle-path").value;
             const slash = active.startsWith("/") ? active.lastIndexOf("/")
@@ -79,15 +88,18 @@ export function bindHubBundleCreation(context) {
     function close() {
         if (!pending && !choosing) {
             dialog.close();
-            newButton.focus();
+            opener.focus();
         }
     }
-    async function pick(kind) {
+    async function pick(kind, fromHome = false) {
         if (pending || choosing || context.isBusy())
             return;
         choosing = true;
-        openButton.disabled = true;
+        openButton.disabled = homeOpen.disabled = true;
+        if (fromHome)
+            homeFeedback.textContent = "";
         update();
+        let navigated = false;
         try {
             const path = await context.invokeTauri("project_bundle_pick_path", {
                 payload: { kind, initialPath: kind === "directory" ? directory.value : get("project-bundle-path").value },
@@ -102,14 +114,22 @@ export function bindHubBundleCreation(context) {
             }
             else {
                 context.setProjectBundlePath(path);
+                if (fromHome) {
+                    context.showBundleTools();
+                    navigated = true;
+                }
                 feedback.dataset.bundleCopy = "ready";
                 feedback.textContent = copy().ready;
+                if (fromHome)
+                    get("bundles-action-inspect").focus();
             }
         }
         catch (failure) {
             const message = String(failure);
             if (kind === "directory")
                 showError(message);
+            else if (fromHome)
+                homeFeedback.textContent = message;
             else {
                 delete feedback.dataset.bundleCopy;
                 feedback.textContent = message;
@@ -117,8 +137,10 @@ export function bindHubBundleCreation(context) {
         }
         finally {
             choosing = false;
-            openButton.disabled = false;
+            openButton.disabled = homeOpen.disabled = false;
             update();
+            if (!navigated)
+                (kind === "directory" ? browse : fromHome ? homeOpen : openButton).focus();
         }
     }
     async function submit() {
@@ -150,6 +172,8 @@ export function bindHubBundleCreation(context) {
             get("bundle-result-details").open = false;
             dialog.close();
             name.value = "";
+            if (opener === homeCreate)
+                context.showBundleTools();
             get("bundles-action-inspect").focus();
         }
         catch (failure) {
@@ -162,7 +186,9 @@ export function bindHubBundleCreation(context) {
     }
     name.addEventListener("input", edit);
     directory.addEventListener("input", edit);
-    newButton.addEventListener("click", open);
+    newButton.addEventListener("click", () => open(newButton));
+    homeCreate.addEventListener("click", () => open(homeCreate));
+    homeOpen.addEventListener("click", () => void pick("bundle", true));
     cancel.addEventListener("click", close);
     browse.addEventListener("click", () => void pick("directory"));
     openButton.addEventListener("click", () => void pick("bundle"));

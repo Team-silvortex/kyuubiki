@@ -193,10 +193,14 @@ qualify-orchestra-workflow-operational-remote:
 qualify-persistence-provenance:
 	@$(ENTRYPOINT) check-persistence-provenance-qualification --out $${OUTPUT:-tmp/persistence-provenance-qualification-report.json}
 
-.PHONY: test-lab-cantilever-evidence
+.PHONY: test-lab-cantilever-evidence test-lab-cantilever-rehearsal
 test-lab-cantilever-evidence:
 	@python3 -B tests/integration/test_cantilever_pilot_audit.py
 	@python3 -B tests/integration/test_cantilever_cold_install.py
+	@python3 -B tests/integration/test_cantilever_rc1_export.py
+
+test-lab-cantilever-rehearsal:
+	@python3 -B tests/integration/cantilever_workbench_rehearsal.py
 
 qualify-headless-sdk-validation:
 	@$(ENTRYPOINT) check-headless-sdk-validation-qualification --out $${OUTPUT:-tmp/headless-sdk-validation-qualification-report.json}

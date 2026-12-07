@@ -10,6 +10,7 @@ export function buildWorkbenchMainShellProps(props: Record<string, any>) {
     assistantWindowOpen: props.assistantWindowOpen,
     setAssistantWindowOpen: props.setAssistantWindowOpen,
     job: props.job,
+    runPreview: props.runPreview,
     hasAnyResult: props.hasAnyResult,
     frontendRuntimeMode: props.frontendRuntimeMode,
     studyKind: props.studyKind,

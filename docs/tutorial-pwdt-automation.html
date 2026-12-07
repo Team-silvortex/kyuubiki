@@ -473,19 +473,25 @@ KYUUBIKI_SOLID_REFERENCE_PYTHON="$PWD/tmp/solid-reference/bin/python" node --tes
           against your Orchestra via <code>KYUUBIKI_BASE_URL</code>. It reports job IDs and measured peak
           displacements; it does not run the Workbench probe/mesh verification UI.</p>
         <figure id="solid-sdk-order"><img loading="lazy" src="./assets/screenshots/solid-sdk-element-order.png"
-          alt="SDK export controls with P2 · Tet10 selected above the export button" />
-          <figcaption>Workbench development build, macOS browser: choose the element order in SDK export,
-            then export the three jobs. This setting does not change live or quiet runs.</figcaption></figure>
+          alt="Automated modeling with P2 · Tet10 selected, live and quiet modes, and SDK export controls" />
+          <figcaption>The element order applies to the three project grids whether you show each step,
+            run quietly, or export. Rotation is an export-only setting.</figcaption></figure>
         <p>P1 (Tet4) remains the default. Choosing P2 (Tet10) exports <code>solid-refinement-p2-jobs.json</code>.
           Automation can pass <code>elementOrder: "P2"</code> to <code>model/prepareSolidModelingJobs</code>
-          or <code>model/prepareSolidFaceWorkflow</code>. Send the graph and its input artifacts together.
+          or <code>model/prepareSolidFaceWorkflow</code>. To run in Workbench, pass the same order to
+          <code>model/runSolidModeling</code> (live or quiet) or <code>model/checkSolidMeshes</code> (project loads).
+          For Tet10 the report counts 27, 125 and 729 solved nodes. All three center probes are actual nodes,
+          including the coarsest grid's diagonal midpoint. An inconsistent receipt stops the series and retains
+          earlier verified rows. Peak and center displacement changes are reported separately; energy is not a convergence verdict.
+          For export, send the graph and its input artifacts together.
           The P2 graph calls <code>solve.solid_tetra_p2</code> on an unloaded seed with face declarations;
           use a matching Agent, not a legacy P1 bridge. Read <code>artifacts["output.result"].element_order</code>
           to confirm execution. P2 elements list four corners followed by the midpoints AB, AC, AD, BC, BD, CD;
           P2 does not yet produce the P1 stress fields.</p>
-        <p>In an orchestrated project, apply the loads and choose <strong>Check three grids in background</strong>.
+        <p id="solid-background-order">In an orchestrated project, apply the loads, select <strong>Background element order</strong>
+          and choose <strong>Check three grids in background</strong>. The selector follows the live/quiet and export setting.
           Copy the <strong>Study ID</strong>: it is the single Orchestra job receipt for all three grids
-          (8, 27, 125 nodes; 6, 48, 384 tetrahedra). After admission you can close Workbench.
+          (Tet4: 8, 27, 125 nodes; Tet10: 27, 125, 729 nodes; both: 6, 48, 384 tetrahedra). After admission you can close Workbench.
           Reopen the same project on the same Orchestra, enter the ID and select <strong>Read study</strong>.
           Reading uses the recorded case, not the reopened editor's declarations, and never submits a job.
           Each grid starts with an unloaded mesh and the same face resultants, material and support. The table reports the
@@ -493,13 +499,17 @@ KYUUBIKI_SOLID_REFERENCE_PYTHON="$PWD/tmp/solid-reference/bin/python" node --tes
           must be at most 2% to show “stable”. This is not an error bound or a local stress check; point supports can make
           a peak especially sensitive to refinement. A failed or unobserved job is not a convergence result. Inspect
           the project's job history before retrying a submission without a receipt; the request might have reached Orchestra.</p>
-        <p>In PWDT, use <code>model/startSolidStudy</code> with an observed face and
+        <figure><img loading="lazy" src="./assets/screenshots/solid-background-tet10.png"
+          alt="Reopened Tet10 study: peak stable, center probe unstable, three grid sizes, and the archived 350 N load" />
+          <figcaption>Workbench reopened on the same local Orchestra. The selected order for a new job does not change the archived report.
+            Expand “Balance and energy” for reaction forces, moments and Tet10 strain energy.</figcaption></figure>
+        <p>In PWDT, use <code>model/startSolidStudy</code> with an observed face and optional <code>elementOrder: "P2"</code>, then
           <code>model/readSolidStudy</code> with the returned <code>runId</code> for the background path.
           For the window-bound diagnostics instead, <a href="../apps/frontend/examples/pwdt/check-solid-meshes.py">run the interactive series from PWDT</a> or bind
           a read-only solid face observation and <a href="../apps/frontend/examples/leselang/inspect-solid-meshes.lese">inspect
           the latest mesh report with Leselang</a>. No runtime jobs are dispatched by the read-only observation.</p>
         <p>To <strong>drive a new clamped study</strong>, the trusted Workbench host binds
-          <code>await window.__kyuubikiSolidCheckLeseControls({side:"x_max",force:[350,0,0],support:"clamp_x_min"})</code>.
+          <code>await window.__kyuubikiSolidCheckLeseControls({side:"x_max",force:[350,0,0],support:"clamp_x_min",elementOrder:"P2"})</code>.
           Register those controls and run <a href="../apps/frontend/examples/leselang/check-solid-study.lese">check-solid-study.lese</a>.
           It sets the declared clamp and face resultant (preserving loads on other faces), then submits one graph.
           To observe it, bind <code>await window.__kyuubikiSolidStudyLeseReport(runId)</code> and run
@@ -515,12 +525,50 @@ KYUUBIKI_SOLID_REFERENCE_PYTHON="$PWD/tmp/solid-reference/bin/python" node --tes
           and moments. An unstable result is a valid observation, not approval of that mesh. Changing the editor later
           does not change this record. Submitting the study is not a substitute for saving the project.</p>
         <p>With <code>KYUUBIKI_LESELANG_ROOT</code> set, run
-          <code>node --test --test-name-pattern="durable three-grid" tests/integration/workbench-ui-solid-model.test.mjs</code>.
+          <code>node --test --test-name-pattern="durable" tests/integration/workbench-ui-solid-model.test.mjs</code>.
           Set <code>KYUUBIKI_SOLID_WORKFLOW_HTTP_PORT</code> to a local Orchestra test port for the native solver.
           The test closes the submitting browser context, opens a fresh one and reads the receipt without another
           submission. Failed, foreign and incomplete replies are simulated separately to check rejection.</p>
+        <p id="solid-study-interruption"><strong>If the Agent stops during a grid:</strong> keep the original study ID.
+          Choose <strong>Read study</strong> to check its status and expand <strong>Runtime details</strong> for the cause.
+          Reading does not resubmit. For a failed study, no final grid series is published. Check the Agent and
+          your saved case before explicitly starting a new study; if a new admission is unconfirmed, the ID field keeps
+          the previous ID. Check job history before trying again.</p>
+        <p>For a Tet10 study that retained one or two complete grids, reopen the same project and face-load case,
+          read the failed ID, then choose <strong>Resume Tet10</strong>. This creates a new study ID.
+          The server rejects changed inputs, graph or project before dispatch. Keep the source record while the
+          resumed study is running. Reading alone never submits; starting normally still recomputes every grid.
+          In PWDT or a scoped Leselang study grant, use <code>elementOrder: "P2"</code> and
+          <code>resumeFrom</code> with the failed ID. The retained grids must identify the same embedded Agent
+          executable (SHA-256), OS and architecture. Orchestra sends that identity to the Agent for each remaining
+          solve and checks its reply before retaining the result. Matching release numbers alone are not enough.
+          Older results without an identity can still be read, but cannot provide a resumable prefix.</p>
+        <figure><img loading="lazy" src="./assets/screenshots/solid-study-interruption.png"
+          alt="Workbench shows a failed study with no convergence report and expandable runtime details."/>
+          <figcaption>Single-Agent Tet10 test: the 27-node solve finished; the Agent was killed at result node 64
+            of 125 on the middle grid. The 729-node grid was not dispatched. Restarting Agent and Orchestra
+            on the same SQLite store did not change the failed receipt. An explicitly submitted new study ran all three grids.
+            Explicit resume dispatched only the 125- and 729-node grids. All three result artifacts matched
+            the full rerun. This is not mid-solver checkpoint/resume or multi-Agent failover.</figcaption></figure>
+        <p id="solid-study-build-mismatch">If Workbench reports a different or unverifiable solver build,
+          restore the original Agent build and resume from the original failed ID, or start a fresh three-grid
+          study on the new build. This detects incompatible builds on cooperating Agents, not a malicious
+          remote worker or differences in the host's numerical environment. For a rejected build, read
+          <code>result.recovery.failure.reason_code</code> (<code>solid_grid_resume_solver_build_mismatch</code>)
+          and <code>node_id</code> from the failed job. The modeling command returns <code>reasonCode</code>
+          and <code>failedNode</code>. Old jobs without a code remain generic failures; do not parse
+          <code>job.message</code> or use a reason code as permission to retry.</p>
+        <figure><img loading="lazy" src="./assets/screenshots/solid-study-build-mismatch.png"
+          alt="Workbench refuses a convergence report and offers restoring the original Agent build or starting over."/>
+          <figcaption>macOS debug-to-release swap: the replacement Agent rejected the middle grid before solving.
+            After switching back, only the two unfinished grids were dispatched.</figcaption></figure>
+        <p>To reproduce on macOS or Linux with the local browser, Rust and Elixir test toolchains:
+          <code>KYUUBIKI_SOLID_AGENT_CRASH=1 node --test --test-name-pattern="durable Tet10" tests/integration/workbench-ui-solid-model.test.mjs</code>.
+          To also test swapping a live Agent, build a second compatible executable (for example, release versus
+          debug) and set <code>KYUUBIKI_TEST_TET10_OTHER_AGENT</code> to its absolute path.
+          The fixture uses its own loopback services and temporary data, not the installed runtime.</p>
         <p>The second observation is fixed at the undeformed box center (1, 0.5, 0.25) m. On the coarse
-          grid this is halfway along the common tetrahedral edge: average the two endpoint <em>vectors</em>
+          Tet4 grid this is halfway along the common tetrahedral edge: average the two endpoint <em>vectors</em>
           before taking the magnitude. The other two grids have a node there. Each row exposes
           <code>probe.u</code> (global X/Y/Z in metres), its magnitude and the vector change
           <code>||u_fine − u_coarse|| / ||u_fine||</code>. A zero finer magnitude has no relative change;

@@ -25,6 +25,7 @@ mod agent_network_access;
 mod agent_reply_writer;
 mod agent_result_artifact;
 mod agent_shutdown;
+mod agent_solver_build;
 mod agent_state;
 mod agent_task_results;
 mod agent_watchdog;
@@ -114,6 +115,7 @@ fn run_agent(config: &AgentConfig) -> Result<(), String> {
     configure_operator_package_fetch_runtime(&config)?;
     agent_artifact::configure(&config);
     agent_fault_injection::configure_from_env()?;
+    let _ = agent_solver_build::identity();
     store_runtime_descriptor(build_agent_descriptor(&config));
     store_deployment_readiness(build_agent_deployment_readiness_for_config(&config));
     let listener = TcpListener::bind((config.host.as_str(), config.port))

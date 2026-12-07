@@ -44,12 +44,15 @@
       <section class="docs-card docs-section" id="hub-bundle-file">
         <h2>Optional: prepare a bundle file in Hub</h2>
         <ol class="docs-list">
-          <li>In Hub, open <strong>Bundle tools</strong>, then <strong>Create bundle</strong>.</li>
+          <li>On Hub Home, select <strong>New project</strong>.</li>
           <li>Enter a name and use <strong>Choose folder</strong> to select an existing directory in the system dialog. Pasting an absolute directory is also supported.</li>
-          <li>Check the full destination preview. The <code>.kyuubiki</code> extension is added automatically.</li>
-          <li>Select <strong>Create bundle</strong> once. On success, the dialog closes and the created file becomes the active path for Inspect and Validate.</li>
+          <li>If you want to check the full path, expand <strong>Will create</strong>. The <code>.kyuubiki</code> extension is added automatically.</li>
+          <li>Select <strong>New project</strong> once. On success, Hub selects the file in Bundle tools and focuses Inspect.</li>
         </ol>
-        <p class="docs-note">Creation never replaces an existing file. Cancel leaves the active bundle unchanged; a failure keeps the dialog and draft available for correction. Use <strong>Open bundle</strong> to select an existing file. Advanced archive tools and recent history are collapsed until needed.</p>
+        <figure><img loading="lazy" src="./assets/screenshots/hub-project-start.png"
+          alt="Chinese Hub home with New project and Open project below the page title. Runtime tools and workflow guidance are collapsed."/>
+          <figcaption>No solve or runtime startup is required to create a local project file.</figcaption></figure>
+        <p class="docs-note">Creation never replaces an existing file. Cancel leaves the active bundle unchanged; a failure keeps the draft available. Use <strong>Open project</strong> to select an existing file.</p>
         <p class="docs-note">This creates an empty portable archive, not a populated Workbench project. Opening Workbench from Hub does not automatically import that archive. The project creation and model-saving steps below still apply.</p>
       </section>
 
@@ -80,11 +83,16 @@
         <div class="docs-kicker">Step 3</div>
         <h2>Run and wait for evidence</h2>
         <ol class="docs-list">
-          <li>Open <strong>Research / Study</strong> and review the active study kind, material, loads, and boundary summary.</li>
-          <li>Run the current study once. Do not click Run repeatedly while the job is queued or running.</li>
-          <li>Follow the observable job state until it becomes <code>completed</code> or a terminal failure is reported.</li>
-          <li>If it fails, keep the job id and event message before changing the model.</li>
+          <li>In the model toolbar, expand the line above <strong>Run Study</strong>. Check the model and execution mode.
+            Use <strong>Review supports, loads, and materials</strong> to inspect the truss; the compact preview is not a full load audit.</li>
+          <li>Click <strong>Run Study</strong> once. Submission in progress is not confirmation that an Agent has started.
+            The task ID identifies the accepted job; the worker appears only when one is reported.</li>
+          <li>Wait for <strong>Result</strong> to become available. An intermediate response can carry data without being a completed solve.</li>
+          <li>If the request fails, keep the error and any task ID. If the connection was interrupted, check History before trying again.</li>
         </ol>
+        <figure><img loading="lazy" src="./assets/screenshots/workbench-run-review.png"
+          alt="Expanded Workbench preview for a 1D beam: Orchestrated GUI, two nodes, one element, and a minus 12000 newton Y load on node b1."/>
+          <figcaption>A small beam shows signed nodal loads before submission. For the truss in this tutorial, open the full study review.</figcaption></figure>
         <p class="docs-checkpoint"><strong>Checkpoint:</strong> one terminal job record exists, it is associated with the selected project and model, and the result count is greater than zero.</p>
       </section>
 
@@ -97,10 +105,16 @@
           <li>Return to History / Library, leave the project, then reopen <code>tutorial-truss-loop</code>.</li>
           <li>Reopen <code>tutorial-truss-v1</code> and its result without rebuilding the geometry.</li>
           <li>For an exported file rather than a live library record, use History / Projects / Exchange,
-            then Results · Read-only. Select a job to inspect its original data without submitting it.
-            Import Project rebuilds editable models, not runtime job history.
+            check the source project and export Project ZIP (.kyuubiki). In a fresh Workbench session,
+            use Results · Read-only on that same page. Check the displayed filename and job/result counts
+            before selecting a job. This reads the file without writing to the library or submitting a solve.
+            Expand Import Project only to rebuild editable models, not runtime job history.
             See the <a href="lab-first-pilot.html#project-reopen">six-case archive rehearsal</a>.</li>
         </ol>
+        <figure><img loading="lazy" src="./assets/screenshots/workbench-project-exchange.png"
+          alt="Workbench Exchange sidebar showing the source project, project export, read-only results and a collapsed model import."/>
+          <figcaption>Development Workbench: export and read-only review are visible together.
+            The frozen Lab RC1 keeps its original layout; use its bundled operator card.</figcaption></figure>
         <p class="docs-note">A colorful result is not a validation claim. This tutorial proves product closure and persistence only; physical trust requires an accuracy baseline and an appropriate convergence or cross-validation route.</p>
       </section>
 

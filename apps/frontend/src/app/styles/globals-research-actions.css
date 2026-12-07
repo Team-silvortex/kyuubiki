@@ -57,6 +57,14 @@
 .research-actions__save .form-grid { grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); }
 .research-actions__save input, .research-actions__save select { min-width: 0; max-width: 100%; }
 .research-actions__feedback { margin: 5px 10px; color: var(--accent); overflow-wrap: anywhere; }
+.research-actions__preview, .research-actions__receipt:not(:empty) {
+  min-width: 0; padding: 3px 9px; overflow-wrap: anywhere; font-size: .8rem;
+}
+.research-actions__preview summary { cursor: pointer; }
+.research-actions__preview > div {
+  display: grid; gap: 3px; justify-items: start;
+  max-height: min(22vh, 11rem); overflow: auto; padding-block: 4px;
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .research-actions__row button { transition: background-color 120ms ease; }

@@ -1,22 +1,22 @@
 # daji 3.x
 
 This is the active-status entrypoint, not an accumulated release diary.
-The current development point in this line is `daji 3.8.7`.
+The current development point in this line is `daji 3.8.8`.
 Read the [HTML chapter](book-ch02-version-line.html) for a WebView-friendly
 summary, or choose a task in the [documentation map](README.md).
 
 ## Version And Evidence Ledger
 
-Reviewed December 3, 2026. Distinguish these identities before reproducing a run:
+Reviewed December 7, 2026. Distinguish these identities before reproducing a run:
 
 | Identity | Recorded state | Authority |
 | --- | --- | --- |
 | Active product line | `daji 3.x`, hardening profile `daji-3-7-hardening` | [Version policy](../config/version-line-policy.json), [brand](../assets/brand/brand.json) |
-| Development checkpoint | `3.8.7`, Git commit `7bec0260` | [Book manifest](book-manifest.json); not an installation or a published package |
-| Packaging and shipping baseline | `3.8.5` | [Release snapshot](../releases/snapshots/3.8.5.json) |
+| Development checkpoint | `3.8.8`, based on `576fcd3f` with working-tree changes | [Book manifest](book-manifest.json); not an immutable release tag |
+| Packaging and shipping baseline | `3.8.8` | [Release snapshot](../releases/snapshots/3.8.8.json) |
 | Sealed lab candidate | `3.8.4`, RC1 build 3080401; new build configuration 3080501 has no installation evidence | [Operator card for the sealed build](lab-workbench-rc1-card.html) |
-| Last recorded macOS installation | `3.8.5`, three arm64 shells and native runtime, verified December 3 | [Installation snapshot](../releases/snapshots/3.8.5.json), [installed startup receipts](../releases/usability-evidence/3.8.5/macos-installed-desktop-smoke.json) |
-| Previous installed baseline | `3.7.8`, November 4 | [Historical installation report](../reports/daji-3.7.8-local-rebuild-20261104.md) |
+| Last recorded macOS installation | `3.8.8`, three arm64 shells and native runtime, verified December 7 | [Installation snapshot](../releases/snapshots/3.8.8.json), [installed startup receipts](../releases/usability-evidence/3.8.8/macos-installed-desktop-smoke.json) |
+| Previous installed baseline | `3.8.5`, December 3; research data retained separately | [Previous installation snapshot](../releases/snapshots/3.8.5.json) |
 | Candidate provenance | `0e2ff1e4` plus lab version-alignment changes | Working-tree build, not a clean release commit |
 | CI versus local evidence | Committed Bandit/CI fixes are separate from local overlay verification | Do not attribute remote CI results to uncommitted code |
 
@@ -38,8 +38,8 @@ execution/publication in Engine and Agent; the GUI is not runtime authority.
 | PWDT package identity | Match recipe/runtime source and version exactly before using a stored script | Reject mismatched provenance rather than falling back to another catalog; PWDT remains GUI automation, not the Headless SDK |
 | Model API connection | Model discovery/manual selection, native same-origin gateway, cancellation, endpoint-change fencing and memory-only keys | Workbench browser/native tests plus one bounded real OpenAI plan request on November 4; no automatic action execution, no scientific qualification. [Guide](book-ch07-trust-and-safety.html#model-api-connection) |
 | Model configuration and bounded research | Grouped service/model controls, collapsed details, searchable catalog, stale-response and locale-notice fixes; Rust SDK boundary-case identities and numerical-band classification | Production export checked at desktop/mobile widths; a separate 26-workflow synthetic research round passed deterministic gates and advisory review. Not general material qualification. [Research evidence](../reports/model-research-boundary-and-connection-20261104.md) |
-| Distribution alignment | Development documentation targets 3.8.7; source packaging manifests, SDKs and language packs target 3.8.5 | No binary publication or installed upgrade is implied. The sealed RC1 is a fixed artifact. |
-| Solid mesh refinement | Workbench SDK export offers P1 (default) or P2. Tet10 jobs use a distinct native solver and report their element order. Two exported width grids are checked against the [independent P2 reference](tutorial-pwdt-automation.html#solid-pressure-width-reference). | Live/quiet in-app studies still use P1. The P2 result covers displacement, reactions, connectivity and energy, not peak stress convergence or laboratory validation. |
+| Distribution alignment | Development documentation, package manifests, SDKs and language packs target 3.8.8 | No public binary publication is implied. The sealed RC1 is a fixed artifact. |
+| Solid mesh refinement | Live, quiet, SDK export and the three-grid background study support Tet4 (default) or Tet10. [Reopen by study ID](tutorial-pwdt-automation.html#solid-background-order) to read the archived case and results. Tet10 can [resume completed grids on a matching Agent build](tutorial-pwdt-automation.html#solid-study-build-mismatch). It checks edge nodes, equilibrium and energy against external work; two width grids also have an [independent reference](tutorial-pwdt-automation.html#solid-pressure-width-reference). | The directional cantilever, support comparisons and analytical reference studies still use P1. Mesh stability is not a stress accuracy or laboratory validation claim. |
 | Editor mesh convergence | PWDT and Leselang reapply declared edges on rectangular plate meshes and read back the resultants at each level | [Three-grid local Agent run](lab-first-pilot.html#edited-panel): same coarse peak as ordinary solve, but the displacement was not stable. |
 | Harmonic assembly and arithmetic | Preserve coefficient/product tails, original-equation checks and checked complex ranges | Selected source kernels and manufactured/physical fixtures, not general physical qualification |
 | Workflow payload ownership | Move owned inputs and final-port values without redundant copies | In-process ownership; required independent retained copies remain |

@@ -92,6 +92,9 @@ mod risk_gates;
 mod submission_context;
 #[path = "support/headless_submission_receipts.rs"]
 mod submission_receipts;
+#[cfg(unix)]
+#[path = "support/headless_tet10_interruption.rs"]
+mod tet10_interruption;
 #[path = "support/headless_transport_output.rs"]
 mod transport_output;
 #[path = "support/headless_transport_research.rs"]

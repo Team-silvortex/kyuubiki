@@ -1,5 +1,12 @@
 # Changelog
 
+## daji 3.8.8
+
+- Review the active model and execution mode next to Run Study. Small 1D beams show signed nodal forces, moments and distributed loads.
+- Distinguish pending submission, accepted jobs and worker assignment. Progress or failure data does not unlock the result, and overlapping GUI and PWDT submissions share a guard.
+- Export a project and reopen its archived results read-only from Project Exchange. See the [first research tutorial](docs/tutorial-first-research.html).
+- The sealed lab RC1 and its qualification records are unchanged.
+
 ## daji 3.8.5
 
 Align desktop, runtime, SDK, language-pack and book versions. Workbench can

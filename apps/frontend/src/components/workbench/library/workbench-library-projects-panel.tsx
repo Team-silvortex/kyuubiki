@@ -45,6 +45,18 @@ export function WorkbenchLibraryProjectsPanel({
   selectedProjectId,
   setProjectPage,
 }: WorkbenchLibraryProjectsPanelProps) {
+  const projectSelector = (
+    <label>
+      <span>{labels.projectLibrary}</span>
+      <select data-workbench-library-project-field="selection" value={selectedProjectId ?? ""}
+        onChange={(event) => onSelectedProjectChange(event.target.value || null)}>
+        <option value="">{labels.none}</option>
+        {projects.map((project) => (
+          <option key={project.project_id} value={project.project_id}>{project.name}</option>
+        ))}
+      </select>
+    </label>
+  );
   return (
     <section className="sidebar-card" data-workbench-library-projects="panel">
       <div className="card-head">
@@ -88,21 +100,7 @@ export function WorkbenchLibraryProjectsPanel({
                 onChange={(event) => onProjectDescriptionDraftChange(event.target.value)}
               />
             </label>
-            <label>
-              <span>{labels.projectLibrary}</span>
-              <select
-                data-workbench-library-project-field="selection"
-                value={selectedProjectId ?? ""}
-                onChange={(event) => onSelectedProjectChange(event.target.value || null)}
-              >
-                <option value="">{labels.none}</option>
-                {projects.map((project) => (
-                  <option key={project.project_id} value={project.project_id}>
-                    {project.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {projectSelector}
           </div>
           <div className="button-row">
             <button className="ghost-button" data-workbench-library-project-action="create" onClick={onCreateProject} type="button">
@@ -118,31 +116,41 @@ export function WorkbenchLibraryProjectsPanel({
           {projects.length === 0 ? <p className="card-copy">{labels.projectEmpty}</p> : null}
         </>
       ) : (
-        <>
-          <div className="button-row">
-            <button className="ghost-button" data-workbench-library-project-action="export-json" disabled={!selectedProjectId} onClick={onExportProjectJson} type="button">
-              {labels.exportProjectJson}
-            </button>
-            <button className="ghost-button" data-workbench-library-project-action="export-zip" disabled={!selectedProjectId} onClick={onExportProjectZip} type="button">
-              {labels.exportProjectZip}
-            </button>
-          </div>
-          <label className="import-box">
-            <span>{labels.importProject} · {labels.tabs.models}</span>
-            <small>{labels.importProjectHint}</small>
-            <input
-              data-workbench-library-project-action="import"
-              type="file"
-              accept=".kyuubiki,.kyuubiki.json,application/json,application/zip"
-              onChange={(event) => {
-                const file = event.currentTarget.files?.[0];
-                event.currentTarget.value = "";
-                void onImportProjectBundle(file);
-              }}
-            />
-          </label>
+        <div className="project-exchange">
+          <fieldset>
+            <legend>{labels.exportProject}</legend>
+            {projects.length === 1 && projects[0].project_id === selectedProjectId
+              ? <p className="project-exchange-source" data-workbench-exchange-source={selectedProjectId}>
+                  <bdi>{projects[0].name}</bdi>
+                </p>
+              : <div className="form-grid">{projectSelector}</div>}
+            <div className="button-row">
+              <button className="ghost-button" data-workbench-library-project-action="export-zip" disabled={!selectedProjectId} onClick={onExportProjectZip} type="button">
+                {labels.exportProjectZip} <small>(.kyuubiki)</small>
+              </button>
+              <button className="ghost-button" data-workbench-library-project-action="export-json" disabled={!selectedProjectId} onClick={onExportProjectJson} type="button">
+                {labels.exportProjectJson}
+              </button>
+            </div>
+          </fieldset>
           <WorkbenchArchiveReader labels={labels} />
-        </>
+          <details className="project-exchange-import">
+            <summary>{labels.importProject} · {labels.tabs.models}</summary>
+            <label className="import-box">
+              <small>{labels.importProjectHint}</small>
+              <input
+                data-workbench-library-project-action="import"
+                type="file"
+                accept=".kyuubiki,.kyuubiki.json,application/json,application/zip"
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  if (file) void onImportProjectBundle(file);
+                }}
+              />
+            </label>
+          </details>
+        </div>
       )}
     </section>
   );

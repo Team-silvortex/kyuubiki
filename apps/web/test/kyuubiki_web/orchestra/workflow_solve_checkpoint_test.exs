@@ -229,7 +229,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowSolveCheckpointTest do
     callback = fn {:lookup, _} -> {:error, :input_changed} end
 
     assert {:error, {:workflow_solve_checkpoint_blocked, :input_changed}} =
-             Checkpoint.run(node, %{}, %{}, [solve_checkpoint: callback], fn ->
+             Checkpoint.run(node, %{}, %{}, [solve_checkpoint: callback], fn _ ->
                flunk("must not execute")
              end)
 
@@ -239,16 +239,16 @@ defmodule KyuubikiWeb.Orchestra.WorkflowSolveCheckpointTest do
     end
 
     assert {:error, {:workflow_solve_checkpoint_blocked, :storage_unavailable}} =
-             Checkpoint.run(node, %{}, %{}, [solve_checkpoint: callback], fn -> {:ok, 42} end)
+             Checkpoint.run(node, %{}, %{}, [solve_checkpoint: callback], fn _ -> {:ok, 42} end)
 
     callback = fn {:lookup, _} -> :execute end
 
     assert {:error, :solver_failure} =
-             Checkpoint.run(node, %{}, %{}, [solve_checkpoint: callback], fn ->
+             Checkpoint.run(node, %{}, %{}, [solve_checkpoint: callback], fn _ ->
                {:error, :solver_failure}
              end)
 
-    assert {:ok, 42} = Checkpoint.run(node, %{}, %{}, [], fn -> {:ok, 42} end)
+    assert {:ok, 42} = Checkpoint.run(node, %{}, %{}, [], fn _ -> {:ok, 42} end)
   end
 
   defp reseal(bucket) do

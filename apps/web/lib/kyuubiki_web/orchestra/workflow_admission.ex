@@ -2,12 +2,13 @@ defmodule KyuubikiWeb.Orchestra.WorkflowAdmission do
   @moduledoc false
 
   alias KyuubikiWeb.Jobs.Store
-  alias KyuubikiWeb.Orchestra.WorkflowRecoveryEnvelope
+  alias KyuubikiWeb.Orchestra.{WorkflowRecoveryEnvelope, WorkflowResume}
 
   # The coordinator calls both operations inside its existing ownership boundary.
   def admit(attrs, graph, inputs, context, options) do
     with {:ok, runtime} <- runtime(attrs[:job_id], graph, inputs, context, options),
-         do: Store.create_with_result(attrs, runtime)
+         {:ok, admitted} <- WorkflowResume.admit(runtime, attrs, context),
+         do: Store.create_with_result(attrs, admitted)
   end
 
   def initialize(job_id, graph, inputs, context, options) do

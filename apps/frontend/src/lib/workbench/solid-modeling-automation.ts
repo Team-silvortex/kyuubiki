@@ -1,13 +1,14 @@
 import { captureWorkbenchApiAuthority, readFrontendRuntimeModeFromWindow } from "../api/auth-context";
 import { boxFaceResultant, type FaceDeclaration, type SolidSide } from "../models/solid-face-case";
 import { solidMeshPreview } from "../models/solid-mesh-preview";
+import { elementOrder } from "../models/solid-element-order";
 import type { WorkbenchProjectContext } from "./project-context";
 import { observeSolidForWork, solidFaceAction, solidFaceSlot } from "./solid-face-workspace";
 import { checkSolidMeshes, solidMeshSession } from "./solid-mesh-check";
 
 type Mode = "live" | "quiet";
 type Phase = "idle" | "preparing" | "selecting" | "observed" | "applied" | "checking" | "completed" | "failed";
-type Frame = {phase:Phase; mode?:Mode; side?:SolidSide; detail?:string; jobId?:string|null; levelsDone?:number; preview?:ReturnType<typeof solidMeshPreview>};
+type Frame = {phase:Phase; mode?:Mode; elementOrder?:ReturnType<typeof elementOrder>; side?:SolidSide; detail?:string; jobId?:string|null; levelsDone?:number; preview?:ReturnType<typeof solidMeshPreview>};
 export const modelingActive = (f:Frame) => !["idle","completed","failed"].includes(f.phase);
 const example:FaceDeclaration[] = [
   {side:"x_max",total_force_n:[2,-4,3]}, {side:"z_max",total_force_n:[6,1,-2]},
@@ -37,7 +38,7 @@ function observe(ctx:WorkbenchProjectContext,id:string|null,p:Record<string,unkn
 
 export async function prepareSolidAutomationJobs(ctx:WorkbenchProjectContext,id:string|null,p:Record<string,unknown>) {
   if (Object.keys(p).some(k=>!["side","faceToken","useExample","rotation","elementOrder"].includes(k))) throw new Error("Invalid plan options.");
-  const {prepareSolidWorkflow,solidLevels,elementOrder}=await import("../models/solid-face-workflow");
+  const {prepareSolidWorkflow,solidLevels}=await import("../models/solid-face-workflow");
   const {specimenRotation}=await import("../models/solid-reference-rotation");
   const {state,faces}=observe(ctx,id,p);
   const rotate=specimenRotation(p.rotation);
@@ -46,10 +47,12 @@ export async function prepareSolidAutomationJobs(ctx:WorkbenchProjectContext,id:
 
 export async function runSolidAutomation(ctx:WorkbenchProjectContext,id:string|null,p:Record<string,unknown>) {
   const mode=p.mode;
-  if (!id || (mode!=="live" && mode!=="quiet") || Object.keys(p).some(k=>!["side","faceToken","useExample","mode"].includes(k))
+  const order=elementOrder(p.elementOrder);
+  if (!id || (mode!=="live" && mode!=="quiet") || Object.keys(p).some(k=>!["side","faceToken","useExample","mode","elementOrder"].includes(k))
     || readFrontendRuntimeModeFromWindow()!=="orchestrated_gui") throw new Error("Expected an orchestrated project and live or quiet presentation.");
   const {state,faces}=observe(ctx,id,p);
   const s=solidAutomation(ctx,id), slot=solidFaceSlot(ctx,id);
+  const publish=(f:Frame)=>s.publish({...f,elementOrder:order,mode});
   if (modelingActive(s.snapshot()) || solidMeshSession(ctx,id).snapshot().status==="running") throw new Error("Solid modeling is already running.");
   const authority=captureWorkbenchApiAuthority("/api/v1/workflows/graph/jobs","/api/v1/jobs");
   let scope=state.scope;
@@ -58,12 +61,12 @@ export async function runSolidAutomation(ctx:WorkbenchProjectContext,id:string|n
   };
   async function show(phase:Phase,side:SolidSide) {
     if (mode==="live") {
-      s.publish({mode,phase,side});
+      publish({phase,side});
       await new Promise(resolve=>setTimeout(resolve,450));
     }
     guard();
   }
-  s.publish({mode,phase:"preparing"});
+  publish({phase:"preparing"});
   let mesh:ReturnType<typeof solidMeshSession>|undefined;
   let unsubscribe:(()=>void)|undefined;
   try {
@@ -78,7 +81,7 @@ export async function runSolidAutomation(ctx:WorkbenchProjectContext,id:string|n
     }
     const at=solidFaceAction(ctx,id,"model/inspectSolidFace",{side:p.side});
     mesh=solidMeshSession(ctx,id);
-    s.publish({mode,phase:"checking",levelsDone:0});
+    publish({phase:"checking",levelsDone:0});
     if (mode==="quiet") {
       const results=mesh;
       let completed=0;
@@ -86,17 +89,17 @@ export async function runSolidAutomation(ctx:WorkbenchProjectContext,id:string|n
         const {rows,jobId,status}=results.snapshot();
         if (status==="running" && rows.length>completed) {
           completed=rows.length;
-          s.publish({mode,phase:"checking",levelsDone:completed,jobId});
+          publish({phase:"checking",levelsDone:completed,jobId});
         }
       });
     }
-    const check=await checkSolidMeshes(ctx,id,{side:p.side,faceToken:at.faceToken},mode==="live"?
-      (mesh,jobId)=>s.publish({mode,phase:"checking",jobId,preview:solidMeshPreview(mesh)}):undefined);
+    const check=await checkSolidMeshes(ctx,id,{side:p.side,faceToken:at.faceToken,elementOrder:order},mode==="live"?
+      (mesh,jobId)=>publish({phase:"checking",jobId,preview:solidMeshPreview(mesh)}):undefined);
     guard();
-    s.publish({mode,phase:"completed",detail:check.status,jobId:check.jobId});
+    publish({phase:"completed",detail:check.status,jobId:check.jobId});
     return check;
   } catch(error) {
-    s.publish({mode,phase:"failed",detail:error instanceof Error?error.message:String(error),jobId:mesh?.snapshot().jobId});
+    publish({phase:"failed",detail:error instanceof Error?error.message:String(error),jobId:mesh?.snapshot().jobId});
     throw error;
   } finally {unsubscribe?.();}
 }

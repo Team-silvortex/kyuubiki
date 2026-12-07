@@ -43,6 +43,35 @@ test("research toolbar completes setup, inline checkpoint, run and result withou
   });
 });
 
+test("the small beam preview matches the signed load in the outgoing solve request", { timeout: 90_000 }, async () => {
+  await usingWorkbench(async (page) => {
+    await openWorkbench(page);
+    await invoke(page, "nav/setStudyKind", { studyKind: "beam_1d" });
+    await page.evaluate(() => window.__kyuubikiPwdt.openSidebar("model"));
+    const preview = page.locator('[data-workbench-research="preview"]');
+    await preview.locator("summary").focus();
+    await page.keyboard.press("Enter");
+    await preview.getByText(/-12000 N/).waitFor();
+    const text = await preview.innerText();
+    if (process.env.KYUUBIKI_RUN_REVIEW_SCREENSHOT) {
+      await page.locator('[data-workbench-research="toolbar"]').screenshot({ path: process.env.KYUUBIKI_RUN_REVIEW_SCREENSHOT });
+    }
+    let payload;
+    await page.route("**/api/v1/fem/beam-1d/jobs", async route => {
+      payload = route.request().postDataJSON();
+      await route.fulfill({ status: 422, json: { error: "test stops at admission" } });
+    });
+    await action(page, "run").click();
+    await page.locator('[data-workbench-research="toolbar"] [role="alert"]').waitFor();
+    const loaded = payload.nodes.filter(node => node.load_y !== 0);
+    assert.equal(loaded.length, 1);
+    assert.ok(text.includes(loaded[0].id));
+    assert.ok(text.includes(loaded[0].load_y + " N"));
+    assert.ok(text.includes(loaded[0].moment_z + " N·m"));
+    assert.equal(await action(page, "result").isEnabled(), false);
+  });
+});
+
 test("research toolbar rejects duplicate submissions and recovers after a failed call", { timeout: 90_000 }, async () => {
   await usingWorkbench(async (page) => {
     const solver = await installProjectionSolver(page);
@@ -69,6 +98,56 @@ test("research toolbar rejects duplicate submissions and recovers after a failed
     await page.evaluate(() => window.__kyuubikiPwdt.waitForState({ hasResult: true }));
     assert.equal(solver.submissions.length, 1);
     assert.equal(await page.locator('[data-workbench-research="toolbar"] [role="alert"]').count(), 0);
+  });
+});
+
+test("submission, admission, worker execution and usable results are distinct", {timeout: 90_000}, async () => {
+  await usingWorkbench(async page => {
+    const solver = await installProjectionSolver(page);
+    await openWorkbench(page);
+    await invoke(page, "nav/setStudyKind", {studyKind:"heat_bar_1d"});
+    await page.evaluate(() => window.__kyuubikiPwdt.openSidebar("model"));
+    await action(page,"run").click();
+    await page.evaluate(() => window.__kyuubikiPwdt.waitForState({jobStatus:"completed", hasResult:true}));
+    let allowPost, allowSolving, allowFinish, entered;
+    const post = new Promise(r => {allowPost=r;});
+    const solving = new Promise(r => {allowSolving=r;});
+    const finish = new Promise(r => {allowFinish=r;});
+    const submitted = new Promise(r => {entered=r;});
+    solver.beforeJobResponse = async job => {
+      job.status="queued"; job.worker_id=null;
+      let polls=0;
+      await page.route("**/api/v1/jobs/"+job.job_id, async route => {
+        const done=++polls>1;
+        await (done?finish:solving);
+        await route.fulfill({json:{job:{...job,status:done?"completed":"solving",worker_id:"lab-worker",
+          has_result:done,progress:done?1:0.5},result:solver.results.at(-1)}});
+      });
+      entered();
+      await post;
+    };
+    const receipt = phase => page.locator(`[data-workbench-research="receipt"][data-phase="${phase}"]`);
+    try {
+      await action(page,"run").click();
+      await submitted;
+      await receipt("submitting").waitFor();
+      assert.doesNotMatch(await receipt("submitting").innerText(), /projection-job-1/);
+      await assert.rejects(invoke(page,"job/run"), /WORKBENCH_RUN_IN_FLIGHT/);
+      assert.equal(solver.submissions.length,2,"GUI and automation share one admission lock");
+      allowPost();
+      await receipt("queued").waitFor();
+      assert.match(await receipt("queued").innerText(),/projection-job-2/);
+      assert.doesNotMatch(await receipt("queued").innerText(),/lab-worker/);
+      allowSolving();
+      await receipt("solving").waitFor();
+      assert.match(await receipt("solving").innerText(),/lab-worker/);
+      assert.equal(await page.evaluate(()=>window.__kyuubikiPwdt.state().hasResult),false);
+      assert.equal(await action(page,"result").isDisabled(),true);
+      allowFinish();
+      await receipt("completed").waitFor();
+      await action(page,"result").click();
+      await page.locator('[data-workbench-inspector-tab="result"]').waitFor();
+    } finally {allowPost();allowSolving();allowFinish();}
   });
 });
 

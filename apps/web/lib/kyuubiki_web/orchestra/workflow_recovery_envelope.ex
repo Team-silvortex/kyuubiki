@@ -255,7 +255,18 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryEnvelope do
       "updated_at" => Map.get(recovery, "updated_at"),
       "history" => public_history(Map.get(recovery, "history", []))
     }
+    |> Map.merge(KyuubikiWeb.Orchestra.WorkflowResume.public_metadata(recovery))
+    |> Map.merge(public_failure(recovery))
   end
+
+  defp public_failure(%{
+         "state" => "failed",
+         "failure" => %{"reason_code" => code, "node_id" => node}
+       })
+       when is_binary(code) and is_binary(node),
+       do: %{"failure" => %{"reason_code" => code, "node_id" => node}}
+
+  defp public_failure(_), do: %{}
 
   defp verify_digest(envelope, expected) do
     cond do

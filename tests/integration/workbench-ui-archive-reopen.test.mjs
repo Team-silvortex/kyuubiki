@@ -75,6 +75,12 @@ test("export archived cases, close the session, reopen from file without backend
     await page.locator("button.history-item").filter({ hasText: cases[0].id }).first().click();
     await page.evaluate((name) => window.__kyuubikiPwdt.waitForState({ loadedModelName: name }), cases[0].id);
     await exchange(page);
+    const source = page.locator("[data-workbench-exchange-source]");
+    assert.equal(await source.getAttribute("data-workbench-exchange-source"), project.project_id);
+    assert.equal(await source.innerText(), project.name, "show the full project name when no choice is needed");
+    if (process.env.KYUUBIKI_EXCHANGE_SCREENSHOT) {
+      await page.locator('[data-workbench-library-projects="panel"]').screenshot({path:process.env.KYUUBIKI_EXCHANGE_SCREENSHOT});
+    }
     const download = page.waitForEvent("download");
     await page.locator('[data-workbench-library-project-action="export-zip"]').click();
     archive = await readFile(await (await download).path());
@@ -85,6 +91,21 @@ test("export archived cases, close the session, reopen from file without backend
 });
 
 const handoff = process.env.KYUUBIKI_PILOT_HANDOFF_ARCHIVE;
+test("change export source on Exchange without going back to Manage", {timeout: 90_000}, async () => {
+  await usingWorkbench(async page => {
+    const second = {...runtime.state.projects[0], project_id: "another-project", name: "Second project", models: []};
+    runtime.state.projects.push(second);
+    await openWorkbench(page);
+    await exchange(page);
+    const select = page.locator('[data-workbench-library-project-field="selection"]');
+    assert.equal(await select.inputValue(), PROJECT_ID);
+    await select.selectOption(second.project_id);
+    await page.evaluate(id => window.__kyuubikiPwdt.waitForState({selectedProjectId:id}), second.project_id);
+    assert.equal(await select.inputValue(), second.project_id);
+    assert.equal(await page.locator('[data-workbench-library-project-action="export-zip"]').isEnabled(), true);
+  });
+});
+
 test("read the existing Hub handoff archive against the six retained Linux cases", {
   skip: !handoff && "set KYUUBIKI_PILOT_HANDOFF_ARCHIVE to the pilot export",
   timeout: 150_000,
@@ -100,10 +121,20 @@ async function reopenArchive(cases, archive) {
     let writes = 0;
     page.on("request", (req) => { if (req.url().includes("/api/") && !["GET", "OPTIONS", "HEAD"].includes(req.method())) writes++; });
     const picker = page.locator('[data-workbench-library-project-action="inspect-results"]');
+    const importPicker = page.locator('[data-workbench-library-project-action="import"]');
+    assert.equal(await picker.isVisible(), true);
+    assert.equal(await importPicker.isVisible(), false, "read-only review must not default to writing models");
+    const importSummary = page.locator(".project-exchange-import > summary");
+    await importSummary.focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await importPicker.isVisible(), true, "model import remains reachable by keyboard");
+    await page.keyboard.press("Enter");
+    const status = page.locator(".project-archive-reader").getByRole("status");
     await picker.setInputFiles({ name: "reopen.kyuubiki", mimeType: "application/zip", buffer: archive });
     const panel = page.locator('[data-workbench-archive="open"]');
     const select = panel.locator("select");
     await select.waitFor();
+    assert.match(await status.innerText(), /reopen\.kyuubiki/);
     assert.equal(await select.locator("option").count(), cases.length);
     for (const { id, input, result, metadata, worker } of cases) {
       await select.selectOption(input.job_id);
@@ -131,6 +162,8 @@ async function reopenArchive(cases, archive) {
     }
     await panel.getByRole("button").click();
     assert.equal(await panel.count(), 0);
+    assert.equal(await picker.evaluate(el => document.activeElement === el && el.value === ""), true);
+    assert.equal(await status.innerText(), "");
     const minimal = { project_schema_version: "kyuubiki.project/v2", project: { project_id: "p", name: "partial" },
       models: [], model_versions: [], jobs: [{ project_id: "p", job_id: "j", has_result: true }], results: [] };
     const inspect = (value) => picker.setInputFiles({ name: "probe.kyuubiki.json", mimeType: "application/json",
@@ -146,8 +179,13 @@ async function reopenArchive(cases, archive) {
     ]) {
       await inspect(invalid);
       await page.getByRole("alert").filter({ hasText: /[Aa]rchive/ }).waitFor();
+      assert.match(await page.locator(".project-archive-reader").getByRole("alert").innerText(), /probe\.kyuubiki\.json/);
       assert.equal(await panel.count(), 0);
     }
+    await inspect(minimal);
+    await panel.waitFor();
+    assert.equal(await page.locator(".project-archive-reader").getByRole("alert").count(), 0,
+      "a corrected file can be retried under the same name");
     assert.equal(writes, 0);
     assert.equal(runtime.state.adminJobs.length, 0);
     assert.equal(library.writes.length, 0);

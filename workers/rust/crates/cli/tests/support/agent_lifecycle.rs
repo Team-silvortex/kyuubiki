@@ -164,6 +164,15 @@ impl LiveAgent {
     }
 
     pub(crate) fn start_process(&mut self) -> Result<(), Box<dyn Error>> {
+        let binary = std::env::var_os("KYUUBIKI_TEST_AGENT_BINARY")
+            .unwrap_or_else(|| env!("CARGO_BIN_EXE_kyuubiki-cli").into());
+        self.start_process_with_binary(binary.as_ref())
+    }
+
+    pub(crate) fn start_process_with_binary(
+        &mut self,
+        binary: &std::path::Path,
+    ) -> Result<(), Box<dyn Error>> {
         let _startup = STARTUP.lock().map_err(|_| "Agent startup lock poisoned")?;
         if self.child.is_some() {
             return Ok(());
@@ -175,8 +184,6 @@ impl LiveAgent {
             .create(true)
             .append(true)
             .open(&self.log_path)?;
-        let binary = std::env::var_os("KYUUBIKI_TEST_AGENT_BINARY")
-            .unwrap_or_else(|| env!("CARGO_BIN_EXE_kyuubiki-cli").into());
         let mut command = Command::new(binary);
         let bind_host = if self.wildcard_bind {
             "0.0.0.0"

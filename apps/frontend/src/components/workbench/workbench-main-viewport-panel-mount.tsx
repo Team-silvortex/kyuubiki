@@ -18,7 +18,7 @@ export function WorkbenchMainViewportPanelMount(props: WorkbenchMainViewportPane
   const [renderDiagnostics, setRenderDiagnostics] = useState<ViewportRenderDiagnostics | null>(null);
   const immersiveSave = useWorkbenchImmersiveSave(props.immersiveModelStorage);
   const researchExecution = useWorkbenchResearchExecution({
-    save: immersiveSave, pending: props.isPending, jobActive: props.jobIsActive,
+    save: immersiveSave, pending: props.isPending, jobActive: props.jobIsActive, jobId: props.job?.job_id,
   });
 
   return (
@@ -29,6 +29,7 @@ export function WorkbenchMainViewportPanelMount(props: WorkbenchMainViewportPane
       language={props.language}
       researchActions={props.sidebarSection === "model" && !props.immersiveViewport ? <WorkbenchResearchActions
         t={props.t} save={immersiveSave}
+        job={props.job} preview={props.runPreview}
         execution={researchExecution} jobActive={props.jobIsActive} hasResult={props.hasAnyResult}
         activePage={props.modelTab === "tools" ? props.modelToolsPage : ""}
         onStudy={() => {

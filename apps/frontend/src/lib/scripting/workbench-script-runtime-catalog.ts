@@ -177,8 +177,8 @@ export const WORKBENCH_SCRIPT_ACTIONS: WorkbenchScriptActionDefinition[] = [
     payloadExample:{side:"z_min",faceToken:"<from inspection>",support:"clamp_z_max"},
   }, {
     id: "model/runSolidModeling", category:"model", risk:"normal",
-    summary:{en:"Run three solid grids with live or quiet presentation. useExample:true seeds loads only on an empty case.",zh:"以演示或静默方式运行三档实体网格。useExample:true 仅在空工况中写入示例载荷。"},
-    payloadExample:{side:"x_max",faceToken:"<from inspection>",mode:"live",useExample:true},
+    summary:{en:"Run three project grids in live or quiet mode with P1 (default) or P2 elements. useExample:true seeds loads only on an empty case.",zh:"以演示或静默方式运行三档项目网格，阶次可选 P1（默认）或 P2。useExample:true 仅在空工况中写入示例载荷。"},
+    payloadExample:{side:"x_max",faceToken:"<from inspection>",mode:"live",useExample:true,elementOrder:"P2"},
   }, {
     id: "model/prepareSolidModelingJobs", category:"model", risk:"normal",
     summary:{en:"Prepare three SDK jobs without submitting or changing the project. For a full-face clamp, optional rotation: {axis, angleDegrees} rotates the specimen and its loads.",zh:"生成三档 SDK 输入，不提交、不改项目。整面固支时，可用 rotation: {axis, angleDegrees} 将试件和载荷一并旋转。"},
@@ -189,7 +189,7 @@ export const WORKBENCH_SCRIPT_ACTIONS: WorkbenchScriptActionDefinition[] = [
     payloadExample:{side:"z_max",faceToken:"<from inspection>",elementOrder:"P2"},
   }, {
     id:"model/startSolidStudy",category:"model",risk:"normal",
-    summary:{en:"Submit three project grids, or study: cantilever_axes for five fixed reference grids, as one recoverable job.",zh:"提交一项可恢复研究：默认使用项目三档网格；study: cantilever_axes 使用五个独立基准网格。"},
+    summary:{en:"Submit three project grids with P1 (default) or P2. For an unchanged P2 case, resumeFrom can name a failed study with retained grids. cantilever_axes always uses five P1 reference grids.",zh:"项目三档网格可选 P1（默认）或 P2。P2 工况未改时可用 resumeFrom 指定保有完整档位的失败研究。cantilever_axes 始终使用五档 P1 基准网格。"},
     payloadExample:{side:"x_max",faceToken:"<from inspection>"},
   }, {
     id:"model/readSolidStudy",category:"model",risk:"normal",
@@ -197,8 +197,8 @@ export const WORKBENCH_SCRIPT_ACTIONS: WorkbenchScriptActionDefinition[] = [
     payloadExample:{runId:"<from admission>"},
   }, {
     id: "model/checkSolidMeshes", category:"model",risk:"normal",
-    summary:{en:"Use study:'cantilever_bending' for uniform refinement or 'cantilever_axes' for five matched length/thickness grids. Use compareSupports:true for support comparison, or reference: uniaxial_tension, uniaxial_poisson, pure_shear_xy.",
-      zh:"study 可选 cantilever_bending（均匀加密）或 cantilever_axes（五档长度与厚度对照）；compareSupports:true 对照支承；reference 可选 uniaxial_tension、uniaxial_poisson 或 pure_shear_xy。"}, payloadExample:{side:"x_max",faceToken:"<from inspection>"},
+    summary:{en:"Project grids accept elementOrder P1 (default) or P2. P1 only: cantilever_bending or cantilever_axes studies, compareSupports:true, and uniaxial_tension, uniaxial_poisson or pure_shear_xy references.",
+      zh:"项目网格可选 elementOrder P1（默认）或 P2。以下仅支持 P1：cantilever_bending、cantilever_axes、compareSupports:true，以及 uniaxial_tension、uniaxial_poisson、pure_shear_xy 基准。"}, payloadExample:{side:"x_max",faceToken:"<from inspection>"},
   }, {
     id:"model/inspectSolidMeshes",category:"model",risk:"normal",
     summary:{en:"Read this solid case's mesh-check status and results without running it.",zh:"回读当前实体工况的网格检查状态与结果，不发起计算。"},

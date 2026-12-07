@@ -49,16 +49,28 @@ defmodule KyuubikiWeb.Orchestra.WorkflowSolveCheckpoint do
   def run(node, payload, context, options, execute) do
     case Keyword.get(options, :solve_checkpoint) do
       nil ->
-        execute.()
+        execute.(payload)
 
       callback when is_function(callback, 1) ->
         request = request(node, payload, context)
 
         case callback.({:lookup, request}) do
-          :execute -> execute_and_commit(request, callback, execute)
-          {:ok, result} -> {:ok, result}
-          {:error, reason} -> blocked(reason, :storage_unavailable)
-          _ -> blocked(:invalid, :invalid)
+          :execute ->
+            execute_and_commit(request, callback, fn ->
+              case options[:resolve_prior_solve] do
+                nil -> execute.(payload)
+                resolve -> resolve.(node, payload, context, execute)
+              end
+            end)
+
+          {:ok, result} ->
+            {:ok, result}
+
+          {:error, reason} ->
+            blocked(reason, :storage_unavailable)
+
+          _ ->
+            blocked(:invalid, :invalid)
         end
 
       _ ->

@@ -14,6 +14,13 @@ enum LiveDatabase<'a> {
     Postgres(&'a str),
 }
 
+enum DispatchGate {
+    None,
+    Native,
+    #[cfg(unix)]
+    Tet10,
+}
+
 pub(super) struct OwnedPostgresScope {
     url: String,
     schema: String,
@@ -106,7 +113,7 @@ pub(super) fn start_live_server_with_result_fixtures(
         data_dir,
         result_fixtures,
         LiveDatabase::Sqlite(database),
-        false,
+        DispatchGate::None,
         false,
     )
 }
@@ -123,7 +130,7 @@ pub(super) fn start_live_server_with_native_gate(
         Some(data_dir),
         false,
         LiveDatabase::Sqlite(Some(database)),
-        true,
+        DispatchGate::Native,
         false,
     )
 }
@@ -138,7 +145,7 @@ pub(super) fn start_live_server_with_described_agents(
         Some(data_dir),
         false,
         LiveDatabase::Sqlite(None),
-        false,
+        DispatchGate::None,
         true,
     )
 }
@@ -155,7 +162,7 @@ pub(super) fn start_live_server_with_typed_native_gate(
         Some(data_dir),
         false,
         LiveDatabase::Sqlite(Some(database)),
-        true,
+        DispatchGate::Native,
         true,
     )
 }
@@ -172,8 +179,25 @@ pub(super) fn start_live_server_with_typed_postgres_gate(
         Some(data_dir),
         false,
         LiveDatabase::Postgres(database_url),
+        DispatchGate::Native,
         true,
-        true,
+    )
+}
+
+#[cfg(unix)]
+pub(super) fn start_tet10_server(
+    agent_port: u16,
+    root: &Path,
+    database: &Path,
+) -> Result<LiveServer, Box<dyn Error>> {
+    start_server(
+        Some(agent_port),
+        None,
+        Some(root),
+        false,
+        LiveDatabase::Sqlite(Some(database)),
+        DispatchGate::Tet10,
+        false,
     )
 }
 
@@ -183,7 +207,7 @@ fn start_server(
     data_dir: Option<&Path>,
     result_fixtures: bool,
     database: LiveDatabase<'_>,
-    native_gate: bool,
+    gate: DispatchGate,
     describe_agents: bool,
 ) -> Result<LiveServer, Box<dyn Error>> {
     let root = repo_root();
@@ -255,10 +279,18 @@ fn start_server(
     if matches!(database, LiveDatabase::Sqlite(_)) {
         command.env_remove("KYUUBIKI_HEADLESS_LIVE_POSTGRES_SCHEMA");
     }
-    if native_gate {
-        command.env("KYUUBIKI_HEADLESS_LIVE_NATIVE_GATE_ROOT", &data_root);
-    } else {
-        command.env_remove("KYUUBIKI_HEADLESS_LIVE_NATIVE_GATE_ROOT");
+    command
+        .env_remove("KYUUBIKI_HEADLESS_LIVE_NATIVE_GATE_ROOT")
+        .env_remove("KYUUBIKI_TEST_TET10_GATE");
+    match gate {
+        DispatchGate::None => (),
+        DispatchGate::Native => {
+            command.env("KYUUBIKI_HEADLESS_LIVE_NATIVE_GATE_ROOT", &data_root);
+        }
+        #[cfg(unix)]
+        DispatchGate::Tet10 => {
+            command.env("KYUUBIKI_TEST_TET10_GATE", &data_root);
+        }
     }
     if shared_lease {
         // Only the explicit restart fixture shares a lease across real BEAM process incarnations.

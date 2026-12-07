@@ -57,17 +57,12 @@ function ensureMainlineEntry() {
     return;
   }
 
-  const mainline = document.createElement("article");
+  const mainline = document.createElement("details");
   mainline.className = "hub-card desktop-shell-surface-card hub-mainline-entry";
   mainline.id = "home-mainline-entry";
   mainline.innerHTML = `
-    <div class="hub-card__intro">
-      <div>
-        <div class="hub-card__eyebrow" id="home-mainline-label">Mainline workflow</div>
-        <h2 id="home-mainline-title">Follow the next best step</h2>
-      </div>
-      <p class="desktop-shell-note" id="home-mainline-copy">Use this as the primary route through Hub.</p>
-    </div>
+    <summary id="home-mainline-title">Follow the next best step</summary>
+    <p class="desktop-shell-note" id="home-mainline-copy">Use this as the primary route through Hub.</p>
     <div class="hub-mainline-track" aria-label="Mainline workflow">
       ${[1, 2, 3, 4].map((step) => `
         <button class="hub-mainline-step" data-mainline-step="${step}" id="home-mainline-step${step}" type="button">
@@ -87,7 +82,6 @@ function renderMainlineEntry(copy, setText) {
     return;
   }
 
-  setText("home-mainline-label", mainline.label);
   setText("home-mainline-title", mainline.title);
   setText("home-mainline-copy", mainline.copy);
   document.querySelector(".hub-mainline-track")?.setAttribute("aria-label", mainline.label);

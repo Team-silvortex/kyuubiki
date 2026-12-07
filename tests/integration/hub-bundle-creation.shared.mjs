@@ -17,7 +17,7 @@ async function assertDialogFits(page) {
     const rect = dialog.getBoundingClientRect();
     const name = dialog.querySelector("#bundle-create-name").getBoundingClientRect();
     const directoryRow = dialog.querySelector(".hub-bundle-directory-row").getBoundingClientRect();
-    const fields = Array.from(dialog.querySelectorAll("input, button, output")).map((element) => {
+    const fields = Array.from(dialog.querySelectorAll("input, button, summary, output")).filter(el => el.checkVisibility()).map((element) => {
       const box = element.getBoundingClientRect();
       return { id: element.id, left: box.left, right: box.right };
     });
@@ -64,12 +64,23 @@ export async function assertBundleCreationRegression(page) {
     await dialog.dismiss();
   });
 
-  await page.locator("#projects-tab-bundles").click();
+  const homeCreate = page.locator("#home-project-create");
+  await homeCreate.click();
+  assert.equal(await page.locator("#bundle-create-name").evaluate(el => el === document.activeElement), true);
+  await page.keyboard.press("Escape");
+  assert.equal(await homeCreate.evaluate(el => el === document.activeElement), true);
+  await page.locator("#home-project-open").click();
+  await page.waitForFunction(() => !document.querySelector("#home-project-open").disabled);
+  assert.equal(await homeCreate.isVisible(), true, "cancelling the picker stays on Home");
+  await setPickerReply(page, null, "home picker unavailable");
+  await page.locator("#home-project-open").click();
+  await page.waitForFunction(() => document.querySelector("#home-project-feedback").textContent.includes("home picker unavailable"));
+  assert.equal(await creationCount(page), 0);
   for (const id of ["bundle-advanced-tools", "bundle-result-details", "bundle-history-details"]) {
     assert.equal(await page.locator(`#${id}`).evaluate((element) => element.open), false, id);
   }
   await setPickerReply(page, "/tmp/existing.kyuubiki");
-  await page.locator("#bundles-action-browse").click();
+  await page.locator("#home-project-open").click();
   await page.waitForFunction(() => document.querySelector("#project-bundle-path").value === "/tmp/existing.kyuubiki");
   await setPickerReply(page, null);
   await page.locator("#bundles-action-browse").click();
@@ -79,6 +90,7 @@ export async function assertBundleCreationRegression(page) {
   await page.locator("#bundles-action-create").click();
   assert.equal(await page.locator("#bundle-create-directory").inputValue(), "/tmp/");
   assert.equal(await page.locator("#bundle-create-submit").isDisabled(), true);
+  assert.equal(await page.locator("#bundle-target-details").isVisible(), false);
   await page.locator("#bundle-create-name").fill("../escape");
   assert.equal(await page.locator("#bundle-create-submit").isDisabled(), true);
   assert.equal(await page.locator("#bundle-create-name").getAttribute("aria-invalid"), "true");
@@ -95,6 +107,9 @@ export async function assertBundleCreationRegression(page) {
   await page.locator("#bundle-create-browse").click();
   await page.waitForFunction(() => !document.querySelector("#bundle-create-submit").disabled);
   assert.equal(await page.locator("#bundle-create-target").textContent(), "/tmp/Research space/材料研究 Study.kyuubiki");
+  assert.equal(await page.locator("#bundle-create-target").isVisible(), false);
+  await page.locator("#bundle-target-details > summary").click();
+  assert.equal(await page.locator("#bundle-create-target").isVisible(), true);
   await assertDialogFits(page);
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("#bundle-create-dialog").isVisible(), false);
@@ -111,6 +126,9 @@ export async function assertBundleCreationRegression(page) {
   assert.equal(await page.locator("#bundle-create-name").inputValue(), "材料研究 Study");
 
   await page.locator("#bundle-create-name").fill("材料研究 Retry.KYUUBIKI");
+  await page.keyboard.press("Escape");
+  await page.locator("#projects-tab-start").click();
+  await homeCreate.click();
   await page.evaluate(() => { window.__bundleCreateMode = "success"; });
   await page.locator("#bundle-create-name").press("Enter");
   await page.waitForFunction(() => typeof window.__releaseBundleCreation === "function");
@@ -124,6 +142,7 @@ export async function assertBundleCreationRegression(page) {
   assert.equal(await creationCount(page), 2, "one failed attempt and one retry, never duplicate submissions");
   await page.evaluate(() => window.__releaseBundleCreation());
   await page.waitForSelector("#bundle-create-dialog", { state: "hidden" });
+  assert.equal(await page.locator("#bundles-action-inspect").evaluate(el => el === document.activeElement), true);
   assert.equal(await page.locator("#project-bundle-path").inputValue(), "/tmp/Research space/材料研究 Retry.kyuubiki");
   assert.equal(await page.locator("#bundle-result-details").evaluate((element) => element.open), false);
   const request = await page.evaluate(() => window.__mockInvocations.filter((entry) =>

@@ -5,6 +5,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryFailure do
   alias KyuubikiWeb.Jobs.Store
   alias KyuubikiWeb.Orchestra.{LeaseStore, WorkflowNativeResultRecovery, WorkflowRecoveryEnvelope}
   alias KyuubikiWeb.Orchestra.WorkflowSolveCheckpoint
+  alias KyuubikiWeb.Orchestra.WorkflowResume
   alias KyuubikiWeb.Orchestra.WorkflowBranchCheckpoint
   alias KyuubikiWeb.Orchestra.WorkflowRecoveryDispatchGuard, as: DispatchGuard
   alias KyuubikiWeb.Orchestra.WorkflowRecoveryOwnership, as: Ownership
@@ -145,6 +146,11 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryFailure do
            {:ok, runtime, recovery} <- fetch_runtime(job_id),
            true <- WorkflowRecoveryEnvelope.fenced?(recovery, claim),
            {:ok, ended, text} <- transition(job_id, recovery, message),
+           ended <-
+             if(capture_targets?,
+               do: ended,
+               else: WorkflowResume.retain(ended, recovery, job)
+             ),
            {:ok, ended} <- capture_intent(ended, job, capture_targets?),
            replacement <- Map.put(runtime, WorkflowRecoveryEnvelope.internal_key(), ended),
            {:ok, _} <-
@@ -181,6 +187,16 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryFailure do
 
       _ ->
         :error
+    end
+  end
+
+  defp transition(job_id, recovery, {:execution_error, message, failure}) do
+    case transition(job_id, recovery, message) do
+      {:ok, %{"state" => "failed"} = ended, message} ->
+        {:ok, Map.put(ended, "failure", failure), message}
+
+      blocked ->
+        blocked
     end
   end
 

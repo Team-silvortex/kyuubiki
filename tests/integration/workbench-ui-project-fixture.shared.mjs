@@ -81,6 +81,8 @@ export async function importProject(page, bundle) {
   await page.evaluate(() => window.__kyuubikiPwdt.openTabs({ libraryTab: "projects" }));
   await page.locator('[data-workbench-library-project-page="exchange"]').click();
   const previousMessage = await page.evaluate(() => window.__kyuubikiPwdt.state().message);
+  const importGroup = page.locator(".project-exchange-import");
+  if (await importGroup.getAttribute("open") === null) await importGroup.locator("summary").click();
   await page.locator('[data-workbench-library-project-action="import"]').setInputFiles({
     name: "roundtrip.kyuubiki.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(bundle)),
   });

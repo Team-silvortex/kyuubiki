@@ -90,6 +90,25 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryCoordinator do
   end
 
   defdelegate fail_observed(job, message), to: WorkflowRecoveryFailure
+
+  def fail_execution(
+        job_id,
+        claim,
+        {:workflow_node_error, node, {:classified_solve_failure, code, cause}}
+      )
+      when is_binary(job_id) and is_map(claim) and is_binary(node) and is_binary(code) do
+    message = inspect({:workflow_node_error, node, cause})
+    failure = %{"reason_code" => code, "node_id" => node}
+
+    GenServer.call(
+      __MODULE__,
+      {:fail, job_id, claim, {:execution_error, message, failure}},
+      @call_timeout
+    )
+  end
+
+  def fail_execution(job_id, claim, reason), do: fail(job_id, claim, inspect(reason))
+
   defdelegate expire(job_id, claim, message), to: WorkflowRecoveryFailure
 
   def block_native_recovery(job_id, claim, reason)

@@ -110,6 +110,8 @@ export function WorkbenchMainShellMount(props: WorkbenchMainShellMountProps) {
           "workspace.viewport",
           <WorkbenchMainViewportPanelMount
           isPending={props.isPending}
+          job={props.job}
+          runPreview={props.runPreview}
           jobIsActive={props.jobIsActive}
           hasAnyResult={props.hasAnyResult}
           onInspectResult={async () => {

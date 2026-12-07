@@ -27,6 +27,14 @@ if System.get_env("KYUUBIKI_HEADLESS_LIVE_NATIVE_GATE_ROOT") do
 end
 
 # The launcher uses --no-start so recovery never sees an empty temporary journal first.
+if System.get_env("KYUUBIKI_TEST_TET10_GATE") do
+  Code.require_file("tet10_interruption_probe.exs", __DIR__)
+
+  Application.put_env(:kyuubiki_web, KyuubikiWeb.WorkflowOperatorRuntime,
+    solve_runtime_client: KyuubikiWeb.TestSupport.Tet10InterruptionProbe
+  )
+end
+
 KyuubikiWeb.TestSupport.HeadlessLivePostgres.configure()
 {:ok, _} = Application.ensure_all_started(:kyuubiki_web)
 

@@ -610,6 +610,7 @@ function buildHubAppEventsContext() {
 
 const hubBundleCreation = bindHubBundleCreation({
   invokeTauri, runActionWithOptions, setProjectBundlePath,
+  showBundleTools: () => setProjectsPage("bundles"),
   language: () => state.language, isBusy: () => state.isBusy,
 });
 bindHubAppEvents(buildHubAppEventsContext());

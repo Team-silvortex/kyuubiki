@@ -1,0 +1,37 @@
+{
+  "version": "3.8.8",
+  "codename": "daji",
+  "line": "3.x",
+  "status": "current",
+  "date": "2026-12-07",
+  "git_commit": "576fcd3f",
+  "summary": "Review model, execution mode and small-beam loads before solving. Distinguish submission, worker assignment and usable results. Project Exchange separates exported results from editable model import.",
+  "docs": {
+    "current_line": "docs/current-line.md",
+    "version_line": "docs/version-line.md",
+    "tutorial": "docs/tutorial-first-research.html"
+  },
+  "verification": {
+    "source_revision_role": "Base commit with local development changes; not an immutable release tag.",
+    "desktop_packaging": {
+      "status": "built and installed",
+      "platform": "macos-aarch64",
+      "kind": "app",
+      "installed_startup": {"passed": 3, "failed": 0},
+      "startup_report": "releases/usability-evidence/3.8.8/macos-installed-desktop-smoke.json"
+    },
+    "runtime_payload": {
+      "previous_active_version": "3.8.5",
+      "manifest_sha256": "e1933cee4b3908121710943598a1cbb313ba779eb2e4cb31df95986e86710e8e",
+      "installed_manifest_digest_comparison": "matches the sealed payload",
+      "served_frontend_brand_version": "3.8.8",
+      "orchestra_health": "two ready local Agents, healthy watchdog, zero active jobs",
+      "live_ui_check": "Browser connected to the installed frontend: the small beam preview exposed node b1, load Y -12000 N, and moment Z 0 N*m. Result was disabled; no job submitted.",
+      "state_policy": "Fresh version-scoped research state; previous state retained without migration."
+    },
+    "qualification": "Local macOS startup and installed frontend inspection only; not a completed first-user trial, solver qualification, or lab RC1 update.",
+    "previous_installation_record": "releases/snapshots/3.8.5.json",
+    "public_distribution": "not performed",
+    "registry_publication": "not performed"
+  }
+}

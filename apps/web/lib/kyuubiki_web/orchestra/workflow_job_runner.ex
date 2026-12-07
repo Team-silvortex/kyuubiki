@@ -7,6 +7,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowJobRunner do
   alias KyuubikiWeb.Jobs.Store
   alias KyuubikiWeb.Orchestra.Engine
   alias KyuubikiWeb.Orchestra.WorkflowRecoveryCoordinator
+  alias KyuubikiWeb.Orchestra.WorkflowResume
 
   alias KyuubikiWeb.Playground.{
     AgentDispatchCancellation,
@@ -42,14 +43,43 @@ defmodule KyuubikiWeb.Orchestra.WorkflowJobRunner do
 
   @doc false
   @spec start_claimed(String.t(), map(), map()) :: {:ok, pid()} | {:error, term()}
-  def start_claimed(job_id, claim, %{
-        "graph" => graph,
-        "input_artifacts" => input_artifacts,
-        "orchestration_context" => orchestration_context,
-        "response_options" => response_options
-      })
+  def start_claimed(
+        job_id,
+        claim,
+        %{
+          "graph" => graph,
+          "input_artifacts" => input_artifacts,
+          "orchestration_context" => orchestration_context,
+          "response_options" => response_options
+        } = envelope
+      )
       when is_binary(job_id) and is_map(claim) and is_map(graph) and is_map(input_artifacts) and
              is_map(orchestration_context) and is_map(response_options) do
+    with {:ok, context, resolver} <- WorkflowResume.execution(job_id, envelope) do
+      start_execution(
+        job_id,
+        claim,
+        graph,
+        input_artifacts,
+        context,
+        response_options,
+        resolver
+      )
+    end
+  end
+
+  def start_claimed(_job_id, _claim, _envelope),
+    do: {:error, :invalid_workflow_execution_envelope}
+
+  defp start_execution(
+         job_id,
+         claim,
+         graph,
+         input_artifacts,
+         orchestration_context,
+         response_options,
+         resolver
+       ) do
     try do
       Task.Supervisor.start_child(KyuubikiWeb.TaskSupervisor, fn ->
         case Registry.register(@registry, job_id, claim) do
@@ -60,7 +90,8 @@ defmodule KyuubikiWeb.Orchestra.WorkflowJobRunner do
               graph,
               input_artifacts,
               orchestration_context,
-              response_options
+              response_options,
+              resolver
             )
 
           {:error, {:already_registered, pid}} ->
@@ -71,9 +102,6 @@ defmodule KyuubikiWeb.Orchestra.WorkflowJobRunner do
       :exit, _reason -> {:error, :workflow_runner_supervisor_unavailable}
     end
   end
-
-  def start_claimed(_job_id, _claim, _envelope),
-    do: {:error, :invalid_workflow_execution_envelope}
 
   @doc false
   def start_finalizing(job_id, claim, result) do
@@ -151,7 +179,8 @@ defmodule KyuubikiWeb.Orchestra.WorkflowJobRunner do
          graph,
          input_artifacts,
          orchestration_context,
-         response_options
+         response_options,
+         resolver
        ) do
     timeout_ms = watchdog_job_timeout_ms()
 
@@ -163,6 +192,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowJobRunner do
           orchestration_context,
           fn progress -> apply_progress(job_id, claim, progress) end,
           response_options,
+          resolve_prior_solve: resolver,
           recover_native_results: claim["generation"] > 1,
           native_dispatch_evidence: fn action ->
             WorkflowRecoveryCoordinator.native_dispatch_evidence(job_id, claim, action)
@@ -203,7 +233,11 @@ defmodule KyuubikiWeb.Orchestra.WorkflowJobRunner do
         end)
 
       {:ok, {:error, reason}} ->
-        if not cancelled?(job_id), do: fail_job(job_id, claim, inspect(reason))
+        if not cancelled?(job_id) do
+          await_terminal_commit(fn ->
+            WorkflowRecoveryCoordinator.fail_execution(job_id, claim, reason)
+          end)
+        end
 
       {:exit, reason} ->
         exit({:workflow_execution_process_lost, reason})

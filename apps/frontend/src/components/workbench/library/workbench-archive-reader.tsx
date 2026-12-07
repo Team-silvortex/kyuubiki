@@ -5,47 +5,59 @@ import type { LibraryLabels } from "./workbench-library-sidebar-types";
 import { readProjectAnalysis, smallNodalDisplacements } from "@/lib/projects/project-analysis-reader";
 
 type Archive = ReturnType<typeof readProjectAnalysis>;
+type FileState = { phase: "reading"; name: string }
+  | { phase: "error"; name: string; message: string }
+  | { phase: "open"; name: string; archive: Archive };
 
 export function WorkbenchArchiveReader({ labels }: { labels: LibraryLabels }) {
   const generation = useRef(0);
-  const [archive, setArchive] = useState<Archive | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const [fileState, setFileState] = useState<FileState | null>(null);
+  const archive = fileState?.phase === "open" ? fileState.archive : null;
   const [jobId, setJobId] = useState("");
-  const [error, setError] = useState("");
   const clear = () => {
     generation.current++;
-    setArchive(null);
+    setFileState(null);
     setJobId("");
-    setError("");
+    if (input.current) {
+      input.current.value = "";
+      input.current.focus();
+    }
   };
   const open = async (file: File) => {
-    clear();
-    const request = generation.current;
+    const request = ++generation.current;
+    setFileState({ phase: "reading", name: file.name });
+    setJobId("");
     try {
       const { parseProjectBundleFile } = await import("@/lib/projects/project-format");
       const next = readProjectAnalysis(await parseProjectBundleFile(file));
       if (generation.current !== request) return;
-      setArchive(next);
+      setFileState({ phase: "open", name: file.name, archive: next });
       setJobId(next.jobs.keys().next().value ?? "");
     } catch (reason) {
-      if (generation.current === request) setError(reason instanceof Error ? reason.message : labels.initialFailed);
+      if (generation.current !== request) return;
+      setFileState({ phase: "error", name: file.name, message: reason instanceof Error ? reason.message : String(reason) });
+      if (input.current) input.current.value = "";
     }
   };
   const displacements = smallNodalDisplacements(archive?.jobs.get(jobId), archive?.results.get(jobId));
-  return <>
+  return <section className="project-archive-reader">
     <label className="import-box">
       <span>{labels.tabs.results} · {labels.workflowPackageInstallRulesReadonlyLabel}</span>
-      <input type="file" accept=".kyuubiki,.kyuubiki.json,application/json,application/zip"
+      <input ref={input} type="file" accept=".kyuubiki,.kyuubiki.json,application/json,application/zip"
         data-workbench-library-project-action="inspect-results" onChange={(event) => {
           const file = event.currentTarget.files?.[0];
-          event.currentTarget.value = "";
           if (file) void open(file);
         }} />
     </label>
-    {error && <p role="alert">{error}</p>}
+    <div role="status">
+      {fileState?.phase === "reading" && <><bdi>{fileState.name}</bdi> <progress aria-label={fileState.name} /></>}
+      {fileState?.phase === "open" && <><bdi>{fileState.name}</bdi> · {labels.tabs.jobs}: {fileState.archive.jobs.size} · {labels.tabs.results}: {fileState.archive.results.size}</>}
+    </div>
+    {fileState?.phase === "error" && <p role="alert"><bdi>{fileState.name}</bdi>: {fileState.message}</p>}
     {archive && <section className="form-grid compact" data-workbench-archive="open">
       <strong>{archive.name}</strong>
       {archive.description && <small>{archive.description}</small>}
-      <small>{labels.tabs.jobs}: {archive.jobs.size} · {labels.tabs.results}: {archive.results.size}</small>
       {archive.jobs.size > 0 && <label>
         <span>{labels.tabs.jobs}</span>
         <select value={jobId} data-workbench-archive="job" onChange={(event) => setJobId(event.target.value)}>
@@ -66,7 +78,7 @@ export function WorkbenchArchiveReader({ labels }: { labels: LibraryLabels }) {
       </div>}
       <button className="ghost-button" type="button" onClick={clear}>{labels.close}</button>
     </section>}
-  </>;
+  </section>;
 }
 
 function ArchiveDetails({ label, data }: { label: string; data: unknown }) {

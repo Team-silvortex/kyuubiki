@@ -23,7 +23,7 @@ resolver = "2"
 [workspace.package]
 edition = "2024"
 license = "MIT"
-version = "3.8.5"
+version = "3.8.8"
 
 [profile.dev]
 debug = "line-tables-only"

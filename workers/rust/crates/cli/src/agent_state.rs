@@ -199,6 +199,9 @@ pub(crate) fn agent_descriptor_payload() -> serde_json::Value {
         serde_json::to_value(agent_descriptor()).expect("agent descriptor should serialize");
 
     if let Some(object) = payload.as_object_mut() {
+        if let Some(build) = crate::agent_solver_build::identity() {
+            object.insert("solver_build".into(), build.clone());
+        }
         object.insert(
             "peer_discovery".into(),
             crate::agent_mesh::peer_mesh_policy(),

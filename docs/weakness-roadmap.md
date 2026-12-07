@@ -28,13 +28,49 @@ SDKs; Rust Agents execute admitted tasks. GUI/PWDT, Headless control, and
 Rust-only operator extensions remain distinct surfaces. No model output may
 grant itself approval or substitute for numerical validation. [Large-model research transport](headless-model-artifact-identity.md#known-unfinished-boundaries) has [axial-bar scalar parity](axial-bar-input-normalization.md), [ten-route field graph parity](graph-entity-input-normalization.md), the [advection-diffusion service chain](advection-diffusion-service-chain.md) and [bounded native result readback](headless-result-artifact-readback.md); remaining solver normalization, parsed-result capacity and remote/cross-language numerical acceptance remain open. Byte identity alone does not qualify that journey.
 
+## Near-term priority: people and agents using Workbench
+
+For the 3.8.8 lab rehearsal, spend the next iteration on **human and AI ergonomics**.
+Computational reliability is a release condition, not a competing feature queue: a wrong result,
+lost units or a false convergence claim takes precedence over interface polish. Keep the existing
+distributed execution and installation paths working; defer new Mesh topologies, store services
+and additional deployment targets unless a pilot task actually needs them. This changes work order,
+not the tensor scores or qualification requirements.
+
+The first task is **reopening the intended project across Hub and Workbench**. Today Hub's
+library can inspect the bundle ID before launch, but the native launcher passes no project
+identity. Workbench import creates a new library record. Neither operation proves that the
+intended editable project is active. Acceptance requires all of the following:
+
+- For an existing linked project, Workbench reports the active project ID after selection.
+  A person can identify the project on screen and automation can read that same identity.
+  Opening it twice must not create a second library record.
+- For a new or unlinked file, distinguish creating an editable library project from opening
+  an existing one. Do not silently choose a same-name project or import a second copy. If
+  file and library IDs differ, retain an explicit association rather than comparing names.
+- A cancelled, missing or mismatched target leaves the previous selection intact. A launched
+  window alone is never an “opened project” receipt.
+
+Through 3.10.0, rehearse with automation, not a human acceptance deadline. Use one
+two-thickness, three-load study across the three pillars: identify the project and case
+in the UI, trace the run to its Agent and input, then check the displacement, units and
+analytical comparison again after reopening. Three green component tests using unrelated
+projects are not evidence of that handoff. Start with
+`make test-lab-cantilever-rehearsal`: it checks the sealed Mac/Linux cases and reopens the
+same Linux results in an isolated Workbench. This does not prove native Hub activation
+or a fresh Agent deployment.
+
+**After 3.10.0**, once the editable-project handoff above passes, use the
+[unaided two-thickness task](lab-first-pilot.html#first-use) to find the first place a
+person has to guess. A machine replay is not first-user evidence or a physical validation.
+
 ## Current Tensor Status
 
 The module/function/evidence tensor is now the first navigation gate for this
 roadmap. Run `make check-module-function-coverage-tensor` before claiming a
 roadmap area is closed.
 
-The active profile is `daji-3-7-hardening`; the book follows development checkpoint `3.8.7`, while package manifests remain at `3.8.5`. The sealed Workbench lab candidate remains `3.8.4`.
+The active profile is `daji-3-7-hardening`; the book and package manifests target `3.8.8`. The sealed Workbench lab candidate remains `3.8.4`.
 The [November 27 review](../reports/tensor-recalibration-20261127.md) replays
 the six-case evidence archive and compares the same working tree before and
 after registering the lab pilot. The [November 13 Store/native review](../reports/tensor-recalibration-20261113.md)
@@ -81,7 +117,7 @@ GUI automation or delete requirements to turn the score green.
 | SDK and protocol | `sdk-headless/sdk_headless`, `runtime-protocol/sdk_operator`, `workbench-shell/sdk_headless` | Installed Python/Elixir studies and exact protocol security/execution evidence, without conflating Worker SDK, Headless and PWDT. |
 | Data and platform closure | Installer/Orchestra persistence and deployment; desktop product surfaces | Revision-two PostgreSQL replay, consistent generation restore, compatibility-gated activation and Windows installed journeys retain their original targets. |
 
-For the active Store/native mainline, first qualify native TLS deployment and
+When work on the Store/native track resumes, first qualify native TLS deployment and
 whole-call isolation cost on owned source services, then installed GUI/PWDT and
 published SDK deployment parity. Real account/download acceptance requires public
 CA/client/signing handoff and authorized test-account cases from the backend,

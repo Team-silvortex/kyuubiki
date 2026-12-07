@@ -154,6 +154,9 @@ type PrimaryActionsControllerDeps = {
   runBackendService?: WorkbenchStudyRunBackendService;
 };
 
+// Shared across renders and all entry points for the same Workbench observer, not across workspaces.
+const activeStudyRuns = new WeakSet<PrimaryActionsControllerDeps["jobPollTokenRef"]>();
+
 export function createWorkbenchPrimaryActionsController(deps: PrimaryActionsControllerDeps) {
   const checkPanelConvergence: PanelCheck = (parameters, signal) => {
     const kind = deps.studyKind;
@@ -198,7 +201,7 @@ export function createWorkbenchPrimaryActionsController(deps: PrimaryActionsCont
     });
   }
 
-  const runAnalysis = () =>
+  const submitAndObserve = () =>
     runWorkbenchTransitionOperation(deps.startTransition, async () => {
       const runToken = deps.jobPollTokenRef.current + 1;
       try {
@@ -273,6 +276,16 @@ export function createWorkbenchPrimaryActionsController(deps: PrimaryActionsCont
         return workbenchOperationFailure(new Error(message), deps.t.initialFailed);
       }
     });
+
+  const runAnalysis = async () => {
+    const owner = deps.jobPollTokenRef;
+    if (activeStudyRuns.has(owner)) {
+      return workbenchOperationFailure(new Error("WORKBENCH_RUN_IN_FLIGHT"), deps.t.initialFailed);
+    }
+    activeStudyRuns.add(owner);
+    try { return await submitAndObserve(); }
+    finally { activeStudyRuns.delete(owner); }
+  };
 
   const openHistoryJob = (jobId: string) => {
     let observation = deps.jobPollTokenRef.current;

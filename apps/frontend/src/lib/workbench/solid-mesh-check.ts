@@ -6,6 +6,8 @@ import type { WorkbenchProjectContext } from "./project-context";
 import { observeSolidForWork, solidFaceSlot } from "./solid-face-workspace";
 import { observeSolidLevel, probeVerdict, SOLID_CHANGE_LIMIT } from "../models/solid-mesh-observation";
 import { checkSupportBalance } from "../models/solid-support-balance";
+import { elementOrder } from "../models/solid-element-order";
+import { observeQuadraticLevel } from "../models/solid-quadratic-observation";
 import type { SolidSupport, SolidLevel } from "../models/solid-face-workflow";
 import { boxFaceResultant, clampBoundary, type SolidClamp } from "../models/solid-face-case";
 import { axialFaces, axialProfiles, axialYoungsModulus, observeAxialReference, type AxialReference } from "../models/solid-axial-reference";
@@ -17,14 +19,14 @@ import { bendingAxes, compareBendingAxes, type BendingGrid } from "../models/sol
 export type SolidReference=AxialReference|"pure_shear_xy";
 export type SolidStudy="cantilever_bending"|"cantilever_axes";
 type Row = ReturnType<typeof observeSolidLevel> & {nodes:number; elements:number; jobId:string; change:number|null;
-  grid?:BendingGrid;bending?:ReturnType<typeof observeCantilever>;
+  energyJ?:number;grid?:BendingGrid;bending?:ReturnType<typeof observeCantilever>;
   balance?:ReturnType<typeof checkSupportBalance>;axial?:ReturnType<typeof observeAxialReference>;shear?:ReturnType<typeof observeShearReference>};
 type PeakStatus = "stable"|"unstable";
 type AreaSeries = {support:SolidClamp;areaM2:number;rows:Row[];peakStatus?:PeakStatus;probeStatus?:ReturnType<typeof probeVerdict>};
 type Report = {status:"idle"|"running"|"unstable"|"stable"|"failed"|"verified"|"outside_tolerance"|"compared"; reference?:SolidReference; projectSupport?:SolidSupport; rows:Row[]; jobId:string|null;
-  study?:SolidStudy;axisComparison?:ReturnType<typeof compareBendingAxes>;
+  elementOrder?:ReturnType<typeof elementOrder>;study?:SolidStudy;axisComparison?:ReturnType<typeof compareBendingAxes>;
   peakStatus?:PeakStatus;probeStatus?:ReturnType<typeof probeVerdict>;area?:AreaSeries;error?:string};
-type Result = {artifacts?:{"output.result"?:SolidReferenceOutput}};
+type Result = {artifacts?:{"output.result"?:(SolidReferenceOutput & {element_order?:"P1"})|{element_order:"P2"}}};
 const idle:Report = {status:"idle",rows:[],jobId:null};
 
 function makeSession(scope:string) {
@@ -50,7 +52,9 @@ export async function checkSolidMeshes(ctx:WorkbenchProjectContext,id:string|nul
   const ref:SolidReference|undefined=p.reference==="pure_shear_xy"?p.reference:axial;
   const bend:SolidStudy|undefined=p.study==="cantilever_bending" || p.study==="cantilever_axes"?p.study:undefined;
   const directional=bend==="cantilever_axes";
-  if (!id || !Object.hasOwn(p,"side") || !Object.hasOwn(p,"faceToken") || Object.keys(p).length!==(compare||ref||bend?3:2) ||
+  const order=elementOrder(p.elementOrder);
+  if (order==="P2" && (compare || ref || bend)) throw new Error("Reference studies and support comparisons require P1.");
+  if (!id || !Object.hasOwn(p,"side") || !Object.hasOwn(p,"faceToken") || Object.keys(p).filter(k=>k!=="elementOrder").length!==(compare||ref||bend?3:2) ||
       readFrontendRuntimeModeFromWindow()!=="orchestrated_gui")
     throw new Error("Expected an orchestrated project and a current solid face observation.");
   const state=observeSolidForWork(ctx,id,p);
@@ -71,7 +75,7 @@ export async function checkSolidMeshes(ctx:WorkbenchProjectContext,id:string|nul
   }
   const profile=bend?bendingProfile:axial?{...axialProfiles[axial],young:axialYoungsModulus}:ref?shearProfile:undefined;
   const profiles:SolidSupport[]=compare ? ["three_points",clamp] : [profile?.support??state.support];
-  const reference=ref?{reference:ref}:bend?{study:bend}:compare?{}:{projectSupport:state.support};
+  const reference={elementOrder:order,...(ref?{reference:ref}:bend?{study:bend}:compare?{}:{projectSupport:state.support})};
   let rows:Row[]=[], jobId:string|null=null,area:AreaSeries|undefined=compare?{support:clamp,areaM2:boundary.areaM2,rows:[]}:undefined;
   const progress=()=>session.publish({status:"running",rows,jobId,...reference,...(area && {area})});
   progress();
@@ -84,7 +88,7 @@ export async function checkSolidMeshes(ctx:WorkbenchProjectContext,id:string|nul
       const areaRun=compare && support===clamp;
       const series=areaRun?area!.rows:rows;
       const previous=parent===null?undefined:series[parent];
-      const {graph,input_artifacts}=prepareSolidWorkflow(faces,grid,support);
+      const {graph,input_artifacts}=prepareSolidWorkflow(faces,grid,support,undefined,"reference",order);
       const mesh=input_artifacts.seed;
       if (profile) for (const e of mesh.elements) {e.youngs_modulus=profile.young;e.poisson_ratio=profile.poisson;}
       jobId=null;
@@ -100,9 +104,13 @@ export async function checkSolidMeshes(ctx:WorkbenchProjectContext,id:string|nul
         guard();
         if (response.job?.job_id!==jobId) throw new Error("Mismatched solid job receipt.");
         if (response.job.status==="completed") {
-          const result=response.result?.artifacts?.["output.result"];
-          const observed=observeSolidLevel(mesh,result,previous?.probe);
-          const balance=compare || ref || bend || hasPressure || support!=="three_points" ? checkSupportBalance(mesh.nodes,faces,result!) : undefined;
+          const wire=response.result?.artifacts?.["output.result"];
+          if (order==="P1" && wire?.element_order!==undefined && wire.element_order!=="P1")
+            throw new Error("Expected a linear P1 solid result.");
+          const result=wire?.element_order==="P2"?undefined:wire;
+          const quadratic=order==="P2"?observeQuadraticLevel(mesh,faces,state.support,wire,previous?.probe):undefined;
+          const observed=quadratic??observeSolidLevel(mesh,result,previous?.probe);
+          const balance=quadratic?.balance??(compare || ref || bend || hasPressure || support!=="three_points" ? checkSupportBalance(mesh.nodes,faces,result!) : undefined);
           const exact=axial ? observeAxialReference(mesh.elements,result!,axial) : undefined;
           const shear=ref==="pure_shear_xy" ? observeShearReference(mesh.elements,result!) : undefined;
           const bending=bend?observeCantilever(mesh,result!,previous?.bending):undefined;
@@ -110,7 +118,7 @@ export async function checkSolidMeshes(ctx:WorkbenchProjectContext,id:string|nul
           const prev=previous?.displacement;
           const change=prev===undefined ? null : Math.abs(d-prev)/d;
           if (change!==null && !Number.isFinite(change)) throw new Error("Unrepresentable displacement change.");
-          const updated=[...series,{...observed,nodes:mesh.nodes.length,elements:mesh.elements.length,jobId,change,...(typeof grid!=="number" && {grid}),...(balance && {balance}),...(exact && {axial:exact}),...(shear && {shear}),...(bending && {bending})}];
+          const updated=[...series,{...observed,nodes:quadratic?.nodes??mesh.nodes.length,elements:mesh.elements.length,jobId,change,...(typeof grid!=="number" && {grid}),...(balance && {balance}),...(exact && {axial:exact}),...(shear && {shear}),...(bending && {bending})}];
           if (areaRun) area={...area!,rows:updated};
           else rows=updated;
           progress();

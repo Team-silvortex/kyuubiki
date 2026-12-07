@@ -57,3 +57,20 @@ Content must match; ZIP timestamps may differ. Record the returned file's digest
 all six task IDs, units, signs and readings alongside the human observation. Do not
 credit the independent or physical-validation gates until their own evidence exists.
 Keep returned personal observations outside Git.
+
+### Handoff recheck (2026-12-07, developer only)
+
+The unchanged RC1 DMG and operator card match the hashes above. The image passed
+`hdiutil verify` and the staged app passed strict code-signature verification.
+Using its pinned six-case project as input, the current Workbench exporter
+produced a 60,882-byte rehearsal archive. In a separate process, the Workbench
+read-only parser recovered all six jobs and all six results, identical to the
+reference. This checks the archive code path, not launching the DMG or operating
+the installed UI. The reviewer now also rejects missing, conflicting or extra
+JSON records in either set of job/result paths, and boolean values substituted
+for numbers. Run `make test-lab-cantilever-evidence` for the regression checks.
+
+**Next action:** give only the pinned DMG and blank operator card to someone
+outside development. Do not provide a rehearsal export or the reference results.
+A matching archive digest or a successful reviewer check does not establish who
+exported the file or whether they could reopen it. Independent acceptance remains pending.

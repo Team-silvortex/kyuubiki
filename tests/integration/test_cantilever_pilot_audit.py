@@ -15,20 +15,25 @@ BUNDLE = ROOT / "evidence/lab-cantilever/cantilever-cross-host-20261127/beam-cro
 RUNS = ("cantilever-lab-week1-20261127", "cantilever-linux-week2-20261127")
 
 
+def unpack_sealed_runs(directory):
+    if hashlib.sha256(BUNDLE.read_bytes()).hexdigest() != "ac980743b633e8a82dbbc0fcc57dbe8d4d54d3e8bc06d485a8408a42b072a420":
+        raise ValueError("wrong sealed cantilever evidence archive")
+    runs = [Path(directory) / name for name in RUNS]
+    with tarfile.open(BUNDLE) as source:
+        names = ["predictions.json"] + [f"{c}-{k}.json" for c in audit.CASES for k in ("input", "result")]
+        for out in runs:
+            out.mkdir()
+            for name in names:
+                with source.extractfile(f"tmp/{out.name}/{name}") as f:
+                    (out / name).write_bytes(f.read())
+    return runs
+
+
 class PilotAudit(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.runs = [Path(tmp.name) / name for name in RUNS]
-        self.assertEqual(hashlib.sha256(BUNDLE.read_bytes()).hexdigest(),
-                         "ac980743b633e8a82dbbc0fcc57dbe8d4d54d3e8bc06d485a8408a42b072a420")
-        with tarfile.open(BUNDLE) as source:
-            names = ["predictions.json"] + [f"{c}-{k}.json" for c in audit.CASES for k in ("input", "result")]
-            for out in self.runs:
-                out.mkdir()
-                for name in names:
-                    with source.extractfile(f"tmp/{out.name}/{name}") as f:
-                        (out / name).write_bytes(f.read())
+        self.runs = unpack_sealed_runs(tmp.name)
 
     def change(self, out, kind, edit):
         # Update the digest too: wrong physics must fail even with intact file integrity.

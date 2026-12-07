@@ -12,6 +12,14 @@ export async function assertHubRegression(page, viewport) {
   await page.setViewportSize(viewport);
   await page.goto(page.url(), { waitUntil: "networkidle", timeout: 60_000 });
   await page.waitForSelector('html[data-hub-ready="true"] .hub-head #home-mainline-entry');
+  const primary = page.locator("#home-project-create");
+  const primaryBox = await primary.boundingBox();
+  assert.ok(primaryBox && primaryBox.y >= 0 && primaryBox.y + primaryBox.height < viewport.height,
+    "New project is visible without scrolling");
+  assert.equal(await page.locator("#home-mainline-step1").isVisible(), false);
+  assert.equal(await page.locator("#hero-start-local").isVisible(), false);
+  assert.equal(await page.locator("#home-cluster-library-title").isVisible(), false);
+  await page.locator("#home-mainline-entry > summary").click();
 
   const homeLayout = await page.evaluate(() => {
     const header = document.querySelector(".hub-head")?.getBoundingClientRect();
@@ -63,10 +71,6 @@ export async function assertHubRegression(page, viewport) {
       docsTitleCount: document.querySelectorAll("#assistant-docs-label").length,
     };
   });
-  assert.ok(
-    homeLayout.headerHeight >= homeLayout.viewportHeight * 0.38,
-    "Hub executable runway should keep priority over secondary guide content",
-  );
   assert.equal(homeLayout.mainlineInHeader, true, "Hub mainline should live in the primary header");
   assert.equal(homeLayout.steps.length, 4, "Hub should expose four stable mainline steps");
   assert.match(
@@ -85,9 +89,8 @@ export async function assertHubRegression(page, viewport) {
   );
   assert.ok(
     homeLayout.mainlineTop > 0
-      && homeLayout.mainlineBottom <= homeLayout.headerBottom + 1
-      && homeLayout.mainlineBottom < homeLayout.eventTop,
-    "Hub mainline should remain fully visible in the initial viewport",
+      && homeLayout.mainlineBottom <= homeLayout.headerBottom + 1,
+    "The optional guide stays within its header when expanded",
   );
   assert.ok(
     homeLayout.navigation.length >= 5

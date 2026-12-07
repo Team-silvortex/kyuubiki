@@ -98,6 +98,7 @@ function Editor({ctx,id,mode,c,language}:Props & {id:string;c:typeof copy.en}) {
   const session = solidMeshSession(ctx,id);
   const check = useSyncExternalStore(quiet?noUpdates:session.subscribe,session.snapshot,session.snapshot);
   const [manualSide,select] = useState<SolidSide>("x_max");
+  const [order,setOrder]=useState<"P1"|"P2">("P1");
   const side=draft?.side ?? (active && frame.side ? frame.side : manualSide);
   const opposite = side.endsWith("_min");
   const [message,report] = useState(""), [busy,setBusy] = useState(false);
@@ -144,7 +145,7 @@ function Editor({ctx,id,mode,c,language}:Props & {id:string;c:typeof copy.en}) {
       if (owns() && authority()) report(String(err) + " " + c.submitError);
     } finally { pending.current = false; setBusy(false); }
   }
-  const controls=<SolidAutomationControls ctx={ctx} id={id} language={language} frame={frame}
+  const controls=<SolidAutomationControls ctx={ctx} id={id} language={language} frame={frame} order={order} setOrder={setOrder}
     empty={!faces.length} locked={locked} orchestrated={mode==="orchestrated_gui"} clamped={support!=="three_points"}/>;
   return <div>{controls}{!quiet && <><p>{c.hint}</p>
     {frame.preview ? <svg data-solid-mesh-preview={frame.preview.nodes} viewBox="16 2 172 110"
@@ -186,7 +187,7 @@ function Editor({ctx,id,mode,c,language}:Props & {id:string;c:typeof copy.en}) {
     </select></label>
     <p>{faces.length ? c.saved : c.none}</p>
     <button type="button" disabled={locked || !faces.length || mode!=="orchestrated_gui"} onClick={()=>void submit()}>{c.run}</button>
-    <SolidBackgroundStudy ctx={ctx} id={id} side={side} canStart={canCheck && !!loaded.length && (support==="three_points" || offClamp)}
+    <SolidBackgroundStudy ctx={ctx} id={id} side={side} order={order} setOrder={setOrder} canStart={canCheck && !!loaded.length && (support==="three_points" || offClamp)}
       canCompare={canCheck} orchestrated={mode==="orchestrated_gui"} language={language}/>
     <button type="button" disabled={!canCheck || !offClamp}
       onClick={()=>checkMeshes(true)}>{c.compare}</button>
@@ -200,6 +201,7 @@ function Editor({ctx,id,mode,c,language}:Props & {id:string;c:typeof copy.en}) {
     <details data-solid-bending-controls><summary>{c.bend}</summary><p>{c.bendHint}</p>
       <button type="button" disabled={!canCheck} onClick={()=>checkMeshes(false,"cantilever_bending")}>{c.bendRun}</button></details>
     {!dirty && check.status!=="idle" && <section aria-live="polite" data-solid-check={check.status} data-solid-reference={check.reference} data-solid-study={check.study}>
+      <strong>{check.elementOrder==="P2"?"P2 · Tet10":"P1 · Tet4"}</strong>
       {check.study && <strong>{c.bend}</strong>}
       {check.reference && <strong>{check.reference==="pure_shear_xy"?c.shearTitle:check.reference==="uniaxial_poisson"?c.poissonTitle:c.axialTitle}</strong>}
       <p>{check.status==="compared"?c.axisDone:check.study && (check.status==="stable" || check.status==="unstable") ? (check.status==="stable"?c.bendStable:c.bendUnstable) :
@@ -232,12 +234,13 @@ function Editor({ctx,id,mode,c,language}:Props & {id:string;c:typeof copy.en}) {
       {!check.area && !check.reference && !check.study && check.rows.length>0 && <>
         <p>{c.probeHint} {check.probeStatus && <strong>{check.probeStatus==="stable" ? c.probeStable :
           check.probeStatus==="unstable" ? c.probeUnstable : c.probeUnknown}</strong>}</p>
-        <table><thead><tr><th>{c.grid}</th><th>{c.peak}</th><th>{c.probe}</th></tr></thead>
+        <table><thead><tr><th>{c.grid}</th><th>{c.peak}</th><th>{c.probe}</th>{check.elementOrder==="P2" && <th>{c.energy}</th>}</tr></thead>
           <tbody>{check.rows.map((r,i)=><tr key={r.jobId}><td>{r.nodes} / {r.elements}</td>
             <td>{r.displacement.toExponential(4)} {percent(r.change)}
               <br/><small>({r.peak.position.join(", ")}) m {r.peak.ties>1 && `· ${r.peak.ties} ${c.ties}`}</small></td>
             <td>{r.probe.magnitude.toExponential(4)} {i>0 && r.probe.change===null ? c.unavailable : percent(r.probe.change)}
-              <br/><small>{r.probe.method==="node" ? c.node : c.interpolated}</small></td></tr>)}</tbody></table></>}
+              <br/><small>{r.probe.method==="node" ? c.node : c.interpolated}</small></td>
+            {check.elementOrder==="P2" && <td>{r.energyJ!==undefined && (r.energyJ*1e6).toPrecision(4)}</td>}</tr>)}</tbody></table></>}
       {check.status==="failed" && <p>{check.error} {check.jobId} {c.submitError}</p>}
     </section>}
     {mode!=="orchestrated_gui" && <p>{c.direct}</p>}<p role="status">{message}</p>

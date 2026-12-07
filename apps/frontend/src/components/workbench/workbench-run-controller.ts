@@ -57,7 +57,7 @@ export type WorkbenchRunOperationResult = WorkbenchOperationResult<{
 }>;
 
 type WorkbenchPollOutcome =
-  | { state: "detached" }
+  | { state: "detached"; job: JobState }
   | { state: "superseded" }
   | { state: "terminal"; hasResult: boolean; job: JobState };
 
@@ -112,7 +112,7 @@ type RunWorkbenchAnalysisArgs = {
 
 async function pollWorkbenchJob({
   isCurrent,
-  jobId,
+  admitted,
   kind,
   jobPollTokenRef,
   refreshJobHistory,
@@ -124,7 +124,7 @@ async function pollWorkbenchJob({
   labels,
 }: {
   isCurrent: () => boolean;
-  jobId: string;
+  admitted: JobState;
   kind: StudyKind;
   jobPollTokenRef: MutableRefObject<number>;
   refreshJobHistory: () => Promise<void>;
@@ -136,6 +136,8 @@ async function pollWorkbenchJob({
   labels: Pick<WorkbenchCopy, "pollingDetached">;
 }): Promise<WorkbenchPollOutcome> {
   const pollToken = jobPollTokenRef.current;
+  const jobId = admitted.job_id;
+  let lastJob = admitted;
   let consecutiveErrors = 0;
 
   for (let attempt = 0; attempt < 40; attempt += 1) {
@@ -148,8 +150,9 @@ async function pollWorkbenchJob({
 
       if (payload.job?.job_id !== jobId) throw new Error("Polling response belongs to a different job.");
       consecutiveErrors = 0;
+      lastJob = payload.job;
       setJob(payload.job);
-      setResult(payload.result ?? null);
+      setResult(payload.job.status === "completed" ? payload.result ?? null : null);
 
       setMessage(formatJobMessage(payload.job, `${jobId} ${payload.job.status}`, copy));
 
@@ -178,7 +181,7 @@ async function pollWorkbenchJob({
     await refreshJobHistory();
   }
   if (pollToken !== jobPollTokenRef.current) return { state: "superseded" };
-  return { state: "detached" };
+  return { state: "detached", job: lastJob };
 }
 
 export async function runWorkbenchAnalysis({
@@ -236,11 +239,12 @@ export async function runWorkbenchAnalysis({
     setMessage(precheckMessage);
     setResult(null);
     setJob(null);
+    setDirectMeshExecution(null);
     return workbenchOperationFailure(new Error(precheckMessage), precheckMessage);
   }
 
   dismissWorkbenchAlert(setSystemAlerts, "precheck-blocking");
-  setMessage(labels.dispatching);
+  setMessage(frontendRuntimeMode === "direct_mesh_gui" ? `${copy.frontendModes?.direct_mesh_gui ?? "Direct mesh"} …` : labels.dispatching);
   setResult(null);
   setJob(null);
   setDirectMeshExecution(null);
@@ -286,17 +290,12 @@ export async function runWorkbenchAnalysis({
   if (!isCurrent() || runToken !== jobPollTokenRef.current) throw new Error(`Job observation was superseded: ${created.envelope.job.job_id}`);
   setJob(created.envelope.job);
 
-  if (created.envelope.result) {
-    setResult(created.envelope.result);
-  }
-
   if (created.backend === "direct_mesh") {
     setDirectMeshExecution({
       endpoint: created.envelope.direct_mesh.endpoint,
       strategy: created.envelope.direct_mesh.strategy,
       at: new Date().toISOString(),
     });
-    setMessage(`${labels.directMeshCompleted}: ${created.envelope.job.worker_id ?? "direct-mesh"}`);
     if (!isWorkflowRunTerminalStatus(created.envelope.job.status)) {
       throw new Error(`Direct-mesh run did not return a terminal status: ${created.envelope.job.status}`);
     }
@@ -306,6 +305,8 @@ export async function runWorkbenchAnalysis({
     if (created.envelope.result == null) {
       throw new Error(`Completed job did not include a result: ${created.envelope.job.job_id}`);
     }
+    setResult(created.envelope.result);
+    setMessage(`${labels.directMeshCompleted}: ${created.envelope.job.worker_id ?? "direct-mesh"}`);
     return {
       ok: true,
       backend: "direct_mesh",
@@ -315,11 +316,12 @@ export async function runWorkbenchAnalysis({
     };
   }
 
+  setMessage(formatJobMessage(created.envelope.job, labels.dispatching, copy));
   await refreshJobHistory();
   if (runToken !== jobPollTokenRef.current) throw new Error(`Job observation was superseded: ${created.envelope.job.job_id}`);
   const outcome = await pollWorkbenchJob({
     isCurrent,
-    jobId: created.envelope.job.job_id,
+    admitted: created.envelope.job,
     kind: studyKind,
     jobPollTokenRef,
     refreshJobHistory,
@@ -344,6 +346,6 @@ export async function runWorkbenchAnalysis({
     backend: "orchestrated",
     completion: outcome.state,
     jobId: created.envelope.job.job_id,
-    status: outcome.state === "terminal" ? outcome.job.status : created.envelope.job.status,
+    status: outcome.job.status,
   };
 }

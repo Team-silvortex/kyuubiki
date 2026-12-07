@@ -1,9 +1,10 @@
 import type { installGuiAutomation } from "../../../../desktop-shared/src/gui-automation";
 import { faceVector, projectSolidSupport, solidSide, type FaceVector, type SolidClamp, type SolidSide } from "../models/solid-face-case.ts";
 import { solidControlAccess } from "./leselang-solid-face.ts";
+import { elementOrder } from "../models/solid-element-order.ts";
 
 type Host = Pick<ReturnType<typeof installGuiAutomation>["host"],"surface"|"state"|"invoke">;
-export type SolidCheckGrant = {side:SolidSide; force:FaceVector; support:SolidClamp}|{study:"cantilever_axes"};
+export type SolidCheckGrant = {side:SolidSide; force:FaceVector; support:SolidClamp;elementOrder?:"P1"|"P2";resumeFrom?:string}|{study:"cantilever_axes"};
 type Face = {scope:string; faceToken:string; side:SolidSide; total_force_n:FaceVector|null; pressure_pa?:number; support:string};
 type Stage = "support"|"load"|"start"|"submitting"|"submitted"|"failed";
 
@@ -11,6 +12,10 @@ type Stage = "support"|"load"|"start"|"submitting"|"submitted"|"failed";
 export async function createSolidCheckControls(host:Host, grant:SolidCheckGrant) {
   const fixed="study" in grant;
   if (fixed && (grant.study!=="cantilever_axes" || Object.keys(grant).length!==1)) throw new Error("Invalid cantilever study grant.");
+  const order=fixed?"P1":elementOrder(grant.elementOrder);
+  const resumeFrom=fixed?undefined:grant.resumeFrom;
+  if (resumeFrom!==undefined && (order!=="P2" || typeof resumeFrom!=="string" || !/^[A-Za-z0-9_-]{1,256}$/.test(resumeFrom)))
+    throw new Error("Expected a failed Tet10 study ID.");
   const side=fixed?"x_max":solidSide(grant.side), force=fixed?null:faceVector(grant.force), support=fixed?null:projectSolidSupport(grant.support);
   if (host.surface!=="workbench" || (!fixed && (support==="three_points" || support==="clamp_"+side || !force?.some(v=>v!==0))))
     throw new Error("Expected a nonzero face load and a different clamped face.");
@@ -50,7 +55,7 @@ export async function createSolidCheckControls(host:Host, grant:SolidCheckGrant)
     })}),
     study_start:button("start",fixed?"Submit directional cantilever comparison":"Submit three mesh levels",async()=>{
       stage="submitting"; value=JSON.stringify({status:stage});
-      const {study}=await host.invoke("model/startSolidStudy",{side,faceToken:face.faceToken,...(fixed && {study:"cantilever_axes"})}) as {study:{runId:string;status:string}};
+      const {study}=await host.invoke("model/startSolidStudy",{side,faceToken:face.faceToken,...(fixed?{study:"cantilever_axes"}:{elementOrder:order}),...(resumeFrom && {resumeFrom})}) as {study:{runId:string;status:string}};
       if (study?.status!=="submitted" || typeof study.runId!=="string" || !/^[A-Za-z0-9_-]{1,256}$/.test(study.runId))
         throw new Error("Unconfirmed admission; inspect job history before retrying.");
       stage="submitted";value=JSON.stringify(study);

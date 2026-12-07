@@ -10,6 +10,7 @@ export function createHubShellPanel(context) {
     }
 
     context.state.activeSection = section;
+    document.getElementById("home-project-launch").hidden = section !== "projects" || context.state.projectsPage !== "start";
     context.elements.title.textContent = next.title;
     context.elements.copy.textContent = next.copy;
 
@@ -116,6 +117,7 @@ export function createHubShellPanel(context) {
   }
 
   function renderProjectsPages() {
+    document.getElementById("home-project-launch").hidden = context.state.projectsPage !== "start";
     context.elements.projectsPageButtons.forEach((button) => {
       const active = button.dataset.projectsPage === context.state.projectsPage;
       button.classList.toggle("hub-panel-tab--active", active);

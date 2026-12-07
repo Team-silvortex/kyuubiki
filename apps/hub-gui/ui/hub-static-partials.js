@@ -13,14 +13,8 @@
 
           <div class="hub-projects-pane" data-projects-pane="start">
             <div class="hub-start-layout hub-start-layout--orientation">
-              <article class="hub-card desktop-shell-surface-card">
-                <div class="hub-card__intro">
-                  <div>
-                    <div class="hub-card__eyebrow" id="home-quick-label">Quick orientation</div>
-                    <h2 id="home-quick-title">Choose the right next move</h2>
-                  </div>
-                  <p class="desktop-shell-note" id="home-quick-copy">Open the deeper pages only when you know which job you are doing.</p>
-                </div>
+              <details class="hub-card desktop-shell-surface-card hub-home-shortcuts">
+                <summary id="home-quick-label">Quick orientation</summary>
                 <div class="hub-action-clusters">
                   <button class="hub-cluster-card" data-projects-target="library" type="button">
                     <strong id="home-cluster-library-title">Open Library</strong>
@@ -43,7 +37,7 @@
                     <span class="desktop-shell-note" id="home-cluster-runtimes-copy">Check stack health, hot-reload status, and runtime tails.</span>
                   </button>
                 </div>
-              </article>
+              </details>
             </div>
           </div>
 
@@ -228,7 +222,11 @@
                   </section>
                 </section>
                 </details>
-                <dialog class="hub-bundle-create-dialog" id="bundle-create-dialog" aria-labelledby="bundle-create-title" aria-describedby="bundle-create-note">
+              </article>
+            </div>
+          </div>
+
+          <dialog class="hub-bundle-create-dialog" id="bundle-create-dialog" aria-labelledby="bundle-create-title" aria-describedby="bundle-create-note">
                   <form id="bundle-create-form">
                     <h2 id="bundle-create-title" data-bundle-copy="create">Create bundle</h2>
                     <p class="desktop-shell-note" id="bundle-create-note" data-bundle-copy="note">Create an empty .kyuubiki file. Existing files are never replaced.</p>
@@ -243,20 +241,17 @@
                         <button id="bundle-create-browse" type="button" data-bundle-copy="folder">Choose folder...</button>
                       </div>
                     </div>
-                    <div class="hub-bundle-target">
-                      <span class="desktop-shell-note" data-bundle-copy="target">Will create</span>
-                      <output id="bundle-create-target" dir="auto"></output>
-                    </div>
+                    <details class="hub-bundle-target" id="bundle-target-details" hidden>
+                      <summary class="desktop-shell-note" data-bundle-copy="target">Will create</summary>
+                      <output id="bundle-create-target" for="bundle-create-name bundle-create-directory" dir="auto"></output>
+                    </details>
                     <p class="hub-bundle-error" id="bundle-create-error" role="alert" hidden></p>
                     <div class="hub-bundle-dialog-actions">
                       <button id="bundle-create-cancel" type="button" data-bundle-copy="cancel">Cancel</button>
                       <button class="desktop-shell-button-primary" id="bundle-create-submit" data-action="project-create" data-bundle-create-submit="true" type="submit" data-bundle-copy="create" disabled>Create bundle</button>
                     </div>
                   </form>
-                </dialog>
-              </article>
-            </div>
-          </div>
+          </dialog>
 
           <div class="hub-projects-pane hidden" data-projects-pane="guides">
             <div class="hub-overview-strip">

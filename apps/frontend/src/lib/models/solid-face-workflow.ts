@@ -6,11 +6,7 @@ import { clampBoundary, type FaceDeclaration, type ProjectSolidSupport, type Sol
 import { rotatedReferenceFace, type specimenRotation } from "./solid-reference-rotation";
 
 export const solidLevels = [1, 2, 4] as const;
-export function elementOrder(value:unknown):"P1"|"P2" {
-  if (value===undefined || value==="P1") return "P1";
-  if (value==="P2") return value;
-  throw new RangeError("Expected elementOrder P1 or P2.");
-}
+export { elementOrder } from "./solid-element-order";
 export type SolidLevel = typeof solidLevels[number];
 export type SolidSupport = ProjectSolidSupport | "symmetry_min_planes";
 type ReferenceGrid = readonly [number,number,number];

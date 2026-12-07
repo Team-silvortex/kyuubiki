@@ -140,10 +140,10 @@ defmodule KyuubikiWeb.Orchestra.Engine do
           payload,
           context,
           execution_options,
-          fn ->
+          fn dispatch_payload ->
             WorkflowOperatorRuntime.run_solve_operator(
               operator_id,
-              payload,
+              dispatch_payload,
               Map.put(node, "orchestration_context", context),
               operator_activity_callback(node, progress_callback),
               before_dispatch: operator_dispatch_callback(node, progress_callback)

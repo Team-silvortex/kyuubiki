@@ -4,6 +4,13 @@
   align-items: center;
 }
 .hub-bundle-entry-actions { margin-bottom: 18px; flex-wrap: wrap; }
+.hub-project-launch .hub-bundle-entry-actions { margin: .2rem 0 0; }
+.hub-head:has(.hub-project-launch:not([hidden])) #section-copy { display: none; }
+.hub-runtime-disclosure > summary, .hub-home-shortcuts > summary,
+.hub-mainline-entry > summary { cursor: pointer; font-weight: 650; }
+.hub-runtime-disclosure[open] > summary, .hub-home-shortcuts[open] > summary,
+.hub-mainline-entry[open] .hub-mainline-track { margin-block-end: .5rem; }
+.hub-mainline-entry[open] .hub-mainline-track { margin-block-start: .75rem; }
 .hub-bundle-details { border-top: 1px solid var(--desktop-border, #444b55); padding: 12px 0; }
 .hub-bundle-details > summary { cursor: pointer; font-weight: 600; }
 .hub-bundle-details[open] > summary { margin-bottom: 14px; }
@@ -28,7 +35,9 @@
 .hub-bundle-directory-row { width: 100%; min-width: 0; }
 .hub-bundle-directory-row > input { flex: 1 1 0; }
 .hub-bundle-directory-row > button { flex: 0 0 auto; }
-.hub-bundle-target { display: grid; gap: 6px; min-width: 0; }
+.hub-bundle-target { min-width: 0; }
+.hub-bundle-target > summary { cursor: pointer; }
+.hub-bundle-target[open] output { margin-block-start: 6px; }
 .hub-bundle-target output { display: block; overflow-wrap: anywhere; font: 12px/1.5 ui-monospace, monospace; }
 .hub-bundle-error { color: #ffa895; overflow-wrap: anywhere; font-size: 13px; }
 .hub-bundle-dialog-actions { justify-content: flex-end; flex-wrap: wrap; }
