@@ -10,6 +10,9 @@ use std::time::{Duration, Instant};
 mod support;
 use support::*;
 
+const DISCOVERY_WAIT: Duration = Duration::from_secs(15);
+const LEARNED_COOLDOWN: Duration = Duration::from_secs(60);
+
 fn endpoint(agent: &LiveAgent) -> String {
     format!("127.0.0.1:{}", agent.port)
 }
@@ -19,11 +22,21 @@ fn describe(agent: &LiveAgent) -> Result<Value, Box<dyn Error>> {
     Ok(successful_result(&response, "mesh-descriptor").clone())
 }
 
+#[track_caller]
 fn wait_mesh(
     agent: &LiveAgent,
     condition: impl Fn(&Value) -> bool,
 ) -> Result<Value, Box<dyn Error>> {
-    let deadline = Instant::now() + Duration::from_secs(15);
+    wait_mesh_for(agent, DISCOVERY_WAIT, condition)
+}
+
+#[track_caller]
+fn wait_mesh_for(
+    agent: &LiveAgent,
+    timeout: Duration,
+    condition: impl Fn(&Value) -> bool,
+) -> Result<Value, Box<dyn Error>> {
+    let deadline = Instant::now() + timeout;
     loop {
         let descriptor = describe(agent)?;
         assert_eq!(descriptor["runtime"]["runtime_mode"], "peer_mesh");
@@ -34,15 +47,31 @@ fn wait_mesh(
             return Ok(descriptor);
         }
         if Instant::now() >= deadline {
-            return Err(format!("mesh did not converge: {descriptor}").into());
+            return Err(format!(
+                "mesh on {} did not converge within {timeout:?} at {}: {}",
+                endpoint(agent),
+                std::panic::Location::caller(),
+                descriptor["runtime"]
+            )
+            .into());
         }
-        thread::sleep(Duration::from_millis(30));
+        thread::sleep(Duration::from_millis(150));
     }
 }
 
-fn healthy_three(agent: &LiveAgent) -> Result<(), Box<dyn Error>> {
-    let descriptor = wait_mesh(agent, |d| {
-        d["runtime"]["cluster_size"] == 3 && d["runtime"]["health_score"] == 100
+#[track_caller]
+fn healthy_three(agent: &LiveAgent, expected: [&LiveAgent; 2]) -> Result<(), Box<dyn Error>> {
+    let endpoints = expected.map(endpoint);
+    // Staggered startups and owner restarts can legitimately retire a learned peer.
+    let descriptor = wait_mesh_for(agent, LEARNED_COOLDOWN + DISCOVERY_WAIT, |d| {
+        let peers = d["runtime"]["peers"].as_array().unwrap();
+        d["runtime"]["cluster_size"] == 3
+            && d["runtime"]["health_score"] == 100
+            && endpoints.iter().all(|address| {
+                peers
+                    .iter()
+                    .any(|p| p["address"] == *address && p["status"] == "healthy")
+            })
     })?;
     assert_eq!(descriptor["runtime"]["peers"].as_array().unwrap().len(), 2);
     assert_eq!(descriptor["peer_discovery"]["task_replication"], false);
@@ -87,8 +116,8 @@ fn three_native_mesh_agents_survive_peer_loss_without_cross_peer_task_replay()
     a.restart_in_mesh("live-research", vec![endpoint(&b)], 1000)?;
     b.restart_in_mesh("live-research", vec![endpoint(&c)], 1000)?;
     c.restart_in_mesh("live-research", vec![endpoint(&a)], 1000)?;
-    for agent in [&a, &b, &c] {
-        healthy_three(agent)?;
+    for (agent, neighbors) in [(&a, [&b, &c]), (&b, [&c, &a]), (&c, [&a, &b])] {
+        healthy_three(agent, neighbors)?;
     }
     for (agent, id) in [(&a, 'a'), (&b, 'b'), (&c, 'c')] {
         run_bar(agent, id)?;
@@ -105,14 +134,22 @@ fn three_native_mesh_agents_survive_peer_loss_without_cross_peer_task_replay()
     assert_eq!(lifecycle(&a, "held-owner")?["active_execution_count"], 1);
     a.stop_process()?;
     let lost = endpoint(&a);
+    // C retains its seed; B must retire that same address, which it only learned.
+    wait_mesh(&c, |d| {
+        d["runtime"]["peers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|peer| peer["address"] == lost && peer["status"] == "degraded")
+    })?;
+    wait_mesh(&b, |d| {
+        d["runtime"]["peers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|peer| peer["address"] != lost)
+    })?;
     for agent in [&b, &c] {
-        wait_mesh(agent, |d| {
-            d["runtime"]["peers"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|peer| peer["address"] == lost && peer["status"] == "degraded")
-        })?;
         assert_eq!(fetch(agent, 'd')?["status"], "not_found");
     }
     run_bar(&b, 'e')?;
@@ -120,8 +157,8 @@ fn three_native_mesh_agents_survive_peer_loss_without_cross_peer_task_replay()
 
     fs::remove_file(&a.hold_path)?;
     a.start_process()?;
-    for agent in [&a, &b, &c] {
-        healthy_three(agent)?;
+    for (agent, neighbors) in [(&a, [&b, &c]), (&b, [&c, &a]), (&c, [&a, &b])] {
+        healthy_three(agent, neighbors)?;
     }
     let unknown = fetch(&a, 'd')?;
     assert_eq!(unknown["status"], "outcome_unknown");
@@ -203,9 +240,11 @@ fn learned_peer_retirement_preserves_seed_and_original_task_recovery() -> Result
     let mut a = LiveAgent::start_with_durable_store()?;
     let mut b = LiveAgent::start_with_durable_store()?;
     let mut c = LiveAgent::start_with_durable_store()?;
-    a.restart_in_mesh("candidate-retirement", vec![endpoint(&b)], 1000)?;
-    b.restart_in_mesh("candidate-retirement", vec![endpoint(&c)], 1000)?;
     c.restart_in_mesh("candidate-retirement", vec![endpoint(&b)], 1000)?;
+    b.restart_in_mesh("candidate-retirement", vec![endpoint(&c)], 1000)?;
+    // Advertise a ready fixture, not C's previous standalone process during setup.
+    wait_mesh(&b, |d| d["runtime"]["peers"][0]["status"] == "healthy")?;
+    a.restart_in_mesh("candidate-retirement", vec![endpoint(&b)], 1000)?;
     // A only learns C from B. B must retain C because C is its configured seed.
     wait_mesh(&a, |d| {
         d["runtime"]["peers"]
@@ -234,7 +273,10 @@ fn learned_peer_retirement_preserves_seed_and_original_task_recovery() -> Result
     assert_eq!(discovery["runtime"]["cluster_size"], 2);
     let policy = &discovery["peer_discovery"];
     assert_eq!(policy["learned_peer_failure_threshold"], 3);
-    assert_eq!(policy["learned_peer_cooldown_ms"], 60_000);
+    assert_eq!(
+        policy["learned_peer_cooldown_ms"],
+        LEARNED_COOLDOWN.as_millis() as u64
+    );
     assert_eq!(policy["candidate_retirement_scope"], "discovery_only");
     assert_eq!(
         policy["health_score_scope"],

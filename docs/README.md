@@ -191,6 +191,7 @@ Test totals, instrumented code coverage, tensor depth and release permission ans
 - [accuracy-baselines.md](accuracy-baselines.md)
 - [operator-reliability.md](operator-reliability.md)
 - [weakness-roadmap.md](weakness-roadmap.md)
+- [Retained qualification history](weakness-roadmap-qualification-history.md) records earlier runs and promotion decisions; use the roadmap above for current priorities.
 - [minimal-industrial-closure.md](minimal-industrial-closure.md)
 - [minimal-industrial-closure.manifest.json](minimal-industrial-closure.manifest.json)
 - [commercial-readiness-2.0.md](commercial-readiness-2.0.md)
