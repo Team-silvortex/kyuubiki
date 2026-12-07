@@ -83,7 +83,14 @@ pub fn remove_checkpoint_intent(key: String, request_id: String) -> Result<(), S
 
 struct Store {
     root: PathBuf,
-    _lock: File,
+    lock: File,
+}
+
+impl Drop for Store {
+    fn drop(&mut self) {
+        // Closing one descriptor need not release the lock if another copy is still open.
+        let _ = FileExt::unlock(&self.lock);
+    }
 }
 
 fn regular(path: &Path, directory: bool) -> Result<(), String> {
@@ -137,7 +144,7 @@ impl Store {
         }
         file.try_lock_exclusive()
             .map_err(|_| "checkpoint:journal_busy")?;
-        Ok(Self { root, _lock: file })
+        Ok(Self { root, lock: file })
     }
 
     fn read(&self) -> Result<Vec<CheckpointIntent>, String> {

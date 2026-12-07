@@ -89,8 +89,10 @@ defmodule KyuubikiWeb.WorkflowOperatorRuntimeTest do
 
   test "Tet10 dispatches by its own RPC, not the legacy tetrahedron method" do
     payload = %{"element_order" => "P2", "faces" => [%{"side" => "x_max", "pressure_pa" => 700}]}
+
     assert {:ok, %{"element_order" => "P2"}} =
              WorkflowOperatorRuntime.run_solve_operator("solve.solid_tetra_p2", payload)
+
     assert_receive {:solve_request, "solve_solid_tetra_p2", ^payload, _opts}
   end
 

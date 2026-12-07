@@ -140,7 +140,13 @@ fn corrupt_or_oversized_journal_is_not_silently_reset() {
 fn store_lock_prevents_concurrent_lost_updates_and_retains_its_inode() {
     let f = Fixture::new();
     let first = f.store();
-    assert!(Store::open(f.0.clone()).is_err());
+    // Model a descriptor briefly retained across fork before exec.
+    #[cfg(unix)]
+    let _duplicate = first.lock.try_clone().unwrap();
+    assert_eq!(
+        Store::open(f.0.clone()).err().as_deref(),
+        Some("checkpoint:journal_busy")
+    );
     first.reserve(intent(1)).unwrap();
     drop(first);
     assert_eq!(f.store().read().unwrap().len(), 1);
