@@ -1,7 +1,7 @@
 {
   "schema_version": "kyuubiki.update-catalog/v1",
-  "generated_at": "2026-12-07T03:01:03Z",
-  "shipping_version": "3.8.8",
+  "generated_at": "2026-12-07T07:43:26Z",
+  "shipping_version": "3.9.0",
   "default_channel": "stable",
   "line": "daji 3.x",
   "source": {
@@ -16,13 +16,13 @@
       "aliases": [
         "daji:latest",
         "daji:3",
-        "daji:3.8",
-        "daji:3.8.8"
+        "daji:3.9",
+        "daji:3.9.0"
       ],
       "line": "3.x",
       "status": "current",
-      "version": "3.8.8",
-      "summary": "Review model, execution mode and small-beam loads before solving. Distinguish submission, worker assignment and usable results. Project Exchange separates exported results from editable model import.",
+      "version": "3.9.0",
+      "summary": "Hub resumes the original project across Installer and Workbench. A replaced bundle or a missing project ID does not complete the handoff.",
       "date": "2026-12-07",
       "notes": [
         "Primary operator-facing update track for the current daji 3.x line.",
@@ -65,11 +65,11 @@
         "managed_path_policy": "workspace_relative",
         "rollback": "same-channel reinstall"
       },
-      "snapshot_path": "releases/snapshots/3.8.8.json",
+      "snapshot_path": "releases/snapshots/3.9.0.json",
       "docs": {
         "current_line": "docs/current-line.md",
         "version_line": "docs/version-line.md",
-        "tutorial": "docs/tutorial-first-research.html"
+        "tutorial": "docs/lab-first-pilot.html#three-shell-recovery"
       },
       "product_surfaces": {},
       "desktop_artifacts": []
@@ -77,12 +77,12 @@
   ],
   "versions": [
     {
-      "version": "3.8.8",
+      "version": "3.9.0",
       "line": "3.x",
       "status": "current",
       "date": "2026-12-07",
-      "summary": "Review model, execution mode and small-beam loads before solving. Distinguish submission, worker assignment and usable results. Project Exchange separates exported results from editable model import.",
-      "snapshot_path": "releases/snapshots/3.8.8.json",
+      "summary": "Hub resumes the original project across Installer and Workbench. A replaced bundle or a missing project ID does not complete the handoff.",
+      "snapshot_path": "releases/snapshots/3.9.0.json",
       "channels": [
         "stable"
       ],
@@ -90,9 +90,21 @@
         "daji:stable",
         "daji:latest",
         "daji:3",
-        "daji:3.8",
-        "daji:3.8.8"
+        "daji:3.9",
+        "daji:3.9.0"
       ],
+      "product_surfaces": {},
+      "desktop_artifacts": []
+    },
+    {
+      "version": "3.8.8",
+      "line": "3.x",
+      "status": "archived",
+      "date": "2026-12-07",
+      "summary": "Review model, execution mode and small-beam loads before solving. Distinguish submission, worker assignment and usable results. Project Exchange separates exported results from editable model import.",
+      "snapshot_path": "releases/snapshots/3.8.8.json",
+      "channels": [],
+      "tags": [],
       "product_surfaces": {},
       "desktop_artifacts": []
     },

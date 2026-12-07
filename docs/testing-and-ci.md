@@ -586,8 +586,11 @@ Current GitHub Actions jobs are intentionally separated:
 
 - `web-test`
 - `rust-test`
-  Runs Rust formatting, workspace tests, the `800` line-count audit, and the
+  Runs Rust formatting, workspace tests outside the CLI and solver lanes, the `800` line-count audit, and the
   large benchmark regression gate.
+- `rust-cli`
+  Tests the complete CLI package on a separate Linux runner with Elixir/OTP, so
+  live-service recovery cannot consume the benchmark job's time budget.
 - `dependency-audit`
   Should run `make audit-dependencies` when dependency or lockfile surfaces
   change, and before release branches are cut.

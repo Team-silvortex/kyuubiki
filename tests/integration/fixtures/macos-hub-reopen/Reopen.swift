@@ -62,6 +62,10 @@ final class Reopen: XCTestCase {
         // Do not steal focus before Workbench finishes the first request.
         let check = button("Check runtime in Installer")
         XCTAssertTrue(check.waitForExistence(timeout: 45))
+        if file.fileExists(atPath: tmp.appendingPathComponent("inflight-project").path) {
+            try projectResumeAfterSelection()
+            return
+        }
         let beforeServices = file.fileExists(atPath: tmp.appendingPathComponent("before-services").path)
         let inflight = file.fileExists(atPath: tmp.appendingPathComponent("inflight-services").path)
         let needsRetry = beforeServices || inflight
@@ -152,6 +156,9 @@ final class Reopen: XCTestCase {
                     visitServices()
                 } else {
                     print("RETRY: first explicit Services request reopened Installer")
+                    if !file.fileExists(atPath: tmp.appendingPathComponent("allow-legacy-busy").path) {
+                        try checkpoint("fresh-before-expiry")
+                    }
                     XCTAssertTrue(resumed.waitForExistence(timeout: 45))
                 }
             } else {

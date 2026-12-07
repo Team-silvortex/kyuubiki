@@ -236,8 +236,10 @@ async function startCancellationPreview(page) {
   };
   await openWorkbench(page);
   await invoke(page, "nav/setStudyKind", { studyKind: "heat_plane_quad_2d" });
+  const firstPoll = page.waitForResponse(response => /\/api\/v1\/jobs\/projection-job-1$/.test(response.url()) && response.ok());
   const running = invoke(page, "job/run").catch((error) => ({ error: error.message }));
-  await page.evaluate(() => window.__kyuubikiPwdt.waitForState({ jobStatus: "solving", hasResult: true }));
+  await firstPoll;
+  await page.evaluate(() => window.__kyuubikiPwdt.waitForState({ jobStatus: "solving", hasResult: false }));
   return { control, solver, running };
 }
 

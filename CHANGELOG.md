@@ -1,5 +1,10 @@
 # Changelog
 
+## daji 3.9.0
+
+- Resume the original project from Hub after an Installer services check. A changed bundle ID is rejected before launching Workbench; a missing catalog ID leaves the continuation available for a manual retry.
+- Align the desktop, runtime, SDKs, bundled language packs and repository update channel on 3.9.0. The [snapshot](releases/snapshots/3.9.0.json) separates source validation from the earlier installed 3.8.8 evidence.
+
 ## daji 3.8.8
 
 - Review the active model and execution mode next to Run Study. Small 1D beams show signed nodal forces, moments and distributed loads.

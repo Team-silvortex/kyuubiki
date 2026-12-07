@@ -66,6 +66,33 @@
   max-height: min(22vh, 11rem); overflow: auto; padding-block: 4px;
 }
 
+/* Share one row while collapsed, leaving the model the larger part of a stacked workspace. */
+.workbench-shell[data-workbench-scrollable-shell="true"] .research-actions {
+  display: grid;
+  grid-template-columns: minmax(3rem, 1fr) auto;
+  align-items: center;
+}
+.workbench-shell[data-workbench-scrollable-shell="true"] .research-actions__row {
+  gap: 3px;
+  padding: 2px;
+}
+.workbench-shell[data-workbench-scrollable-shell="true"] .research-actions__steps { gap: 1px; }
+.workbench-shell[data-workbench-scrollable-shell="true"] .research-actions__row button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 4px;
+}
+.workbench-shell[data-workbench-scrollable-shell="true"] .research-actions__preview:not([open]) summary {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.workbench-shell[data-workbench-scrollable-shell="true"] .research-actions > :not(.research-actions__row, .research-actions__preview),
+.workbench-shell[data-workbench-scrollable-shell="true"] .research-actions__preview[open],
+.workbench-shell[data-workbench-scrollable-shell="true"] .research-actions__preview[open] + .research-actions__row {
+  grid-column: 1 / -1;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .research-actions__row button { transition: background-color 120ms ease; }
 }

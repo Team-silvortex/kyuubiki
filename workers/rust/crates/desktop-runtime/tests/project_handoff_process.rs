@@ -30,46 +30,70 @@ impl Drop for Receiver {
     }
 }
 
-fn next_visit_id() -> String {
+fn next_request_id(project: bool) -> String {
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
-        if let Some(v) = installer_services::claim().unwrap() {
+        if project {
+            if let Some(ticket) = claim().unwrap() {
+                assert_eq!(ticket.project_id, FIRST);
+                return ticket.id;
+            }
+        } else if let Some(v) = installer_services::claim().unwrap() {
             return serde_json::to_value(v).unwrap()["id"]
                 .as_str()
                 .unwrap()
                 .into();
         }
-        assert!(Instant::now() < deadline, "no fresh Installer request");
+        assert!(Instant::now() < deadline, "no fresh handoff request");
         std::thread::sleep(Duration::from_millis(10));
     }
 }
 
-fn check_sender_death(home: &Path) {
-    let mut sender = Receiver(actor(home, "abandoned-visit").spawn().unwrap());
-    let old = next_visit_id();
+fn check_sender_death(home: &Path, project: bool) {
+    let role = if project {
+        "abandoned-project"
+    } else {
+        "abandoned-visit"
+    };
+    let start = |f: &mut dyn FnMut() -> Result<String, String>| {
+        if project {
+            launch(FIRST.into(), f)
+        } else {
+            installer_services::launch(f)
+        }
+    };
+    let confirm = |id: &str| {
+        if project {
+            finish(id, Some(FIRST), None)
+        } else {
+            installer_services::finish(id, true)
+        }
+    };
+    let mut sender = Receiver(actor(home, role).spawn().unwrap());
+    let old = next_request_id(project);
     assert!(
-        matches!(installer_services::launch(|| panic!("stole a live sender's request")),
+        matches!(start(&mut || panic!("stole a live sender's request")),
                      Err(e) if e == "handoff:busy")
     );
     sender.0.kill().unwrap();
     sender.0.wait().unwrap();
-    installer_services::finish(&old, true).unwrap();
+    confirm(&old).unwrap();
     let retry = Instant::now();
     std::thread::scope(|scope| {
-        let outcome = installer_services::launch(|| {
+        let outcome = start(&mut || {
             assert!(
                 retry.elapsed() < Duration::from_secs(5),
                 "waited for the old ticket TTL"
             );
             scope.spawn(|| {
-                let new = next_visit_id();
+                let new = next_request_id(project);
                 assert_ne!(new, old);
-                assert!(installer_services::finish(&old, true).is_err());
-                installer_services::finish(&new, true).unwrap();
+                assert!(confirm(&old).is_err());
+                confirm(&new).unwrap();
             });
             Ok("manual retry".into())
         });
-        assert_eq!(outcome.unwrap(), "services");
+        assert_eq!(outcome.unwrap(), if project { FIRST } else { "services" });
     });
 }
 
@@ -83,6 +107,10 @@ fn isolated_actor() {
     assert!(home.join("isolated-test").is_file());
     if role == "abandoned-visit" {
         installer_services::launch(|| Ok("started".into())).expect("test should kill this sender");
+        return;
+    }
+    if role == "abandoned-project" {
+        launch(FIRST.into(), || Ok("started".into())).expect("test should kill this sender");
         return;
     }
     if role == "installer" {
@@ -128,7 +156,8 @@ fn isolated_actor() {
         return;
     }
     assert_eq!(role, "hub");
-    check_sender_death(&home);
+    check_sender_death(&home, false);
+    check_sender_death(&home, true);
     assert_eq!(
         launch(FIRST.into(), || Err("open refused".into())).unwrap_err(),
         "open refused"

@@ -26,6 +26,8 @@ workloads = [{"label": name, "project_id": "qual-other"}, {"label": name, "proje
 
 class Fixture(BaseHTTPRequestHandler):
     def do_GET(self):
+        if project_case and project_case.serve(self):
+            return
         if self.server.server_port == 4000:
             self.reply("application/json", json.dumps({"schema_version": "kyuubiki.workload-catalog/v1", "workloads": workloads}))
         elif self.path == "/ready":
@@ -44,13 +46,20 @@ class Fixture(BaseHTTPRequestHandler):
               } else e.ports[0].postMessage({selected:null,reason:'project_not_found'});
             };</script>""")
 
-    def reply(self, kind, body):
-        self.send_response(200)
+    def reply(self, kind, body, status=200):
+        self.send_response(status)
         self.send_header("Content-Type", kind)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        self.wfile.write(body.encode())
+        self.wfile.write(body.encode() if isinstance(body, str) else body)
+
+    def do_POST(self):
+        if project_case:
+            (base / "unexpected-write").touch()
+        self.send_error(405)
+
+    do_DELETE = do_PUT = do_PATCH = do_POST
 
 
 catalog = ThreadingHTTPServer(("127.0.0.1", 4000), Fixture)
@@ -76,7 +85,9 @@ def installed_pids():
 def observe_checkpoints():
     while not (original := installed_pids().get("Hub")):
         time.sleep(0.2)
-    if (base / "inflight-services").is_file():
+    if project_case:
+        project_case.checkpoint(original)
+    elif (base / "inflight-services").is_file():
         kill_before_receipt(base, original, installed_pids)
     elif (base / "sigkill-mode").is_file():
         before_services = (base / "before-services").exists()
@@ -116,6 +127,10 @@ def observe_checkpoints():
         (base / (phase + ".done")).touch()
 
 
+project_case = None
+if (base / "inflight-project").is_file():
+    from project_resume import ProjectResume
+    project_case = ProjectResume(base, installed_pids)
 Thread(target=observe_checkpoints, daemon=True).start()
 Thread(target=catalog.serve_forever, daemon=True).start()
 editor.serve_forever()

@@ -201,6 +201,7 @@ fn build_versions(
 }
 
 fn collect_artifacts(root: &Path, snapshot: &Value) -> Vec<Value> {
+    let version = string_field(snapshot, "version").unwrap_or_default();
     snapshot
         .get("desktop_artifacts")
         .and_then(Value::as_object)
@@ -209,12 +210,12 @@ fn collect_artifacts(root: &Path, snapshot: &Value) -> Vec<Value> {
         .filter_map(|(key, value)| {
             let relative_path = value.as_str()?;
             key.contains('_')
-                .then(|| artifact_entry(root, key, relative_path))
+                .then(|| artifact_entry(root, key, relative_path, version))
         })
         .collect()
 }
 
-fn artifact_entry(root: &Path, key: &str, relative_path: &str) -> Value {
+fn artifact_entry(root: &Path, key: &str, relative_path: &str, version: &str) -> Value {
     let tokens = key.split('_').collect::<Vec<_>>();
     let platform_token = tokens
         .iter()
@@ -228,13 +229,39 @@ fn artifact_entry(root: &Path, key: &str, relative_path: &str) -> Value {
     let platform = platform_token
         .map(|(_, token)| token.to_string())
         .unwrap_or_else(|| infer_platform(&kind).to_string());
+    let path = root.join(relative_path);
+    // Tauri reuses the same .app path for every release; its name is not a version receipt.
+    let exists = if platform == "macos" && kind == "app" {
+        macos_bundle_matches(&path, version)
+    } else {
+        path.exists()
+    };
     json!({
         "product": tokens.first().copied().unwrap_or("unknown"),
         "kind": kind,
         "platform": platform,
         "path": relative_path,
-        "exists": root.join(relative_path).exists(),
+        "exists": exists,
     })
+}
+
+#[cfg(target_os = "macos")]
+fn macos_bundle_matches(app: &Path, version: &str) -> bool {
+    let plist = app.join("Contents/Info.plist");
+    !version.is_empty()
+        && plist.is_file()
+        && std::process::Command::new("/usr/bin/plutil")
+            .args(["-extract", "CFBundleShortVersionString", "raw", "-o", "-"])
+            .arg(plist)
+            .output()
+            .is_ok_and(|output| {
+                output.status.success() && output.stdout.trim_ascii() == version.as_bytes()
+            })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn macos_bundle_matches(_app: &Path, _version: &str) -> bool {
+    false
 }
 
 fn infer_platform(kind: &str) -> &'static str {
@@ -475,6 +502,7 @@ fn run_self_test() -> RunnerResult<()> {
         Path::new("."),
         "hub_macos_manifest",
         "dist/macos/desktop/hub-gui/manifest.json",
+        "2.0.0",
     );
     if string_field(&artifact, "platform") != Some("macos")
         || string_field(&artifact, "kind") != Some("manifest")
@@ -579,11 +607,28 @@ mod tests {
 
     #[test]
     fn artifact_entry_infers_platform_and_kind() {
-        let item = artifact_entry(Path::new("."), "hub_macos_dmg", "dist/hub.dmg");
+        let item = artifact_entry(Path::new("."), "hub_macos_dmg", "dist/hub.dmg", "2.0.0");
         assert_eq!(string_field(&item, "product"), Some("hub"));
         assert_eq!(string_field(&item, "platform"), Some("macos"));
         assert_eq!(string_field(&item, "kind"), Some("dmg"));
         assert_eq!(infer_platform("rpm"), "linux");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn shared_bundle_only_counts_for_its_embedded_version() {
+        use std::fs;
+        let root =
+            std::env::temp_dir().join(format!("kyuubiki-catalog-{:x}", getrandom::u64().unwrap()));
+        let contents = root.join("Hub.app/Contents");
+        fs::create_dir_all(&contents).unwrap();
+        let exists =
+            |version| artifact_entry(&root, "hub_macos_app", "Hub.app", version)["exists"] == true;
+        assert!(!exists("3.8.8"));
+        fs::write(contents.join("Info.plist"), br#"<plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>3.9.0</string></dict></plist>"#).unwrap();
+        assert!(!exists("3.8.8"));
+        assert!(exists("3.9.0"));
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

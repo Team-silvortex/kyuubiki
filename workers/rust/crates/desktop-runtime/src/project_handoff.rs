@@ -168,7 +168,6 @@ pub fn finish(
 fn launch_at(
     path: &Path,
     project_id: String,
-    guard_sender: bool,
     launch: impl FnOnce() -> Result<String, String>,
 ) -> Result<String, String> {
     if project_id.is_empty()
@@ -183,28 +182,19 @@ fn launch_at(
         .fill(&mut nonce)
         .map_err(|_| UNAVAILABLE)?;
     let id = u128::from_ne_bytes(nonce).to_string();
-    // Separate from the short mailbox lock: Installer must be able to claim and finish
+    // Separate from the short mailbox lock: the receiver must be able to claim and finish
     // while Hub waits. The OS releases this lease even when Hub cannot run its cleanup.
-    let _sender = if guard_sender {
-        let lock =
-            open_local_file(&path.with_extension("sender.lock"), true)?.ok_or(UNAVAILABLE)?;
-        lock.try_lock_exclusive().map_err(|e| {
-            if e.raw_os_error() == fs2::lock_contended_error().raw_os_error() {
-                BUSY
-            } else {
-                UNAVAILABLE
-            }
-        })?;
-        Some(lock)
-    } else {
-        None
-    };
+    let sender = open_local_file(&path.with_extension("sender.lock"), true)?.ok_or(UNAVAILABLE)?;
+    sender.try_lock_exclusive().map_err(|e| {
+        if e.raw_os_error() == fs2::lock_contended_error().raw_os_error() {
+            BUSY
+        } else {
+            UNAVAILABLE
+        }
+    })?;
     access(path, true, |slot| {
         // An older sender has no lease; keep its original TTL rather than stealing it.
-        if slot
-            .as_ref()
-            .is_some_and(|r| !(guard_sender && r.sender_guarded))
-        {
+        if slot.as_ref().is_some_and(|r| !r.sender_guarded) {
             return Err(BUSY.into());
         }
         *slot = Some(Record {
@@ -214,7 +204,7 @@ fn launch_at(
                 expires: clock() + TTL_MS,
             },
             phase: "starting".into(),
-            sender_guarded: guard_sender,
+            sender_guarded: true,
         });
         Ok(((), true))
     })?;
@@ -261,7 +251,7 @@ pub fn launch(
     project_id: String,
     start: impl FnOnce() -> Result<String, String>,
 ) -> Result<String, String> {
-    launch_at(&project_mailbox()?, project_id, false, start)
+    launch_at(&project_mailbox()?, project_id, start)
 }
 
 /// Separate mailbox and fixed destination: Installer never receives a research project or a service action.
@@ -273,7 +263,7 @@ pub mod installer_services {
     }
 
     pub fn launch(start: impl FnOnce() -> Result<String, String>) -> Result<String, String> {
-        launch_at(&mailbox()?, "services".into(), true, start)
+        launch_at(&mailbox()?, "services".into(), start)
     }
 
     #[derive(Serialize)]
@@ -311,10 +301,7 @@ mod tests {
         });
         fs::write(&path, legacy.to_string()).unwrap();
         assert_eq!(
-            launch_at(&path, "services".into(), true, || panic!(
-                "stole legacy ticket"
-            ))
-            .unwrap_err(),
+            launch_at(&path, "services".into(), || panic!("stole legacy ticket")).unwrap_err(),
             BUSY
         );
         assert_eq!(fs::read_to_string(&path).unwrap(), legacy.to_string());
@@ -330,7 +317,7 @@ mod tests {
         let mailbox = root.join("handoff.json");
         for selected in [None, Some("same-name-other-id"), Some("p")] {
             let result = std::thread::scope(|scope| {
-                launch_at(&mailbox, "p".into(), false, || {
+                launch_at(&mailbox, "p".into(), || {
                     assert!(
                         claim_at(&mailbox)?.is_none(),
                         "must not select before launch succeeds"
@@ -354,7 +341,7 @@ mod tests {
             assert_eq!(result.is_ok(), selected == Some("p"));
             assert!(claim_at(&mailbox).unwrap().is_none());
         }
-        assert!(launch_at(&mailbox, "p".into(), false, || Err("not installed".into())).is_err());
+        assert!(launch_at(&mailbox, "p".into(), || Err("not installed".into())).is_err());
         assert!(claim_at(&mailbox).unwrap().is_none());
         fs::remove_dir_all(root).unwrap();
     }

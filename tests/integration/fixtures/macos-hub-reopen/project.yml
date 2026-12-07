@@ -6,7 +6,7 @@ targets:
   Reopen:
     type: bundle.ui-testing
     platform: macOS
-    sources: [Reopen.swift]
+    sources: [Reopen.swift, ProjectResume.swift]
     settings:
       GENERATE_INFOPLIST_FILE: YES
       PRODUCT_BUNDLE_IDENTIFIER: org.example.qualification.Reopen

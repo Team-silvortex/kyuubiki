@@ -1,0 +1,37 @@
+{
+  "version": "3.9.0",
+  "codename": "daji",
+  "line": "3.x",
+  "status": "current",
+  "date": "2026-12-07",
+  "git_commit": "6a798b38",
+  "summary": "Hub resumes the original project across Installer and Workbench. A replaced bundle or a missing project ID does not complete the handoff.",
+  "docs": {
+    "current_line": "docs/current-line.md",
+    "version_line": "docs/version-line.md",
+    "tutorial": "docs/lab-first-pilot.html#three-shell-recovery"
+  },
+  "verification": {
+    "source_revision_role": "Base commit plus local version-alignment and recovery changes, not a release tag.",
+    "integration_scope": "Isolated browser regression with the real editor, a synthetic catalog and a simulated native launch bridge.",
+    "isolated_desktop_tests": {
+      "browser_tests_passed": 7,
+      "leselang": "Local 0.3.0 development build, revision 7b1bd91d with working-tree changes.",
+      "wkwebview": "System WebView with the real editor and a test host: 4 receipts, 5 project reads, 0 API writes, 1 editor load.",
+      "installed_process_crash_test": "Not run on 3.9.0; the previous hosted qualification used 3.8.8."
+    },
+    "macos_candidates": {
+      "platform": "macOS arm64",
+      "directory": "target/desktop-cache/macos/release/bundle/dmg",
+      "verification": "Read-only mount; DMG integrity, bundle ID, version, architecture and ad-hoc code signature matched the assembled set. Not notarized or installed.",
+      "sha256": {
+        "Kyuubiki Hub_3.9.0_aarch64.dmg": "e39821e0cf769a0c3d55097858c122dfbe529af44eb3d158a0524fb41c0ce018",
+        "Kyuubiki Installer_3.9.0_aarch64.dmg": "c7c7ef6bc52d348911c6d8c7c46a8176e3a93f77aacf35a58fcf88ac770e36a5",
+        "Kyuubiki Workbench_3.9.0_aarch64.dmg": "767d9b6905d2a623d6d02efa76043f2674aa83f5539b9bc1d150f023f70f4a27"
+      }
+    },
+    "previous_installation_record": "releases/snapshots/3.8.8.json",
+    "public_distribution": "not performed",
+    "registry_publication": "not performed"
+  }
+}

@@ -142,6 +142,7 @@ for (const sameJob of [false, true]) {
     await usingWorkbench(async (page, library) => {
       const historical = seed(), solver = await installProjectionSolver(page);
       let active, writes = 0;
+      const firstPoll = page.waitForResponse(response => /\/api\/v1\/jobs\/projection-job-1$/.test(response.url()) && response.ok());
       solver.beforeJobResponse = async (job) => {
         active = job;
         runtime.state.adminJobs.push(job);
@@ -153,7 +154,8 @@ for (const sameJob of [false, true]) {
       await invoke(page, "nav/setStudyKind", { studyKind: "heat_plane_quad_2d" });
       const running = invoke(page, "job/run").catch((error) => ({ error: error.message }));
       try {
-        await page.evaluate(() => window.__kyuubikiPwdt.waitForState({ jobStatus: "solving", hasResult: true }));
+        await firstPoll;
+        await page.evaluate(() => window.__kyuubikiPwdt.waitForState({ jobStatus: "solving", hasResult: false }));
         await invoke(page, "runtime/refreshAll");
         const selected = sameJob ? active : historical;
         await page.route(`**/api/v1/jobs/${selected.job_id}/cancel`, (route) => {
@@ -169,12 +171,12 @@ for (const sameJob of [false, true]) {
         } else {
           const state = await page.evaluate(() => window.__kyuubikiPwdt.state());
           assert.equal(state.jobStatus, "solving");
-          assert.equal(state.hasResult, true, "cancelling a different historical record cannot clear the active preview");
+          assert.equal(state.hasResult, false, "the nonterminal poll payload is not a usable result");
         }
         assert.equal(writes, 1);
         assert.equal(solver.submissions.length, 1);
         assert.equal(library.writes.length, 0);
-      } finally { active.status = "failed"; await running; }
+      } finally { if (active) active.status = "failed"; await running; }
     });
   });
 }

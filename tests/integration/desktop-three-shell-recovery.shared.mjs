@@ -11,6 +11,7 @@ export async function verifyThreeShellRecovery(page, editor, runtime, setOffline
     const id = "recovery-beam";
     const label = "Cantilever";
     const bundle = "recovery-beam.kyuubiki";
+    let inspectedId = id;
     runtime.state.projects[0].name = label;
     runtime.state.projects.push({ ...runtime.state.projects[0], project_id: id, models: [] });
     const receipts = [];
@@ -57,13 +58,13 @@ export async function verifyThreeShellRecovery(page, editor, runtime, setOffline
       receipts.push(receipt);
       return receipt;
     }
-    function installBridge({ id, bundle }) {
+    function installBridge({ bundle }) {
       const core = window.__TAURI__.core;
       const prior = core.invoke;
       core.invoke = async (command, args) => {
         if (command === "launch_installer_gui") return window.fixtureLaunchInstaller(args);
         if (command === "project_bundle_inspect" && args?.payload?.path === bundle) {
-          return JSON.stringify({ project_id: id });
+          return JSON.stringify({ project_id: await window.fixtureInspectedProject() });
         }
         if (command === "launch_workbench_gui") {
           const receipt = await window.fixtureOpenProject(args?.projectId);
@@ -78,11 +79,12 @@ export async function verifyThreeShellRecovery(page, editor, runtime, setOffline
       if (previous) { await assertNoPageErrors(previous); await previous.close(); }
       const before = [...attempts];
       hub = await page.context().newPage();
+      await hub.exposeFunction("fixtureInspectedProject", () => inspectedId);
       await hub.exposeFunction("fixtureLaunchInstaller", launchInstaller);
       await hub.exposeFunction("fixtureOpenProject", openProject);
       await hub.route("**/mock-tauri.js", async route => {
         const response = await route.fetch();
-        await route.fulfill({ response, body: await response.text() + `\n;(${installBridge})(${JSON.stringify({ id, bundle })});` });
+        await route.fulfill({ response, body: await response.text() + `\n;(${installBridge})(${JSON.stringify({ bundle })});` });
       });
       if (!previous) await hub.addInitScript(({ label, id, original, bundle }) => {
         localStorage.setItem("kyuubiki.hub.workloads.v1", JSON.stringify([
@@ -154,6 +156,28 @@ export async function verifyThreeShellRecovery(page, editor, runtime, setOffline
     await tryOpen(/could not verify its project library/i);
     assert.equal(await editor.selected(), original, "a start receipt is not catalog readiness");
     setOffline(false);
+    const beforeMismatch = [...attempts];
+    inspectedId = original;
+    await tryOpen(`expected project ${id}; inspected project ${original}`);
+    assert.deepEqual(attempts, beforeMismatch, "a replaced bundle must fail before opening a peer");
+    assert.equal(await editor.selected(), original);
+    assert.ok(await resume.isEnabled(), "fixing the bundle should not require a new Services visit");
+    inspectedId = id;
+
+    const projectIndex = runtime.state.projects.findIndex(p => p.project_id === id);
+    assert.notEqual(projectIndex, -1, "the exact project must exist before testing its removal");
+    const [removed] = runtime.state.projects.splice(projectIndex, 1);
+    await tryOpen("no project with ID " + id);
+    assert.deepEqual(receipts.at(-1), { id: "recovery-2", selected: null, reason: "project_not_found" });
+    assert.equal(await editor.selected(), original, "a same-name project must not satisfy the resume request");
+    if (process.env.KYUUBIKI_MISSING_PROJECT_SCREENSHOT) {
+      await feedback.screenshot({ path: process.env.KYUUBIKI_MISSING_PROJECT_SCREENSHOT });
+    }
+    await startHub();
+    await resume.waitFor();
+    assert.equal(await hub.getByRole("button", { name: /continue opening/i }).count(), 1);
+    assert.deepEqual(attempts, [...beforeMismatch, "workbench"]);
+    runtime.state.projects.splice(projectIndex, 0, removed);
     await tryOpen("Workbench confirmed project " + id);
     assert.equal(await resume.count(), 0);
     assert.equal(await check.count(), 0);
@@ -163,7 +187,8 @@ export async function verifyThreeShellRecovery(page, editor, runtime, setOffline
     assert.equal(await resume.count(), 0);
     assert.equal(await installer.evaluate(() => window.__mockInvocations.filter(call =>
       call.command === "guarded_mutation_action").length), 1, "only the explicit service start may mutate Installer");
-    assert.deepEqual(receipts.map(r => r.selected ?? r.reason), ["catalog_unavailable", "catalog_unavailable", id]);
+    assert.deepEqual(receipts.map(r => r.selected ?? r.reason),
+      ["catalog_unavailable", "catalog_unavailable", "project_not_found", id]);
     assert.deepEqual(runtime.state.projects.map(p => p.project_id), [original, id]);
     await assertNoPageErrors(hub);
     await assertNoPageErrors(installer);

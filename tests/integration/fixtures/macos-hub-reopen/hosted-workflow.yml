@@ -31,11 +31,13 @@ jobs:
         run: |
           set -eu
           mkdir -p "$HOME/Applications"
+          version=$(jq -er '.candidateVersion | select(type == "string" and test("^[0-9]+\\.[0-9]+\\.[0-9]+\\z"))' input.json)
           for product in Hub Installer Workbench; do
             app="Kyuubiki $product.app"
             test ! -e "/Applications/$app" && test ! -e "$HOME/Applications/$app"
             mount=$(mktemp -d)
-            hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$mount" "$RUNNER_TEMP/Kyuubiki ${product}_3.8.8_aarch64.dmg"
+            hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$mount" "$RUNNER_TEMP/Kyuubiki ${product}_${version}_aarch64.dmg"
+            test "$(/usr/bin/plutil -extract CFBundleShortVersionString raw -o - "$mount/$app/Contents/Info.plist")" = "$version"
             ditto "$mount/$app" "$HOME/Applications/$app"
             hdiutil detach "$mount"
             codesign --verify --deep --strict "$HOME/Applications/$app"
@@ -49,6 +51,7 @@ jobs:
           mkdir /tmp/kyuubiki-hosted-qualification
           touch /tmp/kyuubiki-hosted-qualification/hosted-only
           case "$(jq -er '[.termination // "quit", .checkpointStage // "visited"] | join(":")' input.json)" in
+            sigkill:project) touch /tmp/kyuubiki-hosted-qualification/inflight-project ;;
             sigkill:inflight) touch /tmp/kyuubiki-hosted-qualification/{sigkill-mode,inflight-services} ;;
             sigkill:needed) touch /tmp/kyuubiki-hosted-qualification/{sigkill-mode,before-services} ;;
             sigkill:visited) touch /tmp/kyuubiki-hosted-qualification/sigkill-mode ;;
@@ -62,10 +65,17 @@ jobs:
           python3 catalog.py > "$RUNNER_TEMP/catalog.log" 2>&1 &
           fixture=$!
           trap 'kill "$fixture" 2>/dev/null || true; tail -60 "$RUNNER_TEMP/catalog.log"' EXIT
-          for i in {1..20}; do curl -fsS http://127.0.0.1:3000/ready && break; sleep 0.25; done
+          for i in {1..20}; do curl -fsS -o /dev/null http://127.0.0.1:4000/api/v1/workloads/catalog && break; sleep 0.25; done
           kill -0 "$fixture"
           xcodebuild -scheme Reopen -destination 'platform=macOS,arch=arm64' -parallel-testing-enabled NO test
-          test -f /tmp/kyuubiki-hosted-qualification/qual-selected
+          if test -f /tmp/kyuubiki-hosted-qualification/inflight-project; then
+            test -f /tmp/kyuubiki-hosted-qualification/editor-reused.done
+            test -f /tmp/kyuubiki-hosted-qualification/project-retry.done
+            test ! -e /tmp/kyuubiki-hosted-qualification/unexpected-write
+            test "$(grep -c '^EDITOR READBACK:' "$RUNNER_TEMP/catalog.log")" = 2
+          else
+            test -f /tmp/kyuubiki-hosted-qualification/qual-selected
+          fi
           for phase in after-quit after-relaunch; do
             test -f "/tmp/kyuubiki-hosted-qualification/$phase.disk-match"
           done

@@ -5,11 +5,12 @@ import { installProjectHandoff } from "../ui/project-handoff.js";
 function fixture(t, cutoffMs, onProbe) {
   let focused = true;
   const doc = Object.assign(new EventTarget(), { visibilityState: "visible", hasFocus: () => focused });
-  const waiting = Promise.withResolvers();
+  let onFocusListener;
+  const waiting = new Promise(resolve => { onFocusListener = resolve; });
   const win = new class extends EventTarget {
     addEventListener(type, ...options) {
       super.addEventListener(type, ...options);
-      if (type === "focus") waiting.resolve();
+      if (type === "focus") onFocusListener();
     }
   };
   globalThis.document = doc;
@@ -30,7 +31,7 @@ function fixture(t, cutoffMs, onProbe) {
     assert.equal(command, "finish_project_handoff");
     grants.push(args);
   }, id => reveals.push(id));
-  return { check, focus, waiting: waiting.promise, grants, selections, reveals };
+  return { check, focus, waiting, grants, selections, reveals };
 }
 
 test("focus loss during a probe waits for the user's return and selects only once", async t => {

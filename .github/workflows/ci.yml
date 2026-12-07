@@ -92,8 +92,8 @@ jobs:
             workers/rust
             sdks/rust
       - run: cargo fmt --check
-      - name: Test workspace services and SDKs (solver has dedicated jobs)
-        run: cargo test --locked --workspace --exclude kyuubiki-solver --no-fail-fast
+      - name: Test workspace services and SDKs (CLI and solver have dedicated jobs)
+        run: cargo test --locked --workspace --exclude kyuubiki-cli --exclude kyuubiki-solver --no-fail-fast
       - name: Test engine with both JSON map ordering modes
         run: |
           cargo test --locked -p kyuubiki-engine --lib --test shared_named_input_contract
@@ -146,6 +146,27 @@ jobs:
             tmp/ci-benchmark-samples.jsonl
             tmp/ci-benchmark-comparison.md
           if-no-files-found: ignore
+
+  rust-cli:
+    name: rust-cli
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.88.0
+      - uses: erlef/setup-beam@v1
+        with:
+          elixir-version: "1.19.5"
+          otp-version: "28.0"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: workers/rust
+      - name: Install live-service dependencies
+        working-directory: apps/web
+        run: mix deps.get
+      - name: Test the complete CLI package including live-service recovery
+        working-directory: workers/rust
+        run: cargo test --locked -p kyuubiki-cli --no-fail-fast
 
   solver:
     name: rust-solver-${{ matrix.group }}

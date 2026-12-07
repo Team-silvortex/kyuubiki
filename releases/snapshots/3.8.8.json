@@ -2,7 +2,7 @@
   "version": "3.8.8",
   "codename": "daji",
   "line": "3.x",
-  "status": "current",
+  "status": "archived",
   "date": "2026-12-07",
   "git_commit": "576fcd3f",
   "summary": "Review model, execution mode and small-beam loads before solving. Distinguish submission, worker assignment and usable results. Project Exchange separates exported results from editable model import.",
