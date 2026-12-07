@@ -118,6 +118,26 @@
   justify-content: flex-end;
 }
 
+/* A workload has more actions than an ordinary history row. Give its identity
+   and receipt full lines instead of letting the toolbar squeeze them away. */
+#workload-library-list .hub-history-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#workload-library-list .hub-history-item__controls {
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+#workload-library-list [role="status"] {
+  overflow-wrap: anywhere;
+}
+
+#workload-library-list [role="status"]:empty {
+  display: none;
+}
+
 .hub-flow-list {
   margin: 0.15rem 0 0;
   padding-left: 1.2rem;

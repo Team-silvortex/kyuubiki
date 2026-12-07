@@ -32,6 +32,44 @@ fn installed_app_candidates(product_name: &str) -> Vec<PathBuf> {
     candidates
 }
 
+// Reorder known locations only: an arbitrary .app next to a downloaded Hub isn't a candidate.
+#[cfg(target_os = "macos")]
+fn prefer_paired_macos_bundle(candidates: &mut [PathBuf], hub_exe: &Path) {
+    let Some(macos) = hub_exe.parent().filter(|p| p.ends_with("Contents/MacOS")) else {
+        return;
+    };
+    let Some(hub) = macos.parent().and_then(Path::parent) else {
+        return;
+    };
+    if !hub.ends_with("Kyuubiki Hub.app") {
+        return;
+    }
+    if let Some(index) = candidates.iter().position(|p| {
+        p.extension().is_some_and(|ext| ext == "app") && p.parent() == hub.parent()
+    }) {
+        candidates[..=index].rotate_right(1);
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn macos_open(path: &Path) -> Result<(), String> {
+    // Wait for Launch Services' answer, not for the opened application to exit.
+    let output = Command::new("/usr/bin/open")
+        .arg(path)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("failed to open {}: {e}", path.display()))?;
+    if !output.status.success() {
+        return Err(format!(
+            "failed to open {} ({}): {}",
+            path.display(),
+            output.status,
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    Ok(())
+}
+
 fn built_app_candidates(app_dir: &str, product_name: &str, crate_name: &str) -> Vec<PathBuf> {
     let root = workspace_root();
     let shared_tauri_target = root
@@ -58,6 +96,10 @@ fn built_app_candidates(app_dir: &str, product_name: &str, crate_name: &str) -> 
                 tauri_target.join("release").join(&binary_name),
                 tauri_target.join("debug").join(&binary_name),
             ]);
+        }
+        #[cfg(target_os = "macos")]
+        if let Ok(exe) = std::env::current_exe() {
+            prefer_paired_macos_bundle(&mut candidates, &exe);
         }
         candidates
     } else if cfg!(target_os = "windows") {
@@ -109,11 +151,14 @@ fn launch_built_desktop_app(app_dir: &str, product_name: &str, crate_name: &str)
         .find(|path| path.exists())
         .ok_or_else(|| format!("no built desktop app found for {}", product_name))?;
 
-    if cfg!(target_os = "macos") {
-        let mut command = Command::new("open");
-        command.arg(&candidate);
-        spawn_background_command(command, &format!("open {}", candidate.display()))?;
-    } else if cfg!(target_os = "windows") {
+    #[cfg(target_os = "macos")]
+    if candidate.extension().is_some_and(|ext| ext == "app") {
+        macos_open(&candidate)?;
+    } else {
+        spawn_background_command(Command::new(&candidate), &format!("launch {}", candidate.display()))?;
+    }
+    #[cfg(not(target_os = "macos"))]
+    if cfg!(target_os = "windows") {
         let mut command = Command::new("cmd");
         command.arg("/C").arg("start").arg("").arg(&candidate);
         spawn_background_command(command, &format!("open {}", candidate.display()))?;
@@ -140,11 +185,10 @@ fn launch_desktop_app_with_fallback(
 }
 
 fn open_host_path(path: &Path) -> Result<String, String> {
-    if cfg!(target_os = "macos") {
-        let mut command = Command::new("open");
-        command.arg(path);
-        spawn_background_command(command, &format!("open {}", path.display()))?;
-    } else if cfg!(target_os = "windows") {
+    #[cfg(target_os = "macos")]
+    macos_open(path)?;
+    #[cfg(not(target_os = "macos"))]
+    if cfg!(target_os = "windows") {
         let mut command = Command::new("cmd");
         command.arg("/C").arg("start").arg("").arg(path);
         spawn_background_command(command, &format!("open {}", path.display()))?;
@@ -155,4 +199,31 @@ fn open_host_path(path: &Path) -> Result<String, String> {
     }
 
     Ok(format!("opened {}", path.display()))
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod macos_launch_tests {
+    use super::*;
+
+    #[test]
+    fn paired_bundle_wins_only_within_the_existing_search_list() {
+        let installed = PathBuf::from("/Applications/Kyuubiki Workbench.app");
+        let built = PathBuf::from("/build/Kyuubiki Workbench.app");
+        let original = [installed.clone(), built.clone()];
+        for unrelated in ["/Downloads/Kyuubiki Hub.app/Contents/MacOS/hub", "/build/hub"] {
+            let mut candidates = original.clone();
+            prefer_paired_macos_bundle(&mut candidates, Path::new(unrelated));
+            assert_eq!(candidates, original);
+        }
+        let mut candidates = original;
+        prefer_paired_macos_bundle(&mut candidates, Path::new("/build/Kyuubiki Hub.app/Contents/MacOS/hub"));
+        assert_eq!(candidates, [built, installed]);
+    }
+
+    #[test]
+    fn launch_services_rejection_is_not_a_successful_open() {
+        let absent = std::env::temp_dir().join(format!("kyuubiki-absent-{}.app", std::process::id()));
+        assert!(!absent.exists());
+        assert!(macos_open(&absent).unwrap_err().contains("failed to open"));
+    }
 }

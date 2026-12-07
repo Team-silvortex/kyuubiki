@@ -62,6 +62,7 @@ export function useWorkbenchInteractionControllers(
     hasAnyResult: props.hasAnyResult,
     job: props.job,
     projects: props.projects,
+    projectCatalogReadFailed: props.projectCatalogReadFailed,
     jobHistory: props.jobHistory,
     resultRecords: props.resultRecords,
     protocolAgents: props.protocolAgents,

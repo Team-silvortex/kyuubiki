@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { installProjectHandoff } from "../ui/project-handoff.js";
+
+function fixture(t, cutoffMs, onProbe) {
+  let focused = true;
+  const doc = Object.assign(new EventTarget(), { visibilityState: "visible", hasFocus: () => focused });
+  const waiting = Promise.withResolvers();
+  const win = new class extends EventTarget {
+    addEventListener(type, ...options) {
+      super.addEventListener(type, ...options);
+      if (type === "focus") waiting.resolve();
+    }
+  };
+  globalThis.document = doc;
+  globalThis.window = win;
+  t.after(() => { delete globalThis.document; delete globalThis.window; });
+  const grants = [], selections = [], reveals = [];
+  const focus = value => { focused = value; if (value) win.dispatchEvent(new Event("focus")); };
+  const check = installProjectHandoff({ contentWindow: { postMessage(payload, _origin, [port]) {
+    if (payload.probe) onProbe(focus, port);
+    else {
+      assert.equal(focused, true, "must never select while backgrounded");
+      selections.push(payload.projectId);
+      port.postMessage({ selected: payload.projectId });
+    }
+    port.close();
+  } } }, async (command, args) => {
+    if (command === "claim_project_handoff") return { id: "req", projectId: "beam", expires: Date.now() + 3500 + cutoffMs };
+    assert.equal(command, "finish_project_handoff");
+    grants.push(args);
+  }, id => reveals.push(id));
+  return { check, focus, waiting: waiting.promise, grants, selections, reveals };
+}
+
+test("focus loss during a probe waits for the user's return and selects only once", async t => {
+  let probes = 0;
+  const f = fixture(t, 2000, (focus, port) => {
+    if (++probes === 1) focus(false);
+    port.postMessage({ ready: true });
+  });
+  const running = f.check();
+  await Promise.race([f.waiting, running.then(() => assert.fail("finished before focus returned"))]);
+  assert.deepEqual(f.selections, []);
+  await f.check(); // incidental poll while the first request is still owned
+  f.focus(true);
+  await running;
+  assert.deepEqual(f.grants, [{ id: "req", selected: "beam" }]);
+  assert.deepEqual(f.selections, ["beam"]);
+  assert.deepEqual(f.reveals, ["beam"]);
+});
+
+test("an absent user gets no late selection after the dispatch window expires", async t => {
+  const f = fixture(t, 60, (focus, port) => { focus(false); port.postMessage({ ready: true }); });
+  await f.check();
+  f.focus(true);
+  assert.deepEqual(f.grants, [{ id: "req", selected: null }]);
+  assert.deepEqual(f.selections, []);
+  assert.deepEqual(f.reveals, []);
+});

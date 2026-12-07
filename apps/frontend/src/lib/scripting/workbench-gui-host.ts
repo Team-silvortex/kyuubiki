@@ -8,6 +8,7 @@ import type { SolidSide } from "../models/solid-face-case";
 import { createSolidCheckControls,createSolidStudyObservation, type SolidCheckGrant } from "./leselang-solid-check.ts";
 
 declare global {
+  interface Window { __kyuubikiProjectLeseObservation?: () => { active_project: { read: () => { role: string; title: string; value: string; enabled: boolean; editable: boolean; clicks: number } } } }
   interface Window { __kyuubikiSolidStudyLeseReport?: (id:string)=>ReturnType<typeof createSolidStudyObservation> }
   interface Window { __kyuubikiSolidCheckLeseControls?: (grant:SolidCheckGrant)=>ReturnType<typeof createSolidCheckControls> }
   interface Window { __kyuubikiSolidFaceLeseControls?: (side:SolidSide,edit?:SolidEdit)=>ReturnType<typeof createSolidFaceControls> }
@@ -35,7 +36,15 @@ export function installWorkbenchGuiHost(input: {
   window.__kyuubikiSolidCheckLeseControls=check;
   const report=(id:string)=>createSolidStudyObservation(installation.host,id);
   window.__kyuubikiSolidStudyLeseReport=report;
+  const projectObservation = () => ({ active_project: { read() {
+    const state = installation.host.state() as { selectedProjectId?: string | null; projectCatalogLoaded?: boolean };
+    if (!state.projectCatalogLoaded) throw new Error("Project catalog is not ready.");
+    return { role: "text_field", title: "Active editable project ID", value: state.selectedProjectId ?? "",
+      enabled: true, editable: false, clicks: 0 };
+  } } });
+  window.__kyuubikiProjectLeseObservation = projectObservation;
   return { host: installation.host, dispose() {
+    if (window.__kyuubikiProjectLeseObservation === projectObservation) delete window.__kyuubikiProjectLeseObservation;
     if (window.__kyuubikiSolidStudyLeseReport===report) delete window.__kyuubikiSolidStudyLeseReport;
     if (window.__kyuubikiSolidCheckLeseControls===check) delete window.__kyuubikiSolidCheckLeseControls;
     if (window.__kyuubikiSolidFaceLeseControls === solid) delete window.__kyuubikiSolidFaceLeseControls;

@@ -6,6 +6,7 @@ export function createHubState() {
         hostPlatform: detectDesktopPlatform(),
         activeSection: "projects",
         projectsPage: "start",
+        projectRouteRevision: 0,
         panelPages: {
             runtimes: "local",
             deploy: "modes",

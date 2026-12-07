@@ -9,6 +9,7 @@ import { scheduleWorkbenchSidebarChunkPrefetch } from "@/components/workbench/wo
 import type { SidebarSection } from "@/components/workbench/workbench-types";
 import { installWorkbenchPwdtBrowserBridge } from "@/lib/scripting/workbench-script-runtime";
 import { installWorkbenchGuiHost } from "@/lib/scripting/workbench-gui-host";
+import { listenForProjectHandoff } from "@/lib/scripting/workbench-project-handoff";
 import { WorkbenchPanelResizeHandle } from "./workbench-panel-resize-handle";
 
 const WorkbenchAssistantFloat = lazy(() =>
@@ -53,7 +54,8 @@ export function WorkbenchMainShellMount(props: WorkbenchMainShellMountProps) {
       getSnapshot: host.state,
       invokeAction: (id, payload) => host.invoke(id, payload),
     });
-    return () => { detachPwdt(); dispose(); };
+    const stopHandoff = listenForProjectHandoff(window, host);
+    return () => { stopHandoff(); detachPwdt(); dispose(); };
   }, [bridgeReady]);
 
   useEffect(

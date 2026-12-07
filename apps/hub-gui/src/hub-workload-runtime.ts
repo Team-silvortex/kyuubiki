@@ -1,17 +1,11 @@
 import type { HubCatalogValidation, HubWorkloadEntry } from "./hub-workload-library.js";
+import type { HubWorkloadViewState } from "./hub-state.js";
 
 type HubWorkloadElements = {
   projectBundlePath?: HTMLInputElement | null;
   workloadCatalogUrl?: HTMLInputElement | null;
   workloadLibrarySearch?: HTMLInputElement | null;
   workloadLabel?: HTMLInputElement | null;
-};
-
-type HubWorkloadState = {
-  workloadFilter: string;
-  workloadFamilyFilter: string;
-  activeSection?: string;
-  projectsPage?: string;
 };
 
 type ProjectBundleSummary = {
@@ -46,10 +40,10 @@ type HubWorkloadRuntimeContext = {
   renderAssistantContext: () => void;
   renderHubAssistantLocalCards: () => void;
   renderHubWorkloadLibrary: () => void;
-  runAction: (action: string) => Promise<unknown>;
+  openEditableProject: (id: string) => Promise<unknown>;
   saveHubWorkloadLibrary: (entries: HubWorkloadEntry[]) => void;
   setWorkloadLibraryOutput: (value: string) => void;
-  state: HubWorkloadState;
+  state: HubWorkloadViewState;
   validateHubCatalogUrl: (value: unknown) => HubCatalogValidation;
   validateRemoteWorkloadCatalogPayload: (payload: unknown) => HubCatalogValidation;
   workloadIdentity: (entry: unknown) => string;
@@ -127,7 +121,7 @@ export async function downloadRemoteWorkloadBundle(
 
 async function inspectWorkloadTarget(context: HubWorkloadRuntimeContext, entry: HubWorkloadEntry, path: string) {
   const inputBefore = context.elements.projectBundlePath?.value;
-  const { activeSection, projectsPage } = context.state;
+  const { activeSection, projectsPage, projectRouteRevision } = context.state;
   const identity = context.workloadIdentity(entry);
   const raw = await context.invokeTauri("project_bundle_inspect", { payload: { path } });
   const summary = context.projectSummaryFromInspectPayload(raw);
@@ -135,7 +129,8 @@ async function inspectWorkloadTarget(context: HubWorkloadRuntimeContext, entry: 
       (entry.projectId && summary.projectId !== entry.projectId)) {
     throw new Error(context.handoffMessage("handoffWrongId", { expected: entry.projectId || "--", actual: summary.projectId || "--" }));
   }
-  if (context.state.activeSection !== activeSection || context.state.projectsPage !== projectsPage ||
+  if (context.state.projectRouteRevision !== projectRouteRevision ||
+      context.state.activeSection !== activeSection || context.state.projectsPage !== projectsPage ||
       context.elements.projectBundlePath?.value !== inputBefore ||
       !context.loadHubWorkloadLibrary().some(current => context.workloadIdentity(current) === identity)) {
     throw new Error(context.handoffMessage("handoffChanged"));
@@ -146,22 +141,30 @@ async function inspectWorkloadTarget(context: HubWorkloadRuntimeContext, entry: 
 export async function openWorkloadInWorkbench(
   context: HubWorkloadRuntimeContext,
   entry: HubWorkloadEntry,
+  isCurrent: () => boolean,
 ): Promise<string> {
   if (!entry.bundlePath || !entry.projectId) throw new Error(context.handoffMessage("handoffAttachFirst"));
   await inspectWorkloadTarget(context, entry, entry.bundlePath);
+  if (!isCurrent()) throw new Error(context.handoffMessage("handoffChanged"));
 
-  const outcome = asRecord(await context.runAction("open-workbench"));
-  if (outcome.action !== "open-workbench" || outcome.status !== "completed") {
-    throw new Error(context.handoffMessage("handoffNotLaunched", { status: outcome.status || "--" }));
+  const result = asRecord(await context.openEditableProject(entry.projectId));
+  if (result.action !== "open-workbench" || result.status !== "completed" || result.selectedProjectId !== entry.projectId) {
+    if (result.action === "open-workbench" && result.status === "failed") {
+      if (result.reason === "handoff:project_not_found") throw new Error(context.handoffMessage("handoffNotFound", { id: entry.projectId }));
+      if (result.reason === "handoff:catalog_unavailable") {
+        throw new Error(context.handoffMessage("handoffLibraryUnavailable", { id: entry.projectId }), { cause: result.reason });
+      }
+    }
+    throw new Error(context.handoffMessage("handoffUnconfirmed", { id: entry.projectId,
+      reason: result.reason || (result.status === "completed" ? "handoff:missing_receipt" : result.status) || "--" }));
   }
-  const message = context.handoffMessage("handoffLaunchReceipt", { id: entry.projectId, path: entry.bundlePath });
-  context.setWorkloadLibraryOutput(message);
-  return message;
+  return context.handoffMessage("handoffSelected", { id: entry.projectId });
 }
 
 export async function attachCurrentBundleToWorkload(
   context: HubWorkloadRuntimeContext,
   entry: HubWorkloadEntry,
+  isCurrent: () => boolean,
 ): Promise<void> {
   const bundlePath = String(context.elements.projectBundlePath?.value || "").trim();
   if (!bundlePath) {
@@ -169,6 +172,7 @@ export async function attachCurrentBundleToWorkload(
   }
 
   const summary = await inspectWorkloadTarget(context, entry, bundlePath);
+  if (!isCurrent()) throw new Error(context.handoffMessage("handoffChanged"));
   updateHubWorkloadEntry(context, entry, (candidate) => ({
     ...candidate,
     bundlePath,

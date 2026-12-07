@@ -1,4 +1,9 @@
 [[permission]]
+identifier = "allow-services-view-handoff"
+description = "Claim and acknowledge a read-only request to show the Services page."
+commands.allow = ["claim_services_view", "finish_services_view"]
+
+[[permission]]
 identifier = "allow-doctor-report"
 description = "Enables the doctor_report command."
 commands.allow = ["doctor_report"]

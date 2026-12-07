@@ -1,0 +1,20 @@
+name: HubQualification
+options:
+  deploymentTarget:
+    macOS: "14.0"
+targets:
+  Reopen:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [Reopen.swift]
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      PRODUCT_BUNDLE_IDENTIFIER: org.example.qualification.Reopen
+      CODE_SIGN_IDENTITY: "-"
+schemes:
+  Reopen:
+    build:
+      targets:
+        Reopen: [test]
+    test:
+      targets: [Reopen]

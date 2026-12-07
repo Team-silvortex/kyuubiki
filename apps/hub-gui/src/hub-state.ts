@@ -16,6 +16,7 @@ export type HubState = {
   hostPlatform: string;
   activeSection: string;
   projectsPage: string;
+  projectRouteRevision: number;
   panelPages: Record<HubPanelGroup, string>;
   assistantOpen: boolean;
   isBusy: boolean;
@@ -40,11 +41,15 @@ export type HubState = {
   remoteTrustedHosts: Set<string>;
 };
 
+export type HubWorkloadViewState = Pick<HubState,
+  "workloadFilter" | "workloadFamilyFilter" | "activeSection" | "projectsPage" | "projectRouteRevision">;
+
 export function createHubState(): HubState {
   return {
     hostPlatform: detectDesktopPlatform(),
     activeSection: "projects",
     projectsPage: "start",
+    projectRouteRevision: 0,
     panelPages: {
       runtimes: "local",
       deploy: "modes",

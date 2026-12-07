@@ -3,6 +3,7 @@
 import { buildWorkbenchSnapshot, restoreWorkbenchSnapshot } from "@/lib/workbench/history";
 import { getWorkbenchScriptActionDefinition } from "@/lib/scripting/workbench-script-runtime";
 import { evaluateWorkbenchUxActionGuardrail } from "@/components/workbench/workbench-ux-action-guardrails";
+import { workbenchLibraryRecordSources } from "./workbench-library-record-source";
 
 export function buildWorkbenchScriptSnapshot(props: Record<string, any>) {
   return {
@@ -42,6 +43,8 @@ export function buildWorkbenchScriptSnapshot(props: Record<string, any>) {
     hasResult: props.hasAnyResult,
     jobStatus: props.job?.status ?? null,
     projectCount: props.projects?.length ?? 0,
+    projectCatalogLoaded: Boolean(workbenchLibraryRecordSources.sourceOf(props.projects)),
+    projectCatalogReadFailed: props.projectCatalogReadFailed === true,
     jobHistoryCount: props.jobHistory?.length ?? 0,
     resultCount: props.resultRecords?.length ?? 0,
     protocolAgentCount: props.protocolAgents?.length ?? 0,

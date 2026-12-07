@@ -72,3 +72,8 @@ commands.allow = ["store_identity"]
 identifier = "allow-project-operator"
 description = "Verify installed operator bytes, manage explicit project pins and prepare TaskIR. No account access, arbitrary paths, Agent startup or execution."
 commands.allow = ["project_operator"]
+
+[[permission]]
+identifier = "allow-project-handoff"
+description = "Claim a user-local project selection request and acknowledge the editor readback."
+commands.allow = ["claim_project_handoff", "finish_project_handoff"]

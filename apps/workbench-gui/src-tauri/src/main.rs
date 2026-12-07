@@ -237,6 +237,21 @@ fn read_runtime_log(payload: LogPayload) -> Result<RuntimeLogPayload, String> {
 }
 
 #[tauri::command]
+fn claim_project_handoff()
+-> Result<Option<kyuubiki_desktop_runtime::project_handoff::Ticket>, String> {
+    kyuubiki_desktop_runtime::project_handoff::claim()
+}
+
+#[tauri::command]
+fn finish_project_handoff(
+    id: String,
+    selected: Option<String>,
+    reason: Option<kyuubiki_desktop_runtime::project_handoff::FailureReason>,
+) -> Result<(), String> {
+    kyuubiki_desktop_runtime::project_handoff::finish(&id, selected.as_deref(), reason)
+}
+
+#[tauri::command]
 fn workbench_environment() -> WorkbenchEnvironmentPayload {
     WorkbenchEnvironmentPayload {
         workbench_url: "http://127.0.0.1:3000".to_string(),
@@ -282,6 +297,8 @@ fn main() {
             packaged_boot_ready,
             read_runtime_log,
             workbench_environment,
+            claim_project_handoff,
+            finish_project_handoff,
             get_global_language_preference,
             set_global_language_preference,
             get_workbench_panel_layout,

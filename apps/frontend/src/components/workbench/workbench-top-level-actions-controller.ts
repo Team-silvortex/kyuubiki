@@ -81,6 +81,7 @@ type TopLevelActionsArgs = {
   hasAnyResult: boolean;
   job: any;
   projects: any[];
+  projectCatalogReadFailed?: boolean;
   jobHistory: any[];
   resultRecords: any[];
   protocolAgents: any[];
@@ -175,6 +176,7 @@ export function createWorkbenchTopLevelActionsController(args: TopLevelActionsAr
       hasAnyResult: args.hasAnyResult,
       job: args.job,
       projects: args.projects,
+      projectCatalogReadFailed: args.projectCatalogReadFailed,
       jobHistory: args.jobHistory,
       resultRecords: args.resultRecords,
       protocolAgents: args.protocolAgents,

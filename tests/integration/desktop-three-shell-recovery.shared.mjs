@@ -1,0 +1,173 @@
+import assert from "node:assert/strict";
+import { assertNoPageErrors, createDesktopShellRegressionEnvironment } from "./desktop-shell-regression.shared.mjs";
+
+// Substitute the OS launch/mailbox and local services, not the editor's selection or its receipt.
+export async function verifyThreeShellRecovery(page, editor, runtime, setOffline) {
+  const env = await createDesktopShellRegressionEnvironment();
+  try {
+    let hub, row, open, check, resume, feedback;
+    const installer = await page.context().newPage();
+    const original = await editor.selected();
+    const id = "recovery-beam";
+    const label = "Cantilever";
+    const bundle = "recovery-beam.kyuubiki";
+    runtime.state.projects[0].name = label;
+    runtime.state.projects.push({ ...runtime.state.projects[0], project_id: id, models: [] });
+    const receipts = [];
+    const visits = [];
+    let pending = null;
+    let legacyLauncher = true;
+    let reply;
+    await installer.exposeFunction("fixtureClaimView", () => {
+      const visit = pending;
+      pending = null;
+      return visit;
+    });
+    await installer.exposeFunction("fixtureFinishView", args => { reply(args); });
+    await installer.route("**/mock-tauri.js", async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: await response.text() + `
+        ;(() => { const core = window.__TAURI__.core, previous = core.invoke;
+          core.invoke = (cmd, args) => cmd === "claim_services_view" ? window.fixtureClaimView()
+            : cmd === "finish_services_view" ? window.fixtureFinishView(args) : previous(cmd, args);
+        })();` });
+    });
+    const attempts = [];
+    async function launchInstaller(args) {
+      attempts.push("installer");
+      assert.deepEqual(args, { view: "services" }, "only the intended view may leave Hub");
+      if (legacyLauncher) return "Installer launched";
+      const id = "services-" + visits.length;
+      pending = { id, expires: Date.now() + 15_000 };
+      const received = new Promise(resolve => { reply = resolve; });
+      if (installer.url() === "about:blank") await installer.goto(env.installerUrl, { waitUntil: "networkidle" });
+      await installer.bringToFront();
+      const receipt = await received;
+      assert.deepEqual(receipt, { id, visible: true });
+      visits.push(receipt);
+      return "services";
+    }
+    async function openProject(projectId) {
+      attempts.push("workbench");
+      assert.equal(projectId, id);
+      const request = "recovery-" + receipts.length;
+      await page.bringToFront();
+      const [receipt] = await editor.handoff(projectId, request);
+      assert.equal(receipt.id, request);
+      receipts.push(receipt);
+      return receipt;
+    }
+    function installBridge({ id, bundle }) {
+      const core = window.__TAURI__.core;
+      const prior = core.invoke;
+      core.invoke = async (command, args) => {
+        if (command === "launch_installer_gui") return window.fixtureLaunchInstaller(args);
+        if (command === "project_bundle_inspect" && args?.payload?.path === bundle) {
+          return JSON.stringify({ project_id: id });
+        }
+        if (command === "launch_workbench_gui") {
+          const receipt = await window.fixtureOpenProject(args?.projectId);
+          if (!receipt.selected) throw Error("handoff:" + (receipt.reason || "unconfirmed"));
+          return receipt.selected;
+        }
+        return prior(command, args);
+      };
+    }
+    async function startHub() {
+      const previous = hub;
+      if (previous) { await assertNoPageErrors(previous); await previous.close(); }
+      const before = [...attempts];
+      hub = await page.context().newPage();
+      await hub.exposeFunction("fixtureLaunchInstaller", launchInstaller);
+      await hub.exposeFunction("fixtureOpenProject", openProject);
+      await hub.route("**/mock-tauri.js", async route => {
+        const response = await route.fetch();
+        await route.fulfill({ response, body: await response.text() + `\n;(${installBridge})(${JSON.stringify({ id, bundle })});` });
+      });
+      if (!previous) await hub.addInitScript(({ label, id, original, bundle }) => {
+        localStorage.setItem("kyuubiki.hub.workloads.v1", JSON.stringify([
+          { label, projectId: original, bundlePath: "other.kyuubiki" }, { label, projectId: id, bundlePath: bundle },
+        ]));
+      }, { label, id, original, bundle });
+      hub.on("dialog", dialog => dialog.accept());
+      await hub.goto(env.hubUrl, { waitUntil: "networkidle" });
+      await hub.locator("#projects-tab-library").click();
+      row = hub.locator("#workload-library-list .hub-history-item")
+        .filter({ has: hub.locator(".hub-history-item__alias").filter({ hasText: id }) });
+      await row.waitFor();
+      open = row.getByRole("button", { name: /open existing project in Workbench|continue opening/i });
+      check = row.getByRole("button", { name: "Check runtime in Installer" });
+      resume = row.getByRole("button", { name: "Continue opening " + id });
+      feedback = hub.locator("#workload-library-output");
+      assert.deepEqual(attempts, before, "opening Hub or entering the library must not replay a handoff");
+      assert.deepEqual(await hub.evaluate(() => window.__mockInvocations.filter(call =>
+        call.command === "guarded_mutation_action")), [], "recovery must not issue native mutations");
+    }
+    await startHub();
+    async function tryOpen(expected) {
+      await hub.bringToFront();
+      await open.click();
+      await open.and(hub.locator(":enabled")).waitFor();
+      await feedback.filter({ hasText: expected }).waitFor();
+    }
+
+    setOffline(true);
+    await tryOpen(/could not verify its project library/i);
+    assert.equal(await editor.selected(), original);
+    await startHub();
+    await check.waitFor();
+    assert.equal(await resume.count(), 0, "no services receipt existed before close");
+    await hub.bringToFront();
+    await check.click();
+    await feedback.filter({ hasText: /did not confirm the Services page/ }).waitFor();
+    assert.equal(await resume.count(), 0);
+    assert.equal(receipts.length, 1);
+    legacyLauncher = false;
+    for (const warm of [false, true]) {
+      if (warm) await installer.locator('button.sidebar-tab[data-tab=updates]').click();
+      await hub.bringToFront();
+      await check.click();
+      await check.and(hub.locator(":enabled")).waitFor();
+      await resume.waitFor();
+      assert.equal(await installer.evaluate(() => window.__kyuubikiGui.state().page), "services");
+      assert.equal(await installer.evaluate(() => window.__mockInvocations.filter(c => c.command === "guarded_mutation_action").length), 0);
+    }
+    await installer.locator('[data-action=service-start-local]:visible').click();
+    await installer.waitForFunction(() => window.__kyuubikiInstallerLastCompletedAction === "service-start-local");
+    assert.equal(await installer.evaluate(() => window.__mockInvocations.filter(call =>
+      call.command === "guarded_mutation_action" && call.payload?.payload?.action === "service_start" &&
+      call.payload?.payload?.mode === "local").length), 1);
+    assert.equal(visits.length, 2);
+    assert.equal(receipts.length, 1, "starting services must not replay a project-open request");
+
+    await startHub();
+    await resume.waitFor();
+    assert.equal(await editor.selected(), original, "reopening Hub must not change the editor selection");
+    // A filter rerender keeps the explicit continuation bound to the same row.
+    await hub.bringToFront();
+    if (process.env.KYUUBIKI_THREE_SHELL_SCREENSHOT) {
+      await row.screenshot({ path: process.env.KYUUBIKI_THREE_SHELL_SCREENSHOT });
+    }
+    await hub.locator("#library-filter-all").click();
+    await resume.waitFor();
+    assert.equal(await hub.getByRole("button", { name: /continue opening/i }).count(), 1);
+    await tryOpen(/could not verify its project library/i);
+    assert.equal(await editor.selected(), original, "a start receipt is not catalog readiness");
+    setOffline(false);
+    await tryOpen("Workbench confirmed project " + id);
+    assert.equal(await resume.count(), 0);
+    assert.equal(await check.count(), 0);
+    assert.equal(await editor.selected(), id);
+    await startHub();
+    assert.equal(await check.count(), 0, "a completed handoff must not return after restart");
+    assert.equal(await resume.count(), 0);
+    assert.equal(await installer.evaluate(() => window.__mockInvocations.filter(call =>
+      call.command === "guarded_mutation_action").length), 1, "only the explicit service start may mutate Installer");
+    assert.deepEqual(receipts.map(r => r.selected ?? r.reason), ["catalog_unavailable", "catalog_unavailable", id]);
+    assert.deepEqual(runtime.state.projects.map(p => p.project_id), [original, id]);
+    await assertNoPageErrors(hub);
+    await assertNoPageErrors(installer);
+  } finally {
+    await env.cleanup();
+  }
+}

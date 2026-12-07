@@ -84,6 +84,7 @@ impl BundleStaging {
         }
         fs::rename(&self.bundle, self.staging.join(app))
             .map_err(|error| format!("move {app} artifacts into staging: {error}"))?;
+        discard_dmg_helpers(&self.staging.join(app).join("dmg"))?;
         self.captured.push(app.to_string());
         println!("staged {app} bundle artifacts without copying");
         Ok(())
@@ -158,6 +159,26 @@ impl BundleStaging {
             Ok(())
         }
     }
+}
+
+// Tauri writes these beside the finished DMG. The icon has the same filename
+// but different contents for each shell. Never strip resources inside signed apps.
+fn discard_dmg_helpers(dmg_dir: &Path) -> RunnerResult<()> {
+    match fs::symlink_metadata(dmg_dir) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Ok(meta) if meta.is_dir() => {}
+        _ => return Err("unexpected desktop dmg staging directory".into()),
+    }
+    for name in ["kyuubiki-app.icns", "bundle_dmg.sh"] {
+        let path = dmg_dir.join(name);
+        match fs::symlink_metadata(&path) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Ok(meta) if meta.is_file() => fs::remove_file(&path)
+                .map_err(|e| format!("discard staged DMG helper {name}: {e}"))?,
+            _ => return Err(format!("unexpected staged DMG helper: {name}")),
+        }
+    }
+    Ok(())
 }
 
 fn merge_by_move(source: &Path, target: &Path) -> RunnerResult<()> {

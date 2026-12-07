@@ -219,6 +219,12 @@
           "markdownDescription": "Enables the packaged_boot_ready command."
         },
         {
+          "description": "Claim a user-local project selection request and acknowledge the editor readback.",
+          "type": "string",
+          "const": "allow-project-handoff",
+          "markdownDescription": "Claim a user-local project selection request and acknowledge the editor readback."
+        },
+        {
           "description": "Verify installed operator bytes, manage explicit project pins and prepare TaskIR. No account access, arbitrary paths, Agent startup or execution.",
           "type": "string",
           "const": "allow-project-operator",

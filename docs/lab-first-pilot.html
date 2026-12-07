@@ -178,13 +178,88 @@ cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab
         <ol class="docs-list">
           <li>找到项目 ID <code>pilot-beam-1795778445877596000</code>。同名不算匹配；目录里有条目也不等于本机有包。
             若不能启动，先在“项目包工具”选择本地归档，回到项目库关联。ID 不符时保持原绑定，不用改名或覆盖原包。</li>
-          <li>选择“核对项目包并启动工作台”。Hub 使用原生检查器核对文件中的项目 ID。启动回执不代表工作台选中了该项目；
-            按上面的“结果 · 只读”步骤，手动打开刚才核对的同一文件。若需核实这是否是首战的同一批结果，还要核对摘要，不只看 ID。</li>
+          <li>要继续编辑，选“在工作台打开已有项目”。Hub 核对文件 ID，只有本机工作台从项目库选中并回读同一 ID 才显示成功。
+            同名或启动窗口都不算。Leselang 可用 <code>read-active-project.lese</code> 只读复核，不需模拟点击。</li>
+          <li>工作台已经打开也不用重启：交接会重新读取本机项目库。提示“没有此 ID”时，可选「结果 · 只读」查看归档；
+            提示“未能核实项目库”时，不代表项目丢失，请检查本机运行时、刷新工作台项目库，再从 Hub 打开。</li>
+          <li>如果只有历史归档，或之前导入的副本用了不同 ID，不会自动新建或猜测对应关系。
+            按上面的“结果 · 只读”步骤打开同一文件；核实首战结果时还要核对摘要，不只看 ID。</li>
           <li>复核人可设置 <code>KYUUBIKI_PILOT_HANDOFF_ARCHIVE</code> 为留存的导出文件，
             <code>KYUUBIKI_PILOT_LINUX_RUN</code> 为原 Linux 工况目录，再运行
             <code>node --test tests/integration/workbench-ui-archive-reopen.test.mjs</code>。
             回归用独立浏览器会话从已有文件读取六个工况，并检查位移、单位和无后端写入；不是现场人员验收。</li>
         </ol>
+        <p><b>开发验收分三层，不互相替代：</b>先在仓库根目录运行
+          <code>cargo test --manifest-path workers/rust/Cargo.toml -p kyuubiki-desktop-runtime --test project_handoff_process</code>，
+          验证首次交接、已有接收进程复用，以及找不到项目后能重试。再设置
+          <code>KYUUBIKI_LESELANG_ROOT</code> 指向本地 Leselang 源码，运行
+          <code>node --test tests/integration/workbench-ui-project-handoff.test.mjs</code>，
+          用两个同名项目复核编辑器实际选中的 ID。最后才在同一套候选 Hub 和 Workbench 安装包上，
+          分别从未启动和已有窗口交接。前两项通过不代表安装版通过。</p>
+        <details id="three-shell-recovery"><summary>Hub、Installer 和 Workbench：运行时恢复后，怎样续上原项目？</summary>
+          <ol class="docs-list">
+            <li>如果工作台未能读取项目库，在 Hub 原项目行点“去 Installer 检查运行时”。Installer 会显示“服务”页；
+              这个交接只导航，不传项目路径，也不自动启动或重启服务。</li>
+            <li>检查服务后回到 Hub；即使已关闭，也可以重新打开 Hub 并进入项目库。在原项目行点“继续打开”并核对按钮上的 ID。
+              不用重新找部署入口或关联文件。未收到服务页回执时仍可重试检查；
+              仅报告“已启动应用”的旧版不算确认。</li>
+            <li>只有工作台重新读取项目库并选中同一 ID，Hub 才结束续办。如果运行时刚启动、项目库仍不可读，
+              请稍后手动重试。重开只恢复操作入口，不会启动服务、打开 Installer 或改变 Workbench 当前选中的项目。</li>
+          </ol>
+          <p>待办保存在本机 Hub，不随项目导出。如果关闭前还没有服务页回执，重开只恢复“检查运行时”的入口。
+            项目已移除、附件已换，或本地记录无法唯一区分项目行时，不恢复旧待办。本机存储不可用时仍可在当前窗口继续。</p>
+          <figure><img loading="lazy" src="./assets/screenshots/hub-installer-resume.png"
+            alt="已收到 Installer 服务页回执后，Hub 在同一项目行显示带项目 ID 的继续打开按钮" style="max-width:100%;height:auto">
+            <figcaption>开发版三端隔离测试中的项目行；不是已安装应用或真实服务启动记录。</figcaption></figure>
+          <p>浏览器回归使用实际 Hub、Installer 页面和工作台编辑器，替代系统拉起、原生邮箱与服务调用。
+            Rust 跨进程回归另测独立邮箱、重复领取和回执校验。两者均不能替代原样安装包的跨进程重开或升级验收。</p>
+          <p><b>原样安装包验收（2026-12-07，Apple Silicon，daji 3.8.8）：</b>
+            <a href="https://github.com/Team-silvortex/kyuubiki/actions/runs/47762369572">临时 macOS CI 的通过记录</a>。
+            本轮 Hub 映像的 SHA-256 为 <code>2d945232463fcf1fa5ad899dc57b68f96f26036997fc01eb8cf204165d031dc0</code>。
+            正常按 ⌘Q 后原进程退出。新进程进入项目库，两个同名项目中仍只有 <code>qual-beam</code> 可续办；
+            退出后与重开后的磁盘记录均为 <code>visited</code>。点击前未拉起 Workbench 或 Installer，未记录服务变更。
+            显式点击后 Workbench 才启动，收到目标 ID 的回执后续办入口消失。</p>
+          <p><b>强制终止单独验收：</b>同一套 3.8.8 安装包在
+            <a href="https://github.com/Team-silvortex/kyuubiki/actions/runs/47763617510">临时 macOS CI 的 SIGKILL 用例</a>通过。
+            在原项目行显示“继续打开”、两个配套窗口退出后，向 Hub 进程 2528 发送 SIGKILL；测试没有先等待磁盘回写。
+            强杀后与重开后都读到同一条 <code>qual-beam / visited</code> 待办。新进程 3023 中，同名的另一项目没有续办入口；
+            手动点击前没有拉起 Workbench 或 Installer，两个检查点均未发现服务变更或 Agent 监听。
+            点击后才收到目标 ID 回执，随后续办入口消失。</p>
+          <p><b>尚未检查服务时强制终止：</b>在<a href="https://github.com/Team-silvortex/kyuubiki/actions/runs/47764674930">同一安装包的第二个 SIGKILL 用例</a>中，
+            在原项目提示去 Installer 检查、但尚未打开 Installer 时强杀 Hub。强杀后和新进程重开后，磁盘待办均为
+            <code>qual-beam / needed</code>。即使项目库已可读，两个同名项目都没有提前显示“继续打开”，也没有自动打开配套应用。
+            手动查看 Installer 的“服务”页后，只有原项目可以继续；再点“继续打开”，Workbench 才打开并回读到 <code>qual-beam</code>。
+            两个检查点均未发现服务变更或 Agent 监听。</p>
+          <p><b>Installer 已打开，但 Hub 尚未收到回执：</b>在
+            <a href="https://github.com/Team-silvortex/kyuubiki/actions/runs/47766048976">3.8.8 原包的临时 macOS 实测</a>中，
+            测试锁住仍待领取的服务页请求，确认 Installer 窗口已在前台后强杀 Hub，再放开锁。
+            Installer 随后写出了旧回执，但新 Hub 仍显示原项目 <code>qual-beam / needed</code>；没有自动打开配套应用或启动服务。
+            原包首次手动重试未打开 Installer，旧请求过期后第二次才成功。只有原项目显示“继续打开”，手动点击后 Workbench 才选中它。</p>
+          <p>针对首次重试的等待，开发版让操作系统在 Hub 退出时释放发送方锁。跨进程回归已验证活发送方不可抢占、死发送方可立即重试、
+            旧回执不能确认新请求；没有发送方锁标记的旧记录仍等待过期。下一个候选安装包必须在第一次手动重试时打开 Installer，
+            不能把本次原包结果当作修复版验收。仅复测旧包时，在 CI 输入中设 <code>allowLegacyBusy: true</code> 以继续验证过期后的行为。</p>
+          <p>三款应用均由原始 DMG 安装，未改包。项目目录及内嵌编辑器回执使用合成夹具。
+            此用例终止的是 Hub 主进程，而非整机或 WebKit 存储进程；不作为断电、升级或真实研究计算的验收。</p>
+        </details>
+        <p>Leselang 在每个次版本的首次候选验收、以及 GUI 适配层变更时随这条回归核对一次；
+          记录本地版本、提交、协议和产物摘要。平时不轮询上游，不自动升级。维护方通知变更时提前复核。</p>
+        <details><summary>macOS：不停止日常服务，如何验候选包和系统 WebView？</summary>
+          <p>用 <code>make desktop-build-host</code> 成套打包。不要串行调用单应用打包入口来收集 DMG：
+            Tauri 会复用临时输出目录。等打包完成，再依次运行下面两项，避免制盘窗口打断交接窗口的焦点。</p>
+          <pre><code>KYUUBIKI_TEST_MACOS_IMAGES=1 node --test tests/integration/desktop-macos-candidate-images.test.mjs
+KYUUBIKI_TEST_MACOS_WEBVIEW=1 node --test tests/integration/workbench-macos-webview-handoff.test.mjs</code></pre>
+          <p>第一项只读挂载映像，核对版本、架构、签名和本次构建的应用是否一致。第二项会短暂展示一个测试窗口，
+            使用系统 WKWebView、实际工作台编辑器及临时项目库验证交接；不会安装应用或使用日常项目。
+            测试宿主代替了原生邮箱，所以这两项都不能代替两个原样安装包之间的冷启动与已有窗口验收。</p>
+          <p>2026-12-07 核验的 daji 3.8.8 Apple Silicon 候选映像 SHA-256 如下。
+            这些是本地临时签名的测试构建，未做 Apple 公证；同版本重打后以新映像的指纹为准。</p>
+          <pre><code>Hub        4876890b798962073fdf47b9e3dd782d8aff452619a9328df31399583a51f3c9
+Workbench  85564a89ef1a812e6cb6222452a37bb42428c32323dd625bcdd282cc1fd807bc
+Installer  3d2f75fb735beac5a8a901919ab7a104e5f02a26cc2cca005c438c6aae1db95f</code></pre>
+        </details>
+        <figure><img loading="lazy" src="./assets/screenshots/hub-editable-project-handoff.png"
+          alt="Hub 项目库中已有项目的打开按钮与包含项目 ID 的确认回执" style="max-width:100%;height:auto">
+          <figcaption>开发版 Hub 的自动化示例，使用测试项目和模拟原生回执；不是安装版或实验数据的验收记录。</figcaption></figure>
       </section>
 
       <section class="docs-card docs-section" id="calendar">

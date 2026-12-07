@@ -3,13 +3,20 @@ export function createHubShellPanel(context) {
     context.streamingRuntime?.()?.activateOnly(ids.filter(Boolean), { group: "main" });
   }
 
+  function setRoutePart(key, value) {
+    if (context.state[key] !== value) {
+      context.state[key] = value;
+      context.state.projectRouteRevision++;
+    }
+  }
+
   function setSection(section) {
     const next = context.hubCopy().sections[section];
     if (!next) {
       return;
     }
 
-    context.state.activeSection = section;
+    setRoutePart("activeSection", section);
     document.getElementById("home-project-launch").hidden = section !== "projects" || context.state.projectsPage !== "start";
     context.elements.title.textContent = next.title;
     context.elements.copy.textContent = next.copy;
@@ -132,8 +139,7 @@ export function createHubShellPanel(context) {
   }
 
   function setProjectsPage(page) {
-    context.state.projectsPage =
-      page === "library" || page === "bundles" || page === "guides" ? page : "start";
+    setRoutePart("projectsPage", page === "library" || page === "bundles" || page === "guides" ? page : "start");
     if (context.state.activeSection === "projects") {
       renderProjectsPages();
       activateStreamChunk("section:projects", `projects:${context.state.projectsPage}`);

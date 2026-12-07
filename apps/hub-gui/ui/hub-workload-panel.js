@@ -1,5 +1,6 @@
 import { renderHubWorkloadLibraryList, renderWorkloadFilters as renderWorkloadFiltersModule } from "./hub-workload-list.js";
 import { attachCurrentBundleToWorkload as attachCurrentBundleToWorkloadModule, clearHubWorkloadLibrary as clearHubWorkloadLibraryModule, currentWorkloadLibrarySearchQuery as currentWorkloadLibrarySearchQueryModule, downloadRemoteWorkloadBundle as downloadRemoteWorkloadBundleModule, exportHubWorkloadLibrary as exportHubWorkloadLibraryModule, importHubWorkloadLibrary as importHubWorkloadLibraryModule, matchesWorkloadFamilyFilter as matchesWorkloadFamilyFilterModule, matchesWorkloadFilter as matchesWorkloadFilterModule, matchesWorkloadSearchQuery as matchesWorkloadSearchQueryModule, openWorkloadInWorkbench as openWorkloadInWorkbenchModule, registerCurrentBundleAsWorkload as registerCurrentBundleAsWorkloadModule, saveHubWorkloadLibrary as saveHubWorkloadLibraryModule, syncLocalControlPlaneWorkloads as syncLocalControlPlaneWorkloadsModule, syncRemoteWorkloadCatalog as syncRemoteWorkloadCatalogModule, } from "./hub-workload-runtime.js";
+import { createWorkloadRecovery } from "./hub-workload-recovery.js";
 export function createHubWorkloadPanel(context) {
     let phase = "ready";
     function snapshot() {
@@ -52,7 +53,7 @@ export function createHubWorkloadPanel(context) {
         renderAssistantContext: context.renderAssistantContext,
         renderHubAssistantLocalCards: context.renderHubAssistantLocalCards,
         renderHubWorkloadLibrary,
-        runAction: context.runAction,
+        openEditableProject: context.openEditableProject,
         saveHubWorkloadLibrary,
         setWorkloadLibraryOutput: context.setWorkloadLibraryOutput,
         state: context.state,
@@ -65,6 +66,7 @@ export function createHubWorkloadPanel(context) {
         return downloadRemoteWorkloadBundleModule(workloadRuntimeContext(), entry);
     }
     let handoffBusy = false;
+    const recoveryByWorkload = createWorkloadRecovery();
     async function handoff(action) {
         if (handoffBusy)
             throw new Error(workloadRuntimeContext().handoffMessage("handoffBusy"));
@@ -76,11 +78,11 @@ export function createHubWorkloadPanel(context) {
             handoffBusy = false;
         }
     }
-    function openWorkloadInWorkbench(entry) {
-        return handoff(() => openWorkloadInWorkbenchModule(workloadRuntimeContext(), entry));
+    function openWorkloadInWorkbench(entry, isCurrent) {
+        return handoff(() => openWorkloadInWorkbenchModule(workloadRuntimeContext(), entry, isCurrent));
     }
-    async function attachCurrentBundleToWorkload(entry) {
-        return handoff(() => attachCurrentBundleToWorkloadModule(workloadRuntimeContext(), entry));
+    async function attachCurrentBundleToWorkload(entry, isCurrent) {
+        return handoff(() => attachCurrentBundleToWorkloadModule(workloadRuntimeContext(), entry, isCurrent));
     }
     function saveHubWorkloadLibrary(entries) {
         return saveHubWorkloadLibraryModule(workloadRuntimeContext(), entries);
@@ -105,6 +107,8 @@ export function createHubWorkloadPanel(context) {
     }
     function renderHubWorkloadLibrary() {
         const { phase: status, entries } = snapshot();
+        if (status === "ready")
+            recoveryByWorkload.reconcile(entries);
         const list = context.elements.workloadLibraryList;
         if (list) {
             list.dataset.loadState = status;
@@ -160,6 +164,8 @@ export function createHubWorkloadPanel(context) {
             renderAssistantContext: context.renderAssistantContext,
             renderHubAssistantLocalCards: context.renderHubAssistantLocalCards,
             openWorkloadInWorkbench,
+            recoveryByWorkload,
+            openInstallerServices: () => handoff(context.openInstallerServices),
             formatHubOperatorError: context.formatHubOperatorError,
             runAction: context.runAction,
             downloadRemoteWorkloadBundle,

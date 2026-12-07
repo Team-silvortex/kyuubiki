@@ -394,6 +394,8 @@ const {
   renderEmptyHistoryState,
   renderHubAssistantLocalCards,
   runAction,
+  openEditableProject: id => runActionWithOptions("open-workbench", { existingProjectId: id }),
+  openInstallerServices: async () => (await runActionWithOptions("open-installer", { installerView: "services" })).shownView,
   setWorkloadLibraryOutput,
   state,
   validateHubCatalogUrl,

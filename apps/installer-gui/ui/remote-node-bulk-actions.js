@@ -43,8 +43,7 @@ export function createRemoteNodeBulkActionCoordinator({
     if (visible.length === 0) throw new Error("no visible remote nodes");
     if (actionKind === "mesh-preflight") renderMeshRolloutFailures([]);
     for (const node of visible) {
-      const nodeIndex = getLastNodes().indexOf(node);
-      await executeNodeAction(nodeIndex, actionKind);
+      await executeNodeAction(node, actionKind);
     }
     showCompletion(`Completed ${actionKind} for ${visible.length} visible nodes.`);
   };

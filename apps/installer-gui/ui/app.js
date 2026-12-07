@@ -1,4 +1,5 @@
 import { installShellAutomation } from "./shared/gui-automation.js";
+import { bindServicesViewHandoff } from "./services-view-handoff.js";
 import { mountGuiCommandPanel } from "./shared/gui-command-panel.js";
 import {
   invokeTauri as invoke,
@@ -594,6 +595,7 @@ import { renderInstallerSetupCopy } from "./installer-setup-copy.js";
     },
   });
   mountGuiCommandPanel(document.querySelector("[data-gui-command-panel]"), host);
+  bindServicesViewHandoff(invoke, navigation);
   void reportPackagedBootReady();
 
   void runInstallerStartup({

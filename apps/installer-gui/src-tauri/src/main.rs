@@ -27,6 +27,7 @@ use diagnostics::{
     unified_update_plan, unified_update_preview, update_source_config,
 };
 use env_panel::{WriteEnvPayload, read_env_file, write_env_file};
+use kyuubiki_desktop_runtime::project_handoff::installer_services;
 use kyuubiki_desktop_runtime::{
     DesktopAuditLedgerStatus, ServiceMode, ServiceStatusSummary,
     append_desktop_provenance_record,
@@ -218,6 +219,16 @@ fn service_status() -> Result<ServiceStatusPayload, String> {
         summary: desktop_summarize_service_status(&rendered),
         rendered,
     })
+}
+
+#[tauri::command]
+fn claim_services_view() -> Result<Option<installer_services::Visit>, String> {
+    installer_services::claim()
+}
+
+#[tauri::command]
+fn finish_services_view(id: String, visible: bool) -> Result<(), String> {
+    installer_services::finish(&id, visible)
 }
 
 #[tauri::command]
@@ -446,6 +457,8 @@ fn main() {
             read_env_file,
             service_status,
             packaged_boot_ready,
+            claim_services_view,
+            finish_services_view,
             runtime_payload_status,
             installer_provenance_status,
             get_global_language_preference,

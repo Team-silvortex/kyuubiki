@@ -56,7 +56,7 @@ export function createRemoteNodeActionCoordinator({
       showCompletion(`Loaded ${node.label || node.target_host} into the form for manual review.`);
       return;
     }
-    await executeNodeAction(nodeIndex, actionKind);
+    await executeNodeAction(node, actionKind);
     const actionLabel = actionKind === "mesh-preflight"
       ? "mesh preflight"
       : actionKind === "start"

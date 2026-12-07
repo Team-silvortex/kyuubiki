@@ -1,0 +1,200 @@
+//! The roles run in distinct OS processes, with no access to the real desktop mailbox.
+use kyuubiki_desktop_runtime::project_handoff::{
+    FailureReason, claim, finish, installer_services, launch,
+};
+use std::fs;
+use std::path::Path;
+use std::process::{Child, Command};
+use std::time::{Duration, Instant};
+
+const ROLE: &str = "KYUUBIKI_HANDOFF_TEST_ROLE";
+const FIRST: &str = "beam-a";
+const SECOND: &str = "beam-b";
+
+fn actor(home: &Path, role: &str) -> Command {
+    let mut command = Command::new(std::env::current_exe().unwrap());
+    command
+        .args(["--ignored", "--exact", "isolated_actor", "--nocapture"])
+        .env(ROLE, role)
+        .env("HOME", home)
+        .env("APPDATA", home)
+        .env("XDG_CONFIG_HOME", home);
+    command
+}
+
+struct Receiver(Child);
+impl Drop for Receiver {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+fn next_visit_id() -> String {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        if let Some(v) = installer_services::claim().unwrap() {
+            return serde_json::to_value(v).unwrap()["id"]
+                .as_str()
+                .unwrap()
+                .into();
+        }
+        assert!(Instant::now() < deadline, "no fresh Installer request");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn check_sender_death(home: &Path) {
+    let mut sender = Receiver(actor(home, "abandoned-visit").spawn().unwrap());
+    let old = next_visit_id();
+    assert!(
+        matches!(installer_services::launch(|| panic!("stole a live sender's request")),
+                     Err(e) if e == "handoff:busy")
+    );
+    sender.0.kill().unwrap();
+    sender.0.wait().unwrap();
+    installer_services::finish(&old, true).unwrap();
+    let retry = Instant::now();
+    std::thread::scope(|scope| {
+        let outcome = installer_services::launch(|| {
+            assert!(
+                retry.elapsed() < Duration::from_secs(5),
+                "waited for the old ticket TTL"
+            );
+            scope.spawn(|| {
+                let new = next_visit_id();
+                assert_ne!(new, old);
+                assert!(installer_services::finish(&old, true).is_err());
+                installer_services::finish(&new, true).unwrap();
+            });
+            Ok("manual retry".into())
+        });
+        assert_eq!(outcome.unwrap(), "services");
+    });
+}
+
+#[test]
+#[ignore = "invoked only as a child of cold_and_warm_handoffs"]
+fn isolated_actor() {
+    let Ok(role) = std::env::var(ROLE) else {
+        return;
+    };
+    let home = std::path::PathBuf::from(std::env::var_os("HOME").unwrap());
+    assert!(home.join("isolated-test").is_file());
+    if role == "abandoned-visit" {
+        installer_services::launch(|| Ok("started".into())).expect("test should kill this sender");
+        return;
+    }
+    if role == "installer" {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        for visible in [true, false] {
+            let visit = loop {
+                if let Some(v) = installer_services::claim().unwrap() {
+                    break serde_json::to_value(v).unwrap();
+                }
+                assert!(Instant::now() < deadline);
+                std::thread::sleep(Duration::from_millis(10));
+            };
+            assert_eq!(visit.as_object().unwrap().len(), 2);
+            assert!(visit["expires"].is_u64());
+            let id = visit["id"].as_str().unwrap();
+            assert!(claim().unwrap().is_none());
+            assert!(installer_services::claim().unwrap().is_none());
+            assert!(finish(id, Some("services"), None).is_err());
+            installer_services::finish(id, visible).unwrap();
+        }
+        return;
+    }
+    if role == "workbench" {
+        let deadline = Instant::now() + Duration::from_secs(15);
+        for expected in [FIRST, "offline", "not-in-library", SECOND] {
+            let ticket = loop {
+                if let Some(t) = claim().unwrap() {
+                    break t;
+                }
+                assert!(Instant::now() < deadline, "no ticket for {expected}");
+                std::thread::sleep(Duration::from_millis(10));
+            };
+            assert_eq!(ticket.project_id, expected);
+            assert!(claim().unwrap().is_none(), "claimed ticket replayed");
+            let selected = [FIRST, SECOND].into_iter().find(|id| *id == expected);
+            let reason = match expected {
+                "offline" => Some(FailureReason::CatalogUnavailable),
+                "not-in-library" => Some(FailureReason::ProjectNotFound),
+                _ => None,
+            };
+            finish(&ticket.id, selected, reason).unwrap();
+        }
+        return;
+    }
+    assert_eq!(role, "hub");
+    check_sender_death(&home);
+    assert_eq!(
+        launch(FIRST.into(), || Err("open refused".into())).unwrap_err(),
+        "open refused"
+    );
+    let mut receiver = None;
+    let cold = launch(FIRST.into(), || {
+        receiver = Some(Receiver(actor(&home, "workbench").spawn().unwrap()));
+        Ok("started".into())
+    });
+    assert_eq!(cold.unwrap(), FIRST);
+    let mut receiver = receiver.unwrap();
+    let mut reactivate = || {
+        assert!(receiver.0.try_wait().unwrap().is_none());
+        Ok("already running".into())
+    };
+    assert_eq!(
+        launch("offline".into(), &mut reactivate).unwrap_err(),
+        "handoff:catalog_unavailable"
+    );
+    assert_eq!(
+        launch("not-in-library".into(), &mut reactivate).unwrap_err(),
+        "handoff:project_not_found"
+    );
+    assert_eq!(launch(SECOND.into(), reactivate).unwrap(), SECOND);
+    assert!(receiver.0.wait().unwrap().success());
+    assert!(claim().unwrap().is_none());
+    let mut installer = None;
+    assert_eq!(
+        installer_services::launch(|| {
+            installer = Some(Receiver(actor(&home, "installer").spawn().unwrap()));
+            Ok("started".into())
+        })
+        .unwrap(),
+        "services"
+    );
+    let mut installer = installer.unwrap();
+    assert_eq!(
+        installer_services::launch(|| {
+            assert!(installer.0.try_wait().unwrap().is_none());
+            Ok("reactivated".into())
+        })
+        .unwrap_err(),
+        "handoff:unconfirmed"
+    );
+    assert!(installer.0.wait().unwrap().success());
+    assert!(installer_services::claim().unwrap().is_none());
+}
+
+#[test]
+fn cold_and_warm_handoffs() {
+    let dir = std::env::temp_dir().join(format!(
+        "kyuubiki-handoff-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    fs::write(dir.join("isolated-test"), []).unwrap();
+    let output = actor(&dir, "hub").output().unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+    assert!(
+        output.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+}

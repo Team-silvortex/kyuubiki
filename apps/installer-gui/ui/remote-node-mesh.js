@@ -112,13 +112,13 @@ export function createRemoteNodeMeshController({
   };
 
   const renderRolloutFailures = (failures) => {
-    if (!meshRolloutFailuresHost) return;
     lastRolloutFailures = Array.isArray(failures) ? failures : [];
+    if (!meshRolloutFailuresHost) return;
     meshRolloutFailuresHost.innerHTML = lastRolloutFailures.length === 0
       ? ""
       : `
         <div class="action-row">
-          <button data-remote-mesh-failure-action="retry-failures">Retry failed nodes</button>
+          <button data-remote-mesh-failure-action="retry-failures" ${lastRolloutFailures.every(item => item.requiresReview) ? "disabled" : ""}>Retry failed nodes</button>
         </div>
         ${lastRolloutFailures.map((entry) => `
           <article class="remote-mesh-rollout-failures__item">
@@ -148,85 +148,61 @@ export function createRemoteNodeMeshController({
       stage,
       label: node.label || node.target_host || "unknown node",
       message: error?.message || String(error),
-      ref: {
-        agentId: node.agent_id || "",
-        clusterId: node.cluster_id || "",
-        targetHost: node.target_host || "",
-      },
+      node,
+      requiresReview: error?.requiresReview === true,
     });
   };
 
-  const findFailureNodeIndex = (failure) =>
-    getLastNodes().findIndex((node) =>
-      (node.agent_id || "") === (failure.ref?.agentId || "") &&
-      (node.cluster_id || "") === (failure.ref?.clusterId || "") &&
-      (node.target_host || "") === (failure.ref?.targetHost || ""),
-    );
+  const stages = ["bootstrap", "mesh-preflight", "start"];
+  let rolloutActive = false;
+  const advanceRollout = async (work) => {
+    if (rolloutActive) throw new Error("Mesh rollout already running.");
+    rolloutActive = true;
+    try {
+      const failures = [];
+      const counts = [0, 0, 0];
+      for (const [index, stage] of stages.entries()) {
+        for (const task of work) {
+          if (task.stage !== stage) continue;
+          try {
+            await executeNodeAction(task.node, stage);
+            counts[index]++;
+            task.stage = stages[index + 1];
+          } catch (error) {
+            recordStageFailure(failures, stage, task.node, error);
+            task.stage = null;
+          }
+        }
+      }
+      return { failures, bootstrapped: counts[0], preflighted: counts[1], started: counts[2] };
+    } finally { rolloutActive = false; }
+  };
 
   const retryFailedNodes = async () => {
     if (lastRolloutFailures.length === 0) {
       showCompletion("No failed mesh rollout nodes to retry.");
       return { retried: 0, remaining: 0 };
     }
-    const retryFailures = [];
-    let retried = 0;
-    for (const failure of lastRolloutFailures) {
-      const nodeIndex = findFailureNodeIndex(failure);
-      if (nodeIndex < 0) {
-        retryFailures.push({ ...failure, message: "node no longer exists in registry" });
-        continue;
-      }
-      try {
-        await executeNodeAction(nodeIndex, failure.stage);
-        retried += 1;
-      } catch (error) {
-        retryFailures.push({ ...failure, message: error?.message || String(error) });
-      }
-    }
-    renderRolloutFailures(retryFailures);
-    return { retried, remaining: retryFailures.length };
+    const held = lastRolloutFailures.filter(f => f.requiresReview);
+    const work = lastRolloutFailures.filter(f => !f.requiresReview).map(({ node, stage }) => ({ node, stage }));
+    const result = await advanceRollout(work);
+    renderRolloutFailures([...held, ...result.failures]);
+    return { retried: result.started, remaining: held.length + result.failures.length };
   };
 
   const runVisibleMeshRollout = async (nodes) => {
     const meshNodes = meshNodesFrom(nodes);
     if (meshNodes.length === 0) throw new Error("no visible offline_mesh nodes");
-    let bootstrapped = 0;
-    let preflighted = 0;
-    let started = 0;
-    const failures = [];
-    for (const node of meshNodes) {
-      const nodeIndex = getLastNodes().indexOf(node);
-      try {
-        await executeNodeAction(nodeIndex, "bootstrap");
-        bootstrapped += 1;
-      } catch (error) {
-        recordStageFailure(failures, "bootstrap", node, error);
-      }
-    }
-    for (const node of meshNodes) {
-      const nodeIndex = getLastNodes().indexOf(node);
-      try {
-        await executeNodeAction(nodeIndex, "mesh-preflight");
-        preflighted += 1;
-      } catch (error) {
-        recordStageFailure(failures, "mesh-preflight", node, error);
-      }
-    }
-    for (const node of meshNodes) {
-      const nodeIndex = getLastNodes().indexOf(node);
-      try {
-        await executeNodeAction(nodeIndex, "start");
-        started += 1;
-      } catch (error) {
-        recordStageFailure(failures, "start", node, error);
-      }
-    }
-    renderRolloutFailures(failures);
-    return { bootstrapped, failures, preflighted, started, total: meshNodes.length };
+    const result = await advanceRollout(meshNodes.map(node => ({ node, stage: "bootstrap" })));
+    renderRolloutFailures(result.failures);
+    return { ...result, total: meshNodes.length };
   };
 
   const bindEvents = () => {
-    meshClustersHost?.addEventListener("click", async (event) => {
+    const onClick = (host, handler) => host?.addEventListener("click", event => {
+      handler(event).catch(error => showCompletion(error.message || String(error)));
+    });
+    onClick(meshClustersHost, async (event) => {
       const target = event.target.closest("[data-remote-cluster-action]");
       if (!target) return;
       const clusterId = target.dataset.remoteClusterId;
@@ -245,8 +221,7 @@ export function createRemoteNodeMeshController({
           return;
         }
         for (const node of pendingNodes) {
-          const nodeIndex = getLastNodes().indexOf(node);
-          await executeNodeAction(nodeIndex, "start");
+          await executeNodeAction(node, "start");
         }
         showCompletion(`Started ${pendingNodes.length} pending agent(s) in ${clusterId}.`);
         renderRolloutFailures([]);
@@ -259,13 +234,12 @@ export function createRemoteNodeMeshController({
         return;
       }
       for (const node of pendingNodes) {
-        const nodeIndex = getLastNodes().indexOf(node);
-        await executeNodeAction(nodeIndex, "mesh-preflight");
+        await executeNodeAction(node, "mesh-preflight");
       }
       showCompletion(`Completed mesh preflight for ${pendingNodes.length} pending node(s) in ${clusterId}.`);
       renderRolloutFailures([]);
     });
-    meshRolloutFailuresHost?.addEventListener("click", async (event) => {
+    onClick(meshRolloutFailuresHost, async (event) => {
       const target = event.target.closest("[data-remote-mesh-failure-action]");
       if (!target || target.dataset.remoteMeshFailureAction !== "retry-failures") return;
       const result = await retryFailedNodes();

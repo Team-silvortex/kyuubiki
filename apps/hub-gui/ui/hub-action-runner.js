@@ -50,7 +50,24 @@ export function createHubActionRunner(context) {
         context.setEventMessage?.(`running: ${action}`, "action:running");
         try {
             let handled = false;
-            if (await runHubProjectAction(action, buildHubProjectActionContext({
+            let selectedProjectId;
+            let shownView;
+            if (action === "open-installer" && options.installerView === "services") {
+                const view = await context.invokeTauri("launch_installer_gui", { view: "services" });
+                if (view !== "services")
+                    throw new Error("handoff:missing_view_receipt");
+                shownView = view;
+                handled = true;
+            }
+            if (action === "open-workbench" && options.existingProjectId !== undefined) {
+                const id = options.existingProjectId;
+                const receipt = await context.invokeTauri("launch_workbench_gui", { projectId: id });
+                if (!id || receipt !== id)
+                    throw new Error("handoff:missing_receipt");
+                selectedProjectId = id;
+                handled = true;
+            }
+            if (!handled && await runHubProjectAction(action, buildHubProjectActionContext({
                 invokeTauri: context.invokeTauri,
                 setOperationOutput: context.setOperationOutput,
                 setSection: context.setSection,
@@ -115,7 +132,7 @@ export function createHubActionRunner(context) {
             window.__kyuubikiHubActionCompletedAt = Date.now();
             window.__kyuubikiHubLastCompletedAction = action;
             context.setEventMessage?.(`completed: ${action}`, "action:complete");
-            return { action, status: "completed" };
+            return { action, status: "completed", ...(selectedProjectId && { selectedProjectId }), ...(shownView && { shownView }) };
         }
         catch (error) {
             window.__kyuubikiHubActionStatus = "failed";
@@ -124,7 +141,9 @@ export function createHubActionRunner(context) {
             }));
             context.setEventMessage?.(`failed: ${action}: ${String(error)}`, "action:failed");
             context.setBusy(false, "failed");
-            return { action, status: "failed" };
+            return { action, status: "failed", ...(options.existingProjectId && {
+                    reason: error instanceof Error ? error.message : String(error),
+                }) };
         }
         finally {
             if (context.state.isBusy) {

@@ -43,6 +43,8 @@ export type WorkbenchScriptSnapshot = {
   hasResult: boolean;
   jobStatus: string | null;
   projectCount: number;
+  projectCatalogLoaded?: boolean;
+  projectCatalogReadFailed?: boolean;
   jobHistoryCount: number;
   resultCount: number;
   protocolAgentCount: number;

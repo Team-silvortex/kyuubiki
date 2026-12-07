@@ -62,7 +62,13 @@ pub(crate) fn run_node_command(
         "hub-gui-compile-ui" => run_hub_gui_compile(&paths.hub_gui),
         "hub-gui-smoke-node-test" => run_hub_gui_smoke(&paths.hub_gui),
         "installer-gui-smoke-node-test" => run_app_smoke(&paths.installer_gui),
-        "workbench-gui-smoke-node-test" => run_app_smoke(&paths.workbench_gui),
+        "workbench-gui-smoke-node-test" => run_node_test(
+            &paths.workbench_gui,
+            &[
+                "./test/smoke.test.mjs",
+                "./test/project-handoff-focus.test.mjs",
+            ],
+        ),
         "integration-api-node-test" => run_node_test(
             &paths.root,
             &["tests/integration/orchestrator-agent-api-smoke.test.mjs"],
@@ -139,6 +145,7 @@ pub(crate) fn run_node_command(
                 "tests/integration/workbench-ui-functional-recovery.test.mjs",
                 "tests/integration/workbench-ui-project-boundaries.test.mjs",
                 "tests/integration/workbench-ui-archive-reopen.test.mjs",
+                "tests/integration/workbench-ui-project-handoff.test.mjs",
                 "tests/integration/workbench-ui-checkpoint-recovery.test.mjs",
                 "tests/integration/workbench-ui-durable-direct-recovery.test.mjs",
                 "tests/integration/workbench-ui-checkpoint-reopen.test.mjs",

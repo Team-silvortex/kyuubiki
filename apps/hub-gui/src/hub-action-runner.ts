@@ -20,6 +20,8 @@ type UnknownRecord = Record<string, unknown>;
 type HubActionRunnerOptions = {
   skipConfirmation?: boolean;
   bundleCreate?: { path: string; parentPath: string; name: string };
+  existingProjectId?: string;
+  installerView?: "services";
 };
 
 export type HubActionOutcomeStatus =
@@ -32,6 +34,9 @@ export type HubActionOutcomeStatus =
 export type HubActionOutcome = Readonly<{
   action: string;
   status: HubActionOutcomeStatus;
+  selectedProjectId?: string;
+  shownView?: "services";
+  reason?: string;
 }>;
 
 type HubActionRunnerContext = UnknownRecord & {
@@ -143,7 +148,22 @@ export function createHubActionRunner(context: HubActionRunnerContext) {
 
     try {
       let handled = false;
-      if (await runHubProjectAction(action, buildHubProjectActionContext({
+      let selectedProjectId: string | undefined;
+      let shownView: "services" | undefined;
+      if (action === "open-installer" && options.installerView === "services") {
+        const view = await context.invokeTauri("launch_installer_gui", { view: "services" });
+        if (view !== "services") throw new Error("handoff:missing_view_receipt");
+        shownView = view;
+        handled = true;
+      }
+      if (action === "open-workbench" && options.existingProjectId !== undefined) {
+        const id = options.existingProjectId;
+        const receipt = await context.invokeTauri("launch_workbench_gui", { projectId: id });
+        if (!id || receipt !== id) throw new Error("handoff:missing_receipt");
+        selectedProjectId = id;
+        handled = true;
+      }
+      if (!handled && await runHubProjectAction(action, buildHubProjectActionContext({
         invokeTauri: context.invokeTauri,
         setOperationOutput: context.setOperationOutput,
         setSection: context.setSection,
@@ -213,7 +233,7 @@ export function createHubActionRunner(context: HubActionRunnerContext) {
       window.__kyuubikiHubActionCompletedAt = Date.now();
       window.__kyuubikiHubLastCompletedAction = action;
       context.setEventMessage?.(`completed: ${action}`, "action:complete");
-      return { action, status: "completed" };
+      return { action, status: "completed", ...(selectedProjectId && { selectedProjectId }), ...(shownView && { shownView }) };
     } catch (error) {
       window.__kyuubikiHubActionStatus = "failed";
       context.setOperationOutput(context.formatHubOperatorError(error, {
@@ -221,7 +241,9 @@ export function createHubActionRunner(context: HubActionRunnerContext) {
       }));
       context.setEventMessage?.(`failed: ${action}: ${String(error)}`, "action:failed");
       context.setBusy(false, "failed");
-      return { action, status: "failed" };
+      return { action, status: "failed", ...(options.existingProjectId && {
+        reason: error instanceof Error ? error.message : String(error),
+      }) };
     } finally {
       if (context.state.isBusy) {
         context.setBusy(false, "idle");

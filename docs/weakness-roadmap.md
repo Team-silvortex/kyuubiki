@@ -37,10 +37,14 @@ distributed execution and installation paths working; defer new Mesh topologies,
 and additional deployment targets unless a pilot task actually needs them. This changes work order,
 not the tensor scores or qualification requirements.
 
-The first task is **reopening the intended project across Hub and Workbench**. Today Hub's
-library can inspect the bundle ID before launch, but the native launcher passes no project
-identity. Workbench import creates a new library record. Neither operation proves that the
-intended editable project is active. Acceptance requires all of the following:
+The first task is **reopening the intended project across Hub and Workbench**. The development
+Hub now checks the attached bundle ID and requests selection in the local Workbench library.
+The launcher alone cannot confirm success: the embedded editor has to read back the requested
+ID. The [browser regression](../tests/integration/workbench-ui-project-handoff.test.mjs) covers
+same-name projects, repeated opens and missing targets; its optional Leselang run independently
+observes the editor. This is not a two-app installed acceptance. Workbench import still creates
+a new library record, and a different import ID is not yet linked to its original archive.
+Acceptance requires all of the following:
 
 - For an existing linked project, Workbench reports the active project ID after selection.
   A person can identify the project on screen and automation can read that same identity.
@@ -282,6 +286,20 @@ After inventory changes, regenerate with `make qualify-desktop-ui-validation
 OUTPUT=releases/usability-evidence/current/desktop-ui-validation.json`.
 An older report cannot qualify a larger test manifest just by changing its summary.
 See the [book follow-up](book-ch03-architecture-boundaries.html#product-recovery-follow-up).
+
+The [Installer fleet regression](../tests/integration/desktop-installer-action-recovery.test.mjs)
+now also covers a registry reorder between displaying a card and dispatching a probe.
+On the isolated native-command bridge, both the probe and its receipt stay with the
+displayed target; changed, removed or ambiguous targets receive no command.
+A failed mesh preflight stops that node before startup, while a healthy sibling continues.
+Explicit retry resumes the failed node at preflight. A successful remote action whose
+receipt cannot be saved is held for review rather than replayed by the retry button.
+These are UI/bridge checks, not SSH or installed-fleet qualification.
+
+Next checks, in order: certificate assignment and clearing against a reordered registry;
+two Installer windows writing the same registry generation; and a real Agent restart
+between stage completion and durable acknowledgement. The registry still accepts a
+whole-list write without a revision precondition, so a fresh read is not a concurrency guarantee.
 
 ### macOS-First Native Follow-Up
 

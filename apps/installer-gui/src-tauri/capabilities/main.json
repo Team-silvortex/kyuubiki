@@ -7,6 +7,7 @@
     "core:default",
     "allow-doctor-report",
     "allow-packaged-boot-ready",
+    "allow-services-view-handoff",
     "allow-installation-integrity-report",
     "allow-regression-gate-report",
     "allow-latest-applied-update-record",

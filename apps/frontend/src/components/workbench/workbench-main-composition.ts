@@ -160,6 +160,7 @@ export function useWorkbenchMainComposition(props: WorkbenchMainCompositionProps
     panelParametric: props.panelParametric,
     planeModel: props.planeModel,
     projects: props.projects,
+    projectCatalogReadFailed: props.runtimeRecovery?.issues.some((issue: { channel: string }) => issue.channel === "projects") === true,
     protocolAgents: props.protocolAgents,
     redoStack: props.redoStack,
     resultRecords: props.resultRecords,

@@ -92,6 +92,37 @@ test("Leselang VM navigates the real Hub and reads the visible destination", {
   const pilot = process.env.KYUUBIKI_PILOT_PROJECT_JSON;
   await t.test(pilot ? "sealed six-case pilot lookup during sync, failure and retry" : "fixture project lookup during sync, failure and retry",
     () => verifyLeselangProjectLookup(page, id => run(undefined, "lookup", id), pilot));
+  await t.test("a Leselang departure supersedes a pending handoff even after the user returns", async () => {
+    const list = page.locator("#workload-library-list");
+    const open = list.getByRole("button", { name: /open existing project in Workbench/i }).and(page.locator(":enabled"));
+    assert.equal(await open.count(), 1, "only the inspected project has an attached local bundle");
+    const launches = () => page.evaluate(() => window.__mockInvocations.filter(call => call.command === "launch_workbench_gui").length);
+    const before = await launches();
+    await page.evaluate(() => {
+      const core = window.__TAURI__.core;
+      const original = core.invoke;
+      core.invoke = async (command, args) => {
+        if (command === "project_bundle_inspect") {
+          core.invoke = original;
+          await new Promise(resolve => { window.releasePilotInspection = resolve; });
+        }
+        return original(command, args);
+      };
+    });
+    await open.click();
+    await page.waitForFunction(() => typeof window.releasePilotInspection === "function");
+    try {
+      const away = await run(undefined, "tools");
+      assert.deepEqual(away.report.result, { type: "boolean", value: true });
+      await assertVisiblePage("tools", "projects");
+      await page.locator(".hub-nav__item[data-target=projects]").click();
+      await assertLibrary();
+    } finally {
+      await page.evaluate(() => { window.releasePilotInspection(); delete window.releasePilotInspection; });
+    }
+    await list.getByRole("status").filter({ hasText: /selection changed/i }).waitFor();
+    assert.equal(await launches(), before);
+  });
   const alreadyInLibrary = await run(undefined, "library");
   assert.deepEqual(alreadyInLibrary.report.result, { type: "boolean", value: false });
   assert.equal(alreadyInLibrary.trace.some(row => row.op === "gui.click"), false);

@@ -16,7 +16,7 @@ export async function runPanelLese(page, root, program, boundary, profile = "ref
       : boundary?.side ? await window.__kyuubikiSolidFaceLeseControls(boundary.side, boundary.edit ?? boundary.force)
       : boundary ? await window.__kyuubikiPanelEdgeLeseControls(boundary.edge, boundary.edit)
       : window.__kyuubikiPanelLeseControls(profile), {boundary,profile});
-  const {sdk,close}=await routeLeselangBridge(page,page.url(),dist);
+  const {sdk,close}=await routeLeselangBridge(page,await controls.evaluate(() => location.href),dist);
   try {
     const first=await execute(source,{});
     if (program!=="inspect-solid-meshes.lese") return first;

@@ -120,23 +120,36 @@ fn project_bundle_diff(payload: ProjectBundleComparePayload) -> Result<String, S
 }
 
 #[tauri::command]
-fn launch_workbench_gui() -> Result<String, String> {
-    launch_desktop_app_with_fallback(
+async fn launch_workbench_gui(project_id: Option<String>) -> Result<String, String> {
+    let launch = || launch_desktop_app_with_fallback(
         "workbench-gui",
         "workbench-gui",
         "Kyuubiki Workbench",
         "kyuubiki-workbench-gui",
-    )
+    );
+    match project_id {
+        None => launch(),
+        Some(id) => tauri::async_runtime::spawn_blocking(move || {
+            kyuubiki_desktop_runtime::project_handoff::launch(id, launch)
+        }).await.map_err(|_| "handoff:unavailable".to_string())?,
+    }
 }
 
 #[tauri::command]
-fn launch_installer_gui() -> Result<String, String> {
-    launch_desktop_app_with_fallback(
+async fn launch_installer_gui(view: Option<String>) -> Result<String, String> {
+    let launch = || launch_desktop_app_with_fallback(
         "installer-gui",
         "installer-gui",
         "Kyuubiki Installer",
         "kyuubiki-installer-gui",
-    )
+    );
+    match view.as_deref() {
+        None => launch(),
+        Some("services") => tauri::async_runtime::spawn_blocking(move ||
+            kyuubiki_desktop_runtime::project_handoff::installer_services::launch(launch)
+        ).await.map_err(|_| "handoff:unavailable".to_string())?,
+        _ => Err("handoff:unknown_view".into()),
+    }
 }
 
 #[tauri::command]

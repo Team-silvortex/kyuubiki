@@ -20,6 +20,7 @@ import { installStoreIdentityHost } from "./shared/store-identity-bridge.js";
 import { installStoreDownloadHost } from "./shared/store-download-bridge.js";
 import { installWorkbenchCheckpointHost } from "./shared/checkpoint-recovery-bridge.js";
 import { installDirectExecutionJournalHost } from "./shared/direct-execution-journal-bridge.js";
+import { installProjectHandoff } from "./project-handoff.js";
 
 const shellCopy = {
   en: {
@@ -642,6 +643,13 @@ async function boot() {
   await loadEnvironment();
   renderLanguage();
   loadWorkbenchFrame();
+  const checkHandoff = installProjectHandoff(elements.frame, invokeTauri, id => {
+    setShellPage("workbench");
+    elements.viewerCaption.textContent = `Hub → ${id}`;
+  });
+  const check = () => { void checkHandoff().catch(error => console.warn("Project handoff:", String(error))); };
+  window.addEventListener("focus", check);
+  check();
   elements.frame.addEventListener("load", () => {
     postLanguageToWorkbench();
   });
@@ -654,6 +662,7 @@ async function boot() {
     if (document.visibilityState === "hidden") {
       return;
     }
+    check();
     await refreshStatus();
     if (state.consoleTab === "logs") {
       await refreshLog();

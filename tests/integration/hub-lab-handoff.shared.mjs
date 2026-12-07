@@ -11,11 +11,12 @@ export async function verifyHubLibraryHandoff(page, pilot, archive) {
   assert.equal(inspected.job_count, 6);
   assert.equal(inspected.result_count, 6);
 
-  // Only replay the receipt for the file chosen by the test host; no browser-controlled path enters a process.
+  // Replay only the known file/selection; the editor receipt has its own browser test.
   await page.evaluate(({ inspected, local }) => {
     const original = window.__TAURI__.core.invoke;
     window.__TAURI__.core.invoke = (command, args) => command === "project_bundle_inspect" && args?.payload?.path === local
-      ? Promise.resolve(JSON.stringify(inspected)) : original(command, args);
+      ? Promise.resolve(JSON.stringify(inspected)) : command === "launch_workbench_gui" && args?.projectId === inspected.project_id
+      ? Promise.resolve(original(command, args)).then(() => inspected.project_id) : original(command, args);
   }, { inspected, local });
   const row = page.locator("#workload-library-list .hub-history-item").filter({
     has: page.getByText("project " + pilot.project_id, { exact: true }),
@@ -24,7 +25,7 @@ export async function verifyHubLibraryHandoff(page, pilot, archive) {
   const attached = page.locator("#workload-library-list .hub-history-item").filter({
     has: page.locator(".hub-history-item__alias").filter({ hasText: "project " + pilot.project_id + " ·" }),
   });
-  const launch = target => target.getByRole("button", { name: /launch Workbench/i });
+  const launch = target => target.getByRole("button", { name: /open existing project in Workbench/i });
   const countLaunches = () => page.evaluate(() => window.__mockInvocations.filter(call => call.command === "launch_workbench_gui").length);
   const before = await countLaunches();
   assert.ok(await launch(row).isDisabled());
@@ -42,7 +43,14 @@ export async function verifyHubLibraryHandoff(page, pilot, archive) {
 
   await choose(local);
   await launch(attached).click();
-  await page.locator("#workload-library-output").filter({ hasText: "not project selection" }).waitFor();
+  await page.locator("#workload-library-output").filter({ hasText: "Workbench confirmed project" }).waitFor();
   assert.equal(await countLaunches(), before + 1);
-  assert.ok((await page.locator("#workload-library-output").innerText()).includes(local));
+  assert.ok((await page.locator("#workload-library-output").innerText()).includes(pilot.project_id));
+  assert.ok(await attached.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
+    el.querySelector(".hub-history-item__summary").getBoundingClientRect().width >= el.clientWidth / 2),
+    "the actions must wrap rather than crowd out the project identity");
+  if (process.env.KYUUBIKI_HUB_HANDOFF_SCREENSHOT) {
+    await attached.getByRole("status").filter({ hasText: pilot.project_id }).waitFor();
+    await attached.screenshot({ path: process.env.KYUUBIKI_HUB_HANDOFF_SCREENSHOT });
+  }
 }

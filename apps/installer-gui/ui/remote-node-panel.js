@@ -1,7 +1,7 @@
 import { createRemoteNodeActionCoordinator } from "./remote-node-actions.js";
 import { createRemoteNodeBulkActionCoordinator } from "./remote-node-bulk-actions.js";
 import { createRemoteNodeCertificateController } from "./remote-node-certificates.js";
-import { createRemoteNodeExecutor } from "./remote-node-executor.js";
+import { createRemoteNodeExecutor, resolveRemoteNode } from "./remote-node-executor.js";
 import { createRemoteNodeMeshController } from "./remote-node-mesh.js";
 import { groupRemoteNodes, renderRemoteNodeGroups } from "./remote-node-renderer.js";
 import { createRemoteNodeTimelineController } from "./remote-node-timeline.js";
@@ -99,10 +99,18 @@ export function mountRemoteNodePanel({
       cluster_id: node.cluster_id || "",
     },
   });
-  const persistNodeState = (index, patch) =>
-    syncRegistry((nodes) =>
-      nodes.map((entry, idx) => (idx === index ? withRemoteNodeStatus(entry, patch) : entry)),
-    );
+  const persistNodeState = async (expected, patch) => {
+    const { nodes } = await invoke("remote_node_registry");
+    const node = resolveRemoteNode(nodes, expected);
+    await invokeGuardedMutation("write_remote_nodes", { remoteNodes: {
+      nodes: nodes.map(entry => entry === node ? withRemoteNodeStatus(node, patch) : entry),
+    } });
+    const fresh = await invoke("remote_node_registry");
+    // A receipt may update the saved registry, but never commit or discard unsaved editor text.
+    const editor = document.getElementById("remote-node-registry");
+    if (editor?.value === JSON.stringify(lastNodes, null, 2)) hydrateRemoteNodeRegistry(fresh);
+    renderRemoteNodeCards(fresh.nodes || []);
+  };
 
   function renderRemoteNodeCards(nodes) {
     lastNodes = Array.isArray(nodes) ? nodes : [];
@@ -177,7 +185,8 @@ export function mountRemoteNodePanel({
   const timelineController = createRemoteNodeTimelineController({
     host: timelineHost,
     getLastNodes: () => lastNodes,
-    runRecommendedAction: actionCoordinator.runRecommendedAction,
+    runRecommendedAction: (...args) => actionCoordinator.runRecommendedAction(...args)
+      .catch(error => showCompletion(error.message || String(error))),
   });
 
   host.addEventListener("click", async (event) => {
@@ -188,36 +197,28 @@ export function mountRemoteNodePanel({
     const target = event.target.closest("[data-remote-node-action]");
     if (!target) return;
 
-    const registry = await invoke("remote_node_registry");
-    const node = registry.nodes?.[Number(target.dataset.remoteNodeIndex)];
-    if (!node) throw new Error("remote node no longer exists");
-    applyRemoteNodeToForm(node);
     const nodeIndex = Number(target.dataset.remoteNodeIndex);
-
-    switch (target.dataset.remoteNodeAction) {
-      case "use":
-        timelineController.selectNode(nodeIndex);
+    const node = lastNodes[nodeIndex];
+    if (!node) return;
+    try {
+      const action = target.dataset.remoteNodeAction;
+      if (action === "use") {
+        const registry = await invoke("remote_node_registry");
+        applyRemoteNodeToForm(resolveRemoteNode(registry.nodes || [], node));
         showCompletion(`Loaded remote node ${node.label || node.target_host}.`);
-        break;
-      case "probe":
-        await executor.executeNodeAction(nodeIndex, "probe");
-        showCompletion(`Probed remote node ${node.label || node.target_host}.`);
-        break;
-      case "bootstrap":
-        await executor.executeNodeAction(nodeIndex, "bootstrap");
-        showCompletion(`Bootstrapped remote node ${node.label || node.target_host}.`);
-        break;
-      case "start":
-        await executor.executeNodeAction(nodeIndex, "start");
-        showCompletion(`Started agent on ${node.label || node.target_host}.`);
-        break;
-      default:
-        break;
+        return;
+      }
+      await executor.executeNodeAction(node, action);
+      const label = { probe: "Probed remote node", bootstrap: "Bootstrapped remote node", start: "Started agent on" }[action];
+      showCompletion(`${label} ${node.label || node.target_host}.`);
+    } catch (error) {
+      showCompletion(error.message || String(error));
     }
   });
   document.querySelectorAll("[data-remote-bulk-action]").forEach((button) => {
     button.addEventListener("click", async () => {
-      await bulkActionCoordinator.runBulkAction(button.dataset.remoteBulkAction);
+      try { await bulkActionCoordinator.runBulkAction(button.dataset.remoteBulkAction); }
+      catch (error) { showCompletion(error.message || String(error)); }
     });
   });
   meshController.bindEvents();

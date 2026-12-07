@@ -6,6 +6,7 @@ import {
 } from "./desktop-shell-regression.shared.mjs";
 import { assertHubRegression } from "./hub-shell-regression.shared.mjs";
 import { assertBundleCreationRegression } from "./hub-bundle-creation.shared.mjs";
+import { assertHubHandoffRace } from "./hub-library-handoff-race.shared.mjs";
 import { assertHubBundleLanguageMatrix, assertInstallerLanguageMatrix } from "./desktop-localization.shared.mjs";
 import { assertInstallerServiceLanguageMatrix } from "./installer-service-localization.shared.mjs";
 import { captureDesktopGuiArtifacts } from "./desktop-gui-artifacts.mjs";
@@ -53,6 +54,15 @@ test(
         } catch (error) {
           await captureDesktopGuiArtifacts(page, { suite: "hub-bundle-creation", scenario: "create-retry", error });
           throw error;
+        } finally {
+          await page.close();
+        }
+      });
+
+      await t.test("Hub keeps late editable-project handoffs scoped to their originating selection", async () => {
+        const page = await browser.newPage();
+        try {
+          await assertHubHandoffRace(page, environment.hubUrl);
         } finally {
           await page.close();
         }

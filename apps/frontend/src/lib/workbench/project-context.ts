@@ -1,3 +1,5 @@
+import type { ProjectRecord } from "../api/project-types";
+
 export type WorkbenchProjectSelection = {
   projectId: string | null;
   modelId: string | null;
@@ -7,7 +9,7 @@ export type WorkbenchProjectSelection = {
 export type WorkbenchProjectRefresh = (
   bootstrap?: boolean,
   preferredProjectId?: string | null,
-  options?: { preserveSelection?: boolean },
+  options?: { preserveSelection?: boolean; onValidated?: (records: ProjectRecord[]) => void },
 ) => Promise<void>;
 
 export function createWorkbenchProjectContext(initial: WorkbenchProjectSelection) {

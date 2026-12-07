@@ -166,14 +166,31 @@ async function executeWorkbenchScriptProjectModelAction({
     }
     case "project/select": {
       const projectId = typeof payload.projectId === "string" ? payload.projectId.trim() : null;
-      const project = projects?.find((entry) => entry.project_id === projectId);
-      if (!project && payload.projectId !== null) throw new Error(projectRequiredLabel);
-      if (!projectContext.capture()()) throw workbenchProjectContextChangedError();
+      let project = projects?.find((entry) => entry.project_id === projectId);
+      const reopen = payload.preserveIfActive === true;
+      if (reopen && (!projectId || projectId !== payload.projectId)) throw new Error(projectRequiredLabel);
+      if (!reopen && !project && payload.projectId !== null) throw new Error(projectRequiredLabel);
+      const current = projectContext.capture();
+      if (!current()) throw workbenchProjectContextChangedError();
       const source = workbenchLibraryRecordSources.sourceOf(projects);
-      if (project && !isWorkbenchAdminRecordSourceCurrent(source, source)) {
+      if ((reopen || project) && !isWorkbenchAdminRecordSourceCurrent(source, source)) {
         const message = `WORKBENCH_RECORD_SOURCE_CHANGED: ${getWorkbenchAdminRecordSourceChangedLabel(language)}`;
         setMessage(message);
         throw new Error(message);
+      }
+      if (reopen) {
+        // Publish the same validated read to the picker and the handoff; neither cached hits
+        // nor misses establish whether the project exists in this library now.
+        let fresh: ProjectRecord[] | undefined;
+        await refreshProjects(false, undefined, { preserveSelection: true, onValidated: rows => { fresh = rows; } });
+        if (!current() || !isWorkbenchAdminRecordSourceCurrent(source, source) ||
+            (payload.validUntil !== undefined && !(typeof payload.validUntil === "number" && Date.now() < payload.validUntil)))
+          throw workbenchProjectContextChangedError();
+        if (!fresh || !isWorkbenchAdminRecordSourceCurrent(workbenchLibraryRecordSources.sourceOf(fresh), source))
+          throw new Error("handoff:catalog_unavailable");
+        project = fresh.find(row => row.project_id === projectId);
+        if (!project) throw new Error("handoff:project_not_found");
+        if (selectedProjectId === projectId && projectContext.current().projectId === projectId) return { ok: true, action, projectId };
       }
       // Choosing a project does not load geometry, even when another backend reused its ID.
       projectContext.begin();

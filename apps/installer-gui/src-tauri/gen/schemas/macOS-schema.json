@@ -285,6 +285,12 @@
           "markdownDescription": "Enables the service_status command."
         },
         {
+          "description": "Claim and acknowledge a read-only request to show the Services page.",
+          "type": "string",
+          "const": "allow-services-view-handoff",
+          "markdownDescription": "Claim and acknowledge a read-only request to show the Services page."
+        },
+        {
           "description": "Enables the set_global_language_preference command.",
           "type": "string",
           "const": "allow-set-global-language-preference",

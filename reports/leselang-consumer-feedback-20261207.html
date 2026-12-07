@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Leselang 使用反馈 · Kyuubiki · 2026-12-07</title>
+  <style>
+    :root { color-scheme:light; font:16px/1.65 system-ui,sans-serif; color:#202d36; background:#fafaf7 }
+    body { max-width:50rem; margin:auto; padding:2rem clamp(1rem,4vw,3rem) }
+    h1,h2,h3 { line-height:1.25; text-wrap:balance }
+    h2 { margin-top:2rem; border-top:1px solid #c6cfcf; padding-top:1rem }
+    header small,dt { color:#165751; font-weight:700 }
+    dd { margin:0 0 .8rem } a { color:#135d70 } code,pre { overflow-wrap:anywhere }
+    pre { white-space:pre-wrap; padding:.8rem; background:#edf1ee }
+    table { width:100%; border-collapse:collapse } th,td { text-align:left; padding:.4rem; border-bottom:1px solid #ccd3d2 }
+    caption { text-align:left; font-weight:bold }
+    @media print { body { padding:0; max-width:none } h2,h3,caption { break-after:avoid } tr { break-inside:avoid } }
+  </style>
+</head>
+<body>
+  <header>
+    <small>下游使用报告 · 2026-12-07 · 给 Leselang 维护者</small>
+    <h1>点击不是完成：从工程工作台看 Leselang 的下一步</h1>
+    <p>Kyuubiki daji 3.8.8 的结论：<strong>保留“动作授权”和“独立回读”分开的设计。</strong>
+      它已经能发现普通点击测试容易放过的错误。现在最需要的不是更多 GUI 指令，
+      而是让使用者用很少的代码分清“已经到了”“动作已发出”“真的完成了”和“无法确认”。</p>
+  </header>
+  <main>
+    <h2>一、本轮确实测到了什么</h2>
+    <dl>
+      <dt>Hub：动作成功，但人可以在确认前改变现场。</dt>
+      <dd>真实 VM 在浏览器内将 Hub 从项目首页导航到项目库；一次点击后，
+        脚本回读 <code>projects/library</code>，测试又独立检查了可见面板。
+        已经在项目库时再执行，零点击；点击成功后人为切到另一个页签，脚本读到
+        <code>projects/bundles</code>，没有报到达。两个分支在当前导航脚本里都返回 <code>false</code>。</dd>
+      <dt>Hub 项目库：“没找到”不能吞掉“还没加载”和“加载失败”。</dt>
+      <dd>只读查询以项目 ID 为准。保留同名异 ID 记录得到 <code>not_found</code>，挂起同步得到
+        <code>loading</code>，返回 503 得到 <code>load_failed</code>，恢复后得到 <code>found</code>；
+        离开项目库得到 <code>not_in_library</code>。这些是 Kyuubiki 定义的状态，不是语言关键字。</dd>
+      <dt>Workbench：目标身份必须从编辑器读回，而不是复制请求参数。</dt>
+      <dd>两个项目同名 <code>Cantilever</code>。选择第二个后，真实 Leselang 在编辑器内以零点击读回
+        <code>second-beam</code>。同一测试还独立检查了重复交接、未知 ID、把名称当 ID、空项目库和无写入。
+        这里由测试驱动交接，Leselang 负责回读；不能说整个交接都是 Leselang 发起的。</dd>
+    </dl>
+    <p><strong>证据边界：</strong>本轮在 macOS 用真实 worker、JavaScript Bridge 和实际 Hub / Workbench 前端复跑，
+      两个测试入口含一个子测试，共 3 项通过，0 项跳过。项目目录和桌面原生回执使用隔离夹具。
+      未测两个已安装 Tauri 应用的完整联动、Installer、真人操作或求解精度；未使用模型 API。</p>
+
+    <h2>二、最值得投入的两件事</h2>
+    <h3>优先一：给一份“动作 + 独立回读”的端到端范例，不需要发明新语法</h3>
+    <p><strong>为什么：</strong>同一个 <code>false</code>，对人和 AI 意味着不同的下一步：已经在目标页就应该停；
+      人在回读前切走就应保留现场，不能自动再点。现有布尔结果对于“这次是否完成了一次跳转”是正确的，
+      只是它不回答“现在该做什么”。这不是 VM 丢了点击，而是我们写的脚本压平了业务结果。</p>
+    <p><strong>给上游：</strong>建议以现有 <code>executeVerified</code>、<code>verifyDetailed</code>
+      和只读观察做一个可运行的 registered-host 范例，分别展示动作是否发出、终态是否满足、
+      验证是否取得有效证据。业务状态与 SDK 验证错误保持分开，不要把项目 ID 或页面名称塞进通用错误码。</p>
+    <p><strong>验收：</strong>同一个范例能区分“已在目标页（零写入）”“本次到达（一次写入）”
+      “用户中途改页（至多一次写入，未确认）”；回执丢失不得重放写入。
+      <strong>Kyuubiki 负责</strong>选择目标 ID、提供真实终态和给用户可读的下一步；不让语言依赖我们的 Tauri 命令或项目结构。</p>
+
+    <h3>优先二：给有界大结果一个官方只读模式，别直接放宽所有字符串</h3>
+    <p>当前网格报告用 4,096 UTF-8 字节作为单段上限。小报告直接返回；超限则返回清单，应用逐段读同一快照。
+      我们用现有分段函数构造指定长度的 JSON 字符串并逐字节验回，结果如下。读次数按当前读取器的
+      “一次清单 + 每段一次程序执行”计算，<strong>不是实测耗时，也不是语言固有的调用次数</strong>。</p>
+    <table>
+      <caption>相同字节数不一定产生相同段数</caption>
+      <thead><tr><th>JSON 输入</th><th>正文段数</th><th>读取次数</th></tr></thead>
+      <tbody>
+        <tr><td>4,096 字节，以“中”为主</td><td>直读</td><td>1</td></tr>
+        <tr><td>4,097 字节，以“中”为主</td><td>2</td><td>3</td></tr>
+        <tr><td>65,536 字节，ASCII</td><td>16</td><td>17</td></tr>
+        <tr><td>65,536 字节，以“中”为主</td><td>17</td><td>18</td></tr>
+      </tbody>
+    </table>
+    <p>复现表中的中文样本：长度为 N 的 JSON 字符串，两个引号占 2 字节；正文用“中”填满能容纳的完整字符，
+      余下 0 至 2 字节填 ASCII <code>a</code>。ASCII 对照正文全部填 <code>x</code>。</p>
+    <p>ASCII 在 253,952 字节恰好占满 62 段，多 1 字节就被<strong>本应用</strong>拒绝。不能把这个数字当成通用容量承诺：
+      不拆开多字节字符会留下段尾空间。当前读取器复用控件快照，但每次读取都会新建执行作用域和 transport。</p>
+    <p><strong>给上游：</strong>先提供“不可变快照 + 有界分页”的参考实现即可，不必承诺新协议。
+      建议验收包含多字节边界、漏段、旧快照和取消：中止后不得拼出完整结果，不得重跑产生报告的任务。
+      <strong>Kyuubiki 负责</strong>网格字段、结果文件及其保存；原始大场数据继续走结果包，不穿过 GUI 字符串。</p>
+
+    <h2>三、版本与复跑</h2>
+    <p>这次两组测试报告相同：项目与桥接器均为 <code>0.3.0</code>；本地提交
+      <code>57135c308f1958162524cf4f58a06b5e5dde1462</code>，<code>dirty=true</code>。
+      两次运行所见 worker SHA-256 为 <code>483782eebc32843b99a50e8b6078a6a1984c47315efeb4c7551534c7c98475c5</code>，
+      <code>dist/bridge.js</code> 为 <code>26110c703c70280cc8d03116e652e20c2c51648e1dd9b68f9f1c030af10ab5d2</code>
+      （入口文件，并非整个发布包）。这是本地集成证据，不是官方发行包认证。Kyuubiki 为
+      <code>6b40d85f0c59</code> 加工作区的交接改动。</p>
+    <p>上游已有 <code>project/version.json</code>、产物身份和验证诊断文档，不需要再造一份版本协议。
+      我们自己的改进项是优先从机器可读清单取项目版本，不再从 README 句子解析；仍以实际 worker 的能力和产物摘要为准。</p>
+    <p>在 Kyuubiki 根目录，将 <code>KYUUBIKI_LESELANG_ROOT</code> 设为已构建的本地 checkout 后运行：</p>
+    <pre><code>node --test --test-concurrency=1 tests/integration/hub-leselang-navigation.test.mjs tests/integration/workbench-ui-project-handoff.test.mjs</code></pre>
+    <p>可核对的实现：<a href="../apps/hub-gui/examples/leselang/open-project-library.lese">导航脚本</a> ·
+      <a href="../tests/integration/hub-leselang-lookup.shared.mjs">目录状态断言</a> ·
+      <a href="../tests/integration/workbench-ui-project-handoff.test.mjs">编辑器回读测试</a> ·
+      <a href="../apps/frontend/src/lib/scripting/leselang-report-parts.ts">分段函数</a> ·
+      <a href="../tests/integration/workbench-panel-leselang.shared.mjs">分段读取器</a>。</p>
+  </main>
+</body>
+</html>

@@ -167,7 +167,8 @@ export function useWorkbenchDataRefreshController({
       const payload = await projectLibraryBackendService.fetchProjects();
       let nextProjects = payload.projects;
       if (refreshSeq !== projectRefreshSeqRef.current || !currentAuthority()) return;
-      if (!Array.isArray(nextProjects) || nextProjects.some((project) => !project || typeof project.project_id !== "string" || !project.project_id.trim())) {
+      if (!Array.isArray(nextProjects) || nextProjects.some((project) => !project || typeof project.project_id !== "string" || !project.project_id.trim())
+          || new Set(nextProjects.map(project => project.project_id)).size !== nextProjects.length) {
         throw new Error("WORKBENCH_PROJECT_CATALOG_INVALID: expected identified project records.");
       }
 
@@ -184,6 +185,7 @@ export function useWorkbenchDataRefreshController({
       workbenchLibraryRecordSources.mark(nextProjects);
       setProjects(nextProjects);
       clearRecovery("projects");
+      options?.onValidated?.(nextProjects);
       if (options?.preserveSelection || !isCurrent()) return;
 
       const selection = projectContext.current();
@@ -289,7 +291,11 @@ export function useWorkbenchDataRefreshController({
     void refreshHealth();
     void refreshJobHistory();
     void refreshResults();
-    void refreshProjects(true);
+    // The embedded editor may be opening a Hub handoff. Merely loading an empty
+    // library must not create a project before the requested ID can be checked.
+    const embeddedDesktop = typeof window !== "undefined" && window.parent !== window &&
+      new URLSearchParams(window.location.search).get("desktopLayout") === "1";
+    void refreshProjects(!embeddedDesktop);
   }, []);
 
   useEffect(() => {

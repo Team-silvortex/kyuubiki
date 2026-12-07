@@ -51,7 +51,7 @@ export async function downloadRemoteWorkloadBundle(context, entry) {
 }
 async function inspectWorkloadTarget(context, entry, path) {
     const inputBefore = context.elements.projectBundlePath?.value;
-    const { activeSection, projectsPage } = context.state;
+    const { activeSection, projectsPage, projectRouteRevision } = context.state;
     const identity = context.workloadIdentity(entry);
     const raw = await context.invokeTauri("project_bundle_inspect", { payload: { path } });
     const summary = context.projectSummaryFromInspectPayload(raw);
@@ -59,31 +59,42 @@ async function inspectWorkloadTarget(context, entry, path) {
         (entry.projectId && summary.projectId !== entry.projectId)) {
         throw new Error(context.handoffMessage("handoffWrongId", { expected: entry.projectId || "--", actual: summary.projectId || "--" }));
     }
-    if (context.state.activeSection !== activeSection || context.state.projectsPage !== projectsPage ||
+    if (context.state.projectRouteRevision !== projectRouteRevision ||
+        context.state.activeSection !== activeSection || context.state.projectsPage !== projectsPage ||
         context.elements.projectBundlePath?.value !== inputBefore ||
         !context.loadHubWorkloadLibrary().some(current => context.workloadIdentity(current) === identity)) {
         throw new Error(context.handoffMessage("handoffChanged"));
     }
     return summary;
 }
-export async function openWorkloadInWorkbench(context, entry) {
+export async function openWorkloadInWorkbench(context, entry, isCurrent) {
     if (!entry.bundlePath || !entry.projectId)
         throw new Error(context.handoffMessage("handoffAttachFirst"));
     await inspectWorkloadTarget(context, entry, entry.bundlePath);
-    const outcome = asRecord(await context.runAction("open-workbench"));
-    if (outcome.action !== "open-workbench" || outcome.status !== "completed") {
-        throw new Error(context.handoffMessage("handoffNotLaunched", { status: outcome.status || "--" }));
+    if (!isCurrent())
+        throw new Error(context.handoffMessage("handoffChanged"));
+    const result = asRecord(await context.openEditableProject(entry.projectId));
+    if (result.action !== "open-workbench" || result.status !== "completed" || result.selectedProjectId !== entry.projectId) {
+        if (result.action === "open-workbench" && result.status === "failed") {
+            if (result.reason === "handoff:project_not_found")
+                throw new Error(context.handoffMessage("handoffNotFound", { id: entry.projectId }));
+            if (result.reason === "handoff:catalog_unavailable") {
+                throw new Error(context.handoffMessage("handoffLibraryUnavailable", { id: entry.projectId }), { cause: result.reason });
+            }
+        }
+        throw new Error(context.handoffMessage("handoffUnconfirmed", { id: entry.projectId,
+            reason: result.reason || (result.status === "completed" ? "handoff:missing_receipt" : result.status) || "--" }));
     }
-    const message = context.handoffMessage("handoffLaunchReceipt", { id: entry.projectId, path: entry.bundlePath });
-    context.setWorkloadLibraryOutput(message);
-    return message;
+    return context.handoffMessage("handoffSelected", { id: entry.projectId });
 }
-export async function attachCurrentBundleToWorkload(context, entry) {
+export async function attachCurrentBundleToWorkload(context, entry, isCurrent) {
     const bundlePath = String(context.elements.projectBundlePath?.value || "").trim();
     if (!bundlePath) {
         throw new Error("Fill in the current bundle path before attaching it to this workload.");
     }
     const summary = await inspectWorkloadTarget(context, entry, bundlePath);
+    if (!isCurrent())
+        throw new Error(context.handoffMessage("handoffChanged"));
     updateHubWorkloadEntry(context, entry, (candidate) => ({
         ...candidate,
         bundlePath,

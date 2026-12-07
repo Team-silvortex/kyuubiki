@@ -1,0 +1,80 @@
+name: Installed Hub restart qualification
+on:
+  push:
+    branches: ['codex/qa-hub-reopen-*']
+permissions: {}
+jobs:
+  reopen:
+    runs-on: macos-15
+    timeout-minutes: 15
+    permissions:
+      contents: write # GitHub restricts draft release assets to repository writers.
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch only the specified draft candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          test "$(uname -m)" = arm64
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          rel=$(jq -er .release input.json)
+          asset=$(jq -er .asset input.json)
+          gh api "repos/$GITHUB_REPOSITORY/releases/$rel" | jq -e --argjson id "$asset" '.draft and any(.assets[]; .id == $id and .name == "candidate-images.tar")'
+          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > "$RUNNER_TEMP/images.tar"
+          cd "$RUNNER_TEMP"
+          echo "$(jq -er .sha256 "$GITHUB_WORKSPACE/input.json")  images.tar" | shasum -a 256 -c -
+          tar -xf images.tar
+      - name: Install original bundles under the disposable runner account
+        run: |
+          set -eu
+          mkdir -p "$HOME/Applications"
+          for product in Hub Installer Workbench; do
+            app="Kyuubiki $product.app"
+            test ! -e "/Applications/$app" && test ! -e "$HOME/Applications/$app"
+            mount=$(mktemp -d)
+            hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$mount" "$RUNNER_TEMP/Kyuubiki ${product}_3.8.8_aarch64.dmg"
+            ditto "$mount/$app" "$HOME/Applications/$app"
+            hdiutil detach "$mount"
+            codesign --verify --deep --strict "$HOME/Applications/$app"
+            /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$HOME/Applications/$app"
+          done
+      - name: Exercise installed apps through macOS UI testing
+        run: |
+          set -eu
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate
+          mkdir /tmp/kyuubiki-hosted-qualification
+          touch /tmp/kyuubiki-hosted-qualification/hosted-only
+          case "$(jq -er '[.termination // "quit", .checkpointStage // "visited"] | join(":")' input.json)" in
+            sigkill:inflight) touch /tmp/kyuubiki-hosted-qualification/{sigkill-mode,inflight-services} ;;
+            sigkill:needed) touch /tmp/kyuubiki-hosted-qualification/{sigkill-mode,before-services} ;;
+            sigkill:visited) touch /tmp/kyuubiki-hosted-qualification/sigkill-mode ;;
+            quit:visited) ;;
+            *) exit 2 ;;
+          esac
+          if jq -e '.checkpointStage == "inflight" and .allowLegacyBusy == true' input.json >/dev/null; then
+            touch /tmp/kyuubiki-hosted-qualification/allow-legacy-busy
+          fi
+          cp observe.py /tmp/kyuubiki-hosted-qualification/
+          python3 catalog.py > "$RUNNER_TEMP/catalog.log" 2>&1 &
+          fixture=$!
+          trap 'kill "$fixture" 2>/dev/null || true; tail -60 "$RUNNER_TEMP/catalog.log"' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:3000/ready && break; sleep 0.25; done
+          kill -0 "$fixture"
+          xcodebuild -scheme Reopen -destination 'platform=macOS,arch=arm64' -parallel-testing-enabled NO test
+          test -f /tmp/kyuubiki-hosted-qualification/qual-selected
+          for phase in after-quit after-relaunch; do
+            test -f "/tmp/kyuubiki-hosted-qualification/$phase.disk-match"
+          done
+          root="$HOME/Library/Application Support/kyuubiki"
+          test -d "$root"
+          for ledger in hub installer; do
+            test ! -s "$root/$ledger-guarded-mutations.jsonl"
+          done
+          for port in 5001 5002; do
+            if lsof -nP -iTCP:$port -sTCP:LISTEN; then exit 1; fi
+          done
+          echo "Confirmed explicit project handoff, no guarded service mutations, no Agent listeners"

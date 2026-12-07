@@ -17,6 +17,8 @@ import {
 } from "./hub-workload-runtime.js";
 import type { HubCatalogValidation, HubWorkloadEntry } from "./hub-workload-library.js";
 import type { HubI18nRegistry } from "./hub-i18n-types.js";
+import type { HubWorkloadViewState } from "./hub-state.js";
+import { createWorkloadRecovery } from "./hub-workload-recovery.js";
 
 type HubWorkloadPanelElements = {
   projectBundlePath?: HTMLInputElement | null;
@@ -26,11 +28,6 @@ type HubWorkloadPanelElements = {
   workloadLibraryList?: HTMLElement | null;
   workloadFilterButtons: HTMLElement[];
   workloadFamilyFilterButtons: HTMLElement[];
-};
-
-type HubWorkloadPanelState = {
-  workloadFilter: string;
-  workloadFamilyFilter: string;
 };
 
 type HubWorkloadPanelContext = {
@@ -59,8 +56,10 @@ type HubWorkloadPanelContext = {
   renderEmptyHistoryState: (container: HTMLElement, message: string) => void;
   renderHubAssistantLocalCards: () => void;
   runAction: (action: string) => Promise<unknown>;
+  openEditableProject: (id: string) => Promise<unknown>;
+  openInstallerServices: () => Promise<"services" | undefined>;
   setWorkloadLibraryOutput: (value: string) => void;
-  state: HubWorkloadPanelState;
+  state: HubWorkloadViewState;
   validateHubCatalogUrl: (value: unknown) => HubCatalogValidation;
   validateRemoteWorkloadCatalogPayload: (payload: unknown) => HubCatalogValidation;
   workloadDomainLabel: (domain: string) => string;
@@ -131,7 +130,7 @@ export function createHubWorkloadPanel(context: HubWorkloadPanelContext): HubWor
     renderAssistantContext: context.renderAssistantContext,
     renderHubAssistantLocalCards: context.renderHubAssistantLocalCards,
     renderHubWorkloadLibrary,
-    runAction: context.runAction,
+    openEditableProject: context.openEditableProject,
     saveHubWorkloadLibrary,
     setWorkloadLibraryOutput: context.setWorkloadLibraryOutput,
     state: context.state,
@@ -146,18 +145,19 @@ export function createHubWorkloadPanel(context: HubWorkloadPanelContext): HubWor
   }
 
   let handoffBusy = false;
+  const recoveryByWorkload = createWorkloadRecovery();
   async function handoff<T>(action: () => Promise<T>): Promise<T> {
     if (handoffBusy) throw new Error(workloadRuntimeContext().handoffMessage("handoffBusy"));
     handoffBusy = true;
     try { return await action(); } finally { handoffBusy = false; }
   }
 
-  function openWorkloadInWorkbench(entry: HubWorkloadEntry): Promise<string> {
-    return handoff(() => openWorkloadInWorkbenchModule(workloadRuntimeContext(), entry));
+  function openWorkloadInWorkbench(entry: HubWorkloadEntry, isCurrent: () => boolean): Promise<string> {
+    return handoff(() => openWorkloadInWorkbenchModule(workloadRuntimeContext(), entry, isCurrent));
   }
 
-  async function attachCurrentBundleToWorkload(entry: HubWorkloadEntry): Promise<void> {
-    return handoff(() => attachCurrentBundleToWorkloadModule(workloadRuntimeContext(), entry));
+  async function attachCurrentBundleToWorkload(entry: HubWorkloadEntry, isCurrent: () => boolean): Promise<void> {
+    return handoff(() => attachCurrentBundleToWorkloadModule(workloadRuntimeContext(), entry, isCurrent));
   }
 
   function saveHubWorkloadLibrary(entries: HubWorkloadEntry[]): void {
@@ -189,6 +189,7 @@ export function createHubWorkloadPanel(context: HubWorkloadPanelContext): HubWor
 
   function renderHubWorkloadLibrary(): void {
     const { phase: status, entries } = snapshot();
+    if (status === "ready") recoveryByWorkload.reconcile(entries);
     const list = context.elements.workloadLibraryList;
     if (list) {
       list.dataset.loadState = status;
@@ -252,6 +253,8 @@ export function createHubWorkloadPanel(context: HubWorkloadPanelContext): HubWor
       renderAssistantContext: context.renderAssistantContext,
       renderHubAssistantLocalCards: context.renderHubAssistantLocalCards,
       openWorkloadInWorkbench,
+      recoveryByWorkload,
+      openInstallerServices: () => handoff(context.openInstallerServices),
       formatHubOperatorError: context.formatHubOperatorError,
       runAction: context.runAction,
       downloadRemoteWorkloadBundle,

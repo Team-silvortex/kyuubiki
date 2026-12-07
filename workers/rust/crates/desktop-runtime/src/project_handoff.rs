@@ -1,0 +1,361 @@
+//! User-local handoffs: a project ID for Workbench or a fixed services view for Installer.
+//! The two recipients never share a mailbox, bundle path, or executable action.
+use fs2::FileExt;
+use ring::rand::{SecureRandom, SystemRandom};
+use serde::{Deserialize, Serialize};
+use std::fs::{self, File, OpenOptions};
+use std::io::{Read, Seek, Write};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+const TTL_MS: u64 = 45_000;
+const BUSY: &str = "handoff:busy";
+const UNAVAILABLE: &str = "handoff:storage_unavailable";
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Ticket {
+    pub id: String,
+    pub project_id: String,
+    pub expires: u64,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Record {
+    ticket: Ticket,
+    phase: String,
+    #[serde(default)]
+    sender_guarded: bool,
+}
+
+fn clock() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
+}
+
+fn open_local_file(path: &Path, create: bool) -> Result<Option<File>, String> {
+    let root = path.parent().ok_or(UNAVAILABLE)?;
+    if create {
+        fs::create_dir_all(root).map_err(|_| UNAVAILABLE)?;
+    }
+    if fs::symlink_metadata(root).is_ok_and(|m| !m.is_dir())
+        || fs::symlink_metadata(path).is_ok_and(|m| !m.is_file())
+    {
+        return Err(UNAVAILABLE.into());
+    }
+    let mut opts = OpenOptions::new();
+    opts.read(true).write(true).create(create).truncate(false);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    match opts.open(path) {
+        Err(e) if !create && e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        other => other.map(Some).map_err(|_| UNAVAILABLE.into()),
+    }
+}
+
+// All transitions, including claiming a request across two open windows, are serialized.
+fn access<T>(
+    path: &Path,
+    create: bool,
+    f: impl FnOnce(&mut Option<Record>) -> Result<(T, bool), String>,
+) -> Result<T, String> {
+    let Some(mut file) = open_local_file(path, create)? else {
+        return Ok(f(&mut None)?.0);
+    };
+    let deadline = Instant::now() + Duration::from_millis(250);
+    loop {
+        match file.try_lock_exclusive() {
+            Ok(()) => break,
+            Err(e) if e.raw_os_error() == fs2::lock_contended_error().raw_os_error() => {
+                if Instant::now() >= deadline {
+                    return Err(BUSY.into());
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            Err(_) => return Err(UNAVAILABLE.into()),
+        }
+    }
+    let meta = file.metadata().map_err(|_| UNAVAILABLE)?;
+    if !meta.is_file() || meta.len() > 4096 {
+        return Err(UNAVAILABLE.into());
+    }
+    let mut bytes = Vec::new();
+    (&mut file)
+        .take(4097)
+        .read_to_end(&mut bytes)
+        .map_err(|_| UNAVAILABLE)?;
+    // Torn ephemeral requests after a crash are never replayed.
+    let mut record = serde_json::from_slice::<Record>(&bytes).ok().filter(|r| {
+        let now = clock();
+        r.ticket.expires > now && r.ticket.expires <= now.saturating_add(TTL_MS)
+    });
+    let (value, dirty) = f(&mut record)?;
+    if dirty {
+        let bytes = record
+            .map(|r| serde_json::to_vec(&r))
+            .transpose()
+            .map_err(|_| UNAVAILABLE)?
+            .unwrap_or_default();
+        file.rewind()
+            .and_then(|()| file.set_len(0))
+            .and_then(|()| file.write_all(&bytes))
+            .map_err(|_| UNAVAILABLE)?;
+    }
+    Ok(value)
+}
+
+fn claim_at(path: &Path) -> Result<Option<Ticket>, String> {
+    access(path, false, |slot| match slot {
+        Some(r) if r.phase == "pending" => {
+            r.phase = "claimed".into();
+            Ok((Some(r.ticket.clone()), true))
+        }
+        _ => Ok((None, false)),
+    })
+}
+
+fn project_mailbox() -> Result<PathBuf, String> {
+    Ok(super::desktop_preferences_dir()?.join("desktop-project-handoff-v1.json"))
+}
+
+pub fn claim() -> Result<Option<Ticket>, String> {
+    claim_at(&project_mailbox()?)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FailureReason {
+    CatalogUnavailable,
+    ProjectNotFound,
+}
+
+fn finish_at(
+    path: &Path,
+    id: &str,
+    selected: Option<&str>,
+    reason: Option<FailureReason>,
+) -> Result<(), String> {
+    access(path, false, |slot| {
+        let r = slot
+            .as_mut()
+            .filter(|r| r.ticket.id == id && r.phase == "claimed")
+            .ok_or("handoff:expired")?;
+        r.phase = match (selected, reason) {
+            (Some(project), None) if project == r.ticket.project_id => "selected",
+            (None, Some(FailureReason::CatalogUnavailable)) => "catalog_unavailable",
+            (None, Some(FailureReason::ProjectNotFound)) => "project_not_found",
+            _ => "unconfirmed",
+        }
+        .into();
+        Ok(((), true))
+    })
+}
+
+pub fn finish(
+    id: &str,
+    selected: Option<&str>,
+    reason: Option<FailureReason>,
+) -> Result<(), String> {
+    finish_at(&project_mailbox()?, id, selected, reason)
+}
+
+fn launch_at(
+    path: &Path,
+    project_id: String,
+    guard_sender: bool,
+    launch: impl FnOnce() -> Result<String, String>,
+) -> Result<String, String> {
+    if project_id.is_empty()
+        || project_id.trim() != project_id
+        || project_id.len() > 256
+        || project_id.chars().any(char::is_control)
+    {
+        return Err("handoff:invalid_project".into());
+    }
+    let mut nonce = [0; 16];
+    SystemRandom::new()
+        .fill(&mut nonce)
+        .map_err(|_| UNAVAILABLE)?;
+    let id = u128::from_ne_bytes(nonce).to_string();
+    // Separate from the short mailbox lock: Installer must be able to claim and finish
+    // while Hub waits. The OS releases this lease even when Hub cannot run its cleanup.
+    let _sender = if guard_sender {
+        let lock =
+            open_local_file(&path.with_extension("sender.lock"), true)?.ok_or(UNAVAILABLE)?;
+        lock.try_lock_exclusive().map_err(|e| {
+            if e.raw_os_error() == fs2::lock_contended_error().raw_os_error() {
+                BUSY
+            } else {
+                UNAVAILABLE
+            }
+        })?;
+        Some(lock)
+    } else {
+        None
+    };
+    access(path, true, |slot| {
+        // An older sender has no lease; keep its original TTL rather than stealing it.
+        if slot
+            .as_ref()
+            .is_some_and(|r| !(guard_sender && r.sender_guarded))
+        {
+            return Err(BUSY.into());
+        }
+        *slot = Some(Record {
+            ticket: Ticket {
+                id: id.clone(),
+                project_id: project_id.clone(),
+                expires: clock() + TTL_MS,
+            },
+            phase: "starting".into(),
+            sender_guarded: guard_sender,
+        });
+        Ok(((), true))
+    })?;
+    let until = Instant::now() + Duration::from_millis(TTL_MS);
+    let outcome = launch().and_then(|_| {
+        loop {
+            match access(path, false, |slot| {
+                let r = slot
+                    .as_mut()
+                    .filter(|r| r.ticket.id == id)
+                    .ok_or("handoff:expired")?;
+                let publish = r.phase == "starting";
+                if publish {
+                    r.phase = "pending".into();
+                }
+                Ok((r.phase.clone(), publish))
+            }) {
+                Ok(s) if s == "selected" => break Ok(project_id.clone()),
+                Ok(s)
+                    if matches!(
+                        s.as_str(),
+                        "unconfirmed" | "project_not_found" | "catalog_unavailable"
+                    ) =>
+                {
+                    break Err(format!("handoff:{s}"));
+                }
+                Err(e) if e != BUSY => break Err(e),
+                _ if Instant::now() >= until => break Err("handoff:expired".into()),
+                _ => std::thread::sleep(Duration::from_millis(150)),
+            }
+        }
+    });
+    let _ = access(path, false, |slot| {
+        let ours = slot.as_ref().is_some_and(|r| r.ticket.id == id);
+        if ours {
+            *slot = None;
+        }
+        Ok(((), ours))
+    });
+    outcome
+}
+
+pub fn launch(
+    project_id: String,
+    start: impl FnOnce() -> Result<String, String>,
+) -> Result<String, String> {
+    launch_at(&project_mailbox()?, project_id, false, start)
+}
+
+/// Separate mailbox and fixed destination: Installer never receives a research project or a service action.
+pub mod installer_services {
+    use super::*;
+
+    fn mailbox() -> Result<PathBuf, String> {
+        Ok(super::super::desktop_preferences_dir()?.join("desktop-services-handoff-v1.json"))
+    }
+
+    pub fn launch(start: impl FnOnce() -> Result<String, String>) -> Result<String, String> {
+        launch_at(&mailbox()?, "services".into(), true, start)
+    }
+
+    #[derive(Serialize)]
+    pub struct Visit {
+        id: String,
+        expires: u64,
+    }
+
+    pub fn claim() -> Result<Option<Visit>, String> {
+        Ok(claim_at(&mailbox()?)?
+            .filter(|t| t.project_id == "services")
+            .map(|t| Visit {
+                id: t.id,
+                expires: t.expires,
+            }))
+    }
+
+    pub fn finish(id: &str, visible: bool) -> Result<(), String> {
+        finish_at(&mailbox()?, id, visible.then_some("services"), None)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn live_legacy_services_ticket_keeps_its_ttl() {
+        let root =
+            std::env::temp_dir().join(format!("kyuubiki-legacy-visit-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let path = root.join("services.json");
+        let legacy = serde_json::json!({
+            "ticket": {"id":"old", "projectId":"services", "expires":clock() + TTL_MS},
+            "phase":"selected"
+        });
+        fs::write(&path, legacy.to_string()).unwrap();
+        assert_eq!(
+            launch_at(&path, "services".into(), true, || panic!(
+                "stole legacy ticket"
+            ))
+            .unwrap_err(),
+            BUSY
+        );
+        assert_eq!(fs::read_to_string(&path).unwrap(), legacy.to_string());
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn only_one_receiver_and_exact_readback_can_confirm() {
+        let root = std::env::temp_dir().join(format!(
+            "kyuubiki-handoff-test-{}-{}",
+            std::process::id(),
+            clock()
+        ));
+        let mailbox = root.join("handoff.json");
+        for selected in [None, Some("same-name-other-id"), Some("p")] {
+            let result = std::thread::scope(|scope| {
+                launch_at(&mailbox, "p".into(), false, || {
+                    assert!(
+                        claim_at(&mailbox)?.is_none(),
+                        "must not select before launch succeeds"
+                    );
+                    scope.spawn(|| {
+                        let deadline = Instant::now() + Duration::from_secs(4);
+                        let t = loop {
+                            if let Ok(Some(t)) = claim_at(&mailbox) {
+                                break t;
+                            }
+                            assert!(Instant::now() < deadline);
+                            std::thread::sleep(Duration::from_millis(5));
+                        };
+                        assert!(claim_at(&mailbox).unwrap().is_none());
+                        assert!(finish_at(&mailbox, "previous-request", Some("p"), None).is_err());
+                        finish_at(&mailbox, &t.id, selected, None).unwrap();
+                    });
+                    Ok("launched".into())
+                })
+            });
+            assert_eq!(result.is_ok(), selected == Some("p"));
+            assert!(claim_at(&mailbox).unwrap().is_none());
+        }
+        assert!(launch_at(&mailbox, "p".into(), false, || Err("not installed".into())).is_err());
+        assert!(claim_at(&mailbox).unwrap().is_none());
+        fs::remove_dir_all(root).unwrap();
+    }
+}

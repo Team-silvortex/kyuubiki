@@ -284,6 +284,44 @@ fn bundle_publication_preserves_all_three_shells_and_platform_formats() {
 }
 
 #[test]
+fn different_dmg_build_helpers_do_not_collide_or_strip_app_icons() {
+    let fixture = Fixture::new();
+    let mut staging = fixture.begin();
+    for (app, _) in DESKTOP_APPS {
+        for name in ["kyuubiki-app.icns", "bundle_dmg.sh"] {
+            put(&fixture.bundle().join("dmg").join(name), app.as_bytes());
+        }
+        put(
+            &fixture.bundle().join(format!("dmg/{app}.dmg")),
+            app.as_bytes(),
+        );
+        put(
+            &fixture.bundle().join(format!(
+                "macos/{app}.app/Contents/Resources/kyuubiki-app.icns"
+            )),
+            app.as_bytes(),
+        );
+        staging.capture(app).unwrap();
+    }
+    staging.commit().unwrap();
+    for (app, _) in DESKTOP_APPS {
+        for path in [
+            format!("dmg/{app}.dmg"),
+            format!("macos/{app}.app/Contents/Resources/kyuubiki-app.icns"),
+        ] {
+            assert_eq!(
+                fs::read(fixture.bundle().join(path)).unwrap(),
+                app.as_bytes()
+            );
+        }
+    }
+    assert_eq!(
+        fs::read_dir(fixture.bundle().join("dmg")).unwrap().count(),
+        3
+    );
+}
+
+#[test]
 fn failed_build_restores_previous_packages_after_any_shell() {
     for completed in 0..3 {
         let fixture = Fixture::new();
