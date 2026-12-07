@@ -1,4 +1,6 @@
+import { libraryHandoffView } from "./hub-library-handoff-view.js";
 import { countHubUiPerf, markHubUiPerf, measureHubUiPerf } from "./hub-ui-performance.js";
+const handoffRowKey = (entry) => JSON.stringify([entry.sourceKind, entry.bundlePath, entry.downloadUrl, entry.projectId]);
 export function renderWorkloadFilters(params) {
     const { elements, state } = params;
     elements.workloadFilterButtons.forEach((button) => {
@@ -83,28 +85,32 @@ export function renderHubWorkloadLibraryList(params) {
     markHubUiPerf("workload-library-render-start");
     renderWorkloadFilters({ elements, state });
     workloadLibraryList.innerHTML = "";
+    const view = libraryHandoffView(workloadLibraryList);
     if (!entries.length) {
+        view.redraw([]);
         renderEmptyHistoryState(workloadLibraryList, emptyMessage);
         return;
     }
     const filteredEntries = entries.filter((entry) => matchesWorkloadFilter(entry) && matchesWorkloadSearchQuery(entry));
     if (!filteredEntries.length) {
+        view.redraw([]);
         renderEmptyHistoryState(workloadLibraryList, filterEmptyMessage);
         return;
     }
     const tokens = searchTokens(currentSearchQuery);
     const visibleEntries = filteredEntries.slice(0, visibleLimit);
     const fragment = document.createDocumentFragment();
-    let revision = 0;
-    visibleEntries.forEach((entry) => {
+    view.redraw(visibleEntries.map(handoffRowKey));
+    visibleEntries.forEach((entry, index) => {
+        const key = handoffRowKey(entry);
         const shell = document.createElement("div");
         shell.className = "hub-history-item";
         const onRowAction = (button, action) => {
             button.addEventListener("click", () => {
-                const request = ++revision;
+                const request = ++view.revision;
                 const path = projectBundlePath?.value;
                 const { projectRouteRevision } = state;
-                action(() => request === revision && workloadLibraryList.contains(shell) &&
+                action(() => request === view.revision && workloadLibraryList.contains(shell) &&
                     path === projectBundlePath?.value && projectRouteRevision === state.projectRouteRevision);
             });
         };
@@ -175,60 +181,84 @@ export function renderHubWorkloadLibraryList(params) {
         const handoffNote = document.createElement("div");
         handoffNote.className = "desktop-shell-note";
         handoffNote.setAttribute("role", "status");
+        handoffNote.id = `workload-handoff-note-${index}`;
+        workbenchButton.setAttribute("aria-describedby", handoffNote.id);
         const copy = (name) => hubCopy().dynamic?.[name] || hubI18nEn.dynamic[name];
         const checkServices = document.createElement("button");
         checkServices.type = "button";
+        checkServices.setAttribute("aria-describedby", handoffNote.id);
         checkServices.className = "desktop-shell-button-ghost";
         checkServices.textContent = copy("handoffCheckServices");
+        let lastNote = entry.bundlePath && entry.projectId ? "" : copy("handoffAttachFirst");
+        const paintNote = (message) => {
+            if (handoffNote.textContent !== message)
+                handoffNote.textContent = message;
+        };
+        const setNote = (message) => {
+            lastNote = message;
+            if (view.pending?.key !== key)
+                paintNote(message);
+        };
         const syncRecovery = () => {
-            workbenchButton.textContent = recoveryByWorkload.get(entry) === "visited"
+            const stage = recoveryByWorkload.get(entry);
+            workbenchButton.textContent = stage === "visited"
                 ? hubMessage(copy("handoffResume"), { id: entry.projectId }) : copy("handoffLaunch");
-            if (recoveryByWorkload.get(entry))
-                workbenchButton.after(checkServices);
-            else
+            const active = view.pending?.key === key ? view.pending.action : null;
+            workbenchButton.disabled = !!view.pending || !entry.bundlePath || !entry.projectId;
+            checkServices.disabled = !!view.pending;
+            for (const [button, busy, primary] of [
+                [workbenchButton, active === "workbench", stage === "visited"],
+                [checkServices, active === "services", stage === "needed"],
+            ]) {
+                button.setAttribute("aria-busy", String(busy));
+                button.className = primary ? "desktop-shell-button-primary" : "desktop-shell-button-ghost";
+            }
+            paintNote(active ? (active === "services" ? checkServices.textContent : workbenchButton.textContent) + "…" : lastNote);
+            if (!stage)
                 checkServices.remove();
+            else if (workbenchButton.nextElementSibling !== checkServices)
+                workbenchButton.after(checkServices);
         };
         const showRecoveryNote = (message, isCurrent) => {
-            handoffNote.textContent = message;
-            if (isCurrent())
+            if (isCurrent()) {
+                view.rows.get(key)?.note(message);
                 setWorkloadLibraryOutput(message);
+            }
+            else {
+                setNote(message);
+            }
         };
-        onRowAction(checkServices, isCurrent => {
-            checkServices.disabled = true;
-            void openInstallerServices().then(page => {
-                if (page !== "services")
-                    throw new Error(copy("handoffServicesUnconfirmed"));
-                if (!isCurrent())
+        const onHandoff = (button, kind, perform) => {
+            button.addEventListener("click", () => {
+                if (button.disabled || !workloadLibraryList.contains(shell))
                     return;
-                recoveryByWorkload.set(entry, "visited");
-                syncRecovery();
-                showRecoveryNote(hubMessage(copy("handoffServicesOpened"), { id: entry.projectId }), isCurrent);
-            }).catch(error => showRecoveryNote(formatHubOperatorError(error, { actionLabel: copy("handoffCheckServices") }), isCurrent))
-                .finally(() => { checkServices.disabled = false; });
-        });
-        workbenchButton.disabled = !entry.bundlePath || !entry.projectId;
-        if (workbenchButton.disabled)
-            handoffNote.textContent = hubCopy().dynamic?.handoffAttachFirst || hubI18nEn.dynamic.handoffAttachFirst;
-        onRowAction(workbenchButton, isCurrent => {
-            workbenchButton.disabled = true;
-            void openWorkloadInWorkbench(entry, isCurrent).then(message => {
-                if (isCurrent()) {
-                    recoveryByWorkload.delete(entry);
-                    syncRecovery();
-                }
-                showRecoveryNote(message, isCurrent);
-            }).catch((error) => {
-                if (isCurrent() && error instanceof Error && error.cause === "handoff:catalog_unavailable") {
-                    if (!recoveryByWorkload.get(entry))
-                        recoveryByWorkload.set(entry, "needed");
-                    syncRecovery();
-                }
-                const message = formatHubOperatorError(error, {
-                    actionLabel: "Opening this workload in Workbench",
-                });
-                showRecoveryNote(message, isCurrent);
-            }).finally(() => { workbenchButton.disabled = false; });
-        });
+                const path = projectBundlePath?.value;
+                const route = state.projectRouteRevision;
+                void view.run(key, kind, () => path === projectBundlePath?.value && route === state.projectRouteRevision, perform);
+            });
+        };
+        onHandoff(checkServices, "services", isCurrent => openInstallerServices().then(page => {
+            if (page !== "services")
+                throw new Error(copy("handoffServicesUnconfirmed"));
+            if (!isCurrent())
+                return;
+            recoveryByWorkload.set(entry, "visited");
+            showRecoveryNote(hubMessage(copy("handoffServicesOpened"), { id: entry.projectId }), isCurrent);
+        }).catch(error => showRecoveryNote(formatHubOperatorError(error, { actionLabel: copy("handoffCheckServices") }), isCurrent)));
+        onHandoff(workbenchButton, "workbench", isCurrent => openWorkloadInWorkbench(entry, isCurrent).then(message => {
+            if (isCurrent())
+                recoveryByWorkload.delete(entry);
+            showRecoveryNote(message, isCurrent);
+        }).catch((error) => {
+            if (isCurrent() && error instanceof Error && error.cause === "handoff:catalog_unavailable") {
+                if (!recoveryByWorkload.get(entry))
+                    recoveryByWorkload.set(entry, "needed");
+            }
+            const message = formatHubOperatorError(error, {
+                actionLabel: copy("handoffLaunch"),
+            });
+            showRecoveryNote(message, isCurrent);
+        }));
         const inspectButton = document.createElement("button");
         inspectButton.type = "button";
         inspectButton.className = "desktop-shell-button-ghost";
@@ -278,7 +308,7 @@ export function renderHubWorkloadLibraryList(params) {
                 const message = formatHubOperatorError(error, {
                     actionLabel: "Attaching the current bundle",
                 });
-                handoffNote.textContent = message;
+                setNote(message);
                 if (isCurrent())
                     setWorkloadLibraryOutput(message);
             });
@@ -293,6 +323,7 @@ export function renderHubWorkloadLibraryList(params) {
             setWorkloadLibraryOutput(hubMessage(removedWorkloadMessage, { label: entry.label }));
         });
         controls.append(useButton, workbenchButton, inspectButton, validateButton, downloadButton, attachButton, removeButton);
+        view.rows.set(key, { refresh: syncRecovery, note: setNote });
         syncRecovery();
         shell.append(summary, controls, handoffNote);
         fragment.appendChild(shell);

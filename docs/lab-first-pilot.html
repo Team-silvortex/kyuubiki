@@ -206,6 +206,15 @@ cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab
             <li>只有工作台重新读取项目库并选中同一 ID，Hub 才结束续办。如果运行时刚启动、项目库仍不可读，
               请稍后手动重试。重开只恢复操作入口，不会启动服务、打开 Installer 或改变 Workbench 当前选中的项目。</li>
           </ol>
+          <p><b>已经点了，要不要再点？</b>不用。原项目行会显示正在等待的操作。同一个 Hub 窗口一次只发起一次跨应用交接；
+            期间仍可浏览和筛选项目。如果原项目仍在列表里，重画不会打断这次确认。若在发出打开请求前把它筛掉，
+            即使随后清除筛选，也要重新手动打开。已经发送给对端的请求不会因筛选而被撤销。</p>
+          <p><b>想先回控制页怎么办？</b>在 Workbench 点“返回”即可。即使 Hub 的确认稍后才到，也不会把你切回编辑器。
+            已经选中的项目不会撤销；如果返回或重载编辑器时还没有确认选中，Hub 不会把这次交接算作成功。
+            想继续时，在 Hub 的原项目行手动重试即可。用自动化导航回控制页也是同样的行为。</p>
+          <figure><img loading="lazy" src="./assets/screenshots/hub-awaiting-project-receipt.png"
+            alt="悬臂梁原项目行显示正在继续打开 recovery-beam；检查和继续按钮在等待期间不可重复触发。" style="max-width:100%;height:auto">
+            <figcaption>隔离联测：工作台已选中目标，Hub 尚未收到确认。此时仍是等待，不是完成。</figcaption></figure>
           <p>待办保存在本机 Hub，不随项目导出。如果关闭前还没有服务页回执，重开只恢复“检查运行时”的入口。
             项目已移除、附件已换，或本地记录无法唯一区分项目行时，不恢复旧待办。本机存储不可用时仍可在当前窗口继续。</p>
           <figure><img loading="lazy" src="./assets/screenshots/hub-installer-resume.png"

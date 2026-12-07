@@ -1,11 +1,6 @@
 export function createHubOutputPanel({ elements, formatRuntimeReport }) {
   function setEventMessage(message, meta = "event") {
-    if (elements.eventMessage) {
-      elements.eventMessage.textContent = message;
-    }
-    if (elements.eventMeta) {
-      elements.eventMeta.textContent = meta;
-    }
+    document.dispatchEvent(new CustomEvent("kyuubiki:hub-event", { detail: { message, meta } }));
   }
 
   function setOperationOutput(value) {

@@ -75,7 +75,7 @@ export async function assertHubRegression(page, viewport) {
   assert.equal(homeLayout.steps.length, 4, "Hub should expose four stable mainline steps");
   assert.match(
     homeLayout.asideText,
-    /Language.+Action status.+Start local stack.+Validate env/i,
+    /Settings.+Action status.+Start local stack.+Validate env/i,
     "Hub controls should be hydrated before the shell is considered ready",
   );
   assert.equal(

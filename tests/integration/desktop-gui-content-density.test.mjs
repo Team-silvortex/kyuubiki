@@ -14,6 +14,67 @@ async function openSurface(page, url, surface) {
   if (surface === "installer") await page.locator('[data-tab="services"]').click();
 }
 
+test("Hub settings remember the event bar without hiding the assistant or the main workflow", { timeout: 60_000 }, async t => {
+  const env = await createDesktopShellRegressionEnvironment();
+  t.after(() => env.cleanup());
+  const browser = await launchIntegrationBrowser(chromium);
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1120, height: 760 } });
+  await page.goto(env.hubUrl, { waitUntil: "networkidle" });
+  await page.waitForSelector('html[data-hub-ready="true"]');
+  const settings = page.locator("#desktop-settings-open");
+  const bar = page.locator("#hub-event-bar");
+  const toggle = page.locator("#hub-show-event-bar");
+  assert.equal(await bar.isVisible(), true);
+  await settings.press("Enter");
+  await page.locator("#shell-language-select").selectOption("zh");
+  await page.getByRole("dialog", { name: "设置" }).waitFor();
+  assert.equal(await page.getByLabel("显示事件栏").isChecked(), true);
+  if (process.env.KYUUBIKI_SETTINGS_SCREENSHOT)
+    await page.locator("#desktop-settings").screenshot({ path: process.env.KYUUBIKI_SETTINGS_SCREENSHOT });
+  await toggle.uncheck();
+  await page.keyboard.press("Escape");
+  assert.equal(await settings.evaluate(el => el === document.activeElement), true);
+  assert.equal(await bar.isVisible(), false);
+  assert.equal(await page.locator("#home-project-create").isVisible(), true);
+  await page.reload({ waitUntil: "networkidle" });
+  assert.equal(await bar.isVisible(), false);
+  await page.locator("#hub-assistant-fab").click();
+  assert.equal(await page.locator("#hub-assistant-fab").getAttribute("aria-expanded"), "true");
+  await page.locator("#hub-assistant-close").click();
+  await settings.click();
+  await toggle.check();
+  await page.locator("#desktop-settings > button").click();
+  assert.equal(await bar.locator("#hub-assistant-fab").count(), 1);
+  await page.locator("#nav-tools").click();
+  const guide = page.locator("#tools-panel .hub-page-guide");
+  assert.equal(await guide.locator("article").first().isVisible(), false);
+  await guide.locator("summary").press("Enter");
+  assert.equal(await guide.locator("article").first().isVisible(), true);
+  await guide.locator("summary").press("Enter");
+  await page.locator("#tools-packages-status").click();
+  await page.waitForFunction(() => document.querySelector("#hub-event-meta").textContent === "action:complete");
+  assert.equal(await bar.getAttribute("data-severity"), "normal");
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent("kyuubiki:hub-event", {
+    detail: { message: "Busy", meta: "action:busy" },
+  })));
+  assert.equal(await bar.locator("[data-shell-caption=warning]").isVisible(), true);
+  await page.evaluate(() => {
+    const invoke = window.__TAURI__.core.invoke;
+    window.__TAURI__.core.invoke = async (cmd, args) => {
+      if (cmd === "desktop_status") throw new Error("test failure");
+      return invoke(cmd, args);
+    };
+  });
+  await page.locator("#tools-packages-status").click();
+  await page.waitForFunction(() => document.querySelector("#hub-event-bar").dataset.severity === "error");
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent("kyuubiki:hub-event", {
+    detail: { message: "Background panel loaded", meta: "stream:hydrate" },
+  })));
+  assert.equal(await bar.locator("[data-shell-caption=error]").isVisible(), true);
+  assert.equal(await bar.locator("[data-shell-caption=normal]").isVisible(), false);
+});
+
 async function renderUnevenSummary(page, selector) {
   return page.evaluate(async (selector) => {
     const { renderRuntimeStatusPlane } = await import("./shared/runtime-status-summary.js");
@@ -100,11 +161,13 @@ test("Workbench control overview stacks auxiliary cards without reserved empty h
         assert.equal(await page.locator(".panel--console .panel__title").textContent(), "Runtime Console");
         assert.equal(await page.locator(".panel--runtime .panel__title").textContent(), "Runtime");
         assert.equal(await page.locator(".panel--controls .panel__title").textContent(), "Viewer controls");
+        await page.locator("#desktop-settings-open").click();
         await page.locator("#shell-language-select").selectOption("zh");
         await page.waitForFunction(() => document.querySelector(".panel--console .panel__title")?.textContent === "运行控制台");
         assert.equal(await page.locator(".panel--runtime .panel__title").textContent(), "运行时");
         assert.equal(await page.locator(".panel--controls .panel__title").textContent(), "视图控制");
         await page.locator("#shell-language-select").selectOption("en");
+        await page.locator("#desktop-settings > button").click();
         await page.waitForFunction(() => document.querySelector(".panel--console .panel__title")?.textContent === "Runtime Console");
         const layout = await page.evaluate(() => {
           const rect = s => { const r=document.querySelector(s).getBoundingClientRect(); return { height:r.height, top:r.top, bottom:r.bottom }; };

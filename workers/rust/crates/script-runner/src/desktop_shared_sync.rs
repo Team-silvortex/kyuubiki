@@ -17,7 +17,8 @@ const DESKTOP_APPS: [(&str, &str); 3] = [
     ("installer-gui", "hub"),
     ("workbench-gui", "workbench"),
 ];
-const SHARED_UI_FILES: [&str; 17] = [
+const SHARED_UI_FILES: [&str; 18] = [
+    "desktop-preferences.js",
     "gui-automation.js",
     "gui-command-panel.js",
     "leselang-gui-observation.js",

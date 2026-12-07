@@ -75,7 +75,7 @@ type HubActionRunnerContext = UnknownRecord & {
   exportHubWorkloadLibrary: () => void;
   clearHubWorkloadLibrary: () => void;
   fetchWorkflowCatalog: () => Promise<unknown>;
-  refreshDesktopStatusOutput: () => Promise<unknown>;
+  refreshDesktopStatusOutput: (options?: { throwOnError: boolean }) => Promise<unknown>;
   formatHubOperatorError: (error: unknown, options?: UnknownRecord) => string;
 };
 

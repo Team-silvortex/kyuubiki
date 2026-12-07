@@ -317,7 +317,9 @@ function postLanguageToWorkbench() {
 
 function renderShellPages() {
   for (const button of elements.shellTabs) {
-    button.classList.toggle("is-active", button.dataset.shellPage === state.shellPage);
+    const active = button.dataset.shellPage === state.shellPage;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
   }
 
   for (const pane of elements.shellPanes) {
@@ -327,9 +329,22 @@ function renderShellPages() {
   elements.shellRoot?.classList.toggle("shell-shell--workbench", state.shellPage === "workbench");
 }
 
-function setShellPage(page) {
+let navigation = new AbortController();
+let viewerOpener = null;
+function supersedeHandoff() {
+  navigation.abort();
+  navigation = new AbortController();
+}
+
+function showShellPage(page) {
   state.shellPage = page === "workbench" ? "workbench" : "control";
   renderShellPages();
+}
+function setShellPage(page, opener = null) {
+  // Returning to the same page is still a newer explicit intent.
+  supersedeHandoff();
+  viewerOpener = page === "workbench" ? opener : null;
+  showShellPage(page);
 }
 
 function renderConsoleTabs() {
@@ -361,6 +376,7 @@ async function loadEnvironment() {
 }
 
 function loadWorkbenchFrame() {
+  supersedeHandoff();
   const nextUrl = new URL(state.workbenchUrl);
   nextUrl.searchParams.set("desktopLanguage", state.language);
   nextUrl.searchParams.set("desktopLayout", "1");
@@ -517,13 +533,16 @@ installShellAutomation({
 });
 for (const button of elements.shellTabs) {
   button.addEventListener("click", () => {
-    setShellPage(button.dataset.shellPage);
+    setShellPage(button.dataset.shellPage, button);
   });
 }
 
 for (const button of elements.shellTargets) {
   button.addEventListener("click", () => {
-    setShellPage(button.dataset.shellTarget);
+    const returning = button.classList.contains("viewer__back-button");
+    const returnTo = viewerOpener || elements.shellTabs.find(tab => tab.dataset.shellPage === "control");
+    setShellPage(button.dataset.shellTarget, button);
+    if (returning) returnTo?.focus();
   });
 }
 
@@ -644,9 +663,10 @@ async function boot() {
   renderLanguage();
   loadWorkbenchFrame();
   const checkHandoff = installProjectHandoff(elements.frame, invokeTauri, id => {
-    setShellPage("workbench");
+    if (state.shellPage !== "workbench") viewerOpener = null;
+    showShellPage("workbench");
     elements.viewerCaption.textContent = `Hub → ${id}`;
-  });
+  }, undefined, () => navigation.signal);
   const check = () => { void checkHandoff().catch(error => console.warn("Project handoff:", String(error))); };
   window.addEventListener("focus", check);
   check();

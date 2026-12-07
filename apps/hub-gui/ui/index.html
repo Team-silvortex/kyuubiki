@@ -48,7 +48,7 @@
           </div>
           <div class="hub-head__aside">
             <div class="hub-head__status">
-              <label class="hub-field hub-field--stacked">
+              <label class="hub-field hub-field--stacked" data-desktop-language-field>
                 <span id="shell-language-label">Language</span>
                 <select id="shell-language-select">
                   <option value="en">English</option>
@@ -57,6 +57,8 @@
                   <option value="es">Español</option>
                 </select>
               </label>
+              <span id="hub-assistant-shortcut" hidden></span>
+              <label data-desktop-settings-field hidden><span data-shell-caption="events">Show event bar</span><input type="checkbox" id="hub-show-event-bar" checked></label>
               <div class="desktop-shell-note" id="shell-action-status-label">Action status</div>
               <strong class="desktop-shell-state" data-desktop-state="activity" id="hub-action-state">idle</strong>
             </div>
@@ -73,6 +75,7 @@
         <div id="hub-projects-panel-slot"></div>
 
         <section class="hub-panel hidden" id="runtimes-panel">
+          <details class="hub-page-guide"><summary data-shell-caption="guide">Page guide</summary>
           <div class="hub-overview-strip">
             <article class="hub-overview-card desktop-shell-surface-card">
               <div class="hub-card__eyebrow">Runtime posture</div>
@@ -91,6 +94,7 @@
             </article>
           </div>
 
+          </details>
           <div class="hub-panel-tabs" aria-label="Runtime pages">
             <button class="hub-panel-tab hub-panel-tab--active" data-panel-page-group="runtimes" data-panel-page="local" type="button">Local runtime</button>
             <button class="hub-panel-tab" data-panel-page-group="runtimes" data-panel-page="hot" type="button">Hot loop</button>
@@ -280,6 +284,7 @@
         </section>
 
         <section class="hub-panel hidden" id="observe-panel">
+          <details class="hub-page-guide"><summary data-shell-caption="guide">Page guide</summary>
           <div class="hub-overview-strip">
             <article class="hub-overview-card desktop-shell-surface-card">
               <div class="hub-card__eyebrow">Signal quality</div>
@@ -298,6 +303,7 @@
             </article>
           </div>
 
+          </details>
           <div class="hub-panel-tabs" aria-label="Observe pages">
             <button class="hub-panel-tab hub-panel-tab--active" data-panel-page-group="observe" data-panel-page="health" type="button">Health</button>
             <button class="hub-panel-tab" data-panel-page-group="observe" data-panel-page="runtime" type="button">Runtime watch</button>
@@ -376,6 +382,7 @@
 
         <section class="hub-panel hidden" id="tools-panel">
           <details data-gui-command-panel></details>
+          <details class="hub-page-guide"><summary data-shell-caption="guide">Page guide</summary>
           <div class="hub-overview-strip">
             <article class="hub-overview-card desktop-shell-surface-card">
               <div class="hub-card__eyebrow">Diagnostics</div>
@@ -394,6 +401,7 @@
             </article>
           </div>
 
+          </details>
           <div class="hub-panel-tabs" aria-label="Tool pages">
             <button class="hub-panel-tab hub-panel-tab--active" data-panel-page-group="tools" data-panel-page="packages" type="button">Packages</button>
             <button class="hub-panel-tab" data-panel-page-group="tools" data-panel-page="status" type="button">Status</button>
@@ -464,9 +472,9 @@
         </section>
       </main>
 
-      <aside class="hub-event-bar" id="hub-event-bar">
+      <aside class="hub-event-bar" id="hub-event-bar" data-severity="normal">
         <div aria-live="polite" class="hub-event-bar__status">
-          <span class="hub-event-bar__label">event</span>
+          <span class="hub-event-bar__label"><span data-shell-caption="normal">Normal</span><span data-shell-caption="warning">Warning</span><span data-shell-caption="error">Error</span></span>
           <strong class="hub-event-bar__message" id="hub-event-message">Hub event monitor is ready.</strong>
           <code class="hub-event-bar__meta" id="hub-event-meta">idle</code>
         </div>
@@ -479,6 +487,8 @@
 
     <script src="./hub-boot-probe.js"></script>
     <script src="./hub-static-partials.js"></script>
+    <script type="module" src="./shared/desktop-preferences.js"></script>
+    <script type="module" src="./hub-event-preference.js"></script>
     <script type="module" src="./app.js"></script>
   </body>
 </html>

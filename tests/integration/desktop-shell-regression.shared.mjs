@@ -553,6 +553,7 @@ export async function assertLanguageChange(page, language) {
       ).length,
     language,
   );
+  await page.locator("#desktop-settings-open").click();
   await page.locator("#shell-language-select").selectOption(language);
   await page.waitForFunction(
     ({ expectedLanguage, count }) =>
@@ -565,6 +566,7 @@ export async function assertLanguageChange(page, language) {
     { timeout: 5_000 },
   );
   assert.equal(await page.locator("#shell-language-select").inputValue(), language);
+  await page.locator("#desktop-settings > button").click();
 }
 
 export async function assertActionInvokes(

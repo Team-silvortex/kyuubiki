@@ -1,5 +1,26 @@
 @import "./desktop-shell-runtime-mesh.css";
 
+#desktop-settings {
+  box-sizing: border-box;
+  width: min(25rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  margin: auto;
+  padding: 1.25rem;
+  overflow: auto;
+  border: 1px solid #525b67;
+  border-radius: 12px;
+  background: #282d34;
+  color: #e9edf2;
+  box-shadow: 0 14px 42px #0006;
+}
+#desktop-settings::backdrop { background: #090c12a6; }
+#desktop-settings[open] { display: grid; gap: 1rem; }
+#desktop-settings h2 { font-size: 1.14rem; margin: 0; }
+#desktop-settings label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: center; gap: .75rem; min-width: 0; }
+#desktop-settings select { max-width: 100%; min-width: 0; }
+#desktop-settings input[type="checkbox"] { justify-self: end; width: 1.1rem; height: 1.1rem; margin: 0; }
+#desktop-settings > button { justify-self: end; }
+
 :root {
   color-scheme: dark;
   --desktop-font-family: "SF Pro Display", "Segoe UI", sans-serif;

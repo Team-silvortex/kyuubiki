@@ -17,7 +17,7 @@ export async function runHubDesktopAction(
       options.setBusy(false, "ready");
       return true;
     case "desktop-status":
-      await options.refreshDesktopStatusOutput();
+      await options.refreshDesktopStatusOutput({ throwOnError: true });
       options.setOperationOutput(options.hubDynamic("packagingRefreshed"));
       options.setBusy(false, "ready");
       return true;

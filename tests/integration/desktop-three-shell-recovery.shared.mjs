@@ -61,13 +61,23 @@ export async function verifyThreeShellRecovery(page, editor, runtime, setOffline
     function installBridge({ bundle }) {
       const core = window.__TAURI__.core;
       const prior = core.invoke;
+      async function afterReadback(peer) {
+        if (window.holdReceipt !== peer) return;
+        window.holdReceipt = null;
+        await new Promise(resolve => { window.releaseReceipt = resolve; });
+      }
       core.invoke = async (command, args) => {
-        if (command === "launch_installer_gui") return window.fixtureLaunchInstaller(args);
+        if (command === "launch_installer_gui") {
+          const view = await window.fixtureLaunchInstaller(args);
+          await afterReadback("installer");
+          return view;
+        }
         if (command === "project_bundle_inspect" && args?.payload?.path === bundle) {
           return JSON.stringify({ project_id: await window.fixtureInspectedProject() });
         }
         if (command === "launch_workbench_gui") {
           const receipt = await window.fixtureOpenProject(args?.projectId);
+          await afterReadback("workbench");
           if (!receipt.selected) throw Error("handoff:" + (receipt.reason || "unconfirmed"));
           return receipt.selected;
         }
@@ -112,9 +122,42 @@ export async function verifyThreeShellRecovery(page, editor, runtime, setOffline
       await open.and(hub.locator(":enabled")).waitFor();
       await feedback.filter({ hasText: expected }).waitFor();
     }
+    async function redrawWhileWaiting(peer, button) {
+      await hub.evaluate(peer => { window.holdReceipt = peer; window.releaseReceipt = null; }, peer);
+      await button.focus();
+      await button.press("Enter");
+      await hub.waitForFunction(() => typeof window.releaseReceipt === "function");
+      try {
+        await hub.bringToFront();
+        const before = [...attempts];
+        const old = await button.elementHandle();
+        await hub.locator("#library-filter-all").click();
+        try { await hub.waitForFunction(el => !el.isConnected, old); }
+        finally { await old.dispose(); }
+        assert.equal(await button.getAttribute("aria-busy"), "true");
+        assert.equal(await button.getAttribute("aria-describedby"), await row.getByRole("status").getAttribute("id"));
+        if (await check.count()) assert.ok(await check.isDisabled());
+        assert.ok(await open.isDisabled());
+        assert.ok(await row.getByRole("status").filter({ hasText: "…" }).isVisible());
+        if (peer === "workbench" && await resume.count() && process.env.KYUUBIKI_WAITING_HANDOFF_SCREENSHOT)
+          await row.screenshot({ path: process.env.KYUUBIKI_WAITING_HANDOFF_SCREENSHOT });
+        const other = hub.locator("#workload-library-list .hub-history-item")
+          .filter({ has: hub.locator(".hub-history-item__alias").filter({ hasText: original }) });
+        const otherOpen = other.getByRole("button", { name: /open existing project in workbench/i });
+        assert.ok(await otherOpen.isDisabled());
+        assert.ok(await other.getByRole("button", { name: "Use", exact: true }).isEnabled());
+        await otherOpen.evaluate(el => el.click());
+        if (await check.count()) await check.evaluate(el => el.click());
+        await open.evaluate(el => el.click());
+        assert.deepEqual(attempts, before, "redrawing the row cannot dispatch a second handoff");
+      } finally { await hub.evaluate(() => window.releaseReceipt()); }
+    }
 
     setOffline(true);
-    await tryOpen(/could not verify its project library/i);
+    await redrawWhileWaiting("workbench", open);
+    await row.getByRole("status").filter({ hasText: /could not verify its project library/i }).waitFor();
+    assert.ok(await check.isEnabled(), "an unsuccessful readback must release the gate for the next step");
+    assert.ok(await check.evaluate(el => el.classList.contains("desktop-shell-button-primary")));
     assert.equal(await editor.selected(), original);
     await startHub();
     await check.waitFor();
@@ -128,7 +171,8 @@ export async function verifyThreeShellRecovery(page, editor, runtime, setOffline
     for (const warm of [false, true]) {
       if (warm) await installer.locator('button.sidebar-tab[data-tab=updates]').click();
       await hub.bringToFront();
-      await check.click();
+      if (warm) await check.click();
+      else await redrawWhileWaiting("installer", check);
       await check.and(hub.locator(":enabled")).waitFor();
       await resume.waitFor();
       assert.equal(await installer.evaluate(() => window.__kyuubikiGui.state().page), "services");
@@ -144,6 +188,7 @@ export async function verifyThreeShellRecovery(page, editor, runtime, setOffline
 
     await startHub();
     await resume.waitFor();
+    assert.ok(await resume.evaluate(el => el.classList.contains("desktop-shell-button-primary")));
     assert.equal(await editor.selected(), original, "reopening Hub must not change the editor selection");
     // A filter rerender keeps the explicit continuation bound to the same row.
     await hub.bringToFront();
@@ -178,7 +223,11 @@ export async function verifyThreeShellRecovery(page, editor, runtime, setOffline
     assert.equal(await hub.getByRole("button", { name: /continue opening/i }).count(), 1);
     assert.deepEqual(attempts, [...beforeMismatch, "workbench"]);
     runtime.state.projects.splice(projectIndex, 0, removed);
-    await tryOpen("Workbench confirmed project " + id);
+    await redrawWhileWaiting("workbench", resume);
+    await feedback.filter({ hasText: "Workbench confirmed project " + id }).waitFor();
+    await row.getByRole("status").filter({ hasText: "Workbench confirmed project " + id }).waitFor();
+    assert.equal(await hub.evaluate(() => document.activeElement?.id), "library-filter-all",
+      "a delayed receipt must not steal focus from the user's latest control");
     assert.equal(await resume.count(), 0);
     assert.equal(await check.count(), 0);
     assert.equal(await editor.selected(), id);

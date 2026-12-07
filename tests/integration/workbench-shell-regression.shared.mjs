@@ -39,7 +39,7 @@ function copyWorkbenchPreview() {
   return { tempRoot, destination };
 }
 
-function workbenchMockSource() {
+function workbenchMockSource(editorUrl) {
   const embeddedHtml = [
     "<!doctype html>",
     "<html><body style='margin:0;background:#111827;color:#dbe7f5;font-family:sans-serif'>",
@@ -47,7 +47,7 @@ function workbenchMockSource() {
     "<button id='edge-action' style='position:fixed;right:8px;bottom:8px' onclick='this.textContent=\"clicked\"'>Edge action</button>",
     "</body></html>",
   ].join("");
-  const workbenchUrl = `data:text/html;charset=utf-8,${encodeURIComponent(embeddedHtml)}`;
+  const workbenchUrl = editorUrl ?? `data:text/html;charset=utf-8,${encodeURIComponent(embeddedHtml)}`;
 
   return `(() => {
   window.__mockErrors = [];
@@ -208,6 +208,7 @@ async function assertLanguageChange(page, language) {
         (entry) => entry.command === "set_global_language_preference",
       ).length,
   );
+  await page.locator("#desktop-settings-open").click();
   await page.locator("#shell-language-select").selectOption(language);
   await page.waitForFunction(
     ({ expectedLanguage, count }) =>
@@ -220,6 +221,7 @@ async function assertLanguageChange(page, language) {
     { timeout: 5_000 },
   );
   assert.equal(await page.locator("#shell-language-select").inputValue(), language);
+  await page.locator("#desktop-settings > button").click();
 }
 
 async function rectsFor(page, selectors) {
@@ -242,9 +244,9 @@ async function rectsFor(page, selectors) {
   }, selectors);
 }
 
-export async function createWorkbenchRegressionEnvironment() {
+export async function createWorkbenchRegressionEnvironment({ editorUrl } = {}) {
   const preview = copyWorkbenchPreview();
-  writeFileSync(path.join(preview.destination, "mock-tauri.js"), workbenchMockSource());
+  writeFileSync(path.join(preview.destination, "mock-tauri.js"), workbenchMockSource(editorUrl));
   const server = await serveDirectory(preview.destination);
   return {
     workbenchUrl: server.url,

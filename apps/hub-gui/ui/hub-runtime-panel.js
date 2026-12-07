@@ -126,8 +126,9 @@ export function createHubRuntimePanel(context) {
     );
   }
 
-  async function refreshDesktopStatusOutput() {
+  async function refreshDesktopStatusOutput({ throwOnError = false } = {}) {
     await refreshDesktopStatusPanel({
+      throwOnError,
       invokeTauri: context.invokeTauri,
       platform: context.elements.releasePlatform?.value || context.state.hostPlatform,
       setDesktopStatusOutput: context.setDesktopStatusOutput,

@@ -10,7 +10,15 @@
     return action || id || text || element.tagName || "unknown";
   }
 
-  function write(message, meta) {
+  const severities = new Map([
+    ["action:busy", "warning"], ["boot-probe:fallback", "warning"],
+    ["action:missing", "error"], ["action:failed", "error"], ["boot-probe:error", "error"],
+    ["boot-probe:app-missing", "error"], ["boot-probe:tauri-missing", "error"], ["boot-probe:rejection", "error"],
+  ]);
+  function write(message, meta, severity = severities.get(meta) || "normal") {
+    const bar = document.getElementById("hub-event-bar");
+    if (bar && bar.dataset.severity !== "normal" && /^(stream:|target:|boot-probe:app-handled$)/.test(meta)) return;
+    if (bar) bar.dataset.severity = severity;
     const messageNode = document.getElementById("hub-event-message");
     const metaNode = document.getElementById("hub-event-meta");
     if (messageNode) {
@@ -21,7 +29,9 @@
     }
   }
 
+  document.addEventListener("kyuubiki:hub-event", ({ detail }) => write(detail.message, detail.meta));
   function mark(kind, event) {
+    if (window.__kyuubikiHubAppReadyAt) return;
     const label = targetLabel(event.target);
     write(`${kind}: ${label}`, `boot-probe:${event.type}`);
   }
@@ -106,9 +116,9 @@
       try {
         write(`fallback running: ${action}`, "boot-probe:fallback");
         const result = await runner();
-        write(`fallback complete: ${action}`, typeof result === "string" ? result : "ok");
+        write(`fallback complete: ${action}`, typeof result === "string" ? result : "ok", "normal");
       } catch (error) {
-        write(`fallback failed: ${action}`, error?.message || String(error));
+        write(`fallback failed: ${action}`, error?.message || String(error), "error");
       }
     }, 250);
   }
@@ -127,7 +137,7 @@
         });
         write(`fallback language saved: ${payload?.language || value || "en"}`, "language:fallback");
       } catch (error) {
-        write(`fallback language failed: ${value}`, error?.message || String(error));
+        write(`fallback language failed: ${value}`, error?.message || String(error), "error");
       }
     }, 250);
   }

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { installProjectHandoff } from "../ui/project-handoff.js";
 
-function fixture(t, cutoffMs, onProbe) {
-  let focused = true;
+function fixture(t, cutoffMs, onProbe, hooks = {}) {
+  let focused = true, tickets = 0;
   const doc = Object.assign(new EventTarget(), { visibilityState: "visible", hasFocus: () => focused });
   let onFocusListener;
   const waiting = new Promise(resolve => { onFocusListener = resolve; });
@@ -23,14 +23,19 @@ function fixture(t, cutoffMs, onProbe) {
     else {
       assert.equal(focused, true, "must never select while backgrounded");
       selections.push(payload.projectId);
+      hooks.select?.();
       port.postMessage({ selected: payload.projectId });
     }
     port.close();
   } } }, async (command, args) => {
-    if (command === "claim_project_handoff") return { id: "req", projectId: "beam", expires: Date.now() + 3500 + cutoffMs };
+    if (command === "claim_project_handoff") {
+      hooks.claim?.();
+      return { id: ++tickets === 1 ? "req" : "retry", projectId: "beam", expires: Date.now() + 3500 + cutoffMs };
+    }
     assert.equal(command, "finish_project_handoff");
     grants.push(args);
-  }, id => reveals.push(id));
+    hooks.finish?.();
+  }, id => reveals.push(id), undefined, hooks.captureNavigation);
   return { check, focus, waiting, grants, selections, reveals };
 }
 
@@ -59,3 +64,26 @@ test("an absent user gets no late selection after the dispatch window expires", 
   assert.deepEqual(f.selections, []);
   assert.deepEqual(f.reveals, []);
 });
+
+for (const stage of ["claim", "probe", "select", "finish"]) {
+  test(`a new shell navigation during ${stage} cannot reveal the old handoff`, async t => {
+    let controller = new AbortController(), changed = false;
+    const navigate = () => {
+      if (changed) return;
+      changed = true;
+      controller.abort();
+      controller = new AbortController();
+    };
+    const f = fixture(t, 2000, (_focus, port) => {
+      if (stage === "probe") navigate();
+      port.postMessage({ ready: true });
+    }, { [stage]: navigate, captureNavigation: () => controller.signal });
+    await f.check();
+    assert.deepEqual(f.selections, stage === "claim" || stage === "probe" ? [] : ["beam"]);
+    assert.deepEqual(f.grants, [{ id: "req", selected: stage === "finish" ? "beam" : null }]);
+    assert.deepEqual(f.reveals, []);
+    await f.check(); // simulate a new explicit Hub ticket after returning
+    assert.deepEqual(f.grants.at(-1), { id: "retry", selected: "beam" });
+    assert.deepEqual(f.reveals, ["beam"]);
+  });
+}

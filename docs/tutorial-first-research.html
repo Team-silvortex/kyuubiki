@@ -35,7 +35,7 @@
         <p class="docs-note">In daji 3.3.0, the compact action bar above the model keeps <strong>Study, Model, Save, Run, and Result</strong> together. Save opens an inline checkpoint form without leaving the model; Result focuses the result inspector. Fullscreen modeling uses its existing tool rail instead of adding a second toolbar.</p>
         <ul class="docs-list">
           <li>Open Workbench through Hub or the installed Workbench shell.</li>
-          <li>Confirm the event bar has no unresolved runtime-start or project-storage failure.</li>
+          <li>Check the result of the runtime or project action itself. A normal event is not a health check for the whole system.</li>
           <li>Keep the case small: about six truss bays, one material, and one load case.</li>
           <li>Do not continue from an unknown active project. Create a new one or deliberately select an existing one.</li>
         </ul>
@@ -53,6 +53,14 @@
           alt="Chinese Hub home with New project and Open project below the page title. Runtime tools and workflow guidance are collapsed."/>
           <figcaption>No solve or runtime startup is required to create a local project file.</figcaption></figure>
         <p class="docs-note">Creation never replaces an existing file. Cancel leaves the active bundle unchanged; a failure keeps the draft available. Use <strong>Open project</strong> to select an existing file.</p>
+        <details><summary>Language, event feedback and a quieter Hub</summary>
+          <p>Open <strong>Settings</strong> in Hub, Installer, or the Workbench control page to change the desktop language.
+            Hub also has <strong>Show event bar</strong>. Green means normal activity, yellow a warning, and red an error; each has a text label.
+            Hiding the bar is remembered on this Hub and keeps the assistant available beside Settings. It does not stop any services.
+            In Runtimes, Observe and Tools, expand <strong>Page guide</strong> when you need an explanation of the controls.</p>
+          <figure><img loading="lazy" src="./assets/screenshots/hub-display-settings.png" alt="Hub Settings in Chinese, with the language selector and the Show event bar checkbox."/>
+            <figcaption>Hub settings in the isolated desktop preview.</figcaption></figure>
+        </details>
         <p class="docs-note">This creates an empty portable archive, not a populated Workbench project. Opening Workbench from Hub does not automatically import that archive. The project creation and model-saving steps below still apply.</p>
       </section>
 

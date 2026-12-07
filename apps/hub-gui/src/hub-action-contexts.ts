@@ -52,7 +52,7 @@ export type HubDesktopActionDeps = UnknownRecord & {
   setOperationOutput: HubOutputSetter;
   setSection: HubSectionSetter;
   setBusy: HubBusySetter;
-  refreshDesktopStatusOutput: () => Promise<unknown>;
+  refreshDesktopStatusOutput: (options?: { throwOnError: boolean }) => Promise<unknown>;
   hubDynamic: (key: string, replacements?: UnknownRecord) => string;
 };
 

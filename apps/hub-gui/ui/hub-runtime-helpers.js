@@ -152,6 +152,7 @@ export async function refreshRuntimeLogPanel({
 }
 
 export async function refreshDesktopStatusPanel({
+  throwOnError = false,
   invokeTauri,
   platform,
   setDesktopStatusOutput,
@@ -170,5 +171,6 @@ export async function refreshDesktopStatusPanel({
         context: "desktop-status",
       }),
     );
+    if (throwOnError) throw error;
   }
 }

@@ -102,20 +102,33 @@ export async function assertHubHandoffRace(page, url) {
     await select(a);
     await page.evaluate(stage => { window.pauseAt = stage; window.release = null; }, stage);
     const before = await page.evaluate(() => window.launches.length);
-    const originalButton = await open.elementHandle();
     await open.click();
     await page.waitForFunction(() => typeof window.release === "function");
     await navigate(route);
     const feedback = await output.innerText();
     await page.evaluate(failure => window.release(failure), failure);
-    await page.waitForFunction(button => !button.disabled, originalButton);
-    await originalButton.dispose();
+    await open.and(page.locator(":enabled")).waitFor();
     const shouldLaunch = route === "same" || stage === "launch_workbench_gui";
     assert.equal(await page.evaluate(() => window.launches.length), before + Number(shouldLaunch),
       `wrong launch count for ${route} navigation during ${stage}`);
     if (route === "same") assert.match(await output.innerText(), /confirmed project a/i);
     else assert.equal(await output.innerText(), feedback, "prior library visit must not publish in the new visit");
   }
+  await select(a);
+  await page.evaluate(() => { window.pauseAt = "project_bundle_inspect"; window.release = null; });
+  const beforeHide = await page.evaluate(() => window.launches.length);
+  await open.click();
+  await page.waitForFunction(() => typeof window.release === "function");
+  const search = page.locator("#workload-library-search");
+  await search.fill("no-matching-project-for-this-filter");
+  await a.waitFor({ state: "detached" });
+  await search.fill("");
+  await open.and(page.locator(":disabled")).waitFor();
+  const afterReturn = await output.innerText();
+  await page.evaluate(() => window.release());
+  await open.and(page.locator(":enabled")).waitFor();
+  assert.equal(await page.evaluate(() => window.launches.length), beforeHide, "revealing the same row cannot revive its withdrawn launch");
+  assert.equal(await output.innerText(), afterReturn);
   await select(a);
   await page.evaluate(() => { window.pauseAt = "project_bundle_inspect"; window.release = null; });
   await a.getByRole("button", { name: /reattach bundle/i }).click();
