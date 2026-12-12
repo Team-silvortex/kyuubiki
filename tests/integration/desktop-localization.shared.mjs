@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { assertLanguageChange, assertNoPageErrors } from "./desktop-shell-regression.shared.mjs";
 import { loadInstallerShellTranslation } from "../../apps/installer-gui/ui/installer-shell-translations.js";
 import { installerShellCopyFor } from "../../apps/installer-gui/ui/installer-shell-copy.js";
+import { installerOverviewCopy } from "../../apps/installer-gui/ui/installer-overview-copy.js";
 
 const root = new URL("../../", import.meta.url);
 const readJson = (path) => JSON.parse(readFileSync(new URL(path, root), "utf8"));
@@ -65,7 +66,9 @@ export async function assertInstallerLanguageMatrix(page) {
   await page.locator("#cluster-require-fingerprint").selectOption("true");
   await page.locator("#direct-mesh-enabled").selectOption("false");
   await page.locator('.sidebar-tab[data-tab="wizard"]').click();
+  await page.locator('[data-wizard-to="release"]').click();
   await page.locator("#build-mode").selectOption("release-bundle");
+  await page.locator("#wizard-back").click();
   await page.locator('.sidebar-tab[data-tab="release"]').click();
   await page.locator("#release-platform").selectOption("linux");
   await page.locator("#release-target").fill("./dist/research draft");
@@ -85,7 +88,11 @@ export async function assertInstallerLanguageMatrix(page) {
     await assertLanguageChange(page, language);
     await page.waitForFunction((expected) =>
       document.querySelector('[data-action="service-status"]')?.textContent === expected, copy.actions.serviceStatus);
-    assert.deepEqual(await page.locator(".sidebar-tab > span:last-child").allTextContents(), copy.tabs, language);
+    const overview = installerOverviewCopy(language);
+    assert.deepEqual(await page.locator(".sidebar-tab > span:last-child").allTextContents(), [overview.overview, ...copy.tabs], language);
+    assert.equal(await page.locator("#runtime-title").textContent(), overview.runtimes, language);
+    assert.equal(await page.locator("#packages-title").textContent(), overview.packages, language);
+    assert.equal(await page.locator("#tasks-title").textContent(), overview.tasks, language);
     assert.equal(await page.locator('[data-action="bootstrap"]').first().textContent(), copy.actions.bootstrap, language);
     assert.equal(await page.locator("#brand-installer-description").textContent(), copy.description, language);
     await assertInstallerSetupCopy(page, copy.setup, language);

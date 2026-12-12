@@ -110,6 +110,7 @@ export function WorkbenchLibrarySectionMount({
     <>
     <CheckpointRecoveryPanel language={language} invoke={invokeScriptAction} />
     <WorkbenchLibrarySidebar
+      language={language}
       libraryTab={libraryTab}
       onLibraryTabChange={onLibraryTabChange}
       labels={labels}

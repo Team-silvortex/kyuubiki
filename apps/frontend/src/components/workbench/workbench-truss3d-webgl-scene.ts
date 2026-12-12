@@ -149,9 +149,10 @@ function pushSegment(
   start: { x: number; y: number; z: number },
   end: { x: number; y: number; z: number },
   color: [number, number, number, number],
+  endColor = color,
 ) {
   positions.push(start.x, start.y, start.z, end.x, end.y, end.z);
-  colors.push(...color, ...color);
+  colors.push(...color, ...endColor);
 }
 
 function pushBoundingBox(positions: number[], colors: number[], bounds: Truss3dSceneBounds, color: [number, number, number, number]) {
@@ -237,7 +238,10 @@ export function buildTruss3dSceneBuffers(args: Truss3dSceneBuildArgs): SceneBuff
     if (showDeformed) {
       const deformedStart = { x: start.x + start.ux * deformationScale, y: start.y + start.uy * deformationScale, z: start.z + start.uz * deformationScale };
       const deformedEnd = { x: end.x + end.ux * deformationScale, y: end.y + end.uy * deformationScale, z: end.z + end.uz * deformationScale };
-      pushSegment(deformedLinePositions, deformedLineColors, deformedStart, deformedEnd, selected ? selectedColor : base);
+      const color = selected ? selectedColor : base;
+      pushSegment(deformedLinePositions, deformedLineColors, deformedStart, deformedEnd,
+        start.deltaColor ? parseCssColor(start.deltaColor, color) : color,
+        end.deltaColor ? parseCssColor(end.deltaColor, color) : color);
     }
   });
 
@@ -252,7 +256,8 @@ export function buildTruss3dSceneBuffers(args: Truss3dSceneBuildArgs): SceneBuff
       }
       if (showDeformed) {
         deformedNodePositions.push(node.x + node.ux * deformationScale, node.y + node.uy * deformationScale, node.z + node.uz * deformationScale);
-        deformedNodeColors.push(...(isSelected ? selectedColor : isDraft ? draftColor : nodeColor));
+        deformedNodeColors.push(...(node.deltaColor ? parseCssColor(node.deltaColor, nodeColor)
+          : isSelected ? selectedColor : isDraft ? draftColor : nodeColor));
       }
     });
   }

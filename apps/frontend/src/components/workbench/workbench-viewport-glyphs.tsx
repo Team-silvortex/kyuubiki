@@ -2,6 +2,20 @@ import { VIEWPORT_CLIP } from "./workbench-viewport-core";
 
 type Point = { x: number; y: number };
 
+export function CasePeakGlyph({ point, id }: { point: Point; id: string }) {
+  const left = point.x > 790 || (point.x > 100 + Math.min(13, id.length) * 10 && point.x < 490);
+  const y = point.y < 118 ? 30 : -30;
+  return <g data-case-marker={id} pointerEvents="none" transform={`translate(${point.x} ${point.y})`}>
+    <circle r="12" stroke="#18202a" strokeWidth="5" fill="none" />
+    <circle r="12" stroke="#ffdf81" strokeWidth="2" fill="none" />
+    <path d={`M${left ? -9 : 9} ${y * 0.3} L${left ? -30 : 30} ${y}`} stroke="#ffdf81" strokeWidth="2" />
+    <text x={left ? -34 : 34} y={y + 5} textAnchor={left ? "end" : "start"}
+      fill="#ffdf81" fontSize="15" fontWeight="bold" stroke="#18202a" strokeWidth="4" paintOrder="stroke">
+      {id.length > 13 ? id.slice(0, 12) + "…" : id}
+    </text>
+  </g>;
+}
+
 // Keep the fitted 2D map and its inverse intact. Nodes at y=80 also need
 // space for labels, support marks and upward arrows above the model bounds.
 export function Viewport2dClip({ id }: { id: string }) {

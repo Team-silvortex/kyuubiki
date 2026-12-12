@@ -40,7 +40,10 @@ KYUUBIKI_LOAD_CASE_SOLVER=./workers/rust/target/debug/examples/workbench_load_ca
 
 Use the executable under your Cargo target directory if overridden. The native
 run checks signed end displacement as well as peak displacement and stress
-against the axial solution for a two-element bar. It does not test a deployed
+against the axial solution for a two-element bar. The viewport checks cover
+shared magnification, signed truss stress, frame stress magnitudes, live 3D
+readouts, paired views with a shared camera, signed B-minus-A differences, zero
+changes, returning to the draft and switching without resubmitting. It does not test a deployed
 Agent. To run the [PWDT example](../examples/pwdt/compare-load-cases.py) in the
 same suite, set `KYUUBIKI_PANEL_WASM_PYTHON=1` and `KYUUBIKI_PANEL_PYODIDE_DIST`
 to the directory containing the pinned Pyodide distribution.

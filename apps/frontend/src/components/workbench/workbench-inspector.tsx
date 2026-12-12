@@ -1,6 +1,7 @@
 "use client";
 
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { caseViewCopy } from "./model/load-case-view-copy";
 import { HierarchyFocusActions } from "./model/workbench-hierarchy";
 import { useModelInspection } from "./model/workbench-model-inspection";
 import { WorkbenchNodeProperties, WorkbenchMemberProperties } from "./model/workbench-truss-properties";
@@ -25,6 +26,8 @@ import type {
   StatusPage,
   WorkbenchInspectorProps,
 } from "./workbench-inspector-types";
+
+const noCases = () => () => {};
 
 function formatInspectorMetric(value: number | undefined) {
   return typeof value === "number" ? value.toExponential(3) : "--";
@@ -126,6 +129,9 @@ function WorkbenchInspectorInner({
   const [planeHeatSort, setPlaneHeatSort] = useState<PlaneHeatSort>("index");
   const panelRef = useRef<HTMLElement>(null);
   const inspection = useModelInspection();
+  const series = inspection.cases?.series;
+  const previewing = useSyncExternalStore(series?.subscribe ?? noCases,
+    () => !!series?.getSnapshot().preview, () => false);
   useLayoutEffect(() => {
     if (!inspection.request) return;
     if (sidebarSection !== "model") return inspection.finish();
@@ -183,7 +189,9 @@ function WorkbenchInspectorInner({
       data-workbench-inspector-result-page={resultPage}
     >
       <div className="panel-head" data-workbench-dock-grip="inspector">
-        <h2>{t.overview}</h2>
+        <h2 data-case-source={previewing ? "model" : undefined}>
+          {previewing ? caseViewCopy(inspection.language).model : t.overview}
+        </h2>
         <span>{isPending ? t.busy : t.ready}</span>
       </div>
       <WorkbenchPanelPages contentClassName="inspector-stack"

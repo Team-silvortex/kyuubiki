@@ -259,6 +259,7 @@ function installerMockSource() {
   let currentLanguage = "en";
   let downloadedUpdateRecord = null;
   let appliedUpdateRecord = null;
+  let savedEnvironment = null;
   window.addEventListener("error", (event) => {
     window.__mockErrors.push({
       type: "error",
@@ -296,6 +297,7 @@ function installerMockSource() {
             currentLanguage = payload?.payload?.language || "en";
             return { language: currentLanguage };
           case "doctor_report":
+            if (window.__installerDoctorUnavailable) throw new Error("fixture doctor unavailable");
             return doctorReport;
           case "installation_integrity_report":
             return {
@@ -360,9 +362,20 @@ function installerMockSource() {
             return appliedUpdateRecord;
           case "latest_staged_update_record":
           case "read_env_file":
-            return null;
+            return savedEnvironment;
           case "guarded_mutation_action": {
             const action = payload?.payload?.action;
+            if (action === "write_env_file") {
+              const form = payload.payload.envPayload;
+              savedEnvironment = {
+                deployment_mode: form.deploymentMode,
+                storage_backend: form.storageBackend,
+                agent_discovery: form.agentDiscovery,
+                sqlite_database_path: form.sqliteDatabasePath,
+                database_url_configured: Boolean(form.databaseUrlConfigured || form.databaseUrl),
+              };
+              return "environment written";
+            }
             if (action === "download_update") {
               downloadedUpdateRecord = {
                 channel: "stable",
@@ -422,8 +435,12 @@ function installerMockSource() {
             return {
               rendered: "frontend healthy | orchestrator healthy | agents healthy",
               summary: {
-                overall_status: "healthy",
-                entries: [],
+                deployment_mode: "local",
+                frontend_status: "running",
+                orchestrator_status: "running",
+                agent_count: 2,
+                active_agent_count: 2,
+                agents: [{ id: "agent-a", status: "running" }, { id: "agent-b", status: "running" }],
               },
             };
           case "regression_gate_report":
@@ -646,6 +663,9 @@ export async function assertInstallerRegression(page, viewport) {
     /Unified regression gate is warn/,
   );
   assert.equal(await page.locator("#doctor-grid > *").count(), 3);
+  assert.equal(await page.locator("#completion-banner").getAttribute("data-severity"), "warning");
+  assert.match(await page.locator("#service-status").textContent(), /Runtime local .*local agents 2/);
+  assert.equal(await page.locator("#service-status-plane .desktop-runtime-plane__card").count(), 4);
   assert.equal(await page.locator("#regression-gate-status").textContent(), "warn");
   assert.match(await page.locator("#regression-gate-reasons").textContent(), /Workflow catalog:/);
   await assertLanguageChange(page, "zh");

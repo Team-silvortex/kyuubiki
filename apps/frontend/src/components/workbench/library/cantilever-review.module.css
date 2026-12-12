@@ -1,0 +1,81 @@
+.panel {
+  --fault: #ffb782;
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  padding-block: 8px;
+  border-block: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+.panel small { color: color-mix(in srgb, var(--ink) 40%, var(--muted)); }
+.panel table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  font-size: clamp(11px, 4.6cqi, 13px);
+}
+.panel th, .panel td {
+  padding: 2px;
+  text-align: center;
+  text-transform: none;
+  white-space: normal;
+  letter-spacing: 0;
+  font-size: inherit;
+  line-height: 1.25;
+}
+.panel th:first-child { width: 18%; }
+.panel td button {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 4px 0;
+  gap: 2px;
+  align-content: center;
+  border-radius: 4px;
+  color: var(--ink);
+  border: 1px solid transparent;
+  background: var(--panel-soft);
+  font: inherit;
+  cursor: pointer;
+}
+.panel td button span { font: inherit; font-weight: 600; color: inherit; }
+.panel .checks span, .panel .target span { font-size: inherit; color: inherit; }
+.panel td button small { font-size: 0.95em; }
+.panel td button:hover, .panel td button[aria-pressed="true"] {
+  border-color: var(--accent-cool);
+  background: color-mix(in srgb, var(--accent-cool) 18%, var(--panel-soft));
+}
+.panel td button:focus-visible { outline: 2px solid var(--ink); }
+.panel [data-matched="false"], .target [data-over="true"] { color: var(--fault); }
+.checks, .target {
+  display: flex;
+  gap: 3px 10px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.target {
+  background: var(--panel-soft);
+  padding: 6px 8px;
+  border-inline-start: 2px solid var(--accent-cool);
+}
+.target > span { flex-basis: 100%; }
+.bar {
+  display: grid;
+  grid-template-columns: 3em 1fr 4em;
+  gap: 4px;
+  align-items: center;
+  flex: 1 0 100%;
+}
+.bar > i { position: relative; height: 6px; background: var(--bg-depth); }
+.bar i i { display: block; height: 100%; background: var(--accent-cool); }
+.bar[data-over="true"] i i { background: var(--fault); }
+.bar > i::after {
+  content: "";
+  position: absolute;
+  inset: -3px auto -3px 50%;
+  width: 1px;
+  background: var(--ink);
+}

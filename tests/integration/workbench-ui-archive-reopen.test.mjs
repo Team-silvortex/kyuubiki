@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { test } from "node:test";
-import { PROJECT_ID, installProjectWorkbenchTestHooks, openProjectManager, openSavedModels,
+import { PROJECT_ID, importProject, installProjectWorkbenchTestHooks, invoke, openProjectManager, openSavedModels,
   openWorkbench, runtime, usingWorkbench } from "./workbench-ui-project-fixture.shared.mjs";
 
 installProjectWorkbenchTestHooks();
@@ -160,7 +161,7 @@ async function reopenArchive(cases, archive) {
         }
       }
     }
-    await panel.getByRole("button").click();
+    await panel.locator('[data-workbench-archive="close"]').click();
     assert.equal(await panel.count(), 0);
     assert.equal(await picker.evaluate(el => document.activeElement === el && el.value === ""), true);
     assert.equal(await status.innerText(), "");
@@ -191,3 +192,109 @@ async function reopenArchive(cases, archive) {
     assert.equal(library.writes.length, 0);
   });
 }
+
+test("review the six nominal predictions by load without importing or re-dispatching", { timeout: 150_000 }, async () => {
+  const linux = await readFile(new URL(
+    "../../evidence/lab-cantilever/cantilever-cross-host-20261127/cantilever-linux-review.kyuubiki", import.meta.url));
+  assert.equal(sha(linux), "97c0d229bc960e27a77b8521f0a4b3af5a35113a223b31e35182fd0324eb414a");
+  const zip = createRequire(new URL("../../apps/frontend/package.json", import.meta.url))("jszip");
+  const source = JSON.parse(await (await zip.loadAsync(linux)).file("project.json").async("string"));
+  const sdk = process.env.KYUUBIKI_PILOT_SDK_REVIEW;
+  await usingWorkbench(async (page, library) => {
+    await openWorkbench(page);
+    await exchange(page);
+    const writes = [];
+    page.on("request", req => {
+      if (req.url().includes("/api/") && !["GET", "OPTIONS", "HEAD"].includes(req.method())) writes.push(req.method());
+    });
+    const reader = page.locator(".project-archive-reader");
+    const picker = reader.locator('input[type="file"]');
+    const select = reader.locator('[data-workbench-archive="job"]');
+    const target = reader.locator('[data-workbench-review="target"]');
+    const compare = async (bytes, json, capture = false) => {
+      await picker.setInputFiles({ name: json ? "sdk.kyuubiki.json" : "linux.kyuubiki",
+        mimeType: json ? "application/json" : "application/zip", buffer: bytes });
+      const grid = reader.locator('[data-workbench-review="matched"]');
+      await grid.waitFor({ timeout: 10_000 });
+      assert.match(await grid.innerText(), /6\/6/);
+      assert.deepEqual(await target.locator("[data-over]").evaluateAll(els => els.map(el => el.dataset.over)), ["true", "false"]);
+      const cells = grid.locator("button[data-case]");
+      await grid.scrollIntoViewIfNeeded();
+      const clipped = await grid.evaluate(el => {
+        const bounds = el.getBoundingClientRect();
+        const clipped = [];
+        for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+          const box = parent.getBoundingClientRect();
+          if (getComputedStyle(parent).overflowX !== "visible" &&
+              (bounds.left < box.left - 1 || bounds.right > box.left + parent.clientWidth + 2)) {
+            clipped.push([parent.className, parent.clientWidth, Math.round(bounds.width)]);
+          }
+        }
+        return clipped;
+      });
+      assert.deepEqual(clipped, [], "both thicknesses must fit the visible project dock");
+      assert.deepEqual(await cells.locator("span").allTextContents(),
+        ["-0.429415", "-0.181159", "-0.858830", "-0.362319", "-1.717660", "-0.724638"]);
+      assert.deepEqual(await cells.locator("small").allTextContents(), await cells.locator("span").allTextContents());
+      for (const [i, name] of ["T3-F1", "T4-F1", "T3-F2", "T4-F2", "T3-F3", "T4-F3"].entries()) {
+        const cell = cells.nth(i);
+        await cell.focus();
+        await page.keyboard.press("Enter");
+        const id = await cell.getAttribute("data-case");
+        assert.ok(id.endsWith("-" + name));
+        assert.equal(await select.inputValue(), id);
+        assert.equal(await cell.getAttribute("aria-pressed"), "true");
+        const tip = reader.locator('[data-workbench-archive="displacements"] tbody tr').filter({ hasText: "tip" });
+        assert.equal((Number(await tip.locator("td").textContent()) * 1000).toFixed(6), await cell.locator("span").textContent());
+      }
+      await select.selectOption(await cells.first().getAttribute("data-case"));
+      assert.equal(await cells.first().getAttribute("aria-pressed"), "true");
+      assert.equal(await grid.evaluate(el => el.scrollWidth > el.clientWidth + 1), false);
+      if (capture) {
+        await invoke(page, "settings/patch", { language: "zh" });
+        await grid.getByText(/自由端位移预测/).waitFor({ timeout: 5000 });
+        await page.locator('[data-workbench-resize="sidebar"]').press("End");
+        await cells.last().click();
+        assert.match(await select.inputValue(), /-T4-F3$/);
+        assert.equal(await grid.evaluate(el => el.scrollWidth > el.clientWidth + 1), false);
+        if (process.env.KYUUBIKI_PILOT_REVIEW_SCREENSHOT) {
+          await grid.screenshot({ path: process.env.KYUUBIKI_PILOT_REVIEW_SCREENSHOT });
+        }
+        await invoke(page, "settings/patch", { language: "en" });
+      }
+      await reader.locator('[data-workbench-archive="close"]').click();
+      assert.equal(await grid.count(), 0);
+    };
+    await compare(linux, false);
+    if (sdk) await compare(await readFile(sdk), true, true);
+    const copy = { ...source, models: [], model_versions: [], workspace_snapshot: null,
+      store_manifest: null, jobs: source.jobs.toReversed(), results: source.results.toReversed() };
+    await compare(Buffer.from(JSON.stringify(copy)), true);
+    for (const [state, mutate] of [
+      ["mismatch", data => { data.results[0].result.nodes[2].uy *= -1; }],
+      ["mismatch", data => { data.results[0].result.total_strain_energy *= 2; }],
+      ["unavailable", data => data.results.pop()],
+      ["unavailable", data => { data.results[0].status = "failed"; }],
+      ["unavailable", data => { data.results[0].worker_id = null; }],
+      ["unavailable", data => { data.results[0].result.input.elements[0].section_modulus *= (1 + Number.EPSILON); }],
+      ["unavailable", data => { data.jobs[0].units.uy = "mm"; }],
+      ["unavailable", data => { data.jobs[0].input.nodes[0].fix_rz = false; }],
+      ["unavailable", data => { data.results[0].result.input.elements[1].distributed_load_y = 1; }],
+      ["unavailable", data => { data.jobs[0].thickness_mm = 3; }],
+    ]) {
+      const changed = structuredClone(copy);
+      mutate(changed);
+      await picker.setInputFiles({ name: "probe.kyuubiki.json", mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(changed)) });
+      await reader.locator(`[data-workbench-review="${state}"]`).waitFor({ timeout: 5000 });
+      assert.equal(await target.count(), 0, "do not offer a design comparison on invalid records");
+      if (state === "mismatch") assert.match(await reader.innerText(), /5\/6/);
+      await reader.locator('[data-workbench-archive="close"]').click();
+    }
+    await importProject(page, copy);
+    assert.match(await page.evaluate(() => window.__kyuubikiPwdt.state().message), /[Rr]ead-only/);
+    assert.deepEqual(writes, []);
+    assert.equal(library.writes.length, 0);
+    assert.equal(runtime.state.projects.length, 1);
+  });
+});

@@ -9,6 +9,7 @@ import type { PlaneElement, PlaneNode, PlaneResultField } from "./workbench-view
 import type { LineResultField } from "./workbench-viewport-core";
 
 type WorkbenchViewportMountProps = {
+  caseView?: Partial<React.ComponentProps<typeof WorkbenchViewport>>;
   t: WorkbenchCopy;
   studyKind: string;
   sidebarSection: "study" | "model" | "workflow" | "library" | "system";
@@ -114,6 +115,7 @@ type WorkbenchViewportMountProps = {
 };
 
 export function WorkbenchViewportMount({
+  caseView,
   t,
   studyKind,
   sidebarSection,
@@ -379,6 +381,7 @@ export function WorkbenchViewportMount({
       viewportPixelWidth={viewportPixelWidth}
       onRenderDiagnosticsChange={onRenderDiagnosticsChange}
       renderStrategy={renderStrategy}
+      {...caseView}
     />
   );
 }

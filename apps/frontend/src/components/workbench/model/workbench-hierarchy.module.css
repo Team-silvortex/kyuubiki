@@ -63,7 +63,21 @@
   border-top: 1px solid var(--dock-rule);
   overflow-wrap: anywhere;
 }
-.results strong { grid-column: 1 / -1; color: var(--dock-blue); }
+.results button {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  padding: 3px;
+  font: inherit;
+  text-align: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.results button[aria-pressed=true] { background: var(--dock-selected); box-shadow: inset 2px 0 var(--dock-blue); }
+.results strong { color: var(--dock-blue); }
 .results span { color: var(--dock-label); }
 .results b { font-weight: 500; text-align: end; }
 .group :global(.table-like) { margin-top: 3px; gap: 2px; }

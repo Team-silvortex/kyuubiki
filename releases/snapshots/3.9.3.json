@@ -1,0 +1,23 @@
+{
+  "version": "3.9.3",
+  "codename": "daji",
+  "line": "3.x",
+  "status": "current",
+  "date": "2026-12-12",
+  "git_commit": "ca8bfbfb",
+  "summary": "Compare deformation and stress across load cases, review Rust SDK cantilever predictions in Workbench, resume recent projects in Hub and configure services with the Installer wizard.",
+  "docs": {
+    "current_line": "docs/current-line.md",
+    "version_line": "docs/version-line.md",
+    "tutorial": "docs/tutorial-first-research.html",
+    "cantilever_review": "docs/lab-first-pilot.html"
+  },
+  "verification": {
+    "source_revision_role": "Base commit before version alignment and pending GUI and SDK changes, not a release tag.",
+    "integration_scope": "Offline result review and isolated browser rehearsal use nominal beam predictions, not measurements or installed desktop qualification.",
+    "previous_candidate_record": "releases/snapshots/3.9.2.json",
+    "previous_installation_record": "releases/snapshots/3.8.8.json",
+    "public_distribution": "not performed",
+    "registry_publication": "not performed"
+  }
+}

@@ -49,7 +49,7 @@ export function mountUpdatePanel() {
         <div class="action-row desktop-shell-action-row">
           <button data-action="refresh-runtime-payload">Refresh runtime status</button>
           <button data-action="install-runtime-payload" id="install-runtime-payload-button" disabled>Verify and activate</button>
-          <button data-action="rollback-runtime-payload" id="rollback-runtime-payload-button">Roll back</button>
+          <button data-action="rollback-runtime-payload" id="rollback-runtime-payload-button" disabled>Roll back</button>
         </div>
         <div class="sidebar-list sidebar-list--metrics">
           <div class="sidebar-list__row"><span>active</span><strong id="runtime-payload-active">--</strong></div>
@@ -332,7 +332,7 @@ export function renderRuntimePayloadStatus(status) {
   document.getElementById("runtime-payload-installed").textContent = installed.join(", ") || "--";
   document.getElementById("runtime-payload-store").textContent = status?.store_root || "--";
   document.getElementById("runtime-payload-output").textContent =
-    status?.rendered || "Installer-managed runtime is not installed.";
+    status?.rendered || "Runtime inventory unavailable.";
   document.getElementById("runtime-payload-pill").textContent = state;
   document.getElementById("rollback-runtime-payload-button").disabled = !status?.previous_version;
   applyDesktopState(document.getElementById("runtime-payload-pill"), state, { kind: "health" });

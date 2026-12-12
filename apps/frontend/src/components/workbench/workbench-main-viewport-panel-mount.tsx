@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useCaseViewport } from "./model/workbench-case-viewport";
 import { WorkbenchImmersiveLibraryDrawer } from "@/components/workbench/workbench-immersive-library-drawer";
 import { WorkbenchRenderDiagnosticsBar } from "@/components/workbench/workbench-render-diagnostics-bar";
 import { WorkbenchResultWindowBar } from "@/components/workbench/workbench-result-window-bar";
@@ -15,6 +16,8 @@ import type { ViewportRenderDiagnostics } from "@/components/workbench/workbench
 type WorkbenchMainViewportPanelMountProps = Record<string, any>;
 
 export function WorkbenchMainViewportPanelMount(props: WorkbenchMainViewportPanelMountProps) {
+  const caseViewport = useCaseViewport();
+  const previewing = !!caseViewport?.overrides;
   const [renderDiagnostics, setRenderDiagnostics] = useState<ViewportRenderDiagnostics | null>(null);
   const immersiveSave = useWorkbenchImmersiveSave(props.immersiveModelStorage);
   const researchExecution = useWorkbenchResearchExecution({
@@ -27,7 +30,7 @@ export function WorkbenchMainViewportPanelMount(props: WorkbenchMainViewportPane
       immersiveViewport={props.immersiveViewport}
       title={props.title}
       language={props.language}
-      researchActions={props.sidebarSection === "model" && !props.immersiveViewport ? <WorkbenchResearchActions
+      researchActions={!previewing && props.sidebarSection === "model" && !props.immersiveViewport ? <WorkbenchResearchActions
         t={props.t} save={immersiveSave}
         job={props.job} preview={props.runPreview}
         execution={researchExecution} jobActive={props.jobIsActive} hasResult={props.hasAnyResult}
@@ -123,8 +126,9 @@ export function WorkbenchMainViewportPanelMount(props: WorkbenchMainViewportPane
           applySelectedTruss3dLoads={props.applySelectedTruss3dLoads}
         />
       }
-      resultWindowBar={
-        <WorkbenchResultWindowBar
+      resultWindowBar={<>
+        {caseViewport?.bar}
+        {!previewing && <WorkbenchResultWindowBar
           t={props.t}
           activeResultWindow={props.activeResultWindow}
           resultWindowStart={props.resultWindowStart}
@@ -156,24 +160,25 @@ export function WorkbenchMainViewportPanelMount(props: WorkbenchMainViewportPane
           setBeamResultField={props.setBeamResultField}
           setResultWindowOffset={props.setResultWindowOffset}
           clampChunkOffset={props.clampChunkOffset}
-        />
-      }
+        />}
+      </>}
       diagnosticsBar={
         <WorkbenchRenderDiagnosticsBar
           t={props.t}
           diagnostics={renderDiagnostics}
-          resultWindow={props.activeResultWindow}
+          resultWindow={previewing ? null : props.activeResultWindow}
           renderStrategy={props.renderStrategy}
           onRenderStrategyChange={props.setRenderStrategy}
         />
       }
       isTruss3d={props.isTruss3d}
       shouldStretchSpaceViewport={props.shouldStretchSpaceViewport}
-      windowedViewport={Boolean(props.activeResultWindow)}
+      windowedViewport={!previewing && Boolean(props.activeResultWindow)}
       onCanvasStageScroll={props.onCanvasStageScroll}
       canvasStageRef={props.canvasStageRef}
       viewportContent={
         <WorkbenchViewportMount
+          caseView={caseViewport?.overrides}
           t={props.t}
           studyKind={props.studyKind}
           sidebarSection={props.sidebarSection}
@@ -267,7 +272,7 @@ export function WorkbenchMainViewportPanelMount(props: WorkbenchMainViewportPane
           truss3dResetRequestVersion={props.truss3dResetRequestVersion}
           selectedTruss3dNodes={props.selectedTruss3dNodes}
           showShortcutHints={props.showShortcutHints}
-          viewportPixelWidth={props.viewportPixelWidth}
+          viewportPixelWidth={previewing ? undefined : props.viewportPixelWidth}
           handleTruss3dNodesBoxSelect={props.handleTruss3dNodesBoxSelect}
           handleTruss3dProjectionModeChange={props.handleTruss3dProjectionModeChange}
           handleTruss3dShowGridChange={props.handleTruss3dShowGridChange}

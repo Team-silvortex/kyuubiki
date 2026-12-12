@@ -1,9 +1,14 @@
 # Changelog
 
-## Unreleased
+## daji 3.9.3
+
+- Reopen recent projects from Hub and use Installer's overview and guided setup. See the [illustrated walkthrough](docs/tutorial-first-research.html).
+- Export a read-only Workbench review directly from the Rust SDK cantilever example. [Compare six predictions](docs/lab-first-pilot.html#sdk-review) with analytical values and inspect the original jobs without running them again.
+- Keep the two thicknesses visible in narrow project docks. Incomplete or inconsistent records no longer lead to a design comparison, and importing results alone no longer creates an empty project.
 
 - Save named node and member selections, edit multiple objects in the inspector, and reuse section profiles.
-- Compare saved load cases on a 2D or 3D truss or a 2D frame without replacing the working loads. See the [illustrated example](docs/tutorial-first-research.html#load-cases).
+- Compare saved load cases on 2D and 3D trusses and 2D frames. Switch deformation and member stress directly in the viewport at a common scale, without resubmitting jobs or changing the working loads. See the [illustrated example](docs/tutorial-first-research.html#load-cases).
+- Compare two cases in linked views or map the signed stress change and displacement vector difference (B minus A). The viewport and PWDT identify the largest change.
 - Preserve a frame member's own elastic modulus when it has no explicit library binding. Previously, opening the model could substitute the first material's modulus.
 - Write compact project archives, remove redundant desktop icon copies and improve development disk-usage estimates.
 

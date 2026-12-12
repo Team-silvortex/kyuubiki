@@ -66,8 +66,6 @@
 .hub-head #shell-action-status-label { font-size: 12px; }
 .hub-head #hub-action-state { font-size: 11px; }
 .hub-head #model-control-open { color: var(--dock-blue); background: var(--dock-field); border-color: #69b6ff66; }
-.hub-head .hub-project-launch { margin: 0; }
-.hub-head .hub-project-launch p:empty { display: none; }
 .hub-main :is(.hub-card, .hub-overview-card, .hub-mainline-entry) {
   border-radius: 2px;
   box-shadow: none;
@@ -76,6 +74,18 @@
   background: var(--dock-body);
 }
 .hub-head .hub-mainline-entry { padding: 5px 8px; background: var(--dock-header); }
+.hub-shell .hub-head--home:not(:has(.hub-mainline-entry[open])) {
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 2fr);
+  grid-template-areas: "intro mainline aside";
+  column-gap: 14px;
+}
+.hub-head .hub-mainline-entry:not([open]) {
+  justify-self: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: none;
+  border: none;
+}
 .hub-main :is(.hub-mainline-entry, .hub-home-shortcuts, .hub-page-guide) > summary {
   font-size: 13px;
   font-weight: 500;
@@ -90,30 +100,158 @@
 .hub-main .hub-metrics > div { padding-block: 5px; }
 .hub-main .hub-field :is(input,textarea,select) { padding: 6px 8px; }
 .hub-main .hub-start-layout--orientation { grid-template-columns: minmax(0,1fr); gap: 6px; }
-.home-recents { min-width: 0; background: var(--dock-body); }
-.home-recents h2 {
-  margin: 0;
-  padding: 9px 12px;
-  font-size: 13px;
+.home-recents {
+  --project-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath d='m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5v5l-4.5 2.6-4.5-2.6v-5l9-5'/%3E%3C/svg%3E");
+  min-width: 0;
+  background: var(--dock-body);
+  container-type: inline-size;
+}
+.hub-project-launch {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 13px 16px;
   border-bottom: 1px solid var(--dock-border);
 }
-#home-recent-list > :not(button) { margin: 0; padding: 16px 12px; color: var(--dock-label); }
-#home-recent-list button {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+.home-recent-heading {
+  display: flex;
   align-items: center;
+  gap: 9px;
+  margin-inline-end: auto;
+}
+.home-recents h2 { margin: 0; font-size: 16px; }
+#home-recent-count {
+  color: var(--dock-label);
+  font-size: 12px;
+  padding: 1px 7px;
+  background: var(--dock-field);
+  border-radius: 10px;
+  white-space: nowrap;
+}
+.home-project-search { flex: 1 1 210px; max-width: 320px; min-width: 0; position: relative; }
+.home-project-search:has([hidden]) { display: none; }
+.home-project-search::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 9px;
+  top: calc(50% - 8px);
+  width: 16px;
+  height: 16px;
+  background: var(--dock-label);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='m15 15 6 6'/%3E%3C/svg%3E") center/contain;
+  pointer-events: none;
+}
+#home-project-search {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--dock-target);
+  padding: 5px 8px;
+  padding-inline-start: 32px;
+  font-family: inherit;
+  background: var(--dock-field);
+  border: 1px solid var(--dock-border);
+  color: var(--dock-text);
+}
+#home-project-search:focus { outline: 1px solid var(--dock-blue); }
+#home-project-search::placeholder { color: var(--dock-label); }
+.hub-project-launch .hub-bundle-entry-actions { margin: 0; gap: 6px; }
+.hub-project-launch button::before {
+  content: "";
+  display: inline-block;
+  vertical-align: -3px;
+  width: 16px;
+  height: 16px;
+  margin-inline-end: 6px;
+  background: currentColor;
+}
+#home-project-open::before {
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linejoin='round'%3E%3Cpath d='M2 19V5h7l2 2h9v4M2 19l3-8h17l-3 8z'/%3E%3C/svg%3E") center/contain;
+}
+#home-project-create::before {
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M12 3v18M3 12h18'/%3E%3C/svg%3E") center/contain;
+}
+#home-project-feedback { padding: 8px 16px; margin: 0; color: #ffa895; overflow-wrap: anywhere; }
+.home-recent-columns, #home-recent-list button {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 2fr) minmax(0, 3fr) 14px;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 7px 16px;
+}
+.home-recent-columns {
+  color: var(--dock-label);
+  background: var(--dock-header);
+  font-size: 12px;
+}
+.home-recent-columns span:first-child { grid-column: 2; }
+.home-recents:has(#home-recent-list:empty) .home-recent-columns { display: none; }
+#home-recent-list button {
   text-align: start;
   width: 100%;
-  gap: 4px 16px;
-  min-height: 38px;
+  min-height: 52px;
   border: 0;
+  border-bottom: 1px solid #ffffff0d;
   border-radius: 0;
   background: var(--dock-body);
+  box-shadow: none;
 }
-#home-recent-list button:nth-child(odd) { background: #ffffff05; }
-#home-recent-list button:hover { background: var(--dock-selected); }
+#home-recent-list button::before, #home-recent-empty::before {
+  content: "";
+  width: 22px;
+  height: 22px;
+  background: var(--dock-blue);
+  mask: var(--project-icon) center/contain;
+}
+#home-recent-list button::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-block-start: 1.5px solid;
+  border-inline-end: 1.5px solid;
+  transform: rotate(45deg);
+  color: var(--dock-label);
+}
+#home-recent-list button:dir(rtl)::after { transform: rotate(-45deg); }
+#home-recent-list button:is(:hover,:focus-visible) { background: var(--dock-selected); filter: none; }
 #home-recent-list button > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#home-recent-list span { color: var(--dock-label); font-size: 12px; }
+/* Ellipsize the common prefix, keeping the last folder visible. The bdi preserves path order. */
+#home-recent-list span {
+  direction: rtl;
+  text-align: left;
+  color: var(--dock-label);
+  font-size: 13px;
+  font-weight: 400;
+}
+#home-recent-list button:is(:hover,:focus-visible) span { color: var(--dock-text); }
+#home-recent-empty:not([hidden]) {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: clamp(30px, 8vh, 82px) 20px;
+  margin: 0;
+  text-align: center;
+  color: var(--dock-label);
+  background: radial-gradient(ellipse at center, #69b6ff0c, transparent 70%);
+}
+#home-recent-empty::before { width: 42px; height: 42px; }
+@container (max-width: 730px) {
+  .home-project-search { order: 1; flex-basis: 100%; max-width: none; }
+}
+@container (max-width: 540px) {
+  .hub-project-launch { padding: 12px; }
+  .hub-project-launch .hub-bundle-entry-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  .hub-project-launch button { overflow-wrap: anywhere; }
+  .home-recent-columns { display: none; }
+  #home-recent-list button { grid-template-columns: 22px minmax(0,1fr) 12px; padding: 10px 12px; }
+  #home-recent-list button::before, #home-recent-list button::after { grid-row: 1 / 3; }
+  #home-recent-list button::after { grid-column: 3; }
+  #home-recent-list span { grid-column: 2; font-size: 12px; }
+}
 .hub-shell .hub-event-bar {
   min-height: 32px;
   border: 0;
@@ -129,6 +267,10 @@
 .hub-event-bar #hub-assistant-fab img { width: 100%; height: 100%; }
 .hub-event-bar .hub-event-bar__meta { border-radius: 2px; padding: 3px 6px; }
 @media (max-width: 860px) {
+  .hub-shell .hub-head--home:not(:has(.hub-mainline-entry[open])) {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "intro mainline" "aside aside";
+  }
   .hub-shell .hub-head__status { justify-content: flex-start; }
   .hub-shell .hub-rail { grid-template-columns: auto minmax(0,1fr); gap: 4px; }
   .hub-rail .brand { padding: 6px; }
@@ -136,5 +278,4 @@
   .hub-rail .hub-nav-group, .hub-rail .hub-nav-group__items { display: contents; }
   .hub-shell .hub-nav button.hub-nav__item { padding: 6px 8px; border: none; }
   .hub-shell .hub-nav { gap: 2px; padding: 0; }
-  #home-recent-list button { grid-template-columns: minmax(0,1fr); }
 }

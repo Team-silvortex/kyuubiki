@@ -1,3 +1,46 @@
+// Search is local to recent paths, not the managed workload catalog.
+const recentProjects = {
+  en: ["Search by name or path", "No matching projects.", "Create or open a project to get started."],
+  zh: ["搜索项目名或路径", "没有匹配的项目。", "新建项目或打开已有项目，开始工作。"],
+  "zh-TW": ["搜尋專案名稱或路徑", "找不到符合的專案。", "建立專案或開啟現有專案以開始工作。"],
+  ja: ["名前またはパスで検索", "一致するプロジェクトはありません。", "プロジェクトを作成するか、既存のプロジェクトを開いてください。"],
+  es: ["Buscar por nombre o ruta", "No hay proyectos que coincidan.", "Crea o abre un proyecto para empezar."],
+  ar: ["البحث بالاسم أو المسار", "لا توجد مشاريع مطابقة.", "أنشئ مشروعًا أو افتح مشروعًا للبدء."],
+  bn: ["নাম বা পাথ দিয়ে খুঁজুন", "কোনো প্রকল্প মেলেনি।", "শুরু করতে একটি প্রকল্প তৈরি করুন বা খুলুন।"],
+  cs: ["Hledat podle názvu nebo cesty", "Žádné odpovídající projekty.", "Začněte vytvořením nebo otevřením projektu."],
+  da: ["Søg efter navn eller sti", "Ingen matchende projekter.", "Opret eller åbn et projekt for at komme i gang."],
+  de: ["Name oder Pfad suchen", "Keine passenden Projekte.", "Erstelle oder öffne ein Projekt, um zu beginnen."],
+  el: ["Αναζήτηση με όνομα ή διαδρομή", "Δεν βρέθηκαν αντίστοιχα έργα.", "Δημιουργήστε ή ανοίξτε ένα έργο για να ξεκινήσετε."],
+  fa: ["جستجو بر اساس نام یا مسیر", "پروژه‌ای مطابق جستجو یافت نشد.", "برای شروع، پروژه‌ای بسازید یا باز کنید."],
+  fi: ["Hae nimellä tai polulla", "Ei vastaavia projekteja.", "Aloita luomalla tai avaamalla projekti."],
+  fr: ["Rechercher par nom ou chemin", "Aucun projet correspondant.", "Créez ou ouvrez un projet pour commencer."],
+  he: ["חיפוש לפי שם או נתיב", "לא נמצאו פרויקטים תואמים.", "כדי להתחיל, יש ליצור או לפתוח פרויקט."],
+  hi: ["नाम या पथ से खोजें", "कोई मेल खाता प्रोजेक्ट नहीं मिला।", "शुरू करने के लिए प्रोजेक्ट बनाएँ या खोलें।"],
+  id: ["Cari nama atau jalur", "Tidak ada proyek yang cocok.", "Buat atau buka proyek untuk memulai."],
+  it: ["Cerca per nome o percorso", "Nessun progetto corrispondente.", "Crea o apri un progetto per iniziare."],
+  ko: ["이름 또는 경로로 검색", "일치하는 프로젝트가 없습니다.", "프로젝트를 만들거나 열어 시작하세요."],
+  ms: ["Cari mengikut nama atau laluan", "Tiada projek yang sepadan.", "Cipta atau buka projek untuk bermula."],
+  nl: ["Zoek op naam of pad", "Geen overeenkomende projecten.", "Maak of open een project om te beginnen."],
+  no: ["Søk etter navn eller sti", "Ingen samsvarende prosjekter.", "Opprett eller åpne et prosjekt for å komme i gang."],
+  pl: ["Szukaj według nazwy lub ścieżki", "Brak pasujących projektów.", "Utwórz lub otwórz projekt, aby rozpocząć."],
+  "pt-BR": ["Buscar por nome ou caminho", "Nenhum projeto encontrado.", "Crie ou abra um projeto para começar."],
+  ro: ["Caută după nume sau cale", "Niciun proiect nu corespunde.", "Creează sau deschide un proiect pentru a începe."],
+  ru: ["Поиск по имени или пути", "Подходящих проектов нет.", "Создайте или откройте проект, чтобы начать."],
+  sv: ["Sök efter namn eller sökväg", "Inga matchande projekt.", "Skapa eller öppna ett projekt för att börja."],
+  sw: ["Tafuta kwa jina au njia", "Hakuna miradi inayolingana.", "Unda au fungua mradi ili uanze."],
+  ta: ["பெயர் அல்லது பாதை மூலம் தேடு", "பொருந்தும் திட்டங்கள் இல்லை.", "தொடங்க ஒரு திட்டத்தை உருவாக்கவும் அல்லது திறக்கவும்."],
+  th: ["ค้นหาตามชื่อหรือเส้นทาง", "ไม่พบโครงการที่ตรงกัน", "สร้างหรือเปิดโครงการเพื่อเริ่มต้น"],
+  tr: ["Ada veya yola göre ara", "Eşleşen proje yok.", "Başlamak için bir proje oluşturun veya açın."],
+  uk: ["Пошук за назвою або шляхом", "Відповідних проєктів немає.", "Створіть або відкрийте проєкт, щоб почати."],
+  ur: ["نام یا راستے سے تلاش کریں", "کوئی مماثل پروجیکٹ نہیں ملا۔", "شروع کرنے کے لیے پروجیکٹ بنائیں یا کھولیں۔"],
+  vi: ["Tìm theo tên hoặc đường dẫn", "Không có dự án phù hợp.", "Tạo hoặc mở dự án để bắt đầu."],
+};
+
+export function recentProjectCopy(language) {
+  const [search, noMatch, empty] = recentProjects[language] ?? recentProjects.en;
+  return { search, noMatch, empty };
+}
+
 export function renderHubHomeCopy(params) {
   const { elements, copy, setText } = params;
   ensureMainlineEntry();

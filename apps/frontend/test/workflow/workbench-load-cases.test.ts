@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { defaultFrame2d, defaultThermalFrame2d } from "../../src/components/workbench/workbench-defaults.ts";
+import { equalAxisBounds, toSvgPoint } from "../../src/components/workbench/workbench-viewport-core.ts";
 import { buildStudyModelPayload, exportProjectBundle } from "../../src/lib/models/modeler-export.ts";
 import { parsePlaygroundModel } from "../../src/lib/models/model-import.ts";
 import { exportProjectBundleZip, parseProjectBundleFile } from "../../src/lib/projects/project-format.ts";
@@ -8,6 +9,7 @@ import { resolveFrame2dJobInput } from "../../src/lib/api/fem-2d-line.ts";
 import { ensureFrameModelMaterials } from "../../src/lib/workbench/material-commands.ts";
 import { editLoadCases, loadCases, savedLoadCases, restoreLoadCases } from "../../src/lib/workbench/load-cases.ts";
 import { createCaseSeries } from "../../src/lib/workbench/load-case-series.ts";
+import { measureCaseDifference, packCaseFields } from "../../src/lib/workbench/load-case-fields.ts";
 import { applyModelBatch } from "../../src/lib/workbench/model-batch-commands.ts";
 import { editSelectionSets, resolveSelectionSet } from "../../src/lib/workbench/selection-sets.ts";
 import { modelingFixture } from "../support/modeling-fixtures.ts";
@@ -17,6 +19,123 @@ function named() {
   mesh.nodes[2].load_z = -120;
   return editLoadCases("truss_3d", mesh, { op: "create", name: "Tip" });
 }
+
+function solved(model: ReturnType<typeof named>) {
+  return {
+    max_displacement: 0.003, max_stress: 500,
+    nodes: model.nodes.map((node, index) => ({ ...node, index, ux: 0, uy: 0, uz: index === 2 ? -0.003 : 0 })),
+    elements: model.elements.map((member, index) => ({ ...member, index, stress: index === 1 ? -500 : 100,
+      strain: -1e-6, axial_force: -5 })),
+  };
+}
+
+test("load case preview: horizontal and vertical members preserve the direction of diagonal displacements", () => {
+  for (const [x, y] of [[10, 0], [0, 10], [10, 1]]) {
+    const bounds = equalAxisBounds(0, x, 0, y, 1);
+    const start = toSvgPoint({ x, y }, bounds);
+    const tip = toSvgPoint({ x: x + 0.5, y: y - 0.5 }, bounds);
+    assert.ok(tip.x > start.x && tip.y > start.y);
+    assert.ok(Math.abs((tip.x - start.x) - (tip.y - start.y)) < 1e-10);
+  }
+});
+
+test("load case fields: keep signed data only for complete, matching, in-budget plots", () => {
+  const model = named(), raw = solved(model);
+  const bytes = 8 * (3 * model.nodes.length + 3 * model.elements.length);
+  const pack = (value: unknown) => packCaseFields("truss_3d", model, value, bytes);
+  assert.equal(packCaseFields("truss_3d", model, raw, bytes - 1), null);
+  const packed = pack(raw);
+  assert.equal(packed?.displacement[8], -0.003);
+  assert.equal(packed?.stress[1], -500);
+  assert.equal(packed?.spatial?.force[1], -5);
+  const node = raw.nodes[1], member = raw.elements[1];
+  for (const invalid of [
+    null, { ...raw, max_displacement: 0 }, { ...raw, max_stress: 499 }, { ...raw, max_stress: Infinity },
+    { ...raw, nodes: raw.nodes.slice(1) }, { ...raw, elements: raw.elements.slice(1) },
+    ...[{ index: 0 }, { x: 0.01 }, { uz: undefined }, { uy: NaN }].map(patch =>
+      ({ ...raw, nodes: raw.nodes.map(item => item === node ? { ...node, ...patch } : item) })),
+    ...[{ index: 0 }, { node_i: 0 }, { stress: NaN }, { strain: Infinity }, { axial_force: undefined }].map(patch =>
+      ({ ...raw, elements: raw.elements.map(item => item === member ? { ...member, ...patch } : item) })),
+  ]) assert.equal(pack(invalid), null);
+  raw.nodes[1].x += Number.EPSILON;
+  assert.ok(pack(raw));
+});
+
+test("load case fields: frame colors use nonnegative member maxima rather than signed axial stress", () => {
+  const frame = defaultFrame2d;
+  const raw = { max_displacement: 0, max_stress: 81,
+    nodes: frame.nodes.map((node, index) => ({ ...node, index, ux: 0, uy: 0 })),
+    elements: frame.elements.map((elem, index) => ({ ...elem, index, stress: -12, max_combined_stress: 81 })) };
+  assert.equal(packCaseFields("frame_2d", frame, raw, 4096)?.stress[0], 81);
+  raw.elements[0].max_combined_stress = -81;
+  assert.equal(packCaseFields("frame_2d", frame, raw, 4096), null);
+});
+
+test("load case difference: subtract each vector and member before finding signed extrema", () => {
+  const model = named();
+  const a = packCaseFields("truss_3d", model, solved(model), 4096)!;
+  const b = structuredClone(a);
+  // Equal peak magnitudes, but a change of direction at n2 and a complete reversal on e1.
+  b.displacement[8] = 0;
+  b.displacement[6] = 0.003;
+  b.stress[1] = 500;
+  const delta = measureCaseDifference(model, a, b);
+  assert.equal(delta.node, "n2");
+  assert.equal(delta.member, "e1");
+  assert.equal(delta.stress, 1000);
+  assert.ok(Math.abs(delta.displacement - Math.SQRT2 * 0.003) < 1e-15);
+  assert.deepEqual(measureCaseDifference(model, b, a), { ...delta, stress: -1000 });
+  assert.deepEqual(measureCaseDifference(model, a, a), { displacement: 0, node: null, stress: 0, member: null });
+  assert.throws(() => measureCaseDifference(model, a, { ...b, stress: b.stress.slice(1) }), /field_mismatch/);
+  a.stress[0] = -Number.MAX_VALUE;
+  b.stress[0] = Number.MAX_VALUE;
+  assert.throws(() => measureCaseDifference(model, a, b), /delta_out_of_range/);
+});
+
+test("load case comparison: reject missing fields without dropping the last confirmed view", async () => {
+  const model = editLoadCases("truss_3d", named(), { op: "create", name: "Next" });
+  const session = createCaseSeries("truss_3d", model);
+  const detach = session.attach();
+  let id = 0;
+  await session.compare(async (_, run) => run(async () => ({
+    jobId: String(++id), displacement: 0.003, stress: 500,
+    readFields: budget => id === 1 ? packCaseFields("truss_3d", model, solved(model), budget) : null,
+  })));
+  const single = session.preview("Tip", "deformation");
+  for (const mode of ["split", "difference"] as const) {
+    assert.throws(() => session.preview("Tip", "stress", { name: "Tip", mode }), /same_case/);
+    assert.throws(() => session.preview("Tip", "stress", { name: "Next", mode }), /preview_unavailable/);
+    assert.equal(session.getSnapshot().preview, single);
+  }
+  detach();
+});
+
+test("load case preview: isolate buffers, preserve only confirmed rows and invalidate old fields before reruns", async () => {
+  const model = editLoadCases("truss_3d", named(), { op: "create", name: "Next" });
+  const series = createCaseSeries("truss_3d", model);
+  const detach = series.attach();
+  const first = { jobId: "1", displacement: 0.003, stress: 500 };
+  await assert.rejects(series.compare(async (_, run) => run(async () => {
+    assert.throws(() => series.preview("Tip"), /busy/);
+    if (series.getSnapshot().rows.length) throw new Error("second solve failed");
+    return { ...first, readFields: budget => packCaseFields("truss_3d", model, solved(model), budget) };
+  })), /second solve failed/);
+  assert.deepEqual(structuredClone(series.getSnapshot()).rows, [{ name: "Tip", ...first, previewable: true }]);
+  assert.throws(() => series.preview("Next"), /preview_unavailable/);
+  assert.deepEqual(series.preview("Tip", "stress"), { name: "Tip", field: "stress", jobId: "1" });
+  assert.equal(series.fieldsFor("1")?.stress[1], -500);
+  await series.compare(async (_, run) => run(async () => {
+    assert.equal(series.fieldsFor("1"), undefined);
+    assert.equal(series.getSnapshot().preview, null);
+    series.stop();
+    return first;
+  }));
+  assert.equal(series.getSnapshot().status, "stopped");
+  assert.equal(series.getSnapshot().rows[0].previewable, false);
+  assert.throws(() => series.preview("Tip"), /preview_unavailable/);
+  detach();
+  assert.throws(() => series.preview("Tip"), /stale_model/);
+});
 
 test("load cases: sparse replacement clears other forces and restraints by stable node ID without restoring old geometry", () => {
   const start = named();

@@ -16,6 +16,7 @@
           拒绝或暂不下结论。本方案面向低载静态试件，不是产品承载认证。</p>
         <div class="docs-links">
           <a class="docs-link" href="#first-use">首次使用体验题</a>
+          <a class="docs-link" href="#sdk-review">直接看六工况对照</a>
           <a class="docs-link" href="#calendar">五周交付表</a>
           <a class="docs-link" href="#preflight">进场前验收进度</a>
           <a class="docs-link" href="#cross-host">Mac / Linux 六工况复核</a>
@@ -106,6 +107,36 @@
           详见<a href="tutorial-pwdt-automation.html#panel-convergence">自动化动作和适用边界</a>。</p>
       </section>
 
+      <section class="docs-card docs-section" id="sdk-review">
+        <h2>两种厚度，哪一种满足 1 mm 目标？</h2>
+        <p>在当前开发版 Workbench 中，先看预测，再决定是否重算。不要把含预测值的归档交给盲测读数人员。</p>
+        <ol class="docs-list">
+          <li>从源码仓库取 <a href="../evidence/lab-cantilever/cantilever-cross-host-20261127/cantilever-linux-review.kyuubiki"
+            download>Linux 六工况结果包</a>，或使用下方 SDK 新算出的 <code>cantilever-review.kyuubiki.json</code>。
+            选择「历史 → 项目 → 项目交换 → 结果 · 只读」。无需导入模型，不会创建项目或派发任务。</li>
+          <li>同一行是相同的向下载荷，左右分别是 3 mm、4 mm 厚的梁。上面是求解值，下面是解析值，
+            向下为负。选择一个格子，看下方的原始任务和节点表。表中 <code>tip</code> 用 m，对照图用 mm。</li>
+          <li>看 2 N 那一行：位移幅值分别约为 1.718 mm 和 0.725 mm。图中竖线是 1 mm，
+            只有 4 mm 梁的预测满足目标。关闭结果，再用同一文件重开，核对工况、来源 Agent 和任务 ID。</li>
+        </ol>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-cantilever-review.png"
+            alt="本机 Agent 六工况预测，选中 4 mm 厚、2 N 的工况，求解与解析位移均显示为负 0.724638 mm。" />
+          <figcaption>本机 Rust SDK 实算后的只读视图。Linux 留存包会显示它自己的 Agent 名称和任务 ID。</figcaption>
+        </figure>
+        <p><b>6/6 不是六次实验合格。</b>工作台根据名义尺寸和端载荷独立计算解析值，核对夹口、中点、
+          端部位移及最大弯矩、最大应力、总应变能。位移容差见下节，后三项相对容差为 10⁻⁹。
+          最大端部绝对差用 m 表示，按舍入前的数值计算。数据不全或条件不一致时不作设计判断。
+          此复核不代替来源鉴定、试件测量或制造验收。</p>
+        <p><b>重新求解：</b>从仓库根目录运行<a href="#week-one">下方两条命令</a>。六个工况全部通过后，
+          结果包位于 <code>tmp/beam-round-01/cantilever-review.kyuubiki.json</code>。保留原目录供复核。
+          如果只有完整的运行记录，也可在 Agent 关闭时离线重导到新文件：</p>
+        <pre><code>cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --export-review tmp/beam-round-01 tmp/beam-copy.kyuubiki.json</code></pre>
+        <p>重导会复核运行意图、逐工况输入、原始回包、回执和汇总，不覆盖同名文件。
+          缺少回执时先用 <code>--inspect tmp/beam-round-01</code> 查看状态，不要自动补发。
+          旧 Linux ZIP 可直接查看，不需要补造它当时没有的回执。复演测试：<code>make test-lab-cantilever-rehearsal</code>。</p>
+      </section>
+
       <section class="docs-card docs-section" id="week-one">
         <h2>第 1 周已跑：本机 Agent 的六次名义预测</h2>
         <p>2026-11-27，使用源码构建的 macOS Rust Agent 和
@@ -118,7 +149,7 @@
           <li>最大端部绝对差 2.17 × 10⁻¹⁸ m。最高载荷的位移比为 0.421875，与厚度三次方关系一致。
             这一次只验证本机计算；Linux 安装服务的独立复跑见下节，两次均不是试件实测。</li>
         </ul>
-        <p>从仓库根目录运行。第一个命令在独立终端启动测试 Agent，端口须空闲；
+        <p>从仓库根目录运行，先确认有 <code>tmp</code> 文件夹。第一个命令在独立终端启动测试 Agent，端口须空闲；
           第二个命令完成后关闭这个测试进程。已存在的输出目录不会被覆盖。</p>
         <pre><code>cargo run --locked --manifest-path workers/rust/Cargo.toml -p kyuubiki-cli -- agent --host 127.0.0.1 --port 31872 --agent-id lab-week1-beam
 cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- 127.0.0.1:31872 lab-week1-beam tmp/beam-round-01</code></pre>

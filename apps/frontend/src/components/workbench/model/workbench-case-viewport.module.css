@@ -1,0 +1,73 @@
+.bar, .picker, .switches, .readout, .ramp {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+}
+.bar {
+  flex-wrap: wrap;
+  padding: 3px 8px;
+  background: var(--panel);
+  font-size: 12px;
+  border-inline-start: 2px solid var(--accent-cool);
+  font-variant-numeric: tabular-nums;
+}
+.picker { max-width: 100%; flex-wrap: wrap; }
+.picker span { color: var(--muted); overflow-wrap: anywhere; }
+.bar select, .bar button {
+  min-width: 0;
+  width: auto;
+  min-height: 26px;
+  margin: 0;
+  padding: 2px 7px;
+  border: 1px solid var(--dock-rule, #474c51);
+  border-radius: 3px;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.bar select { width: 22ch; flex: 1 1 auto; max-width: 100%; text-overflow: ellipsis; }
+.bar[data-case-job] { position: relative; padding-inline-end: 42px; }
+.bar:not([data-case-layout="single"]) select { width: 15ch; }
+.bar:not([data-case-layout="single"]) .picker span { color: var(--dock-blue); font-weight: 600; }
+.bar [data-case-swap] { font-size: 15px; line-height: 1; }
+.bar [role="alert"] { color: var(--accent); }
+.bar [data-case-hotspot] bdi { font-weight: 600; color: var(--dock-blue); }
+.bar [data-case-hotspot] { max-width: 100%; }
+.bar .switches button { min-width: 0; }
+.switches { gap: 1px; }
+.bar button[aria-pressed=true] { background: var(--dock-selected, #274b69); color: var(--dock-text, white); }
+.bar button[data-case-step], .bar .exit { min-width: 26px; font-size: 16px; line-height: 1; }
+.bar .exit { position: absolute; inset-inline-end: 8px; top: 3px; width: 26px; }
+.readout { flex-wrap: wrap; gap: 3px 10px; overflow-wrap: anywhere; }
+.ramp { font-size: 11px; }
+.ramp i { width: 68px; height: 6px; border-radius: 2px; }
+
+:global(.canvas-stage):has(> .pane) {
+  container-type: size;
+  flex-wrap: wrap;
+}
+.pane {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  flex: 0 0 50%;
+  height: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.pane + .pane { box-shadow: inset 1px 0 var(--dock-rule, #474c51); }
+.caption {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 4px 8px;
+  gap: 7px;
+  font-size: 12px;
+  background: var(--panel-soft);
+}
+.caption b { color: var(--dock-blue); }
+.caption span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.surface { display: grid; place-items: center; min-height: 0; min-width: 0; overflow: hidden; }
+@container (max-aspect-ratio: 8/5) {
+  .pane { flex-basis: 100%; height: 50%; }
+  .pane + .pane { box-shadow: none; }
+}

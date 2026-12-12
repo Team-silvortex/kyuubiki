@@ -8,6 +8,7 @@ import type {
 
 type WorkbenchLibraryProjectsPanelProps = Pick<
   WorkbenchLibrarySidebarProps,
+  | "language"
   | "labels"
   | "onCreateProject"
   | "onDeleteProject"
@@ -28,6 +29,7 @@ type WorkbenchLibraryProjectsPanelProps = Pick<
 };
 
 export function WorkbenchLibraryProjectsPanel({
+  language,
   labels,
   onCreateProject,
   onDeleteProject,
@@ -133,7 +135,7 @@ export function WorkbenchLibraryProjectsPanel({
               </button>
             </div>
           </fieldset>
-          <WorkbenchArchiveReader labels={labels} />
+          <WorkbenchArchiveReader language={language} labels={labels} />
           <details className="project-exchange-import">
             <summary>{labels.importProject} · {labels.tabs.models}</summary>
             <label className="import-box">

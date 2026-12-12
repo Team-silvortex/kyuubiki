@@ -15,7 +15,10 @@ pub(super) fn retain(root: &Path, name: &str, value: &Value) -> ResultOf<String>
     file.sync_all()?;
     drop(file);
     // A hard link publishes without replacing an existing intent or receipt.
-    fs::hard_link(&pending, root.join(name))?;
+    if let Err(error) = fs::hard_link(&pending, root.join(name)) {
+        let _ = fs::remove_file(&pending);
+        return Err(error.into());
+    }
     fs::remove_file(pending)?;
     #[cfg(unix)]
     fs::File::open(root)?.sync_all()?;
@@ -34,8 +37,24 @@ fn read(path: &Path) -> ResultOf<(Value, String)> {
     ))
 }
 
-// Offline by construction: the inspector has no endpoint, client or dispatch callback.
+pub(super) struct CheckedCase {
+    pub receipt: Value,
+    pub input: Value,
+    pub result: Value,
+}
+
+pub(super) struct Audit {
+    pub header: Value,
+    pub report: Value,
+    pub records: Vec<CheckedCase>,
+}
+
 pub(super) fn inspect(root: &Path) -> ResultOf<Value> {
+    Ok(audit(root)?.report)
+}
+
+// Export the same values we verified, never a second read after inspection.
+pub(super) fn audit(root: &Path) -> ResultOf<Audit> {
     let (header, _) = read(&root.join("run-intent.json"))?;
     let run = header["run_id"].as_str().ok_or("missing run ID")?;
     let agent = header["agent_id"]
@@ -44,9 +63,7 @@ pub(super) fn inspect(root: &Path) -> ResultOf<Value> {
     if header["schema"] != "kyuubiki.cantilever-attempt/v1"
         || agent.is_empty()
         || header["method"] != "solve_beam_1d"
-        || !header["sdk_version"]
-            .as_str()
-            .is_some_and(|s| !s.is_empty())
+        || header["sdk_version"].as_str().is_none_or(str::is_empty)
         || !header["definition_sha256"]
             .as_str()
             .is_some_and(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
@@ -57,7 +74,7 @@ pub(super) fn inspect(root: &Path) -> ResultOf<Value> {
         return Err("invalid pilot attempt header".into());
     }
     let mut cases = Vec::new();
-    let mut receipts = Vec::new();
+    let mut records = Vec::new();
     let mut gap = false;
     let mut rejected = false;
     for t in [3, 4] {
@@ -87,14 +104,18 @@ pub(super) fn inspect(root: &Path) -> ResultOf<Value> {
                     "outcome_unknown"
                 } else {
                     let (reply, rh) = read(&result)?;
-                    check_echo(physical, &reply)?;
+                    check_echo(physical.clone(), &reply)?;
                     let checked = compare(&reply, thickness, f)?;
                     let expected = json!({"case":case,"job_id":job,"agent_id":agent,"thickness_mm":t,
                         "downward_force_n":f,"input_sha256":ih,"result_sha256":rh,"check":checked});
                     if read(&receipt)?.0 != expected {
                         return Err(format!("{case}: receipt mismatch").into());
                     }
-                    receipts.push(expected);
+                    records.push(CheckedCase {
+                        receipt: expected,
+                        input: physical,
+                        result: reply,
+                    });
                     if checked["passed"] == true {
                         "verified"
                     } else {
@@ -120,7 +141,9 @@ pub(super) fn inspect(root: &Path) -> ResultOf<Value> {
             || m["assumed_E_pa"] != super::YOUNG
             || m["design_limit_m"] != super::LIMIT_M
             || m["numerical_tolerance"] != json!({"absolute_m":super::ABS_M,"relative":super::REL})
-            || m["rows"] != Value::Array(receipts)
+            || !m["rows"]
+                .as_array()
+                .is_some_and(|rows| rows.iter().eq(records.iter().map(|record| &record.receipt)))
             || m["passed"] != !rejected
         {
             return Err("final manifest does not match verified receipts".into());
@@ -129,7 +152,12 @@ pub(super) fn inspect(root: &Path) -> ResultOf<Value> {
     } else {
         "incomplete"
     };
-    Ok(json!({"run_id":run,"agent_id":agent,"status":status,"cases":cases}))
+    let report = json!({"run_id":run,"agent_id":agent,"status":status,"cases":cases});
+    Ok(Audit {
+        header,
+        report,
+        records,
+    })
 }
 
 #[cfg(test)]
@@ -197,5 +225,68 @@ mod tests {
                 .to_string()
                 .contains("sequential attempt")
         );
+    }
+
+    #[test]
+    fn review_never_publishes_an_unverified_run_or_overwrites_an_export() {
+        use super::super::{ABS_M, L, LIMIT_M, REL, WIDTH, YOUNG, review};
+        let r = setup();
+        let path = r.0.join("result.kyuubiki.json");
+        let mut receipts = Vec::new();
+        for t in [3, 4] {
+            let thickness = f64::from(t) / 1000.;
+            for (index, force) in [0.5, 1., 2.].into_iter().enumerate() {
+                let case = format!("T{t}-F{}", index + 1);
+                let job = format!("beam-123-{case}");
+                let mut input = model(thickness, force, &job);
+                let ih = retain(&r.0, &format!("{case}-input.json"), &input).unwrap();
+                input.as_object_mut().unwrap().remove("job_id");
+                let inertia = input["elements"][0]["moment_of_inertia"].as_f64().unwrap();
+                let tip = -force * L.powi(3) / (3. * YOUNG * inertia);
+                let reply = json!({
+                    "input":input, "max_moment":force*L, "max_stress":force*L*thickness/(2.*inertia),
+                    "total_strain_energy":-force*tip/2.,
+                    "nodes":[{"id":"clamp","x":0.,"uy":0.},{"id":"mid","x":L/2.,"uy":tip*5./16.},
+                        {"id":"tip","x":L,"uy":tip}]
+                });
+                let rh = retain(&r.0, &format!("{case}-result.json"), &reply).unwrap();
+                let receipt = json!({"case":case,"job_id":job,"agent_id":"fixture","thickness_mm":t,
+                    "downward_force_n":force,"input_sha256":ih,"result_sha256":rh,
+                    "check":compare(&reply, thickness, force).unwrap()});
+                retain(&r.0, &format!("{case}-receipt.json"), &receipt).unwrap();
+                receipts.push(receipt);
+            }
+        }
+        assert!(review::export(&r.0, &path).is_err());
+        assert!(!path.exists());
+        retain(&r.0, "predictions.json", &json!({
+            "run_id":"beam-123","agent_id":"fixture","method":"solve_beam_1d","sdk_version":"test",
+            "definition_sha256":"0".repeat(64),"span_m":L,"width_m":WIDTH,"assumed_E_pa":YOUNG,
+            "design_limit_m":LIMIT_M,"numerical_tolerance":{"absolute_m":ABS_M,"relative":REL},
+            "rows":receipts,"passed":true
+        })).unwrap();
+        review::export(&r.0, &path).unwrap();
+        let (saved, digest) = read(&path).unwrap();
+        assert_eq!(saved["project_schema_version"], "kyuubiki.project/v2");
+        assert_eq!(saved["project"]["project_id"], "pilot-beam-123");
+        assert_eq!(saved["models"], json!([]));
+        for (i, row) in receipts.iter().enumerate() {
+            let job = &saved["jobs"][i];
+            let result = &saved["results"][i];
+            assert_eq!(job["input"]["job_id"], row["job_id"]);
+            assert_eq!(job["job_id"], result["job_id"]);
+            assert_eq!(job["result_sha256"], row["result_sha256"]);
+            assert_eq!(result["result"]["nodes"][2]["uy"], row["check"]["tip_uy_m"]);
+        }
+        assert!(review::export(&r.0, &path).is_err());
+        assert!(!r.0.join(".result.kyuubiki.json.pending").exists());
+        assert_eq!(read(&path).unwrap().1, digest);
+        let second = r.0.join("copy.kyuubiki.json");
+        review::export(&r.0, &second).unwrap();
+        assert_eq!(read(&second).unwrap().1, digest);
+        fs::write(r.0.join("T3-F1-receipt.json"), b"{}").unwrap();
+        let invalid = r.0.join("invalid.kyuubiki.json");
+        assert!(review::export(&r.0, &invalid).is_err());
+        assert!(!invalid.exists());
     }
 }

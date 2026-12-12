@@ -39,5 +39,6 @@ export function readProjectAnalysis(bundle: ProjectBundle) {
         record.worker_id !== job.worker_id)) throw new Error("Archived job and result disagree.");
     results.set(record.job_id, record.result);
   }
-  return { name: bundle.project.name, description: bundle.project.description, jobs, results };
+  return { name: bundle.project.name, description: bundle.project.description, jobs, results,
+    resultRecords: bundle.results ?? [] };
 }

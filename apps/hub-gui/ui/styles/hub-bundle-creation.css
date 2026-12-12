@@ -4,9 +4,8 @@
   align-items: center;
 }
 .hub-bundle-entry-actions { margin-bottom: 18px; flex-wrap: wrap; }
-.hub-project-launch .hub-bundle-entry-actions { margin: .2rem 0 0; }
-.hub-head:has(.hub-project-launch:not([hidden])) #section-copy { display: none; }
-.hub-head:has(.hub-project-launch[hidden]) > .hub-mainline-entry { display: none; }
+.hub-head--home #section-copy,
+.hub-head:not(.hub-head--home) > .hub-mainline-entry { display: none; }
 .hub-home-shortcuts > summary,
 .hub-mainline-entry > summary { cursor: pointer; font-weight: 650; }
 .hub-home-shortcuts[open] > summary,

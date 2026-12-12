@@ -113,6 +113,7 @@ export type LibraryLabels = {
 };
 
 export type WorkbenchLibrarySidebarProps = {
+  language: string;
   libraryTab: LibraryPanelTab;
   onLibraryTabChange: (tab: LibraryPanelTab) => void;
   labels: LibraryLabels;

@@ -146,6 +146,12 @@ async function importProjectBundleInScope(file: File, effects: PersistedModelCon
     const activeVersion = bundle.model_versions.find((version) =>
       version.version_id === bundle.active_version_id && version.model_id === activeModel?.model_id);
     const workspacePayload = bundle.workspace_snapshot ?? activeVersion?.payload ?? activeModel?.payload;
+    if (!workspacePayload && !bundle.models.length && !bundle.solid_face_case &&
+        !bundle.store_manifest && !bundle.automation_presets?.length && !bundle.snippet_presets?.length &&
+        (bundle.results?.length || bundle.jobs?.length)) {
+      const { reviewCopy } = await import("./library/archive-review-copy");
+      throw new Error(reviewCopy(effects.language).resultsOnly);
+    }
     // Validate the payload before creating persistent records or changing the active workspace.
     const importedWorkspace = workspacePayload ? parsePlaygroundModel(JSON.stringify(workspacePayload)) : null;
     // A bad declaration in an inactive version must not be committed behind a valid workspace.

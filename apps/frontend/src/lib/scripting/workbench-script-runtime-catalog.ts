@@ -21,6 +21,10 @@ export const WORKBENCH_SCRIPT_ACTIONS: WorkbenchScriptActionDefinition[] = [
   { id: "state/compareLoadCases", category: "state", risk: "normal",
     summary: { en: "Solve all saved cases in order, returning peak displacement (m), stress (Pa) and job IDs.",
       zh: "依次求解所有已存工况，返回峰值位移 (m)、应力 (Pa) 和任务 ID。" } },
+  { id: "state/previewLoadCase", category: "state", risk: "normal",
+    summary: { en: "Preview deformation or stress. Add compareWith and mode (split or difference: compareWith minus name). Pass name: null to exit.",
+      zh: "预览变形或应力。传 compareWith 和 mode：split 分屏，difference 差值（compareWith 减 name）。传 name: null 退出。" },
+    payloadExample: { name: "Rated", compareWith: "Double", mode: "difference", field: "stress" } },
   { id: "state/stopLoadCases", category: "state", risk: "normal",
     summary: { en: "Stop after the current case. The active job is not cancelled.", zh: "当前工况完成后停止，不取消在途任务。" } },
   {

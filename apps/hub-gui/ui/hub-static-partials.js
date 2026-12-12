@@ -14,8 +14,26 @@
           <div class="hub-projects-pane" data-projects-pane="start">
             <div class="hub-start-layout hub-start-layout--orientation">
               <section class="home-recents" aria-labelledby="home-recents-label">
-                <h2 id="home-recents-label">Recent bundles</h2>
+                <div class="hub-project-launch" id="home-project-launch">
+                  <div class="home-recent-heading">
+                    <h2 id="home-recents-label">Recent bundles</h2>
+                    <output id="home-recent-count" for="home-project-search" aria-labelledby="home-recents-label"></output>
+                  </div>
+                  <div class="home-project-search">
+                    <input id="home-project-search" type="search" autocomplete="off" spellcheck="false" aria-controls="home-recent-list" />
+                  </div>
+                  <div class="hub-bundle-entry-actions">
+                    <button id="home-project-open" type="button" data-bundle-copy="open">Open project...</button>
+                    <button class="desktop-shell-button-primary" id="home-project-create" type="button" data-bundle-copy="create" aria-haspopup="dialog" aria-controls="bundle-create-dialog">New project</button>
+                  </div>
+                </div>
+                <p id="home-project-feedback" class="hub-bundle-feedback" role="status"></p>
+                <div class="home-recent-columns" aria-hidden="true">
+                  <span data-bundle-copy="name">Name</span>
+                  <span data-bundle-copy="location">Location</span>
+                </div>
                 <div id="home-recent-list"></div>
+                <p id="home-recent-empty" role="status" hidden></p>
               </section>
               <details class="hub-card desktop-shell-surface-card hub-home-shortcuts">
                 <summary id="home-quick-label">Quick orientation</summary>

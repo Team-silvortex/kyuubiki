@@ -1,5 +1,6 @@
 export function collectHubElements(document) {
   return {
+  header: document.querySelector(".hub-head"),
   title: document.getElementById("section-title"),
   copy: document.getElementById("section-copy"),
   languageLabel: document.getElementById("shell-language-label"),
@@ -304,6 +305,9 @@ export function collectHubElements(document) {
   historyImportInput: document.getElementById("history-import-input"),
   recentBundleList: document.getElementById("recent-bundle-list"),
   homeRecentList: document.getElementById("home-recent-list"),
+  homeProjectSearch: document.getElementById("home-project-search"),
+  homeRecentCount: document.getElementById("home-recent-count"),
+  homeRecentEmpty: document.getElementById("home-recent-empty"),
   homeRecentsLabel: document.getElementById("home-recents-label"),
   recentCompareList: document.getElementById("recent-compare-list"),
   recentOutputList: document.getElementById("recent-output-list"),

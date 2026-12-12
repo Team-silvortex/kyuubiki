@@ -6,7 +6,7 @@ function topLevelBlock(root, selector) {
   return node?.parentElement === root ? node : null;
 }
 
-function activateSection(root, name) {
+export function activateSection(root, name) {
   root.querySelectorAll("[data-installer-section-target]").forEach((button) => {
     const active = button.dataset.installerSectionTarget === name;
     button.classList.toggle("installer-section-tab--active", active);

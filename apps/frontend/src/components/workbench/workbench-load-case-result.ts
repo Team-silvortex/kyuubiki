@@ -3,11 +3,11 @@ import { resolveTruss3dJobInput, type Truss3dJobInput } from "@/lib/api/fem-3d";
 import type { Frame2dJobInput } from "@/lib/api/fem-2d-line";
 import type { BatchModel } from "@/lib/workbench/model-batch-selection";
 import type { LoadStudy } from "@/lib/workbench/load-cases";
+import { packCaseFields, sameCaseNumber } from "@/lib/workbench/load-case-fields";
 import { resolveHistoryResultStudyKind } from "./workbench-history-result-kind";
 
 function equals(a: unknown, b: unknown) {
-  return a === b || (typeof a === "number" && typeof b === "number" && Number.isFinite(a) && Number.isFinite(b)
-    && Math.abs(a - b) <= 4 * Number.EPSILON * Math.max(Math.abs(a), Math.abs(b)));
+  return a === b || (typeof a === "number" && typeof b === "number" && sameCaseNumber(a, b));
 }
 
 function matches(expected: readonly { id: string }[], input: Record<string, unknown>[], results: { id: string }[]) {
@@ -29,5 +29,6 @@ export function loadCaseResult(kind: LoadStudy, model: BatchModel, jobId: string
       !matches(expected.elements, result.input.elements, result.elements)) {
     throw new Error("load_case:result_mismatch:" + jobId);
   }
-  return { jobId, displacement: result.max_displacement, stress: result.max_stress };
+  return { jobId, displacement: result.max_displacement, stress: result.max_stress,
+    readFields: (budget: number) => packCaseFields(kind, model, result, budget) };
 }

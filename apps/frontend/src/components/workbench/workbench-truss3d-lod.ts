@@ -67,9 +67,9 @@ function buildTree(length: number, read: ReadBox): Tree {
 }
 
 export function buildTruss3dLodIndex(nodes: DisplayTruss3dNode[], elements: DisplayTruss3dElement[],
-  hiddenMaterials: readonly string[] = [], results = false) {
+  hiddenMaterials: readonly string[] = [], results = false, sharedScale?: number) {
   const bounds = computeTruss3dSceneBounds(nodes);
-  const deformationScale = resolveDeformationScale(nodes, results);
+  const deformationScale = sharedScale ?? resolveDeformationScale(nodes, results);
   const hidden = new Set(hiddenMaterials);
   // Result windows carry global IDs; only dense modeling arrays can use IDs as array offsets.
   const nodePositions = nodes.some((node, i) => node.index !== i) ? new Map(nodes.map((node, i) => [node.index, i])) : null;

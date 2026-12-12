@@ -121,6 +121,7 @@ export async function handleWorkbenchScriptStateAction({
     case "state/applyLoadCase":
     case "state/deleteLoadCase":
     case "state/compareLoadCases":
+    case "state/previewLoadCase":
     case "state/stopLoadCases": {
       if (!cases) throw new Error("load_case:unsupported_study");
       return { ok: true, action, ...await cases.invoke(action, payload) };

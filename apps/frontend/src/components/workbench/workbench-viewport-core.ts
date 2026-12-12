@@ -63,6 +63,7 @@ export type LineResultField =
   | "thermal_curvature";
 
 export type DisplayTrussNode = {
+  deltaColor?: string;
   index: number;
   id: string;
   x: number;
@@ -98,6 +99,7 @@ export type DisplayTrussElement = {
 };
 
 export type DisplayTruss3dNode = {
+  deltaColor?: string;
   index: number;
   id: string;
   x: number;
@@ -196,6 +198,11 @@ export type ViewPreset = "iso" | "front" | "right" | "top";
 export type ProjectionMode = "ortho" | "persp";
 
 export type WorkbenchViewportProps = {
+  /** Undefined for ordinary studies; zero shows the undeformed stress field. */
+  caseScale?: number;
+  caseDifference?: boolean;
+  casePeak?: { id: string; x: number; y: number; z: number; material?: string };
+  caseSplit?: { a: string; b: string; peer: Partial<WorkbenchViewportProps> };
   studyKind: StudyKind;
   sidebarSection: SidebarSection;
   title: string;
@@ -278,12 +285,19 @@ export type WorkbenchViewportProps = {
 
 export const VIEWPORT_CLIP = { x: 48, y: 76, width: 884, height: 340 };
 
-export function toSvgPoint(node: { x: number; y: number }, bounds: Bounds) {
-  const paddingX = 120;
-  const paddingY = 80;
-  const usableWidth = 980 - paddingX * 2;
-  const usableHeight = 460 - paddingY * 2;
+const paddingX = 120, paddingY = 80;
+const usableWidth = 980 - paddingX * 2, usableHeight = 460 - paddingY * 2;
 
+// A displacement vector must not change direction to fill a wide or tall viewport.
+export function equalAxisBounds(left: number, right: number, bottom: number, top: number, pad: number): Bounds {
+  const dx = right - left, dy = top - bottom;
+  const unit = Math.max((dx + 2 * pad) / usableWidth, (dy + 2 * pad) / usableHeight) || 1;
+  const width = usableWidth * unit, height = usableHeight * unit;
+  const minX = left + (dx - width) / 2, minY = bottom + (dy - height) / 2;
+  return { minX, minY, maxX: minX + width, maxY: minY + height, width, height };
+}
+
+export function toSvgPoint(node: { x: number; y: number }, bounds: Bounds) {
   return {
     x: paddingX + ((node.x - bounds.minX) / bounds.width) * usableWidth,
     y: 460 - paddingY - ((node.y - bounds.minY) / bounds.height) * usableHeight,

@@ -7,6 +7,8 @@
     <link rel="stylesheet" href="./styles.css" />
     <link rel="stylesheet" href="./shared/editor-chrome.css" />
     <link rel="stylesheet" href="./installer-docks.css" />
+    <link rel="stylesheet" href="./styles/installer-overview.css" />
+    <link rel="stylesheet" href="./styles/installer-wizard.css" />
   </head>
   <body>
     <main class="shell">
@@ -94,8 +96,9 @@
               <span id="brand-installer-console">Installer Console</span>
             </div>
           </div>
+          <button class="sidebar-tab active" data-tab="overview" aria-current="page"><span class="sidebar-tab__glyph">H</span><span data-overview-copy="overview">Overview</span></button>
           <button class="sidebar-tab" data-tab="wizard"><span class="sidebar-tab__glyph">W</span><span>Wizard</span></button>
-          <button class="sidebar-tab active" data-tab="setup" data-desktop-settings-link><span class="sidebar-tab__glyph">S</span><span>Setup</span></button>
+          <button class="sidebar-tab" data-tab="setup" data-desktop-settings-link><span class="sidebar-tab__glyph">S</span><span>Setup</span></button>
           <button class="sidebar-tab" data-tab="integrity"><span class="sidebar-tab__glyph">I</span><span>Integrity</span></button>
           <button class="sidebar-tab" data-tab="updates" data-desktop-settings-link><span class="sidebar-tab__glyph">U</span><span>Updates</span></button>
           <button class="sidebar-tab" data-tab="services"><span class="sidebar-tab__glyph">V</span><span>Services</span></button>
@@ -105,62 +108,117 @@
         </aside>
 
         <div class="content">
-          <section class="panel" data-panel="wizard">
+          <section class="panel panel-visible" data-panel="overview" aria-labelledby="inventory-title">
+            <header class="inventory-toolbar">
+              <h2 id="inventory-title" data-overview-copy="overview">Overview</h2>
+              <button type="button" data-action="refresh-inventory" data-overview-copy="refresh">Refresh</button>
+              <button type="button" class="primary" data-overview-page="wizard">Wizard</button>
+            </header>
+            <div class="inventory-layout">
+              <div class="inventory-stack">
+                <section class="inventory-group" aria-labelledby="runtime-title">
+                  <header>
+                    <h3 id="runtime-title" data-overview-copy="runtimes">Installed runtimes</h3>
+                    <span class="inventory-count" id="inventory-runtime-count"></span>
+                    <button type="button" data-overview-page="updates" data-update-section="runtime" data-overview-copy="manage">Manage</button>
+                  </header>
+                  <div id="inventory-runtimes" aria-live="polite"></div>
+                  <code id="inventory-root" dir="ltr" hidden></code>
+                </section>
+                <section class="inventory-group" aria-labelledby="packages-title">
+                  <header>
+                    <h3 id="packages-title" data-overview-copy="packages">Channel packages</h3>
+                    <span class="inventory-count" id="inventory-package-count"></span>
+                    <button type="button" data-overview-page="updates" data-update-section="source" data-overview-copy="source">Source</button>
+                  </header>
+                  <div id="inventory-channel" hidden></div>
+                  <div id="inventory-packages" aria-live="polite"></div>
+                </section>
+              </div>
+              <section class="inventory-group inventory-tasks" aria-labelledby="tasks-title">
+                <header>
+                  <h3 id="tasks-title" data-overview-copy="tasks">Session tasks</h3>
+                  <button type="button" data-overview-page="output">Output</button>
+                </header>
+                <div id="inventory-tasks" aria-live="polite"></div>
+              </section>
+            </div>
+          </section>
+
+          <section class="panel" data-panel="wizard" aria-labelledby="wizard-title">
             <div class="section-header desktop-shell-section-header">
               <div>
                 <p class="section-eyebrow desktop-shell-eyebrow" data-installer-setup-copy="guidedFlow">Guided flow</p>
-                <h2>Desktop install wizard</h2>
+                <h2 id="wizard-title">Desktop install wizard</h2>
               </div>
+              <button type="button" data-wizard-to="release" aria-controls="wizard-release"></button>
             </div>
-
+            <nav class="wizard-rail" aria-labelledby="wizard-title">
+              <button type="button" data-wizard-to="profile" aria-controls="wizard-profile" aria-current="step"><b>1</b><span data-installer-setup-copy="chooseProfile">Choose a profile</span></button>
+              <button type="button" data-wizard-to="environment" aria-controls="wizard-environment"><b>2</b><span data-installer-setup-copy="writeEnvironment">Write environment</span></button>
+              <button type="button" data-wizard-to="workspace" aria-controls="wizard-workspace"><b>3</b><span data-installer-setup-copy="prepareWorkspace">Prepare workspace</span></button>
+              <button type="button" data-wizard-to="services" aria-controls="wizard-services"><b>4</b><span data-installer-setup-copy="runServices">Run services</span></button>
+            </nav>
             <div class="wizard-grid">
-              <article class="wizard-step desktop-shell-surface-card">
-                <span class="wizard-index">1</span>
+              <article class="wizard-step" id="wizard-profile">
                 <div>
                   <h3 data-installer-setup-copy="chooseProfile">Choose a profile</h3>
                   <p data-installer-setup-copy="profileHelp">Use local SQLite for a workstation, cloud PostgreSQL for hosted services, or distributed mode for remote solvers.</p>
                 </div>
                 <div class="action-row desktop-shell-action-row" data-peer-choices="3">
-                  <button class="primary desktop-shell-button-primary" data-action="use-local-mode" data-installer-setup-copy="useLocal">Use local mode</button>
+                  <button data-action="use-local-mode" data-installer-setup-copy="useLocal">Use local mode</button>
                   <button data-action="use-cloud-mode" data-installer-setup-copy="useCloud">Use cloud mode</button>
                   <button data-action="use-distributed-mode" data-installer-setup-copy="useDistributed">Use distributed mode</button>
                 </div>
+                <section class="wizard-profile-info">
+                  <strong id="wizard-profile-name"></strong>
+                  <p id="wizard-profile-help"></p>
+                </section>
               </article>
-              <article class="wizard-step desktop-shell-surface-card">
-                <span class="wizard-index">2</span>
+              <article class="wizard-step" id="wizard-environment" hidden>
                 <div>
                   <h3 data-installer-setup-copy="writeEnvironment">Write environment</h3>
                   <p data-installer-setup-copy="environmentHelp">Save the active profile to .env.local, then validate the configuration.</p>
+                </div>
+                <div class="wizard-summary">
+                  <div><span data-installer-setup-copy="deploymentMode">Deployment mode</span><strong id="wizard-mode"></strong></div>
+                  <div><span data-installer-setup-copy="storageMode">Storage mode</span><strong id="wizard-storage"></strong></div>
+                  <div><span data-installer-setup-copy="agentDiscovery">Agent discovery</span><strong id="wizard-discovery"></strong></div>
+                  <button type="button" data-wizard-page="setup"></button>
                 </div>
                 <div class="action-row desktop-shell-action-row">
                   <button class="primary desktop-shell-button-primary" data-action="write-env">Write env</button>
                   <button data-action="validate-env">Validate env</button>
                 </div>
               </article>
-              <article class="wizard-step desktop-shell-surface-card">
-                <span class="wizard-index">3</span>
+              <article class="wizard-step" id="wizard-workspace" hidden>
                 <div>
                   <h3 data-installer-setup-copy="prepareWorkspace">Prepare workspace</h3>
                   <p data-installer-setup-copy="workspaceHelp">Create runtime folders, initialize the workspace, and check prerequisites.</p>
                 </div>
+                <code id="wizard-workspace-path"></code>
                 <div class="action-row desktop-shell-action-row">
                   <button class="primary desktop-shell-button-primary" data-action="bootstrap">Bootstrap</button>
                   <button data-action="doctor">Run doctor</button>
                 </div>
               </article>
-              <article class="wizard-step desktop-shell-surface-card">
-                <span class="wizard-index">4</span>
+              <article class="wizard-step" id="wizard-services" hidden>
                 <div>
                   <h3 data-installer-setup-copy="runServices">Run services</h3>
-                  <p data-installer-setup-copy="servicesHelp">Start the frontend, orchestrator, and Rust agents with the active database profile.</p>
+                  <p id="wizard-service-help" data-installer-setup-copy="servicesHelp">Start services with the active database profile.</p>
+                </div>
+                <div class="wizard-summary" id="wizard-status" role="status">
+                  <div><span data-installer-setup-copy="logFrontend">Frontend</span><strong id="wizard-frontend"></strong></div>
+                  <div><span data-installer-setup-copy="logOrchestrator">Orchestrator</span><strong id="wizard-orchestrator"></strong></div>
+                  <div><span>Agent</span><strong id="wizard-agents"></strong></div>
+                  <button type="button" data-wizard-page="services"></button>
                 </div>
                 <div class="action-row desktop-shell-action-row">
                   <button class="primary desktop-shell-button-primary" data-action="wizard-start-active" data-installer-setup-copy="startActive">Start active profile</button>
                   <button data-action="service-status">Check status</button>
                 </div>
               </article>
-              <article class="wizard-step desktop-shell-surface-card">
-                <span class="wizard-index">5</span>
+              <article class="wizard-step" id="wizard-release" hidden>
                 <div>
                   <h3 data-installer-setup-copy="buildDeliverables">Build deliverables</h3>
                   <p data-installer-setup-copy="deliverablesHelp">Prepare the portable release layout and build the installer desktop app.</p>
@@ -178,9 +236,20 @@
                   <button data-action="build-installer">Build installer app</button>
                 </div>
               </article>
+              <div class="wizard-feedback">
+                <span id="wizard-state"></span>
+                <span id="wizard-receipt" role="status"></span>
+                <button type="button" data-wizard-page="output"></button>
+              </div>
+              <footer class="wizard-footer">
+                <button type="button" id="wizard-back"></button>
+                <button type="button" id="wizard-next" class="primary"></button>
+              </footer>
             </div>
 
-            <div class="completion-shell">
+            <details class="wizard-help">
+              <summary data-installer-setup-copy="fastPath">Quick start</summary>
+              <div class="completion-shell">
               <article class="completion-card">
                 <p class="section-eyebrow desktop-shell-eyebrow" data-installer-setup-copy="welcome">Welcome</p>
                 <h3 data-installer-setup-copy="fastPath">Quick start</h3>
@@ -229,10 +298,11 @@
                 <div class="hub-card__eyebrow">Top reasons</div>
                 <div class="desktop-shell-note" id="regression-gate-reasons">No unified gate report loaded yet.</div>
               </article>
-            </div>
+              </div>
+            </details>
           </section>
 
-          <section class="panel panel-visible" data-panel="setup">
+          <section class="panel" data-panel="setup">
             <div class="section-header desktop-shell-section-header">
               <div>
                 <p class="section-eyebrow desktop-shell-eyebrow" data-installer-setup-copy="databaseProfile">Database profile</p>
@@ -293,6 +363,7 @@
             <div class="form-shell">
               <div class="panel-header desktop-shell-section-header">
                 <h2>Environment</h2>
+                <button type="button" id="wizard-return" hidden></button>
                 <button class="primary desktop-shell-button-primary" data-action="validate-env">Validate</button>
               </div>
 

@@ -44,14 +44,17 @@
       <section class="docs-card docs-section" id="hub-bundle-file">
         <h2>Optional: prepare a bundle file in Hub</h2>
         <ol class="docs-list">
-          <li>On Hub Home, select <strong>New project</strong>.</li>
+          <li>On Hub Home, select <strong>New project</strong> beside <strong>Open project</strong> in the Recent bundles toolbar.</li>
           <li>Enter a name and use <strong>Choose folder</strong> to select an existing directory in the system dialog. Pasting an absolute directory is also supported.</li>
           <li>If you want to check the full path, expand <strong>Will create</strong>. The <code>.kyuubiki</code> extension is added automatically.</li>
           <li>Select <strong>New project</strong> once. On success, Hub selects the file in Bundle tools and focuses Inspect.</li>
         </ol>
         <figure><img loading="lazy" src="./assets/screenshots/hub-recent-dock.png"
-          alt="Hub Home in Chinese with a compact toolbar, project actions and a list of recent bundles."/>
+          alt="Hub Home in Chinese. Two cantilever bundles have the same name but are stored in Beam-A and Beam-B."/>
           <figcaption>Hub Home with example paths. Selecting a recent bundle fills in Bundle tools and focuses Inspect without starting services or running a solve. A history entry does not guarantee the file still exists.</figcaption></figure>
+        <p>To resume work, filter <strong>Recent bundles</strong> by name or folder. For example, type <code>Beam-B</code> to distinguish the two cantilever projects above.
+          Press <kbd>Enter</kbd> for a single match, or use the arrow keys to focus a row before pressing <kbd>Enter</kbd>. Press <kbd>Esc</kbd> in the search field to clear it.
+          This filters local history only. The magnifying glass in the top bar searches for pages instead.</p>
         <p class="docs-note">Creation never replaces an existing file. Cancel leaves the active bundle unchanged; a failure keeps the draft available. Use <strong>Open project</strong> to select an existing file.</p>
         <details><summary>Find a tool without leaving your project</summary>
           <p>Choose the magnifying glass or press <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> on macOS
@@ -87,6 +90,34 @@
           <figure><img loading="lazy" src="./assets/screenshots/hub-display-settings.png" alt="Hub settings in Chinese, with language under All apps and event feedback and Model control under Hub."/>
             <figcaption>Hub settings in the isolated desktop preview. The arrow opens the model panel.</figcaption></figure>
           <p><strong>Installer:</strong> choose Setup or Updates to inspect that page. Neither link installs anything.</p>
+          <p>When opening Installer directly, start on <strong>Overview</strong>. Under <strong>Installed runtimes</strong>,
+            <strong>Active</strong> marks the selected version. Use <strong>Check services</strong> to see whether it is running.
+            Under <strong>Channel packages</strong>, <strong>File present</strong> means the file exists locally, not that it
+            passed verification or was installed. <strong>Listed only</strong> means the catalog lists the package but its file is absent.</p>
+          <figure><img loading="lazy" src="./assets/screenshots/installer-overview.png"
+            alt="Installer Overview in Chinese showing three runtime versions, four channel packages and recent tasks."/>
+            <figcaption>Isolated preview with sample data. Refresh reads both lists without changing the installation.
+              If either list says Unavailable, retry before assuming it is empty. Session tasks shows the last eight actions
+              in this window. Choose Output for details.</figcaption></figure>
+          <details>
+            <summary>First workstation setup: Installer &gt; Overview &gt; Wizard</summary>
+            <figure><img loading="lazy" src="./assets/screenshots/installer-wizard.png"
+              alt="Installer wizard in Chinese with the local profile selected and an unsaved environment."/>
+              <figcaption>Isolated preview. The four numbered steps are navigation, not commands.
+                Release is optional and is not needed to run a study.</figcaption></figure>
+            <ol>
+              <li>Use the local SQLite profile for a single workstation. If you already have a saved profile,
+                review it with Next instead of applying a preset again.</li>
+              <li>Review storage and agent discovery. Open Setup to edit details and use Wizard to return.
+                Save any draft, then validate <code>.env.local</code>. If validation fails, inspect Output,
+                correct the settings and retry. Editing a validated profile resets its progress.</li>
+              <li>Initialize the workspace. Continue only after the command succeeds.</li>
+              <li>Review the service status before starting the profile. Starting requires a separate click.
+                If the start succeeds but status is unavailable, check services again instead of starting a second time.
+                Use Services to inspect logs.</li>
+            </ol>
+            <p>Step progress belongs to this window. Reopening Installer reads the saved environment but does not replay commands.</p>
+          </details>
           <p><strong>Workbench:</strong> use Settings beside Back, without leaving the model. Once the editor connects,
             choose a theme or toggle the 3D shortcut hints. The editor remembers these choices in its own storage.</p>
           <figure><img loading="lazy" src="./assets/screenshots/workbench-display-settings.png" alt="Desktop settings with the Workbench theme selector and shortcut hints."/>
@@ -143,6 +174,22 @@
           <summary>Optional: compare loads without duplicating the model</summary>
           <p>In <strong>Browse / Load cases</strong>, name the current forces, moments and supports, then choose <strong>Save current</strong>. Edit the loads and save a second case under a new name. Save the model to keep the cases when you reopen the project.</p>
           <p>Choose <strong>Solve &amp; compare</strong> to run the saved cases on the current geometry, materials and sections. This leaves the working loads alone. <strong>Apply</strong> replaces the working conditions with one saved case; undo restores them.</p>
+          <p>Select a result row or use <strong>Case preview</strong> above the viewport. Step through cases with the arrows. <strong>Deformation</strong> overlays the displaced nodes at one magnification for the whole comparison. The lines connect node positions; they do not show bending between frame nodes.</p>
+          <p>Switch to <strong>Axial stress</strong> on a 2D or 3D truss. Blue is compression, orange is tension and pale bars are near zero. A 2D frame instead shows <strong>Max combined stress</strong>, a nonnegative value per member. The color range stays fixed as you switch. Hover over a node or member to see its values.</p>
+          <figure><img loading="lazy" width="1480" height="840" src="./assets/screenshots/workbench-case-preview.png"
+            alt="Three load cases on a bowstring truss. Double load is selected. The top chord is blue in compression and the bottom chord is orange in tension."/>
+            <figcaption>On the 36 m bridge, doubling the downward load at each interior deck node from 100 to 200 N doubles peak displacement from 0.065 to 0.130 mm. The inspector still shows the working model's upward load of 100 N, not the preview.</figcaption></figure>
+          <h3>Compare two cases at the same locations</h3>
+          <p>With at least two complete results, choose <strong>Split</strong>. Set A to <strong>Deck load</strong> and B to <strong>Uplift</strong>. Both panes use the same scale; in 3D either pane controls the shared camera. The panes stack when there is less room. Press the active mode again to return to A alone.</p>
+          <figure><img loading="lazy" width="1560" height="780" src="./assets/screenshots/workbench-case-split.png"
+            alt="Two views of the same truss. The top chord is blue under downward load and orange under uplift, even though the two peak stress magnitudes match."/>
+            <figcaption>Opposite 100 N loads at the eleven interior deck nodes produce the same peak magnitudes. Only the field view shows that tension and compression have switched.</figcaption></figure>
+          <p>Choose <strong>Difference B − A</strong>. This is a subtraction of two results, not a new load case. In stress view, orange means the value increased, blue means it decreased and pale bars changed little. For frames the subtraction uses each member's maximum combined stress, not a signed axial stress. Swap A and B to reverse the signs.</p>
+          <figure><img loading="lazy" width="1560" height="780" src="./assets/screenshots/workbench-case-difference.png"
+            alt="A yellow marker highlights member A0 on the difference map of the bowstring bridge."/>
+            <figcaption>The marker identifies a member with the largest absolute stress change. Here A0 changes by about +0.453 MPa. The change is not the difference between the two peak magnitudes.</figcaption></figure>
+          <p>In deformation view, Workbench subtracts displacement vectors at each node before taking their length. The overlay magnifies the vector difference. Its colors show the magnitude, with larger changes in orange. Here the largest change is about 0.130 mm at B7. The difference plot has its own scale and marks one maximum, or none when all changes are zero.</p>
+          <p>Choose <strong>Working model</strong> or close the preview to return without applying loads. Switching does not submit another job. Only complete fields that fit the comparison cache can be plotted. <strong>Peaks only</strong> rows still show the numerical summary. Saved models retain case definitions, not the preview cache; solve again after reopening or editing the model.</p>
           <figure><img loading="lazy" width="1440" height="1000" src="./assets/screenshots/workbench-load-cases.png"
             alt="Workbench in Chinese. The Load cases panel shows three completed solves with peak displacements of 10, 20 and 30 micrometres and peak stresses of 1, 2 and 3 MPa."/>
             <figcaption>Separate example, not the six-bay truss: a 2 m bar with two elements, area 0.001 m² and elastic modulus 200 GPa. Axial loads of +1, +2 and −3 kN give the three rows shown. The peaks are magnitudes; check signed displacement to confirm direction.</figcaption></figure>
@@ -189,7 +236,11 @@
             use Results · Read-only on that same page. Check the displayed filename and job/result counts
             before selecting a job. This reads the file without writing to the library or submitting a solve.
             Expand Import Project only to rebuild editable models, not runtime job history.
-            See the <a href="lab-first-pilot.html#project-reopen">six-case archive rehearsal</a>.</li>
+            Open the <a href="../evidence/lab-cantilever/cantilever-cross-host-20261127/cantilever-linux-review.kyuubiki"
+            download>six-case Linux archive</a> to try it. Each row pairs two thicknesses at the same force.
+            Select a value in mm to find the original job and its tip displacement in metres.
+            The 6/6 count checks the numerical solution, not whether both beams meet the 1 mm target.
+            See the <a href="lab-first-pilot.html#sdk-review">Rust SDK replay</a>.</li>
         </ol>
         <figure><img loading="lazy" src="./assets/screenshots/workbench-project-exchange.png"
           alt="Workbench Exchange sidebar showing the source project, project export, read-only results and a collapsed model import."/>

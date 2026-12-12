@@ -1,0 +1,41 @@
+const labels = {
+  en: ["Back", "Next", "Optional", "Unsaved", "Saved", "Validated"],
+  zh: ["上一步", "下一步", "可选", "未保存", "已保存", "已验证"],
+  "zh-TW": ["上一步", "下一步", "選用", "尚未儲存", "已儲存", "已驗證"],
+  ja: ["戻る", "次へ", "任意", "未保存", "保存済み", "検証済み"],
+  es: ["Atrás", "Siguiente", "Opcional", "Sin guardar", "Guardado", "Validado"],
+  ar: ["السابق", "التالي", "اختياري", "غير محفوظ", "محفوظ", "تم التحقق"],
+  bn: ["পিছনে", "পরবর্তী", "ঐচ্ছিক", "সংরক্ষিত নয়", "সংরক্ষিত", "যাচাইকৃত"],
+  cs: ["Zpět", "Další", "Volitelné", "Neuloženo", "Uloženo", "Ověřeno"],
+  da: ["Tilbage", "Næste", "Valgfrit", "Ikke gemt", "Gemt", "Valideret"],
+  de: ["Zurück", "Weiter", "Optional", "Nicht gespeichert", "Gespeichert", "Geprüft"],
+  el: ["Πίσω", "Επόμενο", "Προαιρετικό", "Μη αποθηκευμένο", "Αποθηκεύτηκε", "Επικυρώθηκε"],
+  fa: ["قبلی", "بعدی", "اختیاری", "ذخیره نشده", "ذخیره شد", "تأیید شد"],
+  fi: ["Edellinen", "Seuraava", "Valinnainen", "Ei tallennettu", "Tallennettu", "Tarkistettu"],
+  fr: ["Retour", "Suivant", "Facultatif", "Non enregistré", "Enregistré", "Validé"],
+  he: ["חזרה", "הבא", "אופציונלי", "לא נשמר", "נשמר", "אומת"],
+  hi: ["पीछे", "आगे", "वैकल्पिक", "सहेजा नहीं गया", "सहेजा गया", "सत्यापित"],
+  id: ["Kembali", "Berikutnya", "Opsional", "Belum disimpan", "Tersimpan", "Tervalidasi"],
+  it: ["Indietro", "Avanti", "Facoltativo", "Non salvato", "Salvato", "Convalidato"],
+  ko: ["이전", "다음", "선택 사항", "저장 안 됨", "저장됨", "검증됨"],
+  ms: ["Kembali", "Seterusnya", "Pilihan", "Belum disimpan", "Disimpan", "Disahkan"],
+  nl: ["Terug", "Volgende", "Optioneel", "Niet opgeslagen", "Opgeslagen", "Gevalideerd"],
+  no: ["Tilbake", "Neste", "Valgfritt", "Ikke lagret", "Lagret", "Validert"],
+  pl: ["Wstecz", "Dalej", "Opcjonalnie", "Nie zapisano", "Zapisano", "Sprawdzono"],
+  "pt-BR": ["Voltar", "Avançar", "Opcional", "Não salvo", "Salvo", "Validado"],
+  ro: ["Înapoi", "Înainte", "Opțional", "Nesalvat", "Salvat", "Validat"],
+  ru: ["Назад", "Далее", "Необязательно", "Не сохранено", "Сохранено", "Проверено"],
+  sv: ["Tillbaka", "Nästa", "Valfritt", "Ej sparat", "Sparat", "Validerat"],
+  sw: ["Rudi", "Endelea", "Hiari", "Haijahifadhiwa", "Imehifadhiwa", "Imethibitishwa"],
+  ta: ["முந்தையது", "அடுத்தது", "விருப்பத்தேர்வு", "சேமிக்கப்படவில்லை", "சேமிக்கப்பட்டது", "சரிபார்க்கப்பட்டது"],
+  th: ["ย้อนกลับ", "ถัดไป", "ไม่บังคับ", "ยังไม่บันทึก", "บันทึกแล้ว", "ตรวจสอบแล้ว"],
+  tr: ["Geri", "İleri", "İsteğe bağlı", "Kaydedilmedi", "Kaydedildi", "Doğrulandı"],
+  uk: ["Назад", "Далі", "Необов’язково", "Не збережено", "Збережено", "Перевірено"],
+  ur: ["پیچھے", "اگلا", "اختیاری", "محفوظ نہیں ہوا", "محفوظ ہو گیا", "تصدیق شدہ"],
+  vi: ["Quay lại", "Tiếp theo", "Tùy chọn", "Chưa lưu", "Đã lưu", "Đã xác thực"],
+};
+
+export function installerWizardCopy(language) {
+  const [back, next, optional, draft, saved, validated] = labels[language] ?? labels.en;
+  return { back, next, optional, draft, saved, validated };
+}

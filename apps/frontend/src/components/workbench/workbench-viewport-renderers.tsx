@@ -17,9 +17,10 @@ import {
   type ProjectionMode,
   VIEWPORT_CLIP,
   type Bounds,
+  type WorkbenchViewportProps,
 } from "@/components/workbench/workbench-viewport-core";
 
-import { renderLoadGlyph, renderSupportGlyph, Viewport2dClip } from "./workbench-viewport-glyphs";
+import { CasePeakGlyph, renderLoadGlyph, renderSupportGlyph, Viewport2dClip } from "./workbench-viewport-glyphs";
 
 export function renderAxialViewport({
   axialLength,
@@ -119,6 +120,10 @@ export function renderLineViewport({
   visibleTrussElements,
   visibleTrussNodes,
   trussDeformedStep,
+  caseScale,
+  caseDifference,
+  casePeak,
+  peer,
   title,
   svgStyle,
 }: {
@@ -151,9 +156,17 @@ export function renderLineViewport({
   visibleTrussElements: DisplayTrussElement[];
   visibleTrussNodes: DisplayTrussNode[];
   trussDeformedStep: number;
+  caseScale?: number;
+  caseDifference?: boolean;
+  casePeak?: WorkbenchViewportProps["casePeak"];
+  peer?: boolean;
   title: string;
   svgStyle?: { width: string; minWidth: string };
 }) {
+  const scale = caseScale ?? 10000;
+  const clip = peer ? "viewportClipTrussB" : "viewportClipTruss";
+  const prefix = caseDifference ? "Δ" : "";
+  const peakPoint = casePeak && toSvgPoint(casePeak, trussBounds);
   return (
     <svg
       viewBox="0 0 980 460"
@@ -165,16 +178,16 @@ export function renderLineViewport({
       onPointerUp={onStopDraggingNode}
     >
       <defs>
-        <linearGradient id="beamGradientTruss" x1="0%" y1="0%" x2="100%" y2="0%">
+        {caseScale === undefined && <linearGradient id="beamGradientTruss" x1="0%" y1="0%" x2="100%" y2="0%">
           <stop offset="0%" stopColor="var(--accent-cool)" />
           <stop offset="100%" stopColor="var(--accent)" />
-        </linearGradient>
-        <Viewport2dClip id="viewportClipTruss" />
+        </linearGradient>}
+        <Viewport2dClip id={clip} />
       </defs>
       <rect x="16" y="16" width="948" height="428" rx="26" className="viewport-frame" />
       <text x="48" y="38" className="svg-title">{trussTitle || title}</text>
       {trussResult && trussLegend ? <text x="760" y="38" className="svg-copy svg-copy--muted">{trussLegend}</text> : null}
-      <g clipPath="url(#viewportClipTruss)">
+      <g clipPath={"url(#" + clip + ")"}>
         {visibleTrussElements.map((element) => {
           if (element.material_id && hiddenTrussMaterialIds.includes(element.material_id)) return null;
           const start = toSvgPoint(displayTrussNodes[element.node_i], trussBounds);
@@ -191,7 +204,7 @@ export function renderLineViewport({
               y2={end.y}
               className={`bar bar--base${active ? " bar--selected" : ""}${focusedFrameElement === element.index ? " bar--focused" : ""}`}
               style={{
-                stroke: active ? "var(--accent)" :
+                stroke: caseScale !== undefined ? trussElementColors[element.index] : active ? "var(--accent)" :
                   (studyKind === "thermal_frame_2d" || studyKind === "frame_2d" || studyKind === "beam_1d" || studyKind === "thermal_beam_1d" || studyKind === "torsion_1d" || studyKind === "spring_1d" || studyKind === "spring_2d") && trussResult
                     ? planeStressFill(
                         frameResultField === "axial_stress"
@@ -219,7 +232,9 @@ export function renderLineViewport({
                   onSelectTrussElement(element.index);
                 }
               }}
-            />
+            >
+              {caseScale !== undefined && <title>{element.id} · {prefix}{studyKind === "frame_2d" ? "σₘₐₓ" : "σ"} {element.stress.toExponential(4)} Pa</title>}
+            </line>
           );
         })}
 
@@ -227,10 +242,22 @@ export function renderLineViewport({
           ? visibleTrussElements.flatMap((element, index) => {
               if (element.material_id && hiddenTrussMaterialIds.includes(element.material_id)) return [];
               if (index % trussDeformedStep !== 0) return [];
-              const start = toSvgPoint({ x: displayTrussNodes[element.node_i].x + displayTrussNodes[element.node_i].ux * 10000, y: displayTrussNodes[element.node_i].y + displayTrussNodes[element.node_i].uy * 10000 }, trussBounds);
-              const end = toSvgPoint({ x: displayTrussNodes[element.node_j].x + displayTrussNodes[element.node_j].ux * 10000, y: displayTrussNodes[element.node_j].y + displayTrussNodes[element.node_j].uy * 10000 }, trussBounds);
+              const start = toSvgPoint({ x: displayTrussNodes[element.node_i].x + displayTrussNodes[element.node_i].ux * scale, y: displayTrussNodes[element.node_i].y + displayTrussNodes[element.node_i].uy * scale }, trussBounds);
+              const end = toSvgPoint({ x: displayTrussNodes[element.node_j].x + displayTrussNodes[element.node_j].ux * scale, y: displayTrussNodes[element.node_j].y + displayTrussNodes[element.node_j].uy * scale }, trussBounds);
               if (!lineInsideViewport(start, end, 80)) return [];
-              return <line key={`def-${element.id}`} x1={start.x} y1={start.y} x2={end.x} y2={end.y} className="bar bar--deformed-truss" />;
+              if (caseDifference) {
+                const id = "caseMovement-" + element.index;
+                return <g key={id}>
+                  <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={start.x} y1={start.y} x2={end.x} y2={end.y}>
+                    <stop offset="0%" stopColor={displayTrussNodes[element.node_i].deltaColor} />
+                    <stop offset="100%" stopColor={displayTrussNodes[element.node_j].deltaColor} />
+                  </linearGradient>
+                  <line x1={start.x} y1={start.y} x2={end.x} y2={end.y}
+                    className="bar bar--deformed-truss" style={{ stroke: "url(#" + id + ")" }} />
+                </g>;
+              }
+              return <line key={`def-${element.id}`} x1={start.x} y1={start.y} x2={end.x} y2={end.y}
+                className="bar bar--deformed-truss" style={caseScale !== undefined ? { stroke: "var(--accent)" } : undefined} />;
             })
           : null}
 
@@ -241,11 +268,11 @@ export function renderLineViewport({
           const showLabel = index % trussLabelStep === 0 || selectedNode === node.index || memberDraftNodes.includes(node.index);
           const showMarker = index % trussMarkerStep === 0 || showLabel || active || (trussNodeIssues[node.index] ?? []).length > 0;
           if (!showMarker) return [];
-          const deformed = toSvgPoint({ x: node.x + node.ux * 10000, y: node.y + node.uy * 10000 }, trussBounds);
+          const deformed = toSvgPoint({ x: node.x + node.ux * scale, y: node.y + node.uy * scale }, trussBounds);
           return (
             <g key={node.id}>
-              {renderSupportGlyph(point, node, `support-${node.id}`)}
-              {renderLoadGlyph(point, node, `load-${node.id}`)}
+              {!caseDifference && renderSupportGlyph(point, node, `support-${node.id}`)}
+              {!caseDifference && renderLoadGlyph(point, node, `load-${node.id}`)}
               {trussHotspotNodes.includes(node.index) ? <circle cx={point.x} cy={point.y} r={isModelMode ? 16 : 12} className="node-hotspot-ring" /> : null}
               <circle
                 cx={point.x}
@@ -255,12 +282,20 @@ export function renderLineViewport({
                 onPointerDown={() => {
                   if (isModelMode) onStartTrussNodeDrag(node.index);
                 }}
-              />
-              {showLabel ? <text x={point.x + 12} y={point.y - 10} className="node-label">{node.id}</text> : null}
-              {trussResult && pointInsideViewport(deformed, 80) ? <circle cx={deformed.x} cy={deformed.y} r={5} className="node-deformed" /> : null}
+              >
+                {caseScale !== undefined && <title>{node.id} · |{prefix}u| {Math.hypot(node.ux, node.uy).toExponential(4)} m · {prefix}ux {node.ux.toExponential(4)} · {prefix}uy {node.uy.toExponential(4)} m</title>}
+              </circle>
+              {showLabel && (!peakPoint || Math.abs(point.x - peakPoint.x) > 70 || Math.abs(point.y - peakPoint.y) > 45)
+                ? <text x={point.x + 12} y={point.y - 10} className="node-label">{node.id}</text> : null}
+              {trussResult && pointInsideViewport(deformed, 80) ? <circle cx={deformed.x} cy={deformed.y} r={5}
+                className="node-deformed" style={node.deltaColor ? { fill: node.deltaColor } : undefined}>
+                {caseDifference && <title>{node.id} · |Δu| {Math.hypot(node.ux, node.uy).toExponential(4)} m</title>}
+              </circle> : null}
             </g>
           );
         })}
+        {casePeak && peakPoint && !(casePeak.material && hiddenTrussMaterialIds.includes(casePeak.material)) &&
+          <CasePeakGlyph point={peakPoint} id={casePeak.id} />}
       </g>
     </svg>
   );

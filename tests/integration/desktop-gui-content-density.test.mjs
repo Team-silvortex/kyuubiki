@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { chromium, ROOT, createDesktopShellRegressionEnvironment } from "./desktop-shell-regression.shared.mjs";
+import { chromium, ROOT, assertLanguageChange, createDesktopShellRegressionEnvironment } from "./desktop-shell-regression.shared.mjs";
 import { createWorkbenchRegressionEnvironment } from "./workbench-shell-regression.shared.mjs";
 import { launchIntegrationBrowser } from "./playwright-browser.shared.mjs";
 import { assertPeerChoices } from "./peer-choice-geometry.shared.mjs";
@@ -190,6 +190,9 @@ test("desktop docks leave room for work and recent projects lead to an explicit 
       assert.ok(await page.locator("#bundles-action-inspect").evaluate(el => el === document.activeElement));
     }
     if (name === "installer") {
+      assert.ok(await page.locator('[data-panel="overview"]').isVisible());
+      await page.locator('.sidebar-tab[data-tab="setup"]').click();
+      assert.ok(await page.locator(".mode-grid").isVisible());
       const positions = await page.locator(".mode-grid button").evaluateAll(items => items.map(el => el.getBoundingClientRect().top));
       assert.equal(positions.length, 3);
       assert.ok(Math.max(...positions) - Math.min(...positions) <= 1, JSON.stringify(positions));
@@ -202,6 +205,80 @@ test("desktop docks leave room for work and recent projects lead to an explicit 
     }
     await page.close();
   }
+});
+
+test("Hub Home filters recent paths locally and requires an unambiguous selection", { timeout: 30_000 }, async t => {
+  const desktop = await createDesktopShellRegressionEnvironment();
+  t.after(() => desktop.cleanup());
+  const browser = await launchIntegrationBrowser(chromium);
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  page.setDefaultTimeout(5000);
+  await page.goto(desktop.hubUrl, { waitUntil: "networkidle" });
+  const search = page.locator("#home-project-search");
+  const empty = page.locator("#home-recent-empty");
+  const rows = page.locator("#home-recent-list button");
+  const selected = page.locator("#project-bundle-path");
+  assert.equal(await search.isVisible(), false);
+  assert.match(await empty.innerText(), /create or open/i);
+  const paths = [
+    "/research/" + "long-folder/".repeat(9) + "Beam-A/板.kyuubiki",
+    "D:\\Lab\\Beam-B\\板.kyuubiki",
+    "/lab/Cafe\u0301.kyuubiki",
+  ];
+  await page.evaluate(bundles => localStorage.setItem("kyuubiki.hub.recents.v1",
+    JSON.stringify({ bundles: [...bundles, bundles[0], " "] })), paths);
+  await page.reload({ waitUntil: "networkidle" });
+  await search.waitFor();
+  const before = await selected.inputValue();
+  assert.equal(await rows.count(), 3);
+  for (const width of [1280, 875, 390]) {
+    await page.setViewportSize({ width, height: 720 });
+    const layout = await page.evaluate(() => {
+      const main = document.querySelector(".hub-main");
+      const buttons = Array.from(document.querySelectorAll(".hub-project-launch button, #home-project-search"));
+      const row = document.querySelector("#home-recent-list button");
+      return {
+        overflow: main.scrollWidth - main.clientWidth,
+        visible: buttons.every(el => el.getBoundingClientRect().bottom < innerHeight),
+        stacked: row.querySelector("span").getBoundingClientRect().top >= row.querySelector("strong").getBoundingClientRect().bottom,
+        end: row.querySelector("bdi").getBoundingClientRect().right,
+        limit: row.querySelector("span").getBoundingClientRect().right,
+      };
+    });
+    assert.ok(layout.overflow <= 1 && layout.visible, JSON.stringify(layout));
+    assert.equal(layout.stacked, width === 390);
+    assert.ok(layout.end <= layout.limit + 1, "long locations keep their final directory visible");
+  }
+  await search.fill("missing");
+  assert.equal(await rows.count(), 0);
+  assert.match(await empty.innerText(), /no matching/i);
+  await search.press("Escape");
+  assert.equal(await rows.count(), 3);
+  await search.fill("板");
+  await search.press("Enter");
+  assert.equal(await selected.inputValue(), before);
+  assert.equal(await rows.count(), 2);
+  await search.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await page.locator(":focus").getAttribute("title"), paths[1]);
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  assert.equal(await search.evaluate(el => el === document.activeElement), true);
+  await search.fill("CAFÉ");
+  assert.equal(await rows.count(), 1);
+  await search.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+  assert.equal(await selected.inputValue(), before);
+  await search.fill("lab/beam-b");
+  await assertLanguageChange(page, "zh");
+  assert.equal(await search.inputValue(), "lab/beam-b");
+  assert.equal(await search.getAttribute("placeholder"), "搜索项目名或路径");
+  assert.equal(await rows.count(), 1);
+  await search.press("Enter");
+  assert.equal(await selected.inputValue(), paths[1]);
+  assert.ok(await page.locator("#bundles-action-inspect").evaluate(el => el === document.activeElement));
+  assert.deepEqual(await page.evaluate(() => window.__mockInvocations.map(entry => entry.command)
+    .filter(name => /^(service_start|launch_workbench_gui|project_bundle_inspect|guarded_mutation_action)$/.test(name))), []);
 });
 
 async function openSurface(page, url, surface) {

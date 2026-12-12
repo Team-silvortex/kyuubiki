@@ -2,7 +2,7 @@
   "version": "3.9.2",
   "codename": "daji",
   "line": "3.x",
-  "status": "current",
+  "status": "archived",
   "date": "2026-12-12",
   "git_commit": "0707468f",
   "summary": "Search and frame model objects, select ranges and inspect geometry in Workbench. The three desktop shells share command palettes and display preferences.",

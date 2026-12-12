@@ -116,6 +116,7 @@ export const WorkbenchLibrarySidebar = memo(function WorkbenchLibrarySidebar(
         ) : null}
         {libraryTab === "projects" ? (
           <WorkbenchLibraryProjectsPanel
+            language={props.language}
             labels={labels}
             onCreateProject={props.onCreateProject}
             onDeleteProject={props.onDeleteProject}

@@ -33,6 +33,19 @@ export function useLoadCaseController(batch: WorkbenchModelBatchController, solv
         case "state/applyLoadCase": return { changed: edit({ op: "apply", name }) };
         case "state/deleteLoadCase": return { changed: edit({ op: "delete", name }) };
         case "state/compareLoadCases": return { progress: structuredClone(await compare()) };
+        case "state/previewLoadCase": {
+          if (payload.name !== null && typeof payload.name !== "string") throw new Error("load_case:invalid_name");
+          const field = payload.field;
+          if (field !== undefined && field !== "deformation" && field !== "stress") throw new Error("load_case:invalid_field");
+          const { mode, compareWith } = payload;
+          if (mode === undefined && compareWith === undefined) {
+            return { preview: structuredClone(series.preview(payload.name, field)) };
+          }
+          if ((mode !== "split" && mode !== "difference") || typeof compareWith !== "string" || !payload.name) {
+            throw new Error("load_case:invalid_view");
+          }
+          return { preview: structuredClone(series.preview(payload.name, field, { mode, name: compareWith })) };
+        }
         case "state/stopLoadCases": return { progress: structuredClone(series.stop()) };
         default: throw new Error("load_case:unknown_action");
       }

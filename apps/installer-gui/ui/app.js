@@ -72,6 +72,10 @@ import {
 } from "./update-panel.js";
 import { formatRuntimeStatusReport, renderRuntimeStatusPlane } from "./shared/runtime-status-summary.js";
 import { renderInstallerSetupCopy } from "./installer-setup-copy.js";
+import { inventoryReader, mountInstallerOverview, packageInventory, runtimeInventory } from "./installer-overview.js";
+import { installerOverviewCopy } from "./installer-overview-copy.js";
+import { mountInstallerWizard } from "./installer-wizard.js";
+import { installerWizardCopy } from "./installer-wizard-copy.js";
 
 (function () {
   mountRemotePanel();
@@ -99,10 +103,13 @@ import { renderInstallerSetupCopy } from "./installer-setup-copy.js";
   };
   let brandConfig = null;
   let currentLanguage = "en";
-  let hasCompletionResult = false;
+  let completionSource = null;
   const setupCopy = () => installerShellCopyFor(currentLanguage).setup;
 
   mountIntegrityPanel(); mountUpdatePanel(); populateDesktopPlatformSelect(ui.releasePlatformSelect);
+  const navigation = bindInstallerSidebarTabs();
+  const overview = mountInstallerOverview(navigation);
+  overview.localize(currentLanguage, installerShellCopyFor(currentLanguage));
   const { currentCertificateIssuePayload, currentCertificatePolicyPayload, currentCertificateRevokePayload, getActiveCertificates, hydrateCertificateAuthority } = mountCertificatePanel();
   const {
     currentEnvPayload,
@@ -110,6 +117,8 @@ import { renderInstallerSetupCopy } from "./installer-setup-copy.js";
     hydrateEnv,
     setModeCard,
   } = createInstallerEnvState({ ids, ui, applyPreset, setupCopy });
+  const wizard = mountInstallerWizard({ navigation, currentMode, hydrateEnv });
+  wizard.localize(currentLanguage, installerShellCopyFor(currentLanguage));
 
   const releaseLabel = () => {
     const version = String(brandConfig?.releaseVersion || "").replace(/^v/u, "");
@@ -119,7 +128,7 @@ import { renderInstallerSetupCopy } from "./installer-setup-copy.js";
 
   const renderDesktopLanguagePreference = () => {
     const copy = installerShellCopyFor(currentLanguage);
-    renderInstallerSetupCopy(document, copy.setup, { hasCompletionResult });
+    renderInstallerSetupCopy(document, copy.setup, { hasCompletionResult: Boolean(completionSource) });
     document.documentElement.lang = currentLanguage;
     setText(ui.languageLabel, copy.language);
     populateInstallerLanguageSelect(ui.languageSelect, currentLanguage);
@@ -131,11 +140,8 @@ import { renderInstallerSetupCopy } from "./installer-setup-copy.js";
     setText(document.querySelector(".hero-meta .meta-card:nth-child(2) > span"), copy.platform);
     setText(document.querySelector(".hero-meta .meta-card:nth-child(3) > span"), copy.workspace);
     setText(document.querySelector(".hero-meta .meta-card:nth-child(4) > span"), copy.currentMode);
-    document.querySelectorAll(".sidebar-tab").forEach((tab, index) => {
-      setText(tab.querySelector("span:last-child"), copy.tabs[index]);
-    });
     setText(document.querySelector(".completion-banner strong"), copy.completion);
-    if (!hasCompletionResult) setText("completion-message", copy.ready);
+    if (!completionSource) setText("completion-message", copy.ready);
     setText(document.querySelector('[data-panel="wizard"] h2'), copy.headings.wizard);
     setText(document.querySelector('[data-panel="setup"] .section-header h2'), copy.headings.setup);
     setText(document.querySelector(".form-shell .panel-header h2"), copy.headings.environment);
@@ -154,6 +160,8 @@ import { renderInstallerSetupCopy } from "./installer-setup-copy.js";
     document.querySelectorAll('[data-action="stage-release"]').forEach((node) => setText(node, copy.actions.stageRelease));
     document.querySelectorAll('[data-action="build-installer"]').forEach((node) => setText(node, copy.actions.buildInstaller));
     document.querySelectorAll('[data-action="clear-output"]').forEach((node) => setText(node, copy.actions.clearOutput));
+    overview.localize(currentLanguage, copy);
+    wizard.localize(currentLanguage, copy);
   };
 
   const applyBrandConfig = (brand) => {
@@ -191,8 +199,10 @@ import { renderInstallerSetupCopy } from "./installer-setup-copy.js";
     ui.output.textContent = chunks.join("\n\n");
   };
 
-  const showCompletion = (message) => {
-    hasCompletionResult = true;
+  const showCompletion = (message, severity = "normal", source = "action") => {
+    if (source === "startup" && completionSource === "action") return;
+    completionSource = source;
+    ui.completionBanner.dataset.severity = severity;
     ui.completionMessage.textContent = message;
     ui.completionBanner.hidden = false;
     if (ui.completionGuide) ui.completionGuide.textContent = message;
@@ -227,6 +237,7 @@ import { renderInstallerSetupCopy } from "./installer-setup-copy.js";
     });
 
   const renderServiceStatus = (report) => {
+    wizard.renderServices(report?.summary ?? null);
     renderRuntimeStatusPlane(ui.serviceStatusPlane, report?.summary);
     ui.serviceStatus.textContent = formatRuntimeStatusReport({
       title: releaseLabel(),
@@ -269,11 +280,10 @@ import { renderInstallerSetupCopy } from "./installer-setup-copy.js";
     renderIntegrityReport(report, brandConfig);
     return report.rendered;
   };
-  const refreshUpdatePlan = async () => {
-    const report = await invoke("unified_update_plan", { channel: selectedUpdateChannel() });
-    renderUpdatePlan(report);
-    return report.rendered;
-  };
+  const refreshUpdatePlan = inventoryReader(
+    () => invoke("unified_update_plan", { channel: selectedUpdateChannel() }),
+    packageInventory, renderUpdatePlan, overview.renderPackages,
+  );
   const refreshUpdateSourceConfig = async () => {
     const config = await invoke("update_source_config");
     hydrateUpdateSourceConfig(config);
@@ -299,10 +309,13 @@ import { renderInstallerSetupCopy } from "./installer-setup-copy.js";
     renderLatestAppliedUpdate(record);
     return record?.rendered || "no applied update record";
   };
-  const refreshRuntimePayloadStatus = async () => {
-    const status = await invoke("runtime_payload_status");
-    renderRuntimePayloadStatus(status);
-    return status.rendered;
+  const refreshRuntimePayloadStatus = inventoryReader(
+    () => invoke("runtime_payload_status"), runtimeInventory, renderRuntimePayloadStatus, overview.renderRuntime,
+  );
+  const refreshInventory = async () => {
+    const reports = await Promise.allSettled([refreshRuntimePayloadStatus(), refreshUpdatePlan()]);
+    const failure = reports.find(result => result.status === "rejected");
+    if (failure) throw failure.reason;
   };
   const refreshInstallerProvenance = async () => {
     const status = await invoke("installer_provenance_status");
@@ -322,7 +335,10 @@ import { renderInstallerSetupCopy } from "./installer-setup-copy.js";
     return values.filter(Boolean).join("\n\n");
   };
   const refreshServiceStatus = async () => {
-    const report = await invoke("service_status");
+    const report = await invoke("service_status").catch((error) => {
+      renderServiceStatus(null);
+      throw error;
+    });
     renderServiceStatus(report);
     return report.rendered;
   };
@@ -374,7 +390,7 @@ import { renderInstallerSetupCopy } from "./installer-setup-copy.js";
     const packResult = await ensureInstallerLanguagePack(currentLanguage);
     renderDesktopLanguagePreference();
     const copy = installerShellCopyFor(currentLanguage);
-    if (!hasCompletionResult || packResult.status === "missing" || packResult.status === "invalid") {
+    if (!completionSource || packResult.status === "missing" || packResult.status === "invalid") {
       showCompletion(`${packResult.message} ${copy.restartHint}`);
     }
   });
@@ -386,12 +402,12 @@ import { renderInstallerSetupCopy } from "./installer-setup-copy.js";
       renderDesktopLanguagePreference();
     },
   });
-  const navigation = bindInstallerSidebarTabs();
-  ids("storage-mode").addEventListener("change", (event) => setModeCard(event.target.value));
+  ids("deployment-mode").addEventListener("change", () => setModeCard(currentMode()));
   ui.releasePlatformSelect?.addEventListener("change", (event) => syncReleaseTarget(event.target.value));
   bindInstallerSensitiveFields(ids, SENSITIVE_ENV_FIELD_IDS);
 
   const actionHandlers = {
+    "refresh-inventory": () => runAction("refresh-inventory", refreshInventory),
     doctor: () => runAction("doctor", refreshDoctor),
     "prepare-layout": () => runAction("prepare-layout", () => invokeGuardedMutation("prepare_layout")),
     bootstrap: () => runAction("bootstrap", async () => {
@@ -402,7 +418,7 @@ import { renderInstallerSetupCopy } from "./installer-setup-copy.js";
     }),
     "init-env": () => runAction("init-env", async () => {
       const result = await invokeGuardedMutation("init_env", { force: false });
-      hydrateEnv(await invoke("read_env_file"));
+      wizard.hydrateEnv(await invoke("read_env_file"));
       return result;
     }),
     "validate-env": () => runAction("validate-env", () => invokeGuardedMutation("validate_env")),
@@ -478,18 +494,25 @@ import { renderInstallerSetupCopy } from "./installer-setup-copy.js";
     }),
     "write-env": () => runAction("write-env", async () => {
       const result = await invokeGuardedMutation("write_env_file", { envPayload: currentEnvPayload() });
-      hydrateEnv(await invoke("read_env_file"));
-      showCompletion("Environment saved. Next step: validate and start the active profile.");
+      const form = await invoke("read_env_file");
+      if (!form) throw new Error("Environment readback unavailable");
+      if (wizard.hydrateEnv(form)) showCompletion(`.env.local · ${installerWizardCopy(currentLanguage).saved}`);
       return result;
     }),
     "reload-env": () => runAction("reload-env", async () => {
-      hydrateEnv(await invoke("read_env_file"));
+      wizard.hydrateEnv(await invoke("read_env_file"));
       return "reloaded current environment";
     }),
     "use-local-mode": () => { applyPreset("local", DEFAULT_PRESET); setModeCard("local"); showCompletion(setupCopy().localSelected); appendOutput("mode", setupCopy().localSelected); },
     "use-cloud-mode": () => { applyPreset("cloud", DEFAULT_PRESET); setModeCard("cloud"); showCompletion(setupCopy().cloudSelected); appendOutput("mode", setupCopy().cloudSelected); },
     "use-distributed-mode": () => { applyPreset("distributed", DEFAULT_PRESET); setModeCard("distributed"); showCompletion(setupCopy().distributedSelected); appendOutput("mode", setupCopy().distributedSelected); },
-    "service-status": () => runAction("service-status", refreshServiceStatus),
+    "service-status": () => runAction("service-status", async () => {
+      const result = await refreshServiceStatus();
+      if (navigation.page() === "wizard") {
+        showCompletion(`${installerShellCopyFor(currentLanguage).actions.serviceStatus} · ${installerOverviewCopy(currentLanguage).completed}`);
+      }
+      return result;
+    }),
     "service-start-local": () => runAction("service-start-local", async () => { const result = await invokeGuardedMutation("service_start", { mode: "local" }); await refreshServiceStatus(); showCompletion(setupCopy().localStarted); return result; }),
     "service-restart-local": () => runAction("service-restart-local", async () => { const result = await invokeGuardedMutation("service_restart", { mode: "local" }); await refreshServiceStatus(); showCompletion(setupCopy().localRestarted); return result; }),
     "service-start-cloud": () => runAction("service-start-cloud", async () => { const result = await invokeGuardedMutation("service_start", { mode: "cloud" }); await refreshServiceStatus(); showCompletion(setupCopy().cloudStarted); return result; }),
@@ -498,10 +521,16 @@ import { renderInstallerSetupCopy } from "./installer-setup-copy.js";
     "service-stop": () => runAction("service-stop", async () => { const result = await invokeGuardedMutation("service_stop"); await refreshServiceStatus(); showCompletion(setupCopy().allStopped); return result; }),
     "load-log": () => runAction("load-log", () => ui.liveTailToggle.checked ? startRuntimeLogStream() : refreshRuntimeLog()),
     "wizard-start-active": () => runAction("wizard-start-active", async () => {
-      const mode = currentMode() === "distributed" ? "distributed" : currentMode() === "cloud" ? "cloud" : "local";
+      const mode = currentMode();
       const result = await invokeGuardedMutation("service_start", { mode });
-      await refreshServiceStatus();
-      showCompletion(setupCopy()[{ local: "localStarted", cloud: "cloudStarted", distributed: "distributedStarted" }[mode]]);
+      const started = setupCopy()[{ local: "localStarted", cloud: "cloudStarted", distributed: "distributedStarted" }[mode]];
+      try {
+        await refreshServiceStatus();
+        showCompletion(started);
+      } catch {
+        const unavailable = installerOverviewCopy(currentLanguage).unavailable;
+        showCompletion(`${started} ${installerShellCopyFor(currentLanguage).actions.serviceStatus}: ${unavailable}`, "warning");
+      }
       return result;
     }),
     "remote-bootstrap": () => runAction("remote-bootstrap", async () => {
@@ -580,9 +609,9 @@ import { renderInstallerSetupCopy } from "./installer-setup-copy.js";
     },
     "build-installer": async () => {
       await runAction("build-installer", () => invokeGuardedMutation("build_installer_bundle", {
-        bundleMode: ids("release-build-mode")?.value || ids("build-mode")?.value || "debug-check",
+        bundleMode: ids(navigation.page() === "wizard" ? "build-mode" : "release-build-mode").value,
       }));
-      showCompletion("Installer build completed.");
+      showCompletion(`${installerShellCopyFor(currentLanguage).actions.stageRelease} · ${installerOverviewCopy(currentLanguage).completed}`);
     },
     "export-launch": () => runAction("export-launch", () => invoke("export_launch", { platform: ui.releasePlatformSelect.value })),
     "clear-output": () => setOutput(""),
@@ -619,18 +648,19 @@ import { renderInstallerSetupCopy } from "./installer-setup-copy.js";
     workspaceLabel: ui.workspaceLabel,
     doctorGrid: ui.doctorGrid,
     renderIntegrityReport,
-    renderUpdatePlan,
+    refreshInventory,
     hydrateUpdateSourceConfig,
     renderUpdatePreview,
     renderLatestDownloadedUpdate,
     renderLatestAppliedUpdate,
     renderLatestStagedUpdate,
     renderInstallerProvenanceStatus,
-    renderRuntimePayloadStatus,
-    hydrateEnv,
-    applyPreset,
-    defaultPreset: DEFAULT_PRESET,
-    setModeCard,
+    loadInitialEnvironment: (form) => {
+      if (wizard.hydrateEnv(form, true) && !form) {
+        applyPreset("local", DEFAULT_PRESET);
+        setModeCard("local");
+      }
+    },
     hydrateRemotePolicy,
     hydrateCertificateAuthority,
     hydrateRemoteNodeRegistry: applyRemoteRegistry,
@@ -644,7 +674,8 @@ import { renderInstallerSetupCopy } from "./installer-setup-copy.js";
     liveTailToggle: ui.liveTailToggle,
     startRuntimeLogStream,
     renderRegressionGateReport: (report) => renderRegressionGateReport(ui, report),
-    showCompletion,
+    showCompletion: (message, severity) => showCompletion(message, severity, "startup"),
+    doctorUnavailable: () => `${installerShellCopyFor(currentLanguage).headings.doctor}: ${installerOverviewCopy(currentLanguage).unavailable}`,
     brandConfigName: () => brandConfig?.installerName || "Installer GUI",
   });
 })();

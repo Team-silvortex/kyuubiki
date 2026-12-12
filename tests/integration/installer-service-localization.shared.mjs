@@ -71,6 +71,12 @@ export async function assertInstallerServiceLanguageMatrix(page) {
         document.querySelector("#completion-message")?.textContent === expected, copy[`${mode}Selected`]);
       assert.equal(await page.locator("#deployment-mode").inputValue(), mode);
       await page.locator('.sidebar-tab[data-tab="wizard"]').click();
+      await page.locator('[data-wizard-to="environment"]').click();
+      await page.locator('#wizard-environment [data-action="write-env"]').click();
+      await page.locator('#wizard-environment [data-action="validate-env"]').click();
+      await page.locator("#wizard-next").click();
+      await page.locator('#wizard-workspace [data-action="bootstrap"]').click();
+      await page.locator("#wizard-next").click();
       await assertServiceAction(page, "wizard-start-active", "service_start", mode, copy[`${mode}Started`]);
     }
   }

@@ -5,6 +5,8 @@ use sha2::{Digest, Sha256};
 use std::{env, error::Error, fs, net::SocketAddr, path::Path, time::SystemTime};
 #[path = "cantilever_lab/journal.rs"]
 mod journal;
+#[path = "cantilever_lab/review.rs"]
+mod review;
 use journal::retain;
 
 const L: f64 = 0.200;
@@ -103,11 +105,11 @@ fn main() -> ResultOf<()> {
         }
     }
     let [endpoint, agent_id, out] = args.as_slice() else {
-        return Err(
-            "usage: cantilever_lab_pilot <loopback-IP:port> <expected-agent-id> <new-output-dir>"
-                .into(),
-        );
+        return Err("usage: cantilever_lab_pilot <loopback-IP:port> <expected-agent-id> <new-output-dir> | --inspect <run-dir> | --export-review <run-dir> <new-file.kyuubiki.json>".into());
     };
+    if endpoint == "--export-review" {
+        return review::export(Path::new(agent_id), Path::new(out));
+    }
     let addr: SocketAddr = endpoint.parse()?;
     if !addr.ip().is_loopback() {
         return Err("week-one diagnostic is loopback-only; no plaintext LAN connection".into());
@@ -178,7 +180,7 @@ fn main() -> ResultOf<()> {
     if !passed {
         return Err("numerical comparison failed; retain this run, do not publish a pass".into());
     }
-    Ok(())
+    review::export(root, &root.join("cantilever-review.kyuubiki.json"))
 }
 
 #[cfg(test)]

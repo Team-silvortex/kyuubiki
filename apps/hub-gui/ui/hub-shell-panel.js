@@ -8,6 +8,8 @@ export function createHubShellPanel(context) {
       context.state[key] = value;
       context.state.projectRouteRevision++;
     }
+    context.elements.header.classList.toggle("hub-head--home",
+      context.state.activeSection === "projects" && context.state.projectsPage === "start");
   }
 
   function setSection(section) {
@@ -17,7 +19,6 @@ export function createHubShellPanel(context) {
     }
 
     setRoutePart("activeSection", section);
-    document.getElementById("home-project-launch").hidden = section !== "projects" || context.state.projectsPage !== "start";
     context.elements.title.textContent = next.title;
     context.elements.copy.textContent = next.copy;
 
@@ -124,8 +125,6 @@ export function createHubShellPanel(context) {
   }
 
   function renderProjectsPages() {
-    document.getElementById("home-project-launch").hidden =
-      context.state.activeSection !== "projects" || context.state.projectsPage !== "start";
     context.elements.projectsPageButtons.forEach((button) => {
       const active = button.dataset.projectsPage === context.state.projectsPage;
       button.classList.toggle("hub-panel-tab--active", active);

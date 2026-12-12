@@ -18,6 +18,10 @@ magnified **10,000×** so you can see the bend.
 In this separate two-member example, the local Rust solver computes peak
 displacements of **10, 20 and 30 µm** for axial loads of +1, +2 and −3 kN.
 Workbench keeps the working loads intact while you compare the saved cases.
+Choose a row to preview its deformation or member stress. The viewport uses
+one scale across cases, so switching loads preserves the visual comparison.
+Use **Split** to compare two results, then **Difference B − A** to locate the
+node or member with the largest change.
 
 ![Workbench comparing displacement and stress for three saved axial load cases in the left panel](docs/assets/screenshots/workbench-load-cases.png)
 
@@ -25,9 +29,23 @@ Workbench keeps the working loads intact while you compare the saved cases.
 
 </details>
 
+<details>
+<summary><strong>Can a thicker cantilever meet a 1 mm deflection target?</strong></summary>
+
+Open the [six recorded Linux predictions](evidence/lab-cantilever/cantilever-cross-host-20261127/cantilever-linux-review.kyuubiki)
+in the development Workbench under **History → Projects → Exchange → Results · Read-only**.
+No new solve is needed. Select a cell to see its original job and signed displacement.
+At 2 N, the 3 mm beam moves **−1.718 mm** and the 4 mm beam **−0.725 mm**.
+Both agree with the analytical model; only the second meets this example's target.
+These are nominal predictions, not measurements.
+
+[Reproduce the six cases with the Rust SDK](docs/lab-first-pilot.html#sdk-review)
+
+</details>
+
 ## Project Status
 
-> Current development and packaging version: **daji 3.9.2**. See the [release snapshot](releases/snapshots/3.9.2.json) and the [illustrated research walkthrough](docs/tutorial-first-research.html).
+> Current development and packaging version: **daji 3.9.3**. See the [release snapshot](releases/snapshots/3.9.3.json) and the [illustrated research walkthrough](docs/tutorial-first-research.html).
 > The sealed Workbench lab RC1 is still **3.8.4** (build 3080401); it does not qualify later development builds.
 > The local macOS desktop apps and runtime were installed and verified as **daji 3.8.8** on December 7, 2026.
 > All three installed shells returned interactive [startup receipts](releases/usability-evidence/3.8.8/macos-installed-desktop-smoke.json).
@@ -49,7 +67,7 @@ Agent results do not qualify the installed candidate or the physical model.
 | Agent connectivity | Native TLS/token transport, Rust SDK configuration and Workbench access controls | Authenticated multi-host Mesh faults and cross-language parity |
 | Workspace store and PWDT | Project-scoped catalog UI and exact recipe source/version matching | Production account/backend integration and publishing lifecycle |
 | Model configuration | Memory-only credentials, model discovery, native gateway and reviewed plans | Full assistant surface parity; new copy is EN/ZH/JA with fallback elsewhere |
-| Packaging and documentation | Three independent shells, native runtime payload and aligned 3.9.2 metadata | The last recorded local installation is 3.8.8; source alignment is not public release or SDK publication |
+| Packaging and documentation | Three independent shells, native runtime payload and aligned 3.9.3 metadata | The last recorded local installation is 3.8.8; source alignment is not public release or SDK publication |
 
 The model gateway has a bounded real OpenAI smoke check; this verifies connectivity
 and the plan contract, not scientific correctness or autonomous execution. Read

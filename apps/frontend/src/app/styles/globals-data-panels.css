@@ -37,6 +37,28 @@
   margin-top: 10px;
 }
 
+.project-exchange,
+.project-exchange .import-box,
+.project-archive-reader .form-grid,
+.project-archive-reader label {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.project-archive-reader .form-grid { margin-top: 10px; }
+.project-archive-reader .form-grid > *,
+.project-archive-reader select { min-width: 0; }
+.project-archive-reader [data-workbench-archive="displacements"] {
+  width: 100%;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+.project-archive-reader [data-workbench-archive="displacements"] th:first-child { width: 32%; }
+.project-archive-reader [data-workbench-archive="displacements"] :is(td, th) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 4px 2px;
+}
+
 .project-exchange fieldset,
 .project-archive-reader,
 .project-exchange-import {

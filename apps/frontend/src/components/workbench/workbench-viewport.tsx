@@ -32,8 +32,15 @@ import { isSpatialStudy } from "./workbench-admin-context";
 import { findPlaneItemByIndex } from "./workbench-plane-topology";
 import { useHierarchyRange, useFrameCommand, type ViewTarget } from "./model/workbench-model-inspection";
 import { frameBounds, targetNodes } from "./model/hierarchy-frame";
+import { CasePane } from "./model/workbench-case-pane";
 
-function WorkbenchViewportInner(props: WorkbenchViewportProps) {
+type CameraControl = {
+  camera: CameraState;
+  setCamera: React.Dispatch<React.SetStateAction<CameraState>>;
+  peer?: boolean;
+};
+
+function WorkbenchViewportInner(props: WorkbenchViewportProps & CameraControl) {
   const {
     activeViewPreset,
     axialLength,
@@ -116,13 +123,17 @@ function WorkbenchViewportInner(props: WorkbenchViewportProps) {
   } = props;
 
   const svgStyle = viewportPixelWidth ? { width: `${viewportPixelWidth}px`, minWidth: `${viewportPixelWidth}px` } : undefined;
-  const isModelMode = sidebarSection === "model";
+  const preview = props.caseScale !== undefined;
+  const isModelMode = !preview && sidebarSection === "model";
   const [trussElementRenderLimit, setTrussElementRenderLimit] = useState(displayTrussElements.length);
   const [trussNodeRenderLimit, setTrussNodeRenderLimit] = useState(displayTrussNodes.length);
   const [planeElementRenderLimit, setPlaneElementRenderLimit] = useState(planeElements.length);
   const [planeNodeRenderLimit, setPlaneNodeRenderLimit] = useState(planeNodes.length);
   const progressiveRenderFrameRef = useRef<number | null>(null);
-  const [camera, setCamera] = useState<CameraState>(cameraForPreset("iso"));
+  const { camera, setCamera, peer, caseSplit } = props;
+  const surface = (scene: React.ReactNode) => caseSplit
+    ? <CasePane side={peer ? "B" : "A"} name={peer ? caseSplit.b : caseSplit.a}>{scene}</CasePane>
+    : scene;
   const dragModeRef = useRef<"orbit" | "pan" | null>(null);
   const dragNode3dRef = useRef<number | null>(null);
   const dragAxisRef = useRef<"x" | "y" | "z" | null>(null);
@@ -132,13 +143,15 @@ function WorkbenchViewportInner(props: WorkbenchViewportProps) {
   const [selectionRect, setSelectionRect] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
   const selectionStartRef = useRef<{ x: number; y: number } | null>(null);
 
-  const lodIndex = useMemo(() => buildTruss3dLodIndex(displayTruss3dNodes, displayTruss3dElements, hiddenTruss3dMaterialIds, !isModelMode),
-    [displayTruss3dNodes, displayTruss3dElements, hiddenTruss3dMaterialIds, isModelMode]);
+  const lodIndex = useMemo(() => buildTruss3dLodIndex(displayTruss3dNodes, displayTruss3dElements, hiddenTruss3dMaterialIds,
+    !isModelMode && props.caseScale !== 0, props.caseScale),
+    [displayTruss3dNodes, displayTruss3dElements, hiddenTruss3dMaterialIds, isModelMode, props.caseScale]);
   // Camera changes fit eight cached corners, never rescan the full mesh.
   const projected3d = useMemo(() => buildProjectedBounds(lodIndex.corners, camera),
     [lodIndex, camera.yaw, camera.pitch]);
   const lodBudget = useMemo(() => truss3dLodBudget(renderStrategy), [renderStrategy]);
-  const range = useHierarchyRange();
+  const hierarchyRange = useHierarchyRange();
+  const range = preview ? null : hierarchyRange;
   const command = useFrameCommand();
   const selectedNodeSet = range?.kind === "node" ? range.selected : undefined;
   const selectedMemberSet = range?.kind === "member" ? range.selected : undefined;
@@ -238,7 +251,7 @@ function WorkbenchViewportInner(props: WorkbenchViewportProps) {
     renderStrategy,
   ]);
   useEffect(() => {
-    setCamera((current) => ({ ...cameraForPreset(activeViewPreset), zoom: current.zoom }));
+    if (!peer) setCamera((current) => ({ ...cameraForPreset(activeViewPreset), zoom: current.zoom }));
   }, [activeViewPreset]);
 
   useEffect(() => {
@@ -414,6 +427,7 @@ function WorkbenchViewportInner(props: WorkbenchViewportProps) {
   const [framedBounds, setFramedBounds] = useState<typeof trussBounds | null>(null);
   // Take a snapshot only on an explicit request. Dragging must not move the camera with the node.
   useEffect(() => {
+    if (peer) return;
     if (!command || command.study !== studyKind) {
       setFramedBounds(null);
       return;
@@ -440,11 +454,11 @@ function WorkbenchViewportInner(props: WorkbenchViewportProps) {
   };
 
   useEffect(() => {
-    if (focusRequestVersion > 0) focusSelected3dNode();
+    if (!peer && focusRequestVersion > 0) focusSelected3dNode();
   }, [focusRequestVersion]);
 
   useEffect(() => {
-    if (resetRequestVersion > 0) resetCamera();
+    if (!peer && resetRequestVersion > 0) resetCamera();
   }, [resetRequestVersion]);
 
   const handle3dKeyDown = (event: ReactKeyboardEvent<SVGSVGElement>) => {
@@ -471,7 +485,11 @@ function WorkbenchViewportInner(props: WorkbenchViewportProps) {
   }
 
   if (studyKind === "thermal_bar_1d" || studyKind === "thermal_beam_1d" || studyKind === "thermal_frame_2d" || studyKind === "thermal_truss_2d" || studyKind === "truss_2d" || studyKind === "frame_2d" || studyKind === "beam_1d" || studyKind === "torsion_1d" || studyKind === "spring_1d" || studyKind === "spring_2d") {
-    return renderLineViewport({
+    return surface(renderLineViewport({
+      peer,
+      caseDifference: props.caseDifference,
+      casePeak: props.casePeak,
+      caseScale: props.caseScale,
       displayTrussElements,
       displayTrussNodes,
       focusedFrameElement,
@@ -487,7 +505,7 @@ function WorkbenchViewportInner(props: WorkbenchViewportProps) {
       selectedElement,
       selectedNode,
       studyKind,
-      trussBounds: framedBounds ?? trussBounds,
+      trussBounds: preview ? trussBounds : framedBounds ?? trussBounds,
       selectedNodeSet,
       selectedMemberSet,
       trussDeformedStep,
@@ -503,12 +521,16 @@ function WorkbenchViewportInner(props: WorkbenchViewportProps) {
       visibleTrussElements,
       visibleTrussNodes,
       svgStyle,
-    });
+    }));
   }
 
   if (studyKind === "truss_3d" || studyKind === "thermal_truss_3d" || studyKind === "spring_3d") {
-    return (
+    return surface(
       <WorkbenchTruss3dWebglViewport
+        peer={peer}
+        caseDifference={props.caseDifference}
+        casePeak={props.casePeak}
+        casePreview={preview}
         activeViewPreset={activeViewPreset}
         boxSelectMode={boxSelectMode}
         camera={camera}
@@ -601,4 +623,12 @@ function WorkbenchViewportInner(props: WorkbenchViewportProps) {
   );
 }
 
-export const WorkbenchViewport = memo(WorkbenchViewportInner);
+export const WorkbenchViewport = memo(function WorkbenchViewport(props: WorkbenchViewportProps) {
+  // Keep A mounted so entering/leaving split view never resets the camera.
+  const [camera, setCamera] = useState<CameraState>(() => cameraForPreset("iso"));
+  return <>
+    <WorkbenchViewportInner {...props} camera={camera} setCamera={setCamera} />
+    {props.caseSplit && <WorkbenchViewportInner {...props} {...props.caseSplit.peer}
+      camera={camera} setCamera={setCamera} peer onRenderDiagnosticsChange={undefined} />}
+  </>;
+});

@@ -5,6 +5,7 @@ import { BUNDLE_CREATION_TRANSLATIONS, bundleCreationCopy } from "../ui/hub-bund
 import { DESKTOP_LANGUAGE_LABELS } from "../../desktop-shared/ui/language-pack-loader.js";
 import { read } from "./smoke-fixtures.mjs";
 import { runProjectBundleAction } from "../ui/hub-project-bundles.js";
+import { recentProjectCopy } from "../ui/hub-home-copy.js";
 
 test("bundle creation previews POSIX, Windows, UNC, Unicode and extension-safe targets", () => {
   for (const [directory, name, path] of [
@@ -43,6 +44,18 @@ test("new bundle copy covers every selectable desktop language", () => {
     assert.ok(Object.values(bundleCreationCopy(language)).every((value) => typeof value === "string" && value.trim()));
   }
   assert.equal(bundleCreationCopy("zh").folder, "选择文件夹...");
+});
+
+test("recent project search and both empty states cover every selectable language", () => {
+  const english = recentProjectCopy("en");
+  for (const language of Object.keys(DESKTOP_LANGUAGE_LABELS)) {
+    const copy = recentProjectCopy(language);
+    for (const key of ["search", "empty", "noMatch"]) {
+      assert.ok(copy[key].trim(), language);
+      if (language !== "en") assert.notEqual(copy[key], english[key], language);
+    }
+    assert.notEqual(copy.empty, copy.noMatch);
+  }
 });
 
 test("the native chooser is narrowly scoped and the boot fallback cannot silently create a bundle", () => {

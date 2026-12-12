@@ -42,18 +42,14 @@ export async function runInstallerStartup({
   workspaceLabel,
   doctorGrid,
   renderIntegrityReport,
-  renderUpdatePlan,
+  refreshInventory,
   hydrateUpdateSourceConfig,
   renderUpdatePreview,
   renderLatestDownloadedUpdate,
   renderLatestAppliedUpdate,
   renderLatestStagedUpdate,
   renderInstallerProvenanceStatus,
-  renderRuntimePayloadStatus,
-  hydrateEnv,
-  applyPreset,
-  defaultPreset,
-  setModeCard,
+  loadInitialEnvironment,
   hydrateRemotePolicy,
   hydrateCertificateAuthority,
   hydrateRemoteNodeRegistry,
@@ -68,8 +64,11 @@ export async function runInstallerStartup({
   liveTailToggle,
   startRuntimeLogStream,
   showCompletion,
+  doctorUnavailable,
   brandConfigName,
 }) {
+  // The inventory does not depend on diagnostics, branding or the service probe.
+  void afterFirstPaint(() => settleInstallerStartup("inventory", refreshInventory));
   const startupResult = await runAction(
     "startup",
     async () => {
@@ -80,7 +79,7 @@ export async function runInstallerStartup({
         language,
         brand,
       ] = await Promise.all([
-        invoke("doctor_report"),
+        runAction("doctor", () => invoke("doctor_report")).catch(() => null),
         invoke("read_env_file").catch(() => null),
         invoke("service_status").catch(() => ({ rendered: "service status unavailable" })),
         loadDesktopLanguagePreference().catch(() => "en"),
@@ -94,13 +93,14 @@ export async function runInstallerStartup({
         applyBrandConfig(brand);
       }
       syncDesktopStates();
-      renderDoctor(doctor, platformLabel, workspaceLabel, doctorGrid);
-      if (envForm) {
-        hydrateEnv(envForm);
+      if (doctor) {
+        renderDoctor(doctor, platformLabel, workspaceLabel, doctorGrid);
       } else {
-        applyPreset("local", defaultPreset);
-        setModeCard("local");
+        platformLabel.textContent = "--";
+        workspaceLabel.textContent = "--";
+        doctorGrid.textContent = doctorUnavailable();
       }
+      loadInitialEnvironment(envForm);
       if (releasePlatformSelect) {
         populateDesktopPlatformSelect(releasePlatformSelect, {
           fallback: normalizeDesktopPlatform(doctor?.platform),
@@ -108,7 +108,7 @@ export async function runInstallerStartup({
         releasePlatformSelect.value = normalizeDesktopPlatform(doctor?.platform);
       }
       syncReleaseTarget(releasePlatformSelect?.value);
-      renderServiceStatus(status.rendered);
+      renderServiceStatus(status);
       showCompletion(`${brandConfigName()} ready. Heavy reports continue loading in the background.`);
       return "installer gui ready";
     },
@@ -126,11 +126,6 @@ export async function runInstallerStartup({
       }),
     );
     await duringIdle(() =>
-      settleInstallerStartup("update-plan", async () => {
-        renderUpdatePlan(await invoke("unified_update_plan", { channel: "stable" }));
-      }),
-    );
-    await duringIdle(() =>
       settleInstallerStartup("update-source", async () => {
         hydrateUpdateSourceConfig(await invoke("update_source_config"));
       }),
@@ -142,17 +137,15 @@ export async function runInstallerStartup({
     );
     await duringIdle(() =>
       settleInstallerStartup("update-records", async () => {
-        const [downloadedUpdate, appliedUpdate, stagedUpdate, runtimePayload, provenance] = await Promise.all([
+        const [downloadedUpdate, appliedUpdate, stagedUpdate, provenance] = await Promise.all([
           invoke("latest_downloaded_update_record").catch(() => null),
           invoke("latest_applied_update_record").catch(() => null),
           invoke("latest_staged_update_record").catch(() => null),
-          invoke("runtime_payload_status").catch(() => null),
           invoke("installer_provenance_status").catch(() => null),
         ]);
         renderLatestDownloadedUpdate(downloadedUpdate);
         renderLatestAppliedUpdate(appliedUpdate);
         renderLatestStagedUpdate(stagedUpdate);
-        renderRuntimePayloadStatus(runtimePayload);
         renderInstallerProvenanceStatus(provenance);
       }),
     );
@@ -188,13 +181,15 @@ export async function runInstallerStartup({
       }),
     );
 
-    const readyMessage =
-      regressionGate && regressionGate.overall_gate_status && regressionGate.overall_gate_status !== "pass"
-        ? `${brandConfigName()} ready. Unified regression gate is ${regressionGate.overall_gate_status}; review benchmark or workflow drift before packaging or rollout.`
-        : integrityReport && Array.isArray(integrityReport.issues) && integrityReport.issues.length > 0
-          ? `${brandConfigName()} ready. Integrity panel has flagged install contract drift; clear that before packaging a release.`
-          : `${brandConfigName()} ready. Pick a profile, write env, then start services and watch live logs here.`;
-    showCompletion(readyMessage);
+    const gate = regressionGate?.overall_gate_status;
+    if (gate && gate !== "pass") {
+      showCompletion(`${brandConfigName()} ready. Unified regression gate is ${gate}; review benchmark or workflow drift before packaging or rollout.`,
+        gate === "fail" ? "error" : "warning");
+    } else if (integrityReport?.issues?.length) {
+      showCompletion(`${brandConfigName()} ready. Integrity panel has flagged install contract drift; clear that before packaging a release.`, "warning");
+    } else {
+      showCompletion(`${brandConfigName()} ready.`);
+    }
   });
 
   return startupResult;

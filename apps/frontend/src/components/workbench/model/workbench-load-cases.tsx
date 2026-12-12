@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import type { LoadCaseController } from "../workbench-load-cases";
 import { useModelInspection } from "./workbench-model-inspection";
 import { loadCaseCopy } from "./load-case-copy";
+import { caseViewCopy } from "./load-case-view-copy";
 import { selectionSetCopy } from "./selection-set-copy";
 import { sectionLibraryCopy } from "./section-library-copy";
 import tree from "./workbench-hierarchy.module.css";
@@ -17,6 +18,7 @@ export function HierarchyCases() {
 function CaseEditor({ controller }: { controller: NonNullable<LoadCaseController> }) {
   const { language, notify } = useModelInspection();
   const c = loadCaseCopy(language);
+  const view = caseViewCopy(language);
   const { missing, confirm } = selectionSetCopy(language);
   const { series, token } = controller;
   const { entries } = series;
@@ -112,7 +114,13 @@ function CaseEditor({ controller }: { controller: NonNullable<LoadCaseController
       {(issue || progress.error) && <div role="alert" className={styles.issue}>{issue || progress.error}</div>}
       {!!progress.rows.length && <div className={tree.results} data-case-results="">
         {progress.rows.map(row => <div key={row.jobId} title={row.jobId}>
-          <strong>{row.name}</strong>
+          <button type="button" data-case-preview={row.name} disabled={busy || !row.previewable}
+            aria-pressed={progress.preview?.jobId === row.jobId}
+            onClick={() => series.preview(progress.preview?.jobId === row.jobId ? null : row.name)}>
+            <strong>{row.name}</strong>
+            <span>{!row.previewable ? view.peaks : progress.preview?.comparison?.jobId === row.jobId ? "B" :
+              progress.preview?.comparison && progress.preview.jobId === row.jobId ? "A" : view.title}</span>
+          </button>
           <span>uₘₐₓ (m)</span><b>{row.displacement.toExponential(4)}</b>
           <span>σₘₐₓ (Pa)</span><b>{row.stress.toExponential(4)}</b>
         </div>)}

@@ -1,4 +1,6 @@
 import { runProjectBundleAction as executeProjectBundleAction } from "./hub-project-bundles.js";
+import { HUB_RECENTS_LIMIT } from "./hub-app-config.js";
+import { recentProjectCopy } from "./hub-home-copy.js";
 import {
   actionIdentity,
   copyProjectCliCommand,
@@ -10,7 +12,80 @@ import {
   summarizeProjectActionResult,
 } from "./hub-project-history.js";
 
+function searchKey(value) {
+  return value.trim().normalize("NFC").toLowerCase().replaceAll("\\", "/");
+}
+
+function bindHomeProjects({ elements, selectRecentBundle, state }) {
+  const { homeProjectSearch: search, homeRecentList: list, homeRecentCount: count, homeRecentEmpty: empty } = elements;
+  let projects = [];
+
+  function filter() {
+    const query = searchKey(search.value);
+    const matches = projects.filter(path => searchKey(path).includes(query));
+    count.value = query ? `${matches.length} / ${projects.length}` : String(projects.length);
+    empty.hidden = matches.length !== 0;
+    const copy = recentProjectCopy(state.language);
+    empty.textContent = matches.length ? "" : projects.length ? copy.noMatch : copy.empty;
+    list.replaceChildren(...matches.map(path => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.title = path;
+      button.setAttribute("aria-label", path);
+      const name = document.createElement("strong");
+      const location = document.createElement("span");
+      const directory = document.createElement("bdi");
+      const split = path.startsWith("/") ? path.lastIndexOf("/")
+        : Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+      name.textContent = path.slice(split + 1) || path;
+      directory.textContent = path.slice(0, split + 1);
+      directory.dir = "ltr";
+      location.append(directory);
+      button.append(name, location);
+      button.addEventListener("click", () => selectRecentBundle(path));
+      return button;
+    }));
+  }
+
+  search.addEventListener("input", filter);
+  search.addEventListener("keydown", event => {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === "Escape" && search.value) {
+      event.preventDefault();
+      search.value = "";
+      filter();
+    } else if (event.key === "ArrowDown" && list.firstElementChild) {
+      event.preventDefault();
+      list.firstElementChild.focus();
+    } else if (event.key === "Enter" && !event.repeat && search.value.trim() && list.childElementCount === 1) {
+      event.preventDefault();
+      list.firstElementChild.click();
+    }
+  });
+  list.addEventListener("keydown", event => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    const row = event.target;
+    if (event.key === "ArrowDown") row.nextElementSibling?.focus();
+    else (row.previousElementSibling ?? search).focus();
+  });
+
+  return paths => {
+    const previous = projects[0];
+    projects = [...new Set(paths.filter(path => typeof path === "string" && path.trim()))].slice(0, HUB_RECENTS_LIMIT);
+    search.placeholder = recentProjectCopy(state.language).search;
+    search.setAttribute("aria-label", search.placeholder);
+    search.hidden = !projects.length;
+    if (!projects.length || (previous !== projects[0] && !searchKey(projects[0]).includes(searchKey(search.value)))) {
+      search.value = "";
+    }
+    filter();
+  };
+}
+
 export function createHubProjectHistoryPanel(context) {
+  const renderHomeProjects = bindHomeProjects(context);
+
   function saveProjectBundleRecents({
     action = "",
     bundlePath = "",
@@ -32,7 +107,7 @@ export function createHubProjectHistoryPanel(context) {
     context.saveHubRecents(next);
   }
 
-  function renderRecentPathList(container, values, select, showName = false) {
+  function renderRecentPathList(container, values, select) {
     if (!container) {
       return;
     }
@@ -52,15 +127,7 @@ export function createHubProjectHistoryPanel(context) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "hub-recent-item desktop-shell-button-ghost";
-      if (showName) {
-        const name = document.createElement("strong");
-        const path = document.createElement("span");
-        name.textContent = value.split(/[\\/]/u).pop() || value;
-        path.textContent = value;
-        button.append(name, path);
-      } else {
-        button.textContent = value;
-      }
+      button.textContent = value;
       button.title = value;
       button.addEventListener("click", () => select(value));
       container.appendChild(button);
@@ -70,7 +137,7 @@ export function createHubProjectHistoryPanel(context) {
   function renderHubRecents(recents = context.loadHubRecents()) {
     const fill = input => value => { input.value = value; input.focus(); };
     const { elements } = context;
-    renderRecentPathList(elements.homeRecentList, recents.bundles.filter(path => typeof path === "string" && path.trim()).slice(0, 6), context.selectRecentBundle, true);
+    renderHomeProjects(recents.bundles);
     renderRecentPathList(elements.recentBundleList, recents.bundles, fill(elements.projectBundlePath));
     renderRecentPathList(elements.recentCompareList, recents.compares, fill(elements.projectBundleComparePath));
     renderRecentPathList(elements.recentOutputList, recents.outputs, fill(elements.projectBundleOutPath));

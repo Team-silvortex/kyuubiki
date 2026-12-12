@@ -4,8 +4,10 @@ import { useMemo, useState, type KeyboardEvent as ReactKeyboardEvent, type Point
 import { lineInsideViewport, pointInsideViewport, projectTruss3dPoint, type CameraState, type DisplayTruss3dElement, type DisplayTruss3dNode, type ProjectionMode, type ViewPreset, VIEWPORT_CLIP } from "@/components/workbench/workbench-viewport-core";
 import { buildTruss3dSceneBuffers, type Truss3dSceneBounds, type DeformationViewMode } from "@/components/workbench/workbench-truss3d-webgl-scene";
 import type { queryTruss3dLod, Truss3dLodView } from "./workbench-truss3d-lod";
-import { buildElementReadout, buildNodeReadout, buildSelectionSummary, type Truss3dReadout, type Truss3dReadoutStudyKind } from "@/components/workbench/workbench-truss3d-readout";
+import { buildElementReadout, buildNodeReadout, buildSelectionSummary, type Truss3dReadoutStudyKind } from "@/components/workbench/workbench-truss3d-readout";
 import { useTruss3dCanvas } from "@/components/workbench/use-truss3d-canvas";
+import type { WorkbenchViewportProps } from "./workbench-viewport-core";
+import { CasePeakGlyph } from "./workbench-viewport-glyphs";
 
 type Props = {
   activeViewPreset: ViewPreset;
@@ -15,6 +17,10 @@ type Props = {
   displayTruss3dElements: DisplayTruss3dElement[];
   sceneBounds: Truss3dSceneBounds;
   deformationScale: number;
+  casePreview?: boolean;
+  caseDifference?: boolean;
+  casePeak?: WorkbenchViewportProps["casePeak"];
+  peer?: boolean;
   lod: ReturnType<typeof queryTruss3dLod>;
   nodeByIndex: (index: number) => DisplayTruss3dNode | undefined;
   elementByIndex: (index: number) => DisplayTruss3dElement | undefined;
@@ -65,11 +71,14 @@ const VIEWBOX_WIDTH = 980;
 const VIEWBOX_HEIGHT = 460;
 
 export function WorkbenchTruss3dWebglViewport(props: Props) {
+  const clip = props.peer ? "viewportClipTruss3dWebglB" : "viewportClipTruss3dWebgl";
   const deformationScale = props.deformationScale;
-  const hasDeformation = useMemo(() => !props.isModelMode && props.displayTruss3dNodes.some((n) => Math.hypot(n.ux, n.uy, n.uz) > 1e-9),
-    [props.isModelMode, props.displayTruss3dNodes]);
-  const [hoverReadout, setHoverReadout] = useState<Truss3dReadout>(null);
-  const [deformationViewMode, setDeformationViewMode] = useState<DeformationViewMode>("overlay");
+  const hasDeformation = useMemo(() => !props.isModelMode && deformationScale > 0 &&
+    props.displayTruss3dNodes.some((n) => Math.hypot(n.ux, n.uy, n.uz) > (props.casePreview ? 0 : 1e-9)),
+    [props.isModelMode, props.displayTruss3dNodes, props.casePreview, deformationScale]);
+  const [hover, setHover] = useState<{ kind: "node" | "element"; index: number } | null>(null);
+  const [requestedMode, setDeformationViewMode] = useState<DeformationViewMode>("overlay");
+  const deformationViewMode = props.casePreview ? "overlay" : requestedMode;
   const selectedNodes = useMemo(() => new Set(props.selectedTruss3dNodeIndices), [props.selectedTruss3dNodeIndices]);
   const scene = useMemo(() => buildTruss3dSceneBuffers({ ...props, deformationViewMode, selectedNodeSet: selectedNodes, hasDeformation,
     elementColorByIndex: (index) => props.truss3dElementColors[props.elementOffsetByIndex(index)],
@@ -95,7 +104,11 @@ export function WorkbenchTruss3dWebglViewport(props: Props) {
   const persistentReadout = useMemo(() =>
     selectedElementData ? buildElementReadout(props.studyKind, selectedElementData) : selectedNodeGroup.length > 1 ? buildSelectionSummary(props.studyKind, selectedNodeGroup) : props.selected3dNodeData ? buildNodeReadout(props.studyKind, props.selected3dNodeData) : null,
     [selectedElementData, selectedNodeGroup, props.selected3dNodeData, props.studyKind]);
-  const activeReadout = persistentReadout ?? hoverReadout;
+  // Keyboard and automation can change fields without moving the pointer.
+  const hoveredElement = hover?.kind === "element" && props.elementByIndex(hover.index);
+  const hoveredNode = hover?.kind === "node" && props.nodeByIndex(hover.index);
+  const activeReadout = persistentReadout ?? (hoveredElement ? buildElementReadout(props.studyKind, hoveredElement)
+    : hoveredNode ? buildNodeReadout(props.studyKind, hoveredNode) : null);
 
 
   const projectedNodes = useMemo(() => props.visibleTruss3dNodes.map((node, index) => ({ index, point: projectTruss3dPoint(node, props.projected3d, props.camera, props.projectionMode) })), [props.visibleTruss3dNodes, props.projected3d, props.camera, props.projectionMode]);
@@ -119,7 +132,7 @@ export function WorkbenchTruss3dWebglViewport(props: Props) {
         tabIndex={0}
       >
         <defs>
-          <clipPath id="viewportClipTruss3dWebgl">
+          <clipPath id={clip}>
             <rect x={VIEWPORT_CLIP.x} y={VIEWPORT_CLIP.y} width={VIEWPORT_CLIP.width} height={VIEWPORT_CLIP.height} rx="22" />
           </clipPath>
         </defs>
@@ -132,7 +145,7 @@ export function WorkbenchTruss3dWebglViewport(props: Props) {
         <text x="920" y="100" textAnchor="end" className="svg-copy svg-copy--muted" data-workbench-lod="true">
           {props.lod.limited ? "LOD · " : ""}{props.camera.zoom.toFixed(2)}x · {props.visibleTruss3dNodes.length}/{props.displayTruss3dNodes.length}
         </text>
-        <g clipPath="url(#viewportClipTruss3dWebgl)">
+        <g clipPath={"url(#" + clip + ")"}>
           <line x1="74" y1="386" x2="130" y2="386" className="guide" />
           <line x1="74" y1="386" x2="74" y2="330" className="guide" />
           <line x1="74" y1="386" x2="104" y2="356" className="guide guide--soft" />
@@ -159,9 +172,9 @@ export function WorkbenchTruss3dWebglViewport(props: Props) {
                 stroke="transparent"
                 strokeWidth={18}
                 onPointerEnter={() => {
-                  setHoverReadout(buildElementReadout(props.studyKind, element));
+                  setHover({ kind: "element", index: element.index });
                 }}
-                onPointerLeave={() => setHoverReadout((current) => (current?.kind === "element" ? null : current))}
+                onPointerLeave={() => setHover((current) => (current?.kind === "element" ? null : current))}
                 onPointerDown={(event) => {
                   if (props.boxSelectMode || event.altKey || event.button !== 0) return;
                   event.stopPropagation();
@@ -205,11 +218,11 @@ export function WorkbenchTruss3dWebglViewport(props: Props) {
                     if (props.isModelMode && event.button === 0) props.startNodeDrag(absoluteIndex, event);
                   }}
                   onPointerEnter={() => {
-                    setHoverReadout(buildNodeReadout(props.studyKind, node));
+                    setHover({ kind: "node", index: node.index });
                     if (props.truss3dLinkMode) props.setHoveredTruss3dNode(absoluteIndex);
                   }}
                   onPointerLeave={() => {
-                    setHoverReadout((current) => (current?.kind === "node" ? null : current));
+                    setHover((current) => (current?.kind === "node" ? null : current));
                     if (props.truss3dLinkMode) {
                       props.setHoveredTruss3dNode((current) => (current === absoluteIndex ? null : current));
                     }
@@ -243,6 +256,9 @@ export function WorkbenchTruss3dWebglViewport(props: Props) {
             });
           })() : null}
 
+          {props.casePeak && !(props.casePeak.material && props.hiddenTruss3dMaterialIds.includes(props.casePeak.material)) &&
+            <CasePeakGlyph point={projectTruss3dPoint(props.casePeak, props.projected3d, props.camera, props.projectionMode)}
+              id={props.casePeak.id} />}
           {props.selectionRect ? (
             <rect x={props.selectionRect.x} y={props.selectionRect.y} width={props.selectionRect.width} height={props.selectionRect.height} className="selection-box" />
           ) : null}
@@ -259,7 +275,7 @@ export function WorkbenchTruss3dWebglViewport(props: Props) {
               deformed x{deformationScale.toFixed(1)}
             </text>
           ) : null}
-          {hasDeformation ? ([
+          {hasDeformation && !props.casePreview ? ([
             { mode: "original", x: 638, label: "original" },
             { mode: "overlay", x: 724, label: "overlay" },
             { mode: "deformed", x: 804, label: "deformed" },
@@ -272,7 +288,7 @@ export function WorkbenchTruss3dWebglViewport(props: Props) {
           {activeReadout ? (
             <g data-workbench-3d-readout="true" transform={`translate(690 ${VIEWPORT_CLIP.y + VIEWPORT_CLIP.height - 36 - activeReadout.lines.length * 14})`}>
               <rect width="222" height={28 + activeReadout.lines.length * 14} rx="12" fill={persistentReadout ? "rgba(8, 20, 30, 0.94)" : "rgba(11, 16, 24, 0.88)"} stroke={persistentReadout ? "rgba(93, 217, 255, 0.34)" : "rgba(148, 163, 184, 0.24)"} />
-              <text x="12" y="18" className="svg-copy">{activeReadout.title}</text>
+              <text x="12" y="18" className="svg-copy">{props.caseDifference ? "Δ (B − A) · " : ""}{activeReadout.title}</text>
               {activeReadout.lines.map((line, index) => (
                 <text key={`${activeReadout.title}-${index}`} x="12" y={34 + index * 14} className="svg-copy svg-copy--muted">{line}</text>
               ))}

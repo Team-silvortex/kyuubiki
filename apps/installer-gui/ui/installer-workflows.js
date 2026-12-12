@@ -6,6 +6,7 @@ export function applyPreset(mode, defaults) {
   const deploymentMode = document.getElementById("deployment-mode");
   const agentDiscovery = document.getElementById("agent-discovery");
   const agentManifestPath = document.getElementById("agent-manifest-path");
+  const databaseUrl = document.getElementById("database-url");
 
   if (mode === "local") {
     deploymentMode.value = "local";
@@ -21,19 +22,18 @@ export function applyPreset(mode, defaults) {
     deploymentMode.value = "cloud";
     agentDiscovery.value = "static";
     storageMode.value = "postgres";
-    if (!document.getElementById("database-url").value.trim()) {
-      document.getElementById("database-url").value = "ecto://postgres:postgres@127.0.0.1:5432/kyuubiki_dev";
-    }
   } else {
     deploymentMode.value = "distributed";
     agentDiscovery.value = "registry";
     storageMode.value = "postgres";
-    if (!document.getElementById("database-url").value.trim()) {
-      document.getElementById("database-url").value = "ecto://postgres:postgres@127.0.0.1:5432/kyuubiki_dev";
-    }
     if (!agentManifestPath.value.trim()) {
       agentManifestPath.value = defaults.distributedAgentManifestPath;
     }
+  }
+
+  // A blank, configured field means "keep the existing value" to the native writer.
+  if (mode !== "local" && databaseUrl.dataset.configured !== "true" && !databaseUrl.value.trim()) {
+    databaseUrl.value = "ecto://postgres:postgres@127.0.0.1:5432/kyuubiki_dev";
   }
 
   if (!document.getElementById("agent-endpoints").value.trim()) {

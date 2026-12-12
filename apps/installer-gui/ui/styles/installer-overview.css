@@ -1,0 +1,137 @@
+.shell .content:has([data-panel=overview].panel-visible) {
+  padding: 0;
+  background: var(--dock-header);
+}
+.panel[data-panel=overview] {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+  gap: 6px;
+}
+.inventory-toolbar,
+.inventory-group > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  background: var(--dock-body);
+}
+.inventory-toolbar h2 { margin: 0 auto 0 0; }
+.inventory-toolbar button.primary::after, .inventory-group header button::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-inline: 7px 2px;
+  border-top: 1px solid;
+  border-right: 1px solid;
+  transform: translateY(-1px) rotate(45deg);
+}
+.inventory-layout {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 6px;
+}
+.inventory-stack { display: grid; gap: 6px; min-width: 0; }
+.inventory-group { background: var(--dock-body); min-width: 0; }
+.inventory-group > header {
+  border-bottom: 1px solid var(--dock-border);
+  padding-block: 8px;
+}
+.inventory-group h3 { margin: 0; }
+.inventory-group header button {
+  margin-inline-start: auto;
+  color: var(--dock-blue);
+  background: var(--dock-header);
+  border-color: var(--dock-rule);
+}
+.inventory-count:not(:empty) {
+  padding: 1px 7px;
+  color: var(--dock-label);
+  background: var(--dock-field);
+  border-radius: 10px;
+  font-size: 12px;
+}
+.inventory-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  padding: 10px 14px;
+  border-bottom: 1px solid #ffffff0c;
+}
+.inventory-row::before,
+.inventory-group p::before {
+  content: "";
+  flex: none;
+  width: 23px;
+  height: 23px;
+  background: var(--dock-blue);
+  mask: var(--inventory-mark) center / contain no-repeat;
+}
+#inventory-runtimes {
+  --inventory-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='4' width='20' height='16' rx='2'/%3E%3Cpath d='m6 9 3 3-3 3m6 0h5'/%3E%3C/svg%3E");
+}
+#inventory-packages {
+  --inventory-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath d='M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5v4'/%3E%3C/svg%3E");
+}
+#inventory-tasks {
+  --inventory-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l4 2'/%3E%3C/svg%3E");
+}
+.inventory-row > div { min-width: 0; }
+.inventory-row strong { font-size: 14px; }
+.inventory-row small {
+  display: block;
+  margin-top: 2px;
+  color: var(--dock-label);
+  font-size: 12px;
+}
+.inventory-row > span {
+  color: var(--dock-label);
+  font-size: 12px;
+  margin-inline-start: auto;
+  max-width: 50%;
+  text-align: end;
+}
+.inventory-row > span::before {
+  content: "";
+  display: inline-block;
+  vertical-align: 1px;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.inventory-row:is([data-state=active], [data-state=completed]) > span { color: var(--ok); }
+.inventory-row:is([data-state=local], [data-state=running]) > span { color: var(--dock-blue); }
+.inventory-row[data-state=failed] > span,
+.inventory-group p[data-state=unavailable] { color: #ffaba0; }
+.inventory-group p {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 30px 14px;
+  text-align: center;
+  color: var(--dock-label);
+  font-size: 13px;
+}
+.inventory-group p::before { background: currentColor; width: 28px; height: 28px; }
+#inventory-root:not([hidden]), #inventory-channel:not([hidden]) {
+  display: block;
+  font-size: 12px;
+  padding: 7px 14px;
+  color: var(--dock-label);
+  background: #0002;
+}
+@container (max-width: 790px) {
+  .inventory-layout { grid-template-columns: minmax(0, 1fr); }
+  .inventory-group p { padding-block: 16px; }
+}
+@container (max-width: 480px) {
+  .inventory-toolbar, .inventory-group > header, .inventory-row { padding-inline: 9px; }
+  .inventory-toolbar h2 { flex: 1 1 75px; }
+  .inventory-row { gap: 8px; }
+}
