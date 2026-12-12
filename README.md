@@ -1,9 +1,31 @@
 # Kyuubiki
 
-Kyuubiki is a contract-first FEM workstation, workflow system, and distributed
-simulation runtime. Its long-term direction is to become a Blender-like
-engineering environment for finite-element research: visual when that helps,
-headless when automation matters, and open at every protocol boundary.
+Build finite-element models in **Workbench**, automate studies with **Rust,
+Python or Elixir**, and run them on a local Agent or a distributed cluster.
+
+[Quick start](#quick-start) · [Tutorial](docs/tutorial-first-research.html) · [SDKs](docs/headless-sdks.md) · [What's new](CHANGELOG.md)
+
+![Kyuubiki Workbench showing a bowstring truss, deck loads, the deformed shape and solver results](docs/assets/screenshots/workbench-bowstring-bridge.png)
+
+**How far does the bridge move?** In this 36 m truss model, a 100 N downward
+force at each of 11 deck nodes gives a peak displacement of **0.065 mm**.
+Blue nodes show the original geometry. Orange nodes show the displacement
+magnified **10,000×** so you can see the bend.
+
+<details>
+<summary><strong>Compare three load cases without changing the working model</strong></summary>
+
+In this separate two-member example, the local Rust solver computes peak
+displacements of **10, 20 and 30 µm** for axial loads of +1, +2 and −3 kN.
+Workbench keeps the working loads intact while you compare the saved cases.
+
+![Workbench comparing displacement and stress for three saved axial load cases in the left panel](docs/assets/screenshots/workbench-load-cases.png)
+
+[Follow the walkthrough](docs/tutorial-first-research.html#load-cases) · [Automate the comparison with PWDT](apps/frontend/examples/pwdt/compare-load-cases.py)
+
+</details>
+
+## Project Status
 
 > Current development and packaging version: **daji 3.9.2**. See the [release snapshot](releases/snapshots/3.9.2.json) and the [illustrated research walkthrough](docs/tutorial-first-research.html).
 > The sealed Workbench lab RC1 is still **3.8.4** (build 3080401); it does not qualify later development builds.
