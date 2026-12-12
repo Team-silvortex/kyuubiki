@@ -86,8 +86,13 @@ export function bindActionMenu(details: HTMLDetailsElement) {
     }
     document.addEventListener("pointerdown", outside, options);
     document.addEventListener("focusin", outside, options);
+    // A scroll that revealed the trigger can be delivered after the menu opened.
+    // Only dismiss a floating menu when its anchor has actually moved.
+    const openedAt = floating ? origin.getBoundingClientRect() : null;
     document.addEventListener("scroll", event => {
-      if (floating && event.target !== menu) close();
+      if (!openedAt || event.target === menu) return;
+      const current = origin.getBoundingClientRect();
+      if (current.left !== openedAt.left || current.top !== openedAt.top) close();
     }, options);
     window.addEventListener("resize", () => close(), options);
     // Scripted navigation can hide the parent without a pointer or focus event.

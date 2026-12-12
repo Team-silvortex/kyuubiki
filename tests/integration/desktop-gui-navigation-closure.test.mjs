@@ -330,6 +330,44 @@ test("toolbar action menus stay in context across keyboard, mouse and scripted n
   await assertNoPageErrors(legacy);
 });
 
+test("Installer menu survives a queued scroll but closes if its anchor moves", { timeout: 30_000 }, async t => {
+  const desktop = await createDesktopShellRegressionEnvironment();
+  t.after(() => desktop.cleanup());
+  const browser = await launchIntegrationBrowser(chromium);
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
+  page.setDefaultTimeout(5000);
+  await page.goto(desktop.installerUrl, { waitUntil: "networkidle" });
+  await page.locator('[data-tab="setup"]').click();
+  const trigger = page.locator('[data-action-menu="environment"] > summary');
+  const init = page.locator('[data-action="init-env"]');
+  const panel = page.locator('[data-panel="setup"]');
+  // Moving the trigger into view changes geometry synchronously, but the browser
+  // delivers the scroll event in a later frame. Open before that event arrives.
+  for (const input of ["keyboard", "click"]) {
+    const moved = await trigger.evaluate(async (summary, method) => {
+      const setup = summary.closest("[data-panel]");
+      const before = setup.scrollTop;
+      summary.scrollIntoView({ block: "center" });
+      if (method === "keyboard") {
+        summary.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+      } else {
+        summary.click();
+      }
+      await new Promise(requestAnimationFrame);
+      return setup.scrollTop !== before;
+    }, input);
+    assert.ok(moved, "the setup panel must scroll to reach the environment menu");
+    await init.waitFor();
+    await panel.evaluate(el => { el.scrollTop = 0; });
+    await init.waitFor({ state: "hidden" });
+    assert.equal(await trigger.evaluate(el => el.parentElement.open), false);
+  }
+  assert.equal(await page.evaluate(() => window.__mockInvocations.some(call =>
+    call.command === "guarded_mutation_action")), false);
+  await assertNoPageErrors(page);
+});
+
 test("desktop primary navigation forms a reversible non-empty loop", async () => {
   const desktop = await createDesktopShellRegressionEnvironment();
   const workbench = await createWorkbenchRegressionEnvironment();

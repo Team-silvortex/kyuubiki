@@ -639,10 +639,26 @@ jobs:
                 echo
                 echo "| Suite | Scenario | Viewport | Title | Location | Mock Errors |"
                 echo "| --- | --- | --- | --- | --- | ---: |"
-                printf '%s\n' "$latest_json" | while IFS= read -r file; do
-                  python3 -c 'import json, pathlib, sys; file = pathlib.Path(sys.argv[1]); payload = json.loads(file.read_text()); state = payload.get("state") or {}; clean = lambda value: str(value or "--").replace("|", "/"); print(f"| {clean(payload.get(\"suite\") or file.parent.name)} | {clean(payload.get(\"scenario\"))} | {clean(payload.get(\"viewport\"))} | {clean(state.get(\"title\"))} | {clean(state.get(\"location\"))} | {len(state.get(\"mockErrors\") or [])} |")' "$file" \
-                    || echo "| $(basename "$(dirname "$file")") | unreadable | -- | -- | $file | parse error |"
-                done
+                python3 - "$latest_json" <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          def clean(value):
+              return " ".join(str(value or "--").replace("|", "/").splitlines())
+
+          for name in sys.argv[1].splitlines():
+              file = pathlib.Path(name)
+              try:
+                  payload = json.loads(file.read_text(encoding="utf-8"))
+                  state = payload.get("state") or {}
+                  cells = (payload.get("suite") or file.parent.name, payload.get("scenario"),
+                           payload.get("viewport"), state.get("title"), state.get("location"),
+                           str(len(state.get("mockErrors") or [])))
+              except (OSError, ValueError, TypeError, AttributeError):
+                  cells = (file.parent.name, "unreadable", None, None, name, "parse error")
+              print("|", " | ".join(map(clean, cells)), "|")
+          PY
               else
                 echo "_No JSON summary files were captured._"
               fi
