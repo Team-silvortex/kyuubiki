@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { usingWorkbench, invoke, openWorkbench, installProjectWorkbenchTestHooks } from "./workbench-ui-project-fixture.shared.mjs";
+import { usingWorkbench, invoke, openWorkbench, openSavedModels, installProjectWorkbenchTestHooks } from "./workbench-ui-project-fixture.shared.mjs";
 import { ROOT } from "./workbench-ui-isolated.shared.mjs";
+import { installProjectionSolver } from "./workbench-ui-pwdt-projection-fixture.shared.mjs";
 
 installProjectWorkbenchTestHooks();
 const materialPage = (page, name) => page.locator(`[data-workbench-material-page="${name}"]`);
 const materialControl = (page, name) => page.locator(`[data-workbench-material-control="${name}"]`);
+const materialMenu = page => page.locator('[data-action-menu="material"] > summary');
 const auditPage = (page, name) => page.locator(`[data-workbench-audit-page="${name}"]`);
 const auditAction = (page, name) => page.locator(`[data-workbench-audit-action="${name}"]`);
 const auditFilter = (page, name) => page.locator(`[data-workbench-audit-filter="${name}"]`);
@@ -22,9 +24,9 @@ function materialModel(count = 1) {
   };
 }
 
-async function openMaterials(page, count = 1) {
+async function openMaterials(page, count = 1, model = materialModel(count)) {
   await openWorkbench(page);
-  await invoke(page, "state/replaceTruss3dModel", materialModel(count));
+  await invoke(page, "state/replaceTruss3dModel", model);
   await page.evaluate(() => window.__kyuubikiPwdt.openSidebar("model"));
   await page.evaluate(() => window.__kyuubikiPwdt.openTabs({ modelTab: "tools", modelToolsPage: "materials" }));
   await page.locator('[data-workbench-materials="panel"]').waitFor();
@@ -33,6 +35,7 @@ async function openMaterials(page, count = 1) {
   await materialControl(page, "import").setInputFiles({ name: "materials.json", mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(materialModel(count).materials)) });
   await page.locator('[data-workbench-material-id="sample-0"]').click();
+  await materialMenu(page).click();
   await materialControl(page, "apply-all").click();
   await materialPage(page, "browse").click();
 }
@@ -41,6 +44,375 @@ async function savePayload(page, library) {
   await page.evaluate(() => window.__kyuubikiPwdt.saveModel({ name: "compact-panel-model", saveAs: true }));
   return library.versions.at(-1).payload;
 }
+
+const tree = (page, kind, index) => page.locator(`[data-model-tree-${kind}="${index}"]`);
+const property = (page, field) => page.locator(`[data-model-field="${field}"]`);
+const studioAction = (page, name) => page.locator(`[data-model-action="${name}"]`);
+async function showStudio(page) {
+  await page.evaluate(() => window.__kyuubikiPwdt.openTabs({ modelTab: "tools", modelToolsPage: "studio" }));
+  await page.locator("[data-workbench-model-studio]").waitFor();
+}
+
+async function inspect(page, target, field) {
+  await page.locator(`[data-model-inspect="${target}"]`).click();
+  await page.waitForFunction(field => document.activeElement?.getAttribute("data-model-field") === field, field,
+    { timeout: 5000 });
+}
+
+test("Chinese six-bay tutorial opens support fields for the selected node without clipping", { timeout: 90_000 }, async () => {
+  await usingWorkbench(async page => {
+    await page.setViewportSize({ width: 1366, height: 820 });
+    await openWorkbench(page);
+    await page.evaluate(() => window.__kyuubikiPwdt.buildParametricTruss2d({
+      bays: 6, span: 18, height: 3.5, loadY: -1500, modelName: "tutorial-truss-v1",
+    }));
+    await invoke(page, "settings/patch", { language: "zh" });
+    await page.locator('[data-workbench-layout-menu][aria-label="布局"]').waitFor();
+    await page.evaluate(() => window.__kyuubikiPwdt.openSidebar("model"));
+    await page.locator('.panel-tab[data-workbench-model-tab="tree"]').click();
+    await tree(page, "node", 0).click();
+    await inspect(page, "support", "fix_x");
+    assert.equal(await property(page, "fix_x").isChecked(), true);
+    assert.equal(await property(page, "fix_y").isChecked(), true);
+    const buttons = page.locator("[data-model-node-page]");
+    assert.equal(await buttons.count(), 3);
+    assert.ok(await buttons.evaluateAll(items => items.every(item => item.scrollWidth <= item.clientWidth + 1)));
+    const list = tree(page, "node", 0).locator("xpath=ancestor::div[contains(@class,'virtual-list__viewport')]");
+    assert.equal(await list.evaluate(view => {
+      const rows = view.querySelectorAll(".virtual-list__row");
+      return rows[5].offsetTop - rows[0].offsetTop;
+    }), await list.evaluate(view => view.clientHeight));
+    if (process.env.KYUUBIKI_NODE_SCREENSHOT) {
+      await page.mouse.move(0, 0);
+      await page.screenshot({ path: process.env.KYUUBIKI_NODE_SCREENSHOT, animations: "disabled" });
+    }
+  });
+});
+
+test("Hierarchy groups, search and range selection share the planar viewport and batch selection", { timeout: 90_000 }, async () => {
+  await usingWorkbench(async page => {
+    await openWorkbench(page);
+    await page.evaluate(() => window.__kyuubikiPwdt.buildParametricTruss2d({ bays: 6, span: 18, height: 3.5, loadY: -1500 }));
+    await page.evaluate(() => window.__kyuubikiPwdt.openSidebar("model"));
+    await page.locator('.panel-tab[data-workbench-model-tab="tree"]').click();
+    const search = page.locator("[data-hierarchy-search]");
+    const header = page.locator('[data-hierarchy-group="node"] > button');
+    await header.click();
+    assert.equal(await tree(page, "node", 0).count(), 0);
+    assert.equal(await tree(page, "member", 0).count(), 1);
+    await search.fill("not-a-node");
+    await page.locator('[data-model-hierarchy] [role="status"]').waitFor();
+    await search.fill("T2");
+    await search.press("Enter");
+    const centered = () => page.waitForFunction(() => {
+      const node = document.querySelector(".viewport-svg .node-base--active");
+      return node && Math.abs(node.cx.baseVal.value - 490) < 0.01 && Math.abs(node.cy.baseVal.value - 230) < 0.01;
+    }, null, { timeout: 5000 });
+    await centered();
+    assert.equal(await page.evaluate(() => window.__kyuubikiPwdt.state().selectedNode), 9);
+    await search.press("Escape");
+    assert.equal(await header.getAttribute("aria-expanded"), "false");
+    await header.click();
+    await inspect(page, "support", "fix_x");
+    await page.locator("[data-hierarchy-fit]").click();
+    await page.waitForFunction(() => document.querySelector(".node-base--active")?.cx.baseVal.value !== 490);
+    await page.locator("[data-hierarchy-frame]").click();
+    await centered();
+    await page.locator("[data-hierarchy-fit]").click();
+    await search.fill("#3");
+    await search.press("Enter");
+    assert.equal(await tree(page, "node", 3).getAttribute("aria-pressed"), "true");
+    await search.press("Escape");
+    await page.locator("[data-hierarchy-fit]").click();
+    await tree(page, "node", 0).click({ modifiers: ["Shift"] });
+    await page.locator('[data-model-multiple="4"]').waitFor({ timeout: 5000 });
+    assert.equal(await page.locator(".viewport-svg .node-base--active").count(), 4);
+    const selected = async () => (await invoke(page, "state/inspectModelBatch", { query: { kind: "current" } })).nodes;
+    assert.equal(await selected(), 4);
+    await tree(page, "node", 2).click({ modifiers: ["ControlOrMeta"] });
+    assert.equal(await tree(page, "node", 2).getAttribute("aria-pressed"), "false");
+    assert.equal(await page.locator(".viewport-svg .node-base--active").count(), 3);
+    await page.locator('[data-model-multiple="3"]').waitFor({ timeout: 5000 });
+    assert.equal(await selected(), 3);
+    await tree(page, "member", 0).click();
+    await tree(page, "member", 2).click({ modifiers: ["Shift"] });
+    assert.equal(await page.locator(".viewport-svg .bar--selected").count(), 3);
+    assert.equal(await page.locator(".viewport-svg .node-base--active").count(), 0);
+    await page.locator("[data-hierarchy-clear]").click();
+    assert.equal(await page.locator("[data-model-hierarchy] [aria-pressed=true]").count(), 0);
+  });
+});
+
+test("Hierarchy uses the axial mesh before solving, not the previous truss or a fake displacement", { timeout: 90_000 }, async () => {
+  await usingWorkbench(async page => {
+    await openWorkbench(page);
+    await invoke(page, "nav/setStudyKind", { studyKind: "axial_bar_1d" });
+    await page.evaluate(() => window.__kyuubikiPwdt.openSidebar("model"));
+    await page.locator('.panel-tab[data-workbench-model-tab="tree"]').click();
+    const svg = page.getByLabel("Axial bar response", { exact: true });
+    await svg.locator("polyline.bar--base").waitFor({ state: "attached", timeout: 5000 });
+    assert.equal(await svg.locator("polyline.bar--deformed").count(), 0);
+    assert.equal(await tree(page, "node", 0).getAttribute("title"), "N0");
+    assert.equal(await tree(page, "member", 0).getAttribute("title"), "E0");
+    const search = page.locator("[data-hierarchy-search]");
+    await search.fill("E0");
+    await search.press("Enter");
+    await page.waitForFunction(() => {
+      const line = document.querySelector("line.bar--selected");
+      return line && Math.abs((line.x1.baseVal.value + line.x2.baseVal.value) / 2 - 490) < 0.01;
+    }, null, { timeout: 5000 });
+    await search.fill("N0");
+    await search.press("Enter");
+    await svg.locator('.node-base--active[cx="490"]').waitFor({ timeout: 5000 });
+    await page.locator("[data-hierarchy-fit]").click();
+    await svg.locator('.node-base--active[cx="80"]').waitFor({ timeout: 5000 });
+  });
+});
+
+test("Hierarchy fits all four corners and keeps selection separate from the camera", { timeout: 90_000 }, async () => {
+  await usingWorkbench(async page => {
+    await openWorkbench(page);
+    await invoke(page, "nav/setStudyKind", { studyKind: "plane_quad_2d" });
+    await page.evaluate(() => window.__kyuubikiPwdt.openSidebar("model"));
+    await page.locator('.panel-tab[data-workbench-model-tab="tree"]').click();
+    await tree(page, "member", 0).click();
+    await page.locator("[data-hierarchy-frame]").click();
+    await page.waitForFunction(() => {
+      const quad = document.querySelector(".plane-triangle--active");
+      if (!quad || quad.points.length !== 4) return false;
+      const box = quad.getBBox();
+      return Math.abs(box.x + box.width / 2 - 490) < 0.01 && Math.abs(box.y + box.height / 2 - 230) < 0.01;
+    }, null, { timeout: 5000 });
+    await page.locator("[data-hierarchy-clear]").click();
+    assert.equal(await page.locator(".plane-triangle--active").count(), 0);
+    await page.locator("[data-hierarchy-fit]").click({ timeout: 5000 });
+    await tree(page, "node", 0).click();
+    await tree(page, "node", 2).click({ modifiers: ["Shift"] });
+    assert.equal(await page.locator(".node-base--active").count(), 3);
+  });
+});
+
+test("Hierarchy frames 3D selections and skips filtered nodes without running link gestures", { timeout: 90_000 }, async () => {
+  await usingWorkbench(async page => {
+    const model = materialModel();
+    model.nodes[1].id = "other";
+    model.nodes.push({ ...model.nodes[0], id: "node-2", x: 2, z: 1 });
+    model.elements.push({ ...model.elements[0], id: "member-1", node_i: 1, node_j: 2 });
+    await openWorkbench(page);
+    await invoke(page, "state/replaceTruss3dModel", model);
+    await page.evaluate(() => window.__kyuubikiPwdt.openSidebar("model"));
+    await page.locator('.panel-tab[data-workbench-model-tab="tree"]').click();
+    await invoke(page, "selection/set3d", { nodeIndices: [1], anchorNodeIndex: 1, memberDraftNodeIndices: [1], linkMode: true });
+    const search = page.locator("[data-hierarchy-search]");
+    await search.fill("node-");
+    await search.press("Enter");
+    await page.locator('.viewport-3d-shell[data-camera-zoom="8"]').waitFor({ timeout: 5000 });
+    await tree(page, "node", 0).press("Shift+ArrowDown");
+    assert.deepEqual(await page.evaluate(() => window.__kyuubikiPwdt.state().selectedTruss3dNodeIndices), [0, 2]);
+    await search.press("Escape");
+    await page.locator("[data-hierarchy-fit]").click();
+    await page.locator('.viewport-3d-shell[data-camera-zoom="1"]').waitFor({ timeout: 5000 });
+    assert.equal(await page.locator("[data-model-tree-member]").count(), 2);
+    await tree(page, "member", 0).click();
+    await inspect(page, "material", "material");
+    await page.locator("[data-hierarchy-frame]").click();
+    await page.waitForFunction(() => Number(document.querySelector(".viewport-3d-shell")?.dataset.cameraZoom) > 1,
+      null, { timeout: 5000 });
+    await tree(page, "member", 1).click({ modifiers: ["Shift"] });
+    await page.locator("[data-hierarchy-frame]").click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-truss3d-element][data-selected="true"]').length === 2,
+      null, { timeout: 5000 });
+  });
+});
+
+test("frame results sorted by value retain the original member selection across sort changes", { timeout: 90_000 }, async () => {
+  await usingWorkbench(async page => {
+    await openWorkbench(page);
+    const solver = await installProjectionSolver(page);
+    solver.beforeJobResponse = () => {
+      const result = solver.results[0];
+      delete result.max_temperature_delta;
+      Object.assign(result, { max_rotation: 0, max_moment: 10, max_stress: 10 });
+      for (const node of result.nodes) node.rz = 0;
+      for (const element of result.elements) {
+        const value = element.index === 1 ? 10 : 1;
+        Object.assign(element, { max_combined_stress: value, max_bending_stress: value, axial_stress: value,
+          axial_force_i: value, axial_force_j: -value, shear_force_i: value, shear_force_j: -value, moment_i: value, moment_j: -value });
+      }
+    };
+    await invoke(page, "nav/setStudyKind", { studyKind: "frame_2d" });
+    await invoke(page, "job/run");
+    await page.evaluate(() => window.__kyuubikiPwdt.openSidebar("model"));
+    await page.locator('.panel-tab[data-workbench-model-tab="tree"]').click();
+    const list = page.locator(".table-like").filter({ has: tree(page, "member", 1) });
+    await list.getByRole("button", { name: "Results", exact: true }).click();
+    const sort = list.locator(".button-row button");
+    await sort.last().click();
+    const first = list.locator("[data-model-tree-member]").first();
+    assert.equal(await first.getAttribute("title"), solver.results[0].elements[1].id);
+    await first.click();
+    assert.equal(await page.evaluate(() => window.__kyuubikiPwdt.state().selectedElement), 1);
+    await sort.first().click();
+    assert.match(await tree(page, "member", 1).getAttribute("class"), /row--active/);
+    assert.equal(await first.getAttribute("title"), solver.results[0].elements[0].id);
+    await sort.last().click();
+    await tree(page, "member", 2).click({ modifiers: ["Shift"] });
+    assert.equal(await tree(page, "member", 0).getAttribute("aria-pressed"), "true");
+    assert.equal(await list.locator("[data-model-tree-member][aria-pressed=true]").count(), 3);
+    await sort.first().click();
+    assert.equal(await list.locator("[data-model-tree-member][aria-pressed=true]").count(), 3);
+  });
+});
+
+test("tree shortcuts reopen properties only on request; node fields and material edits reach the right saved 3D object", { timeout: 90_000 }, async () => {
+  await usingWorkbench(async (page, library) => {
+    const model = materialModel(2);
+    model.nodes.push({ ...model.nodes[0], id: "node-2", x: 1, z: 1 });
+    model.elements.push({ ...model.elements[0], id: "member-1", node_i: 1, node_j: 2 });
+    await openMaterials(page, 2, model);
+    await page.locator('[data-workbench-model-tab="tree"]').click();
+    await page.locator('[data-workbench-inspector-tab-target="result"]').click();
+    await tree(page, "node", 1).click();
+    assert.equal(await page.locator('[data-workbench-inspector-tab="result"]').count(), 1);
+    const toggle = page.locator('[data-workbench-toggle-dock="inspector"]');
+    await toggle.click();
+    assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+    await inspect(page, "load", "load_x");
+    assert.equal(await toggle.getAttribute("aria-pressed"), "true");
+    assert.equal(await property(page, "load_x").inputValue(), "10");
+    await property(page, "load_z").fill("-250");
+    await inspect(page, "support", "fix_x");
+    await property(page, "fix_z").uncheck();
+    await inspect(page, "geometry", "x");
+    assert.equal(await property(page, "x").inputValue(), "1");
+    await tree(page, "node", 0).click();
+    assert.equal(await property(page, "fix_z").isChecked(), true);
+    await tree(page, "node", 1).click();
+    assert.equal(await property(page, "load_z").inputValue(), "-250");
+    if (process.env.KYUUBIKI_INSPECTION_SCREENSHOT) await page.screenshot({ path: process.env.KYUUBIKI_INSPECTION_SCREENSHOT });
+    await tree(page, "member", 0).click();
+    assert.equal(await page.locator("[data-model-node-page]").count(), 0);
+    await inspect(page, "material", "material");
+    await property(page, "material").selectOption("sample-1");
+    assert.equal(await property(page, "youngs_modulus").isEditable(), false);
+    await tree(page, "member", 1).click();
+    assert.equal(await property(page, "material").inputValue(), "sample-0");
+    await property(page, "material").selectOption("");
+    await property(page, "youngs_modulus").fill("72.5");
+    assert.equal(await property(page, "youngs_modulus").inputValue(), "72.5");
+    const saved = await savePayload(page, library);
+    assert.equal(saved.nodes[0].load_z, 0);
+    assert.equal(saved.nodes[0].fix_z, true);
+    assert.equal(saved.nodes[1].load_z, -250);
+    assert.equal(saved.nodes[1].fix_z, false);
+    assert.equal(saved.elements[0].material_id, "sample-1");
+    assert.equal(saved.elements[1].material_id, undefined);
+    assert.equal(saved.elements[1].youngs_modulus, 72.5e9);
+
+    await openWorkbench(page);
+    await openSavedModels(page);
+    await page.locator("button.history-item").filter({ hasText: "compact-panel-model" }).first().click();
+    await page.waitForFunction(() => window.__kyuubikiPwdt.state().studyKind === "truss_3d", null, { timeout: 5000 });
+    // Inspect the actual request after resolving material IDs, not a synthetic solver result.
+    await page.route("**/api/v1/fem/truss-3d/jobs", route => route.fulfill({ status: 422, json: { error: "fixture_stop" } }));
+    const request = page.waitForRequest("**/api/v1/fem/truss-3d/jobs", { timeout: 8000 });
+    await page.evaluate(() => window.__kyuubikiPwdt.openSidebar("model"));
+    await page.evaluate(() => window.__kyuubikiPwdt.openTabs({ modelTab: "tools", modelToolsPage: "study" }));
+    await page.locator("[data-workbench-model-study-run]").click();
+    const input = (await request).postDataJSON();
+    assert.equal(input.nodes[1].load_z, -250);
+    assert.equal(input.nodes[1].fix_z, false);
+    assert.deepEqual(input.elements.map(e => e.youngs_modulus), [70e9, 72.5e9]);
+  });
+});
+
+test("spring nodes and thermal truss materials edit the active study, not the regular truss or plane", { timeout: 90_000 }, async () => {
+  await usingWorkbench(async (page, library) => {
+    await openWorkbench(page);
+    await page.evaluate(() => window.__kyuubikiPwdt.openSidebar("model"));
+    for (const studyKind of ["spring_3d", "thermal_truss_2d", "thermal_truss_3d"]) {
+      await invoke(page, "nav/setStudyKind", { studyKind });
+      await showStudio(page);
+      assert.equal(await studioAction(page, "add-node").count(), 0);
+      await page.locator('.panel-tab[data-workbench-model-tab="tree"]').click();
+      if (studyKind === "spring_3d") {
+        await tree(page, "node", 0).click();
+        await inspect(page, "load", "load_x");
+        await property(page, "load_z").fill("125");
+        const saved = await savePayload(page, library);
+        assert.equal(saved.nodes[0].load_z, 125);
+        assert.equal(await tree(page, "member", 0).locator("span").last().innerText(), saved.elements[0].stiffness.toExponential(3));
+        continue;
+      }
+      await tree(page, "member", 0).click();
+      await page.evaluate(() => window.__kyuubikiPwdt.openTabs({ modelTab: "tools", modelToolsPage: "materials" }));
+      await materialPage(page, "add").click();
+      await materialControl(page, "add-custom").click();
+      await materialControl(page, "modulus").fill("68.75");
+      await materialControl(page, "apply-selected").click();
+      const saved = await savePayload(page, library);
+      assert.equal(saved.elements[0].youngs_modulus, 68.75e9);
+      assert.ok(Number.isFinite(saved.elements[0].thermal_expansion));
+      assert.ok(Number.isFinite(saved.nodes[0].temperature_delta));
+      assert.equal(saved.materials.find(m => m.id === saved.elements[0].material_id).youngs_modulus, 68.75e9);
+    }
+  });
+});
+
+test("studio never treats a 3D group as its first node and closes stale menus on PWDT selection", { timeout: 90_000 }, async () => {
+  await usingWorkbench(async page => {
+    await openWorkbench(page);
+    await invoke(page, "state/replaceTruss3dModel", materialModel());
+    await page.evaluate(() => window.__kyuubikiPwdt.openSidebar("model"));
+    await showStudio(page);
+    const select = indices => invoke(page, "selection/query3d", { query: { kind: "indices", indices } });
+    await select([]);
+    assert.equal(await studioAction(page, "branch").count(), 0);
+    await select([0]);
+    await studioAction(page, "branch").focus();
+    await page.keyboard.press("Shift+F10");
+    await studioAction(page, "delete-node").waitFor({ state: "visible" });
+    await select([0, 1]);
+    await page.locator('[data-model-multiple="2"]').waitFor();
+    assert.equal(await page.locator('[data-action-menu="model"][open]').count(), 0);
+    assert.equal(await page.locator('[data-model-node], [data-model-inspect]').count(), 0);
+    for (const name of ["delete-node", "branch", "toggle-member"]) assert.equal(await studioAction(page, name).count(), 0);
+    await page.locator('[data-workbench-model-tab="tree"]').click();
+    await page.locator('[data-model-selection="multiple"] button').click();
+    await page.locator('[data-model-batch="toggle"]').waitFor();
+    await select([1]);
+    await inspect(page, "support", "fix_x");
+    assert.equal(await property(page, "fix_x").isChecked(), false);
+  });
+});
+
+test("2D studio distinguishes a draft pair from a single node or member and preserves undo", { timeout: 90_000 }, async () => {
+  await usingWorkbench(async page => {
+    await openWorkbench(page);
+    await invoke(page, "nav/setStudyKind", { studyKind: "truss_2d" });
+    await page.evaluate(() => window.__kyuubikiPwdt.openSidebar("model"));
+    await showStudio(page);
+    await page.locator('[data-workbench-model-tab="tree"]').click();
+    await tree(page, "node", 0).click();
+    await inspect(page, "load", "load_x");
+    assert.equal(await property(page, "load_z").count(), 0);
+    await tree(page, "node", 1).click();
+    await page.locator('[data-workbench-model-tab="tools"]').click();
+    await studioAction(page, "toggle-member").waitFor();
+    await page.locator('[data-workbench-model-tab="tree"]').click();
+    await tree(page, "member", 0).click();
+    await page.locator('[data-workbench-model-tab="tools"]').click();
+    for (const name of ["toggle-member", "branch", "delete-node"]) assert.equal(await studioAction(page, name).count(), 0);
+    const count = async () => page.evaluate(() => window.__kyuubikiPwdt.state().selectedElement);
+    assert.equal(await count(), 0);
+    await page.locator('[data-action-menu="model"] > summary').click();
+    await studioAction(page, "delete-member").click();
+    assert.equal(await count(), null);
+    await studioAction(page, "undo").click();
+    await studioAction(page, "redo").waitFor();
+    assert.equal(await studioAction(page, "redo").isEnabled(), true);
+  });
+});
 
 async function mockAudit(page) {
   const events = Array.from({ length: 23 }, (_, i) => ({
@@ -119,10 +491,12 @@ test("material add, assign, visibility and delete keep the original model and un
     assert.match(await page.locator('[data-workbench-material-id="mat-2"]').innerText(), /Hide/);
     await page.locator('[data-workbench-material-id="mat-2"]').click();
     await materialControl(page, "visibility").click();
+    await materialMenu(page).click();
     await materialControl(page, "apply-all").click();
     assert.equal((await savePayload(page, library)).elements[0].material_id, "mat-2");
     await invoke(page, "history/undo");
     assert.equal((await savePayload(page, library)).elements[0].material_id, "sample-0");
+    await materialMenu(page).click();
     await materialControl(page, "delete").click();
     assert.equal(await page.locator('[data-workbench-material-id="mat-2"]').count(), 0);
     await invoke(page, "history/undo");

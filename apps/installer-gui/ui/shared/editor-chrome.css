@@ -139,6 +139,189 @@ body:has(> :is(.hub-shell, .shell)) {
   box-shadow: inset 0 2px var(--dock-blue);
 }
 
+button[data-command-trigger][hidden] { display: none !important; }
+:is(.shell, .hub-shell, .workbench-shell) button[data-command-trigger]:not([hidden]) {
+  display: inline-grid;
+  place-items: center;
+  width: var(--dock-target);
+  height: var(--dock-target);
+  min-width: var(--dock-target);
+  flex: none;
+  padding: 0;
+  color: var(--dock-text);
+  background: var(--dock-header);
+  border: 1px solid var(--dock-rule);
+  border-radius: 3px;
+  cursor: pointer;
+}
+button[data-command-trigger]::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  --lens: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M15 15l6 6' stroke-linecap='round'/%3E%3C/svg%3E");
+  -webkit-mask: var(--lens) center / contain no-repeat;
+  mask: var(--lens) center / contain no-repeat;
+}
+:is(.shell, .hub-shell, .workbench-shell) button[data-command-trigger]:is(:hover, :focus-visible) {
+  color: white;
+  background: var(--dock-selected);
+  border-color: var(--dock-blue);
+}
+#command-palette {
+  box-sizing: border-box;
+  width: min(560px, 100vw - 24px);
+  margin: clamp(12px, 12vh, 100px) auto auto;
+  padding: 5px;
+  border: 1px solid var(--dock-rule);
+  border-radius: 6px;
+  background: var(--dock-header);
+  color: var(--dock-text);
+  box-shadow: 0 10px 36px #0008;
+  font: 14px/1.4 var(--dock-font);
+}
+#command-palette::backdrop { background: rgb(6 9 14 / 35%); }
+#command-palette > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px;
+  border: 1px solid var(--dock-blue);
+  border-radius: 3px;
+  background: var(--dock-field);
+}
+#command-palette input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--dock-target);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0 6px;
+  border: none;
+  outline: none;
+  box-shadow: none;
+}
+#command-palette input::placeholder { color: var(--dock-label); }
+#command-palette button {
+  background: var(--dock-body);
+  color: var(--dock-text);
+  border: 1px solid var(--dock-rule);
+  border-radius: 3px;
+  font: 12px var(--dock-font);
+  min-height: var(--dock-target);
+  padding: 0 8px;
+  cursor: pointer;
+}
+#command-destinations {
+  margin-top: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: min(360px, 50vh);
+  max-height: round(down, min(360px, 50vh), var(--dock-target));
+  scrollbar-width: thin;
+}
+#command-destinations [role=option] {
+  box-sizing: border-box;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--dock-target);
+  padding: 5px 10px;
+  border-radius: 3px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+#command-destinations small { color: var(--dock-label); font-size: 12px; text-align: end; }
+#command-destinations [role=option]:not([aria-selected=true]):hover { background: var(--dock-raised); }
+#command-destinations [aria-selected=true] { background: var(--dock-selected); box-shadow: inset 2px 0 var(--dock-blue); }
+#command-destinations [aria-selected=true] small { color: var(--dock-text); }
+#command-palette p { margin: 12px 10px; color: var(--dock-label); }
+#command-palette p:empty { display: none; }
+
+details[data-action-menu] {
+  flex: none;
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+details[data-action-menu] > summary {
+  display: grid;
+  box-sizing: border-box;
+  place-items: center;
+  list-style: none;
+  width: max(34px, var(--dock-target));
+  min-height: var(--dock-target);
+  height: 100%;
+  padding: 0;
+  cursor: pointer;
+  color: var(--dock-text);
+  border-radius: 3px;
+  border: 1px solid var(--dock-rule);
+  background: var(--dock-header);
+  font: 700 17px/1 var(--dock-font);
+  letter-spacing: 1px;
+}
+details[data-action-menu] > summary::-webkit-details-marker { display: none; }
+details[data-inline-menu][open] { flex-basis: 100%; grid-column: 1 / -1; }
+details[data-inline-menu][open] > summary { height: auto; }
+details[data-action-menu][open] > summary,
+details[data-action-menu] > summary:hover {
+  background: var(--dock-selected);
+  border-color: var(--dock-blue);
+}
+details[data-action-menu] > div {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border-radius: 5px;
+  border: 1px solid #53565a;
+  background: var(--dock-header);
+  color: var(--dock-text);
+  box-shadow: 0 6px 18px #0006;
+}
+details[data-action-menu] > div[popover] {
+  position: fixed;
+  inset: auto;
+  width: max-content;
+  min-width: min(190px, 100vw - 16px);
+  max-width: min(324px, 100vw - 16px);
+}
+details[data-action-menu] hr { margin: 4px 6px; border: 0; border-top: 1px solid var(--dock-rule); }
+details[data-action-menu] > div button[role=menuitem] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--dock-target);
+  margin: 0;
+  padding: 5px 12px;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: 500 13px/1.45 var(--dock-font);
+  text-align: start;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  box-shadow: none;
+  transform: none;
+}
+details[data-action-menu] > div button[role=menuitem][data-menu-danger] { color: #ffaaa0; }
+details[data-action-menu] > div button[role=menuitem]:disabled { opacity: .55; cursor: not-allowed; }
+details[data-action-menu] > div button[role=menuitem]:enabled:is(:hover, :focus-visible) {
+  background: var(--dock-selected);
+  outline: none;
+  box-shadow: inset 2px 0 var(--dock-blue);
+  filter: none;
+}
+
 /* The localized label remains the accessible name; the mark follows the action. */
 @media (min-width: 861px) {
   .sidebar-tab .sidebar-tab__glyph { display: none; }

@@ -9,6 +9,7 @@ type BatchControllerDeps = {
   frameModel: Frame2dJobInput;
   selectedNode: number | null;
   selectedTruss3dNodes: number[];
+  planarNodeRange?: number[];
   setTrussModel: (model: Truss2dJobInput) => void;
   setTruss3dModel: (model: Truss3dJobInput) => void;
   setFrameModel: (model: Frame2dJobInput) => void;
@@ -27,6 +28,7 @@ export function createWorkbenchModelBatchController(deps: BatchControllerDeps) {
   const model: BatchModel | null = spatial ? deps.truss3dModel : frame ? deps.frameModel
     : deps.studyKind === "truss_2d" ? deps.trussModel : null;
   const selection = spatial && deps.selectedTruss3dNodes.length > 0 ? deps.selectedTruss3dNodes
+    : !spatial && deps.planarNodeRange ? deps.planarNodeRange
     : deps.selectedNode === null ? [] : [deps.selectedNode];
   let committed = false;
 

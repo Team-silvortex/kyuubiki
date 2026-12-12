@@ -67,6 +67,7 @@ export function buildWorkbenchFlowComposition(props: Record<string, any>) {
     trussModel: workspaceState.trussModel,
     selectedNode: workspaceState.selectedNode,
     selectedTruss3dNodes: workspaceState.selectedTruss3dNodes,
+    planarNodeRange: workspaceState.hierarchyRange?.kind === "node" ? workspaceState.hierarchyRange.indices : undefined,
     truss3dModel: workspaceState.truss3dModel,
     trussDiagnostics: studyResultDerived.trussDiagnostics,
     refreshJobHistory: props.refreshJobHistory,

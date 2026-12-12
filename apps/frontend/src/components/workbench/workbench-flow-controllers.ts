@@ -16,6 +16,7 @@ export function useWorkbenchFlowControllers(props: Record<string, any>) {
     studyKind: props.studyKind, trussModel: props.trussModel, truss3dModel: props.truss3dModel,
     frameModel: props.frameModel, selectedNode: props.selectedNode,
     selectedTruss3dNodes: props.selectedTruss3dNodes ?? [],
+    planarNodeRange: props.planarNodeRange,
     setTrussModel: props.setTrussModel, setTruss3dModel: props.setTruss3dModel, setFrameModel: props.setFrameModel,
     setSelectedNode: props.setSelectedNode, setSelectedElement: props.setSelectedElement,
     setSelectedTruss3dNodes: props.setSelectedTruss3dNodes, setMemberDraftNodes: props.setMemberDraftNodes,

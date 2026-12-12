@@ -81,6 +81,7 @@ test("keyboard Back and explicit automation navigation supersede a pending proje
   await ticket("before-reload", "claim");
   await page.waitForFunction(() => !!window.handoffTest.release);
   const reloaded = page.waitForEvent("framenavigated", frame => frame.url().startsWith(editorUrl + "/"));
+  await page.locator('[data-action-menu="viewer"] > summary').click();
   await page.locator('[data-shell-pane="control"] [data-action="reload-frame"]').click();
   await reloaded;
   await page.frameLocator("#workbench-frame").locator("#editor").waitFor({ state: "attached" });

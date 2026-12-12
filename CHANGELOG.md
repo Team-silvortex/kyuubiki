@@ -1,5 +1,12 @@
 # Changelog
 
+## daji 3.9.2
+
+- Use the shared command palette and display preferences in Hub, Installer and Workbench. Context menus keep secondary actions near the current task.
+- Search nodes and elements by ID or index, select a range in the current display order and frame it from Properties. The [illustrated walkthrough](docs/tutorial-first-research.html) shows the interaction on a six-bay truss.
+- Preview the actual axial mesh before solving, without showing a different study's nodes or a simulated displacement. Large 3D selections keep the viewport's rendering limits.
+- Align package manifests, SDKs, language packs and the update catalog on 3.9.2. This [source snapshot](releases/snapshots/3.9.2.json) does not replace previous installation evidence.
+
 ## daji 3.9.1
 
 - Group, split and resize Workbench panels without clearing edits. The [illustrated walkthrough](docs/tutorial-first-research.html) shows the four task layouts and how to check loads and supports before solving.

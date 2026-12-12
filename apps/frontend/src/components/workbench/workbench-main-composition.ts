@@ -77,6 +77,7 @@ export function useWorkbenchMainComposition(props: WorkbenchMainCompositionProps
     setSelectedNode: props.setSelectedNode,
     setSelectedTruss3dNodes: props.setSelectedTruss3dNodes,
     setSidebarSection: props.setSidebarSection,
+    setSpring3dModel: props.setSpring3dModel,
     setStudyKind: props.setStudyKind,
     setThermalFrameModel: props.setThermalFrameModel,
     setThermalTruss3dModel: props.setThermalTruss3dModel,

@@ -170,7 +170,8 @@ export function WorkbenchMainShellMount(props: WorkbenchMainShellMountProps) {
           truss3dBatchLoadZ={props.truss3dBatchLoadZ}
           undoStack={props.undoStack}
           redoStack={props.redoStack}
-          truss3dModel={props.truss3dModel}
+          spatialModel={props.studyKind === "spring_3d" ? props.spring3dModel
+            : props.studyKind === "thermal_truss_3d" ? props.thermalTruss3dModel : props.truss3dModel}
           setImmersiveToolTab={props.setImmersiveToolTab}
           handleTruss3dViewPresetChange={props.handleTruss3dViewPresetChange}
           handleTruss3dFocusViewport={props.handleTruss3dFocusViewport}

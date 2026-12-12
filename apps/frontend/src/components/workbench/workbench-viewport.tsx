@@ -28,6 +28,11 @@ import {
 import { buildTruss3dLodIndex, queryTruss3dLod, truss3dLodBudget } from "./workbench-truss3d-lod";
 import { focusTruss3d, zoomTruss3dAt } from "./workbench-truss3d-camera";
 
+import { isSpatialStudy } from "./workbench-admin-context";
+import { findPlaneItemByIndex } from "./workbench-plane-topology";
+import { useHierarchyRange, useFrameCommand, type ViewTarget } from "./model/workbench-model-inspection";
+import { frameBounds, targetNodes } from "./model/hierarchy-frame";
+
 function WorkbenchViewportInner(props: WorkbenchViewportProps) {
   const {
     activeViewPreset,
@@ -133,9 +138,14 @@ function WorkbenchViewportInner(props: WorkbenchViewportProps) {
   const projected3d = useMemo(() => buildProjectedBounds(lodIndex.corners, camera),
     [lodIndex, camera.yaw, camera.pitch]);
   const lodBudget = useMemo(() => truss3dLodBudget(renderStrategy), [renderStrategy]);
+  const range = useHierarchyRange();
+  const command = useFrameCommand();
+  const selectedNodeSet = range?.kind === "node" ? range.selected : undefined;
+  const selectedMemberSet = range?.kind === "member" ? range.selected : undefined;
+  const memberIndices = range?.kind === "member" ? range.indices : undefined;
   const lod = useMemo(() => queryTruss3dLod(lodIndex, { camera, projected3d, projectionMode }, lodBudget, {
-    node: selectedTruss3dNode, element: selectedTruss3dElement, nodes: selectedTruss3dNodeIndices, draft: memberDraftNodes,
-  }), [lodIndex, camera, projected3d, projectionMode, lodBudget, selectedTruss3dNode, selectedTruss3dElement, selectedTruss3dNodeIndices, memberDraftNodes]);
+    node: selectedTruss3dNode, element: selectedTruss3dElement, nodes: selectedTruss3dNodeIndices, elements: memberIndices, draft: memberDraftNodes,
+  }), [lodIndex, camera, projected3d, projectionMode, lodBudget, selectedTruss3dNode, selectedTruss3dElement, selectedTruss3dNodeIndices, memberIndices, memberDraftNodes]);
   const selected3dNodeData = selectedTruss3dNode !== null ? lodIndex.nodeAt(selectedTruss3dNode) ?? null : null;
   const draftStartNodeIndex = memberDraftNodes[0] ?? null;
   const draftStartNode = truss3dLinkMode && draftStartNodeIndex !== null ? lodIndex.nodeAt(draftStartNodeIndex) ?? null : null;
@@ -389,15 +399,41 @@ function WorkbenchViewportInner(props: WorkbenchViewportProps) {
     setCamera((current) => zoomTruss3dAt(current, anchor, event.deltaY, event.deltaMode));
   };
 
-  const focusSelected3dNode = () => {
-    const selectedNodes =
-      selectedTruss3dNodeIndices.length > 0
-        ? selectedTruss3dNodeIndices.map(lodIndex.nodeAt).filter(Boolean)
-        : selected3dNodeData
-          ? [selected3dNodeData]
-          : [];
-    setCamera((current) => focusTruss3d(current, projected3d, projectionMode, selectedNodes));
+  const focusSpace = (target: ViewTarget | null) => {
+    const nodes = target ? targetNodes(target, lodIndex.nodeAt, lodIndex.elementAt) : [];
+    setCamera((current) => focusTruss3d(current, projected3d, projectionMode, nodes));
   };
+  const focusSelected3dNode = () => {
+    if (memberIndices) focusSpace({ kind: "member", indices: memberIndices });
+    else if (selectedTruss3dNodeIndices.length) focusSpace({ kind: "node", indices: selectedTruss3dNodeIndices });
+    else if (selectedTruss3dNode !== null) focusSpace({ kind: "node", indices: [selectedTruss3dNode] });
+    else if (selectedTruss3dElement !== null) focusSpace({ kind: "member", indices: [selectedTruss3dElement] });
+    else focusSpace(null);
+  };
+
+  const [framedBounds, setFramedBounds] = useState<typeof trussBounds | null>(null);
+  // Take a snapshot only on an explicit request. Dragging must not move the camera with the node.
+  useEffect(() => {
+    if (!command || command.study !== studyKind) {
+      setFramedBounds(null);
+      return;
+    }
+    const target = command.target;
+    if (isSpatialStudy(studyKind)) focusSpace(target);
+    else if (!target) setFramedBounds(null);
+    else if (studyKind === "axial_bar_1d") {
+      const bounds = { minX: 0, maxX: axialLength, width: axialLength, minY: 0, maxY: 1, height: 1 };
+      const points = axialNodes.map(node => ({ ...node, y: 0 }));
+      setFramedBounds(frameBounds(bounds, targetNodes(target, i => findPlaneItemByIndex(points, i),
+        i => ({ node_i: i, node_j: i + 1 }))));
+    } else if (studyKind.includes("plane")) {
+      setFramedBounds(frameBounds(planeBounds, targetNodes(target,
+        i => findPlaneItemByIndex(planeNodes, i), i => findPlaneItemByIndex(planeElements, i))));
+    } else {
+      setFramedBounds(frameBounds(trussBounds, targetNodes(target,
+        i => findPlaneItemByIndex(displayTrussNodes, i), i => findPlaneItemByIndex(displayTrussElements, i))));
+    }
+  }, [command]);
 
   const resetCamera = () => {
     setCamera(cameraForPreset("iso"));
@@ -430,7 +466,8 @@ function WorkbenchViewportInner(props: WorkbenchViewportProps) {
   };
 
   if (studyKind === "axial_bar_1d") {
-    return renderAxialViewport({ axialLength, axialNodes, axialScale, axialTitle });
+    return renderAxialViewport({ axialLength, axialNodes, axialScale, axialTitle, framedBounds,
+      selectedNode, selectedElement, selectedNodeSet, selectedMemberSet });
   }
 
   if (studyKind === "thermal_bar_1d" || studyKind === "thermal_beam_1d" || studyKind === "thermal_frame_2d" || studyKind === "thermal_truss_2d" || studyKind === "truss_2d" || studyKind === "frame_2d" || studyKind === "beam_1d" || studyKind === "torsion_1d" || studyKind === "spring_1d" || studyKind === "spring_2d") {
@@ -446,11 +483,13 @@ function WorkbenchViewportInner(props: WorkbenchViewportProps) {
       onSelectTrussElement,
       onStartTrussNodeDrag,
       onStopDraggingNode,
-      onTrussPointerMove,
+      onTrussPointerMove: event => onTrussPointerMove(event, framedBounds ?? trussBounds),
       selectedElement,
       selectedNode,
       studyKind,
-      trussBounds,
+      trussBounds: framedBounds ?? trussBounds,
+      selectedNodeSet,
+      selectedMemberSet,
       trussDeformedStep,
       trussElementColors,
       trussHotspotNodes,
@@ -499,6 +538,7 @@ function WorkbenchViewportInner(props: WorkbenchViewportProps) {
         projected3d={projected3d}
         projectionMode={projectionMode}
         selected3dNodeData={selected3dNodeData}
+        selectedMemberSet={selectedMemberSet}
         selectedTruss3dElement={selectedTruss3dElement}
         selectedTruss3dNode={selectedTruss3dNode}
         selectedTruss3dNodeIndices={selectedTruss3dNodeIndices}
@@ -537,7 +577,9 @@ function WorkbenchViewportInner(props: WorkbenchViewportProps) {
       isModelMode={isModelMode}
       onSelectPlaneElement={onSelectPlaneElement}
       onSelectPlaneNode={onSelectPlaneNode}
-      planeBounds={planeBounds}
+      planeBounds={framedBounds ?? planeBounds}
+      selectedNodeSet={selectedNodeSet}
+      selectedMemberSet={selectedMemberSet}
       planeDeformedStep={planeDeformedStep}
       planeElementColors={planeElementColors}
       planeElements={planeElements}

@@ -12,6 +12,7 @@ export type Truss3dSceneBuildArgs = {
   isModelMode: boolean;
   memberDraftNodes: number[];
   selectedTruss3dElement: number | null;
+  selectedMemberSet?: ReadonlySet<number>;
   selectedTruss3dNode: number | null;
   selectedTruss3dNodeIndices: number[];
   showGrid: boolean;
@@ -228,14 +229,15 @@ export function buildTruss3dSceneBuffers(args: Truss3dSceneBuildArgs): SceneBuff
     if (!start || !end) return;
     const colorValue = args.elementColorByIndex ? args.elementColorByIndex(element.index) : args.truss3dElementColors[element.index];
     const base = parseCssColor(colorValue ?? "rgba(122, 154, 255, 1)", [0.48, 0.6, 1, 1]);
+    const selected = args.selectedTruss3dElement === element.index || args.selectedMemberSet?.has(element.index);
     if (showOriginal) {
-      const color = args.selectedTruss3dElement === element.index ? selectedColor : showDeformed ? withAlpha(base, 0.2) : base;
+      const color = selected ? selectedColor : showDeformed ? withAlpha(base, 0.2) : base;
       pushSegment(linePositions, lineColors, start, end, color);
     }
     if (showDeformed) {
       const deformedStart = { x: start.x + start.ux * deformationScale, y: start.y + start.uy * deformationScale, z: start.z + start.uz * deformationScale };
       const deformedEnd = { x: end.x + end.ux * deformationScale, y: end.y + end.uy * deformationScale, z: end.z + end.uz * deformationScale };
-      pushSegment(deformedLinePositions, deformedLineColors, deformedStart, deformedEnd, args.selectedTruss3dElement === element.index ? selectedColor : base);
+      pushSegment(deformedLinePositions, deformedLineColors, deformedStart, deformedEnd, selected ? selectedColor : base);
     }
   });
 

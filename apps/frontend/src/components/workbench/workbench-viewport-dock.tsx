@@ -36,6 +36,7 @@ type WorkbenchViewportDockProps = {
   truss3dViewPreset: "iso" | "front" | "right" | "top";
   selectedNode: number | null;
   selectedElement: number | null;
+  canToggleMember: boolean;
   selectedTruss3dNodes: number[];
   selectedTruss3dNodeData: Truss3dNodeLike | null;
   truss3dLinkMode: boolean;
@@ -50,7 +51,7 @@ type WorkbenchViewportDockProps = {
   truss3dBatchLoadZ: number;
   undoStack: unknown[];
   redoStack: unknown[];
-  truss3dModel: {
+  spatialModel: {
     nodes: Array<{
       x?: number;
       y?: number;
@@ -107,6 +108,7 @@ export function WorkbenchViewportDock({
   truss3dViewPreset,
   selectedNode,
   selectedElement,
+  canToggleMember,
   selectedTruss3dNodes,
   selectedTruss3dNodeData,
   truss3dLinkMode,
@@ -121,7 +123,7 @@ export function WorkbenchViewportDock({
   truss3dBatchLoadZ,
   undoStack,
   redoStack,
-  truss3dModel,
+  spatialModel,
   setImmersiveToolTab,
   handleTruss3dViewPresetChange,
   handleTruss3dFocusViewport,
@@ -149,13 +151,15 @@ export function WorkbenchViewportDock({
   setTruss3dBatchLoadZ,
   applySelectedTruss3dLoads,
 }: WorkbenchViewportDockProps) {
+  const { studyKind, spatial: canEditTopology } = batchModelController;
+  const singleNode = selectedNode !== null && !!selectedTruss3dNodeData && selectedTruss3dNodes.length <= 1;
   return (
     <>
       {immersiveViewport && immersiveToolDrawerOpen ? (
         <section className="viewport-dock__card viewport-dock__card--tools" data-workbench-immersive="tools">
           <div className="card-head">
             <h2>{t.immersiveTools}</h2>
-            <span>{t.kinds.truss_3d}</span>
+            <span>{t.kinds[studyKind as keyof typeof t.kinds]}</span>
           </div>
           {showViewportToolStrip ? (
             <details className="viewport-dock__view-tools">
@@ -212,7 +216,9 @@ export function WorkbenchViewportDock({
           ) : null}
           <div className="panel-tabs viewport-dock__tabs" role="tablist" aria-label={t.immersiveTools}>
             {([["node", t.immersiveNodeOps], ["batch", getModelBatchCopy(language).title],
-              ["props", t.immersiveQuickProps], ["study", t.immersiveStudy], ["save", t.save]] as const).map(([tab, label]) => (
+              ["props", t.immersiveQuickProps], ["study", t.immersiveStudy], ["save", t.save]] as const)
+                .filter(([tab]) => canEditTopology || (tab !== "node" && tab !== "batch"))
+                .map(([tab, label]) => (
               <button key={tab} role="tab" aria-selected={immersiveToolTab === tab}
                 id={`immersive-tab-${tab}`} aria-controls="immersive-tool-panel" data-workbench-immersive-tab={tab}
                 className={`panel-tab${immersiveToolTab === tab ? " panel-tab--active" : ""}`}
@@ -239,15 +245,15 @@ export function WorkbenchViewportDock({
                 </div>
                 <div className="button-row">
                   <button className="ghost-button ghost-button--compact" onClick={() => addTruss3dNode(false)} type="button">{t.addNode}</button>
-                  <button className="ghost-button ghost-button--compact" disabled={selectedNode === null} onClick={() => addTruss3dNode(true)} type="button">{t.addBranchNode}</button>
-                  <button className="ghost-button ghost-button--compact" disabled={selectedNode === null} onClick={deleteSelectedTruss3dNode} type="button">{t.deleteNode}</button>
+                  <button className="ghost-button ghost-button--compact" disabled={!singleNode} onClick={() => addTruss3dNode(true)} type="button">{t.addBranchNode}</button>
+                  <button className="ghost-button ghost-button--compact" disabled={!singleNode} onClick={deleteSelectedTruss3dNode} type="button">{t.deleteNode}</button>
                 </div>
                 <div className="button-row">
                   <button className={`ghost-button ghost-button--compact${truss3dLinkMode ? " ghost-button--active" : ""}`} onClick={handleToggleTruss3dLinkMode} type="button">
                     {truss3dLinkMode ? t.linkModeActive : t.linkMode}
                   </button>
-                  <button className="ghost-button ghost-button--compact" onClick={toggleTruss3dMemberFromDraft} type="button">{t.toggleMember}</button>
-                  <button className="ghost-button ghost-button--compact" disabled={selectedElement === null} onClick={deleteSelectedTruss3dElement} type="button">{t.deleteMember}</button>
+                  <button className="ghost-button ghost-button--compact" disabled={!canToggleMember} onClick={toggleTruss3dMemberFromDraft} type="button">{t.toggleMember}</button>
+                  <button className="ghost-button ghost-button--compact" disabled={selectedElement === null || selectedNode !== null || selectedTruss3dNodes.length > 0} onClick={deleteSelectedTruss3dElement} type="button">{t.deleteMember}</button>
                 </div>
                 <div className="button-row">
                   <button className="ghost-button ghost-button--compact" disabled={selectedNode === null && selectedTruss3dNodes.length === 0} onClick={() => cloneSelectedTruss3dNodes(null)} type="button">{t.duplicateNodes}</button>
@@ -267,17 +273,17 @@ export function WorkbenchViewportDock({
                 {selectedTruss3dNodeData && selectedTruss3dNodes.length <= 1 ? (
                   <>
                     <div className="form-grid compact">
-                      <label><span>{t.nodeX}</span><input type="number" step={0.1} value={truss3dModel.nodes[selectedTruss3dNodeData.index]?.x ?? selectedTruss3dNodeData.x} onChange={(event) => updateSelectedTruss3dNode("x", Number(event.target.value))} /></label>
-                      <label><span>{t.nodeY}</span><input type="number" step={0.1} value={truss3dModel.nodes[selectedTruss3dNodeData.index]?.y ?? selectedTruss3dNodeData.y} onChange={(event) => updateSelectedTruss3dNode("y", Number(event.target.value))} /></label>
-                      <label><span>{t.nodeZ}</span><input type="number" step={0.1} value={truss3dModel.nodes[selectedTruss3dNodeData.index]?.z ?? selectedTruss3dNodeData.z} onChange={(event) => updateSelectedTruss3dNode("z", Number(event.target.value))} /></label>
-                      <label><span>{t.loadX}</span><input type="number" step={100} value={truss3dModel.nodes[selectedTruss3dNodeData.index]?.load_x ?? 0} onChange={(event) => updateSelectedTruss3dNode("load_x", Number(event.target.value))} /></label>
-                      <label><span>{t.loadY}</span><input type="number" step={100} value={truss3dModel.nodes[selectedTruss3dNodeData.index]?.load_y ?? 0} onChange={(event) => updateSelectedTruss3dNode("load_y", Number(event.target.value))} /></label>
-                      <label><span>{t.loadZ}</span><input type="number" step={100} value={truss3dModel.nodes[selectedTruss3dNodeData.index]?.load_z ?? 0} onChange={(event) => updateSelectedTruss3dNode("load_z", Number(event.target.value))} /></label>
+                      <label><span>{t.nodeX}</span><input type="number" step={0.1} value={spatialModel.nodes[selectedTruss3dNodeData.index]?.x ?? selectedTruss3dNodeData.x} onChange={(event) => updateSelectedTruss3dNode("x", Number(event.target.value))} /></label>
+                      <label><span>{t.nodeY}</span><input type="number" step={0.1} value={spatialModel.nodes[selectedTruss3dNodeData.index]?.y ?? selectedTruss3dNodeData.y} onChange={(event) => updateSelectedTruss3dNode("y", Number(event.target.value))} /></label>
+                      <label><span>{t.nodeZ}</span><input type="number" step={0.1} value={spatialModel.nodes[selectedTruss3dNodeData.index]?.z ?? selectedTruss3dNodeData.z} onChange={(event) => updateSelectedTruss3dNode("z", Number(event.target.value))} /></label>
+                      <label><span>{t.loadX}</span><input type="number" step={100} value={spatialModel.nodes[selectedTruss3dNodeData.index]?.load_x ?? 0} onChange={(event) => updateSelectedTruss3dNode("load_x", Number(event.target.value))} /></label>
+                      <label><span>{t.loadY}</span><input type="number" step={100} value={spatialModel.nodes[selectedTruss3dNodeData.index]?.load_y ?? 0} onChange={(event) => updateSelectedTruss3dNode("load_y", Number(event.target.value))} /></label>
+                      <label><span>{t.loadZ}</span><input type="number" step={100} value={spatialModel.nodes[selectedTruss3dNodeData.index]?.load_z ?? 0} onChange={(event) => updateSelectedTruss3dNode("load_z", Number(event.target.value))} /></label>
                     </div>
                     <div className="button-row">
-                      <button className={`ghost-button ghost-button--compact${truss3dModel.nodes[selectedTruss3dNodeData.index]?.fix_x ? " ghost-button--active" : ""}`} onClick={() => updateSelectedTruss3dNode("fix_x", !(truss3dModel.nodes[selectedTruss3dNodeData.index]?.fix_x ?? false))} type="button">{t.fixX}</button>
-                      <button className={`ghost-button ghost-button--compact${truss3dModel.nodes[selectedTruss3dNodeData.index]?.fix_y ? " ghost-button--active" : ""}`} onClick={() => updateSelectedTruss3dNode("fix_y", !(truss3dModel.nodes[selectedTruss3dNodeData.index]?.fix_y ?? false))} type="button">{t.fixY}</button>
-                      <button className={`ghost-button ghost-button--compact${truss3dModel.nodes[selectedTruss3dNodeData.index]?.fix_z ? " ghost-button--active" : ""}`} onClick={() => updateSelectedTruss3dNode("fix_z", !(truss3dModel.nodes[selectedTruss3dNodeData.index]?.fix_z ?? false))} type="button">{t.fixZ}</button>
+                      <button className={`ghost-button ghost-button--compact${spatialModel.nodes[selectedTruss3dNodeData.index]?.fix_x ? " ghost-button--active" : ""}`} onClick={() => updateSelectedTruss3dNode("fix_x", !(spatialModel.nodes[selectedTruss3dNodeData.index]?.fix_x ?? false))} type="button">{t.fixX}</button>
+                      <button className={`ghost-button ghost-button--compact${spatialModel.nodes[selectedTruss3dNodeData.index]?.fix_y ? " ghost-button--active" : ""}`} onClick={() => updateSelectedTruss3dNode("fix_y", !(spatialModel.nodes[selectedTruss3dNodeData.index]?.fix_y ?? false))} type="button">{t.fixY}</button>
+                      <button className={`ghost-button ghost-button--compact${spatialModel.nodes[selectedTruss3dNodeData.index]?.fix_z ? " ghost-button--active" : ""}`} onClick={() => updateSelectedTruss3dNode("fix_z", !(spatialModel.nodes[selectedTruss3dNodeData.index]?.fix_z ?? false))} type="button">{t.fixZ}</button>
                     </div>
                     <div className="card-subhead">
                       <strong>{t.immersiveTransform}</strong>

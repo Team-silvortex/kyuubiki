@@ -15,24 +15,19 @@ import { parseMaterialLibrary } from "@/lib/materials";
 import {
   addCustomMaterialToFrameModel,
   addCustomMaterialToPlaneModel,
-  addCustomMaterialToTruss3dModel,
   addCustomMaterialToTrussModel,
   addPresetMaterialToFrameModel,
   addPresetMaterialToPlaneModel,
-  addPresetMaterialToTruss3dModel,
   addPresetMaterialToTrussModel,
   applyMaterialToFrameModel,
   applyMaterialToPlaneModel,
-  applyMaterialToTruss3dModel,
   applyMaterialToTrussModel,
   deleteMaterialFromFrameModel,
   deleteMaterialFromPlaneModel,
-  deleteMaterialFromTruss3dModel,
   deleteMaterialFromTrussModel,
   mergeImportedMaterials,
   updateMaterialInFrameModel,
   updateMaterialInPlaneModel,
-  updateMaterialInTruss3dModel,
   updateMaterialInTrussModel,
 } from "@/lib/workbench/material-commands";
 import type {
@@ -87,20 +82,24 @@ export function createWorkbenchMaterialEditController(deps: MaterialControllerDe
     studyKind,
   } = deps;
 
+  // A material edit must keep thermal fields and must never fall through to the plane model.
+  function editTruss(command: <T extends Truss2dJobInput>(model: T) => T) {
+    switch (studyKind) {
+      case "truss_2d": setTrussModel(command); break;
+      case "truss_3d": setTruss3dModel(command); break;
+      case "thermal_truss_2d": setThermalTrussModel(command); break;
+      case "thermal_truss_3d": setThermalTruss3dModel(command); break;
+      default: return false;
+    }
+    return true;
+  }
+
   const addMaterialToCurrentModel = () => {
     if (studyKind === "axial_bar_1d") return;
     recordHistory(labels.editMemberAction);
     resetResults();
 
-    if (studyKind === "truss_2d") {
-      setTrussModel((current) => addPresetMaterialToTrussModel(current, activeMaterial));
-      return;
-    }
-
-    if (studyKind === "truss_3d") {
-      setTruss3dModel((current) => addPresetMaterialToTruss3dModel(current, activeMaterial));
-      return;
-    }
+    if (editTruss(current => addPresetMaterialToTrussModel(current, activeMaterial))) return;
 
     if (studyKind === "frame_2d" || studyKind === "thermal_frame_2d") {
       if (studyKind === "thermal_frame_2d") {
@@ -121,15 +120,7 @@ export function createWorkbenchMaterialEditController(deps: MaterialControllerDe
     recordHistory(labels.editMaterial);
     resetResults();
 
-    if (studyKind === "truss_2d") {
-      setTrussModel((current) => addCustomMaterialToTrussModel(current));
-      return;
-    }
-
-    if (studyKind === "truss_3d") {
-      setTruss3dModel((current) => addCustomMaterialToTruss3dModel(current));
-      return;
-    }
+    if (editTruss(current => addCustomMaterialToTrussModel(current))) return;
 
     if (studyKind === "frame_2d" || studyKind === "thermal_frame_2d") {
       if (studyKind === "thermal_frame_2d") {
@@ -144,19 +135,11 @@ export function createWorkbenchMaterialEditController(deps: MaterialControllerDe
   };
 
   const applyMaterialToCurrentModel = (materialId: string, mode: "selected" | "all") => {
-    if (studyKind === "axial_bar_1d") return;
+    if (studyKind === "axial_bar_1d" || (mode === "selected" && selectedElement === null)) return;
     recordHistory(labels.editMemberAction);
     resetResults();
 
-    if (studyKind === "truss_2d") {
-      setTrussModel((current) => applyMaterialToTrussModel(current, materialId, mode, selectedElement));
-      return;
-    }
-
-    if (studyKind === "truss_3d") {
-      setTruss3dModel((current) => applyMaterialToTruss3dModel(current, materialId, mode, selectedElement));
-      return;
-    }
+    if (editTruss(current => applyMaterialToTrussModel(current, materialId, mode, selectedElement))) return;
 
     if (studyKind === "frame_2d" || studyKind === "thermal_frame_2d") {
       if (studyKind === "thermal_frame_2d") {
@@ -190,11 +173,11 @@ export function createWorkbenchMaterialEditController(deps: MaterialControllerDe
       recordHistory(labels.editMaterial);
       resetResults();
 
-      if (studyKind === "truss_2d") {
-        setTrussModel((current) => ({ ...current, materials: mergeImportedMaterials(current.materials, imported) }));
-      } else if (studyKind === "truss_3d") {
-        setTruss3dModel((current) => ({ ...current, materials: mergeImportedMaterials(current.materials, imported) }));
-      } else if (studyKind === "frame_2d") {
+      if (editTruss(current => ({ ...current, materials: mergeImportedMaterials(current.materials, imported) }))) {
+        setMessage(labels.importedMaterialLibrary);
+        return;
+      }
+      if (studyKind === "frame_2d") {
         setFrameModel((current) => ({ ...current, materials: mergeImportedMaterials(current.materials, imported) }));
       } else if (studyKind === "thermal_frame_2d") {
         setThermalFrameModel((current) => ({ ...current, materials: mergeImportedMaterials(current.materials, imported) }));
@@ -229,15 +212,7 @@ export function createWorkbenchMaterialEditController(deps: MaterialControllerDe
     recordHistory(labels.editMemberAction);
     resetResults();
 
-    if (studyKind === "truss_2d") {
-      setTrussModel((current) => updateMaterialInTrussModel(current, materialId, field, value));
-      return;
-    }
-
-    if (studyKind === "truss_3d") {
-      setTruss3dModel((current) => updateMaterialInTruss3dModel(current, materialId, field, value));
-      return;
-    }
+    if (editTruss(current => updateMaterialInTrussModel(current, materialId, field, value))) return;
 
     if (studyKind === "frame_2d" || studyKind === "thermal_frame_2d") {
       if (studyKind === "thermal_frame_2d") {
@@ -256,15 +231,7 @@ export function createWorkbenchMaterialEditController(deps: MaterialControllerDe
     recordHistory(labels.editMemberAction);
     resetResults();
 
-    if (studyKind === "truss_2d") {
-      setTrussModel((current) => deleteMaterialFromTrussModel(current, materialId));
-      return;
-    }
-
-    if (studyKind === "truss_3d") {
-      setTruss3dModel((current) => deleteMaterialFromTruss3dModel(current, materialId));
-      return;
-    }
+    if (editTruss(current => deleteMaterialFromTrussModel(current, materialId))) return;
 
     if (studyKind === "frame_2d" || studyKind === "thermal_frame_2d") {
       if (studyKind === "thermal_frame_2d") {

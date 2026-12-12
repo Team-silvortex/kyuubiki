@@ -79,9 +79,15 @@
                 <button class="desktop-shell-button-primary" data-action="workload-register-local" id="library-action-register">Register current bundle</button>
                 <button data-action="workload-sync-local" id="library-action-sync-local">Sync local control plane</button>
                 <button data-action="workload-sync-remote" id="library-action-sync-remote">Sync remote catalog</button>
-                <button data-action="workload-export-library" id="library-action-export">Export library JSON</button>
-                <button data-action="workload-import-library" id="library-action-import">Import library JSON</button>
-                <button data-action="workload-clear-library" id="library-action-clear">Clear library</button>
+                <details data-action-menu="library">
+                  <summary>···</summary>
+                  <div>
+                    <button data-action="workload-export-library" id="library-action-export">Export library JSON</button>
+                    <button data-action="workload-import-library" id="library-action-import">Import library JSON</button>
+                    <hr />
+                    <button data-action="workload-clear-library" id="library-action-clear" data-menu-danger>Clear library</button>
+                  </div>
+                </details>
               </div>
               <input accept="application/json" class="hidden" id="workload-import-input" type="file" />
               </section>
@@ -218,10 +224,16 @@
                     <button data-history-filter="inspect" id="bundles-history-inspect">Inspect</button>
                     <button data-history-filter="normalize" id="bundles-history-normalize">Normalize</button>
                     <button data-history-filter="diff" id="bundles-history-diff">Diff</button>
-                    <button data-history-manage="keep-failed" id="bundles-history-keep-failed">Keep failed only</button>
-                    <button data-history-manage="import-json" id="bundles-history-import">Import JSON</button>
-                    <button data-history-manage="export-json" id="bundles-history-export">Export JSON</button>
-                    <button data-history-manage="clear" id="bundles-history-clear">Clear history</button>
+                    <details data-action-menu="history">
+                      <summary>···</summary>
+                      <div>
+                        <button data-history-manage="export-json" id="bundles-history-export">Export JSON</button>
+                        <button data-history-manage="import-json" id="bundles-history-import">Import JSON</button>
+                        <hr />
+                        <button data-history-manage="keep-failed" id="bundles-history-keep-failed">Keep failed only</button>
+                        <button data-history-manage="clear" id="bundles-history-clear" data-menu-danger>Clear history</button>
+                      </div>
+                    </details>
                   </div>
                   <input accept="application/json" class="hidden" id="history-import-input" type="file" />
                   <section class="hub-history-section">

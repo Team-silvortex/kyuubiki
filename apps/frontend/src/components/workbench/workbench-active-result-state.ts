@@ -146,6 +146,12 @@ export function buildWorkbenchActiveResultState(props: Record<string, any>) {
   const axialNodes = axialResult?.nodes ?? [];
   const axialElements = axialResult?.elements ?? [];
   const axialLength = axialResult?.input.length ?? axialForm.length;
+  // Geometry only: never feed preview points into results, exports or displacement readouts.
+  const count = axialForm.elements;
+  const axialDisplayNodes = isAxial && !axialResult && Number.isInteger(count) && count >= 1 && count <= 120 &&
+    Number.isFinite(axialLength) && axialLength > 0
+    ? Array.from({ length: count + 1 }, (_, index) => ({ index, x: axialLength * (index / count) }))
+    : axialNodes;
   const axialScale = axialResult?.max_displacement ? 140 / axialResult.max_displacement : 1;
 
   const planeWindowNodes =
@@ -371,6 +377,7 @@ export function buildWorkbenchActiveResultState(props: Record<string, any>) {
     trussDiagnostics,
     trussStability,
     axialNodes,
+    axialDisplayNodes,
     axialElements,
     axialLength,
     axialScale,

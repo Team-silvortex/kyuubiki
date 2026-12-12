@@ -2,7 +2,7 @@
   "version": "3.9.1",
   "codename": "daji",
   "line": "3.x",
-  "status": "current",
+  "status": "archived",
   "date": "2026-12-12",
   "git_commit": "e7eea86d",
   "summary": "Workbench adds dockable panels and task layouts. Hub brings recent projects, library tasks and model-assisted handoffs together.",

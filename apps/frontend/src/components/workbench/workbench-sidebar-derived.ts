@@ -79,6 +79,7 @@ export function buildWorkbenchSidebarDerived(props: Record<string, any>) {
   const materialColorMap = new Map(currentMaterials.map((material: any, index: number) => [material.id, materialColorByIndex(index)]));
   const materialOptions = currentMaterials.map((material: any) => ({
     id: material.id,
+    modulusGpa: material.youngs_modulus / 1e9,
     label: `${material.name} (${props.round(material.youngs_modulus / 1.0e9)} GPa)`,
   }));
 

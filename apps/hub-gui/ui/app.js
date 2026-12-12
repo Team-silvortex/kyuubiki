@@ -1,4 +1,7 @@
 import { installShellAutomation } from "./shared/gui-automation.js";
+import { mountShellPalette } from "./shared/command-palette.js";
+import { mountShellActionMenus } from "./shared/action-menu.js";
+import { desktopSettings } from "./shared/desktop-preferences.js";
 import { bindLibraryTasks } from "./hub-library-tasks.js";
 import { createLeselangHubControls, createLeselangLibraryLookup } from "./shared/leselang-gui-observation.js";
 import { mountGuiCommandPanel } from "./shared/gui-command-panel.js";
@@ -616,7 +619,8 @@ const hubBundleCreation = bindHubBundleCreation({
   showBundleTools: () => setProjectsPage("bundles"),
   language: () => state.language, isBusy: () => state.isBusy,
 });
-bindHubAppEvents(buildHubAppEventsContext());
+const { openModelControl } = bindHubAppEvents(buildHubAppEventsContext());
+mountShellActionMenus();
 watchDesktopLanguagePreference({
   getCurrentLanguage: () => state.language,
   onChange: async (language) => {
@@ -647,6 +651,16 @@ const guiShell = installShellAutomation({
     },
   },
 });
+mountShellPalette(guiShell.host, [
+  ...elements.navItems.map(button => ({ button, page: button.dataset.target })),
+  ...elements.projectsPageButtons.map(button => ({
+    button, page: "projects", tab: button.dataset.projectsPage,
+    aliases: button.dataset.projectsPage === "library" ? "project library 项目库" : "",
+  })),
+  ...elements.panelPageButtons.map(button => ({ button, page: button.dataset.panelPageGroup, tab: button.dataset.panelPage })),
+], desktopSettings?.show, [
+  { button: document.getElementById("model-control-open"), keywords: "model control assistant ai api llm", show: openModelControl },
+]);
 export function createHubLeselangSessionControls(profile = "tools") {
   return createLeselangHubControls(guiShell, profile);
 }

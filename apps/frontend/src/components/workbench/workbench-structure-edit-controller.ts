@@ -33,12 +33,14 @@ import {
   deleteTruss3dNodeCommand,
   nudgeTruss3dSelectedNodes,
   updateTruss3dElement,
+  updateTruss3dNodePositionCommand,
   updateTruss3dSelectedNodes,
 } from "@/lib/workbench/truss3d-commands";
 import type {
   FrameStudyJobInput,
   HeatPlaneStudyJobInput,
   PlaneStudyJobInput,
+  Spring3dStudyJobInput,
   StudyKind,
   ThermalFrameStudyJobInput,
   ThermalTruss2dStudyJobInput,
@@ -91,6 +93,7 @@ type StructureControllerDeps = {
   setStudyKind: Dispatch<SetStateAction<StudyKind>>;
   setThermalFrameModel: Dispatch<SetStateAction<ThermalFrameStudyJobInput>>;
   setThermalTruss3dModel: Dispatch<SetStateAction<ThermalTruss3dStudyJobInput>>;
+  setSpring3dModel: Dispatch<SetStateAction<Spring3dStudyJobInput>>;
   setThermalTrussModel: Dispatch<SetStateAction<ThermalTruss2dStudyJobInput>>;
   setTruss3dModel: Dispatch<SetStateAction<Truss3dJobInput>>;
   setTrussModel: Dispatch<SetStateAction<Truss2dJobInput>>;
@@ -177,67 +180,50 @@ export function createWorkbenchStructureEditController(deps: StructureController
     recordHistory(labels.editMemberAction);
     resetResults();
     if (isThermalTruss2d) {
-      setThermalTrussModel((current) => ({
-        ...current,
-        elements: current.elements.map((element, index) =>
-          index === selectedElement ? { ...element, material_id: materialId } : element,
-        ),
-      }));
+      setThermalTrussModel(current => assignTruss2dElementMaterial(current, selectedElement, materialId));
       return;
     }
     setTrussModel((current) => assignTruss2dElementMaterial(current, selectedElement, materialId));
   };
 
-  const updateSelectedTruss3dNode = (key: keyof Truss3dJobInput["nodes"][number], value: number | boolean) => {
-    if (selectedNode === null) return;
-    recordHistory(labels.editNodeAction);
+  // Only node fields are common to springs, trusses and thermal trusses.
+  type SpatialEdit = <T extends Pick<Truss3dJobInput, "nodes">>(model: T) => T;
+  const editSpatialNodes = (edit: SpatialEdit, record = true) => {
+    if (studyKind !== "truss_3d" && !isThermalTruss3d && studyKind !== "spring_3d") return;
+    if (record) recordHistory(labels.editNodeAction);
     resetResults();
-    if (isThermalTruss3d) {
-      setThermalTruss3dModel((current) => ({
-        ...current,
-        nodes: current.nodes.map((node, index) => (index === selectedNode ? { ...node, [key]: value } : node)),
-      }));
-      return;
-    }
-    setTruss3dModel((current) => ({
-      ...current,
-      nodes: current.nodes.map((node, index) => (index === selectedNode ? { ...node, [key]: value } : node)),
-    }));
+    if (studyKind === "spring_3d") deps.setSpring3dModel(edit);
+    else if (isThermalTruss3d) setThermalTruss3dModel(edit);
+    else setTruss3dModel(edit);
+  };
+
+  const updateTruss3dNodePosition = (index: number, position: { x: number; y: number; z: number }) => {
+    editSpatialNodes(current => updateTruss3dNodePositionCommand(current, index, position, roundValue), false);
+  };
+
+  const updateSelectedTruss3dNode = (key: keyof Truss3dJobInput["nodes"][number], value: number | boolean) => {
+    if (selectedNode === null || selectedTruss3dNodes.length > 1) return;
+    editSpatialNodes(current => updateTruss3dSelectedNodes(current, [], selectedNode, key, value));
+  };
+
+  const editSpatialSelection = (edit: SpatialEdit) => {
+    if (selectedTruss3dNodes.length > 0 || selectedNode !== null) editSpatialNodes(edit);
   };
 
   const updateSelectedTruss3dNodes = (key: keyof Truss3dJobInput["nodes"][number], value: number | boolean) => {
-    const targetIndices =
-      selectedTruss3dNodes.length > 0 ? selectedTruss3dNodes : selectedNode !== null ? [selectedNode] : [];
-    if (targetIndices.length === 0) return;
-    recordHistory(labels.editNodeAction);
-    resetResults();
-    setTruss3dModel((current) => updateTruss3dSelectedNodes(current, selectedTruss3dNodes, selectedNode, key, value));
+    editSpatialSelection(current => updateTruss3dSelectedNodes(current, selectedTruss3dNodes, selectedNode, key, value));
   };
 
   const nudgeSelectedTruss3dNodes = (axis: "x" | "y" | "z", delta: number) => {
-    const targetIndices =
-      selectedTruss3dNodes.length > 0 ? selectedTruss3dNodes : selectedNode !== null ? [selectedNode] : [];
-    if (targetIndices.length === 0) return;
-    recordHistory(labels.editNodeAction);
-    resetResults();
-    setTruss3dModel((current) =>
-      nudgeTruss3dSelectedNodes(current, selectedTruss3dNodes, selectedNode, axis, delta, roundValue),
-    );
+    editSpatialSelection(current => nudgeTruss3dSelectedNodes(current, selectedTruss3dNodes, selectedNode, axis, delta, roundValue));
   };
 
   const applySelectedTruss3dLoads = (mode: "apply" | "clear") => {
-    const targetIndices =
-      selectedTruss3dNodes.length > 0 ? selectedTruss3dNodes : selectedNode !== null ? [selectedNode] : [];
-    if (targetIndices.length === 0) return;
-    recordHistory(labels.editNodeAction);
-    resetResults();
-    setTruss3dModel((current) =>
-      applyTruss3dSelectedLoads(current, selectedTruss3dNodes, selectedNode, mode, {
-        x: truss3dBatchLoadX,
-        y: truss3dBatchLoadY,
-        z: truss3dBatchLoadZ,
-      }),
-    );
+    editSpatialSelection(current => applyTruss3dSelectedLoads(current, selectedTruss3dNodes, selectedNode, mode, {
+      x: truss3dBatchLoadX,
+      y: truss3dBatchLoadY,
+      z: truss3dBatchLoadZ,
+    }));
   };
 
   const cloneSelectedTruss3dNodes = (mirrorAxis: "x" | "y" | "z" | null = null) => {
@@ -285,12 +271,7 @@ export function createWorkbenchStructureEditController(deps: StructureController
     recordHistory(labels.editMemberAction);
     resetResults();
     if (isThermalTruss3d) {
-      setThermalTruss3dModel((current) => ({
-        ...current,
-        elements: current.elements.map((element, index) =>
-          index === selectedElement ? { ...element, material_id: materialId } : element,
-        ),
-      }));
+      setThermalTruss3dModel(current => assignTruss3dElementMaterial(current, selectedElement, materialId));
       return;
     }
     setTruss3dModel((current) => assignTruss3dElementMaterial(current, selectedElement, materialId));
@@ -456,7 +437,7 @@ export function createWorkbenchStructureEditController(deps: StructureController
   };
 
   const deleteSelectedTruss3dNode = () => {
-    if (selectedNode === null) return;
+    if (studyKind !== "truss_3d" || selectedNode === null || selectedTruss3dNodes.length > 1) return;
     recordHistory(labels.deleteNodeAction);
     resetResults();
     setTruss3dModel((current) => deleteTruss3dNodeCommand(current, selectedNode));
@@ -517,7 +498,7 @@ export function createWorkbenchStructureEditController(deps: StructureController
   };
 
   const deleteSelectedTruss3dElement = () => {
-    if (selectedElement === null) return;
+    if (studyKind !== "truss_3d" || selectedElement === null || selectedNode !== null || selectedTruss3dNodes.length) return;
     recordHistory(labels.deleteMemberAction);
     resetResults();
     setTruss3dModel((current) => deleteTruss3dElementCommand(current, selectedElement));
@@ -549,5 +530,6 @@ export function createWorkbenchStructureEditController(deps: StructureController
     updateSelectedTruss3dElement,
     updateSelectedTruss3dNode,
     updateSelectedTruss3dNodes,
+    updateTruss3dNodePosition,
   };
 }

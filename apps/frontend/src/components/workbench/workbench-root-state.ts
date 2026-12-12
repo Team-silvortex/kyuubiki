@@ -27,6 +27,7 @@ export function useWorkbenchRootState() {
   const [runtimeRecovery, setRuntimeRecovery] = useState(EMPTY_WORKBENCH_RUNTIME_RECOVERY_STATE);
 
   const shellState = useWorkbenchShellState({
+    studyKind: workspaceBindings.studyKind,
     setLoadedModelName: workspaceBindings.setLoadedModelName,
     setMessage: workspaceBindings.setMessage,
   });

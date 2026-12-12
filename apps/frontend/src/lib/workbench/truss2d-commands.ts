@@ -31,25 +31,22 @@ export function updateTruss2dElement(
   };
 }
 
-export function assignTruss2dElementMaterial(
-  model: Truss2dJobInput,
+export function assignTruss2dElementMaterial<T extends Truss2dJobInput>(
+  model: T,
   selectedElement: number | null,
   materialId: string,
-) {
-  if (selectedElement === null) return model;
-  const material = model.materials?.find((entry) => entry.id === materialId);
-  return {
-    ...model,
-    elements: model.elements.map((element, index) =>
-      index === selectedElement
-        ? {
-            ...element,
-            material_id: materialId,
-            youngs_modulus: material?.youngs_modulus ?? element.youngs_modulus,
-          }
-        : element,
-    ),
-  };
+): T {
+  if (selectedElement === null || !model.elements[selectedElement]) return model;
+  const member = model.elements[selectedElement];
+  const material = model.materials?.find(entry => entry.id === (materialId || member.material_id));
+  if (materialId && !material) return model;
+  // When detaching a material, start from the value the solver actually used.
+  const next = { ...member, youngs_modulus: material?.youngs_modulus ?? member.youngs_modulus };
+  if (materialId) next.material_id = materialId;
+  else delete next.material_id;
+  const elements = model.elements.slice();
+  elements[selectedElement] = next;
+  return { ...model, elements };
 }
 
 export function addTruss2dNode(

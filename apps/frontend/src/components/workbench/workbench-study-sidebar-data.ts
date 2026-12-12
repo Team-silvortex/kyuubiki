@@ -58,7 +58,7 @@ type StudySidebarDataArgs = {
   thermalTruss3dModel: { nodes: Truss3dNode[]; elements: unknown[] };
   springModel: { nodes: Array<{ load_x: number }>; elements: unknown[] };
   spring2dModel: { nodes: Array<{ load_x: number; load_y: number }>; elements: unknown[] };
-  spring3dModel: { nodes: Array<{ load_x: number; load_y: number; load_z: number }>; elements: unknown[] };
+  spring3dModel: { nodes: Truss3dNode[]; elements: unknown[] };
   beamModel: { nodes: BeamNode[]; elements: Array<{ distributed_load_y?: number }> };
   torsionModel: { nodes: TorsionNode[]; elements: unknown[] };
   trussModel: { nodes: Array<{ load_y: number }>; elements: unknown[] };
@@ -67,7 +67,6 @@ type StudySidebarDataArgs = {
   activePlaneInputModel: { nodes: Array<ThermalPlaneNode | HeatNode>; elements: PlaneElement[] };
   activeFrameLikeModel: { nodes: FrameLikeNode[]; elements: unknown[] };
   displayTruss3dElements: DisplayTruss3dElement[];
-  truss3dTreeNodes: Truss3dNode[];
   selectedNode: number | null;
   selectedTruss3dNodes: number[];
   memberDraftNodes: number[];
@@ -124,7 +123,6 @@ export function buildWorkbenchStudySidebarData(args: StudySidebarDataArgs) {
     activePlaneInputModel,
     activeFrameLikeModel,
     displayTruss3dElements,
-    truss3dTreeNodes,
     selectedNode,
     selectedTruss3dNodes,
     memberDraftNodes,
@@ -300,6 +298,7 @@ export function buildWorkbenchStudySidebarData(args: StudySidebarDataArgs) {
                               : "Pinned base",
   });
 
+  const spatialModel = isSpring3d ? spring3dModel : studyKind === "thermal_truss_3d" ? thermalTruss3dModel : truss3dModel;
   const studyControlsRows = buildStudyControlsRows({
     labels: {
       nodes: t.nodes,
@@ -319,11 +318,11 @@ export function buildWorkbenchStudySidebarData(args: StudySidebarDataArgs) {
     materialLabel: materialLabelFor(activeMaterial, language),
     trussNodeCount: isFrameLike ? activeFrameLikeModel.nodes.length : trussModel.nodes.length,
     trussElementCount: isFrameLike ? activeFrameLikeModel.elements.length : trussModel.elements.length,
-    truss3dNodeCount: isSpring3d ? spring3dModel.nodes.length : truss3dModel.nodes.length,
-    truss3dElementCount: isSpring3d ? spring3dModel.elements.length : truss3dModel.elements.length,
+    truss3dNodeCount: spatialModel.nodes.length,
+    truss3dElementCount: spatialModel.elements.length,
     truss3dLoadValue: isSpring3d
       ? `${fixed(spring3dModel.nodes.reduce((sum, node) => sum + Math.hypot(node.load_x, node.load_y, node.load_z), 0), 0)} N`
-      : `${fixed(truss3dModel.nodes.reduce((sum, node) => sum + (node.load_z ?? 0), 0), 0)} N`,
+      : `${fixed(spatialModel.nodes.reduce((sum, node) => sum + (node.load_z ?? 0), 0), 0)} N`,
     planeNodeCount:
       studyKind === "frame_2d" || studyKind === "thermal_frame_2d"
         ? activeFrameLikeModel.nodes.length
@@ -380,7 +379,7 @@ export function buildWorkbenchStudySidebarData(args: StudySidebarDataArgs) {
   });
 
   const truss3dTreeRows = buildTruss3dTreeRows({
-    nodes: truss3dTreeNodes,
+    nodes: spatialModel.nodes,
     elements: displayTruss3dElements,
     selectedNode,
     selectedTruss3dNodes,

@@ -134,6 +134,47 @@ test("real fullscreen shares batch drafts, geometry edits and undo/redo with sid
   });
 });
 
+test("fullscreen quick edits stay in the active thermal truss or spring and never touch normal truss nodes", { timeout: 120_000 }, async () => {
+  await usingWorkbench(async (page, library) => {
+    await openWorkbench(page);
+    await invoke(page, "state/replaceTruss3dModel", model());
+    const original = await savedPayload(page, library, "normal-space");
+    for (const studyKind of ["thermal_truss_3d", "spring_3d"]) {
+      await invoke(page, "nav/setStudyKind", { studyKind });
+      const before = await savedPayload(page, library, studyKind + "-start");
+      await invoke(page, "selection/set3d", { nodeIndices: [0, 1], anchorNodeIndex: 0 });
+      await enterFullscreen(page);
+      await action(page, "model").click();
+      const quick = page.locator('[data-workbench-immersive-panel="props"]');
+      await quick.waitFor({ timeout: 5000 });
+      assert.equal(await page.evaluate(() => window.__kyuubikiPwdt.state().immersiveToolTab), "props");
+      assert.equal(await tab(page, "node").count() + await tab(page, "batch").count(), 0);
+      await quick.getByRole("button", { name: "Fix X", exact: true }).click();
+      await quick.getByRole("button", { name: "Y+", exact: true }).click();
+      await quick.locator('input[step="100"]').last().fill("-345");
+      await quick.getByRole("button", { name: "Apply loads", exact: true }).click();
+      await invoke(page, "selection/set3d", { nodeIndices: [1], anchorNodeIndex: 1 });
+      await page.waitForFunction(() => document.querySelector('[data-workbench-immersive-panel="props"] input[step="0.1"]'));
+      assert.equal(await quick.locator('input[step="100"]').last().inputValue(), "-345");
+      await quick.locator('input[step="100"]').last().fill("-123");
+      const after = await savedPayload(page, library, studyKind + "-edited");
+      assert.equal(after.kind, studyKind);
+      assert.deepEqual(after.elements, before.elements);
+      assert.deepEqual(after.nodes.slice(2), before.nodes.slice(2));
+      for (const i of [0, 1]) {
+        assert.equal(after.nodes[i].fix_x, true);
+        assert.ok(after.nodes[i].y > before.nodes[i].y);
+        assert.equal(after.nodes[i].load_z, i === 0 ? -345 : -123);
+        assert.equal(after.nodes[i].temperature_delta, before.nodes[i].temperature_delta);
+      }
+      await action(page, "toggle").click();
+      await page.waitForFunction(() => !document.fullscreenElement);
+    }
+    await invoke(page, "nav/setStudyKind", { studyKind: "truss_3d" });
+    assert.deepEqual((await savedPayload(page, library, "normal-space-check")).nodes, original.nodes);
+  });
+});
+
 test("fullscreen study and multi-node controls are live; resize keeps canvas and Apply reachable", { timeout: 120_000 }, async () => {
   await usingWorkbench(async (page, library) => {
     await openWorkbench(page);
@@ -152,6 +193,9 @@ test("fullscreen study and multi-node controls are live; resize keeps canvas and
     await action(page, "undo").click();
     await tab(page, "node").click();
     const nodePanel = page.locator('[data-workbench-immersive-panel="node"]');
+    for (const name of ["Branch Node", "Delete Node"]) {
+      assert.equal(await nodePanel.getByRole("button", { name, exact: true }).isDisabled(), true);
+    }
     await nodePanel.getByRole("button", { name: "Duplicate", exact: true }).click();
     const copied = await savedPayload(page, library, "immersive-quick-copy");
     assert.equal(copied.nodes.length, 9);

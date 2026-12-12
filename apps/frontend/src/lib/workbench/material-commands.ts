@@ -42,39 +42,20 @@ export function nextMaterialId(materials: ModelMaterial[] | undefined) {
   return `mat-${nextMaterialIndex(materials)}`;
 }
 
-export function ensureTrussModelMaterials(model: Truss2dJobInput, fallbackValue = "70"): Truss2dJobInput {
-  const materials =
-    model.materials && model.materials.length > 0
-      ? model.materials
-      : [createMaterialDefinition(fallbackValue, 1, { id: "mat-1" })];
-  const defaultMaterialId = materials[0]?.id;
-
+// Unbound truss members use their own modulus, not the first library entry.
+export function ensureTrussModelMaterials<T extends Truss2dJobInput>(model: T, fallbackValue = "70"): T {
+  if (model.materials?.length) return model;
+  const fallback = createMaterialDefinition(fallbackValue, 1, { id: "mat-1" });
   return {
     ...model,
-    materials,
-    elements: model.elements.map((element) => ({
-      ...element,
-      material_id: element.material_id ?? defaultMaterialId,
-    })),
+    materials: [fallback],
+    elements: model.elements.map(element =>
+      !element.material_id && element.youngs_modulus === fallback.youngs_modulus
+        ? { ...element, material_id: fallback.id } : element),
   };
 }
 
-export function ensureTruss3dModelMaterials(model: Truss3dJobInput, fallbackValue = "70"): Truss3dJobInput {
-  const materials =
-    model.materials && model.materials.length > 0
-      ? model.materials
-      : [createMaterialDefinition(fallbackValue, 1, { id: "mat-1" })];
-  const defaultMaterialId = materials[0]?.id;
-
-  return {
-    ...model,
-    materials,
-    elements: model.elements.map((element) => ({
-      ...element,
-      material_id: element.material_id ?? defaultMaterialId,
-    })),
-  };
-}
+export const ensureTruss3dModelMaterials = ensureTrussModelMaterials<Truss3dJobInput>;
 
 export function ensurePlaneModelMaterials<T extends PlaneStudyJobInput>(model: T, fallbackValue = "70"): T {
   const firstElement = model.elements[0];
@@ -123,7 +104,7 @@ export function ensureFrameModelMaterials(model: Frame2dJobInput, fallbackValue 
   };
 }
 
-export function addPresetMaterialToTrussModel(model: Truss2dJobInput, activeMaterial: string) {
+export function addPresetMaterialToTrussModel<T extends Truss2dJobInput>(model: T, activeMaterial: string): T {
   const nextIndex = nextMaterialIndex(model.materials);
   return {
     ...model,
@@ -136,18 +117,7 @@ export function addPresetMaterialToTrussModel(model: Truss2dJobInput, activeMate
   };
 }
 
-export function addPresetMaterialToTruss3dModel(model: Truss3dJobInput, activeMaterial: string) {
-  const nextIndex = nextMaterialIndex(model.materials);
-  return {
-    ...model,
-    materials: [
-      ...(model.materials ?? []),
-      createMaterialDefinition(activeMaterial, nextIndex, {
-        id: `mat-${nextIndex}`,
-      }),
-    ],
-  };
-}
+export const addPresetMaterialToTruss3dModel = addPresetMaterialToTrussModel<Truss3dJobInput>;
 
 export function addPresetMaterialToPlaneModel<T extends PlaneStudyJobInput>(model: T, activeMaterial: string): T {
   const firstElement = model.elements[0];
@@ -181,19 +151,14 @@ export function addPresetMaterialToFrameModel(model: Frame2dJobInput, activeMate
   };
 }
 
-export function addCustomMaterialToTrussModel(model: Truss2dJobInput) {
+export function addCustomMaterialToTrussModel<T extends Truss2dJobInput>(model: T): T {
   return {
     ...model,
     materials: [...(model.materials ?? []), createCustomMaterial(nextMaterialIndex(model.materials))],
   };
 }
 
-export function addCustomMaterialToTruss3dModel(model: Truss3dJobInput) {
-  return {
-    ...model,
-    materials: [...(model.materials ?? []), createCustomMaterial(nextMaterialIndex(model.materials))],
-  };
-}
+export const addCustomMaterialToTruss3dModel = addCustomMaterialToTrussModel<Truss3dJobInput>;
 
 export function addCustomMaterialToPlaneModel<T extends PlaneStudyJobInput>(model: T): T {
   return {
@@ -209,12 +174,12 @@ export function addCustomMaterialToFrameModel(model: Frame2dJobInput) {
   };
 }
 
-export function applyMaterialToTrussModel(
-  model: Truss2dJobInput,
+export function applyMaterialToTrussModel<T extends Truss2dJobInput>(
+  model: T,
   materialId: string,
   mode: "selected" | "all",
   selectedElement: number | null,
-) {
+): T {
   const material = model.materials?.find((entry) => entry.id === materialId);
   if (!material) return model;
   return {
@@ -231,27 +196,7 @@ export function applyMaterialToTrussModel(
   };
 }
 
-export function applyMaterialToTruss3dModel(
-  model: Truss3dJobInput,
-  materialId: string,
-  mode: "selected" | "all",
-  selectedElement: number | null,
-) {
-  const material = model.materials?.find((entry) => entry.id === materialId);
-  if (!material) return model;
-  return {
-    ...model,
-    elements: model.elements.map((element, index) =>
-      mode === "all" || index === selectedElement
-        ? {
-            ...element,
-            material_id: materialId,
-            youngs_modulus: material?.youngs_modulus ?? element.youngs_modulus,
-          }
-        : element,
-    ),
-  };
-}
+export const applyMaterialToTruss3dModel = applyMaterialToTrussModel<Truss3dJobInput>;
 
 export function applyMaterialToPlaneModel<T extends PlaneStudyJobInput>(
   model: T,
@@ -327,12 +272,12 @@ export function mergeImportedMaterials(current: ModelMaterial[] | undefined, imp
   return next;
 }
 
-export function updateMaterialInTrussModel(
-  model: Truss2dJobInput,
+export function updateMaterialInTrussModel<T extends Truss2dJobInput>(
+  model: T,
   materialId: string,
   field: MaterialField,
   value: string | number,
-) {
+): T {
   const normalizedValue = normalizeMaterialUpdateValue(field, value);
   if (normalizedValue === undefined || !model.materials?.some((material) => material.id === materialId)) {
     return model;
@@ -352,30 +297,7 @@ export function updateMaterialInTrussModel(
   };
 }
 
-export function updateMaterialInTruss3dModel(
-  model: Truss3dJobInput,
-  materialId: string,
-  field: MaterialField,
-  value: string | number,
-) {
-  const normalizedValue = normalizeMaterialUpdateValue(field, value);
-  if (normalizedValue === undefined || !model.materials?.some((material) => material.id === materialId)) {
-    return model;
-  }
-  const materials = (model.materials ?? []).map((material) =>
-    material.id === materialId ? { ...material, [field]: normalizedValue } : material,
-  );
-
-  return {
-    ...model,
-    materials,
-    elements: model.elements.map((element) =>
-      element.material_id === materialId && field === "youngs_modulus"
-        ? { ...element, youngs_modulus: Number(normalizedValue) }
-        : element,
-    ),
-  };
-}
+export const updateMaterialInTruss3dModel = updateMaterialInTrussModel<Truss3dJobInput>;
 
 export function updateMaterialInPlaneModel<T extends PlaneStudyJobInput>(
   model: T,
@@ -432,7 +354,7 @@ export function updateMaterialInFrameModel(
   };
 }
 
-export function deleteMaterialFromTrussModel(model: Truss2dJobInput, materialId: string) {
+export function deleteMaterialFromTrussModel<T extends Truss2dJobInput>(model: T, materialId: string): T {
   const materials = model.materials ?? [];
   if (materials.length <= 1) return model;
   const nextMaterials = materials.filter((material) => material.id !== materialId);
@@ -452,25 +374,7 @@ export function deleteMaterialFromTrussModel(model: Truss2dJobInput, materialId:
   };
 }
 
-export function deleteMaterialFromTruss3dModel(model: Truss3dJobInput, materialId: string) {
-  const materials = model.materials ?? [];
-  if (materials.length <= 1) return model;
-  const nextMaterials = materials.filter((material) => material.id !== materialId);
-  const fallback = nextMaterials[0];
-  return {
-    ...model,
-    materials: nextMaterials,
-    elements: model.elements.map((element) =>
-      element.material_id === materialId
-        ? {
-            ...element,
-            material_id: fallback?.id,
-            youngs_modulus: fallback?.youngs_modulus ?? element.youngs_modulus,
-          }
-        : element,
-    ),
-  };
-}
+export const deleteMaterialFromTruss3dModel = deleteMaterialFromTrussModel<Truss3dJobInput>;
 
 export function deleteMaterialFromPlaneModel<T extends PlaneStudyJobInput>(model: T, materialId: string): T {
   const materials = model.materials ?? [];

@@ -294,7 +294,7 @@ export function bindHubAppEvents({
     scheduleAssistantContextRender();
   });
   
-  bindModelControl({ elements, state, hubDynamic, setAssistantPanelOpen, setAssistantMode, syncAssistantSettingsFromInputs,
+  const openModelControl = bindModelControl({ elements, state, hubDynamic, setAssistantPanelOpen, setAssistantMode, syncAssistantSettingsFromInputs,
     setAssistantOutput, renderHubAssistantPlan, requestHubAssistantPlan, executeHubAssistantPlan, formatHubOperatorError });
   
   bindHubRecentActionControls({
@@ -407,4 +407,5 @@ export function bindHubAppEvents({
       renderToolsPlatformLabel();
     });
   });
+  return { openModelControl };
 }

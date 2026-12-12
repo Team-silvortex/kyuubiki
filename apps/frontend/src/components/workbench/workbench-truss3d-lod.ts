@@ -191,7 +191,7 @@ function queryTree(tree: Tree, view: Truss3dLodView, budget: number, pins: reado
 }
 
 export function queryTruss3dLod(index: Truss3dLodIndex, view: Truss3dLodView,
-  budget: Truss3dLodBudget, selected: { node?: number | null; element?: number | null; nodes?: readonly number[]; draft?: readonly number[] } = {}) {
+  budget: Truss3dLodBudget, selected: { node?: number | null; element?: number | null; nodes?: readonly number[]; elements?: readonly number[]; draft?: readonly number[] } = {}) {
   const project = (node: DisplayTruss3dNode, deformed: boolean) => projectTruss3dPoint(deformed ? {
     x: node.x + node.ux * index.deformationScale, y: node.y + node.uy * index.deformationScale,
     z: node.z + node.uz * index.deformationScale,
@@ -205,7 +205,9 @@ export function queryTruss3dLod(index: Truss3dLodIndex, view: Truss3dLodView,
   pinNodes.push(...(selected.draft ?? []).slice(0, budget.nodes), ...(selected.nodes ?? []).slice(0, budget.nodes));
   const nodes = queryTree(index.nodeTree, view, budget.nodes, pinNodes.map(index.nodePosition), (i) =>
     pointInsideViewport(project(index.nodes[i], false), 36) || (index.results && pointInsideViewport(project(index.nodes[i], true), 36)));
-  const elements = queryTree(index.elementTree, view, budget.elements, selected.element == null ? [] : [index.elementPosition(selected.element)], (i) => {
+  const pins = (selected.elements ?? []).slice(0, budget.elements).map(index.elementPosition);
+  if (selected.element != null) pins.unshift(index.elementPosition(selected.element));
+  const elements = queryTree(index.elementTree, view, budget.elements, pins, (i) => {
     const e = index.elements[i], a = index.nodeAt(e.node_i), b = index.nodeAt(e.node_j);
     return lineInsideViewport(project(a, false), project(b, false), 36) ||
       (index.results && lineInsideViewport(project(a, true), project(b, true), 36));

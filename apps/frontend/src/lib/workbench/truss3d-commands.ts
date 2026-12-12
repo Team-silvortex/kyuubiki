@@ -6,11 +6,13 @@ function selectedOrFocusedIndices(selected: number[], focused: number | null) {
   return selected.length > 0 ? selected : focused !== null ? [focused] : [];
 }
 
-function updateSelectedNodes(
-  model: Truss3dJobInput,
+type SpatialNodes = Pick<Truss3dJobInput, "nodes">;
+
+function updateSelectedNodes<T extends SpatialNodes>(
+  model: T,
   indices: number[],
-  update: (node: Truss3dJobInput["nodes"][number]) => Truss3dJobInput["nodes"][number],
-) {
+  update: (node: T["nodes"][number]) => T["nodes"][number],
+): T {
   let nodes = model.nodes;
   for (const index of new Set(indices)) {
     if (!Number.isInteger(index) || index < 0 || index >= model.nodes.length) continue;
@@ -24,8 +26,8 @@ function updateSelectedNodes(
   return nodes === model.nodes ? model : { ...model, nodes };
 }
 
-export function updateTruss3dSelectedNodes(
-  model: Truss3dJobInput,
+export function updateTruss3dSelectedNodes<T extends SpatialNodes>(
+  model: T,
   selectedNodes: number[],
   selectedNode: number | null,
   key: keyof Truss3dJobInput["nodes"][number],
@@ -35,8 +37,8 @@ export function updateTruss3dSelectedNodes(
     (node) => Object.is(node[key], value) ? node : { ...node, [key]: value });
 }
 
-export function updateTruss3dNodePositionCommand(
-  model: Truss3dJobInput,
+export function updateTruss3dNodePositionCommand<T extends SpatialNodes>(
+  model: T,
   index: number,
   position: { x: number; y: number; z: number },
   round: (value: number) => number,
@@ -48,8 +50,8 @@ export function updateTruss3dNodePositionCommand(
   });
 }
 
-export function nudgeTruss3dSelectedNodes(
-  model: Truss3dJobInput,
+export function nudgeTruss3dSelectedNodes<T extends SpatialNodes>(
+  model: T,
   selectedNodes: number[],
   selectedNode: number | null,
   axis: "x" | "y" | "z",
@@ -62,8 +64,8 @@ export function nudgeTruss3dSelectedNodes(
   });
 }
 
-export function applyTruss3dSelectedLoads(
-  model: Truss3dJobInput,
+export function applyTruss3dSelectedLoads<T extends SpatialNodes>(
+  model: T,
   selectedNodes: number[],
   selectedNode: number | null,
   mode: "apply" | "clear",
@@ -106,26 +108,7 @@ export function updateTruss3dElement(
   };
 }
 
-export function assignTruss3dElementMaterial(
-  model: Truss3dJobInput,
-  selectedElement: number | null,
-  materialId: string,
-) {
-  if (selectedElement === null) return model;
-  const material = model.materials?.find((entry) => entry.id === materialId);
-  return {
-    ...model,
-    elements: model.elements.map((element, index) =>
-      index === selectedElement
-        ? {
-            ...element,
-            material_id: materialId,
-            youngs_modulus: material?.youngs_modulus ?? element.youngs_modulus,
-          }
-        : element,
-    ),
-  };
-}
+export { assignTruss2dElementMaterial as assignTruss3dElementMaterial } from "./truss2d-commands.ts";
 
 export function addTruss3dNodeCommand(
   model: Truss3dJobInput,

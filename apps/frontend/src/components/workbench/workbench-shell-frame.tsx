@@ -88,6 +88,7 @@ export function WorkbenchShellFrame({
     <div
       ref={shellRef}
       className="workbench-shell"
+      lang={language}
       data-workbench-automation-contract="v1"
       data-workbench-shell="root"
       data-workbench-shell-extensible="false"

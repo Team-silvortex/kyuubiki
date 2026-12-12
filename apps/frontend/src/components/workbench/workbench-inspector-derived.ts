@@ -1,7 +1,7 @@
 import { lineResultFieldValue, planeResultFieldValue } from "@/components/workbench/workbench-result-helpers";
 import type { WorkbenchCopy } from "@/components/workbench/workbench-copy";
 import { scientific } from "@/lib/workbench/helpers";
-import { findPlaneItemByIndex } from "@/components/workbench/workbench-plane-topology";
+import { findPlaneItemByIndex as findItemByIndex } from "@/components/workbench/workbench-plane-topology";
 
 type PlaneElement = {
   index: number;
@@ -229,7 +229,7 @@ export function buildWorkbenchSelectionData({
 }: {
   selectedNode: number | null;
   selectedElement: number | null;
-  displayTrussNodes: PointNode[];
+  displayTrussNodes: Array<PointNode & { index: number }>;
   displayTrussElements: LineElement[];
   displayTruss3dNodes: SpatialNode[];
   displayTruss3dElements: Array<LineElement & { material_id?: string }>;
@@ -254,45 +254,32 @@ export function buildWorkbenchSelectionData({
   thermalBarResult: { nodes?: Array<{ ux?: number }> } | null;
   activeSpringModel: { elements: Array<Record<string, unknown>> };
 }) {
-  const selectedNodeData =
-    selectedNode !== null && displayTrussNodes[selectedNode]
-      ? {
-          ...displayTrussNodes[selectedNode],
-          load_x: displayTrussNodes[selectedNode].load_x ?? 0,
-          load_y: displayTrussNodes[selectedNode].load_y ?? 0,
-          fix_x: displayTrussNodes[selectedNode].fix_x ?? false,
-          fix_y: displayTrussNodes[selectedNode].fix_y ?? false,
-        }
-      : null;
-  const selectedElementData =
-    selectedElement !== null && displayTrussElements[selectedElement]
-      ? {
-          ...displayTrussElements[selectedElement],
-          node_i: displayTrussElements[selectedElement].node_i ?? 0,
-          node_j: displayTrussElements[selectedElement].node_j ?? 0,
-        }
-      : null;
-  const selectedTruss3dNodeData =
-    selectedNode !== null && displayTruss3dNodes[selectedNode]
-      ? {
-          ...displayTruss3dNodes[selectedNode],
-          load_x: displayTruss3dNodes[selectedNode].load_x ?? 0,
-          load_y: displayTruss3dNodes[selectedNode].load_y ?? 0,
-          load_z: displayTruss3dNodes[selectedNode].load_z ?? 0,
-          fix_x: displayTruss3dNodes[selectedNode].fix_x ?? false,
-          fix_y: displayTruss3dNodes[selectedNode].fix_y ?? false,
-          fix_z: displayTruss3dNodes[selectedNode].fix_z ?? false,
-        }
-      : null;
-  const selectedTruss3dElementData =
-    selectedElement !== null && displayTruss3dElements[selectedElement]
-      ? {
-          ...displayTruss3dElements[selectedElement],
-          node_i: displayTruss3dElements[selectedElement].node_i ?? 0,
-          node_j: displayTruss3dElements[selectedElement].node_j ?? 0,
-        }
-      : null;
-  const selectedPlaneNode = findPlaneItemByIndex(planeNodes, selectedNode);
+  // A result window may start at any model index, not necessarily at zero.
+  const node = findItemByIndex(displayTrussNodes, selectedNode);
+  const member = findItemByIndex(displayTrussElements, selectedElement);
+  const spaceNode = findItemByIndex(displayTruss3dNodes, selectedNode);
+  const spaceMember = findItemByIndex(displayTruss3dElements, selectedElement);
+  const selectedNodeData = node && {
+    ...node,
+    load_x: node.load_x ?? 0,
+    load_y: node.load_y ?? 0,
+    fix_x: node.fix_x ?? false,
+    fix_y: node.fix_y ?? false,
+  };
+  const selectedElementData = member && { ...member, node_i: member.node_i ?? 0, node_j: member.node_j ?? 0 };
+  const selectedTruss3dNodeData = spaceNode && {
+    ...spaceNode,
+    load_x: spaceNode.load_x ?? 0,
+    load_y: spaceNode.load_y ?? 0,
+    load_z: spaceNode.load_z ?? 0,
+    fix_x: spaceNode.fix_x ?? false,
+    fix_y: spaceNode.fix_y ?? false,
+    fix_z: spaceNode.fix_z ?? false,
+  };
+  const selectedTruss3dElementData = spaceMember && {
+    ...spaceMember, node_i: spaceMember.node_i ?? 0, node_j: spaceMember.node_j ?? 0,
+  };
+  const selectedPlaneNode = findItemByIndex(planeNodes, selectedNode);
   const selectedPlaneNodeData =
     selectedPlaneNode
       ? {
@@ -303,7 +290,7 @@ export function buildWorkbenchSelectionData({
           fix_y: selectedPlaneNode.fix_y ?? false,
         }
       : null;
-  const selectedPlaneElement = findPlaneItemByIndex(planeElements, selectedElement);
+  const selectedPlaneElement = findItemByIndex(planeElements, selectedElement);
   const selectedPlaneElementData =
     selectedPlaneElement
       ? {

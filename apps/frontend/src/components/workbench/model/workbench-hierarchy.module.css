@@ -1,0 +1,77 @@
+.tree {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  font: 12px var(--dock-font);
+  color: var(--dock-text);
+  font-variant-numeric: tabular-nums;
+}
+.caption, .tree .heading, .focus {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.caption strong, .tree .heading strong {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.caption span, .tree p, .tree .heading span {
+  color: var(--dock-label);
+  font-size: 11px;
+}
+.caption button, .tree .heading, .focus button {
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 2px;
+  min-height: var(--dock-target);
+  padding: 3px 6px;
+  background: var(--dock-raised);
+  color: var(--dock-text);
+  cursor: pointer;
+  font: 12px/1.35 var(--dock-font);
+}
+.tree .heading {
+  width: 100%;
+  background: var(--dock-header);
+}
+.tree .heading:disabled { cursor: default; opacity: 1; }
+.caption button { min-width: var(--dock-target); font-size: 16px; }
+.tree input[type=search] {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--dock-target);
+  border: 1px solid var(--dock-rule);
+  border-radius: 3px;
+  box-sizing: border-box;
+  background: var(--dock-field);
+  color: var(--dock-text);
+  padding: 4px 7px;
+  font: inherit;
+}
+.group { min-width: 0; }
+.group :global(.table-like) { margin-top: 3px; gap: 2px; }
+.group :global(.table-like__head) { padding-block: 3px; }
+.group :global(.table-like__row)[aria-pressed=true] {
+  background: var(--dock-selected);
+  box-shadow: inset 2px 0 var(--dock-blue);
+}
+.focus { margin-block: 5px 8px; gap: 2px; }
+.focus button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: var(--dock-target);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.focus svg { flex-shrink: 0; }
+.focus button:first-child { flex: 1; }
+.tree button:enabled:hover, .focus button:enabled:hover { background: var(--dock-action); }
+.tree :is(input, button):focus-visible, .focus button:focus-visible {
+  outline: 1px solid var(--dock-blue);
+  outline-offset: -1px;
+}

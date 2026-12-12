@@ -27,6 +27,7 @@ import {
 import type {
   AssistantMode,
   ImmersiveToolTab,
+  StudyKind,
   Language,
   Theme,
 } from "@/components/workbench/workbench-types";
@@ -38,8 +39,10 @@ import {
 } from "@/components/workbench/workbench-language-pack-catalog";
 import { getWorkbenchLanguagePackSystemCopy } from "@/components/workbench/workbench-language-pack-system-copy";
 import { sameAssistantEndpoint } from "@/lib/assistant/model-connection";
+import { connectEditorPreferences } from "../../../../desktop-shared/src/editor-preferences";
 
 type UseWorkbenchShellStateArgs = {
+  studyKind: StudyKind;
   setLoadedModelName: (value: string | ((current: string) => string)) => void;
   setMessage: (value: string) => void;
 };
@@ -47,6 +50,7 @@ type UseWorkbenchShellStateArgs = {
 type StorageHydrationStatus = "loading" | "ready" | "blocked";
 
 export function useWorkbenchShellState({
+  studyKind,
   setLoadedModelName,
   setMessage,
 }: UseWorkbenchShellStateArgs) {
@@ -83,7 +87,10 @@ export function useWorkbenchShellState({
   const [immersiveViewport, setImmersiveViewport] = useState(false);
   const [immersiveToolDrawerOpen, setImmersiveToolDrawerOpen] = useState(false);
   const [immersiveHelpDrawerOpen, setImmersiveHelpDrawerOpen] = useState(false);
-  const [immersiveToolTab, setImmersiveToolTab] = useState<ImmersiveToolTab>("node");
+  const [requestedToolTab, setImmersiveToolTab] = useState<ImmersiveToolTab>("node");
+  const propertiesOnly = studyKind === "thermal_truss_3d" || studyKind === "spring_3d";
+  const immersiveToolTab = propertiesOnly && (requestedToolTab === "node" || requestedToolTab === "batch")
+    ? "props" : requestedToolTab;
   const [truss3dProjectionMode, setTruss3dProjectionMode] = useState<"ortho" | "persp">("ortho");
   const [truss3dShowGrid, setTruss3dShowGrid] = useState(true);
   const [truss3dShowLabels, setTruss3dShowLabels] = useState(true);
@@ -244,6 +251,14 @@ export function useWorkbenchShellState({
       window.removeEventListener("message", handleDesktopLanguage);
     };
   }, [applyLanguagePreference]);
+
+  useEffect(() => {
+    if (settingsStorageStatus === "loading") return;
+    return connectEditorPreferences(window, {
+      theme, hints: showShortcutHints, themes: t.themes, themeLabel: t.theme,
+      hintsLabel: t.shortcutHints, hintsHelp: t.shortcutHintsHelp,
+    }, setTheme, setShowShortcutHints);
+  }, [settingsStorageStatus, theme, showShortcutHints, t]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;

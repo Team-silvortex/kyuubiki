@@ -64,6 +64,7 @@ export function buildWorkbenchFlowControllerProps(props: WorkbenchFlowController
     trussModel: props.trussModel,
     selectedNode: props.selectedNode,
     selectedTruss3dNodes: props.selectedTruss3dNodes,
+    planarNodeRange: props.planarNodeRange,
     truss3dModel: props.truss3dModel,
     trussDiagnostics: props.trussDiagnostics,
     refreshJobHistory: props.refreshJobHistory,

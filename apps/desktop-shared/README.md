@@ -19,6 +19,26 @@ Current shared source files:
 - `src/tauri-bridge.ts`
   TypeScript source for desktop-safe Tauri invoke/listen helpers, language
   preference sync, brand loading, and shared desktop state styling.
+- `src/desktop-preferences.ts`
+  Shared settings dialog and keyboard entry. The language field is global.
+  Each shell supplies its own controls; settings links select existing UI,
+  never a service command.
+- `src/command-palette.ts`
+  Local page search for the three shells and the embedded editor. The
+  focused document owns its palette. Page changes use the same navigation
+  actions as GUI automation; settings and model control call local panel
+  openers after the search closes. Search text never becomes an action ID
+  or payload. Do not expose the general automation catalog here.
+- `src/action-menu.ts`
+  A toolbar owns one `details[data-action-menu]`, with a summary and a div
+  containing the original action buttons. Use `mountShellActionMenus()` after
+  static markup is ready, or `bindActionMenu(details)` with its returned
+  cleanup in the React editor. Keep the button IDs and handlers on the
+  original controls. The menu handles placement and focus, not dispatch.
+- `src/editor-preferences.ts`
+  Workbench-only display bridge. The editor supplies localized labels and
+  owns theme and shortcut-hint persistence. The shell never reads the
+  editor's complete settings or stores a second copy.
 - `src/runtime-status-model.ts`
   TypeScript source for the shared runtime/mesh status model, filters, and
   detail selection contract used by the desktop status plane.

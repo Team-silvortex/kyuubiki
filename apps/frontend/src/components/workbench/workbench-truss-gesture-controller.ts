@@ -3,13 +3,11 @@
 import type { MutableRefObject, PointerEvent as ReactPointerEvent } from "react";
 import { fromSvgPoint } from "@/components/workbench/workbench-truss-helpers";
 import { updateFrame2dNode } from "@/lib/workbench/frame2d-commands";
-import type { WorkbenchStudyKind } from "@/lib/workbench/history";
 import { toggleDraftSelection } from "@/lib/workbench/truss2d-commands";
 import {
   addTruss3dNodeCommand,
   completeTruss3dLinkCommand,
   merge3dBoxSelection,
-  updateTruss3dNodePositionCommand,
 } from "@/lib/workbench/truss3d-commands";
 import type {
   Frame2dJobInput,
@@ -35,7 +33,6 @@ type TrussGestureControllerDeps = {
   dragHistoryCapturedRef: MutableRefObject<boolean>;
   dragFrameRef: MutableRefObject<number | null>;
   pendingDragPointRef: MutableRefObject<{ x: number; y: number } | null>;
-  setStudyKind: (value: WorkbenchStudyKind) => void;
   setSidebarSection: (value: "study" | "model" | "workflow" | "library" | "system") => void;
   setSelectedNode: (value: number | null) => void;
   setSelectedTruss3dNodes: (value: number[]) => void;
@@ -83,7 +80,6 @@ export function createWorkbenchTrussGestureController({
   dragHistoryCapturedRef,
   dragFrameRef,
   pendingDragPointRef,
-  setStudyKind,
   setSidebarSection,
   setSelectedNode,
   setSelectedTruss3dNodes,
@@ -101,8 +97,8 @@ export function createWorkbenchTrussGestureController({
   labels,
 }: TrussGestureControllerDeps) {
   const addTruss3dNode = (connectToSelected: boolean) => {
+    if (studyKind !== "truss_3d" || (connectToSelected && (selectedNode === null || selectedTruss3dNodes.length > 1))) return;
     recordHistory(labels.addNodeAction);
-    setStudyKind("truss_3d");
     setSidebarSection("model");
     resetResults();
     const nextState = addTruss3dNodeCommand(truss3dModel, connectToSelected, selectedNode, roundValue);
@@ -121,6 +117,7 @@ export function createWorkbenchTrussGestureController({
   };
 
   const toggleTruss3dLinkMode = () => {
+    if (studyKind !== "truss_3d") return;
     setTruss3dLinkMode((current) => {
       const next = !current;
       setMemberDraftNodes([]);
@@ -130,6 +127,7 @@ export function createWorkbenchTrussGestureController({
   };
 
   const completeTruss3dLink = (firstNode: number, secondNode: number) => {
+    if (studyKind !== "truss_3d") return;
     if (firstNode === secondNode) {
       setSelectedNode(firstNode);
       setSelectedTruss3dNodes([firstNode]);
@@ -150,6 +148,13 @@ export function createWorkbenchTrussGestureController({
   };
 
   const handleTruss3dNodePick = (index: number) => {
+    if (studyKind !== "truss_3d") {
+      setSelectedTruss3dNodes([index]);
+      setSelectedNode(index);
+      setSelectedElement(null);
+      setMemberDraftNodes([]);
+      return;
+    }
     if (!truss3dLinkMode) {
       setSelectedTruss3dNodes([index]);
       toggleDraftNode(index);
@@ -197,14 +202,14 @@ export function createWorkbenchTrussGestureController({
     toggleDraftNode(index);
   };
 
-  const handleTrussPointerMove = (event: ReactPointerEvent<SVGSVGElement>) => {
+  const handleTrussPointerMove = (event: ReactPointerEvent<SVGSVGElement>, viewBounds = trussBounds) => {
     if (draggingNode === null || (studyKind !== "truss_2d" && studyKind !== "frame_2d" && studyKind !== "thermal_frame_2d")) return;
     if (!dragHistoryCapturedRef.current) {
       recordHistory(labels.dragNodeAction);
       dragHistoryCapturedRef.current = true;
     }
     const rect = event.currentTarget.getBoundingClientRect();
-    const position = fromSvgPoint(event.clientX, event.clientY, rect, trussBounds, roundValue);
+    const position = fromSvgPoint(event.clientX, event.clientY, rect, viewBounds, roundValue);
     pendingDragPointRef.current = position;
 
     if (dragFrameRef.current !== null) {
@@ -249,11 +254,6 @@ export function createWorkbenchTrussGestureController({
     }
   };
 
-  const updateTruss3dNodePosition = (index: number, position: { x: number; y: number; z: number }) => {
-    resetResults();
-    setTruss3dModel((current: any) => updateTruss3dNodePositionCommand(current, index, position, roundValue));
-  };
-
   return {
     addTruss3dNode,
     completeTruss3dLink,
@@ -265,6 +265,5 @@ export function createWorkbenchTrussGestureController({
     toggleDraftNode,
     toggleTruss3dLinkMode,
     toggleTruss3dMemberFromDraft,
-    updateTruss3dNodePosition,
   };
 }

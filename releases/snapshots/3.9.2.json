@@ -1,0 +1,22 @@
+{
+  "version": "3.9.2",
+  "codename": "daji",
+  "line": "3.x",
+  "status": "current",
+  "date": "2026-12-12",
+  "git_commit": "0707468f",
+  "summary": "Search and frame model objects, select ranges and inspect geometry in Workbench. The three desktop shells share command palettes and display preferences.",
+  "docs": {
+    "current_line": "docs/current-line.md",
+    "version_line": "docs/version-line.md",
+    "tutorial": "docs/tutorial-first-research.html"
+  },
+  "verification": {
+    "source_revision_role": "Base commit before the editor changes and version alignment, not a release tag.",
+    "integration_scope": "Isolated Chromium with mock backend: hierarchy, inspection, batch edits, fullscreen and a 100,000-node WebGL round trip. Not installed desktop or solver qualification.",
+    "previous_candidate_record": "releases/snapshots/3.9.1.json",
+    "previous_installation_record": "releases/snapshots/3.8.8.json",
+    "public_distribution": "not performed",
+    "registry_publication": "not performed"
+  }
+}

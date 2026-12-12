@@ -3,6 +3,12 @@ export const DESKTOP_PLATFORMS = ["macos", "linux", "windows"] as const;
 export type DesktopPlatform = (typeof DESKTOP_PLATFORMS)[number];
 export type DesktopPlatformFilter = DesktopPlatform | "all";
 
+export function settingsShortcut(event: KeyboardEvent) {
+  return !event.defaultPrevented && !event.isComposing && !event.repeat &&
+    !event.shiftKey && !event.altKey && (event.ctrlKey || event.metaKey) &&
+    (event.key === "," || event.code === "Comma");
+}
+
 export const DESKTOP_PLATFORM_LABELS: Record<DesktopPlatformFilter, string> = {
   all: "All platforms",
   macos: "macOS",

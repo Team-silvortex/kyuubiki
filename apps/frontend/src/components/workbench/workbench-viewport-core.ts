@@ -173,6 +173,8 @@ export type PlaneElement = {
   material_id?: string;
 };
 
+export type AxialDisplayNode = { index: number; x: number; displacement?: number };
+
 export type Bounds = {
   minX: number;
   maxX: number;
@@ -204,7 +206,7 @@ export type WorkbenchViewportProps = {
   truss3dLegend?: string;
   planeTitle: string;
   planeLegend: string;
-  axialNodes: Array<{ x: number; displacement: number }>;
+  axialNodes: AxialDisplayNode[];
   axialLength: number;
   axialScale: number;
   displayTrussNodes: DisplayTrussNode[];
@@ -221,7 +223,7 @@ export type WorkbenchViewportProps = {
   selectedNode: number | null;
   selectedElement: number | null;
   memberDraftNodes: number[];
-  onTrussPointerMove: (event: ReactPointerEvent<SVGSVGElement>) => void;
+  onTrussPointerMove: (event: ReactPointerEvent<SVGSVGElement>, bounds?: Bounds) => void;
   onStopDraggingNode: () => void;
   onSelectTrussElement: (index: number) => void;
   onStartTrussNodeDrag: (index: number) => void;

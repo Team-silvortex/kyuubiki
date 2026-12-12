@@ -5,6 +5,8 @@ import { arrange, DOCK_LAYOUT_KEY, presetState, readArrangement, reveal, type Do
 
 import { useWorkbenchCoreComposition } from "@/components/workbench/workbench-core-composition";
 import { WorkbenchAppRail } from "@/components/workbench/workbench-app-rail";
+import { ModelInspectionProvider } from "./model/workbench-model-inspection";
+import { WorkbenchCommandPalette } from "./workbench-command-palette";
 import { WorkbenchMainShellMount } from "@/components/workbench/workbench-main-shell-mount";
 import { useWorkbenchRootState } from "@/components/workbench/workbench-root-state";
 import { WorkbenchShellFrame } from "@/components/workbench/workbench-shell-frame";
@@ -77,6 +79,13 @@ export function Workbench() {
   }
 
   return (
+    <ModelInspectionProvider source={mainShellMountProps} workspace={rootState.workspaceState} language={rootState.language}
+      reveal={() => setDocks(current => reveal(current, "inspector"))}
+      openStudio={() => {
+        mainShellMountProps.setModelTab("tools");
+        mainShellMountProps.setModelToolsPage("studio");
+        revealTools();
+      }}>
     <WorkbenchShellFrame
       docks={docks}
       onToggleDock={dock => setDocks(current => current[dock] ? { ...current, [dock]: false } : reveal(current, dock))}
@@ -88,7 +97,7 @@ export function Workbench() {
       }}
       language={rootState.language}
       sidebarSection={sidebarMountProps.sidebarSection}
-      rail={
+      rail={<>
         <WorkbenchAppRail
           shortTitle={sidebarMountProps.shortTitle}
           railItems={sidebarMountProps.railItems}
@@ -101,7 +110,8 @@ export function Workbench() {
           assistantOpen={sidebarMountProps.assistantOpen}
           onAssistantToggle={sidebarMountProps.onAssistantToggle}
         />
-      }
+        <WorkbenchCommandPalette t={rootState.t} language={rootState.language} />
+      </>}
       sidebar={
         <WorkbenchSidebarPanel
           shortTitle={sidebarMountProps.shortTitle}
@@ -125,5 +135,6 @@ export function Workbench() {
           setResultRequest(request => request + 1);
         }} />}
     />
+    </ModelInspectionProvider>
   );
 }

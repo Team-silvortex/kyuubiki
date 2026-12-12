@@ -1,4 +1,9 @@
 export const DESKTOP_PLATFORMS = ["macos", "linux", "windows"];
+export function settingsShortcut(event) {
+    return !event.defaultPrevented && !event.isComposing && !event.repeat &&
+        !event.shiftKey && !event.altKey && (event.ctrlKey || event.metaKey) &&
+        (event.key === "," || event.code === "Comma");
+}
 export const DESKTOP_PLATFORM_LABELS = {
     all: "All platforms",
     macos: "macOS",

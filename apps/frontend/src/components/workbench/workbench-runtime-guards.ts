@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { exitWorkbenchViewportFullscreen, isWorkbenchViewportFullscreen, workbenchFullscreenEvents } from "@/components/workbench/workbench-fullscreen";
+import { isSpatialStudy } from "./workbench-admin-context";
 import { heartbeatTone } from "@/components/workbench/workbench-result-helpers";
 import { buildWorkbenchGovernanceEnforcementPlan, buildWorkbenchGovernanceRuntimeDiagnostics } from "@/lib/workbench/governance";
 import type {
@@ -222,7 +223,7 @@ export function useWorkbenchRuntimeGuards(params: {
   }, [setImmersiveViewport, viewportPanelRef]);
 
   useEffect(() => {
-    if (studyKind === "truss_3d") return;
+    if (isSpatialStudy(studyKind)) return;
 
     setImmersiveToolDrawerOpen(false);
     setImmersiveHelpDrawerOpen(false);

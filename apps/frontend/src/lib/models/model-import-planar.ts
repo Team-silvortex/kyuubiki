@@ -27,6 +27,7 @@ import type {
   ImportedTruss2dModel,
 } from "@/lib/models/model-import-types";
 import {
+  bindLegacyTrussMaterial,
   normalizeMaterial,
   numberOrZero,
   optionalString,
@@ -50,8 +51,8 @@ export function parseTruss2dV1(raw: Record<string, unknown>): ImportedTruss2dMod
   const youngsModulusGpa = requiredNumber(raw.youngs_modulus_gpa, "youngs_modulus_gpa");
   const materials = parseMaterials(raw, material, youngsModulusGpa);
   const nodes = Array.isArray(raw.nodes) ? raw.nodes.map(parseTrussNode) : [];
-  const defaultMaterialId = materials[0]?.id;
-  const elements = Array.isArray(raw.elements) ? raw.elements.map(parseTrussElement).map((element) => ({ ...element, material_id: element.material_id ?? defaultMaterialId })) : [];
+  const elements = Array.isArray(raw.elements) ? raw.elements.map(parseTrussElement) : [];
+  bindLegacyTrussMaterial(raw, elements, materials[0]);
   if (nodes.length < 2) throw new Error("nodes must contain at least two entries");
   if (elements.length < 1) throw new Error("elements must contain at least one entry");
   return { kind: "truss_2d", name: typeof raw.name === "string" ? raw.name : "imported-truss", material, youngsModulusGpa, model: { nodes, elements, materials } };
@@ -70,8 +71,8 @@ export function parseThermalTruss2dV1(raw: Record<string, unknown>): ImportedThe
   const youngsModulusGpa = requiredNumber(raw.youngs_modulus_gpa, "youngs_modulus_gpa");
   const materials = parseMaterials(raw, material, youngsModulusGpa);
   const nodes = Array.isArray(raw.nodes) ? raw.nodes.map(parseThermalTruss2dNode) : [];
-  const defaultMaterialId = materials[0]?.id;
-  const elements = Array.isArray(raw.elements) ? raw.elements.map(parseThermalTruss2dElement).map((element) => ({ ...element, material_id: element.material_id ?? defaultMaterialId })) : [];
+  const elements = Array.isArray(raw.elements) ? raw.elements.map(parseThermalTruss2dElement) : [];
+  bindLegacyTrussMaterial(raw, elements, materials[0]);
   if (nodes.length < 2) throw new Error("nodes must contain at least two entries");
   if (elements.length < 1) throw new Error("elements must contain at least one entry");
   return { kind: "thermal_truss_2d", name: typeof raw.name === "string" ? raw.name : "imported-thermal-truss", material, youngsModulusGpa, model: { nodes, elements, materials } };

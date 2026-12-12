@@ -17,11 +17,14 @@ const DESKTOP_APPS: [(&str, &str); 3] = [
     ("installer-gui", "hub"),
     ("workbench-gui", "workbench"),
 ];
-const SHARED_UI_FILES: [&str; 21] = [
+const SHARED_UI_FILES: [&str; 24] = [
+    "action-menu.js",
+    "command-palette.js",
     "editor-chrome.css",
     "model-handoff.js",
     "peer-choices.css",
     "desktop-preferences.js",
+    "editor-preferences.js",
     "gui-automation.js",
     "gui-command-panel.js",
     "leselang-gui-observation.js",

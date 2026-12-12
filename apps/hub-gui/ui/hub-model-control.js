@@ -49,10 +49,11 @@ export function bindModelControl({ elements: e, state, hubDynamic: t, setAssista
     show(message);
     if (run.dispatched) window.alert(message);
   });
-  document.getElementById("model-control-open").addEventListener("click", () => {
+  function openModelControl() {
     setAssistantPanelOpen(true); setAssistantMode("llm");
     (run ? stops.at(-1) : e.assistantBaseUrl.value && e.assistantModelName.value ? e.assistantPrompt : e.assistantModelPreset).focus();
-  });
+  }
+  document.getElementById("model-control-open").addEventListener("click", openModelControl);
   e.assistantRequestPlan.addEventListener("click", async () => {
     if (run) return;
     invalidate();
@@ -104,4 +105,5 @@ export function bindModelControl({ elements: e, state, hubDynamic: t, setAssista
       e.assistantApprovePlan.checked = false; finish();
     }
   }
+  return openModelControl;
 }

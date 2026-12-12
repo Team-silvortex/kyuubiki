@@ -63,6 +63,8 @@ type WorkbenchPlaneViewportProps = {
   planeResultField: PlaneResultField;
   planeResultFieldMax: number;
   planeTitle: string;
+  selectedNodeSet?: ReadonlySet<number>;
+  selectedMemberSet?: ReadonlySet<number>;
   selectedElement: number | null;
   selectedPlaneNodeId: string | null;
   studyKind: string;
@@ -107,7 +109,7 @@ export function WorkbenchPlaneViewport(props: WorkbenchPlaneViewportProps) {
             <polygon
               key={`plane-${element.id}`}
               points={points.map((point) => `${point.x},${point.y}`).join(" ")}
-              className={`plane-triangle${props.selectedElement === element.index ? " plane-triangle--active" : ""}${props.focusedPlaneElement === element.index ? " plane-triangle--focused" : ""}`}
+              className={`plane-triangle${props.selectedElement === element.index || props.selectedMemberSet?.has(element.index) ? " plane-triangle--active" : ""}${props.focusedPlaneElement === element.index ? " plane-triangle--focused" : ""}`}
               style={{ fill: props.planeResult ? planeStressFill(planeFieldValue(element, props.planeResultField), props.planeResultFieldMax) : props.planeElementColors[element.index] }}
               onPointerDown={() => {
                 if (props.isModelMode) props.onSelectPlaneElement(element.index);
@@ -134,8 +136,9 @@ export function WorkbenchPlaneViewport(props: WorkbenchPlaneViewportProps) {
           if (nodeIndex.get(node.index) !== node) return [];
           const point = toSvgPoint(node, props.planeBounds);
           if (!pointInsideViewport(point, 18)) return [];
+          const active = props.selectedPlaneNodeId === node.id || props.selectedNodeSet?.has(node.index);
           const showLabel = index % props.planeNodeLabelStep === 0 || props.selectedPlaneNodeId === node.id;
-          const showMarker = index % props.planeNodeMarkerStep === 0 || showLabel;
+          const showMarker = index % props.planeNodeMarkerStep === 0 || showLabel || active;
           if (!showMarker) return [];
           return (
             <g key={node.id}>
@@ -144,8 +147,8 @@ export function WorkbenchPlaneViewport(props: WorkbenchPlaneViewportProps) {
               <circle
                 cx={point.x}
                 cy={point.y}
-                r={props.selectedPlaneNodeId === node.id ? 8 : 6}
-                className={`node-base${props.selectedPlaneNodeId === node.id ? " node-base--active" : ""}`}
+                r={active ? 8 : 6}
+                className={`node-base${active ? " node-base--active" : ""}`}
                 onPointerDown={() => {
                   if (props.isModelMode) props.onSelectPlaneNode(node.index);
                 }}

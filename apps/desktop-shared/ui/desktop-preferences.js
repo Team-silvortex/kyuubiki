@@ -1,4 +1,5 @@
-"use strict";
+// Shared shell chrome: project data, service controls and credentials do not belong here.
+import { detectDesktopPlatform, settingsShortcut } from "./platform.js";
 const labels = {
     en: ["Settings", "Close", "Show event bar", "Normal", "Warning", "Error", "Page guide"],
     zh: ["设置", "关闭", "显示事件栏", "正常", "警告", "错误", "页面指南"],
@@ -35,33 +36,96 @@ const labels = {
     ur: ["ترتیبات", "بند کریں", "واقعات کی پٹی دکھائیں", "معمول", "انتباہ", "خرابی", "صفحے کی رہنمائی"],
     vi: ["Cài đặt", "Đóng", "Hiện thanh sự kiện", "Bình thường", "Cảnh báo", "Lỗi", "Hướng dẫn trang"],
 };
+const shared = {
+    en: "All apps", zh: "所有应用", "zh-tw": "所有應用程式", ja: "すべてのアプリ", es: "Todas las aplicaciones",
+    ar: "كل التطبيقات", bn: "সব অ্যাপ", cs: "Všechny aplikace", da: "Alle apps", de: "Alle Anwendungen",
+    el: "Όλες οι εφαρμογές", fa: "همه برنامه‌ها", fi: "Kaikki sovellukset", fr: "Toutes les applications",
+    he: "כל היישומים", hi: "सभी ऐप्लिकेशन", id: "Semua aplikasi", it: "Tutte le applicazioni", ko: "모든 앱",
+    ms: "Semua aplikasi", nl: "Alle apps", no: "Alle apper", pl: "Wszystkie aplikacje", "pt-br": "Todos os aplicativos",
+    ro: "Toate aplicațiile", ru: "Все приложения", sv: "Alla appar", sw: "Programu zote", ta: "எல்லா பயன்பாடுகளும்",
+    th: "ทุกแอป", tr: "Tüm uygulamalar", uk: "Усі програми", ur: "تمام ایپس", vi: "Tất cả ứng dụng",
+};
 function mount(field) {
     const dialog = document.createElement("dialog");
     dialog.id = "desktop-settings";
     dialog.setAttribute("aria-labelledby", "desktop-settings-title");
     const title = document.createElement("h2");
     title.id = "desktop-settings-title";
+    const header = document.createElement("header");
+    const shortcut = document.createElement("kbd");
+    shortcut.textContent = detectDesktopPlatform() === "macos" ? "⌘ ," : "Ctrl + ,";
+    header.append(title, shortcut);
     const close = document.createElement("button");
     close.type = "button";
     const open = document.createElement("button");
     open.type = "button";
     open.id = "desktop-settings-open";
-    open.setAttribute("aria-haspopup", "dialog");
-    open.setAttribute("aria-controls", dialog.id);
     field.before(open);
-    dialog.append(title, field);
+    const general = document.createElement("fieldset");
+    const scope = document.createElement("legend");
+    general.append(scope, field);
+    const local = document.createElement("fieldset");
+    const app = document.createElement("legend");
+    app.textContent = field.dataset.desktopLanguageField ?? "";
+    local.append(app);
     document.querySelectorAll("[data-desktop-settings-field]").forEach(row => {
-        dialog.append(row);
+        local.append(row);
         row.hidden = false;
     });
-    dialog.append(close);
+    const links = Array.from(document.querySelectorAll("button[data-desktop-settings-link]"), target => {
+        const link = document.createElement("button");
+        link.type = "button";
+        link.className = "desktop-settings-link";
+        link.addEventListener("click", () => {
+            if (target.disabled)
+                return;
+            dialog.close();
+            target.focus();
+            target.click();
+        });
+        local.append(link);
+        return () => {
+            link.textContent = (target.querySelector("span:last-child") ?? target).textContent;
+            link.disabled = target.disabled;
+        };
+    });
+    dialog.append(header, general, local, close);
     document.body.append(dialog);
-    open.addEventListener("click", () => dialog.showModal());
+    local.hidden = local.childElementCount === 1;
+    let refreshFields;
+    function show() {
+        if (dialog.open || document.querySelector("dialog[open], [aria-modal=true]:not([hidden])"))
+            return;
+        translate();
+        dialog.showModal();
+        refreshFields?.();
+    }
+    const triggers = [open, ...Array.from(document.querySelectorAll("[data-desktop-settings-open]"))];
+    for (const button of triggers) {
+        button.hidden = false;
+        button.setAttribute("aria-haspopup", "dialog");
+        button.setAttribute("aria-controls", dialog.id);
+        button.setAttribute("aria-keyshortcuts", "Meta+, Control+,");
+        button.addEventListener("click", show);
+    }
+    window.addEventListener("keydown", event => {
+        if (!settingsShortcut(event))
+            return;
+        event.preventDefault();
+        show();
+    });
     close.addEventListener("click", () => dialog.close());
     function translate() {
         const lang = document.documentElement.lang.toLowerCase();
         const [name, dismiss, events, normal, warning, error, guide] = labels[lang] ?? labels[lang.split("-")[0]] ?? labels.en;
-        open.textContent = title.textContent = name;
+        title.textContent = name;
+        scope.textContent = shared[lang] ?? shared[lang.split("-")[0]] ?? shared.en;
+        for (const button of triggers) {
+            button.textContent = name;
+            button.title = name + " (" + shortcut.textContent + ")";
+        }
+        for (const refresh of links)
+            refresh();
         close.textContent = dismiss;
         const words = { events, normal, warning, error, guide };
         document.querySelectorAll("[data-shell-caption]").forEach(el => {
@@ -72,7 +136,14 @@ function mount(field) {
     }
     translate();
     new MutationObserver(translate).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+    return {
+        show,
+        bindFields(setup) {
+            refreshFields = setup(local, show);
+            if (dialog.open)
+                refreshFields();
+        },
+    };
 }
 const language = document.querySelector("[data-desktop-language-field]");
-if (language)
-    mount(language);
+export const desktopSettings = language && mount(language);

@@ -101,8 +101,24 @@ test("Workbench isolated workflow UI promotes and runs a valid graph draft", asy
   const page = await context.newPage();
   try {
     const builder = await openQualificationBuilder(page);
+    const toolbar = builder.locator('[data-workflow-builder-toolbar="actions"]');
+    const more = toolbar.locator("summary");
+    await toolbar.scrollIntoViewIfNeeded();
+    const height = (await toolbar.boundingBox()).height;
+    await more.press("ArrowDown");
+    const menu = toolbar.getByRole("menu");
+    await menu.waitFor({ timeout: 5000 });
+    assert.equal((await toolbar.boundingBox()).height, height, "menu must not displace the builder");
+    assert.equal(await menu.getByRole("menuitem").count(), 6, "catalog entries have no local edit actions");
+    await page.keyboard.press("End");
+    assert.equal(await menu.locator(":focus").getAttribute("data-workflow-builder-action"), "promote-draft");
+    await page.keyboard.press("Escape");
+    assert.ok(await more.evaluate(el => el === document.activeElement));
+    assert.equal(runtime.state.graphSubmissions, 0);
+    assert.equal(runtime.state.catalogSubmissions, 0);
     await openBuilderSecondaryTools(builder);
     await click(page, '[data-workflow-builder-action="promote-draft"]', "Promote workflow draft");
+    await menu.waitFor({ state: "hidden", timeout: 5000 });
     await page.waitForFunction(() => {
       const records = JSON.parse(
         window.localStorage.getItem("kyuubiki.workbench.workflowLibrary.v1") || "[]",

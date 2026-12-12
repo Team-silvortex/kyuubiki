@@ -38,6 +38,7 @@ type Props = {
   projectionMode: ProjectionMode;
   selected3dNodeData: DisplayTruss3dNode | null;
   selectedTruss3dElement: number | null;
+  selectedMemberSet?: ReadonlySet<number>;
   selectedTruss3dNode: number | null;
   selectedTruss3dNodeIndices: number[];
   studyKind: Truss3dReadoutStudyKind;
@@ -75,7 +76,7 @@ export function WorkbenchTruss3dWebglViewport(props: Props) {
   }), [
     props.displayTruss3dNodes, props.visibleTruss3dNodes, props.visibleTruss3dElements,
     props.gridExtent, props.gridStep, props.hiddenTruss3dMaterialIds, props.isModelMode,
-    props.memberDraftNodes, props.selectedTruss3dElement, props.selectedTruss3dNode,
+    props.memberDraftNodes, props.selectedMemberSet, props.selectedTruss3dElement, props.selectedTruss3dNode,
     props.selectedTruss3dNodeIndices, props.showGrid, props.showNodes,
     props.truss3dElementColors, props.truss3dLinkMode, deformationViewMode,
     props.sceneBounds, props.deformationScale,
@@ -150,6 +151,7 @@ export function WorkbenchTruss3dWebglViewport(props: Props) {
               <line
                 key={`hit-space-${element.id}`}
                 data-truss3d-element={element.index}
+                data-selected={props.selectedTruss3dElement === element.index || !!props.selectedMemberSet?.has(element.index)}
                 x1={start.x}
                 y1={start.y}
                 x2={end.x}

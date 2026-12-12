@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, type ChangeEvent, type RefObject } from "react";
+import { useEffect, useId, useRef, type ChangeEvent, type RefObject } from "react";
+import { bindActionMenu } from "../../../../../desktop-shared/src/action-menu";
 import { WorkbenchPanelNotice } from "@/components/workbench/workbench-panel-notice";
 import type { WorkbenchNoticeItem, WorkbenchNoticeStateSetter } from "@/components/workbench/workbench-notice-state";
 import type { WorkflowCatalogEntry } from "@/lib/api";
@@ -56,6 +57,10 @@ export function WorkbenchWorkflowBuilderToolbar({
   onDatasetFileChange,
 }: WorkbenchWorkflowBuilderToolbarProps) {
   const blockerDescriptionId = useId();
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (menu.current) return bindActionMenu(menu.current);
+  }, [selectedWorkflow.id]);
   const localWorkflowTags = selectedWorkflow.local?.tags?.filter(Boolean).join(", ") ?? null;
   const promotedAt = selectedWorkflow.local?.promoted_at
     ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(
@@ -134,25 +139,25 @@ export function WorkbenchWorkflowBuilderToolbar({
       <div className="button-row button-row--adaptive" data-workflow-builder-toolbar="actions">
         <button aria-describedby={draftBlockerMessage ? blockerDescriptionId : undefined} data-workflow-builder-action="run-draft" disabled={!canRunDraft} onClick={onRunDraft} type="button">{labels.runDraftLabel}</button>
         <button data-workflow-builder-action="save-draft" onClick={onSaveDraft} type="button">{labels.saveDraftLabel}</button>
-      </div>
-      <details className="workflow-builder-more-actions" data-workflow-builder-tools="secondary">
-        <summary aria-label={`${labels.importGraphLabel} / ${labels.exportGraphLabel}`} title={`${labels.importGraphLabel} / ${labels.exportGraphLabel}`}>···</summary>
-        <div className="button-row button-row--adaptive">
-          <button data-workflow-builder-action="run-catalog" onClick={onRunCatalog} type="button">{labels.runLabel}</button>
-          <button data-workflow-builder-action="promote-draft" disabled={!canRunDraft} onClick={onPromoteDraft} type="button">{labels.promoteDraftLabel}</button>
-          {selectedWorkflow.local ? (
-            <>
+        <details data-action-menu="workflow" data-workflow-builder-tools="secondary" ref={menu}>
+          <summary>···</summary>
+          <div>
+            <button onClick={onExportGraph} type="button">{labels.exportGraphLabel}</button>
+            <button disabled={!canExportDataset} onClick={onExportDataset} type="button">{labels.exportDatasetContractLabel}</button>
+            <button onClick={() => graphInputRef.current?.click()} type="button">{labels.importGraphLabel}</button>
+            <button onClick={() => datasetInputRef.current?.click()} type="button">{labels.importDatasetContractLabel}</button>
+            <hr />
+            <button data-workflow-builder-action="run-catalog" onClick={onRunCatalog} type="button">{labels.runLabel}</button>
+            <button data-workflow-builder-action="promote-draft" disabled={!canRunDraft} onClick={onPromoteDraft} type="button">{labels.promoteDraftLabel}</button>
+            {selectedWorkflow.local && <>
+              <hr />
               <button onClick={onDuplicateLocalWorkflow} type="button">{labels.duplicateLocalWorkflowLabel}</button>
               <button onClick={onRenameLocalWorkflow} type="button">{labels.renameLocalWorkflowLabel}</button>
-              <button onClick={onDeleteLocalWorkflow} type="button">{labels.localWorkflowDeleteLabel}</button>
-            </>
-          ) : null}
-          <button onClick={() => graphInputRef.current?.click()} type="button">{labels.importGraphLabel}</button>
-          <button onClick={() => datasetInputRef.current?.click()} type="button">{labels.importDatasetContractLabel}</button>
-          <button onClick={onExportGraph} type="button">{labels.exportGraphLabel}</button>
-          <button disabled={!canExportDataset} onClick={onExportDataset} type="button">{labels.exportDatasetContractLabel}</button>
-        </div>
-      </details>
+              <button data-menu-danger="" onClick={onDeleteLocalWorkflow} type="button">{labels.localWorkflowDeleteLabel}</button>
+            </>}
+          </div>
+        </details>
+      </div>
       <input accept="application/json,.json" hidden onChange={onGraphFileChange} ref={graphInputRef} type="file" />
       <input accept="application/json,.json" hidden onChange={onDatasetFileChange} ref={datasetInputRef} type="file" />
       <WorkbenchPanelNotice

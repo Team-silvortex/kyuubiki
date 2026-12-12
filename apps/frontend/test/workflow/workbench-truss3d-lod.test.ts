@@ -78,6 +78,16 @@ test("selected nodes, selected member endpoints and link drafts survive bounded 
   assert.ok(lod.elements.length <= budget.elements);
 });
 
+test("a hierarchy range pins member identities without expanding the visibility budget", () => {
+  const args = grid(10_000);
+  const index = buildTruss3dLodIndex(args.displayTruss3dNodes, args.visibleTruss3dElements);
+  const budget = { nodes: 8, elements: 4 };
+  const elements = Array.from({ length: 9_000 }, (_, i) => 9998 - i);
+  const lod = queryTruss3dLod(index, view(index), budget, { elements });
+  assert.deepEqual(lod.elements.map(element => element.index), [9995, 9996, 9997, 9998]);
+  assert.ok(lod.nodes.length <= budget.nodes);
+});
+
 test("members crossing the viewport are retained even if both endpoints are off screen", () => {
   const args = grid(2);
   args.displayTruss3dNodes[0].x = -1000; args.displayTruss3dNodes[1].x = 1000;

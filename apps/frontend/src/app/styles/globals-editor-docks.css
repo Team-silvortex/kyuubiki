@@ -126,6 +126,24 @@ html[data-theme="graphite"], html:not([data-theme]) {
 .dock-switches:dir(rtl) svg { transform: scaleX(-1); }
 
 /* Reserve a place in the toolbar for the live run/stop control, outside the inspector. */
+.workbench-shell[data-workbench-stack-panels="true"] .workbench-shell__rail {
+  padding-inline-end: 48px;
+  min-height: 46px;
+}
+.workbench-shell[data-workbench-stack-panels="true"] .assistant-float-launcher:not(.assistant-model-stop) {
+  position: absolute;
+  inset: auto;
+  inset-block-start: 7px;
+  inset-inline-end: 7px;
+  width: 40px;
+  height: 40px;
+  justify-content: center;
+  padding: 0;
+  border-radius: 3px;
+  box-shadow: none;
+}
+.workbench-shell[data-workbench-stack-panels="true"] .assistant-float-launcher__mark { width: 25px; height: 25px; }
+.workbench-shell[data-workbench-stack-panels="true"] .assistant-float-launcher__copy { display: none; }
 .workbench-shell[data-workbench-stack-panels="false"] .assistant-float-launcher {
   grid-area: 1 / 1 / 2 / -1;
   place-self: center end;
@@ -287,6 +305,35 @@ html[data-theme="graphite"], html:not([data-theme]) {
   .research-actions .research-actions__row { padding: 3px; gap: 4px; }
   .research-actions .research-actions__steps { gap: 2px; }
   .research-actions .research-actions__row button { padding: 3px 8px; min-height: var(--dock-target); }
+}
+
+[data-workbench-model="panel"] :is(.table-like__head, .table-like__row) {
+  grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding-inline: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  text-transform: none;
+}
+[data-workbench-model="panel"] .model-tree-spacer :is(.table-like__head, .table-like__row) {
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, .65fr)) minmax(0, 1.35fr);
+}
+[data-workbench-model="panel"] .model-tree-connectivity :is(.table-like__head, .table-like__row) {
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+}
+/* Keep the visual stride equal to the virtualizer's row pitch. */
+[data-workbench-model="panel"] .table-like .virtual-list__row {
+  margin-top: 0;
+}
+[data-workbench-model="panel"] .table-like .table-like__row {
+  height: 40px;
+  padding-block: 2px;
+}
+[data-workbench-model="panel"] .table-like__head span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Five tools use two balanced rows rather than leaving a single orphan. */

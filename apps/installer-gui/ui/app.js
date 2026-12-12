@@ -1,4 +1,7 @@
 import { installShellAutomation } from "./shared/gui-automation.js";
+import { mountShellPalette } from "./shared/command-palette.js";
+import { mountShellActionMenus } from "./shared/action-menu.js";
+import { desktopSettings } from "./shared/desktop-preferences.js";
 import { bindServicesViewHandoff } from "./services-view-handoff.js";
 import { mountGuiCommandPanel } from "./shared/gui-command-panel.js";
 import {
@@ -594,6 +597,9 @@ import { renderInstallerSetupCopy } from "./installer-setup-copy.js";
       "runtime/refreshStatus": () => dispatch("service-status"),
     },
   });
+  mountShellActionMenus();
+  mountShellPalette(host, Array.from(document.querySelectorAll(".sidebar-tab"),
+    button => ({ button, page: button.dataset.tab })), desktopSettings?.show);
   mountGuiCommandPanel(document.querySelector("[data-gui-command-panel]"), host);
   bindServicesViewHandoff(invoke, navigation);
   void reportPackagedBootReady();

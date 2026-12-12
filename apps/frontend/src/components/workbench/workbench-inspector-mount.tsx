@@ -1,6 +1,7 @@
 "use client";
 
 import { scientific, formatTime } from "@/lib/workbench/helpers";
+import { getWorkbenchMaterialCopy } from "./workbench-extended-language-copy";
 import { WorkbenchInspector } from "./workbench-inspector";
 import type { WorkbenchInspectorProps } from "./workbench-inspector-types";
 import type { ModelPanelTab } from "./workbench-types";
@@ -241,6 +242,8 @@ export function WorkbenchInspectorMount(props: InspectorMountProps) {
     setPlaneHotspotLimit,
   } = props;
 
+  const trussMember = selectedElementData && (isThermalTruss2d ? thermalTrussModel : trussModel).elements[selectedElementData.index];
+  const spaceMember = selectedTruss3dElementData && (isThermalTruss3d ? thermalTruss3dModel : truss3dModel).elements[selectedTruss3dElementData.index];
   return (
     <WorkbenchInspector
       resultRequest={props.resultRequest}
@@ -258,12 +261,12 @@ export function WorkbenchInspectorMount(props: InspectorMountProps) {
       selectedPlaneElementData={selectedPlaneElementData ? { ...selectedPlaneElementData } : null}
       selectedFrameNodeData={(isFrameLike ? selectedFrameNodeData : isBeam ? selectedBeamNodeData : isTorsion ? selectedTorsionNodeData : isHeatBar || isThermalBar ? selectedThermalNodeData : null) ? { ...(isFrameLike ? selectedFrameNodeData : isBeam ? selectedBeamNodeData : isTorsion ? selectedTorsionNodeData : selectedThermalNodeData)! } : null}
       selectedFrameElementData={(isFrameLike ? selectedFrameElementData : isBeam ? selectedBeamElementData : isTorsion ? selectedTorsionElementData : isHeatBar || isThermalBar ? selectedThermalElementData : isSpring ? selectedSpringElementData : null) ? { ...(isFrameLike ? selectedFrameElementData : isBeam ? selectedBeamElementData : isTorsion ? selectedTorsionElementData : isHeatBar || isThermalBar ? selectedThermalElementData : selectedSpringElementData)! } : null}
-      trussElementArea={selectedElementData ? (isThermalTruss2d ? thermalTrussModel.elements[selectedElementData.index]?.area : trussModel.elements[selectedElementData.index]?.area) ?? 0 : 0}
-      trussElementModulusGpa={selectedElementData ? Math.round((((isThermalTruss2d ? thermalTrussModel.elements[selectedElementData.index]?.youngs_modulus : trussModel.elements[selectedElementData.index]?.youngs_modulus) ?? 0) / 1.0e9)) : 0}
-      trussElementMaterialId={selectedElementData ? (isThermalTruss2d ? thermalTrussModel.elements[selectedElementData.index]?.material_id : trussModel.elements[selectedElementData.index]?.material_id) ?? materialOptions[0]?.id ?? "" : ""}
-      truss3dElementArea={selectedTruss3dElementData ? (studyKind === "thermal_truss_3d" ? thermalTruss3dModel.elements[selectedTruss3dElementData.index]?.area : studyKind === "truss_3d" ? truss3dModel.elements[selectedTruss3dElementData.index]?.area : undefined) ?? 0 : 0}
-      truss3dElementModulusGpa={selectedTruss3dElementData ? Math.round(((((studyKind === "thermal_truss_3d" ? thermalTruss3dModel.elements[selectedTruss3dElementData.index]?.youngs_modulus : studyKind === "truss_3d" ? truss3dModel.elements[selectedTruss3dElementData.index]?.youngs_modulus : undefined) ?? 0)) / 1.0e9)) : 0}
-      truss3dElementMaterialId={selectedTruss3dElementData ? ((studyKind === "thermal_truss_3d" ? thermalTruss3dModel.elements[selectedTruss3dElementData.index]?.material_id : studyKind === "truss_3d" ? truss3dModel.elements[selectedTruss3dElementData.index]?.material_id : undefined) ?? materialOptions[0]?.id ?? "") : ""}
+      trussElementArea={trussMember?.area ?? 0}
+      trussElementModulusGpa={(trussMember?.youngs_modulus ?? 0) / 1e9}
+      trussElementMaterialId={trussMember?.material_id ?? ""}
+      truss3dElementArea={spaceMember?.area ?? 0}
+      truss3dElementModulusGpa={(spaceMember?.youngs_modulus ?? 0) / 1e9}
+      truss3dElementMaterialId={spaceMember?.material_id ?? ""}
       planeElementThickness={selectedPlaneElementData ? activePlaneInputModel.elements[selectedPlaneElementData.index]?.thickness ?? 0 : 0}
       planeElementModulusGpa={selectedPlaneElementData && !isHeatPlane ? Math.round((((planeModel.elements[selectedPlaneElementData.index]?.youngs_modulus ?? 0) / 1.0e9))) : 0}
       planeElementPoissonRatio={selectedPlaneElementData && !isHeatPlane ? (planeModel.elements[selectedPlaneElementData.index]?.poisson_ratio ?? 0.33) : 0.33}
@@ -271,6 +274,7 @@ export function WorkbenchInspectorMount(props: InspectorMountProps) {
       frameElementMaterialId={isFrameLike ? selectedFrameElementData ? activeFrameLikeModel.elements[selectedFrameElementData.index]?.material_id ?? materialOptions[0]?.id ?? "" : "" : isBeam ? selectedBeamElementData ? activeBeamLikeModel.elements[selectedBeamElementData.index]?.material_id ?? materialOptions[0]?.id ?? "" : "" : ""}
       materialOptions={materialOptions}
       materialLabel={materialLabel}
+      customMaterialLabel={getWorkbenchMaterialCopy(language).custom}
       onUpdateSelectedNode={onUpdateSelectedNode}
       onUpdateSelectedElement={onUpdateSelectedElement}
       onAssignSelectedElementMaterial={onAssignSelectedElementMaterial}

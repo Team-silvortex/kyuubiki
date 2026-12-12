@@ -1,0 +1,234 @@
+import { detectDesktopPlatform } from "./platform.ts";
+import type { installShellAutomation } from "./gui-automation.ts";
+
+export type Destination = {
+  label: string;
+  group: string;
+  keywords: string;
+} & (
+  | { open: () => void | Promise<unknown>; afterClose?: () => void }
+  | { open?: never; afterClose: () => void }
+);
+
+type ShellPage = { page: string; button: HTMLButtonElement; tab?: string; aliases?: string };
+type ShellPanel = { button: HTMLButtonElement; keywords: string; show: () => void };
+
+export function mountShellPalette(host: ReturnType<typeof installShellAutomation>["host"], pages: ShellPage[],
+  showSettings?: () => void, panels: ShellPanel[] = []) {
+  const trigger = document.querySelector<HTMLButtonElement>("[data-command-trigger]");
+  if (!trigger) return;
+  trigger.hidden = false;
+  const text = (button: HTMLButtonElement) => (button.querySelector("span:last-child") ?? button).textContent?.trim() ?? "";
+  return mountCommandPalette(trigger, () => {
+    const commands: Destination[] = pages.filter(({ button }) => !button.disabled).map(({ page, button, tab, aliases }) => {
+      const parent = pages.find(item => item.page === page && !item.tab);
+      return {
+        label: text(button),
+        group: tab && parent ? text(parent.button) : document.title.split(" · ")[0],
+        keywords: [page, tab, aliases].join(" "),
+        open: () => tab ? host.invoke("nav/openTab", { page, tab }) : host.invoke("nav/open", { page }),
+        afterClose: () => {
+          const target = button.getClientRects().length ? button : parent?.button;
+          target?.focus();
+        },
+      };
+    });
+    for (const { button, keywords, show } of panels) {
+      if (!button.disabled) commands.push({ label: text(button), group: "Kyuubiki", keywords, afterClose: show });
+    }
+    const settings = document.querySelector<HTMLButtonElement>("#desktop-settings-open");
+    if (settings && !settings.disabled && showSettings) commands.push({
+      label: text(settings), group: "Kyuubiki", keywords: "settings preferences language",
+      afterClose: showSettings,
+    });
+    return commands;
+  });
+}
+
+const words: Record<string, [string, string, string]> = {
+  en: ["Go to…", "No matching pages", "Could not open this page"],
+  zh: ["转到…", "没有匹配的页面", "无法打开此页面"],
+  "zh-tw": ["前往…", "找不到相符的頁面", "無法開啟此頁面"],
+  ja: ["移動先を検索…", "一致するページがありません", "ページを開けません"],
+  es: ["Ir a…", "No hay páginas coincidentes", "No se pudo abrir la página"],
+  ar: ["انتقل إلى…", "لا توجد صفحات مطابقة", "تعذر فتح الصفحة"],
+  bn: ["যান…", "কোনো পৃষ্ঠা মেলেনি", "পৃষ্ঠা খোলা যায়নি"],
+  cs: ["Přejít na…", "Žádné odpovídající stránky", "Stránku nelze otevřít"],
+  da: ["Gå til…", "Ingen matchende sider", "Kunne ikke åbne siden"],
+  de: ["Gehe zu…", "Keine passenden Seiten", "Seite konnte nicht geöffnet werden"],
+  el: ["Μετάβαση σε…", "Δεν βρέθηκαν σελίδες", "Αδυναμία ανοίγματος της σελίδας"],
+  fa: ["رفتن به…", "صفحه‌ای یافت نشد", "صفحه باز نشد"],
+  fi: ["Siirry…", "Ei vastaavia sivuja", "Sivua ei voitu avata"],
+  fr: ["Aller à…", "Aucune page correspondante", "Impossible d’ouvrir cette page"],
+  he: ["מעבר אל…", "אין דפים תואמים", "לא ניתן לפתוח את הדף"],
+  hi: ["यहाँ जाएँ…", "कोई पेज नहीं मिला", "पेज नहीं खुल सका"],
+  id: ["Buka…", "Tidak ada halaman yang cocok", "Halaman tidak dapat dibuka"],
+  it: ["Vai a…", "Nessuna pagina corrispondente", "Impossibile aprire la pagina"],
+  ko: ["이동…", "일치하는 페이지 없음", "페이지를 열 수 없습니다"],
+  ms: ["Pergi ke…", "Tiada halaman sepadan", "Halaman tidak dapat dibuka"],
+  nl: ["Ga naar…", "Geen overeenkomende pagina’s", "Kan de pagina niet openen"],
+  no: ["Gå til…", "Ingen treff", "Kunne ikke åpne siden"],
+  pl: ["Przejdź do…", "Brak pasujących stron", "Nie można otworzyć strony"],
+  "pt-br": ["Ir para…", "Nenhuma página encontrada", "Não foi possível abrir a página"],
+  ro: ["Mergi la…", "Nicio pagină găsită", "Pagina nu a putut fi deschisă"],
+  ru: ["Перейти к…", "Нет подходящих страниц", "Не удалось открыть страницу"],
+  sv: ["Gå till…", "Inga matchande sidor", "Det gick inte att öppna sidan"],
+  sw: ["Nenda kwa…", "Hakuna kurasa zinazolingana", "Imeshindwa kufungua ukurasa"],
+  ta: ["செல்க…", "பொருந்தும் பக்கங்கள் இல்லை", "பக்கத்தைத் திறக்க முடியவில்லை"],
+  th: ["ไปที่…", "ไม่พบหน้าที่ตรงกัน", "เปิดหน้านี้ไม่ได้"],
+  tr: ["Git…", "Eşleşen sayfa yok", "Sayfa açılamadı"],
+  uk: ["Перейти до…", "Немає відповідних сторінок", "Не вдалося відкрити сторінку"],
+  ur: ["جائیں…", "کوئی صفحہ نہیں ملا", "صفحہ نہیں کھل سکا"],
+  vi: ["Đi tới…", "Không có trang phù hợp", "Không thể mở trang"],
+};
+
+function normalize(text: string) {
+  return text.normalize("NFKC").toLowerCase().replace(/[\s/._:>-]+/gu, " ").trim();
+}
+
+// Search only ranks known destinations. The query is never an action or a payload.
+export function matchDestinations(entries: Destination[], query: string) {
+  const key = normalize(query);
+  if (!key) return query.trim() ? [] : entries;
+  const terms = key.split(" ");
+  return entries.map(entry => {
+    const name = normalize(entry.label);
+    const aliases = normalize(entry.keywords);
+    const all = name + " " + normalize(entry.group) + " " + aliases;
+    const rank = name === key ? 0 : name.startsWith(key) ? 1 : aliases.split(" ").includes(key) ? 2 :
+      name.includes(key) ? 3 : terms.every(token => all.includes(token)) ? 4 : -1;
+    return { entry, rank };
+  }).filter(row => row.rank >= 0).sort((a, b) => a.rank - b.rank).map(row => row.entry);
+}
+
+export function mountCommandPalette(trigger: HTMLButtonElement, collect: () => Destination[],
+  language = () => document.documentElement.lang) {
+  const dialog = document.createElement("dialog");
+  dialog.id = "command-palette";
+  const header = document.createElement("div");
+  const input = document.createElement("input");
+  const list = document.createElement("div");
+  list.id = "command-destinations";
+  list.role = "listbox";
+  input.role = "combobox";
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  input.maxLength = 120;
+  input.setAttribute("aria-expanded", "true");
+  input.setAttribute("aria-controls", list.id);
+  input.setAttribute("aria-autocomplete", "list");
+  const escape = document.createElement("button");
+  escape.type = "button";
+  escape.textContent = "Esc";
+  escape.onclick = () => dialog.close();
+  const status = document.createElement("p");
+  status.role = "status";
+  header.append(input, escape);
+  dialog.append(header, list, status);
+  document.body.append(dialog);
+
+  let catalog: Destination[] = [];
+  let matches: Destination[] = [];
+  let active = 0;
+  let busy = false;
+  let disposed = false;
+  const copy = () => {
+    const lang = language().toLowerCase();
+    return words[lang] ?? words[lang.split("-")[0]] ?? words.en;
+  };
+  function translate() {
+    const [label] = copy();
+    const shortcut = detectDesktopPlatform() === "macos" ? "⌘ ⇧ P" : "Ctrl + Shift + P";
+    trigger.title = label + " (" + shortcut + ")";
+    input.placeholder = label;
+    for (const element of [dialog, trigger, input, list]) element.setAttribute("aria-label", label);
+  }
+  function select(next: number) {
+    if (!matches.length) return;
+    list.children[active]?.setAttribute("aria-selected", "false");
+    active = (next + matches.length) % matches.length;
+    const row = list.children[active];
+    row.setAttribute("aria-selected", "true");
+    input.setAttribute("aria-activedescendant", row.id);
+    row.scrollIntoView({ block: "nearest" });
+  }
+  async function choose(item: Destination | undefined) {
+    if (!item || busy || !dialog.open) return;
+    busy = true;
+    input.readOnly = true;
+    status.textContent = "";
+    try {
+      await item.open?.();
+      if (disposed || !dialog.open) return;
+      dialog.close();
+      item.afterClose?.();
+    } catch {
+      if (dialog.open) status.textContent = copy()[2];
+    } finally {
+      busy = false;
+      input.readOnly = false;
+    }
+  }
+  function render() {
+    matches = matchDestinations(catalog, input.value);
+    input.removeAttribute("aria-activedescendant");
+    status.textContent = matches.length ? "" : copy()[1];
+    list.replaceChildren(...matches.map((item, index) => {
+      const row = document.createElement("div");
+      row.id = "command-option-" + index;
+      row.role = "option";
+      row.setAttribute("aria-selected", "false");
+      const label = document.createElement("span");
+      label.textContent = item.label;
+      const group = document.createElement("small");
+      group.textContent = item.group;
+      row.append(label, group);
+      row.onmousedown = event => event.preventDefault();
+      row.onclick = () => void choose(item);
+      return row;
+    }));
+    select(0);
+  }
+  function show() {
+    if (disposed || busy || document.querySelector("dialog[open], [aria-modal=true]:not([hidden])")) return;
+    translate();
+    catalog = collect();
+    input.value = "";
+    dialog.showModal();
+    render();
+    input.focus();
+  }
+  function keyboard(event: KeyboardEvent) {
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+    if ((event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey &&
+      (event.code === "KeyP" || event.key.toLowerCase() === "p")) {
+      event.preventDefault();
+      if (!event.repeat) show();
+      return;
+    }
+    if (!dialog.open || event.target !== input) return;
+    switch (event.key) {
+      case "ArrowDown": select(active + 1); break;
+      case "ArrowUp": select(active - 1); break;
+      case "Enter": if (!event.repeat) void choose(matches[active]); break;
+      default: return;
+    }
+    event.preventDefault();
+  }
+  input.oninput = render;
+  trigger.setAttribute("aria-haspopup", "dialog");
+  trigger.setAttribute("aria-controls", dialog.id);
+  trigger.setAttribute("aria-keyshortcuts", "Meta+Shift+P Control+Shift+P");
+  trigger.addEventListener("click", show);
+  translate();
+  const watcher = new MutationObserver(translate);
+  watcher.observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+  window.addEventListener("keydown", keyboard, true);
+  return () => {
+    disposed = true;
+    watcher.disconnect();
+    window.removeEventListener("keydown", keyboard, true);
+    trigger.removeEventListener("click", show);
+    dialog.remove();
+  };
+}

@@ -7,6 +7,7 @@ import {
   pointInsideViewport,
   projectTruss3dPoint,
   toSvgPoint,
+  type AxialDisplayNode,
   type CameraState,
   type DisplayTruss3dElement,
   type DisplayTruss3dNode,
@@ -25,12 +26,26 @@ export function renderAxialViewport({
   axialNodes,
   axialScale,
   axialTitle,
+  framedBounds,
+  selectedNode,
+  selectedElement,
+  selectedNodeSet,
+  selectedMemberSet,
 }: {
   axialLength: number;
-  axialNodes: Array<{ x: number; displacement: number }>;
+  axialNodes: AxialDisplayNode[];
   axialScale: number;
   axialTitle: string;
+  framedBounds: Bounds | null;
+  selectedNode: number | null;
+  selectedElement: number | null;
+  selectedNodeSet?: ReadonlySet<number>;
+  selectedMemberSet?: ReadonlySet<number>;
 }) {
+  const project = (x: number) => framedBounds
+    ? 490 + ((x - framedBounds.minX) / framedBounds.width - 0.5) * 800
+    : 80 + (x / axialLength) * 800;
+  const solved = axialNodes.every(node => Number.isFinite(node.displacement));
   return (
     <svg viewBox="0 0 980 460" className="viewport-svg" aria-label="Axial bar response">
       <defs>
@@ -50,13 +65,23 @@ export function renderAxialViewport({
         {axialNodes.length > 0 ? (
           <>
             <polyline
-              points={axialNodes.map((node) => `${80 + (node.x / axialLength) * 800},160`).join(" ")}
+              points={axialNodes.map((node) => `${project(node.x)},160`).join(" ")}
               className="bar bar--base"
             />
-            <polyline
-              points={axialNodes.map((node) => `${80 + (node.x / axialLength) * 800 + node.displacement * axialScale},360`).join(" ")}
+            {solved && <polyline
+              points={axialNodes.map(node => `${project(node.x) + node.displacement! * axialScale},360`).join(" ")}
               className="bar bar--deformed"
-            />
+            />}
+            {axialNodes.map(({ index, x }, position) => {
+              const next = axialNodes[position + 1];
+              if (next && (selectedElement === index || selectedMemberSet?.has(index))) {
+                return <line key={index} className="bar bar--selected" stroke="var(--accent)"
+                  x1={project(x)} x2={project(next.x)} y1={160} y2={160} />;
+              }
+              return selectedNode === index || selectedNodeSet?.has(index)
+                ? <circle key={index} className="node-base node-base--active" cx={project(x)} cy={160} r={9} />
+                : null;
+            })}
           </>
         ) : null}
       </g>
@@ -78,6 +103,8 @@ export function renderLineViewport({
   onStopDraggingNode,
   onTrussPointerMove,
   selectedElement,
+  selectedMemberSet,
+  selectedNodeSet,
   selectedNode,
   studyKind,
   trussBounds,
@@ -107,6 +134,8 @@ export function renderLineViewport({
   onStartTrussNodeDrag: (index: number) => void;
   onStopDraggingNode: () => void;
   onTrussPointerMove: (event: ReactPointerEvent<SVGSVGElement>) => void;
+  selectedNodeSet?: ReadonlySet<number>;
+  selectedMemberSet?: ReadonlySet<number>;
   selectedElement: number | null;
   selectedNode: number | null;
   studyKind: string;
@@ -151,6 +180,7 @@ export function renderLineViewport({
           const start = toSvgPoint(displayTrussNodes[element.node_i], trussBounds);
           const end = toSvgPoint(displayTrussNodes[element.node_j], trussBounds);
           if (!lineInsideViewport(start, end)) return null;
+          const active = selectedElement === element.index || selectedMemberSet?.has(element.index);
 
           return (
             <line
@@ -159,9 +189,9 @@ export function renderLineViewport({
               y1={start.y}
               x2={end.x}
               y2={end.y}
-              className={`bar bar--base${selectedElement === element.index ? " bar--selected" : ""}${focusedFrameElement === element.index ? " bar--focused" : ""}`}
+              className={`bar bar--base${active ? " bar--selected" : ""}${focusedFrameElement === element.index ? " bar--focused" : ""}`}
               style={{
-                stroke:
+                stroke: active ? "var(--accent)" :
                   (studyKind === "thermal_frame_2d" || studyKind === "frame_2d" || studyKind === "beam_1d" || studyKind === "thermal_beam_1d" || studyKind === "torsion_1d" || studyKind === "spring_1d" || studyKind === "spring_2d") && trussResult
                     ? planeStressFill(
                         frameResultField === "axial_stress"
@@ -207,22 +237,23 @@ export function renderLineViewport({
         {visibleTrussNodes.flatMap((node, index) => {
           const point = toSvgPoint(node, trussBounds);
           if (!pointInsideViewport(point, 26)) return [];
-          const showLabel = index % trussLabelStep === 0 || selectedNode === index || memberDraftNodes.includes(index);
-          const showMarker = index % trussMarkerStep === 0 || showLabel || (trussNodeIssues[index] ?? []).length > 0;
+          const active = selectedNode === node.index || selectedNodeSet?.has(node.index);
+          const showLabel = index % trussLabelStep === 0 || selectedNode === node.index || memberDraftNodes.includes(node.index);
+          const showMarker = index % trussMarkerStep === 0 || showLabel || active || (trussNodeIssues[node.index] ?? []).length > 0;
           if (!showMarker) return [];
           const deformed = toSvgPoint({ x: node.x + node.ux * 10000, y: node.y + node.uy * 10000 }, trussBounds);
           return (
             <g key={node.id}>
               {renderSupportGlyph(point, node, `support-${node.id}`)}
               {renderLoadGlyph(point, node, `load-${node.id}`)}
-              {trussHotspotNodes.includes(index) ? <circle cx={point.x} cy={point.y} r={isModelMode ? 16 : 12} className="node-hotspot-ring" /> : null}
+              {trussHotspotNodes.includes(node.index) ? <circle cx={point.x} cy={point.y} r={isModelMode ? 16 : 12} className="node-hotspot-ring" /> : null}
               <circle
                 cx={point.x}
                 cy={point.y}
                 r={isModelMode ? 10 : 7}
-                className={`node-base${selectedNode === index ? " node-base--active" : ""}${memberDraftNodes.includes(index) ? " node-base--draft" : ""}${(trussNodeIssues[index] ?? []).length > 0 ? " node-base--warning" : ""}`}
+                className={`node-base${active ? " node-base--active" : ""}${memberDraftNodes.includes(node.index) ? " node-base--draft" : ""}${(trussNodeIssues[node.index] ?? []).length > 0 ? " node-base--warning" : ""}`}
                 onPointerDown={() => {
-                  if (isModelMode) onStartTrussNodeDrag(index);
+                  if (isModelMode) onStartTrussNodeDrag(node.index);
                 }}
               />
               {showLabel ? <text x={point.x + 12} y={point.y - 10} className="node-label">{node.id}</text> : null}

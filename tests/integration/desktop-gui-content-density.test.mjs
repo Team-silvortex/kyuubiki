@@ -8,6 +8,159 @@ import { launchIntegrationBrowser } from "./playwright-browser.shared.mjs";
 import { assertPeerChoices } from "./peer-choice-geometry.shared.mjs";
 import { captureDesktopGuiArtifacts } from "./desktop-gui-artifacts.mjs";
 
+test("command palette navigates registered desktop pages, not actions", { timeout: 90_000 }, async t => {
+  const desktop = await createDesktopShellRegressionEnvironment();
+  t.after(() => desktop.cleanup());
+  const workbench = await createWorkbenchRegressionEnvironment();
+  t.after(() => workbench.cleanup());
+  const browser = await launchIntegrationBrowser(chromium);
+  t.after(() => browser.close());
+  for (const [name, url, query, target] of [
+    ["Hub", desktop.hubUrl, "projects library", "projects"],
+    ["Installer", desktop.installerUrl, "updates", "updates"],
+    ["Workbench", workbench.workbenchUrl, "workbench", "workbench"],
+  ]) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    page.setDefaultTimeout(5000);
+    await page.goto(url, { waitUntil: "networkidle" });
+    if (name === "Workbench") await page.locator(".viewer__back-button").click();
+    const trigger = page.locator("[data-command-trigger]");
+    const dialog = page.locator("#command-palette");
+    const input = dialog.getByRole("combobox");
+    const current = () => page.evaluate(() => window.__kyuubikiGui.state());
+    const before = await current();
+    await trigger.click();
+    await input.waitFor();
+    await input.press("ArrowUp");
+    assert.equal(await input.getAttribute("aria-activedescendant"), await dialog.getByRole("option").last().getAttribute("id"));
+    await input.press("ArrowDown");
+    assert.equal(await input.getAttribute("aria-activedescendant"), "command-option-0");
+    await input.fill("runtime/start-local()");
+    await input.press("Enter");
+    assert.equal(await dialog.getByRole("option").count(), 0);
+    assert.equal(await input.getAttribute("aria-activedescendant"), null);
+    assert.ok(await dialog.getByRole("status").isVisible());
+    await input.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    assert.ok(await trigger.evaluate(el => el === document.activeElement));
+    assert.deepEqual(await current(), before);
+
+    await page.keyboard.press("Meta+Shift+p");
+    await input.fill("preferences");
+    await dialog.getByRole("option").click();
+    await page.locator("#desktop-settings[open]").waitFor();
+    await page.keyboard.press("Control+Shift+p");
+    assert.ok(!(await dialog.isVisible()));
+    await page.locator("#shell-language-select").selectOption("zh");
+    await page.locator("#desktop-settings").getByText("所有应用", { exact: true }).waitFor();
+    await page.locator("#desktop-settings > button").click();
+    await page.keyboard.press("Control+Shift+p");
+    await input.waitFor();
+    assert.equal(await input.getAttribute("placeholder"), "转到…");
+    if (name === "Hub") {
+      if (process.env.KYUUBIKI_COMMAND_SCREENSHOT) {
+        await dialog.screenshot({ path: process.env.KYUUBIKI_COMMAND_SCREENSHOT });
+      }
+      await input.fill("项目库");
+      assert.equal(await dialog.getByRole("option").locator("span").textContent(),
+        await page.locator("#projects-tab-library").textContent());
+    }
+    for (const [width, height] of [[320, 400], [844, 330]]) {
+      await page.setViewportSize({ width, height });
+      assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
+        el.getBoundingClientRect().bottom <= innerHeight), name + ": palette overflow at " + width);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await input.fill(query);
+    await input.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+    assert.ok(await dialog.isVisible());
+    assert.deepEqual(await current(), before);
+    await input.press("Enter");
+    await dialog.waitFor({ state: "hidden" });
+    const state = await current();
+    assert.equal(state.page, target);
+    if (name === "Hub") {
+      assert.equal(state.tab, "library");
+      const commands = () => page.evaluate(() => window.__mockInvocations.map(entry => entry.command)
+        .filter(command => !command.startsWith("get_global_") && !command.startsWith("claim_")));
+      const called = await commands();
+      await trigger.click();
+      await input.fill("LLM");
+      await input.press("Enter");
+      await page.locator("#assistant-llm-panel").waitFor();
+      assert.deepEqual(await commands(), called);
+      assert.deepEqual(await current(), state);
+    }
+    if (name === "Installer") await page.locator('[data-panel="updates"].panel-visible').waitFor();
+    if (name === "Workbench") assert.ok(await page.locator("#workbench-frame").isVisible());
+    await page.close();
+  }
+});
+
+test("shared settings separate app controls and never dispatch background actions", { timeout: 90_000 }, async t => {
+  const desktop = await createDesktopShellRegressionEnvironment();
+  t.after(() => desktop.cleanup());
+  const workbench = await createWorkbenchRegressionEnvironment();
+  t.after(() => workbench.cleanup());
+  const browser = await launchIntegrationBrowser(chromium);
+  t.after(() => browser.close());
+  for (const [name, url] of [["Hub", desktop.hubUrl], ["Installer", desktop.installerUrl], ["Workbench", workbench.workbenchUrl]]) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await page.goto(url, { waitUntil: "networkidle" });
+    const dialog = page.locator("#desktop-settings");
+    const trigger = page.locator(name === "Workbench" ? "[data-desktop-settings-open]" : "#desktop-settings-open");
+    const calls = () => page.evaluate(() => window.__mockInvocations.map(entry => entry.command)
+      .filter(command => !command.startsWith("get_global_") && !command.startsWith("claim_")));
+    const before = await calls();
+    await trigger.focus();
+    await page.keyboard.press("Control+,");
+    await dialog.waitFor({ timeout: 3000 });
+    assert.equal(await dialog.locator("legend").first().textContent(), "All apps");
+    assert.equal(await dialog.locator("legend").last().textContent(), name);
+    assert.equal(await dialog.locator("#hub-show-event-bar").count(), name === "Hub" ? 1 : 0);
+    if (name === "Workbench") {
+      // A mock frame without an editor must not offer controls that cannot take effect.
+      assert.equal(await dialog.locator("#editor-theme").isVisible(), false);
+      await page.keyboard.press("Control+Shift+r");
+      await page.keyboard.press("Control+2");
+      assert.equal(await page.evaluate(() => window.__kyuubikiGui.state().page), "workbench");
+    }
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    assert.ok(await trigger.evaluate(el => el === document.activeElement));
+    assert.deepEqual(await calls(), before);
+    await trigger.click();
+    await dialog.locator("#shell-language-select").selectOption("zh");
+    await dialog.getByText("所有应用", { exact: true }).waitFor({ timeout: 4000 });
+    for (const [width, height] of [[390, 844], [320, 400], [844, 330]]) {
+      await page.setViewportSize({ width, height });
+      assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
+        el.getBoundingClientRect().bottom <= innerHeight), name + ": settings overflow at " + width);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const actions = dialog.locator(".desktop-settings-link");
+    const afterLanguage = await calls();
+    if (name === "Hub") {
+      assert.equal(await actions.textContent(), await page.locator("#model-control-open").textContent());
+      await actions.click();
+      await page.locator("#assistant-llm-panel").waitFor();
+    } else if (name === "Installer") {
+      for (const tab of ["updates", "setup"]) {
+        const target = page.locator('.sidebar-tab[data-tab="' + tab + '"] span:last-child');
+        await dialog.getByRole("button", { name: await target.textContent(), exact: true }).click();
+        await page.locator('[data-panel="' + tab + '"].panel-visible').waitFor();
+        if (tab === "updates") await page.keyboard.press("Meta+,");
+      }
+    } else {
+      await dialog.locator(":scope > button").click();
+      assert.ok(await page.locator("#workbench-frame").isVisible());
+    }
+    assert.ok(!(await dialog.isVisible()));
+    assert.deepEqual(await calls(), afterLanguage);
+    await page.close();
+  }
+});
+
 test("desktop docks leave room for work and recent projects lead to an explicit inspection", { timeout: 90_000 }, async t => {
   const env = await createDesktopShellRegressionEnvironment();
   t.after(() => env.cleanup());

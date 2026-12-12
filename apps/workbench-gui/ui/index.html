@@ -26,7 +26,8 @@
           </div>
         </div>
         <div class="shell-tabs" aria-label="Workbench shell pages">
-          <label class="shell-language" data-desktop-language-field>
+          <button type="button" data-command-trigger hidden></button>
+          <label class="shell-language" data-desktop-language-field="Workbench">
             <span id="shell-language-label">Language</span>
             <select id="shell-language-select">
               <option value="en">English</option>
@@ -120,9 +121,14 @@
             <section class="panel panel--controls desktop-shell-surface-card">
               <div class="panel__title desktop-shell-card-title">Viewer controls</div>
               <div class="button-row desktop-shell-action-row">
-                <button data-action="reload-frame">Reload frame</button>
-                <button class="desktop-shell-button-primary" data-action="open-local">Load local UI</button>
                 <button class="desktop-shell-button-primary" data-shell-target="workbench" type="button">Open Workbench page</button>
+                <details data-action-menu="viewer">
+                  <summary>···</summary>
+                  <div>
+                    <button data-action="reload-frame">Reload frame</button>
+                    <button data-action="open-local">Load local UI</button>
+                  </div>
+                </details>
               </div>
               <div class="shortcut-list">
                 <div><kbd>⌘/Ctrl</kbd><span>+ <kbd>R</kbd> reload embedded workbench</span></div>
@@ -149,6 +155,7 @@
             <span id="viewer-caption">Waiting for local UI…</span>
           </div>
           <div class="viewer__toolbar-actions desktop-shell-action-row">
+            <button type="button" data-desktop-settings-open hidden></button>
             <button class="viewer__back-button" data-shell-target="control" type="button">Back</button>
             <button class="viewer__reload-button" data-action="reload-frame">Reload frame</button>
           </div>

@@ -23,24 +23,113 @@
 
 #desktop-settings {
   box-sizing: border-box;
-  width: min(25rem, calc(100% - 2rem));
-  max-height: calc(100% - 2rem);
+  width: min(28rem, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
   margin: auto;
-  padding: 1.25rem;
+  padding: 0;
   overflow: auto;
-  border: 1px solid #525b67;
-  border-radius: 12px;
-  background: #282d34;
-  color: #e9edf2;
-  box-shadow: 0 14px 42px #0006;
+  overscroll-behavior: contain;
+  border: 1px solid var(--dock-rule);
+  border-radius: 5px;
+  background: var(--dock-body);
+  color: var(--dock-text);
+  font: 14px/1.4 var(--dock-font);
+  overflow-wrap: anywhere;
+  box-shadow: 0 16px 52px #0008;
 }
-#desktop-settings::backdrop { background: #090c12a6; }
-#desktop-settings[open] { display: grid; gap: 1rem; }
-#desktop-settings h2 { font-size: 1.14rem; margin: 0; }
-#desktop-settings label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: center; gap: .75rem; min-width: 0; }
-#desktop-settings select { max-width: 100%; min-width: 0; }
-#desktop-settings input[type="checkbox"] { justify-self: end; width: 1.1rem; height: 1.1rem; margin: 0; }
-#desktop-settings > button { justify-self: end; }
+#desktop-settings::backdrop { background: #0d0e10a6; }
+#desktop-settings[open] { display: grid; grid-template-columns: minmax(0, 1fr); }
+#desktop-settings header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  background: var(--dock-header);
+  border-bottom: 1px solid var(--dock-border);
+}
+#desktop-settings h2 { font: 600 16px/1.4 var(--dock-font); margin: 0; }
+#desktop-settings kbd {
+  color: var(--dock-label);
+  font: 12px var(--desktop-mono-font-family);
+  border: 1px solid var(--dock-rule);
+  border-radius: 3px;
+  padding: 2px 6px;
+  white-space: nowrap;
+  direction: ltr;
+}
+#desktop-settings fieldset {
+  margin: 14px 16px 0;
+  min-inline-size: 0;
+  border: none;
+  padding: 0 0 10px;
+  border-bottom: 1px solid var(--dock-rule);
+}
+#desktop-settings fieldset[hidden] { display: none; }
+#desktop-settings legend {
+  color: var(--dock-blue);
+  font: 600 12px/1.4 var(--dock-font);
+  letter-spacing: .04em;
+  padding: 0 0 6px;
+}
+#desktop-settings label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  align-items: center;
+  gap: 10px;
+  padding: 3px 0;
+  min-height: var(--dock-target);
+  min-width: 0;
+  color: var(--dock-text);
+  font: inherit;
+}
+#desktop-settings small { color: var(--dock-label); display: block; }
+#desktop-settings :is(select, button) {
+  font: 500 13px/1.35 var(--dock-font);
+  min-width: 0;
+  min-height: var(--dock-target);
+  margin: 0;
+  box-sizing: border-box;
+  padding: 5px 9px;
+  border: 1px solid var(--dock-border);
+  border-radius: 3px;
+  background: var(--dock-field);
+  color: var(--dock-text);
+  box-shadow: none;
+  transform: none;
+}
+#desktop-settings select { width: 100%; text-overflow: ellipsis; }
+#desktop-settings input[type="checkbox"] { justify-self: end; width: 17px; height: 17px; margin: 0; accent-color: var(--dock-blue); }
+#desktop-settings .desktop-settings-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-block: 4px;
+  padding-inline: 9px;
+  background: var(--dock-header);
+  border-color: transparent;
+  text-align: start;
+  font-size: 14px;
+}
+#desktop-settings .desktop-settings-link::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-block-start: 1.5px solid var(--dock-label);
+  border-inline-end: 1.5px solid var(--dock-label);
+  transform: rotate(45deg);
+}
+#desktop-settings .desktop-settings-link:dir(rtl)::after { transform: rotate(-45deg); }
+#desktop-settings > button { justify-self: end; margin: 12px 16px; min-width: 84px; background: var(--dock-action); }
+#desktop-settings button:enabled:hover { background: var(--dock-selected); }
+#desktop-settings :focus-visible { outline: 2px solid var(--dock-blue); outline-offset: 1px; }
+@media (max-width: 400px) {
+  #desktop-settings label:has(select) { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  #desktop-settings label:has(input) { grid-template-columns: minmax(0, 1fr) auto; }
+}
 
 :root {
   color-scheme: dark;

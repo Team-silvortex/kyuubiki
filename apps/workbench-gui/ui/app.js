@@ -1,4 +1,8 @@
 import { installShellAutomation } from "./shared/gui-automation.js";
+import { mountShellPalette } from "./shared/command-palette.js";
+import { mountShellActionMenus } from "./shared/action-menu.js";
+import { desktopSettings } from "./shared/desktop-preferences.js";
+import { mountEditorPreferences } from "./shared/editor-preferences.js";
 import {
   applyDesktopState,
   invokeTauri,
@@ -525,12 +529,14 @@ document.addEventListener("click", async (event) => {
     await refreshLog();
 });
 
-installShellAutomation({
+const shellGui = installShellAutomation({
   surface: "workbench-shell",
   pages: Array.from(elements.shellTabs, button => button.dataset.shellPage),
   page: () => state.shellPage,
   navigate: setShellPage,
 });
+mountShellActionMenus();
+mountShellPalette(shellGui.host, elements.shellTabs.map(button => ({ button, page: button.dataset.shellPage })), desktopSettings?.show);
 for (const button of elements.shellTabs) {
   button.addEventListener("click", () => {
     setShellPage(button.dataset.shellPage, button);
@@ -564,6 +570,7 @@ watchDesktopLanguagePreference({
   },
 });
 
+desktopSettings?.bindFields((section, show) => mountEditorPreferences(elements.frame, section, show));
 installWorkbenchPanelLayoutHost(elements.frame, invokeTauri);
 installStoreAccountHost(elements.frame, invokeTauri);
 installStoreIdentityHost(elements.frame, invokeTauri);
@@ -582,9 +589,12 @@ window.addEventListener("message", async (event) => {
 });
 
 window.addEventListener("keydown", async (event) => {
-  if (!isShortcutModifier(event)) return;
-
+  if (event.defaultPrevented || !isShortcutModifier(event)) return;
   const key = event.key.toLowerCase();
+  if (document.querySelector("dialog[open]")) {
+    if (key === "r") event.preventDefault();
+    return;
+  }
 
   if (key === "r" && event.shiftKey) {
     event.preventDefault();

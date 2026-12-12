@@ -8,6 +8,8 @@ import { getWorkbenchMaterialLibraryCopy } from "@/components/workbench/workbenc
 import { getWorkbenchCompactPanelCopy } from "../workbench-compact-panel-copy";
 import { WorkbenchListPager, WorkbenchSubpanelNav } from "../workbench-compact-panels";
 import type { WorkbenchCopy } from "../workbench-copy";
+import { ModelActionMenu } from "./workbench-model-tools-card";
+import { useModelInspection } from "./workbench-model-inspection";
 
 type WorkbenchMaterialLibraryCardProps = {
   language: string;
@@ -61,6 +63,8 @@ export function WorkbenchMaterialLibraryCard({
   round,
 }: WorkbenchMaterialLibraryCardProps) {
   const copy = getWorkbenchMaterialLibraryCopy(language);
+  const { selection, key } = useModelInspection();
+  const member = selection.kind === "member" && selection.index === selectedElement ? selection.id : null;
   const compact = getWorkbenchCompactPanelCopy(language);
   const [page, setPage] = useState("browse");
   const [query, setQuery] = useState("");
@@ -200,25 +204,24 @@ export function WorkbenchMaterialLibraryCard({
               </button>
               <button
                 className="ghost-button ghost-button--compact"
-                disabled={selectedElement === null}
+                disabled={selectedElement === null || (!isPlane && member === null)}
                 onClick={() => onApplyMaterial(material.id, "selected")}
                 data-workbench-material-control="apply-selected"
                 type="button"
               >
-                {copy.applySelected}
+                {copy.applySelected}{member !== null && <strong> · {member}</strong>}
               </button>
-              <button className="ghost-button ghost-button--compact" data-workbench-material-control="apply-all" onClick={() => onApplyMaterial(material.id, "all")} type="button">
-                {copy.applyAll}
-              </button>
-              <button
-                className="ghost-button ghost-button--compact"
-                disabled={currentMaterials.length <= 1}
-                data-workbench-material-control="delete"
-                onClick={() => { onDeleteMaterial(material.id); setSelectedId(null); setListPage(0); setPage("browse"); }}
-                type="button"
-              >
-                {copy.deleteMaterial}
-              </button>
+              <ModelActionMenu key={key} name="material">
+                <button data-workbench-material-control="apply-all" onClick={() => onApplyMaterial(material.id, "all")} type="button">
+                  {copy.applyAll}
+                </button>
+                <hr />
+                <button type="button" data-menu-danger="" disabled={currentMaterials.length <= 1}
+                  data-workbench-material-control="delete"
+                  onClick={() => { onDeleteMaterial(material.id); setSelectedId(null); setListPage(0); setPage("browse"); }}>
+                  {copy.deleteMaterial} · {material.id}
+                </button>
+              </ModelActionMenu>
             </div>
           </div>
       ) : null}

@@ -1,5 +1,6 @@
 "use client";
 
+import type { HierarchyRange } from "./model/hierarchy-selection";
 import { useEffect, useState, type SetStateAction } from "react";
 import { applyPanelModelUpdate } from "@/lib/models/panel-edge";
 import { createWorkbenchFeedback, withWorkbenchFeedbackInvalidation } from "./workbench-feedback";
@@ -223,8 +224,23 @@ export function useWorkbenchWorkspaceState(params: {
   const [draggingNode, setDraggingNode] = useState<number | null>(null);
   const [truss3dLinkMode, setTruss3dLinkMode] = useState(false);
   const [selectedTruss3dNodes, setSelectedTruss3dNodes] = useState<number[]>([]);
-  const [selectedNode, setSelectedNode] = useState<number | null>(null);
-  const [selectedElement, setSelectedElement] = useState<number | null>(null);
+  const [selectedNode, setNode] = useState<number | null>(null);
+  const [selectedElement, setElement] = useState<number | null>(null);
+  const [hierarchyRange, setHierarchyRange] = useState<HierarchyRange | null>(null);
+  // Single picks from the viewport, scripts and history supersede a tree range, even on re-pick.
+  const [setSelectedNode] = useState(() => (value: SetStateAction<number | null>) => {
+    setHierarchyRange(null);
+    setNode(value);
+  });
+  const [setSelectedElement] = useState(() => (value: SetStateAction<number | null>) => {
+    setHierarchyRange(null);
+    setElement(value);
+  });
+  useEffect(() => {
+    setHierarchyRange(null);
+  }, [studyKind, selectedProjectId, selectedModelId, selectedVersionId, axialForm, trussModel, frameModel, truss3dModel,
+    thermalTrussModel, thermalFrameModel, thermalTruss3dModel, planeModel, heatPlaneModel, beamModel, thermalBeamModel,
+    thermalBarModel, heatBarModel, springModel, spring2dModel, spring3dModel, torsionModel]);
   const [memberDraftNodes, setMemberDraftNodes] = useState<number[]>([]);
   const [undoStack, setUndoStack] = useState<HistoryEntry[]>([]);
   const [redoStack, setRedoStack] = useState<HistoryEntry[]>([]);
@@ -345,6 +361,8 @@ export function useWorkbenchWorkspaceState(params: {
     setDraggingNode,
     truss3dLinkMode,
     setTruss3dLinkMode,
+    hierarchyRange,
+    setHierarchyRange,
     selectedTruss3dNodes,
     setSelectedTruss3dNodes,
     selectedNode,

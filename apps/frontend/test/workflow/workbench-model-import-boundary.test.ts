@@ -93,6 +93,20 @@ test("model import rejects duplicate entity IDs", () => {
   assert.throws(() => parsePlaygroundModel(JSON.stringify(trussPayload({ nodes }))), /duplicate nodes id: node-1/);
 });
 
+test("truss reload preserves independent moduli and only binds matching legacy defaults", () => {
+  const first = { ...trussPayload().elements[0], material_id: undefined };
+  const second = { ...first, id: "element-2", youngs_modulus: 72.5e9 };
+  for (const legacy of [false, true]) {
+    const payload = trussPayload({ elements: [first, second], ...(legacy ? { materials: undefined } : {}) });
+    const imported = parsePlaygroundModel(JSON.stringify(payload));
+    assert.equal(imported.kind, "truss_2d");
+    const { elements, materials } = imported.model;
+    assert.equal(elements[0].material_id, legacy ? materials?.[0].id : undefined);
+    assert.equal(elements[1].material_id, undefined);
+    assert.equal(elements[1].youngs_modulus, 72.5e9);
+  }
+});
+
 test("model import rejects dangling material references", () => {
   const elements = [
     {

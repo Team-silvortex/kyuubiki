@@ -167,7 +167,7 @@ export function buildWorkbenchMainShellComposition(props: WorkbenchMainShellComp
     frameLegendText: studyResultDerived.frameLegendText,
     truss3dLegendText: studyResultDerived.truss3dLegendText,
     planeLegendText: studyResultDerived.planeLegendText,
-    axialNodes: studyResultDerived.axialNodes,
+    axialNodes: studyResultDerived.axialDisplayNodes,
     axialLength: studyResultDerived.axialLength,
     axialScale: studyResultDerived.axialScale,
     displayTrussNodes: studyResultDerived.displayTrussNodes,

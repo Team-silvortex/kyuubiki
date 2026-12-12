@@ -1,6 +1,9 @@
 "use client";
 
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { HierarchyFocusActions } from "./model/workbench-hierarchy";
+import { useModelInspection } from "./model/workbench-model-inspection";
+import { WorkbenchNodeProperties, WorkbenchMemberProperties } from "./model/workbench-truss-properties";
 import { WorkbenchPanelPages } from "./workbench-panel-pages";
 import {
   WorkbenchInspectorActionsExportPanel,
@@ -54,6 +57,7 @@ function WorkbenchInspectorInner({
   frameElementMaterialId,
   materialOptions,
   materialLabel,
+  customMaterialLabel,
   onUpdateSelectedNode,
   onUpdateSelectedElement,
   onAssignSelectedElementMaterial,
@@ -119,6 +123,21 @@ function WorkbenchInspectorInner({
   const [frameForceSort, setFrameForceSort] = useState<FrameForceSort>("index");
   const [planeHeatSort, setPlaneHeatSort] = useState<PlaneHeatSort>("index");
   const panelRef = useRef<HTMLElement>(null);
+  const inspection = useModelInspection();
+  useLayoutEffect(() => {
+    if (!inspection.request) return;
+    if (sidebarSection !== "model") return inspection.finish();
+    if (inspectorTab !== "status" || statusPage !== "properties") {
+      setInspectorTab("status");
+      setStatusPage("properties");
+      return;
+    }
+    const field = { geometry: "x", load: "load_x", support: "fix_x", material: "material" }[inspection.request];
+    const target = panelRef.current?.querySelector<HTMLElement>(`[data-model-field="${field}"]`);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "nearest" });
+    inspection.finish();
+  }, [inspection, sidebarSection, inspectorTab, statusPage]);
   useEffect(() => {
     if (!resultRequest) return;
     setInspectorTab("result");
@@ -184,61 +203,30 @@ function WorkbenchInspectorInner({
         {sidebarSection === "model" && inspectorTab === "status" && statusPage === "properties" ? (
           <section className="info-card">
             <h3>{t.properties}</h3>
-            {isTruss && selectedNodeData ? (
-              <div className="form-grid compact">
-                <label><span>{t.dragNode}</span><input value={selectedNodeData.id} readOnly /></label>
-                <label><span>{t.nodeX}</span><input type="number" step={0.1} value={selectedNodeData.x} onChange={(event) => onUpdateSelectedNode("x", Number(event.target.value))} /></label>
-                <label><span>{t.nodeY}</span><input type="number" step={0.1} value={selectedNodeData.y} onChange={(event) => onUpdateSelectedNode("y", Number(event.target.value))} /></label>
-                <label><span>{t.loadX}</span><input type="number" step={100} value={selectedNodeData.load_x} onChange={(event) => onUpdateSelectedNode("load_x", Number(event.target.value))} /></label>
-                <label><span>{t.loadY}</span><input type="number" step={100} value={selectedNodeData.load_y} onChange={(event) => onUpdateSelectedNode("load_y", Number(event.target.value))} /></label>
-                <label className="toggle-row"><span>{t.fixX}</span><input type="checkbox" checked={selectedNodeData.fix_x} onChange={(event) => onUpdateSelectedNode("fix_x", event.target.checked)} /></label>
-                <label className="toggle-row"><span>{t.fixY}</span><input type="checkbox" checked={selectedNodeData.fix_y} onChange={(event) => onUpdateSelectedNode("fix_y", event.target.checked)} /></label>
+            <HierarchyFocusActions />
+            {inspection.selection.kind === "multiple" ? (
+              <div data-model-multiple={inspection.selection.count}>
+                <p className="card-copy">{inspection.selection.count} {inspection.selection.entity === "node" ? t.nodes : t.totalElements}</p>
+                {inspection.canBatch && <button type="button" className="ghost-button" onClick={inspection.openStudio}>{t.modelStudioPage}</button>}
               </div>
+            ) : studyKind === "axial_bar_1d" && inspection.target ? (
+              <strong>{inspection.target.kind === "node" ? "N" : "E"}{inspection.target.indices[0]}</strong>
+            ) : isTruss && selectedNodeData ? (
+              <WorkbenchNodeProperties key={inspection.key} t={t} spatial={false} node={selectedNodeData} update={onUpdateSelectedNode} />
             ) : isTruss && selectedElementData ? (
-              <div className="form-grid compact">
-                <label><span>{t.memberSelection}</span><input value={selectedElementData.id} readOnly /></label>
-                <label><span>{t.nodeI}</span><input value={selectedElementData.node_i} readOnly /></label>
-                <label><span>{t.nodeJ}</span><input value={selectedElementData.node_j} readOnly /></label>
-                <label>
-                  <span>{materialLabel}</span>
-                  <select value={trussElementMaterialId} onChange={(event) => onAssignSelectedElementMaterial(event.target.value)}>
-                    {materialOptions.map((option) => (
-                      <option key={option.id} value={option.id}>{option.label}</option>
-                    ))}
-                  </select>
-                </label>
-                <label><span>{t.area}</span><input type="number" step={0.0001} value={trussElementArea} onChange={(event) => onUpdateSelectedElement("area", Number(event.target.value))} /></label>
-                <label><span>{t.modulus}</span><input type="number" step={0.1} value={trussElementModulusGpa} onChange={(event) => onUpdateSelectedElement("youngs_modulus", Number(event.target.value) * 1.0e9)} /></label>
-              </div>
+              <WorkbenchMemberProperties key={inspection.key} t={t} member={selectedElementData}
+                area={trussElementArea} modulus={trussElementModulusGpa} materialId={trussElementMaterialId}
+                materialLabel={materialLabel} customMaterialLabel={customMaterialLabel}
+                materialOptions={materialOptions} assign={onAssignSelectedElementMaterial}
+                update={onUpdateSelectedElement} />
             ) : (isTruss3d || isSpring3d) && selectedTruss3dNodeData ? (
-              <div className="form-grid compact">
-                <label><span>{t.dragNode}</span><input value={selectedTruss3dNodeData.id} readOnly /></label>
-                <label><span>{t.nodeX}</span><input type="number" step={0.1} value={selectedTruss3dNodeData.x} onChange={(event) => onUpdateSelectedTruss3dNode("x", Number(event.target.value))} /></label>
-                <label><span>{t.nodeY}</span><input type="number" step={0.1} value={selectedTruss3dNodeData.y} onChange={(event) => onUpdateSelectedTruss3dNode("y", Number(event.target.value))} /></label>
-                <label><span>{t.nodeZ}</span><input type="number" step={0.1} value={selectedTruss3dNodeData.z} onChange={(event) => onUpdateSelectedTruss3dNode("z", Number(event.target.value))} /></label>
-                <label><span>{t.loadX}</span><input type="number" step={100} value={selectedTruss3dNodeData.load_x} onChange={(event) => onUpdateSelectedTruss3dNode("load_x", Number(event.target.value))} /></label>
-                <label><span>{t.loadY}</span><input type="number" step={100} value={selectedTruss3dNodeData.load_y} onChange={(event) => onUpdateSelectedTruss3dNode("load_y", Number(event.target.value))} /></label>
-                <label><span>{t.loadZ}</span><input type="number" step={100} value={selectedTruss3dNodeData.load_z} onChange={(event) => onUpdateSelectedTruss3dNode("load_z", Number(event.target.value))} /></label>
-                <label className="toggle-row"><span>{t.fixX}</span><input type="checkbox" checked={selectedTruss3dNodeData.fix_x} onChange={(event) => onUpdateSelectedTruss3dNode("fix_x", event.target.checked)} /></label>
-                <label className="toggle-row"><span>{t.fixY}</span><input type="checkbox" checked={selectedTruss3dNodeData.fix_y} onChange={(event) => onUpdateSelectedTruss3dNode("fix_y", event.target.checked)} /></label>
-                <label className="toggle-row"><span>{t.fixZ}</span><input type="checkbox" checked={selectedTruss3dNodeData.fix_z} onChange={(event) => onUpdateSelectedTruss3dNode("fix_z", event.target.checked)} /></label>
-              </div>
+              <WorkbenchNodeProperties key={inspection.key} t={t} spatial node={selectedTruss3dNodeData} update={onUpdateSelectedTruss3dNode} />
             ) : isTruss3d && selectedTruss3dElementData ? (
-              <div className="form-grid compact">
-                <label><span>{t.memberSelection}</span><input value={selectedTruss3dElementData.id} readOnly /></label>
-                <label><span>{t.nodeI}</span><input value={selectedTruss3dElementData.node_i} readOnly /></label>
-                <label><span>{t.nodeJ}</span><input value={selectedTruss3dElementData.node_j} readOnly /></label>
-                <label>
-                  <span>{materialLabel}</span>
-                  <select value={truss3dElementMaterialId} onChange={(event) => onAssignSelectedTruss3dElementMaterial(event.target.value)}>
-                    {materialOptions.map((option) => (
-                      <option key={option.id} value={option.id}>{option.label}</option>
-                    ))}
-                  </select>
-                </label>
-                <label><span>{t.area}</span><input type="number" step={0.0001} value={truss3dElementArea} onChange={(event) => onUpdateSelectedTruss3dElement("area", Number(event.target.value))} /></label>
-                <label><span>{t.modulus}</span><input type="number" step={0.1} value={truss3dElementModulusGpa} onChange={(event) => onUpdateSelectedTruss3dElement("youngs_modulus", Number(event.target.value) * 1.0e9)} /></label>
-              </div>
+              <WorkbenchMemberProperties key={inspection.key} t={t} member={selectedTruss3dElementData}
+                area={truss3dElementArea} modulus={truss3dElementModulusGpa} materialId={truss3dElementMaterialId}
+                materialLabel={materialLabel} customMaterialLabel={customMaterialLabel}
+                materialOptions={materialOptions} assign={onAssignSelectedTruss3dElementMaterial}
+                update={onUpdateSelectedTruss3dElement} />
             ) : isPlane && selectedPlaneNodeData ? (
               <div className="form-grid compact">
                 <label><span>{t.dragNode}</span><input value={selectedPlaneNodeData.id} readOnly /></label>
@@ -369,9 +357,9 @@ function WorkbenchInspectorInner({
             ) : isFrame && selectedFrameNodeData ? (
               <div className="form-grid compact">
                 <label><span>{t.dragNode}</span><input value={selectedFrameNodeData.id} readOnly /></label>
-                <label><span>{t.nodeX}</span><input type="number" step={0.1} value={selectedFrameNodeData.x} onChange={(event) => onUpdateSelectedFrameNode("x", Number(event.target.value))} /></label>
+                <label><span>{t.nodeX}</span><input data-model-field="x" type="number" step={0.1} value={selectedFrameNodeData.x} onChange={(event) => onUpdateSelectedFrameNode("x", Number(event.target.value))} /></label>
                 <label><span>{t.nodeY}</span><input type="number" step={0.1} value={selectedFrameNodeData.y} onChange={(event) => onUpdateSelectedFrameNode("y", Number(event.target.value))} /></label>
-                <label><span>{t.loadX}</span><input type="number" step={100} value={selectedFrameNodeData.load_x} onChange={(event) => onUpdateSelectedFrameNode("load_x", Number(event.target.value))} /></label>
+                <label><span>{t.loadX}</span><input data-model-field="load_x" type="number" step={100} value={selectedFrameNodeData.load_x} onChange={(event) => onUpdateSelectedFrameNode("load_x", Number(event.target.value))} /></label>
                 <label><span>{t.loadY}</span><input type="number" step={100} value={selectedFrameNodeData.load_y} onChange={(event) => onUpdateSelectedFrameNode("load_y", Number(event.target.value))} /></label>
                 <label><span>{t.momentZ}</span><input type="number" step={100} value={selectedFrameNodeData.moment_z} onChange={(event) => onUpdateSelectedFrameNode("moment_z", Number(event.target.value))} /></label>
                 {studyKind === "thermal_frame_2d" ? (
@@ -379,7 +367,7 @@ function WorkbenchInspectorInner({
                 ) : null}
                 <label><span>{t.displacementMagnitude}</span><input value={typeof selectedFrameNodeData.displacement_magnitude === "number" ? selectedFrameNodeData.displacement_magnitude.toExponential(3) : "--"} readOnly /></label>
                 <label><span>{t.rotationZ}</span><input value={typeof selectedFrameNodeData.rz === "number" ? selectedFrameNodeData.rz.toExponential(3) : "--"} readOnly /></label>
-                <label className="toggle-row"><span>{t.fixX}</span><input type="checkbox" checked={selectedFrameNodeData.fix_x} onChange={(event) => onUpdateSelectedFrameNode("fix_x", event.target.checked)} /></label>
+                <label className="toggle-row"><span>{t.fixX}</span><input data-model-field="fix_x" type="checkbox" checked={selectedFrameNodeData.fix_x} onChange={(event) => onUpdateSelectedFrameNode("fix_x", event.target.checked)} /></label>
                 <label className="toggle-row"><span>{t.fixY}</span><input type="checkbox" checked={selectedFrameNodeData.fix_y} onChange={(event) => onUpdateSelectedFrameNode("fix_y", event.target.checked)} /></label>
                 <label className="toggle-row"><span>{t.fixRz}</span><input type="checkbox" checked={selectedFrameNodeData.fix_rz} onChange={(event) => onUpdateSelectedFrameNode("fix_rz", event.target.checked)} /></label>
               </div>
@@ -437,7 +425,7 @@ function WorkbenchInspectorInner({
                 <label><span>{t.nodeJ}</span><input value={selectedFrameElementData.node_j} readOnly /></label>
                 <label>
                   <span>{materialLabel}</span>
-                  <select value={frameElementMaterialId} onChange={(event) => onAssignSelectedFrameElementMaterial(event.target.value)}>
+                  <select data-model-field="material" value={frameElementMaterialId} onChange={(event) => onAssignSelectedFrameElementMaterial(event.target.value)}>
                     {materialOptions.map((option) => (
                       <option key={option.id} value={option.id}>{option.label}</option>
                     ))}

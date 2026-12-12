@@ -49,6 +49,111 @@ async function mountHandoffPreview(page, catalogOffline) {
   return { editor, frame, handoff, selected };
 }
 
+test("editor command palette reveals the selected tool and preserves the open project", { timeout: 100_000 }, async () => {
+  await usingWorkbench(async (page, library) => {
+    const { frame, selected } = await mountHandoffPreview(page, () => false);
+    await page.setViewportSize({ width: 1340, height: 880 });
+    await page.locator("iframe").evaluate(el => { el.width = "1280"; el.height = "820"; });
+    const trigger = frame.locator("[data-command-trigger]");
+    const palette = frame.locator("#command-palette");
+    const input = palette.getByRole("combobox");
+    const go = async (query, expected) => {
+      await trigger.press("Control+Shift+p");
+      await input.fill(query, { timeout: 4000 });
+      await input.press("Enter");
+      await palette.waitFor({ state: "hidden", timeout: 4000 });
+      await frame.waitForFunction(fields => {
+        const state = window.__kyuubikiPwdt.state();
+        return Object.entries(fields).every(([field, value]) => state[field] === value) &&
+          document.querySelector(".workbench-shell").dataset.toolsHidden === "false";
+      }, expected, { timeout: 5000 });
+      assert.equal(await selected(), PROJECT_ID);
+    };
+    await go("model materials", { sidebarSection: "model", modelTab: "tools", modelToolsPage: "materials" });
+    await frame.locator('[data-workbench-toggle-dock="sidebar"]').click({ timeout: 4000 });
+    await frame.locator('.workbench-shell[data-tools-hidden="true"]').waitFor({ timeout: 4000 });
+    await go("model materials", { sidebarSection: "model", modelToolsPage: "materials" });
+    for (const modelToolsPage of ["overview", "studio", "study", "generate"]) {
+      await go("model " + modelToolsPage, { sidebarSection: "model", modelTab: "tools", modelToolsPage });
+    }
+    await go("model tree", { sidebarSection: "model", modelTab: "tree" });
+    for (const workflowPanelTab of ["overview", "catalog", "builder", "runs"]) {
+      await go("workflow " + workflowPanelTab, { sidebarSection: "workflow", workflowPanelTab });
+    }
+    await go("store", { sidebarSection: "store" });
+    for (const libraryTab of ["results", "samples", "projects", "models", "jobs"]) {
+      await go("library " + libraryTab, { sidebarSection: "library", libraryTab });
+    }
+    for (const systemPanelTab of ["overview", "config", "runtime", "data"]) {
+      await go("system " + systemPanelTab, { sidebarSection: "system", systemPanelTab });
+    }
+    await go("pwdt", { sidebarSection: "system", systemPanelTab: "scripts" });
+    assert.deepEqual(library.writes, []);
+    assert.deepEqual(runtime.state.projectMutations, []);
+  });
+});
+
+test("editor preferences round-trip through the desktop dialog without reloading or writing the project", { timeout: 100_000 }, async () => {
+  await usingWorkbench(async (page, library) => {
+    const { editor, frame, selected } = await mountHandoffPreview(page, () => false);
+    for (const file of ["editor-preferences.js", "desktop-preferences.js", "platform.js", "editor-chrome.css",
+      "desktop-shell.css", "desktop-shell-runtime-mesh.css", "peer-choices.css"]) {
+      const body = await readFile(new URL("../../apps/workbench-gui/ui/shared/" + file, import.meta.url), "utf8");
+      await page.route("http://tauri.localhost/" + file, route => route.fulfill({
+        contentType: file.endsWith(".js") ? "text/javascript" : "text/css", body,
+      }));
+    }
+    await page.addStyleTag({ url: "http://tauri.localhost/desktop-shell.css" });
+    await page.addStyleTag({ url: "http://tauri.localhost/editor-chrome.css" });
+    await page.evaluate(async origin => {
+      document.body.insertAdjacentHTML("beforeend",
+        '<label data-desktop-language-field="Workbench">Language<select><option>English</option></select></label>');
+      const { desktopSettings } = await import("/desktop-preferences.js");
+      const { mountEditorPreferences } = await import("/editor-preferences.js");
+      desktopSettings.bindFields((fields, show) => mountEditorPreferences(document.querySelector("iframe"), fields, show, origin));
+    }, editor);
+    let loads = 0;
+    page.on("framenavigated", item => { if (item === frame) loads++; });
+    const opener = frame.locator("button:visible:enabled").first();
+    await opener.press("Control+,");
+    await page.locator("dialog[open]").waitFor({ timeout: 3000 });
+    const theme = page.locator("#editor-theme");
+    const hints = page.locator("#editor-shortcut-hints");
+    await theme.waitFor({ timeout: 5000 });
+    if (process.env.KYUUBIKI_EDITOR_SETTINGS_SCREENSHOT)
+      await page.locator("#desktop-settings").screenshot({ path: process.env.KYUUBIKI_EDITOR_SETTINGS_SCREENSHOT });
+    const first = await theme.inputValue();
+    const next = first === "marine" ? "graphite" : "marine";
+    const checked = await hints.isChecked();
+    await theme.selectOption(next);
+    await hints.setChecked(!checked);
+    await frame.waitForFunction(({ next, checked }) => {
+      const saved = JSON.parse(localStorage.getItem("kyuubiki-workbench-settings") ?? "{}");
+      return document.documentElement.dataset.theme === next && saved.theme === next && saved.showShortcutHints === !checked;
+    }, { next, checked }, { timeout: 5000 });
+    await page.keyboard.press("Escape");
+    await page.locator("dialog").waitFor({ state: "hidden" });
+    await opener.press("Meta+,");
+    await page.locator("dialog[open]").waitFor({ timeout: 3000 });
+    await theme.waitFor({ timeout: 5000 });
+    assert.equal(await theme.inputValue(), next);
+    assert.equal(await hints.isChecked(), !checked);
+    await page.evaluate(() => document.querySelector("iframe").contentWindow.postMessage({
+      type: "kyuubiki:set-language", language: "zh",
+    }, document.querySelector("iframe").src));
+    const translated = page.getByRole("combobox", { name: "主题", exact: true });
+    await translated.waitFor({ timeout: 5000 }).catch(async error => {
+      throw new Error(String(error) + "\n" + await page.locator("#desktop-settings").ariaSnapshot());
+    });
+    assert.equal(await translated.inputValue(), next);
+    assert.equal(await page.getByRole("checkbox", { name: "快捷键提示", exact: true }).isChecked(), !checked);
+    assert.equal(await selected(), PROJECT_ID);
+    assert.equal(loads, 0);
+    assert.deepEqual(library.writes, []);
+    assert.deepEqual(runtime.state.projectMutations, []);
+  });
+});
+
 test("Hub reopens through Installer recovery without replay and confirms only Workbench's project readback", { timeout: 120_000 }, async () => {
   await usingWorkbench(async (page, library) => {
     let offline = false;

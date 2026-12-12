@@ -36,7 +36,7 @@ type WorkbenchViewportMountProps = {
   frameLegendText?: string;
   truss3dLegendText?: string;
   planeLegendText: string;
-  axialNodes: Array<{ x: number; displacement: number }>;
+  axialNodes: import("./workbench-viewport-core").AxialDisplayNode[];
   axialLength: number;
   axialScale: number;
   displayTrussNodes: DisplayTrussNode[];

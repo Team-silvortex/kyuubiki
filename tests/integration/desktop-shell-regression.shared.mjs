@@ -589,6 +589,8 @@ export async function assertActionInvokes(
   const button = selector
     ? page.locator(selector)
     : page.locator(`button[data-action="${action}"]:visible`).first();
+  // A successful command can close its own menu before the receipt arrives.
+  const installerAction = await button.getAttribute("data-action");
   if (acceptConfirmation) {
     page.once("dialog", (dialog) => dialog.accept());
   }
@@ -604,7 +606,6 @@ export async function assertActionInvokes(
       { expectedCommand: command, expectedAction: guardedAction, count: before },
       { timeout: 5_000 },
     );
-    const installerAction = await button.getAttribute("data-action");
     const hasInstallerLifecycle = await page.evaluate(
       () => typeof window.__kyuubikiInstallerActionStatus === "string",
     );
@@ -692,6 +693,7 @@ export async function assertInstallerRegression(page, viewport) {
 
   await page.locator('button.sidebar-tab[data-tab="setup"]').click();
   await page.waitForSelector('[data-panel="setup"].panel-visible');
+  await page.locator('[data-action-menu="environment"] > summary').click();
   await assertActionInvokes(
     page,
     "init-env",

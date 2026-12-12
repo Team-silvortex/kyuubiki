@@ -103,6 +103,10 @@ export function buildWorkbenchAdminDataEffects(args: BuildAdminContextEffectsArg
   };
 }
 
+export function isSpatialStudy(kind: string) {
+  return kind === "truss_3d" || kind === "thermal_truss_3d" || kind === "spring_3d";
+}
+
 export function buildWorkbenchStudyFlags(studyKind: string) {
   const isAxial = studyKind === "axial_bar_1d";
   const isHeatBar = studyKind === "heat_bar_1d";
@@ -127,7 +131,7 @@ export function buildWorkbenchStudyFlags(studyKind: string) {
   const isBeam = studyKind === "beam_1d" || isThermalBeam;
   const isTorsion = studyKind === "torsion_1d";
   const isTruss = studyKind === "truss_2d" || isThermalTruss2d;
-  const isTruss3d = studyKind === "truss_3d" || isThermalTruss3d || isSpring3d;
+  const isTruss3d = isSpatialStudy(studyKind);
   const isFrame = studyKind === "frame_2d";
   const isFrameLike = isFrame || isThermalFrame;
   const isPlane =

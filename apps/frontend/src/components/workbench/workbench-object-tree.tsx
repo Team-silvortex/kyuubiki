@@ -1,9 +1,10 @@
 "use client";
 
 import { memo, useState } from "react";
-import { VirtualList } from "@/components/ui/virtual-list";
+import { WorkbenchHierarchy } from "./model/workbench-hierarchy";
 
 type NodeRow = {
+  index: number;
   id: string;
   x: number;
   y: number;
@@ -11,6 +12,7 @@ type NodeRow = {
 };
 
 type ElementRow = {
+  index: number;
   id: string;
   node_i: number;
   node_j?: number;
@@ -21,8 +23,8 @@ type ElementRow = {
 
 type WorkbenchObjectTreeProps = {
   title: string;
-  scopeLabel?: string;
-  countLabel: string;
+  nodeLabel: string;
+  memberLabel: string;
   hint: string;
   geometryLabel?: string;
   resultsLabel?: string;
@@ -37,8 +39,6 @@ type WorkbenchObjectTreeProps = {
   isPlane: boolean;
   isTruss: boolean;
   enableElementResultsMode?: boolean;
-  selectedNode: number | null;
-  selectedElement: number | null;
   nodeIssueCounts: Record<number, number>;
   onSelectNode: (index: number) => void;
   onSelectElement: (index: number) => void;
@@ -46,8 +46,8 @@ type WorkbenchObjectTreeProps = {
 
 function WorkbenchObjectTreeInner({
   title,
-  scopeLabel,
-  countLabel,
+  nodeLabel,
+  memberLabel,
   hint,
   geometryLabel,
   resultsLabel,
@@ -62,8 +62,6 @@ function WorkbenchObjectTreeInner({
   isPlane,
   isTruss,
   enableElementResultsMode,
-  selectedNode,
-  selectedElement,
   nodeIssueCounts,
   onSelectNode,
   onSelectElement,
@@ -76,55 +74,34 @@ function WorkbenchObjectTreeInner({
       ? [...elementRows].sort((left, right) => (right.resultMagnitude ?? Number.NEGATIVE_INFINITY) - (left.resultMagnitude ?? Number.NEGATIVE_INFINITY))
       : elementRows;
 
-  return (
-    <section className="sidebar-card">
-      <div className="card-head">
-        <h2>{title}</h2>
-        <span>{scopeLabel ? `${scopeLabel} · ${countLabel}` : countLabel}</span>
-      </div>
-      <p className="card-copy">{hint}</p>
-
-      <div className="table-like">
-        <div className="table-like__head">
-          <span>ID</span>
-          <span>X</span>
-          <span>Y</span>
-          <span>{isTruss ? diagnosticsLabel : loadCaseLabel}</span>
-        </div>
-        <VirtualList
-          className="table-like__body"
-          items={nodeRows}
-          itemHeight={46}
-          maxHeight={240}
-          itemKey={(node) => node.id}
-          renderItem={(node, index) => (
-            <button
-              className={[
-                "table-like__row",
-                selectedNode === index ? "table-like__row--active" : "",
-                isTruss && (nodeIssueCounts[index] ?? 0) > 0 ? "table-like__row--warning" : "",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-              onClick={() => onSelectNode(index)}
-              type="button"
-            >
-              <strong>{node.id}</strong>
-              <span>{node.x.toFixed(2)}</span>
-              <span>{node.y.toFixed(2)}</span>
-              <span>
-                {isTruss && (nodeIssueCounts[index] ?? 0) > 0 ? (
-                  <span className="issue-badge">{nodeIssueCounts[index]}</span>
-                ) : (
-                  node.load_y.toFixed(0)
-                )}
-              </span>
-            </button>
-          )}
-        />
-      </div>
-
-      <div className="table-like model-tree-spacer">
+  return <WorkbenchHierarchy title={title} hint={hint}
+    nodes={{
+      label: nodeLabel,
+      rows: nodeRows,
+      onPick: onSelectNode,
+      columns: <>
+        <span>ID</span><span>X</span><span>Y</span>
+        <span title={loadCaseLabel}>{isTruss ? "Fy" : loadCaseLabel}</span>
+      </>,
+      rowClass: node => isTruss && nodeIssueCounts[node.index] > 0 ? "table-like__row--warning" : "",
+      render: node => <>
+        <strong title={node.id}>
+          {isTruss && nodeIssueCounts[node.index] > 0 &&
+            <span className="issue-badge" title={diagnosticsLabel}>{nodeIssueCounts[node.index]}</span>}
+          {node.id}
+        </strong>
+        <span>{node.x.toFixed(2)}</span>
+        <span>{node.y.toFixed(2)}</span>
+        <span title={String(node.load_y)}>{node.load_y.toFixed(0)}</span>
+      </>,
+    }}
+    members={{
+      label: memberLabel,
+      rows: visibleElementRows,
+      onPick: onSelectElement,
+      order: showElementResults ? resultSortMode : "geometry",
+      layout: "model-tree-spacer" + (showElementResults ? "" : " model-tree-connectivity"),
+      toolbar: <>
         {enableElementResultsMode ? (
           <div className="panel-tabs">
             <button className={`panel-tab${elementTreeMode === "geometry" ? " panel-tab--active" : ""}`} onClick={() => setElementTreeMode("geometry")} type="button">
@@ -144,34 +121,20 @@ function WorkbenchObjectTreeInner({
             </button>
           </div>
         ) : null}
-        <div className={`table-like__head${showElementResults ? " table-like__head--wide" : ""}`}>
-          <span>ID</span>
-          <span>i</span>
-          <span>{isPlane ? nodeKLabel : nodeJLabel}</span>
-          {showElementResults ? <span>{elementValueLabel}</span> : null}
-        </div>
-        <VirtualList
-          className="table-like__body"
-          items={visibleElementRows}
-          itemHeight={44}
-          maxHeight={240}
-          itemKey={(element) => element.id}
-          renderItem={(element, index) => (
-            <button
-              className={`${showElementResults ? "table-like__row table-like__row--wide" : "table-like__row"}${selectedElement === index ? " table-like__row--active" : ""}`}
-              onClick={() => onSelectElement(index)}
-              type="button"
-            >
-              <strong>{element.id}</strong>
-              <span>{element.node_i}</span>
-              <span>{typeof element.node_k === "number" ? element.node_k : element.node_j}</span>
-              {showElementResults ? <span>{element.resultValue ?? "--"}</span> : null}
-            </button>
-          )}
-        />
-      </div>
-    </section>
-  );
+      </>,
+      columns: <>
+        <span>ID</span><span>i</span>
+        <span title={isPlane ? nodeKLabel : nodeJLabel} aria-label={isPlane ? nodeKLabel : nodeJLabel}>{isPlane ? "k" : "j"}</span>
+        {showElementResults && <span title={elementValueLabel}>{elementValueLabel}</span>}
+      </>,
+      render: element => <>
+        <strong>{element.id}</strong>
+        <span>{element.node_i}</span>
+        <span>{element.node_k ?? element.node_j}</span>
+        {showElementResults && <span title={element.resultValue}>{element.resultValue ?? "--"}</span>}
+      </>,
+    }}
+  />;
 }
 
 export const WorkbenchObjectTree = memo(WorkbenchObjectTreeInner);

@@ -1,0 +1,120 @@
+.strip, .editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 6px;
+  container-type: inline-size;
+}
+
+.strip {
+  padding-block: 5px;
+  border-block: 1px solid var(--dock-rule);
+}
+
+.identity, .ends {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 8px;
+  color: var(--dock-label);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.identity strong, .ends b {
+  color: var(--dock-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.segments, .commands, .history {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.commands { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.commands > button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.history { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
+.history > :is(.commands, .strip) { grid-column: 1 / -1; }
+.segments { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; }
+
+.segments > button, .commands > button, .history > button {
+  min-width: 0;
+  min-height: var(--dock-target);
+  padding: 4px;
+  font-size: 12px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.segments > button {
+  position: relative;
+  padding: 4px 2px 7px;
+  font-size: clamp(11px, 6cqi, 12px);
+  border: 0;
+  border-radius: 2px;
+  color: var(--dock-text);
+  background: var(--dock-raised);
+  cursor: pointer;
+}
+
+.segments > button:hover { background: var(--dock-action); }
+.segments > button[aria-pressed=true] {
+  background: var(--dock-selected);
+  box-shadow: inset 0 -2px var(--dock-blue);
+}
+
+.segments i {
+  position: absolute;
+  bottom: 2px;
+  inset-inline-start: calc(50% - 2px);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--dock-blue);
+}
+
+.field {
+  display: grid;
+  align-items: center;
+  gap: 3px 8px;
+  min-width: 0;
+  color: var(--dock-label);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.field input:not([type=checkbox]), .field select {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  min-height: var(--dock-target);
+  padding: 4px 6px;
+  border-radius: 2px;
+  border: 1px solid var(--dock-rule);
+  color: var(--dock-text);
+  background: var(--dock-field);
+  font: 13px var(--dock-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.field:has(input[type=checkbox]) {
+  grid-template-columns: 1fr auto;
+  min-height: var(--dock-target);
+  cursor: pointer;
+}
+.field input[type=checkbox] { accent-color: var(--dock-blue); width: 16px; height: 16px; }
+.field input[type=number][readonly] { color: var(--dock-label); background: var(--dock-header); }
+.field :is(input,select):focus, .segments > button:focus-visible {
+  outline: 1px solid var(--dock-blue);
+  outline-offset: 1px;
+}
+
+@container (min-width: 228px) {
+  .field { grid-template-columns: 2fr 3fr; }
+}
+
+@container (max-width: 161px) {
+  .segments { grid-auto-flow: row; grid-auto-rows: 1fr; }
+}

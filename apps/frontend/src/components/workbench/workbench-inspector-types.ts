@@ -176,6 +176,11 @@ export type JobLike = {
 };
 
 export type InspectorLabels = {
+  geometry: string;
+  load: string;
+  support: string;
+  modelStudioPage: string;
+  none: string;
   overview: string;
   result: string;
   actions: string;
@@ -272,6 +277,7 @@ export type InspectorLabels = {
   iteration: string;
   residual: string;
   nodes: string;
+  totalElements: string;
   report: string;
   exportData: string;
   exportJson: string;
@@ -331,8 +337,9 @@ export type WorkbenchInspectorProps = {
   planeElementPoissonRatio: number;
   planeElementMaterialId: string;
   frameElementMaterialId: string;
-  materialOptions: Array<{ id: string; label: string }>;
+  materialOptions: Array<{ id: string; label: string; modulusGpa: number }>;
   materialLabel: string;
+  customMaterialLabel: string;
   onUpdateSelectedNode: (field: "x" | "y" | "load_x" | "load_y" | "fix_x" | "fix_y", value: number | boolean) => void;
   onUpdateSelectedElement: (field: "area" | "youngs_modulus", value: number) => void;
   onAssignSelectedElementMaterial: (materialId: string) => void;

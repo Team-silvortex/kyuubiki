@@ -111,6 +111,36 @@ test("PWDT imports 100k nodes; real WebGL stays bounded and zoom/picking refine 
     assert.deepEqual(final.gpu.errors, []);
     assert.ok(final.nodes <= 1200 && final.elements <= 2400);
     assert.ok(final.visits <= 14_400);
+    // Exercise the virtualized tree, not just a direct PWDT selection by index.
+    await page.locator('.panel-tab[data-workbench-model-tab="tree"]').click();
+    const search = page.locator("[data-hierarchy-search]");
+    await search.fill("lod-member-99998");
+    await search.press("Enter");
+    // A horizontal SVG hit line has a zero-height geometry box. Verify its projection instead.
+    await page.waitForFunction(() => {
+      const line = document.querySelector('[data-truss3d-element="99998"][data-selected="true"]');
+      if (!line) return false;
+      const [x1, y1, x2, y2] = ["x1", "y1", "x2", "y2"].map(attr => Number(line.getAttribute(attr)));
+      return Math.abs((x1 + x2) / 2 - 490) < 0.01 && Math.abs((y1 + y2) / 2 - 256) < 0.01 &&
+        Math.hypot(x2 - x1, y2 - y1) > 500;
+    }, null, { timeout: 15_000 });
+    await search.press("Escape");
+    const tail = page.locator('[data-model-tree-member="99998"]');
+    await tail.waitFor({ timeout: 10_000 });
+    assert.equal(await tail.getAttribute("aria-pressed"), "true");
+    assert.ok(await tail.evaluate(item => {
+      const list = item.closest(".virtual-list__viewport").getBoundingClientRect();
+      const row = item.getBoundingClientRect();
+      return row.top >= list.top - 1 && row.bottom <= list.bottom + 1;
+    }), "clearing search should reveal the selected tail member in the full list");
+    assert.ok(await page.locator("[data-model-tree-member]").count() < 30, "only mounted rows enter the DOM");
+    await page.locator('[data-model-tree-member="99996"]').click({ modifiers: ["Shift"] });
+    await page.locator("[data-hierarchy-frame]").click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-truss3d-element][data-selected="true"]').length === 3,
+      null, { timeout: 15_000 });
+    const range = await inspect(page);
+    assert.ok(range.nodes <= 1200 && range.elements <= 2400);
+    assert.deepEqual(range.gpu.errors, []);
     assert.equal(library.writes.length, 0, "display operations must not write or resave a decimated model");
     // Saving after LOD must preserve the full model and the same endpoint identities.
     await page.evaluate(() => window.__kyuubikiPwdt.saveModel({ name: "large-model-display-check", saveAs: true }));
@@ -121,6 +151,7 @@ test("PWDT imports 100k nodes; real WebGL stays bounded and zoom/picking refine 
     assert.equal(payload.elements[91912].node_i, 91912);
     console.log(JSON.stringify({ scope: "100k PWDT + real browser WebGL; mock backend, not installed native or solver qualification",
       overview: { nodes: initial.nodes, elements: initial.elements, visits: initial.visits },
-      focused: { nodes: focused.nodes, elements: focused.elements, zoom: focused.zoom, visits: focused.visits }, gpu: final.gpu }));
+      focused: { nodes: focused.nodes, elements: focused.elements, zoom: focused.zoom, visits: focused.visits },
+      hierarchy: { nodes: range.nodes, elements: range.elements, zoom: range.zoom, visits: range.visits }, gpu: range.gpu }));
   });
 });

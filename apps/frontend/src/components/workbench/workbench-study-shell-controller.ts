@@ -78,9 +78,6 @@ export function useWorkbenchStudyShellController(props: Record<string, any>) {
       activePlaneInputModel: props.studyResultDerived.activePlaneInputModel,
       activeFrameLikeModel: props.studyResultDerived.activeFrameLikeModel,
       displayTruss3dElements: props.studyResultDerived.displayTruss3dElements,
-      truss3dTreeNodes: props.studyResultDerived.isSpring3d
-        ? props.workspaceState.spring3dModel.nodes
-        : props.workspaceState.truss3dModel.nodes,
       selectedNode: props.workspaceState.selectedNode,
       selectedTruss3dNodes: props.workspaceState.selectedTruss3dNodes,
       memberDraftNodes: props.workspaceState.memberDraftNodes,

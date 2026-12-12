@@ -26,7 +26,8 @@
 .material-browser-item__text small { color: var(--muted); font-size: 0.72rem; }
 .material-browser-search { display: grid; gap: 4px; margin-block: 8px; min-width: 0; }
 .material-browser-search > input { min-width: 0; width: 100%; }
-.material-editor-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.material-editor-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-top: 8px; }
+.material-editor-actions [data-workbench-material-control="apply-selected"] { grid-area: 1 / 1 / 2 / -1; }
 .material-editor-actions > button { min-width: 0; overflow-wrap: anywhere; }
 .workbench-shell [data-workbench-material-content="add"] .button-row { display: grid; grid-template-columns: minmax(0, 1fr); }
 .workbench-shell [data-workbench-materials] input,

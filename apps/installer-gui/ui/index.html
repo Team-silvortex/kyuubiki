@@ -54,7 +54,8 @@
 
         <div class="hero-meta">
           <div class="meta-card desktop-shell-surface-card">
-            <label data-desktop-language-field>
+            <button type="button" data-command-trigger hidden></button>
+            <label data-desktop-language-field="Installer">
             <span id="shell-language-label">Language</span>
             <select id="shell-language-select">
               <option value="en">English</option>
@@ -94,9 +95,9 @@
             </div>
           </div>
           <button class="sidebar-tab" data-tab="wizard"><span class="sidebar-tab__glyph">W</span><span>Wizard</span></button>
-          <button class="sidebar-tab active" data-tab="setup"><span class="sidebar-tab__glyph">S</span><span>Setup</span></button>
+          <button class="sidebar-tab active" data-tab="setup" data-desktop-settings-link><span class="sidebar-tab__glyph">S</span><span>Setup</span></button>
           <button class="sidebar-tab" data-tab="integrity"><span class="sidebar-tab__glyph">I</span><span>Integrity</span></button>
-          <button class="sidebar-tab" data-tab="updates"><span class="sidebar-tab__glyph">U</span><span>Updates</span></button>
+          <button class="sidebar-tab" data-tab="updates" data-desktop-settings-link><span class="sidebar-tab__glyph">U</span><span>Updates</span></button>
           <button class="sidebar-tab" data-tab="services"><span class="sidebar-tab__glyph">V</span><span>Services</span></button>
           <button class="sidebar-tab" data-tab="remote"><span class="sidebar-tab__glyph">R</span><span>Remote</span></button>
           <button class="sidebar-tab" data-tab="release"><span class="sidebar-tab__glyph">P</span><span>Release</span></button>
@@ -415,8 +416,13 @@
               <div class="action-row desktop-shell-action-row">
                 <button data-action="write-env">Write .env.local</button>
                 <button data-action="reload-env" data-installer-setup-copy="reloadEnv">Reload current environment</button>
-                <button data-action="prepare-layout" data-installer-setup-copy="prepareLayout">Prepare directories</button>
-                <button data-action="init-env" data-installer-setup-copy="initEnv">Initialize .env.local</button>
+                <details data-action-menu="environment">
+                  <summary>···</summary>
+                  <div>
+                    <button data-action="prepare-layout" data-installer-setup-copy="prepareLayout">Prepare directories</button>
+                    <button data-action="init-env" data-installer-setup-copy="initEnv">Initialize .env.local</button>
+                  </div>
+                </details>
               </div>
             </div>
 

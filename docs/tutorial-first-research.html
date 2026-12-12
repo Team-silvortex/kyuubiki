@@ -53,13 +53,44 @@
           alt="Hub Home in Chinese with a compact toolbar, project actions and a list of recent bundles."/>
           <figcaption>Hub Home with example paths. Selecting a recent bundle fills in Bundle tools and focuses Inspect without starting services or running a solve. A history entry does not guarantee the file still exists.</figcaption></figure>
         <p class="docs-note">Creation never replaces an existing file. Cancel leaves the active bundle unchanged; a failure keeps the draft available. Use <strong>Open project</strong> to select an existing file.</p>
-        <details><summary>Language, event feedback and a quieter Hub</summary>
-          <p>Open <strong>Settings</strong> in Hub, Installer, or the Workbench control page to change the desktop language.
-            Hub also has <strong>Show event bar</strong>. Green means normal activity, yellow a warning, and red an error; each has a text label.
+        <details><summary>Find a tool without leaving your project</summary>
+          <p>Choose the magnifying glass or press <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> on macOS
+            (<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> on Windows and Linux). Type a page name, use the
+            arrow keys to select a match and press <kbd>Enter</kbd>. Press <kbd>Esc</kbd> to cancel.</p>
+          <p>Search stays in the current window. Try <code>projects library</code> or <code>LLM</code> in Hub,
+            <code>updates</code> in Installer, or <code>model materials</code>, <code>workflow builder</code>
+            and <code>PWDT</code> inside the Workbench editor. In Workbench's desktop console, search switches
+            between Control and Workbench. Opening a page does not start a solve or approve a model plan.</p>
+          <figure><img loading="lazy" width="560" height="414" src="./assets/screenshots/hub-command-palette.png"
+            alt="Hub page search in Chinese. The highlighted Home row is followed by pages and their parent sections."/>
+            <figcaption>Use the group at the right to tell similarly named pages apart.</figcaption></figure>
+          <p>For actions on the current item, choose <strong>···</strong>, right-click its toolbar, or focus a
+            button on that toolbar and press <kbd>Shift</kbd> + <kbd>F10</kbd>. Use the up and down arrows to
+            move between available actions. <kbd>Esc</kbd> closes the menu without running an action.</p>
+          <figure><img loading="lazy" width="404" height="163" src="./assets/screenshots/hub-library-menu.png"
+            alt="Hub's Manage library toolbar with JSON export, import and clear commands in a compact menu."/>
+            <figcaption>Hub &gt; Library &gt; Manage library. Registration and sync stay visible.
+              The menu applies to the library, not to the contents of a single project.</figcaption></figure>
+          <p>In Hub, the history toolbar has a separate menu for exporting filtered history. In Installer,
+            find directory preparation and environment initialization beside the environment controls.
+            In Workbench, use the viewer menu to reload the editor, or the builder menu beside Save draft
+            to exchange graphs and datasets. Only local workflows offer rename, duplicate and delete.</p>
+        </details>
+        <details><summary>Desktop settings: language, event feedback and editor appearance</summary>
+          <p>Open <strong>Settings</strong> or press <kbd>Cmd</kbd> + <kbd>,</kbd> on macOS
+            (<kbd>Ctrl</kbd> + <kbd>,</kbd> on Windows and Linux). <strong>All apps</strong> changes the desktop language.
+            The second group belongs to the current app. Press <kbd>Esc</kbd> to close the dialog.</p>
+          <p><strong>Hub:</strong> use <strong>Model control</strong> to configure the assistant without running a plan.
+            <strong>Show event bar</strong> controls status feedback. Green means normal activity, yellow a warning, and red an error; each has a text label.
             Hiding the bar is remembered on this Hub and keeps the assistant available beside Settings. It does not stop any services.
             In Runtimes, Observe and Tools, expand <strong>Page guide</strong> when you need an explanation of the controls.</p>
-          <figure><img loading="lazy" src="./assets/screenshots/hub-display-settings.png" alt="Hub Settings in Chinese, with the language selector and the Show event bar checkbox."/>
-            <figcaption>Hub settings in the isolated desktop preview.</figcaption></figure>
+          <figure><img loading="lazy" src="./assets/screenshots/hub-display-settings.png" alt="Hub settings in Chinese, with language under All apps and event feedback and Model control under Hub."/>
+            <figcaption>Hub settings in the isolated desktop preview. The arrow opens the model panel.</figcaption></figure>
+          <p><strong>Installer:</strong> choose Setup or Updates to inspect that page. Neither link installs anything.</p>
+          <p><strong>Workbench:</strong> use Settings beside Back, without leaving the model. Once the editor connects,
+            choose a theme or toggle the 3D shortcut hints. The editor remembers these choices in its own storage.</p>
+          <figure><img loading="lazy" src="./assets/screenshots/workbench-display-settings.png" alt="Desktop settings with the Workbench theme selector and shortcut hints."/>
+            <figcaption>Workbench display options in an isolated browser preview connected to the editor.</figcaption></figure>
           <figure><img loading="lazy" width="327" height="75" src="./assets/screenshots/hub-project-tabs-compact.png"
             alt="The four Hub project tabs in Chinese, arranged in two equal rows with Start here selected."/>
             <figcaption>In a narrow window the same four project tabs stay visible. Read across each row: Start here, Library, Bundle tools, Guides.</figcaption></figure>
@@ -97,6 +128,17 @@
         <figure><img loading="lazy" src="./assets/screenshots/workbench-editor-docks.png"
           alt="Workbench in Chinese showing the six-bay truss between the generator and the inspector, with downward loads and two supports."/>
           <figcaption>Check the orange arrows for load direction, not magnitude. White support marks show the constrained axes. Read the load value in the generator.</figcaption></figure>
+        <details>
+          <summary>Check one support, load or material before running</summary>
+          <p>In <strong>Browse</strong>, select the bottom-left node <code>b0</code>. Choosing a node alone keeps your current inspector page. Choose <strong>Support</strong> next to the selection to reveal its properties. For this example, both X and Y should be fixed.</p>
+          <p>Collapse <strong>Nodes</strong> or <strong>Elements</strong> to make room. Search for <code>t2</code> and press <kbd>Enter</kbd> to center the loaded node. You can also search by zero-based index, for example <code>#9</code>. If both groups match, click a row to choose the group. Press <kbd>Esc</kbd> in the search field to restore the full lists.</p>
+          <figure><img loading="lazy" src="./assets/screenshots/workbench-node-selection.png"
+            alt="Chinese Workbench: b0 is selected in the object list and highlighted orange in the six-bay truss. The Support page shows both X and Y fixed."/>
+            <figcaption>Match the ID on both sides of the viewport. A dot under Load or Support marks a nonzero force or a constrained axis, not an error.</figcaption></figure>
+          <p>Select the node under the downward arrow and choose <strong>Load</strong> to check the signed Y force in newtons. <strong>Geometry</strong> shows the same node’s coordinates in metres.</p>
+          <p>Hold <kbd>Shift</kbd> and click a second row to select a range within one group, in the current filtered and sorted order. Use <kbd>Cmd</kbd> on Mac or <kbd>Ctrl</kbd> elsewhere to toggle individual rows. In <strong>Properties</strong>, choose <strong>Frame selection</strong> to inspect the selection in the viewport or <strong>Fit all</strong> to restore the overview. Neither action edits the model.</p>
+          <p>Select a member instead to see its endpoints, area and material. A library material supplies its modulus. Choose <strong>Custom</strong> only to edit that member’s modulus independently, in GPa. The selection and the material assignment are separate actions.</p>
+        </details>
         <details>
           <summary>Make room for the model: group panels or choose a task layout</summary>
           <figure><img loading="lazy" src="./assets/screenshots/workbench-dock-presets.png"

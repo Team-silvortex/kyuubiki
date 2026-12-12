@@ -79,6 +79,7 @@ export function WorkbenchMainViewportPanelMount(props: WorkbenchMainViewportPane
           truss3dViewPreset={props.truss3dViewPreset}
           selectedNode={props.selectedNode}
           selectedElement={props.selectedElement}
+          canToggleMember={props.memberDraftNodes.length === 2}
           selectedTruss3dNodes={props.selectedTruss3dNodes}
           selectedTruss3dNodeData={props.selectedTruss3dNodeData}
           truss3dLinkMode={props.truss3dLinkMode}
@@ -93,7 +94,7 @@ export function WorkbenchMainViewportPanelMount(props: WorkbenchMainViewportPane
           truss3dBatchLoadZ={props.truss3dBatchLoadZ}
           undoStack={props.undoStack}
           redoStack={props.redoStack}
-          truss3dModel={props.truss3dModel}
+          spatialModel={props.spatialModel}
           setImmersiveToolTab={props.setImmersiveToolTab}
           handleTruss3dViewPresetChange={props.handleTruss3dViewPresetChange}
           handleTruss3dFocusViewport={props.handleTruss3dFocusViewport}

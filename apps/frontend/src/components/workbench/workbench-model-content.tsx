@@ -6,10 +6,12 @@ import dynamic from "next/dynamic";
 import { WorkbenchObjectTree } from "@/components/workbench/workbench-object-tree";
 import { lineResultFieldValue, localMaterialLabel } from "@/components/workbench/workbench-result-helpers";
 import { WorkbenchMaterialLibraryCard } from "@/components/workbench/model/workbench-material-library-card";
-import { WorkbenchModelToolsCard } from "@/components/workbench/model/workbench-model-tools-card";
+import { ModelSelectionStrip, WorkbenchModelToolsCard } from "@/components/workbench/model/workbench-model-tools-card";
 import { WorkbenchParametricCard } from "@/components/workbench/model/workbench-parametric-card";
 import { WorkbenchPanelConvergence } from "@/components/workbench/model/workbench-panel-convergence";
 import { WorkbenchPanelEdge } from "@/components/workbench/model/workbench-panel-edge";
+import { WorkbenchHierarchy } from "./model/workbench-hierarchy";
+import type { AxialDisplayNode } from "./workbench-viewport-core";
 import { WorkbenchTruss3dTreeCard } from "@/components/workbench/model/workbench-truss3d-tree-card";
 import { MATERIAL_PRESETS } from "@/lib/materials";
 import { fixed, scientific } from "@/lib/workbench/helpers";
@@ -41,7 +43,6 @@ export function buildWorkbenchModelContent(props: Record<string, any>) {
     isTorsion,
     isThermal,
     currentStudyFamilyHint,
-    selectedNode,
     selectedElement,
     truss3dLinkMode,
     undoStack,
@@ -59,7 +60,6 @@ export function buildWorkbenchModelContent(props: Record<string, any>) {
     handleUndo,
     handleRedo,
     downloadModel,
-    setStudyKind,
     setSidebarSection,
     setMessage,
     isBeam,
@@ -89,15 +89,13 @@ export function buildWorkbenchModelContent(props: Record<string, any>) {
     handleParametricChange,
     generatePanelModel,
     generateModel,
-    selectedTruss3dNodes,
     memberDraftNodes,
     truss3dTreeRows,
-    truss3dModel,
+    activeTruss3dModel,
     setSelectedElement,
     setSelectedNode,
     setSelectedTruss3dNodes,
     setMemberDraftNodes,
-    currentStudyFamilyLabel,
     spring3dModel,
     spring2dModel,
     springModel,
@@ -266,27 +264,11 @@ export function buildWorkbenchModelContent(props: Record<string, any>) {
       title={isTruss3d ? t.spaceStudio : t.sections.model}
       status={isTruss3d ? t.orbitHint : isFrameLike ? t.ready : t.dragToEdit}
       hint={isTruss3d ? t.spaceStudioHint : isPlane ? t.planeHint : isFrameLike ? t.frameEditorHint : isTorsion ? t.torsionHint : isThermal ? currentStudyFamilyHint : t.modelStudioHint}
-      selectionHint={t.selectionHint}
-      addNodeLabel={t.addNode}
-      addBranchNodeLabel={t.addBranchNode}
-      deleteNodeLabel={t.deleteNode}
-      toggleMemberLabel={t.toggleMember}
-      deleteMemberLabel={t.deleteMember}
-      linkModeLabel={t.linkMode}
-      linkModeActiveLabel={t.linkModeActive}
-      linkModeHint={t.linkModeIdle}
-      undoLabel={t.undo}
-      redoLabel={t.redo}
-      downloadLabel={t.download}
-      saveForSolverLabel={t.saveForSolver}
-      canAddBranchNode={selectedNode !== null}
-      canDeleteNode={selectedNode !== null}
-      canDeleteMember={selectedElement !== null}
+      t={t}
+      topology={studyKind === "truss_3d" ? "space" : studyKind === "truss_2d" || isFrameLike ? "planar" : null}
+      draft={memberDraftNodes}
       canUndo={undoStack.length > 0}
       canRedo={redoStack.length > 0}
-      isTruss={isTruss}
-      isFrame={isFrameLike}
-      isTruss3d={isTruss3d}
       truss3dLinkMode={truss3dLinkMode}
       onAddNode={() => {
         if (isTruss3d) return addTruss3dNode(false);
@@ -313,7 +295,6 @@ export function buildWorkbenchModelContent(props: Record<string, any>) {
       onRedo={handleRedo}
       onDownload={props.downloadModel}
       onSaveForSolver={() => {
-        setStudyKind(isPlane || isBeam || isTorsion || isThermal ? studyKind : isTruss3d ? "truss_3d" : isFrameLike ? studyKind : "truss_2d");
         setSidebarSection("model");
         setMessage(isPlane ? t.planeHint : isBeam ? t.modelStudioHint : isTorsion ? t.torsionHint : isThermal ? currentStudyFamilyHint : isTruss3d ? t.switchedTo3dStudio : isFrameLike ? t.frameEditorHint : t.switchedTo2dStudio);
       }}
@@ -322,7 +303,8 @@ export function buildWorkbenchModelContent(props: Record<string, any>) {
   );
 
   const modelMaterialsContent: ReactNode =
-    !isAxial && !isBeam && !isTorsion && !isHeatBar && !isThermalBar ? (
+    isTruss || studyKind === "truss_3d" || studyKind === "thermal_truss_3d" || isFrameLike ||
+    studyKind === "plane_triangle_2d" || studyKind === "plane_quad_2d" ? (
       <WorkbenchMaterialLibraryCard
         language={language}
         ui={t}
@@ -349,7 +331,7 @@ export function buildWorkbenchModelContent(props: Record<string, any>) {
     ) : null;
 
   const modelGenerateContent: ReactNode =
-    !isTruss3d && !isFrameLike && !isBeam && !isTorsion && !isThermal ? (
+    !isTruss3d && !isFrameLike && !isSpring && !isBeam && !isTorsion && !isThermal ? (
       <>
       <WorkbenchParametricCard
         isPlane={isPlane}
@@ -380,25 +362,42 @@ export function buildWorkbenchModelContent(props: Record<string, any>) {
       </>
     ) : null;
 
-  const modelTreeContent: ReactNode = isTruss3d ? (
+  const axialPoints: AxialDisplayNode[] = props.axialDisplayNodes;
+  const modelTreeContent: ReactNode = isAxial ? (
+    <WorkbenchHierarchy key={studyKind} title={t.objectTree} hint={currentStudyFamilyHint}
+      nodes={{
+        label: t.nodes,
+        rows: axialPoints.map(({ index, x }) => ({ index, x, id: "N" + index })),
+        onPick: index => { setSelectedNode(index); setSelectedElement(null); },
+        columns: <><span>ID</span><span>X (m)</span></>,
+        render: node => <><strong>{node.id}</strong><span>{fixed(node.x, 3)}</span></>,
+      }}
+      members={{
+        label: t.totalElements,
+        rows: axialPoints.slice(0, -1).map(({ index }) => ({ index, id: "E" + index })),
+        onPick: index => { setSelectedElement(index); setSelectedNode(null); },
+        columns: <><span>ID</span><span>i</span><span>j</span></>,
+        layout: "model-tree-connectivity",
+        render: element => <><strong>{element.id}</strong><span>{element.index}</span><span>{element.index + 1}</span></>,
+      }}
+    />
+  ) : isTruss3d ? (
     <WorkbenchTruss3dTreeCard
       title={t.objectTree}
-      countLabel={
-        selectedTruss3dNodes.length > 1
-          ? `${selectedTruss3dNodes.length} ${t.nodes}`
-          : truss3dLinkMode
-            ? t.linkModeActive
-            : `${memberDraftNodes.length}/2`
-      }
+      key={studyKind}
+      nodeLabel={t.nodes}
+      memberLabel={t.totalElements}
       hint={truss3dLinkMode ? t.linkModeIdle : t.orbitHint}
       nodeILabel={t.nodeI}
       nodeJLabel={t.nodeJ}
-      areaLabel={t.area}
+      propertyLabel={isSpring3d ? "k (N/m)" : t.area}
+      propertySymbol={isSpring3d ? "k (N/m)" : "A (m²)"}
       nodes={truss3dTreeRows.nodes}
       elements={truss3dTreeRows.elements.map((element: { index: number }) => ({
         ...element,
-        area: fixed(truss3dModel.elements[element.index]?.area, 4),
-        active: selectedElement === element.index,
+        property: isSpring3d
+          ? scientific(spring3dModel.elements[element.index]?.stiffness)
+          : fixed(activeTruss3dModel.elements[element.index]?.area, 4),
       }))}
       onSelectNode={props.handleTruss3dNodePick}
       onSelectElement={(index) => {
@@ -411,36 +410,20 @@ export function buildWorkbenchModelContent(props: Record<string, any>) {
   ) : (
     <WorkbenchObjectTree
       title={t.objectTree}
-      scopeLabel={currentStudyFamilyLabel}
-      countLabel={
-        isTruss || isFrameLike
-          ? `${memberDraftNodes.length}/2`
-          : isBeam
-            ? String(props.beamModel.elements.length)
-            : isTorsion
-              ? String(torsionModel.elements.length)
-              : isHeatBar
-                ? String(heatBarModel.elements.length)
-                : isThermal
-                  ? String(thermalBarModel.elements.length)
-                  : isSpring1d
-                    ? String(springModel.elements.length)
-                    : isSpring2d
-                      ? String(spring2dModel.elements.length)
-                      : isSpring3d
-                        ? String(spring3dModel.elements.length)
-                        : String(activePlaneInputModel.elements.length)
-      }
+      key={studyKind}
+      nodeLabel={t.nodes}
+      memberLabel={t.totalElements}
       hint={isTorsion ? t.torsionHint : currentStudyFamilyHint}
       geometryLabel={t.geometry}
       resultsLabel={t.results}
       sortByLabel={t.sortBy}
       diagnosticsLabel={t.diagnostics}
-      loadCaseLabel={t.loadCase}
+      loadCaseLabel={isTruss ? t.loadY : t.loadCase}
       nodeJLabel={t.nodeJ}
       nodeKLabel={t.nodeK}
       elementValueLabel={isFrameLike || isBeam || isTorsion || isSpring || isHeatBar || isThermal ? frameTreeValueLabel : undefined}
-      nodeRows={(isPlane ? activePlaneInputModel.nodes : isFrameLike ? activeFrameLikeModel.nodes : isBeam ? activeBeamLikeModel.nodes : isTorsion ? torsionModel.nodes : isHeatBar ? heatBarModel.nodes : isThermalBar ? thermalBarModel.nodes : props.isThermalTruss2d ? thermalTrussModel.nodes : isSpring1d ? springModel.nodes : isSpring2d ? spring2dModel.nodes : isSpring3d ? spring3dModel.nodes : props.trussModel.nodes).map((node: any) => ({
+      nodeRows={(isPlane ? activePlaneInputModel.nodes : isFrameLike ? activeFrameLikeModel.nodes : isBeam ? activeBeamLikeModel.nodes : isTorsion ? torsionModel.nodes : isHeatBar ? heatBarModel.nodes : isThermalBar ? thermalBarModel.nodes : props.isThermalTruss2d ? thermalTrussModel.nodes : isSpring1d ? springModel.nodes : isSpring2d ? spring2dModel.nodes : isSpring3d ? spring3dModel.nodes : props.trussModel.nodes).map((node: any, index: number) => ({
+        index,
         id: node.id,
         x: node.x,
         y: Number("y" in node ? node.y : 0),
@@ -448,13 +431,15 @@ export function buildWorkbenchModelContent(props: Record<string, any>) {
       }))}
       elementRows={
         isPlane
-          ? planeElements.map((element: any) => ({
+          ? planeElements.map((element: any, index: number) => ({
+              index: element.index ?? index,
               id: element.id,
               node_i: element.node_i,
               node_j: "node_j" in element ? element.node_j : undefined,
               node_k: "node_k" in element ? element.node_k : undefined,
             }))
-          : displayTrussElements.map((element: any) => ({
+          : displayTrussElements.map((element: any, index: number) => ({
+              index: element.index ?? index,
               id: element.id,
               node_i: element.node_i,
               node_j: element.node_j,
@@ -465,8 +450,6 @@ export function buildWorkbenchModelContent(props: Record<string, any>) {
       isPlane={isPlane}
       isTruss={isTruss}
       enableElementResultsMode={isFrameLike || isBeam || isTorsion || isSpring || isHeatBar || isThermal}
-      selectedNode={selectedNode}
-      selectedElement={selectedElement}
       nodeIssueCounts={Object.fromEntries(
         Object.entries(trussDiagnostics?.nodeIssues ?? {}).map(([key, issues]: [string, any]) => [Number(key), issues.length]),
       )}
@@ -498,6 +481,6 @@ export function buildWorkbenchModelContent(props: Record<string, any>) {
     modelMaterialsContent,
     modelGenerateContent: <>{modelGenerateContent}{props.solidProject && <SolidFaceCard key={props.solidProject.id}
       {...props.solidProject} language={language} />}</>,
-    modelTreeContent,
+    modelTreeContent: <><ModelSelectionStrip t={t} tree />{modelTreeContent}</>,
   };
 }

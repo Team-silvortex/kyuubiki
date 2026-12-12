@@ -45,6 +45,21 @@
 .control-grid .button-row { gap: 4px; }
 .control-grid .status-output { border-radius: 2px; }
 .shell .viewer__toolbar .viewer__back-button { border-radius: 2px; background: var(--dock-raised); }
+@media (pointer: coarse), (max-width: 720px) {
+  .shell-shell--workbench .viewer__toolbar { padding-block-start: 1px; }
+}
+.shell-shell--workbench .viewer__toolbar-actions { flex-wrap: nowrap; flex: none; gap: 4px; }
+.shell-shell--workbench .viewer__headline { white-space: nowrap; overflow: hidden; }
+.shell-shell--workbench .viewer__headline strong { overflow: hidden; text-overflow: ellipsis; }
+.shell-shell--workbench .viewer__toolbar-actions button[data-desktop-settings-open] {
+  border-radius: 2px;
+  padding: 3px 10px;
+}
+@media (max-width: 540px) {
+  .shell-shell--workbench .viewer__headline { display: none; }
+  .shell-shell--workbench .viewer__toolbar-actions { min-width: 0; max-width: 100%; }
+  .shell-shell--workbench .viewer__toolbar-actions button { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}
 @media (min-width: 901px) {
   .shell-shell:not(.shell-shell--workbench) { height: 100dvh; }
   .shell-page[data-shell-pane="control"] { display: flex; flex: 1; min-height: 0; flex-direction: column; }
@@ -57,6 +72,6 @@
   }
 }
 @media (max-width: 900px) {
-  .shell .shell-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .shell .shell-tabs { display: grid; grid-template-columns: auto repeat(3,minmax(0,1fr)); }
   .shell .shell-tabs button { padding: 4px; overflow-wrap: anywhere; }
 }

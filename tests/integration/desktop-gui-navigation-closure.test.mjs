@@ -172,7 +172,15 @@ async function verifyGuiHost(page, surface, tabSelector, pageAttribute) {
             assert.equal((await state()).task, task);
             assert.equal(await page.locator('[id^="library-task-"]:visible').count(), 1);
             assert.equal(await page.locator(`#library-task-${task}`).isVisible(), true);
-            assert.equal(await page.locator("#library-action-clear").isVisible(), task === "intake");
+            const more = page.locator('[data-action-menu="library"] > summary');
+            assert.equal(await more.isVisible(), task === "intake");
+            assert.equal(await page.locator("#library-action-clear").isVisible(), false);
+            if (task === "intake") {
+              await more.press("Enter");
+              await page.locator("#library-action-clear").waitFor({ state: "visible" });
+              await page.keyboard.press("Escape");
+              await page.locator("#library-action-clear").waitFor({ state: "hidden" });
+            }
           }
           assert.equal(await page.locator("#workload-library-search").inputValue(), "beam");
           assert.equal((await choose("absent")).ok, false);
@@ -212,6 +220,115 @@ async function verifyGuiHost(page, surface, tabSelector, pageAttribute) {
     assert.equal((await request("invoke", { action: "runtime/refreshStatus" })).ok, false);
   }
 }
+
+test("toolbar action menus stay in context across keyboard, mouse and scripted navigation", { timeout: 45_000 }, async t => {
+  const desktop = await createDesktopShellRegressionEnvironment();
+  t.after(() => desktop.cleanup());
+  const browser = await launchIntegrationBrowser(chromium);
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  page.setDefaultTimeout(5000);
+  await page.goto(desktop.hubUrl, { waitUntil: "networkidle" });
+  await page.locator("#desktop-settings-open").click();
+  await page.locator("#shell-language-select").selectOption("zh");
+  await page.locator("#desktop-settings").getByText("所有应用", { exact: true }).waitFor();
+  await page.locator("#desktop-settings > button").click();
+  await page.locator("#projects-tab-library").click();
+  await page.locator("#library-intro-label").click();
+  const trigger = page.locator('[data-action-menu="library"] > summary');
+  const menu = page.locator('[data-action-menu="library"] > [role=menu]');
+  const primary = page.locator("#library-action-register");
+  const focused = () => page.evaluate(() => document.activeElement.id);
+  const calls = () => page.evaluate(() => window.__mockInvocations.map(entry => entry.command)
+    .filter(command => !command.startsWith("get_global_") && !command.startsWith("claim_")));
+  const before = await calls();
+  assert.equal(await trigger.getAttribute("aria-label"), "更多操作");
+  await primary.press("Shift+F10");
+  await menu.waitFor();
+  assert.equal(await focused(), "library-action-export");
+  await page.keyboard.press("ArrowUp");
+  assert.equal(await focused(), "library-action-clear");
+  const repeatBlocked = await page.evaluate(() => !document.activeElement.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Enter", repeat: true, cancelable: true, bubbles: true })));
+  assert.equal(repeatBlocked, true);
+  assert.ok(await menu.isVisible());
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await focused(), "library-action-export");
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "hidden" });
+  assert.ok(await primary.evaluate(node => node === document.activeElement));
+  await primary.click({ button: "right" });
+  await menu.waitFor();
+  const start = await primary.boundingBox();
+  const bounds = await menu.boundingBox();
+  assert.ok(Math.abs(bounds.x - start.x - start.width / 2) <= 2);
+  await page.keyboard.press("Escape");
+  await trigger.click();
+  await menu.waitFor();
+  if (process.env.KYUUBIKI_MENU_SCREENSHOT) {
+    const clip = await menu.evaluate(node => {
+      const row = node.parentElement.parentElement.getBoundingClientRect();
+      const box = node.getBoundingClientRect();
+      const left = Math.max(0, Math.min(box.x, row.x) - 10);
+      const top = Math.max(0, Math.min(box.y, row.y) - 10);
+      return { x: left, y: top, width: Math.max(box.right, node.parentElement.getBoundingClientRect().right) - left + 10,
+        height: Math.max(row.bottom, box.bottom) - top + 10 };
+    });
+    await page.screenshot({ path: process.env.KYUUBIKI_MENU_SCREENSHOT, clip });
+  }
+  await page.locator("#library-action-import").evaluate(el => { el.disabled = true; });
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await focused(), "library-action-clear");
+  await page.keyboard.press("Home");
+  assert.equal(await focused(), "library-action-export");
+  await page.keyboard.press("Control+Shift+p");
+  await page.locator("#command-palette").waitFor();
+  await menu.waitFor({ state: "hidden" });
+  await page.keyboard.press("Escape");
+  await trigger.click();
+  await menu.waitFor();
+  await page.evaluate(() => window.__kyuubikiGui.invoke("nav/chooseTask", { task: "browse" }));
+  await menu.waitFor({ state: "hidden" });
+  await page.locator("#library-intro-label").click();
+  assert.equal(await trigger.evaluate(el => el.parentNode.open), false);
+  assert.deepEqual(await calls(), before);
+
+  await page.setViewportSize({ width: 360, height: 430 });
+  await page.locator("#projects-tab-bundles").click();
+  await page.locator("#bundle-history-details > summary").click();
+  await page.locator('[data-action-menu="history"] > summary').click();
+  const history = page.locator('[data-action-menu="history"] > [role=menu]');
+  await history.waitFor();
+  assert.ok(await history.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight &&
+      el.scrollWidth <= el.clientWidth + 1;
+  }));
+  const download = page.waitForEvent("download");
+  await page.locator("#bundles-history-export").click();
+  assert.equal((await download).suggestedFilename(), "kyuubiki-hub-recent-actions-all.json");
+  await history.waitFor({ state: "hidden" });
+  await assertNoPageErrors(page);
+
+  // A WebView without the top layer must still expose the original guarded buttons.
+  const legacy = await browser.newPage({ viewport: { width: 360, height: 640 } });
+  legacy.setDefaultTimeout(5000);
+  await legacy.addInitScript(() => { Object.defineProperty(HTMLElement.prototype, "showPopover", { value: undefined }); });
+  await legacy.goto(desktop.installerUrl, { waitUntil: "networkidle" });
+  await legacy.locator('.sidebar-tab[data-tab="setup"]').click();
+  const inline = legacy.locator('[data-action-menu="environment"][data-inline-menu]');
+  await inline.locator("summary").click();
+  const prepare = inline.locator('[data-action="prepare-layout"]');
+  await prepare.waitFor();
+  assert.ok(await inline.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  await prepare.click();
+  await legacy.waitForFunction(() => window.__kyuubikiInstallerLastCompletedAction === "prepare-layout");
+  await prepare.waitFor({ state: "hidden" });
+  assert.equal(await legacy.evaluate(() => window.__mockInvocations.filter(entry =>
+    entry.command === "guarded_mutation_action" && entry.payload?.payload?.action === "prepare_layout").length), 1);
+  await assertNoPageErrors(legacy);
+});
 
 test("desktop primary navigation forms a reversible non-empty loop", async () => {
   const desktop = await createDesktopShellRegressionEnvironment();
