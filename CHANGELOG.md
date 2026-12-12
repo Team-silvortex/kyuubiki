@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Save named node and member selections, edit multiple objects in the inspector, and reuse section profiles.
+- Compare saved load cases on a 2D or 3D truss or a 2D frame without replacing the working loads. See the [illustrated example](docs/tutorial-first-research.html#load-cases).
+- Preserve a frame member's own elastic modulus when it has no explicit library binding. Previously, opening the model could substitute the first material's modulus.
+- Write compact project archives, remove redundant desktop icon copies and improve development disk-usage estimates.
+
 ## daji 3.9.2
 
 - Use the shared command palette and display preferences in Hub, Installer and Workbench. Context menus keep secondary actions near the current task.

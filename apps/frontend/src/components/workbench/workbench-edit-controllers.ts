@@ -27,7 +27,6 @@ export function useWorkbenchEditControllers(props: WorkbenchEditControllerProps)
     },
     recordHistory: props.recordHistory,
     resetResults: props.resetResults,
-    selectedElement: props.selectedElement,
     setFrameModel: props.setFrameModel,
     setHiddenMaterials: props.setHiddenMaterials,
     setMessage: props.setMessage,

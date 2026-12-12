@@ -27,3 +27,29 @@ export function extendSelection(rows: readonly HierarchyRow[], anchor: number | 
   if (start > end) segment.reverse();
   return additive ? [...new Set([...current, ...segment])] : segment;
 }
+
+type Mesh = {
+  nodes: readonly { id: string }[];
+  elements: readonly { id: string; node_i: number; node_j: number; node_k?: number; node_l?: number }[];
+};
+
+// Property edits only replace one side of the mesh. Never carry a range
+// onto a new mesh or reindexed objects, even when the counts match.
+export function rangeAfterMeshEdit(range: HierarchyRange | null, before: Mesh | null, after: Mesh | null) {
+  if (!range || !before || !after) return null;
+  if (range.kind === "node") {
+    if (before.elements !== after.elements || before.nodes.length !== after.nodes.length) return null;
+    for (const i of range.indices) {
+      if (!before.nodes[i] || before.nodes[i].id !== after.nodes[i]?.id) return null;
+    }
+    return { ...range };
+  }
+  if (before.nodes !== after.nodes || before.elements.length !== after.elements.length) return null;
+  for (const index of range.indices) {
+    const a = before.elements[index], b = after.elements[index];
+    if (!a || !b || a.id !== b.id || a.node_i !== b.node_i || a.node_j !== b.node_j ||
+        a.node_k !== b.node_k || a.node_l !== b.node_l) return null;
+  }
+  // Fresh identity invalidates a pending assignment without copying large index sets.
+  return { ...range };
+}

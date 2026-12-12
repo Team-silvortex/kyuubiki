@@ -42,7 +42,7 @@ export function nextMaterialId(materials: ModelMaterial[] | undefined) {
   return `mat-${nextMaterialIndex(materials)}`;
 }
 
-// Unbound truss members use their own modulus, not the first library entry.
+// Unbound truss and frame members use their own modulus, not the first library entry.
 export function ensureTrussModelMaterials<T extends Truss2dJobInput>(model: T, fallbackValue = "70"): T {
   if (model.materials?.length) return model;
   const fallback = createMaterialDefinition(fallbackValue, 1, { id: "mat-1" });
@@ -87,22 +87,7 @@ export function ensureBeamModelMaterials<T extends { materials?: Array<{ id: str
   return { ...model, materials, elements: model.elements.map((element) => ({ ...element, material_id: element.material_id ?? materialId })) };
 }
 
-export function ensureFrameModelMaterials(model: Frame2dJobInput, fallbackValue = "70"): Frame2dJobInput {
-  const materials =
-    model.materials && model.materials.length > 0
-      ? model.materials
-      : [createMaterialDefinition(fallbackValue, 1, { id: "mat-1" })];
-  const defaultMaterialId = materials[0]?.id;
-
-  return {
-    ...model,
-    materials,
-    elements: model.elements.map((element) => ({
-      ...element,
-      material_id: element.material_id ?? defaultMaterialId,
-    })),
-  };
-}
+export const ensureFrameModelMaterials = ensureTrussModelMaterials<Frame2dJobInput>;
 
 export function addPresetMaterialToTrussModel<T extends Truss2dJobInput>(model: T, activeMaterial: string): T {
   const nextIndex = nextMaterialIndex(model.materials);
@@ -174,83 +159,52 @@ export function addCustomMaterialToFrameModel(model: Frame2dJobInput) {
   };
 }
 
-export function applyMaterialToTrussModel<T extends Truss2dJobInput>(
+export type MaterialModel = {
+  materials?: ModelMaterial[];
+  elements: { id: string; material_id?: string; youngs_modulus?: number; poisson_ratio?: number }[];
+};
+
+export function applyMaterialToModel<T extends MaterialModel>(
   model: T,
   materialId: string,
   mode: "selected" | "all",
-  selectedElement: number | null,
+  selection: number | ReadonlySet<number> | null,
 ): T {
-  const material = model.materials?.find((entry) => entry.id === materialId);
-  if (!material) return model;
-  return {
-    ...model,
-    elements: model.elements.map((element, index) =>
-      mode === "all" || index === selectedElement
-        ? {
-            ...element,
-            material_id: materialId,
-            youngs_modulus: material?.youngs_modulus ?? element.youngs_modulus,
-          }
-        : element,
-    ),
-  };
+  const material = model.materials?.find(entry => entry.id === materialId);
+  if (!material || !Number.isFinite(material.youngs_modulus) || material.youngs_modulus <= 0) return model;
+  const poisson = material.poisson_ratio;
+  if (poisson != null && (!Number.isFinite(poisson) || poisson <= -1 || poisson >= 0.5)) return model;
+
+  const indices = typeof selection === "number" ? [selection] : selection;
+  if (mode === "selected" && !indices) return model;
+  // Copy the element array at most once. A stale index invalidates the entire edit.
+  let elements = model.elements;
+  for (const index of mode === "all" ? model.elements.keys() : indices ?? []) {
+    if (!Number.isSafeInteger(index) || index < 0 || index >= model.elements.length) return model;
+    const element = model.elements[index];
+    if (!element) return model;
+    const updateModulus = "youngs_modulus" in element && element.youngs_modulus !== material.youngs_modulus;
+    const updatePoisson = "poisson_ratio" in element && poisson != null && element.poisson_ratio !== poisson;
+    if (element.material_id === materialId && !updateModulus && !updatePoisson) continue;
+    if (elements === model.elements) elements = model.elements.slice();
+    elements[index] = {
+      ...element,
+      material_id: materialId,
+      ...(updateModulus ? { youngs_modulus: material.youngs_modulus } : {}),
+      ...(updatePoisson ? { poisson_ratio: poisson } : {}),
+    };
+  }
+  return elements === model.elements ? model : { ...model, elements };
 }
 
-export const applyMaterialToTruss3dModel = applyMaterialToTrussModel<Truss3dJobInput>;
+type MaterialCommand<T extends MaterialModel> = <M extends T>(
+  model: M, materialId: string, mode: "selected" | "all", selection: number | ReadonlySet<number> | null,
+) => M;
 
-export function applyMaterialToPlaneModel<T extends PlaneStudyJobInput>(
-  model: T,
-  materialId: string,
-  mode: "selected" | "all",
-  selectedElement: number | null,
-): T {
-  const material = model.materials?.find((entry) => entry.id === materialId);
-  if (!material) return model;
-  return {
-    ...model,
-    elements: model.elements.map((element, index) =>
-      mode === "all" || index === selectedElement
-        ? {
-            ...element,
-            material_id: materialId,
-            ...("youngs_modulus" in element ? { youngs_modulus: material?.youngs_modulus ?? element.youngs_modulus } : {}),
-            ...(
-              "poisson_ratio" in element
-                ? {
-                    poisson_ratio:
-                      material?.poisson_ratio === null || material?.poisson_ratio === undefined
-                        ? element.poisson_ratio
-                        : material.poisson_ratio,
-                  }
-                : {}
-            ),
-          }
-        : element,
-    ),
-  } as T;
-}
-
-export function applyMaterialToFrameModel(
-  model: Frame2dJobInput,
-  materialId: string,
-  mode: "selected" | "all",
-  selectedElement: number | null,
-) {
-  const material = model.materials?.find((entry) => entry.id === materialId);
-  if (!material) return model;
-  return {
-    ...model,
-    elements: model.elements.map((element, index) =>
-      mode === "all" || index === selectedElement
-        ? {
-            ...element,
-            material_id: materialId,
-            youngs_modulus: material?.youngs_modulus ?? element.youngs_modulus,
-          }
-        : element,
-    ),
-  };
-}
+export const applyMaterialToTrussModel: MaterialCommand<Truss2dJobInput> = applyMaterialToModel;
+export const applyMaterialToTruss3dModel = applyMaterialToModel<Truss3dJobInput>;
+export const applyMaterialToPlaneModel: MaterialCommand<PlaneStudyJobInput> = applyMaterialToModel;
+export const applyMaterialToFrameModel = applyMaterialToModel<Frame2dJobInput>;
 
 export function mergeImportedMaterials(current: ModelMaterial[] | undefined, imported: ModelMaterial[]) {
   const existing = current ?? [];

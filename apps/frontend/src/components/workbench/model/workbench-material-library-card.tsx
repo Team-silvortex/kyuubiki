@@ -34,7 +34,6 @@ type WorkbenchMaterialLibraryCardProps = {
     value: string | number,
   ) => void;
   onToggleMaterialVisibility: (materialId: string) => void;
-  onApplyMaterial: (materialId: string, mode: "selected" | "all") => void;
   onDeleteMaterial: (materialId: string) => void;
   round: (value: number) => number;
 };
@@ -58,12 +57,11 @@ export function WorkbenchMaterialLibraryCard({
   onImportMaterials,
   onUpdateMaterial,
   onToggleMaterialVisibility,
-  onApplyMaterial,
   onDeleteMaterial,
   round,
 }: WorkbenchMaterialLibraryCardProps) {
   const copy = getWorkbenchMaterialLibraryCopy(language);
-  const { selection, key } = useModelInspection();
+  const { selection, key, materialBatch, applyMaterial } = useModelInspection();
   const member = selection.kind === "member" && selection.index === selectedElement ? selection.id : null;
   const compact = getWorkbenchCompactPanelCopy(language);
   const [page, setPage] = useState("browse");
@@ -204,15 +202,16 @@ export function WorkbenchMaterialLibraryCard({
               </button>
               <button
                 className="ghost-button ghost-button--compact"
-                disabled={selectedElement === null || (!isPlane && member === null)}
-                onClick={() => onApplyMaterial(material.id, "selected")}
+                disabled={!materialBatch && (selectedElement === null || (!isPlane && member === null))}
+                onClick={() => applyMaterial(material.id, "selected")}
                 data-workbench-material-control="apply-selected"
                 type="button"
               >
-                {copy.applySelected}{member !== null && <strong> · {member}</strong>}
+                {materialBatch ? <>{materialBatch.label} · {materialBatch.selection.indices.length}</>
+                  : <>{copy.applySelected}{member !== null && <strong> · {member}</strong>}</>}
               </button>
               <ModelActionMenu key={key} name="material">
-                <button data-workbench-material-control="apply-all" onClick={() => onApplyMaterial(material.id, "all")} type="button">
+                <button data-workbench-material-control="apply-all" onClick={() => applyMaterial(material.id, "all")} type="button">
                   {copy.applyAll}
                 </button>
                 <hr />

@@ -123,6 +123,8 @@ export function createWorkbenchScriptInvoker(options: Record<string, any> & Pick
         downloadTextFile: options.downloadTextFile,
       },
       stateArgs: {
+        selectionController: options.selectionController,
+        cases: options.cases,
         durableDirectActions: options.durableDirectActions,
         batchModelController: options.batchModelController,
         action,

@@ -6,6 +6,7 @@ export type WorkbenchScriptSnapshot = {
   solidFaceScope?:string|null;
   solidFaceDraftConflict?:boolean;
   panelEdgeModelId?: string | null;
+  selectionModelToken?: string | null;
   panelConvergence?: import("../models/panel-check-session").PanelCheckSnapshot | null;
   studyKind: string;
   sidebarSection: string;

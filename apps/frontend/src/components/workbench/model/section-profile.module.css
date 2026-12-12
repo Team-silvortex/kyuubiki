@@ -1,0 +1,69 @@
+.drawing, .invalid {
+  display: block;
+  width: 100%;
+  height: 94px;
+  background: var(--dock-field);
+  border: 1px solid var(--dock-rule);
+  box-sizing: border-box;
+  color: var(--dock-text);
+  border-radius: 2px;
+}
+
+.invalid {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  color: var(--danger, #ef8079);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.drawing g {
+  stroke: var(--dock-blue);
+  stroke-width: 1.3;
+  fill: color-mix(in srgb, var(--dock-blue) 36%, var(--dock-field));
+}
+
+.dimension, .results div {
+  display: grid;
+  align-items: center;
+  min-width: 0;
+  gap: 3px 6px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  color: var(--dock-label);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.dimension bdi, .results dt { color: var(--dock-text); font-weight: 600; }
+.dimension input, .shape {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  min-height: var(--dock-target);
+  padding: 4px 6px;
+  border-radius: 2px;
+  border: 1px solid var(--dock-rule);
+  color: var(--dock-text);
+  background: var(--dock-field);
+  font: 13px var(--dock-font);
+  font-variant-numeric: tabular-nums;
+}
+.dimension input:focus, .shape:focus { outline: 1px solid var(--dock-blue); }
+.dimension input[readonly] { color: var(--dock-label); background: var(--dock-header); }
+
+.results {
+  margin: 0;
+  padding-block: 6px;
+  border-block: 1px solid var(--dock-rule);
+}
+.results div { grid-template-columns: 1.3em minmax(0, 1fr); line-height: 1.6; }
+.results dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
+
+@container (max-width: 227px) {
+  .name { display: none; }
+}
+
+@container (max-width: 145px) {
+  .dimension { grid-template-columns: minmax(0, 1fr); }
+}

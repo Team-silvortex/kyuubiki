@@ -5,6 +5,8 @@ import { VirtualList } from "@/components/ui/virtual-list";
 import { extendSelection, filterObjects, type HierarchyRow, type ObjectKind } from "./hierarchy-selection";
 import { useFrameCommand, useModelInspection } from "./workbench-model-inspection";
 import styles from "./workbench-hierarchy.module.css";
+import { HierarchySets } from "./workbench-selection-sets";
+import { HierarchyCases } from "./workbench-load-cases";
 
 type Group<T extends HierarchyRow> = {
   label: string;
@@ -132,6 +134,13 @@ export function WorkbenchHierarchy<N extends HierarchyRow, E extends HierarchyRo
     <input type="search" data-hierarchy-search="" spellCheck={false} autoComplete="off"
       aria-label={copy.search + " · " + title} placeholder={copy.search + " · ID / #"}
       value={query} onChange={event => setQuery(event.target.value)} onKeyDown={searchKey} />
+    <HierarchySets labels={{ node: nodes.label, member: members.label }} reveal={next => {
+      setQuery("");
+      setCollapsed({ ...collapsed, [next.kind]: false });
+      anchor.current = { kind: next.kind, index: next.indices[0] };
+      frame(next);
+    }} />
+    <HierarchyCases />
     {group("node", nodes, nodeRows)}
     {group("member", members, memberRows)}
     {term && !nodeRows.length && !memberRows.length && <p role="status">{copy.noMatches}</p>}

@@ -42,6 +42,9 @@ import type {
 } from "@/lib/projects/project-format";
 import { buildAnalysisMetadata } from "@/lib/models/modeler-analysis";
 import { savedPanelEdges } from "./panel-edge.ts";
+import { savedSections } from "../workbench/section-library.ts";
+import { savedSelectionSets, type SetMesh } from "../workbench/selection-sets.ts";
+import { savedLoadCases } from "../workbench/load-cases.ts";
 import { MODEL_SCHEMA_VERSION, type StudyKind } from "@/lib/models/modeler-types";
 
 type ExportStudyPayload = {
@@ -75,6 +78,10 @@ type ExportStudyPayload = {
   spring3d?: Spring3dJobInput;
 };
 
+function savedMemberData(mesh: SetMesh & Parameters<typeof savedSections>[0]) {
+  return { ...savedSections(mesh), ...savedSelectionSets(mesh), ...savedLoadCases(mesh) };
+}
+
 export function exportStudyModel(kind: StudyKind, payload: ExportStudyPayload): string {
   if (kind === "spring_1d" && payload.spring) {
     return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), nodes: payload.spring.nodes, elements: payload.spring.elements }, null, 2);
@@ -99,32 +106,32 @@ export function exportStudyModel(kind: StudyKind, payload: ExportStudyPayload): 
         : { material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.plane.materials ?? payload.materials }),
       nodes: payload.plane.nodes,
       elements: payload.plane.elements,
-      ...((kind === "plane_quad_2d" || kind === "plane_triangle_2d") ? savedPanelEdges(payload.plane) : {}),
+      ...((kind === "plane_quad_2d" || kind === "plane_triangle_2d") ? { ...savedPanelEdges(payload.plane), ...savedSelectionSets(payload.plane) } : {}),
     }, null, 2);
   }
   if (kind === "truss_2d" && payload.truss) {
-    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.truss.materials ?? payload.materials, nodes: payload.truss.nodes, elements: payload.truss.elements }, null, 2);
+    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.truss.materials ?? payload.materials, nodes: payload.truss.nodes, elements: payload.truss.elements, ...savedMemberData(payload.truss) }, null, 2);
   }
   if (kind === "thermal_truss_2d" && payload.thermalTruss) {
-    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.thermalTruss.materials ?? payload.materials, nodes: payload.thermalTruss.nodes, elements: payload.thermalTruss.elements }, null, 2);
+    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.thermalTruss.materials ?? payload.materials, nodes: payload.thermalTruss.nodes, elements: payload.thermalTruss.elements, ...savedMemberData(payload.thermalTruss) }, null, 2);
   }
   if (kind === "truss_3d" && payload.truss3d) {
-    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.truss3d.materials ?? payload.materials, nodes: payload.truss3d.nodes, elements: payload.truss3d.elements }, null, 2);
+    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.truss3d.materials ?? payload.materials, nodes: payload.truss3d.nodes, elements: payload.truss3d.elements, ...savedMemberData(payload.truss3d) }, null, 2);
   }
   if (kind === "thermal_truss_3d" && payload.thermalTruss3d) {
-    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.thermalTruss3d.materials ?? payload.materials, nodes: payload.thermalTruss3d.nodes, elements: payload.thermalTruss3d.elements }, null, 2);
+    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.thermalTruss3d.materials ?? payload.materials, nodes: payload.thermalTruss3d.nodes, elements: payload.thermalTruss3d.elements, ...savedMemberData(payload.thermalTruss3d) }, null, 2);
   }
   if (kind === "frame_2d" && payload.frame) {
-    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.frame.materials ?? payload.materials, nodes: payload.frame.nodes, elements: payload.frame.elements }, null, 2);
+    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.frame.materials ?? payload.materials, nodes: payload.frame.nodes, elements: payload.frame.elements, ...savedMemberData(payload.frame) }, null, 2);
   }
   if (kind === "thermal_frame_2d" && payload.thermalFrame) {
-    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.thermalFrame.materials ?? payload.materials, nodes: payload.thermalFrame.nodes, elements: payload.thermalFrame.elements }, null, 2);
+    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.thermalFrame.materials ?? payload.materials, nodes: payload.thermalFrame.nodes, elements: payload.thermalFrame.elements, ...savedMemberData(payload.thermalFrame) }, null, 2);
   }
   if (kind === "beam_1d" && payload.beam) {
-    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.beam.materials ?? payload.materials, nodes: payload.beam.nodes, elements: payload.beam.elements }, null, 2);
+    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.beam.materials ?? payload.materials, nodes: payload.beam.nodes, elements: payload.beam.elements, ...savedMemberData(payload.beam) }, null, 2);
   }
   if (kind === "thermal_beam_1d" && payload.thermalBeam) {
-    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.thermalBeam.materials ?? payload.materials, nodes: payload.thermalBeam.nodes, elements: payload.thermalBeam.elements }, null, 2);
+    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.thermalBeam.materials ?? payload.materials, nodes: payload.thermalBeam.nodes, elements: payload.thermalBeam.elements, ...savedMemberData(payload.thermalBeam) }, null, 2);
   }
   if (kind === "torsion_1d" && payload.torsion) {
     return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), nodes: payload.torsion.nodes, elements: payload.torsion.elements }, null, 2);
@@ -157,7 +164,7 @@ export function exportProjectBundle(payload: {
   assetReferences?: ProjectAssetReferenceRecord[];
   jobs?: JobState[];
   results?: JobResultRecord[];
-}): string {
+}, format: "pretty" | "compact" = "pretty"): string {
   return JSON.stringify(
     {
       project_schema_version: PROJECT_SCHEMA_VERSION,
@@ -179,6 +186,6 @@ export function exportProjectBundle(payload: {
       results: payload.results ?? [],
     },
     null,
-    2,
+    format === "pretty" ? 2 : undefined,
   );
 }

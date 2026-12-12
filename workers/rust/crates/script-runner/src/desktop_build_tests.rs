@@ -38,6 +38,13 @@ impl Fixture {
             fixture.put(&format!("apps/desktop-shared/ui/{name}"), name.as_bytes());
         }
         fixture.put("assets/brand/brand.json", b"brand");
+        fixture.put("assets/icons/app/kyuubiki.png", b"master");
+        for (app, _) in DESKTOP_APPS {
+            fixture.put(
+                &format!("apps/{app}/src-tauri/icons/kyuubiki-app.png"),
+                app.as_bytes(),
+            );
+        }
         fixture.put("language-packs/catalog.json", b"catalog");
         for surface in ["hub", "workbench"] {
             fixture.put(
@@ -114,10 +121,33 @@ fn pin_mtime(path: &Path) -> SystemTime {
 }
 
 #[test]
+fn icon_drift_is_detected_and_only_the_affected_mirrors_are_updated() {
+    let fixture = Fixture::assets();
+    let generated = fixture.0.join("apps/desktop-shared/ui");
+    sync_shared_assets(&fixture.0, &mut SyncStats::default()).unwrap();
+    fixture.put("apps/hub-gui/src-tauri/icons/kyuubiki-app.png", b"new-hub");
+    let drift = verify_shared_assets(&fixture.0, &generated).unwrap_err();
+    assert!(drift.contains("application icon mirror differs"), "{drift}");
+    let mut stats = SyncStats::default();
+    sync_shared_assets(&fixture.0, &mut stats).unwrap();
+    assert_eq!(stats.written, 1);
+    assert_eq!(
+        fs::read(fixture.0.join("apps/hub-gui/ui/assets/kyuubiki-app.png")).unwrap(),
+        b"new-hub"
+    );
+    fixture.put("assets/icons/app/kyuubiki.png", b"new-master");
+    let mut stats = SyncStats::default();
+    sync_shared_assets(&fixture.0, &mut stats).unwrap();
+    assert_eq!(stats.written, 3);
+    verify_shared_assets(&fixture.0, &generated).unwrap();
+}
+
+#[test]
 fn unchanged_asset_sync_preserves_every_mirror_timestamp() {
     let fixture = Fixture::assets();
     sync_shared_assets(&fixture.0, &mut SyncStats::default()).unwrap();
-    let mut before = Vec::new();
+    let public = fixture.0.join("apps/frontend/public/kyuubiki.png");
+    let mut before = vec![(public.clone(), pin_mtime(&public))];
     for (app, _) in DESKTOP_APPS {
         let root = fixture.0.join("apps").join(app).join("ui");
         for relative in files_in_tree(&root).unwrap() {

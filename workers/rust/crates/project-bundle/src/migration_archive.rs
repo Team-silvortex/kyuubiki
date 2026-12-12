@@ -236,7 +236,7 @@ fn write_json(
     budget: &mut u64,
     limits: &ProjectMigrationLimits,
 ) -> Result<(), String> {
-    let bytes = serde_json::to_vec_pretty(value).map_err(|error| error.to_string())?;
+    let bytes = serde_json::to_vec(value).map_err(|error| error.to_string())?;
     if bytes.len() as u64 > limits.max_manifest_bytes {
         return Err("migrated JSON exceeds configured manifest byte limit".into());
     }

@@ -119,7 +119,7 @@ pub(super) fn verify(
             )),
         )?;
         let reference = if size == 1024 {
-            repo.join(format!("assets/icons/app/kyuubiki-{role}.png"))
+            repo.join(format!("apps/{role}-gui/src-tauri/icons/kyuubiki-app.png"))
         } else {
             repo.join(format!("apps/{role}-gui/src-tauri/icons/linux/{size}.png"))
         };

@@ -95,7 +95,7 @@ function storeManifest(projectId = "source-project"): WorkspaceStoreManifest {
   };
 }
 
-function projectBundleJson() {
+function projectBundleJson(format: "pretty" | "compact" = "pretty") {
   return exportProjectBundle({
     project: {
       project_id: "source-project",
@@ -108,8 +108,38 @@ function projectBundleJson() {
     models: [],
     modelVersions: [],
     storeManifest: storeManifest(),
-  });
+  }, format);
 }
+
+test("compact archives keep original JSON, both layout paths, and the complete result field", async () => {
+  const nodes = Array.from({ length: 512 }, (_, id) => ({ id, x: id % 32, y: Math.floor(id / 32) }));
+  const snapshot = { nodes, name: "Plate A" };
+  const result = { job_id: "load-a", status: "completed", result: { ux: nodes.map(({ x }) => x / 1000) } };
+  const compact = projectBundleJson("compact");
+  assert.ok(!compact.includes("\n"));
+  assert.ok(projectBundleJson().includes("\n"));
+  const input = { ...JSON.parse(compact), workspace_snapshot: snapshot, results: [result] };
+  const original = JSON.stringify(input, null, 2);
+  const blob = await exportProjectBundleZip(original);
+  const archive = await JSZip.loadAsync(await blob.arrayBuffer());
+  assert.equal(await archive.file("project.json")?.async("string"), original);
+  const paths = defaultProjectFileManifest();
+  for (const [expected, legacy, current] of [
+    [snapshot, "workspace/current-model.json", paths.workspace_snapshot_path],
+    [[result], "results/results.json", `${paths.result_directory}/index.json`],
+    [result, "results/load-a.json", `${paths.result_directory}/load-a.json`],
+  ] as const) {
+    assert.equal(await archive.file(legacy)?.async("string"), JSON.stringify(expected));
+    assert.equal(await archive.file(current)?.async("string"), JSON.stringify(expected));
+  }
+
+  // Exercise the archive fallback reader rather than just re-reading project.json.
+  archive.file("project.json", compact);
+  const fallback = await archive.generateAsync({ type: "blob" });
+  const reopened = await parseProjectBundleFile(new File([fallback], "plate.kyuubiki"));
+  assert.deepEqual(reopened.workspace_snapshot, snapshot);
+  assert.deepEqual(reopened.results, [result]);
+});
 
 test("project archives preserve Store manifest assets and references", async () => {
   const bundleBlob = await exportProjectBundleZip(projectBundleJson());

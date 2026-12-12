@@ -472,114 +472,113 @@ export async function exportProjectBundleZip(bundleJson: string): Promise<Blob> 
   const assetCatalog = bundle.asset_catalog?.length ? bundle.asset_catalog : buildProjectAssetCatalog(bundle, fileManifest);
   const assetReferences = bundle.asset_references?.length ? bundle.asset_references : buildProjectAssetReferences(bundle, assetCatalog);
   const zip = new JSZip();
+  // Keep the supplied manifest verbatim. Serialize each derived record once for
+  // both current and legacy paths, including large snapshots and result fields.
+  function writeJson(value: unknown, ...paths: string[]) {
+    const content = JSON.stringify(value);
+    for (const path of paths) zip.file(path, content);
+  }
+
   zip.file(PROJECT_MANIFEST_PATH, bundleJson);
-  zip.file(PROJECT_ENGINE_MANIFEST_PATH, JSON.stringify(fileManifest, null, 2));
-  zip.file(PROJECT_RECORD_PATH, JSON.stringify(bundle.project, null, 2));
-  zip.file(fileManifest.project_record_path, JSON.stringify(bundle.project, null, 2));
-  zip.file("workspace/manifest.json", JSON.stringify({
+  writeJson(fileManifest, PROJECT_ENGINE_MANIFEST_PATH);
+  writeJson(bundle.project, PROJECT_RECORD_PATH, fileManifest.project_record_path);
+  writeJson({
     active_model_id: bundle.active_model_id ?? null,
     active_version_id: bundle.active_version_id ?? null,
     exported_at: bundle.exported_at ?? null,
-  }, null, 2));
-  zip.file(fileManifest.workspace_settings_path, JSON.stringify({
+  }, "workspace/manifest.json");
+  writeJson({
     active_model_id: bundle.active_model_id ?? null,
     active_version_id: bundle.active_version_id ?? null,
     exported_at: bundle.exported_at ?? null,
     project_schema_version: bundle.project_schema_version,
     layout_version: fileManifest.layout_version,
-  }, null, 2));
+  }, fileManifest.workspace_settings_path);
 
   if (bundle.workspace_snapshot) {
-    zip.file(WORKSPACE_SNAPSHOT_PATH, JSON.stringify(bundle.workspace_snapshot, null, 2));
-    zip.file(fileManifest.workspace_snapshot_path, JSON.stringify(bundle.workspace_snapshot, null, 2));
+    writeJson(bundle.workspace_snapshot, WORKSPACE_SNAPSHOT_PATH, fileManifest.workspace_snapshot_path);
   }
 
   if ((bundle.automation_presets?.length ?? 0) > 0) {
-    zip.file(fileManifest.automation_presets_path, JSON.stringify(bundle.automation_presets, null, 2));
+    writeJson(bundle.automation_presets, fileManifest.automation_presets_path);
   }
   if ((bundle.snippet_presets?.length ?? 0) > 0) {
-    zip.file(fileManifest.snippet_presets_path, JSON.stringify(bundle.snippet_presets, null, 2));
+    writeJson(bundle.snippet_presets, fileManifest.snippet_presets_path);
   }
   if (bundle.store_manifest) {
-    zip.file(fileManifest.store_manifest_path, JSON.stringify(bundle.store_manifest, null, 2));
+    writeJson(bundle.store_manifest, fileManifest.store_manifest_path);
   }
 
-  zip.file(fileManifest.asset_catalog_path, JSON.stringify(assetCatalog, null, 2));
-  zip.file(fileManifest.asset_references_path, JSON.stringify(assetReferences, null, 2));
+  writeJson(assetCatalog, fileManifest.asset_catalog_path);
+  writeJson(assetReferences, fileManifest.asset_references_path);
 
   bundle.models.forEach((model) => {
     const path = `${fileManifest.model_directory}/${slugifyPathSegment(model.model_id)}.json`;
     const meta = assetCatalog.find((entry) => entry.kind === "model" && entry.source_id === model.model_id);
-    zip.file(`models/${model.model_id}.json`, JSON.stringify(model, null, 2));
-    zip.file(path, JSON.stringify(model, null, 2));
+    writeJson(model, `models/${model.model_id}.json`, path);
     if (meta) {
-      zip.file(`${path}.meta`, JSON.stringify(meta, null, 2));
+      writeJson(meta, `${path}.meta`);
     }
   });
 
   bundle.model_versions.forEach((version) => {
     const path = `${fileManifest.version_directory}/${slugifyPathSegment(version.version_id)}.json`;
     const meta = assetCatalog.find((entry) => entry.kind === "model_version" && entry.source_id === version.version_id);
-    zip.file(`versions/${version.version_id}.json`, JSON.stringify(version, null, 2));
-    zip.file(path, JSON.stringify(version, null, 2));
+    writeJson(version, `versions/${version.version_id}.json`, path);
     if (meta) {
-      zip.file(`${path}.meta`, JSON.stringify(meta, null, 2));
+      writeJson(meta, `${path}.meta`);
     }
   });
 
-  zip.file(JOBS_INDEX_PATH, JSON.stringify(bundle.jobs ?? [], null, 2));
-  zip.file(`${fileManifest.job_directory}/index.json`, JSON.stringify(bundle.jobs ?? [], null, 2));
+  writeJson(bundle.jobs ?? [], JOBS_INDEX_PATH, `${fileManifest.job_directory}/index.json`);
   (bundle.jobs ?? []).forEach((job) => {
     const jobId = typeof job.job_id === "string" ? job.job_id : "job";
     const path = `${fileManifest.job_directory}/${slugifyPathSegment(jobId)}.json`;
     const meta = assetCatalog.find((entry) => entry.kind === "job" && entry.source_id === jobId);
-    zip.file(`jobs/${jobId}.json`, JSON.stringify(job, null, 2));
-    zip.file(path, JSON.stringify(job, null, 2));
+    writeJson(job, `jobs/${jobId}.json`, path);
     if (meta) {
-      zip.file(`${path}.meta`, JSON.stringify(meta, null, 2));
+      writeJson(meta, `${path}.meta`);
     }
   });
 
-  zip.file(RESULTS_INDEX_PATH, JSON.stringify(bundle.results ?? [], null, 2));
-  zip.file(`${fileManifest.result_directory}/index.json`, JSON.stringify(bundle.results ?? [], null, 2));
+  writeJson(bundle.results ?? [], RESULTS_INDEX_PATH, `${fileManifest.result_directory}/index.json`);
   (bundle.results ?? []).forEach((result) => {
     const jobId = typeof result.job_id === "string" ? result.job_id : "result";
     const path = `${fileManifest.result_directory}/${slugifyPathSegment(jobId)}.json`;
     const meta = assetCatalog.find((entry) => entry.kind === "result" && entry.source_id === jobId);
-    zip.file(`results/${jobId}.json`, JSON.stringify(result, null, 2));
-    zip.file(path, JSON.stringify(result, null, 2));
+    writeJson(result, `results/${jobId}.json`, path);
     if (meta) {
-      zip.file(`${path}.meta`, JSON.stringify(meta, null, 2));
+      writeJson(meta, `${path}.meta`);
     }
   });
 
   const projectMeta = assetCatalog.find((entry) => entry.kind === "project" && entry.source_id === bundle.project.project_id);
   if (projectMeta) {
-    zip.file(`${fileManifest.project_record_path}.meta`, JSON.stringify(projectMeta, null, 2));
+    writeJson(projectMeta, `${fileManifest.project_record_path}.meta`);
   }
 
   const workspaceSettingsMeta = assetCatalog.find((entry) => entry.kind === "workspace_settings" && entry.source_id === bundle.project.project_id);
   if (workspaceSettingsMeta) {
-    zip.file(`${fileManifest.workspace_settings_path}.meta`, JSON.stringify(workspaceSettingsMeta, null, 2));
+    writeJson(workspaceSettingsMeta, `${fileManifest.workspace_settings_path}.meta`);
   }
 
   const workspaceSnapshotMeta = assetCatalog.find((entry) => entry.kind === "workspace_snapshot");
   if (workspaceSnapshotMeta && bundle.workspace_snapshot) {
-    zip.file(`${fileManifest.workspace_snapshot_path}.meta`, JSON.stringify(workspaceSnapshotMeta, null, 2));
+    writeJson(workspaceSnapshotMeta, `${fileManifest.workspace_snapshot_path}.meta`);
   }
 
   if ((bundle.automation_presets?.length ?? 0) > 0) {
     const presetMetas = assetCatalog.filter((entry) => entry.kind === "automation_preset");
-    zip.file(`${fileManifest.automation_presets_path}.meta`, JSON.stringify(presetMetas, null, 2));
+    writeJson(presetMetas, `${fileManifest.automation_presets_path}.meta`);
   }
   if ((bundle.snippet_presets?.length ?? 0) > 0) {
     const presetMetas = assetCatalog.filter((entry) => entry.kind === "snippet_preset");
-    zip.file(`${fileManifest.snippet_presets_path}.meta`, JSON.stringify(presetMetas, null, 2));
+    writeJson(presetMetas, `${fileManifest.snippet_presets_path}.meta`);
   }
   if (bundle.store_manifest) {
     const storeManifestMeta = assetCatalog.find((entry) => entry.kind === "store_manifest");
     if (storeManifestMeta) {
-      zip.file(`${fileManifest.store_manifest_path}.meta`, JSON.stringify(storeManifestMeta, null, 2));
+      writeJson(storeManifestMeta, `${fileManifest.store_manifest_path}.meta`);
     }
   }
 

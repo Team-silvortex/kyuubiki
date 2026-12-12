@@ -4,12 +4,8 @@ This directory holds browser-served static assets.
 
 - `models/`
   Bundled sample models for the workbench.
-- `icon.png`
-  Default browser/app icon for the frontend.
-- `apple-icon.png`
-  Apple touch icon variant.
 - `kyuubiki.png`
-  Branded main icon asset mirrored from `assets/icons/app`.
+  Shared browser, Apple touch and social icon mirrored from `assets/icons/app`.
 
 Brand-source deliverables live in:
 

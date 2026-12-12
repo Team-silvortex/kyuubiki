@@ -1,0 +1,8 @@
+// The host chooses the set. Read back the committed selection, not a click count.
+fn main() = bind(button: gui.find(name: "recall_set"), body: bind(
+  before: gui.observe(target: button), body: choose(
+    when: field(value: before, name: "enabled"),
+    then: bind(sent: gui.click(target: button, expected_revision: field(value: before, name: "revision")),
+      body: bind(report: gui.find(name: "set_report"),
+        body: bind(after: gui.observe(target: report), body: field(value: after, name: "value")))),
+    otherwise: "not_available")))

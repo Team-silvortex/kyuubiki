@@ -3,6 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { bindActionMenu } from "../../../../../desktop-shared/src/action-menu";
 import type { WorkbenchCopy } from "../workbench-copy";
+import { sectionCopy } from "./section-profile-copy";
 import { useModelInspection } from "./workbench-model-inspection";
 import styles from "./workbench-model-tools.module.css";
 
@@ -18,21 +19,27 @@ export function ModelActionMenu({ name, children }: { name: "model" | "material"
 }
 
 export function ModelSelectionStrip({ t, tree = false }: { t: WorkbenchCopy; tree?: boolean }) {
-  const { selection, inspect, openStudio, canBatch } = useModelInspection();
+  const { selection, inspect, openStudio, canBatch, geometryBatch, materialBatch, section, language } = useModelInspection();
   if (selection.kind === "none") return null;
   const title = selection.kind === "multiple" ? (selection.entity === "node" ? t.nodes : t.totalElements)
     : selection.kind === "node" ? t.dragNode : t.memberSelection;
+  const fields = selection.kind === "node" ? ["geometry", "load", "support"] as const
+    : section?.family === "beam" || section?.family === "thermalBeam" ? ["section"] as const
+    : selection.kind === "member" ? ["section", "material"] as const
+    : materialBatch && section ? ["geometry", "section", "material"] as const
+    : materialBatch ? ["geometry", "material"] as const : geometryBatch ? ["geometry"] as const : [];
   return <div className={styles.strip} data-model-selection={selection.kind}>
     <div className={styles.identity}><span>{title}</span>
       <strong>{"id" in selection ? selection.id : selection.count}</strong>
     </div>
-    {selection.kind === "multiple" ? tree && canBatch && (
-      <button className="ghost-button" type="button" onClick={openStudio}>{t.modelStudioPage}</button>
-    ) : (
+    {fields.length > 0 && (
       <div className={styles.segments} role="group" aria-label={t.properties}>
-        {(selection.kind === "node" ? ["geometry", "load", "support"] as const : ["material"] as const).map(field =>
-          <button type="button" key={field} data-model-inspect={field} onClick={() => inspect(field)}>{t[field]}</button>)}
+        {fields.map(field =>
+          <button type="button" key={field} data-model-inspect={field} onClick={() => inspect(field)}>{field === "section" ? sectionCopy(language).section : t[field]}</button>)}
       </div>
+    )}
+    {selection.kind === "multiple" && tree && canBatch && (
+      <button className="ghost-button" type="button" data-model-open-studio="" onClick={openStudio}>{t.modelStudioPage}</button>
     )}
   </div>;
 }

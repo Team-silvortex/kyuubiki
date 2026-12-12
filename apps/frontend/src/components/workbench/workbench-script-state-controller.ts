@@ -10,6 +10,8 @@ import { IMMERSIVE_TOOL_TABS, type ImmersiveToolTab } from "./workbench-types";
 import { workbenchDurableDirectActions } from "@/lib/workbench/durable-direct-actions";
 
 type ScriptStateControllerDeps = {
+  cases?: import("./workbench-load-cases").LoadCaseController;
+  selectionController?: import("./workbench-selection-sets").SelectionController;
   durableDirectActions?: typeof workbenchDurableDirectActions;
   batchModelController?: WorkbenchModelBatchController;
   action: string;
@@ -61,6 +63,8 @@ type ScriptStateControllerDeps = {
 };
 
 export async function handleWorkbenchScriptStateAction({
+  selectionController,
+  cases,
   durableDirectActions = workbenchDurableDirectActions,
   batchModelController,
   action,
@@ -112,12 +116,37 @@ export async function handleWorkbenchScriptStateAction({
 }: ScriptStateControllerDeps): Promise<Record<string, unknown> | null> {
   if (action.startsWith("directExecution/")) return durableDirectActions(action, payload);
   switch (action) {
-    case "state/inspectModelBatch": {
-      if (!batchModelController) throw new Error("model_batch:unavailable");
-      return { ok: true, action, ...batchModelController.inspect(payload.query as BatchQuery) };
+    case "state/listLoadCases":
+    case "state/saveLoadCase":
+    case "state/applyLoadCase":
+    case "state/deleteLoadCase":
+    case "state/compareLoadCases":
+    case "state/stopLoadCases": {
+      if (!cases) throw new Error("load_case:unsupported_study");
+      return { ok: true, action, ...await cases.invoke(action, payload) };
     }
+    case "selection/listSets":
+    case "selection/inspectSet":
+    case "selection/recallSet":
+    case "selection/saveSet":
+    case "selection/renameSet":
+    case "selection/deleteSet": {
+      if (!selectionController) throw new Error("selection_set:unsupported_study");
+      return { ok: true, action, ...selectionController.invoke(action, payload) };
+    }
+    case "selection/query3d":
+    case "state/inspectModelBatch":
     case "state/applyModelBatch": {
       if (!batchModelController) throw new Error("model_batch:unavailable");
+      if (payload.token !== undefined && payload.token !== selectionController?.token) {
+        throw new Error("selection_set:stale_model");
+      }
+      if (action === "selection/query3d") {
+        return { ok: true, action, ...batchModelController.select3d(payload.query as BatchQuery) };
+      }
+      if (action === "state/inspectModelBatch") {
+        return { ok: true, action, ...batchModelController.inspect(payload.query as BatchQuery) };
+      }
       return { ok: true, action, ...batchModelController.apply(payload as ModelBatchRequest) };
     }
     case "state/setParametric": {
@@ -201,10 +230,6 @@ export async function handleWorkbenchScriptStateAction({
       setSelectedNode(typeof payload.nodeIndex === "number" ? payload.nodeIndex : null);
       setSelectedElement(typeof payload.elementIndex === "number" ? payload.elementIndex : null);
       return { ok: true, action };
-    }
-    case "selection/query3d": {
-      if (!batchModelController) throw new Error("model_batch:unavailable");
-      return { ok: true, action, ...batchModelController.select3d(payload.query as BatchQuery) };
     }
     case "selection/set3d": {
       if (Array.isArray(payload.nodeIndices)) {

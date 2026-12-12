@@ -8,6 +8,8 @@ import { inspectBatchSelection, ModelBatchError, parseBatchIndices, type BatchAx
 import { getModelBatchCopy } from "./workbench-model-batch-copy";
 import { getModelTransformCopy } from "./workbench-model-transform-copy";
 import { getModelSelectionCopy } from "./workbench-model-selection-copy";
+import { selectionSets, type SelectionSet } from "@/lib/workbench/selection-sets";
+import { selectionSetCopy } from "./selection-set-copy";
 import type { BatchPivot } from "@/lib/workbench/model-batch-geometry";
 import { useModelBatchDraft, type ModelBatchDraftCache } from "./workbench-model-batch-draft";
 
@@ -34,6 +36,9 @@ function BatchEditor({ controller, language, t, draftCache, embedded }: Props & 
   const selectionCopy = getModelSelectionCopy(language);
   const { field, update } = useModelBatchDraft(draftCache, controller.studyKind, controller.spatial);
   const [queryKind, setQueryKind] = field("queryKind"), [indices, setIndices] = field("indices");
+  const [picked, pickSet] = useState<SelectionSet | null>(null);
+  const sets = controller.model ? selectionSets(controller.model).filter(set => set.kind === "node") : [];
+  const activeSet = picked && sets.includes(picked) ? picked : null;
   const [queryAxis, setQueryAxis] = field("queryAxis"), [min, setMin] = field("min"), [max, setMax] = field("max");
   const [invert, setInvert] = field("invert"), [kind] = field("kind"), [pivotKind, setPivotKind] = field("pivotKind");
   const [point, setPoint] = field("point"), [angle, setAngle] = field("angle"), [factors, setFactors] = field("factors");
@@ -49,7 +54,8 @@ function BatchEditor({ controller, language, t, draftCache, embedded }: Props & 
   const axes: BatchAxis[] = controller.spatial ? ["x", "y", "z"] : ["x", "y"];
   const isTransform = kind === "rotate" || kind === "scale" || kind === "mirror";
   const number = (value: string) => value.trim() === "" ? NaN : Number(value);
-  const query = (): BatchQuery => queryKind === "indices"
+  const query = (): BatchQuery => queryKind === "set" ? { kind: "set", name: activeSet?.name ?? "", invert }
+    : queryKind === "indices"
     ? { kind: "indices", indices: parseBatchIndices(indices, controller.model?.nodes.length ?? 0), invert }
     : queryKind === "range" ? { kind: "range", axis: queryAxis, min: number(min), max: number(max), invert }
       : { kind: queryKind, invert };
@@ -62,7 +68,7 @@ function BatchEditor({ controller, language, t, draftCache, embedded }: Props & 
     } catch (error) { return { preview: null, queryError: errorCode(error) }; }
     // Geometry filtering is independent of operation parameters and confirmation changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [controller.model, selectionDependency, queryKind, indices, queryAxis, min, max, invert]);
+  }, [controller.model, selectionDependency, queryKind, activeSet, indices, queryAxis, min, max, invert]);
   const confirmed = confirmation?.model === controller.model && (queryKind !== "current" ||
     (confirmation.selection.length === controller.selection.length && confirmation.selection.every((index, offset) => index === controller.selection[offset])));
 
@@ -114,9 +120,21 @@ function BatchEditor({ controller, language, t, draftCache, embedded }: Props & 
     <details className="batch-help"><summary>{t.summary} · SI</summary><p className="card-copy">{c.hint}</p></details>
     <div className="form-grid compact" data-model-batch="fields" onChange={resetFeedback}>
       <label><span>{t.nodes}</span>
-        <select data-model-batch="query" value={queryKind} onChange={(event) => setQueryKind(event.target.value as BatchQuery["kind"])}>
+        <select data-model-batch="query" value={queryKind === "set" ? "set:" + (activeSet?.name ?? "") : queryKind}
+          onChange={event => {
+            const key = event.target.value;
+            if (key.startsWith("set:")) {
+              pickSet(sets.find(item => item.name === key.slice(4)) ?? null);
+              update({ queryKind: "set", invert: false });
+            } else setQueryKind(key as BatchQuery["kind"]);
+          }}>
           <option value="current">{c.current}</option><option value="all">{t.workflowCatalogFilterAllLabel}</option>
           <option value="indices">{c.indices}</option><option value="range">{c.range}</option>
+          {queryKind === "set" && !activeSet && <option value="set:" disabled>{selectionSetCopy(language).title} …</option>}
+          {!!sets.length && <optgroup label={selectionSetCopy(language).title}>
+            {sets.map(item => <option key={item.name} value={"set:" + item.name} disabled={!!item.missing}>
+              {item.name} · {item.ids.length}{item.missing ? " · " + selectionSetCopy(language).missing + " " + item.missing : ""}</option>)}
+          </optgroup>}
         </select>
       </label>
       {queryKind === "indices" ? <label><span>{c.indices}</span>

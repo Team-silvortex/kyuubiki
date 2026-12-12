@@ -138,6 +138,9 @@ fn verify_shared_assets(root: &Path, generated_ui_dir: &Path) -> RunnerResult<()
         )?;
     }
 
+    for (source, target) in icon_mirrors(root) {
+        assert_same_file(&source, &target, "application icon mirror")?;
+    }
     let brand_source = root.join("assets/brand/brand.json");
     for (app, surface) in DESKTOP_APPS {
         verify_app_shared_assets(root, app, surface, &shared_ui_dir, &brand_source)?;
@@ -191,7 +194,35 @@ fn verify_language_pack_mirror(root: &Path, app: &str, surface: &str) -> RunnerR
     )
 }
 
+// Only mirror across independently packaged application boundaries.
+fn icon_mirrors(root: &Path) -> Vec<(PathBuf, PathBuf)> {
+    let master = root.join("assets/icons/app/kyuubiki.png");
+    let mut pairs = vec![(
+        master.clone(),
+        root.join("apps/frontend/public/kyuubiki.png"),
+    )];
+    for (app, _) in DESKTOP_APPS {
+        let dir = root.join("apps").join(app);
+        pairs.push((
+            dir.join("src-tauri/icons/kyuubiki-app.png"),
+            dir.join("ui/assets/kyuubiki-app.png"),
+        ));
+        if matches!(app, "installer-gui" | "workbench-gui") {
+            pairs.push((master.clone(), dir.join("ui/assets/kyuubiki-dock.png")));
+        }
+    }
+    pairs
+}
+
+pub(crate) fn sync_icon_mirrors(root: &Path, stats: &mut SyncStats) -> RunnerResult<()> {
+    for (source, target) in icon_mirrors(root) {
+        copy_changed(&source, &target, stats)?;
+    }
+    Ok(())
+}
+
 fn sync_shared_assets(root: &Path, stats: &mut SyncStats) -> RunnerResult<()> {
+    sync_icon_mirrors(root, stats)?;
     let brand_source = root.join("assets/brand/brand.json");
     let shared_ui_dir = root.join("apps/desktop-shared/ui");
     for (app, language_surface) in DESKTOP_APPS {

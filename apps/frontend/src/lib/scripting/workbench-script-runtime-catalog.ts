@@ -6,6 +6,23 @@ import type {
 } from "./workbench-script-runtime-types.ts";
 
 export const WORKBENCH_SCRIPT_ACTIONS: WorkbenchScriptActionDefinition[] = [
+  { id: "state/listLoadCases", category: "state", risk: "normal",
+    summary: { en: "List named nodal load cases, missing references, comparison and model token. For 2D/3D trusses and 2D frames.",
+      zh: "列出节点工况、缺失数、对比进度和模型 token。支持二维/三维桁架和二维框架。" } },
+  { id: "state/saveLoadCase", category: "state", risk: "normal",
+    summary: { en: "Save current forces, moments and restraints. Use replace:true to overwrite. Pass token to guard against edits.",
+      zh: "保存当前节点力、力矩和约束。覆盖需 replace:true，可传 token 防止模型变化。" }, payloadExample: { name: "Rated" } },
+  { id: "state/applyLoadCase", category: "state", risk: "normal",
+    summary: { en: "Replace current loads and restraints with one saved case. Undoable.",
+      zh: "用已存工况替换当前载荷与约束，可撤销。" }, payloadExample: { name: "Rated" } },
+  { id: "state/deleteLoadCase", category: "state", risk: "normal",
+    summary: { en: "Delete only the saved case, not current loads.", zh: "只删除已存工况，不改当前载荷。" },
+    payloadExample: { name: "Rated" } },
+  { id: "state/compareLoadCases", category: "state", risk: "normal",
+    summary: { en: "Solve all saved cases in order, returning peak displacement (m), stress (Pa) and job IDs.",
+      zh: "依次求解所有已存工况，返回峰值位移 (m)、应力 (Pa) 和任务 ID。" } },
+  { id: "state/stopLoadCases", category: "state", risk: "normal",
+    summary: { en: "Stop after the current case. The active job is not cancelled.", zh: "当前工况完成后停止，不取消在途任务。" } },
   {
     id: "nav/setSidebarSection",
     category: "navigation",
@@ -313,16 +330,16 @@ export const WORKBENCH_SCRIPT_ACTIONS: WorkbenchScriptActionDefinition[] = [
   {
     id: "state/inspectModelBatch", category: "state", risk: "normal",
     summary: {
-      en: "Count selected nodes and internal/touching members without editing. Supports truss_2d, truss_3d and frame_2d.",
-      zh: "只读预览批量操作的节点、组内杆件和关联杆件数量，支持二维/三维桁架与二维框架。",
+      en: "Count nodes and internal/touching members without editing. Use {kind:'set',name:'Tip'} for a node set. Supports truss_2d, truss_3d and frame_2d.",
+      zh: "只读预览节点、组内杆件和关联杆件数量。节点集可用 {kind:'set',name:'Tip'}。支持二维/三维桁架与二维框架。",
     },
     payloadExample: { query: { kind: "range", axis: "x", min: 0, max: 0.01 } },
   },
   {
     id: "state/applyModelBatch", category: "state", risk: "normal",
     summary: {
-      en: "Apply one undoable modeling batch: translate, align, array, rotate, scale, mirror, snap, loads, supports, members or delete. Transforms require a pivot (origin/selection bounds/point); rotation uses angleDegrees and optional copy creates internal members only. Geometry transforms do not transform loads/supports/sections. SI units; copies omit boundaries by default. Delete requires operation.confirmDelete=true.",
-      zh: "以一个可撤销步骤批量平移、对齐、阵列、旋转、缩放、镜像、吸附、修改载荷/约束/杆件或删除。变换需指定基点（原点/选区包围盒/坐标）；旋转使用 angleDegrees，可用 copy 生成仅含组内杆件的副本。几何变换不变换载荷/约束/截面，使用 SI 单位，副本默认清空边界。删除需 operation.confirmDelete=true。",
+      en: "Apply one undoable modeling batch: translate, align, array, rotate, scale, mirror, snap, loads, supports, members or delete. Transforms require a pivot (origin/selection bounds/point); rotation uses angleDegrees and optional copy creates internal members only. Geometry transforms do not transform loads/supports/sections. For a member set, use query:{kind:'set',name:'Posts'} with operation.kind='members' and scope:'selected'. SI units; copies omit boundaries by default. Delete requires operation.confirmDelete=true.",
+      zh: "以一个可撤销步骤批量平移、对齐、阵列、旋转、缩放、镜像、吸附、修改载荷/约束/杆件或删除。变换需指定基点（原点/选区包围盒/坐标）；旋转使用 angleDegrees，可用 copy 生成仅含组内杆件的副本。几何变换不变换载荷/约束/截面，使用 SI 单位，副本默认清空边界。按杆件集精确修改时，使用 query:{kind:'set',name:'Posts'} 和 operation:{kind:'members',scope:'selected',area:0.022}。删除需 operation.confirmDelete=true。",
     },
     payloadExample: { query: { kind: "indices", indices: [0, 1] }, operation: { kind: "array", copies: 4, offset: { x: 2, y: 0, z: 0 } } },
   },
@@ -398,6 +415,37 @@ export const WORKBENCH_SCRIPT_ACTIONS: WorkbenchScriptActionDefinition[] = [
       en: "Map the current electrostatic result into the matching heat-conduction study.",
       zh: "把当前电静场结果映射到对应的热传导研究。",
     },
+  },
+  {
+    id: "selection/listSets", category: "selection", risk: "normal",
+    summary: { en: "List named node and member sets with live and missing counts.",
+      zh: "列出模型内的节点集和杆件集，以及现存、缺失数量。" },
+  },
+  {
+    id: "selection/inspectSet", category: "selection", risk: "normal",
+    summary: { en: "Read counts and selection state. Pass the returned token at the top level of a subsequent batch request to reject a changed model.",
+      zh: "检查集合数量与选中状态。将返回的 token 作为批量操作的顶层参数，可在模型变化后拒绝执行。" }, payloadExample: { name: "Tip" },
+  },
+  {
+    id: "selection/saveSet", category: "selection", risk: "normal",
+    summary: { en: "Name the current selection or specify kind (node/member) and ids. Use replace:true to overwrite.",
+      zh: "命名当前选区，或指定 kind（node/member）和 ids。替换已有集合需要 replace:true。" },
+    payloadExample: { name: "Tip" },
+  },
+  {
+    id: "selection/recallSet", category: "selection", risk: "normal",
+    summary: { en: "Recall a complete set by name without changing geometry or results.",
+      zh: "按名称选中完整集合，不更改模型几何或结果。" }, payloadExample: { name: "Tip" },
+  },
+  {
+    id: "selection/renameSet", category: "selection", risk: "normal",
+    summary: { en: "Rename a set without changing membership.", zh: "重命名选择集，保持成员不变。" },
+    payloadExample: { name: "Tip", nextName: "Loaded end" },
+  },
+  {
+    id: "selection/deleteSet", category: "selection", risk: "normal",
+    summary: { en: "Remove a named set only, never its members.", zh: "删除选择集，不删除模型中的对象。" },
+    payloadExample: { name: "Tip" },
   },
   {
     id: "selection/set",

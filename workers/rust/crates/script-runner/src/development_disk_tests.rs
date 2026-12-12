@@ -30,6 +30,7 @@ fn development_cleanup_preview_and_apply_preserve_sources_libraries_tools_and_re
         "workers/rust/target/debug/deps/test-ab0123456789abcd.xyz.rcgu.o",
         "workers/rust/target/debug/deps/test-ab0123456789abcd",
         "sdks/rust/target/debug/incremental/sdk/session/work.o",
+        "workers/rust/templates/operator-crate-template/target/debug/incremental/template/work.o",
         "apps/frontend/.next/cache/compiler/cache",
     ]
     .iter()
@@ -43,6 +44,7 @@ fn development_cleanup_preview_and_apply_preserve_sources_libraries_tools_and_re
         "workers/rust/target/debug/deps/unrelated-ab0123456789abcd",
         "workers/rust/target/release/deps/release-ab0123456789abcd",
         "workers/rust/crates/solver/src/lib.rs",
+        "workers/rust/templates/operator-crate-template/target/release/operator.so",
         "tmp/data/model.json",
         "reports/research.md",
         "dist/macos/bin/kyuubiki-cli",
@@ -187,4 +189,33 @@ fn cold_debug_is_opt_in_and_preserves_tools_releases_and_evidence() {
     assert!(paths.iter().all(|p| !p.exists()));
     assert!(kept.iter().all(|p| p.is_file()));
     assert!(plan(&f.0, &options).unwrap().is_empty());
+}
+
+#[cfg(unix)]
+#[test]
+fn development_disk_counts_blocks_only_when_all_links_are_in_scope() {
+    use std::os::unix::fs::MetadataExt;
+    let f = Fixture::new();
+    let profile = "workers/rust/target/debug";
+    let object = f.write(&format!("{profile}/incremental/a.o"));
+    fs::write(&object, vec![1; 8192]).unwrap();
+    let alias = f.0.join(format!("{profile}/deps/a.rcgu.o"));
+    fs::create_dir_all(alias.parent().unwrap()).unwrap();
+    fs::hard_link(&object, &alias).unwrap();
+    let candidates = plan(&f.0, &Options::default()).unwrap();
+    let measured = usage::measure(&f.0, &candidates).unwrap();
+    assert_eq!(measured.logical, 16384);
+    assert_eq!(
+        measured.by_directory[Path::new("workers/rust/target/debug/deps")],
+        8192
+    );
+    assert_eq!(
+        measured.reclaimable,
+        object.metadata().unwrap().blocks() * 512
+    );
+    let retained = f.0.join("retained");
+    fs::hard_link(&object, &retained).unwrap();
+    assert_eq!(usage::measure(&f.0, &candidates).unwrap().reclaimable, 0);
+    apply(&f.0, &candidates).unwrap();
+    assert_eq!(fs::read(retained).unwrap(), vec![1; 8192]);
 }

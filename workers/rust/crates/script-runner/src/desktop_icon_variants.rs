@@ -11,8 +11,6 @@ struct IconVariant {
     app_key: &'static str,
     label: &'static str,
     color: &'static str,
-    target_app: &'static str,
-    sync_runtime_asset: bool,
 }
 
 const ICON_VARIANTS: &[IconVariant] = &[
@@ -20,22 +18,16 @@ const ICON_VARIANTS: &[IconVariant] = &[
         app_key: "hub",
         label: "H",
         color: "#15C4D8",
-        target_app: "hub-gui",
-        sync_runtime_asset: true,
     },
     IconVariant {
         app_key: "installer",
         label: "I",
         color: "#F5A623",
-        target_app: "installer-gui",
-        sync_runtime_asset: true,
     },
     IconVariant {
         app_key: "workbench",
         label: "W",
         color: "#FF6B57",
-        target_app: "workbench-gui",
-        sync_runtime_asset: true,
     },
 ];
 
@@ -55,18 +47,16 @@ pub(crate) fn run_generate_desktop_icon_variants(
         return Err("desktop icon variant generation requires macOS sips/iconutil/AppKit".into());
     }
 
-    let asset_dir = root.join("assets/icons/app");
-    let base_png = asset_dir.join("kyuubiki.png");
+    let base_png = root.join("assets/icons/app/kyuubiki.png");
     let swift_script = root.join("scripts/generate_desktop_icon_badge.swift");
     for variant in ICON_VARIANTS {
+        let app = root.join(format!("apps/{}-gui", variant.app_key));
+        let target_dir = app.join("src-tauri/icons");
         if !linux_only {
-            generate_variant(root, &asset_dir, &base_png, &swift_script, variant)?;
+            generate_variant(root, &target_dir, &base_png, &swift_script, variant)?;
         }
-        let source = asset_dir.join(format!("kyuubiki-{}.png", variant.app_key));
-        let icons = root
-            .join("apps")
-            .join(variant.target_app)
-            .join("src-tauri/icons/linux");
+        let source = target_dir.join("kyuubiki-app.png");
+        let icons = target_dir.join("linux");
         std::fs::create_dir_all(&icons).map_err(|e| e.to_string())?;
         for size in ["32", "48", "128", "256"] {
             run_status(
@@ -84,37 +74,31 @@ pub(crate) fn run_generate_desktop_icon_variants(
         }
     }
     if !linux_only {
-        sync_shared_runtime_icons(root, &base_png)?;
-    } else {
-        println!(
-            "generated Linux menu sizes for Hub, Installer and Workbench (32, 48, 128, 256 px)"
-        );
-        return Ok(0);
+        crate::desktop_shared_sync::sync_icon_mirrors(root, &mut Default::default())?;
     }
-
-    println!("generated desktop icon variants:");
-    for variant in ICON_VARIANTS {
-        println!(
-            "  - {}",
-            asset_dir
-                .join(format!("kyuubiki-{}.png", variant.app_key))
-                .display()
-        );
-    }
+    println!(
+        "generated {} for Hub, Installer and Workbench",
+        if linux_only {
+            "Linux menu sizes"
+        } else {
+            "desktop icons and Linux menu sizes"
+        }
+    );
     Ok(0)
 }
 
 fn generate_variant(
     root: &Path,
-    asset_dir: &Path,
+    target_dir: &Path,
     base_png: &Path,
     swift_script: &Path,
     variant: &IconVariant,
 ) -> RunnerResult<()> {
-    let png_path = asset_dir.join(format!("kyuubiki-{}.png", variant.app_key));
-    let icns_path = asset_dir.join(format!("kyuubiki-{}.icns", variant.app_key));
-    let ico_path = asset_dir.join(format!("kyuubiki-{}.ico", variant.app_key));
-    let target_dir = root.join(format!("apps/{}/src-tauri/icons", variant.target_app));
+    std::fs::create_dir_all(target_dir)
+        .map_err(|error| format!("failed to create {}: {error}", target_dir.display()))?;
+    let png_path = target_dir.join("kyuubiki-app.png");
+    let icns_path = target_dir.join("kyuubiki-app.icns");
+    let ico_path = target_dir.join("kyuubiki-app.ico");
 
     run_status(
         root,
@@ -128,45 +112,7 @@ fn generate_variant(
         ],
     )?;
     generate_iconset(root, &png_path, &icns_path)?;
-    generate_ico(root, &png_path, &ico_path, variant.app_key)?;
-
-    std::fs::create_dir_all(&target_dir)
-        .map_err(|error| format!("failed to create {}: {error}", target_dir.display()))?;
-    std::fs::copy(&png_path, target_dir.join("kyuubiki-app.png"))
-        .map_err(|error| format!("failed to copy {}: {error}", png_path.display()))?;
-    std::fs::copy(&icns_path, target_dir.join("kyuubiki-app.icns"))
-        .map_err(|error| format!("failed to copy {}: {error}", icns_path.display()))?;
-    std::fs::copy(&ico_path, target_dir.join("kyuubiki-app.ico"))
-        .map_err(|error| format!("failed to copy {}: {error}", ico_path.display()))?;
-    if variant.sync_runtime_asset {
-        let runtime_asset_dir = root.join(format!("apps/{}/ui/assets", variant.target_app));
-        std::fs::create_dir_all(&runtime_asset_dir).map_err(|error| {
-            format!("failed to create {}: {error}", runtime_asset_dir.display())
-        })?;
-        std::fs::copy(&png_path, runtime_asset_dir.join("kyuubiki-app.png"))
-            .map_err(|error| format!("failed to copy {}: {error}", png_path.display()))?;
-    }
-    Ok(())
-}
-
-fn sync_shared_runtime_icons(root: &Path, base_png: &Path) -> RunnerResult<()> {
-    for target in [
-        "apps/frontend/public/kyuubiki.png",
-        "apps/frontend/public/icon.png",
-        "apps/frontend/public/apple-icon.png",
-        "apps/installer-gui/ui/assets/kyuubiki-dock.png",
-        "apps/workbench-gui/ui/assets/kyuubiki-dock.png",
-    ] {
-        let target = root.join(target);
-        let parent = target
-            .parent()
-            .ok_or_else(|| format!("target {} has no parent directory", target.display()))?;
-        std::fs::create_dir_all(parent)
-            .map_err(|error| format!("failed to create {}: {error}", parent.display()))?;
-        std::fs::copy(base_png, &target)
-            .map_err(|error| format!("failed to copy {}: {error}", target.display()))?;
-    }
-    Ok(())
+    generate_ico(root, &png_path, &ico_path, variant.app_key)
 }
 
 fn generate_iconset(root: &Path, png_path: &Path, icns_path: &Path) -> RunnerResult<()> {
@@ -288,7 +234,7 @@ fn print_help() {
         "generate-desktop-icon-variants\n\n\
 Usage:\n  ./scripts/kyuubiki generate-desktop-icon-variants [--linux-sizes]\n\n\
 Generates Hub, Installer, and Workbench desktop icon variants from \
-assets/icons/app/kyuubiki.png, then syncs Tauri, runtime UI, dock, and \
+assets/icons/app/kyuubiki.png, directly into the Tauri icon directories; syncs runtime UI, dock, and \
 frontend public icon copies. Requires macOS swift, sips, and iconutil."
     );
 }

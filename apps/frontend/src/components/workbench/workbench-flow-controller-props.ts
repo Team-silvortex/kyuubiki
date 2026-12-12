@@ -10,6 +10,7 @@ type WorkbenchFlowControllerPropsSource = Record<string, any> & {
 
 export function buildWorkbenchFlowControllerProps(props: WorkbenchFlowControllerPropsSource) {
   return {
+    selectionController: props.selectionController,
     t: props.t,
     setMessage: props.setMessage,
     feedback: props.feedback,

@@ -32,6 +32,9 @@ export type * from "@/lib/models/model-import-types";
 import type { ImportedModel } from "@/lib/models/model-import-types";
 import { assertSupportedVersion } from "@/lib/models/model-import-utils";
 import { restorePanelEdges } from "./panel-edge.ts";
+import { restoreSections } from "../workbench/section-library.ts";
+import { restoreSelectionSets } from "../workbench/selection-sets.ts";
+import { restoreLoadCases } from "../workbench/load-cases.ts";
 
 function parseModelByKind(raw: Record<string, unknown>, kind: string): ImportedModel {
   switch (kind) {
@@ -105,6 +108,23 @@ export function parsePlaygroundModel(text: string): ImportedModel {
       : "axial_bar_1d";
 
   const imported = assertImportedModelIntegrity(parseModelByKind(raw, kind));
+  if (raw.load_cases !== undefined) {
+    if (imported.kind !== "truss_2d" && imported.kind !== "truss_3d" && imported.kind !== "frame_2d") {
+      throw new Error("load_case:unsupported_study");
+    }
+    restoreLoadCases(imported.kind, imported.model, raw.load_cases);
+  }
+  if (raw.selection_sets !== undefined) {
+    if (!("model" in imported) || !["truss_2d", "truss_3d", "frame_2d", "beam_1d", "thermal_truss_2d",
+      "thermal_truss_3d", "thermal_frame_2d", "thermal_beam_1d", "plane_triangle_2d", "plane_quad_2d"].includes(kind)) {
+      throw new Error("selection_set:unsupported_study");
+    }
+    restoreSelectionSets(imported.model, raw.selection_sets);
+  }
+  if (raw.section_library !== undefined) {
+    if (!("model" in imported)) throw new Error("section_library requires a member model");
+    restoreSections(kind, imported.model, raw.section_library);
+  }
   if (raw.panel_edge_conditions !== undefined) {
     if (imported.kind !== "plane_triangle_2d" && imported.kind !== "plane_quad_2d") {
       throw new Error("panel_edge_conditions require a structural plane model");

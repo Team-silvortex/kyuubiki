@@ -211,5 +211,3 @@ export function analyzeTrussModel(
     suggestions,
   };
 }
-
-export { renderLoadGlyph, renderSupportGlyph } from "./workbench-viewport-glyphs";

@@ -474,6 +474,7 @@ export function useWorkbenchCoreComposition(props: Record<string, any>) {
   const mainBindings = bindWorkbenchMainComposition(mainComposition);
 
   return {
+    meshEdits: mainComposition.meshEdits,
     sidebarMountProps: mainBindings.sidebarMountProps,
     mainShellMountProps: mainBindings.mainShellMountProps,
   };

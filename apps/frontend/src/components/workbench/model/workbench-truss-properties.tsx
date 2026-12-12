@@ -4,6 +4,7 @@ import { useState } from "react";
 import type {
   InspectorLabels, TrussNodeSelection, Truss3dNodeSelection, TrussElementSelection, WorkbenchInspectorProps,
 } from "../workbench-inspector-types";
+import type { HierarchyRange } from "./hierarchy-selection";
 import { useModelInspection, type NodePage } from "./workbench-model-inspection";
 import styles from "./workbench-model-tools.module.css";
 
@@ -18,7 +19,7 @@ export function WorkbenchNodeProperties(props: NodeProps) {
   const loaded = node.load_x !== 0 || node.load_y !== 0 || (props.spatial && props.node.load_z !== 0);
   const supported = node.fix_x || node.fix_y || (props.spatial && props.node.fix_z);
   const [page, setPage] = useState<NodePage>(loaded ? "load" : supported ? "support" : "geometry");
-  if (request && request !== "material" && page !== request) setPage(request);
+  if (request && request !== "material" && request !== "section" && page !== request) setPage(request);
 
   function field(axis: "x" | "y" | "z", label: string, value: number | boolean, change: (next: number | boolean) => void) {
     const name = page === "geometry" ? axis : (page === "load" ? "load_" : "fix_") + axis;
@@ -46,6 +47,33 @@ export function WorkbenchNodeProperties(props: NodeProps) {
     {field("x", { geometry: t.nodeX, load: t.loadX, support: t.fixX }[page], node[x[page]], v => props.update(x[page], v))}
     {field("y", { geometry: t.nodeY, load: t.loadY, support: t.fixY }[page], node[y[page]], v => props.update(y[page], v))}
     {props.spatial && field("z", { geometry: t.nodeZ, load: t.loadZ, support: t.fixZ }[page], props.node[z[page]], v => props.update(z[page], v))}
+  </div>;
+}
+
+export function WorkbenchMemberBatchProperties({ materialLabel, materialOptions }: {
+  materialLabel: string;
+  materialOptions: WorkbenchInspectorProps["materialOptions"];
+}) {
+  const { materialBatch } = useModelInspection();
+  const [draft, setDraft] = useState<{ selection: HierarchyRange; id: string } | null>(null);
+  if (!materialBatch) return null;
+  const { selection, label, apply, library, openLibrary } = materialBatch;
+  // A preview belongs to the exact selection, not just its size.
+  const id = draft?.selection === selection && materialOptions.some(option => option.id === draft.id) ? draft.id : "";
+  return <div className={styles.editor}>
+    {materialOptions.length > 0 && <label className={styles.field}><span>{materialLabel}</span>
+      <select data-model-field="material" value={id}
+        onChange={event => setDraft({ selection, id: event.target.value })}>
+        <option value="">...</option>
+        {materialOptions.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+      </select>
+    </label>}
+    <div className={styles.commands}>
+      <button type="button" className="ghost-button" data-model-open-materials=""
+        data-model-field={materialOptions.length ? undefined : "material"} onClick={openLibrary}>{library}</button>
+      {materialOptions.length > 0 && <button type="button" className="ghost-button" data-model-apply-material="" disabled={!id}
+        onClick={() => apply(id)}>{label} · {selection.indices.length}</button>}
+    </div>
   </div>;
 }
 

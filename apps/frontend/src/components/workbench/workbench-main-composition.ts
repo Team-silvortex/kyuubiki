@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { withWorkbenchFeedbackInvalidation } from "./workbench-feedback";
 import { workbenchAdminRecordSources } from "./workbench-admin-record-source";
 import type { ModelBatchDraftCache } from "./model/workbench-model-batch-draft";
+import { createMeshEdits } from "./workbench-mesh-edits";
 import { useWorkbenchEditControllers } from "@/components/workbench/workbench-edit-controllers";
 import { useWorkbenchFlowControllers } from "@/components/workbench/workbench-flow-controllers";
 import { buildWorkbenchFlowComposition } from "@/components/workbench/workbench-flow-composition";
@@ -318,8 +319,13 @@ export function useWorkbenchMainComposition(props: WorkbenchMainCompositionProps
     uiActionController.handleModelToolsPageChange(page, props.modelTab);
   };
 
+  const meshEdits = createMeshEdits(props.workspaceState, (kind, metadataOnly) => {
+    recordHistory(kind === "node" ? props.t.editNodeAction : props.t.editMemberAction);
+    if (!metadataOnly) props.resetActiveResult();
+  });
   const flowControllers = useWorkbenchFlowControllers(
     buildWorkbenchFlowComposition({
+      selectionController: meshEdits?.sets,
       t: props.t,
       shellState: props.shellState,
       workspaceState: props.workspaceState,
@@ -563,6 +569,7 @@ export function useWorkbenchMainComposition(props: WorkbenchMainCompositionProps
   });
 
   return {
+    meshEdits: meshEdits ? { ...meshEdits, cases: flowControllers.cases } : null,
     editControllers,
     interactionControllers,
     flowControllers,

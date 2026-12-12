@@ -245,8 +245,8 @@ export function parseFrame2dV1(raw: Record<string, unknown>): ImportedFrame2dMod
   const youngsModulusGpa = requiredNumber(raw.youngs_modulus_gpa, "youngs_modulus_gpa");
   const materials = parseMaterials(raw, material, youngsModulusGpa);
   const nodes = Array.isArray(raw.nodes) ? raw.nodes.map(parseFrame2dNode) : [];
-  const defaultMaterialId = materials[0]?.id;
-  const elements = Array.isArray(raw.elements) ? raw.elements.map(parseFrame2dElement).map((element) => ({ ...element, material_id: element.material_id ?? defaultMaterialId })) : [];
+  const elements = Array.isArray(raw.elements) ? raw.elements.map(parseFrame2dElement) : [];
+  bindLegacyTrussMaterial(raw, elements, materials[0]);
   if (nodes.length < 2) throw new Error("nodes must contain at least two entries");
   if (elements.length < 1) throw new Error("elements must contain at least one entry");
   return { kind: "frame_2d", name: typeof raw.name === "string" ? raw.name : "imported-frame-2d", material, youngsModulusGpa, model: { nodes, elements, materials } };
@@ -256,8 +256,8 @@ export function parseThermalFrame2dV1(raw: Record<string, unknown>): ImportedThe
   const youngsModulusGpa = requiredNumber(raw.youngs_modulus_gpa, "youngs_modulus_gpa");
   const materials = parseMaterials(raw, material, youngsModulusGpa);
   const nodes = Array.isArray(raw.nodes) ? raw.nodes.map(parseThermalFrame2dNode) : [];
-  const defaultMaterialId = materials[0]?.id;
-  const elements = Array.isArray(raw.elements) ? raw.elements.map(parseThermalFrame2dElement).map((element) => ({ ...element, material_id: element.material_id ?? defaultMaterialId })) : [];
+  const elements = Array.isArray(raw.elements) ? raw.elements.map(parseThermalFrame2dElement) : [];
+  bindLegacyTrussMaterial(raw, elements, materials[0]);
   if (nodes.length < 2) throw new Error("nodes must contain at least two entries");
   if (elements.length < 1) throw new Error("elements must contain at least one entry");
   return { kind: "thermal_frame_2d", name: typeof raw.name === "string" ? raw.name : "imported-thermal-frame-2d", material, youngsModulusGpa, model: { nodes, elements, materials } };

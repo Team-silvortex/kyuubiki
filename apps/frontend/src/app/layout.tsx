@@ -20,12 +20,9 @@ export const metadata: Metadata = {
   description: brand.workbenchDescription,
   applicationName: brand.productName,
   icons: {
-    icon: [
-      { url: "/icon.png", type: "image/png" },
-      { url: "/kyuubiki.png", type: "image/png" },
-    ],
-    apple: [{ url: "/apple-icon.png", type: "image/png" }],
-    shortcut: ["/icon.png"],
+    icon: [{ url: "/kyuubiki.png", type: "image/png" }],
+    apple: [{ url: "/kyuubiki.png", type: "image/png" }],
+    shortcut: ["/kyuubiki.png"],
   },
   openGraph: {
     title: brand.applicationName,

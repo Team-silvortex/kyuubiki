@@ -360,6 +360,9 @@ Source boundaries and cache directories solve different problems. Do not merge
 Agent, Engine, SDK and desktop shells merely to reduce build artifacts.
 
 - Versioned source, schemas, fixtures, lockfiles and retained evidence are kept.
+- Desktop icon generation owns the role variants; shared-asset sync owns the
+  runtime mirrors. The [storage boundaries](project-architecture-organization.md#storage-boundaries)
+  also distinguish compact project archives from human-readable JSON exports.
 - Incremental caches and hashed test executables are regenerable. Use the native
   `make disk-usage` preview and `make clean-dev-cache` cleanup while builds/tests
   are idle; dependency libraries, top-level tools and release bundles are retained.

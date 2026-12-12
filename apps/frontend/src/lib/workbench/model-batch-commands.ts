@@ -7,6 +7,8 @@ import {
   type BatchVector, type ModelGeometryOperation,
 } from "./model-batch-geometry.ts";
 import { copyBatchGeometry, MODEL_BATCH_LIMITS } from "./model-batch-copy.ts";
+import { reconcileSelectionSets, resolveSelectionSet } from "./selection-sets.ts";
+import { reconcileLoadCases } from "./load-cases.ts";
 
 export { MODEL_BATCH_LIMITS } from "./model-batch-copy.ts";
 type Vector = BatchVector;
@@ -17,18 +19,26 @@ export type ModelBatchOperation =
   | { kind: "array"; offset: Vector; copies: number; copyBoundaryConditions?: boolean }
   | { kind: "loads"; loads: Vector; distribution: "per_node" | "total" }
   | { kind: "supports"; axes: Array<BatchAxis | "rz">; fixed: boolean }
-  | { kind: "members"; scope: "internal" | "touching"; area?: number; materialId?: string }
+  | { kind: "members"; scope: "internal" | "touching" | "selected"; area?: number; materialId?: string }
   | { kind: "delete"; confirmDelete: boolean };
 export type ModelBatchRequest = { query: BatchQuery; operation: ModelBatchOperation };
 
 export function applyModelBatch<T extends BatchModel>(model: T, request: ModelBatchRequest, current: number[] = []) {
   batchAssert(request && typeof request === "object", "invalid_request");
-  const indices = selectBatchNodes(model, request.query, current);
-  batchAssert(indices.length > 0, "empty_selection");
-  const selected = new Set(indices);
-  const spatial = model.nodes[indices[0]].z !== undefined;
   const operation = request.operation;
   batchAssert(operation && typeof operation === "object", "invalid_operation");
+  let exactMembers: number[] | undefined;
+  if (operation.kind === "members" && operation.scope === "selected") {
+    batchAssert(request.query?.kind === "set" && (request.query.invert === undefined || request.query.invert === false),
+      "member_set_required");
+    const target = resolveSelectionSet(model, request.query.name);
+    batchAssert(target.kind === "member", "member_set_required");
+    exactMembers = target.indices;
+  }
+  const indices = exactMembers ? [] : selectBatchNodes(model, request.query, current);
+  batchAssert(exactMembers || indices.length > 0, "empty_selection");
+  const selected = new Set(indices);
+  const spatial = model.nodes[indices[0]]?.z !== undefined;
   let next: T = model;
   let nextSelection = indices;
   let affectedMembers = 0;
@@ -99,7 +109,7 @@ export function applyModelBatch<T extends BatchModel>(model: T, request: ModelBa
         finiteBatchNumber(material.youngs_modulus);
         batchAssert(material.youngs_modulus > 0, "invalid_properties");
       }
-      const memberIndices = batchMemberIndices(model, selected, operation.scope);
+      const memberIndices = operation.scope === "selected" ? exactMembers! : batchMemberIndices(model, selected, operation.scope);
       affectedMembers = memberIndices.length;
       batchAssert(affectedMembers > 0, "empty_members");
       let elements = model.elements;
@@ -144,7 +154,7 @@ export function applyModelBatch<T extends BatchModel>(model: T, request: ModelBa
         batchAssert(node_i !== undefined && node_j !== undefined, "invalid_topology");
         elements.push(node_i === member.node_i && node_j === member.node_j ? member : { ...member, node_i, node_j });
       }
-      next = { ...model, nodes, elements };
+      next = reconcileLoadCases(model, reconcileSelectionSets(model, { ...model, nodes, elements }));
       nextSelection = [];
       break;
     }
@@ -157,7 +167,7 @@ export function applyModelBatch<T extends BatchModel>(model: T, request: ModelBa
     assertValidBatchGeometry(next, memberIndices);
     affectedMembers = memberIndices.length;
   }
-  return { model: next, nextSelection, summary: {
+  return { model: next, nextSelection, ...(exactMembers ? { exactMembers } : {}), summary: {
     changed: next !== model, selectedNodes: indices.length, affectedMembers,
     addedNodes: Math.max(0, next.nodes.length - model.nodes.length),
     addedMembers: Math.max(0, next.elements.length - model.elements.length),

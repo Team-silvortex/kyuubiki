@@ -4,6 +4,8 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { HierarchyFocusActions } from "./model/workbench-hierarchy";
 import { useModelInspection } from "./model/workbench-model-inspection";
 import { WorkbenchNodeProperties, WorkbenchMemberProperties } from "./model/workbench-truss-properties";
+import { SingleSectionPages } from "./model/workbench-section-editor";
+import { MeshBatchProperties } from "./model/workbench-mesh-properties";
 import { WorkbenchPanelPages } from "./workbench-panel-pages";
 import {
   WorkbenchInspectorActionsExportPanel,
@@ -132,8 +134,10 @@ function WorkbenchInspectorInner({
       setStatusPage("properties");
       return;
     }
-    const field = { geometry: "x", load: "load_x", support: "fix_x", material: "material" }[inspection.request];
-    const target = panelRef.current?.querySelector<HTMLElement>(`[data-model-field="${field}"]`);
+    const field = { geometry: "x", load: "load_x", support: "fix_x", material: "material", section: "section" }[inspection.request];
+    const selector = inspection.request === "geometry" && inspection.geometryBatch
+      ? "[data-model-geometry-batch] input" : `[data-model-field="${field}"]`;
+    const target = panelRef.current?.querySelector<HTMLElement>(selector);
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: "nearest" });
     inspection.finish();
@@ -204,9 +208,11 @@ function WorkbenchInspectorInner({
           <section className="info-card">
             <h3>{t.properties}</h3>
             <HierarchyFocusActions />
+            <SingleSectionPages t={t}>
             {inspection.selection.kind === "multiple" ? (
               <div data-model-multiple={inspection.selection.count}>
                 <p className="card-copy">{inspection.selection.count} {inspection.selection.entity === "node" ? t.nodes : t.totalElements}</p>
+                {inspection.geometryBatch && <MeshBatchProperties t={t} batch={inspection.geometryBatch} materialLabel={materialLabel} materialOptions={materialOptions} />}
                 {inspection.canBatch && <button type="button" className="ghost-button" onClick={inspection.openStudio}>{t.modelStudioPage}</button>}
               </div>
             ) : studyKind === "axial_bar_1d" && inspection.target ? (
@@ -456,6 +462,7 @@ function WorkbenchInspectorInner({
             ) : (
               <p className="card-copy">{t.selectionHint}</p>
             )}
+            </SingleSectionPages>
           </section>
         ) : null}
 

@@ -1,8 +1,13 @@
 "use client";
 
-import type { HierarchyRange } from "./model/hierarchy-selection";
-import { useEffect, useState, type SetStateAction } from "react";
+import { rangeAfterMeshEdit, type HierarchyRange } from "./model/hierarchy-selection";
+import { materialModelKey } from "./workbench-mesh-edits";
+import { useEffect, useLayoutEffect, useRef, useState, type SetStateAction } from "react";
 import { applyPanelModelUpdate } from "@/lib/models/panel-edge";
+import { reconcileSections } from "@/lib/workbench/section-library";
+import { reconcileSelectionSets, type SetMesh } from "@/lib/workbench/selection-sets";
+import { reconcileLoadCases } from "@/lib/workbench/load-cases";
+import type { MemberFamily, SectionMesh } from "@/lib/workbench/section-profiles";
 import { createWorkbenchFeedback, withWorkbenchFeedbackInvalidation } from "./workbench-feedback";
 import type { WorkbenchAlertItem } from "@/components/workbench/workbench-alert-strip";
 import type { WorkbenchNoticeItem } from "@/components/workbench/workbench-notice-state";
@@ -124,6 +129,18 @@ type WorkbenchResult =
   | Truss3dResult
   | null;
 
+function useSectionModel<T extends SectionMesh & SetMesh>(initial: T, family: MemberFamily) {
+  const [model, setModel] = useState(initial);
+  const [edit] = useState(() => (update: SetStateAction<T>) => {
+    setModel(previous => {
+      const next = typeof update === "function" ? update(previous) : update;
+      const updated = reconcileSelectionSets(previous, reconcileSections(previous, next, family));
+      return reconcileLoadCases(previous, updated);
+    });
+  });
+  return [model, edit] as const;
+}
+
 export function useWorkbenchWorkspaceState(params: {
   defaultLoadedModelName: string;
   defaultMessage: string;
@@ -137,19 +154,19 @@ export function useWorkbenchWorkspaceState(params: {
   const [heatBarModel, setHeatBarModel] = useState<HeatBarStudyJobInput>(defaultHeatBar1d);
   const [heatPlaneModel, setHeatPlaneModel] = useState<HeatPlaneStudyJobInput>(defaultHeatPlaneTriangle);
   const [thermalBarModel, setThermalBarModel] = useState<ThermalBarStudyJobInput>(defaultThermalBar1d);
-  const [thermalBeamModel, setThermalBeamModel] = useState<ThermalBeamStudyJobInput>(defaultThermalBeam1d);
-  const [thermalFrameModel, setThermalFrameModel] = useState<ThermalFrameStudyJobInput>(defaultThermalFrame2d);
-  const [thermalTrussModel, setThermalTrussModel] = useState<ThermalTruss2dStudyJobInput>(defaultThermalTruss2d);
-  const [trussModel, setTrussModel] = useState<Truss2dJobInput>(defaultTruss);
+  const [thermalBeamModel, setThermalBeamModel] = useSectionModel<ThermalBeamStudyJobInput>(defaultThermalBeam1d, "thermalBeam");
+  const [thermalFrameModel, setThermalFrameModel] = useSectionModel<ThermalFrameStudyJobInput>(defaultThermalFrame2d, "thermalFrame");
+  const [thermalTrussModel, setThermalTrussModel] = useSectionModel<ThermalTruss2dStudyJobInput>(defaultThermalTruss2d, "truss");
+  const [trussModel, setTrussModel] = useSectionModel<Truss2dJobInput>(defaultTruss, "truss");
   const [thermalTruss3dModel, setThermalTruss3dModel] =
-    useState<ThermalTruss3dStudyJobInput>(defaultThermalTruss3d);
-  const [truss3dModel, setTruss3dModel] = useState<Truss3dJobInput>(defaultTruss3d);
+    useSectionModel<ThermalTruss3dStudyJobInput>(defaultThermalTruss3d, "truss");
+  const [truss3dModel, setTruss3dModel] = useSectionModel<Truss3dJobInput>(defaultTruss3d, "truss");
   const [planeModel, setRawPlaneModel] = useState<PlaneStudyJobInput>(defaultPlaneTriangle);
   const [setPlaneModel] = useState(() => (update: SetStateAction<PlaneStudyJobInput>) => {
-    setRawPlaneModel(current => applyPanelModelUpdate(current, update));
+    setRawPlaneModel(current => reconcileSelectionSets(current, applyPanelModelUpdate(current, update)));
   });
-  const [frameModel, setFrameModel] = useState<FrameStudyJobInput>(defaultFrame2d);
-  const [beamModel, setBeamModel] = useState<BeamStudyJobInput>(defaultBeam1d);
+  const [frameModel, setFrameModel] = useSectionModel<FrameStudyJobInput>(defaultFrame2d, "frame");
+  const [beamModel, setBeamModel] = useSectionModel<BeamStudyJobInput>(defaultBeam1d, "beam");
   const [torsionModel, setTorsionModel] = useState(defaultTorsion1d);
   const [springModel, setSpringModel] = useState<SpringStudyJobInput>(defaultSpring1d);
   const [spring2dModel, setSpring2dModel] = useState<Spring2dStudyJobInput>(defaultSpring2d);
@@ -236,11 +253,20 @@ export function useWorkbenchWorkspaceState(params: {
     setHierarchyRange(null);
     setElement(value);
   });
-  useEffect(() => {
+  const materialKey = materialModelKey(studyKind);
+  const mesh = materialKey ? {
+    trussModel, frameModel, truss3dModel, thermalTrussModel, thermalFrameModel, thermalTruss3dModel, planeModel,
+  }[materialKey] : studyKind === "beam_1d" ? beamModel : studyKind === "thermal_beam_1d" ? thermalBeamModel : null;
+  const previousMesh = useRef(mesh);
+  useLayoutEffect(() => {
     setHierarchyRange(null);
-  }, [studyKind, selectedProjectId, selectedModelId, selectedVersionId, axialForm, trussModel, frameModel, truss3dModel,
-    thermalTrussModel, thermalFrameModel, thermalTruss3dModel, planeModel, heatPlaneModel, beamModel, thermalBeamModel,
-    thermalBarModel, heatBarModel, springModel, spring2dModel, spring3dModel, torsionModel]);
+  }, [studyKind, selectedProjectId, selectedModelId, selectedVersionId]);
+  useLayoutEffect(() => {
+    const before = previousMesh.current;
+    previousMesh.current = mesh;
+    setHierarchyRange(range => rangeAfterMeshEdit(range, before, mesh));
+  }, [mesh, axialForm, planeModel, heatPlaneModel, beamModel, thermalBeamModel, thermalBarModel,
+    heatBarModel, springModel, spring2dModel, spring3dModel, torsionModel]);
   const [memberDraftNodes, setMemberDraftNodes] = useState<number[]>([]);
   const [undoStack, setUndoStack] = useState<HistoryEntry[]>([]);
   const [redoStack, setRedoStack] = useState<HistoryEntry[]>([]);

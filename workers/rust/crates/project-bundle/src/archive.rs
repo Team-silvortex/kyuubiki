@@ -2,7 +2,7 @@ use crate::model::{default_file_manifest, normalize};
 use crate::paths::{PROJECT_EXTENSION, existing_input, has_extension};
 use serde_json::{Value, json};
 use std::fs::{self, File, OpenOptions};
-use std::io::{Read, Write};
+use std::io::{BufWriter, Read, Write};
 use std::path::Path;
 use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
@@ -20,12 +20,12 @@ pub(crate) fn write_json_entry(
     writer
         .start_file(path, zip_options())
         .map_err(|error| format!("failed to add {path}: {error}"))?;
-    writer
-        .write_all(
-            serde_json::to_string_pretty(value)
-                .map_err(|error| format!("failed to serialize {path}: {error}"))?
-                .as_bytes(),
-        )
+    // Bound the temporary buffer even when a mesh or result field is very large.
+    let mut output = BufWriter::with_capacity(64 * 1024, writer);
+    serde_json::to_writer(&mut output, value)
+        .map_err(|error| format!("failed to serialize {path}: {error}"))?;
+    output
+        .flush()
         .map_err(|error| format!("failed to write {path}: {error}"))
 }
 
@@ -358,18 +358,12 @@ fn rewrite_archive(input: &Path, output: &Path, manifest: &Value) -> Result<(), 
                     .map_err(|error| format!("failed to write bundle directory: {error}"))?;
                 continue;
             }
-            writer
-                .start_file(&name, zip_options())
-                .map_err(|error| format!("failed to write bundle entry {name}: {error}"))?;
             if name == PROJECT_MANIFEST {
-                writer
-                    .write_all(
-                        serde_json::to_string_pretty(manifest)
-                            .map_err(|error| error.to_string())?
-                            .as_bytes(),
-                    )
-                    .map_err(|error| format!("failed to write project.json: {error}"))?;
+                write_json_entry(&mut writer, &name, manifest)?;
             } else {
+                writer
+                    .start_file(&name, zip_options())
+                    .map_err(|error| format!("failed to write bundle entry {name}: {error}"))?;
                 std::io::copy(&mut entry, &mut writer)
                     .map_err(|error| format!("failed to copy bundle entry {name}: {error}"))?;
             }

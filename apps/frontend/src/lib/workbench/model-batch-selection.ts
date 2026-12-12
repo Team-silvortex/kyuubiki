@@ -1,4 +1,5 @@
 import type { ModelMaterial, TrussElementInput, TrussNodeInput } from "@/lib/api";
+import { resolveSelectionSet } from "./selection-sets.ts";
 
 export type BatchNode = TrussNodeInput & {
   z?: number; fix_z?: boolean; load_z?: number; fix_rz?: boolean; moment_z?: number;
@@ -11,6 +12,7 @@ export type BatchModel = {
 export type BatchAxis = "x" | "y" | "z";
 export type BatchQuery = (
   | { kind: "all" | "current" }
+  | { kind: "set"; name: string }
   | { kind: "indices"; indices: number[] }
   | { kind: "range"; axis: BatchAxis; min: number; max: number }
 ) & { invert?: boolean };
@@ -51,6 +53,12 @@ export function selectBatchNodes(model: BatchModel, query: BatchQuery, current: 
   let selected: Set<number> | undefined;
   switch (query.kind) {
     case "all": break;
+    case "set": {
+      const target = resolveSelectionSet(model, query.name);
+      batchAssert(target.kind === "node", "node_set_required");
+      selected = new Set(target.indices);
+      break;
+    }
     case "current":
       selected = new Set(current.filter((index) => Number.isInteger(index) && index >= 0 && index < model.nodes.length));
       break;

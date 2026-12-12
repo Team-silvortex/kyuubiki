@@ -68,7 +68,6 @@ export function buildWorkbenchModelContentProps(props: Record<string, any>) {
     importMaterials: props.importMaterials,
     updateCurrentMaterial: props.updateCurrentMaterial,
     toggleMaterialVisibility: props.toggleMaterialVisibility,
-    applyMaterialToCurrentModel: props.applyMaterialToCurrentModel,
     deleteCurrentMaterial: props.deleteCurrentMaterial,
     round: props.round,
     isHeatBar: props.isHeatBar,

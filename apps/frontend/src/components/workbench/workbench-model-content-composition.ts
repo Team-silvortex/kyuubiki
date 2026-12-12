@@ -72,7 +72,6 @@ export function buildWorkbenchModelContentComposition(props: Record<string, any>
     importMaterials: editControllers.importMaterials,
     updateCurrentMaterial: editControllers.updateCurrentMaterial,
     toggleMaterialVisibility: editControllers.toggleMaterialVisibility,
-    applyMaterialToCurrentModel: editControllers.applyMaterialToCurrentModel,
     deleteCurrentMaterial: editControllers.deleteCurrentMaterial,
     round: props.round,
     isHeatBar: studyResultDerived.isHeatBar,

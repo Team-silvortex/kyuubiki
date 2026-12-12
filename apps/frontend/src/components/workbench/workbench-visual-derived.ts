@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { materialModelKey } from "./workbench-mesh-edits";
 import { lineResultFieldValue, planeStressFill } from "@/components/workbench/workbench-result-helpers";
 import { parseDirectMeshEndpoints } from "@/lib/workbench/helpers";
 import { clampChunkOffset } from "@/lib/workbench/result-window";
@@ -83,18 +84,7 @@ type WorkbenchVisualDerivedArgs = {
   };
 };
 
-export function resolveWorkbenchCurrentMaterials({
-  studyKind,
-  planeModel,
-  beamModel,
-  frameModel,
-  thermalBeamModel,
-  thermalFrameModel,
-  thermalTrussModel,
-  thermalTruss3dModel,
-  trussModel,
-  truss3dModel,
-}: {
+export function resolveWorkbenchCurrentMaterials(source: {
   studyKind: string;
   planeModel: { materials?: any[] };
   beamModel: { materials?: any[] };
@@ -106,19 +96,10 @@ export function resolveWorkbenchCurrentMaterials({
   trussModel: { materials?: any[] };
   truss3dModel: { materials?: any[] };
 }) {
-  if (studyKind === "thermal_truss_2d") return thermalTrussModel.materials ?? [];
-  if (studyKind === "truss_2d") return trussModel.materials ?? [];
-  if (studyKind === "thermal_truss_3d") return thermalTruss3dModel.materials ?? [];
-  if (studyKind === "truss_3d") return truss3dModel.materials ?? [];
-  if (studyKind === "heat_bar_1d" || studyKind === "thermal_bar_1d") return [];
-  if (studyKind === "thermal_beam_1d") return thermalBeamModel.materials ?? [];
-  if (studyKind === "thermal_frame_2d") return thermalFrameModel.materials ?? [];
-  if (studyKind === "spring_1d" || studyKind === "spring_2d") return [];
-  if (studyKind === "beam_1d") return beamModel.materials ?? [];
-  if (studyKind === "torsion_1d") return [];
-  if (studyKind === "frame_2d") return frameModel.materials ?? [];
-  if (studyKind === "plane_triangle_2d" || studyKind === "plane_quad_2d") return planeModel.materials ?? [];
-  return [];
+  if (source.studyKind === "thermal_beam_1d") return source.thermalBeamModel.materials ?? [];
+  if (source.studyKind === "beam_1d") return source.beamModel.materials ?? [];
+  const key = materialModelKey(source.studyKind);
+  return key ? source[key].materials ?? [] : [];
 }
 
 export function useWorkbenchVisualDerived({

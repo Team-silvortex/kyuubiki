@@ -227,6 +227,7 @@ export function preparePanelEdge(model: PanelModel, edge: PanelSide) {
     loadX: n.load_x, loadY: n.load_y });
   return {
     before: inspect(model.nodes),
+    indices: indices as readonly number[],
     rangeM: [pos(0), pos(indices.length - 1)] as const,
     endpoints: [indices[0], indices[indices.length - 1]] as const,
     inspect, pointNode,
@@ -272,6 +273,20 @@ export function replayPanelRules(mesh: PanelModel, rules: PanelRule[], legacy = 
     if (!cache.has(edge)) cache.set(edge, preparePanelEdge(mesh, edge));
     return cache.get(edge)!;
   }, legacy);
+}
+
+// A coordinate-only edit must keep the same ordered boundary vertices AND
+// reproduce the stored nodal forces and restraints, even for partial loads.
+export function preservePanelEdgesAfterMove(before: PanelModel, after: PanelModel) {
+  if (!editorRules.has(before)) return;
+  const data = savedPanelEdges(before).panel_edge_conditions;
+  if (!data) return;
+  for (const edge of new Set(data.rules.map(rule => rule.edge))) {
+    const old = preparePanelEdge(before, edge).indices;
+    const current = preparePanelEdge(after, edge).indices;
+    requireEdge(old.length === current.length && old.every((id, i) => id === current[i]), "boundary vertices changed");
+  }
+  restorePanelEdges(after, data);
 }
 
 export function createPanelEdgeBinding(model: PanelModel) {

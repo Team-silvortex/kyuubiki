@@ -33,13 +33,16 @@ export function shiftedBatchNode(node: BatchNode, offset: BatchVector, multiplie
   return patchBatchNode(node, { x, y, ...(z === undefined ? {} : { z }) });
 }
 
+export function assertValidBatchSpan(a: BatchVector, b: BatchVector) {
+  batchAssert(a && b, "invalid_topology");
+  const length = Math.hypot(a.x - b.x, a.y - b.y, (a.z ?? 0) - (b.z ?? 0));
+  batchAssert(Number.isFinite(length) && length > 1e-12, "degenerate_member");
+}
+
 export function assertValidBatchGeometry(model: BatchModel, memberIndices: number[]) {
   for (const index of memberIndices) {
     const member = model.elements[index];
-    const a = model.nodes[member.node_i], b = model.nodes[member.node_j];
-    batchAssert(a && b, "invalid_topology");
-    const length = Math.hypot(a.x - b.x, a.y - b.y, (a.z ?? 0) - (b.z ?? 0));
-    batchAssert(Number.isFinite(length) && length > 1e-12, "degenerate_member");
+    assertValidBatchSpan(model.nodes[member.node_i], model.nodes[member.node_j]);
   }
 }
 

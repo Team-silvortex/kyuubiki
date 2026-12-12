@@ -21,6 +21,30 @@ Organization rules:
   real frontend source modules directly instead of copying logic into test-only
   wrappers.
 
+## Named load cases
+
+In the Workbench model tree, expand **Load cases** to save the current nodal
+forces, moments and restraints. **Apply** replaces the working conditions in one
+undo step. **Solve & compare** runs saved cases, not the unsaved draft. Geometry,
+materials and sections come from the current model. Repair cases with missing
+nodes before comparing. Stopping finishes the in-flight job first.
+
+The [browser regression](../../../tests/integration/workbench-ui-load-cases.test.mjs)
+uses isolated project storage and a simulated job queue. By default it also
+uses fixture results. To run the real Rust kernels from the repository root:
+
+```sh
+cargo build --manifest-path workers/rust/Cargo.toml --locked -p kyuubiki-solver --example workbench_load_case
+KYUUBIKI_LOAD_CASE_SOLVER=./workers/rust/target/debug/examples/workbench_load_case node --test tests/integration/workbench-ui-load-cases.test.mjs
+```
+
+Use the executable under your Cargo target directory if overridden. The native
+run checks signed end displacement as well as peak displacement and stress
+against the axial solution for a two-element bar. It does not test a deployed
+Agent. To run the [PWDT example](../examples/pwdt/compare-load-cases.py) in the
+same suite, set `KYUUBIKI_PANEL_WASM_PYTHON=1` and `KYUUBIKI_PANEL_PYODIDE_DIST`
+to the directory containing the pinned Pyodide distribution.
+
 ## Modeling performance
 
 The `workbench-model-batch` filter covers grouped selection, topology-preserving

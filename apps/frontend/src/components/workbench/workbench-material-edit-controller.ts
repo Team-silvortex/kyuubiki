@@ -19,9 +19,6 @@ import {
   addPresetMaterialToFrameModel,
   addPresetMaterialToPlaneModel,
   addPresetMaterialToTrussModel,
-  applyMaterialToFrameModel,
-  applyMaterialToPlaneModel,
-  applyMaterialToTrussModel,
   deleteMaterialFromFrameModel,
   deleteMaterialFromPlaneModel,
   deleteMaterialFromTrussModel,
@@ -50,7 +47,6 @@ type MaterialControllerDeps = {
   labels: MaterialControllerLabels;
   recordHistory: (label: string) => void;
   resetResults: () => void;
-  selectedElement: number | null;
   setFrameModel: Dispatch<SetStateAction<Frame2dJobInput>>;
   setHiddenMaterials: Dispatch<SetStateAction<Record<StudyKind, string[]>>>;
   setMessage: Dispatch<SetStateAction<string>>;
@@ -69,7 +65,6 @@ export function createWorkbenchMaterialEditController(deps: MaterialControllerDe
     labels,
     recordHistory,
     resetResults,
-    selectedElement,
     setFrameModel,
     setHiddenMaterials,
     setMessage,
@@ -132,27 +127,6 @@ export function createWorkbenchMaterialEditController(deps: MaterialControllerDe
     }
 
     setPlaneModel((current) => addCustomMaterialToPlaneModel(current));
-  };
-
-  const applyMaterialToCurrentModel = (materialId: string, mode: "selected" | "all") => {
-    if (studyKind === "axial_bar_1d" || (mode === "selected" && selectedElement === null)) return;
-    recordHistory(labels.editMemberAction);
-    resetResults();
-
-    if (editTruss(current => applyMaterialToTrussModel(current, materialId, mode, selectedElement))) return;
-
-    if (studyKind === "frame_2d" || studyKind === "thermal_frame_2d") {
-      if (studyKind === "thermal_frame_2d") {
-        setThermalFrameModel(
-          (current) => applyMaterialToFrameModel(current, materialId, mode, selectedElement) as ThermalFrameStudyJobInput,
-        );
-      } else {
-        setFrameModel((current) => applyMaterialToFrameModel(current, materialId, mode, selectedElement));
-      }
-      return;
-    }
-
-    setPlaneModel((current) => applyMaterialToPlaneModel(current, materialId, mode, selectedElement));
   };
 
   const toggleMaterialVisibility = (materialId: string) => {
@@ -248,7 +222,6 @@ export function createWorkbenchMaterialEditController(deps: MaterialControllerDe
   return {
     addCustomMaterialToCurrentModel,
     addMaterialToCurrentModel,
-    applyMaterialToCurrentModel,
     deleteCurrentMaterial,
     importMaterials,
     toggleMaterialVisibility,

@@ -10,9 +10,11 @@ import { useWorkbenchScriptCommitBoundary, type WorkbenchScriptInvoker } from "@
 import { buildWorkbenchUxGuardrailSummary } from "@/components/workbench/workbench-ux-guardrails";
 import { serializeCurrentModel } from "@/lib/workbench/helpers";
 import { createWorkbenchModelBatchController } from "./workbench-model-batch-controller";
+import { useLoadCaseController } from "./workbench-load-cases";
 
 export function useWorkbenchFlowControllers(props: Record<string, any>) {
   const batchModelController = createWorkbenchModelBatchController({
+    selectMembers: props.selectionController?.selectMembers,
     studyKind: props.studyKind, trussModel: props.trussModel, truss3dModel: props.truss3dModel,
     frameModel: props.frameModel, selectedNode: props.selectedNode,
     selectedTruss3dNodes: props.selectedTruss3dNodes ?? [],
@@ -123,6 +125,8 @@ export function useWorkbenchFlowControllers(props: Record<string, any>) {
     adminDataEffects: props.adminDataEffects,
   });
 
+  const cases = useLoadCaseController(batchModelController, primaryActionsController.withCaseSolver,
+    props.selectionController?.token, primaryActionsController.panelCheckScope);
   const panelSession = useMemo(() => props.studyKind === "plane_triangle_2d" || props.studyKind === "plane_quad_2d"
     ? createPanelCheckSession(props.studyKind, props.panelParametric) : null,
   [props.studyKind, props.panelParametric, props.planeModel, primaryActionsController.panelCheckScope]);
@@ -186,6 +190,8 @@ export function useWorkbenchFlowControllers(props: Record<string, any>) {
   });
 
   const invokeScriptAction: WorkbenchScriptInvoker = useWorkbenchScriptCommitBoundary(createWorkbenchScriptInvoker({
+    cases,
+    selectionController: props.selectionController,
     batchModelController,
     invokeNestedAction: (...args: Parameters<WorkbenchScriptInvoker>) => invokeScriptAction(...args),
     projects: props.projects,
@@ -357,6 +363,8 @@ export function useWorkbenchFlowControllers(props: Record<string, any>) {
   }));
 
   return {
+    cases,
+    selectionController: props.selectionController,
     batchModelController,
     assistantController,
     invokeScriptAction,

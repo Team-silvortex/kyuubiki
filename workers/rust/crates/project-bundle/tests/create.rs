@@ -36,6 +36,32 @@ fn creates_an_empty_bundle_in_the_chosen_existing_directory() {
 }
 
 #[test]
+fn archive_json_is_compact_without_changing_records_or_legacy_paths() {
+    let root = Cleanup(directory());
+    let receipt: Value = serde_json::from_str(
+        &create_project_bundle_in(root.0.to_str().unwrap(), "Plate A").unwrap(),
+    )
+    .unwrap();
+    let file = fs::File::open(receipt["path"].as_str().unwrap()).unwrap();
+    let mut zip = zip::ZipArchive::new(file).unwrap();
+    let mut read = |path: &str| {
+        let entry = zip.by_name(path).unwrap();
+        let bytes = entry.size();
+        let value: Value = serde_json::from_reader(entry).unwrap();
+        assert_eq!(
+            bytes,
+            serde_json::to_vec(&value).unwrap().len() as u64,
+            "{path}"
+        );
+        value
+    };
+    let root = read("project.json");
+    assert_eq!(root["project"]["name"], "Plate A");
+    assert_eq!(read("project/project.json"), root["project"]);
+    assert_eq!(read("Assets/project/project.json"), root["project"]);
+}
+
+#[test]
 fn rejects_portability_and_traversal_errors_without_creating_anything() {
     let root = Cleanup(directory());
     for name in [

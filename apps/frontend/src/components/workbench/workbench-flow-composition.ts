@@ -10,6 +10,7 @@ export function buildWorkbenchFlowComposition(props: Record<string, any>) {
   const { assistantAudit, topLevelActions, uiActionController, toggleImmersiveViewport } = interactionControllers;
 
   return buildWorkbenchFlowControllerProps({
+    selectionController: props.selectionController,
     projectContext: projectFlows.projectContext,
     removeConfirmedLibraryRecord: projectFlows.removeConfirmedLibraryRecord,
     t: props.t,

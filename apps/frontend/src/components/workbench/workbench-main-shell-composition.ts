@@ -47,6 +47,7 @@ export function buildWorkbenchMainShellComposition(props: WorkbenchMainShellComp
     getScriptSnapshot: () => ({ ...assistantAudit.getScriptSnapshot(),
       ...solidFaceControlsState(flowControllers.primaryActionsController.solidProject),
       panelEdgeModelId: flowControllers.primaryActionsController.edgeBinding?.id ?? null,
+      selectionModelToken: flowControllers.selectionController?.token ?? null,
       panelConvergence: flowControllers.primaryActionsController.panelSession?.getSnapshot() ?? null }),
     setAssistantApiKey: shellState.setAssistantApiKey,
     setAssistantApiBaseUrl: shellState.setAssistantApiBaseUrl,

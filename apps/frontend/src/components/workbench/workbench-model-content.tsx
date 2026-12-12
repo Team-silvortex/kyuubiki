@@ -78,7 +78,6 @@ export function buildWorkbenchModelContent(props: Record<string, any>) {
     importMaterials,
     updateCurrentMaterial,
     toggleMaterialVisibility,
-    applyMaterialToCurrentModel,
     deleteCurrentMaterial,
     round,
     isHeatBar,
@@ -324,7 +323,6 @@ export function buildWorkbenchModelContent(props: Record<string, any>) {
         onImportMaterials={(file) => void importMaterials(file)}
         onUpdateMaterial={updateCurrentMaterial}
         onToggleMaterialVisibility={toggleMaterialVisibility}
-        onApplyMaterial={applyMaterialToCurrentModel}
         onDeleteMaterial={deleteCurrentMaterial}
         round={round}
       />

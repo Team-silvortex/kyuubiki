@@ -425,6 +425,21 @@ Allowed large-file categories:
 - Tauri generated schemas under `src-tauri/gen`
 - generated update catalogs when regenerated from source data
 
+## Storage Boundaries
+
+- **Artwork:** `assets/icons/app/kyuubiki.png` is the source. The macOS generator
+  writes each role's PNG, ICNS and ICO directly into its shell's `src-tauri/icons`.
+  Linux menu sizes and package checks use that role PNG. Only the independent
+  WebViews, dock surfaces and browser need runtime copies. Use
+  `make sync-desktop-shared` and `make check-desktop-shared` for these mirrors.
+  Browser, Apple touch and social metadata share the same public PNG.
+- **Project files:** Workbench uses compact JSON for new archive exports, but keeps
+  standalone JSON readable. The ZIP writer preserves a supplied `project.json`
+  byte-for-byte and encodes each derived record once for both layout paths.
+  Native creation and normalization stream generated JSON through a bounded
+  buffer. Migration still hashes and checks the actual bytes written. Never
+  delete legacy members or rewrite existing research archives to save space.
+
 ## Generated Disk Use
 
 Git ignore rules, runtime ownership and retention policy are separate concepts.
@@ -433,7 +448,7 @@ An ignored directory is not automatically safe to delete. In particular,
 
 | Class | Paths | Default cleanup policy |
 | --- | --- | --- |
-| Rebuildable debug artifacts | `workers/rust/target`, `sdks/rust/target`, desktop debug targets | Native `dev-disk` removes incremental/object output and optionally hashed executables |
+| Rebuildable debug artifacts | `workers/rust/target`, `sdks/rust/target`, `workers/rust/templates/operator-crate-template/target`, desktop debug targets | Native `dev-disk` removes incremental/object output and optionally hashed executables |
 | Reusable dependencies | Cargo libraries/build dependencies, `apps/web/deps`, `apps/web/_build`, UI `node_modules` | Keep during ordinary cleanup to avoid network downloads and full recompilation |
 | Shared packaging cache | `target/desktop-cache/<platform>/release` | Keep current reusable release cache; do not merge the three Apps |
 | Frontend output | `apps/frontend/.next` | Native cleanup targets `.next/cache`, not the exported/current UI payload |
@@ -463,14 +478,18 @@ age or a process name alone is not authorization. Recheck released test ports an
 the installed service listeners. Do not delete the test's data until its owner
 and retention needs are known. Stopping leftovers does not fix the harness leak.
 
-Preview bytes are logical file sizes, not promised physical recovery: hard links,
-APFS accounting and unrelated activity can change the observed `du`/`df` delta.
+The cleanup plan is the sole source of the per-directory size breakdown. The
+[accounting module](../workers/rust/crates/script-runner/src/development_disk/usage.rs)
+does not choose or delete files. On Unix it counts allocated file blocks only
+once and only when all hard links are in the plan. Other platforms show logical
+sizes. Neither number promises a matching free-space delta: APFS clones, snapshots
+and concurrent activity can change the observed `du`/`df` delta.
 Never back up caches into the same repository before deleting them.
 
 Keep the existing build roots rather than inventing a target directory per test
 round: runtime work uses `workers/rust/target`, independent SDK examples use
 `sdks/rust/target`, and native packaging shares `target/desktop-cache/<platform>`.
-The runtime test profile already disables incremental output. For one-off dev
+The runtime, Rust SDK and standalone operator template disable incremental test output. For one-off dev
 build/check campaigns under disk pressure, opt in to `CARGO_INCREMENTAL=0` for
 that command; do not silently change the team's normal edit/build tradeoff.
 
@@ -488,7 +507,27 @@ Repository cleanup does not uninstall desktop apps or manage installed runtime
 data. Use Installer lifecycle/storage operations for those separate locations.
 Container build contexts exclude temporary research outputs and local env files.
 
-### Latest Local Maintenance: December 2, 2026
+### Latest Local Maintenance: December 12, 2026
+
+The first warm cleanup removed 42,098 entries. A same-root `du -x -k -d 1 .`
+walk changed from 30,649,992 to 18,788,604 KiB, a reduction of 11.31 GiB,
+rather than the old logical count of 15.07 GiB. This was before further builds
+and the newly covered standalone operator template. No installed runtime,
+research library, distribution or Git history was pruned.
+
+After regression tests, a second warm cleanup removed 3,025 entries, including
+the template cache. The final walk reported 18,727,524 KiB (17.86 GiB), down
+11.37 GiB overall. `make disk-usage` found no remaining warm-clean candidates.
+The separate `./scripts/kyuubiki dev-disk --cold-debug` preview estimated a
+further 6.31 GiB in rebuildable dependencies; these were kept to avoid a cold build.
+
+Eleven redundant icon paths (9,071,391 bytes) matched retained files by SHA-256.
+This reduces checkout size, not Git pack size. In a separate 10,000-node plate
+fixture with a displacement field, Workbench ZIP output went from 291,676 to
+239,744 bytes at the same compression level. All 24 file names and decoded
+contents matched. This is a fixture result, not a guaranteed compression ratio.
+
+### Previous Local Maintenance: December 2, 2026
 
 Of the 38.33 GiB in the checkout, 29.83 GiB was under `workers/` before
 cleanup. The existing native policy removed 37,479 regenerable entries

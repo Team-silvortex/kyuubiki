@@ -43,7 +43,7 @@ export function Workbench() {
     setDocks(current => reveal(current, "sidebar"));
   }
 
-  const { sidebarMountProps, mainShellMountProps } = useWorkbenchCoreComposition({
+  const { sidebarMountProps, mainShellMountProps, meshEdits } = useWorkbenchCoreComposition({
     rootState,
     createProject: workbenchProjectLibraryBackendService.createProject,
     createModel: workbenchProjectLibraryBackendService.createModel,
@@ -80,10 +80,12 @@ export function Workbench() {
 
   return (
     <ModelInspectionProvider source={mainShellMountProps} workspace={rootState.workspaceState} language={rootState.language}
+      meshEdits={meshEdits}
+      materialsLabel={rootState.t.modelMaterialsPage}
       reveal={() => setDocks(current => reveal(current, "inspector"))}
-      openStudio={() => {
+      openTool={page => {
         mainShellMountProps.setModelTab("tools");
-        mainShellMountProps.setModelToolsPage("studio");
+        mainShellMountProps.setModelToolsPage(page);
         revealTools();
       }}>
     <WorkbenchShellFrame

@@ -226,7 +226,7 @@ test("Hierarchy frames 3D selections and skips filtered nodes without running li
 });
 
 test("frame results sorted by value retain the original member selection across sort changes", { timeout: 90_000 }, async () => {
-  await usingWorkbench(async page => {
+  await usingWorkbench(async (page, library) => {
     await openWorkbench(page);
     const solver = await installProjectionSolver(page);
     solver.beforeJobResponse = () => {
@@ -235,7 +235,7 @@ test("frame results sorted by value retain the original member selection across 
       Object.assign(result, { max_rotation: 0, max_moment: 10, max_stress: 10 });
       for (const node of result.nodes) node.rz = 0;
       for (const element of result.elements) {
-        const value = element.index === 1 ? 10 : 1;
+        const value = element.index === 1 ? 10 : element.index === 2 ? 5 : 1;
         Object.assign(element, { max_combined_stress: value, max_bending_stress: value, axial_stress: value,
           axial_force_i: value, axial_force_j: -value, shear_force_i: value, shear_force_j: -value, moment_i: value, moment_j: -value });
       }
@@ -256,13 +256,154 @@ test("frame results sorted by value retain the original member selection across 
     assert.match(await tree(page, "member", 1).getAttribute("class"), /row--active/);
     assert.equal(await first.getAttribute("title"), solver.results[0].elements[0].id);
     await sort.last().click();
-    await tree(page, "member", 2).click({ modifiers: ["Shift"] });
+    await tree(page, "member", 0).click({ modifiers: ["Shift"] });
     assert.equal(await tree(page, "member", 0).getAttribute("aria-pressed"), "true");
     assert.equal(await list.locator("[data-model-tree-member][aria-pressed=true]").count(), 3);
     await sort.first().click();
     assert.equal(await list.locator("[data-model-tree-member][aria-pressed=true]").count(), 3);
+    await sort.last().click();
+    await tree(page, "member", 1).click();
+    await tree(page, "member", 2).click({ modifiers: ["Shift"] });
+    await inspect(page, "material", "material");
+    assert.match(await page.locator("[data-model-material-batch]").innerText(), /b0, c1/);
+    await inspect(page, "geometry", "area");
+    await property(page, "section_modulus").fill("0.00072");
+    await page.locator("[data-model-apply-geometry]").click();
+    await inspect(page, "material", "material");
+    await property(page, "material").selectOption("mat-1");
+    await page.locator("[data-model-open-materials]").click();
+    await materialPage(page, "add").click({ timeout: 5000 });
+    await materialControl(page, "add-custom").click();
+    await page.locator('[data-workbench-material-editor="mat-2"]').waitFor({ timeout: 5000 });
+    await materialControl(page, "modulus").fill("95");
+    assert.equal(await property(page, "material").inputValue(), "", "editing the library discards the pending choice");
+    assert.ok(await materialControl(page, "apply-selected").isEnabled());
+    await materialControl(page, "apply-selected").click();
+    const saved = await savePayload(page, library);
+    assert.notEqual(saved.elements[0].section_modulus, 0.00072);
+    assert.deepEqual(saved.elements.slice(1).map(e => e.section_modulus), [0.00072, 0.00072]);
+    assert.deepEqual(saved.elements.map(e => e.youngs_modulus), [210e9, 95e9, 95e9]);
+    assert.deepEqual(saved.elements.map(e => e.material_id), ["mat-1", "mat-2", "mat-2"]);
   });
 });
+
+test("filtered 3D members share a guarded material edit, one undo and a saved solver input", { timeout: 90_000 }, async () => {
+  await usingWorkbench(async (page, library) => {
+    const model = materialModel(2);
+    model.elements[0].id = "outer-left";
+    model.nodes.push({ ...model.nodes[0], id: "node-2", x: 1, z: 1 });
+    model.elements.push({ ...model.elements[0], id: "inner", node_i: 1, node_j: 2 },
+      { ...model.elements[0], id: "outer-right", node_i: 2, node_j: 0 });
+    await openMaterials(page, 2, model);
+    await page.locator('[data-workbench-material-id="sample-1"]').click();
+    await materialControl(page, "modulus").fill("125");
+    await page.locator('.panel-tab[data-workbench-model-tab="tree"]').click();
+    const search = page.locator("[data-hierarchy-search]");
+    const apply = page.locator("[data-model-apply-material]");
+    await tree(page, "member", 0).click();
+    await tree(page, "member", 1).click({ modifiers: ["Shift"] });
+    await inspect(page, "material", "material");
+    assert.ok(await apply.isDisabled());
+    await property(page, "material").selectOption("sample-1");
+    await search.fill("outer");
+    await tree(page, "member", 2).click({ modifiers: ["Shift"] });
+    assert.equal(await property(page, "material").inputValue(), "", "same count, different targets must discard preview");
+    assert.ok(await apply.isDisabled());
+    assert.match(await page.locator("[data-model-material-batch]").innerText(), /outer-left, outer-right/);
+    await property(page, "material").selectOption("sample-1");
+    await apply.click();
+    await inspect(page, "geometry", "area");
+    await property(page, "area").fill("0.012");
+    await page.locator("[data-model-apply-geometry]").click();
+    const areas = async () => (await savePayload(page, library)).elements.map(e => e.area);
+    assert.deepEqual(await areas(), [0.012, 0.01, 0.012]);
+    await invoke(page, "history/undo");
+    assert.deepEqual(await areas(), [0.01, 0.01, 0.01]);
+    const ids = async () => (await savePayload(page, library)).elements.map(e => e.material_id);
+    assert.deepEqual(await ids(), ["sample-1", "sample-0", "sample-1"]);
+    await invoke(page, "history/undo");
+    assert.deepEqual(await ids(), ["sample-0", "sample-0", "sample-0"]);
+    await invoke(page, "history/redo");
+    assert.deepEqual(await ids(), ["sample-1", "sample-0", "sample-1"]);
+    await invoke(page, "history/redo");
+    assert.deepEqual(await areas(), [0.012, 0.01, 0.012]);
+    await openWorkbench(page);
+    await openSavedModels(page);
+    await page.locator("button.history-item").filter({ hasText: "compact-panel-model" }).first().click();
+    await page.waitForFunction(() => window.__kyuubikiPwdt.state().studyKind === "truss_3d", null, { timeout: 5000 });
+    await page.route("**/api/v1/fem/truss-3d/jobs", route => route.fulfill({ status: 422, json: { error: "fixture_stop" } }));
+    const request = page.waitForRequest("**/api/v1/fem/truss-3d/jobs", { timeout: 8000 });
+    await page.evaluate(() => window.__kyuubikiPwdt.openSidebar("model"));
+    await page.evaluate(() => window.__kyuubikiPwdt.openTabs({ modelTab: "tools", modelToolsPage: "study" }));
+    await page.locator("[data-workbench-model-study-run]").click();
+    const input = (await request).postDataJSON();
+    assert.deepEqual(input.elements.map(e => e.youngs_modulus), [125e9, 70e9, 125e9]);
+    assert.deepEqual(input.elements.map(e => e.area), [0.012, 0.01, 0.012]);
+  });
+});
+
+async function prepareLoadedStrip(page, studyKind) {
+  const nodes = [0, 1, 2, 3].flatMap(y => [0, 1].map(x => ({
+    id: "p" + (2 * y + x), x, y, fix_x: x === 0, fix_y: x === 0, load_x: 0, load_y: 0,
+  })));
+  const elements = [0, 2, 4].flatMap(i => {
+    const base = { id: "cell-" + i, node_i: i, node_j: i + 1, node_k: i + 3,
+      thickness: 0.001, youngs_modulus: 70e9, poisson_ratio: 0.3 };
+    return studyKind === "plane_quad_2d" ? [{ ...base, node_l: i + 2 }]
+      : [base, { ...base, id: "cell-" + (i + 1), node_j: i + 3, node_k: i + 2 }];
+  });
+  await invoke(page, "state/replacePlaneModel", { study_kind: studyKind, nodes, elements });
+  const { boundary } = await invoke(page, "model/inspectPanelEdge", { edge: "right" });
+  const edit = { kind: "totalLoad", x: 0, y: -6 };
+  await invoke(page, "model/applyPanelEdge", { edge: "right", edgeToken: boundary.edgeToken, edit });
+}
+
+for (const kind of ["truss_2d", "thermal_truss_2d", "thermal_truss_3d", "thermal_frame_2d",
+  "plane_triangle_2d", "plane_quad_2d"]) {
+  test(`Hierarchy batch changes only the two selected elements in ${kind}`, { timeout: 90_000 }, async () => {
+    await usingWorkbench(async (page, library) => {
+      await openWorkbench(page);
+      const plane = kind.startsWith("plane_");
+      if (plane) await prepareLoadedStrip(page, kind);
+      else await invoke(page, "nav/setStudyKind", { studyKind: kind });
+      const before = await savePayload(page, library);
+      await page.evaluate(() => window.__kyuubikiPwdt.openSidebar("model"));
+      await page.locator('.panel-tab[data-workbench-model-tab="tree"]').click();
+      await tree(page, "member", 0).click({ timeout: 5000 });
+      await tree(page, "member", 1).click({ modifiers: ["Shift"], timeout: 5000 });
+      await inspect(page, "material", "material");
+      await page.locator("[data-model-open-materials]").click({ timeout: 5000 });
+      await materialPage(page, "add").click();
+      const alloy = { id: "test-alloy", name: "Test alloy", youngs_modulus: 81e9, poisson_ratio: 0.27 };
+      await materialControl(page, "import").setInputFiles({ name: "alloy.json", mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify([alloy])) });
+      await page.locator('select[data-model-field="material"]').selectOption(alloy.id, { timeout: 5000 });
+      await page.locator("[data-model-apply-material]").click();
+      const saved = await savePayload(page, library);
+      assert.deepEqual(saved.elements, before.elements.map((element, i) => i > 1 ? element : {
+        ...element, material_id: alloy.id, youngs_modulus: alloy.youngs_modulus,
+        ...(plane ? { poisson_ratio: alloy.poisson_ratio } : {}),
+      }));
+      assert.deepEqual(saved.nodes, before.nodes);
+      await page.locator('.panel-tab[data-workbench-model-tab="tree"]').click();
+      await tree(page, "member", 0).click();
+      await tree(page, "member", 1).click({ modifiers: ["Shift"] });
+      const dimension = plane ? "thickness" : "area";
+      await inspect(page, "geometry", dimension);
+      const updated = plane ? 0.003 : 0.007;
+      await property(page, dimension).fill(String(updated));
+      await page.locator("[data-model-apply-geometry]").click();
+      const edited = await savePayload(page, library);
+      assert.deepEqual(edited.elements, saved.elements.map((e, i) => i > 1 ? e : { ...e, [dimension]: updated }));
+      assert.deepEqual(edited.nodes, before.nodes);
+      if (plane) {
+        assert.deepEqual(edited.panel_edge_conditions, saved.panel_edge_conditions);
+        assert.deepEqual(saved.panel_edge_conditions.rules, [{ edge: "right", edit: { kind: "totalLoad", x: 0, y: -6 } }]);
+        assert.deepEqual(saved.nodes.filter(node => node.x === 1).map(node => node.load_y), [-1, -2, -2, -1]);
+      }
+    });
+  });
+}
 
 test("tree shortcuts reopen properties only on request; node fields and material edits reach the right saved 3D object", { timeout: 90_000 }, async () => {
   await usingWorkbench(async (page, library) => {
@@ -375,10 +516,13 @@ test("studio never treats a 3D group as its first node and closes stale menus on
     await select([0, 1]);
     await page.locator('[data-model-multiple="2"]').waitFor();
     assert.equal(await page.locator('[data-action-menu="model"][open]').count(), 0);
-    assert.equal(await page.locator('[data-model-node], [data-model-inspect]').count(), 0);
+    assert.equal(await page.locator('[data-model-node], [data-model-inspect="load"], [data-model-inspect="support"]').count(), 0);
+    await inspect(page, "geometry", "x");
+    assert.equal(await page.locator('[data-model-multiple="2"] [data-model-geometry-batch="node"]').count(), 1);
+    assert.ok(await page.locator("[data-model-apply-geometry]").isDisabled());
     for (const name of ["delete-node", "branch", "toggle-member"]) assert.equal(await studioAction(page, name).count(), 0);
     await page.locator('[data-workbench-model-tab="tree"]').click();
-    await page.locator('[data-model-selection="multiple"] button').click();
+    await page.locator('[data-model-selection="multiple"] [data-model-open-studio]').click();
     await page.locator('[data-model-batch="toggle"]').waitFor();
     await select([1]);
     await inspect(page, "support", "fix_x");

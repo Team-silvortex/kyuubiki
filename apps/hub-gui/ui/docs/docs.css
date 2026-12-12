@@ -301,6 +301,22 @@ h3 {
   white-space: pre;
 }
 
+.docs-card figure {
+  margin: 16px 0;
+}
+
+.docs-card figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.docs-card figcaption {
+  margin-top: 8px;
+  color: #b9cbe2;
+  line-height: 1.5;
+}
+
 .docs-checkpoint {
   margin-top: 14px;
   padding: 14px 16px;

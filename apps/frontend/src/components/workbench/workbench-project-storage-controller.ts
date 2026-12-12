@@ -159,7 +159,7 @@ export function createWorkbenchProjectStorageController({
       throw error;
     }
   };
-  const buildProjectBundleJson = async () => {
+  const buildProjectBundleJson = async (format: "pretty" | "compact" = "pretty") => {
     const selectedProject = getSelectedProject();
     const selectedProjectModels = getSelectedProjectModels();
 
@@ -219,7 +219,7 @@ export function createWorkbenchProjectStorageController({
         storeManifest: readWorkspaceStoreManifest(selectedProject.project_id),
         jobs: projectJobs,
         results,
-      }),
+      }, format),
       partial,
     };
   };
@@ -242,7 +242,7 @@ export function createWorkbenchProjectStorageController({
     const selectedProject = getSelectedProject();
     return downloadWorkbenchProjectBundleZip({
       selectedProject,
-      buildBundle: buildProjectBundleJson,
+      buildBundle: () => buildProjectBundleJson("compact"),
       setMessage,
       labels: {
         projectExported: t.projectExported,

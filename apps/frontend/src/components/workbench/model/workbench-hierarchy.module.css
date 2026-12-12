@@ -52,6 +52,20 @@
   font: inherit;
 }
 .group { min-width: 0; }
+.tree :is([data-selection-editor], [data-case-editor]) { padding-block: 5px; border-bottom: 1px solid var(--dock-rule); }
+.tree :is([data-selection-editor], [data-case-editor]) :is(input, select) { grid-column: 1 / -1; }
+.results { max-height: 200px; overflow: auto; font-variant-numeric: tabular-nums; }
+.results > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 4px;
+  padding: 5px;
+  border-top: 1px solid var(--dock-rule);
+  overflow-wrap: anywhere;
+}
+.results strong { grid-column: 1 / -1; color: var(--dock-blue); }
+.results span { color: var(--dock-label); }
+.results b { font-weight: 500; text-align: end; }
 .group :global(.table-like) { margin-top: 3px; gap: 2px; }
 .group :global(.table-like__head) { padding-block: 3px; }
 .group :global(.table-like__row)[aria-pressed=true] {

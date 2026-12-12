@@ -5,10 +5,13 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+mod usage;
+
 type Result<T> = std::result::Result<T, String>;
 
 const CARGO_ROOTS: &[&str] = &[
     "workers/rust/target",
+    "workers/rust/templates/operator-crate-template/target",
     "sdks/rust/target",
     "target/desktop-cache/macos",
     "target/desktop-cache/linux",
@@ -31,7 +34,6 @@ struct Options {
 struct Candidate {
     path: PathBuf,
     directory: bool,
-    bytes: u64,
 }
 
 pub(crate) fn run(root: &Path, args: Vec<OsString>) -> Result<u8> {
@@ -57,16 +59,17 @@ pub(crate) fn run(root: &Path, args: Vec<OsString>) -> Result<u8> {
     if options.apply {
         ensure_no_tracked_outputs(&root)?;
     }
-    let total: u64 = candidates.iter().map(|item| item.bytes).sum();
+    let usage = usage::measure(&root, &candidates)?;
     let count = candidates.len();
     if options.apply {
         apply(&root, &candidates)?;
     }
     println!(
-        "Development cache {}: {count} entries, {:.2} GiB logical bytes (hard links may overlap).",
+        "Development cache {}: {count} entries, {:.2} GiB logical.",
         if options.apply { "removed" } else { "preview" },
-        total as f64 / 1_073_741_824.0
+        usage.logical as f64 / 1_073_741_824.0
     );
+    usage.report();
     println!(
         "Scope: debug incremental caches, *.rcgu.o, {FRONTEND_CACHE}{}.",
         if options.cold_debug {
@@ -157,7 +160,6 @@ fn plan(root: &Path, options: &Options) -> Result<Vec<Candidate>> {
                 candidates.push(Candidate {
                     path: entry.path(),
                     directory: false,
-                    bytes: entry.metadata().map_err(|e| e.to_string())?.len(),
                 });
             }
         }
@@ -196,7 +198,6 @@ fn add_directory(root: &Path, path: PathBuf, candidates: &mut Vec<Candidate>) ->
             ));
         }
         candidates.push(Candidate {
-            bytes: tree_bytes(&path)?,
             path,
             directory: true,
         });
@@ -224,23 +225,6 @@ fn checked_exists(root: &Path, path: &Path) -> Result<bool> {
         }
     }
     Ok(true)
-}
-
-fn tree_bytes(path: &Path) -> Result<u64> {
-    let mut bytes = 0;
-    let mut pending = vec![path.to_path_buf()];
-    while let Some(path) = pending.pop() {
-        for entry in fs::read_dir(path).map_err(|e| e.to_string())? {
-            let entry = entry.map_err(|e| e.to_string())?;
-            let meta = fs::symlink_metadata(entry.path()).map_err(|e| e.to_string())?;
-            if meta.is_dir() {
-                pending.push(entry.path());
-            } else if meta.is_file() {
-                bytes += meta.len();
-            }
-        }
-    }
-    Ok(bytes)
 }
 
 fn ensure_no_tracked_outputs(root: &Path) -> Result<()> {

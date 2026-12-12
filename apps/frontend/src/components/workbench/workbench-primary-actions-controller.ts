@@ -31,6 +31,11 @@ import {
   openWorkbenchSample,
 } from "@/components/workbench/workbench-sample-import-controller";
 import { runWorkbenchAnalysis } from "@/components/workbench/workbench-run-controller";
+import { isLoadStudy } from "@/lib/workbench/load-cases";
+import type { WithCaseSolver } from "@/lib/workbench/load-case-series";
+import { analyzeTrussModel } from "./workbench-truss-helpers";
+import { analyzeWorkbenchComponentIntegrity, mergeWorkbenchDiagnostics } from "./workbench-component-integrity";
+import { loadCaseResult } from "./workbench-load-case-result";
 import { captureWorkbenchApiAuthority } from "@/lib/api/auth-context";
 import { createPanelMeshSeries, type PanelCheck } from "@/lib/models/panel-convergence";
 import { panelForceBalance, type PanelForceBalance } from "@/lib/models/panel-force-balance";
@@ -158,6 +163,44 @@ type PrimaryActionsControllerDeps = {
 const activeStudyRuns = new WeakSet<PrimaryActionsControllerDeps["jobPollTokenRef"]>();
 
 export function createWorkbenchPrimaryActionsController(deps: PrimaryActionsControllerDeps) {
+  const withCaseSolver: WithCaseSolver = async (current, run) => {
+    const kind = deps.studyKind;
+    if (!isLoadStudy(kind)) throw new Error("load_case:unsupported_study");
+    const owner = deps.jobPollTokenRef;
+    if (activeStudyRuns.has(owner)) throw new Error("WORKBENCH_RUN_IN_FLIGHT");
+    const ownsProject = deps.projectContext.capture();
+    const ownsTarget = captureWorkbenchApiAuthority("/api/v1/fem", "/api/v1/jobs", "/api/direct-mesh/tasks", "/api/direct-mesh/tasks/inspect");
+    const observation = owner.current;
+    const isCurrent = () => current() && observation === owner.current && ownsProject() && ownsTarget();
+    const noop = () => {};
+    activeStudyRuns.add(owner);
+    try {
+      await run(async model => {
+        const args = { ...deps, studyKind: kind, thermalPlaneModel: deps.planeModel,
+          trussModel: kind === "truss_2d" ? model : deps.trussModel,
+          truss3dModel: kind === "truss_3d" ? model : deps.truss3dModel,
+          frameModel: kind === "frame_2d" ? model : deps.frameModel };
+        const trussDiagnostics = mergeWorkbenchDiagnostics(
+          kind === "truss_2d" ? analyzeTrussModel(model, deps.t, null) : null,
+          analyzeWorkbenchComponentIntegrity(args, deps.t),
+        );
+        let solved: unknown;
+        const outcome = await runWorkbenchAnalysis({
+          ...args, copy: deps.t, labels: deps.t, isCurrent, trussDiagnostics,
+          selectedVersionId: null, jobPollTokenRef: { current: 0 },
+          setMessage: noop, setJob: noop, setSystemAlerts: noop, setDirectMeshExecution: noop,
+          refreshJobHistory: async () => {}, setResult: value => { solved = value; },
+        });
+        if (!outcome.ok) throw outcome.error;
+        if (!isCurrent()) throw new Error("load_case:stale_model");
+        if (outcome.completion !== "terminal" || outcome.status !== "completed") {
+          throw new Error(`load_case:unconfirmed:${outcome.jobId}:${outcome.status}`);
+        }
+        return loadCaseResult(kind, model, outcome.jobId, solved);
+      });
+    } finally { activeStudyRuns.delete(owner); }
+  };
+
   const checkPanelConvergence: PanelCheck = (parameters, signal) => {
     const kind = deps.studyKind;
     if (kind !== "plane_triangle_2d" && kind !== "plane_quad_2d") throw new Error("Expected a structural panel.");
@@ -656,6 +699,7 @@ export function createWorkbenchPrimaryActionsController(deps: PrimaryActionsCont
 
   return {
     refreshResults,
+    withCaseSolver,
     checkPanelConvergence,
     panelCheckScope: JSON.stringify([deps.selectedProjectId, deps.selectedVersionId, deps.frontendRuntimeMode,
       deps.directMeshEndpointsText, deps.directMeshSelectionMode, deps.projectContext.current().modelId]),

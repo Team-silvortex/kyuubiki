@@ -139,6 +139,14 @@
           <p>Hold <kbd>Shift</kbd> and click a second row to select a range within one group, in the current filtered and sorted order. Use <kbd>Cmd</kbd> on Mac or <kbd>Ctrl</kbd> elsewhere to toggle individual rows. In <strong>Properties</strong>, choose <strong>Frame selection</strong> to inspect the selection in the viewport or <strong>Fit all</strong> to restore the overview. Neither action edits the model.</p>
           <p>Select a member instead to see its endpoints, area and material. A library material supplies its modulus. Choose <strong>Custom</strong> only to edit that member’s modulus independently, in GPa. The selection and the material assignment are separate actions.</p>
         </details>
+        <details id="load-cases">
+          <summary>Optional: compare loads without duplicating the model</summary>
+          <p>In <strong>Browse / Load cases</strong>, name the current forces, moments and supports, then choose <strong>Save current</strong>. Edit the loads and save a second case under a new name. Save the model to keep the cases when you reopen the project.</p>
+          <p>Choose <strong>Solve &amp; compare</strong> to run the saved cases on the current geometry, materials and sections. This leaves the working loads alone. <strong>Apply</strong> replaces the working conditions with one saved case; undo restores them.</p>
+          <figure><img loading="lazy" width="1440" height="1000" src="./assets/screenshots/workbench-load-cases.png"
+            alt="Workbench in Chinese. The Load cases panel shows three completed solves with peak displacements of 10, 20 and 30 micrometres and peak stresses of 1, 2 and 3 MPa."/>
+            <figcaption>Separate example, not the six-bay truss: a 2 m bar with two elements, area 0.001 m² and elastic modulus 200 GPa. Axial loads of +1, +2 and −3 kN give the three rows shown. The peaks are magnitudes; check signed displacement to confirm direction.</figcaption></figure>
+        </details>
         <details>
           <summary>Make room for the model: group panels or choose a task layout</summary>
           <figure><img loading="lazy" src="./assets/screenshots/workbench-dock-presets.png"

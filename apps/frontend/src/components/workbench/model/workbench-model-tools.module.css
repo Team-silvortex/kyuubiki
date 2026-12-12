@@ -99,6 +99,17 @@
   font-variant-numeric: tabular-nums;
 }
 
+.field input::placeholder { color: var(--dock-label); opacity: 1; }
+.field input[aria-invalid=true] { border-color: var(--danger, #ef8079); }
+.hint, .issue {
+  margin: 0;
+  color: var(--dock-label);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.issue { color: var(--danger, #ef8079); }
+
 .field:has(input[type=checkbox]) {
   grid-template-columns: 1fr auto;
   min-height: var(--dock-target);
@@ -113,6 +124,10 @@
 
 @container (min-width: 228px) {
   .field { grid-template-columns: 2fr 3fr; }
+}
+
+@container (max-width: 210px) {
+  .editor > .commands { grid-template-columns: minmax(0, 1fr); }
 }
 
 @container (max-width: 161px) {

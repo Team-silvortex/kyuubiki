@@ -133,6 +133,7 @@ pub(crate) fn run_node_command(
                 "tests/integration/workbench-ui-modeling-performance.test.mjs",
                 "tests/integration/workbench-ui-large-model-lod.test.mjs",
                 "tests/integration/workbench-ui-model-batch.test.mjs",
+                "tests/integration/workbench-ui-load-cases.test.mjs",
                 "tests/integration/workbench-ui-panel-convergence.test.mjs",
                 "tests/integration/workbench-ui-panel-edge.test.mjs",
                 "tests/integration/workbench-ui-immersive-modeling.test.mjs",

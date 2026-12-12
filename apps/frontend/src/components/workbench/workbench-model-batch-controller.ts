@@ -1,5 +1,6 @@
 import type { Frame2dJobInput, Truss2dJobInput, Truss3dJobInput } from "@/lib/api";
 import { applyModelBatch, type ModelBatchRequest } from "@/lib/workbench/model-batch-commands";
+import { editLoadCases, isLoadStudy } from "@/lib/workbench/load-cases";
 import { inspectBatchSelection, selectBatchNodes, ModelBatchError, type BatchModel, type BatchQuery } from "@/lib/workbench/model-batch-selection";
 
 type BatchControllerDeps = {
@@ -10,6 +11,7 @@ type BatchControllerDeps = {
   selectedNode: number | null;
   selectedTruss3dNodes: number[];
   planarNodeRange?: number[];
+  selectMembers?: (indices: number[]) => void;
   setTrussModel: (model: Truss2dJobInput) => void;
   setTruss3dModel: (model: Truss3dJobInput) => void;
   setFrameModel: (model: Frame2dJobInput) => void;
@@ -31,9 +33,24 @@ export function createWorkbenchModelBatchController(deps: BatchControllerDeps) {
     : !spatial && deps.planarNodeRange ? deps.planarNodeRange
     : deps.selectedNode === null ? [] : [deps.selectedNode];
   let committed = false;
+  function commit(next: BatchModel, metadataOnly: boolean) {
+    committed = true;
+    deps.recordHistory(deps.historyLabel);
+    if (!metadataOnly) deps.resetActiveResult();
+    if (spatial) deps.setTruss3dModel(next as Truss3dJobInput);
+    else if (frame) deps.setFrameModel(next as Frame2dJobInput);
+    else deps.setTrussModel(next);
+  }
 
   return {
     model, spatial, frame, selection, studyKind: deps.studyKind,
+    editCase(edit: Parameters<typeof editLoadCases>[2]) {
+      if (!model || !isLoadStudy(deps.studyKind)) throw new ModelBatchError("unsupported_study");
+      if (committed) throw new ModelBatchError("stale_model");
+      const next = editLoadCases(deps.studyKind, model, edit);
+      if (next !== model) commit(next, edit.op !== "apply");
+      return next !== model;
+    },
     select3d: (query: BatchQuery) => {
       if (!model || !spatial) throw new ModelBatchError("unsupported_study");
       if (committed) throw new ModelBatchError("stale_model");
@@ -58,12 +75,11 @@ export function createWorkbenchModelBatchController(deps: BatchControllerDeps) {
       const result = applyModelBatch(model, request, selection);
       if (!result.summary.changed) return result.summary;
       // Overlapping script calls must not overwrite each other before React publishes the next model.
-      committed = true;
-      deps.recordHistory(deps.historyLabel);
-      deps.resetActiveResult();
-      if (spatial) deps.setTruss3dModel(result.model as Truss3dJobInput);
-      else if (frame) deps.setFrameModel(result.model as Frame2dJobInput);
-      else deps.setTrussModel(result.model);
+      commit(result.model, false);
+      if (result.exactMembers && deps.selectMembers) {
+        deps.selectMembers(result.exactMembers);
+        return result.summary;
+      }
       deps.setSelectedTruss3dNodes(spatial ? result.nextSelection : []);
       deps.setSelectedNode(result.nextSelection[0] ?? null);
       deps.setSelectedElement(null);
