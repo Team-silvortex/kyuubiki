@@ -1,5 +1,12 @@
 # Changelog
 
+## daji 3.9.4
+
+- Start a six-case cantilever study from Hub or Workbench. Opening the study does not start a calculation. Compare the local Agent's predictions with analytical results and inspect earlier runs offline.
+- [Scan thicknesses and refine the pass/fail boundary](docs/lab-first-pilot.html#sweep) for two materials and three loads. Rank passing designs by their upper mass bound when thickness, stiffness, density or load can vary.
+- [Inspect sensitivity](docs/lab-first-pilot.html#sensitivity) for each candidate. Separate one-at-a-time changes from the combined sweep result without submitting more work.
+- Use the same study implementation from the Rust SDK. Incomplete or inconsistent sweeps cannot publish a ranking, and reopening an ordinary sweep clears earlier variation settings.
+
 ## daji 3.9.3
 
 - Reopen recent projects from Hub and use Installer's overview and guided setup. See the [illustrated walkthrough](docs/tutorial-first-research.html).

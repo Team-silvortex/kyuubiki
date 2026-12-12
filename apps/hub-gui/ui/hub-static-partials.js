@@ -23,6 +23,7 @@
                     <input id="home-project-search" type="search" autocomplete="off" spellcheck="false" aria-controls="home-recent-list" />
                   </div>
                   <div class="hub-bundle-entry-actions">
+                    <button id="home-first-research" type="button">First study</button>
                     <button id="home-project-open" type="button" data-bundle-copy="open">Open project...</button>
                     <button class="desktop-shell-button-primary" id="home-project-create" type="button" data-bundle-copy="create" aria-haspopup="dialog" aria-controls="bundle-create-dialog">New project</button>
                   </div>

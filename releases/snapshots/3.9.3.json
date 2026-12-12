@@ -2,7 +2,7 @@
   "version": "3.9.3",
   "codename": "daji",
   "line": "3.x",
-  "status": "current",
+  "status": "archived",
   "date": "2026-12-12",
   "git_commit": "ca8bfbfb",
   "summary": "Compare deformation and stress across load cases, review Rust SDK cantilever predictions in Workbench, resume recent projects in Hub and configure services with the Installer wizard.",

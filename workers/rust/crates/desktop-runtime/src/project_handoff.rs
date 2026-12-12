@@ -1,5 +1,5 @@
-//! User-local handoffs: a project ID for Workbench or a fixed services view for Installer.
-//! The two recipients never share a mailbox, bundle path, or executable action.
+//! User-local navigation only. Projects and fixed views use separate mailboxes;
+//! a visit never carries a bundle path, solver request or executable action.
 use fs2::FileExt;
 use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
@@ -274,6 +274,42 @@ pub fn launch_with_step(
     start: impl FnOnce() -> Result<String, String>,
 ) -> Result<String, String> {
     launch_at(&project_mailbox()?, project_id, step, start)
+}
+
+/// The existing project catalog is not a prerequisite for the guided study.
+pub mod first_research {
+    use super::*;
+
+    const VIEW: &str = "first-research";
+
+    fn mailbox() -> Result<PathBuf, String> {
+        Ok(super::super::desktop_preferences_dir()?.join("desktop-research-handoff-v1.json"))
+    }
+
+    pub fn launch(start: impl FnOnce() -> Result<String, String>) -> Result<String, String> {
+        launch_at(&mailbox()?, VIEW.into(), None, start)
+    }
+
+    #[derive(Serialize)]
+    pub struct Visit {
+        id: String,
+        expires: u64,
+        view: &'static str,
+    }
+
+    pub fn claim() -> Result<Option<Visit>, String> {
+        Ok(claim_at(&mailbox()?)?
+            .filter(|t| t.project_id == VIEW && t.model_step.is_none())
+            .map(|t| Visit {
+                id: t.id,
+                expires: t.expires,
+                view: VIEW,
+            }))
+    }
+
+    pub fn finish(id: &str, visible: bool) -> Result<(), String> {
+        finish_at(&mailbox()?, id, visible.then_some(VIEW), None)
+    }
 }
 
 /// Separate mailbox and fixed destination: Installer never receives a research project or a service action.

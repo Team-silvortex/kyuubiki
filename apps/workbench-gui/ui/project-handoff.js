@@ -1,5 +1,5 @@
 // The child can confirm selection, but cannot issue native commands or nominate another project.
-export function installProjectHandoff(frame, invoke, reveal, origin = "http://127.0.0.1:3000", captureNavigation = () => null) {
+export function installProjectHandoff(frame, invoke, reveal, origin = "http://127.0.0.1:3000", captureNavigation = () => null, showStudy) {
   const foreground = () => document.visibilityState !== "hidden" && document.hasFocus();
   function waitForForeground(until, signal) {
     return new Promise(resolve => {
@@ -43,6 +43,19 @@ export function installProjectHandoff(frame, invoke, reveal, origin = "http://12
       const signal = captureNavigation();
       const ticket = await invoke("claim_project_handoff");
       if (!ticket) return;
+      if (ticket.view === "first-research") {
+        // A visit acknowledges the native preview only, never a solver action.
+        let visible = false;
+        try {
+          if (!signal?.aborted && foreground() && Number.isSafeInteger(ticket.expires) &&
+              ticket.expires > Date.now() && !ticket.projectId && !ticket.modelStep) {
+            visible = showStudy?.() === true;
+          }
+        } finally {
+          await invoke("finish_first_research", { id: ticket.id, visible });
+        }
+        return;
+      }
       if (ticket.modelStep) control = (await import("./shared/model-handoff.js")).showModelHandoff(ticket);
       let selected = null, reason;
       const latestStart = ticket.expires - 3500;

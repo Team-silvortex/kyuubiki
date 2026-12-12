@@ -12,6 +12,7 @@ use kyuubiki_desktop_runtime::{
 use serde::Serialize;
 use serde_json::json;
 use std::time::{SystemTime, UNIX_EPOCH};
+mod first_research;
 
 #[derive(Serialize)]
 struct ServiceStatusPayload {
@@ -236,10 +237,25 @@ fn read_runtime_log(payload: LogPayload) -> Result<RuntimeLogPayload, String> {
     })
 }
 
+#[derive(Serialize)]
+#[serde(untagged)]
+enum WorkbenchVisit {
+    Project(kyuubiki_desktop_runtime::project_handoff::Ticket),
+    Research(kyuubiki_desktop_runtime::project_handoff::first_research::Visit),
+}
+
 #[tauri::command]
-fn claim_project_handoff()
--> Result<Option<kyuubiki_desktop_runtime::project_handoff::Ticket>, String> {
-    kyuubiki_desktop_runtime::project_handoff::claim()
+fn claim_project_handoff() -> Result<Option<WorkbenchVisit>, String> {
+    use kyuubiki_desktop_runtime::project_handoff;
+    if let Some(ticket) = project_handoff::claim()? {
+        return Ok(Some(WorkbenchVisit::Project(ticket)));
+    }
+    Ok(project_handoff::first_research::claim()?.map(WorkbenchVisit::Research))
+}
+
+#[tauri::command]
+fn finish_first_research(id: String, visible: bool) -> Result<(), String> {
+    kyuubiki_desktop_runtime::project_handoff::first_research::finish(&id, visible)
 }
 
 #[tauri::command]
@@ -285,6 +301,8 @@ fn main() {
     #[cfg(feature = "lab-candidate")]
     let builder = builder.setup(lab_candidate::setup);
     builder
+        .plugin(tauri_plugin_dialog::init())
+        .manage(first_research::Session::default())
         .manage(kyuubiki_desktop_runtime::store_identity::StoreIdentity::default())
         .manage(kyuubiki_desktop_runtime::store_download::StoreDownloads::default())
         .invoke_handler(tauri::generate_handler![
@@ -299,6 +317,14 @@ fn main() {
             workbench_environment,
             claim_project_handoff,
             finish_project_handoff,
+            finish_first_research,
+            first_research::study_agent,
+            first_research::history::study_history,
+            first_research::history::screen_studies,
+            first_research::sweep::run_study_sweep,
+            first_research::sweep::open_study_sweep,
+            first_research::run_study,
+            first_research::stop_study,
             get_global_language_preference,
             set_global_language_preference,
             get_workbench_panel_layout,

@@ -25,6 +25,7 @@ import { installStoreDownloadHost } from "./shared/store-download-bridge.js";
 import { installWorkbenchCheckpointHost } from "./shared/checkpoint-recovery-bridge.js";
 import { installDirectExecutionJournalHost } from "./shared/direct-execution-journal-bridge.js";
 import { installProjectHandoff } from "./project-handoff.js";
+import { bindFirstResearch } from "./first-research.js";
 
 const shellCopy = {
   en: {
@@ -265,9 +266,12 @@ function populateWorkbenchShellLanguageSelect(select, language) {
   select.value = normalized;
 }
 
+const study = bindFirstResearch(invokeTauri);
+
 function renderLanguage() {
   const t = shellText();
   document.documentElement.lang = state.language;
+  study.translate(state.language);
   if (elements.languageLabel) elements.languageLabel.textContent = t.language;
   if (elements.languageSelect) populateWorkbenchShellLanguageSelect(elements.languageSelect, state.language);
 
@@ -676,8 +680,11 @@ async function boot() {
     if (state.shellPage !== "workbench") viewerOpener = null;
     showShellPage("workbench");
     elements.viewerCaption.textContent = `Hub → ${id}`;
-  }, undefined, () => navigation.signal);
-  const check = () => { void checkHandoff().catch(error => console.warn("Project handoff:", String(error))); };
+  }, undefined, () => navigation.signal, study.open);
+  const check = () => {
+    if (document.getElementById("first-study").open) return;
+    void checkHandoff().catch(error => console.warn("Project handoff:", String(error)));
+  };
   window.addEventListener("focus", check);
   check();
   elements.frame.addEventListener("load", () => {

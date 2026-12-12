@@ -1,6 +1,6 @@
 //! The roles run in distinct OS processes, with no access to the real desktop mailbox.
 use kyuubiki_desktop_runtime::project_handoff::{
-    FailureReason, claim, finish, installer_services, launch,
+    FailureReason, claim, finish, first_research, installer_services, launch,
 };
 use std::fs;
 use std::path::Path;
@@ -153,6 +153,24 @@ fn isolated_actor() {
             };
             finish(&ticket.id, selected, reason).unwrap();
         }
+        for visible in [false, true] {
+            let visit = loop {
+                if let Some(v) = first_research::claim().unwrap() {
+                    break serde_json::to_value(v).unwrap();
+                }
+                assert!(Instant::now() < deadline, "missing study visit");
+                std::thread::sleep(Duration::from_millis(10));
+            };
+            assert_eq!(visit["view"], "first-research");
+            assert!(visit.get("projectId").is_none());
+            let id = visit["id"].as_str().unwrap();
+            assert!(first_research::claim().unwrap().is_none());
+            assert!(claim().unwrap().is_none());
+            assert!(finish(id, Some("first-research"), None).is_err());
+            assert!(installer_services::finish(id, true).is_err());
+            first_research::finish(id, visible).unwrap();
+            assert!(first_research::finish(id, true).is_err());
+        }
         return;
     }
     assert_eq!(role, "hub");
@@ -181,7 +199,15 @@ fn isolated_actor() {
         launch("not-in-library".into(), &mut reactivate).unwrap_err(),
         "handoff:project_not_found"
     );
-    assert_eq!(launch(SECOND.into(), reactivate).unwrap(), SECOND);
+    assert_eq!(launch(SECOND.into(), &mut reactivate).unwrap(), SECOND);
+    assert_eq!(
+        first_research::launch(&mut reactivate).unwrap_err(),
+        "handoff:unconfirmed"
+    );
+    assert_eq!(
+        first_research::launch(reactivate).unwrap(),
+        "first-research"
+    );
     assert!(receiver.0.wait().unwrap().success());
     assert!(claim().unwrap().is_none());
     let mut installer = None;

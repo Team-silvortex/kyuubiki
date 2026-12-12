@@ -1,5 +1,6 @@
 mod agent_client;
 mod auth;
+pub mod cantilever;
 mod control_plane;
 mod durable_admission_rejection;
 mod durable_agent_store;

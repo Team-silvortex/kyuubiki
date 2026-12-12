@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="./styles.css" />
     <link rel="stylesheet" href="./shared/editor-chrome.css" />
     <link rel="stylesheet" href="./console-docks.css" />
+    <link rel="stylesheet" href="./first-research.css" />
   </head>
   <body>
     <div class="shell">
@@ -122,6 +123,7 @@
               <div class="panel__title desktop-shell-card-title">Viewer controls</div>
               <div class="button-row desktop-shell-action-row">
                 <button class="desktop-shell-button-primary" data-shell-target="workbench" type="button">Open Workbench page</button>
+                <button type="button" id="open-study" aria-haspopup="dialog" aria-controls="first-study">First study</button>
                 <details data-action-menu="viewer">
                   <summary>···</summary>
                   <div>
@@ -164,6 +166,196 @@
       </div>
     </div>
 
+    <dialog id="first-study" aria-labelledby="study-title" aria-describedby="study-description">
+      <header>
+        <span data-study-label="title"></span>
+        <button id="study-sweep" type="button" aria-expanded="false" aria-controls="sweep-view"></button>
+        <button id="study-compare" type="button" aria-expanded="false" aria-controls="study-history"></button>
+      </header>
+      <div class="study-body">
+        <div class="study-model">
+          <div>
+            <h2 id="study-title" data-study-label="beam"></h2>
+            <div class="study-facts" dir="ltr"></div>
+          </div>
+          <svg viewBox="0 0 200 68" aria-hidden="true" fill="none">
+            <path stroke="currentColor" stroke-width="2" d="M12 5v48M4 15l8-8M4 24l8-8M4 33l8-8M4 42l8-8M4 51l8-8"/>
+            <path stroke="currentColor" stroke-dasharray="4 3" d="M12 31H176"/>
+            <path stroke="var(--dock-blue)" stroke-width="4" d="M12 31C80 31 125 44 176 60"/>
+            <path stroke="#ffb469" stroke-width="2" d="M176 4v22m-5-6 5 6 5-6"/>
+            <text x="184" y="16" fill="#ffb469" font-size="13">F</text>
+          </svg>
+        </div>
+        <p id="study-description" data-study-label="description"></p>
+        <fieldset id="study-parameters" aria-labelledby="study-title">
+          <div class="study-sizes">
+            <label><span data-study-label="length"></span> <bdi>L (mm)</bdi>
+              <input id="study-span" type="number" step="any" min="10" max="5000" value="200" required />
+            </label>
+            <label><span data-study-label="width"></span> <bdi>b (mm)</bdi>
+              <input id="study-width" type="number" step="any" min="1" max="1000" value="20" required />
+            </label>
+          </div>
+          <div class="study-designs">
+            <span></span>
+            <span id="study-thickness"><span data-study-label="thickness"></span> <bdi>t (mm)</bdi></span>
+            <span id="study-modulus"><span data-study-label="modulus"></span> <bdi>E (GPa)</bdi></span>
+            <strong id="study-a">A</strong>
+            <input id="study-ta" aria-labelledby="study-a study-thickness" type="number" step="any" min="0.1" max="100" value="3" required />
+            <input id="study-ea" aria-labelledby="study-a study-modulus" type="number" step="any" min="0.1" max="1000" value="69" required />
+            <strong id="study-b">B</strong>
+            <input id="study-tb" aria-labelledby="study-b study-thickness" type="number" step="any" min="0.1" max="100" value="4" required />
+            <input id="study-eb" aria-labelledby="study-b study-modulus" type="number" step="any" min="0.1" max="1000" value="69" required />
+          </div>
+          <div class="study-loads">
+            <label><bdi>F₁ (N) ↓</bdi><input id="study-f1" type="number" step="any" min="0.001" max="10000" value="0.5" required /></label>
+            <label><bdi>F₂ (N) ↓</bdi><input id="study-f2" type="number" step="any" min="0.001" max="10000" value="1" required /></label>
+            <label><bdi>F₃ (N) ↓</bdi><input id="study-f3" type="number" step="any" min="0.001" max="10000" value="2" required /></label>
+          </div>
+          <div class="study-edit-actions">
+            <span data-study-label="loads"></span>
+            <button id="study-reset" type="button" data-study-label="reset"></button>
+          </div>
+          <div id="study-issue" aria-live="polite" dir="auto"></div>
+        </fieldset>
+        <table dir="ltr" aria-labelledby="study-title" hidden>
+          <thead><tr>
+            <th>A / B</th><th>F (N) ↓</th>
+            <th><span data-study-label="solver"></span> (mm)</th>
+            <th><span data-study-label="analytic"></span> (mm)</th>
+            <th>|Δ| (m)</th>
+            <th>|u<sub>y</sub>| ≤ 1 mm</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="study-agent" dir="ltr">127.0.0.1:5001 · <bdi id="study-agent"></bdi></div>
+        <div id="study-status" role="status"></div>
+        <p id="study-path" dir="auto" hidden></p>
+        <details hidden><summary data-study-label="details"></summary><code dir="auto"></code></details>
+      </div>
+      <section id="study-history" hidden aria-labelledby="study-history-label">
+        <div class="study-sources">
+          <h2 id="study-history-label" data-study-label="compare"></h2>
+          <button type="button" id="study-recent" data-study-label="recent"></button>
+          <button type="button" id="study-folder" data-study-label="folder"></button>
+        </div>
+        <div id="study-history-status" role="status"></div>
+        <div id="study-history-error" role="alert" hidden></div>
+        <div class="study-load-filter" hidden>
+          <label for="study-force">F ↓ (N)</label>
+          <select id="study-force" dir="ltr"></select>
+          <span data-study-label="matched"></span>
+          <output for="study-force" dir="ltr"></output>
+          <button id="study-screen" type="button" aria-pressed="false" aria-controls="study-screen-panel"
+            data-study-label="screen"></button>
+        </div>
+        <div id="study-comparison"></div>
+        <small data-study-label="legend"></small>
+        <form id="study-screen-panel" hidden>
+          <div class="study-limits">
+            <label><span><span data-study-label="length"></span> (mm)</span>
+              <select id="study-screen-span" dir="ltr"></select>
+            </label>
+            <label><span><span data-study-label="tipLimit"></span> (mm)</span>
+              <input id="study-screen-tip" type="number" step="any" min="0" required value="1" />
+            </label>
+            <label><span><span data-study-label="stressLimit"></span> (MPa)</span>
+              <input id="study-screen-stress" type="number" step="any" min="0" required />
+            </label>
+          </div>
+          <small data-study-label="assumptions"></small>
+          <div id="study-screen-rows"></div>
+          <div class="study-screen-actions">
+            <span id="study-screen-status" role="status"></span>
+            <button type="submit" id="study-rank" data-study-label="rank"></button>
+          </div>
+        </form>
+      </section>
+      <section id="sweep-view" hidden>
+        <div class="sweep-heading">
+          <h2 id="sweep-title" data-study-label="sweep"></h2>
+          <button id="sweep-open" type="button" data-study-label="reopenSweep"></button>
+        </div>
+        <fieldset id="sweep-plan" aria-labelledby="sweep-title">
+          <div class="sweep-line">
+            <label><span data-study-label="length"></span> L (mm)
+              <input id="sweep-span" type="number" step="any" min="10" max="5000" required value="250" />
+            </label>
+            <label><span data-study-label="width"></span> b (mm)
+              <input id="sweep-width" type="number" step="any" min="1" max="1000" required value="25" />
+            </label>
+          </div>
+          <div class="sweep-line">
+            <label><span data-study-label="thickness"></span> min (mm)
+              <input id="sweep-min" type="number" step="0.001" min="0.1" max="100" required value="3" />
+            </label>
+            <label><span data-study-label="thickness"></span> max (mm)
+              <input id="sweep-max" type="number" step="0.001" min="0.1" max="100" required value="4" />
+            </label>
+            <label><span data-study-label="step"></span> (mm)
+              <input id="sweep-step" type="number" step="0.001" min="0.001" max="100" required value="0.25" />
+            </label>
+          </div>
+          <div class="sweep-materials">
+            <span></span>
+            <span id="sweep-modulus"><span data-study-label="modulus"></span> E (GPa)</span>
+            <span id="sweep-density"><span data-study-label="density"></span> ρ (kg/m³)</span>
+            <strong id="sweep-a">A</strong>
+            <input id="sweep-ea" aria-labelledby="sweep-a sweep-modulus" type="number" step="any" min="0.1" max="1000" required value="69" />
+            <input id="sweep-ra" aria-labelledby="sweep-a sweep-density" type="number" step="any" min="0" required value="2700" />
+            <strong id="sweep-b">B</strong>
+            <input id="sweep-eb" aria-labelledby="sweep-b sweep-modulus" type="number" step="any" min="0.1" max="1000" required value="200" />
+            <input id="sweep-rb" aria-labelledby="sweep-b sweep-density" type="number" step="any" min="0" required value="7800" />
+          </div>
+          <div class="sweep-line">
+            <label>F₁ (N) ↓<input id="sweep-f1" type="number" step="any" min="0.001" max="10000" required value="0.75" /></label>
+            <label>F₂ (N) ↓<input id="sweep-f2" type="number" step="any" min="0.001" max="10000" required value="1.5" /></label>
+            <label>F₃ (N) ↓<input id="sweep-f3" type="number" step="any" min="0.001" max="10000" required value="3" /></label>
+          </div>
+          <div class="sweep-line">
+            <label><span data-study-label="tipLimit"></span> (mm)
+              <input id="sweep-tip" type="number" step="any" min="0" required value="1" />
+            </label>
+            <label><span data-study-label="stressLimit"></span> (MPa)
+              <input id="sweep-stress" type="number" step="any" min="0" required value="15" />
+            </label>
+            <label><span data-study-label="tolerance"></span> ± (mm)
+              <input id="sweep-tolerance" type="number" step="0.001" min="0" max="100" required value="0" />
+            </label>
+          </div>
+          <details id="sweep-variation">
+            <summary><span data-study-label="variation"></span> ± (%) <bdi id="sweep-bands"></bdi></summary>
+            <div class="sweep-bounds">
+              <span></span>
+              <span id="sweep-e-band"><span data-study-label="modulus"></span> E</span>
+              <span id="sweep-rho-band"><span data-study-label="density"></span> ρ</span>
+              <label>F₁–₃ <input id="sweep-load-pct" type="number" min="0" step="any" required value="0" /></label>
+              <strong id="sweep-band-a">A</strong>
+              <input id="sweep-ea-pct" aria-labelledby="sweep-band-a sweep-e-band" type="number" min="0" step="any" required value="0" />
+              <input id="sweep-ra-pct" aria-labelledby="sweep-band-a sweep-rho-band" type="number" min="0" step="any" required value="0" />
+              <strong id="sweep-band-b">B</strong>
+              <input id="sweep-eb-pct" aria-labelledby="sweep-band-b sweep-e-band" type="number" min="0" step="any" required value="0" />
+              <input id="sweep-rb-pct" aria-labelledby="sweep-band-b sweep-rho-band" type="number" min="0" step="any" required value="0" />
+            </div>
+          </details>
+          <label class="sweep-refine"><input id="sweep-adaptive" type="checkbox" />
+            <span data-study-label="adaptive"></span>
+          </label>
+          <small id="sweep-scope" data-study-label="sweepScope"></small>
+        </fieldset>
+        <div id="sweep-status" role="status"></div>
+        <progress id="sweep-progress" aria-labelledby="sweep-status" hidden></progress>
+        <div id="sweep-result" hidden></div>
+        <p id="sweep-path" dir="auto"></p>
+        <details id="sweep-error" hidden><summary data-study-label="details"></summary><code dir="auto"></code></details>
+      </section>
+      <footer>
+        <button id="study-close" type="button" data-study-label="close"></button>
+        <button id="sweep-action" type="button" hidden></button>
+        <button id="study-edit" type="button" data-study-label="edit" hidden></button>
+        <button id="study-action" type="button" class="desktop-shell-button-primary"></button>
+      </footer>
+    </dialog>
     <script type="module" src="./shared/desktop-preferences.js"></script>
     <script type="module" src="./app.js"></script>
   </body>

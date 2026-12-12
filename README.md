@@ -43,9 +43,27 @@ These are nominal predictions, not measurements.
 
 </details>
 
+<details>
+<summary><strong>Which input matters most when sizing a cantilever?</strong></summary>
+
+Open **First study** in Hub or Workbench. The [thickness sweep](docs/lab-first-pilot.html#sweep)
+compares two materials under three end loads. In this example, allowing for
+thickness tolerance alone gives a lightest passing design of **3.5 mm** in material B.
+With material and load variation included, the lightest passing design on the
+refined grid is **3.675 mm**. Five of the 28 candidates pass both limits.
+
+![Workbench sensitivity view showing the effects of thickness, modulus, density and load on displacement, stress and mass](docs/assets/screenshots/workbench-first-research-sensitivity.png)
+
+The highlighted cells show the largest individual increase in each column.
+The last row compares the combined result with the nominal design. These are
+model predictions, not measurements. [Reopen the study offline](docs/lab-first-pilot.html#sensitivity)
+in Workbench or with the Rust SDK.
+
+</details>
+
 ## Project Status
 
-> Current development and packaging version: **daji 3.9.3**. See the [release snapshot](releases/snapshots/3.9.3.json) and the [illustrated research walkthrough](docs/tutorial-first-research.html).
+> Current development and packaging version: **daji 3.9.4**. See the [release snapshot](releases/snapshots/3.9.4.json) and the [illustrated research walkthrough](docs/tutorial-first-research.html).
 > The sealed Workbench lab RC1 is still **3.8.4** (build 3080401); it does not qualify later development builds.
 > The local macOS desktop apps and runtime were installed and verified as **daji 3.8.8** on December 7, 2026.
 > All three installed shells returned interactive [startup receipts](releases/usability-evidence/3.8.8/macos-installed-desktop-smoke.json).
@@ -67,7 +85,7 @@ Agent results do not qualify the installed candidate or the physical model.
 | Agent connectivity | Native TLS/token transport, Rust SDK configuration and Workbench access controls | Authenticated multi-host Mesh faults and cross-language parity |
 | Workspace store and PWDT | Project-scoped catalog UI and exact recipe source/version matching | Production account/backend integration and publishing lifecycle |
 | Model configuration | Memory-only credentials, model discovery, native gateway and reviewed plans | Full assistant surface parity; new copy is EN/ZH/JA with fallback elsewhere |
-| Packaging and documentation | Three independent shells, native runtime payload and aligned 3.9.3 metadata | The last recorded local installation is 3.8.8; source alignment is not public release or SDK publication |
+| Packaging and documentation | Three independent shells, native runtime payload and aligned 3.9.4 metadata | The last recorded local installation is 3.8.8; source alignment is not public release or SDK publication |
 
 The model gateway has a bounded real OpenAI smoke check; this verifies connectivity
 and the plan contract, not scientific correctness or autonomous execution. Read

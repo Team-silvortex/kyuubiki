@@ -11,6 +11,7 @@
     "allow-guarded-mutation-action",
     "allow-workbench-environment",
     "allow-project-handoff",
+    "allow-first-research",
     "allow-get-global-language-preference",
     "allow-set-global-language-preference",
     "allow-get-workbench-panel-layout",

@@ -181,7 +181,7 @@ def qualify(payload, pilot, out, interruptions=False):
             before = verify_child(child, binary, os_name, expected[AGENT.as_posix()])
             subprocess.run([pilot, f"127.0.0.1:{port}", name, out/"run"], cwd=home, env=env, check=True, timeout=90)
             after = verify_child(child, binary, os_name, expected[AGENT.as_posix()])
-            definition = sha(ROOT / "sdks/rust/examples/cantilever_lab_pilot.rs")
+            definition = sha(ROOT / "sdks/rust/src/cantilever.rs")
             result = evidence(out/"run", name, version, definition)
             raw = (installed/MANIFEST).read_bytes()
             require(hashlib.sha256(raw).hexdigest() == pin["manifest_sha256"], "installed manifest changed")

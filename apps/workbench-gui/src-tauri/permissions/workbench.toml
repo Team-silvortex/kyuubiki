@@ -76,4 +76,9 @@ commands.allow = ["project_operator"]
 [[permission]]
 identifier = "allow-project-handoff"
 description = "Claim a user-local project selection request and acknowledge the editor readback."
-commands.allow = ["claim_project_handoff", "finish_project_handoff"]
+commands.allow = ["claim_project_handoff", "finish_project_handoff", "finish_first_research"]
+
+[[permission]]
+identifier = "allow-first-research"
+description = "Preview the local Agent, run or stop cantilever studies, or review runs in a user-chosen folder."
+commands.allow = ["study_agent", "run_study", "stop_study", "study_history", "screen_studies", "run_study_sweep", "open_study_sweep"]

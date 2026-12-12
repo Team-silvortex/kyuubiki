@@ -16,6 +16,7 @@
   font-size: clamp(11px, 4.6cqi, 13px);
 }
 .panel th, .panel td {
+  overflow-wrap: anywhere;
   padding: 2px;
   text-align: center;
   text-transform: none;

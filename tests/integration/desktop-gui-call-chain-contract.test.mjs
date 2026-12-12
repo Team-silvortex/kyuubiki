@@ -94,11 +94,17 @@ function registeredCommands(rust) {
   const commands = new Set();
   for (const match of rust.matchAll(/generate_handler!\s*\[([\s\S]*?)\]/gu)) {
     for (const value of match[1].split(",").map((entry) => entry.trim()).filter(Boolean)) {
-      commands.add(value);
+      // Tauri exposes the command name, not its Rust module path.
+      commands.add(value.replace(/^(?:[a-zA-Z_]\w*::)+(?=[a-zA-Z_]\w*$)/u, ""));
     }
   }
   return commands;
 }
+
+test("handler registration distinguishes module names from callable commands", () => {
+  const names = registeredCommands("tauri::generate_handler![open, crate::study::run_study, study::stop_study]");
+  assert.deepEqual([...names], ["open", "run_study", "stop_study"]);
+});
 
 function commandPermissions(permissions) {
   const catalog = new Map();

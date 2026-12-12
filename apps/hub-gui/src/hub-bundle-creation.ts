@@ -1,6 +1,43 @@
 import { bundleCreationCopy, type BundleCreationCopy } from "./hub-bundle-creation-copy.js";
 import type { HubActionOutcome } from "./hub-action-runner.js";
 
+const studyCopy: Record<string, [string, string]> = {
+  en: ["First study", "Workbench did not confirm the study page."],
+  zh: ["首次研究", "工作台未确认打开研究页。"],
+  ja: ["初めての解析", "Workbench で解析画面を確認できませんでした。"],
+  es: ["Primer estudio", "Workbench no confirmó la apertura del estudio."],
+  ar: ["الدراسة الأولى", "لم يؤكد Workbench فتح الدراسة."],
+  bn: ["প্রথম গবেষণা", "Workbench গবেষণা পৃষ্ঠা খোলার নিশ্চয়তা দেয়নি।"],
+  cs: ["První studie", "Workbench nepotvrdil otevření studie."],
+  da: ["Første studie", "Workbench bekræftede ikke åbningen af studiet."],
+  de: ["Erste Studie", "Workbench hat die Studienansicht nicht bestätigt."],
+  el: ["Πρώτη μελέτη", "Το Workbench δεν επιβεβαίωσε το άνοιγμα της μελέτης."],
+  fa: ["اولین مطالعه", "Workbench باز شدن صفحه مطالعه را تأیید نکرد."],
+  fi: ["Ensimmäinen tutkimus", "Workbench ei vahvistanut tutkimuksen avaamista."],
+  fr: ["Première étude", "Workbench n’a pas confirmé l’ouverture de l’étude."],
+  he: ["מחקר ראשון", "Workbench לא אישר את פתיחת המחקר."],
+  hi: ["पहला अध्ययन", "Workbench ने अध्ययन खुलने की पुष्टि नहीं की।"],
+  id: ["Studi pertama", "Workbench belum mengonfirmasi pembukaan studi."],
+  it: ["Primo studio", "Workbench non ha confermato l’apertura dello studio."],
+  ko: ["첫 연구", "Workbench에서 연구 화면 열기를 확인하지 못했습니다."],
+  ms: ["Kajian pertama", "Workbench tidak mengesahkan pembukaan kajian."],
+  nl: ["Eerste studie", "Workbench heeft het openen van de studie niet bevestigd."],
+  no: ["Første studie", "Workbench bekreftet ikke åpningen av studien."],
+  pl: ["Pierwsze badanie", "Workbench nie potwierdził otwarcia badania."],
+  "pt-BR": ["Primeiro estudo", "O Workbench não confirmou a abertura do estudo."],
+  ro: ["Primul studiu", "Workbench nu a confirmat deschiderea studiului."],
+  ru: ["Первое исследование", "Workbench не подтвердил открытие исследования."],
+  sv: ["Första studien", "Workbench bekräftade inte att studien öppnades."],
+  sw: ["Utafiti wa kwanza", "Workbench haijathibitisha kufungua utafiti."],
+  ta: ["முதல் ஆய்வு", "ஆய்வு திறந்ததை Workbench உறுதிசெய்யவில்லை."],
+  th: ["การศึกษาแรก", "Workbench ไม่ได้ยืนยันการเปิดหน้าการศึกษา"],
+  tr: ["İlk çalışma", "Workbench çalışmanın açıldığını doğrulamadı."],
+  uk: ["Перше дослідження", "Workbench не підтвердив відкриття дослідження."],
+  ur: ["پہلی تحقیق", "Workbench نے تحقیق کھلنے کی تصدیق نہیں کی۔"],
+  vi: ["Nghiên cứu đầu tiên", "Workbench không xác nhận đã mở nghiên cứu."],
+  "zh-TW": ["首次研究", "工作台未確認開啟研究頁。"],
+};
+
 type CreatePayload = { path: string; parentPath: string; name: string };
 type Target = { valid: true; payload: CreatePayload } | { valid: false; field: "name" | "directory" };
 type CreationContext = {
@@ -31,6 +68,8 @@ export function bundleCreationTarget(directory: string, inputName: string): Targ
 }
 
 export function renderBundleCreationCopy(language: string): void {
+  const study = document.getElementById("home-first-research");
+  if (study) study.textContent = (studyCopy[language] ?? studyCopy.en)[0];
   const copy = bundleCreationCopy(language);
   document.querySelectorAll<HTMLElement>("[data-bundle-copy]").forEach((element) => {
     const value = copy[element.dataset.bundleCopy as keyof BundleCreationCopy];
@@ -196,6 +235,22 @@ export function bindHubBundleCreation(context: CreationContext) {
   }
 
   name.addEventListener("input", edit);
+  const study = get<HTMLButtonElement>("home-first-research");
+  study?.addEventListener("click", async () => {
+    if (context.isBusy() || pending || choosing || study.disabled) return;
+    study.disabled = true;
+    study.setAttribute("aria-busy", "true");
+    homeFeedback.textContent = "";
+    try {
+      const receipt = await context.invokeTauri("launch_workbench_gui", { view: "first-research" });
+      if (receipt !== "first-research") throw new Error("handoff:unconfirmed");
+    } catch {
+      homeFeedback.textContent = (studyCopy[context.language()] ?? studyCopy.en)[1];
+    } finally {
+      study.disabled = false;
+      study.removeAttribute("aria-busy");
+    }
+  });
   directory.addEventListener("input", edit);
   newButton.addEventListener("click", () => open(newButton));
   homeCreate.addEventListener("click", () => open(homeCreate));

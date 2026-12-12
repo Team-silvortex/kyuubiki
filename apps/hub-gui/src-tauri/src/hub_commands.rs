@@ -132,6 +132,7 @@ fn project_bundle_diff(payload: ProjectBundleComparePayload) -> Result<String, S
 async fn launch_workbench_gui(
     project_id: Option<String>,
     model_step: Option<[u8; 2]>,
+    view: Option<String>,
 ) -> Result<String, String> {
     let launch = || {
         launch_desktop_app_with_fallback(
@@ -141,6 +142,16 @@ async fn launch_workbench_gui(
             "kyuubiki-workbench-gui",
         )
     };
+    if let Some(view) = view {
+        if view != "first-research" || project_id.is_some() || model_step.is_some() {
+            return Err("handoff:invalid_view".into());
+        }
+        return tauri::async_runtime::spawn_blocking(move || {
+            kyuubiki_desktop_runtime::project_handoff::first_research::launch(launch)
+        })
+        .await
+        .map_err(|_| "handoff:unavailable".to_string())?;
+    }
     match project_id {
         None => launch(),
         Some(id) => tauri::async_runtime::spawn_blocking(move || {

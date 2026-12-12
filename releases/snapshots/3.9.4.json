@@ -1,0 +1,23 @@
+{
+  "version": "3.9.4",
+  "codename": "daji",
+  "line": "3.x",
+  "status": "current",
+  "date": "2026-12-13",
+  "git_commit": "b6b223a2",
+  "summary": "Start a cantilever study from Hub, refine thicknesses in Workbench and compare the effects of material, load and manufacturing variation. Recheck completed sweeps offline with the Rust SDK.",
+  "docs": {
+    "current_line": "docs/current-line.md",
+    "version_line": "docs/version-line.md",
+    "tutorial": "docs/tutorial-first-research.html",
+    "cantilever_review": "docs/lab-first-pilot.html"
+  },
+  "verification": {
+    "source_revision_role": "Base commit before the cantilever study and version alignment, not a release tag.",
+    "integration_scope": "Isolated local Agent predictions, offline review and browser replay. No physical measurements or installed desktop qualification.",
+    "previous_candidate_record": "releases/snapshots/3.9.3.json",
+    "previous_installation_record": "releases/snapshots/3.8.8.json",
+    "public_distribution": "not performed",
+    "registry_publication": "not performed"
+  }
+}

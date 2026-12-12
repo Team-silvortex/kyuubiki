@@ -4,6 +4,7 @@ import styles from "./cantilever-review.module.css";
 
 type Props = { review: CantileverReview; language: string; jobId: string; select: (id: string) => void };
 function mm(m: number) {
+  if (m && Math.abs(m) < 1e-9) return (m * 1000).toExponential(3);
   if (Math.abs(m) < 1e3) return (m * 1000).toFixed(6);
   const [value, exponent] = m.toExponential(3).split("e");
   return value + "e" + (Number(exponent) + 3);
@@ -15,19 +16,23 @@ export function CantileverReviewPanel({ review, language, jobId, select }: Props
     return <p role="alert" data-workbench-review="unavailable">{c.unavailable}</p>;
   }
   const verified = review.passed === 6;
+  const p = review.parameters;
+  const headers = p.thickness_mm.map((t, i) => review.custom
+    ? `${i ? "B" : "A"} · ${t} mm · ${p.youngs_gpa[i]} GPa` : `${t} mm`);
   const last = review.pairs[review.pairs.length - 1];
   return <section className={styles.panel} data-workbench-review={verified ? "matched" : "mismatch"}>
     <strong>{c.tip} <bdi>u<sub>y</sub> (mm)</bdi></strong>
+    {review.custom && <small dir="ltr">L = {p.span_mm} mm · b = {p.width_mm} mm</small>}
     <small>{c.pair}</small>
     <table dir="ltr" aria-label={c.tip}>
-      <thead><tr><th scope="col">F (N)</th><th scope="col">3 mm</th><th scope="col">4 mm</th></tr></thead>
-      <tbody>{review.pairs.map(({ force, thin, thick }) =>
+      <thead><tr><th scope="col">F (N)</th>{headers.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+      <tbody>{review.pairs.map(({ force, designs }) =>
         <tr key={force}>
           <th scope="row">{force}</th>
-          {[thin, thick].map((reading, i) => <td key={reading.jobId}>
+          {designs.map((reading, i) => <td key={reading.jobId}>
             <button type="button" aria-pressed={jobId === reading.jobId}
               data-case={reading.jobId} data-matched={reading.passed}
-              aria-label={`${3 + i} mm · ${force} N · ${c.pair}: ${mm(reading.actual)} / ${mm(reading.reference)} mm`}
+              aria-label={`${headers[i]} · ${force} N · ${c.pair}: ${mm(reading.actual)} / ${mm(reading.reference)} mm`}
               onClick={() => select(reading.jobId)}>
               <span>{!reading.passed && "! "}{mm(reading.actual)}</span>
               <small>{mm(reading.reference)}</small>
@@ -41,10 +46,10 @@ export function CantileverReviewPanel({ review, language, jobId, select }: Props
     </div>
     {verified && <div className={styles.target} data-workbench-review="target">
       <span>{c.target} <bdi dir="ltr">({last.force} N) · |u<sub>y</sub>| ≤ 1 mm</bdi></span>
-      {[last.thin, last.thick].map((r, i) => <bdi key={r.jobId} className={styles.bar} dir="ltr"
+      {last.designs.map((r, i) => <bdi key={r.jobId} className={styles.bar} dir="ltr"
         data-over={Math.abs(r.actual) > 0.001}>
-        <span>{i + 3} mm</span>
-        <i aria-hidden="true"><i style={{ width: Math.abs(r.actual) / 0.002 * 100 + "%" }} /></i>
+        <span>{review.custom ? ["A", "B"][i] : headers[i]}</span>
+        <i aria-hidden="true"><i style={{ width: Math.min(100, Math.abs(r.actual) / 0.002 * 100) + "%" }} /></i>
         <span>{Math.abs(r.actual) > 0.001 ? ">" : "≤"} 1 mm</span>
       </bdi>)}
     </div>}

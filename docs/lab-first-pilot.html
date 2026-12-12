@@ -16,6 +16,11 @@
           拒绝或暂不下结论。本方案面向低载静态试件，不是产品承载认证。</p>
         <div class="docs-links">
           <a class="docs-link" href="#first-use">首次使用体验题</a>
+          <a class="docs-link" href="#first-research">从 Hub 运行首次研究</a>
+          <a class="docs-link" href="#sweep">扫描厚度与复核排名</a>
+          <a class="docs-link" href="#tolerance">检查制造厚度公差</a>
+          <a class="docs-link" href="#bounds">叠加材料与载荷波动</a>
+          <a class="docs-link" href="#sensitivity">识别最敏感的因素</a>
           <a class="docs-link" href="#sdk-review">直接看六工况对照</a>
           <a class="docs-link" href="#calendar">五周交付表</a>
           <a class="docs-link" href="#preflight">进场前验收进度</a>
@@ -107,9 +112,252 @@
           详见<a href="tutorial-pwdt-automation.html#panel-convergence">自动化动作和适用边界</a>。</p>
       </section>
 
+      <section class="docs-card docs-section" id="first-research">
+        <h2>从 Hub 比较两种悬臂梁方案（开发版）</h2>
+        <ol class="docs-list">
+          <li>在 Hub 首页选择「首次研究」，或在桌面 Workbench 的控制页选择同名入口。
+            不必新建项目。打开页面只检查本机 <code>127.0.0.1:5001</code> 的 Agent，
+            不会启动服务、提交求解或替换编辑中的模型。若不可用，先手动检查本地服务，再选「重新检查」。</li>
+          <li>两种方案共用梁长、宽度和三档递增的向下端载荷。分别填写 A、B 的厚度和杨氏模量。
+            想看材料刚度的影响，就让厚度相同，只改杨氏模量。选「恢复默认」可回到 3 mm 和 4 mm 的原算例。</li>
+          <li>选「选择目录并运行」。取消选目录不会提交。
+            确认目录后，官方 Rust SDK 在新建的 <code>Kyuubiki-beam-…</code> 子目录内依次记录六个工况。
+            「本工况结束后停止」不会撤销已发送的任务。中断后保留原记录，不会自动重发；重新运行是一次新的研究。</li>
+          <li>先检查数值复核是否为 6/6，再看最右侧的 1 mm 目标。两列位移以 mm 显示，绝对差以 m 显示。
+            关闭后可按<a href="#sdk-review">只读查看步骤</a>打开新目录中的 <code>cantilever-review.kyuubiki.json</code>，无需再次计算。
+            未通过复核时不发布完整结果包，查看「详情」和原目录中的记录。</li>
+          <li>选「调整方案」接着修改本轮参数。再次运行会生成新目录，不覆盖上一轮，也不会把上一轮的判断带到新方案。
+            想看相同载荷下厚度改变的效果，选<a href="#compare-runs">「多轮对比」</a>。</li>
+        </ol>
+        <p>此处把材料简化为线弹性刚度，不预测屈服或失效。向导要求两种方案至少有一项不同，
+          梁长不小于各自厚度的 10 倍，且最大载荷下预测的端部位移幅值不超过梁长的 5%。
+          这是本算例的输入限制，与下方的 1 mm 设计目标无关。</p>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-designs.png"
+            alt="两种方案共用 250 mm 梁长、25 mm 宽度和 3.5 mm 厚度，分别输入 69 和 200 GPa 的杨氏模量。" />
+          <figcaption>只改刚度：在 0.75、1.5、3 N 三档端载荷下，比较两根同尺寸梁的位移。</figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research.png"
+            alt="六次仿真均通过解析解核对。3 N 下，A 的端部位移为负 2.535176 mm，B 为负 0.874636 mm。" />
+          <figcaption>3 N 下，A 的位移幅值约为 B 的 2.90 倍，只有 B 满足 1 mm 目标。
+            两图来自开发版浏览器交互测试，回放本机独立 Agent 的计算回执，连接信息和目录为示例。不是安装版验收或实测结果。</figcaption>
+        </figure>
+      </section>
+
+      <section class="docs-card docs-section" id="compare-runs">
+        <h2>多轮对比：把梁从 3.5 mm 加厚到 4 mm，效果如何？</h2>
+        <ol class="docs-list">
+          <li>保留上例的梁长、宽度和两种杨氏模量，把两种方案的厚度都改为 4 mm，
+            载荷改为 1、3、4.5 N。运行时选择同一个保存位置。完成后选「首次研究 → 多轮对比」。</li>
+          <li>「本次会话」显示当前 Workbench 窗口最近完成的 12 轮。重开后点「打开目录」，选择包含
+            <code>Kyuubiki-beam-…</code> 子目录的<b>上一级目录</b>，无需 Agent 在线。
+            两种来源分开显示，不会合并。只有单个结果包时，按<a href="#sdk-review">六工况对照步骤</a>只读查看。</li>
+          <li>选择 3 N。旧方案的第 3 档和新方案的第 2 档才是同一载荷。默认选择覆盖轮次最多的力值，
+            并列时取较大的值。没有该载荷的轮次只列原载荷，不插值。展开行标题可查目录、Agent 和运行编号。
+            「调整方案」只回填这一轮的参数，不提交计算。</li>
+        </ol>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-history.png"
+            alt="3 N 下，4 mm 梁和 3.5 mm 梁分别列出 A、B 两种刚度的位移、最大应力和总应变能。默认算例未计算此载荷。" />
+          <figcaption>开发版浏览器回放独立 Agent 的运行记录。四轮中一次中断，三轮复核通过，其中两轮实际算过 3 N。</figcaption>
+        </figure>
+        <p>比较两轮中同为 69 GPa 的方案 A，保持梁长、宽度和 3 N 端载荷不变：
+          厚度从 3.5 增至 4 mm，端部位移幅值从 2.5352 降至 1.6984 mm，
+          最大弯曲应力从 14.694 降至 11.25 MPa，总应变能从 3.8028 降至 2.5476 mJ。
+          在同一轮里比较 A 和 B，此处截面相同，端力产生的夹口弯矩也相同，因此最大弯曲应力相同；
+          杨氏模量更大的 B 位移更小。这个结论只针对本例的力控制悬臂梁，不代表两种材料的强度相同。</p>
+        <p>目录复核只检查当前目录下按名称时间戳排序的最近 12 次尝试。程序从原始输入和输出重新核对六个工况，
+          跳过中断、记录不符或运行编号重复的轮次，不会自动补算或写入文件。对比前请确认尺寸、材料参数和载荷，
+          不要仅凭 A/B 标签认定不同轮次的条件相同。要比较符合要求的梁的质量，继续做<a href="#screen-designs">约束筛选</a>。</p>
+      </section>
+
+      <section class="docs-card docs-section" id="screen-designs">
+        <h2>约束筛选：满足位移和应力限制后，哪根梁更轻？</h2>
+        <p>沿用上面的两轮计算。筛选只是对已复核的结果做比较，不会派发新任务或改写研究。
+          本例中的密度和应力限值是练习用的假设，不是材料实测值、材料牌号或强度认证。</p>
+        <ol class="docs-list">
+          <li>在「多轮对比」中选择 3 N，点「约束筛选」，确认梁长为 250 mm。只比较同一梁长下算过这一载荷的方案。
+            输入端部位移幅值上限 1 mm、允许应力 15 MPa。两个上限对本次筛选的所有方案相同。</li>
+          <li>核对每行的宽度 × 厚度和杨氏模量。这两轮均给 A 填 2700 kg/m³、B 填 7800 kg/m³。
+            不要从杨氏模量推断密度。切换研究来源或退出对比页后，这些临时设置会清除。</li>
+          <li>点「比较质量」。上箭头标出超限的量。点击底部「最轻」旁的编号定位到对应方案。
+            将允许应力改为 12 MPa 后再比较，观察入选方案的变化。</li>
+        </ol>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-screening.png"
+            alt="3 N 下四个候选中两个满足限制，3.5 mm 厚的方案 B 质量为 170.625 g，另两个较轻的方案位移超限。" />
+          <figcaption>开发版界面回放本机独立 Agent 的求解记录和 Rust SDK 的筛选结果，不是安装版或实物验收。</figcaption>
+        </figure>
+        <p>按均匀实心矩形截面计算，质量（g）= 梁长（mm）× 宽度（mm）× 厚度（mm）× 密度（kg/m³）× 10⁻⁶。
+          在 15 MPa 限制下，两种 A 都因位移超限被排除。B 中的 3.5 mm 梁为 170.625 g，
+          比 4 mm 梁的 195 g 轻 12.5%。收紧到 12 MPa 后，3.5 mm 梁的最大弯曲应力约 14.694 MPa，
+          超出上限；4 mm 的 B 仍满足两项限制，最大弯曲应力为 11.25 MPa。</p>
+        <p>筛选按未舍入数值判断，等于上限也算满足。任一满足约束的候选缺少密度时，不标最轻；
+          并列最轻会全部标出。「最轻」只针对当前候选和这一档载荷，不代表其他载荷下也满足要求。
+          无头流程可用 Rust SDK 的 <code>cantilever::verified_run</code> 复核记录，
+          对相同梁长的轮次调用 <code>VerifiedRun::at_load</code> 并跳过没有该载荷的轮次，
+          最后用 <code>cantilever::screening::screen</code> 执行同一筛选。</p>
+        <p>如果还没选定厚度，改用<a href="#sweep">厚度扫描</a>：一次计算整个区间，并检查三档载荷。</p>
+      </section>
+
+      <section class="docs-card docs-section" id="sweep">
+        <h2>厚度扫描：三档载荷下都达标的梁，哪根最轻？</h2>
+        <p>在 Hub 首页或桌面 Workbench 控制页选择「首次研究 → 厚度扫描」。
+          与单档筛选不同，扫描会提交新计算。打开页面不会自动运行。</p>
+        <ol class="docs-list">
+          <li>保留梁长 250 mm、宽度 25 mm。厚度从 3 到 4 mm，步长 0.25 mm，含两端共 5 档。
+            厚度和步长以 0.001 mm 为单位，步长必须整除区间，每次可选 2 至 12 档。</li>
+          <li>给 A 和 B 分别填写不同的杨氏模量（69、200 GPa）和密度（2700、7800 kg/m³）。
+            端载荷依次为 0.75、1.5、3 N。端部位移幅值上限为 1 mm，允许弯曲应力为 15 MPa。</li>
+          <li>核对预计求解次数：5 档厚度 × 2 种材料 × 3 档载荷 = 30。点「选择目录并运行」，
+            选保存位置。程序会新建 <code>Kyuubiki-sweep-…</code> 目录，每档厚度保留一份六工况记录。</li>
+        </ol>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-sweep-plan.png"
+            alt="厚度扫描参数页：设置同一根梁的厚度范围、两组材料参数、三档端载荷和两项约束，预计求解 30 次。" />
+          <figcaption>两种材料使用相同的厚度序列。示例参数用于练习，不是实测材料数据或强度认证。</figcaption>
+        </figure>
+        <p>先看求解是否完成，再看达标数。表中位移和应力分别取三档载荷下的最大幅值，
+          上箭头表示超限。只有三档载荷下两项约束都满足的候选才参与质量比较。</p>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-sweep.png"
+            alt="30 次计算完成，10 个候选中 3 个达标。最轻的是 B 的 3.5 mm 梁，质量 170.625 g。" />
+          <figcaption>开发版浏览器回放独立本机 Agent 的实际计算记录。B 的 3.25 mm 梁两项都超限；
+            3.5 mm 梁的峰值位移幅值为 0.874636 mm，最大弯曲应力为 14.6939 MPa。</figcaption>
+        </figure>
+        <p>本例只有 B 的 3.5、3.75、4 mm 达标。最轻的 3.5 mm 梁比 4 mm 梁轻 12.5%。
+          这只是所选离散厚度和载荷下的最轻方案。下一步可以缩小步长，找出更接近约束边界的方案。</p>
+        <h3 id="adaptive">自动细化达标边界</h3>
+        <p>点「调整方案」，保留原有参数，勾选「自动细化达标边界」，再选目录运行。
+          这是独立的新批次，会重新计算粗扫工况，不会修改上次的结果。运行前显示的是可能的求解次数范围。</p>
+        <ol class="docs-list">
+          <li>先分别找出 A、B 从超限到达标的相邻两档，即使某种材料不是粗扫第一名，也检查它的边界。
+            本例 A 到 4 mm 仍然超限，B 的边界在 3.25 至 3.5 mm 之间。</li>
+          <li>每个区间最多分为 10 段，按整数微米取点，重复的厚度只计算一次，不超出原区间。
+            本例追加 3.275 至 3.475 mm 的 9 档，步长 0.025 mm。每档重新求解两种材料和三档载荷，
+            共 30 + 54 = 84 次。已全部达标、全部超限或区间内没有可选微米点时，不为该材料另加点。</li>
+          <li>「边界对比」列出每种材料临界处的方案和原来最薄的达标方案。若全部超限，则显示最厚一档。
+            切到「全部候选」查看两轮的 28 个候选；顶部达标数始终按全集统计。</li>
+        </ol>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-adaptive.png"
+            alt="自适应扫描完成 84 次求解，追加 54 次。B 的 3.45 mm 梁应力超限，3.475 mm 和 3.5 mm 均达标。" />
+          <figcaption>开发版浏览器回放本机独立 Agent 的记录。3.45 mm 时位移满足要求，但应力为 15.123 MPa；
+            3.475 mm 时位移约 0.894 mm，应力约 14.906 MPa，质量约 169.406 g，较粗扫减轻约 1.219 g。</figcaption>
+        </figure>
+        <p>这只说明本算例的达标边界在 3.45 与 3.475 mm 之间。没有验证两点间的每个厚度，
+          也未计入厚度公差、材料离散性或夹具柔度，不能据此直接确定制造尺寸。</p>
+        <h3 id="tolerance">加上 ±0.025 mm 的厚度公差，原方案还达标吗？</h3>
+        <p>点「调整方案」，沿用 3 至 4 mm、步长 0.25 mm 的名义尺寸范围，保留「自动细化达标边界」。
+          在「厚度公差 ± (mm)」中填 <code>0.025</code>，再选目录运行。这里填的是单侧偏差，
+          不是总公差带宽或百分比。默认值 0 表示只检查名义尺寸。</p>
+        <p>本例假设整根梁的厚度均匀，只有厚度变化。在固定端载荷和线弹性矩形截面模型下，
+          位移幅值与厚度的三次方成反比，弯曲应力与厚度的平方成反比。Agent 求解名义厚度和最小厚度的三档载荷，
+          以最小厚度检查位移和应力。质量随厚度增加，因此按最大厚度、截面宽度、梁长和密度计算质量上限，
+          在达标方案中选择质量上限最小者。上下限都必须落在算例允许的几何范围内。</p>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-tolerance.png"
+            alt="考虑正负 0.025 mm 厚度偏差后，B 的 3.475 mm 方案应力超限。3.5 mm 方案两项达标，质量上限约 171.844 g。" />
+          <figcaption>开发版界面回放独立本机 Agent 的求解记录。每组第一行为名义值，第二行分别显示最小厚度、
+            该厚度下的峰值位移幅值与应力，以及最大厚度下的质量。第二行的质量与应力对应不同的厚度。</figcaption>
+        </figure>
+        <ul class="docs-list">
+          <li>原先选中的 B 方案名义厚度为 3.475 mm，偏薄至 3.45 mm 时应力由 14.906 升至 15.123 MPa，
+            超过 15 MPa。名义厚度为 3.5 mm 时，偏薄至 3.475 mm 仍达标，偏厚至 3.525 mm 时质量约为 171.844 g。</li>
+          <li>两轮共 14 档名义厚度，计算中复用相同的实际厚度。例如 3.475 mm 同时是一个名义尺寸和 3.5 mm 的下限。
+            最终只有 18 个不同的实际厚度，共求解 18 × 2 × 3 = 108 次，28 个候选中有 3 个达标。</li>
+          <li>「多轮对比」仅展示名义尺寸的读数，其单档筛选不计公差。要复核公差排名，请用「打开扫描目录」。
+            这一步只考虑均匀的厚度偏差。要检查同一方案在材料和载荷波动下是否达标，继续下一步。</li>
+        </ul>
+        <h3 id="bounds">材料偏软、载荷偏大时，3.5 mm 还够吗？</h3>
+        <p>点「调整方案」，保留厚度公差 ±0.025 mm 和自动细化，展开「材料与载荷波动 ± (%)」。
+          A 行的杨氏模量和密度分别填 <code>3</code> 和 <code>1</code>，B 行填 <code>5</code> 和 <code>2</code>，
+          三档载荷共用的偏差填 <code>10</code>。选择目录运行。这里的 3 表示上下各 3%，不是 0.03 或 3 GPa。
+          所有偏差默认都是 0，收起面板不会清零。</p>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-bounds-plan.png"
+            alt="材料与载荷波动参数：A、B 的杨氏模量分别变化正负 3% 和 5%，密度变化正负 1% 和 2%，三档载荷都变化正负 10%。" />
+          <figcaption>练习中假设各项偏差能同时出现。请勿将这些示例值当作实测公差、标准差或失效概率。</figcaption>
+        </figure>
+        <p>本例是线弹性、均匀矩形截面悬臂梁，端部受力，不计自重。检查位移时取最小厚度、最低杨氏模量
+          （66.93、190 GPa）和每档最大端载荷（0.825、1.65、3.3 N）。弯曲应力取决于端载荷与截面，
+          不随杨氏模量降低而增大。质量上限则用最大厚度和最高密度（2727、7956 kg/m³），
+          因此单独改变密度只需重算质量排名，不需要增加力学求解次数。</p>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-bounds.png"
+            alt="组合偏差下完成 168 次求解，28 个候选中 5 个达标。B 的 3.65 mm 方案应力超限，3.675 mm 方案达标且质量上限最低。" />
+          <figcaption>开发版 Workbench 回放独立本机 Agent 的计算记录。第一行是名义值，第二行分别列出力学不利工况和质量上限，
+            并非同一根试样在同一厚度下的读数。</figcaption>
+        </figure>
+        <ul class="docs-list">
+          <li>在「全部候选」查看 B 的 3.5 mm 方案：位移幅值升至 1.035 mm，应力升至 16.397 MPa，两项都超限。</li>
+          <li>切回「边界对比」：B 的 3.65 mm 方案名义应力仅 13.511 MPa，偏薄至 3.625 mm 且端载荷增至 3.3 N 时，
+            位移幅值为 0.912 mm，但应力达到 15.068 MPa，仍超过 15 MPa。</li>
+          <li>本批达标方案中，B 的 <strong>3.675 mm</strong> 质量上限最低。偏薄至 3.65 mm 时，
+            位移幅值为 0.893 mm、应力为 14.862 MPa。名义质量为 179.156 g，偏厚至 3.7 mm 且密度取上限时约为 183.98 g。</li>
+        </ul>
+        <p>本轮粗扫 60 次，细扫追加 108 次。即使实际厚度恰好都是 3.65 mm，名义工况与偏软、增载工况也不能复用同一条记录。
+          结论只适用于所选离散方案和上述假设，未覆盖沿长度变化的厚度、夹具柔度、自重或动态载荷，不能直接据此放行制造。</p>
+        <h3 id="sensitivity">先核实载荷，还是先收紧厚度公差？</h3>
+        <p>打开上一步的扫描结果，选择「敏感性」。默认选中一个最轻达标方案，可用下拉框切换材料和名义厚度。
+          没有达标方案时，仍可查看超限原因。只有设置了公差或波动的扫描才显示此页。切换方案不提交新任务。</p>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-sensitivity.png"
+            alt="B 的 3.675 mm 方案：载荷增加 10% 对位移和应力的影响最大，密度增加 2% 对质量的影响最大。" />
+          <figcaption>独立本机 Agent 的实际扫描结果在开发版界面中的回放。蓝色标出各列最大的单项增幅。
+            每列单独缩放，不能跨列比较色条长度。</figcaption>
+        </figure>
+        <p>先看单项：只改一项，其余保持名义值。前三列读数分别表示相对名义工况的峰值位移幅值、
+          峰值弯曲应力和质量增幅。这里比较的是<strong>给定偏差范围</strong>造成的影响，不是等幅扰动下的导数。</p>
+        <ul class="docs-list">
+          <li>对 B 的 3.675 mm 方案，端载荷增加 10%，位移和应力均增加 10%。
+            厚度减小 0.025 mm 时，这两项分别增加约 2.07% 和 1.37%。若实际力值还不确定，优先核实端载荷及其误差范围。</li>
+          <li>杨氏模量降低 5% 会使位移增加约 5.26%，但不会降低力控制下的弯曲应力。
+            切到 B 的 3.65 mm 方案：超限的是应力，单靠提高刚度不能解决这个问题。</li>
+          <li>若主要控制质量，密度偏高 2% 比厚度偏大 0.025 mm（约 0.68%）影响更大。这里没有制造成本或概率数据，
+            不能从增幅大小推断哪项调整最省钱，也不要为了通过筛选而擅自缩小偏差。</li>
+        </ul>
+        <p>单项按矩形梁解析关系计算：位移幅值正比于 F/(Et³)，应力正比于 F/t²，质量正比于 ρt。
+          底部「组合变化」用扫描中校核过的峰值和质量上限与名义值比较，并非各行之和。
+          例如 B 的 3.675 mm 方案，位移增幅约为 18.19%，不是 2.07% + 5.26% + 10%。
+          灵敏度分析不会改变达标判定或排名。</p>
+        <p>使用 Rust SDK 时，调用 <code>summary.sensitivities()</code>。用 <code>run_id</code> 和
+          <code>material</code> 一起对应候选方案，同一轮 A、B 共用一个运行编号。也可离线检查既有扫描目录：
+          以下示例先复核原记录，再输出各方案的单项和组合百分比；纯名义扫描返回空数组。</p>
+        <pre><code>cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --sensitivity "&lt;扫描目录&gt;"</code></pre>
+        <h3>关闭后复核，或检查中断记录</h3>
+        <p>选择「厚度扫描 → 打开扫描目录」，选中整批的 <code>Kyuubiki-sweep-…</code> 文件夹，
+          不要只选其中的结果文件。程序会按 <code>sweep-intent.json</code> 逐档复核
+          <code>Kyuubiki-beam-01</code> 等子目录的输入与回执，再与 <code>sweep-result.json</code>
+          核对，无需 Agent 在线。自动细化还会从粗扫结果重新推导加密点，并核对细扫开始前保存的
+          <code>refinement-intent.json</code>。在「多轮对比」中打开扫描目录也会复核整批记录，
+          不会按普通历史的 12 轮截断。</p>
+        <p>若中途停止，已写入的记录仍在，但未完成的扫描不会发布排名。两个入口都不会把半批记录
+          当成完整结果，也不会自动补算。重新运行会创建新目录。</p>
+        <p>无头流程可用 Rust SDK 的 <code>cantilever::sweep</code> 模块，先用 <code>Plan::studies</code>
+          检查计划。普通扫描用 <code>run</code>，自动细化用
+          <code>run_with_mode(addr, agent, root, plan, true, stop, progress)</code>。
+          带公差时，用 <code>Search { plan, adaptive: true, tolerance_mm: 0.025 }</code> 构建
+          <code>search</code>，先调用 <code>search.validate()</code>，再调用
+          <code>run_search(addr, agent, root, search, stop, progress)</code>。
+          如需叠加材料与载荷偏差，改用以下调用，数组按 A、B 排列：</p>
+        <pre><code>let variation = sweep::Variation {
+    youngs_pct: [3.0, 5.0], density_pct: [1.0, 2.0], load_pct: 10.0,
+};
+search.validate_with(variation)?;
+let summary = sweep::run_bounded(addr, agent, root, search, variation, stop, progress)?;</code></pre>
+        <p><code>mass_g</code> 是名义质量，公差与波动排名使用 <code>envelope.max_mass_g</code>。
+          进度回调接收累计完成数和可选的总次数，细扫前总次数尚未确定。所有模式都用
+          <code>reopen</code> 离线复核。也可从仓库根目录运行以下示例，
+          将占位符替换为实际的扫描目录：</p>
+        <pre><code>cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --inspect-sweep "&lt;扫描目录&gt;"</code></pre>
+      </section>
+
       <section class="docs-card docs-section" id="sdk-review">
         <h2>两种厚度，哪一种满足 1 mm 目标？</h2>
-        <p>在当前开发版 Workbench 中，先看预测，再决定是否重算。不要把含预测值的归档交给盲测读数人员。</p>
+        <p>以下用默认算例说明。自定义结果包重开时按保存的梁长、宽度、两组厚度与杨氏模量以及实际载荷对比，
+          不套用默认尺寸。不要把含预测值的归档交给盲测读数人员。</p>
         <ol class="docs-list">
           <li>从源码仓库取 <a href="../evidence/lab-cantilever/cantilever-cross-host-20261127/cantilever-linux-review.kyuubiki"
             download>Linux 六工况结果包</a>，或使用下方 SDK 新算出的 <code>cantilever-review.kyuubiki.json</code>。

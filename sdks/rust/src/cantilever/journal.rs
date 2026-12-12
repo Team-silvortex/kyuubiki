@@ -1,4 +1,4 @@
-use super::{ResultOf, check_echo, compare, model};
+use super::{Parameters, ResultOf, check_echo, compare, model};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{fs, io::Write, path::Path};
@@ -25,7 +25,7 @@ pub(super) fn retain(root: &Path, name: &str, value: &Value) -> ResultOf<String>
     Ok(format!("{:x}", Sha256::digest(bytes)))
 }
 
-fn read(path: &Path) -> ResultOf<(Value, String)> {
+pub(super) fn read(path: &Path) -> ResultOf<(Value, String)> {
     let metadata = fs::symlink_metadata(path)?;
     if !metadata.is_file() || metadata.len() > 4 * 1024 * 1024 {
         return Err("expected a regular, bounded pilot record".into());
@@ -45,11 +45,12 @@ pub(super) struct CheckedCase {
 
 pub(super) struct Audit {
     pub header: Value,
+    pub parameters: Parameters,
     pub report: Value,
     pub records: Vec<CheckedCase>,
 }
 
-pub(super) fn inspect(root: &Path) -> ResultOf<Value> {
+pub fn inspect(root: &Path) -> ResultOf<Value> {
     Ok(audit(root)?.report)
 }
 
@@ -60,8 +61,19 @@ pub(super) fn audit(root: &Path) -> ResultOf<Audit> {
     let agent = header["agent_id"]
         .as_str()
         .ok_or("missing Agent identity")?;
-    if header["schema"] != "kyuubiki.cantilever-attempt/v1"
-        || agent.is_empty()
+    let parameters = match (header["schema"].as_str(), header.get("parameters")) {
+        (Some("kyuubiki.cantilever-attempt/v1"), None) => Parameters::default(),
+        (Some("kyuubiki.cantilever-attempt/v2"), Some(value)) => {
+            let p: Parameters = serde_json::from_value(value.clone())?;
+            p.validate()?;
+            if p.nominal() {
+                return Err("nominal inputs require the original pilot case identifiers".into());
+            }
+            p
+        }
+        _ => return Err("invalid study parameters or schema".into()),
+    };
+    if agent.is_empty()
         || header["method"] != "solve_beam_1d"
         || header["sdk_version"].as_str().is_none_or(str::is_empty)
         || !header["definition_sha256"]
@@ -77,9 +89,9 @@ pub(super) fn audit(root: &Path) -> ResultOf<Audit> {
     let mut records = Vec::new();
     let mut gap = false;
     let mut rejected = false;
-    for t in [3, 4] {
-        for (i, f) in [0.5, 1., 2.].into_iter().enumerate() {
-            let case = format!("T{t}-F{}", i + 1);
+    for beam in parameters.beams() {
+        for (i, f) in parameters.loads_n.into_iter().enumerate() {
+            let case = format!("{}-F{}", beam.label, i + 1);
             let job = format!("{run}-{case}");
             let input = root.join(format!("{case}-input.json"));
             let result = root.join(format!("{case}-result.json"));
@@ -95,8 +107,7 @@ pub(super) fn audit(root: &Path) -> ResultOf<Audit> {
                 "not_started"
             } else {
                 let (physical, ih) = read(&input)?;
-                let thickness = f64::from(t) / 1000.;
-                if physical != model(thickness, f, &job) {
+                if physical != model(beam, f, &job) {
                     return Err(format!("{case}: input identity mismatch").into());
                 }
                 if !receipt.try_exists()? {
@@ -105,8 +116,8 @@ pub(super) fn audit(root: &Path) -> ResultOf<Audit> {
                 } else {
                     let (reply, rh) = read(&result)?;
                     check_echo(physical.clone(), &reply)?;
-                    let checked = compare(&reply, thickness, f)?;
-                    let expected = json!({"case":case,"job_id":job,"agent_id":agent,"thickness_mm":t,
+                    let checked = compare(&reply, beam, f)?;
+                    let expected = json!({"case":case,"job_id":job,"agent_id":agent,"thickness_mm":beam.thickness_record(),
                         "downward_force_n":f,"input_sha256":ih,"result_sha256":rh,"check":checked});
                     if read(&receipt)?.0 != expected {
                         return Err(format!("{case}: receipt mismatch").into());
@@ -130,15 +141,21 @@ pub(super) fn audit(root: &Path) -> ResultOf<Audit> {
     let summary = root.join("predictions.json");
     let status = if summary.try_exists()? {
         let (m, _) = read(&summary)?;
+        let modulus_ok = if parameters.nominal() {
+            m["assumed_E_pa"] == parameters.beams()[0].young
+        } else {
+            m.get("assumed_E_pa").is_none()
+        };
         if gap
             || m["run_id"] != run
             || m["agent_id"] != agent
             || m["method"] != "solve_beam_1d"
             || m["sdk_version"] != header["sdk_version"]
             || m["definition_sha256"] != header["definition_sha256"]
-            || m["span_m"] != super::L
-            || m["width_m"] != super::WIDTH
-            || m["assumed_E_pa"] != super::YOUNG
+            || m["span_m"] != parameters.span_mm / 1000.
+            || m["width_m"] != parameters.width_mm / 1000.
+            || m.get("parameters") != header.get("parameters")
+            || !modulus_ok
             || m["design_limit_m"] != super::LIMIT_M
             || m["numerical_tolerance"] != json!({"absolute_m":super::ABS_M,"relative":super::REL})
             || !m["rows"]
@@ -155,6 +172,7 @@ pub(super) fn audit(root: &Path) -> ResultOf<Audit> {
     let report = json!({"run_id":run,"agent_id":agent,"status":status,"cases":cases});
     Ok(Audit {
         header,
+        parameters,
         report,
         records,
     })
@@ -165,6 +183,7 @@ mod tests {
     use super::*;
     use std::{
         path::PathBuf,
+        sync::atomic::{AtomicUsize, Ordering},
         time::{SystemTime, UNIX_EPOCH},
     };
     struct Run(PathBuf);
@@ -174,9 +193,12 @@ mod tests {
         }
     }
     fn setup() -> Run {
+        // Parallel tests can start in the same clock tick, even with as_nanos().
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
         let dir = std::env::temp_dir().join(format!(
-            "beam-journal-{}-{}",
+            "beam-journal-{}-{}-{}",
             std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap()
@@ -197,7 +219,7 @@ mod tests {
     #[test]
     fn uncommitted_output_is_unknown_and_reinspection_never_replaces_intent() {
         let r = setup();
-        let m = model(0.003, 0.5, "beam-123-T3-F1");
+        let m = model(Parameters::default().beams()[0], 0.5, "beam-123-T3-F1");
         retain(&r.0, "T3-F1-input.json", &m).unwrap();
         retain(&r.0, "T3-F1-result.json", &json!({"stale":true})).unwrap();
         assert!(retain(&r.0, "T3-F1-input.json", &json!({})).is_err());
@@ -215,7 +237,11 @@ mod tests {
             retain(
                 &r.0,
                 &format!("{case}-input.json"),
-                &model(0.003, f, &format!("beam-123-{case}")),
+                &model(
+                    Parameters::default().beams()[0],
+                    f,
+                    &format!("beam-123-{case}"),
+                ),
             )
             .unwrap();
         }
@@ -229,42 +255,78 @@ mod tests {
 
     #[test]
     fn review_never_publishes_an_unverified_run_or_overwrites_an_export() {
-        use super::super::{ABS_M, L, LIMIT_M, REL, WIDTH, YOUNG, review};
+        roundtrip(Parameters::default());
+    }
+
+    #[test]
+    fn separate_moduli_survive_offline_review_but_a_mixed_manifest_is_rejected() {
+        roundtrip(Parameters {
+            span_mm: 250.,
+            width_mm: 25.,
+            thickness_mm: [3.5, 3.5],
+            youngs_gpa: [69., 200.],
+            loads_n: [0.75, 1.5, 3.],
+        });
+    }
+
+    fn roundtrip(p: Parameters) {
+        use super::super::{ABS_M, LIMIT_M, REL, review};
         let r = setup();
+        let span = p.span_mm / 1000.;
+        if !p.nominal() {
+            let intent = r.0.join("run-intent.json");
+            let (mut header, _) = read(&intent).unwrap();
+            header["schema"] = json!("kyuubiki.cantilever-attempt/v2");
+            header["parameters"] = json!(p);
+            fs::write(intent, serde_json::to_vec(&header).unwrap()).unwrap();
+        }
         let path = r.0.join("result.kyuubiki.json");
         let mut receipts = Vec::new();
-        for t in [3, 4] {
-            let thickness = f64::from(t) / 1000.;
-            for (index, force) in [0.5, 1., 2.].into_iter().enumerate() {
-                let case = format!("T{t}-F{}", index + 1);
+        for beam in p.beams() {
+            let t = beam.thickness_record();
+            let thickness = beam.thickness_mm / 1000.;
+            for (index, force) in p.loads_n.into_iter().enumerate() {
+                let case = format!("{}-F{}", beam.label, index + 1);
                 let job = format!("beam-123-{case}");
-                let mut input = model(thickness, force, &job);
+                let mut input = model(beam, force, &job);
                 let ih = retain(&r.0, &format!("{case}-input.json"), &input).unwrap();
                 input.as_object_mut().unwrap().remove("job_id");
                 let inertia = input["elements"][0]["moment_of_inertia"].as_f64().unwrap();
-                let tip = -force * L.powi(3) / (3. * YOUNG * inertia);
+                let tip = -force * span.powi(3) / (3. * beam.young * inertia);
                 let reply = json!({
-                    "input":input, "max_moment":force*L, "max_stress":force*L*thickness/(2.*inertia),
+                    "input":input, "max_moment":force*span, "max_stress":force*span*thickness/(2.*inertia),
                     "total_strain_energy":-force*tip/2.,
-                    "nodes":[{"id":"clamp","x":0.,"uy":0.},{"id":"mid","x":L/2.,"uy":tip*5./16.},
-                        {"id":"tip","x":L,"uy":tip}]
+                    "nodes":[{"id":"clamp","x":0.,"uy":0.},{"id":"mid","x":span/2.,"uy":tip*5./16.},
+                        {"id":"tip","x":span,"uy":tip}]
                 });
                 let rh = retain(&r.0, &format!("{case}-result.json"), &reply).unwrap();
                 let receipt = json!({"case":case,"job_id":job,"agent_id":"fixture","thickness_mm":t,
                     "downward_force_n":force,"input_sha256":ih,"result_sha256":rh,
-                    "check":compare(&reply, thickness, force).unwrap()});
+                    "check":compare(&reply, beam, force).unwrap()});
                 retain(&r.0, &format!("{case}-receipt.json"), &receipt).unwrap();
                 receipts.push(receipt);
             }
         }
         assert!(review::export(&r.0, &path).is_err());
+        assert!(review::verified_run(&r.0).is_err());
         assert!(!path.exists());
-        retain(&r.0, "predictions.json", &json!({
+        let mut manifest = json!({
             "run_id":"beam-123","agent_id":"fixture","method":"solve_beam_1d","sdk_version":"test",
-            "definition_sha256":"0".repeat(64),"span_m":L,"width_m":WIDTH,"assumed_E_pa":YOUNG,
+            "definition_sha256":"0".repeat(64),"span_m":span,"width_m":p.width_mm/1000.,
             "design_limit_m":LIMIT_M,"numerical_tolerance":{"absolute_m":ABS_M,"relative":REL},
             "rows":receipts,"passed":true
-        })).unwrap();
+        });
+        if p.nominal() {
+            manifest["assumed_E_pa"] = json!(69e9);
+        } else {
+            manifest["parameters"] = json!(p);
+        }
+        retain(&r.0, "predictions.json", &manifest).unwrap();
+        let verified = review::verified_run(&r.0).unwrap();
+        assert_eq!(verified.parameters, p);
+        assert_eq!(verified.rows, receipts);
+        assert_eq!(verified.run_id, "beam-123");
+        assert!(!path.exists());
         review::export(&r.0, &path).unwrap();
         let (saved, digest) = read(&path).unwrap();
         assert_eq!(saved["project_schema_version"], "kyuubiki.project/v2");
@@ -272,6 +334,7 @@ mod tests {
         assert_eq!(saved["models"], json!([]));
         for (i, row) in receipts.iter().enumerate() {
             let job = &saved["jobs"][i];
+            assert_eq!(job.get("parameters"), manifest.get("parameters"));
             let result = &saved["results"][i];
             assert_eq!(job["input"]["job_id"], row["job_id"]);
             assert_eq!(job["job_id"], result["job_id"]);
@@ -284,8 +347,18 @@ mod tests {
         let second = r.0.join("copy.kyuubiki.json");
         review::export(&r.0, &second).unwrap();
         assert_eq!(read(&second).unwrap().1, digest);
-        fs::write(r.0.join("T3-F1-receipt.json"), b"{}").unwrap();
+        if p.nominal() {
+            fs::write(r.0.join("T3-F1-receipt.json"), b"{}").unwrap();
+        } else {
+            manifest["parameters"]["youngs_gpa"][1] = json!(210.);
+            fs::write(
+                r.0.join("predictions.json"),
+                serde_json::to_vec(&manifest).unwrap(),
+            )
+            .unwrap();
+        }
         let invalid = r.0.join("invalid.kyuubiki.json");
+        assert!(review::verified_run(&r.0).is_err());
         assert!(review::export(&r.0, &invalid).is_err());
         assert!(!invalid.exists());
     }

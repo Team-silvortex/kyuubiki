@@ -270,6 +270,54 @@ test("review the six nominal predictions by load without importing or re-dispatc
     const copy = { ...source, models: [], model_versions: [], workspace_snapshot: null,
       store_manifest: null, jobs: source.jobs.toReversed(), results: source.results.toReversed() };
     await compare(Buffer.from(JSON.stringify(copy)), true);
+    // Reuse recorded solver output, swapping the presentation order (A is
+    // thicker than B). A real new SDK export can be replayed here as well.
+    const swapped = structuredClone(copy);
+    for (const job of swapped.jobs) {
+      const result = swapped.results.find(r => r.job_id === job.job_id);
+      job.study = "kyuubiki.cantilever-pilot/v2";
+      job.method = "solve_beam_1d";
+      job.parameters = { span_mm: 200, width_mm: 20, thickness_mm: [4, 3], youngs_gpa: [69, 69], loads_n: [0.5, 1, 2] };
+      Object.assign(job.units, { max_stress: "Pa", max_moment: "N m", total_strain_energy: "J" });
+      job.simulation_case_id = job.simulation_case_id.replace("T3", "B").replace("T4", "A");
+      job.job_id = job.input.job_id = result.job_id = job.run_id + "-" + job.simulation_case_id;
+    }
+    const openVariant = async (data, state) => {
+      await picker.setInputFiles({ name: "designs.kyuubiki.json", mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(data)) });
+      const grid = reader.locator(`[data-workbench-review="${state}"]`);
+      await grid.waitFor({ timeout: 5000 });
+      if (state === "matched") {
+        const p = data.jobs[0].parameters;
+        assert.deepEqual(await grid.locator("thead th").allTextContents(), ["F (N)",
+          ...["A", "B"].map((label, i) => `${label} · ${p.thickness_mm[i]} mm · ${p.youngs_gpa[i]} GPa`)]);
+        assert.deepEqual(await grid.locator("tbody th").allTextContents(), p.loads_n.map(String));
+        assert.equal(await grid.locator("button[data-case]").count(), 6);
+        const last = grid.locator("button[data-case]").last();
+        await last.click();
+        assert.match(await select.inputValue(), /-B-F3$/);
+        const tip = data.results.find(r => r.job_id.endsWith("-B-F3")).result.nodes.find(n => n.id === "tip");
+        assert.equal(await last.locator("span").textContent(), (tip.uy * 1000).toFixed(6));
+        assert.equal(await grid.evaluate(el => el.scrollWidth > el.clientWidth + 1), false);
+      } else {
+        assert.equal(await target.count(), 0);
+      }
+      await reader.locator('[data-workbench-archive="close"]').click();
+    };
+    await openVariant(swapped, "matched");
+    const custom = process.env.KYUUBIKI_PILOT_CUSTOM_REVIEW;
+    const designs = custom ? JSON.parse(await readFile(custom, "utf8")) : swapped;
+    if (custom) await openVariant(designs, "matched");
+    for (const change of [
+      d => { d.jobs[0].parameters.youngs_gpa[1] += 1; },
+      d => { d.jobs.forEach(j => j.parameters.width_mm += 1); },
+      d => { d.jobs[0].study = "kyuubiki.cantilever-pilot/v1"; },
+      d => { [d.results[0].result, d.results[3].result] = [d.results[3].result, d.results[0].result]; },
+    ]) {
+      const mixed = structuredClone(designs);
+      change(mixed);
+      await openVariant(mixed, "unavailable");
+    }
     for (const [state, mutate] of [
       ["mismatch", data => { data.results[0].result.nodes[2].uy *= -1; }],
       ["mismatch", data => { data.results[0].result.total_strain_energy *= 2; }],

@@ -39,6 +39,34 @@ function fixture(t, cutoffMs, onProbe, hooks = {}) {
   return { check, focus, waiting, grants, selections, reveals };
 }
 
+test("study visits cannot select a project or open after expiry, focus loss or navigation", async t => {
+  let focused = true;
+  globalThis.document = { visibilityState: "visible", hasFocus: () => focused };
+  t.after(() => { delete globalThis.document; });
+  for (const cause of ["expired", "mixed", "background", "navigated", "not-visible", "ok"]) {
+    focused = true;
+    const navigation = new AbortController();
+    const ticket = { id: cause, view: "first-research", expires: Date.now() + 30000 };
+    if (cause === "expired") ticket.expires = Date.now() - 1;
+    if (cause === "mixed") ticket.projectId = "beam";
+    let previews = 0;
+    const receipts = [];
+    const check = installProjectHandoff(null, async (cmd, args) => {
+      if (cmd === "claim_project_handoff") {
+        if (cause === "background") focused = false;
+        if (cause === "navigated") navigation.abort();
+        return ticket;
+      }
+      assert.equal(cmd, "finish_first_research");
+      receipts.push(args);
+    }, () => assert.fail("a study visit cannot reveal a project"), undefined, () => navigation.signal,
+    () => { previews++; return cause !== "not-visible"; });
+    await check();
+    assert.equal(previews, ["ok", "not-visible"].includes(cause) ? 1 : 0);
+    assert.deepEqual(receipts, [{ id: cause, visible: cause === "ok" }]);
+  }
+});
+
 test("focus loss during a probe waits for the user's return and selects only once", async t => {
   let probes = 0;
   const f = fixture(t, 2000, (focus, port) => {

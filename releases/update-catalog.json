@@ -1,7 +1,7 @@
 {
   "schema_version": "kyuubiki.update-catalog/v1",
-  "generated_at": "2026-12-12T14:26:52Z",
-  "shipping_version": "3.9.3",
+  "generated_at": "2026-12-12T23:52:44Z",
+  "shipping_version": "3.9.4",
   "default_channel": "stable",
   "line": "daji 3.x",
   "source": {
@@ -17,13 +17,13 @@
         "daji:latest",
         "daji:3",
         "daji:3.9",
-        "daji:3.9.3"
+        "daji:3.9.4"
       ],
       "line": "3.x",
       "status": "current",
-      "version": "3.9.3",
-      "summary": "Compare deformation and stress across load cases, review Rust SDK cantilever predictions in Workbench, resume recent projects in Hub and configure services with the Installer wizard.",
-      "date": "2026-12-12",
+      "version": "3.9.4",
+      "summary": "Start a cantilever study from Hub, refine thicknesses in Workbench and compare the effects of material, load and manufacturing variation. Recheck completed sweeps offline with the Rust SDK.",
+      "date": "2026-12-13",
       "notes": [
         "Primary operator-facing update track for the current daji 3.x line.",
         "Targets standard installs that follow the visible installation contract."
@@ -65,7 +65,7 @@
         "managed_path_policy": "workspace_relative",
         "rollback": "same-channel reinstall"
       },
-      "snapshot_path": "releases/snapshots/3.9.3.json",
+      "snapshot_path": "releases/snapshots/3.9.4.json",
       "docs": {
         "current_line": "docs/current-line.md",
         "version_line": "docs/version-line.md",
@@ -78,12 +78,12 @@
   ],
   "versions": [
     {
-      "version": "3.9.3",
+      "version": "3.9.4",
       "line": "3.x",
       "status": "current",
-      "date": "2026-12-12",
-      "summary": "Compare deformation and stress across load cases, review Rust SDK cantilever predictions in Workbench, resume recent projects in Hub and configure services with the Installer wizard.",
-      "snapshot_path": "releases/snapshots/3.9.3.json",
+      "date": "2026-12-13",
+      "summary": "Start a cantilever study from Hub, refine thicknesses in Workbench and compare the effects of material, load and manufacturing variation. Recheck completed sweeps offline with the Rust SDK.",
+      "snapshot_path": "releases/snapshots/3.9.4.json",
       "channels": [
         "stable"
       ],
@@ -92,8 +92,20 @@
         "daji:latest",
         "daji:3",
         "daji:3.9",
-        "daji:3.9.3"
+        "daji:3.9.4"
       ],
+      "product_surfaces": {},
+      "desktop_artifacts": []
+    },
+    {
+      "version": "3.9.3",
+      "line": "3.x",
+      "status": "archived",
+      "date": "2026-12-12",
+      "summary": "Compare deformation and stress across load cases, review Rust SDK cantilever predictions in Workbench, resume recent projects in Hub and configure services with the Installer wizard.",
+      "snapshot_path": "releases/snapshots/3.9.3.json",
+      "channels": [],
+      "tags": [],
       "product_surfaces": {},
       "desktop_artifacts": []
     },
