@@ -1,4 +1,5 @@
 import { countHubUiPerf } from "./hub-ui-performance.js";
+import { bindModelControl } from "./hub-model-control.js";
 
 export function bindHubAppEvents({
   answerWithLocalGuide,
@@ -242,10 +243,9 @@ export function bindHubAppEvents({
   });
   
   elements.assistantModelPreset?.addEventListener("change", () => {
-    const preset = elements.assistantModelPreset.value;
-    if (preset !== "custom" && elements.assistantModelName) {
-      elements.assistantModelName.value = preset;
-    }
+    elements.assistantApiKey.value = "";
+    elements.assistantBaseUrl.placeholder = elements.assistantModelPreset.value === "ollama"
+      ? "http://127.0.0.1:11434" : "https://model.example/v1";
     syncAssistantSettingsFromInputs();
   });
   
@@ -253,7 +253,9 @@ export function bindHubAppEvents({
     syncAssistantSettingsFromInputs();
     updateAssistantEndpointPolicy();
   });
-  elements.assistantBaseUrl?.addEventListener("input", updateAssistantEndpointPolicy);
+  elements.assistantBaseUrl?.addEventListener("input", () => {
+    elements.assistantApiKey.value = ""; state.assistantApiKey = ""; updateAssistantEndpointPolicy();
+  });
   elements.assistantApiKey?.addEventListener("change", syncAssistantSettingsFromInputs);
   elements.assistantModelName?.addEventListener("change", syncAssistantSettingsFromInputs);
   elements.releasePlatform?.addEventListener("change", () => {
@@ -292,36 +294,8 @@ export function bindHubAppEvents({
     scheduleAssistantContextRender();
   });
   
-  elements.assistantRequestPlan?.addEventListener("click", async () => {
-    try {
-      elements.assistantRequestPlan.disabled = true;
-      setAssistantOutput("Planning...");
-      syncAssistantSettingsFromInputs();
-      state.assistantPlan = await requestHubAssistantPlan();
-      elements.assistantApprovePlan.checked = false;
-      renderHubAssistantPlan();
-      setAssistantOutput(state.assistantPlan.summary || "Generated a Hub assistant plan.");
-    } catch (error) {
-      setAssistantOutput(formatHubOperatorError(error, {
-        actionLabel: "The assistant request",
-      }));
-    } finally {
-      elements.assistantRequestPlan.disabled = false;
-    }
-  });
-  
-  elements.assistantExecutePlan?.addEventListener("click", async () => {
-    try {
-      elements.assistantExecutePlan.disabled = true;
-      await executeHubAssistantPlan();
-    } catch (error) {
-      setAssistantOutput(formatHubOperatorError(error, {
-        actionLabel: "The assistant plan",
-      }));
-    } finally {
-      elements.assistantExecutePlan.disabled = false;
-    }
-  });
+  bindModelControl({ elements, state, hubDynamic, setAssistantPanelOpen, setAssistantMode, syncAssistantSettingsFromInputs,
+    setAssistantOutput, renderHubAssistantPlan, requestHubAssistantPlan, executeHubAssistantPlan, formatHubOperatorError });
   
   bindHubRecentActionControls({
     elements,

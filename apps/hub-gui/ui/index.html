@@ -6,6 +6,8 @@
     <title>Kyuubiki Hub</title>
     <link rel="stylesheet" href="./styles.css" />
     <link rel="stylesheet" href="./styles/hub-diagnostics.css" />
+    <link rel="stylesheet" href="./shared/editor-chrome.css" />
+    <link rel="stylesheet" href="./styles/hub-docks.css" />
   </head>
   <body>
     <a class="hub-skip-link" href="#hub-main">Skip to main content</a>
@@ -33,6 +35,11 @@
       </aside>
 
       <main class="hub-main" id="hub-main">
+        <div id="model-run-strip" hidden>
+          <span id="model-run-status" role="status" aria-live="polite"></span>
+          <button type="button" data-model-stop>Stop</button>
+          <button type="button" id="model-run-dismiss" hidden>×</button>
+        </div>
         <header class="hub-head">
           <div class="hub-head__main">
             <div class="hub-card__eyebrow" id="brand-hub-role">Operator shell</div>
@@ -48,6 +55,7 @@
           </div>
           <div class="hub-head__aside">
             <div class="hub-head__status">
+              <button type="button" id="model-control-open" aria-controls="assistant-llm-panel">Model control</button>
               <label class="hub-field hub-field--stacked" data-desktop-language-field>
                 <span id="shell-language-label">Language</span>
                 <select id="shell-language-select">
@@ -62,13 +70,6 @@
               <div class="desktop-shell-note" id="shell-action-status-label">Action status</div>
               <strong class="desktop-shell-state" data-desktop-state="activity" id="hub-action-state">idle</strong>
             </div>
-            <details class="hub-runtime-disclosure">
-              <summary data-bundle-copy="advanced">Advanced tools</summary>
-              <div class="hub-actions desktop-shell-action-row">
-              <button class="desktop-shell-button-primary" data-action="start-local" id="hero-start-local">Start local stack</button>
-              <button data-action="validate-env" id="hero-validate-env">Validate env</button>
-              </div>
-            </details>
           </div>
         </header>
 
@@ -95,7 +96,7 @@
           </div>
 
           </details>
-          <div class="hub-panel-tabs" aria-label="Runtime pages">
+          <div class="hub-panel-tabs" data-peer-choices="3" aria-label="Runtime pages">
             <button class="hub-panel-tab hub-panel-tab--active" data-panel-page-group="runtimes" data-panel-page="local" type="button">Local runtime</button>
             <button class="hub-panel-tab" data-panel-page-group="runtimes" data-panel-page="hot" type="button">Hot loop</button>
             <button class="hub-panel-tab" data-panel-page-group="runtimes" data-panel-page="targets" type="button">Remote targets</button>
@@ -116,8 +117,15 @@
                 <div class="desktop-shell-metric-row"><span id="runtime-local-control-label">Control plane</span><strong id="local-orchestrator-url">127.0.0.1:4000</strong></div>
                 <div class="desktop-shell-metric-row"><span id="runtime-local-agents-label">Agents</span><strong class="desktop-shell-state" data-desktop-state="activity">2 online</strong></div>
               </div>
+              <div class="hub-actions desktop-shell-action-row">
+                <button class="desktop-shell-button-primary" data-action="start-local" id="hero-start-local">Start local stack</button>
+                <button data-action="validate-env" id="hero-validate-env">Validate env</button>
+              </div>
               <div class="desktop-runtime-plane" id="runtime-status-plane"></div>
-              <pre class="hub-log hub-log--compact" id="runtime-status-output">Loading runtime status…</pre>
+              <details class="hub-bundle-details">
+                <summary data-bundle-copy="details">Operation details</summary>
+                <pre class="hub-log hub-log--compact" id="runtime-status-output">Loading runtime status…</pre>
+              </details>
             </article>
           </div>
 
@@ -205,7 +213,7 @@
         </section>
 
         <section class="hub-panel hidden" id="deploy-panel">
-          <div class="hub-panel-tabs" aria-label="Deploy pages">
+          <div class="hub-panel-tabs" data-peer-choices="3" aria-label="Deploy pages">
             <button class="hub-panel-tab hub-panel-tab--active" data-panel-page-group="deploy" data-panel-page="modes" type="button">Modes</button>
             <button class="hub-panel-tab" data-panel-page-group="deploy" data-panel-page="bootstrap" type="button">Bootstrap</button>
             <button class="hub-panel-tab" data-panel-page-group="deploy" data-panel-page="release" type="button">Release path</button>
@@ -304,7 +312,7 @@
           </div>
 
           </details>
-          <div class="hub-panel-tabs" aria-label="Observe pages">
+          <div class="hub-panel-tabs" data-peer-choices="3" aria-label="Observe pages">
             <button class="hub-panel-tab hub-panel-tab--active" data-panel-page-group="observe" data-panel-page="health" type="button">Health</button>
             <button class="hub-panel-tab" data-panel-page-group="observe" data-panel-page="runtime" type="button">Runtime watch</button>
             <button class="hub-panel-tab" data-panel-page-group="observe" data-panel-page="stack" type="button">Stack watch</button>
@@ -402,7 +410,7 @@
           </div>
 
           </details>
-          <div class="hub-panel-tabs" aria-label="Tool pages">
+          <div class="hub-panel-tabs" data-peer-choices="3" aria-label="Tool pages">
             <button class="hub-panel-tab hub-panel-tab--active" data-panel-page-group="tools" data-panel-page="packages" type="button">Packages</button>
             <button class="hub-panel-tab" data-panel-page-group="tools" data-panel-page="status" type="button">Status</button>
             <button class="hub-panel-tab" data-panel-page-group="tools" data-panel-page="output" type="button">Output</button>

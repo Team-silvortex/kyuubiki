@@ -49,9 +49,9 @@
           <li>If you want to check the full path, expand <strong>Will create</strong>. The <code>.kyuubiki</code> extension is added automatically.</li>
           <li>Select <strong>New project</strong> once. On success, Hub selects the file in Bundle tools and focuses Inspect.</li>
         </ol>
-        <figure><img loading="lazy" src="./assets/screenshots/hub-project-start.png"
-          alt="Chinese Hub home with New project and Open project below the page title. Runtime tools and workflow guidance are collapsed."/>
-          <figcaption>No solve or runtime startup is required to create a local project file.</figcaption></figure>
+        <figure><img loading="lazy" src="./assets/screenshots/hub-recent-dock.png"
+          alt="Hub Home in Chinese with a compact toolbar, project actions and a list of recent bundles."/>
+          <figcaption>Hub Home with example paths. Selecting a recent bundle fills in Bundle tools and focuses Inspect without starting services or running a solve. A history entry does not guarantee the file still exists.</figcaption></figure>
         <p class="docs-note">Creation never replaces an existing file. Cancel leaves the active bundle unchanged; a failure keeps the draft available. Use <strong>Open project</strong> to select an existing file.</p>
         <details><summary>Language, event feedback and a quieter Hub</summary>
           <p>Open <strong>Settings</strong> in Hub, Installer, or the Workbench control page to change the desktop language.
@@ -60,15 +60,25 @@
             In Runtimes, Observe and Tools, expand <strong>Page guide</strong> when you need an explanation of the controls.</p>
           <figure><img loading="lazy" src="./assets/screenshots/hub-display-settings.png" alt="Hub Settings in Chinese, with the language selector and the Show event bar checkbox."/>
             <figcaption>Hub settings in the isolated desktop preview.</figcaption></figure>
+          <figure><img loading="lazy" width="327" height="75" src="./assets/screenshots/hub-project-tabs-compact.png"
+            alt="The four Hub project tabs in Chinese, arranged in two equal rows with Start here selected."/>
+            <figcaption>In a narrow window the same four project tabs stay visible. Read across each row: Start here, Library, Bundle tools, Guides.</figcaption></figure>
         </details>
         <p class="docs-note">This creates an empty portable archive, not a populated Workbench project. Opening Workbench from Hub does not automatically import that archive. The project creation and model-saving steps below still apply.</p>
+        <p>Looking for an existing project instead? Choose <strong>Home &gt; Library</strong>.
+          Use <strong>Browse projects</strong> to search, <strong>Manage library</strong> to register or sync,
+          or <strong>Workflow catalog</strong> to explore runnable examples. Switching tasks keeps your search.
+          To start or check the local services, go to <strong>Runtimes &gt; Local runtime</strong>.</p>
+        <figure><img loading="lazy" src="./assets/screenshots/hub-library-tasks.png"
+          alt="Chinese Hub library with Browse projects selected. Search and filters are shown; sync, clear library and workflow execution are not."/>
+          <figcaption>In Browse projects, only the controls for finding a project are shown.</figcaption></figure>
       </section>
 
       <section class="docs-card docs-section">
         <div class="docs-kicker">Step 1</div>
         <h2>Create the research container</h2>
         <ol class="docs-list">
-          <li>Open the <strong>History / Library</strong> rail section.</li>
+          <li>Choose <strong>History / Library</strong> on the top module bar.</li>
           <li>Open the projects view and create a project named <code>tutorial-truss-loop</code>.</li>
           <li>Confirm that the new project is selected before leaving the section.</li>
         </ol>
@@ -84,6 +94,18 @@
           <li>Inspect the viewport before solving: supports, load direction, connectivity, and scale must be visually plausible.</li>
           <li>Save the model as <code>tutorial-truss-v1</code> using Save As.</li>
         </ol>
+        <figure><img loading="lazy" src="./assets/screenshots/workbench-editor-docks.png"
+          alt="Workbench in Chinese showing the six-bay truss between the generator and the inspector, with downward loads and two supports."/>
+          <figcaption>Check the orange arrows for load direction, not magnitude. White support marks show the constrained axes. Read the load value in the generator.</figcaption></figure>
+        <details>
+          <summary>Make room for the model: group panels or choose a task layout</summary>
+          <figure><img loading="lazy" src="./assets/screenshots/workbench-dock-presets.png"
+            alt="The Layout menu in Chinese with Tools and Inspector grouped on the left of the six-bay truss."/>
+            <figcaption>Study Setup groups the tools on the left. The orange Run control is still a separate action.</figcaption></figure>
+          <p>On desktop, open <strong>Layout</strong> next to the two panel switches. Choose Model for separate panels, Study Setup for a left group, or Result for a right group focused on the inspector. Workspace Store opens a right group for the catalog. Choosing a preset does not solve, download or install anything.</p>
+          <p>Drag a panel heading onto the other panel to group them. Drag a tab to a highlighted outer edge to split them again. Press <kbd>Esc</kbd> before releasing to cancel, or use the same arrangements from the menu without dragging. The panel switches can hide and reveal tools without clearing edits.</p>
+          <p>Drag a divider to resize a panel or double-click it to reset that size. Use <strong>Restore layout</strong> on the lower report bar to restore separate panels and default sizes. Narrow windows stack both panels below the scene without overwriting the desktop arrangement.</p>
+        </details>
         <p class="docs-checkpoint"><strong>Checkpoint:</strong> the model belongs to <code>tutorial-truss-loop</code>, has a stable model id, and reappears in the project model list.</p>
       </section>
 

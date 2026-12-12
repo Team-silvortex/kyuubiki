@@ -83,6 +83,9 @@ export async function assertHubHandoffRace(page, url) {
       await page.locator("#projects-tab-bundles").click();
       await page.locator("[data-projects-pane=bundles]").waitFor({ state: "visible" });
       await libraryTab.click();
+    } else if (route === "task") {
+      await page.locator('[aria-controls="library-task-intake"]').click();
+      await page.locator('[aria-controls="library-task-browse"]').click();
     } else if (route === "section") {
       await page.locator(".hub-nav__item[data-target=tools]").click();
       await page.locator("#tools-panel").waitFor({ state: "visible" });
@@ -95,6 +98,8 @@ export async function assertHubHandoffRace(page, url) {
   for (const [stage, route, failure] of [
     ["project_bundle_inspect", "tab", null],
     ["project_bundle_inspect", "section", null],
+    ["project_bundle_inspect", "task", null],
+    ["launch_workbench_gui", "task", null],
     ["launch_workbench_gui", "tab", null],
     ["launch_workbench_gui", "section", "error"],
     ["project_bundle_inspect", "same", null],

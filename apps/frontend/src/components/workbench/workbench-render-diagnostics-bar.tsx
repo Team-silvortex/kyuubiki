@@ -93,10 +93,11 @@ export function WorkbenchRenderDiagnosticsBar({
           </span>
         ) : null}
       </div>
-      <div className="button-row">
+      <div className="button-row" data-peer-choices="4">
         {(["auto", "full", "progressive", "focus"] as ViewportRenderStrategy[]).map((strategy) => (
           <button
             key={strategy}
+            aria-pressed={renderStrategy === strategy}
             className={`ghost-button ghost-button--compact${renderStrategy === strategy ? " ghost-button--active" : ""}`}
             onClick={() => onRenderStrategyChange(strategy)}
             type="button"

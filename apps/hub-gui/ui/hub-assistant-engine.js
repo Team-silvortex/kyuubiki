@@ -1,3 +1,5 @@
+import { requestModelContent } from "./hub-model-protocol.js";
+
 export function assistantTrustHostOrigin(baseUrl) {
   try {
     return new URL(baseUrl).origin.toLowerCase();
@@ -78,6 +80,7 @@ export async function requestHubAssistantPlan(options) {
   if (!baseUrlValidation.ok || !model) {
     throw new Error(baseUrlValidation.reason || "Fill in the assistant base URL and model before requesting a plan.");
   }
+  if (!prompt) throw new Error("Describe a task before requesting a plan.");
 
   if (!ensureAssistantHostTrust(baseUrlValidation.normalized, apiKey, {
     trustedHosts: options.assistantTrustedHosts,
@@ -87,56 +90,39 @@ export async function requestHubAssistantPlan(options) {
     throw new Error("assistant request cancelled before contacting the configured host");
   }
 
-  const response = await fetch(`${baseUrlValidation.normalized.replace(/\/+$/u, "")}/chat/completions`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
-    },
-    body: JSON.stringify({
-      model,
-      temperature: 0.2,
-      response_format: { type: "json_object" },
+  const snapshot = options.currentAssistantSnapshot();
+  const content = await requestModelContent({
+      baseUrl: baseUrlValidation.normalized, protocol: options.protocol, model, apiKey, signal: options.signal,
       messages: [
         {
           role: "system",
           content:
-            "You are the Kyuubiki Hub assistant. Return strict JSON with keys summary, rationale, suggested_actions. suggested_actions must be an array of objects with action, payload, reason. Only suggest actions from the provided Hub action catalog. Keep it concise, safe, and onboarding-oriented.",
+            "Return JSON with summary, rationale, and suggested_actions (at most 16 objects with action, payload, reason). Use only the supplied Kyuubiki actions. Prefer installer/showServices and workbench/selectProject over launch-only actions. Never guess a project ID or path. If the target is unclear ask in summary and return no actions.",
         },
         {
           role: "user",
           content: JSON.stringify(
             {
               prompt,
-              snapshot: options.currentAssistantSnapshot(),
+              snapshot: { activeSection: snapshot.activeSection, runtimeReady: snapshot.runtimeReady },
               action_catalog: options.assistantActions,
-              local_hints: options.buildHubAssistantLocalCards().map((card) => ({
-                id: card.id,
-                title: card.title,
-                summary: card.summary,
-                actionLabel: card.actionLabel,
-              })),
             },
             null,
             2,
           ),
         },
       ],
-    }),
   });
-
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(`assistant request failed (${response.status}): ${body.slice(0, 240)}`);
-  }
-
-  const payload = await response.json();
-  const content = payload?.choices?.[0]?.message?.content;
-  if (!content) {
-    throw new Error("assistant response did not include a message body");
-  }
-
-  const parsed = JSON.parse(options.extractAssistantJsonBlock(content));
+  let parsed;
+  try { parsed = JSON.parse(options.extractAssistantJsonBlock(content)); }
+  catch { throw new Error("Invalid model plan; no actions were run."); }
+  const allowed = new Set(options.assistantActions.map(item => item.id));
+  const validText = value => value === undefined || (typeof value === "string" && value.length <= 8000);
+  if (!Array.isArray(parsed?.suggested_actions) || parsed.suggested_actions.length > 16 ||
+    !validText(parsed.summary) || !validText(parsed.rationale) ||
+    parsed.suggested_actions.some(entry => !allowed.has(entry?.action) || !validText(entry.reason) ||
+      !validActionPayload(entry.action, entry.payload === undefined ? {} : entry.payload)))
+    throw new Error("Invalid model plan; no actions were run.");
   return {
     summary: String(parsed?.summary || ""),
     rationale: String(parsed?.rationale || ""),
@@ -148,6 +134,25 @@ export async function requestHubAssistantPlan(options) {
         }))
       : [],
   };
+}
+
+function validActionPayload(action, payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
+  if (action === "installer/showServices") return !Object.keys(payload).length;
+  if (action === "workbench/selectProject") return Object.keys(payload).length === 1 &&
+    typeof payload.projectId === "string" && payload.projectId.length > 0 && payload.projectId.length <= 256 &&
+    payload.projectId.trim() === payload.projectId && !/[\u0000-\u001f\u007f]/u.test(payload.projectId);
+  if (action === "hub/focusSection") return Object.keys(payload).length === 1 &&
+    ["projects", "runtimes", "tools", "observe", "deploy"].includes(payload.section);
+  if (action === "hub/setBundleContext" || HUB_ASSISTANT_DESKTOP_ROUTES[action]?.[2]) {
+    const keys = action === "hub/projectDiff" ? ["leftPath", "rightPath", "path", "comparePath"]
+      : action === "hub/setBundleContext" ? ["path", "comparePath", "out"]
+      : ["hub/projectPack", "hub/projectUnpack", "hub/projectNormalize"].includes(action) ? ["path", "out"] : ["path"];
+    return !(("path" in payload && "leftPath" in payload) || ("comparePath" in payload && "rightPath" in payload)) &&
+      Object.entries(payload).every(([key, value]) => keys.includes(key) &&
+        typeof value === "string" && value.length <= 4096 && !/[\u0000-\u001f\u007f]/u.test(value));
+  }
+  return Object.keys(payload).length === 0;
 }
 
 export function renderHubAssistantPlan(options) {
@@ -182,7 +187,7 @@ export function renderHubAssistantPlan(options) {
     return;
   }
 
-  plan.suggested_actions.forEach((entry) => {
+  plan.suggested_actions.forEach((entry, index) => {
     const article = document.createElement("article");
     article.className = "hub-list__card";
     const risk = options.assistantRiskLevel(entry.action);
@@ -200,9 +205,8 @@ export function renderHubAssistantPlan(options) {
     button.type = "button";
     button.className = "desktop-shell-button-ghost";
     button.textContent = options.hubDynamic("actionRun");
-    button.addEventListener("click", () => {
-      void options.executeHubAssistantAction(entry.action, entry.payload || {});
-    });
+    button.dataset.modelIndex = String(index);
+    button.disabled = true;
     row.appendChild(button);
     article.appendChild(row);
     options.assistantPlanActions.appendChild(article);
@@ -221,7 +225,7 @@ export function confirmHubAssistantAction(action, source = "assistant", options)
     risk === "high"
       ? `High-risk ${note}: ${action}\n\nThis may launch builds or rewrite bundle outputs.\n\nContinue?`
       : `Sensitive ${note}: ${action}\n\nPlease confirm before the Hub continues.\n\nContinue?`;
-  const approved = options.confirm(message);
+  const approved = options.confirm(options.targetLabel ? message + "\n\n" + options.targetLabel : message);
   options.rememberHubAssistantAudit({
     action,
     risk,
@@ -233,8 +237,8 @@ export function confirmHubAssistantAction(action, source = "assistant", options)
 }
 
 export function applyAssistantBundlePayload(payload, options) {
-  if (typeof payload?.path === "string") {
-    options.projectBundlePath.value = payload.path;
+  if (typeof (payload?.path ?? payload?.leftPath) === "string") {
+    options.projectBundlePath.value = payload.path ?? payload.leftPath;
   }
   if (typeof payload?.comparePath === "string" || typeof payload?.rightPath === "string") {
     options.projectBundleComparePath.value = String(payload.comparePath ?? payload.rightPath ?? "");
@@ -302,14 +306,29 @@ async function executeHubAssistantDesktopRoute(action, payload, source, risk, ro
 }
 
 export async function executeHubAssistantAction(action, payload = {}, source = "assistant", options) {
+  if (!validActionPayload(action, payload)) return { action, status: "failed" };
   const risk = options.assistantRiskLevel(action);
-  if (!confirmHubAssistantAction(action, source, options)) {
+  if (!confirmHubAssistantAction(action, source, action === "workbench/selectProject"
+    ? { ...options, targetLabel: `Workbench · ${payload.projectId}` } : options)) {
     options.setAssistantOutput(options.hubDynamic("assistantCancelled", { action }));
     return { action, status: "cancelled" };
   }
 
-  const desktopRoute = HUB_ASSISTANT_DESKTOP_ROUTES[action];
+  if (action === "installer/showServices" || action === "workbench/selectProject") {
+    const installer = action === "installer/showServices";
+    const launch = { skipConfirmation: true, modelStep: options.modelStep };
+    const result = installer
+      ? await options.runActionWithOptions("open-installer", { installerView: "services", ...launch })
+      : await options.runActionWithOptions("open-workbench", { existingProjectId: payload.projectId, ...launch });
+    const outcome = normalizeHubActionOutcome(action, result);
+    if (outcome.status === "completed" && !(installer ? result.shownView === "services" : result.selectedProjectId === payload.projectId))
+      outcome.status = "failed";
+    options.rememberHubAssistantAudit({ action, risk, source, status: outcome.status, note: "visible destination handoff" });
+    return outcome;
+  }
+  const desktopRoute = Object.hasOwn(HUB_ASSISTANT_DESKTOP_ROUTES, action) && HUB_ASSISTANT_DESKTOP_ROUTES[action];
   if (desktopRoute) {
+    if (desktopRoute[2]) options.setProjectsPage?.("bundles");
     return executeHubAssistantDesktopRoute(action, payload, source, risk, desktopRoute, options);
   }
 
@@ -324,6 +343,7 @@ export async function executeHubAssistantAction(action, payload = {}, source = "
       options.rememberHubAssistantAudit({ action, risk, status: "completed", source, note: "focused Hub section" });
       return { action, status: "completed" };
     case "hub/setBundleContext":
+      options.setProjectsPage?.("bundles");
       applyAssistantBundlePayload(payload, options);
       options.renderAssistantContext();
       options.setAssistantOutput(options.hubDynamic("assistantUpdatedBundle"));
@@ -346,10 +366,15 @@ export async function executeHubAssistantPlan(options) {
     return;
   }
 
-  for (const entry of options.assistantPlan.suggested_actions) {
+  const actions = options.assistantPlan.suggested_actions;
+  const steps = options.singleIndex === undefined ? actions : [actions[options.singleIndex]];
+  for (const [index, entry] of steps.entries()) {
+    if (options.signal?.aborted) return;
+    await options.beforeStep?.(entry.action, index + 1, steps.length);
+    if (options.signal?.aborted) return;
     let outcome;
     try {
-      outcome = await options.executeHubAssistantAction(entry.action, entry.payload || {}, "plan");
+      outcome = await options.executeHubAssistantAction(entry.action, entry.payload || {}, "plan", [index + 1, steps.length]);
     } catch (error) {
       options.rememberHubAssistantAudit({
         action: entry.action,
@@ -360,14 +385,16 @@ export async function executeHubAssistantPlan(options) {
       });
       throw error;
     }
+    if (outcome?.status === "cancelled") return "cancelled";
     if (outcome?.status !== "completed") {
       throw new Error(`Assistant action ${entry.action} did not complete (${outcome?.status || "failed"}).`);
     }
   }
 
+  if (options.signal?.aborted) return;
   options.setAssistantOutput(
     options.hubDynamic("assistantExecuteCount", {
-      count: options.assistantPlan.suggested_actions.length,
+      count: steps.length,
     }),
   );
 }

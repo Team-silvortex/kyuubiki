@@ -1,4 +1,5 @@
 import { installShellAutomation } from "./shared/gui-automation.js";
+import { bindLibraryTasks } from "./hub-library-tasks.js";
 import { createLeselangHubControls, createLeselangLibraryLookup } from "./shared/leselang-gui-observation.js";
 import { mountGuiCommandPanel } from "./shared/gui-command-panel.js";
 import {
@@ -74,7 +75,6 @@ import {
   HUB_ASSISTANT_ACTION_RISK,
   HUB_ASSISTANT_ACTIONS,
   HUB_ASSISTANT_AUDIT_LIMIT,
-  HUB_ASSISTANT_MODEL_PRESETS,
   HUB_DENSITY_DEFAULTS,
   HUB_DENSITY_SETTINGS_KEY,
   HUB_DIRECT_ACTION_RISK,
@@ -340,6 +340,7 @@ const {
   saveProjectBundleRecents,
 } = createHubProjectHistoryPanel({
   elements,
+  selectRecentBundle: path => hubBundleCreation.selectRecent(path),
   formatProjectActionTime,
   hubCopy,
   hubI18n: HUB_I18N,
@@ -626,11 +627,13 @@ watchDesktopLanguagePreference({
     setEventMessage(`language synced: ${language} · ${packResult.status}`, "language:sync");
   },
 });
+const libraryTasks = bindLibraryTasks(document.getElementById("library-tasks"), () => { state.projectRouteRevision++; });
 const guiShell = installShellAutomation({
   surface: "hub",
   pages: elements.navItems.map(item => item.dataset.target),
   page: () => state.activeSection,
   navigate: setSection,
+  taskMenu: () => state.activeSection === "projects" && state.projectsPage === "library" ? libraryTasks : null,
   tabs: {
     list: section => section === "projects"
       ? elements.projectsPageButtons.map(button => button.dataset.projectsPage)

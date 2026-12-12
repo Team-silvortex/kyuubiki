@@ -18,35 +18,7 @@ import {
   type Bounds,
 } from "@/components/workbench/workbench-viewport-core";
 
-function renderSupportGlyph(
-  point: { x: number; y: number },
-  node: { fix_x?: boolean; fix_y?: boolean },
-  key: string,
-) {
-  if (!node.fix_x && !node.fix_y) return null;
-  return <rect key={key} x={point.x - 14} y={point.y + 14} width="28" height="9" className="support-glyph" />;
-}
-
-function renderLoadGlyph(
-  point: { x: number; y: number },
-  node: { load_x?: number; load_y?: number },
-  key: string,
-) {
-  if (!node.load_x && !node.load_y) return null;
-  const dx = node.load_x ? Math.sign(node.load_x) * 24 : 0;
-  const dy = node.load_y ? -Math.sign(node.load_y) * 24 : 0;
-  return (
-    <line
-      key={key}
-      x1={point.x}
-      y1={point.y}
-      x2={point.x + dx}
-      y2={point.y + dy}
-      className="load-glyph"
-      markerEnd="url(#arrow-head)"
-    />
-  );
-}
+import { renderLoadGlyph, renderSupportGlyph, Viewport2dClip } from "./workbench-viewport-glyphs";
 
 export function renderAxialViewport({
   axialLength,
@@ -168,13 +140,11 @@ export function renderLineViewport({
           <stop offset="0%" stopColor="var(--accent-cool)" />
           <stop offset="100%" stopColor="var(--accent)" />
         </linearGradient>
-        <clipPath id="viewportClipTruss">
-          <rect x={VIEWPORT_CLIP.x} y={VIEWPORT_CLIP.y} width={VIEWPORT_CLIP.width} height={VIEWPORT_CLIP.height} rx="22" />
-        </clipPath>
+        <Viewport2dClip id="viewportClipTruss" />
       </defs>
       <rect x="16" y="16" width="948" height="428" rx="26" className="viewport-frame" />
-      <text x="48" y="58" className="svg-title">{isModelMode ? title : trussTitle}</text>
-      {trussResult && trussLegend ? <text x="760" y="58" className="svg-copy svg-copy--muted">{trussLegend}</text> : null}
+      <text x="48" y="38" className="svg-title">{trussTitle || title}</text>
+      {trussResult && trussLegend ? <text x="760" y="38" className="svg-copy svg-copy--muted">{trussLegend}</text> : null}
       <g clipPath="url(#viewportClipTruss)">
         {visibleTrussElements.map((element) => {
           if (element.material_id && hiddenTrussMaterialIds.includes(element.material_id)) return null;

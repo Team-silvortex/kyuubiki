@@ -1,5 +1,11 @@
 # Changelog
 
+## daji 3.9.1
+
+- Group, split and resize Workbench panels without clearing edits. The [illustrated walkthrough](docs/tutorial-first-research.html) shows the four task layouts and how to check loads and supports before solving.
+- Switch between recent projects and library tasks in Hub. Review the model-assisted handoff before continuing in Installer or Workbench.
+- Align the three desktop shells, runtime, SDKs, language packs and repository update catalog on 3.9.1. The [source snapshot](releases/snapshots/3.9.1.json) does not replace earlier installer checksums or installation records.
+
 ## daji 3.9.0
 
 - Resume the original project from Hub after an Installer services check. A changed bundle ID is rejected before launching Workbench; a missing catalog ID leaves the continuation available for a manual retry.

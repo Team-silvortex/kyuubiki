@@ -310,6 +310,9 @@ kbd {
 .segmented-tabs--tight {
   gap: 6px;
 }
+.logs-panel__toolbar > [data-peer-choices] {
+  flex: 1 1 15rem;
+}
 
 button {
   border: 1px solid var(--line);

@@ -62,7 +62,7 @@ const copy = {
     floatingWelcomeDocs: "Open workflow bridge docs",
     localEmpty: "The local assistant does not see an urgent action right now.",
     llmTitle: "Model Assist",
-    llmHint: "Connect an OpenAI-compatible endpoint to get higher-level operational plans.",
+    llmHint: "Connect a local or hosted Chat Completions endpoint. Review the proposed actions before running them.",
     baseUrl: "Base URL",
     apiKey: "API key",
     model: "Model",
@@ -78,7 +78,7 @@ const copy = {
     usePrompt: "Use prompt",
     runAction: "Run action",
     localEngine: "Rules engine",
-    llmEngine: "Remote model",
+    llmEngine: "Model API",
     notConfigured: "Fill in the endpoint and model before requesting an LLM plan.",
     approveExecution: "I reviewed this plan and approve execution.",
     executePlan: "Execute plan",
@@ -102,7 +102,7 @@ const copy = {
     floatingWelcomeDocs: "打开工作流桥接文档",
     localEmpty: "本地助手当前没有识别到紧急动作。",
     llmTitle: "模型辅助",
-    llmHint: "接入 OpenAI 兼容接口后，可以拿到更高层的操作计划。",
+    llmHint: "可接入本地或托管的 Chat Completions 接口。先检查模型建议的动作，再执行。",
     baseUrl: "接口地址",
     apiKey: "API Key",
     model: "模型",
@@ -118,7 +118,7 @@ const copy = {
     usePrompt: "使用这条",
     runAction: "执行动作",
     localEngine: "规则引擎",
-    llmEngine: "远程模型",
+    llmEngine: "模型 API",
     notConfigured: "请先填好接口地址和模型名，再请求大模型计划。",
     approveExecution: "我已经检查这份计划，允许执行。",
     executePlan: "执行整份计划",
@@ -142,7 +142,7 @@ const copy = {
     floatingWelcomeDocs: "ワークフローブリッジ文書を開く",
     localEmpty: "今すぐ必要なローカル支援アクションは見つかりませんでした。",
     llmTitle: "モデル支援",
-    llmHint: "OpenAI 互換エンドポイントをつなぐと、より高レベルな作業プランを返せます。",
+    llmHint: "ローカルまたは外部の Chat Completions API に接続し、提案された手順を確認してから実行します。",
     baseUrl: "Base URL",
     apiKey: "API キー",
     model: "モデル",
@@ -158,7 +158,7 @@ const copy = {
     usePrompt: "使う",
     runAction: "実行",
     localEngine: "ルールエンジン",
-    llmEngine: "リモートモデル",
+    llmEngine: "モデル API",
     notConfigured: "LLM プランを要求する前に、エンドポイントとモデル名を入力してください。",
     approveExecution: "このプランを確認し、実行を許可します。",
     executePlan: "プランを実行",
@@ -255,7 +255,7 @@ export function WorkbenchAssistantPanel({
     request.current?.abort(); request.current = null;
     setPlan(null); setApprovedExecution(false); setPending(false); setError(null);
     return () => { request.current?.abort(); request.current = null; };
-  }, [llmBaseUrl, llmApiKey, llmModel, mode]);
+  }, [llmBaseUrl, llmApiKey, llmModel, mode, prompt]);
 
   const requestPlan = async () => {
     if (!llmBaseUrl.trim() || !llmModel.trim()) {
@@ -297,7 +297,7 @@ export function WorkbenchAssistantPanel({
               {t.localMode}
             </button>
             <button className={`panel-tab${mode === "llm" ? " panel-tab--active" : ""}`} onClick={() => onModeChange("llm")} type="button">
-              {t.llmMode}
+              {modelConnectionCopy(language).title}
             </button>
           </div>
         </section>
@@ -415,6 +415,7 @@ export function WorkbenchAssistantPanel({
                 <span>{t.prompt}</span>
                 <textarea
                   ref={promptInput}
+                  aria-label={t.prompt}
                   rows={4}
                   value={prompt}
                   placeholder={t.promptPlaceholder}

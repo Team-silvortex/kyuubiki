@@ -67,17 +67,20 @@ export function createHubAssistantPanel(context) {
     });
     context.elements.assistantLocalPanel?.classList.toggle("hidden", context.state.assistantMode !== "local");
     context.elements.assistantLlmPanel?.classList.toggle("hidden", context.state.assistantMode !== "llm");
+    const copy = context.hubCopy().assistant;
+    context.setText(context.elements.assistantIntroTitle, context.state.assistantMode === "llm"
+      ? context.hubDynamic("modelControl") : copy.introTitle);
     context.applyDesktopState(
       context.elements.assistantEngineState,
-      context.state.assistantMode === "llm" ? "remote model" : "local guide",
+      context.state.assistantMode === "llm" ? copy.llmMode : copy.localMode,
       { kind: "activity" },
     );
     context.persistHubAssistantSettings({
       ...context.loadHubAssistantSettings(),
       mode: context.state.assistantMode,
-      baseUrl: context.elements.assistantBaseUrl?.value || "",
-      modelPreset: context.elements.assistantModelPreset?.value || "gpt-5",
-      model: context.elements.assistantModelName?.value || "gpt-5",
+      baseUrl: validateAssistantBaseUrl(context.elements.assistantBaseUrl?.value || "").normalized || "",
+      protocol: context.elements.assistantModelPreset?.value || "chat",
+      model: context.elements.assistantModelName?.value || "",
     });
   }
 
@@ -148,7 +151,8 @@ export function createHubAssistantPanel(context) {
     const isLoopback =
       hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]";
 
-    if (protocol === "https:" || (protocol === "http:" && isLoopback)) {
+    if (!parsed.username && !parsed.password && !parsed.search && !parsed.hash &&
+      (protocol === "https:" || (protocol === "http:" && isLoopback))) {
       return { ok: true, normalized: baseUrl };
     }
 
@@ -203,8 +207,9 @@ export function createHubAssistantPanel(context) {
     });
   }
 
-  async function requestHubAssistantPlan() {
+  async function requestHubAssistantPlan(signal) {
     return requestHubAssistantPlanEngine({
+      signal, protocol: context.elements.assistantModelPreset.value,
       assistantBaseUrl: context.elements.assistantBaseUrl,
       assistantModelName: context.elements.assistantModelName,
       assistantPrompt: context.elements.assistantPrompt,
@@ -230,7 +235,6 @@ export function createHubAssistantPanel(context) {
       appendTextElement: context.appendTextElement,
       assistantRiskLevel: context.assistantRiskLevel,
       assistantRiskStateClass: context.assistantRiskStateClass,
-      executeHubAssistantAction,
     });
   }
 
@@ -250,12 +254,14 @@ export function createHubAssistantPanel(context) {
     });
   }
 
-  async function executeHubAssistantAction(action, payload = {}, source = "assistant") {
+  async function executeHubAssistantAction(action, payload = {}, source = "assistant", modelStep) {
     return executeHubAssistantActionEngine(action, payload, source, {
+      modelStep,
       assistantRiskLevel: context.assistantRiskLevel,
       setAssistantOutput: context.setAssistantOutput,
       hubDynamic: context.hubDynamic,
       setSection: context.setSection,
+      setProjectsPage: context.setProjectsPage,
       rememberHubAssistantAudit: context.rememberHubAssistantAudit,
       runActionWithOptions: context.runActionWithOptions,
       renderAssistantContext,
@@ -266,8 +272,9 @@ export function createHubAssistantPanel(context) {
     });
   }
 
-  async function executeHubAssistantPlan() {
+  async function executeHubAssistantPlan(lifecycle) {
     return executeHubAssistantPlanEngine({
+      ...lifecycle,
       assistantPlan: context.state.assistantPlan,
       assistantApprovePlan: context.elements.assistantApprovePlan,
       setAssistantOutput: context.setAssistantOutput,
@@ -282,9 +289,9 @@ export function createHubAssistantPanel(context) {
     context.state.assistantApiKey = context.elements.assistantApiKey?.value || "";
     context.persistHubAssistantSettings({
       mode: context.state.assistantMode,
-      baseUrl: context.elements.assistantBaseUrl?.value || "",
-      modelPreset: context.elements.assistantModelPreset?.value || "gpt-5",
-      model: context.elements.assistantModelName?.value || "gpt-5",
+      baseUrl: validateAssistantBaseUrl(context.elements.assistantBaseUrl?.value || "").normalized || "",
+      protocol: context.elements.assistantModelPreset?.value || "chat",
+      model: context.elements.assistantModelName?.value || "",
     });
   }
 
@@ -296,7 +303,9 @@ export function createHubAssistantPanel(context) {
       context.elements.assistantBaseUrl.value = settings.baseUrl;
     }
     if (context.elements.assistantModelPreset) {
-      context.elements.assistantModelPreset.value = settings.modelPreset;
+      context.elements.assistantModelPreset.value = settings.protocol;
+      context.elements.assistantBaseUrl.placeholder = settings.protocol === "ollama"
+        ? "http://127.0.0.1:11434" : "https://model.example/v1";
     }
     if (context.elements.assistantModelName) {
       context.elements.assistantModelName.value = settings.model;

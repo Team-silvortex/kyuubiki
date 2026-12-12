@@ -20,7 +20,9 @@ fn get_global_language_preference() -> DesktopPreferencesPayload {
 }
 
 #[tauri::command]
-fn set_global_language_preference(payload: DesktopPreferencesInputPayload) -> Result<DesktopPreferencesPayload, String> {
+fn set_global_language_preference(
+    payload: DesktopPreferencesInputPayload,
+) -> Result<DesktopPreferencesPayload, String> {
     Ok(DesktopPreferencesPayload {
         language: desktop_write_global_language_preference(&payload.language)?,
     })
@@ -57,11 +59,15 @@ fn guarded_mutation_action(payload: GuardedMutationPayload) -> Result<String, St
         "service_start" => desktop_service_start(resolve_service_mode(payload.mode.as_deref())),
         "service_restart" => desktop_service_restart(resolve_service_mode(payload.mode.as_deref())),
         "service_stop" => desktop_service_stop(),
-        "hot_service_start" => desktop_hot_service_start(resolve_hot_service_mode(payload.mode.as_deref())),
+        "hot_service_start" => {
+            desktop_hot_service_start(resolve_hot_service_mode(payload.mode.as_deref()))
+        }
         "hot_service_stop" => desktop_hot_service_stop(),
         "validate_env" => validate_env_file(),
         "project_bundle_create" => match (&payload.parent_path, &payload.name) {
-            (Some(parent), Some(name)) => kyuubiki_project_bundle::create_project_bundle_in(parent, name),
+            (Some(parent), Some(name)) => {
+                kyuubiki_project_bundle::create_project_bundle_in(parent, name)
+            }
             (None, None) => create_project_bundle(payload.path.as_deref().unwrap_or("")),
             _ => Err("project directory and name must be supplied together".to_string()),
         },
@@ -80,7 +86,10 @@ fn guarded_mutation_action(payload: GuardedMutationPayload) -> Result<String, St
             payload.path.as_deref().unwrap_or(""),
             payload.out.as_deref().unwrap_or(""),
         ),
-        _ => Err(format!("unsupported guarded mutation action: {}", payload.action)),
+        _ => Err(format!(
+            "unsupported guarded mutation action: {}",
+            payload.action
+        )),
     };
 
     let audit_result = match &result {
@@ -120,34 +129,50 @@ fn project_bundle_diff(payload: ProjectBundleComparePayload) -> Result<String, S
 }
 
 #[tauri::command]
-async fn launch_workbench_gui(project_id: Option<String>) -> Result<String, String> {
-    let launch = || launch_desktop_app_with_fallback(
-        "workbench-gui",
-        "workbench-gui",
-        "Kyuubiki Workbench",
-        "kyuubiki-workbench-gui",
-    );
+async fn launch_workbench_gui(
+    project_id: Option<String>,
+    model_step: Option<[u8; 2]>,
+) -> Result<String, String> {
+    let launch = || {
+        launch_desktop_app_with_fallback(
+            "workbench-gui",
+            "workbench-gui",
+            "Kyuubiki Workbench",
+            "kyuubiki-workbench-gui",
+        )
+    };
     match project_id {
         None => launch(),
         Some(id) => tauri::async_runtime::spawn_blocking(move || {
-            kyuubiki_desktop_runtime::project_handoff::launch(id, launch)
-        }).await.map_err(|_| "handoff:unavailable".to_string())?,
+            kyuubiki_desktop_runtime::project_handoff::launch_with_step(id, model_step, launch)
+        })
+        .await
+        .map_err(|_| "handoff:unavailable".to_string())?,
     }
 }
 
 #[tauri::command]
-async fn launch_installer_gui(view: Option<String>) -> Result<String, String> {
-    let launch = || launch_desktop_app_with_fallback(
-        "installer-gui",
-        "installer-gui",
-        "Kyuubiki Installer",
-        "kyuubiki-installer-gui",
-    );
+async fn launch_installer_gui(
+    view: Option<String>,
+    model_step: Option<[u8; 2]>,
+) -> Result<String, String> {
+    let launch = || {
+        launch_desktop_app_with_fallback(
+            "installer-gui",
+            "installer-gui",
+            "Kyuubiki Installer",
+            "kyuubiki-installer-gui",
+        )
+    };
     match view.as_deref() {
         None => launch(),
-        Some("services") => tauri::async_runtime::spawn_blocking(move ||
-            kyuubiki_desktop_runtime::project_handoff::installer_services::launch(launch)
-        ).await.map_err(|_| "handoff:unavailable".to_string())?,
+        Some("services") => tauri::async_runtime::spawn_blocking(move || {
+            kyuubiki_desktop_runtime::project_handoff::installer_services::launch_with_step(
+                model_step, launch,
+            )
+        })
+        .await
+        .map_err(|_| "handoff:unavailable".to_string())?,
         _ => Err("handoff:unknown_view".into()),
     }
 }
@@ -210,11 +235,13 @@ fn hub_direct_mesh_regression_snapshot() -> Result<DirectMeshRegressionSnapshotP
 
 #[tauri::command]
 fn hub_regression_gate_report() -> Result<RegressionGateReportPayload, String> {
-    let report_path = workspace_root().join("tmp").join("regression-gate-report.json");
+    let report_path = workspace_root()
+        .join("tmp")
+        .join("regression-gate-report.json");
     let content = fs::read_to_string(&report_path)
         .map_err(|error| format!("failed to read regression gate report: {error}"))?;
-    let mut payload: RegressionGateReportPayload =
-        serde_json::from_str(&content).map_err(|error| format!("invalid regression gate report: {error}"))?;
+    let mut payload: RegressionGateReportPayload = serde_json::from_str(&content)
+        .map_err(|error| format!("invalid regression gate report: {error}"))?;
     payload.rendered = format!(
         "overall gate: {} | failing lanes: {} | warning lanes: {}",
         payload.overall_gate_status, payload.failing_lane_count, payload.warning_lane_count
@@ -233,8 +260,7 @@ fn hub_environment() -> HubEnvironmentPayload {
         host_platform: Platform::current().as_str().to_string(),
         installer_gui_hint: "Use installer-gui for bootstrap and heavier deployment flows."
             .to_string(),
-        workbench_gui_hint: "Use workbench-gui for focused modeling and analysis."
-            .to_string(),
+        workbench_gui_hint: "Use workbench-gui for focused modeling and analysis.".to_string(),
     }
 }
 

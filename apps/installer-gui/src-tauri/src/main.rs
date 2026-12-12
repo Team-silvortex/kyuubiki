@@ -29,11 +29,9 @@ use diagnostics::{
 use env_panel::{WriteEnvPayload, read_env_file, write_env_file};
 use kyuubiki_desktop_runtime::project_handoff::installer_services;
 use kyuubiki_desktop_runtime::{
-    DesktopAuditLedgerStatus, ServiceMode, ServiceStatusSummary,
-    append_desktop_provenance_record,
+    DesktopAuditLedgerStatus, ServiceMode, ServiceStatusSummary, append_desktop_provenance_record,
+    desktop_provenance_status, prepare_desktop_provenance_ledger,
     read_global_language_preference as desktop_read_global_language_preference,
-    desktop_provenance_status,
-    prepare_desktop_provenance_ledger,
     report_packaged_boot_ready as desktop_report_packaged_boot_ready,
     service_restart as desktop_service_restart, service_start as desktop_service_start,
     service_status as desktop_service_status, service_stop as desktop_service_stop,
@@ -227,8 +225,12 @@ fn claim_services_view() -> Result<Option<installer_services::Visit>, String> {
 }
 
 #[tauri::command]
-fn finish_services_view(id: String, visible: bool) -> Result<(), String> {
-    installer_services::finish(&id, visible)
+fn finish_services_view(id: String, visible: bool, stop_plan: Option<bool>) -> Result<(), String> {
+    if stop_plan == Some(true) {
+        installer_services::stop_model(&id)
+    } else {
+        installer_services::finish(&id, visible)
+    }
 }
 
 #[tauri::command]

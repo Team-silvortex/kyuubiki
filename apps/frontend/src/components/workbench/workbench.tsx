@@ -1,5 +1,8 @@
 "use client";
 
+import { useCallback, useLayoutEffect, useState } from "react";
+import { arrange, DOCK_LAYOUT_KEY, presetState, readArrangement, reveal, type DockPreset, type DockState } from "./workbench-dock-layout";
+
 import { useWorkbenchCoreComposition } from "@/components/workbench/workbench-core-composition";
 import { WorkbenchAppRail } from "@/components/workbench/workbench-app-rail";
 import { WorkbenchMainShellMount } from "@/components/workbench/workbench-main-shell-mount";
@@ -18,6 +21,25 @@ import { workbenchProjectLibraryBackendService } from "@/lib/workbench/project-l
 
 export function Workbench() {
   const rootState = useWorkbenchRootState();
+  const [docks, setDocks] = useState(() => arrange("split"));
+  const [resultRequest, setResultRequest] = useState(0);
+  useLayoutEffect(() => {
+    try { setDocks(arrange(readArrangement(localStorage.getItem(DOCK_LAYOUT_KEY)))); }
+    catch { /* Storage is optional in embedded browsers. */ }
+  }, []);
+
+  const commitDocks = useCallback((state: DockState) => {
+    setDocks(state);
+    // Restore geometry only. Never replay an action or reopen a project from storage.
+    try {
+      if (state.layout === "split") localStorage.removeItem(DOCK_LAYOUT_KEY);
+      else localStorage.setItem(DOCK_LAYOUT_KEY, state.layout);
+    } catch { /* Keep the layout in memory. */ }
+  }, []);
+
+  function revealTools() {
+    setDocks(current => reveal(current, "sidebar"));
+  }
 
   const { sidebarMountProps, mainShellMountProps } = useWorkbenchCoreComposition({
     rootState,
@@ -41,8 +63,29 @@ export function Workbench() {
     downloadTextFile,
   });
 
+  // Scripted navigation must reveal the requested tool just like a tab click.
+  useLayoutEffect(revealTools, [sidebarMountProps.sidebarSection, mainShellMountProps.modelTab, mainShellMountProps.modelToolsPage]);
+
+  function openPreset(task: DockPreset) {
+    commitDocks(presetState(task));
+    if (task === "result") {
+      setResultRequest(request => request + 1);
+      return;
+    }
+    sidebarMountProps.onSidebarSectionChange(task);
+    if (task === "model") mainShellMountProps.setModelToolsPage("studio");
+  }
+
   return (
     <WorkbenchShellFrame
+      docks={docks}
+      onToggleDock={dock => setDocks(current => current[dock] ? { ...current, [dock]: false } : reveal(current, dock))}
+      onCommitDocks={commitDocks}
+      onTask={openPreset}
+      tasks={{
+        model: rootState.t.immersiveModel, study: rootState.t.sections.study,
+        result: rootState.t.result, store: rootState.t.sections.store,
+      }}
       language={rootState.language}
       sidebarSection={sidebarMountProps.sidebarSection}
       rail={
@@ -50,7 +93,10 @@ export function Workbench() {
           shortTitle={sidebarMountProps.shortTitle}
           railItems={sidebarMountProps.railItems}
           sidebarSection={sidebarMountProps.sidebarSection}
-          onSidebarSectionChange={sidebarMountProps.onSidebarSectionChange}
+          onSidebarSectionChange={section => {
+            revealTools();
+            sidebarMountProps.onSidebarSectionChange(section);
+          }}
           assistantLabel={sidebarMountProps.assistantLabel}
           assistantOpen={sidebarMountProps.assistantOpen}
           onAssistantToggle={sidebarMountProps.onAssistantToggle}
@@ -71,7 +117,13 @@ export function Workbench() {
           systemSection={sidebarMountProps.systemSection}
         />
       }
-      workspace={<WorkbenchMainShellMount {...mainShellMountProps} />}
+      workspace={<WorkbenchMainShellMount {...mainShellMountProps}
+        resultRequest={resultRequest}
+        onRevealTools={revealTools}
+        onRevealInspector={() => {
+          setDocks(current => reveal(current, "inspector"));
+          setResultRequest(request => request + 1);
+        }} />}
     />
   );
 }

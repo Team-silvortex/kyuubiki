@@ -212,38 +212,4 @@ export function analyzeTrussModel(
   };
 }
 
-export function renderSupportGlyph(
-  point: { x: number; y: number },
-  constraints: { fix_x: boolean; fix_y: boolean },
-  key: string,
-) {
-  if (!constraints.fix_x && !constraints.fix_y) return null;
-  return (
-    <g key={key} className="support-glyph">
-      {constraints.fix_y ? (
-        <line x1={point.x - 12} y1={point.y + 14} x2={point.x + 12} y2={point.y + 14} />
-      ) : null}
-      {constraints.fix_x ? (
-        <line x1={point.x - 14} y1={point.y - 12} x2={point.x - 14} y2={point.y + 12} />
-      ) : null}
-    </g>
-  );
-}
-
-export function renderLoadGlyph(
-  point: { x: number; y: number },
-  load: { load_x: number; load_y: number },
-  key: string,
-) {
-  if (Math.abs(load.load_x) < 1.0e-9 && Math.abs(load.load_y) < 1.0e-9) return null;
-
-  const scale = 0.01;
-  const x2 = point.x + load.load_x * scale;
-  const y2 = point.y - load.load_y * scale;
-  return (
-    <g key={key} className="load-glyph">
-      <line x1={point.x} y1={point.y} x2={x2} y2={y2} />
-      <circle cx={x2} cy={y2} r={3.5} />
-    </g>
-  );
-}
+export { renderLoadGlyph, renderSupportGlyph } from "./workbench-viewport-glyphs";

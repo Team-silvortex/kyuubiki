@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Kyuubiki Workbench</title>
     <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./shared/editor-chrome.css" />
+    <link rel="stylesheet" href="./console-docks.css" />
   </head>
   <body>
     <div class="shell">
@@ -66,7 +68,7 @@
         <div class="control-grid">
           <section class="panel panel--console desktop-shell-surface-card">
             <div class="panel__title desktop-shell-card-title">Runtime Console</div>
-            <div class="segmented-tabs">
+            <div class="segmented-tabs" data-peer-choices="2">
               <button class="segmented-tabs__tab is-active" data-console-tab="status" type="button">Status</button>
               <button class="segmented-tabs__tab" data-console-tab="logs" type="button">Logs</button>
             </div>
@@ -80,7 +82,7 @@
             <pre class="status-output" id="status-output">Loading status…</pre>
             <div class="logs-panel is-hidden" id="logs-panel">
               <div class="logs-panel__toolbar desktop-shell-console-toolbar">
-                <div class="segmented-tabs segmented-tabs--tight">
+                <div class="segmented-tabs segmented-tabs--tight" data-peer-choices="4">
                   <button class="segmented-tabs__tab is-active" data-log-service="frontend" type="button">Frontend</button>
                   <button class="segmented-tabs__tab" data-log-service="orchestrator" type="button">API</button>
                   <button class="segmented-tabs__tab" data-log-service="agent-5001" type="button">Agent A</button>

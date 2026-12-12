@@ -1,8 +1,59 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { assertPeerChoices } from "./peer-choice-geometry.shared.mjs";
 import { installProjectWorkbenchTestHooks, usingWorkbench, openWorkbench, invoke } from "./workbench-ui-project-fixture.shared.mjs";
 
 installProjectWorkbenchTestHooks();
+
+test("module strip reclaims horizontal space; dock switches preserve editor state and picking geometry", { timeout: 90_000 }, async () => {
+  await usingWorkbench(async page => {
+    await page.setViewportSize({ width: 1366, height: 820 });
+    await openWorkbench(page);
+    await page.evaluate(() => window.__kyuubikiPwdt.buildParametricTruss2d({ bays: 4, span: 12, height: 2, loadY: -800 }));
+    const left = page.locator('[data-workbench-toggle-dock="sidebar"]');
+    const right = page.locator('[data-workbench-toggle-dock="inspector"]');
+    const generator = page.locator(".workspace-sidebar input:visible").first();
+    await generator.waitFor();
+    const original = await checkViewport(page, "docked");
+    assert.ok(original.panel.width > 900, JSON.stringify(original));
+    const rail = await page.locator(".app-rail").boundingBox();
+    assert.ok(rail.y + rail.height <= original.panel.y && rail.height < 60);
+    const scene = page.locator('svg[aria-label="2d line response"]');
+    const clipped = await scene.evaluate(svg => {
+      const clip = svg.querySelector("#viewportClipTruss rect").getBBox();
+      const inverse = svg.getScreenCTM().inverse();
+      return [...svg.querySelectorAll(".node-base,.node-label,.load-glyph,.support-glyph")].filter(node => {
+        const r = node.getBoundingClientRect();
+        const start = new DOMPoint(r.left, r.top).matrixTransform(inverse);
+        const end = new DOMPoint(r.right, r.bottom).matrixTransform(inverse);
+        return start.y < clip.y || start.x < clip.x || end.y > clip.y + clip.height || end.x > clip.x + clip.width;
+      }).map(node => node.outerHTML);
+    });
+    assert.deepEqual(clipped, []);
+    assert.ok(await scene.locator("path.load-glyph").count() > 0);
+    assert.ok(await scene.locator(".support-glyph line").count() > 0);
+    if (process.env.KYUUBIKI_EDITOR_SCREENSHOT) await page.screenshot({ path: process.env.KYUUBIKI_EDITOR_SCREENSHOT });
+    await generator.fill("6");
+    await left.click();
+    assert.equal(await generator.isVisible(), false);
+    await right.press("Space");
+    assert.equal(await right.getAttribute("aria-pressed"), "false");
+    const expanded = await checkViewport(page, "both docks hidden");
+    assert.ok(expanded.panel.width > original.panel.width + 380);
+    await page.locator('[aria-label="workbench-rail:model"]').click();
+    assert.equal(await generator.inputValue(), "6");
+    assert.equal(await right.getAttribute("aria-pressed"), "false");
+    await left.click();
+    await invoke(page, "nav/setSidebarSection", { section: "system" });
+    await page.locator('[data-workbench-system-sidebar="root"]').waitFor({state:"visible"});
+    await page.locator('[data-workbench-layout-reset="true"]').click();
+    assert.equal(await right.getAttribute("aria-pressed"), "true");
+    assert.ok(Math.abs((await checkViewport(page, "layout restored")).panel.width - original.panel.width) < 2);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await left.waitFor({state:"detached"});
+    assert.ok(await page.locator(".workspace-sidebar").isVisible());
+  });
+});
 
 async function checkViewport(page, label) {
   await page.waitForFunction(() => {
@@ -57,9 +108,15 @@ for (const [width, height] of [[1470, 820], [1280, 720], [1100, 620], [900, 900]
       const diagnostics = page.locator('[data-workbench-render-details="true"]');
       assert.equal(await diagnostics.getAttribute("open"), null);
       await diagnostics.locator("summary").click();
+      await assertPeerChoices(diagnostics.locator(".button-row"), 4);
       await diagnostics.getByRole("button", { name: "Full", exact: true }).click();
       await checkViewport(page, `${width} diagnostics open`);
       await diagnostics.locator("summary").click();
+      const primaryTab = page.locator('[data-workbench-inspector-tab-target="status"]');
+      if (await primaryTab.isVisible()) {
+        await assertPeerChoices(primaryTab.locator(".."), 3);
+        await assertPeerChoices(page.locator("[data-workbench-inspector-navigation]:visible"), 2);
+      }
       const heights = await page.locator('[data-workbench-inspector-tab-target]').evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().height));
       assert.ok(heights.every(value => value <= 60), `Inspector tabs stretched: ${heights}`);
     });

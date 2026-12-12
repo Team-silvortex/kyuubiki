@@ -1,0 +1,22 @@
+{
+  "version": "3.9.1",
+  "codename": "daji",
+  "line": "3.x",
+  "status": "current",
+  "date": "2026-12-12",
+  "git_commit": "e7eea86d",
+  "summary": "Workbench adds dockable panels and task layouts. Hub brings recent projects, library tasks and model-assisted handoffs together.",
+  "docs": {
+    "current_line": "docs/current-line.md",
+    "version_line": "docs/version-line.md",
+    "tutorial": "docs/tutorial-first-research.html"
+  },
+  "verification": {
+    "source_revision_role": "Base commit before the desktop changes and version alignment, not a release tag.",
+    "integration_scope": "Isolated Chromium tests of editor layouts, workflows and the store with a simulated native bridge. Not an installed desktop qualification.",
+    "previous_candidate_record": "releases/snapshots/3.9.0.json",
+    "previous_installation_record": "releases/snapshots/3.8.8.json",
+    "public_distribution": "not performed",
+    "registry_publication": "not performed"
+  }
+}

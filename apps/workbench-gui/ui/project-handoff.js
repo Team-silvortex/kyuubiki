@@ -38,16 +38,18 @@ export function installProjectHandoff(frame, invoke, reveal, origin = "http://12
   return async () => {
     if (busy || !foreground()) return;
     busy = true;
+    let control;
     try {
       const signal = captureNavigation();
       const ticket = await invoke("claim_project_handoff");
       if (!ticket) return;
+      if (ticket.modelStep) control = (await import("./shared/model-handoff.js")).showModelHandoff(ticket);
       let selected = null, reason;
       const latestStart = ticket.expires - 3500;
-      while (!signal?.aborted && Date.now() < latestStart) {
+      while (!signal?.aborted && !control?.signal.aborted && Date.now() < latestStart) {
         if (!foreground()) { await waitForForeground(latestStart, signal); continue; }
         const probe = await ask({ probe: true }, 600, signal);
-        if (signal?.aborted) break;
+        if (signal?.aborted || control?.signal.aborted) break;
         if (probe?.ready === false && probe.reason === "catalog_unavailable") {
           reason = probe.reason;
           break;
@@ -62,8 +64,17 @@ export function installProjectHandoff(frame, invoke, reveal, origin = "http://12
         }
         await new Promise(resolve => setTimeout(resolve, 200));
       }
+      if (control && selected && !signal?.aborted && foreground()) {
+        reveal(selected);
+        await control.beforeReceipt();
+        if (!control.signal.aborted && !signal?.aborted &&
+          (await ask({ verifyProjectId: selected }, 600, signal))?.confirmed !== true) selected = null;
+      }
+      if (control?.signal.aborted) reason = "model_stopped";
+      else if (control && (signal?.aborted || !foreground())) selected = null;
+      control?.remove();
       await invoke("finish_project_handoff", { id: ticket.id, selected, ...(reason && { reason }) });
-      if (selected && !signal?.aborted && foreground()) reveal(selected);
-    } finally { busy = false; }
+      if (!control && selected && !signal?.aborted && foreground()) reveal(selected);
+    } finally { control?.remove(); busy = false; }
   };
 }

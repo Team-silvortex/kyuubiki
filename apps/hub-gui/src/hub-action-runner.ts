@@ -22,6 +22,7 @@ type HubActionRunnerOptions = {
   bundleCreate?: { path: string; parentPath: string; name: string };
   existingProjectId?: string;
   installerView?: "services";
+  modelStep?: [number, number];
 };
 
 export type HubActionOutcomeStatus =
@@ -150,15 +151,16 @@ export function createHubActionRunner(context: HubActionRunnerContext) {
       let handled = false;
       let selectedProjectId: string | undefined;
       let shownView: "services" | undefined;
+      const step = options.modelStep ? { modelStep: options.modelStep } : {};
       if (action === "open-installer" && options.installerView === "services") {
-        const view = await context.invokeTauri("launch_installer_gui", { view: "services" });
+        const view = await context.invokeTauri("launch_installer_gui", { view: "services", ...step });
         if (view !== "services") throw new Error("handoff:missing_view_receipt");
         shownView = view;
         handled = true;
       }
       if (action === "open-workbench" && options.existingProjectId !== undefined) {
         const id = options.existingProjectId;
-        const receipt = await context.invokeTauri("launch_workbench_gui", { projectId: id });
+        const receipt = await context.invokeTauri("launch_workbench_gui", { projectId: id, ...step });
         if (!id || receipt !== id) throw new Error("handoff:missing_receipt");
         selectedProjectId = id;
         handled = true;
@@ -235,6 +237,11 @@ export function createHubActionRunner(context: HubActionRunnerContext) {
       context.setEventMessage?.(`completed: ${action}`, "action:complete");
       return { action, status: "completed", ...(selectedProjectId && { selectedProjectId }), ...(shownView && { shownView }) };
     } catch (error) {
+      if (options.modelStep && (error instanceof Error ? error.message : error) === "handoff:model_stopped") {
+        window.__kyuubikiHubActionStatus = "cancelled";
+        context.setEventMessage?.(context.hubDynamic("modelStopped"), "action:cancelled");
+        return { action, status: "cancelled" };
+      }
       window.__kyuubikiHubActionStatus = "failed";
       context.setOperationOutput(context.formatHubOperatorError(error, {
         actionLabel: "This desktop action",

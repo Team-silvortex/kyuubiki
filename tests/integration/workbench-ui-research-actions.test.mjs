@@ -13,9 +13,13 @@ test("research toolbar completes setup, inline checkpoint, run and result withou
     await invoke(page, "nav/setStudyKind", { studyKind: "heat_bar_1d" });
     await page.evaluate(() => window.__kyuubikiPwdt.openSidebar("model"));
     assert.equal(await action(page, "result").isDisabled(), true);
+    await page.locator('[data-workbench-toggle-dock="sidebar"]').click();
+    await page.locator('[data-workbench-toggle-dock="inspector"]').click();
     await action(page, "study").click();
     await page.locator('[data-workbench-model-study="panel"]').waitFor();
+    await page.locator('[data-workbench-toggle-dock="sidebar"]').click();
     await action(page, "model").click();
+    assert.equal(await page.locator(".workspace-sidebar").isVisible(), true);
     assert.equal(await action(page, "model").getAttribute("aria-pressed"), "true");
     await action(page, "save").click();
     const save = page.locator('[data-workbench-research="save"]');
@@ -34,6 +38,7 @@ test("research toolbar completes setup, inline checkpoint, run and result withou
     await page.evaluate(() => window.__kyuubikiPwdt.waitForState({ hasResult: true, jobStatus: "completed" }));
     assert.equal(solver.submissions.length, 1);
     assert.equal(solver.submissions[0].input.model_version_id, version);
+    assert.equal(await page.locator(".workspace-inspector").isVisible(), false);
     await action(page, "result").click();
     await page.locator('[data-workbench-panel="inspector"][data-workbench-inspector-tab="result"]').waitFor();
     assert.equal(await page.evaluate(() => window.__kyuubikiPwdt.state().sidebarSection), "model");

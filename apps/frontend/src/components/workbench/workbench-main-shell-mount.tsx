@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import {
   type WorkbenchUiChunkId,
 } from "@/components/workbench/workbench-ui-streaming";
@@ -36,9 +36,10 @@ const WorkbenchMainViewportPanelMount = lazy(() =>
 type WorkbenchMainShellMountProps = Record<string, any>;
 
 export function WorkbenchMainShellMount(props: WorkbenchMainShellMountProps) {
-  const [resultRequest, setResultRequest] = useState(0);
   const getScriptSnapshotRef = useRef(props.getScriptSnapshot);
   const invokeScriptActionRef = useRef(props.invokeScriptAction);
+  const revealToolsRef = useRef(props.onRevealTools);
+  revealToolsRef.current = props.onRevealTools;
   getScriptSnapshotRef.current = props.getScriptSnapshot;
   invokeScriptActionRef.current = props.invokeScriptAction;
   const bridgeReady = typeof props.getScriptSnapshot === "function" && typeof props.invokeScriptAction === "function";
@@ -47,8 +48,12 @@ export function WorkbenchMainShellMount(props: WorkbenchMainShellMountProps) {
     if (!bridgeReady) return undefined;
     const { host, dispose } = installWorkbenchGuiHost({
       getSnapshot: () => getScriptSnapshotRef.current(),
-      invokeAction: (action, payload, source, note) =>
-        invokeScriptActionRef.current(action, payload, source, note),
+      invokeAction: async (action, payload, source, note) => {
+        const response = await invokeScriptActionRef.current(action, payload, source, note);
+        // Selecting the current module again does not trigger a section-change effect.
+        if (action === "nav/setSidebarSection" || action === "nav/setTabs") revealToolsRef.current?.();
+        return response;
+      },
     });
     const detachPwdt = installWorkbenchPwdtBrowserBridge({
       getSnapshot: host.state,
@@ -93,10 +98,7 @@ export function WorkbenchMainShellMount(props: WorkbenchMainShellMountProps) {
         assistantPromptPresets={props.assistantPromptPresets}
         assistantTransactions={props.assistantTransactions}
         executeAssistantPlan={props.executeAssistantPlan}
-        invokeScriptAction={async (action: string, payload?: Record<string, unknown>, reason?: string) => {
-          await props.invokeScriptAction(action, payload, undefined, reason);
-          return {};
-        }}
+        invokeScriptAction={props.invokeScriptAction}
         setAssistantApiKey={props.setAssistantApiKey}
         setAssistantApiBaseUrl={props.setAssistantApiBaseUrl}
         setAssistantModel={props.setAssistantModel}
@@ -118,7 +120,7 @@ export function WorkbenchMainShellMount(props: WorkbenchMainShellMountProps) {
           hasAnyResult={props.hasAnyResult}
           onInspectResult={async () => {
             if (props.immersiveViewport) await props.handleToggleImmersiveViewport();
-            setResultRequest((request) => request + 1);
+            props.onRevealInspector?.();
           }}
           batchModelController={props.batchModelController}
           modelBatchDraftCache={props.modelBatchDraftCache}
@@ -139,7 +141,10 @@ export function WorkbenchMainShellMount(props: WorkbenchMainShellMountProps) {
           immersiveToolDrawerOpen={props.immersiveToolDrawerOpen}
           immersiveHelpDrawerOpen={props.immersiveHelpDrawerOpen}
           handleSidebarSectionChange={props.handleSidebarSectionChange}
-          setModelTab={props.setModelTab}
+          setModelTab={(tab: string) => {
+            props.onRevealTools?.();
+            props.setModelTab(tab);
+          }}
           setModelToolsPage={props.setModelToolsPage}
           handleToggleImmersiveToolDrawer={props.handleToggleImmersiveToolDrawer}
           handleToggleImmersiveHelpDrawer={props.handleToggleImmersiveHelpDrawer}
@@ -356,7 +361,7 @@ export function WorkbenchMainShellMount(props: WorkbenchMainShellMountProps) {
         props.sidebarSection,
         "workspace.inspector",
         <WorkbenchInspectorMount
-        resultRequest={resultRequest}
+        resultRequest={props.resultRequest}
         t={props.t}
         reportScopeLabel={props.currentStudyFamilyLabel}
         reportScopeHint={props.currentStudyFamilyHint}

@@ -12,6 +12,8 @@ async function mountHandoffPreview(page, catalogOffline) {
   await page.context().grantPermissions(["local-network-access"], { origin: shell });
   const script = await readFile(new URL("../../apps/workbench-gui/ui/project-handoff.js", import.meta.url), "utf8");
   await page.route(shell + "/handoff.js", route => route.fulfill({ contentType: "text/javascript", body: script }));
+  const controls = await readFile(new URL("../../apps/workbench-gui/ui/shared/model-handoff.js", import.meta.url), "utf8");
+  await page.route(shell + "/shared/model-handoff.js", route => route.fulfill({ contentType: "text/javascript", body: controls }));
   await page.route(shell + "/", route => route.fulfill({ contentType: "text/html",
     body: '<iframe title="Workbench"></iframe>' }));
   // Keep both the real editor and its local API isolated from any installed runtime.
@@ -32,17 +34,17 @@ async function mountHandoffPreview(page, catalogOffline) {
       state: window.__kyuubikiPwdt?.state(), text: document.body.innerText.slice(0, 640) })))} failures=${JSON.stringify(failures.slice(-8))}`);
   });
   await page.bringToFront();
-  const handoff = (projectId, requestId = "request") => page.evaluate(async ({ projectId, editor, requestId }) => {
+  const handoff = (projectId, requestId = "request", modelStep) => page.evaluate(async ({ projectId, editor, requestId, modelStep }) => {
     const { installProjectHandoff } = await import("/handoff.js");
     const calls = [];
     const run = installProjectHandoff(document.querySelector("iframe"), async (cmd, args) => {
-      if (cmd === "claim_project_handoff") return { id: requestId, projectId, expires: Date.now() + 10_000 };
+      if (cmd === "claim_project_handoff") return { id: requestId, projectId, modelStep, expires: Date.now() + 10_000 };
       if (cmd === "finish_project_handoff") calls.push(args);
       else throw Error(cmd);
     }, id => calls.push(id), editor);
     await run();
     return calls;
-  }, { projectId, editor, requestId });
+  }, { projectId, editor, requestId, modelStep });
   const selected = () => frame.evaluate(() => window.__kyuubikiPwdt.state().selectedProjectId);
   return { editor, frame, handoff, selected };
 }

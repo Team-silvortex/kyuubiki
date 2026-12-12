@@ -5,7 +5,51 @@ import test from "node:test";
 import { chromium, ROOT, createDesktopShellRegressionEnvironment } from "./desktop-shell-regression.shared.mjs";
 import { createWorkbenchRegressionEnvironment } from "./workbench-shell-regression.shared.mjs";
 import { launchIntegrationBrowser } from "./playwright-browser.shared.mjs";
+import { assertPeerChoices } from "./peer-choice-geometry.shared.mjs";
 import { captureDesktopGuiArtifacts } from "./desktop-gui-artifacts.mjs";
+
+test("desktop docks leave room for work and recent projects lead to an explicit inspection", { timeout: 90_000 }, async t => {
+  const env = await createDesktopShellRegressionEnvironment();
+  t.after(() => env.cleanup());
+  const workbench = await createWorkbenchRegressionEnvironment();
+  t.after(() => workbench.cleanup());
+  const browser = await launchIntegrationBrowser(chromium);
+  t.after(() => browser.close());
+  const sample = "samples/Mechanics/Frame A.kyuubiki";
+  for (const [name, url, header] of [
+    ["hub", env.hubUrl, ".hub-head"], ["installer", env.installerUrl, ".hero"],
+    ["workbench", workbench.workbenchUrl, ".shell-head"],
+  ]) {
+    const page = await browser.newPage({ viewport: { width: 1366, height: 820 } });
+    if (name === "hub") await page.addInitScript(bundle => {
+      localStorage.setItem("kyuubiki.hub.recents.v1", JSON.stringify({ bundles: [bundle, "samples/Thermal/Plate.kyuubiki"] }));
+    }, sample);
+    await page.goto(url, { waitUntil: "networkidle" });
+    if (name === "workbench") await page.locator(".viewer__back-button").click();
+    const rect = await page.locator(header).boundingBox();
+    assert.ok(rect && rect.height < 100, name + ": oversized header " + JSON.stringify(rect));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), name);
+    if (name === "hub") {
+      const recent = page.locator("#home-recent-list button").first();
+      assert.equal(await recent.locator("strong").textContent(), "Frame A.kyuubiki");
+      await recent.click();
+      assert.equal(await page.locator("#project-bundle-path").inputValue(), sample);
+      assert.ok(await page.locator("#bundles-action-inspect").evaluate(el => el === document.activeElement));
+    }
+    if (name === "installer") {
+      const positions = await page.locator(".mode-grid button").evaluateAll(items => items.map(el => el.getBoundingClientRect().top));
+      assert.equal(positions.length, 3);
+      assert.ok(Math.max(...positions) - Math.min(...positions) <= 1, JSON.stringify(positions));
+      await page.locator('[data-tab="services"]').click();
+    }
+    for (const width of [1024, 840, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const extent = await page.evaluate(() => document.documentElement.scrollWidth);
+      assert.ok(extent <= width + 1, name + ": " + extent + "px at " + width);
+    }
+    await page.close();
+  }
+});
 
 async function openSurface(page, url, surface) {
   await page.goto(url, { waitUntil: "networkidle" });
@@ -13,6 +57,70 @@ async function openSurface(page, url, surface) {
   if (surface === "hub") await page.locator('[data-target="runtimes"]').click();
   if (surface === "installer") await page.locator('[data-tab="services"]').click();
 }
+
+test("peer choices stay aligned in long and short languages as their panel narrows", { timeout: 90_000 }, async t => {
+  const desktop = await createDesktopShellRegressionEnvironment();
+  t.after(() => desktop.cleanup());
+  const workbench = await createWorkbenchRegressionEnvironment();
+  t.after(() => workbench.cleanup());
+  const browser = await launchIntegrationBrowser(chromium);
+  t.after(() => browser.close());
+  for (const [surface, url, selector, count] of [
+    ["hub", desktop.hubUrl, "#projects-panel > .hub-panel-tabs", 4],
+    ["installer", desktop.installerUrl, ".wizard-step:first-child .action-row", 3],
+    ["workbench", workbench.workbenchUrl, ".logs-panel__toolbar .segmented-tabs", 4],
+  ]) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(url, { waitUntil: "networkidle" });
+    if (surface === "hub") await page.locator(".hub-home-shortcuts > summary").click();
+    if (surface === "installer") await page.locator('[data-tab="wizard"]').click();
+    if (surface === "workbench") {
+      await page.locator(".viewer__back-button").click();
+      await page.locator('[data-console-tab="logs"]').click();
+    }
+    for (const language of ["de", "zh"]) {
+      await page.locator("#desktop-settings-open").click();
+      await page.locator("#shell-language-select").selectOption(language);
+      await page.waitForFunction(lang => document.documentElement.lang === lang, language);
+      await page.locator("#desktop-settings > button").click();
+      for (const width of [1440, 840, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        const rows = await assertPeerChoices(page.locator(selector), count);
+        if (surface === "hub" && width !== 840) {
+          assert.deepEqual(rows, width === 1440 ? [4] : [2, 2]);
+        }
+        if (surface === "hub") {
+          const cards = page.locator(".hub-home-shortcuts .hub-cluster-card");
+          const layout = await cards.evaluateAll(items => {
+            const counts = new Map();
+            for (const card of items) {
+              const row = Math.round(card.getBoundingClientRect().top);
+              counts.set(row, (counts.get(row) ?? 0) + 1);
+            }
+            return [...counts.values()].join("+");
+          });
+          assert.ok(["5", "3+2", "1+1+1+1+1"].includes(layout), `orphaned shortcut at ${width}px: ${layout}`);
+          if (width === 390 && language === "zh" && process.env.KYUUBIKI_PEER_CHOICES_SCREENSHOT)
+            await page.locator(selector).screenshot({ path: process.env.KYUUBIKI_PEER_CHOICES_SCREENSHOT });
+        }
+      }
+    }
+    if (surface === "hub") {
+      await page.locator("#projects-tab-library").click();
+      const menu = page.locator("#library-tasks");
+      await assertPeerChoices(menu, 3);
+      await menu.getByRole("button", { name: "管理项目库" }).click();
+      assert.equal(await page.locator("#workload-catalog-url").isVisible(), true);
+      await menu.getByRole("button", { name: "查找项目" }).click();
+      assert.equal(await page.locator("#workload-catalog-url").isVisible(), false);
+      if (process.env.KYUUBIKI_LIBRARY_TASKS_SCREENSHOT) {
+        await page.setViewportSize({ width: 1100, height: 800 });
+        await page.locator(".hub-card--library").screenshot({ path: process.env.KYUUBIKI_LIBRARY_TASKS_SCREENSHOT });
+      }
+    }
+    await page.close();
+  }
+});
 
 test("Hub settings remember the event bar without hiding the assistant or the main workflow", { timeout: 60_000 }, async t => {
   const env = await createDesktopShellRegressionEnvironment();

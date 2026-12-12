@@ -1,7 +1,9 @@
 export function renderAssistantShellCopy(params) {
     const { elements, copy, isBusy, setText } = params;
     setText(elements.assistantIntroLabel, copy.assistant.introLabel);
-    setText(elements.assistantIntroTitle, copy.assistant.introTitle);
+    const useModel = elements.assistantLlmPanel && !elements.assistantLlmPanel.classList.contains("hidden");
+    setText(elements.assistantIntroTitle, useModel ? copy.dynamic.modelControl : copy.assistant.introTitle);
+    setText(elements.assistantEngineState, useModel ? copy.assistant.llmMode : copy.assistant.localMode);
     setText(elements.assistantIntroCopy, copy.assistant.introCopy);
     setText(elements.assistantClose, copy.assistant.close);
     setText(elements.assistantEngineLabel, copy.assistant.engine);
@@ -34,7 +36,9 @@ export function renderAssistantShellCopy(params) {
     setText(elements.assistantLlmIntroCopy, copy.assistant.llmIntro);
     setText(elements.assistantBaseUrlLabel, copy.assistant.baseUrl);
     setText(elements.assistantApiKeyLabel, copy.assistant.apiKey);
-    setText(elements.assistantPresetLabel, copy.assistant.preset);
+    setText(elements.assistantPresetLabel, copy.dynamic.modelProtocol);
+    setText("model-control-open", copy.dynamic.modelControl);
+    document.querySelectorAll("[data-model-stop]").forEach(button => setText(button, copy.dynamic.modelStop));
     setText(elements.assistantModelLabel, copy.assistant.model);
     setText(elements.assistantRequestLabel, copy.assistant.request);
     setText(elements.assistantRequestPlan, copy.assistant.generate);

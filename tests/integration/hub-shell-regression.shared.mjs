@@ -75,9 +75,10 @@ export async function assertHubRegression(page, viewport) {
   assert.equal(homeLayout.steps.length, 4, "Hub should expose four stable mainline steps");
   assert.match(
     homeLayout.asideText,
-    /Settings.+Action status.+Start local stack.+Validate env/i,
+    /Settings.+Action status/i,
     "Hub controls should be hydrated before the shell is considered ready",
   );
+  assert.doesNotMatch(homeLayout.asideText, /Start local stack|Validate env/i, "Service operations belong to Runtimes");
   assert.equal(
     overlaps(homeLayout.mainlineTitle, homeLayout.mainlineCopy),
     false,

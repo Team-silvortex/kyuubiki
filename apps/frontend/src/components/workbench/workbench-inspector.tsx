@@ -159,7 +159,7 @@ function WorkbenchInspectorInner({
       data-workbench-inspector-actions-page={actionsPage}
       data-workbench-inspector-result-page={resultPage}
     >
-      <div className="panel-head">
+      <div className="panel-head" data-workbench-dock-grip="inspector">
         <h2>{t.overview}</h2>
         <span>{isPending ? t.busy : t.ready}</span>
       </div>

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { verifyVisibleModelRun } from "./hub-model-control.shared.mjs";
 import { assertNoPageErrors, createDesktopShellRegressionEnvironment } from "./desktop-shell-regression.shared.mjs";
 
 // Substitute the OS launch/mailbox and local services, not the editor's selection or its receipt.
@@ -36,24 +37,28 @@ export async function verifyThreeShellRecovery(page, editor, runtime, setOffline
     const attempts = [];
     async function launchInstaller(args) {
       attempts.push("installer");
-      assert.deepEqual(args, { view: "services" }, "only the intended view may leave Hub");
+      assert.deepEqual(args, { view: "services", ...(args.modelStep && { modelStep: [2, 3] }) });
       if (legacyLauncher) return "Installer launched";
       const id = "services-" + visits.length;
-      pending = { id, expires: Date.now() + 15_000 };
+      pending = { id, modelStep: args.modelStep, expires: Date.now() + 15_000 };
       const received = new Promise(resolve => { reply = resolve; });
       if (installer.url() === "about:blank") await installer.goto(env.installerUrl, { waitUntil: "networkidle" });
       await installer.bringToFront();
       const receipt = await received;
+      if (receipt.stopPlan) return "stopped";
       assert.deepEqual(receipt, { id, visible: true });
       visits.push(receipt);
       return "services";
     }
-    async function openProject(projectId) {
+    async function openProject(args) {
+      const { projectId, modelStep } = args;
+      assert.deepEqual(args, { projectId, ...(modelStep && { modelStep }) });
       attempts.push("workbench");
       assert.equal(projectId, id);
       const request = "recovery-" + receipts.length;
       await page.bringToFront();
-      const [receipt] = await editor.handoff(projectId, request);
+      const calls = await editor.handoff(projectId, request, modelStep);
+      const receipt = calls.find(value => value?.id === request);
       assert.equal(receipt.id, request);
       receipts.push(receipt);
       return receipt;
@@ -69,6 +74,7 @@ export async function verifyThreeShellRecovery(page, editor, runtime, setOffline
       core.invoke = async (command, args) => {
         if (command === "launch_installer_gui") {
           const view = await window.fixtureLaunchInstaller(args);
+          if (view === "stopped") throw Error("handoff:model_stopped");
           await afterReadback("installer");
           return view;
         }
@@ -76,9 +82,9 @@ export async function verifyThreeShellRecovery(page, editor, runtime, setOffline
           return JSON.stringify({ project_id: await window.fixtureInspectedProject() });
         }
         if (command === "launch_workbench_gui") {
-          const receipt = await window.fixtureOpenProject(args?.projectId);
+          const receipt = await window.fixtureOpenProject(args);
           await afterReadback("workbench");
-          if (!receipt.selected) throw Error("handoff:" + (receipt.reason || "unconfirmed"));
+          if (receipt.reason || !receipt.selected) throw Error("handoff:" + (receipt.reason || "unconfirmed"));
           return receipt.selected;
         }
         return prior(command, args);
@@ -239,6 +245,10 @@ export async function verifyThreeShellRecovery(page, editor, runtime, setOffline
     assert.deepEqual(receipts.map(r => r.selected ?? r.reason),
       ["catalog_unavailable", "catalog_unavailable", "project_not_found", id]);
     assert.deepEqual(runtime.state.projects.map(p => p.project_id), [original, id]);
+    await page.bringToFront();
+    await editor.handoff(original, "manual-reset");
+    assert.equal(await editor.selected(), original);
+    await verifyVisibleModelRun({ hub, installer, workbench: page, editor, id, attempts, original });
     await assertNoPageErrors(hub);
     await assertNoPageErrors(installer);
   } finally {

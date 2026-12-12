@@ -1,0 +1,168 @@
+/* Shared chrome. Only the owning application decides which tools dock where. */
+:root {
+  --dock-base: #191a1c;
+  --dock-body: #303134;
+  --dock-header: #26272a;
+  --dock-raised: #424448;
+  --dock-field: #202124;
+  --dock-border: #191a1b;
+  --dock-rule: #484a4e;
+  --dock-text: #e3e5e9;
+  --dock-label: #b5bac2;
+  --dock-blue: #69b6ff;
+  --dock-selected: #284f72;
+  --dock-action: #22649f;
+  --dock-font: "SF Pro Text", "IBM Plex Sans", "Segoe UI Variable Text", "Noto Sans", sans-serif;
+  --dock-target: 30px;
+  --desktop-pane-padding: 12px;
+  --desktop-content-max-width: 100%;
+  --desktop-content-gap: 6px;
+  --desktop-content-gutter: 4px;
+  --desktop-content-gutter-wide: 4px;
+  --desktop-shell-rail-pad: 6px;
+  --desktop-sidebar-width: clamp(168px, 15vw, 224px);
+  --desktop-radius-shell: 2px;
+  --desktop-radius-card: 2px;
+  --desktop-radius-pill: 3px;
+  --desktop-shadow-soft: none;
+  --desktop-display-font-family: var(--dock-font);
+  --desktop-font-family: var(--dock-font);
+}
+
+@media (pointer: coarse), (max-width: 720px) {
+  :root { --dock-target: 40px; }
+}
+
+body:has(> :is(.hub-shell, .shell)) {
+  --text: var(--dock-text);
+  --muted: var(--dock-label);
+  --line: var(--dock-rule);
+  --ok: #75d7a3;
+  background: var(--dock-base);
+  color: var(--dock-text);
+  font: 14px/1.4 var(--dock-font);
+}
+
+:is(.hub-shell, .shell, .workbench-shell) {
+  scrollbar-width: thin;
+  scrollbar-color: #616368 transparent;
+  font-variant-numeric: tabular-nums;
+}
+
+:is(.hub-shell, .shell) .desktop-shell-surface-card {
+  border: 1px solid var(--dock-border);
+  border-radius: 2px;
+  background: var(--dock-body);
+  box-shadow: none;
+}
+
+:is(.hub-shell, .shell) :is(h1,h2,h3,strong,button) {
+  font-family: var(--dock-font);
+  letter-spacing: normal;
+  font-weight: 600;
+}
+
+:is(.hub-shell, .shell) .desktop-shell-chip {
+  min-height: 20px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  background: var(--dock-raised);
+  color: var(--dock-text);
+  border-radius: 3px;
+}
+
+:is(.hub-shell, .shell) :is(.desktop-shell-eyebrow, .desktop-shell-card-title, .hub-card__eyebrow) {
+  font: 600 11px/1.3 var(--dock-font);
+  letter-spacing: .06em;
+  color: var(--dock-label);
+}
+
+:is(.hub-shell, .shell) .desktop-shell-action-row { gap: 6px; }
+:is(.hub-shell, .shell) .desktop-shell-metric-row { padding-block: 5px; }
+:is(.hub-shell, .shell) :is(pre, textarea, select, input:not([type=checkbox],[type=radio])) {
+  border-radius: 2px;
+  font-size: 13px;
+}
+
+:is(.hub-shell, .shell) button:not([class*="assistant"], [class*="launcher"], .viewer__back-button),
+.workbench-shell :is(.ghost-button, .solve-button) {
+  min-height: var(--dock-target);
+  padding: 5px 11px;
+  border: 1px solid var(--dock-border);
+  border-radius: 3px;
+  background: var(--dock-raised);
+  color: var(--dock-text);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  box-shadow: inset 0 1px #ffffff0c;
+  transform: none;
+}
+
+:is(.hub-shell, .shell) button:is(.desktop-shell-button-primary, .primary),
+.workbench-shell button.solve-button {
+  color: white;
+  background: var(--dock-action);
+  border-color: #245786;
+}
+:is(.hub-shell, .shell) button.desktop-shell-button-danger { color: #ff9c94; }
+:is(.hub-shell, .shell, .workbench-shell) button:enabled:hover { filter: brightness(1.17); }
+:is(.hub-shell, .shell, .workbench-shell) :is(button, summary):focus-visible {
+  outline: 2px solid var(--dock-blue);
+  outline-offset: -2px;
+}
+
+:is(.hub-shell, .shell, .workbench-shell) div[data-peer-choices] {
+  gap: 2px;
+  background: var(--dock-header);
+  padding: 0;
+  border: none;
+  border-radius: 0;
+}
+:is(.hub-shell, .shell, .workbench-shell) div[data-peer-choices] > button {
+  background: transparent;
+  color: var(--dock-label);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  min-block-size: var(--dock-target);
+  padding: 4px 6px;
+  font-weight: 500;
+  font-size: 12px;
+}
+:is(.hub-shell, .shell, .workbench-shell) div[data-peer-choices] > button:is(
+  .active, .is-active, .panel-tab--active, [aria-selected=true], [aria-pressed=true], [class$="--active"]
+) {
+  background: var(--dock-raised);
+  color: white;
+  box-shadow: inset 0 2px var(--dock-blue);
+}
+
+/* The localized label remains the accessible name; the mark follows the action. */
+@media (min-width: 861px) {
+  .sidebar-tab .sidebar-tab__glyph { display: none; }
+  :is(.hub-nav__item, .sidebar-tab)::before {
+    content: "";
+    flex: none;
+    width: 16px;
+    height: 16px;
+    background-color: currentColor;
+    opacity: .88;
+    -webkit-mask: var(--nav-mark) center / contain no-repeat;
+    mask: var(--nav-mark) center / contain no-repeat;
+  }
+  button[data-target=projects] { --nav-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 10l9-7 9 7v11h-6v-7H9v7H3Z' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  button[data-target=runtimes] { --nav-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 12h5l3-8 4 16 3-8h5' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  button[data-target=deploy] { --nav-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 14v6h16v-6M12 16V3m-6 6 6-6 6 6' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  button[data-target=observe] { --nav-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 12Q12 -3 22 12 12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  button[data-target=tools] { --nav-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13 5a6 6 0 0 0-2 7L3 20l2 2 8-8a6 6 0 0 0 8-7l-4 4-4-4 4-4a6 6 0 0 0-4 2' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  button[data-tab=wizard] { --nav-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 6h12l-3-3m3 3-3 3M20 18H8l3 3m-3-3 3-3M4 6v7h3m13 5v-7h-3' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  button[data-tab=setup] { --nav-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 6h4m4 0h10M3 12h11m4 0h3M3 18h4m4 0h10M7 4h4v4H7zM14 10h4v4h-4zM7 16h4v4H7z' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  button[data-tab=integrity] { --nav-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8 12l3 3 5-6' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  button[data-tab=updates] { --nav-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20 7A9 9 0 1 0 21 14M20 2v6h-6M12 7v9m-4-4 4 4 4-4' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  button[data-tab=services] { --nav-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 4h18v6H3zM3 14h18v6H3zM6 7h1m-1 10h1' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  button[data-tab=remote] { --nav-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 3h18v13H3zM12 16v5m-5 0h10M6 7l3 3-3 3m6 0h4' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  button[data-tab=release] { --nav-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M8 5l9 5' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  button[data-tab=output] { --nav-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 2h10l4 4v16H5zM14 2v5h5M8 11h8m-8 4h8m-8 4h5' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+}

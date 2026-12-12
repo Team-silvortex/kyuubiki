@@ -3,10 +3,10 @@ import type { HubI18nRegistry } from "./hub-i18n-types.js";
 export const HUB_WORKLOADS_I18N = {
   en: {
     library: {
-      introLabel: "Managed intake",
+      introLabel: "Manage library",
       introTitle: "Workload library",
       introCopy: "Keep downloaded bundles, standalone imports, and future server-delivered workloads in one Hub-managed library.",
-      managedWorkloads: "Managed workloads",
+      managedWorkloads: "Browse projects",
       workflowCatalogLabel: "Workflow catalog",
       workflowCatalogTitle: "Named workflow runs",
       workflowCatalogCopy: "Discover built-in multi-operator workflows and run a reference sample without pasting a raw graph.",
@@ -63,10 +63,10 @@ export const HUB_WORKLOADS_I18N = {
   },
   zh: {
     library: {
-      introLabel: "统一入口",
+      introLabel: "管理项目库",
       introTitle: "工作负载库",
       introCopy: "集中管理下载的项目包、单独导入的资源和服务端分发的工作负载。",
-      managedWorkloads: "已管理工作负载",
+      managedWorkloads: "查找项目",
       workflowCatalogLabel: "工作流目录",
       workflowCatalogTitle: "运行已发布工作流",
       workflowCatalogCopy: "浏览内置多算子工作流并运行参考样例，无需手动编写计算图。",
@@ -123,10 +123,10 @@ export const HUB_WORKLOADS_I18N = {
   },
   ja: {
     library: {
-      introLabel: "取り込みの管理",
+      introLabel: "ライブラリを管理",
       introTitle: "ワークロードライブラリ",
       introCopy: "ダウンロード済み bundle、単独インポート、将来のサーバ配信 workload を Hub 管理の一つのライブラリにまとめます。",
-      managedWorkloads: "管理された workloads",
+      managedWorkloads: "プロジェクトを探す",
       workflowCatalogLabel: "workflow catalog",
       workflowCatalogTitle: "名前付き workflow 実行",
       workflowCatalogCopy: "raw graph を貼り付けずに、組み込み multi-operator workflow を見つけて reference sample を実行します。",
@@ -183,7 +183,8 @@ export const HUB_WORKLOADS_I18N = {
   },
   es: {
     library: {
-      managedWorkloads: "Cargas gestionadas",
+      introLabel: "Gestionar biblioteca",
+      managedWorkloads: "Buscar proyectos",
       workflowCatalogLabel: "Catálogo de workflows",
       workflowCatalogTitle: "Ejecuciones con nombre",
       workflowCatalogCopy: "Descubre workflows integrados de varios operadores y ejecuta una muestra de referencia sin pegar un grafo crudo.",

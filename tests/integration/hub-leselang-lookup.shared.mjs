@@ -27,8 +27,10 @@ export async function verifyLeselangProjectLookup(page, observe, projectFile) {
   const list = page.locator("#workload-library-list");
   const url = new URL("/test-projects-catalog", page.url()).href;
   const sync = async () => {
+    await page.locator('[aria-controls="library-task-intake"]').click();
     await page.locator("#workload-catalog-url").fill(url);
     await page.locator("#library-action-sync-remote").click();
+    await page.locator('[aria-controls="library-task-browse"]').click();
   };
   const waitPhase = phase => page.waitForFunction(value =>
     document.getElementById("workload-library-list").dataset.loadState === value, phase, { timeout: 5000 });

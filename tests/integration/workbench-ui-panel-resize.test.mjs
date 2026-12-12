@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { captureDesktopGuiArtifacts } from "./desktop-gui-artifacts.mjs";
+import { assertPeerChoices } from "./peer-choice-geometry.shared.mjs";
 import { test } from "node:test";
 import { installProjectWorkbenchTestHooks, usingWorkbench, openWorkbench, invoke } from "./workbench-ui-project-fixture.shared.mjs";
 
 installProjectWorkbenchTestHooks();
 const key = "kyuubiki.workbench.panelLayout.v1";
+const arrangementKey = "kyuubiki.workbench.dockArrangement.v1";
 const handle = (page, panel) => page.locator(`[data-workbench-resize="${panel}"]`);
 const reset = page => page.locator('[data-workbench-layout-reset="true"]');
 const report = page => page.locator('[data-workbench-report-toggle="true"]');
@@ -200,6 +202,123 @@ async function beginDrag(page, panel, dx, dy = 0) {
   await settle(page);
 }
 
+async function dragHeader(page, selector, x, y) {
+  const grip = await page.locator(selector).boundingBox();
+  assert.ok(grip?.width && grip.height, selector);
+  await page.mouse.move(grip.x + 12, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, y, { steps: 6 });
+}
+
+test("dock headers join and split without remounting; Escape cancels and reversed splitters follow the pointer", { timeout: 90_000 }, async () => {
+  await usingWorkbench(async page => {
+    await page.setViewportSize({ width: 1366, height: 820 });
+    await openWorkbench(page);
+    await page.evaluate(() => window.__kyuubikiPwdt.buildParametricTruss2d({ bays: 6, span: 18, height: 3.5, loadY: -1500 }));
+    const root = page.locator('[data-workbench-shell="root"]');
+    const generator = page.locator(".workspace-sidebar input:visible").first();
+    await generator.fill("9");
+    const originalNode = await generator.elementHandle();
+    const start = await sizes(page);
+    const head = ".workspace-inspector > .panel-head";
+    await dragHeader(page, head, start.sidebar.x + 95, 160);
+    assert.equal(await root.getAttribute("data-dock-target"), "join");
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    assert.equal(await root.getAttribute("data-dock-layout"), "split");
+    assert.equal(await page.evaluate(k => localStorage.getItem(k), arrangementKey), null);
+
+    await dragHeader(page, head, start.sidebar.x + 95, 160);
+    await page.mouse.up();
+    const joined = await sizes(page);
+    assert.equal(await root.getAttribute("data-dock-layout"), "start");
+    assert.ok(joined.sidebar.width === 0 && joined.inspector.x < joined.main.x && joined.main.width > start.main.width);
+    await handle(page, "inspector").press("Shift+ArrowRight");
+    const widened = await sizes(page);
+    assert.ok(Math.abs(widened.inspector.width - joined.inspector.width - 40) < 2);
+    const tab = '.dock-group-tabs [data-workbench-dock-grip="sidebar"]';
+    await page.locator(tab).click();
+    assert.equal(await originalNode.evaluate(node => node.isConnected && node.value), "9");
+    assert.equal((await sizes(page)).main.width, widened.main.width);
+    await dragHeader(page, tab, 1350, 180);
+    assert.equal(await root.getAttribute("data-dock-target"), "end");
+    await page.mouse.up();
+    const swapped = await assertFits(page);
+    assert.ok(swapped.inspector.x < swapped.main.x && swapped.main.x < swapped.sidebar.x);
+    await beginDrag(page, "sidebar", -50);
+    await page.mouse.up();
+    assert.ok(Math.abs((await sizes(page)).sidebar.width - swapped.sidebar.width - 50) < 2);
+    await page.reload({ waitUntil: "networkidle" });
+    assert.equal((await sizes(page)).inspector.x < 10, true);
+    await reset(page).click();
+    assert.equal(await root.getAttribute("data-dock-layout"), "split");
+    assert.equal(await page.evaluate(k => localStorage.getItem(k), arrangementKey), null);
+  });
+});
+
+test("task layouts reveal built-in tools and store without replaying actions on reload", { timeout: 90_000 }, async () => {
+  await usingWorkbench(async page => {
+    await page.setViewportSize({ width: 1366, height: 820 });
+    await openWorkbench(page);
+    await page.evaluate(() => window.__kyuubikiPwdt.buildParametricTruss2d({ bays: 6, span: 18, height: 3.5, loadY: -1500 }));
+    const menu = page.locator("[data-workbench-layout-menu]");
+    const root = page.locator('[data-workbench-shell="root"]');
+    await invoke(page, "settings/patch", { language: "zh" });
+    await page.locator('[data-workbench-layout-menu][aria-label="布局"]').waitFor();
+    const preset = async name => {
+      await menu.click();
+      await page.locator(`[data-workbench-preset="${name}"]`).click();
+      await settle(page);
+    };
+    await menu.press("Enter");
+    await page.keyboard.press("Escape");
+    assert.equal(await menu.getAttribute("aria-expanded"), "false");
+    await preset("study");
+    await page.locator('[data-workbench-model-tools-page="study"].panel-tab--active').waitFor();
+    assert.equal(await root.getAttribute("data-dock-layout"), "start");
+    if (process.env.KYUUBIKI_DOCK_SCREENSHOT) {
+      await menu.click();
+      await page.screenshot({ path: process.env.KYUUBIKI_DOCK_SCREENSHOT });
+      await page.keyboard.press("Escape");
+    }
+    await preset("result");
+    await page.locator('[data-workbench-inspector-tab="result"]').waitFor();
+    assert.equal(await root.getAttribute("data-dock-layout"), "end");
+    await invoke(page, "nav/setSidebarSection", { section: "store" });
+    const store = page.locator('[data-workbench-store-panel="true"]');
+    await store.waitFor();
+    await assertPanelNavigation(store);
+    const query = store.locator("[data-workbench-store-search]");
+    await query.fill("elastic");
+    await page.locator('.dock-group-tabs [data-workbench-dock-grip="inspector"]').click();
+    assert.equal(await store.isVisible(), false);
+    await page.evaluate(() => window.__kyuubikiPwdt.openSidebar("store"));
+    await store.waitFor();
+    assert.equal(await query.inputValue(), "elastic");
+    await preset("model");
+    assert.equal(await root.getAttribute("data-dock-layout"), "split");
+    await preset("store");
+    await store.waitFor();
+    const grouped = await sizes(page);
+    assert.ok(grouped.sidebar.x > grouped.main.x && grouped.sidebar.width >= 350 && grouped.inspector.width === 0);
+    assert.equal(await root.getAttribute("data-workbench-shell-extensible"), "false");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await menu.waitFor({ state: "detached" });
+    await assertPanelNavigation(store);
+    assert.ok(await page.locator(".workspace-inspector").isVisible());
+    await page.setViewportSize({ width: 1366, height: 820 });
+    await menu.waitFor();
+    assert.equal(await root.getAttribute("data-dock-layout"), "end");
+    await page.reload({ waitUntil: "networkidle" });
+    await sizes(page);
+    assert.equal(await root.getAttribute("data-dock-layout"), "end");
+    assert.notEqual(await root.getAttribute("data-workbench-section"), "store");
+    await menu.click();
+    await page.locator('[data-workbench-arrange="reverse"]').press("Enter");
+    assert.ok((await sizes(page)).inspector.x < 10);
+  });
+});
+
 test("all three panel splitters resize real surfaces, persist on release and restore on reload", { timeout: 90_000 }, async () => {
   await usingWorkbench(async page => {
     await page.setViewportSize({ width: 1470, height: 900 });
@@ -222,6 +341,11 @@ test("all three panel splitters resize real surfaces, persist on release and res
     await beginDrag(page, "inspector", -60);
     await page.mouse.up();
     assert.ok((await assertFits(page)).inspector.width > initial.inspector.width + 45);
+    await beginDrag(page, "inspector", 85);
+    await page.mouse.up();
+    assert.ok((await sizes(page)).inspector.width < initial.inspector.width);
+    await assertPeerChoices(page.locator('[data-workbench-inspector-tab-target="status"]').locator(".."), 3);
+    await assertPeerChoices(page.locator("[data-workbench-inspector-navigation]:visible"), 2);
     await report(page).click();
     const opened = await sizes(page);
     await beginDrag(page, "report", 0, -80);

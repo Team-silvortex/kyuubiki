@@ -1,8 +1,8 @@
 {
   "schema_version": "kyuubiki.language-pack-catalog/v1",
   "line": "daji 3.x",
-  "shipping_version": "3.9.0",
-  "updatedAt": "2026-12-07T00:00:00.000Z",
+  "shipping_version": "3.9.1",
+  "updatedAt": "2026-12-12T00:00:00.000Z",
   "packs": [
     {
       "id": "workbench-ar-core-2.0",

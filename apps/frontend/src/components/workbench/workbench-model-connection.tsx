@@ -80,12 +80,11 @@ export function WorkbenchModelConnection({ language, baseUrl, apiKey, model, onB
           {!editingConnection ? <p className="card-copy assistant-model-connection__origin">{endpoint.origin}</p> : null}
           <div className="assistant-model-connection__fields" hidden={!editingConnection}>
           <div className="assistant-model-connection__presets">
-            <button type="button" className="ghost-button ghost-button--compact" onClick={() => onBaseUrl("https://api.openai.com/v1")}>OpenAI</button>
             <button type="button" className="ghost-button ghost-button--compact" onClick={() => onBaseUrl("http://127.0.0.1:1234/v1")}>{t.presetLocal}</button>
           </div>
           <label><span>{t.base}</span><input type="url" value={baseUrl} onChange={event => onBaseUrl(event.target.value)} autoComplete="off" spellCheck={false} placeholder="https://your-provider.example/v1" /></label>
           {endpoint.ok ? endpoint.normalized !== baseUrl.trim() && <button type="button" className="ghost-button ghost-button--compact" onClick={() => onBaseUrl(endpoint.normalized!)}>{t.normalize}</button>
-            : <p className="card-copy" role="status">{modelConnectionError(new AssistantConnectionError("endpoint"), language)}</p>}
+            : baseUrl.trim() && <p className="card-copy" role="status">{modelConnectionError(new AssistantConnectionError("endpoint"), language)}</p>}
           <label><span>{t.key}</span><input type={showKey ? "text" : "password"} value={apiKey} onChange={event => onApiKey(event.target.value)} autoComplete="off" spellCheck={false} maxLength={8192} /></label>
           <div className="assistant-model-connection__key-actions">
             <small>{t.sessionOnly}</small>

@@ -263,7 +263,7 @@ Workbench  7ecd879fa120b1dd453d898f0007fd137c0fb651ed7c9560999aa233972093fd</cod
             强制终止尚未读取回执的 Hub，Workbench 保持运行。重开 Hub 没有自动启动配套应用、切换前台或清掉待办。
             原项目行手动点一次“继续打开”，新请求即在旧请求还剩 28.108 秒时接回同一项目。编辑器回读为
             <code>qual-beam → qual-beam</code>，进程、系统窗口和编辑器页面实例均未更换；确认后待办消失，项目库零写入。</p>
-          <p>重跑时显式传入 <code>candidateVersion</code>（当前为 <code>3.9.0</code>；复跑旧包用其真实版本）、
+          <p>重跑时显式传入 <code>candidateVersion</code>（以实际安装包为准，上次核验的候选包为 <code>3.9.0</code>）、
             <code>checkpointStage: project</code> 与 <code>termination: sigkill</code>。CI 同时核对 DMG 文件名和应用内版本。候选归档除三款 DMG 外，
             还需在 <code>editor/</code> 下放入同一源码版本的静态前端入口和编译资源（不含源码映射、用户配置或项目）。
             这验证的是 Hub 进程崩溃、Workbench 仍存活的恢复路径，不代表整机断电、版本升级或研究求解已通过验收。</p>

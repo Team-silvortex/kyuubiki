@@ -34,14 +34,17 @@ for (const [width, height] of [[1440, 1000], [1024, 768], [390, 844]]) {
           finally { if (holdModels) finishModel?.(); }
         } else {
           generation++;
-          await route.fulfill({ json:{ choices:[{ message:{ content:JSON.stringify({ summary:"Test research plan", rationale:"Review before execution", suggested_actions:[] }) } }] } });
+          const suggested_actions = ["system", "store"].map(section => ({
+            action: "nav/setSidebarSection", payload: { section }, reason: "Inspect " + section,
+          }));
+          await route.fulfill({ json:{ choices:[{ message:{ content:JSON.stringify({ summary:"Test research plan", rationale:"Review before execution", suggested_actions }) } }] } });
         }
       });
       await page.goto(workbenchUrl(runtime), { waitUntil:"networkidle", timeout:60_000 });
       await page.waitForFunction(() => Boolean(window.__kyuubikiPwdt));
       await page.evaluate(() => window.__kyuubikiPwdt.invoke("settings/patch", { language:"en" }));
       await page.locator(".assistant-float-launcher").click();
-      await page.locator(".assistant-float-panel").getByRole("button", { name:"LLM", exact:true }).click();
+      await page.locator(".assistant-float-panel").getByRole("button", { name:"Model API connection", exact:true }).click();
       const panel = page.getByTestId("assistant-model-connection");
       await panel.getByLabel("API base URL", { exact:true }).fill("https://provider.example/v1/chat/completions");
       await panel.getByLabel("Model API key", { exact:true }).fill("private-secret-must-not-be-shown");
@@ -128,6 +131,26 @@ for (const [width, height] of [[1440, 1000], [1024, 768], [390, 844]]) {
       assert.equal(await panel.getByLabel("Available models", { exact:true }).count(), 0, "revoked trust must reject an in-flight list");
       assert.equal(await panel.getByRole("button", { name:"Cancel", exact:true }).count(), 0, "revocation stops the pending UI immediately");
       assert.equal(generation, 1, "connection checks must never generate a completion");
+      if (width === 1440) {
+        await panel.getByLabel("API base URL", { exact:true }).fill("http://localhost:1234/v1");
+        await dialog.getByLabel("Request", { exact:true }).fill("Inspect settings and the store");
+        await dialog.getByRole("button", { name:"Generate plan", exact:true }).click();
+        await dialog.getByText("Test research plan", { exact:true }).waitFor();
+        const approve = dialog.getByRole("checkbox", { name:/I reviewed this plan/ });
+        await approve.check();
+        await dialog.getByLabel("Request", { exact:true }).fill("Switch to settings, then store");
+        await dialog.getByText("Test research plan", { exact:true }).waitFor({ state:"detached" });
+        await dialog.getByRole("button", { name:"Generate plan", exact:true }).click();
+        await approve.check();
+        await dialog.getByRole("button", { name:"Execute plan", exact:true }).click();
+        const stop = page.locator(".assistant-model-stop");
+        await stop.filter({ hasText:"2/2" }).click();
+        await stop.waitFor({ state:"detached" });
+        assert.equal(await page.evaluate(() => window.__kyuubikiPwdt.state().sidebarSection), "system");
+        await page.locator(".assistant-float-launcher").click();
+        await dialog.getByText("Test research plan", { exact:true }).waitFor();
+        assert.equal(await dialog.getByText("nav/setSidebarSection", { exact:true }).count(), 1);
+      }
       const stored = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]));
       assert.ok(!stored.includes("private-secret-must-not-be-shown"));
       const overflow = await panel.evaluate(element => ({ client:element.clientWidth, scroll:element.scrollWidth, right:element.getBoundingClientRect().right }));

@@ -1,0 +1,37 @@
+/* Fixed groups of alternative choices, not mixed action toolbars. */
+div[data-peer-choices] {
+  --peer-columns: 2;
+  display: grid;
+  container: peer-choices / inline-size;
+  grid-template-columns: repeat(var(--peer-columns), minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  align-items: stretch;
+  gap: 6px;
+  inline-size: 100%;
+  max-inline-size: calc(var(--peer-columns) * 9rem);
+  min-inline-size: 0;
+}
+div[data-peer-choices="3"] { --peer-columns: 3; }
+div[data-peer-choices="4"] { --peer-columns: 4; }
+
+[data-peer-choices] > button {
+  min-inline-size: 0;
+  min-block-size: 2.125rem;
+  padding: .375rem .6rem;
+  border-radius: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+  text-align: center;
+}
+
+/* Span whole tracks: four becomes two plus two, never three plus one. */
+@container peer-choices (max-width: 27rem) {
+  [data-peer-choices="4"] > button { grid-column: span 2; }
+}
+@container peer-choices (max-width: 17.5rem) {
+  [data-peer-choices="3"] > button { grid-column: 1 / -1; }
+}
+@container peer-choices (max-width: 11rem) {
+  [data-peer-choices] > button { grid-column: 1 / -1; }
+}

@@ -17,6 +17,7 @@ export function renderHubBundlesCopy(params) {
     setText(elements.bundlesActionOpenWorkbench, copy.bundles.openWorkbench);
     setText(elements.bundlesActionDesktopTools, copy.bundles.desktopTools);
     setText(elements.bundlesRecentBundlesLabel, copy.bundles.recentBundles);
+    setText(elements.homeRecentsLabel, copy.bundles.recentBundles);
     setText(elements.bundlesRecentCompareLabel, copy.bundles.recentCompare);
     setText(elements.bundlesRecentOutputsLabel, copy.bundles.recentOutputs);
     setText(elements.bundlesRecentActionsLabel, copy.bundles.recentActions);

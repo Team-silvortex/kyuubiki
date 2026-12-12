@@ -4,7 +4,7 @@
       "hub-projects-panel-slot",
       String.raw`
         <section class="hub-panel hub-panel--projects" id="projects-panel">
-          <div class="hub-panel-tabs" aria-label="Home pages">
+          <div class="hub-panel-tabs" data-peer-choices="4" aria-label="Home pages">
             <button class="hub-panel-tab hub-panel-tab--active" data-projects-page="start" type="button" id="projects-tab-start">Start here</button>
             <button class="hub-panel-tab" data-projects-page="library" type="button" id="projects-tab-library">Library</button>
             <button class="hub-panel-tab" data-projects-page="bundles" type="button" id="projects-tab-bundles">Bundle tools</button>
@@ -13,6 +13,10 @@
 
           <div class="hub-projects-pane" data-projects-pane="start">
             <div class="hub-start-layout hub-start-layout--orientation">
+              <section class="home-recents" aria-labelledby="home-recents-label">
+                <h2 id="home-recents-label">Recent bundles</h2>
+                <div id="home-recent-list"></div>
+              </section>
               <details class="hub-card desktop-shell-surface-card hub-home-shortcuts">
                 <summary id="home-quick-label">Quick orientation</summary>
                 <div class="hub-action-clusters">
@@ -45,13 +49,18 @@
               <article class="hub-card desktop-shell-surface-card hub-card--library">
                 <div class="hub-card__intro">
                   <div>
-                    <div class="hub-card__eyebrow" id="library-intro-label">Managed intake</div>
                     <h2 id="library-intro-title">Workload library</h2>
                   </div>
                   <p class="desktop-shell-note" id="library-intro-copy">
                     Keep downloaded bundles, standalone imports, and future server-delivered workloads in one Hub-managed library.
                   </p>
                 </div>
+              <div data-peer-choices="3" role="group" aria-labelledby="library-intro-title" class="hub-panel-tabs" id="library-tasks">
+                <button type="button" class="hub-panel-tab hub-panel-tab--active" id="library-managed-workloads-label" aria-pressed="true" aria-controls="library-task-browse">Browse projects</button>
+                <button type="button" class="hub-panel-tab" id="library-intro-label" aria-pressed="false" aria-controls="library-task-intake">Manage library</button>
+                <button type="button" class="hub-panel-tab" id="workflow-catalog-label" aria-pressed="false" aria-controls="library-task-workflows">Workflow catalog</button>
+              </div>
+              <section id="library-task-intake" aria-labelledby="library-intro-label" hidden>
               <div class="hub-control-grid">
                 <div class="hub-toolbar hub-toolbar--left hub-toolbar--block">
                   <label class="hub-field hub-field--stacked">
@@ -75,8 +84,9 @@
                 <button data-action="workload-clear-library" id="library-action-clear">Clear library</button>
               </div>
               <input accept="application/json" class="hidden" id="workload-import-input" type="file" />
-              <div class="hub-history-section">
-                <div class="desktop-shell-note" id="library-managed-workloads-label">Managed workloads</div>
+              </section>
+              <section id="library-task-browse" aria-labelledby="library-managed-workloads-label">
+                <div class="hub-history-section">
                 <div class="hub-stack desktop-shell-action-row">
                   <label class="hub-field hub-field--stacked hub-workflow-catalog-search">
                     <span id="library-search-label">Search workloads</span>
@@ -101,10 +111,11 @@
                 </div>
                 <div class="hub-history-list" id="workload-library-list"></div>
               </div>
+              </section>
+              <section id="library-task-workflows" aria-labelledby="workflow-catalog-label" hidden>
               <div class="hub-history-section">
                 <div class="hub-card__intro">
                   <div>
-                    <div class="hub-card__eyebrow" id="workflow-catalog-label">Workflow catalog</div>
                     <h2 id="workflow-catalog-title">Named workflow runs</h2>
                   </div>
                   <p class="desktop-shell-note" id="workflow-catalog-copy">
@@ -122,6 +133,7 @@
                 <div class="hub-history-list" id="workflow-catalog-list"></div>
               </div>
               <pre class="hub-log hub-log--compact" id="workflow-catalog-output">Workflow catalog is ready.</pre>
+              </section>
               <pre class="hub-log hub-log--compact" id="workload-library-output">Workload library is ready.</pre>
             </article>
           </div>
@@ -447,6 +459,7 @@
               <div class="hub-card__eyebrow" id="assistant-intro-label">Need help?</div>
               <h2 id="assistant-intro-title">Pick the next safe step</h2>
             </div>
+            <button type="button" data-model-stop hidden>Stop</button>
             <button class="hub-assistant-close" id="hub-assistant-close" type="button">Close</button>
           </div>
           <p class="desktop-shell-note" id="assistant-intro-copy">Start with the local guide. Reach for a model only when the built-in path is not enough.</p>
@@ -536,28 +549,26 @@
           </section>
 
           <section class="hidden" id="assistant-llm-panel">
-            <p class="desktop-shell-note" id="assistant-llm-intro-copy">Connect an OpenAI-compatible model only when you want a longer onboarding or operations plan.</p>
+            <p class="desktop-shell-note" id="assistant-llm-intro-copy">Connect your model and review the plan before handing over control.</p>
             <div class="hub-assistant-form">
               <label class="hub-field hub-field--stacked">
-                <span id="assistant-base-url-label">Base URL</span>
-                <input id="assistant-base-url" placeholder="https://api.openai.com/v1" type="text" />
-              </label>
-              <label class="hub-field hub-field--stacked">
-                <span id="assistant-api-key-label">API key</span>
-                <input id="assistant-api-key" placeholder="sk-..." type="password" />
-              </label>
-              <label class="hub-field">
-                <span id="assistant-preset-label">Preset</span>
+                <span id="assistant-preset-label">API protocol</span>
                 <select id="assistant-model-preset">
-                  <option value="gpt-5">gpt-5</option>
-                  <option value="gpt-5-mini">gpt-5-mini</option>
-                  <option value="gpt-4.1">gpt-4.1</option>
-                  <option value="custom">custom</option>
+                  <option value="chat">Chat Completions</option>
+                  <option value="ollama">Ollama · /api/chat</option>
                 </select>
               </label>
               <label class="hub-field hub-field--stacked">
                 <span id="assistant-model-label">Model</span>
-                <input id="assistant-model-name" placeholder="gpt-5" type="text" />
+                <input id="assistant-model-name" type="text" autocomplete="off" spellcheck="false" maxlength="256" />
+              </label>
+              <label class="hub-field hub-field--stacked">
+                <span id="assistant-base-url-label">Base URL</span>
+                <input id="assistant-base-url" placeholder="https://model.example/v1" type="url" spellcheck="false" autocomplete="off" />
+              </label>
+              <label class="hub-field hub-field--stacked">
+                <span id="assistant-api-key-label">API key</span>
+                <input id="assistant-api-key" type="password" autocomplete="off" spellcheck="false" maxlength="8192" />
               </label>
               <label class="hub-field hub-field--stacked">
                 <span id="assistant-request-label">Request</span>

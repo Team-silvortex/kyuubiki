@@ -18,6 +18,8 @@ pub struct Ticket {
     pub id: String,
     pub project_id: String,
     pub expires: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_step: Option<[u8; 2]>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -133,6 +135,7 @@ pub fn claim() -> Result<Option<Ticket>, String> {
 pub enum FailureReason {
     CatalogUnavailable,
     ProjectNotFound,
+    ModelStopped,
 }
 
 fn finish_at(
@@ -147,6 +150,9 @@ fn finish_at(
             .filter(|r| r.ticket.id == id && r.phase == "claimed")
             .ok_or("handoff:expired")?;
         r.phase = match (selected, reason) {
+            (_, Some(FailureReason::ModelStopped)) if r.ticket.model_step.is_some() => {
+                "model_stopped"
+            }
             (Some(project), None) if project == r.ticket.project_id => "selected",
             (None, Some(FailureReason::CatalogUnavailable)) => "catalog_unavailable",
             (None, Some(FailureReason::ProjectNotFound)) => "project_not_found",
@@ -168,8 +174,12 @@ pub fn finish(
 fn launch_at(
     path: &Path,
     project_id: String,
+    model_step: Option<[u8; 2]>,
     launch: impl FnOnce() -> Result<String, String>,
 ) -> Result<String, String> {
+    if model_step.is_some_and(|[step, total]| step == 0 || step > total || total > 16) {
+        return Err("handoff:invalid_step".into());
+    }
     if project_id.is_empty()
         || project_id.trim() != project_id
         || project_id.len() > 256
@@ -202,6 +212,7 @@ fn launch_at(
                 id: id.clone(),
                 project_id: project_id.clone(),
                 expires: clock() + TTL_MS,
+                model_step,
             },
             phase: "starting".into(),
             sender_guarded: true,
@@ -226,7 +237,10 @@ fn launch_at(
                 Ok(s)
                     if matches!(
                         s.as_str(),
-                        "unconfirmed" | "project_not_found" | "catalog_unavailable"
+                        "unconfirmed"
+                            | "project_not_found"
+                            | "catalog_unavailable"
+                            | "model_stopped"
                     ) =>
                 {
                     break Err(format!("handoff:{s}"));
@@ -251,7 +265,15 @@ pub fn launch(
     project_id: String,
     start: impl FnOnce() -> Result<String, String>,
 ) -> Result<String, String> {
-    launch_at(&project_mailbox()?, project_id, start)
+    launch_with_step(project_id, None, start)
+}
+
+pub fn launch_with_step(
+    project_id: String,
+    step: Option<[u8; 2]>,
+    start: impl FnOnce() -> Result<String, String>,
+) -> Result<String, String> {
+    launch_at(&project_mailbox()?, project_id, step, start)
 }
 
 /// Separate mailbox and fixed destination: Installer never receives a research project or a service action.
@@ -263,13 +285,22 @@ pub mod installer_services {
     }
 
     pub fn launch(start: impl FnOnce() -> Result<String, String>) -> Result<String, String> {
-        launch_at(&mailbox()?, "services".into(), start)
+        launch_with_step(None, start)
+    }
+
+    pub fn launch_with_step(
+        step: Option<[u8; 2]>,
+        start: impl FnOnce() -> Result<String, String>,
+    ) -> Result<String, String> {
+        launch_at(&mailbox()?, "services".into(), step, start)
     }
 
     #[derive(Serialize)]
     pub struct Visit {
         id: String,
         expires: u64,
+        #[serde(rename = "modelStep", skip_serializing_if = "Option::is_none")]
+        model_step: Option<[u8; 2]>,
     }
 
     pub fn claim() -> Result<Option<Visit>, String> {
@@ -278,11 +309,16 @@ pub mod installer_services {
             .map(|t| Visit {
                 id: t.id,
                 expires: t.expires,
+                model_step: t.model_step,
             }))
     }
 
     pub fn finish(id: &str, visible: bool) -> Result<(), String> {
         finish_at(&mailbox()?, id, visible.then_some("services"), None)
+    }
+
+    pub fn stop_model(id: &str) -> Result<(), String> {
+        finish_at(&mailbox()?, id, None, Some(FailureReason::ModelStopped))
     }
 }
 
@@ -301,7 +337,10 @@ mod tests {
         });
         fs::write(&path, legacy.to_string()).unwrap();
         assert_eq!(
-            launch_at(&path, "services".into(), || panic!("stole legacy ticket")).unwrap_err(),
+            launch_at(&path, "services".into(), None, || panic!(
+                "stole legacy ticket"
+            ))
+            .unwrap_err(),
             BUSY
         );
         assert_eq!(fs::read_to_string(&path).unwrap(), legacy.to_string());
@@ -317,7 +356,7 @@ mod tests {
         let mailbox = root.join("handoff.json");
         for selected in [None, Some("same-name-other-id"), Some("p")] {
             let result = std::thread::scope(|scope| {
-                launch_at(&mailbox, "p".into(), || {
+                launch_at(&mailbox, "p".into(), None, || {
                     assert!(
                         claim_at(&mailbox)?.is_none(),
                         "must not select before launch succeeds"
@@ -341,8 +380,53 @@ mod tests {
             assert_eq!(result.is_ok(), selected == Some("p"));
             assert!(claim_at(&mailbox).unwrap().is_none());
         }
-        assert!(launch_at(&mailbox, "p".into(), || Err("not installed".into())).is_err());
+        assert!(launch_at(&mailbox, "p".into(), None, || Err("not installed".into())).is_err());
         assert!(claim_at(&mailbox).unwrap().is_none());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn model_stop_is_bound_to_the_claimed_step_and_cannot_pass_as_selection() {
+        let root = std::env::temp_dir().join(format!("kyuubiki-stop-{}", std::process::id()));
+        let mailbox = root.join("handoff.json");
+        for bad in [[0, 1], [3, 2], [1, 17]] {
+            assert_eq!(
+                launch_at(&mailbox, "p".into(), Some(bad), || panic!()).unwrap_err(),
+                "handoff:invalid_step"
+            );
+        }
+        for step in [Some([2, 3]), None] {
+            let result = std::thread::scope(|scope| {
+                launch_at(&mailbox, "p".into(), step, || {
+                    scope.spawn(|| {
+                        let deadline = Instant::now() + Duration::from_secs(4);
+                        let ticket = loop {
+                            if let Some(ticket) = claim_at(&mailbox).unwrap() {
+                                break ticket;
+                            }
+                            assert!(Instant::now() < deadline);
+                            std::thread::sleep(Duration::from_millis(5));
+                        };
+                        assert_eq!(ticket.model_step, step);
+                        let stop = |id| {
+                            finish_at(&mailbox, id, Some("p"), Some(FailureReason::ModelStopped))
+                        };
+                        assert!(stop("old").is_err());
+                        stop(&ticket.id).unwrap();
+                        assert!(finish_at(&mailbox, &ticket.id, Some("p"), None).is_err());
+                    });
+                    Ok("launched".into())
+                })
+            });
+            assert_eq!(
+                result.unwrap_err(),
+                if step.is_some() {
+                    "handoff:model_stopped"
+                } else {
+                    "handoff:unconfirmed"
+                }
+            );
+        }
         fs::remove_dir_all(root).unwrap();
     }
 }

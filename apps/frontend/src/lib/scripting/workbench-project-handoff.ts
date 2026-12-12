@@ -16,7 +16,11 @@ export function listenForProjectHandoff(host: Window, editor: NonNullable<Window
         && snapshot()?.frontendRuntimeMode === "orchestrated_gui";
     };
     try {
-      if (data.probe === true) {
+      if (typeof data.verifyProjectId === "string") {
+        const state = snapshot();
+        port.postMessage({ confirmed: local() && state.projectCatalogLoaded === true &&
+          !!data.verifyProjectId && state.selectedProjectId === data.verifyProjectId });
+      } else if (data.probe === true) {
         const state = snapshot();
         const ready = state.projectCatalogLoaded === true;
         port.postMessage(!ready && state.projectCatalogReadFailed && local()

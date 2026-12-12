@@ -30,7 +30,7 @@ The workbench should feel like a compact engineering studio:
 
 ### Surfaces
 
-- prefer layered panels over flat blocks
+- separate persistent tools with flush docks and dividers; reserve floating layers for temporary prompts
 - keep radius, spacing, and shadow language consistent
 - panels inside editing workspaces should feel lighter than app-shell chrome
 - if a panel competes with the viewport, move it into a drawer or tab
@@ -43,6 +43,14 @@ The workbench should feel like a compact engineering studio:
 - inspectors, object trees, libraries, and reports are secondary surfaces
 - secondary surfaces should be docked, tabbed, or collapsible
 - avoid whole-page scrolling when panel scrolling will do
+
+### Desktop Editor Chrome
+
+- Use the shared sizing, focus and color rules in `apps/desktop-shared/ui/editor-chrome.css`. Keep adjacent actions at a consistent height and preserve larger touch targets on compact screens.
+- Keep navigation and model controls within reach without covering the inspector. Put project actions first in Hub and align deployment choices in Installer.
+- In Workbench, give the scene any space released by hidden docks. Keep edits intact, update picking geometry on resize and reveal the relevant dock when a task needs it.
+- Treat the dock layout as a view preference, not a command. Restore only the arrangement and sizes, never navigation, a solve, installation or an automatic connection. Every drag must have a keyboard-accessible menu alternative.
+- Keep dock identities and controls built into Workbench. Store packages contribute operators and templates through the project catalog, not scripts that mount panels or replace navigation. GUI and scripted navigation should reveal the same built-in surface, even when its tab was hidden.
 
 ### Immersive Modes
 
@@ -57,6 +65,28 @@ The workbench should feel like a compact engineering studio:
 - keep rendering scoped to what the user can currently see or meaningfully use
 
 ## Interaction Rules
+
+### One Task Per View
+
+Name the user's immediate goal with a verb before adding controls. A task view
+keeps its inputs, next action, result and recovery together. Persistent navigation
+switches tasks; it is not a second toolbar of everything the product can do.
+Keep blocking problems visible in the task where they can be fixed.
+
+Use **1 / 2 / 3** as a design budget, not a law about human attention:
+
+- **1** activation for the usual next action once its prerequisites are met.
+- **2** navigation choices from an unobstructed shell to a main functional page
+  (for example, Home > Library). A sibling page needs only its own tab.
+- **3** choices to reveal an occasional task or detail (Home > Library > Manage library).
+
+Count actual menu opens, choices and disclosure toggles, not screen URLs. Data
+entry, file pickers, authentication and destructive confirmations are part of
+doing the work, not reaching it; never bypass them to meet the budget. If reaching
+a task requires a fourth choice, first reconsider the grouping rather than adding
+a permanent button. Test with real navigation, keyboard access and narrow panels.
+Keep drafts and selection when switching tasks. Where automation is available,
+compare its reported destination with what is actually visible.
 
 ### Editing
 

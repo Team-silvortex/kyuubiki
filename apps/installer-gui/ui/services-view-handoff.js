@@ -10,14 +10,18 @@ export function bindServicesViewHandoff(invoke, navigation) {
       const visit = await invoke("claim_services_view");
       if (typeof visit?.id !== "string" || !Number.isFinite(visit.expires)) return;
       let visible = false;
+      let control;
       try {
+        if (visit.modelStep) control = (await import("./shared/model-handoff.js")).showModelHandoff(visit);
         if (available() && Date.now() < visit.expires) {
           navigation.navigate("services");
+          if (control) await control.beforeReceipt();
           visible = navigation.page() === "services" &&
             !!document.querySelector('[data-panel="services"].panel-visible');
         }
       } finally {
-        await invoke("finish_services_view", { id: visit.id, visible });
+        control?.remove();
+        await invoke("finish_services_view", { id: visit.id, visible, ...(control?.signal.aborted && { stopPlan: true }) });
       }
     } finally { checking = false; }
   }

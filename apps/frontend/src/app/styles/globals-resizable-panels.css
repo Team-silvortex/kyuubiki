@@ -1,5 +1,5 @@
 .workbench-shell[data-workbench-window-mode][data-workbench-stack-panels="false"][data-workbench-resizable-layout="true"] {
-  grid-template-columns: 70px var(--workbench-sidebar-size) minmax(0, 1fr) var(--workbench-inspector-size);
+  grid-template-columns: var(--tools-track, var(--workbench-sidebar-size)) minmax(0, 1fr) var(--properties-track, var(--workbench-inspector-size));
 }
 
 .workbench-shell__sidebar,

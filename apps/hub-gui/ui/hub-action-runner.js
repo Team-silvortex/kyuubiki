@@ -52,8 +52,9 @@ export function createHubActionRunner(context) {
             let handled = false;
             let selectedProjectId;
             let shownView;
+            const step = options.modelStep ? { modelStep: options.modelStep } : {};
             if (action === "open-installer" && options.installerView === "services") {
-                const view = await context.invokeTauri("launch_installer_gui", { view: "services" });
+                const view = await context.invokeTauri("launch_installer_gui", { view: "services", ...step });
                 if (view !== "services")
                     throw new Error("handoff:missing_view_receipt");
                 shownView = view;
@@ -61,7 +62,7 @@ export function createHubActionRunner(context) {
             }
             if (action === "open-workbench" && options.existingProjectId !== undefined) {
                 const id = options.existingProjectId;
-                const receipt = await context.invokeTauri("launch_workbench_gui", { projectId: id });
+                const receipt = await context.invokeTauri("launch_workbench_gui", { projectId: id, ...step });
                 if (!id || receipt !== id)
                     throw new Error("handoff:missing_receipt");
                 selectedProjectId = id;
@@ -135,6 +136,11 @@ export function createHubActionRunner(context) {
             return { action, status: "completed", ...(selectedProjectId && { selectedProjectId }), ...(shownView && { shownView }) };
         }
         catch (error) {
+            if (options.modelStep && (error instanceof Error ? error.message : error) === "handoff:model_stopped") {
+                window.__kyuubikiHubActionStatus = "cancelled";
+                context.setEventMessage?.(context.hubDynamic("modelStopped"), "action:cancelled");
+                return { action, status: "cancelled" };
+            }
             window.__kyuubikiHubActionStatus = "failed";
             context.setOperationOutput(context.formatHubOperatorError(error, {
                 actionLabel: "This desktop action",

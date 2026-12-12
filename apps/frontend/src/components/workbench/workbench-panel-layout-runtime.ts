@@ -13,7 +13,7 @@ export function installWorkbenchPanelLayout(root: HTMLElement) {
   let drag: {
     handle: HTMLElement; panel: WorkbenchPanelSize; pointer: number; origin: number;
     size: number; before: WorkbenchPanelPreferences; geometry: WorkbenchPanelGeometry;
-    windowWidth: number; windowHeight: number;
+    windowWidth: number; windowHeight: number; direction: number;
   } | null = null;
 
   const persistence = createWorkbenchPanelPersistence({
@@ -31,6 +31,8 @@ export function installWorkbenchPanelLayout(root: HTMLElement) {
       height: root.querySelector(".workspace-main")?.getBoundingClientRect().height ?? root.clientHeight,
       gap: parseFloat(style.columnGap) || 0,
       workflow: root.dataset.workbenchSection === "workflow",
+      store: root.dataset.workbenchSection === "store",
+      grouped: root.dataset.dockGrouped === "true",
     };
   }
 
@@ -81,6 +83,12 @@ export function installWorkbenchPanelLayout(root: HTMLElement) {
     return root.dataset.workbenchStackPanels !== "true" && handle.getBoundingClientRect().height > 0;
   }
 
+  function direction(handle: HTMLElement, panel: WorkbenchPanelSize) {
+    if (panel === "report") return -1;
+    const main = root.querySelector(".workspace-main")!.getBoundingClientRect();
+    return handle.getBoundingClientRect().left < main.left + main.width / 2 ? 1 : -1;
+  }
+
   function pointerDown(event: PointerEvent) {
     const handle = handleFrom(event);
     const panel = handle && panelFrom(handle);
@@ -93,6 +101,7 @@ export function installWorkbenchPanelLayout(root: HTMLElement) {
     drag = {
       handle, panel, pointer: event.pointerId, before: preferences, geometry: bounds,
       windowWidth: window.innerWidth, windowHeight: window.innerHeight,
+      direction: direction(handle, panel),
       origin: panel === "report" ? event.clientY : event.clientX,
       size: resolveWorkbenchPanelLayout(preferences, bounds).sizes[panel],
     };
@@ -107,8 +116,7 @@ export function installWorkbenchPanelLayout(root: HTMLElement) {
       return;
     }
     const coordinate = drag.panel === "report" ? event.clientY : event.clientX;
-    const sign = drag.panel === "sidebar" ? 1 : -1;
-    preferences = resizeWorkbenchPanel(drag.before, drag.geometry, drag.panel, drag.size + (coordinate - drag.origin) * sign);
+    preferences = resizeWorkbenchPanel(drag.before, drag.geometry, drag.panel, drag.size + (coordinate - drag.origin) * drag.direction);
     schedulePaint();
   }
 
@@ -138,8 +146,8 @@ export function installWorkbenchPanelLayout(root: HTMLElement) {
     else if (event.key === "End") size = layout.limits[panel].max;
     else if (panel === "report" && event.key === "ArrowUp") size += delta;
     else if (panel === "report" && event.key === "ArrowDown") size -= delta;
-    else if (panel !== "report" && event.key === "ArrowRight") size += panel === "sidebar" ? delta : -delta;
-    else if (panel !== "report" && event.key === "ArrowLeft") size += panel === "sidebar" ? -delta : delta;
+    else if (panel !== "report" && event.key === "ArrowRight") size += direction(handle, panel) * delta;
+    else if (panel !== "report" && event.key === "ArrowLeft") size -= direction(handle, panel) * delta;
     else return;
     event.preventDefault();
     event.stopPropagation();
@@ -154,7 +162,7 @@ export function installWorkbenchPanelLayout(root: HTMLElement) {
     if (!handle || !panel || !enabled(handle)) return;
     stop(false);
     preferences = { ...preferences };
-    delete preferences[panel];
+    delete preferences[root.dataset.dockGrouped === "true" && panel === "inspector" ? "sidebar" : panel];
     paint();
     save();
   }
@@ -179,7 +187,9 @@ export function installWorkbenchPanelLayout(root: HTMLElement) {
   paint();
   const observer = typeof ResizeObserver === "function" ? new ResizeObserver(schedulePaint) : null;
   const attributes = new MutationObserver(reconcileNavigation);
-  attributes.observe(root, { attributes: true, attributeFilter: ["data-workbench-section", "data-workbench-stack-panels"] });
+  attributes.observe(root, { attributes: true, attributeFilter: [
+    "data-workbench-section", "data-workbench-stack-panels", "data-dock-layout", "data-tools-hidden", "data-properties-hidden",
+  ] });
   observer?.observe(root);
   const main = root.querySelector(".workspace-main");
   if (main) observer?.observe(main);

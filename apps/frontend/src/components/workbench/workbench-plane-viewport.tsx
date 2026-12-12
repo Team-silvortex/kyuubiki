@@ -10,30 +10,11 @@ import {
   type PlaneElement,
   type PlaneNode,
   type PlaneResultField,
-  VIEWPORT_CLIP,
 } from "@/components/workbench/workbench-viewport-core";
 import { buildPlaneElementReadout, buildPlaneNodeReadout, type PlaneReadout } from "@/components/workbench/workbench-plane-readout";
 import { buildPlaneNodeIndex, findPlaneItemByIndex, resolvePlaneElementNodes } from "@/components/workbench/workbench-plane-topology";
 
-function renderSupportGlyph(
-  point: { x: number; y: number },
-  node: { fix_x?: boolean; fix_y?: boolean },
-  key: string,
-) {
-  if (!node.fix_x && !node.fix_y) return null;
-  return <rect key={key} x={point.x - 14} y={point.y + 14} width="28" height="9" className="support-glyph" />;
-}
-
-function renderLoadGlyph(
-  point: { x: number; y: number },
-  node: { load_x?: number; load_y?: number },
-  key: string,
-) {
-  if (!node.load_x && !node.load_y) return null;
-  const dx = node.load_x ? Math.sign(node.load_x) * 24 : 0;
-  const dy = node.load_y ? -Math.sign(node.load_y) * 24 : 0;
-  return <line key={key} x1={point.x} y1={point.y} x2={point.x + dx} y2={point.y + dy} className="load-glyph" markerEnd="url(#arrow-head)" />;
-}
+import { renderLoadGlyph, renderSupportGlyph, Viewport2dClip } from "./workbench-viewport-glyphs";
 
 function planeFieldValue(element: PlaneElement, field: PlaneResultField) {
   switch (field) {
@@ -111,10 +92,10 @@ export function WorkbenchPlaneViewport(props: WorkbenchPlaneViewportProps) {
       aria-label="2d plane triangle response"
       onPointerLeave={() => setHoverReadout(null)}
     >
-      <defs><clipPath id="viewportClipPlane"><rect x={VIEWPORT_CLIP.x} y={VIEWPORT_CLIP.y} width={VIEWPORT_CLIP.width} height={VIEWPORT_CLIP.height} rx="22" /></clipPath></defs>
+      <defs><Viewport2dClip id="viewportClipPlane" /></defs>
       <rect x="16" y="16" width="948" height="428" rx="26" className="viewport-frame" />
-      <text x="48" y="58" className="svg-title">{props.planeTitle}</text>
-      {props.planeResult ? <text x="760" y="58" className="svg-copy svg-copy--muted">{props.planeLegend}</text> : null}
+      <text x="48" y="38" className="svg-title">{props.planeTitle}</text>
+      {props.planeResult ? <text x="760" y="38" className="svg-copy svg-copy--muted">{props.planeLegend}</text> : null}
       <g clipPath="url(#viewportClipPlane)">
         {props.visiblePlaneElements.map((element) => {
           if (element.material_id && props.hiddenPlaneMaterialIds.includes(element.material_id)) return null;

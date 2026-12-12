@@ -1,7 +1,7 @@
 {
   "schema_version": "kyuubiki.update-catalog/v1",
-  "generated_at": "2026-12-07T07:43:26Z",
-  "shipping_version": "3.9.0",
+  "generated_at": "2026-12-12T07:26:39Z",
+  "shipping_version": "3.9.1",
   "default_channel": "stable",
   "line": "daji 3.x",
   "source": {
@@ -17,13 +17,13 @@
         "daji:latest",
         "daji:3",
         "daji:3.9",
-        "daji:3.9.0"
+        "daji:3.9.1"
       ],
       "line": "3.x",
       "status": "current",
-      "version": "3.9.0",
-      "summary": "Hub resumes the original project across Installer and Workbench. A replaced bundle or a missing project ID does not complete the handoff.",
-      "date": "2026-12-07",
+      "version": "3.9.1",
+      "summary": "Workbench adds dockable panels and task layouts. Hub brings recent projects, library tasks and model-assisted handoffs together.",
+      "date": "2026-12-12",
       "notes": [
         "Primary operator-facing update track for the current daji 3.x line.",
         "Targets standard installs that follow the visible installation contract."
@@ -65,11 +65,11 @@
         "managed_path_policy": "workspace_relative",
         "rollback": "same-channel reinstall"
       },
-      "snapshot_path": "releases/snapshots/3.9.0.json",
+      "snapshot_path": "releases/snapshots/3.9.1.json",
       "docs": {
         "current_line": "docs/current-line.md",
         "version_line": "docs/version-line.md",
-        "tutorial": "docs/lab-first-pilot.html#three-shell-recovery"
+        "tutorial": "docs/tutorial-first-research.html"
       },
       "product_surfaces": {},
       "desktop_artifacts": []
@@ -77,12 +77,12 @@
   ],
   "versions": [
     {
-      "version": "3.9.0",
+      "version": "3.9.1",
       "line": "3.x",
       "status": "current",
-      "date": "2026-12-07",
-      "summary": "Hub resumes the original project across Installer and Workbench. A replaced bundle or a missing project ID does not complete the handoff.",
-      "snapshot_path": "releases/snapshots/3.9.0.json",
+      "date": "2026-12-12",
+      "summary": "Workbench adds dockable panels and task layouts. Hub brings recent projects, library tasks and model-assisted handoffs together.",
+      "snapshot_path": "releases/snapshots/3.9.1.json",
       "channels": [
         "stable"
       ],
@@ -91,8 +91,20 @@
         "daji:latest",
         "daji:3",
         "daji:3.9",
-        "daji:3.9.0"
+        "daji:3.9.1"
       ],
+      "product_surfaces": {},
+      "desktop_artifacts": []
+    },
+    {
+      "version": "3.9.0",
+      "line": "3.x",
+      "status": "archived",
+      "date": "2026-12-07",
+      "summary": "Hub resumes the original project across Installer and Workbench. A replaced bundle or a missing project ID does not complete the handoff.",
+      "snapshot_path": "releases/snapshots/3.9.0.json",
+      "channels": [],
+      "tags": [],
       "product_surfaces": {},
       "desktop_artifacts": []
     },

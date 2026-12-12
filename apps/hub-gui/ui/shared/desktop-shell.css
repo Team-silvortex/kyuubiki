@@ -1,4 +1,25 @@
 @import "./desktop-shell-runtime-mesh.css";
+@import "./peer-choices.css";
+
+.desktop-model-step {
+  position: fixed;
+  inset-block-start: 8px;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  max-width: calc(100vw - 32px);
+  padding: 5px 6px 5px 14px;
+  border: 1px solid #72baf5;
+  border-radius: 9px;
+  background: #202934;
+  color: #e8f2ff;
+  box-shadow: 0 6px 20px #0005;
+}
+.desktop-model-step:dir(rtl) { transform: translateX(50%); }
+.desktop-model-step button { white-space: nowrap; border-color: #eead78; }
 
 #desktop-settings {
   box-sizing: border-box;

@@ -66,6 +66,7 @@ export function installShellAutomation(options: {
   page: () => string;
   navigate: (page: string) => void;
   tabs?: { list: (page: string) => string[]; current: (page: string) => string; open: (page: string, tab: string) => void };
+  taskMenu?: () => { list(): string[]; current(): string | undefined; open(task: string): void } | null;
   commands?: Record<string, () => unknown>;
 }) {
   const pages = new Set(options.pages);
@@ -97,11 +98,14 @@ export function installShellAutomation(options: {
       ...(tabs ? [{ id: "nav/openTab", risk: "navigation", payloadExample: {
         page: options.pages[0], tab: tabs.list(options.pages[0])[0],
       } }] : []),
+      ...(options.taskMenu ? [{ id: "nav/chooseTask", risk: "navigation", payloadExample: { task: "browse" } }] : []),
       ...Array.from(commands.keys(), id => ({ id, risk: "read-only" })),
     ],
     state: () => {
       const page = options.page();
-      return { page, pages: [...pages], ...(tabs ? { tab: tabs.current(page), tabs: tabs.list(page) } : {}) };
+      const menu = options.taskMenu?.();
+      return { page, pages: [...pages], ...(tabs ? { tab: tabs.current(page), tabs: tabs.list(page) } : {}),
+        ...(menu ? { task: menu.current(), tasks: menu.list() } : {}) };
     },
     async dispatch(id, payload) {
       if (id === "nav/open") {
@@ -115,6 +119,14 @@ export function installShellAutomation(options: {
             Object.keys(payload).length !== 2) throw new Error("Invalid GUI tab");
         openTab(page, tab);
         return { page, tab };
+      } else if (id === "nav/chooseTask") {
+        const menu = options.taskMenu?.();
+        const { task } = payload;
+        if (!menu || typeof task !== "string" || Object.keys(payload).length !== 1 || !menu.list().includes(task))
+          throw new Error("Invalid task for this GUI page");
+        menu.open(task);
+        if (menu.current() !== task) throw new Error("GUI task did not settle");
+        return { page: options.page(), tab: tabs?.current(options.page()), task };
       } else {
         if (Object.keys(payload).length) throw new Error("Unexpected GUI payload");
         await commands.get(id)!();

@@ -2,7 +2,7 @@
   "version": "3.9.0",
   "codename": "daji",
   "line": "3.x",
-  "status": "current",
+  "status": "archived",
   "date": "2026-12-07",
   "git_commit": "6a798b38",
   "summary": "Hub resumes the original project across Installer and Workbench. A replaced bundle or a missing project ID does not complete the handoff.",

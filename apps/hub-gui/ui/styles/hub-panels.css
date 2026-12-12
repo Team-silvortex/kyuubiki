@@ -1,3 +1,16 @@
+.hub-card--library:has(#library-task-workflows:not([hidden])) #workload-library-output {
+  display: none;
+}
+
+.hub-card--library .hub-log--compact {
+  min-height: 0;
+  padding: .55rem .8rem;
+}
+
+.hub-card--library .hub-stack:has(.hub-workflow-catalog-search) {
+  align-items: end;
+}
+
 .hub-panel-pane.hidden {
   display: none;
 }
@@ -131,6 +144,18 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 0.55rem;
+}
+
+.hub-home-shortcuts { container: home-shortcuts / inline-size; }
+.hub-home-shortcuts .hub-action-clusters {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@container home-shortcuts (min-width: 65rem) {
+  .hub-home-shortcuts .hub-action-clusters { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@container home-shortcuts (max-width: 36rem) {
+  .hub-home-shortcuts .hub-action-clusters { grid-template-columns: minmax(0, 1fr); }
+  .hub-action-clusters .hub-cluster-card { padding: .55rem .75rem; }
 }
 
 .hub-side-shortcuts {

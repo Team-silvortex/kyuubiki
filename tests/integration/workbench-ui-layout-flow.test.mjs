@@ -71,6 +71,11 @@ test("Workbench keeps overview routes shallow and isolates inspector actions", a
       await openRail(page, section);
       await page.locator(".workbench-route-step").first().waitFor({ state: "visible" });
       assert.equal(await page.locator(".workbench-route-step").count(), stepCount);
+      assert.ok(await page.locator(".workbench-route-step").evaluateAll(steps => steps.every(step => {
+        const text = step.querySelector(".workbench-route-step__copy").getBoundingClientRect();
+        const arrow = step.querySelector(".workbench-route-step__arrow").getBoundingClientRect();
+        return text.right <= arrow.left || text.left >= arrow.right;
+      })), section + ": route arrows need their own column");
     }
 
     await openRail(page, "store");

@@ -6,9 +6,10 @@
 .hub-bundle-entry-actions { margin-bottom: 18px; flex-wrap: wrap; }
 .hub-project-launch .hub-bundle-entry-actions { margin: .2rem 0 0; }
 .hub-head:has(.hub-project-launch:not([hidden])) #section-copy { display: none; }
-.hub-runtime-disclosure > summary, .hub-home-shortcuts > summary,
+.hub-head:has(.hub-project-launch[hidden]) > .hub-mainline-entry { display: none; }
+.hub-home-shortcuts > summary,
 .hub-mainline-entry > summary { cursor: pointer; font-weight: 650; }
-.hub-runtime-disclosure[open] > summary, .hub-home-shortcuts[open] > summary,
+.hub-home-shortcuts[open] > summary,
 .hub-mainline-entry[open] .hub-mainline-track { margin-block-end: .5rem; }
 .hub-mainline-entry[open] .hub-mainline-track { margin-block-start: .75rem; }
 .hub-bundle-details { border-top: 1px solid var(--desktop-border, #444b55); padding: 12px 0; }

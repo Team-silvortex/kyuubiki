@@ -1,0 +1,62 @@
+.shell { background: var(--dock-base); }
+.shell .shell-head { padding: 6px 10px; }
+.shell-head .brand {
+  align-items: center;
+  padding: 0;
+  gap: 10px;
+  border: 0;
+  background: none;
+}
+.brand .brand__icon { width: 28px; height: 28px; border-radius: 4px; }
+.brand .brand__copy, .brand .brand__eyebrow { display: none; }
+.brand .desktop-shell-action-row { align-items: center; }
+.brand .brand__title { font-size: 16px; }
+.shell .shell-tabs { gap: 3px; }
+.shell .shell-tabs button { min-width: 0; }
+.shell button:is(.shell-tab, .segmented-tab).is-active {
+  background: var(--dock-selected);
+  box-shadow: inset 0 -2px var(--dock-blue);
+}
+.shell .workflow-ribbon { padding: 6px 10px; }
+.workflow-ribbon .workflow-ribbon__intro { gap: 3px; }
+.workflow-ribbon .workflow-ribbon__intro h2 { font-size: 14px; }
+.workflow-ribbon .workflow-ribbon__steps { gap: 4px; }
+.shell .workflow-ribbon button.workflow-step {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: center;
+  gap: 2px 10px;
+  padding: 6px 10px;
+}
+.workflow-ribbon button.workflow-step--primary { background: var(--dock-selected); }
+.workflow-ribbon .workflow-step > span:last-child { grid-column: 2; font-size: 12px; color: #d2d5da; }
+.shell .control-grid .panel { padding: 10px; gap: 8px; }
+.control-grid .panel__title {
+  background: var(--dock-header);
+  border-bottom: 1px solid var(--dock-border);
+  margin: -10px -10px 2px;
+  padding: 7px 10px;
+  color: var(--dock-text);
+}
+.control-grid .status-grid { gap: 8px; }
+.control-grid .status-grid__value { font-size: 13px; }
+.control-grid .shortcut-list { gap: 5px; }
+.control-grid .shortcut-list > div { font-size: 12px; }
+.control-grid .button-row { gap: 4px; }
+.control-grid .status-output { border-radius: 2px; }
+.shell .viewer__toolbar .viewer__back-button { border-radius: 2px; background: var(--dock-raised); }
+@media (min-width: 901px) {
+  .shell-shell:not(.shell-shell--workbench) { height: 100dvh; }
+  .shell-page[data-shell-pane="control"] { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+  .shell .control-grid { min-height: 0; flex: 1 1 0; align-items: stretch; }
+  .control-grid .panel--console, .control-grid .control-aside {
+    overflow: auto;
+    min-height: 0;
+    scrollbar-width: thin;
+    align-content: start;
+  }
+}
+@media (max-width: 900px) {
+  .shell .shell-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .shell .shell-tabs button { padding: 4px; overflow-wrap: anywhere; }
+}

@@ -58,7 +58,7 @@ export function WorkbenchParametricCard({
   const panel = (key: keyof ParametricPanelConfig) => (value: number) => onPanelParametricChange(key, value);
   const truss = (key: keyof ParametricTrussConfig) => (value: number) => onParametricChange(key, value);
   return (
-    <section className="sidebar-card">
+    <section className="sidebar-card parametric-fields">
       <div className="card-head">
         <h2>{title}</h2>
         <span>{subtitle}</span>

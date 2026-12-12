@@ -1,6 +1,9 @@
 import { AssistantConnectionError, type AssistantConnectionCode } from "@/lib/assistant/model-connection";
 
 const en = {
+  stop:"Stop plan", stopping:"Stopping…", stopped:"Stopped. No further steps will run.",
+  boundary:"The current action has already been dispatched. It may still finish. No further steps will start.",
+  planFailed:"Plan interrupted. Check the action log before retrying. External effects may remain.",
   connectionSection:"Connection", modelSection:"Model", presetLocal:"Local API", sessionOnly:"Key stays in memory",
   editConnection:"Edit connection", hideConnection:"Collapse connection",
   catalogMode:"Browse models", manualMode:"Enter ID", search:"Filter models", searchHint:"Search by model ID",
@@ -18,6 +21,9 @@ const en = {
   select:"Select a model", useModel:"Use this model / write request", changed:"Address changed; the previous API key was cleared.",
 };
 const zh: typeof en = {
+  stop:"停止计划", stopping:"正在停止…", stopped:"已停止，不再执行后续步骤。",
+  boundary:"当前动作已经发出，仍可能完成。不会开始下一步。",
+  planFailed:"计划中断。请在重试前检查操作日志；外部操作可能已经生效。",
   connectionSection:"连接服务", modelSection:"选择模型", presetLocal:"本地接口", sessionOnly:"密钥仅留在内存",
   editConnection:"编辑连接", hideConnection:"收起连接设置",
   catalogMode:"浏览模型", manualMode:"手动填写", search:"筛选模型", searchHint:"按模型 ID 搜索",
@@ -35,6 +41,9 @@ const zh: typeof en = {
   select:"选择模型", useModel:"使用此模型 / 填写请求", changed:"地址已改变，旧 API 密钥已清除。",
 };
 const ja: typeof en = {
+  stop:"計画を停止", stopping:"停止中…", stopped:"停止しました。次の手順は実行しません。",
+  boundary:"送信済みの操作は完了する場合があります。次の手順は開始しません。",
+  planFailed:"計画が中断されました。外部操作は反映済みの場合があります。再試行の前に操作ログを確認してください。",
   connectionSection:"サービス接続", modelSection:"モデル選択", presetLocal:"ローカル API", sessionOnly:"キーはメモリのみ",
   editConnection:"接続を編集", hideConnection:"接続設定を閉じる",
   catalogMode:"一覧から選ぶ", manualMode:"ID を入力", search:"モデルを絞り込む", searchHint:"モデル ID で検索",

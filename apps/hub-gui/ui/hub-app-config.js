@@ -13,9 +13,10 @@ export const HUB_ACTION_HISTORY_LIMIT = 8;
 export const HUB_ASSISTANT_AUDIT_LIMIT = 16;
 export const HUB_WORKLOAD_LIBRARY_LIMIT = 32;
 export const HUB_HOT_LOG_POLL_MS = 4000;
-export const HUB_ASSISTANT_MODEL_PRESETS = ["gpt-5", "gpt-5-mini", "gpt-4.1", "custom"];
 export const HUB_ASSISTANT_ACTION_RISK = {
     "hub/focusSection": "low",
+    "installer/showServices": "low",
+    "workbench/selectProject": "sensitive",
     "hub/openWorkbench": "low",
     "hub/openInstaller": "sensitive",
     "hub/openDocsIndex": "low",
@@ -63,7 +64,9 @@ export const HUB_DIRECT_ACTION_RISK = {
     "project-pack": "high",
 };
 export const HUB_ASSISTANT_ACTIONS = [
-    { id: "hub/focusSection", summary: "Focus a Hub section.", payloadExample: { section: "projects" } },
+    { id: "hub/focusSection", summary: "Focus a Hub section: projects, runtimes, deploy, observe or tools.", payloadExample: { section: "projects" } },
+    { id: "installer/showServices", summary: "Show Installer Services and wait until the page is visible. Does not start services.", payloadExample: {} },
+    { id: "workbench/selectProject", summary: "Open a known existing project in Workbench and wait for the selected project ID. Use only the exact ID supplied by the user.", payloadExample: { projectId: "existing-project-id" } },
     { id: "hub/openWorkbench", summary: "Open the Workbench desktop shell.", payloadExample: {} },
     { id: "hub/openInstaller", summary: "Open the Installer desktop shell.", payloadExample: {} },
     { id: "hub/openDocsIndex", summary: "Open the Hub documentation index.", payloadExample: {} },

@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title id="brand-page-title">Kyuubiki Installer</title>
     <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./shared/editor-chrome.css" />
+    <link rel="stylesheet" href="./installer-docks.css" />
   </head>
   <body>
     <main class="shell">
@@ -117,7 +119,7 @@
                   <h3 data-installer-setup-copy="chooseProfile">Choose a profile</h3>
                   <p data-installer-setup-copy="profileHelp">Use local SQLite for a workstation, cloud PostgreSQL for hosted services, or distributed mode for remote solvers.</p>
                 </div>
-                <div class="action-row desktop-shell-action-row">
+                <div class="action-row desktop-shell-action-row" data-peer-choices="3">
                   <button class="primary desktop-shell-button-primary" data-action="use-local-mode" data-installer-setup-copy="useLocal">Use local mode</button>
                   <button data-action="use-cloud-mode" data-installer-setup-copy="useCloud">Use cloud mode</button>
                   <button data-action="use-distributed-mode" data-installer-setup-copy="useDistributed">Use distributed mode</button>

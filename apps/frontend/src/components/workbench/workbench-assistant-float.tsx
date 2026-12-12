@@ -1,6 +1,10 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { WorkbenchAssistantPanel } from "./workbench-assistant-panel";
+import type { useWorkbenchAssistantAuditController } from "./workbench-assistant-audit-controller";
+import type { WorkbenchScriptInvoker } from "./workbench-script-commit-boundary";
+import { modelConnectionCopy } from "./workbench-model-connection-copy";
 import type { WorkbenchCopy } from "./workbench-copy";
 import type { SidebarSection } from "./workbench-types";
 import type { WorkflowSurfaceTab } from "./workflow/workbench-workflow-types";
@@ -43,12 +47,8 @@ type AssistantFloatProps = {
   assistantMode: React.ComponentProps<typeof WorkbenchAssistantPanel>["mode"];
   assistantPromptPresets: React.ComponentProps<typeof WorkbenchAssistantPanel>["promptPresets"];
   assistantTransactions: AssistantTransaction[];
-  executeAssistantPlan: (
-    actions: Array<{ action: string; payload?: Record<string, unknown>; reason?: string }>,
-    summary: string,
-    invokeScriptAction: (action: string, payload?: Record<string, unknown>, reason?: string) => Promise<Record<string, unknown>>,
-  ) => Promise<unknown>;
-  invokeScriptAction: (action: string, payload?: Record<string, unknown>, reason?: string) => Promise<Record<string, unknown>>;
+  executeAssistantPlan: ReturnType<typeof useWorkbenchAssistantAuditController>["executeAssistantPlan"];
+  invokeScriptAction: WorkbenchScriptInvoker;
   setAssistantApiKey: (value: string) => void;
   setAssistantApiBaseUrl: (value: string) => void;
   setAssistantModel: (value: string) => void;
@@ -85,6 +85,48 @@ export function WorkbenchAssistantFloat({
   rollbackAssistantTransaction,
 }: AssistantFloatProps) {
   const dockIntoWorkflowRuns = sidebarSection === "workflow" && workflowSurfaceTab === "runs";
+  const active = useRef<{ controller: AbortController; dispatched: boolean } | null>(null);
+  const [progress, setProgress] = useState("");
+  const [stopping, setStopping] = useState(false);
+  const modelCopy = modelConnectionCopy(language);
+  useEffect(() => () => active.current?.controller.abort(), []);
+  const runPlan = async (actions: Parameters<typeof executeAssistantPlan>[0], summary: string) => {
+    if (active.current || !actions.length) return;
+    const run = { controller: new AbortController(), dispatched: false };
+    active.current = run;
+    setStopping(false);
+    setAssistantWindowOpen(false);
+    try {
+      await executeAssistantPlan(actions, summary, invokeScriptAction, {
+        signal: run.controller.signal,
+        stopped: modelCopy.stopped,
+        async beforeStep(action, index) {
+          run.dispatched = false;
+          setProgress(`${index}/${actions.length} · ${action}`);
+          await new Promise(resolve => setTimeout(resolve, 650));
+          run.dispatched = !run.controller.signal.aborted;
+        },
+      });
+    } catch {
+      if (!run.controller.signal.aborted) window.alert(modelCopy.planFailed);
+    } finally {
+      active.current = null;
+      setProgress("");
+    }
+  };
+  if (progress) return (
+    <button type="button" className="assistant-float-launcher assistant-model-stop" disabled={stopping}
+      onClick={() => {
+        const run = active.current;
+        if (!run || run.controller.signal.aborted) return;
+        run.controller.abort();
+        setStopping(true);
+        if (run.dispatched) window.alert(modelCopy.boundary);
+      }}>
+      <strong>{stopping ? modelCopy.stopping : modelCopy.stop}</strong>
+      <span role="status">{progress}</span>
+    </button>
+  );
   return (
     <>
       <button
@@ -97,7 +139,7 @@ export function WorkbenchAssistantFloat({
         <img alt="" className="assistant-float-launcher__mark" src="/kyuubiki.png" />
         <span className="assistant-float-launcher__copy">
           <strong>{t.assistant}</strong>
-          <small>{assistantWindowOpen ? t.assistantClose : t.assistantLauncherHint}</small>
+          <small>{assistantWindowOpen ? t.assistantClose : modelCopy.title}</small>
         </span>
       </button>
 
@@ -135,12 +177,8 @@ export function WorkbenchAssistantFloat({
                 executedActions: entry.executedActions,
               }))}
               variant="floating"
-              onExecuteLlmAction={async (action, payload, reason) => {
-                await executeAssistantPlan([{ action, payload, reason }], reason ?? action, invokeScriptAction);
-              }}
-              onExecuteLlmPlan={async (actions, summary) => {
-                await executeAssistantPlan(actions, summary, invokeScriptAction);
-              }}
+              onExecuteLlmAction={(action, payload, reason) => runPlan([{ action, payload, reason }], reason ?? action)}
+              onExecuteLlmPlan={runPlan}
               onLlmApiKeyChange={setAssistantApiKey}
               onLlmBaseUrlChange={setAssistantApiBaseUrl}
               onLlmModelChange={setAssistantModel}

@@ -38,7 +38,7 @@ export function WorkbenchSidebarPanel({
       data-workbench-sidebar-section={sidebarSection}
       data-workbench-surface="built-in"
     >
-      <div className="sidebar-header">
+      <div className="sidebar-header" data-workbench-dock-grip="sidebar">
         <div className="sidebar-header__brand">
           <img alt={`${shortTitle} mark`} className="sidebar-header__mark" src="/kyuubiki.png" />
           <p className="eyebrow">{roleLabel}</p>

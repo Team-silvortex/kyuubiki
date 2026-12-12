@@ -108,6 +108,20 @@ export function bindHubBundleCreation(context: CreationContext) {
     }
   }
 
+  function selectBundle(path: string, fromHome: boolean) {
+    context.setProjectBundlePath(path);
+    if (fromHome) context.showBundleTools();
+    feedback.dataset.bundleCopy = "ready";
+    feedback.textContent = copy().ready;
+    if (fromHome) get<HTMLButtonElement>("bundles-action-inspect").focus();
+  }
+
+  function selectRecent(path: string) {
+    if (pending || choosing || context.isBusy() || !path.trim()) return;
+    homeFeedback.textContent = "";
+    selectBundle(path, true);
+  }
+
   async function pick(kind: "directory" | "bundle", fromHome = false) {
     if (pending || choosing || context.isBusy()) return;
     choosing = true;
@@ -125,14 +139,8 @@ export function bindHubBundleCreation(context: CreationContext) {
         directory.value = path;
         showError("");
       } else {
-        context.setProjectBundlePath(path);
-        if (fromHome) {
-          context.showBundleTools();
-          navigated = true;
-        }
-        feedback.dataset.bundleCopy = "ready";
-        feedback.textContent = copy().ready;
-        if (fromHome) get<HTMLButtonElement>("bundles-action-inspect").focus();
+        selectBundle(path, fromHome);
+        navigated = fromHome;
       }
     } catch (failure) {
       const message = String(failure);
@@ -197,5 +205,5 @@ export function bindHubBundleCreation(context: CreationContext) {
   openButton.addEventListener("click", () => void pick("bundle"));
   dialog.addEventListener("cancel", (event) => { event.preventDefault(); close(); });
   form.addEventListener("submit", (event) => { event.preventDefault(); void submit(); });
-  return { submit };
+  return { submit, selectRecent };
 }

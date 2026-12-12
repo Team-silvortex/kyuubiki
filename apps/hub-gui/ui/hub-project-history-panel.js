@@ -32,7 +32,7 @@ export function createHubProjectHistoryPanel(context) {
     context.saveHubRecents(next);
   }
 
-  function renderRecentPathList(container, values, input) {
+  function renderRecentPathList(container, values, select, showName = false) {
     if (!container) {
       return;
     }
@@ -52,20 +52,28 @@ export function createHubProjectHistoryPanel(context) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "hub-recent-item desktop-shell-button-ghost";
-      button.textContent = value;
+      if (showName) {
+        const name = document.createElement("strong");
+        const path = document.createElement("span");
+        name.textContent = value.split(/[\\/]/u).pop() || value;
+        path.textContent = value;
+        button.append(name, path);
+      } else {
+        button.textContent = value;
+      }
       button.title = value;
-      button.addEventListener("click", () => {
-        input.value = value;
-        input.focus();
-      });
+      button.addEventListener("click", () => select(value));
       container.appendChild(button);
     });
   }
 
   function renderHubRecents(recents = context.loadHubRecents()) {
-    renderRecentPathList(context.elements.recentBundleList, recents.bundles, context.elements.projectBundlePath);
-    renderRecentPathList(context.elements.recentCompareList, recents.compares, context.elements.projectBundleComparePath);
-    renderRecentPathList(context.elements.recentOutputList, recents.outputs, context.elements.projectBundleOutPath);
+    const fill = input => value => { input.value = value; input.focus(); };
+    const { elements } = context;
+    renderRecentPathList(elements.homeRecentList, recents.bundles.filter(path => typeof path === "string" && path.trim()).slice(0, 6), context.selectRecentBundle, true);
+    renderRecentPathList(elements.recentBundleList, recents.bundles, fill(elements.projectBundlePath));
+    renderRecentPathList(elements.recentCompareList, recents.compares, fill(elements.projectBundleComparePath));
+    renderRecentPathList(elements.recentOutputList, recents.outputs, fill(elements.projectBundleOutPath));
     renderHistoryFilters();
     renderRecentActionHistory(sortProjectActionHistory(recents.actions ?? []));
     context.renderHubWorkloadLibrary();

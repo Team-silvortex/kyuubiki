@@ -67,6 +67,7 @@ test("hub shell registers section switching behavior", () => {
     assistantAuditStore,
     assistantAudit,
     assistantEngine,
+    read("ui/hub-model-control.js"),
     assistantI18n,
     englishCopy,
     assistantLocal,

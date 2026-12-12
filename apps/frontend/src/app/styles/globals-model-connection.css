@@ -1,3 +1,11 @@
+.assistant-float-launcher.assistant-model-stop {
+  z-index: 100;
+  border-color: #efab73;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.assistant-model-stop strong { flex: none; }
+
 .assistant-float-panel:has(.assistant-model-connection) {
   width: min(680px, calc(100vw - 32px));
   max-height: min(86dvh, 920px);

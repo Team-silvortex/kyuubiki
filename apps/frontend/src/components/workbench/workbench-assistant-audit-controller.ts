@@ -12,9 +12,9 @@ import {
   writeSecurityAuditLog,
   type WorkbenchSecurityAuditEntry,
   type WorkbenchSecurityAuditRisk,
-  type WorkbenchSecurityAuditSource,
 } from "@/lib/workbench/security-audit";
 import type { WorkbenchScriptActionLogEntry, WorkbenchScriptSnapshot } from "@/lib/scripting/workbench-script-runtime";
+import type { WorkbenchScriptInvoker } from "./workbench-script-commit-boundary";
 import { buildWorkbenchGovernanceRuntimeDiagnostics } from "@/lib/workbench/governance";
 import {
   workbenchSecurityEventBackendService,
@@ -222,19 +222,37 @@ export function useWorkbenchAssistantAuditController({
   const executeAssistantPlan = async (
     actions: AssistantPlanAction[],
     summary: string,
-    invokeScriptAction: (
-      action: string,
-      payload?: Record<string, unknown>,
-      source?: WorkbenchSecurityAuditSource,
-      note?: string,
-    ) => Promise<Record<string, unknown>>,
+    invokeScriptAction: WorkbenchScriptInvoker,
+    run: {
+      signal: AbortSignal;
+      beforeStep: (action: string, index: number) => Promise<void>;
+      stopped: string;
+    },
   ) => {
-    const transactionId = recordAssistantTransaction(summary, actions.map((entry) => entry.action));
+    const transactionId = recordAssistantTransaction(summary, []);
+    const completed: string[] = [];
+    const finish = () => {
+      const next = assistantTransactionsRef.current.flatMap(entry => entry.id !== transactionId
+        ? [entry] : completed.length ? [{ ...entry, executedActions: completed }] : []);
+      assistantTransactionsRef.current = next;
+      setAssistantTransactions(next);
+    };
     try {
-      for (const entry of actions) {
-        await invokeScriptAction(entry.action, entry.payload ?? {}, "assistant", entry.reason);
+      for (const [index, entry] of actions.entries()) {
+        if (run.signal.aborted) break;
+        await run.beforeStep(entry.action, index + 1);
+        if (run.signal.aborted) break;
+        const result = await invokeScriptAction(entry.action, entry.payload ?? {}, "assistant", entry.reason);
+        if (result.contextChanged === true) {
+          finish();
+          setMessage(run.stopped);
+          return;
+        }
+        if (result.ok === false) throw new Error("Assistant action failed.");
+        completed.push(entry.action);
       }
-      setMessage(assistantAuditCopy.planExecuted);
+      finish();
+      setMessage(run.signal.aborted ? run.stopped : assistantAuditCopy.planExecuted);
       return transactionId;
     } catch (error) {
       rollbackAssistantTransaction(transactionId);

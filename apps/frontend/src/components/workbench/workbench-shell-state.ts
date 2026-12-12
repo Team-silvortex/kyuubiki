@@ -67,7 +67,7 @@ export function useWorkbenchShellState({
   const [clusterApiToken, setClusterApiToken] = useState("");
   const [directMeshApiToken, setDirectMeshApiToken] = useState("");
   const [assistantMode, setAssistantMode] = useState<AssistantMode>("local");
-  const [assistantApiBaseUrl, setAssistantApiBaseUrlValue] = useState("https://api.openai.com/v1");
+  const [assistantApiBaseUrl, setAssistantApiBaseUrlValue] = useState("");
   const [assistantApiKey, setAssistantApiKey] = useState("");
   const assistantEndpointRef = useRef(assistantApiBaseUrl);
   const setAssistantApiBaseUrl = useCallback((value: string) => {
@@ -75,7 +75,7 @@ export function useWorkbenchShellState({
     assistantEndpointRef.current = value;
     setAssistantApiBaseUrlValue(value);
   }, []);
-  const [assistantModel, setAssistantModel] = useState("gpt-4.1-mini");
+  const [assistantModel, setAssistantModel] = useState("");
   const [assistantWindowOpen, setAssistantWindowOpen] = useState(false);
   const [directMeshExecution, setDirectMeshExecution] = useState<DirectMeshExecutionState | null>(null);
   const [showShortcutHints, setShowShortcutHints] = useState(true);

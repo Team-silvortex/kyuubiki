@@ -349,16 +349,15 @@ html[data-theme="graphite"] .guide {
 }
 
 .support-glyph line {
-  stroke: rgba(26, 44, 56, 0.55);
+  stroke: var(--ink);
   stroke-width: 2.5;
   stroke-linecap: round;
 }
 
-.load-glyph line,
-.load-glyph circle {
-  stroke: rgba(199, 100, 37, 0.92);
-  fill: rgba(199, 100, 37, 0.92);
-  stroke-width: 2.5;
+path.load-glyph {
+  stroke: #22190d;
+  stroke-width: 1px;
+  fill: #ffb35c;
 }
 
 .node-base {

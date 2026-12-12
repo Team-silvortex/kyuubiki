@@ -272,7 +272,7 @@ export const HUB_APP_RUNTIME_PATTERNS = [
   /copied CLI command for/,
   /copied Pwdt stub for/,
   /Pwdt Workbench launcher/,
-  /The assistant request/,
+  /bindModelControl/,
   /localhost \/ 127\.0\.0\.1/,
   /API key is sent directly to the configured base URL/,
   /No assistant actions recorded in this session\./,
@@ -358,7 +358,7 @@ export const HUB_MODULE_PATTERNS = {
     /desktop-verify/,
   ],
   assistantEngine: [
-    /assistant request failed/,
+    /requestModelContent/,
     /assistant action/,
     /model plan action/,
     /High-risk/,

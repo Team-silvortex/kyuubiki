@@ -1,3 +1,23 @@
+#model-run-strip:not([hidden]) {
+  position: sticky; top: 0; z-index: 2; display: flex; align-items: center;
+  justify-content: space-between; gap: .75rem; padding: .5rem .8rem;
+  color: var(--text); background: var(--panel, #292e35); border: 1px solid var(--accent); border-radius: 8px;
+}
+#model-run-status {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+#model-run-strip button { flex: none; }
+#model-control-open { color: var(--accent); border-color: currentColor; }
+#assistant-llm-panel .hub-field :is(input, select) { height: 2.8rem; border-radius: 10px; }
+#assistant-llm-panel .hub-field { justify-content: end; gap: .4rem; }
+#assistant-llm-panel .hub-assistant-form { padding: .35rem; gap: .8rem; }
+.hub-assistant-sheet:has(#assistant-llm-panel:not(.hidden)) :is(.hub-assistant-context, #assistant-intro-copy) { display: none; }
+.hub-assistant-sheet [data-model-stop]:not([hidden]) { border-color: #efab73; }
+
 .hub-event-bar {
   --event-tone: #80d9a5;
   grid-column: 1 / -1;

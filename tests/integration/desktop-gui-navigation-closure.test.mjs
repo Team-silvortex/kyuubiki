@@ -60,6 +60,18 @@ async function verifyHubNavigation(page) {
       (await page.locator("#section-title").textContent())?.trim(),
       `Hub ${target} should publish a section title`,
     );
+    const projects = target === "projects";
+    const tabs = page.locator(projects ? "[data-projects-page]" : `[data-panel-page-group="${target}"]`);
+    for (const button of await tabs.all()) {
+      await button.click();
+      const tab = await button.getAttribute(projects ? "data-projects-page" : "data-panel-page");
+      const pane = page.locator(`#${target}-panel`).locator(projects ? "[data-projects-pane]:visible" : "[data-panel-pane]:visible");
+      assert.equal(await pane.count(), 1);
+      assert.equal(await pane.getAttribute(projects ? "data-projects-pane" : "data-panel-pane"), tab);
+      assert.equal(await page.locator("#home-mainline-entry").isVisible(), projects && tab === "start");
+      assert.equal(await page.locator("#hero-start-local").isVisible(), target === "runtimes" && tab === "local");
+      assert.equal(await page.locator("#hero-validate-env").isVisible(), target === "runtimes" && tab === "local");
+    }
   }
 
   await page.locator(`.hub-nav__item[data-target="${targets[0]}"]`).click();
@@ -148,6 +160,31 @@ async function verifyGuiHost(page, surface, tabSelector, pageAttribute) {
           { ok: true, result: { page: tab, tab: target } });
         const pane = projects ? `[data-projects-pane="${target}"]` : `[data-panel-pane-group="${tab}"][data-panel-pane="${target}"]`;
         await page.locator(pane).waitFor({ state: "visible" });
+        if (projects && target === "library") {
+          const menu = page.locator("#library-tasks");
+          const state = () => request("state").then(reply => reply.result);
+          const choose = task => request("invoke", { action: "nav/chooseTask", payload: { task } });
+          assert.deepEqual((await state()).tasks, ["browse", "intake", "workflows"]);
+          await menu.locator('[aria-controls="library-task-browse"]').press("Enter");
+          await page.locator("#workload-library-search").fill("beam");
+          for (const task of ["workflows", "intake", "browse"]) {
+            await menu.locator(`[aria-controls="library-task-${task}"]`).press("Enter");
+            assert.equal((await state()).task, task);
+            assert.equal(await page.locator('[id^="library-task-"]:visible').count(), 1);
+            assert.equal(await page.locator(`#library-task-${task}`).isVisible(), true);
+            assert.equal(await page.locator("#library-action-clear").isVisible(), task === "intake");
+          }
+          assert.equal(await page.locator("#workload-library-search").inputValue(), "beam");
+          assert.equal((await choose("absent")).ok, false);
+          assert.equal((await state()).task, "browse");
+          for (const task of ["intake", "workflows", "browse"]) {
+            assert.deepEqual((await choose(task)).result, { page: "projects", tab: "library", task });
+            assert.equal(await menu.locator("[aria-pressed=true]").getAttribute("aria-controls"), `library-task-${task}`);
+            assert.equal(await page.locator(`#library-task-${task}`).isVisible(), true);
+          }
+        } else {
+          assert.equal((await request("invoke", { action: "nav/chooseTask", payload: { task: "intake" } })).ok, false);
+        }
       }
     }
   }

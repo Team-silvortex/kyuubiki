@@ -51,6 +51,30 @@
   flex: 1 1 max-content;
 }
 
+.workspace-inspector .workbench-panel-navigation {
+  container: inspector-nav / inline-size;
+}
+
+.workspace-inspector .workbench-panel-navigation .panel-tabs {
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+
+.workspace-inspector .workbench-panel-navigation .panel-tabs > .panel-tab {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  min-block-size: 30px;
+  padding-inline: 3px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@container inspector-nav (max-width: 10.5rem) {
+  .workspace-inspector .workbench-panel-navigation [data-workbench-inspector-navigation] {
+    flex-direction: column;
+  }
+}
+
 .workbench-panel-navigation [data-workbench-store-navigation] {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

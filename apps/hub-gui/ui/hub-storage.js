@@ -1,4 +1,4 @@
-import { HUB_ASSISTANT_AUDIT_KEY, HUB_ASSISTANT_AUDIT_LIMIT, HUB_ASSISTANT_LEGACY_SECRETS_KEY, HUB_ASSISTANT_MODEL_PRESETS, HUB_ASSISTANT_SETTINGS_KEY, HUB_ASSISTANT_TRUSTED_HOSTS_KEY, HUB_DENSITY_DEFAULTS, HUB_DENSITY_SETTINGS_KEY, HUB_HOT_LOG_SETTINGS_KEY, HUB_RECENTS_KEY, HUB_RUNTIME_LOG_SETTINGS_KEY, HUB_WORKLOAD_LIBRARY_KEY, HUB_WORKLOAD_LIBRARY_LIMIT, } from "./hub-app-config.js";
+import { HUB_ASSISTANT_AUDIT_KEY, HUB_ASSISTANT_AUDIT_LIMIT, HUB_ASSISTANT_LEGACY_SECRETS_KEY, HUB_ASSISTANT_SETTINGS_KEY, HUB_ASSISTANT_TRUSTED_HOSTS_KEY, HUB_DENSITY_DEFAULTS, HUB_DENSITY_SETTINGS_KEY, HUB_HOT_LOG_SETTINGS_KEY, HUB_RECENTS_KEY, HUB_RUNTIME_LOG_SETTINGS_KEY, HUB_WORKLOAD_LIBRARY_KEY, HUB_WORKLOAD_LIBRARY_LIMIT, } from "./hub-app-config.js";
 import { loadHubWorkloadLibrary as loadStoredHubWorkloadLibrary, persistHubWorkloadLibrary as persistStoredHubWorkloadLibrary, } from "./hub-workload-library.js";
 function parseStoredJson(storage, key, fallback) {
     const raw = storage.getItem(key);
@@ -44,16 +44,15 @@ export function persistHubWorkloadLibrary(entries) {
 export function loadHubAssistantSettings() {
     try {
         const parsed = asRecord(parseStoredJson(window.localStorage, HUB_ASSISTANT_SETTINGS_KEY, {}));
-        const modelPreset = String(parsed.modelPreset || "");
         return {
             mode: parsed.mode === "llm" ? "llm" : "local",
             baseUrl: String(parsed.baseUrl || ""),
-            modelPreset: HUB_ASSISTANT_MODEL_PRESETS.includes(modelPreset) ? modelPreset : "gpt-5",
-            model: String(parsed.model || "gpt-5"),
+            protocol: parsed.protocol === "ollama" ? "ollama" : "chat",
+            model: String(parsed.model || ""),
         };
     }
     catch {
-        return { mode: "local", baseUrl: "", modelPreset: "gpt-5", model: "gpt-5" };
+        return { mode: "local", baseUrl: "", protocol: "chat", model: "" };
     }
 }
 export function persistHubAssistantSettings(settings) {

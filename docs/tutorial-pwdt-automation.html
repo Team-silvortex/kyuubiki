@@ -29,6 +29,35 @@
         </div>
       </section>
 
+      <section class="docs-card docs-section" id="model-control">
+        <h2>Follow a reviewed plan across three windows</h2>
+        <p>In Hub, choose <strong>Model control</strong> in the header. Choose the API protocol, enter
+          the exact model ID and the service base URL. Use a trusted HTTPS endpoint such as
+          <code>https://model.example/v1</code> for Chat Completions, or a local Ollama server such as
+          <code>http://127.0.0.1:11434</code>. Do not append <code>/chat/completions</code> or
+          <code>/api/chat</code>. Hub contacts the endpoint directly, so the provider must allow the
+          desktop WebView origin. Use a model key only if required, not an Agent token.</p>
+        <figure><img loading="lazy" width="481" src="./assets/screenshots/hub-model-control.png"
+          alt="Hub model control: API protocol and model ID, service base URL, optional key and a task request."/>
+          <figcaption>The model and address are remembered. Keys stay in memory and are not passed to the other windows.</figcaption></figure>
+        <p>Try: <q>Show Observe in Hub, show Services in Installer without starting anything, then open project
+          beam-1 in Workbench.</q> Substitute an existing local project ID. Generate a plan and check the actual
+          actions and targets, not just the summary. The request includes the prompt, active Hub section,
+          runtime readiness and action catalog. Do not paste secrets into the prompt.</p>
+        <ul class="docs-list">
+          <li>Review before executing a single step or the plan. Sensitive actions still ask for confirmation.
+            Editing the request or model settings invalidates the review.</li>
+          <li><code>installer/showServices</code> confirms the displayed page, not service health.
+            <code>workbench/selectProject</code> checks the existing ID in the local orchestrated editor.
+            Launch-only actions do not verify the destination. A failed handoff stops the plan.</li>
+          <li>Stop in Hub, or use <strong>Stop plan</strong> during a controlled handoff in the receiving window.
+            If more steps follow, that window offers a two-second stop interval. Stop prevents later steps;
+            it does not undo a project selection, kill a solver, or retract a request already sent.</li>
+          <li>Inside Workbench, <strong>Assistant → Model API connection</strong> configures a separate
+            Chat Completions assistant for editor actions. Its plan is not a continuation of a Hub plan.</li>
+        </ul>
+      </section>
+
       <section class="docs-card docs-section" id="gui-language-contract">
         <h2>One window, one capability catalog</h2>
         <p>In Hub / Tools or Installer / Output, expand <b>GUI Automation · JSON</b> and run
@@ -43,7 +72,11 @@
         <ul class="docs-list">
           <li><b>hub:</b> all five main sections, their tabs and runtime status refresh. Use
             <code>nav/openTab</code> with <code>{"page":"projects","tab":"library"}</code>;
-            <code>state</code> lists the valid tab IDs for the active section.</li>
+            <code>state</code> lists the valid tab IDs for the active section. Inside the library it
+            also lists <code>tasks</code> and the current <code>task</code>. Use <code>nav/chooseTask</code>
+            with <code>{"task":"intake"}</code> to show library management, or choose <code>browse</code>
+            or <code>workflows</code>. This only switches the visible controls; it does not sync a catalog,
+            delete a project or execute a workflow. A task request on another page is rejected.</li>
           <li><b>installer:</b> all eight tabs, doctor, integrity inspection and runtime status refresh.
             The catalog does not expose installation, repair, certificates, environment values or arbitrary native commands.</li>
           <li><b>workbench-shell:</b> the desktop wrapper controls its two pages, not another frame.</li>
