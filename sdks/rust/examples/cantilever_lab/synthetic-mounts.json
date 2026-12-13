@@ -1,0 +1,168 @@
+{
+  "input": {
+    "mounts": [
+      {
+        "id": 1,
+        "sample": {
+          "force_error_n": 0.0001,
+          "loads_n": [
+            0.7501,
+            1.4998,
+            3.0005
+          ],
+          "source": "simulation",
+          "target_nm": 3701000,
+          "thickness_mm": 3.704,
+          "tips_um": [
+            188.3,
+            376.4,
+            753.1
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "sample": {
+          "force_error_n": 0.0001,
+          "loads_n": [
+            0.7501,
+            1.4998,
+            3.0005
+          ],
+          "source": "simulation",
+          "target_nm": 3701000,
+          "thickness_mm": 3.704,
+          "tips_um": [
+            188.5,
+            376.8,
+            753.9
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "sample": {
+          "force_error_n": 0.0001,
+          "loads_n": [
+            0.7501,
+            1.4998,
+            3.0005
+          ],
+          "source": "simulation",
+          "target_nm": 3701000,
+          "thickness_mm": 3.704,
+          "tips_um": [
+            188.1,
+            376.1,
+            752.4
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "sample": {
+          "force_error_n": 0.0001,
+          "loads_n": [
+            0.7501,
+            1.4998,
+            3.0005
+          ],
+          "source": "simulation",
+          "target_nm": 3728000,
+          "thickness_mm": 3.724,
+          "tips_um": [
+            179.8,
+            359.4,
+            719
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "sample": {
+          "force_error_n": 0.0001,
+          "loads_n": [
+            0.7501,
+            1.4998,
+            3.0005
+          ],
+          "source": "simulation",
+          "target_nm": 3728000,
+          "thickness_mm": 3.724,
+          "tips_um": [
+            179.9,
+            359.8,
+            719.8
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "sample": {
+          "force_error_n": 0.0001,
+          "loads_n": [
+            0.7501,
+            1.4998,
+            3.0005
+          ],
+          "source": "simulation",
+          "target_nm": 3728000,
+          "thickness_mm": 3.724,
+          "tips_um": [
+            179.6,
+            359.1,
+            718.3
+          ]
+        }
+      }
+    ],
+    "observation": {
+      "load_pct": 10,
+      "material": "B",
+      "search": {
+        "capability": {
+          "error_nm": 1000,
+          "process_nm": 10000,
+          "step_nm": 1000
+        },
+        "max_mass_g": 186,
+        "plan": {
+          "density_kg_m3": [
+            2700,
+            7800
+          ],
+          "loads_n": [
+            0.75,
+            1.5,
+            3
+          ],
+          "max_mm": 4,
+          "max_stress_mpa": 14.55,
+          "max_tip_mm": 0.88,
+          "min_mm": 3,
+          "span_mm": 250,
+          "step_mm": 0.25,
+          "width_mm": 25,
+          "youngs_gpa": [
+            69,
+            200
+          ]
+        },
+        "variation": {
+          "density_pct": [
+            1,
+            2
+          ],
+          "load_pct": 10,
+          "youngs_pct": [
+            3,
+            5
+          ]
+        }
+      },
+      "sensor_nm": 1000,
+      "youngs_pct": 5
+    }
+  },
+  "schema": "kyuubiki.cantilever-mounts/v1"
+}

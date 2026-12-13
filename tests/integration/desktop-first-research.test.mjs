@@ -20,7 +20,16 @@ test("first study offers translated actions in every desktop language", () => {
       assert.notEqual(copy.assumptions, english.assumptions, locale);
       assert.notEqual(copy.sweepScope, english.sweepScope, locale);
       for (const key of ["adaptive", "boundary", "allPoints", "extraSolves", "tolerance", "envelope", "nominal",
-        "variation", "boundCase", "sensitivity", "force", "combined", "effectsHint"]) {
+        "variation", "boundCase", "sensitivity", "force", "combined", "effectsHint",
+        "budget", "adverse", "bound", "binding", "infeasible", "massLimit", "optional", "budgetHint",
+        "frontier", "noPoints", "frontierHint", "infill", "runInfill", "noInfill", "infillHint", "originalSweep",
+        "margins", "grow", "reserve", "marginHint", "alreadyOver", "shortfall", "modelRange",
+        "manufacturing", "machineStep", "processBound", "readError", "partBand", "readBand", "onGrid", "offGrid",
+        "notCovered", "noPair", "overlap", "gap", "contact", "distinct", "ambiguous", "machineHint",
+        "optimizeProcess", "processFit", "assured", "centered", "acceptBand", "adjustOne", "optimizeHint",
+        "observe", "sensor", "worstGap", "lightestPair", "firstLoad", "observationHint",
+        "calibrate", "simulated", "manualEntry", "forceError", "fitHint", "fitConflict", "holdoutOK", "holdoutMiss", "checkReadings",
+        "recordMount", "editMount", "mountReview", "crossCheck", "needMounts", "commonE", "checkMount", "saveMounts", "openMounts", "mountHint"]) {
         assert.notEqual(copy[key], english[key], locale + ": " + key);
       }
     }
@@ -455,6 +464,7 @@ function sweepFixture(adaptive = false, tol = 0) {
       over_stress: stress(lower) > 15, lightest: t === (adaptive && !tol ? 3.475 : 3.5) && m === 1 };
   }));
   return { state: "complete", directory: "Kyuubiki-sweep-01", completed: physical.length * 6,
+    nondominated: candidates.map((_, i) => i),
     summary: { plan, agent_id: "local-review-run", candidates, ...(adaptive ? {refinement_um: points} : {}),
       ...(tol ? {tolerance_mm: tol} : {}), run_sha256: physical.map((_, i) => i.toString(16).padStart(64, "0")) } };
 }

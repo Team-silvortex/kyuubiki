@@ -1,6 +1,11 @@
 import { bandIssue, changesLoadCase, checkedBands, describeBands, describeExtremes,
   fillBands, readBands, scenarioKey } from "./first-research-variation.js";
 import { checkedSensitivity, sensitivityPanel } from "./first-research-sensitivity.js";
+import { budgetPanel } from "./first-research-budget.js";
+import { marginPanel } from "./first-research-margins.js";
+import { manufacturingPanel } from "./first-research-manufacturing.js";
+import { checkedFrontier, rankedMass } from "./first-research-frontier.js";
+import { checkedProposal, identical, noVariation } from "./first-research-infill.js";
 
 const names = {
   span_mm: "span", width_mm: "width", min_mm: "min", max_mm: "max", step_mm: "step",
@@ -21,7 +26,6 @@ function grid(p) {
 }
 
 const um = mm => Math.round(mm * 1000);
-const rankedMass = row => row.envelope?.max_mass_g ?? row.mass_g;
 
 function physicalGrid(steps, tolerance, bands) {
   const delta = um(tolerance);
@@ -61,7 +65,7 @@ function matchesBoundary(steps, rows, points) {
   return points.length === expected.size && [...expected].sort((a, b) => a - b).every((v, i) => v === points[i]);
 }
 
-function accepted(report, submitted, agent, adaptive, tolerance, variation) {
+function accepted(report, submitted, agent, adaptive, tolerance, variation, proposal) {
   const s = report?.summary, p = s?.plan;
   const delta = s?.tolerance_mm ?? 0;
   const bands = s?.variation;
@@ -72,9 +76,15 @@ function accepted(report, submitted, agent, adaptive, tolerance, variation) {
       !values(p).every(positive) || p.loads_n?.length !== 3 || p.density_kg_m3?.length !== 2 ||
       p.youngs_gpa?.length !== 2 || (submitted && (agent !== s.agent_id ||
         values(p).some((v, i) => v !== values(submitted)[i])))) return false;
-  const steps = grid(p);
+  let steps = grid(p);
   const refined = s.refinement_um !== undefined;
-  if (submitted && adaptive !== refined) return false;
+  if (submitted && (adaptive !== refined || !identical(proposal, s.infill ?? null))) return false;
+  if (s.infill) {
+    const input = s.infill.input;
+    if (refined || !steps.length || !input || !s.infill.solves ||
+        !checkedProposal(s.infill, {...input, plan: p, tolerance_mm: delta, variation: bands ?? noVariation})) return false;
+    steps = s.infill.points_um.map(t => t / 1000);
+  }
   if (refined) {
     if (!steps.length || !matchesBoundary(steps, s.candidates, s.refinement_um)) return false;
     steps.push(...s.refinement_um.map(t => t / 1000));
@@ -100,6 +110,7 @@ function accepted(report, submitted, agent, adaptive, tolerance, variation) {
     const mass = (thickness, scale = 1) => p.span_mm * p.width_mm * (thickness / 1000) * 1e-6 *
       (p.density_kg_m3[i % 2] * scale);
     if (row.material !== "AB"[i % 2] || row.thickness_mm !== steps[Math.floor(i / 2)] ||
+        (row.over_mass ?? false) !== (rankedMass(row) > (s.infill?.input.max_mass_g ?? Infinity)) ||
         Boolean(e) !== Boolean(delta || bands) || Math.abs(mass(t) - row.mass_g) > 1e-12 * row.mass_g ||
         ![row.mass_g, row.peak_tip_mm, row.peak_stress_mpa].every(positive) ||
         row.over_tip !== (row.peak_tip_mm > p.max_tip_mm) ||
@@ -112,42 +123,75 @@ function accepted(report, submitted, agent, adaptive, tolerance, variation) {
     if (!matches(t, row.run_id, row.material, e?.nominal_tip_mm ?? row.peak_tip_mm,
       e?.nominal_stress_mpa ?? row.peak_stress_mpa)) return false;
   }
-  const best = Math.min(...s.candidates.filter(r => !r.over_tip && !r.over_stress).map(rankedMass));
-  return checkedSensitivity(s, report.sensitivity) && new Set(ids.values()).size === physical.size &&
+  const best = Math.min(...s.candidates.filter(meets).map(rankedMass));
+  return checkedFrontier(s.candidates, report.nondominated) &&
+    checkedSensitivity(s, report.sensitivity) && new Set(ids.values()).size === physical.size &&
     s.candidates.every(r => r.lightest ===
-    (!r.over_tip && !r.over_stress && rankedMass(r) - best <= 8 * Number.EPSILON * best));
+    (meets(r) && rankedMass(r) - best <= 8 * Number.EPSILON * best));
 }
+
+const meets = r => !r.over_tip && !r.over_stress && !r.over_mass;
 
 // Keep the nearest rejected point, first accepted point and original coarse
 // choice for each material. A material with no feasible point still shows its limit.
-function resultViews(body, summary, copy, {overview, legend, panel}) {
+function resultViews(body, summary, copy, {overview, legend, panel, budget, margin, manufacturing, select}) {
   const refined = Boolean(summary.refinement_um?.length);
   const coarseCount = grid(summary.plan).length * 2;
   const focus = new Set();
   const rows = [...body.rows];
   for (const material of ["A", "B"]) {
     const entries = summary.candidates.filter(c => c.material === material).sort((a, b) => a.thickness_mm - b.thickness_mm);
-    const ok = c => !c.over_tip && !c.over_stress;
-    const first = entries.findIndex(ok);
+    const first = entries.findIndex(meets);
     if (first !== 0) focus.add(first < 0 ? entries.at(-1) : entries[first - 1]);
     if (first >= 0) focus.add(entries[first]);
-    const original = summary.candidates.slice(0, coarseCount).find(c => c.material === material && ok(c));
+    const original = summary.candidates.slice(0, coarseCount).find(c => c.material === material && meets(c));
     if (original) focus.add(original);
   }
   const controls = node("div");
   controls.className = "sweep-filter";
   const boundary = node("button", copy.boundary), all = node("button", copy.allPoints);
-  const sorted = summary.candidates.map((c, i) => ({ c, row: rows[i] }))
+  const sorted = summary.candidates.map((c, i) => ({ c, row: rows[i], i }))
     .sort((a, b) => a.c.thickness_mm - b.c.thickness_mm);
   body.replaceChildren(...sorted.map(entry => entry.row));
+  select.dir = "ltr";
+  select.setAttribute("aria-label", copy.allPoints);
+  for (const {c, i} of sorted) {
+    select.add(new Option(c.material + " · " + c.thickness_mm + " mm", String(i)));
+  }
+  const best = summary.candidates.findIndex(c => c.lightest);
+  if (best >= 0) select.value = String(best);
   const effects = node("button", copy.sensitivity);
-  const buttons = [...(refined ? [boundary] : []), all, ...(panel ? [effects] : [])];
+  const inverse = node("button", copy.budget);
+  const frontier = node("button", copy.frontier);
+  const reserve = node("button", copy.margins);
+  const process = node("button", copy.manufacturing);
+  const buttons = [...(refined ? [boundary] : []), all, ...(panel ? [effects] : []),
+    inverse, frontier, ...(margin ? [reserve, process] : [])];
   function show(active) {
     for (const button of buttons) button.setAttribute("aria-pressed", String(button === active));
-    overview.hidden = active === effects;
-    body.closest("table").hidden = active === effects;
-    if (legend) legend.hidden = active === effects;
-    if (panel) panel.hidden = active !== effects;
+    const detail = active !== boundary && active !== all;
+    overview.hidden = body.closest("table").hidden = detail;
+    if (legend) legend.hidden = detail;
+    if (panel) panel.root.hidden = active !== effects;
+    budget.root.hidden = active !== inverse && active !== frontier;
+    if (margin) margin.root.hidden = active !== reserve;
+    manufacturing.root.hidden = active !== process;
+    if (active === process) {
+      manufacturing.update();
+    } else if (active === reserve) {
+      margin.update();
+    } else if (active === frontier) {
+      budget.compare(index => {
+        select.value = String(index);
+        show(inverse);
+        select.focus();
+      });
+    } else if (detail) {
+      const view = active === effects ? panel : budget;
+      view.bar.prepend(select);
+      select.onchange = view.update;
+      view.update();
+    }
     for (const {c, row} of sorted) row.hidden = active === boundary && !focus.has(c);
   }
   for (const button of buttons) {
@@ -165,7 +209,7 @@ function node(tag, label) {
   return el;
 }
 
-function renderSummary(root, {summary, sensitivity}, copy) {
+function renderSummary(root, {summary, sensitivity, nondominated, margins}, copy, invoke, runInfill) {
   const p = summary.plan;
   const delta = summary.tolerance_mm;
   const bands = summary.variation;
@@ -174,7 +218,8 @@ function renderSummary(root, {summary, sensitivity}, copy) {
   info.append(node("p", "L " + p.span_mm + " × b " + p.width_mm + " mm · F ↓ " + p.loads_n.join(" / ") + " N"),
     node("p", ["A", "B"].map((name, i) => name + " " + p.youngs_gpa[i] + " GPa · " +
       p.density_kg_m3[i] + " kg/m³").join("   /   ")),
-    node("p", "|uᵧ| ≤ " + p.max_tip_mm + " mm · σ ≤ " + p.max_stress_mpa + " MPa"));
+    node("p", "|uᵧ| ≤ " + p.max_tip_mm + " mm · σ ≤ " + p.max_stress_mpa + " MPa" +
+      (summary.infill?.input.max_mass_g ? " · m ≤ " + summary.infill.input.max_mass_g + " g" : "")));
   if (bands) {
     info.append(node("p", describeBands(bands)), node("p", describeExtremes(p, bands)));
   }
@@ -195,7 +240,7 @@ function renderSummary(root, {summary, sensitivity}, copy) {
   entries.append(node("summary", copy.details + " · " + summary.agent_id));
   for (const item of summary.candidates) {
     const row = body.insertRow();
-    const reason = [item.over_tip && "|uᵧ|↑", item.over_stress && "σ↑"].filter(Boolean).join(" ");
+    const reason = [item.over_tip && "|uᵧ|↑", item.over_stress && "σ↑", item.over_mass && "m↑"].filter(Boolean).join(" ");
     row.dataset.sweepResult = reason ? "over" : item.lightest ? "best" : "ok";
     const e = item.envelope;
     for (const v of [item.thickness_mm, item.material, fmt(e?.nominal_tip_mm ?? item.peak_tip_mm),
@@ -207,7 +252,7 @@ function renderSummary(root, {summary, sensitivity}, copy) {
     if (e) {
       records.set(e.lower_run_id, e.lower_mm + " mm" + (changesLoadCase(bands) ? " · Eₘᵢₙ / Fₘₐₓ" : ""));
       for (const [col, label, over] of [[0, (delta ? "↓ " : "") + e.lower_mm], [2, fmt(item.peak_tip_mm), item.over_tip],
-        [3, fmt(item.peak_stress_mpa), item.over_stress], [4, fmt(e.max_mass_g)]]) {
+        [3, fmt(item.peak_stress_mpa), item.over_stress], [4, fmt(e.max_mass_g), item.over_mass]]) {
         const cell = row.cells[col], worst = node("span", label);
         if (over) worst.className = "sweep-over";
         cell.replaceChildren(node("small", cell.textContent), worst);
@@ -222,7 +267,11 @@ function renderSummary(root, {summary, sensitivity}, copy) {
   overview.className = "sweep-overview";
   overview.append(info);
   if (best.length) overview.append(node("strong", copy.lightest + ": " + best.join(" / ")));
-  const panel = sensitivity?.length ? sensitivityPanel(summary, sensitivity, copy) : null;
+  const select = node("select");
+  const panel = sensitivity?.length ? sensitivityPanel(summary, sensitivity, copy, select) : null;
+  const budget = budgetPanel(summary, copy, select, invoke, nondominated, runInfill);
+  const margin = margins == null ? null : marginPanel(summary, margins, copy);
+  const manufacturing = manufacturingPanel(summary, copy, invoke);
   let legend;
   if (delta || bands) {
     legend = node("div");
@@ -231,11 +280,13 @@ function renderSummary(root, {summary, sensitivity}, copy) {
       (delta ? "↓ tₘᵢₙ · " : "") + "|uᵧ|ₘₐₓ · σₘₐₓ · mₘₐₓ"));
   }
   root.replaceChildren();
-  if (summary.refinement_um?.length || panel) root.append(resultViews(body, summary, copy, {overview, legend, panel}));
+  root.append(resultViews(body, summary, copy, {overview, legend, panel, budget, margin, manufacturing, select}));
   root.append(overview);
   if (legend) root.append(legend);
   root.append(table);
-  if (panel) root.append(panel);
+  if (panel) root.append(panel.root);
+  root.append(budget.root);
+  if (margin) root.append(margin.root, manufacturing.root);
   root.append(entries);
 }
 
@@ -246,6 +297,7 @@ export function bindStudySweep(dialog, invoke, getAgent, retry) {
   const result = find("result"), status = find("status"), progress = find("progress");
   const adaptive = find("adaptive"), tolerance = find("tolerance");
   let knownTotal = null;
+  let original = null;
   let copy, checking, report, requestId, error = "", count = 0, revision = 0, phase = "edit";
   const busy = () => phase === "running" || phase === "stopping";
   const value = id => find(id).valueAsNumber;
@@ -277,7 +329,7 @@ export function bindStudySweep(dialog, invoke, getAgent, retry) {
     return tip > span * 0.05 ? copy.limit + " · |uᵧ| ≤ 5% L" : "";
   }
 
-  function render() {
+  function render(savedNodes) {
     toggle.textContent = view.hidden ? copy.sweep : "‹ " + copy.back;
     if (view.hidden) return;
     const plan = read(), steps = grid(plan), delta = tolerance.valueAsNumber;
@@ -293,30 +345,35 @@ export function bindStudySweep(dialog, invoke, getAgent, retry) {
     fields.disabled = open.disabled = locked;
     fields.hidden = !["edit", "opening"].includes(phase);
     result.hidden = !done;
-    if (done) renderSummary(result, report, copy);
+    if (done && Array.isArray(savedNodes)) result.replaceChildren(...savedNodes);
+    else if (done) renderSummary(result, report, copy, invoke,
+      getAgent() === report.summary.agent_id ? proposal => submit(false, proposal) : null);
     else result.replaceChildren();
     progress.hidden = !busy();
     progress.max = total || 1;
     progress.value = count;
     const expected = maximum > base && knownTotal === null ? base + "–" + total : total;
     const amount = copy.solves + ": " + (phase === "edit" ? expected : count + " / " + expected);
-    const ok = report?.summary?.candidates.filter(v => !v.over_tip && !v.over_stress).length;
-    const added = adaptive.checked && (done || count > base) ? " · " + copy.extraSolves + ": " + (count - base) : "";
-    status.textContent = done ? amount + added + " · " + copy.meets + ": " + ok + " / " + report.summary.candidates.length :
-      busy() ? amount + added : phase === "opening" ? "…" : phase === "stopped" ? copy.stopped + " · " + amount :
+    const ok = report?.summary?.candidates.filter(meets).length;
+    const supplement = original || report?.summary?.infill;
+    const added = !supplement && adaptive.checked && (done || count > base) ? " · " + copy.extraSolves + ": " + (count - base) : "";
+    status.textContent = done || busy() ? (supplement ? copy.infill + " · " : "") + amount + added :
+      phase === "opening" ? "…" : phase === "stopped" ? copy.stopped + " · " + amount :
       phase === "failed" ? copy.failed : checking ? "…" : !getAgent() ? copy.unavailable :
       problem || amount + " · " + getAgent();
+    if (done) status.append(node("span", " · " + copy.meets + ": " + ok + " / " + report.summary.candidates.length));
     find("error").hidden = !error;
     find("error").querySelector("code").textContent = error;
     find("path").textContent = report?.directory || "";
     action.disabled = phase === "opening" || phase === "stopping" || (busy() && count === total) ||
       (phase === "edit" && (checking || (Boolean(getAgent()) && Boolean(problem))));
-    action.textContent = busy() ? copy.stop : ["complete", "failed", "stopped"].includes(phase) ?
+    action.textContent = busy() ? copy.stop : original ? "‹ " + copy.frontier : ["complete", "failed", "stopped"].includes(phase) ?
       copy.edit : !getAgent() ? copy.retry : copy.run;
   }
 
   function reset() {
     ++revision;
+    original = null;
     phase = "edit";
     knownTotal = null;
     count = 0;
@@ -335,15 +392,35 @@ export function bindStudySweep(dialog, invoke, getAgent, retry) {
     dialog.scrollTop = 0;
   }
 
-  async function submit(reopening) {
-    const previous = { phase, report, count, error, knownTotal };
-    const plan = read(), agent = getAgent(), refine = adaptive.checked, delta = tolerance.valueAsNumber;
+  function restore(previous) {
+    ({ phase, report, count, error, knownTotal, original } = previous);
+    if (report?.summary) loadSettings(report.summary);
+    render(previous.nodes);
+    dialog.scrollTop = previous.scrollTop;
+  }
+
+  function loadSettings(summary) {
+    adaptive.checked = Array.isArray(summary.refinement_um);
+    tolerance.value = String(summary.tolerance_mm ?? 0);
+    fillBands(find, summary.variation);
+    fill(summary.plan);
+  }
+
+  async function submit(reopening, proposal = null) {
+    if (busy() || phase === "opening") return;
+    const previous = { phase, report, count, error, knownTotal, original,
+      nodes: [...result.childNodes], scrollTop: dialog.scrollTop };
+    const plan = proposal?.input.plan ?? read(), agent = getAgent(), refine = !proposal && adaptive.checked;
+    const delta = tolerance.valueAsNumber;
     const variation = readBands(find);
-    const {base, maximum} = workload(plan, grid(plan), delta, refine, variation);
+    const {base, maximum} = proposal ? {base: proposal.solves, maximum: proposal.solves} :
+      workload(plan, grid(plan), delta, refine, variation);
     if (!reopening && (!agent || issue(plan, grid(plan), delta, variation))) return;
+    if (proposal && (phase !== "complete" || agent !== report.summary.agent_id || report.summary.infill)) return;
     const ticket = ++revision;
+    original = proposal ? previous : null;
     phase = reopening ? "opening" : "running";
-    knownTotal = null;
+    knownTotal = proposal?.solves ?? null;
     count = 0;
     report = null;
     error = "";
@@ -364,19 +441,17 @@ export function bindStudySweep(dialog, invoke, getAgent, retry) {
             render();
           }
         };
-        const search = {plan, adaptive: refine, tolerance_mm: delta};
-        reply = await invoke("run_study_sweep", { agent, search, variation, id: requestId, progress: channel });
+        const search = proposal ? {infill: proposal} : {plan, adaptive: refine, tolerance_mm: delta};
+        reply = await invoke("run_study_sweep", { agent, search, variation: proposal ? null : variation,
+          id: requestId, progress: channel });
       }
       if (ticket !== revision) return;
       if (reply === null) {
-        ({ phase, report, count, error, knownTotal } = previous);
-      } else if (accepted(reply, reopening ? null : plan, agent, refine, delta, variation)) {
+        return restore(previous);
+      } else if (accepted(reply, reopening ? null : plan, agent, refine, delta, variation, proposal)) {
         report = reply;
         knownTotal = count = report.completed;
-        adaptive.checked = Array.isArray(report.summary.refinement_um);
-        tolerance.value = String(report.summary.tolerance_mm ?? 0);
-        fillBands(find, report.summary.variation);
-        fill(report.summary.plan);
+        loadSettings(report.summary);
         phase = "complete";
       } else if (!reopening && ["stopped", "failed"].includes(reply.state) && !reply.summary &&
           Number.isInteger(reply.completed) && reply.completed >= 0 &&
@@ -413,6 +488,7 @@ export function bindStudySweep(dialog, invoke, getAgent, retry) {
         render();
       }
     } else if (!busy() && phase !== "opening") {
+      if (original) return restore(original);
       reset();
       render();
       find("min").focus();

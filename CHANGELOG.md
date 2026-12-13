@@ -1,5 +1,11 @@
 # Changelog
 
+## daji 3.9.5
+
+- Compare design margins and mass versus displacement, refine promising thicknesses and [screen for manufacturing limits](docs/lab-first-pilot.html#manufacturing) using machine step, process tolerance and measurement error.
+- [Plan a three-span experiment](docs/lab-first-pilot.html#plan-joint) in Workbench or the Rust SDK. Choose probe locations and loads before recording measurements. Applying a plan never fills or replaces readings.
+- [Distinguish beam stiffness from fixture motion](docs/lab-first-pilot.html#joint) using two probes and a separate third load. Reopen earlier midpoint records and compare simulated precision budgets without changing the archive.
+
 ## daji 3.9.4
 
 - Start a six-case cantilever study from Hub or Workbench. Opening the study does not start a calculation. Compare the local Agent's predictions with analytical results and inspect earlier runs offline.

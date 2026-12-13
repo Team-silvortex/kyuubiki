@@ -61,9 +61,25 @@ in Workbench or with the Rust SDK.
 
 </details>
 
+<details>
+<summary><strong>Is the beam bending, or is the clamp moving?</strong></summary>
+
+In **First study**, screen the designs against manufacturing tolerances, then
+[plan a two-probe experiment](docs/lab-first-pilot.html#plan-joint). Workbench
+and the Rust SDK compare spans, sensor positions and loads before taking any
+readings. Fit the first two loads and keep the third for an independent check.
+
+![Workbench recommending three free spans, interior probe positions and load levels](docs/assets/screenshots/workbench-first-research-plan.png)
+
+In the two simulated examples, changing the test layout narrowed the feasible
+modulus ranges by about **44%** and **45%**. At ±1 µm, neither specimen rules out
+the nominal modulus. These are simulated readings, not a lab qualification.
+
+</details>
+
 ## Project Status
 
-> Current development and packaging version: **daji 3.9.4**. See the [release snapshot](releases/snapshots/3.9.4.json) and the [illustrated research walkthrough](docs/tutorial-first-research.html).
+> Current development and packaging version: **daji 3.9.5**. See the [release snapshot](releases/snapshots/3.9.5.json) and the [illustrated research walkthrough](docs/tutorial-first-research.html).
 > The sealed Workbench lab RC1 is still **3.8.4** (build 3080401); it does not qualify later development builds.
 > The local macOS desktop apps and runtime were installed and verified as **daji 3.8.8** on December 7, 2026.
 > All three installed shells returned interactive [startup receipts](releases/usability-evidence/3.8.8/macos-installed-desktop-smoke.json).
@@ -85,7 +101,7 @@ Agent results do not qualify the installed candidate or the physical model.
 | Agent connectivity | Native TLS/token transport, Rust SDK configuration and Workbench access controls | Authenticated multi-host Mesh faults and cross-language parity |
 | Workspace store and PWDT | Project-scoped catalog UI and exact recipe source/version matching | Production account/backend integration and publishing lifecycle |
 | Model configuration | Memory-only credentials, model discovery, native gateway and reviewed plans | Full assistant surface parity; new copy is EN/ZH/JA with fallback elsewhere |
-| Packaging and documentation | Three independent shells, native runtime payload and aligned 3.9.4 metadata | The last recorded local installation is 3.8.8; source alignment is not public release or SDK publication |
+| Packaging and documentation | Three independent shells, native runtime payload and aligned 3.9.5 metadata | The last recorded local installation is 3.8.8; source alignment is not public release or SDK publication |
 
 The model gateway has a bounded real OpenAI smoke check; this verifies connectivity
 and the plan contract, not scientific correctness or autonomous execution. Read

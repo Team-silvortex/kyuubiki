@@ -37,24 +37,15 @@ function element(tag, text) {
 
 const percent = n => n === 0 ? "0%" : "+" + (n < 0.01 ? n.toPrecision(2) : Number(n.toFixed(2))) + "%";
 
-export function sensitivityPanel(s, items, copy) {
-  const panel = element("section"), bar = element("div"), select = element("select");
+export function sensitivityPanel(s, items, copy, select) {
+  const panel = element("section"), bar = element("div");
   panel.id = "sweep-sensitivity";
   panel.setAttribute("aria-label", copy.sensitivity);
-  select.dir = "ltr";
-  select.setAttribute("aria-label", copy.allPoints);
-  const options = items.map((_, i) => i).sort((a, b) =>
-    items[a].thickness_mm - items[b].thickness_mm);
-  for (const i of options) {
-    const item = items[i];
-    select.add(new Option(item.material + " · " + item.thickness_mm + " mm", String(i)));
-  }
-  const best = s.candidates.findIndex(c => c.lightest);
-  if (best >= 0) select.value = String(best);
   const verdict = element("output");
-  const limits = element("bdi", "|uᵧ| ≤ " + s.plan.max_tip_mm + " mm · σ ≤ " + s.plan.max_stress_mpa + " MPa");
+  const limits = element("bdi", "|uᵧ| ≤ " + s.plan.max_tip_mm + " mm · σ ≤ " + s.plan.max_stress_mpa + " MPa" +
+    (s.infill?.input.max_mass_g ? " · m ≤ " + s.infill.input.max_mass_g + " g" : ""));
   limits.dir = "ltr";
-  bar.append(select, verdict, limits);
+  bar.append(verdict, limits);
   const table = element("table");
   table.className = "sensitivity-table";
   table.dir = "ltr";
@@ -69,7 +60,7 @@ export function sensitivityPanel(s, items, copy) {
   function update() {
     const index = Number(select.value), row = s.candidates[index], item = items[index];
     const v = s.variation, m = index % 2;
-    const limit = [row.over_tip && "|uᵧ|↑", row.over_stress && "σ↑"].filter(Boolean).join(" ");
+    const limit = [row.over_tip && "|uᵧ|↑", row.over_stress && "σ↑", row.over_mass && "m↑"].filter(Boolean).join(" ");
     verdict.textContent = limit || (row.lightest ? copy.lightest : copy.meets);
     verdict.classList.toggle("sweep-over", Boolean(limit));
     const labels = {
@@ -99,14 +90,12 @@ export function sensitivityPanel(s, items, copy) {
         if (joint) {
           const actual = [row.peak_tip_mm, row.peak_stress_mpa, row.envelope.max_mass_g][i];
           const detail = element("small", Number(actual.toPrecision(6)) + [" mm", " MPa", " g"][i]);
-          if ([row.over_tip, row.over_stress, false][i]) detail.className = "sweep-over";
+          if ([row.over_tip, row.over_stress, row.over_mass][i]) detail.className = "sweep-over";
           cell.append(detail);
         }
       }
     }
   }
-  select.onchange = update;
-  update();
   panel.append(bar, element("p", copy.effectsHint), table);
-  return panel;
+  return {root: panel, bar, update};
 }

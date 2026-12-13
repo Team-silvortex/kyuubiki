@@ -2,7 +2,7 @@
   "version": "3.9.4",
   "codename": "daji",
   "line": "3.x",
-  "status": "current",
+  "status": "archived",
   "date": "2026-12-13",
   "git_commit": "b6b223a2",
   "summary": "Start a cantilever study from Hub, refine thicknesses in Workbench and compare the effects of material, load and manufacturing variation. Recheck completed sweeps offline with the Rust SDK.",

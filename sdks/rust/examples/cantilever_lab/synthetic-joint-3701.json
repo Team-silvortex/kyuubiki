@@ -1,0 +1,112 @@
+{
+  "schema": "kyuubiki.cantilever-joint/v1",
+  "input": {
+    "observation": {
+      "search": {
+        "plan": {
+          "span_mm": 250,
+          "width_mm": 25,
+          "min_mm": 3,
+          "max_mm": 4,
+          "step_mm": 0.25,
+          "youngs_gpa": [
+            69,
+            200
+          ],
+          "density_kg_m3": [
+            2700,
+            7800
+          ],
+          "loads_n": [
+            0.75,
+            1.5,
+            3
+          ],
+          "max_tip_mm": 0.88,
+          "max_stress_mpa": 14.55
+        },
+        "variation": {
+          "youngs_pct": [
+            3,
+            5
+          ],
+          "density_pct": [
+            1,
+            2
+          ],
+          "load_pct": 10
+        },
+        "max_mass_g": 186,
+        "capability": {
+          "step_nm": 1000,
+          "process_nm": 10000,
+          "error_nm": 1000
+        }
+      },
+      "material": "B",
+      "sensor_nm": 1000,
+      "load_pct": 10,
+      "youngs_pct": 5
+    },
+    "source": "simulation",
+    "target_nm": 3701000,
+    "thickness_mm": 3.704,
+    "force_error_n": 0.0001,
+    "spans": [
+      {
+        "span_mm": 150,
+        "loads_n": [
+          0.7501,
+          1.4998,
+          3.0005
+        ],
+        "mid_um": [
+          16.8,
+          33.6,
+          67.2
+        ],
+        "tips_um": [
+          45.8,
+          91.6,
+          183.3
+        ]
+      },
+      {
+        "span_mm": 200,
+        "loads_n": [
+          0.7501,
+          1.4998,
+          3.0005
+        ],
+        "mid_um": [
+          35,
+          70.1,
+          140.2
+        ],
+        "tips_um": [
+          103.2,
+          206.4,
+          413
+        ]
+      },
+      {
+        "span_mm": 250,
+        "loads_n": [
+          0.7501,
+          1.4998,
+          3.0005
+        ],
+        "mid_um": [
+          64.8,
+          129.6,
+          259.4
+        ],
+        "tips_um": [
+          197.3,
+          394.4,
+          789.1
+        ]
+      }
+    ]
+  }
+}

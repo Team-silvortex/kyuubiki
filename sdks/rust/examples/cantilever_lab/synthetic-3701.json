@@ -1,0 +1,8 @@
+{
+  "source": "simulation",
+  "target_nm": 3701000,
+  "thickness_mm": 3.704,
+  "force_error_n": 0.0001,
+  "loads_n": [0.7501, 1.4998, 3.0005],
+  "tips_um": [188.3, 376.4, 753.1]
+}

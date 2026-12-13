@@ -1,0 +1,116 @@
+{
+  "schema": "kyuubiki.cantilever-joint/v2",
+  "input": {
+    "force_error_n": 0.0001,
+    "observation": {
+      "load_pct": 10,
+      "material": "B",
+      "search": {
+        "capability": {
+          "error_nm": 1000,
+          "process_nm": 10000,
+          "step_nm": 1000
+        },
+        "max_mass_g": 186,
+        "plan": {
+          "density_kg_m3": [
+            2700,
+            7800
+          ],
+          "loads_n": [
+            0.75,
+            1.5,
+            3
+          ],
+          "max_mm": 4,
+          "max_stress_mpa": 14.55,
+          "max_tip_mm": 0.88,
+          "min_mm": 3,
+          "span_mm": 250,
+          "step_mm": 0.25,
+          "width_mm": 25,
+          "youngs_gpa": [
+            69,
+            200
+          ]
+        },
+        "variation": {
+          "density_pct": [
+            1,
+            2
+          ],
+          "load_pct": 10,
+          "youngs_pct": [
+            3,
+            5
+          ]
+        }
+      },
+      "sensor_nm": 1000,
+      "youngs_pct": 5
+    },
+    "second_n": 2.4,
+    "source": "simulation",
+    "spans": [
+      {
+        "loads_n": [
+          0.7501,
+          2.3998,
+          3.0005
+        ],
+        "probe_pct": 40,
+        "probe_um": [
+          5.9,
+          18.8,
+          23.6
+        ],
+        "span_mm": 100,
+        "tips_um": [
+          16,
+          51.2,
+          64
+        ]
+      },
+      {
+        "loads_n": [
+          0.7501,
+          2.3998,
+          3.0005
+        ],
+        "probe_pct": 20,
+        "probe_um": [
+          11.7,
+          37.3,
+          46.6
+        ],
+        "span_mm": 225,
+        "tips_um": [
+          145.1,
+          464.3,
+          580.5
+        ]
+      },
+      {
+        "loads_n": [
+          0.7501,
+          2.3998,
+          3.0005
+        ],
+        "probe_pct": 40,
+        "probe_um": [
+          44.6,
+          142.6,
+          178.3
+        ],
+        "span_mm": 250,
+        "tips_um": [
+          197.3,
+          631.1,
+          789.1
+        ]
+      }
+    ],
+    "target_nm": 3701000,
+    "thickness_mm": 3.704
+  }
+}

@@ -1,5 +1,16 @@
 use super::*;
 
+mod bias_cases;
+mod calibration_cases;
+mod experiment_cases;
+mod infill_cases;
+mod joint_cases;
+mod manufacturing_cases;
+mod margin_cases;
+mod observation_cases;
+mod optimization_cases;
+mod repeat_cases;
+
 const BANDS: Variation = Variation {
     youngs_pct: [3., 5.],
     density_pct: [1., 2.],
@@ -178,8 +189,202 @@ const DEMO: Plan = Plan {
     max_stress_mpa: 15.,
 };
 
+fn budget_input(t: f64) -> BudgetRequest {
+    BudgetRequest {
+        plan: DEMO,
+        material: Material::B,
+        thickness_mm: t,
+        tolerance_mm: 0.025,
+        variation: BANDS,
+        max_mass_g: None,
+    }
+}
+
+#[test]
+fn budgets_round_inward_and_identify_the_first_rejected_step() {
+    let result = budget_input(3.675).estimate().unwrap();
+    assert_eq!(result.max_tolerance_mm.limit, Some(0.041));
+    assert_eq!(result.max_tolerance_mm.limited_by, [Constraint::Stress]);
+    assert_eq!(result.min_youngs_gpa.limit, Some(169.659));
+    assert_eq!(result.min_youngs_gpa.limited_by, [Constraint::Tip]);
+    assert_eq!(result.max_force_n.limit, Some(3.330));
+    assert_eq!(result.max_force_n.limited_by, [Constraint::Stress]);
+    let thinner = budget_input(3.65).estimate().unwrap();
+    assert_eq!(thinner.max_tolerance_mm.limit, Some(0.016));
+    assert_eq!(thinner.min_youngs_gpa.limit, None);
+    assert_eq!(thinner.min_youngs_gpa.limited_by, [Constraint::Stress]);
+    assert_eq!(thinner.max_force_n.limit, Some(3.285));
+    assert_eq!(
+        budget_input(3.5).estimate().unwrap().max_tolerance_mm.limit,
+        None
+    );
+}
+
+#[test]
+fn a_mass_cap_uses_the_thick_dense_corner_and_can_block_all_three_levers() {
+    let mut input = budget_input(3.675);
+    input.max_mass_g = Some(183.);
+    let tight = input.estimate().unwrap();
+    assert_eq!(tight.max_tolerance_mm.limit, Some(0.005));
+    assert_eq!(tight.max_tolerance_mm.limited_by, [Constraint::Mass]);
+    assert_eq!(tight.min_youngs_gpa.limit, None);
+    assert_eq!(tight.max_force_n.limit, None);
+    input.max_mass_g = Some(180.);
+    assert_eq!(input.estimate().unwrap().max_tolerance_mm.limit, None);
+    input.max_mass_g = Some(250. * 25. * 3.7 * 1e-6 * 7956.);
+    let exact = input.estimate().unwrap();
+    assert_eq!(exact.max_tolerance_mm.limit, Some(0.025));
+    assert_eq!(exact.max_force_n.limit, Some(3.33));
+    for bad in [0., -1., f64::NAN, f64::INFINITY] {
+        input.max_mass_g = Some(bad);
+        assert!(input.estimate().is_err());
+    }
+}
+
+#[test]
+fn budgets_respect_the_model_domain_and_nominal_study_identity() {
+    let grid = bounded(0., Variation::default());
+    let summary = grid.evaluate("local", &samples(&grid.studies)).unwrap();
+    let mut input = summary.budget_request(0).unwrap();
+    assert_eq!(input.material, Material::A);
+    assert_eq!(input.estimate().unwrap().min_youngs_gpa.current, 69.);
+    assert_eq!(summary.budget_request(1).unwrap().material, Material::B);
+    assert!(summary.budget_request(summary.candidates.len()).is_err());
+    for t in [2.999, 3.0001, 4.001, f64::NAN] {
+        input.thickness_mm = t;
+        assert!(input.estimate().is_err());
+    }
+    input.thickness_mm = 4.;
+    input.plan.span_mm = 40.;
+    input.plan.max_tip_mm = 1e9;
+    input.plan.max_stress_mpa = 1e9;
+    let limited = input.estimate().unwrap();
+    assert_eq!(limited.max_tolerance_mm.limit, Some(0.));
+    assert_eq!(limited.max_tolerance_mm.limited_by, [Constraint::Model]);
+    assert_eq!(limited.max_force_n.limited_by, [Constraint::Model]);
+}
+
 fn cases() -> Vec<VerifiedRun> {
     samples(&DEMO.studies().unwrap())
+}
+
+#[test]
+fn pareto_uses_upper_mass_and_rechecks_all_limits_without_changing_the_sweep() {
+    let mut grid = bounded(0.025, BANDS);
+    for point in [3675, 3700, 3725] {
+        grid.add(point).unwrap();
+    }
+    let summary = grid.evaluate("local", &samples(&grid.studies)).unwrap();
+    let before = json!(summary);
+    let mut limits = ParetoLimits::from(summary.plan);
+    let front = summary.pareto(limits).unwrap();
+    assert_eq!(
+        (front.total, front.feasible, front.points.len()),
+        (16, 5, 5)
+    );
+    let first = &front.points[0];
+    assert_eq!((first.material, first.thickness_mm), ("B", 3.675));
+    assert_eq!(first.max_mass_g, 183.9825);
+    assert_ne!(first.lower_run_id, Some(first.run_id));
+    assert_eq!(
+        summary.budget_request(first.index).unwrap().thickness_mm,
+        3.675
+    );
+    limits.max_mass_g = Some(183.);
+    assert!(summary.pareto(limits).unwrap().points.is_empty());
+    limits.max_mass_g = Some(first.max_mass_g);
+    limits.max_tip_mm = first.peak_tip_mm;
+    limits.max_stress_mpa = first.peak_stress_mpa;
+    assert_eq!(summary.pareto(limits).unwrap().points.len(), 1);
+    limits.max_tip_mm = first.peak_tip_mm.next_down();
+    assert_eq!(summary.pareto(limits).unwrap().feasible, 0);
+    limits.max_mass_g = Some(186.);
+    limits.max_tip_mm = 0.88;
+    let unique = summary.pareto(limits).unwrap();
+    assert_eq!(unique.feasible, 1);
+    assert_eq!(unique.points[0].thickness_mm, 3.7);
+    limits.max_stress_mpa = 17.;
+    limits.max_tip_mm = 1.1;
+    let relaxed = summary.pareto(limits).unwrap();
+    assert_eq!(relaxed.points[0].thickness_mm, 3.5);
+    assert!(summary.candidates[relaxed.points[0].index].over_stress);
+    assert_eq!(json!(summary), before);
+}
+
+#[test]
+fn pareto_removes_dominated_points_across_materials_and_preserves_exact_ties() {
+    let search = Search {
+        plan: Plan {
+            youngs_gpa: [150., 200.],
+            density_kg_m3: [7700., 7800.],
+            max_tip_mm: 10.,
+            max_stress_mpa: 30.,
+            ..DEMO
+        },
+        adaptive: false,
+        tolerance_mm: 0.,
+    };
+    let limits = ParetoLimits::from(search.plan);
+    let nominal = Grid::new(search).unwrap();
+    let runs = samples(&nominal.studies);
+    let plain = nominal.evaluate("local", &runs).unwrap();
+    assert_eq!(plain.pareto(limits).unwrap().points.len(), 10);
+    let grid = Grid::bounded(
+        search,
+        Variation {
+            density_pct: [5., 0.],
+            ..Variation::default()
+        },
+    )
+    .unwrap();
+    let mut summary = grid.evaluate("local", &runs).unwrap();
+    let front = summary.pareto(limits).unwrap();
+    assert_eq!(front.feasible, 10);
+    assert_eq!(front.points.len(), 5);
+    assert!(front.points.iter().all(|p| p.material == "B"));
+    // Synthetic objective tie: the shared run ID must not erase either material.
+    let mut duplicate = summary.candidates[1].clone();
+    duplicate.material = "A";
+    summary.candidates[0] = duplicate;
+    assert_eq!(&summary.nondominated_indices()[..2], &[0, 1]);
+    summary.candidates[0].peak_stress_mpa = summary.candidates[1].peak_stress_mpa.next_up();
+    assert_eq!(summary.nondominated_indices()[0], 1);
+}
+
+#[test]
+fn pareto_rejects_missing_readings_and_nonpositive_or_nonfinite_limits() {
+    let mut summary = evaluate(DEMO, "local", &cases()).unwrap();
+    let limits = ParetoLimits::from(DEMO);
+    for invalid in [0., -1., f64::NAN, f64::INFINITY] {
+        assert!(
+            summary
+                .pareto(ParetoLimits {
+                    max_tip_mm: invalid,
+                    ..limits
+                })
+                .is_err()
+        );
+        assert!(
+            summary
+                .pareto(ParetoLimits {
+                    max_stress_mpa: invalid,
+                    ..limits
+                })
+                .is_err()
+        );
+        assert!(
+            summary
+                .pareto(ParetoLimits {
+                    max_mass_g: Some(invalid),
+                    ..limits
+                })
+                .is_err()
+        );
+    }
+    summary.candidates[0].mass_g = f64::NAN;
+    assert!(summary.pareto(limits).is_err());
+    summary.candidates.clear();
+    assert!(summary.pareto(limits).is_err());
 }
 
 fn samples(grid: &[Parameters]) -> Vec<VerifiedRun> {

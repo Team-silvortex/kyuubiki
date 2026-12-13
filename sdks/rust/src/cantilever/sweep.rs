@@ -8,8 +8,37 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::{fs, net::SocketAddr, path::Path};
+mod bias;
+mod budget;
+mod calibration;
+mod infill;
+mod joint;
+mod manufacturing;
+mod margins;
+mod observation;
+mod optimization;
+mod pareto;
+mod repeats;
 mod sensitivity;
 mod tolerance;
+pub use bias::{BiasCheck, BiasRanges, NextCheck};
+pub use budget::{Boundary, Budget, BudgetRequest, Constraint, Material};
+pub use calibration::{
+    Calibration, CalibrationRequest, EffectiveModulus, ReadingSource, TipReadings,
+};
+pub use infill::{InfillPlan, InfillRequest};
+pub use joint::design::{ExperimentDesign, ExperimentLayout, ExperimentRequest};
+pub use joint::{JointCheck, JointFinding, JointFit, JointReport, JointRequest, SpanReadings};
+pub use manufacturing::{
+    Capability, ManufacturingRequest, ManufacturingScreen, Separation, Target, Window,
+};
+pub use margins::{DesignMargins, MarginRow, Slack, Widening};
+pub use observation::{Observation, ObservationPlan, ObservationRequest};
+pub use optimization::{ManufacturingOptimum, OptimizationRequest, ProcessDesign, Setpoints};
+pub use pareto::{Frontier, ParetoLimits, TradePoint};
+pub use repeats::{
+    CrossCheck, Dispersion, Mount, MountReview, RepeatReport, RepeatRequest, SpecimenReview,
+};
 pub use sensitivity::{Impact, Sensitivity};
 use tolerance::Grid;
 pub use tolerance::{Envelope, Search, Variation};
@@ -37,6 +66,19 @@ pub struct Plan {
     pub loads_n: [f64; 3],
     pub max_tip_mm: f64,
     pub max_stress_mpa: f64,
+}
+
+// First true in [lo, end), or end if no value qualifies.
+fn first(mut lo: u32, mut end: u32, test: impl Fn(u32) -> bool) -> u32 {
+    while lo < end {
+        let mid = lo + (end - lo) / 2;
+        if test(mid) {
+            end = mid;
+        } else {
+            lo = mid + 1;
+        }
+    }
+    lo
 }
 
 fn microns(mm: f64) -> ResultOf<u32> {
@@ -105,9 +147,17 @@ pub struct Candidate {
     pub mass_g: f64,
     pub over_tip: bool,
     pub over_stress: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub over_mass: bool,
     pub lightest: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub envelope: Option<Envelope>,
+}
+
+impl Candidate {
+    pub fn upper_mass_g(&self) -> f64 {
+        self.envelope.as_ref().map_or(self.mass_g, |e| e.max_mass_g)
+    }
 }
 
 #[derive(Serialize)]
@@ -124,6 +174,9 @@ pub struct Summary {
     /// None for a uniform sweep, Some([]) when no interior points were needed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub refinement_um: Option<Vec<u32>>,
+    /// Independent supplemental receipts, not a union with the original sweep.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub infill: Option<InfillPlan>,
 }
 
 #[cfg(test)]
@@ -202,6 +255,7 @@ fn evaluate_grid(
             mass_g: check.mass_g.ok_or("missing mass")?,
             over_tip: check.over_tip,
             over_stress: check.over_stress,
+            over_mass: false,
             lightest: check.lightest,
             envelope: None,
         });
@@ -214,6 +268,7 @@ fn evaluate_grid(
         tolerance_mm: None,
         variation: None,
         refinement_um: None,
+        infill: None,
     })
 }
 
@@ -266,18 +321,49 @@ fn refinement_record(digest: &str, coarse: &Summary, points: &[u32]) -> serde_js
     json!({"intent_sha256":digest, "coarse_sha256":coarse.run_sha256, "refinement_um":points})
 }
 
+pub enum SweepJob {
+    Scan(Search, Variation),
+    Infill(InfillPlan),
+}
+
+impl SweepJob {
+    fn grid(&self) -> ResultOf<Grid> {
+        match self {
+            Self::Scan(search, variation) => Grid::bounded(*search, *variation),
+            Self::Infill(plan) => plan.checked_grid(),
+        }
+    }
+
+    pub fn validate(&self) -> ResultOf<()> {
+        self.grid().map(|_| ())
+    }
+
+    fn adaptive(&self) -> bool {
+        matches!(self, Self::Scan(search, _) if search.adaptive)
+    }
+
+    fn intent(&self, agent: &str) -> serde_json::Value {
+        match self {
+            Self::Scan(search, variation) => search.intent(agent, *variation),
+            Self::Infill(plan) => json!({"schema":infill::SCHEMA,"agent_id":agent,"infill":plan}),
+        }
+    }
+}
+
 fn review(
     root: &Path,
-    search: Search,
-    variation: Variation,
+    job: &SweepJob,
     agent: &str,
     digest: &str,
 ) -> ResultOf<(Summary, Vec<VerifiedRun>)> {
     let mut runs = Vec::new();
-    let mut grid = Grid::bounded(search, variation)?;
+    let mut grid = job.grid()?;
     read_studies(root, &mut runs, grid.studies.len())?;
-    let coarse = grid.evaluate(agent, &runs)?;
-    if !search.adaptive {
+    let mut coarse = grid.evaluate(agent, &runs)?;
+    if let SweepJob::Infill(plan) = job {
+        plan.apply(&mut coarse);
+    }
+    if !job.adaptive() {
         return Ok((coarse, runs));
     }
     let points = interior(&coarse)?;
@@ -362,15 +448,34 @@ pub fn run_bounded(
     root: &Path,
     search: Search,
     variation: Variation,
+    stop: impl FnMut() -> bool,
+    progress: impl FnMut(usize, Option<usize>),
+) -> ResultOf<Summary> {
+    run_job(
+        addr,
+        agent,
+        root,
+        &SweepJob::Scan(search, variation),
+        stop,
+        progress,
+    )
+}
+
+/// Validate the complete job again before acquiring a directory or dispatching.
+pub fn run_job(
+    addr: SocketAddr,
+    agent: &str,
+    root: &Path,
+    job: &SweepJob,
     mut stop: impl FnMut() -> bool,
     mut progress: impl FnMut(usize, Option<usize>),
 ) -> ResultOf<Summary> {
-    let mut grid = Grid::bounded(search, variation)?;
+    let mut grid = job.grid()?;
     if local_agent(addr)? != agent {
         return Err("unexpected sweep Agent".into());
     }
     fs::create_dir(root)?;
-    let digest = journal::retain(root, INTENT, &search.intent(agent, variation))?;
+    let digest = journal::retain(root, INTENT, &job.intent(agent))?;
     let mut count = 0;
     let mut dispatch = |i, p, total| -> ResultOf<()> {
         if stop() {
@@ -384,9 +489,9 @@ pub fn run_bounded(
     };
     let coarse_count = grid.studies.len();
     for (i, &p) in grid.studies.iter().enumerate() {
-        dispatch(i, p, (!search.adaptive).then_some(coarse_count * 6))?;
+        dispatch(i, p, (!job.adaptive()).then_some(coarse_count * 6))?;
     }
-    if search.adaptive {
+    if job.adaptive() {
         let mut runs = Vec::new();
         read_studies(root, &mut runs, coarse_count)?;
         let coarse = grid.evaluate(agent, &runs)?;
@@ -404,7 +509,7 @@ pub fn run_bounded(
             dispatch(i, p, Some(total))?;
         }
     }
-    let (summary, _) = review(root, search, variation, agent, &digest)?;
+    let (summary, _) = review(root, job, agent, &digest)?;
     journal::retain(
         root,
         RESULT,
@@ -466,25 +571,29 @@ fn checked_sweep(root: &Path) -> ResultOf<(Summary, Vec<VerifiedRun>)> {
         );
     }
     let (saved, _) = journal::read(&root.join(RESULT))?;
-    let plan = serde_json::from_value(intent["plan"].clone())?;
     let agent = intent["agent_id"].as_str().ok_or("missing sweep Agent")?;
-    let search = Search {
-        plan,
-        adaptive: intent["adaptive"]
-            .as_bool()
-            .unwrap_or(intent["schema"] == ADAPTIVE),
-        tolerance_mm: intent["tolerance_mm"].as_f64().unwrap_or_default(),
+    let job = if intent["schema"] == infill::SCHEMA {
+        SweepJob::Infill(serde_json::from_value(intent["infill"].clone())?)
+    } else {
+        let search = Search {
+            plan: serde_json::from_value(intent["plan"].clone())?,
+            adaptive: intent["adaptive"]
+                .as_bool()
+                .unwrap_or(intent["schema"] == ADAPTIVE),
+            tolerance_mm: intent["tolerance_mm"].as_f64().unwrap_or_default(),
+        };
+        let variation = intent
+            .get("variation")
+            .cloned()
+            .map(serde_json::from_value)
+            .transpose()?
+            .unwrap_or_default();
+        SweepJob::Scan(search, variation)
     };
-    let variation = intent
-        .get("variation")
-        .cloned()
-        .map(serde_json::from_value)
-        .transpose()?
-        .unwrap_or_default();
-    if intent != search.intent(agent, variation) || saved["intent_sha256"] != digest {
+    if intent != job.intent(agent) || saved["intent_sha256"] != digest {
         return Err("missing or mismatched sweep intent".into());
     }
-    let (summary, runs) = review(root, search, variation, agent, &digest)?;
+    let (summary, runs) = review(root, &job, agent, &digest)?;
     if saved != json!({"intent_sha256":digest, "summary":summary}) {
         return Err("sweep ranking differs from verified receipts".into());
     }

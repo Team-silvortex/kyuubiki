@@ -21,6 +21,18 @@
           <a class="docs-link" href="#tolerance">检查制造厚度公差</a>
           <a class="docs-link" href="#bounds">叠加材料与载荷波动</a>
           <a class="docs-link" href="#sensitivity">识别最敏感的因素</a>
+          <a class="docs-link" href="#budget">反推公差、材料与载荷边界</a>
+          <a class="docs-link" href="#pareto">权衡质量、位移和应力</a>
+          <a class="docs-link" href="#infill">筛选为空时补算新厚度</a>
+          <a class="docs-link" href="#margins">比较设计裕度和稳健性</a>
+          <a class="docs-link" href="#manufacturing">判断实物能否区分</a>
+          <a class="docs-link" href="#optimization">按制造和验收能力重新优化</a>
+          <a class="docs-link" href="#observation">预估两件试样的位移能否区分</a>
+          <a class="docs-link" href="#calibration">用前两档反标，留第三档复核</a>
+          <a class="docs-link" href="#repeats">检查重新装夹和跨件预测</a>
+          <a class="docs-link" href="#bias">跨件不符时先测什么</a>
+          <a class="docs-link" href="#joint">用中点、自由端和多跨度区分装夹影响</a>
+          <a class="docs-link" href="#plan-joint">先选跨度、测点和载荷，再决定仪器精度</a>
           <a class="docs-link" href="#sdk-review">直接看六工况对照</a>
           <a class="docs-link" href="#calendar">五周交付表</a>
           <a class="docs-link" href="#preflight">进场前验收进度</a>
@@ -326,6 +338,516 @@
           <code>material</code> 一起对应候选方案，同一轮 A、B 共用一个运行编号。也可离线检查既有扫描目录：
           以下示例先复核原记录，再输出各方案的单项和组合百分比；纯名义扫描返回空数组。</p>
         <pre><code>cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --sensitivity "&lt;扫描目录&gt;"</code></pre>
+        <h3 id="budget">如果只能改一项，应该改到多少？</h3>
+        <p>在「首次研究 → 厚度扫描」中打开上一步的扫描目录，切到「反推设计」。从「敏感性」切过来会保留所选方案。
+          选 <strong>B · 3.675 mm</strong>，位移上限填 1 mm，允许应力填 15 MPa，质量上限先留空。
+          试算在本机完成，不派发任务，不改写原始记录或排名。顶部次数仍是原扫描的求解次数。</p>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-budget.png"
+            alt="B 的 3.675 mm 方案：厚度公差最多正负 0.041 mm，杨氏模量至少 169.659 GPa，端载荷最多 3.330 N。三项分开计算。" />
+          <figcaption>开发版 Workbench 回放本机 Agent 扫描记录和 Rust SDK 解析估算。每行只改变一个参数，
+            另两项保持在「当前不利值」，不能把三行的边界同时用在一个方案上。</figcaption>
+        </figure>
+        <p>厚度公差是对称偏差的单侧幅值。杨氏模量和端载荷是<strong>已经计入波动的实际值</strong>，
+          不是订货标称值或试验机设定值。各行以 0.001 mm、0.001 GPa、0.001 N 为步长向可行侧取值。
+          「限制因素」说明再放宽一步会违反什么条件，也可能是引导模型的范围限制。</p>
+        <p>为复核这三个边界，我们在独立本机 Agent 上另跑了 6 组、每组 6 个工况。以下列出每组 B 的最高载荷结果，
+          对比边界与向外一步的读数。超限指违反输入的设计条件，不是数值求解失败。</p>
+        <ul class="docs-list">
+          <li>只调公差，取 190 GPa、3.3 N。公差 ±0.041 mm 时偏薄端为 3.634 mm，应力 14.9932 MPa；
+            放宽到 ±0.042 mm 时，应力 15.0015 MPa，超限。</li>
+          <li>只调模量，取 3.65 mm、3.3 N。169.659 GPa 时端部位移幅值 0.999996 mm；
+            降到 169.658 GPa 时为 1.000002 mm，超限。</li>
+          <li>只调端载荷，取 3.65 mm、190 GPa。3.330 N 时应力 14.9972 MPa；
+            增至 3.331 N 时为 15.0017 MPa，超限。</li>
+        </ul>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-budget-mass.png"
+            alt="增加 183 g 的质量上限后，厚度公差最多正负 0.005 mm，单独改变杨氏模量或载荷均无解。" />
+          <figcaption>再填入质量上限 183 g。「无解」仅指保持其他不利值不变时，单独改变这一项不能满足约束。</figcaption>
+        </figure>
+        <p>质量要看偏厚端。按密度上限 7956 kg/m³ 和原公差 ±0.025 mm 算，最重为 183.9825 g，
+          改变模量或端载荷都不会减轻这根梁。公差收紧至 ±0.005 mm 时为 182.988 g，±0.006 mm 时为 183.038 g。
+          若要同时改多项，请按实际可实现的参数点「调整方案」重新扫描。模型仍假定均匀矩形梁、线弹性、端部集中力且不计自重，
+          要求跨度不小于厚度的 10 倍、位移幅值不超过跨度的 5%。这些数值不是制造放行依据。</p>
+        <p>Rust SDK 用 <code>summary.budget_request(index)?</code> 取得请求，索引对应原始
+          <code>summary.candidates</code> 而非界面行号。可设 <code>request.max_mass_g = Some(183.0)</code>，
+          再调 <code>request.estimate()?</code>。离线示例按材料和名义厚度定位，末尾的质量上限可省略：</p>
+        <pre><code>cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --budget "&lt;扫描目录&gt;" B 3.675 183</code></pre>
+        <h3 id="pareto">多加一点质量，能换来多少位移改善？</h3>
+        <p>在「厚度扫描 → 方案权衡」里比较已经求解过的<strong>材料与名义厚度组合</strong>。
+          若从上一步切过来，先清空质量上限，保留位移 1 mm、应力 15 MPa。两个页面共用上限，
+          修改它们只会筛选当前扫描或重新估算单项边界，不会修改原判定，也不向 Agent 追加任务。</p>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-pareto.png"
+            alt="28 个候选中 5 个达标且都在 Pareto 前沿。B 的 3.675 mm 方案最轻，4 mm 方案的位移和应力最低。" />
+          <figcaption>开发版 Workbench 回放本机 Agent 的 168 次求解。按质量由低到高排列，绿色标出各列最低值。
+            本例从 3.675 mm 加厚到 3.7 mm，质量上限增加约 1.24 g，峰值位移幅值降低约 0.0181 mm。</figcaption>
+        </figure>
+        <p>先看「满足约束」计数，再看 Pareto 数。若另一个方案质量、位移幅值、应力三项都不更大，
+          且至少一项更小，就不再列出被它超过的方案。三项完全相同的方案都保留。比较使用未取整的读数；
+          有偏差时，力学项取校核峰值，质量取偏厚和高密度端，不把不同工况的最好值拼成新方案。</p>
+        <ol class="docs-list">
+          <li>填质量上限 <strong>186 g</strong>，只剩 B 的 3.675 和 3.7 mm 两项。</li>
+          <li>再将位移上限收紧到 <strong>0.88 mm</strong>，应力仍为 15 MPa。只剩 B 的 3.7 mm：
+            质量上限 185.225625 g、峰值位移幅值约 0.87484 mm、峰值应力约 14.66056 MPa。</li>
+          <li>点「B · 3.7」进入「反推设计」，确认三个上限都保留。此时单独改变厚度公差，最大为 ±0.032 mm，
+            首先受位移限制。这一页是解析估算，不是新扫描。</li>
+          <li>回到「方案权衡」，将允许应力降到 <strong>14.5 MPa</strong>，将没有达标项。
+            这只说明本批离散样本未找到可行组合。自动细化针对原扫描条件。如何判断间隙中是否值得再算，见下节。</li>
+        </ol>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-pareto-pick.png"
+            alt="选中 B 的 3.7 mm 方案后，反推设计沿用 0.88 mm、15 MPa 和 186 g 三个上限，三项单独估算均先受位移限制。" />
+          <figcaption>从方案行进入反推设计，材料、厚度和筛选上限一起传递。重新打开原记录则恢复原扫描的条件。</figcaption>
+        </figure>
+        <p>无头复核用 Rust SDK 的 <code>summary.pareto(limits)?</code>。用
+          <code>summary.budget_request(point.index)?</code> 定位原候选，需同步设定请求中的两个力学上限和质量上限。
+          离线示例会先核对整个扫描目录。省略数字时采用原力学上限、不限制质量；自定义时依次为 mm、MPa 和可选的 g。</p>
+        <pre><code>cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --pareto "&lt;扫描目录&gt;" 0.88 15 186</code></pre>
+        <h3 id="infill">没有方案达标，是网格太粗，还是条件没有交集？</h3>
+        <p>在上一步「方案权衡」里保持位移上限 <strong>0.88 mm</strong>、质量上限 <strong>186 g</strong>。
+          比较以下两个独立的教学工况。真实试验的允许应力应有依据，不能为了得到可行方案而擅自放宽。</p>
+        <ul class="docs-list">
+          <li><strong>允许应力 14.50 MPa：</strong>没有建议补算的新厚度。按本例的材料、载荷和公差，
+            对 B 而言，满足应力要求需要的厚度已经超过质量允许的厚度，A 则位移过大。不会派发任务。</li>
+          <li><strong>允许应力 14.55 MPa：</strong>原扫描 28 项仍然全部超限，但 3.700 与 3.725 mm 之间存在窄窗口。
+            界面建议补算 3.714 和 3.715 mm。它们是待验证的名义厚度，还不是经求解确认的可行方案。</li>
+        </ul>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-infill-plan.png"
+            alt="原扫描 168 次求解，28 项中没有达标项；预览建议补算 3.714 和 3.715 mm，共需 24 次新求解。" />
+          <figcaption>修改筛选条件只触发本机预估。确认点位和求解次数，再点「确认补算」并选择输出位置。
+            需要原来的 Agent 在线；取消目录选择不会启动计算。</figcaption>
+        </figure>
+        <p>矩形悬臂梁在给定端载荷下加厚时，位移和应力下降，质量上升。SDK 在原范围内以 0.001 mm 为步长，
+          用偏薄端的力学条件找下界、偏厚端的质量条件找上界。每种材料最多取区间内尚未扫描的最薄和最厚两点，
+          单点只取一次，A 与 B 的推荐厚度合并去重。不会外推到扫描范围以外，也不会把解析估算填进求解记录。</p>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-infill.png"
+            alt="独立补算完成 24 次求解，四个材料和厚度组合中，B 的两项达标，3.714 mm 最轻。" />
+          <figcaption>开发版 Workbench 回放独立本机 Agent 的补算记录。本例 2 个名义厚度各有名义和不利工况，
+            各算 2 种材料、3 档载荷，因此共 24 次求解。顶部的 2 / 4 仅指新批次，不与原扫描合计。</figcaption>
+        </figure>
+        <p>实算 B 的 3.714 mm 方案峰值位移幅值约 0.864917 mm、峰值应力约 14.549494 MPa、质量上限约 185.922 g。
+          两个 B 方案都通过了给定条件，但前者的应力余量仅约 0.00051 MPa。这不是可信的制造安全裕度。
+          窗口宽度也不能代替加工公差或测量精度。</p>
+        <p>点下方「方案权衡」回到原筛选。补算在独立目录中保留条件和回执，中止时不发布部分排名。
+          可在 Agent 离线时用「打开扫描目录」重新检查补算结果。要规划另一次补算，请回原扫描，勿将补算小批次当作完整搜索空间。</p>
+        <p>Rust SDK 从复核过的原始扫描调用 <code>summary.suggest_infill(limits)?</code>。返回
+          <code>None</code> 表示已有可行方案或没有建议点。下面第一条只预览；核对后再执行第二条。
+          请替换回环端口，目标目录必须尚不存在，Agent 身份须与原扫描一致。</p>
+        <pre><code>cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --infill "&lt;原扫描目录&gt;" 0.88 14.55 186
+cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --infill "&lt;原扫描目录&gt;" 0.88 14.55 186 --run 127.0.0.1:&lt;端口&gt; "&lt;新目录&gt;"</code></pre>
+        <h3 id="margins">两种厚度都达标，哪一种更能容忍波动？</h3>
+        <p>在补算结果切换到「设计裕度」。也可以离线打开补算目录再切换。上限取自这批记录，
+          不沿用其他页的临时筛选值。<strong>裕度 = 上限 − 不利值</strong>，下行是裕度占上限的百分比。
+          正数表示还有余量，零表示恰好压线，负数表示原先就超限。没有质量上限时不显示质量裕度。</p>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-margins.png"
+            alt="设计裕度页，B 的 3.714 mm 最紧的是应力，3.715 mm 最紧的是质量；波动半宽同时扩大 0.1% 后只剩后者达标。" />
+          <figcaption>Workbench 回放本机 Agent 实算记录。橙底标出每行最小的相对裕度。末列给出原波动
+            还能同比扩大多少，以及下一步最先触及的限制。1 / 2 指原先达标且可放大波动的两个方案中仍有一个满足要求；
+            两个 A 方案原本就不满足位移要求。</figcaption>
+        </figure>
+        <ul class="docs-list">
+          <li><strong>B · 3.714 mm：</strong>位移余量约 0.015083 mm，应力余量约 0.000506 MPa，
+            质量余量约 0.078225 g。原条件下最轻，但应力已贴近上限。</li>
+          <li><strong>B · 3.715 mm：</strong>位移余量约 0.015786 mm，应力余量约 0.008391 MPa，
+            质量余量约 0.0285 g。质量余量占上限的比例最小，但加大波动时，应力增长更快，仍先超限。</li>
+        </ul>
+        <p>输入 <strong>0.1</strong> 表示各项原有波动的半宽均乘 <strong>1.001</strong>，不改变名义值。
+          对 B，厚度公差从 ±0.025 变成 ±0.025025 mm，模量、载荷和密度分别变成 ±5.005%、±10.01% 和 ±2.002%。
+          这不是把名义载荷加 0.1%，也不是每项加 0.1 个百分点。修改输入只更新判断，不派发任务或改变最轻排名。</p>
+        <p>估算仅适用于此线弹性矩形悬臂梁、端部集中力和指定的独立区间。以复核过的不利值为起点，
+          位移按 F/(E t³)、应力按 F/t²、质量按 ρt 的比值变化。力学取偏薄、低模量和高载荷，质量另取偏厚和高密度。
+          按 0.001% 步长向内取最后一个通过值。显示「≥ +100%」只说明扩大一倍仍达标；
+          「模型边界」表示不能继续外推，不等于材料失效。「—」表示没有可放大且影响当前约束的波动项。</p>
+        <p>为复核估算，另在隔离 Agent 上重建五组不利输入，每组两种厚度、各三档载荷，共 30 次求解。
+          下表是每组最高载荷下的应力，单位 MPa。位移均不超过 0.88 mm，按偏厚端另算的质量均不超过 186 g。
+          与 14.55 MPa 比较时使用未舍入值。</p>
+        <table class="docs-table">
+          <thead><tr><th>半宽增幅</th><th>3.714 mm</th><th>3.715 mm</th><th>仍达标的厚度</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">+0.033%</th><td>14.549995</td><td>14.542110</td><td>两者</td></tr>
+            <tr><th scope="row">+0.034%</th><td>14.550010</td><td>14.542125</td><td>仅 3.715 mm</td></tr>
+            <tr><th scope="row">+0.100%</th><td>14.551014</td><td>14.543128</td><td>仅 3.715 mm</td></tr>
+            <tr><th scope="row">+0.552%</th><td>14.557884</td><td>14.549994</td><td>仅 3.715 mm</td></tr>
+            <tr><th scope="row">+0.553%</th><td>14.557899</td><td>14.550010</td><td>均不达标</td></tr>
+          </tbody>
+        </table>
+        <p>若目标是抵抗上述同比波动，优先复核 3.715 mm。两种名义厚度仅差 0.001 mm，公差区间大幅重叠。
+          这是模型内的稳健性比较，不是制造分辨率、失效概率或安全认证。试制前仍需确认实测厚度、材料批次及载荷误差。</p>
+        <p>无头复核：用 Rust SDK 重新打开完整记录后调用 <code>summary.design_margins()</code>。
+          以下命令只读原目录，输出每项裕度、当前最紧的约束和放大后的边界，不生成新回执。</p>
+        <pre><code>cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --margins "&lt;补算目录&gt;"</code></pre>
+        <h3 id="manufacturing">制造筛选：差 1 µm，做出来能分清吗？</h3>
+        <p>打开上节的补算目录，点「制造筛选」。3.714 和 3.715 mm 都通过了原约束，但
+          <strong>可设定两种名义厚度，不等于能凭一次厚度读数区分两个试件</strong>。
+          以下是用本机 Agent 求解记录做的离线区间分析。设备步距和测量误差为示例，不是实测设备能力。</p>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-manufacturing.png"
+            alt="Workbench 制造筛选：步距 1 µm，加工偏差 ±25 µm，读数误差 ±1 µm，两方案能设定，实物范围重叠 49 µm，读数范围重叠 51 µm。" />
+          <figcaption>表内厚度为毫米，设备参数和区间差为微米。只列原记录中达标的方案；同材料、
+            可设定的相邻厚度按间距从小到大比较。有多对时可切换查看。此页不改变原始记录，不触发新求解。</figcaption>
+        </figure>
+        <ol class="docs-list">
+          <li><strong>设备步距：</strong>按零点起算的目标设定增量。输入 1 µm，两个目标均能设定。
+            改为 5 µm，只有 3.715 mm 对齐。不会把 3.714 mm 自动舍入到另一方案。</li>
+          <li><strong>加工偏差 P：</strong>填相对目标厚度的最大绝对偏差。默认取原校核公差 25 µm，
+            不再叠加一次。此时实物区间为 [3.689, 3.739] 和 [3.690, 3.740] mm，交集宽 49 µm。
+            即使量具零误差，读到 3.710 mm 也可能来自任一目标。若输入 26 µm，旧校核不再覆盖整个加工范围，须按新条件复算。</li>
+          <li><strong>读数误差 U：</strong>填单次测量的总绝对误差界，包含量化影响。不要直接用显示分辨率或标准差代替。
+            输入 1 µm 后，可能的读数为 [3.688, 3.740] 和 [3.689, 3.741] mm，交集宽 51 µm。
+            读数误差只扩展读数区间，不改变实物尺寸、应力或质量。</li>
+        </ol>
+        <p>本筛选采用对称闭区间，要求在所有允许偏差下都能单凭厚度区分。实物区间的间隔为
+          <code>Δt − 2P</code>，读数区间的间隔为 <code>Δt − 2(P + U)</code>。
+          正值表示分开，零表示端点相接，负值的绝对值就是重叠宽度。交集宽度不是混淆概率，也不能据此估算良率。</p>
+        <table class="docs-table">
+          <thead><tr><th>加工偏差</th><th>读数误差</th><th>固定步距 1 µm，名义厚度差 1 µm</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">±25 µm</th><td>±1 µm</td><td>要保证区分，名义间距须大于 52 µm；当前不能保证。</td></tr>
+            <tr><th scope="row">±0.250 µm</th><td>±0.250 µm</td><td>实物相隔 0.5 µm，但读数端点相接，仍不能保证。</td></tr>
+            <tr><th scope="row">±0.250 µm</th><td>±0.249 µm</td><td>读数相隔 0.002 µm。仅用于检验判定边界，不代表设备能达到。</td></tr>
+          </tbody>
+        </table>
+        <p><strong>试验安排：</strong>若目的是验证两个厚度档的差异，不建议把这 1 µm 当作可靠分组依据。
+          保留两份仿真记录；试件用编号追溯，记录实测厚度与误差，再按实际尺寸复核。若需扩大档距，务必重新检查力学和质量上限，
+          不能仅因量具能区分就接受新的厚度。更窄的加工偏差也不会把原先超限的候选自动转为合格。</p>
+        <p>对照：打开前面的原始扫描而非补算目录（位移 1 mm、应力 15 MPa、未设质量上限），
+          同样输入 1、25、1。五个达标的 B 方案中，3.750 与 4.000 mm 读数相隔 198 µm。
+          这两个点仅作分辨能力对照，不能替换严格上限下的补算结果。</p>
+        <p>Rust SDK：复核目录后调用 <code>summary.manufacturing(Capability::from_um(1., 25., 1.)?)?</code>。
+          离线示例的三个参数依次为步距、加工偏差半宽、读数误差半宽，单位均为 µm，最小增量 0.001 µm。</p>
+        <pre><code>cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --manufacturing "&lt;补算目录&gt;" 1 25 1</code></pre>
+        <h3 id="optimization">按制造能力重新优化：做一个样件还是做两档对照？</h3>
+        <p>打开 <strong>14.55 MPa 的补算目录</strong>，进入「制造筛选 → 重新优化」。
+          原筛选只看已达标的点；重新优化按设备步距搜索整个 3–4 mm 名义厚度范围，即使原批次没有达标项也能试。
+          位移 0.88 mm、应力 14.55 MPa、质量 186 g 和材料、载荷波动仍取自原记录。输入的新加工偏差
+          替代原厚度公差，不叠加。计算在本机完成，不改原排名，也不生成新的求解回执。</p>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-optimize.png"
+            alt="按 1 µm 步距、加工偏差 25 µm 和读数误差 1 µm 重新搜索。B 仅两档实物达标，均无法保证一次验收。" />
+          <figcaption>按示例条件，B 的 3.715 mm 在两侧厚度边界之间余量最均衡。它仍有可能需要复测。
+            A 在原名义范围内没有满足条件的厚度。居中目标不是最轻目标，也不是制造放行结论。</figcaption>
+        </figure>
+        <p>先区分三个问题。以下使用对称误差上界，不假定误差服从某种分布，也不估计良率。</p>
+        <ol class="docs-list">
+          <li><strong>实物达标：</strong>在此线弹性矩形悬臂梁模型中，分别按最低模量、最大力和最高密度找出
+            真实厚度范围 [L,H]。位移和应力限定下界，质量和模型适用范围限定上界。B 向内取整至纳米后为
+            [3.688936, 3.740573] mm。设定值 x 须落在零起点设备网格上，且 [x−P,x+P] 完全在该范围内。
+            在同一材料中，最小设定值最轻；离两侧限制中较近一侧最远的设定值是居中目标，等距取轻的一侧。</li>
+          <li><strong>保证一次验收：</strong>若仅凭单次厚度读数 r 判定，要求所有可能真值 [r−U,r+U] 均达标，
+            即 r 落在 [L+U,H−U] 内。读数本身可能在 [x−P−U,x+P+U] 之间，因此要使每次读数都能直接通过，
+            x 必须在 [L+P+2U,H−P−2U] 内。第二个 U 是读数验收留出的保护带，不是加工偏差或额外载荷。
+            此栏无解不代表零件必然超限，只表示可能要复测。这里查的是厚度能否支持仿真约束，不是图纸全项检验。</li>
+          <li><strong>可区分档数：</strong>只在保证一次验收的设定值中计数。相邻所选厚度必须严格相差
+            超过 2(P+U)，端点相接不算分开。若至少有两档，界面给出其中读数间隔最大的两端，便于安排对照试验。</li>
+        </ol>
+        <table class="docs-table">
+          <thead><tr><th>步距 / P / U（µm）</th><th>B 保证一次验收的名义厚度（mm）</th><th>最多可区分</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">1 / 25 / 1</th><td>无。实物可选 3.714 或 3.715</td><td>0 档</td></tr>
+            <tr><th scope="row">1 / 25 / 0.25</th><td>仅 3.715</td><td>1 档</td></tr>
+            <tr><th scope="row">1 / 23 / 1</th><td>3.714、3.715</td><td>1 档</td></tr>
+            <tr><th scope="row">1 / 20 / 1</th><td>3.711 至 3.718，共 8 点</td><td>1 档</td></tr>
+            <tr><th scope="row">5 / 20 / 1</th><td>仅 3.715</td><td>1 档</td></tr>
+            <tr><th scope="row">10 / 20 / 1</th><td>无。设备无法设定验收区间内的点</td><td>0 档</td></tr>
+            <tr><th scope="row">1 / 10 / 1</th><td>3.701 至 3.728，共 28 点</td><td>2 档</td></tr>
+          </tbody>
+        </table>
+        <p><strong>只做一个：</strong>若设备步距为 1 µm，优先复核 B 的 3.715 mm。固定 U = 1 µm，
+          加工偏差半宽需不超过 23.573 µm；或者固定 P = 25 µm，单次读数总误差上界需不超过 0.286 µm。
+          这是两条独立改进路线，不应把两项极限混用。读数误差不是量具显示分辨率。</p>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-optimize-pair.png"
+            alt="示例加工偏差收紧到 10 µm，28 个设定值可保证一次验收，两档对照选 3.701 mm 和 3.728 mm，读数间隔 5 µm。" />
+          <figcaption><strong>做两档：</strong>当 P = 10 µm、U = 1 µm、步距 1 µm 时，
+            3.701 和 3.728 mm 的可能读数分别为 [3.690,3.712] 和 [3.717,3.739] mm。
+            中间相隔 5 µm。厚度可区分不等于位移或应力的试验差异也能测出来。</figcaption>
+        </figure>
+        <p>上表是区间搜索，不是逐点实测。独立本机 Agent 另做三组六工况复算：用 3.688935 和 3.688936 mm
+          夹住应力下界，最高载荷应力分别为 14.5500064、14.5499985 MPa；再按 P = 20 和 10 µm
+          分别复算两端方案的偏薄工况。偏厚端质量按体积与最高密度另核。
+          纳米是计算网格，不是加工精度。试制前应换用实测设备能力，确认材料、工装和测量条件。</p>
+        <p>无头复核：对完整记录调用 Rust SDK 的
+          <code>summary.optimize_manufacturing(Capability::from_um(1., 10., 1.)?)?</code>。
+          以下读同一目录，依次试原假设和两档对照条件；三个数字均为 µm。</p>
+        <pre><code>cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --optimize-manufacturing "&lt;补算目录&gt;" 1 25 1
+cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --optimize-manufacturing "&lt;补算目录&gt;" 1 10 1</code></pre>
+        <h3 id="observation">位移辨识：厚度分得开，挠度也能测出差别吗？</h3>
+        <p>在「首次研究 → 厚度扫描」打开上面的补算目录，选「制造筛选 → 重新优化」。
+          步距、加工偏差和厚度读数误差依次填 1、10、1 µm。材料 B 两个端点旁会出现「位移辨识」。
+          仅当同一材料至少有两档保证一次验收且厚度读数互不相交时，才有这个入口。
+          试验页不发起求解、不改写扫描目录，也不放宽原先的位移、应力或质量上限。</p>
+        <p><strong>先看原条件。</strong>取 3.701 和 3.728 mm，比较相同名义端载荷下的挠度绝对值。
+          默认沿用记录中载荷 ±10%、B 的杨氏模量 ±5%，另假设每次位移读数误差不超过 1 µm。
+          3 N 下名义差接近 16 µm，但在允许范围内，两件的位移大小可能反过来。只换更准的位移计也无法保证区分。</p>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-observation.png"
+            alt="收紧端载荷和模量到各 ±0.05% 后，3 N 的最小读数余量为正，最轻组合的余量则只有 0.082 µm。" />
+          <figcaption>试改端载荷和模量偏差，两者均填 0.05（单位 %）。表格是上方两端试件的对照；
+            下方另列在最低可辨载荷下，总名义质量最小的一对。较严的偏差是假设，不是设备或材料的实测能力。</figcaption>
+        </figure>
+        <table class="docs-table">
+          <thead><tr><th>载荷</th><th>名义差</th><th>原条件</th><th>两项各 ±0.1%</th><th>两项各 ±0.05%</th></tr></thead>
+          <tbody>
+            <tr><td>0.75 N</td><td>3.989 µm</td><td>−55.974 µm</td><td>−1.698 µm</td><td>−1.333 µm</td></tr>
+            <tr><td>1.5 N</td><td>7.978 µm</td><td>−109.947 µm</td><td>−1.396 µm</td><td>−0.665 µm</td></tr>
+            <tr><td>3 N</td><td>15.956 µm</td><td>−217.893 µm</td><td>−0.791 µm</td><td>+0.672 µm</td></tr>
+          </tbody>
+        </table>
+        <p>后三列是薄件最小读数减厚件最大读数，均已扣除两次位移读数误差。只有正值能保证区分；
+          负数表示不能保证顺序，不是实测差值或重叠长度。按端部集中力下的矩形梁
+          <code>|u| = 4FL³/(Ebt³)</code>，薄件取厚度 +P、最小力、最大模量，厚件取厚度 −P、最大力、最小模量。
+          两件允许分别取不利值，不假设误差相消。位移下界向下、上界向上取整至 nm，再减去两次读数误差。
+          厚度量具误差 U 只用于厚度验收和分档，不再加进力学厚度。</p>
+        <ul class="docs-list">
+          <li><strong>保留辨识余量：</strong>各 ±0.05%、3 N 时，两端组合允许的单次位移误差最大为 1.335 µm。
+            增至 1.336 µm 时保守区间接触，不通过。若两项只能控制到各 ±0.1%，单次误差上限降至 0.604 µm；
+            试填 0.5 µm，余量为 +0.209 µm。</li>
+          <li><strong>若要减重：</strong>固定最薄合格档，在设备网格上二分查找同时满足厚度和位移分离的最薄第二件。
+            各 ±0.05%、3 N、位移误差 ±1 µm 时，第二件从 3.728 改为 3.727 mm，名义质量只减少
+            0.04875 g，余量降至 +0.082 µm。再减一档到 3.726 mm 则不通过。</li>
+        </ul>
+        <p>独立本机 Agent 用八组六工况复核：名义值一组、三组偏差各自的低载和高载共六组、相邻档位一组。
+          这是仿真对照，不是实测。夹具柔度、温漂、重复定位和尺寸偏差等若未计入误差预算，不应凭此表直接放行试制。
+          「最低」仅针对记录中的三档载荷。</p>
+        <p>Rust SDK：从上一步的 <code>optimum.input.observation(Material::B, 1.)?</code> 取得请求，
+          可选改小 <code>load_pct</code> 和 <code>youngs_pct</code> 后调用 <code>estimate()</code>。
+          示例命令中 B 后是单次位移读数误差（µm），最后可选的两个数为载荷、模量偏差（%）。</p>
+        <pre><code>cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --observe "&lt;补算目录&gt;" 1 10 1 B 1
+cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --observe "&lt;补算目录&gt;" 1 10 1 B 1 0.05 0.05
+cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --observe "&lt;补算目录&gt;" 1 10 1 B 0.5 0.1 0.1</code></pre>
+        <h3 id="calibration">用前两档反标有效模量，独立检查第三档</h3>
+        <p>在「位移辨识」点「反标定」。这是对同一试件三档读数的一次离线分析，不会修改原预测或材料库。
+          即使两件之间不能保证区分，仍可逐件检查各自是否符合线性响应。先封存预测和误差预算，再看读数。</p>
+        <ol class="docs-list">
+          <li>沿用材料 B、步距 1 µm、加工偏差 ±10 µm、厚度和位移读数误差各 ±1 µm。
+            保留原载荷和模量偏差 10% 和 5%。选中目标厚度，示例用「模拟读数」，录入自己的数据时选「手工读数」。
+            选项只标记数据来源，不证明实测过程。两种来源和两件试样的草稿分开，退出这轮分析前另存原始实验记录。</li>
+          <li>填厚度读数（mm），测力仪绝对误差上界（N），再按顺序输入三档实际力（N）和
+            归零后的向下挠度幅值（µm）。力的设定波动不是测力仪误差。灰色占位值不参与计算。
+            这个模型沿用扫描的有效梁长与宽度，假定二者准确、加载和测量都在自由端。</li>
+          <li>先看第三档是否相符，再看反推值相对原模量的变化。若前两档不能由同一刚度解释，不报告拟合值。
+            若只有第三档不符，不用第三档重拟合。先查单位、零点、装夹和是否偏离小挠度线性模型。</li>
+        </ol>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-calibration.png"
+            alt="目标厚度 3.701 mm 的模拟读数反标，200 GPa 反推至 196.014 GPa，第三档预测 753.07 µm、输入 753.1 µm。" />
+          <figcaption>原模型与反标模型都代入录入的厚度和实际力。箭头左侧是原模量下的预测，右侧是用前两档反标后
+            的预测。「第三档相符」只说明读数与误差范围相容，不是对原材料参数或设计的放行。</figcaption>
+        </figure>
+        <p><strong>复现用的模拟读数：</strong>独立本机 Agent 以 196、202 GPa 分别求解两件试样，
+          三档力为 0.7501、1.4998、3.0005 N，模拟测力误差上界取 0.0001 N。将求解值取至 0.1 µm 再送入反标。
+          两件使用同一材料槽位的 200 GPa 作为原模型，但不是实验室试件。</p>
+        <table class="docs-table">
+          <thead><tr><th>目标 → 输入厚度 (mm)</th><th>输入 u₁ / u₂ / u₃ (µm)</th><th>反标 E 与范围 (GPa)</th><th>第三档原预测 → 反标预测 (µm)</th></tr></thead>
+          <tbody>
+            <tr><td>3.701 → 3.704</td><td>188.3 / 376.4 / 753.1</td><td>196.014 [195.334, 196.719]</td><td>738.06 → 753.07</td></tr>
+            <tr><td>3.728 → 3.724</td><td>179.8 / 359.4 / 719.0</td><td>201.995 [201.271, 202.747]</td><td>726.23 → 719.06</td></tr>
+          </tbody>
+        </table>
+        <p>第一件的第三档读数范围为 749.950 至 756.102 µm。只把 753.1 改成 761.1，第三档应变为不符，
+          反推的有效模量和预测区间均不变。第二件从 719.0 改为 727.0 同样不符。</p>
+        <p><strong>计算方法：</strong>设 S 为单次归零后位移读数的总误差，A 为力读数误差。前两档各自给出柔度区间
+          <code>[(u−S)/(F+A), (u+S)/(F−A)]</code>。取交集 [c₋, c₊]，将过原点最小二乘斜率
+          <code>ΣFu/ΣF²</code> 限制在交集内。按 mm、N、µm 计算 <code>E = 4(L/t)³/(bc)</code>，得到 GPa。
+          用一次厚度读数加减量具误差和柔度两端求模量范围，不重复叠加加工公差。
+          同一件的第三档读数范围为 <code>[c₋(F₃−A)−S, c₊(F₃+A)+S]</code>，不再引入另一份厚度误差。
+          这是有界误差相容性检查，不是置信区间。夹具柔度、实际跨度偏差等都可能被吸收到有效模量中，
+          不可直接替代材料证书，也不能替代独立重装或新试件盲测。</p>
+        <p>无头复核：在仓库根目录执行。参数与 <code>--observe</code> 相同，单次位移误差后接一份读数 JSON。
+          <code>target_nm</code> 是所选端点的名义设定值，<code>thickness_mm</code> 是输入读数；
+          <code>source</code> 可取 <code>simulation</code> 或 <code>manual</code>。
+          返回 <code>fit: null</code> 表示前两档不相容，<code>fit.consistent: false</code> 表示第三档复核不符。</p>
+        <pre><code>cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --calibrate "&lt;补算目录&gt;" 1 10 1 B 1 sdks/rust/examples/cantilever_lab/synthetic-3701.json
+cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --calibrate "&lt;补算目录&gt;" 1 10 1 B 1 sdks/rust/examples/cantilever_lab/synthetic-3728.json</code></pre>
+        <h3 id="repeats">重新装夹后还稳定吗？一件的模量能预测另一件吗？</h3>
+        <p>沿用上面的材料 B、两档目标厚度和误差设置。每档对应一件试样，反复拆下、重新装夹并归零。
+          同一次装夹连续读三遍不能代替三次重装。这里的六轮是<strong>模拟记录</strong>，供演练，不是实测数据。</p>
+        <ol class="docs-list">
+          <li>在「反标定」选「模拟读数」。当前条件和来源下还没有装夹记录时，点「打开记录」，选择
+            <a href="../sdks/rust/examples/cantilever_lab/synthetic-mounts.json">六轮示例 JSON</a>。若要自行记录，
+            每次填完三档读数后点「记录装夹」，再录下一次，每件最多 12 次。手工与模拟读数分开。</li>
+          <li>在「多轮对照」切换厚度，先看每轮第三档，再看共同模量和跨件预测。按编号可回查或更正原始读数。
+            跨件栏的「·」表示另一件尚无可用的共同模量，不能当作通过。</li>
+          <li>退出本轮分析前点「保存记录」，选目录新建 <code>Kyuubiki-mounts-…json</code>。切回制造筛选不会清空本轮记录，
+            但关窗前需要主动保存。重开相同条件的补算和读数来源再「打开记录」，不合并、不沿用旧结论。
+            文件只保存试验条件和读数，条件一致不证明记录来自同一次实验。</li>
+        </ol>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-repeats.png"
+            alt="3.701 mm 试件三轮都符合各自第三档，换用另一件的共同模量预测时三轮均不符。" />
+          <figcaption>左边的第三档检查本次装夹，右边用另一件的模量预测本件。两列回答的问题不同。</figcaption>
+        </figure>
+        <p>本机 Agent 对两件分别以 196 和 202 GPa 为基准，另两轮分别减、加 0.2 GPa，三档载荷不变，
+          共 18 个模拟工况。这样人为改变有效刚度是为了检验判别流程，并未模拟夹具本身。</p>
+        <table class="docs-table">
+          <thead><tr><th>目标厚度 (mm)</th><th>反标均值 / 样本标准差 (GPa)</th><th>变异系数</th><th>共同模量 (GPa)</th><th>本件第三档 (µm)</th><th>另一件预测本件 (µm)</th></tr></thead>
+          <tbody>
+            <tr><td>3.701</td><td>196.001 / 0.188</td><td>0.096%</td><td>195.489 至 196.510</td><td>753.1 / 753.9 / 752.4</td><td>727.255 至 734.406</td></tr>
+            <tr><td>3.728</td><td>201.988 / 0.191</td><td>0.095%</td><td>201.438 至 202.521</td><td>719.0 / 719.8 / 718.3</td><td>737.509 至 744.611</td></tr>
+          </tbody>
+        </table>
+        <p>六次自身第三档都相符，跨件预测却无一相符。低离散不代表可以共用一个模量。
+          这里的差异是刻意设置的；现场出现类似结果时，应分别检查材料、有效跨度和夹具柔度，不能只凭这张表归因。</p>
+        <ul class="docs-list">
+          <li>均值和样本标准差（分母 n−1）包含所有能用前两档反标的轮次，即使第三档不符也保留。
+            不可拟合的记录仍可见；可拟合数不足两次时不报标准差和变异系数（100 × 标准差 / 均值，单位 %）。</li>
+          <li>至少三轮才检查能否共用一个真实厚度和一个柔度。各轮厚度范围、前两档柔度范围分别取交集；
+            第三档必须全部与同一柔度相容，但不用于收窄拟合范围。跨件预测只取另一件通过复核的共同模量，
+            再代入本件当轮厚度、第三档实际力及读数误差。</li>
+          <li>试将 3.701 mm 的第 1 轮第三档从 753.1 改到 761.1 µm。只暂时移开这一轮，余下记录就能相容，
+            因而标为「待复查」。这不是自动剔除或断定读数错误；该件暂停为另一件提供预测，原始记录仍可回查。</li>
+        </ul>
+        <p>无头复核使用相同的补算目录。Rust SDK 用 <code>RepeatRequest::estimate()</code> 分析，
+          <code>save_new(folder)</code> 写入新文件，<code>RepeatRequest::reopen(path, observation)</code> 核对条件并重算。</p>
+        <pre><code>cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --repeat-calibration "&lt;补算目录&gt;" 1 10 1 B 1 sdks/rust/examples/cantilever_lab/synthetic-mounts.json</code></pre>
+        <h3 id="bias">跨件不符时，先测什么？</h3>
+        <p>在「多轮对照」里选满三轮的试件，点「偏差诊断」。先看建议，再切换目标厚度。
+          这里问的是：<strong>如果只允许改一个量，它需要变成多少才能解释全部读数？</strong>
+          不修改原模型，也不把第三档送回前两档的反标或跨件预测。</p>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-bias.png"
+            alt="薄件可用跨度增加约 1.6 至 1.8 毫米或夹具附加柔度解释，两件共用列的四个单因素均无解。" />
+          <figcaption>本件列是相容范围。「两件共用」要求同一个数同时解释两件；未满三轮或厚度不相容时不出共用结论。
+            「无解」只针对这一行的单因素假设，不代表试件报废或求解失败。</figcaption>
+        </figure>
+        <p>沿用六轮模拟记录。固定名义跨度 250 mm、宽度 25 mm、原模量 200 GPa，每行只放开所列变量。
+          每件的三次装夹共用一个真实厚度，各档的测力误差和位移误差仍按录入范围计算。</p>
+        <table class="docs-table">
+          <thead><tr><th>单独改变的量</th><th>3.701 mm 件</th><th>3.728 mm 件</th><th>下一步独立检查</th></tr></thead>
+          <tbody>
+            <tr><td>恒定零偏 (µm)</td><td>无解</td><td>无解</td><td>若有解，先卸载记录残余读数，再归零复测。恒定零偏不能代表逐轮漂移。</td></tr>
+            <tr><td>有效跨度减名义跨度 (mm)</td><td>+1.594 至 +1.791</td><td>−0.925 至 −0.728</td><td>逐件量固定端参考面至施力点的距离。两件所需修正方向相反。</td></tr>
+            <tr><td>夹具附加柔度 (µm/N)</td><td>4.739 至 5.321</td><td>无解</td><td>用独立基准测夹具随力的位移。这里只允许非负、与力成正比的附加位移。</td></tr>
+            <tr><td>等效杨氏模量 (GPa)</td><td>195.762 至 196.223</td><td>201.758 至 202.237</td><td>核实几何与边界后，再用独立材料数据对照。不能用这张表给材料定性。</td></tr>
+          </tbody>
+        </table>
+        <p>本例中四行都没有两件共用的数值。模拟时只改变了有效模量，但梁端位移也能由改变跨度来解释：
+          仅靠增加同一位置的线性载荷档数，无法把这两个因素分开。不要把几行修正同时相加。
+          若厚度范围没有交集，先复测厚度；若没有任何单项可解释，回到「多轮对照」按编号查看原始读数。</p>
+        <p>计算细节：设真实厚度为 t，原模型柔度为 <code>C₀ = 4(L/t)³/(bE₀)</code>。
+          用全部档位的柔度交集 C 反求 <code>ΔL = L[(C/C₀)^(1/3)−1]</code>、
+          <code>C夹具 = C−C₀ ≥ 0</code> 或 <code>E = E₀ C₀/C</code>。
+          零偏 z 则单独要求每次读数都满足
+          <code>u−S−C₀(F+A) ≤ z ≤ u+S−C₀(F−A)</code>，所有读数共享同一个 C₀ 和 z。
+          这些是事后解释范围，不是置信区间，不能替换只用前两档得到的共同模量。</p>
+        <p>上面的 <code>--repeat-calibration</code> 同时输出 <code>specimens[].bias</code> 和 <code>shared_bias</code>。
+          前者未满三轮时为空，厚度冲突时返回 <code>remeasure_thickness</code> 且无范围；
+          后者为空表示暂不能比较，非空对象中某一项为空才表示该项没有共同解。</p>
+        <h3 id="joint">多点辨识：模量变了，还是夹具在动？</h3>
+        <p>先问两个问题：在给定的测量误差下，能否排除理想刚性夹具？能否排除原模量 200 GPa？
+          只有两者都能排除，才说两种影响都必须考虑。不能排除不代表已证明没有偏差。</p>
+        <ol class="docs-list">
+          <li>沿用材料 B 和「位移辨识」的原始误差设置（步距 1、加工 ±10、厚度和位移各 ±1，单位 µm；
+            载荷和模量偏差分别 10% 和 5%）。在「反标定」选目标厚度与「模拟读数」，点「多点辨识 → 打开记录」。
+            3.701 mm 对应<a href="../sdks/rust/examples/cantilever_lab/synthetic-joint-3701.json">薄件示例</a>，
+            3.728 mm 对应<a href="../sdks/rust/examples/cantilever_lab/synthetic-joint-3728.json">厚件示例</a>。
+            换件时先退回「反标定」切换目标，不要把新数据追加为另一档跨度。</li>
+          <li>自行录入时选「手工读数」。只使用同一试件，填厚度读数和测力误差上界，切换 L1、L2 或按「+ L」增加跨度。
+            每档实测自由长度 L 独立输入三组实际力、内测点和自由端的同步向下挠度（归零后，µm）。
+            内测点从固定端量起，按当前自由长度的整数百分比填写（10 至 90，默认 50 即中点）。
+            两个传感器均相对同一独立固定基准，不能跟着夹具一起移动。</li>
+          <li>点「多点辨识」，查看前两档反算的可行范围。表内粗体是第三档输入，下面是预测读数范围。
+            逐行相符仍需所有跨度共用一套参数，以上方总复核为准。失败时先查跨度、测点、零点和重装条件。
+            退出前「保存记录」，文件只存输入，重开时核对条件、来源和目标并重算。</li>
+        </ol>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-joint.png"
+            alt="薄件三档跨度的中点和自由端第三档都相符；测量误差正负 1 微米时，模量范围仍包含 200 GPa。" />
+          <figcaption>使用原误差预算。薄件必须考虑夹具运动，但仅凭这些数据不能确认模量也变了。</figcaption>
+        </figure>
+        <p><strong>对照实验，不是实测。</strong>本机 Agent 对 3.704 和 3.724 mm 两个输入厚度，使用梁宽 25 mm、
+          跨度 150、200、250 mm 及载荷 0.7501、1.4998、3.0005 N，分别求解原模量组和变模量组，共 36 个梁工况。
+          每组都读取求解器实际返回的中点和端点位移，再分别保留刚性夹具对照、叠加一组已知的夹具运动。
+          夹具影响是受控的读数扰动，并没有求解夹具接触。位移按 0.1 µm 取整，测力误差上界 0.0001 N。</p>
+        <table class="docs-table">
+          <thead><tr><th>输入条件</th><th>薄件，±1 µm</th><th>厚件，±1 µm</th></tr></thead>
+          <tbody>
+            <tr><td>两件均为 200 GPa，刚性夹具</td><td>原模型相容</td><td>原模型相容</td></tr>
+            <tr><td>均为 200 GPa，加夹具运动</td><td>必须考虑夹具</td><td>必须考虑夹具</td></tr>
+            <tr><td>196 / 202 GPa，刚性夹具</td><td>模量与装夹解释仍有歧义</td><td>必须考虑模量变化</td></tr>
+            <tr><td>196 / 202 GPa，加夹具运动</td><td>必须考虑夹具，未排除 200 GPa</td><td>必须考虑夹具，未排除 200 GPa</td></tr>
+          </tbody>
+        </table>
+        <p>在最后一组的结果下方输入 0.1 µm，点「模拟读数」，仅预览误差上界缩小十倍的情形。它不提高原数据精度，也不能覆盖档案。
+          只有重新评估仪器、基准、重复定位等总误差后，才可决定真实试验能否使用该上界。</p>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-joint-fine.png"
+            alt="模拟误差改为正负 0.1 微米，薄件模量范围为 194.786 至 196.878 GPa，同时需要考虑夹具运动。" />
+          <figcaption>相同读数的精度对照。两件都排除了原模量，也都排除了理想刚性夹具。</figcaption>
+        </figure>
+        <table class="docs-table">
+          <thead><tr><th>参数</th><th>设定值（薄 / 厚）</th><th>薄件 ±0.1 µm</th><th>厚件 ±0.1 µm</th></tr></thead>
+          <tbody>
+            <tr><td>E (GPa)</td><td>196 / 202</td><td>194.786 至 196.878</td><td>200.888 至 203.131</td></tr>
+            <tr><td>夹具平移 T (µm/N)</td><td>4 / 4</td><td>3.836 至 4.288</td><td>3.759 至 4.211</td></tr>
+            <tr><td>250 mm 处转动引起的端移 R (µm/N)</td><td>8 / 8</td><td>6.390 至 8.984</td><td>6.717 至 9.309</td></tr>
+          </tbody>
+        </table>
+        <p><strong>原理和限制：</strong>令 x = L / Lₘₐₓ，A 为最长跨度下梁自身的自由端柔度。
+          端部集中力、小挠度梁的两点柔度分别为
+          <code>C端 = Ax³ + T + Rx²</code> 和 <code>C中 = (5/16)Ax³ + T + Rx²/2</code>。
+          T、R 非负，R 是转动产生的等效端移而不是角度。换跨度时假定夹具的平移与转动刚度不变、无耦合，
+          L 与宽度作为已知量，不同时反推未知夹持位置。滑移、迟滞、零漂、测点偏移和夹紧力变化可能使解释失效。</p>
+        <p>每对读数须对应同一个力。把两点各自的位移误差、力误差以及两点位移比的限制一起转成 A、T、R 的线性约束。
+          前两档在所有跨度上求交，再由 <code>E = 4(Lₘₐₓ/t)³/(bA)</code> 传播同一厚度的误差。
+          表内是各参数分别可达到的范围，不能任意拼接区间端点。第三档只能否决、不能缩窄反算范围。
+          “模量变化”只相对原标称值而言，不能据此认定材料超差或确定材料牌号。</p>
+        <p>无头复核使用 <code>JointRequest::reopen</code> 或 <code>estimate()</code>。
+          对模拟输入做精度对照时，克隆 <code>report.input</code> 后将 <code>observation.sensor_nm</code> 改为 100 再调用
+          <code>estimate()</code>，不修改原档案。下列两条命令使用原始 ±1 µm 预算：</p>
+        <pre><code>cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --joint-calibration "&lt;补算目录&gt;" 1 10 1 B 1 sdks/rust/examples/cantilever_lab/synthetic-joint-3701.json
+cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --joint-calibration "&lt;补算目录&gt;" 1 10 1 B 1 sdks/rust/examples/cantilever_lab/synthetic-joint-3728.json</code></pre>
+        <h3 id="plan-joint">试验设计：先换测点，能否降低对仪器精度的要求？</h3>
+        <p>仍用上面的两件材料 B。<strong>先确定试验方案，再录入数据。</strong>推荐只使用设计和仪器的误差预算，
+          不用已知的试件模量、夹具运动或试验读数来挑选位置。两个试件使用同一套方案，各自独立辨识。</p>
+        <ol class="docs-list">
+          <li>进入「反标定 → 多点辨识」，测力误差填 0.0001 N，点「试验设计」。本例位移误差仍为 ±1 µm。</li>
+          <li>点「应用方案」。设置三档自由长度 100、225、250 mm。内测点距固定端依次为 40、45、100 mm，
+            第二个传感器始终测自由端。改变跨度后要重新定位、归零并确认夹具刚度未改变。</li>
+          <li>三档力的设定值为 0.75、2.4、3 N。界面只给提示，<strong>不要把设定值当成实测力</strong>。
+            每档填实际力和两处位移。已录入任一载荷或位移时只允许比较方案，不会替换读数。</li>
+        </ol>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-plan.png"
+            alt="试验设计从 20580 组中筛出 16800 组可用方案，推荐在三个跨度的 40%、20%、40% 处测量。" />
+          <figcaption>距离从固定端量起。17.526 至 7.976 µm/N 是梁柔度估计的误差上界变化，不是模量误差。</figcaption>
+        </figure>
+        <p>在最长跨度的 40% 至 90% 中每隔 10% 取两档，加上最长跨度。各内测点独立取 20% 至 80%，步长 10%。
+          只调整第二档力（1.5、1.8、2.1、2.4 N），保留第一档和第三档。排除跨度过短、载荷误差带重叠、
+          最厚最硬试件在最低载荷下的内测点信号不足等组合。推荐只针对这组离散候选，不保证全局最优。</p>
+        <p>令 r 为内测点距固定端的距离与当前 L 之比，延用上节的 x、A、T、R，则
+          <code>C(r) = Ax³r²(3−r)/2 + T + Rx²r</code>。在第二档的六个测点中选三个，线性组合消去 T 和 R，
+          按各点误差上界与权重绝对值之积求和，取误差上界最小的组合。上界计入测力误差，并假设第三档位移不超过 L 的 5%。
+          同分时比较失去任一跨度的最坏上界。实际反算仍用前两档的所有测点，第三档只作独立复核。</p>
+        <p><strong>模拟对照，非实验室数据。</strong>在原变模量组基础上，本机 Agent 另算三组方案，每组两件、三档跨度、
+          三档力，共 54 个梁工况。更改测点时移动梁节点并重新求解；夹具平移和转动仍作为已知扰动叠加，
+          未模拟夹具接触。调整载荷后的实际输入为 0.7501、2.3998、3.0005 N。下表是 ±1 µm 下的模量可行范围。</p>
+        <table class="docs-table">
+          <thead><tr><th>方案</th><th>3.701 mm 薄件 (GPa)</th><th>3.728 mm 厚件 (GPa)</th></tr></thead>
+          <tbody>
+            <tr><td>原跨度、中点、原载荷</td><td>189.962 至 205.158</td><td>195.491 至 212.107</td></tr>
+            <tr><td>只调第二档力</td><td>190.503 至 201.784</td><td>196.063 至 208.152</td></tr>
+            <tr><td>只换跨度和测点</td><td>189.995 至 202.940</td><td>195.542 至 209.546</td></tr>
+            <tr><td>同时调整</td><td>191.994 至 200.505</td><td>197.496 至 206.648</td></tr>
+          </tbody>
+        </table>
+        <p>同时调整后区间宽度分别缩小约 44% 和 45%。第三档均通过复核，但两个区间仍含 200 GPa。
+          换用<a href="../sdks/rust/examples/cantilever_lab/synthetic-plan-3701.json">薄件新记录</a>和
+          <a href="../sdks/rust/examples/cantilever_lab/synthetic-plan-3728.json">厚件新记录</a>，
+          用原 ±1 µm 设置打开，在模拟结果页分别预览 0.75、0.5、0.4、0.3、0.25、0.2、0.1 µm。
+          在这八档里，两件都需要考虑模量变化和夹具运动的最宽误差预算，原方案为 ±0.1 µm，新方案为 ±0.4 µm。
+          ±0.5 µm 时新方案的厚件仍不能排除原模量。这是对给定读数的敏感性分析，不是通用仪器规格；
+          实测前另查测点定位、跨度偏差和反复装夹的影响。</p>
+        <p>无头入口为 <code>ExperimentRequest::estimate()</code>。新版 v2 记录保存内测点比例和可选的第二档设定值；
+          v1 记录按中点及原载荷读入，不改写文件。</p>
+        <pre><code>cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --plan-joint "&lt;补算目录&gt;" 1 10 1 B 1 0.0001
+cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --joint-calibration "&lt;补算目录&gt;" 1 10 1 B 1 sdks/rust/examples/cantilever_lab/synthetic-plan-3701.json
+cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --joint-calibration "&lt;补算目录&gt;" 1 10 1 B 1 sdks/rust/examples/cantilever_lab/synthetic-plan-3728.json</code></pre>
         <h3>关闭后复核，或检查中断记录</h3>
         <p>选择「厚度扫描 → 打开扫描目录」，选中整批的 <code>Kyuubiki-sweep-…</code> 文件夹，
           不要只选其中的结果文件。程序会按 <code>sweep-intent.json</code> 逐档复核

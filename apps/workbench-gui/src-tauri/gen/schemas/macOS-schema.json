@@ -189,10 +189,10 @@
           "markdownDescription": "Manage bounded direct execution identities in a fixed application-owned journal, never model inputs or credentials."
         },
         {
-          "description": "Preview the local Agent, run or stop cantilever studies, or review runs in a user-chosen folder.",
+          "description": "Preview the local Agent, run or stop cantilever studies, estimate design limits offline, or review runs in a user-chosen folder.",
           "type": "string",
           "const": "allow-first-research",
-          "markdownDescription": "Preview the local Agent, run or stop cantilever studies, or review runs in a user-chosen folder."
+          "markdownDescription": "Preview the local Agent, run or stop cantilever studies, estimate design limits offline, or review runs in a user-chosen folder."
         },
         {
           "description": "Enables the get_global_language_preference command.",

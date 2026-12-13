@@ -54,7 +54,7 @@ pub struct Variation {
 }
 
 impl Variation {
-    fn corner(self, plan: Plan) -> ResultOf<Plan> {
+    pub(super) fn corner(self, plan: Plan) -> ResultOf<Plan> {
         let range = |x: f64, pct: f64| -> ResultOf<(f64, f64)> {
             if !(0.0..100.0).contains(&pct) {
                 return Err("variation must be in [0, 100) percent".into());
@@ -111,23 +111,27 @@ impl Grid {
     }
 
     pub fn bounded(search: Search, variation: Variation) -> ResultOf<Self> {
+        let mut grid = Self::empty(search, variation)?;
+        for p in search.plan.studies()? {
+            grid.add(microns(p.thickness_mm[0])?)?;
+        }
+        Ok(grid)
+    }
+
+    pub(super) fn empty(search: Search, variation: Variation) -> ResultOf<Self> {
         let delta = if search.tolerance_mm == 0. {
             0
         } else {
             microns(search.tolerance_mm)?
         };
-        let mut grid = Self {
+        Ok(Self {
             search,
             variation,
             corner: variation.corner(search.plan)?,
             delta,
             studies: Vec::new(),
             indices: Vec::new(),
-        };
-        for p in search.plan.studies()? {
-            grid.add(microns(p.thickness_mm[0])?)?;
-        }
-        Ok(grid)
+        })
     }
 
     fn ensure(&mut self, p: Parameters) -> usize {
