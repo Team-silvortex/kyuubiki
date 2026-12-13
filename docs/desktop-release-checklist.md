@@ -213,6 +213,12 @@ Suggested verification:
 When preparing a release, keep the order stable:
 
 1. Update version notes and changelog.
+   Review the [English](../README.md) and [Chinese](README.zh-CN.md) homepages
+   together. For a visible change, show the user outcome with a real screenshot
+   or a short replay linked to a reproducible example. Label simulations and
+   keep earlier evidence tied to its original build. Check links, narrow screens
+   and the static view with reduced motion. Keep the existing visuals for
+   maintenance releases if they still represent the product.
 2. Inspect readiness and missing pieces:
    `./scripts/kyuubiki desktop-status all`
 3. If the release touches workflow-heavy frontend surfaces, run:

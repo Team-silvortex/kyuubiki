@@ -1,16 +1,93 @@
+<img align="right" src="assets/icons/app/kyuubiki.png" width="76" height="76" alt="">
+
 # Kyuubiki
 
-Build finite-element models in **Workbench**, automate studies with **Rust,
-Python or Elixir**, and run them on a local Agent or a distributed cluster.
+**Programmable finite-element simulation.** Build a model in Workbench, compose
+operators into a graph, and run it on one Rust Agent or across a cluster.
+Automate studies from Rust, Python or Elixir without opening the editor.
 
-[Quick start](#quick-start) · [Tutorial](docs/tutorial-first-research.html) · [SDKs](docs/headless-sdks.md) · [What's new](CHANGELOG.md)
+[Quick start](#quick-start) · [Workbench tour](#inside-workbench) · [SDKs](docs/headless-sdks.md) · [What's new](CHANGELOG.md) · [简体中文](docs/README.zh-CN.md)
 
-![Kyuubiki Workbench showing a bowstring truss, deck loads, the deformed shape and solver results](docs/assets/screenshots/workbench-bowstring-bridge.png)
+## One extra round, twice the stress
 
-**How far does the bridge move?** In this 36 m truss model, a 100 N downward
-force at each of 11 deck nodes gives a peak displacement of **0.065 mm**.
-Blue nodes show the original geometry. Orange nodes show the displacement
-magnified **10,000×** so you can see the bend.
+A shared operator changed. At **100 N** and **150 N**, the old and new workflows
+agree at the end. Start at **160 N** and they stop at different loads.
+
+<picture>
+  <source media="(max-width: 600px), (prefers-reduced-motion: reduce)" srcset="docs/assets/workflow-load-ramp-summary.svg">
+  <img src="docs/assets/workflow-load-ramp.svg" alt="Workflow B passes at 100 and 150 N. At 160 N the final stress rises from 64 to 128 kPa and the upgrade is blocked.">
+</picture>
+
+*Workflow B · Two local Rust Agents · [10-second replay](docs/assets/workflow-load-ramp.svg) · [Static results](docs/assets/workflow-load-ramp-summary.svg)*
+
+[Workbench report](docs/assets/screenshots/workbench-subgraph-gate.png) · [Acceptance rules](sdks/rust/fixtures/load-ramp.gate.json) · [Run the comparison](docs/tutorial-composite-workflow.html#portable-gate)
+
+**Why did Workbench block the upgrade?** The original bar displaced **0.305 µm**,
+just over the **0.300 µm** stop threshold. With the new cross-section and force,
+it moved only **0.223 µm**. The next round took the final load from 320 to 640 N.
+The stress doubled because the workflow took a different path, not because the
+solver became less accurate.
+
+| Inspect the proposed change | Check every load case |
+| :--- | :--- |
+| [![Workbench highlights a changed operator and a new node on the canvas](docs/assets/screenshots/workbench-subgraph-diff.png)](docs/assets/screenshots/workbench-subgraph-diff.png) | [![Workbench blocks the batch after comparing two workflows at three starting loads](docs/assets/screenshots/workbench-subgraph-gate.png)](docs/assets/screenshots/workbench-subgraph-gate.png) |
+| [Compare subgraph versions](docs/tutorial-composite-workflow.html#subgraph-library) | [Review the migration](docs/tutorial-composite-workflow.html#subgraph-migration) |
+
+<details>
+<summary>Why did only two of the six comparisons pass?</summary>
+
+The replay shows workflow B. Workflow C had a string instead of a numeric
+scale in the original graph, so none of its three runs produced a baseline.
+Workbench blocked those comparisons rather than assuming zero error.
+Even a passing report still requires confirmation before changing the project.
+
+The same [rules](sdks/rust/fixtures/load-ramp.gate.json) travel with an exported
+suite. Use [Leselang](apps/frontend/examples/leselang/check-workflow-gate.lese)
+in the editor or the [Rust runner](sdks/rust/examples/workflow_gate.rs) in CI.
+The runner exits with `0` for a pass, `2` for a blocked batch and `1` if it
+cannot establish a verdict. Only the listed quantities and cases are checked.
+
+</details>
+
+## Quick Start
+
+**Try a workflow without running any services.** From the repository root with
+Rust and Cargo installed, compile the [load ramp](sdks/rust/fixtures/load-ramp.iteration.json)
+into an executable graph:
+
+```sh
+cargo run --locked --manifest-path sdks/rust/Cargo.toml --example workflow_iteration
+```
+
+Compare the 27 nodes and inputs in the printed JSON with the [expected request](sdks/rust/fixtures/load-ramp.workflow.json).
+This builds the request; it does not submit a solve.
+
+| I want to… | Start here |
+| :--- | :--- |
+| Model a structure | [First study](docs/tutorial-first-research.html) · [Compare load cases](docs/tutorial-first-research.html#load-cases) |
+| Build a pipeline | [Connect operators](docs/tutorial-composite-workflow.html) · [Create a reusable subgraph](docs/tutorial-composite-workflow.html#subgraphs) |
+| Automate research | [Headless SDKs](docs/headless-sdks.md) · [Research agent guide](llms.txt) |
+| Run locally | [Runtime modes](docs/book-ch04-runtime-modes.html) · `make help` then `make hot-local` with prerequisites installed |
+
+Open [the HTML book](docs/book.html) locally after cloning, or browse the
+[documentation index](docs/README.md#choose-a-path) on GitHub.
+
+## Inside Workbench
+
+| Deformation | Member stress |
+| :--- | :--- |
+| [![Bowstring truss with deck loads and the magnified deformed shape](docs/assets/screenshots/workbench-bowstring-bridge.png)](docs/assets/screenshots/workbench-bowstring-bridge.png) | [![A saved load case with axial stress drawn across the truss](docs/assets/screenshots/workbench-case-preview.png)](docs/assets/screenshots/workbench-case-preview.png) |
+| [Compare side by side](docs/assets/screenshots/workbench-case-split.png) | [Find the largest difference](docs/assets/screenshots/workbench-case-difference.png) |
+
+**Can you see a 0.065 mm bend in a 36 m bridge?** In the left model, each of
+11 deck nodes carries 100 N downward. Workbench magnifies the displacement
+**10,000×** in orange over the blue original geometry. Switch between saved
+cases without overwriting the working loads.
+
+### Research notebook
+
+Explore a result, check the assumptions, or reproduce a study. The examples
+below use simulations, not physical measurements.
 
 <details>
 <summary><strong>Compare three load cases without changing the working model</strong></summary>
@@ -26,21 +103,6 @@ node or member with the largest change.
 ![Workbench comparing displacement and stress for three saved axial load cases in the left panel](docs/assets/screenshots/workbench-load-cases.png)
 
 [Follow the walkthrough](docs/tutorial-first-research.html#load-cases) · [Automate the comparison with PWDT](apps/frontend/examples/pwdt/compare-load-cases.py)
-
-</details>
-
-<details>
-<summary><strong>Will upgrading a shared workflow change my results?</strong></summary>
-
-Run the original and proposed graphs with the same inputs before applying a
-[subgraph upgrade](docs/tutorial-composite-workflow.html#subgraph-migration).
-In this two-Agent example, the first two loads pass. At 160 N, the final
-stress doubles from 64 to 128 kPa and the execution path changes. A second
-workflow fails to produce a baseline. Workbench blocks the entire upgrade.
-
-![Workbench blocking a workflow migration after comparing stresses, displacements and branch decisions](docs/assets/screenshots/workbench-subgraph-gate.png)
-
-[Try the same acceptance rules](sdks/rust/fixtures/load-ramp.gate.json) · [Run from Leselang, Rust or CI](docs/tutorial-composite-workflow.html#portable-gate)
 
 </details>
 
@@ -111,40 +173,77 @@ and keep the earlier observations without assuming the clamp behaves identically
 
 ## Project Status
 
-> Current development and packaging version: **daji 3.9.7**. See the [release snapshot](releases/snapshots/3.9.7.json) and the [illustrated research walkthrough](docs/tutorial-first-research.html).
-> The sealed Workbench lab RC1 is still **3.8.4** (build 3080401); it does not qualify later development builds.
-> The local macOS desktop apps and runtime were installed and verified as **daji 3.8.8** on December 7, 2026.
-> All three installed shells returned interactive [startup receipts](releases/usability-evidence/3.8.8/macos-installed-desktop-smoke.json).
-> Building or installing locally does not publish download artifacts or SDKs.
-> Historical evidence keeps its original version and scope. A version number
-> is not industrial certification; public distribution remains evidence-gated.
+Current development and packaging version: **daji 3.9.7**. See the [release snapshot](releases/snapshots/3.9.7.json) and [version and evidence ledger](docs/current-line.md#version-and-evidence-ledger).
 
-Start with the [HTML status chapter](docs/book-ch02-version-line.html) and
-[version/evidence ledger](docs/current-line.md#version-and-evidence-ledger).
-For the frozen offline candidate, use the [RC1 operator card](docs/lab-workbench-rc1-card.html).
-For later work on the same development version, see the
-[edited-panel mesh check](docs/lab-first-pilot.html#edited-panel). Its local
-Agent results do not qualify the installed candidate or the physical model.
+These results describe specific builds and examples. They do not establish
+industrial certification, a public binary release or publication of the SDKs.
 
-| Current workstream | Available progress | Remaining acceptance boundary |
-| --- | --- | --- |
-| Engine and operators | Bounded arithmetic, original-equation checks and retained result validation | Independent physical correlation and broader installed-platform qualification |
-| Workflow recovery | Paired job/runtime commits, stale-evidence fencing and durable finalization | Multi-host interruption scenarios; process-kill tests do not prove power-loss safety |
-| Agent connectivity | Native TLS/token transport, Rust SDK configuration and Workbench access controls | Authenticated multi-host Mesh faults and cross-language parity |
-| Workspace store and PWDT | Project-scoped catalog UI and exact recipe source/version matching | Production account/backend integration and publishing lifecycle |
-| Model configuration | Memory-only credentials, model discovery, native gateway and reviewed plans | Full assistant surface parity; new copy is EN/ZH/JA with fallback elsewhere |
-| Packaging and documentation | Three independent shells, native runtime payload and aligned 3.9.7 metadata | The last recorded local installation is 3.8.8; source alignment is not public release or SDK publication |
+<details>
+<summary>Installed builds, test coverage and open qualification work</summary>
+
+The three macOS shells and runtime were installed and verified as **daji 3.8.8**
+on December 7, 2026 ([startup receipts](releases/usability-evidence/3.8.8/macos-installed-desktop-smoke.json)).
+The sealed [Workbench lab RC1](docs/lab-workbench-rc1-card.html) is **3.8.4**
+(build 3080401). Neither qualifies a later build. The development
+[edited-panel mesh check](docs/lab-first-pilot.html#edited-panel) is a local
+Agent test, not a physical measurement.
+
+- **Engine and operators.** Checks cover arithmetic range, original equations
+  and saved results. Independent physical comparisons and more installed
+  platforms are still needed.
+- **Recovery.** Kyuubiki saves job and runtime state together and rejects
+  stale evidence. Process termination tests do not establish power-loss
+  safety or recovery across multiple machines.
+- **Agent connectivity.** Native TLS and token support are available in the
+  Rust SDK and Workbench. Multi-host Mesh failures and parity across SDKs
+  still need testing.
+- **Workspace store and PWDT.** Projects can select recipes by source and
+  version. Production accounts and publishing still need end-to-end tests.
+- **Model configuration.** The native gateway supports model discovery,
+  memory-only credentials and plan review. Assistant features and translations
+  are not yet consistent across all interfaces and languages.
 
 The model gateway has a bounded real OpenAI smoke check; this verifies connectivity
 and the plan contract, not scientific correctness or autonomous execution. Read
 the [model connection guide](docs/book-ch07-trust-and-safety.html#model-api-connection)
 and [store integration contract](docs/operator-store-integration.html).
 
-Early Daji prioritizes hardening an **agent-driven industrial research system**,
-not increasing feature count. Research agents use the Headless SDKs to run
-bounded, reviewable research loops; Rust Agents execute the admitted tasks.
-The GUI remains a first-class modeling, inspection, and human-takeover surface,
-not a prerequisite for automation. See the [early Daji mainline](docs/current-line.md#early-daji-mainline).
+## Capability Posture
+
+The current tree exposes broad, unevenly mature simulation coverage:
+
+- structural mechanics across springs, trusses, beams, frames, plane elements,
+  solids, contact, nonlinear, and cohesive-interface paths
+- thermal and thermo-mechanical studies
+- electrostatic and magnetostatic studies
+- acoustic, modal, transport, simplified flow, and coupled workflows
+- material screening and reproducible automated research prototypes
+- serial/parallel composite operator flows and distributed execution modes
+- retained 500k and 1M benchmark matrices for selected runtime/solver paths
+
+Visibility is not the same as industrial qualification. Exact maturity and
+evidence depth are tracked in the module-function-evidence coverage tensor and
+the reliability documents:
+
+- [Physics coverage map](docs/physics-coverage-map.md)
+- [Operator reliability](docs/operator-reliability.md)
+- [Accuracy plan](docs/accuracy-plan.md)
+- [Weakness roadmap](docs/weakness-roadmap.md)
+- [Testing and CI](docs/testing-and-ci.md)
+
+The remaining Daji readiness work is dominated by external numerical
+correlation, packaged cross-platform GUI/update journeys, deeper distributed
+failure testing, and end-to-end usability evidence. Current passing smoke or
+benchmark evidence must not be presented as broader certification.
+
+</details>
+
+## Documentation
+
+[Current Daji line](docs/current-line.md) · [Current architecture map](docs/current-architecture-map.md) · [Testing and CI](docs/testing-and-ci.md) · [Operations](docs/operations.md) · [Contributing](CONTRIBUTING.md)
+
+<details>
+<summary>How Hub, Workbench, Installer, Orchestra and Agents fit together</summary>
 
 ## System Shape
 
@@ -170,9 +269,6 @@ Operators are logically centralized at the owning catalog. Agents fetch the
 packages required by assigned work instead of carrying a permanent copy of the
 entire operator library.
 
-Start with these architecture documents:
-
-- [Current architecture map](docs/current-architecture-map.md)
 - [Application and runtime boundaries](docs/app-runtime-boundaries.md)
 - [Agent and Orchestra boundary](docs/agent-orchestrator-boundary.md)
 - [Agent control authority](docs/agent-control-authority.md)
@@ -201,6 +297,11 @@ Read the contract path:
 - [Operator TaskIR digest](docs/operator-task-ir-digest.md)
 - [Protocols](docs/protocols.md)
 
+</details>
+
+<details>
+<summary>Choose an SDK, write an operator or automate the GUI</summary>
+
 ## Automation And Extension Surfaces
 
 Kyuubiki keeps three similarly named surfaces separate:
@@ -209,8 +310,8 @@ Kyuubiki keeps three similarly named surfaces separate:
   same backend capabilities without a GUI.
 - **Worker / Operator SDK** is the Rust-only extension surface for implementing
   executable operators that run inside the data plane.
-- **Pwdt** is the frontend Python WASM DSL for deterministic automation of the
-  fixed, product-owned GUI. It is not the Python Headless SDK.
+- **PWDT** (Python in WebAssembly) and **Leselang** drive the product GUI.
+  The Python Headless SDK controls the backend independently of that GUI.
 
 This separation lets research systems and AI agents build their own control
 loops without turning frontend code into runtime authority.
@@ -221,6 +322,43 @@ See:
 - [Operator SDK](docs/operator-sdk.md)
 - [Model collaboration SDK](docs/model-collaboration-sdk.html)
 - [UI automation contract](docs/ui-automation-contract.html)
+
+</details>
+
+<details>
+<summary>Deployment, security and further reading</summary>
+
+- [Kyuubiki book](docs/book.html)
+- [Daji 3.0.0 release notes](docs/daji-3.0.0.md)
+- [Task-first documentation index](docs/README.md#choose-a-path)
+- [Navigation matrix](docs/navigation-matrix.html)
+- [Minimal industrial closure](docs/minimal-industrial-closure.md)
+- [Commercial readiness](docs/commercial-readiness-2.0.md)
+
+Useful job-oriented entrypoints:
+
+- Research: [Automated material research example](docs/automated-material-research-example.md)
+- Operations: [Operations](docs/operations.md)
+- Security: [Security](docs/security.md)
+- Deployment: [Packaging and deployment](docs/packaging-and-deployment.md)
+- Remote nodes: [Installer remote control](docs/installer-remote-control.md)
+- Localization: [Language packs](docs/language-packs.md)
+
+## Deployment Safety
+
+Local development defaults are intentionally lightweight, but cloud and
+distributed deployments must use explicit configuration and untracked secret
+storage. Never commit real database URLs, SSH credentials, tokens, private
+keys, certificates, or server-local deployment files.
+
+The Installer owns lifecycle visibility: installation roots, downloads,
+immutable component versions, activation, rollback, cleanup, and residue rules
+must remain inspectable rather than becoming hidden host state.
+
+</details>
+
+<details>
+<summary>Repository layout, development commands and contribution checks</summary>
 
 ## Repository Map
 
@@ -241,20 +379,7 @@ Generated run output belongs under ignored `tmp/`, `runs/`, `results/`, or
 `dist/` paths. Keep scoped source reports under `reports/` and release/installed
 acceptance under `releases/`; neither belongs loose at the repository root.
 
-## Quick Start
-
-Discover the native command surface:
-
-```sh
-./scripts/kyuubiki help
-make help
-```
-
-Run a local development posture:
-
-```sh
-make hot-local
-```
+### Development commands
 
 Other explicit runtime postures are available when their dependencies are
 configured:
@@ -290,67 +415,6 @@ The full verification surface is intentionally larger:
 make verify
 ```
 
-## Capability Posture
-
-The current tree exposes broad, unevenly mature simulation coverage:
-
-- structural mechanics across springs, trusses, beams, frames, plane elements,
-  solids, contact, nonlinear, and cohesive-interface paths
-- thermal and thermo-mechanical studies
-- electrostatic and magnetostatic studies
-- acoustic, modal, transport, simplified flow, and coupled workflows
-- material screening and reproducible automated research prototypes
-- serial/parallel composite operator flows and distributed execution modes
-- retained 500k and 1M benchmark matrices for selected runtime/solver paths
-
-Visibility is not the same as industrial qualification. Exact maturity and
-evidence depth are tracked in the module-function-evidence coverage tensor and
-the reliability documents:
-
-- [Physics coverage map](docs/physics-coverage-map.md)
-- [Operator reliability](docs/operator-reliability.md)
-- [Accuracy plan](docs/accuracy-plan.md)
-- [Weakness roadmap](docs/weakness-roadmap.md)
-- [Testing and CI](docs/testing-and-ci.md)
-
-The remaining Daji readiness work is dominated by external numerical
-correlation, packaged cross-platform GUI/update journeys, deeper distributed
-failure testing, and end-to-end usability evidence. Current passing smoke or
-benchmark evidence must not be presented as broader certification.
-
-## Documentation
-
-Use the HTML book for the whole-system reading path, or the task-first index
-when you already know the outcome you need:
-
-- [Kyuubiki book](docs/book.html)
-- [Current Daji line](docs/current-line.md)
-- [Daji 3.0.0 release notes](docs/daji-3.0.0.md)
-- [Task-first documentation index](docs/README.md#choose-a-path)
-- [Navigation matrix](docs/navigation-matrix.html)
-- [Minimal industrial closure](docs/minimal-industrial-closure.md)
-- [Commercial readiness](docs/commercial-readiness-2.0.md)
-
-Useful job-oriented entrypoints:
-
-- Research: [Automated material research example](docs/automated-material-research-example.md)
-- Operations: [Operations](docs/operations.md)
-- Security: [Security](docs/security.md)
-- Deployment: [Packaging and deployment](docs/packaging-and-deployment.md)
-- Remote nodes: [Installer remote control](docs/installer-remote-control.md)
-- Localization: [Language packs](docs/language-packs.md)
-
-## Deployment Safety
-
-Local development defaults are intentionally lightweight, but cloud and
-distributed deployments must use explicit configuration and untracked secret
-storage. Never commit real database URLs, SSH credentials, tokens, private
-keys, certificates, or server-local deployment files.
-
-The Installer owns lifecycle visibility: installation roots, downloads,
-immutable component versions, activation, rollback, cleanup, and residue rules
-must remain inspectable rather than becoming hidden host state.
-
 ## Repository Rules
 
 - Keep source files at or below `800` lines.
@@ -370,6 +434,10 @@ make check-doc-inventory
 make audit-dependencies
 git diff --check
 ```
+
+</details>
+
+---
 
 Kyuubiki is developed by Team Silvortex and distributed under the terms in
 [LICENSE](LICENSE).

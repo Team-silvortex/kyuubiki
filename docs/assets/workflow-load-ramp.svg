@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 1080 462" width="1080" height="462" role="img" aria-labelledby="title desc">
+  <title id="title">Kyuubiki | Load ramp, before and after a workflow change</title>
+  <desc id="desc">Two versions of workflow B stop when displacement reaches 0.300 micrometres.
+    At starting loads of 100 and 150 N both take two rounds. At 160 N the original stops
+    after one round at 64 kPa. The candidate takes two rounds and reaches 128 kPa.</desc>
+  <defs>
+    <pattern id="grid" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#6ca7bf" opacity=".17"/>
+    </pattern>
+    <linearGradient id="surface" x2="1" y2="1">
+      <stop stop-color="#172c3c"/><stop offset=".68" stop-color="#101b2a"/><stop offset="1" stop-color="#162438"/>
+    </linearGradient>
+    <g id="match">
+      <rect x="26" y="383" width="1028" height="58" rx="10" fill="#163734"/>
+      <path d="m51 411 8 8 15-17" stroke="#72e9bd" stroke-width="4" fill="none"/>
+      <text x="91" y="420" fill="#72e9bd" class="verdict pass">Pass</text>
+      <text x="1030" y="420" text-anchor="end" class="note">Both versions stop in round 2</text>
+    </g>
+    <g id="stop">
+      <circle r="15" fill="currentColor" opacity=".18"/>
+      <circle r="8" fill="currentColor" stroke="#111e2b" stroke-width="3"/>
+    </g>
+    <circle id="step" r="7" fill="#142536" stroke="currentColor" stroke-width="3"/>
+    <g id="track">
+      <path d="M0 0H585" stroke="#35485b" stroke-width="2"/>
+      <path d="M0-6V6M90-4V4M180-4V4M360-4V4M450-4V4M540-4V4" stroke="#577082" stroke-width="2"/>
+    </g>
+  </defs>
+  <style>
+    text { font-family: "Avenir Next", "Segoe UI", "DejaVu Sans", sans-serif; font-weight: 600; fill: #e4f1fa }
+    .label { font-size: 17px; letter-spacing: 1.8px; fill: #a3bacf }
+    .tab { font-size: 23px; fill: #a4bed1; text-anchor: middle }
+    .value, .tick { font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; font-weight: 500; text-anchor: middle }
+    .value { fill: currentColor; font-size: 22px }
+    .tick { fill: #91a8be; font-size: 17px }
+    .old { color: #64d8fa }
+    .new { color: #ffb462 }
+    .series { fill: currentColor; font-size: 24px }
+    .trace { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round }
+    .stress { font-size: 40px; fill: currentColor; text-anchor: end }
+    .unit { font-size: 21px; fill: #afc2d4 }
+    .note { font-size: 22px; font-weight: 500 }
+    .verdict { font-size: 24px; font-weight: 700 }
+    .pass { fill: #72e9bd }
+    .blocked { fill: #ff998e }
+    .selected { fill: #f0f9ff }
+    /* One pass through discrete solve results. No interpolation of load cases. */
+    @media (prefers-reduced-motion: no-preference) {
+      .first { animation: one 10s linear 1 }
+      .second { animation: two 10s linear 1 }
+      .last { animation: three 10s linear 1 }
+      .flow { stroke-dasharray: 5 12; animation: travel 1s linear 10 }
+    }
+    @keyframes one { 0%, 29% {opacity: 1} 30%, 100% {opacity: 0} }
+    @keyframes two { 0%, 29% {opacity: 0} 30%, 59% {opacity: 1} 60%, 100% {opacity: 0} }
+    @keyframes three { 0%, 59% {opacity: 0} 60%, 100% {opacity: 1} }
+    @keyframes travel { to { stroke-dashoffset: -34 } }
+  </style>
+
+  <rect width="1080" height="462" rx="18" fill="url(#surface)"/>
+  <rect x="1" y="95" width="1078" height="269" fill="url(#grid)"/>
+  <path d="M0 94H1080M821 123V349" stroke="#344c60"/>
+  <g transform="translate(37 31)" fill="none" stroke="#6cd7fc" stroke-width="3">
+    <path d="M0 16H12C24 16 24 0 36 0H62M12 16C24 16 24 32 36 32H62"/>
+    <g fill="#122538"><circle cy="16" r="6"/><circle cx="62" r="6"/><circle cx="62" cy="32" r="6" stroke="#ffb462"/></g>
+  </g>
+  <text x="128" y="58" font-size="32">Load ramp</text>
+  <text x="612" y="54" text-anchor="end" class="label">START LOAD</text>
+  <g class="tab">
+    <text x="705" y="55">100 N</text><text x="835" y="55">150 N</text><text x="965" y="55">160 N</text>
+  </g>
+  <text x="35" y="141" class="label">TIP DISPLACEMENT</text>
+  <text x="465" y="141" class="tick" style="fill:#edf6ff">0.300 µm</text>
+  <text x="1031" y="141" class="label" text-anchor="end">FINAL STRESS</text>
+  <text x="35" y="234" class="series old">Original</text>
+  <text x="35" y="326" class="series new">Candidate</text>
+  <use xlink:href="#track" x="195" y="226"/>
+  <use xlink:href="#track" x="195" y="318"/>
+  <path d="M465 154V340" stroke="#dfedfa" stroke-width="2" stroke-dasharray="4 6" opacity=".8"/>
+  <g class="tick">
+    <text x="195" y="360">0</text><text x="285" y="360">0.1</text><text x="375" y="360">0.2</text>
+    <text x="465" y="360" style="fill:#edf6ff">STOP</text>
+    <text x="555" y="360">0.4</text><text x="645" y="360">0.5</text><text x="735" y="360">0.6</text>
+  </g>
+  <text x="981" y="234" class="unit">kPa</text><text x="981" y="326" class="unit">kPa</text>
+
+  <!-- Workflow B from load-ramp.gate.json. x = 195 + 900 * displacement in micrometres.
+       Open circle: first-round result below threshold. Filled circle: terminal result. -->
+  <g class="first" opacity="0">
+    <rect x="646" y="21" width="118" height="52" rx="10" fill="#204f61" stroke="#64d8fa"/>
+    <text class="tab selected" x="705" y="55">100 N</text>
+    <g class="old">
+      <path class="trace" d="M195 226H366.43"/><path class="trace flow" d="M366.43 226H537.86"/>
+      <use xlink:href="#step" x="366.43" y="226"/><use xlink:href="#stop" x="537.86" y="226"/>
+      <text class="value" x="537.86" y="199">0.381</text><text class="stress" x="968" y="238">80</text>
+    </g>
+    <g class="new">
+      <path class="trace" d="M195 318H320.71"/><path class="trace flow" d="M320.71 318H537.86"/>
+      <use xlink:href="#step" x="320.71" y="318"/><use xlink:href="#stop" x="537.86" y="318"/>
+      <text class="value" x="537.86" y="291">0.381</text><text class="stress" x="968" y="330">80</text>
+    </g>
+    <use xlink:href="#match"/>
+  </g>
+  <g class="second" opacity="0">
+    <rect x="776" y="21" width="118" height="52" rx="10" fill="#204f61" stroke="#64d8fa"/>
+    <text class="tab selected" x="835" y="55">150 N</text>
+    <g class="old">
+      <path class="trace" d="M195 226H452.14"/><path class="trace flow" d="M452.14 226H709.29"/>
+      <use xlink:href="#step" x="452.14" y="226"/><use xlink:href="#stop" x="709.29" y="226"/>
+      <text class="value" x="709.29" y="199">0.571</text><text class="stress" x="968" y="238">120</text>
+    </g>
+    <g class="new">
+      <path class="trace" d="M195 318H383.57"/><path class="trace flow" d="M383.57 318H709.29"/>
+      <use xlink:href="#step" x="383.57" y="318"/><use xlink:href="#stop" x="709.29" y="318"/>
+      <text class="value" x="709.29" y="291">0.571</text><text class="stress" x="968" y="330">120</text>
+    </g>
+    <use xlink:href="#match"/>
+  </g>
+  <g class="last">
+    <rect x="906" y="21" width="118" height="52" rx="10" fill="#58423a" stroke="#ffb462"/>
+    <text class="tab selected" x="965" y="55">160 N</text>
+    <g class="old">
+      <path class="trace" d="M195 226H469.29"/><use xlink:href="#stop" x="469.29" y="226"/>
+      <text class="value" x="530" y="201">0.305</text><text class="stress" x="968" y="238">64</text>
+    </g>
+    <g class="new">
+      <path class="trace" d="M195 318H396.14"/><path class="trace flow" d="M396.14 318H743.57"/>
+      <use xlink:href="#step" x="396.14" y="318"/><use xlink:href="#stop" x="743.57" y="318"/>
+      <text class="value" x="396.14" y="291">0.223</text><text class="value" x="743.57" y="291">0.610</text>
+      <text class="stress" x="968" y="330">128</text>
+    </g>
+    <rect x="26" y="383" width="1028" height="58" rx="10" fill="#402932"/>
+    <path d="m53 404 16 16m0-16-16 16" stroke="#ff998e" stroke-width="4"/>
+    <text x="91" y="420" class="verdict blocked">Upgrade blocked</text>
+    <text x="1030" y="420" text-anchor="end" class="note">One extra round doubles the stress</text>
+  </g>
+</svg>

@@ -1,0 +1,72 @@
+<img align="right" src="../assets/icons/app/kyuubiki.png" width="76" height="76" alt="">
+
+# Kyuubiki
+
+**可编程的有限元仿真系统。** 在 Workbench 里建模，把算子连成可复用的工作流，交给一台或多台 Rust Agent 计算。也可以不打开界面，用 Rust、Python 或 Elixir 编排研究。
+
+[快速开始](#快速开始) · [看算例](#走进工作台) · [无头 SDK](headless-sdks.md) · [更新记录](../CHANGELOG.md) · [English](../README.md)
+
+## 多算一轮，应力翻倍
+
+换了一个共享算子，起始载荷为 **100 N** 和 **150 N** 时，新旧工作流的最终应力都一样。把起始载荷调到 **160 N**，结果就不同了。
+
+<picture>
+  <source media="(max-width: 600px), (prefers-reduced-motion: reduce)" srcset="assets/workflow-load-ramp-summary.svg">
+  <img src="assets/workflow-load-ramp.svg" alt="工作流 B 在 100 N 和 150 N 下通过对比。起始载荷 160 N 时最终应力从 64 增加到 128 kPa，升级被拦截。">
+</picture>
+
+*工作流 B · 两台本机 Rust Agent · [10 秒回放](assets/workflow-load-ramp.svg) · [三组静态对照](assets/workflow-load-ramp-summary.svg)*
+
+[查看工作台报告](assets/screenshots/workbench-subgraph-gate.png) · [验收规则](../sdks/rust/fixtures/load-ramp.gate.json) · [复现步骤](tutorial-composite-workflow.html#portable-gate)
+
+**为什么拦下这次升级？** 工作流规定，端部位移达到 **0.300 µm** 就停止。在第三组里，原版第一轮就到了 **0.305 µm**。改了截面和作用力之后，第一轮只到 **0.223 µm**，于是又加载了一轮。两版停止时的载荷分别是 320 N 和 640 N。应力翻倍的原因是加载路径变了，不能据此判断求解器精度下降。
+
+| 看清改了什么 | 逐个工况验收 |
+| :--- | :--- |
+| [![画布高亮修改和新增的算子](assets/screenshots/workbench-subgraph-diff.png)](assets/screenshots/workbench-subgraph-diff.png) | [![两个工作流、三档载荷，工作台拦下了这次批量升级](assets/screenshots/workbench-subgraph-gate.png)](assets/screenshots/workbench-subgraph-gate.png) |
+| [对比子图版本](tutorial-composite-workflow.html#subgraph-library) | [预览完整工作流](tutorial-composite-workflow.html#subgraph-migration) |
+
+<details>
+<summary>六组对照，为什么只有两组通过？</summary>
+
+图里展示的是工作流 B。另一个工作流 C 的原版把数值写成了字符串，三组基准计算都失败了。工作台把它们标成无法通过，没有把缺失的结果算作零误差。即便全部通过，应用变更前仍需确认。
+
+同一份规则可以从工作台导出，交给 [Leselang](../apps/frontend/examples/leselang/check-workflow-gate.lese) 或 [Rust 和 CI](../sdks/rust/examples/workflow_gate.rs) 使用。Rust 示例退出码为 `0` 表示全部通过，`2` 表示有工况被拦截，`1` 表示无法得出结论。通过只对规则指定的物理量和工况有效。
+
+</details>
+
+## 快速开始
+
+**不用先部署服务。** 安装 Rust 和 Cargo 后，在仓库根目录运行这条命令，把[逐级加载的迭代定义](../sdks/rust/fixtures/load-ramp.iteration.json)展开成可执行的工作流：
+
+```sh
+cargo run --locked --manifest-path sdks/rust/Cargo.toml --example workflow_iteration
+```
+
+你会看到包含 27 个节点和输入数据的 JSON，可以和[预期输出](../sdks/rust/fixtures/load-ramp.workflow.json)核对。这一步只生成请求，不会提交计算。
+
+| 想做什么 | 从这里开始 |
+| :--- | :--- |
+| 自己建模 | [第一次研究](tutorial-first-research.html) · [对比多个工况](tutorial-first-research.html#load-cases) |
+| 组合算子 | [连接算子](tutorial-composite-workflow.html) · [封装可复用的子图](tutorial-composite-workflow.html#subgraphs) |
+| 自动化研究 | [无头 SDK](headless-sdks.md) · [模型接入指南](../llms.txt) |
+| 本机运行 | [运行模式与依赖](book-ch04-runtime-modes.html) · 先看 `make help`，备好依赖后再执行 `make hot-local` |
+
+## 走进工作台
+
+| 看变形 | 看杆件应力 |
+| :--- | :--- |
+| [![弓弦桁架的原始形状与放大后的变形](assets/screenshots/workbench-bowstring-bridge.png)](assets/screenshots/workbench-bowstring-bridge.png) | [![在已保存的工况中查看轴向应力分布](assets/screenshots/workbench-case-preview.png)](assets/screenshots/workbench-case-preview.png) |
+| [并排对照](assets/screenshots/workbench-case-split.png) | [定位最大差异](assets/screenshots/workbench-case-difference.png) |
+
+**36 米的桥，怎么看清 0.065 毫米的变形？** 左图里，桥面 11 个节点各受 100 N 向下的力。蓝色是原始几何，橙色是把位移放大 **10,000 倍** 后的形状。切换已保存工况时，当前模型的载荷不会被改写。
+
+### 从仿真到实验设计
+
+- **哪根梁满足 1 mm 的挠度限制？** 在 2 N 载荷下，3 mm 和 4 mm 厚的梁分别预测为 −1.718 mm 和 −0.725 mm。[查看六组工况](lab-first-pilot.html#sdk-review)
+- **材料偏软，还是夹具在动？** 组合不同跨度和测点，用两档载荷辨识，留出第三档独立检查。[查看双测点方案](lab-first-pilot.html#plan-joint)
+- **做到第九步中断了怎么办？** 恢复读数和剩余预算，先复测基准，再决定沿用还是重新装夹。[查看恢复过程](lab-first-pilot.html#sequence-baseline)
+
+以上均为模拟算例。源码、安装验收、实验室候选包各有自己的[版本和证据记录](current-line.md#version-and-evidence-ledger)，不能据此推定实物性能或工业认证。
+
+[文档目录](README.md#choose-a-path) · [本地打开 HTML 手册](book.html) · [架构图](current-architecture-map.md) · [开发与贡献](../CONTRIBUTING.md) · [许可](../LICENSE)

@@ -1,5 +1,7 @@
 # Documentation Map
 
+[English project home](../README.md) · [简体中文项目介绍](README.zh-CN.md)
+
 Choose a task first; the reference catalog below is not a required reading order.
 The [HTML book](book.html) is the human/WebView entrypoint.
 [Current status](current-line.md#version-and-evidence-ledger) separates package

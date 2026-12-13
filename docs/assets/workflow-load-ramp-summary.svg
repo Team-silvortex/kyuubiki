@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="504" viewBox="0 0 600 280"
+     role="img" aria-labelledby="title desc">
+  <title id="title">Load ramp: final stress in workflow B</title>
+  <desc id="desc">At starting loads of 100 and 150 N both versions finish at 80 and 120 kPa,
+    respectively. At 160 N the stress changes from 64 to 128 kPa. The upgrade is blocked.</desc>
+  <style>
+    text { font: 600 23px "Avenir Next", "Segoe UI", "DejaVu Sans", sans-serif; fill: #e4f1fa }
+    .old { fill: #64d8fa }
+    .new { fill: #ffb462 }
+    .pass { fill: #72e9bd }
+    .blocked { fill: #ff998e }
+    .caption { font-size: 20px; fill: #afc2d4 }
+    .numbers { font: 600 26px Menlo, Consolas, "DejaVu Sans Mono", monospace }
+  </style>
+  <rect width="600" height="280" rx="16" fill="#111e2b"/>
+  <text x="24" y="38">Load ramp</text>
+  <text x="574" y="37" text-anchor="end" class="caption">Final stress · kPa</text>
+  <path d="M24 55H576M24 102H576M24 156H576" stroke="#344c60" stroke-width="2"/>
+  <rect x="10" y="211" width="580" height="58" rx="10" fill="#402932"/>
+  <g text-anchor="middle">
+    <text x="77" y="87">Start</text>
+    <text x="77" y="139">100 N</text>
+    <text x="77" y="194">150 N</text>
+    <text x="77" y="249">160 N</text>
+    <text x="215" y="87" class="old">Original</text>
+    <text x="215" y="139" class="numbers old">80</text>
+    <text x="215" y="194" class="numbers old">120</text>
+    <text x="215" y="249" class="numbers old">64</text>
+    <text x="375" y="87" class="new">Candidate</text>
+    <text x="375" y="139" class="numbers new">80</text>
+    <text x="375" y="194" class="numbers new">120</text>
+    <text x="375" y="249" class="numbers new">128</text>
+    <text x="521" y="87">Check</text>
+    <text x="521" y="139" class="pass">Pass</text>
+    <text x="521" y="194" class="pass">Pass</text>
+    <text x="521" y="249" class="blocked">Blocked</text>
+  </g>
+</svg>
