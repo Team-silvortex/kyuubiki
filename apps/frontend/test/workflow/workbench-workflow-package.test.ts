@@ -1,14 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import type { WorkflowCatalogEntry, WorkflowGraphDefinition } from "../../src/lib/api/workflow-types.ts";
+import type { WorkflowCatalogEntry, WorkflowGraphDefinition, WorkflowPhysicalResource } from "../../src/lib/api/workflow-types.ts";
 import {
   asWorkflowPackage,
   buildWorkflowPackage,
   buildWorkflowPackageContractManifest,
 } from "../../src/components/workbench/workflow/workbench-workflow-package.ts";
 
-function buildPackageFixture() {
+function buildPackageFixture(resources?: WorkflowPhysicalResource[]) {
   const graph: WorkflowGraphDefinition = {
     schema_version: "kyuubiki.workflow-graph/v1",
     id: "workflow.package-boundary",
@@ -17,6 +17,7 @@ function buildPackageFixture() {
         id: "solve",
         kind: "solve",
         operator_id: "solve.heat_plane_quad_2d",
+        ...(resources && { physical_resources: resources }),
         outputs: [{ id: "result", artifact_type: "artifact/result", dataset_value: "result" }],
       },
     ],
@@ -48,6 +49,23 @@ function buildPackageFixture() {
     },
   });
 }
+
+test("workflow packages round-trip physical usage without local prices or solver config", () => {
+  const item = { resource_id: "lab.read", unit: "reading", quantity: 2, basis: "per_use" } as const;
+  for (const resources of [undefined, [], [item]]) {
+    const value = JSON.parse(JSON.stringify(buildPackageFixture(resources)));
+    const parsed = asWorkflowPackage(value);
+    assert.ok(parsed);
+    assert.deepEqual(parsed.workflow.graph.nodes[0].physical_resources, resources);
+    assert.equal(parsed.workflow.graph.nodes[0].config, undefined);
+  }
+  for (const invalid of [null, [item, { ...item, quantity: 3 }], [{ ...item, quantity: 0 }],
+    [{ ...item, basis: "once" }], [{ ...item, unit_price_minor: 5 }], [{ ...item, unit: " " }]]) {
+    const value = JSON.parse(JSON.stringify(buildPackageFixture()));
+    value.workflow.graph.nodes[0].physical_resources = invalid;
+    assert.equal(asWorkflowPackage(value), null);
+  }
+});
 
 test("package contracts bind entry and output artifacts to ports in the correct direction", () => {
   const graph: WorkflowGraphDefinition = {

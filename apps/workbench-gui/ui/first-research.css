@@ -300,6 +300,75 @@
 #first-study #joint-checks th small { display: block; color: #85dcb0; }
 #first-study #joint-checks [data-paired=false] th small { color: #ffb469; }
 #first-study #joint-body .process-fields label { overflow-wrap: anywhere; min-width: 0; }
+#first-study :is(#joint-setup,#joint-assess,#joint-inverse,#precision-run) { border-color: var(--dock-blue); padding: 3px 8px; }
+#first-study #precision-choice { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+#first-study #precision-choice > div:nth-child(6) { border-top: 1px solid var(--dock-rule); padding-top: 5px; }
+#first-study .joint-tabs:has(:is(#precision-next,#resource-next)) { align-items: center; gap: 8px; }
+#first-study #sweep-manufacturing .resource-form .process-fields { display: grid; align-items: end; }
+#first-study #sweep-manufacturing .resource-form label { min-width: 0; overflow-wrap: anywhere; }
+#first-study #sweep-manufacturing :is(#precision-resources,#resource-run) { border-color: var(--dock-blue); }
+#first-study #resource-choice { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+#first-study #resource-review p bdi { display: inline-block; }
+#first-study :is(#resource-sequence,#sequence-next) { border-color: var(--dock-blue); }
+#first-study #sequence-next:enabled { background: var(--dock-action); color: white; }
+#first-study #sequence-decision { border-inline-start-color: var(--dock-blue); }
+#first-study #sequence-ledger { max-height: min(38dvh,280px); overflow: auto; }
+#first-study #sweep-resume { margin-inline-start: auto; }
+#first-study .sequence-view { display: grid; gap: 8px; min-width: 0; }
+#first-study .sequence-fields { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; align-items: end; }
+#first-study .sequence-fields label { display: grid; gap: 5px; min-width: 0; }
+#first-study .sequence-fields input { width: 100%; color: var(--dock-text); font: inherit;
+  box-sizing: border-box; min-width: 0; min-height: var(--dock-target); background: var(--dock-body);
+  border: 1px solid var(--dock-border); padding: 4px 6px; border-radius: 3px; }
+#first-study #sequence-submit { background: var(--dock-action); color: white; }
+#first-study :is(#sequence-supplement,#sequence-forecast) { background: var(--dock-action); color: white; }
+#first-study #sequence-quote { grid-template-columns: minmax(0,1fr) minmax(0,1.2fr) auto; }
+#first-study #sequence-stress-fields[hidden] { display: none; }
+#first-study #sequence-stress-fields { grid-template-columns: repeat(2,minmax(0,1fr)); overflow-wrap: anywhere; }
+#first-study #sequence-comparison[data-stress=true] :is(th,td) { width: auto; }
+#first-study #sequence-comparison[data-stress=true] :is(th,td):nth-child(5) { width: 20%; }
+#first-study #sequence-comparison[data-stress=true] tr[data-pass=true] td:nth-child(5) { color: #85dcb0; }
+#first-study #sequence-comparison { font-variant-numeric: tabular-nums; }
+#first-study #sequence-comparison :is(th,td) { padding: 3px 5px; width: 20%; text-align: end; overflow-wrap: anywhere; }
+#first-study #sequence-comparison tr[data-pass=false] td { color: var(--dock-label); }
+#first-study #sequence-comparison td button { padding: 2px 6px; width: 100%; overflow-wrap: anywhere; }
+#first-study #sequence-comparison tr[data-pass=true]:first-child button { background: var(--dock-action); color: white; }
+#first-study #sequence-comparison tbody tr:first-child[data-pass=true] { background: #407daf26; }
+#first-study .process-tools:has(#sequence-edit-quote) { gap: 5px; }
+#first-study .process-tools:has(#sequence-edit-quote) button { padding: 4px 7px; }
+#first-study #sequence-verify { background: var(--dock-action); color: white; }
+#first-study #sequence-decision[data-baseline] { border-inline-start-color: #ffb469; }
+#first-study #baseline-grid:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1.25fr repeat(2,minmax(0,1fr));
+  gap: 5px 8px;
+  align-items: center;
+}
+#first-study #baseline-grid input {
+  min-width: 0; box-sizing: border-box; width: 100%; min-height: var(--dock-target);
+  padding: 4px; border-radius: 3px; background: var(--dock-body); color: var(--dock-text);
+  border: 1px solid var(--dock-border); font: inherit;
+}
+#first-study #baseline-force-label { grid-column: 1/-1; display: grid; grid-template-columns: 1.25fr 2fr; gap: 8px; align-items: center; }
+#first-study #sweep-manufacturing :is(#baseline-same,#baseline-new) { width: 16px; height: 16px; min-height: 0; margin: 3px 0; vertical-align: middle; }
+#first-study :is(#sequence-restart,#sequence-begin):enabled { background: var(--dock-action); color: white; }
+#first-study .sequence-fixture { padding: 6px 8px; border-inline-start: 2px solid var(--dock-blue); background: #0002; }
+#first-study .sequence-fixture > div { display: flex; gap: 6px; flex-wrap: wrap; justify-content: space-between; }
+#first-study .sequence-fixture > div:first-child { color: var(--dock-text); font-weight: 600; }
+#first-study #baseline-confirm p { color: #ffb469; margin-bottom: 8px; }
+#first-study .process-tools:has(#sequence-verify) { gap: 5px; }
+#first-study .process-tools:has(#sequence-verify) button { padding: 4px 7px; }
+#first-study .process-tools:has(#sequence-save) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+@media (max-width: 520px) {
+  #first-study #sequence-setup { grid-template-columns: minmax(0,1fr); }
+  #first-study #sweep-resume { margin-inline-start: 0; }
+}
+#first-study :is(#sequence-ledger,#sequence-decision,#sequence-status) { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+#first-study #resource-choice > div:nth-last-child(3) { padding-top: 4px; border-top: 1px solid var(--dock-rule); }
+#first-study #sweep-manufacturing #joint-envelope :is(td,th) { width: 22%; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+#first-study #sweep-manufacturing #joint-envelope :is(td,th):nth-child(2) { width: 34%; }
+#first-study #joint-envelope [data-conflict] { color: #ffb469; }
+#first-study #joint-envelope [data-case=combined] > * { background: var(--dock-header); font-weight: 600; }
 #sweep-manufacturing label, #sweep-manufacturing > p { color: var(--dock-label); font-size: 12px; }
 #sweep-manufacturing input { margin-top: 4px; font-size: 13px; }
 #sweep-manufacturing .process-comparison {

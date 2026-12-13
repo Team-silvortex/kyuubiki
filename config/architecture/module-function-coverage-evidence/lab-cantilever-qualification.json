@@ -8,7 +8,8 @@
       "status": "proven", "grade": "verified",
       "modules": ["sdk-headless"], "paradigms": ["sdk_headless"], "dimensions": ["execution"],
       "files": [
-        "sdks/rust/examples/cantilever_lab_pilot.rs", "scripts/compare-cantilever-pilot.py",
+        "sdks/rust/examples/cantilever_lab_pilot.rs", "sdks/rust/src/cantilever.rs",
+        "scripts/compare-cantilever-pilot.py",
         "tests/integration/test_cantilever_pilot_audit.py",
         "docs/lab-first-pilot.html", "reports/tensor-recalibration-20261127.md"
       ],
@@ -36,7 +37,7 @@
       "id": "pilot-macos-installed-agent-interruptions",
       "status": "proven", "grade": "verified",
       "modules": ["runtime-agent-cli"], "paradigms": ["validation"], "dimensions": ["recovery"],
-      "files": ["sdks/rust/examples/cantilever_lab/journal.rs", "scripts/lib/cantilever_interruption.py",
+      "files": ["sdks/rust/src/cantilever/journal.rs", "scripts/lib/cantilever_interruption.py",
         "evidence/lab-cantilever/interruptions-macos-arm64-3.8.5-20261203/interruptions.json",
         "tests/integration/test_cantilever_cold_install.py", "docs/lab-first-pilot.html"],
       "required_text": ["outcome_unknown", "test_receipt_from_other_attempt_even_with_updated_digest",

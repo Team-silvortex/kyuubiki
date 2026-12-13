@@ -1,0 +1,101 @@
+{
+  "format": "kyuubiki.workflow-package",
+  "version": 1,
+  "package_id": "lab.thick-beam-retest",
+  "name": "Two loads on a shared fixture",
+  "tags": [],
+  "package_version": "1.0.0",
+  "exported_at": "2026-12-13T06:22:45.352Z",
+  "search_index": {
+    "domains": [
+      "mechanical"
+    ],
+    "capability_tags": [
+      "displacement",
+      "extract",
+      "lab"
+    ],
+    "operator_ids": [
+      "extract.lab_displacement"
+    ],
+    "entry_artifacts": [],
+    "output_artifacts": []
+  },
+  "contract_manifest": {
+    "dataset_value_ids": [],
+    "entry_contracts": [],
+    "output_contracts": []
+  },
+  "runtime_manifest": {
+    "required_operator_ids": [
+      "extract.lab_displacement"
+    ],
+    "sample_input_node_ids": [],
+    "included_input_text_node_ids": [],
+    "bridge_seed_summaries": [],
+    "dispatch_policy": {
+      "authority_mode": "central_operator_library",
+      "agent_cache_policy": "ephemeral_fetch",
+      "missing_operator_behavior": "fetch_from_orchestra",
+      "agent_library_replication": "forbidden"
+    },
+    "operator_fetch_plan": [
+      {
+        "operator_id": "extract.lab_displacement",
+        "execution_mode": "orchestra_fetch",
+        "source_ref": "orchestra://operator/extract.lab_displacement",
+        "package_ref": "orchestra://operator-package/extract.lab_displacement",
+        "package_version": "library-managed",
+        "placement_tags": [
+          "postprocess"
+        ],
+        "required_capabilities": [
+          "workflow_extract_runtime"
+        ],
+        "cache_scope": "job"
+      }
+    ]
+  },
+  "workflow": {
+    "id": "lab.thick-beam-retest",
+    "source_workflow_id": "lab.thick-beam-retest",
+    "source_workflow_name": "Two loads on a shared fixture",
+    "graph": {
+      "schema_version": "kyuubiki.workflow-graph/v1",
+      "id": "lab.thick-beam-retest",
+      "nodes": [
+        {
+          "id": "load-a",
+          "kind": "extract",
+          "operator_id": "extract.lab_displacement",
+          "physical_resources": [
+            {
+              "resource_id": "lab.read",
+              "unit": "reading",
+              "basis": "per_use",
+              "quantity": 2
+            }
+          ],
+          "inputs": [],
+          "outputs": []
+        },
+        {
+          "id": "load-b",
+          "kind": "extract",
+          "operator_id": "extract.lab_displacement",
+          "physical_resources": [
+            {
+              "resource_id": "lab.read",
+              "unit": "reading",
+              "basis": "per_use",
+              "quantity": 2
+            }
+          ],
+          "inputs": [],
+          "outputs": []
+        }
+      ],
+      "edges": []
+    }
+  }
+}

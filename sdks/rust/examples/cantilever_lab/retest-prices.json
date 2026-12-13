@@ -1,0 +1,11 @@
+{
+  "snapshot_id": "synthetic-lab-A",
+  "currency": "CNY",
+  "valid_from": 1796083200,
+  "valid_until": 1798761600,
+  "prices": [
+    { "resource_id": "lab.mount", "unit": "mount", "unit_price_minor": 500 },
+    { "resource_id": "lab.load", "unit": "cycle", "unit_price_minor": 200 },
+    { "resource_id": "lab.read", "unit": "reading", "unit_price_minor": 100 }
+  ]
+}

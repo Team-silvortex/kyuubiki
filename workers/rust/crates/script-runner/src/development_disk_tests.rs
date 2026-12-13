@@ -93,6 +93,36 @@ fn development_cleanup_keeps_test_binaries_until_explicitly_requested() {
 }
 
 #[test]
+fn example_cleanup_recognizes_companions_without_touching_named_examples_or_research_files() {
+    for flag in [None, Some("--test-binaries"), Some("--cold-debug")] {
+        let f = Fixture::new();
+        let options = parse_options(flag.map(OsString::from).as_slice()).unwrap();
+        let example = |name: &str| f.write(&format!("sdks/rust/target/debug/examples/{name}"));
+        let hashed = example("lab-ab0123456789abcd");
+        let windows = example("lab-ab0123456789abcd.exe");
+        let object = example("lab-ab0123456789abcd.xyz.rcgu.o");
+        let keep = [
+            example("lab"),
+            example("lab.exe"),
+            example("lab.d"),
+            example("lab-ab0123456789abcd.d"),
+            example("lab-ab0123456789abcd.json"),
+            example("unknown-1234567890abcdef"),
+            example("unknown-1234567890abcdef.xyz.rcgu.o"),
+            example("trial/results.json"),
+        ];
+        let candidates = plan(&f.0, &options).unwrap();
+        assert!(object.exists() && hashed.exists() && windows.exists());
+        apply(&f.0, &candidates).unwrap();
+        assert!(!object.exists());
+        assert_eq!(hashed.exists(), flag.is_none());
+        assert_eq!(windows.exists(), flag.is_none());
+        assert!(keep.iter().all(|path| path.exists()));
+        assert!(plan(&f.0, &options).unwrap().is_empty());
+    }
+}
+
+#[test]
 fn development_cleanup_refuses_active_cargo_before_modifying_any_cache() {
     let fixture = Fixture::new();
     let keep = fixture.write("workers/rust/target/debug/incremental/crate/keep");

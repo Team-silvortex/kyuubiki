@@ -1,0 +1,24 @@
+{
+  "schema_version": "kyuubiki.operator-package/v1",
+  "sdk_api_version": "kyuubiki.operator-sdk/v1",
+  "execution_abi": "kyuubiki.operator-json-c/v1",
+  "package_id": "example.lab.displacement",
+  "package_version": "1.0.0",
+  "minimum_host_version": "3.9.6",
+  "validation_status": "partial",
+  "validation_notes": "Offline planning example only. No measurement device or native library is supplied.",
+  "runtime": "rust_crate",
+  "entrypoint": "target/debug/{lib_prefix}example_lab_displacement.{lib_extension}",
+  "operators": [
+    {
+      "operator_id": "extract.lab_displacement",
+      "kind": "extract",
+      "entry_symbol": "run_operator_json",
+      "physical_resources": [
+        { "resource_id": "lab.mount", "unit": "mount", "quantity": 1, "basis": "per_workflow" },
+        { "resource_id": "lab.load", "unit": "cycle", "quantity": 1, "basis": "per_use" },
+        { "resource_id": "lab.read", "unit": "reading", "quantity": 1, "basis": "per_use" }
+      ]
+    }
+  ]
+}

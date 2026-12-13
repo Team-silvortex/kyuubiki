@@ -15,6 +15,7 @@ pub mod joint;
 mod observation_check;
 #[cfg(test)]
 mod optimization_check;
+pub mod sequence;
 
 #[derive(Serialize)]
 pub struct Report {

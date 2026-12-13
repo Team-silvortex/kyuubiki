@@ -28,7 +28,28 @@ pub use calibration::{
 };
 pub use infill::{InfillPlan, InfillRequest};
 pub use joint::design::{ExperimentDesign, ExperimentLayout, ExperimentRequest};
+pub use joint::precision::{PrecisionCandidate, PrecisionReport, PrecisionRequest};
+pub use joint::resources::{
+    ResourceChoice, ResourceCosts, ResourceOutcome, ResourceReport, ResourceRequest, SensorQuote,
+    SensorSummary, Station,
+};
+pub use joint::sequence::baseline::{
+    BaselineGate, BaselineReading, BaselineReceipt, BaselineSubmission, BaselineVerdict,
+};
+pub use joint::sequence::batch::{BatchEstimate, BatchPlan, RemountSubmission};
+pub use joint::sequence::log::{
+    ManualSetup, SequenceCheckpoint, SequenceEvent, SequenceSubmission, SequenceWriter,
+};
+pub use joint::sequence::stress::{SupplementStress, SupplementStressResult};
+pub use joint::sequence::supplement::{
+    Supplement, SupplementForecast, SupplementPlan, SupplementReceipt, SupplementSubmission,
+};
+pub use joint::sequence::{
+    SequenceAction, SequenceEvidence, SequenceReading, SequenceReport, SequenceState, SequenceStep,
+    SequentialStudy,
+};
 pub use joint::{JointCheck, JointFinding, JointFit, JointReport, JointRequest, SpanReadings};
+pub use joint::{SetupBudget, SetupCase, SetupReport};
 pub use manufacturing::{
     Capability, ManufacturingRequest, ManufacturingScreen, Separation, Target, Window,
 };

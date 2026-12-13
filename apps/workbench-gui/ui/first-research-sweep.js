@@ -4,6 +4,7 @@ import { checkedSensitivity, sensitivityPanel } from "./first-research-sensitivi
 import { budgetPanel } from "./first-research-budget.js";
 import { marginPanel } from "./first-research-margins.js";
 import { manufacturingPanel } from "./first-research-manufacturing.js";
+import { resumeSequence } from "./first-research-sequence.js";
 import { checkedFrontier, rankedMass } from "./first-research-frontier.js";
 import { checkedProposal, identical, noVariation } from "./first-research-infill.js";
 
@@ -295,6 +296,7 @@ export function bindStudySweep(dialog, invoke, getAgent, retry) {
   const toggle = dialog.querySelector("#study-sweep"), close = dialog.querySelector("#study-close");
   const view = find("view"), fields = find("plan"), action = find("action"), open = find("open");
   const result = find("result"), status = find("status"), progress = find("progress");
+  const resume = find("resume");
   const adaptive = find("adaptive"), tolerance = find("tolerance");
   let knownTotal = null;
   let original = null;
@@ -332,6 +334,18 @@ export function bindStudySweep(dialog, invoke, getAgent, retry) {
   function render(savedNodes) {
     toggle.textContent = view.hidden ? copy.sweep : "‹ " + copy.back;
     if (view.hidden) return;
+    const logging = phase==="log";
+    resume.textContent = copy.sequence+" · "+copy.openMounts;
+    resume.hidden = phase!=="edit" && phase!=="opening";
+    resume.disabled = phase==="opening";
+    open.hidden = action.hidden = logging;
+    if (logging) {
+      fields.hidden = true;
+      result.hidden = false;
+      status.textContent = "";
+      find("error").hidden = true;
+      return;
+    }
     const plan = read(), steps = grid(plan), delta = tolerance.valueAsNumber;
     const bands = readBands(find);
     const {base, maximum} = workload(plan, steps, delta, adaptive.checked, bands);
@@ -474,6 +488,34 @@ export function bindStudySweep(dialog, invoke, getAgent, retry) {
   toggle.addEventListener("click", () => { if (!busy()) setOpen(view.hidden); });
   dialog.addEventListener("close", () => { if (!view.hidden) setOpen(false); });
   open.addEventListener("click", () => submit(true));
+  resume.addEventListener("click",async () => {
+    if (phase!=="edit") return;
+    const attempt = ++revision;
+    phase = "opening";
+    error = "";
+    render();
+    try {
+      const opened = await invoke("open_study_log");
+      if (attempt!==revision) return;
+      if (opened) {
+        phase = "log";
+        render();
+        resumeSequence(result,opened,copy,invoke,()=>{
+          reset();
+          render();
+          resume.focus();
+        });
+        return;
+      }
+    } catch {
+      if (attempt!==revision) return;
+      error = copy.sequence+" · "+copy.failed;
+    }
+    phase = "edit";
+    render();
+    if (error) status.textContent = error;
+    resume.focus();
+  });
   action.addEventListener("click", async () => {
     if (phase === "edit") return getAgent() ? submit(false) : retry();
     if (phase === "running") {

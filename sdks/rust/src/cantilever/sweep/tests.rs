@@ -9,7 +9,12 @@ mod manufacturing_cases;
 mod margin_cases;
 mod observation_cases;
 mod optimization_cases;
+mod precision_cases;
 mod repeat_cases;
+mod resource_cases;
+mod sequence_cases;
+mod sequence_log;
+mod setup_cases;
 
 const BANDS: Variation = Variation {
     youngs_pct: [3., 5.],

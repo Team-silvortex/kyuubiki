@@ -129,10 +129,18 @@ export type WorkflowGraphPort = {
   dataset_value?: string;
 };
 
+export type WorkflowPhysicalResource = {
+  resource_id: string;
+  unit: string;
+  quantity: number;
+  basis: "per_use" | "per_workflow";
+};
+
 export type WorkflowGraphNode = {
   id: string;
   kind: string;
   operator_id?: string;
+  physical_resources?: WorkflowPhysicalResource[];
   config?: Record<string, unknown>;
   placement_tags?: string[];
   required_capabilities?: string[];

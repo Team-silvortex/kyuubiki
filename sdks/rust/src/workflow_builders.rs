@@ -97,6 +97,7 @@ pub fn workflow_node(node_id: impl Into<String>, kind: impl Into<String>) -> Wor
         id: node_id.into(),
         kind: kind.into(),
         operator_id: None,
+        physical_resources: None,
         name: None,
         description: None,
         config: None,
@@ -242,6 +243,11 @@ impl WorkflowGraphPort {
 }
 
 impl WorkflowGraphNode {
+    pub fn with_physical_resources(mut self, resources: crate::PhysicalResources) -> Self {
+        self.physical_resources = Some(resources);
+        self
+    }
+
     pub fn with_operator_id(mut self, operator_id: impl Into<String>) -> Self {
         self.operator_id = Some(operator_id.into());
         self

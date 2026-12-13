@@ -41,7 +41,7 @@ pub(crate) fn run(root: &Path, args: Vec<OsString>) -> Result<u8> {
         println!(
             "usage: dev-disk [--apply] [--test-binaries | --cold-debug]\n\
             Preview regenerable incremental, Rust object and frontend build caches.\n\
-            --apply removes the previewed caches; --test-binaries also removes hashed Cargo executables.\n\
+            --apply removes the previewed caches; --test-binaries also removes hashed Cargo executables in deps and examples.\n\
             --cold-debug also drops debug dependency libraries, fingerprints and build script output.\n\
             Top-level tools, releases, exports and installed apps are retained."
         );
@@ -73,9 +73,9 @@ pub(crate) fn run(root: &Path, args: Vec<OsString>) -> Result<u8> {
     println!(
         "Scope: debug incremental caches, *.rcgu.o, {FRONTEND_CACHE}{}.",
         if options.cold_debug {
-            ", entire debug deps, .fingerprint and build directories (next build is cold)"
+            ", hashed Cargo examples, entire debug deps, .fingerprint and build directories (next build is cold)"
         } else if options.test_binaries {
-            ", hashed Cargo executables"
+            ", hashed Cargo executables in deps and examples"
         } else {
             ""
         }
@@ -134,38 +134,53 @@ fn plan(root: &Path, options: &Options) -> Result<Vec<Candidate>> {
         }
         let incremental = profile.join("incremental");
         add_directory(root, incremental, &mut candidates)?;
+        // Bench and lab runs accumulate new hashed copies next to named examples.
+        // Never remove the entire examples directory, even during a cold cleanup.
+        collect_artifacts(root, &profile.join("examples"), options, &mut candidates)?;
         if options.cold_debug {
             // Invalidate fingerprints with their artifacts, not individual dependency versions.
             for name in COLD_DEBUG_DIRS {
                 add_directory(root, profile.join(name), &mut candidates)?;
             }
-            continue;
-        }
-        let deps = profile.join("deps");
-        if !checked_exists(root, &deps)? {
-            continue;
-        }
-        for entry in fs::read_dir(&deps).map_err(|e| e.to_string())? {
-            let entry = entry.map_err(|e| e.to_string())?;
-            if !entry.file_type().map_err(|e| e.to_string())?.is_file() {
-                continue;
-            }
-            let name = entry.file_name();
-            let Some(name) = name.to_str() else {
-                continue;
-            };
-            let object = name.ends_with(".rcgu.o");
-            let binary = options.test_binaries && is_cargo_binary(name, &entry.path())?;
-            if object || binary {
-                candidates.push(Candidate {
-                    path: entry.path(),
-                    directory: false,
-                });
-            }
+        } else {
+            collect_artifacts(root, &profile.join("deps"), options, &mut candidates)?;
         }
     }
     add_directory(root, root.join(FRONTEND_CACHE), &mut candidates)?;
     Ok(candidates)
+}
+
+fn collect_artifacts(
+    root: &Path,
+    directory: &Path,
+    options: &Options,
+    candidates: &mut Vec<Candidate>,
+) -> Result<()> {
+    if !checked_exists(root, directory)? {
+        return Ok(());
+    }
+    for entry in fs::read_dir(directory).map_err(|e| e.to_string())? {
+        let entry = entry.map_err(|e| e.to_string())?;
+        if !entry.file_type().map_err(|e| e.to_string())?.is_file() {
+            continue;
+        }
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        let path = entry.path();
+        let remove = if name.ends_with(".rcgu.o") {
+            directory.ends_with("deps")
+                || is_cargo_binary(name.split('.').next().unwrap_or(""), &path)?
+        } else {
+            (options.test_binaries || options.cold_debug) && is_cargo_binary(name, &path)?
+        };
+        if remove {
+            candidates.push(Candidate {
+                path,
+                directory: false,
+            });
+        }
+    }
+    Ok(())
 }
 
 fn is_cargo_binary(name: &str, path: &Path) -> Result<bool> {

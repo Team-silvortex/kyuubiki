@@ -44,6 +44,18 @@ pub(super) struct Region(Vec<Plane>);
 pub(super) struct Vertices(Vec<Row>);
 
 impl Vertices {
+    // A convex combination of feasible points is feasible. Using the
+    // midpoints of the marginal boxes independently need not be.
+    pub(super) fn centre(&self) -> Row {
+        let mut result = [0.; 3];
+        for p in &self.0 {
+            for i in 0..3 {
+                result[i] += p[i] / self.0.len() as f64;
+            }
+        }
+        result
+    }
+
     pub(super) fn bounds(&self, row: Row) -> [f64; 2] {
         self.0
             .iter()
@@ -61,15 +73,16 @@ impl Region {
         ])
     }
 
-    pub(super) fn include(
-        &mut self,
+    pub(super) fn cut(&mut self, row: Row, limit: f64) {
+        self.0.push(Plane(row, limit));
+    }
+
+    pub(super) fn ranges(
         s: &SpanReadings,
-        reference: f64,
         sensor: f64,
         meter: f64,
         loads: Range<usize>,
-    ) {
-        let [probe, tip] = slopes(s.span_mm / reference, s.probe_pct);
+    ) -> [[f64; 2]; 3] {
         let mut ranges = [[0., f64::INFINITY]; 3];
         for i in loads {
             let [m, t, f] = [s.probe_um[i], s.tips_um[i], s.loads_n[i]];
@@ -85,6 +98,19 @@ impl Region {
                 band[1] = band[1].min(hi);
             }
         }
+        ranges
+    }
+
+    pub(super) fn include(
+        &mut self,
+        s: &SpanReadings,
+        reference: f64,
+        sensor: f64,
+        meter: f64,
+        loads: Range<usize>,
+    ) {
+        let [probe, tip] = slopes(s.span_mm / reference, s.probe_pct);
+        let ranges = Self::ranges(s, sensor, meter, loads);
         for (row, [lo, hi]) in [probe, tip].into_iter().zip(ranges) {
             self.0.push(Plane(row, hi));
             self.0.push(Plane(row.map(|x| -x), -lo));
@@ -117,6 +143,14 @@ impl Region {
     // At most four spans. In a bounded 3-D polytope every linear extremum
     // is attained at an intersection of three independent active planes.
     pub(super) fn vertices(&self) -> Option<Vertices> {
+        self.intersections(false)
+    }
+
+    pub(super) fn feasible(&self) -> bool {
+        self.intersections(true).is_some()
+    }
+
+    fn intersections(&self, first_only: bool) -> Option<Vertices> {
         let mut points = Vec::new();
         for (i, &Plane(a, u)) in self.0.iter().enumerate() {
             for (j, &Plane(b, v)) in self.0[..i].iter().enumerate() {
@@ -137,6 +171,9 @@ impl Region {
                     p = p.map(|x| x.max(0.));
                     if self.0.iter().all(|h| h.contains(p)) {
                         points.push(p);
+                        if first_only {
+                            return Some(Vertices(points));
+                        }
                     }
                 }
             }

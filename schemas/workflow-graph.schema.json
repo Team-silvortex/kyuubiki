@@ -112,6 +112,26 @@
         }
       }
     },
+    "resourceCode": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"
+    },
+    "physicalResources": {
+      "description": "Optional operator or node requirements, unique by resource_id. Omitted means unknown; [] means no additional inputs. Prices are not portable.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["resource_id", "unit", "quantity", "basis"],
+        "properties": {
+          "resource_id": { "$ref": "#/$defs/resourceCode" },
+          "unit": { "$ref": "#/$defs/resourceCode" },
+          "quantity": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+          "basis": { "enum": ["per_use", "per_workflow"] }
+        }
+      }
+    },
     "workflowNode": {
       "type": "object",
       "additionalProperties": false,
@@ -141,6 +161,9 @@
         "operator_id": {
           "type": "string",
           "minLength": 1
+        },
+        "physical_resources": {
+          "$ref": "#/$defs/physicalResources"
         },
         "name": {
           "type": "string",

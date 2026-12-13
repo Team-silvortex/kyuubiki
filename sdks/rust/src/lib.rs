@@ -29,7 +29,10 @@ mod solver_rpc_wire;
 mod workflow_builders;
 mod workflow_contract_validation;
 mod workflow_contracts;
+pub mod workflow_resources;
 mod workflow_results;
+
+pub use kyuubiki_resource_contract::{PhysicalResource, PhysicalResources, ResourceBasis};
 
 pub use agent_client::{
     FailureClass, KyuubikiAgentClient, ResultChunkIter, RetriedStudyRunOutcome, RetryPolicy,

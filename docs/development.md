@@ -93,8 +93,10 @@ Both use the native `dev-disk` command. Its default is preview-only:
 ```
 
 Cleanup is limited to known Cargo debug incremental directories, leftover
-`*.rcgu.o` files, and `apps/frontend/.next/cache`. `--test-binaries` additionally
-removes hashed executables with Cargo dep-info companions. It retains dependency
+`*.rcgu.o` files, and `apps/frontend/.next/cache`. In `debug/examples`, object
+files must also match a hashed Cargo target with a dep-info companion.
+`--test-binaries` additionally removes hashed executables with Cargo dep-info
+companions in `debug/deps` and `debug/examples`. It retains named examples, dependency
 libraries and metadata, top-level native tools, release caches, source files,
 checked-in evidence, generated exports and installed applications. Cargo output
 locks prevent cleanup during a Rust build; tracked files or symlinked cache
@@ -103,7 +105,7 @@ ancestors cause refusal. The next affected build regenerates removed artifacts.
 If old hashed libraries and metadata dominate the checkout after many revisions,
 first preview `./scripts/kyuubiki dev-disk --cold-debug`. After stopping local
 builds, tests and frontend development servers, add `--apply` to run it. This
-also removes the allowlisted debug profiles' entire `deps`, `.fingerprint` and
+also removes the hashed example executables and the allowlisted debug profiles' entire `deps`, `.fingerprint` and
 `build` directories together. The next build recompiles its dependencies; use
 the ordinary warm cleanup during daily iteration. Named top-level executables,
 release/packaging outputs, installed runtimes, credentials and research records

@@ -75,13 +75,12 @@ impl CalibrationRequest {
         self.for_pair(plan.pair_nm.ok_or("no observable thickness pair")?)
     }
 
-    pub(super) fn validate_readings(self, pair: [u32; 2], span: f64) -> ResultOf<()> {
+    pub(super) fn validate_specimen(self, pair: [u32; 2]) -> ResultOf<()> {
         let obs = self.observation;
         let s = self.sample;
         if !pair.contains(&s.target_nm) {
             return Err("select an endpoint of the observable thickness pair".into());
         }
-        let p = obs.search.plan;
         let c = obs.search.capability;
         let t = s.thickness_mm;
         let target = f64::from(s.target_nm) / 1e6;
@@ -89,25 +88,44 @@ impl CalibrationRequest {
         if !(0.1..=100.).contains(&t) || below(t, target - radius) || below(target + radius, t) {
             return Err("thickness reading outside the selected specimen window".into());
         }
-        let error = s.force_error_n;
+        if !s.force_error_n.is_finite() || s.force_error_n < 0. {
+            return Err("expected a nonnegative force error bound".into());
+        }
+        Ok(())
+    }
+
+    pub(super) fn validate_point(self, i: usize, span: f64) -> ResultOf<()> {
+        let obs = self.observation;
+        let error = self.sample.force_error_n;
         let sensor = f64::from(obs.sensor_nm) / 1000.;
-        if !error.is_finite() || error < 0. || !s.loads_n.windows(2).all(|w| w[0] < w[1]) {
+        let nominal = obs.search.plan.loads_n[i];
+        let f = self.sample.loads_n[i];
+        let u = self.sample.tips_um[i];
+        let half = nominal * obs.load_pct / 100. + error;
+        if !(0.001..=10000.).contains(&(f - error))
+            || f + error > 10000.
+            || below(f, nominal - half)
+            || below(nominal + half, f)
+            || !u.is_finite()
+            || u <= sensor
+            || u + sensor > 50. * span
+        {
+            return Err("check load alignment, tip magnitude, error bounds and beam domain".into());
+        }
+        Ok(())
+    }
+
+    pub(super) fn validate_readings(self, pair: [u32; 2], span: f64) -> ResultOf<()> {
+        self.validate_specimen(pair)?;
+        self.validate_series(span)
+    }
+
+    pub(super) fn validate_series(self, span: f64) -> ResultOf<()> {
+        if !self.sample.loads_n.windows(2).all(|w| w[0] < w[1]) {
             return Err("expected increasing loads and a nonnegative error bound".into());
         }
-        for ((f, u), nominal) in s.loads_n.into_iter().zip(s.tips_um).zip(p.loads_n) {
-            let half = nominal * obs.load_pct / 100. + error;
-            if !(0.001..=10000.).contains(&(f - error))
-                || f + error > 10000.
-                || below(f, nominal - half)
-                || below(nominal + half, f)
-                || !u.is_finite()
-                || u <= sensor
-                || u + sensor > 50. * span
-            {
-                return Err(
-                    "check load alignment, tip magnitude, error bounds and beam domain".into(),
-                );
-            }
+        for i in 0..3 {
+            self.validate_point(i, span)?;
         }
         Ok(())
     }

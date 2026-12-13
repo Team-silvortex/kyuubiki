@@ -15,6 +15,7 @@ members = [
   "crates/project-automation",
   "crates/project-bundle",
   "crates/protocol",
+  "crates/resource-contract",
   "crates/script-runner",
   "crates/solver",
 ]
@@ -23,7 +24,7 @@ resolver = "2"
 [workspace.package]
 edition = "2024"
 license = "MIT"
-version = "3.9.5"
+version = "3.9.6"
 
 [profile.dev]
 debug = "line-tables-only"

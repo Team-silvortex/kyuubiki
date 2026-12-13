@@ -264,6 +264,7 @@ fn check_design(addr: SocketAddr, parent: &Path, params: Parameters, base: &[swe
     let original = plan.baseline.unwrap();
     let mut comparisons = Vec::new();
     let mut archives = Vec::new();
+    let mut setup = Vec::new();
     for (k, layout) in [
         sweep::ExperimentLayout {
             loads_n: best.loads_n,
@@ -342,14 +343,107 @@ fn check_design(addr: SocketAddr, parent: &Path, params: Parameters, base: &[swe
                     sweep::JointRequest::reopen(&parent.join(&archive), input.observation).unwrap();
                 assert_eq!(json!(report), json!(reopened));
                 archives.push(archive);
+                input.observation.sensor_nm = 400;
+                let preview = joint::study_joint(input.clone()).unwrap();
+                let assessment = tauri::async_runtime::block_on(joint::study_joint_setup(
+                    input,
+                    sweep::SetupBudget {
+                        probe_mm: 0.1,
+                        span_mm: 0.1,
+                        remount_pct: 5.,
+                    },
+                ))
+                .unwrap();
+                assert_eq!(preview.finding, sweep::JointFinding::BothRequired);
+                assert_eq!(assessment.baseline.finding, preview.finding);
+                assert_eq!(
+                    assessment.combined.finding,
+                    sweep::JointFinding::FixtureRequired
+                );
+                let [low, high] = assessment.combined.modulus_gpa.unwrap();
+                assert!(low <= 200. && high >= 200.);
+                setup.push(json!({"preview":preview,"assessment":assessment}));
             }
             comparisons.push(report);
         }
     }
+    let precision =
+        tauri::async_runtime::block_on(joint::plan_study_precision(sweep::PrecisionRequest {
+            specimens: [comparisons[4].input.clone(), comparisons[5].input.clone()],
+            budget: sweep::SetupBudget {
+                probe_mm: 0.1,
+                span_mm: 0.1,
+                remount_pct: 5.,
+            },
+            start_sensor_nm: 400,
+            min_margin_gpa: 0.2,
+            weights: [1.; 4],
+        }))
+        .unwrap();
+    assert_eq!(
+        (
+            precision.examined,
+            precision.passed,
+            precision.frontier.len()
+        ),
+        (384, 99, 21)
+    );
+    assert!(precision.frontier[0].margin_gpa > 0.349);
+    let request = sweep::ResourceRequest {
+        specimens: precision.input.specimens.clone(),
+        setup: precision.frontier[0].budget,
+        min_margin_gpa: precision.input.min_margin_gpa,
+        costs: serde_json::from_str(include_str!(
+            "../../../../../../sdks/rust/examples/cantilever_lab/resource-costs.json"
+        ))
+        .unwrap(),
+    };
+    let solve = |input| tauri::async_runtime::block_on(joint::plan_study_resources(input)).unwrap();
+    let resources = solve(request.clone());
+    assert_eq!(
+        (
+            resources.examined,
+            resources.qualified,
+            resources.affordable
+        ),
+        (180, 6, 5)
+    );
+    assert_eq!(resources.plans[0].cost, 132);
+    let replay = |q, steps| {
+        tauri::async_runtime::block_on(joint::plan_study_sequence(q, 100, steps)).unwrap()
+    };
+    let sequence: Vec<_> = (0..=11).map(|i| replay(request.clone(), i)).collect();
+    assert_eq!(sequence[4].next.unwrap().level, 3);
+    assert_eq!(sequence[9].next.unwrap().level, 2);
+    assert_eq!(sequence[11].state, sweep::SequenceState::Complete);
+    assert_eq!(sequence[11].spent, 144);
+    let mut low = request.clone();
+    low.costs.limit = 131;
+    let blocked = replay(low.clone(), 0);
+    assert_eq!(blocked.state, sweep::SequenceState::BudgetStop);
+    std::fs::write(
+        parent.join("sequence.json"),
+        serde_json::to_vec(&json!({"steps":sequence,"blocked":blocked})).unwrap(),
+    )
+    .unwrap();
+    let over = solve(low);
+    assert_eq!(over.outcome, sweep::ResourceOutcome::OverBudget);
+    let none = solve(sweep::ResourceRequest {
+        min_margin_gpa: 5.,
+        ..request
+    });
+    assert_eq!(none.outcome, sweep::ResourceOutcome::NoMatch);
+    std::fs::write(
+        parent.join("resources.json"),
+        serde_json::to_vec(&json!({"resources":resources,"over":over,"none":none})).unwrap(),
+    )
+    .unwrap();
     std::fs::write(
         parent.join("joint-design.json"),
-        serde_json::to_vec(&json!({"plan":plan,"comparisons":comparisons,"archives":archives}))
-            .unwrap(),
+        serde_json::to_vec(
+            &json!({"plan":plan,"comparisons":comparisons,"archives":archives,"setup":setup,"precision":precision}),
+        )
+        .unwrap(),
     )
     .unwrap();
 }

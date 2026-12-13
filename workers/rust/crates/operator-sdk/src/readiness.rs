@@ -557,6 +557,7 @@ mod tests {
                 operator_id: "extract.temperature_peak".to_string(),
                 kind: "extract".to_string(),
                 entry_symbol: "run_operator_json".to_string(),
+                physical_resources: None,
             }],
         }
     }

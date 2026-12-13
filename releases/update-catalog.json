@@ -1,7 +1,7 @@
 {
   "schema_version": "kyuubiki.update-catalog/v1",
-  "generated_at": "2026-12-13T03:09:14Z",
-  "shipping_version": "3.9.5",
+  "generated_at": "2026-12-13T06:48:24Z",
+  "shipping_version": "3.9.6",
   "default_channel": "stable",
   "line": "daji 3.x",
   "source": {
@@ -17,12 +17,12 @@
         "daji:latest",
         "daji:3",
         "daji:3.9",
-        "daji:3.9.5"
+        "daji:3.9.6"
       ],
       "line": "3.x",
       "status": "current",
-      "version": "3.9.5",
-      "summary": "Compare cantilever design margins, screen manufacturable thicknesses and plan multi-span tests in Workbench or the Rust SDK. Check material stiffness and fixture motion against an independent load.",
+      "version": "3.9.6",
+      "summary": "Plan sequential cantilever measurements within a budget, resume with a baseline check and compare follow-up measurements across fixture changes. Workflow packages can declare physical inputs separately from local prices.",
       "date": "2026-12-13",
       "notes": [
         "Primary operator-facing update track for the current daji 3.x line.",
@@ -65,12 +65,13 @@
         "managed_path_policy": "workspace_relative",
         "rollback": "same-channel reinstall"
       },
-      "snapshot_path": "releases/snapshots/3.9.5.json",
+      "snapshot_path": "releases/snapshots/3.9.6.json",
       "docs": {
         "current_line": "docs/current-line.md",
         "version_line": "docs/version-line.md",
         "tutorial": "docs/tutorial-first-research.html",
-        "cantilever_review": "docs/lab-first-pilot.html"
+        "cantilever_review": "docs/lab-first-pilot.html",
+        "operator_sdk": "docs/tutorial-operator-sdk.html"
       },
       "product_surfaces": {},
       "desktop_artifacts": []
@@ -78,12 +79,12 @@
   ],
   "versions": [
     {
-      "version": "3.9.5",
+      "version": "3.9.6",
       "line": "3.x",
       "status": "current",
       "date": "2026-12-13",
-      "summary": "Compare cantilever design margins, screen manufacturable thicknesses and plan multi-span tests in Workbench or the Rust SDK. Check material stiffness and fixture motion against an independent load.",
-      "snapshot_path": "releases/snapshots/3.9.5.json",
+      "summary": "Plan sequential cantilever measurements within a budget, resume with a baseline check and compare follow-up measurements across fixture changes. Workflow packages can declare physical inputs separately from local prices.",
+      "snapshot_path": "releases/snapshots/3.9.6.json",
       "channels": [
         "stable"
       ],
@@ -92,8 +93,20 @@
         "daji:latest",
         "daji:3",
         "daji:3.9",
-        "daji:3.9.5"
+        "daji:3.9.6"
       ],
+      "product_surfaces": {},
+      "desktop_artifacts": []
+    },
+    {
+      "version": "3.9.5",
+      "line": "3.x",
+      "status": "archived",
+      "date": "2026-12-13",
+      "summary": "Compare cantilever design margins, screen manufacturable thicknesses and plan multi-span tests in Workbench or the Rust SDK. Check material stiffness and fixture motion against an independent load.",
+      "snapshot_path": "releases/snapshots/3.9.5.json",
+      "channels": [],
+      "tags": [],
       "product_surfaces": {},
       "desktop_artifacts": []
     },

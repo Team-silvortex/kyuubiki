@@ -77,9 +77,26 @@ the nominal modulus. These are simulated readings, not a lab qualification.
 
 </details>
 
+<details>
+<summary><strong>Can I resume an interrupted experiment?</strong></summary>
+
+In this simulated run, Workbench restores nine measurement sets with 44 of
+180 budget units remaining. The first [baseline check](docs/lab-first-pilot.html#sequence-baseline)
+flags a zero offset. After the operator resets the instrument and repeats
+the check, the readings agree with the original setup and 28 units remain.
+The next proposed load is 2.4 N, with measurements 40 mm from the clamp and at
+the free end. The fields stay empty until the operator enters new readings.
+
+![Workbench after step nine, showing the baseline check, remaining budget and proposed next measurement](docs/assets/screenshots/workbench-first-research-resume.png)
+
+If the fixture has changed, [start a new batch](docs/lab-first-pilot.html#sequence-batches)
+and keep the earlier observations without assuming the clamp behaves identically.
+
+</details>
+
 ## Project Status
 
-> Current development and packaging version: **daji 3.9.5**. See the [release snapshot](releases/snapshots/3.9.5.json) and the [illustrated research walkthrough](docs/tutorial-first-research.html).
+> Current development and packaging version: **daji 3.9.6**. See the [release snapshot](releases/snapshots/3.9.6.json) and the [illustrated research walkthrough](docs/tutorial-first-research.html).
 > The sealed Workbench lab RC1 is still **3.8.4** (build 3080401); it does not qualify later development builds.
 > The local macOS desktop apps and runtime were installed and verified as **daji 3.8.8** on December 7, 2026.
 > All three installed shells returned interactive [startup receipts](releases/usability-evidence/3.8.8/macos-installed-desktop-smoke.json).
@@ -101,7 +118,7 @@ Agent results do not qualify the installed candidate or the physical model.
 | Agent connectivity | Native TLS/token transport, Rust SDK configuration and Workbench access controls | Authenticated multi-host Mesh faults and cross-language parity |
 | Workspace store and PWDT | Project-scoped catalog UI and exact recipe source/version matching | Production account/backend integration and publishing lifecycle |
 | Model configuration | Memory-only credentials, model discovery, native gateway and reviewed plans | Full assistant surface parity; new copy is EN/ZH/JA with fallback elsewhere |
-| Packaging and documentation | Three independent shells, native runtime payload and aligned 3.9.5 metadata | The last recorded local installation is 3.8.8; source alignment is not public release or SDK publication |
+| Packaging and documentation | Three independent shells, native runtime payload and aligned 3.9.6 metadata | The last recorded local installation is 3.8.8; source alignment is not public release or SDK publication |
 
 The model gateway has a bounded real OpenAI smoke check; this verifies connectivity
 and the plan contract, not scientific correctness or autonomous execution. Read

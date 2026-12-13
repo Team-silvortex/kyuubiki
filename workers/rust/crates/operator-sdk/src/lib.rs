@@ -37,6 +37,7 @@ pub use kyuubiki_platform::{
     current_platform_library_file_name, current_platform_library_path,
     current_platform_library_prefix, current_platform_target_id, expand_platform_library_template,
 };
+pub use kyuubiki_resource_contract::{PhysicalResource, PhysicalResources, ResourceBasis};
 pub use loader::{
     OperatorPackageActivator, OperatorPackageLoadError, OperatorPackageLoadPlan,
     OperatorPackageLoadSummary, activate_discovered_operator_packages,

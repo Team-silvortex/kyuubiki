@@ -1,7 +1,7 @@
 use super::*;
 use JointFinding::*;
 
-fn request(e: f64, translation: f64, rotation: f64) -> JointRequest {
+pub(super) fn request(e: f64, translation: f64, rotation: f64) -> JointRequest {
     let trial = calibration_cases::trial();
     let s = trial.sample;
     let inertia = 25. * s.thickness_mm.powi(3) / 12.;

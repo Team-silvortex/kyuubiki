@@ -5,18 +5,23 @@ use std::{fs, io::Write, path::Path};
 
 // One writer owns a newly created run directory. Publish only complete records.
 pub(super) fn retain(root: &Path, name: &str, value: &Value) -> ResultOf<String> {
-    let bytes = serde_json::to_vec_pretty(value)?;
     let pending = root.join(format!(".{name}.pending"));
+    publish(root, name, value, &pending)
+}
+
+// Resumable writers need distinct staging paths after an interrupted write.
+pub(super) fn publish(root: &Path, name: &str, value: &Value, pending: &Path) -> ResultOf<String> {
+    let bytes = serde_json::to_vec_pretty(value)?;
     let mut file = fs::OpenOptions::new()
         .create_new(true)
         .write(true)
-        .open(&pending)?;
+        .open(pending)?;
     file.write_all(&bytes)?;
     file.sync_all()?;
     drop(file);
     // A hard link publishes without replacing an existing intent or receipt.
-    if let Err(error) = fs::hard_link(&pending, root.join(name)) {
-        let _ = fs::remove_file(&pending);
+    if let Err(error) = fs::hard_link(pending, root.join(name)) {
+        let _ = fs::remove_file(pending);
         return Err(error.into());
     }
     fs::remove_file(pending)?;

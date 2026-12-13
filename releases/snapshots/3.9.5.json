@@ -2,7 +2,7 @@
   "version": "3.9.5",
   "codename": "daji",
   "line": "3.x",
-  "status": "current",
+  "status": "archived",
   "date": "2026-12-13",
   "git_commit": "ab958da7",
   "summary": "Compare cantilever design margins, screen manufacturable thicknesses and plan multi-span tests in Workbench or the Rust SDK. Check material stiffness and fixture motion against an independent load.",

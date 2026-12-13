@@ -2,6 +2,10 @@ import { repeatKeys, repeatCopy } from "./first-research-repeat-copy.js";
 import { biasKeys, biasCopy } from "./first-research-bias-copy.js";
 import { jointKeys, jointCopy } from "./first-research-joint-copy.js";
 import { planKeys, planCopy } from "./first-research-plan-copy.js";
+import { setupKeys, setupCopy } from "./first-research-setup-copy.js";
+import { precisionKeys, precisionCopy } from "./first-research-precision-copy.js";
+import { resourceKeys, resourceCopy } from "./first-research-resource-copy.js";
+import { sequenceKeys, sequenceCopy } from "./first-research-sequence-copy.js";
 
 const keys = ["title", "beam", "description", "solver", "analytic", "run", "unavailable",
   "retry", "stop", "close", "passed", "failed", "stopped", "details"];
@@ -753,7 +757,9 @@ export function studyCopy(language) {
     ...(optimizationCopy[language] ?? optimizationCopy.en), ...(observationCopy[language] ?? observationCopy.en),
     ...(calibrationCopy[language] ?? calibrationCopy.en), ...(repeatCopy[language] ?? repeatCopy.en),
     ...(biasCopy[language] ?? biasCopy.en), ...(jointCopy[language] ?? jointCopy.en),
-    ...(planCopy[language] ?? planCopy.en)];
+    ...(planCopy[language] ?? planCopy.en), ...(setupCopy[language] ?? setupCopy.en),
+    ...(precisionCopy[language] ?? precisionCopy.en), ...(resourceCopy[language] ?? resourceCopy.en),
+    ...(sequenceCopy[language] ?? sequenceCopy.en)];
   return Object.fromEntries([...keys, ...fields, ...historyFields, ...screenFields, ...sweepFields,
     "adaptive", "boundary", "allPoints", "extraSolves", "tolerance", "envelope", "nominal",
     "variation", "boundCase", "sensitivity", "force", "combined", "effectsHint",
@@ -765,6 +771,6 @@ export function studyCopy(language) {
     "optimizeProcess", "processFit", "assured", "centered", "acceptBand", "adjustOne", "optimizeHint",
     "observe", "sensor", "worstGap", "lightestPair", "firstLoad", "observationHint",
     "calibrate", "simulated", "manualEntry", "forceError", "fitHint", "fitConflict", "holdoutOK", "holdoutMiss", "checkReadings",
-    ...repeatKeys, ...biasKeys, ...jointKeys, ...planKeys]
+    ...repeatKeys, ...biasKeys, ...jointKeys, ...planKeys, ...setupKeys, ...precisionKeys, ...resourceKeys, ...sequenceKeys]
     .map((key, i) => [key, values[i]]));
 }

@@ -303,6 +303,7 @@ fn main() {
     builder
         .plugin(tauri_plugin_dialog::init())
         .manage(first_research::Session::default())
+        .manage(first_research::sweep::sequence::ActiveLog::default())
         .manage(kyuubiki_desktop_runtime::store_identity::StoreIdentity::default())
         .manage(kyuubiki_desktop_runtime::store_download::StoreDownloads::default())
         .invoke_handler(tauri::generate_handler![
@@ -330,6 +331,14 @@ fn main() {
             first_research::sweep::study_observation,
             first_research::sweep::study_calibration,
             first_research::sweep::joint::study_joint,
+            first_research::sweep::joint::study_joint_setup,
+            first_research::sweep::joint::plan_study_precision,
+            first_research::sweep::joint::plan_study_resources,
+            first_research::sweep::joint::plan_study_sequence,
+            first_research::sweep::sequence::create_study_log,
+            first_research::sweep::sequence::open_study_log,
+            first_research::sweep::sequence::append_study_log,
+            first_research::sweep::sequence::plan_study_supplement,
             first_research::sweep::joint::plan_study_joint,
             first_research::sweep::joint::open_study_joint,
             first_research::sweep::joint::save_study_joint,

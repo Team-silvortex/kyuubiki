@@ -1,0 +1,12 @@
+{
+  "limit": 180,
+  "mount": 5,
+  "load": 2,
+  "reading": 1,
+  "rounds": 1,
+  "instruments": [
+    { "sensor_nm": 100, "fee": 80 },
+    { "sensor_nm": 200, "fee": 40 },
+    { "sensor_nm": 400, "fee": 10 }
+  ]
+}

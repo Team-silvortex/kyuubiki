@@ -62,6 +62,27 @@ cargo run</pre>
         <p class="docs-note">Keep <code>validation_status</code> at <code>partial</code> until repeatable baselines, tolerances, and documented limits exist. “It ran once” is not <code>verified</code>.</p>
       </section>
 
+      <section class="docs-card docs-section" id="physical-resources">
+        <div class="docs-kicker">Optional planning metadata</div>
+        <h2>Declare physical inputs, not market prices</h2>
+        <p class="docs-copy">In <code>kyuubiki-operator.json</code>, add <code>physical_resources</code> to the relevant entry of <code>operators[]</code>. Workbench packages use the same list on <code>workflow.graph.nodes[]</code>, outside the solver configuration. For example, two load steps can share one fixture setup:</p>
+        <pre class="docs-code">"physical_resources": [
+  { "resource_id": "lab.mount", "unit": "mount", "quantity": 1, "basis": "per_workflow" },
+  { "resource_id": "lab.load", "unit": "cycle", "quantity": 1, "basis": "per_use" },
+  { "resource_id": "lab.read", "unit": "reading", "quantity": 1, "basis": "per_use" }
+]</pre>
+        <ul class="docs-list">
+          <li>Use stable resource and unit codes and positive whole quantities. Choose a smaller unit such as mg for fractional mass. Each resource id occurs once per list. See <code>schemas/workflow-graph.schema.json#/$defs/physicalResources</code>.</li>
+          <li>A node may add items or replace the quantity of a matching item. It cannot change its unit or basis, or remove other defaults. Per-use amounts add up. A shared per-workflow amount must agree across nodes and is counted once. Use distinct ids for separate setups.</li>
+          <li>Supply the selected manifest for each operator. A missing manifest or undeclared operator with no local requirements leaves the total unknown. An explicit empty list declares no inputs at that level. Neither prices nor declarations are needed to run a simulation.</li>
+        </ul>
+        <p class="docs-copy">In the Rust headless SDK, use <code>graph.physical_resource_plan(&amp;manifests)</code> or <code>workflow_resources::ResourcePlan::from_workflow_package(bytes, &amp;manifests)</code>. Inspect <code>plan.requirements()</code> and <code>plan.undeclared_nodes()</code>. The SDK stops at quantities and their provenance.</p>
+        <p class="docs-copy">Optional local policy: <code>sdks/rust/examples/workflow_physical_costs/pricing.rs</code> implements <code>snapshot.estimate(&amp;plan, at)</code>. This example is not a solver or an SDK dependency. Keep the laboratory's price snapshot local. It has a snapshot id, a currency, integer prices in minor units, and a validity interval in Unix seconds (start inclusive, end exclusive). Archive the returned estimate with the experiment to preserve the prices actually applied.</p>
+        <pre class="docs-code">cargo run --locked --manifest-path sdks/rust/Cargo.toml --example workflow_physical_costs</pre>
+        <p class="docs-copy">The planning-only fixtures in <code>sdks/rust/examples/cantilever_lab/retest-*.json</code> use synthetic CNY prices. Two nodes each request two readings. One setup at 500 fen, two loads at 200 and four readings at 100 give 1300 fen. Repricing each reading at 150 gives 1500 fen. An expired, future, missing or unit-mismatched quote leaves <code>total_minor</code> null; <code>known_subtotal_minor</code> is not the total.</p>
+        <p class="docs-note">This counts each listed node once. Select the intended path before estimating conditional work; no retry, branch or instrument usage is inferred from execution. This is not an invoice, a device driver or a change to the cantilever optimizer's experimental budget.</p>
+      </section>
+
       <section class="docs-card docs-section">
         <div class="docs-kicker">Step 3</div>
         <h2>Make the descriptor executable and reviewable</h2>

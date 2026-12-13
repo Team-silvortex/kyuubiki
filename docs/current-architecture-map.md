@@ -25,6 +25,8 @@ flowchart LR
   Engine["Engine: execution and operator host"]
   Solver["Solver: numerical algorithms"]
   Worker["Rust Worker / Operator SDK"]
+  Usage["Optional physical resource declarations"]
+  Policy["User policy: e.g. a laboratory quote"]
   Lifecycle["Native runtime lifecycle"]
 
   Hub --> UI
@@ -41,6 +43,10 @@ flowchart LR
   Agent -->|supervise external calls| NativeHost
   NativeHost --> Engine
   Worker -->|operator packages| NativeHost
+  Worker -.->|manifest defaults| Usage
+  UI -.->|workflow quantities| Usage
+  Usage -.->|planning only| SDK
+  SDK -.->|resource plan| Policy
   Installer --> Lifecycle
   Lifecycle --> Control
   Lifecycle --> Agent
@@ -50,8 +56,18 @@ Arrows show interactions, not an exhaustive Cargo dependency graph. Shared
 schemas, TaskIR, digests, receipts and artifact contracts constrain these paths.
 The [module topology](../config/architecture/module-topology.json) groups source
 ownership and verification lanes; Cargo manifests define actual crate dependencies.
-There are 13 logical topology modules and 17 Rust workspace crates. These are
+There are 13 logical topology modules and 18 Rust workspace crates. These are
 different views, not missing modules or a requirement to merge executables.
+
+The optional resource path was separated on December 13. The
+[resource contract](../workers/rust/crates/resource-contract/src/lib.rs) is a
+small part of the existing contracts module, not another service. The Rust
+[headless planning API](../sdks/rust/src/workflow_resources.rs) combines
+operator declarations and node quantities without running an operator. A
+[laboratory example](../sdks/rust/examples/workflow_physical_costs/pricing.rs)
+can interpret that plan using private prices. Neither the runtime protocol nor
+the headless library imports this example. The plan describes intended use, not
+a receipt of work performed by an Agent.
 
 ## Product Shells
 

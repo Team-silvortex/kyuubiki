@@ -1,3 +1,4 @@
+use crate::PhysicalResources;
 use kyuubiki_protocol::OperatorValidationStatus;
 use serde::{Deserialize, Serialize};
 use std::fmt::{Display, Formatter};
@@ -29,6 +30,12 @@ pub struct OperatorPackageOperatorEntry {
     pub operator_id: String,
     pub kind: String,
     pub entry_symbol: String,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "PhysicalResources::deserialize_present"
+    )]
+    pub physical_resources: Option<PhysicalResources>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -262,6 +269,26 @@ mod tests {
             read_operator_package_manifest(&manifest_path).expect("manifest should parse");
         assert_eq!(manifest.package_id, "operator.example.peak_field");
         assert_eq!(manifest.operators.len(), 1);
+        let mut value = serde_json::to_value(&manifest).unwrap();
+        assert!(value["operators"][0].get("physical_resources").is_none());
+        let item = serde_json::json!({
+            "resource_id": "meter", "unit": "hour", "quantity": 2, "basis": "per_use"
+        });
+        value["operators"][0]["physical_resources"] = serde_json::json!([item]);
+        fs::write(&manifest_path, value.to_string()).unwrap();
+        let parsed = read_operator_package_manifest(&manifest_path).unwrap();
+        assert_eq!(serde_json::to_value(parsed).unwrap(), value);
+
+        for invalid in [
+            serde_json::Value::Null,
+            serde_json::json!([item, item]),
+            serde_json::json!([{ "resource_id": "meter", "unit": "hour", "quantity": 1,
+                "basis": "per_use", "price": 3 }]),
+        ] {
+            value["operators"][0]["physical_resources"] = invalid;
+            fs::write(&manifest_path, value.to_string()).unwrap();
+            assert!(read_operator_package_manifest(&manifest_path).is_err());
+        }
     }
 
     #[test]

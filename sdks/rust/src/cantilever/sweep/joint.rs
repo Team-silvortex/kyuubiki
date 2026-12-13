@@ -11,8 +11,13 @@ use std::{
 };
 
 pub(super) mod design;
+pub(super) mod precision;
 mod region;
+pub(super) mod resources;
+pub(super) mod sequence;
+mod setup;
 use region::{Region, slopes};
+pub use setup::{SetupBudget, SetupCase, SetupReport};
 
 const SCHEMA: &str = "kyuubiki.cantilever-joint/v2";
 
@@ -49,7 +54,7 @@ struct Archive {
     input: JointRequest,
 }
 
-#[derive(Debug, Serialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum JointFinding {
     InconsistentFit,
@@ -104,6 +109,12 @@ impl JointRequest {
     }
 
     pub fn reopen(path: &Path, observation: ObservationRequest) -> ResultOf<JointReport> {
+        Self::read_archive(path, observation)?.estimate()
+    }
+
+    /// Decode the archive without fitting it. Sequential replay validates
+    /// the design up front and each selected reading only when acquired.
+    pub fn read_archive(path: &Path, observation: ObservationRequest) -> ResultOf<Self> {
         let (mut value, _) = super::journal::read(path)?;
         if value["schema"] == "kyuubiki.cantilever-joint/v1" {
             let input = &mut value["input"];
@@ -132,10 +143,29 @@ impl JointRequest {
         {
             return Err("joint archive does not match observation settings".into());
         }
-        archive.input.estimate()
+        archive.input.validate_layout()?;
+        Ok(archive.input)
     }
 
-    fn validate(&self) -> ResultOf<()> {
+    fn gauge_request(&self, s: &SpanReadings, tips_um: [f64; 3]) -> CalibrationRequest {
+        let mut observation = self.observation;
+        if let Some(second) = self.second_n {
+            observation.search.plan.loads_n[1] = second;
+        }
+        CalibrationRequest {
+            observation,
+            sample: TipReadings {
+                source: self.source,
+                target_nm: self.target_nm,
+                thickness_mm: self.thickness_mm,
+                force_error_n: self.force_error_n,
+                loads_n: s.loads_n,
+                tips_um,
+            },
+        }
+    }
+
+    fn validate_layout(&self) -> ResultOf<()> {
         let pair = self
             .observation
             .estimate()?
@@ -145,6 +175,9 @@ impl JointRequest {
             return Err("use two to four measured spans for one specimen".into());
         }
         let mut observation = self.observation;
+        if self.thickness_mm <= f64::from(observation.search.capability.error_nm) / 1e6 {
+            return Err("measurement uncertainty must be smaller than thickness".into());
+        }
         if let Some(second) = self.second_n {
             let loads = &mut observation.search.plan.loads_n;
             if !(loads[1]..loads[2]).contains(&second) {
@@ -167,19 +200,20 @@ impl JointRequest {
             {
                 return Err("use different free spans with L >= 10 t".into());
             }
+        }
+        self.gauge_request(&self.spans[0], self.spans[0].tips_um)
+            .validate_specimen(pair)
+    }
+
+    fn validate(&self) -> ResultOf<()> {
+        self.validate_layout()?;
+        self.validate_points()
+    }
+
+    fn validate_points(&self) -> ResultOf<()> {
+        for s in &self.spans {
             for values in [s.probe_um, s.tips_um] {
-                CalibrationRequest {
-                    observation,
-                    sample: TipReadings {
-                        source: self.source,
-                        target_nm: self.target_nm,
-                        thickness_mm: self.thickness_mm,
-                        force_error_n: self.force_error_n,
-                        loads_n: s.loads_n,
-                        tips_um: values,
-                    },
-                }
-                .validate_readings(pair, s.span_mm)?;
+                self.gauge_request(s, values).validate_series(s.span_mm)?;
             }
         }
         Ok(())
@@ -191,9 +225,6 @@ impl JointRequest {
         let sensor = f64::from(obs.sensor_nm) / 1000.;
         let gauge = f64::from(obs.search.capability.error_nm) / 1e6;
         let reference_mm = self.spans.iter().map(|s| s.span_mm).fold(0., f64::max);
-        if self.thickness_mm <= gauge {
-            return Err("measurement uncertainty must be smaller than thickness".into());
-        }
         let mut plan = obs.search.plan;
         plan.span_mm = reference_mm;
         let nominal_gpa = plan.youngs_gpa[usize::from(obs.material == Material::B)];
@@ -212,12 +243,12 @@ impl JointRequest {
         let Some(vertices) = training.vertices() else {
             return Ok(report);
         };
-        let [lo, hi] = vertices.bounds([1., 0., 0.]);
         let k = [self.thickness_mm + gauge, self.thickness_mm - gauge]
             .map(|t| stiffness_factor(plan, t));
-        let finite_modulus = below(0., lo) && (k[1] / lo).is_finite();
+        let (modulus_gpa, finding) =
+            training.classify(vertices.bounds([1., 0., 0.]), k, nominal_gpa);
         report.fit = Some(JointFit {
-            modulus_gpa: finite_modulus.then(|| [k[0] / hi, k[1] / lo]),
+            modulus_gpa,
             translation_um_per_n: vertices.bounds([0., 1., 0.]),
             rotation_tip_um_per_n: vertices.bounds([0., 0., 1.]),
         });
@@ -247,22 +278,43 @@ impl JointRequest {
         report.finding = if report.checks.iter().any(|c| !c.consistent) || all.vertices().is_none()
         {
             JointFinding::HoldoutMismatch
-        } else if !finite_modulus {
-            JointFinding::Unresolved
         } else {
-            let nominal = k.map(|x| x / nominal_gpa);
-            let fixture_only = !below(hi, nominal[0]) && !below(nominal[1], lo);
-            let rigid = training.rigid();
-            match (rigid, fixture_only) {
-                (Some(r), true) if super::repeats::intersect(r, nominal).is_some() => {
-                    JointFinding::NominalCompatible
-                }
-                (Some(_), true) => JointFinding::Ambiguous,
-                (Some(_), false) => JointFinding::ModulusRequired,
-                (None, true) => JointFinding::FixtureRequired,
-                (None, false) => JointFinding::BothRequired,
-            }
+            finding
         };
         Ok(report)
+    }
+}
+
+impl Region {
+    fn classify(
+        &self,
+        bounds: [f64; 2],
+        k: [f64; 2],
+        nominal_gpa: f64,
+    ) -> (Option<[f64; 2]>, JointFinding) {
+        Self::classify_projected(bounds, self.rigid(), k, nominal_gpa)
+    }
+
+    fn classify_projected(
+        [lo, hi]: [f64; 2],
+        rigid: Option<[f64; 2]>,
+        k: [f64; 2],
+        nominal_gpa: f64,
+    ) -> (Option<[f64; 2]>, JointFinding) {
+        if !below(0., lo) || !(k[1] / lo).is_finite() {
+            return (None, JointFinding::Unresolved);
+        }
+        let nominal = k.map(|x| x / nominal_gpa);
+        let fixture_only = !below(hi, nominal[0]) && !below(nominal[1], lo);
+        let finding = match (rigid, fixture_only) {
+            (Some(r), true) if super::repeats::intersect(r, nominal).is_some() => {
+                JointFinding::NominalCompatible
+            }
+            (Some(_), true) => JointFinding::Ambiguous,
+            (Some(_), false) => JointFinding::ModulusRequired,
+            (None, true) => JointFinding::FixtureRequired,
+            (None, false) => JointFinding::BothRequired,
+        };
+        (Some([k[0] / hi, k[1] / lo]), finding)
     }
 }

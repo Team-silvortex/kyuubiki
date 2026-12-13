@@ -1720,7 +1720,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-agent-transport"
-version = "3.9.5"
+version = "3.9.6"
 dependencies = [
  "rustls",
  "serde",
@@ -1732,7 +1732,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-desktop-runtime"
-version = "3.9.5"
+version = "3.9.6"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -1752,9 +1752,10 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-headless-sdk"
-version = "3.9.5"
+version = "3.9.6"
 dependencies = [
  "kyuubiki-agent-transport",
+ "kyuubiki-resource-contract",
  "serde",
  "serde_json",
  "sha2",
@@ -1763,7 +1764,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-platform"
-version = "3.9.5"
+version = "3.9.6"
 dependencies = [
  "libc",
  "windows-sys 0.52.0",
@@ -1771,7 +1772,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-protocol"
-version = "3.9.5"
+version = "3.9.6"
 dependencies = [
  "serde",
  "serde_json",
@@ -1779,8 +1780,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kyuubiki-resource-contract"
+version = "3.9.6"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "kyuubiki-workbench-gui"
-version = "3.9.5"
+version = "3.9.6"
 dependencies = [
  "kyuubiki-desktop-runtime",
  "kyuubiki-headless-sdk",

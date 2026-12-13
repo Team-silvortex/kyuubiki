@@ -1,10 +1,53 @@
 use super::sweep::{
     ExperimentDesign, ExperimentRequest, JointReport, JointRequest, ObservationRequest,
+    PrecisionReport, PrecisionRequest, ResourceReport, ResourceRequest, SequenceReport,
+    SetupBudget, SetupReport,
 };
 use tauri_plugin_dialog::DialogExt;
 
 #[tauri::command]
 pub async fn plan_study_joint(input: ExperimentRequest) -> Result<ExperimentDesign, String> {
+    tauri::async_runtime::spawn_blocking(move || input.estimate().map_err(|e| e.to_string()))
+        .await
+        .map_err(|_| "study_unavailable".to_owned())?
+}
+
+#[tauri::command]
+pub async fn study_joint_setup(
+    input: JointRequest,
+    budget: SetupBudget,
+) -> Result<SetupReport, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        input.assess_setup(budget).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|_| "study_unavailable".to_owned())?
+}
+
+#[tauri::command]
+pub async fn plan_study_sequence(
+    input: ResourceRequest,
+    sensor_nm: u32,
+    steps: usize,
+) -> Result<SequenceReport, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        input
+            .replay_sequence(sensor_nm, steps)
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|_| "study_unavailable".to_owned())?
+}
+
+#[tauri::command]
+pub async fn plan_study_resources(input: ResourceRequest) -> Result<ResourceReport, String> {
+    tauri::async_runtime::spawn_blocking(move || input.estimate().map_err(|e| e.to_string()))
+        .await
+        .map_err(|_| "study_unavailable".to_owned())?
+}
+
+#[tauri::command]
+pub async fn plan_study_precision(input: PrecisionRequest) -> Result<PrecisionReport, String> {
     tauri::async_runtime::spawn_blocking(move || input.estimate().map_err(|e| e.to_string()))
         .await
         .map_err(|_| "study_unavailable".to_owned())?

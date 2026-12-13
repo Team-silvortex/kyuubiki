@@ -302,6 +302,7 @@
         "schemas",
         "config",
         "docs",
+        "workers/rust/crates/resource-contract",
         "workers/rust/crates/project-bundle",
         "workers/rust/crates/kcore"
       ],

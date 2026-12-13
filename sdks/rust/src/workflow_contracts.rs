@@ -84,6 +84,12 @@ pub struct WorkflowGraphNode {
     pub kind: String,
     #[serde(default)]
     pub operator_id: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::PhysicalResources::deserialize_present"
+    )]
+    pub physical_resources: Option<crate::PhysicalResources>,
     #[serde(default)]
     pub name: Option<String>,
     #[serde(default)]

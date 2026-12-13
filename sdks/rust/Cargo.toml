@@ -1,11 +1,12 @@
 [package]
 name = "kyuubiki-headless-sdk"
-version = "3.9.5"
+version = "3.9.6"
 edition = "2024"
 license = "MIT"
 
 [dependencies]
-kyuubiki-agent-transport = { version = "3.9.5", path = "../../workers/rust/crates/agent-transport" }
+kyuubiki-agent-transport = { version = "3.9.6", path = "../../workers/rust/crates/agent-transport" }
+kyuubiki-resource-contract = { version = "3.9.6", path = "../../workers/rust/crates/resource-contract" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0", features = ["float_roundtrip", "raw_value"] }
 sha2 = "0.10"
@@ -25,6 +26,10 @@ test = true
 
 [[example]]
 name = "cantilever_lab_pilot"
+test = true
+
+[[example]]
+name = "workflow_physical_costs"
 test = true
 
 [profile.dev]

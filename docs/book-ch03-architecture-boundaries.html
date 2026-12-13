@@ -47,8 +47,8 @@
       <section class="docs-card docs-section" id="source-ownership">
         <h2>One owner per responsibility</h2>
         <p class="docs-copy">
-          The December 2, 2026 organization review separates three views:
-          13 logical topology modules, 17 Rust workspace crates, and independently
+          As of December 13, 2026, distinguish three views:
+          13 logical topology modules, 18 Rust workspace crates, and independently
           deployed processes. They are not the same count. Engine and Solver are
           libraries used by the Agent; keeping their responsibilities separate
           does not require another service. Hub, Workbench and Installer remain
@@ -57,6 +57,10 @@
         <ul class="docs-list">
           <li>GUI and Headless SDKs are clients. PWDT automates the fixed UI;
             the Rust-only Worker / Operator SDK extends executable operators.</li>
+          <li>Operator packages and workflow nodes can declare physical usage.
+            The Rust headless SDK can aggregate it; the laboratory supplies
+            its own pricing policy. This is not execution or billing on the Agent.
+            See the <a href="tutorial-operator-sdk.html#physical-resources">optional resource contract</a>.</li>
           <li>Workbench, Hub and Installer expose different fixed GUI capabilities.
             Workbench modeling persists project declarations, not a solved mesh.
             A study submits the declared loads and mesh to Orchestra and observes
@@ -191,7 +195,7 @@
         </p>
         <p class="docs-copy">
           Tensor v5 uses the daji-3-7-hardening profile. The book follows development checkpoint
-          3.9.5; the package baseline is 3.9.5. The version ledger separates source and installation without
+          3.9.6; the package baseline is 3.9.6. The version ledger separates source and installation without
           promoting retained evidence grades. The three axes remain module,
           function paradigm, and scoped evidence depth: 13 modules, 11
           paradigms, and 77 required coordinates. Recalculation reviews retained

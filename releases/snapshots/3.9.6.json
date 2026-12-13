@@ -1,0 +1,24 @@
+{
+  "version": "3.9.6",
+  "codename": "daji",
+  "line": "3.x",
+  "status": "current",
+  "date": "2026-12-13",
+  "git_commit": "9bcabdce",
+  "summary": "Plan sequential cantilever measurements within a budget, resume with a baseline check and compare follow-up measurements across fixture changes. Workflow packages can declare physical inputs separately from local prices.",
+  "docs": {
+    "current_line": "docs/current-line.md",
+    "version_line": "docs/version-line.md",
+    "tutorial": "docs/tutorial-first-research.html",
+    "cantilever_review": "docs/lab-first-pilot.html",
+    "operator_sdk": "docs/tutorial-operator-sdk.html"
+  },
+  "verification": {
+    "source_revision_role": "Base commit before the sequential study and version alignment, not a release tag.",
+    "integration_scope": "Simulated cantilever readings, offline SDK and workflow package tests, and replay of archived evidence. No new physical measurements or installed desktop qualification.",
+    "previous_candidate_record": "releases/snapshots/3.9.5.json",
+    "previous_installation_record": "releases/snapshots/3.8.8.json",
+    "public_distribution": "not performed",
+    "registry_publication": "not performed"
+  }
+}

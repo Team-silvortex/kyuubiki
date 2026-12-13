@@ -33,6 +33,11 @@
           <a class="docs-link" href="#bias">跨件不符时先测什么</a>
           <a class="docs-link" href="#joint">用中点、自由端和多跨度区分装夹影响</a>
           <a class="docs-link" href="#plan-joint">先选跨度、测点和载荷，再决定仪器精度</a>
+          <a class="docs-link" href="#setup">加入定位、跨度和重复装夹误差</a>
+          <a class="docs-link" href="#precision">反推两件共用的实验精度</a>
+          <a class="docs-link" href="#resources">按试验预算选择测点和载荷</a>
+          <a class="docs-link" href="#sequence">逐次决定下一步测哪里、何时停</a>
+          <a class="docs-link" href="#sequence-log">录入实测数据与恢复序贯试验</a>
           <a class="docs-link" href="#sdk-review">直接看六工况对照</a>
           <a class="docs-link" href="#calendar">五周交付表</a>
           <a class="docs-link" href="#preflight">进场前验收进度</a>
@@ -848,6 +853,362 @@ cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab
         <pre><code>cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --plan-joint "&lt;补算目录&gt;" 1 10 1 B 1 0.0001
 cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --joint-calibration "&lt;补算目录&gt;" 1 10 1 B 1 sdks/rust/examples/cantilever_lab/synthetic-plan-3701.json
 cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --joint-calibration "&lt;补算目录&gt;" 1 10 1 B 1 sdks/rust/examples/cantilever_lab/synthetic-plan-3728.json</code></pre>
+        <h3 id="setup">定位和装夹不理想时，还能区分刚度变化吗？</h3>
+        <p><strong>先前的 ±0.4 µm 结论依赖定位准确、夹具柔度不变。</strong>这里仍用上节的两个模拟试件和同一批
+          100、225、250 mm 跨度读数。只改变解释读数时允许的误差，不改变标称厚度、实测力或原始位移。</p>
+        <ol class="docs-list">
+          <li>以原位移误差 ±1 µm 打开上节的模拟记录，在多点辨识结果页输入 0.4，点「模拟读数」。
+            若不做精度对照，也可直接在原始结果页操作。手工读数不能用精度预览替代仪器校准。</li>
+          <li>点「装夹与定位」。内测点误差是从固定端量到测点的距离误差，不是位移传感器的读数误差。
+            跨度误差是夹口到载荷点的有效长度误差，自由端测点随端点移动。两者单位为 mm。</li>
+          <li>按示例分别填 0.10、0.10、5，再点「装夹与定位」。5 表示每次重装后，
+            夹具平移柔度和转动柔度分别允许在各自基准值的 ±5% 内变化，不是固定增加 5%。
+            同一跨度的三档载荷期间不重新装夹。输入的是上界，不是标准差。</li>
+          <li>名义行只保留原有测量误差；中间三行各增加一项；最后一行同时考虑三项。
+            返回可恢复原表，假设不写入试件记录。若输入改变，旧对照立即失效。</li>
+        </ol>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-setup.png"
+            alt="厚件在位移误差正负 0.4 微米下加入定位、跨度及重装柔度变化后，不能再排除 200 GPa。" />
+          <figcaption>厚件原下界仅比 200 GPa 高约 0.057 GPa。单独放宽任何一项，都不能维持原判定。</figcaption>
+        </figure>
+        <table class="docs-table">
+          <thead><tr><th>额外假设，位移 ±0.4 µm</th><th>3.701 mm 薄件 (GPa)</th><th>3.728 mm 厚件 (GPa)</th></tr></thead>
+          <tbody>
+            <tr><td>无</td><td>194.374 至 197.978</td><td>200.057 至 203.922</td></tr>
+            <tr><td>内测点 ±0.10 mm</td><td>193.845 至 198.531</td><td>199.513 至 204.492</td></tr>
+            <tr><td>有效跨度 ±0.10 mm</td><td>193.950 至 198.415</td><td>199.620 至 204.372</td></tr>
+            <tr><td>重装柔度 ±5%</td><td>192.887 至 199.277</td><td>198.449 至 205.342</td></tr>
+            <tr><td>三项合并</td><td>191.952 至 200.297</td><td>197.487 至 206.392</td></tr>
+          </tbody>
+        </table>
+        <p>两件都仍需考虑夹具运动，但仅靠前两档不能排除 200 GPa。重装对两件区间宽度的影响均大于另外两项单独作用。
+          位移误差收紧到 ±0.1 µm、其余三项不变时，薄件为 193.369 至 198.806 GPa，厚件仍为 199.021 至 204.786 GPa。</p>
+        <p><strong>厚件存在可直接复算的另一种解释。</strong>模拟真值为 202 GPa。改用 200 GPa、厚度 3.72305 mm、
+          基准 T = 4.29、R = 5.396517 µm/N（参考长度 250 mm），保持记录中的实际力，代入下列参数。
+          三档载荷、三个跨度、两处测点共 18 个位移与原读数的最大绝对差小于 0.093 µm。
+          这是独立的正向校验，不拿第三档缩小反算区间，也不能推断薄件有相同的全档解释。</p>
+        <table class="docs-table">
+          <thead><tr><th>有效跨度 L (mm)</th><th>内测点距固定端 X (mm)</th><th>T (µm/N)</th><th>R (µm/N)</th></tr></thead>
+          <tbody>
+            <tr><td>100.095</td><td>39.905</td><td>4.156047</td><td>5.602908</td></tr>
+            <tr><td>225.07125</td><td>45.095</td><td>4.279249</td><td>5.147054</td></tr>
+            <tr><td>249.90975</td><td>100.095</td><td>4.493062</td><td>5.205996</td></tr>
+          </tbody>
+        </table>
+        <p>计算用 <code>u(X) = F · [X²(3L−X)/(6EI) + T + R·XL/250²]</code>，其中 I = bt³/12；
+          E 用 GPa、长度用 mm、力用 N，结果为 µm，自由端取 X = L。</p>
+        <p><strong>边界解释：</strong>各装夹内先对同一对柔度的多档读数及两点比值求交，然后对测点与端点柔度的多种线性组合求界。
+          直接相减可消掉共同平移。计算保留单次装夹的共同约束，但不同方向的极值不一定来自同一组几何参数。
+          表中是保守外包范围，不是置信区间；范围内的值不保证都能实现。第三档只检验矛盾，不用来拟合。
+          这里没有求解夹具接触，也不覆盖加载过程中滑移、基准漂移或夹持刚度随载荷变化。</p>
+        <p><strong>下一次实测前先复查夹具。</strong>例如把两项定位误差都收紧到 ±0.02 mm、重装柔度变化降至 ±1%，
+          位移误差 ±0.25 µm 时，两件分别得到 194.500 至 197.831 和 200.200 至 203.756 GPa。
+          这组假设在本例中可排除 200 GPa，但厚件余量只有约 0.20 GPa。应独立测量定位和重装重复性，不可把示例值直接作为验收规格。</p>
+        <p>无头 SDK 使用 <code>JointRequest::assess_setup(SetupBudget)</code>。
+          命令中 <code>--setup</code> 后依次为内测点 mm、跨度 mm、重装百分比；<code>--preview-nm</code> 只接受模拟档案，单位为 nm。
+          去掉预览选项即沿用原误差。以下命令针对厚件，薄件把文件后缀换为 <code>3701.json</code>。</p>
+        <pre><code>cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --joint-calibration "&lt;补算目录&gt;" 1 10 1 B 1 sdks/rust/examples/cantilever_lab/synthetic-plan-3728.json --setup 0.1 0.1 5 --preview-nm 400
+cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --joint-calibration "&lt;补算目录&gt;" 1 10 1 B 1 sdks/rust/examples/cantilever_lab/synthetic-plan-3728.json --setup 0.02 0.02 1 --preview-nm 250</code></pre>
+        <h3 id="precision">先换位移计，还是先改夹具？</h3>
+        <p>在上节的两个模拟试件上，要求分别排除名义模量 200 GPa 和完全刚性的装夹，
+          再要求两件模量区间到 200 GPa 的较小距离至少为 0.2 GPa。只换位移计、其他三项误差不变，
+          本例所试各档都不够。以下反推只针对同一批模拟读数，不是对未来实物的保证。</p>
+        <ol class="docs-list">
+          <li>沿用上节 0.4 µm 预览和 0.10 mm、0.10 mm、5% 的装夹与定位结果，点「反推精度」。
+            填入最低余量 0.2 GPa，先保留四个权重为 1。</li>
+          <li>点「打开记录」，选择另一厚度的原始模拟记录。两件都要用原 ±1 µm 记录，采用相同的观测计划、
+            跨度与测点比例、第二档设定和测力误差。不要把预览当成新记录。手工实测或零位移误差不开放此入口。</li>
+          <li>箭头切换整套方案。要放宽其中一项，就得收紧另外的要求。点「调整方案」把位移误差权重改成 3，
+            其余不变，再点「反推精度」。返回时原记录、预览和装夹参数保持不变。</li>
+        </ol>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-precision.png"
+            alt="Workbench 在 384 组误差预算中找到 99 组达标方案，等权首选的厚件模量下界为 200.3496 GPa。" />
+          <figcaption>等权下的第一组建议。3.701 mm 薄件的上界为 197.7148 GPa，
+            3.728 mm 厚件下界离 200 GPa 更近，决定两件共用的余量。</figcaption>
+        </figure>
+        <table class="docs-table">
+          <thead><tr><th>目标与权重</th><th>位移 (µm)</th><th>内测点 (mm)</th><th>跨度 (mm)</th>
+            <th>重装柔度</th><th>最小余量 (GPa)</th><th>达标 / 保留</th></tr></thead>
+          <tbody>
+            <tr><td>只要求排除，等权</td><td>±0.10</td><td>±0.10</td><td>±0.10</td><td>±1%</td><td>0.0781</td><td>143 / 24</td></tr>
+            <tr><td>至少 0.2 GPa，等权</td><td>±0.10</td><td>±0.05</td><td>±0.10</td><td>±1%</td><td>0.3496</td><td>99 / 21</td></tr>
+            <tr><td>至少 0.2 GPa，位移权重 3</td><td>±0.20</td><td>±0.05</td><td>±0.05</td><td>±0.5%</td><td>0.2768</td><td>99 / 21</td></tr>
+          </tbody>
+        </table>
+        <p>本例位移误差取 400、300、250、200、150、100 nm，其他三项分别取起始上界的 1、1/2、1/5、1/10，
+          共 384 组。零误差项固定为零。每收紧一半记一次权重，四项相加得到相对代价，不是设备报价。
+          只保留没有其他达标方案能在不收紧任何项的同时放宽某一项的组合，先按代价升序，同分优先余量大者。
+          权重只影响排序，不改变达标条件。每行是一整套参数，不能把第三行的位移精度套进第二行。</p>
+        <p>每档先复核名义布置下两件的三档载荷。若没有相容的共同解释，该档列为待复查，不作为可推荐方案。
+          第三档只用于否决，模量范围仍由前两档保守估计。判定使用未舍入值：
+          上节 ±0.25 µm、±0.02 mm、±0.02 mm、±1% 的例子，厚件下界虽显示为 200.200 GPa，
+          实际余量约 0.1998 GPa，不满足 0.2 GPa 的要求。</p>
+        <p>Rust SDK 使用 <code>PrecisionRequest::estimate()</code>，按薄件、厚件传入原记录。
+          命令行在第二份文件后填起始位移误差（nm）、最低余量（GPa），可再追加位移、内测点、跨度、重装四个正权重。
+          以下为第三行，省略末尾四个权重即第二行：</p>
+        <pre><code>cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --joint-calibration "&lt;补算目录&gt;" 1 10 1 B 1 sdks/rust/examples/cantilever_lab/synthetic-plan-3701.json --setup 0.1 0.1 5 --optimize-pair sdks/rust/examples/cantilever_lab/synthetic-plan-3728.json 400 0.2 3 1 1 1</code></pre>
+        <h3 id="resources">预算有限时，哪些测点和载荷值得保留？</h3>
+        <p>本例仍用 B 的 3.701 和 3.728 mm 两份<strong>模拟</strong>档案。先沿用上节等权首选：
+          内测点定位 ±0.05 mm、跨度 ±0.10 mm、每次重装柔度变化 ±1%，要求两件分别排除名义模量和刚性装夹，
+          模量区间距 200 GPa 至少 0.2 GPa。下面的费用是独立假设，不是询价结果，也不会改动档案。</p>
+        <ol class="docs-list">
+          <li>在「反推精度」结果页选择第一套方案，点「试验预算」。核实顶部列出的三项定位和装夹条件。
+            这里固定这三项，不把上一页的相对代价当作设备价格。</li>
+          <li>填预算上限 180，装夹轮数 1。装夹、加载和读取一次位移的示例单价分别是 5、2、1。
+            每件每跨度每轮计一次装夹，含首次。一次加载可同时采两点，此时计两次读数。</li>
+          <li>按编号填写位移误差上界 ±0.1、±0.2、±0.4 µm 和整批仪器费 80、40、10。
+            每项报价覆盖两件及所需通道，不按轮数重复收取。所有费用用同一整数单位；可自行换成分或工时点数。</li>
+          <li>再点「试验预算」。先看总达标数，再看预算内数量。按总费用升序翻页，同价优先较大余量。
+            点「调整方案」可改报价或轮数，返回「反推精度」换一套装夹条件。</li>
+        </ol>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-resources.png"
+            alt="示例预算 180，180 种布置中 6 种达标、5 种在预算内；最低费用 132，使用两种跨度与两档载荷。" />
+          <figcaption>最低费用 = 仪器 80 + 4 次装夹 × 5 + 8 次加载 × 2 + 16 个读数 × 1。
+            只需 100 和 250 mm 两种跨度，内测点距夹口分别为 40 和 100 mm，另测各自的自由端。</figcaption>
+        </figure>
+        <table class="docs-table">
+          <thead><tr><th>一轮方案，两件合计</th><th>拟合载荷 (N)</th><th>装夹 / 加载 / 读数</th><th>费用</th></tr></thead>
+          <tbody>
+            <tr><td>两跨度，均测两点</td><td>2.4</td><td>4 / 8 / 16</td><td>132</td></tr>
+            <tr><td>两跨度，保留低载荷</td><td>0.75、2.4</td><td>4 / 12 / 24</td><td>148</td></tr>
+            <tr><td>再测 225 mm 的自由端</td><td>0.75、2.4</td><td>6 / 18 / 30</td><td>176</td></tr>
+            <tr><td>原三跨度，每处均测两点</td><td>0.75、2.4</td><td>6 / 18 / 36</td><td>182</td></tr>
+          </tbody>
+        </table>
+        <p><strong>首次试验更建议比较 148 这套。</strong>四行都另外保留 3 N 复核，最小余量均约 0.3496 GPa。
+          但 132 的方案只用一个载荷拟合，无法在拟合阶段检查低载荷和高载荷下的柔度是否相符。
+          多花 16 可以保留这项检查。省略 225 mm 也意味着少了一次发现该跨度装夹异常的机会。</p>
+        <p>三跨度中至少选两种，每个跨度可不测、只测自由端或同时测档案里的内测点，合计 20 种布置。
+          每种配三种拟合安排（只用第一档、只用第二档、两档都用）和三档仪器，合计 180 种。
+          仅使用选中点和载荷的读数。第三档须在名义布置下与训练档有共同解释，只能否决，不能缩小拟合区间。
+          找不到共同解释时列为待复查，不把它解释为物理上不可能。</p>
+        <p>预算降为 131 时，最低费用仍为 132，差 1。把最低余量改为 5 GPa 则没有达标方案，
+          增加费用上限也无效。若实验室能独立实现跨度 ±0.05 mm、重装柔度 ±0.5%，其余不变，
+          ±0.2 µm 仪器可将最低费用降至 92，余量约 0.2768 GPa；改善夹具的投入没有计入 92。</p>
+        <p>最低费用方案做一、二、三轮分别为 132、184、236。每轮都重新装夹并完成所选载荷和测点。
+          现有档案每件每跨度只有一次装夹，更多轮次只做费用估算，不复制读数、不按轮数缩小误差。
+          实际设备精度、重复性、装夹漂移和报价须再实测或确认。</p>
+        <p>Rust SDK 使用 <code>ResourceRequest::estimate()</code>。将
+          <a href="../sdks/rust/examples/cantilever_lab/resource-costs.json">示例费用表</a>与两份读数分开传入。
+          仪器误差单位为 nm；<code>rounds</code> 取 1 至 3。返回的 <code>plans</code> 包括超预算的达标方案；
+          <code>frontier</code> 是花费增加时余量严格提高的方案下标，从 0 开始。</p>
+        <pre><code>cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot -- --joint-calibration "&lt;补算目录&gt;" 1 10 1 B 1 sdks/rust/examples/cantilever_lab/synthetic-plan-3701.json --setup 0.05 0.1 1 --resource-pair sdks/rust/examples/cantilever_lab/synthetic-plan-3728.json 0.2 sdks/rust/examples/cantilever_lab/resource-costs.json</code></pre>
+        <h3 id="sequence">序贯试验：这次读完，下一步还要测吗？</h3>
+        <p>沿用上面的两根 B 梁、测点误差、装夹条件和单价。在「试验预算」表单中设上限 180、装夹轮数 1、
+          最小余量 0.2 GPa，点「序贯试验」并选 ±0.1 µm。<strong>这是模拟读数回放，不控制设备。</strong>
+          精度和布置沿用已有档案，不代表对新试件做了盲测。每次点「读取下一组」才把下一对位移纳入计算，
+          顺序是内测点、自由端。「详情」可回看已用读数和累计费用，不触发下一次取数。</p>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-sequence.png"
+            alt="第九次读数后，厚梁的模量范围包含 200 GPa。下一步保持跨度 100 mm，在 40 mm 处和自由端测 2.4 N，余额将从 44 降至 40。" />
+          <figcaption>第 9 次：厚梁在 0.7501 N 下读到 5.8 和 15.5 µm，模量范围 199.9462 至 203.8512 GPa，
+            尚不能排除名义值。若仅将内测点读数改为 5.7 µm，模拟余量变成约 0.3985 GPa，
+            下一步就会跳过 2.4 N，但仍须做 3 N 复核。</figcaption>
+        </figure>
+        <table class="docs-table">
+          <thead><tr><th>次数</th><th>梁厚 / 跨度 (mm)</th><th>距夹口位置 (mm)</th><th>逐次加载 (N)</th><th>累计费用</th></tr></thead>
+          <tbody>
+            <tr><td>1 至 3</td><td>3.701 / 250</td><td>100、250</td><td>0.75、2.4、3</td><td>97</td></tr>
+            <tr><td>4 至 5</td><td>3.701 / 100</td><td>40、100</td><td>0.75、3</td><td>110</td></tr>
+            <tr><td>6 至 8</td><td>3.728 / 250</td><td>100、250</td><td>0.75、2.4、3</td><td>127</td></tr>
+            <tr><td>9 至 11</td><td>3.728 / 100</td><td>40、100</td><td>0.75、2.4、3</td><td>144</td></tr>
+          </tbody>
+        </table>
+        <p>先薄后厚，每件从最长跨度起步。需要再换跨度时，在未测布置中选两点单位载荷位移预测区间宽度之和最大的那组。
+          每次换装前为两根梁尚缺的必要跨度预留拟合和复核费用，有余量才先做低载荷。每个跨度只装夹一次，不重复扣仪器费。
+          这是依据已读数据选下一步的规则，不保证全局最低费用。</p>
+        <ul class="docs-list">
+          <li><strong>达标停止：</strong>每件至少复核两个跨度，同时排除刚性装夹与名义模量，且距名义值达到指定余量。
+            第三档只作独立复核，不收窄区间。这里两件的最终模量范围分别为 194.2163 至 197.9163 和
+            200.3496 至 203.6080 GPa。共 4 次装夹、11 次加载、22 个读数，余额 36。相对固定 12 次少花 4，
+            但比只用高载荷拟合的 8 次方案多花 12。</li>
+          <li><strong>预算不足：</strong>上限 132 时保留 2.4 N 拟合与 3 N 复核，本例 8 次完成。
+            上限 131 时不开始、不收费，提示差 1。差额只覆盖下一批必要步骤，不保证读数达标。</li>
+          <li><strong>测完仍未达标：</strong>上限 180 改选 ±0.2 µm，厚梁还会测 225 mm 跨度的 45 mm 处及自由端。
+            即便余额还有 59，其模量范围仍包含 200 GPa。此时应重新评估仪器和夹具，不以多花钱代替证据。</li>
+          <li><strong>数据冲突：</strong>有效读数已产生费用，但若拟合档互相矛盾，或复核档与拟合档在名义布置下找不到共同解释，
+            则停下复查，不能把冲突当成达标，也不自动换一组读数。</li>
+        </ul>
+        <p>Rust SDK：用 <code>ResourceRequest::sequence(100)</code> 创建会话，读取 <code>report().next</code>，
+          按建议提交 <code>observe(action, SequenceReading { force_n, probe_um, tip_um })</code>，直到
+          <code>next</code> 为空，再检查 <code>state</code>。顺序不符或无效的输入不推进、不扣费。
+          示例命令在上节末尾追加 <code>--sequence 100 9</code>，即用 100 nm 误差档回放到第 9 次；
+          末参数为 0 时只看初始建议，省略次数则运行到停止。回放不写回原档案。</p>
+        <h3 id="sequence-log">录入实测数据与恢复序贯试验</h3>
+        <p>选择仪器后，在第一组读数之前决定是否建档。直接点「读取下一组」仍是临时模拟。
+          要保留演练进度，先点「保存记录」选择父目录，再逐组读取。要录入仪器读数，走下面的手工流程。
+          两种记录不能混用。程序提供试验建议，不会连接加载装置或自动施加载荷。</p>
+        <ol class="docs-list">
+          <li>在上节的初始建议页点「手工读数」。按目标厚度核对两件试样，分别填实测厚度 (mm)
+            和共用测力误差上界 (N)，再点「保存记录」。选择父目录，程序会新建
+            <code>Kyuubiki-sequence-…</code> 子目录。保留布置、仪器和预算假设，清空模板的全部力与位移读数。</li>
+          <li>核对试件、有效跨度、距夹口位置和建议载荷。在同一载荷下填写实际力 (N)、内测点和自由端位移 (µm)。
+            位移用归零后向下的正值。点「保存记录」，确认已用费用、组号和下一步确实更新后再继续。查看「详情」不收费。</li>
+          <li>重开 Workbench，点「首次研究 → 厚度扫描 → 序贯试验 · 打开记录」，选择刚才的子目录，
+            不必重跑求解或打开原扫描。检查来源、试件、末笔力和位移、剩余预算与下一步。若保存时程序退出，
+            先查「详情」，不要直接重做上次加载。未提交的输入不会在重启后恢复。</li>
+        </ol>
+        <h4 id="sequence-baseline">中途重开：先复测，再决定能否沿用原装夹</h4>
+        <p>恢复的是<strong>数据和决策，不是物理装夹状态</strong>。手工记录重开后，如果下一组仍用上次的试件和跨度，
+          先复测最后一组，不要直接加到下一档。首次加载、换试件或跨度、已结束的记录及模拟回放无需此项。
+          即使复测已通过，若又中断，也要重新确认。</p>
+        <ol class="docs-list">
+          <li>核对试件、夹口、测点和仪器。如果已拆装或不能确认连续性，点「已拆装…」并确认，原装夹停止续写，
+            不计复测费。若仍是同一试件，可按下节另起装夹批次。</li>
+          <li>若确认未拆装且测点未动，勾选确认。先不要归零。按内测点、自由端的顺序，
+            记下空载零位、上次实测力附近的加载原值和再次卸载后的零位（µm，可带负号）。同时填本次实际力（N）。
+            不要预先扣除零偏。提交「基准复测」后查看判断和两点残差。</li>
+          <li>零位稳定且与原响应相符才可继续。若仅零点偏移，先归零再做一轮完整复测。
+            若零位不稳、力不匹配或信号过小，结论不足，先排查再测。
+            若扣除零偏仍不相符，停止沿用本次装夹，排查后重新装夹。</li>
+        </ol>
+        <p>检查假设小变形线性响应，且加载时的零位落在前后空载读数及仪器误差所界定的范围内。
+          两个通道要能由<strong>同一个</strong>测力比解释。零位前后相差超过两倍位移误差，或复测与上次实测力相差超过
+          两倍测力误差，都不能据此判为松动。「相符」不排除分辨力以下的变化；「不相符」也不能证明唯一原因是夹具。</p>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-baseline.png"
+            alt="第九组恢复后模拟零点偏移，两点校正残差为零，仍提示归零后再复测，余额 36。" />
+          <figcaption>手工入口演练，非真机采集。第九组写入后强制结束 SDK 写入进程，重开时余额 44。
+            3.728 mm 梁、跨度 100 mm、内测点 40 mm，原值 0.7501 N、5.8 / 15.5 µm。
+            模拟前后零位均为 +0.6 / −0.4 µm，加载原值 6.4 / 15.1 µm，校正后相符，但仍需归零再测。</figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-resume.png"
+            alt="归零并再次复测通过，余额 28，第十组恢复为 2.4 N，原第九组仍为 5.8 和 15.5 微米。" />
+          <figcaption>复测不增加正式组数，不参与材料拟合。本例每轮计一次加载及六个通道读数，共 8 个预算单位，
+            还须预留后续试验的费用。原装夹稳定时复测一次，第十一组结束余 28；归零后复测第二次，结束余 20。
+            对照组模拟松动：零位不变，加载值改为 6.2 / 16.5 µm，残差 +0.4 / +1.0 µm，记录停在第九组。</figcaption>
+        </figure>
+        <h4 id="sequence-batches">同一试件换夹：保留有效读数，分批辨识夹具</h4>
+        <p>只适用于<strong>同一根未改变的梁</strong>，沿用原厚度测量、仪器、误差上界与加载方案。
+          更换试件、怀疑试件已经变形损伤或无法确认早期读数有效时，应另建记录。两根梁即使名义材料相同，也不共用模量。</p>
+        <ol class="docs-list">
+          <li>复测判定不能沿用，或确认「已拆装」后，看当前梁的「保留组数 / 仅留档」和最低预算。
+            旧批次保留已通过第三档独立复核的跨度。未完成跨度的整组数据只留档，不能借新夹具的复核补齐。</li>
+          <li>点「新装夹批次…」，按新建议从最长跨度开始。核对试件，重新装夹、归零并确认后保存首组。
+            首笔读数与批次边界一起写入，取消不收费；新装夹重新计费，不重复收仪器租费。新批次仍须独立复核至少两个跨度。</li>
+          <li>「详情」列出各批次的夹具平移和转动引起的端移，均按每牛顿折算。比较转动项时用同一参考跨度。
+            各批次分开估计夹具参数，只对同一试件的弯曲柔度取交集，再用同一厚度误差换算模量。
+            各区间是边际范围，不可随意组合端点。第三档只否决、不收窄；共同解不存在时停止，不静默丢弃冲突批次。</li>
+        </ol>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-batches.png"
+            alt="厚梁第九组中断后，两批夹具平移范围分开，转动范围重叠。旧批次保留三组，一组只留档。" />
+          <figcaption>两次独立模拟，不是现场数据。以 250 mm 为参考，夹具平移和转动端移从 4、8 改为 6、10 µm/N，
+            按 0.1 µm 取整。图中厚梁的平移区间不重叠；转动项虽注入了变化，但当前读数不足以独立分辨。</figcaption>
+        </figure>
+        <p>各次预算均为 180。薄梁（目标 3.701 mm，实测 3.704 mm）第 4 组中断，换夹后模量范围
+          194.024 至 197.999 GPa，包含模拟值 196 GPa，完成两件试验后余 2。厚梁（目标 3.728 mm，实测 3.724 mm）
+          第 9 组中断，换夹后为 200.167 至 203.711 GPa，包含模拟值 202 GPa，但距名义值 200 GPa 的最小差距
+          仅 0.167 GPa，未达到 0.2 GPa 门槛。余 2，下一跨度最低需 13，缺 11；补足费用不保证达标。</p>
+        <h4 id="sequence-supplement">厚梁跨批次补测：先换跨度，还是先换仪器？</h4>
+        <p>在「序贯试验」重开上述手工记录。薄梁已通过，厚梁当前批次完成了 2 或 3 个跨度，
+          且因预算或原有跨度用尽停下时，点「自适应补测」。这里的 ΔE 是模量区间与名义模量的最小距离，
+          不是强度安全裕度。达标还需要辨识结论支持材料与装夹两项影响，并通过独立复核。</p>
+        <ol class="docs-list">
+          <li>原仪器误差为 ±100 nm。输入可选仪器的误差和增量费（示例为 ±50 nm、40 个预算单位，不是市场报价）。
+            误差填 0 只比较原仪器。新仪器仅用于新测站，不改变旧数据的误差上界。</li>
+          <li>本例在原跨度范围内比较 125、150、175、200、225 mm，内测点从距夹端 10% 到 90%，步长 10%，另测自由端。
+            只使用有效拟合读数，在名义几何可行域的顶点均值处预测下一站读数，再计入误差上界。
+            各批次共用弯曲柔度、分别估计夹具；新站须沿用当前批次的夹具条件。第三档读数不用于选点。</li>
+          <li>先看分类优选，可切到「全部候选」。预测达标者先按追加预算、再按总费用从低到高排，同价优先选 ΔE 大的。
+            预览、取消均不写账。确认并保存第一组读数时，追加预算与该组一起记账；独立复核前不判定通过。</li>
+        </ol>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-supplement.png"
+            alt="厚梁原计划跨度 225 mm、测点 45 mm，比较 90 种补测组合。原仪器改用 125 mm 和 12.5 mm，最低追加 11。" />
+          <figcaption>Workbench 手工入口，读数为模拟。原余额 2，装夹 5，加两次各 4 的加载和采集，共 13，最低追加 11。
+            这是一次补测的费用，不含中途退出后可能需要的基准复测。若在两档之间退出，余额 4 不足以同时支付复测与第三档，不能跳过复测。</figcaption>
+        </figure>
+        <p><strong>模拟复核：</strong>从相同的 15 组记录分别出发，用 3.724 mm、202 GPa 及第二批夹具参数 6 / 10 µm/N
+          独立计算读数，按对应仪器档取整。90 种组合中预测通过 11 种，实际回放通过 10 种。下面的费用和结果只适用于这批候选与模拟设定。</p>
+        <ul class="docs-list">
+          <li>原计划 L = 225 mm、x = 45 mm，追加 11 仍为 0.1671 GPa。原跨度仅移动测点，或换仪器追加 51，均未通过。</li>
+          <li>原仪器 4 种通过，均追加 11。按跨度 / 内测点（mm）列出：
+            125 / 12.5、125 / 25、150 / 15、175 / 17.5。首选 125 / 12.5，预测 0.3534 GPa。
+            拟合档 2.3998 N 读 16.0 / 92.3 µm，复核档 3.0005 N 读 20.1 / 115.4 µm。
+            复核相符，模量区间 200.4290 至 203.5987 GPa，ΔE = 0.4290 GPa，总支出 191。</li>
+          <li>升级仪器 6 种通过。同样的 125 / 12.5 得到 0.4353 GPa。
+            另一个 150 / 30 方案预测 0.2017，回放仅 0.1889，未通过。用新记录重算剩余 72 个候选，
+            再选 125 / 12.5，已租仪器不再收费，追加 13 后通过，总支出 244。每批最多 4 个测站。</li>
+        </ul>
+        <h4 id="sequence-stress">抗扰筛选：低价方案在什么条件下还能通过？</h4>
+        <p>用同一份厚梁第 15 组记录。在「自适应补测」勾选「抗扰筛选」，填写未来这一站的读数波动、内测点位置误差、
+          有效跨度偏移和重装柔度变化。<strong>读数波动 50% 是各自仪器误差上限的一半</strong>：原仪器为 ±0.05 µm，
+          升级后为 ±0.025 µm。这里不再叠加一道舍入误差。参数仅用于生成情形，不会收紧反演时采用的误差上界，也不改动早期读数。</p>
+        <p>先看名义情形。通过的方案再检查各扰动的正负组合，非零项才分两端。一个测站的内测点、有效跨度、
+          夹具平移与转动偏差在拟合和复核时保持相同；两个测点在两档力下的四个读数误差可分别取正负。
+          内测点以夹端为基准，自由端测点随实际跨度移动。拟合档用 2.4 N，3 N 只复核、不增加辨识裕度。
+          生成情形只用已纳入的拟合数据，不读取历史复核值来选点。真实提交仍须通过完整的跨批次复核。</p>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-first-research-stress.png"
+            alt="Workbench 抗扰筛选，内测点误差 0.05 mm，跨度偏移 0.025 mm，重装柔度 0.25%，两种方案全通过，最低追加 11。" />
+          <figcaption>默认表格每类只列首选，「全部候选」可展开。横线表示名义预测未过，不再做边界检查。
+            min ΔE 是可以辨识的情形中的最小裕度；有拟合或复核冲突时，即使这一列超过门槛也不可选。
+            悬停在通过数上可查看各类未通过数量。情形数不是概率，也不是对连续误差范围的数学保证。</figcaption>
+        </figure>
+        <p><strong>模拟结果：</strong>内测点偏移均取 ±0.05 mm。原仪器和升级仪器各 45 种布置。以下每行都是从同一份记录试算，
+          不是累计支出。跨度和夹具的波动幅度是待验证的实验条件，不代表仪器或工装已具有这些能力。</p>
+        <ul class="docs-list">
+          <li>固定跨度，读数波动取仪器误差的 100%，夹具平移和转动各 ±1%：无全通过方案。
+            读数降至 50%、夹具 ±0.5% 仍无；夹具降至 ±0.25% 后有 4 种通过，最低追加 11。</li>
+          <li>保持读数 50%、夹具 ±0.25%，再加入有效跨度 ±0.1 mm：无全通过方案。
+            L = 125 mm、x = 12.5 mm、原仪器只通过 47/257，另有 136 次拟合冲突、74 次复核冲突。
+            不要仅凭名义裕度采购仪器或继续加钱。</li>
+          <li>跨度偏移改为 ±0.025 mm，有 2 种全通过。最低价仍为原仪器、L = 125 mm、
+            x = 12.5 mm 和自由端，预测最小裕度 0.2280 GPa。装夹与两次采集共 13，余额 2，追加 11。
+            若达到这些控制条件需要新夹具、校准或额外工时，须另计，不能把 11 当成改造总成本。</li>
+        </ul>
+        <p>独立回放另用 3.724 mm、202 GPa 的正向梁模型，装夹参数以 6 / 10 µm/N 为中心，力为 2.3998 / 3.0005 N。
+          每种情形分别从原记录提交并复核，均包含历史复核值。原仪器首选在固定跨度时通过 129/129，最小裕度 0.2501 GPa；
+          跨度偏移 ±0.025 mm 时通过 257/257，最小裕度 0.2478 GPa。这里没有做实体试验，也未模拟夹具在两次加载之间突然松脱。</p>
+        <h4 id="sequence-records">迁移记录与无头调用</h4>
+        <p>需要移动记录时复制整个子目录。
+          配置在 <code>sequence.json</code>，每次正式读数或复测提交都增加一份 <code>step-NN.json</code>，编号为事件顺序而非试验组号。
+          本地目录须支持硬链接。程序按顺序校验并重算；缺中间记录、校验失败或建议不匹配会拒绝续写。
+          未发布的临时文件不计费。末尾记录若被人为整份删除，仅凭剩余目录无法识别这类回退。</p>
+        <p>Rust 无头入口为 <code>SequenceCheckpoint::create</code> 和 <code>reopen</code>。
+          同一次连续操作保留一个 <code>SequenceWriter::new(dir)</code>，依次用 <code>submit</code> 提交
+          <code>SequenceEvent::Check</code>、<code>SequenceEvent::Remount</code>、<code>SequenceEvent::Supplement</code>
+          或 <code>SequenceEvent::Measurement</code>。不要每笔新建写入器或调用一次性
+          <code>SequenceCheckpoint::append</code>，否则正在进行的装夹会被视作中断。
+          下列参数接在 <code>cantilever_lab_pilot --</code> 后。新建时从标准输入读取 JSON，
+          <code>input</code> 是上节 <code>--resource-pair</code> 报告里的同名对象，<code>sensor_nm</code>
+          是所选仪器档。<code>manual</code> 为 <code>null</code> 表示模拟；手工模式填
+          <code>{"thickness_mm":[薄件实测值,厚件实测值],"force_error_n":测力误差}</code>。</p>
+        <pre><code>--sequence-new "&lt;新目录&gt;"
+--sequence-resume "&lt;已有目录&gt;"
+--sequence-supplement "&lt;已有目录&gt;" "&lt;当前 revision&gt;"
+--sequence-robust-supplement "&lt;已有目录&gt;" "&lt;当前 revision&gt;"
+--sequence-append "&lt;已有目录&gt;"</code></pre>
+        <p><code>--sequence-supplement</code> 对应只读的 <code>SequenceWriter::plan_supplement</code>。
+          从标准输入读 <code>null</code> 或 <code>{"sensor_nm":50,"fee":40}</code>。核对 <code>ranked</code> 中的
+          <code>projected_pass</code>、<code>option.cost</code> 和 <code>option.top_up</code>。
+          在追加进程中传 <code>revision</code>、<code>supplement</code>（完整的 <code>option</code>）及首组
+          <code>reading</code>。在 <code>report.supplements</code> 核对回执，按新的 <code>report.next</code> 正常提交独立复核。</p>
+        <p>抗扰预览用 <code>SequenceWriter::plan_robust_supplement</code> 或 <code>--sequence-robust-supplement</code>。
+          参数从标准输入读入，<code>upgrade</code> 可设为 <code>null</code>。检查 <code>robust_pass</code> 或 Rust 的
+          <code>qualifies()</code>，不能只看排序第一或 <code>projected_pass</code>。全不通过时不应追加。
+          <code>stress_test</code> 分列通过、拟合冲突、裕度不足及复核冲突，名义未通过的方案不返回该统计。</p>
+        <pre><code>{"upgrade":{"sensor_nm":50,"fee":40},"stress":{"reading_pct":50,"setup":{"probe_mm":0.05,"span_mm":0.025,"remount_pct":0.25}}}</code></pre>
+        <p>保持同一个 <code>--sequence-append</code> 进程，每行输入一份 JSON。若回执的 <code>baseline</code> 非空，
+          <code>report.next</code> 仅为预览。核对 <code>after_step</code>、<code>cost</code>、<code>reserve</code>；
+          <code>remount</code> 为真则不得续写旧装夹，否则 <code>shortfall</code> 大于零表示预算不够复测。
+          下面是复测示例，替换为当前修订值。已拆装时将内层对象换成 <code>{"kind":"changed_mount"}</code>。
+          在 <code>checks</code> 查看复测回执，正式读数仍在 <code>report.history</code>。</p>
+        <pre><code>{"revision":"…","after_step":9,"baseline":{"kind":"same_mount","before_um":[0,0],"loaded":{"force_n":0.7501,"probe_um":5.8,"tip_um":15.5},"after_um":[0,0]}}</code></pre>
+        <p>开始新批次时，只有 <code>baseline.restart.first</code> 存在才可提交。传当前 <code>revision</code>、
+          <code>after_step</code>、<code>restart</code>（原样传入该 first 对象，不是旧的 next）和首组 <code>reading</code>。
+          <code>baseline.restart.shortfall</code> 是新批次的预算缺口。拆分后在 <code>report.batches</code> 按试件和批次核对
+          首组序号、纳入及留档数量、夹具区间。一份记录最多支持 8 次换批和 64 笔基准检查回执。</p>
+        <p>允许正式追加时，<code>revision</code> 和 <code>action</code> 分别取上次返回的
+          <code>revision</code> 和 <code>report.next</code>，<code>reading</code> 为
+          <code>{"force_n":实际力,"probe_um":内测点位移,"tip_um":端点位移}</code>，模拟则传 <code>null</code>。
+          每行回执对应一次落盘。若回复丢失、旧建议被拒绝或另一进程先提交，先重新打开核对，不要自动重试加载。
+          <code>report.next</code> 为空时看 <code>report.state</code>，不要把所有停止都当成达标。</p>
         <h3>关闭后复核，或检查中断记录</h3>
         <p>选择「厚度扫描 → 打开扫描目录」，选中整批的 <code>Kyuubiki-sweep-…</code> 文件夹，
           不要只选其中的结果文件。程序会按 <code>sweep-intent.json</code> 逐档复核

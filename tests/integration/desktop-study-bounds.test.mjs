@@ -5,6 +5,7 @@ import { chromium } from "./desktop-shell-regression.shared.mjs";
 import { createWorkbenchRegressionEnvironment } from "./workbench-shell-regression.shared.mjs";
 import { launchIntegrationBrowser } from "./playwright-browser.shared.mjs";
 import { checkedFrontier } from "../../apps/workbench-gui/ui/first-research-frontier.js";
+import { validStress } from "../../apps/workbench-gui/ui/first-research-sequence.js";
 import { calibrationFixtures, checkCalibration } from "./desktop-study-calibration.shared.mjs";
 import { repeatFixtures, checkRepeats } from "./desktop-study-repeats.shared.mjs";
 import { checkJoint } from "./desktop-study-joint.shared.mjs";
@@ -16,6 +17,21 @@ test("Pareto coverage requires a strictly better witness, including the upper ma
   assert.ok(checkedFrontier(rows, [0, 1, 3, 4]));
   for (const invalid of [null, [], [0, 3, 4], [0, 1, 2, 3, 4], [0, 1, 3, 4, 4], [0, 1, 3, 5]]) {
     assert.equal(checkedFrontier(rows, invalid), false);
+  }
+});
+
+test("a stress screen cannot silently accept a nominal-only or incomplete reply", () => {
+  const bounds={reading_pct:50,setup:{probe_mm:0.05,span_mm:0,remount_pct:0.25}};
+  const nominal={projected_pass:true,margin_gpa:0.3534};
+  const tally={cases:129,passed:129,fit_conflicts:0,holdout_conflicts:0,below_target:0,worst_margin_gpa:0.2288};
+  const reply={...nominal,robust_pass:true,stress_test:tally};
+  assert.ok(validStress(nominal,null,0.2));
+  assert.ok(validStress(reply,bounds,0.2));
+  assert.equal(validStress(nominal,bounds,0.2),false);
+  assert.equal(validStress({...nominal,stress_test:tally},bounds,0.2),false);
+  for (const change of [{cases:128,passed:128},{passed:128,holdout_conflicts:1},
+      {worst_margin_gpa:0.199999},{fit_conflicts:1},{below_target:-1}]) {
+    assert.equal(validStress({...reply,stress_test:{...tally,...change}},bounds,0.2),false);
   }
 });
 
@@ -143,8 +159,11 @@ function fixture(variation, tolerance = 0, supplemental = false) {
       run_sha256: Array.from({ length: runs.size }, (_, i) => (i + 1).toString(16).padStart(64, "0")) } };
 }
 
+// Only the opt-in physical-fixture replay runs three corner sweeps in the
+// debug SDK, in addition to the ordinary browser checks and process restarts.
+const stressReplay = process.env.KYUUBIKI_RESOURCE_LIVE==="1" && process.env.KYUUBIKI_LOG_LOOSE==="1";
 test("bounded study checks inputs, load-case identity, upper mass and offline settings",
-  { timeout: 45000 }, async t => {
+  { timeout: stressReplay ? 150000 : 45000 }, async t => {
     const dir = process.env.KYUUBIKI_BOUNDED_DIR;
     const report = dir ? JSON.parse(readFileSync(dir + "/bounded.json", "utf8")) : fixture(bands, 0.025);
     report.directory = "Kyuubiki-sweep-04";

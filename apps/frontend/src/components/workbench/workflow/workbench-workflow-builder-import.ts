@@ -45,9 +45,26 @@ function isWorkflowGraphPort(value: unknown) {
   );
 }
 
+function isPhysicalResourceList(value: unknown): boolean {
+  if (!Array.isArray(value)) return false;
+  const codes = /^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/;
+  const ids = new Set<string>();
+  for (const item of value) {
+    if (!isRecord(item) || Object.keys(item).length !== 4) return false;
+    const { resource_id, unit, quantity, basis } = item;
+    if (typeof resource_id !== "string" || !codes.test(resource_id) || ids.has(resource_id)) return false;
+    if (typeof unit !== "string" || !codes.test(unit)) return false;
+    if (typeof quantity !== "number" || !Number.isInteger(quantity) || quantity < 1 || quantity > 0xffffffff) return false;
+    if (basis !== "per_use" && basis !== "per_workflow") return false;
+    ids.add(resource_id);
+  }
+  return true;
+}
+
 function isWorkflowGraphNode(value: unknown): value is WorkflowGraphNode {
   if (!isRecord(value) || !isNonEmptyString(value.id) || !isNonEmptyString(value.kind)) return false;
   if (!isOptionalString(value.operator_id)) return false;
+  if (value.physical_resources !== undefined && !isPhysicalResourceList(value.physical_resources)) return false;
   if (value.config !== undefined && !isRecord(value.config)) return false;
   if (value.placement_tags !== undefined && !isStringList(value.placement_tags)) return false;
   if (value.required_capabilities !== undefined && !isStringList(value.required_capabilities)) return false;

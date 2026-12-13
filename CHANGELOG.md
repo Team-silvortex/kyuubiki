@@ -1,5 +1,12 @@
 # Changelog
 
+## daji 3.9.6
+
+- [Plan the next cantilever measurement](docs/lab-first-pilot.html#sequence) using the readings already recorded, instrument precision and remaining budget. Reopen a saved study and check the baseline before continuing.
+- [Compare measurements across fixture changes](docs/lab-first-pilot.html#sequence-batches) without discarding valid earlier data. Screen follow-up loads, spans and probe locations against explicit uncertainty bounds. The worked examples use simulated data.
+- [Declare physical inputs](docs/tutorial-operator-sdk.html#physical-resources) in operator manifests and workflow nodes. The Rust headless SDK reports quantities and provenance; the optional example applies a laboratory's local prices.
+- Extend development cache cleanup to hashed Cargo example artifacts while preserving named tools, release builds and research records.
+
 ## daji 3.9.5
 
 - Compare design margins and mass versus displacement, refine promising thicknesses and [screen for manufacturing limits](docs/lab-first-pilot.html#manufacturing) using machine step, process tolerance and measurement error.

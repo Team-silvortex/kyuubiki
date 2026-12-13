@@ -1,4 +1,5 @@
 import { identical } from "./first-research-infill.js";
+import { openSetup } from "./first-research-setup.js";
 
 function node(tag, text = "") {
   const el = document.createElement(tag);
@@ -130,7 +131,8 @@ export function openJoint(root, observation, source, target_nm, drafts, copy, in
   compare.className = "joint-budget";
   compare.append(budget,node("span"," µm"),alternate);
   const reset = action("restore","‹ " + copy.reset + " · ±" + sensor/1000 + " µm",() => draw());
-  tools.append(close,node("b",copy.joint),node("bdi",observation.material + " · " + target_nm/1e6 + " mm"));
+  const specimen = node("bdi",observation.material + " · " + target_nm/1e6 + " mm");
+  tools.append(close,node("b",copy.joint),specimen);
   const hint = node("p");
   root.replaceChildren(tools,hint,body,actions,message);
   draw();
@@ -138,11 +140,18 @@ export function openJoint(root, observation, source, target_nm, drafts, copy, in
 
   function draw(preview = null) {
     const {data,active,report} = state;
+    tools.querySelector("#joint-setup")?.remove();
     message.textContent = "";
     load.disabled = state.dirty;
     hint.textContent = origin + " · u ±" + (preview ? preview.input.observation.sensor_nm/1000 : sensor/1000) + " µm · " + copy.jointHint;
     if (report) {
       render(body,preview ?? report,copy);
+      const setup = action("setup",copy.setup,() => {
+        setup.remove();
+        openSetup({body,hint,actions,message,copy,origin,invoke,state,report:preview ?? report,checked,specimen,
+          back:() => { draw(preview); tools.querySelector("#joint-setup").focus(); }});
+      });
+      tools.append(setup);
       if (preview) actions.replaceChildren(reset);
       else if (source === "simulation" && sensor > 1) actions.replaceChildren(edit,compare,save);
       else actions.replaceChildren(edit,save);
