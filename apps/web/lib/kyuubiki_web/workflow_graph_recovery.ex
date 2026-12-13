@@ -1,6 +1,17 @@
 defmodule KyuubikiWeb.WorkflowGraphRecovery do
   @moduledoc false
 
+  @blocking_errors [
+    :native_workflow_recovery_blocked,
+    :workflow_solve_checkpoint_blocked,
+    :workflow_branch_checkpoint_blocked
+  ]
+
+  def check_barrier!(id, {:error, {key, _} = reason}) when key in @blocking_errors,
+    do: throw({:workflow_node_error, id, reason})
+
+  def check_barrier!(_, _), do: :ok
+
   def validate(nodes) do
     Enum.reduce_while(nodes, :ok, fn node, :ok ->
       case validate_config(Map.get(node, "config")) do

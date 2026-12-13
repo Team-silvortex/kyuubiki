@@ -6,6 +6,7 @@ import type {
 } from "@/lib/api";
 import type { WorkflowGraphValidationIssue } from "@/components/workbench/workflow/workbench-workflow-validation-types";
 import { buildWorkflowGraphKernelIndex } from "@/lib/workbench/frontend-kernel";
+import { boundaryPorts } from "./workbench-workflow-boundary";
 
 export function validateCatalogArtifacts(
   graph: WorkflowGraphDefinition,
@@ -32,7 +33,7 @@ export function validateCatalogArtifacts(
       continue;
     }
 
-    const ports = mode === "entry" ? node.inputs ?? [] : node.outputs ?? [];
+    const ports = boundaryPorts(node, mode === "entry" ? "input" : "output");
     if (!ports.some((port) => port.artifact_type === artifact.artifact_type)) {
       issues.push({
         id: `${mode}:missing-artifact:${artifact.node_id}:${artifact.artifact_type}`,

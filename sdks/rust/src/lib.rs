@@ -29,6 +29,9 @@ mod solver_rpc_wire;
 mod workflow_builders;
 mod workflow_contract_validation;
 mod workflow_contracts;
+mod workflow_iteration;
+pub use workflow_iteration::WorkflowIteration;
+pub mod workflow_regression;
 pub mod workflow_resources;
 mod workflow_results;
 

@@ -193,7 +193,22 @@ export type WorkflowDatasetContract = {
   metadata?: Record<string, string>;
 };
 
+// Authoring references point at stable, executable leaf IDs, even across nested groups.
+export type WorkflowGroupPort = { name: string; node: string; port: string };
+export type WorkflowGroupParameter = { name: string; node: string; path: string[] };
+export type WorkflowSubgraphReference = { asset: string; revision: number; key: string; overrides?: string[] };
+export type WorkflowSubgraph = {
+  id: string;
+  name: string;
+  reference?: WorkflowSubgraphReference;
+  members: string[];
+  inputs: WorkflowGroupPort[];
+  outputs: WorkflowGroupPort[];
+  parameters: WorkflowGroupParameter[];
+};
+
 export type WorkflowGraphDefinition = {
+  editor_subgraphs?: WorkflowSubgraph[];
   schema_version: string;
   id: string;
   name?: string;
@@ -203,7 +218,7 @@ export type WorkflowGraphDefinition = {
   output_artifacts?: WorkflowCatalogEntryArtifact[];
   entry_nodes?: string[];
   output_nodes?: string[];
-  defaults?: Record<string, unknown>;
+  defaults?: Record<string, unknown> & { max_parallel_solves?: number };
   dispatch_policy?: string;
   operator_fetch_plan?: Array<Record<string, unknown>>;
   placement_tags?: string[];

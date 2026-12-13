@@ -5,6 +5,8 @@ import type {
   WorkflowOperatorDescriptor,
 } from "@/lib/api";
 import type { WorkflowGraphValidationIssue } from "@/components/workbench/workflow/workbench-workflow-validation-types";
+import { usesSweepPorts } from "./workbench-workflow-case-map";
+import { fullyWiredNodes } from "./workbench-workflow-validation-graph";
 
 export function validateOperatorDescriptorContracts(
   graph: WorkflowGraphDefinition,
@@ -30,6 +32,7 @@ export function validateOperatorDescriptorContracts(
       continue;
     }
 
+    if (usesSweepPorts(node)) continue;
     for (const direction of ["inputs", "outputs"] as const) {
       const descriptorPorts = descriptor[direction];
       const nodePorts = node[direction] ?? [];
@@ -104,5 +107,9 @@ export function validateOperatorDescriptorContracts(
     }
   }
 
+  const wired = fullyWiredNodes(graph);
+  for (const issue of issues) {
+    if (issue.locate?.kind === "node" && wired.has(issue.locate.nodeId)) delete issue.fix;
+  }
   return issues;
 }

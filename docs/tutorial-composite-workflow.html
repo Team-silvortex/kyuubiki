@@ -73,6 +73,162 @@
         <p class="docs-checkpoint"><strong>Checkpoint:</strong> every edge resolves existing ports, every required input has one source, and the dataset contract has no orphan producer or consumer.</p>
       </section>
 
+      <section class="docs-card docs-section" id="subgraphs">
+        <div class="docs-kicker">Optional · Subgraph canvas</div>
+        <h2>Wrap a branch as a reusable operator</h2>
+        <ol class="docs-list">
+          <li>In <strong>Builder → Topology → Subgraph canvas</strong>, drag from the grid background across the operators, or Shift-click their headers. Project inputs and outputs stay outside. Include intermediate nodes if collapsing the selection would create a cycle.</li>
+          <li>Choose <strong>Group selection</strong>. Name the group, rename the public sockets and check the configuration fields to expose. Connected boundary sockets are mandatory. A parameter exposes one existing number, text or boolean field; for example, expose <code>rules.0.scale</code> as <strong>Area ratio</strong>.</li>
+          <li>Choose <strong>Save interface</strong>. Select the new node to adjust its parameters. Group it with another branch to nest them, up to 16 levels. An outer group can expose only the public interface of an inner group.</li>
+          <li>Double-click a group to inspect it. The input and output tiles show where its external wires lead. Return via the breadcrumb to change those connections. Select an output, then a compatible input; selecting an already wired input alone disconnects it.</li>
+          <li>Choose <strong>Apply to draft</strong>, then <strong>Save draft</strong> or export a workflow package. The package keeps the interface under <code>workflow.editor_subgraphs</code>. The executable graph contains only the original operators and edges.</li>
+        </ol>
+        <figure>
+          <img loading="lazy" style="max-width:100%;height:auto" src="./assets/screenshots/workbench-subgraph.png"
+            alt="Inside a two-bar comparison: the thin and thick sections feed a merge operator. The selected thin section exposes its area multiplier." />
+          <figcaption>Two nested section solves, one comparison. The thin section exposes a scale of 0.5.</figcaption>
+        </figure>
+        <p class="docs-note"><strong>Independent copy</strong> never follows definition updates. New instances appear in the main pipeline. Copying a top-level group directly in its own graph retains incoming wires. For nested copies and groups inserted from a package or the library, reconnect the inputs as well as the outputs. No downstream connection is taken over.</p>
+      </section>
+
+      <section class="docs-card docs-section" id="subgraph-library">
+        <div class="docs-kicker">Optional · Versioned subgraphs</div>
+        <h2>Update one workflow without changing its neighbors</h2>
+        <ol class="docs-list">
+          <li>Select a group and open <strong>Subgraph library → Save new definition</strong>. This writes a version to local Workbench storage, including operator configuration and nested groups, not project inputs. It does not automatically link the source group. Use <strong>Link selection</strong> to preserve its existing wiring.</li>
+          <li>In another workflow, open the library, select the definition and choose <strong>Insert reference</strong>. Connect its ports and apply the draft. Promote it to a local workflow if you want it listed in the saved-workflow update preview.</li>
+          <li>To change the definition, edit an independent copy. With it selected, open the existing library entry and choose <strong>Preview · Publish revision</strong>. Compare the current library revision above with your proposed definition below. Check <strong>Upgrade impact</strong> before publishing. <strong>Back</strong> or Escape cancels the preview. Publishing leaves all existing references pinned.</li>
+          <li>Choose <strong>Preview · Update canvas</strong> for an undoable change to the open draft. For saved workflows, check the ones to upgrade and choose <strong>Preview · Update selected workflows</strong>. Switch between references to inspect their effective changes after local overrides. Confirming writes all matching references in the checked workflows, not just the one on screen. No workflow is checked by default. Closing the canvas does not undo these writes.</li>
+          <li>Validate and rerun the changed workflows. A successful update checks the graph, not the physical validity of a new parameter or the availability of operators on an Agent.</li>
+        </ol>
+        <figure>
+          <img loading="lazy" style="max-width:100%;height:auto" src="./assets/screenshots/workbench-subgraph-diff.png"
+            alt="Before and after canvases. The area multiplier changes from 0.5 to 0.75. A new transform replaces the direct connection to the bar solver with two wires." />
+          <figcaption>One new operator and two new wires (+), one removed wire (−), one parameter change (Δ). Select a change in the list to locate it, or select a marked operator or wire on the canvas to inspect it.</figcaption>
+        </figure>
+        <p>After publication, use <strong>Compare versions</strong> to inspect any earlier and later revisions without updating a project. The canvases expand nested groups. Node numbers are local to each revision: operators are matched by type and role, then configuration and order for repeated operators. Inspect the connections when repeated operators look alike.</p>
+        <h3>Check who can adopt a revision</h3>
+        <p>The canvas compares the latest definition with your proposal. The impact panel instead tries each reference's own pinned version against that proposal. It checks the current canvas separately from saved local workflows. Independent copies, past drafts, exported packages and other machines are not scanned.</p>
+        <figure>
+          <img loading="lazy" style="max-width:100%;height:auto" src="./assets/screenshots/workbench-subgraph-impact.png"
+            alt="Revision 4 preview with one compatible workflow, a removed output wired to compare.left, and a string parameter that becomes a number." />
+          <figcaption>Three workflows, three starting revisions. The v1 workflow can adopt v4 directly. The v2 and v3 workflows need different fixes.</figcaption>
+        </figure>
+        <ul class="docs-list">
+          <li><strong>Lossless upgrade:</strong> all references in that workflow can be replaced while preserving connections and overrides. Expand the workflow to distinguish retained values from parameters following a new default. This does not guarantee identical simulation results.</li>
+          <li><strong>Rebind ports:</strong> check the input or output name, artifact type, dataset and any listed external endpoints. Restore the original public contract or map compatible ports in the migration wizard. A removed and an added port are not assumed to be a rename.</li>
+          <li><strong>Parameter conflict:</strong> an exposed parameter disappeared or changed type. Keep the original name and type, or migrate its value explicitly. Workbench does not coerce it.</li>
+          <li><strong>Check manually:</strong> for example, a pinned revision is missing or the instance contains private edits. Keep the original workflow and inspect the affected instance before relinking.</li>
+        </ul>
+        <p class="docs-note">A conflict blocks automatic upgrade of the entire affected workflow, not publication of a separate revision. If the library or saved workflow list changes while you review it, refresh and preview again before confirming.</p>
+        <figure>
+          <img loading="lazy" style="max-width:100%;height:auto" src="./assets/screenshots/workbench-subgraph-updates.png"
+            alt="The library shows revision 2. Workflow A is checked for preview while workflow B remains pinned to version 1." />
+          <figcaption>Only A will adopt v2. B stays at v1. An independent copy is absent from the list.</figcaption>
+        </figure>
+        <p class="docs-note">Explicit parameter overrides survive upgrades, even when they coincide with an intermediate default. Use <strong>Restore version defaults</strong> to follow the defaults again. Changes to public port names, types or dataset bindings, missing revisions and divergent internal edits block automatic replacement. Refresh a stale preview before retrying.</p>
+        <p class="docs-note">References embed the selected revision in the workflow. Opening a package never fetches or executes the latest definition. Without the original local library, the embedded graph is still available. Choose <strong>Make independent</strong> to edit it. A definition includes nested groups as snapshots; linked definitions cannot overlap. Library storage is limited to 128 definitions and 128 revisions each, subject to local storage space.</p>
+      </section>
+
+      <section class="docs-card docs-section" id="subgraph-migration">
+        <div class="docs-kicker">Optional · Interface migration</div>
+        <h2>Move existing workflows to a changed interface</h2>
+        <p>After publishing a revision, open its entry in <strong>Subgraph library</strong>. Use <strong>Migrate current canvas</strong> to edit only the current draft, with Undo. Use <strong>Migration wizard</strong> under saved workflows for a separate, persistent batch. No saved workflow is selected by default.</p>
+        <ol class="docs-list">
+          <li>Check the saved workflows to migrate. Select each source revision in the mapping menu. A rule applies to all matching instances of that revision in the selection. Already current references and independent copies are unchanged.</li>
+          <li>Match each old input and output to a distinct new port of the same direction, artifact type and dataset binding. All new inputs need sources. If no match exists, revise the interface rather than dropping a wire.</li>
+          <li>Choose a target and a rule for each exposed parameter. A rename does not imply a type conversion. New unmapped parameters use the new definition's defaults.</li>
+        </ol>
+        <figure>
+          <img loading="lazy" style="max-width:100%;height:auto" src="./assets/screenshots/workbench-subgraph-migration-rules.png"
+            alt="Two saved workflows selected. A v2 output is explicitly mapped to a renamed v4 output, and the area parameter keeps local overrides." />
+          <figcaption>Configure v2 and v3 independently. The earlier output name maps to the new displacement result without changing the downstream comparison.</figcaption>
+        </figure>
+        <ul class="docs-list">
+          <li><strong>Keep overrides only:</strong> retain local values but follow changed defaults elsewhere. <strong>Pin current value</strong> freezes each instance's current value, even if it was a default.</li>
+          <li><strong>Convert type:</strong> convert between text and a finite decimal number or between text and a boolean (literal <code>true</code> or <code>false</code>). <strong>Multiply by</strong> applies a finite, nonzero factor to numeric values. Both rules pin the result. Verify units independently.</li>
+          <li><strong>Use new default</strong> clears the override. <strong>Retire parameter</strong> drops the old binding and its value. A parameter exposed by a parent group cannot be retired while that parent still needs it.</li>
+        </ul>
+        <p>Choose <strong>Preview workflows</strong>. Switch workflows to check the effective values for each instance. Use the overview strip to move along the full graph, or <strong>Compare</strong> to inspect the old and new wiring. Back returns to the rules without saving.</p>
+        <figure>
+          <img loading="lazy" style="max-width:100%;height:auto" src="./assets/screenshots/workbench-subgraph-migration-preview.png"
+            alt="The full 28-node workflow preview, with an overview strip, changed connections and a side panel showing the effective area factor of 0.75." />
+          <figcaption>The canvas shows the proposed workflow, not just a subgraph. In this instance the area follows the new default, from 0.5 to 0.75.</figcaption>
+        </figure>
+        <h3 id="subgraph-regression">Trial runs before applying a migration</h3>
+        <p>In the full workflow preview, choose <strong>Trial runs</strong>. Review each entry's JSON: the initial values come from the open draft, not a historical run. <strong>Run both versions</strong> submits the original and proposed graphs as separate Orchestra jobs. <strong>Run all pairs</strong> uses the displayed inputs for every selected workflow with matching input contracts. These are real executions, including any side effects of the operators, not a simulation of the job queue.</p>
+        <figure>
+          <img loading="lazy" style="max-width:100%;height:auto" src="./assets/screenshots/workbench-subgraph-regression.png"
+            alt="A real trial of two revisions shows 0 changed values at the final output but 28 changed numeric entries in the first thin bar solve." />
+          <figcaption>Workflow B: the first thin bar solve changes even though the final output is identical. Expand each result to inspect the differences.</figcaption>
+        </figure>
+        <ul class="docs-list">
+          <li><strong>Read the two levels separately.</strong> The report pairs final outputs and solver results by node, operator and port contract. It compares numeric fields exactly, including echoed inputs. Arrays are compared by index, not spatially interpolated; the largest absolute difference per field is shown. Relative change is (after minus before) divided by the absolute baseline. A zero baseline has no percentage. These checks are not engineering acceptance tolerances.</li>
+          <li><strong>Check the original job.</strong> A failed run has no numerical baseline. If you explicitly mapped a type conversion, <strong>Run diagnostic pair</strong> can run a copy of the old graph with just those conversions and a fresh proposed run. These are two additional jobs. The original failure stays visible and the diagnostic does not change the saved graph.</li>
+          <li><strong>Stop queue</strong> prevents further submissions, not work already admitted. For an unconfirmed request, inspect job history before retrying. The comparison is local to this preview: returning to the mapping rules clears it. Keep job IDs for follow-up.</li>
+        </ul>
+        <p>Example: the load ramp starts at 100 N and doubles at each round. In B, the first thin bar area grows from 0.005 to 0.0075 m² and the force increases from 200 to 220 N. Its tip displacement falls by 26.67%. In C, the original string scale <code>"0.5"</code> fails. Relative to a diagnostic run using the number <code>0.5</code>, the area stays fixed and the displacement rises by 10%. The unchanged ramp, not the modified branch, feeds round two. Both comparisons reach the same 400 N exit. This does not establish equivalence at other loads.</p>
+        <p><strong>Probe the stopping threshold.</strong> At a 160 N seed, B reaches 0.3 µm in round one before migration, but only in round two afterwards. The final load changes from 320 to 640 N and displacement doubles. At 150 N, C moves from round two (diagnostic baseline) to round one, changing the final load from 600 to 330 N and reducing displacement by 45%. The report lists the changed decisions and flags the unmatched round. These are different load cases at exit, not evidence of a solver accuracy change.</p>
+        <p class="docs-note"><strong>Back to preview</strong> does not publish anything. <strong>Apply migration</strong> writes all reviewed workflows together, not just the displayed one. Canvas Undo cannot reverse that write. If any conversion or graph check fails, fix it before previewing again. If the library or workflows changed, refresh and start a new review. Validate and rerun the migrated workflows before relying on their results.</p>
+      </section>
+
+      <section class="docs-card docs-section" id="subgraph-gate">
+        <div class="docs-kicker">Optional · Regression gate</div>
+        <h2>Require evidence before upgrading references</h2>
+        <p>Select a definition in <strong>Subgraph library</strong> and open <strong>Configure gate</strong>. Enter limits, branch exceptions and named cases in the form or paste a version 1 JSON program. <strong>Save and require gate</strong> saves the complete inputs and rules in this browser for the asset, including future revisions. Never include credentials or confidential data. This is a local Workbench policy, not an Agent permission or a rule embedded in exported graphs. Ungated assets still support offline upgrades.</p>
+        <figure>
+          <img loading="lazy" style="max-width:100%;height:auto" src="./assets/screenshots/workbench-subgraph-gate-config.png"
+            alt="The gate editor lists limits for a solver and a final output, a branch allowlist, and editable JSON load cases." />
+          <figcaption>Use the executable node and port IDs, not the display names of the subgraph bindings. Check the units of each quantity.</figcaption>
+        </figure>
+        <p>This example is for the load ramp above. The limits demonstrate policy behavior; they are not recommended manufacturing tolerances.</p>
+        <pre><code>{
+  "version": 1,
+  "metrics": [
+    {"artifact":"thin.result","path":"/tip_displacement","absolute":0,"relativePercent":30},
+    {"artifact":"reached.pair","path":"/thin_tip_displacement","absolute":1e-10,"relativePercent":1},
+    {"artifact":"reached.pair","path":"/thin_max_stress","absolute":1,"relativePercent":1}
+  ],
+  "allowBranchChanges": [],
+  "cases": [
+    {"name":"100 N","inputs":{"start":{"area":0.01,"elements":4,"length":1,"tip_force":100,"youngs_modulus":210000000000}}},
+    {"name":"150 N","inputs":{"start":{"area":0.01,"elements":4,"length":1,"tip_force":150,"youngs_modulus":210000000000}}},
+    {"name":"160 N","inputs":{"start":{"area":0.01,"elements":4,"length":1,"tip_force":160,"youngs_modulus":210000000000}}}
+  ]
+}</code></pre>
+        <ul class="docs-list">
+          <li>Every requested value must satisfy <code>|after − before| ≤ absolute + |before| × relativePercent / 100</code>. A zero baseline uses the absolute limit alone. Use slash-separated paths such as <code>/nodes/4/displacement</code> or <code>/nodes/*/displacement</code>. The wildcard checks every array element by index and reports the worst margin. Array lengths must match; this is not spatial interpolation.</li>
+          <li>By default, all branch decisions must match, including which iterations ran. Only list specific condition IDs if the change is intentional. For example, <code>["target","target__r2"]</code> permits changes at these two nodes only. It does not waive missing evidence or numerical limits. An unavailable required output blocks the case.</li>
+          <li>Use 1–32 metrics and 1–32 cases, at most 128 workflow/case pairs in a batch. All selected workflows must share an input contract. The case inputs saved in the policy, not a later draft edit, are submitted. Plan for two real jobs per pair, including any operator side effects.</li>
+        </ul>
+        <p>Open the migration preview, select <strong>Regression gate</strong> and choose <strong>Run acceptance</strong>. Inspect flagged cases and both job IDs. Quick upgrades of protected references also use this wizard. Stopping the queue does not cancel admitted jobs. Ordinary trial runs and converted diagnostic baselines cannot approve a migration. Only an all-pass result unlocks manual confirmation for this preview. A new preview or changed policy requires new evidence.</p>
+        <figure>
+          <img loading="lazy" style="max-width:100%;height:auto" src="./assets/screenshots/workbench-subgraph-gate.png"
+            alt="The batch is blocked. B exceeds the final displacement and stress limits at 160 N and changes two branch decisions. C has no valid original pair." />
+          <figcaption>Two local Rust Agents, six pairs: two passed, four blocked. The failing C baseline prevents the whole batch from being written.</figcaption>
+        </figure>
+        <h3 id="portable-gate">Use one policy across Workbench, Leselang and CI</h3>
+        <p>Use <strong>Import rules</strong> in the gate editor to load <code>sdks/rust/fixtures/load-ramp.gate.json</code>.
+          Review the cases and select <strong>Save</strong>. <strong>Export rules</strong> saves just that policy.
+          From the migration preview, <strong>Export suite</strong> saves the policy and the original and proposed execution graphs in order.
+          The graphs contain no editor groups. Review the models, inputs and operator side effects before sharing or running a suite.</p>
+        <p>From the repository root, with an isolated Orchestra and its Agents running, replace the example port and file path:</p>
+        <pre><code>cargo run --locked --manifest-path sdks/rust/Cargo.toml --example workflow_gate -- \
+  http://127.0.0.1:4000 workflow-regression-suite.json</code></pre>
+        <p>The executable prints the same terminal JSON as <strong>Export report</strong>. Exit 0 means every pair passed;
+          2 means at least one blocked, including a failed solver baseline; 1 means the runner could not establish a verdict.
+          Do not approve on a missing report or any nonzero exit. A report does not grant permission to apply a migration.</p>
+        <p>For Leselang, open the gate panel and obtain one <code>window.__kyuubikiWorkflowGateLeseControls()</code> grant.
+          Run <code>apps/frontend/examples/leselang/check-workflow-gate.lese</code> on that same grant until the running status becomes
+          a report or a stopped status. If the response names <code>kyuubiki.workflow-regression-report.parts/v1</code>,
+          concatenate exactly <code>parts</code> calls to <code>read-workflow-gate-part.lese</code> in order and verify the UTF-8 byte count
+          before parsing. A new grant may start a new batch. Closing the panel invalidates the grant.</p>
+        <p>Compare rows by zero-based pair index, workflow ID and case name. Job IDs must be distinct but will differ across runs.
+          At 160 N the final stress for B changes from 64,000 to 128,000 Pa and two conditions change.
+          All three original C jobs fail on a nonnumeric scale, so their rows contain no invented differences.</p>
+        <p><strong>Why the selected metrics matter:</strong> testing B alone with the area parameter scaled by 1.1 (0.5 to 0.55) preserves the displacement, stress and decision checks above at all three loads. First-round total strain energy still increases by 10%. Adding <code>{"artifact":"thin.result","path":"/total_strain_energy","absolute":1e-12,"relativePercent":1}</code> blocks all three cases. Passing a gate does not imply equivalence for unlisted quantities or other loads.</p>
+      </section>
+
       <section class="docs-card docs-section">
         <div class="docs-kicker">Step 4</div>
         <h2>Validate before running</h2>

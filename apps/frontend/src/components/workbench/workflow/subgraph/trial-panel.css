@@ -1,0 +1,48 @@
+.sg-trials {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: clamp(285px, 30%, 390px) minmax(0, 1fr);
+}
+.sg-trials > section { padding: 16px; min-width: 0; overflow: auto; overflow-wrap: anywhere; }
+.sg-trial-form { background: var(--sg-panel); border-right: 1px solid var(--sg-line); }
+.sg-trials p { margin: 8px 0; }
+.sg-trial-form label, .sg-diagnostic code { display: block; margin: 10px 0; }
+.sg-trial-form textarea {
+  display: block;
+  width: 100%;
+  padding: 9px;
+  margin-top: 5px;
+  color: inherit;
+  border: 1px solid var(--sg-line);
+  border-radius: 4px;
+  font: 12px/1.5 ui-monospace, monospace;
+  background: var(--sg-bg);
+  resize: vertical;
+}
+.sg-trial-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.sg-trial-form nav { display: grid; gap: 5px; margin-top: 18px; }
+.sg-trial-form nav button { text-align: start; white-space: normal; overflow-wrap: anywhere; }
+.sg-trial-form nav button[aria-pressed=true] { border-color: var(--sg-focus); background: #2c455c; }
+.sg-trial-form nav small { display: block; margin-top: 3px; }
+.sg-trial-report h3 { font-size: 16px; margin: 0 0 9px; }
+.sg-trial-report h4 { font-size: 13px; margin: 16px 0 6px; color: var(--sg-accent); }
+.sg-trial-report h4 small, .sg-trial-report summary b { float: right; font-variant-numeric: tabular-nums; }
+.sg-receipt { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 6px 0; }
+.sg-receipt p { color: var(--sg-minus); width: 100%; margin: 0; }
+.sg-receipt[data-status=completed] span { color: var(--sg-plus); }
+.sg-trial-report summary { padding: 8px 10px; cursor: pointer; background: var(--sg-panel); }
+.sg-trial-report details { border: 1px solid var(--sg-line); margin: 4px 0; }
+.sg-trial-scroll { overflow: auto; max-height: 42vh; }
+.sg-trial-report table { width: 100%; font: 12px/1.5 ui-monospace, monospace; border-collapse: collapse; }
+.sg-trial-report td, .sg-trial-report th { text-align: right; padding: 5px 9px; white-space: nowrap; }
+.sg-trial-report td:first-child, .sg-trial-report th:first-child { text-align: left; }
+.sg-trial-report th { color: var(--sg-muted); position: sticky; top: 0; background: #20262e; }
+.sg-trial-report tr:nth-child(even) { background: #ffffff06; }
+.sg-trial-report [data-changed=true] { color: var(--sg-edit); }
+.sg-diagnostic { border-inline-start: 3px solid var(--sg-edit); margin: 14px 0; padding: 6px 12px; background: var(--sg-panel); }
+@media (max-width: 760px) {
+  .sg-trials { display: block; overflow: auto; }
+  .sg-trials > section { overflow: visible; padding: 12px; }
+  .sg-trial-form nav { display: none; }
+}

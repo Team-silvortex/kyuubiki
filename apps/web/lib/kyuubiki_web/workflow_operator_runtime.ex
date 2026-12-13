@@ -180,6 +180,15 @@ defmodule KyuubikiWeb.WorkflowOperatorRuntime do
 
   def run_transform_operator("transform.first_available", payload, _config), do: {:ok, payload}
 
+  # The scheduler only runs this node when both ports are present. A false
+  # condition's selected artifact is still a valid signal.
+  def run_transform_operator("transform.pass_when", %{"value" => value, "gate" => _} = inputs, _)
+      when map_size(inputs) == 2,
+      do: {:ok, value}
+
+  def run_transform_operator("transform.pass_when", _, _),
+    do: {:error, :invalid_pass_when_inputs}
+
   def run_transform_operator("transform.build_quality_parameter_sweep_plan", payload, config),
     do: WorkflowQualityObjectiveRuntime.build_quality_parameter_sweep_plan(payload, config)
 

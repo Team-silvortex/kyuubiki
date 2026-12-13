@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { useCallback, useEffect, useMemo, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import type { WorkbenchAlertItem } from "@/components/workbench/workbench-alert-strip";
 import { dismissWorkbenchAlert, upsertWorkbenchAlert } from "@/components/workbench/workbench-alert-state";
 import {
@@ -21,6 +21,7 @@ import { builtInWorkflowSampleInputArtifacts } from "@/components/workbench/work
 import {
   buildStoredLocalWorkflowCatalogEntries,
   findStoredLocalWorkflow,
+  subscribeLocalWorkflowChanges,
 } from "@/components/workbench/workflow/workbench-workflow-local-storage";
 import { parseWorkflowInputArtifactTexts } from "@/components/workbench/workflow/workbench-workflow-input-artifacts";
 import { summarizeWorkflowRunTrace } from "@/components/workbench/workflow/workbench-workflow-run-trace-summary";
@@ -89,6 +90,10 @@ export function useWorkbenchWorkflowController({
   workflowBackendService = orchestratedWorkflowBackendService,
 }: UseWorkbenchWorkflowControllerArgs) {
   const [workflowCatalog, setWorkflowCatalog] = useState<WorkflowCatalogEntry[]>([]);
+  useEffect(() => subscribeLocalWorkflowChanges((entries) => {
+    const changed = new Map(entries.map((entry) => [entry.id, entry]));
+    setWorkflowCatalog((items) => items.map((item) => item.local ? changed.get(item.id) ?? item : item));
+  }), []);
   const [workflowOperatorDescriptors, setWorkflowOperatorDescriptors] = useState<WorkflowOperatorDescriptor[]>([]);
   const [workflowOperatorModules, setWorkflowOperatorModules] = useState<WorkflowOperatorModuleSummary[]>([]);
   const [workflowCatalogBusy, setWorkflowCatalogBusy] = useState(false);

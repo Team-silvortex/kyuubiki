@@ -1,5 +1,9 @@
 "use client";
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { executionGraph } from "@/lib/workbench/workflow-executable";
+import { subgraphLabels } from "./subgraph/copy";
+import { validSubgraphs } from "./subgraph/model";
+import { boundaryArtifacts } from "./workbench-workflow-boundary";
 import type { WorkbenchAlertItem } from "@/components/workbench/workbench-alert-strip";
 import { dismissWorkbenchNotice, type WorkbenchNoticeItem } from "@/components/workbench/workbench-notice-state";
 import type { WorkflowCatalogEntryArtifact, WorkflowDatasetAxis, WorkflowDatasetValueInfo, WorkflowGraphDefinition } from "@/lib/api";
@@ -32,6 +36,7 @@ import { clearWorkflowBuilderAlert, clearWorkflowBuilderNotice, flashWorkflowBui
 import { EMPTY_PROTOCOL_AGENTS, type WorkbenchWorkflowBuilderCardProps } from "@/components/workbench/workflow/workbench-workflow-builder-card-types";
 import { useWorkflowBuilderDeferredPanels } from "@/components/workbench/workflow/workbench-workflow-builder-deferred-panels";
 import { WorkbenchWorkflowBuilderDeferredPanelStack } from "@/components/workbench/workflow/workbench-workflow-builder-deferred-panel-stack"; const EMPTY_LIST: never[] = [];
+const SubgraphEditor = lazy(() => import("./subgraph/editor"));
 type WorkflowBuilderStage = "topology" | "control" | "contracts" | "validation";
 type WorkflowContractView = "inputs" | "dataset" | "entry" | "output" | "storage";
 export function WorkbenchWorkflowBuilderCard({
@@ -65,6 +70,9 @@ export function WorkbenchWorkflowBuilderCard({
   const { policyFeedback, setPolicyFeedback } = useWorkflowPolicyFeedback();
   const showDeferredPanels = useWorkflowBuilderDeferredPanels(selectedWorkflow?.id);
   const [builderStage, setBuilderStage] = useState<WorkflowBuilderStage>("topology");
+  const [editingGraph, setEditingGraph] = useState<WorkflowGraphDefinition | null>(null);
+  const editorOwner = useRef<string | null>(null);
+  const groupLabels = subgraphLabels(labels.language);
   const [contractView, setContractView] = useState<WorkflowContractView>("inputs");
   const [inputFocusRequest, setInputFocusRequest] = useState<string | null>(null);
   const [focusRequestToken, setFocusRequestToken] = useState(0);
@@ -160,6 +168,8 @@ export function WorkbenchWorkflowBuilderCard({
       }),
     );
   useEffect(() => {
+    // A batch may refresh the saved catalog entry while a different draft is open.
+    if (selectedWorkflow?.local && editorOwner.current === selectedWorkflow.id) return;
     const normalizedSelectedGraph = normalizeImportedWorkflowGraph(
       cloneWorkflowGraph(selectedWorkflow?.graph ?? null),
       operatorDescriptors ?? [],
@@ -199,7 +209,9 @@ export function WorkbenchWorkflowBuilderCard({
   useEffect(() => { if (!traceFocusBranchNodeId || !traceFocusBranchOutputId) return; setBuilderStage("control"); const graph = draftGraph; const branchEdges = (graph?.edges ?? []).filter((edge) => edge.from.node === traceFocusBranchNodeId && edge.from.port === traceFocusBranchOutputId); const mergeNode = branchEdges.map((edge) => graph?.nodes.find((node) => node.id === edge.to.node && node.operator_id === "transform.first_available") ?? null).find(Boolean) ?? null; const downstreamEdgeIds = mergeNode ? (graph?.edges ?? []).filter((edge) => edge.from.node === mergeNode.id && edge.from.port === "merged").map((edge) => edge.id) : []; setFocusedNodeId(traceFocusBranchNodeId); setHighlightedNodeIds(mergeNode ? [traceFocusBranchNodeId, mergeNode.id] : [traceFocusBranchNodeId]); if (branchEdges.length + downstreamEdgeIds.length > 0) flashHighlightedEdges([...branchEdges.map((edge) => edge.id), ...downstreamEdgeIds]); }, [draftGraph, traceFocusBranchNodeId, traceFocusBranchOutputId, traceFocusBranchToken]);
   useEffect(() => { if (!traceFocusDatasetNodeId || !traceFocusDatasetPortId) return; const valueId = draftGraph?.nodes.find((node) => node.id === traceFocusDatasetNodeId)?.outputs?.find((port) => port.id === traceFocusDatasetPortId)?.dataset_value ?? null; if (!valueId) return; setBuilderStage("contracts"); setContractView("dataset"); const nodeIds = (draftGraph?.nodes ?? []).filter((node) => [...(node.inputs ?? []), ...(node.outputs ?? [])].some((port) => port.dataset_value === valueId)).map((node) => node.id); const edgeIds = (draftGraph?.edges ?? []).filter((edge) => edge.dataset_value === valueId).map((edge) => edge.id); setSelectedDatasetValueId(valueId); setFocusedDatasetValueId(valueId); setHighlightDatasetEditor(true); setHighlightedNodeIds(nodeIds); if (edgeIds.length > 0) setHighlightedEdgeIds(edgeIds); window.requestAnimationFrame(() => builderRootRef.current?.querySelector<HTMLElement>('[data-workflow-dataset-editor="editor"]')?.scrollIntoView({ block: "nearest", behavior: "smooth" })); window.setTimeout(() => { setHighlightDatasetEditor((current) => (current ? false : current)); setHighlightedNodeIds((current) => (current.join(",") === nodeIds.join(",") ? [] : current)); setHighlightedEdgeIds((current) => (current.join(",") === edgeIds.join(",") ? [] : current)); }, 2200); }, [draftGraph, traceFocusDatasetNodeId, traceFocusDatasetPortId, traceFocusDatasetToken]);
   const selectedGraph = draftGraph;
-  const selectedNodes = selectedGraph?.nodes ?? EMPTY_LIST, selectedEdges = selectedGraph?.edges ?? EMPTY_LIST, selectedEntryInputs = selectedGraph?.entry_inputs ?? EMPTY_LIST, selectedOutputArtifacts = selectedGraph?.output_artifacts ?? EMPTY_LIST, selectedDatasetContract = selectedGraph?.dataset_contract ?? null, selectedDatasetValues = selectedDatasetContract?.values ?? EMPTY_LIST;
+  const selectedNodes = selectedGraph?.nodes ?? EMPTY_LIST, selectedEdges = selectedGraph?.edges ?? EMPTY_LIST, selectedDatasetContract = selectedGraph?.dataset_contract ?? null, selectedDatasetValues = selectedDatasetContract?.values ?? EMPTY_LIST;
+  const selectedEntryInputs = useMemo(() => selectedGraph ? boundaryArtifacts(selectedGraph, "input") : EMPTY_LIST, [selectedGraph]);
+  const selectedOutputArtifacts = useMemo(() => selectedGraph ? boundaryArtifacts(selectedGraph, "output") : EMPTY_LIST, [selectedGraph]);
   useEffect(() => {
     if (inputFocusRequest === null || builderStage !== "contracts" || contractView !== "inputs") return;
     const input = builderRootRef.current?.querySelector<HTMLTextAreaElement>(
@@ -437,8 +449,14 @@ export function WorkbenchWorkflowBuilderCard({
       axes.map((axis) => (axis.id === axisId ? updater(axis) : axis)),
     );
   }
+  function checkDraftGroups(graph: WorkflowGraphDefinition) {
+    if (validSubgraphs(graph)) return true;
+    showBuilderNotice("workflow-builder-subgraphs", groupLabels.open + ": " + groupLabels.invalid, "warning");
+    return false;
+  }
   function exportDraftWorkflowGraph() {
     if (!selectedGraph || !selectedWorkflow) return;
+    if (!checkDraftGroups(selectedGraph)) return;
     const exportedPackage = buildExportedWorkflowPackage({
       workflow: selectedWorkflow,
       graph: cloneWorkflowGraph(selectedGraph)!,
@@ -454,6 +472,7 @@ export function WorkbenchWorkflowBuilderCard({
   }
   function saveCurrentDraft() {
     if (!selectedWorkflow || !selectedWorkflow.id || !selectedGraph) return;
+    if (!checkDraftGroups(selectedGraph)) return;
     const saved = saveStoredWorkflowDraft({
       workflowId: selectedWorkflow.id,
       workflowName: selectedWorkflow.name,
@@ -488,10 +507,11 @@ export function WorkbenchWorkflowBuilderCard({
       buildWorkflowDraftContractWarningMessage(inputArtifactWarningCount) ?? "Draft run ready.",
       inputArtifactWarningCount > 0 ? "warning" : "info",
     );
-    onRunWorkflowDraft(workflowId, selectedGraph, parsedDraftInputs.inputArtifacts);
+    onRunWorkflowDraft(workflowId, executionGraph(selectedGraph), parsedDraftInputs.inputArtifacts);
   }
   function promoteCurrentDraft() {
     if (!selectedWorkflow || !selectedGraph) return;
+    if (!checkDraftGroups(selectedGraph)) return;
     const saved = saveStoredLocalWorkflow(
       buildPromotedWorkflowParams({
         workflow: selectedWorkflow,
@@ -609,16 +629,16 @@ export function WorkbenchWorkflowBuilderCard({
       const { graph, importedPackage: nextImportedPackage, inputArtifactTexts, templateChainPreferences } = importedPayload;
       const imported = normalizeImportedWorkflowGraph(graph, operatorDescriptors ?? []);
       const nextGraph = cloneWorkflowGraph(imported.graph);
-      if (nextGraph) {
-        nextGraph.entry_inputs = nextGraph.entry_inputs ?? selectedEntryInputs;
-        nextGraph.output_artifacts = nextGraph.output_artifacts ?? selectedOutputArtifacts;
+      if (nextGraph && nextGraph.id === selectedGraph?.id) {
+        if (!nextGraph.entry_nodes) nextGraph.entry_inputs ??= selectedEntryInputs;
+        if (!nextGraph.output_nodes) nextGraph.output_artifacts ??= selectedOutputArtifacts;
       }
       setDraftGraph(nextGraph);
       setDraftInputTexts(
         inputArtifactTexts ??
           buildWorkflowInputArtifactTexts(
-            nextGraph?.entry_inputs ?? [],
-            selectedWorkflow ? builtInWorkflowSampleInputArtifacts(selectedWorkflow.id) : null,
+            nextGraph ? boundaryArtifacts(nextGraph, "input") : [],
+            nextGraph ? builtInWorkflowSampleInputArtifacts(nextGraph.id) : null,
           ),
       );
       if (templateChainPreferences) {
@@ -700,6 +720,18 @@ export function WorkbenchWorkflowBuilderCard({
           </button>
         ))}
       </nav>
+      {builderStage === "topology" && selectedGraph ? (
+        <button type="button" data-workflow-subgraphs="open" aria-haspopup="dialog"
+          onClick={() => { editorOwner.current = selectedWorkflow?.id ?? null; setEditingGraph(selectedGraph); }}>
+          {groupLabels.open} · {selectedGraph.editor_subgraphs?.length ?? 0}
+        </button>
+      ) : null}
+      {editingGraph && (
+        <Suspense fallback={<div role="status">{groupLabels.open}…</div>}>
+          <SubgraphEditor source={editingGraph} language={labels.language} stale={editingGraph !== selectedGraph} inputTexts={draftInputTexts}
+            onClose={() => { editorOwner.current = null; setEditingGraph(null); }}
+            onApply={(next) => { editorOwner.current = null; setDraftGraph(next); setEditingGraph(null); resetBuilderFocus(); }} />
+        </Suspense>)}
       {builderStage === "topology" ? (
         <WorkbenchWorkflowTopologyCard focusRequestToken={focusRequestToken} bridgeRuntimeResult={latestRun?.result ?? null} currentHeatPlaneModel={currentHeatPlaneModel} currentPlaneModel={currentPlaneModel} currentStudyKind={currentStudyKind} focusedEdgeId={focusedEdgeId} focusedNodeId={focusedNodeId} highlightedNodeIds={highlightedNodeIds} highlightedPortKeys={highlightedPortKeys} labels={labels} operatorDescriptors={operatorDescriptors} onAddEdge={topologyActions.addEdge} onAddConnectedNode={topologyActions.addConnectedNode} onInsertTemplateChain={topologyActions.insertTemplateChain} onAddNode={topologyActions.addNode} onAddNodePort={topologyActions.addNodePort} onRemoveEdge={topologyActions.removeEdge} onRemoveNode={topologyActions.removeNode} onRemoveNodePort={topologyActions.removeNodePort} onSyncNodeTemplate={topologyActions.syncNodeTemplate} onUpdateEdge={topologyActions.updateEdge} onUpdateNode={topologyActions.updateNode} onUpdateNodePort={topologyActions.updateNodePort} highlightedEdgeIds={highlightedEdgeIds} selectedEdges={selectedEdges} selectedNodes={selectedNodes} setSystemAlerts={setSystemAlerts} />
       ) : null}

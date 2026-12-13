@@ -6,6 +6,13 @@ use kyuubiki_protocol::OperatorDescriptor;
 pub(super) fn workflow_summary_transform_descriptors() -> Vec<OperatorDescriptor> {
     vec![
         built_in_transform_descriptor(
+            "transform.pass_when",
+            "multi_domain",
+            "pass_when",
+            "Forward the value artifact only when the gate artifact is present.",
+            &["transform", "branch", "headless_safe"],
+        ),
+        built_in_transform_descriptor(
             "transform.first_available",
             "multi_domain",
             "first_available",

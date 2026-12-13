@@ -1,18 +1,21 @@
 "use client";
 
 import type { JobEnvelope } from "@/lib/api/fem-shared";
+import { executionGraph } from "./workflow-executable";
 import type {
   WorkflowCatalogEntry,
   WorkflowCatalogPayload,
   WorkflowCatalogQuery,
   WorkflowGraphDefinition,
   WorkflowGraphJobResult,
+  WorkflowGraphResponseOptions,
   WorkflowOperatorCatalogPayload,
   WorkflowOperatorCatalogQuery,
 } from "@/lib/api/workflow-types";
 
 export type WorkbenchWorkflowSubmitInput = {
   graph?: WorkflowGraphDefinition;
+  responseOptions?: WorkflowGraphResponseOptions;
   inputArtifacts: Record<string, unknown>;
   workflowId: string;
 };
@@ -45,6 +48,7 @@ export type WorkbenchWorkflowBackendTransport = {
   submitGraphJob(
     graph: WorkflowGraphDefinition,
     inputArtifacts: Record<string, unknown>,
+    responseOptions?: WorkflowGraphResponseOptions,
   ): Promise<JobEnvelope<WorkflowGraphJobResult>>;
   fetchJob<TResult>(jobId: string): Promise<JobEnvelope<TResult>>;
   preflightWorkflow?(
@@ -70,14 +74,19 @@ export function createWorkflowBackendService(
     fetchOperators: transport.fetchOperators,
     fetchJob: transport.fetchJob,
     preflightWorkflow(input) {
+      const graph = input.workflow.graph;
       return transport.preflightWorkflow
-        ? transport.preflightWorkflow(input)
+        ? transport.preflightWorkflow(graph?.editor_subgraphs
+          ? { ...input, workflow: { ...input.workflow, graph: executionGraph(graph) } }
+          : input)
         : Promise.resolve(localUnsupportedPreflight(input.workflow.id));
     },
     submitWorkflow(input) {
-      return input.graph
-        ? transport.submitGraphJob(input.graph, input.inputArtifacts)
-        : transport.submitCatalogJob(input.workflowId, input.inputArtifacts);
+      if (!input.graph) return transport.submitCatalogJob(input.workflowId, input.inputArtifacts);
+      const graph = executionGraph(input.graph);
+      return input.responseOptions
+        ? transport.submitGraphJob(graph, input.inputArtifacts, input.responseOptions)
+        : transport.submitGraphJob(graph, input.inputArtifacts);
     },
   };
 }

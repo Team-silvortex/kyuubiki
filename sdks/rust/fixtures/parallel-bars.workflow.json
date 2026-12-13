@@ -1,0 +1,42 @@
+{
+  "graph": {
+    "schema_version": "kyuubiki.workflow-graph/v1",
+    "id": "parallel-bars",
+    "name": "Axial bars with two cross sections",
+    "version": "1.0.0",
+    "defaults": {"max_parallel_solves": 2},
+    "entry_nodes": ["thin", "thick"],
+    "output_nodes": ["pair"],
+    "nodes": [
+      {"id": "thin", "kind": "input", "inputs": [], "outputs": [{"id": "model", "artifact_type": "study_model/bar_1d"}]},
+      {"id": "thick", "kind": "input", "inputs": [], "outputs": [{"id": "model", "artifact_type": "study_model/bar_1d"}]},
+      {
+        "id": "solve_thin", "kind": "solve", "operator_id": "solve.bar_1d",
+        "placement_tags": ["owned-live-owner"],
+        "inputs": [{"id": "model", "artifact_type": "study_model/bar_1d"}],
+        "outputs": [{"id": "result", "artifact_type": "result/bar_1d"}]
+      },
+      {
+        "id": "solve_thick", "kind": "solve", "operator_id": "solve.bar_1d",
+        "placement_tags": ["owned-live-peer"],
+        "inputs": [{"id": "model", "artifact_type": "study_model/bar_1d"}],
+        "outputs": [{"id": "result", "artifact_type": "result/bar_1d"}]
+      },
+      {
+        "id": "pair", "kind": "output",
+        "inputs": [{"id": "thin", "artifact_type": "result/bar_1d"}, {"id": "thick", "artifact_type": "result/bar_1d"}],
+        "outputs": []
+      }
+    ],
+    "edges": [
+      {"id": "a", "from": {"node": "thin", "port": "model"}, "to": {"node": "solve_thin", "port": "model"}, "artifact_type": "study_model/bar_1d"},
+      {"id": "b", "from": {"node": "thick", "port": "model"}, "to": {"node": "solve_thick", "port": "model"}, "artifact_type": "study_model/bar_1d"},
+      {"id": "c", "from": {"node": "solve_thin", "port": "result"}, "to": {"node": "pair", "port": "thin"}, "artifact_type": "result/bar_1d"},
+      {"id": "d", "from": {"node": "solve_thick", "port": "result"}, "to": {"node": "pair", "port": "thick"}, "artifact_type": "result/bar_1d"}
+    ]
+  },
+  "input_artifacts": {
+    "thin": {"length": 1.0, "area": 0.01, "youngs_modulus": 210000000000.0, "elements": 4, "tip_force": 1000.0},
+    "thick": {"length": 1.0, "area": 0.02, "youngs_modulus": 210000000000.0, "elements": 4, "tip_force": 1000.0}
+  }
+}

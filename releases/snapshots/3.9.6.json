@@ -2,7 +2,7 @@
   "version": "3.9.6",
   "codename": "daji",
   "line": "3.x",
-  "status": "current",
+  "status": "archived",
   "date": "2026-12-13",
   "git_commit": "9bcabdce",
   "summary": "Plan sequential cantilever measurements within a budget, resume with a baseline check and compare follow-up measurements across fixture changes. Workflow packages can declare physical inputs separately from local prices.",

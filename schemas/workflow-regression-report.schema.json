@@ -1,0 +1,203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kyuubiki.dev/schemas/workflow-regression-report.schema.json",
+  "title": "Kyuubiki workflow regression report v1",
+  "description": "Only terminal outcomes. Job IDs identify original runs. This document is evidence, never an authorization to commit a migration.",
+  "type": "object",
+  "additionalProperties": false,
+  "if": {"properties": {"passed": {"const": true}}},
+  "then": {"properties": {"rows": {"items": {"properties": {"state": {"const": "passed"}}}}}},
+  "else": {"properties": {"rows": {"contains": {"properties": {"state": {"const": "blocked"}}}}}},
+  "required": [
+    "schema_version",
+    "program",
+    "passed",
+    "rows"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "kyuubiki.workflow-regression-report/v1"
+    },
+    "program": {
+      "$ref": "workflow-regression-gate.schema.json"
+    },
+    "passed": {
+      "type": "boolean"
+    },
+    "rows": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 128,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "if": {"properties": {"state": {"const": "passed"}}},
+        "then": {
+          "properties": {
+            "receipts": {"items": {"properties": {"status": {"const": "completed"}}}},
+            "checks": {"minItems": 1, "items": {"properties": {"pass": {"const": true}}}}
+          }
+        },
+        "else": {
+          "anyOf": [
+            {"properties": {"receipts": {"contains": {"properties": {"status": {"const": "failed"}}}}, "checks": {"maxItems": 0}}},
+            {"properties": {"receipts": {"items": {"properties": {"status": {"const": "completed"}}}}, "checks": {"contains": {"properties": {"pass": {"const": false}}}}}}
+          ]
+        },
+        "required": [
+          "index",
+          "workflow_id",
+          "name",
+          "state",
+          "receipts",
+          "checks"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          },
+          "workflow_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "passed",
+              "blocked"
+            ]
+          },
+          "receipts": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "prefixItems": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "side",
+                  "id",
+                  "status"
+                ],
+                "properties": {
+                  "side": {
+                    "const": "before"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "status": {
+                    "enum": [
+                      "completed",
+                      "failed"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "side",
+                  "id",
+                  "status"
+                ],
+                "properties": {
+                  "side": {
+                    "const": "after"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "status": {
+                    "enum": [
+                      "completed",
+                      "failed"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "oneOf": [
+                {
+                  "properties": {"kind": {"const": "metric"}, "before": {"type": "number"}, "after": {"type": "number"}},
+                  "required": ["count", "path", "before", "after", "difference", "allowed"]
+                },
+                {
+                  "properties": {"kind": {"const": "branch"}, "before": {"type": "string"}, "after": {"type": "string"}},
+                  "anyOf": [{"required": ["before"]}, {"required": ["after"]}]
+                },
+                {"properties": {"kind": {"enum": ["missing", "decision", "contract"]}, "pass": {"const": false}}}
+              ],
+              "required": [
+                "kind",
+                "field",
+                "pass"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "metric",
+                    "missing",
+                    "contract",
+                    "branch",
+                    "decision"
+                  ]
+                },
+                "field": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "pass": {
+                  "type": "boolean"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "before": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "after": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "difference": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "allowed": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

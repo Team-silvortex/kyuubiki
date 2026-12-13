@@ -167,6 +167,19 @@ jobs:
       - name: Test the complete CLI package including live-service recovery
         working-directory: workers/rust
         run: cargo test --locked -p kyuubiki-cli --no-fail-fast
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: apps/frontend/package-lock.json
+      - name: Install Workbench test dependencies
+        working-directory: apps/frontend
+        run: npm ci
+      - name: Build the standalone workflow acceptance runner
+        run: cargo build --locked --manifest-path sdks/rust/Cargo.toml --example workflow_gate
+      - name: Compare Workbench and Rust acceptance on two real Agents
+        working-directory: workers/rust
+        run: cargo test --locked -p kyuubiki-cli --test headless_live parallel_solves::workbench_rust_gate_parity -- --exact --ignored --nocapture
 
   solver:
     name: rust-solver-${{ matrix.group }}

@@ -30,6 +30,21 @@ node or member with the largest change.
 </details>
 
 <details>
+<summary><strong>Will upgrading a shared workflow change my results?</strong></summary>
+
+Run the original and proposed graphs with the same inputs before applying a
+[subgraph upgrade](docs/tutorial-composite-workflow.html#subgraph-migration).
+In this two-Agent example, the first two loads pass. At 160 N, the final
+stress doubles from 64 to 128 kPa and the execution path changes. A second
+workflow fails to produce a baseline. Workbench blocks the entire upgrade.
+
+![Workbench blocking a workflow migration after comparing stresses, displacements and branch decisions](docs/assets/screenshots/workbench-subgraph-gate.png)
+
+[Try the same acceptance rules](sdks/rust/fixtures/load-ramp.gate.json) · [Run from Leselang, Rust or CI](docs/tutorial-composite-workflow.html#portable-gate)
+
+</details>
+
+<details>
 <summary><strong>Can a thicker cantilever meet a 1 mm deflection target?</strong></summary>
 
 Open the [six recorded Linux predictions](evidence/lab-cantilever/cantilever-cross-host-20261127/cantilever-linux-review.kyuubiki)
@@ -96,7 +111,7 @@ and keep the earlier observations without assuming the clamp behaves identically
 
 ## Project Status
 
-> Current development and packaging version: **daji 3.9.6**. See the [release snapshot](releases/snapshots/3.9.6.json) and the [illustrated research walkthrough](docs/tutorial-first-research.html).
+> Current development and packaging version: **daji 3.9.7**. See the [release snapshot](releases/snapshots/3.9.7.json) and the [illustrated research walkthrough](docs/tutorial-first-research.html).
 > The sealed Workbench lab RC1 is still **3.8.4** (build 3080401); it does not qualify later development builds.
 > The local macOS desktop apps and runtime were installed and verified as **daji 3.8.8** on December 7, 2026.
 > All three installed shells returned interactive [startup receipts](releases/usability-evidence/3.8.8/macos-installed-desktop-smoke.json).
@@ -118,7 +133,7 @@ Agent results do not qualify the installed candidate or the physical model.
 | Agent connectivity | Native TLS/token transport, Rust SDK configuration and Workbench access controls | Authenticated multi-host Mesh faults and cross-language parity |
 | Workspace store and PWDT | Project-scoped catalog UI and exact recipe source/version matching | Production account/backend integration and publishing lifecycle |
 | Model configuration | Memory-only credentials, model discovery, native gateway and reviewed plans | Full assistant surface parity; new copy is EN/ZH/JA with fallback elsewhere |
-| Packaging and documentation | Three independent shells, native runtime payload and aligned 3.9.6 metadata | The last recorded local installation is 3.8.8; source alignment is not public release or SDK publication |
+| Packaging and documentation | Three independent shells, native runtime payload and aligned 3.9.7 metadata | The last recorded local installation is 3.8.8; source alignment is not public release or SDK publication |
 
 The model gateway has a bounded real OpenAI smoke check; this verifies connectivity
 and the plan contract, not scientific correctness or autonomous execution. Read

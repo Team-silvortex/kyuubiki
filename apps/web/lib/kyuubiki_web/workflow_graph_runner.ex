@@ -1,5 +1,6 @@
 defmodule KyuubikiWeb.WorkflowGraphRunner do
   @moduledoc false
+  alias KyuubikiWeb.WorkflowCaseMap
   alias KyuubikiWeb.WorkflowCondition
   alias KyuubikiWeb.WorkflowGraphInputs
   alias KyuubikiWeb.WorkflowGraphRecovery
@@ -8,12 +9,13 @@ defmodule KyuubikiWeb.WorkflowGraphRunner do
   alias KyuubikiWeb.WorkflowGraphRunnerMetrics
   alias KyuubikiWeb.WorkflowGraphScheduler
   alias KyuubikiWeb.WorkflowJsonBudget
+  alias KyuubikiWeb.WorkflowSolveBatch
 
   def run(graph, input_artifacts, opts \\ [])
 
   def run(graph, input_artifacts, opts)
       when is_map(graph) and is_map(input_artifacts) and is_list(opts) do
-    with :ok <- WorkflowGraphPreflight.validate(graph, input_artifacts),
+    with {:ok, plan} <- WorkflowGraphPreflight.execution_plan(graph, input_artifacts),
          nodes when is_list(nodes) <- Map.get(graph, "nodes"),
          edges when is_list(edges) <- Map.get(graph, "edges", []),
          execute_solve when is_function(execute_solve, 3) or is_function(execute_solve, 4) <-
@@ -27,7 +29,8 @@ defmodule KyuubikiWeb.WorkflowGraphRunner do
                 is_function(execute_extract, 5) <-
            Keyword.get(opts, :execute_extract),
          execute_export when is_function(execute_export, 3) <- Keyword.get(opts, :execute_export) do
-      run_ordered_workflow_graph(
+      run_plan(
+        plan,
         WorkflowGraphScheduler.indexes(nodes, edges),
         input_artifacts,
         WorkflowGraphScheduler.initial_state(),
@@ -37,11 +40,47 @@ defmodule KyuubikiWeb.WorkflowGraphRunner do
       {:error, _reason} = error -> error
       _ -> {:error, :invalid_workflow_graph}
     end
+  catch
+    {:workflow_node_error, _, _} = error -> {:error, error}
+    {:workflow_cancelled, _} = error -> {:error, error}
   end
 
   def run(_graph, _input_artifacts, _opts), do: {:error, :invalid_workflow_graph}
 
-  defp run_ordered_workflow_graph(indexes, input_artifacts, state, opts) do
+  defp run_plan({:waves, limit, layers}, indexes, inputs, state, opts) do
+    stats = %{
+      "configured_limit" => limit,
+      "parallel_batches" => 0,
+      "max_batch_size" => 0,
+      "callback_overlap_ms" => 0.0
+    }
+
+    result =
+      Enum.reduce(layers, Map.put(state, :parallel_solves, stats), fn ids, acc ->
+        {solves, serial} =
+          Enum.split_with(ids, fn id ->
+            node = indexes.nodes_by_id[id]
+            incoming = Map.get(indexes.incoming_edges_by_node, id, [])
+
+            node["kind"] == "solve" and not WorkflowCaseMap.mapped?(node) and incoming != [] and
+              workflow_node_ready?(node, incoming, acc)
+          end)
+
+        acc = %{acc | loop_passes: acc.loop_passes + 1}
+        acc = Enum.reduce(serial, acc, &run_single(&1, indexes, inputs, &2, opts))
+
+        solves
+        |> Enum.chunk_every(limit)
+        |> Enum.reduce(acc, fn
+          [id], state -> run_single(id, indexes, inputs, state, opts)
+          batch, state -> run_batch(batch, indexes, state, opts)
+        end)
+      end)
+
+    finalize_or_stall(indexes, result, opts)
+  end
+
+  defp run_plan(:ordered, indexes, input_artifacts, state, opts) do
     state = %{state | loop_passes: state.loop_passes + 1}
 
     {next_state, progressed?} =
@@ -68,19 +107,16 @@ defmodule KyuubikiWeb.WorkflowGraphRunner do
       true ->
         stalled_workflow(indexes, next_state)
     end
-  catch
-    {:workflow_node_error, node_id, reason} ->
-      {:error, {:workflow_node_error, node_id, reason}}
-
-    {:workflow_cancelled, node_id} ->
-      {:error, {:workflow_cancelled, node_id}}
   end
 
-  defp do_run_workflow_graph(indexes, [], _input_artifacts, state, opts) do
+  defp finalize_or_stall(indexes, state, opts) do
     if WorkflowGraphScheduler.complete?(indexes, state),
       do: finalize_workflow_result(indexes, state, opts),
       else: stalled_workflow(indexes, state)
   end
+
+  defp do_run_workflow_graph(indexes, [], _input_artifacts, state, opts),
+    do: finalize_or_stall(indexes, state, opts)
 
   defp do_run_workflow_graph(
          indexes,
@@ -104,12 +140,47 @@ defmodule KyuubikiWeb.WorkflowGraphRunner do
       {:ok, updated, false} ->
         do_run_workflow_graph(indexes, rest, input_artifacts, updated, opts)
     end
-  catch
-    {:workflow_node_error, node_id, reason} ->
-      {:error, {:workflow_node_error, node_id, reason}}
+  end
 
-    {:workflow_cancelled, node_id} ->
-      {:error, {:workflow_cancelled, node_id}}
+  defp run_single(id, indexes, inputs, state, opts) do
+    {:ok, updated, _} = process_workflow_node(id, indexes, inputs, state, opts)
+    updated
+  end
+
+  defp run_batch(ids, indexes, state, opts) do
+    # Preflight enforces one input per connected solve. Capture only its
+    # payload and binding, never the scheduler's accumulated artifact map.
+    requests =
+      Enum.map(ids, fn id ->
+        node = indexes.nodes_by_id[id]
+        incoming = indexes.incoming_edges_by_node[id]
+        keys = incoming_artifact_keys(incoming, state.artifacts)
+        binding = WorkflowGraphProvenance.input_digest(state, keys)
+        {:ok, request} = prepare_solve(node, incoming, state, binding)
+        request
+      end)
+
+    {results, overlap} = WorkflowSolveBatch.run(requests, Keyword.fetch!(opts, :execute_solve))
+
+    state =
+      update_in(state.parallel_solves, fn stats ->
+        %{
+          stats
+          | "parallel_batches" => stats["parallel_batches"] + 1,
+            "max_batch_size" => max(stats["max_batch_size"], length(ids)),
+            "callback_overlap_ms" => stats["callback_overlap_ms"] + overlap
+        }
+      end)
+
+    Enum.reduce(results, state, fn {id, result, {started, stopped}}, acc ->
+      duration = (stopped - started) / 1000.0
+      node = indexes.nodes_by_id[id]
+      incoming = indexes.incoming_edges_by_node[id]
+      sources = incoming_artifact_keys(incoming, acc.artifacts)
+      published = publish_operator_result(acc, node, result, sources)
+      {:ok, updated, true} = finish_node(published, node, incoming, indexes, acc, duration, opts)
+      updated
+    end)
   end
 
   defp process_workflow_node(node_id, indexes, input_artifacts, state, opts) do
@@ -132,48 +203,9 @@ defmodule KyuubikiWeb.WorkflowGraphRunner do
 
         opts = Keyword.put(opts, :input_binding_sha256, binding)
 
-        case execute_workflow_node(node, incoming, input_artifacts, state, opts) do
-          {:ok, next_state} ->
-            updated =
-              mark_completed(
-                next_state,
-                node_id,
-                node,
-                incoming,
-                (System.monotonic_time(:microsecond) - started_at_us) / 1000.0,
-                opts
-              )
-
-            maybe_emit_progress(updated, node_id, "completed", indexes.node_count, opts)
-            {:ok, updated, true}
-
-          {:error, {:native_workflow_recovery_blocked, _} = reason} ->
-            throw({:workflow_node_error, node_id, reason})
-
-          {:error, {:workflow_solve_checkpoint_blocked, _} = reason} ->
-            throw({:workflow_node_error, node_id, reason})
-
-          {:error, {:workflow_branch_checkpoint_blocked, _} = reason} ->
-            throw({:workflow_node_error, node_id, reason})
-
-          {:error, reason} ->
-            if WorkflowGraphRecovery.skip_on_error?(Map.get(node, "config")) do
-              updated =
-                WorkflowGraphRunnerMetrics.mark_failed(
-                  state,
-                  node,
-                  consumed_artifacts_for_node(node, incoming, state.artifacts),
-                  reason,
-                  (System.monotonic_time(:microsecond) - started_at_us) / 1000.0,
-                  Keyword.get(opts, :result_options, %{})
-                )
-
-              maybe_emit_progress(updated, node_id, "failed", indexes.node_count, opts)
-              {:ok, updated, true}
-            else
-              throw({:workflow_node_error, node_id, reason})
-            end
-        end
+        result = execute_workflow_node(node, incoming, input_artifacts, state, opts)
+        duration_ms = (System.monotonic_time(:microsecond) - started_at_us) / 1000.0
+        finish_node(result, node, incoming, indexes, state, duration_ms, opts)
 
       unresolved_missing_inputs?(incoming, state) ->
         updated = mark_skipped(state, node_id, node, opts)
@@ -182,6 +214,45 @@ defmodule KyuubikiWeb.WorkflowGraphRunner do
 
       true ->
         {:ok, state, false}
+    end
+  end
+
+  defp finish_node(result, node, incoming, indexes, state, duration_ms, opts) do
+    node_id = node["id"]
+    WorkflowGraphRecovery.check_barrier!(node_id, result)
+
+    case result do
+      {:ok, next_state} ->
+        updated =
+          mark_completed(
+            next_state,
+            node_id,
+            node,
+            incoming,
+            duration_ms,
+            opts
+          )
+
+        maybe_emit_progress(updated, node_id, "completed", indexes.node_count, opts)
+        {:ok, updated, true}
+
+      {:error, reason} ->
+        if WorkflowGraphRecovery.skip_on_error?(Map.get(node, "config")) do
+          updated =
+            WorkflowGraphRunnerMetrics.mark_failed(
+              state,
+              node,
+              consumed_artifacts_for_node(node, incoming, state.artifacts),
+              reason,
+              duration_ms,
+              Keyword.get(opts, :result_options, %{})
+            )
+
+          maybe_emit_progress(updated, node_id, "failed", indexes.node_count, opts)
+          {:ok, updated, true}
+        else
+          throw({:workflow_node_error, node_id, reason})
+        end
     end
   end
 
@@ -244,14 +315,24 @@ defmodule KyuubikiWeb.WorkflowGraphRunner do
   end
 
   defp execute_workflow_node(%{"kind" => "solve"} = node, incoming, _inputs, state, opts) do
-    with {:ok, operator_id} <- fetch_operator_id(node),
-         {:ok, payload} <- resolve_single_input_payload(node, incoming, state.artifacts) do
+    with {:ok, request} <-
+           prepare_solve(node, incoming, state, Keyword.fetch!(opts, :input_binding_sha256)) do
       callback = Keyword.fetch!(opts, :execute_solve)
 
-      result =
-        if is_function(callback, 4),
-          do: callback.(operator_id, payload, node, Keyword.fetch!(opts, :input_binding_sha256)),
-          else: callback.(operator_id, payload, node)
+      {state, result} =
+        if WorkflowCaseMap.mapped?(node) do
+          limit = get_in(state, [:parallel_solves, "configured_limit"]) || 1
+
+          case WorkflowCaseMap.run(request, callback, limit) do
+            {:ok, joined, stats} ->
+              {WorkflowGraphRunnerMetrics.record_case_map(state, stats), {:ok, joined}}
+
+            {:error, _} = error ->
+              {state, error}
+          end
+        else
+          {state, WorkflowSolveBatch.invoke(request, callback)}
+        end
 
       publish_operator_result(
         state,
@@ -402,6 +483,13 @@ defmodule KyuubikiWeb.WorkflowGraphRunner do
 
   defp fetch_operator_id(_node), do: {:error, :missing_operator_id}
 
+  defp prepare_solve(node, incoming, state, binding) do
+    with {:ok, operator_id} <- fetch_operator_id(node),
+         {:ok, payload} <- resolve_single_input_payload(node, incoming, state.artifacts) do
+      {:ok, {node, operator_id, payload, binding}}
+    end
+  end
+
   defp resolve_single_input_payload(%{"id" => node_id}, incoming, artifacts) do
     case incoming do
       [first] ->
@@ -421,17 +509,24 @@ defmodule KyuubikiWeb.WorkflowGraphRunner do
   end
 
   defp resolve_transform_payload(node, incoming, artifacts) do
-    if WorkflowGraphInputs.partial_inputs?(node) do
-      case Enum.find(incoming, &Map.has_key?(artifacts, edge_from_key(&1))) do
-        nil -> {:error, {:missing_workflow_input, Map.get(node, "id")}}
-        edge -> {:ok, Map.fetch!(artifacts, edge_from_key(edge))}
-      end
-    else
-      if WorkflowGraphInputs.named_inputs?(node) and not input_envelope?(node, incoming) do
+    cond do
+      WorkflowGraphInputs.gated_sweep?(node) ->
+        # Both inputs are required and recorded in lineage. Only the plan is
+        # data; absence of the selected condition port skips the whole round.
+        plan = Enum.filter(incoming, &(get_in(&1, ["to", "port"]) == "plan"))
+        resolve_single_input_payload(node, plan, artifacts)
+
+      WorkflowGraphInputs.partial_inputs?(node) ->
+        case Enum.find(incoming, &Map.has_key?(artifacts, edge_from_key(&1))) do
+          nil -> {:error, {:missing_workflow_input, Map.get(node, "id")}}
+          edge -> {:ok, Map.fetch!(artifacts, edge_from_key(edge))}
+        end
+
+      WorkflowGraphInputs.named_inputs?(node) and not input_envelope?(node, incoming) ->
         resolve_named_transform_payload(node, incoming, artifacts)
-      else
+
+      true ->
         resolve_single_input_payload(node, incoming, artifacts)
-      end
     end
   end
 

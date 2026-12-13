@@ -16,6 +16,9 @@ import {
   readBridgeNormalizationEntries,
 } from "@/components/workbench/workflow/workbench-workflow-bridge-normalization";
 import { normalizeBridgeConfigWithSupport } from "@/lib/workbench/workflow-bridge-contract-support";
+import { hasValidCaseMaps, usesSweepPorts } from "./workbench-workflow-case-map";
+import { fullyWiredNodes } from "./workbench-workflow-validation-graph";
+import { validSubgraphs } from "./subgraph/model";
 
 export { countWorkflowBridgeNormalizationAdjustments };
 
@@ -135,6 +138,13 @@ export async function readJsonFile(file: File): Promise<unknown> {
 }
 
 export function asWorkflowGraphDefinition(value: unknown): WorkflowGraphDefinition | null {
+  const graph = asWorkflowGraphFragment(value);
+  return graph && hasValidCaseMaps(graph) ? graph : null;
+}
+
+// A library fragment may expose the unconnected gate or model of a mapped solve.
+// Require the complete bindings again when applying it to an executable graph.
+export function asWorkflowGraphFragment(value: unknown): WorkflowGraphDefinition | null {
   if (!isRecord(value)) return null;
   if (typeof value.schema_version !== "string" || !isNonEmptyString(value.id)) return null;
   if (!Array.isArray(value.nodes) || !value.nodes.every(isWorkflowGraphNode)) return null;
@@ -144,12 +154,17 @@ export function asWorkflowGraphDefinition(value: unknown): WorkflowGraphDefiniti
   if (value.output_artifacts !== undefined && (!Array.isArray(value.output_artifacts) || !value.output_artifacts.every(isWorkflowCatalogArtifact))) return null;
   if (value.entry_nodes !== undefined && !isStringList(value.entry_nodes)) return null;
   if (value.output_nodes !== undefined && !isStringList(value.output_nodes)) return null;
-  if (value.defaults !== undefined && !isRecord(value.defaults)) return null;
+  if (value.defaults !== undefined) {
+    if (!isRecord(value.defaults)) return null;
+    const limit = value.defaults.max_parallel_solves;
+    if (limit !== undefined && (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > 8)) return null;
+  }
   if (!isOptionalString(value.dispatch_policy)) return null;
   if (value.operator_fetch_plan !== undefined && (!Array.isArray(value.operator_fetch_plan) || !value.operator_fetch_plan.every(isRecord))) return null;
   if (value.placement_tags !== undefined && !isStringList(value.placement_tags)) return null;
   if (value.required_capabilities !== undefined && !isStringList(value.required_capabilities)) return null;
-  return value as WorkflowGraphDefinition;
+  const graph = value as WorkflowGraphDefinition;
+  return validSubgraphs(graph) ? graph : null;
 }
 
 export function asWorkflowDatasetContract(value: unknown): WorkflowDatasetContract | null {
@@ -182,10 +197,12 @@ export function normalizeImportedWorkflowGraph(
   const autoReconnectEdgeIds = new Set<string>();
   const diagnostics: WorkflowImportNormalizationDiagnostic[] = [];
   const descriptorMap = new Map(operatorDescriptors.map((descriptor) => [descriptor.id, descriptor] as const));
+  const wired = fullyWiredNodes(nextGraph);
+  const grouped = new Set(nextGraph.editor_subgraphs?.flatMap((group) => group.members));
 
   for (const node of nextGraph.nodes) {
     const operatorId = node.operator_id?.trim();
-    if (!operatorId) continue;
+    if (!operatorId || grouped.has(node.id) || usesSweepPorts(node) || (wired.has(node.id) && !operatorId.startsWith("bridge."))) continue;
     const descriptor = descriptorMap.get(operatorId);
     const impact = getWorkflowNodeTemplateSyncImpact(
       nextGraph,

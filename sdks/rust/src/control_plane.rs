@@ -411,6 +411,16 @@ impl ControlPlaneClient {
     }
 
     fn request_json(&self, method: &str, path: &str, payload: Option<&Value>) -> SdkResult<Value> {
+        self.request_json_bounded(method, path, payload, None)
+    }
+
+    pub(crate) fn request_json_bounded(
+        &self,
+        method: &str,
+        path: &str,
+        payload: Option<&Value>,
+        timeout: Option<std::time::Duration>,
+    ) -> SdkResult<Value> {
         let request_path = format!("{}{}", self.base_path, path);
         let body = payload
             .map(serde_json::to_vec)
@@ -428,6 +438,10 @@ impl ControlPlaneClient {
         request.push_str("\r\n");
 
         let mut stream = TcpStream::connect((self.host.as_str(), self.port))?;
+        if let Some(limit) = timeout {
+            stream.set_read_timeout(Some(limit))?;
+            stream.set_write_timeout(Some(limit))?;
+        }
         stream.write_all(request.as_bytes())?;
         if !body.is_empty() {
             stream.write_all(&body)?;

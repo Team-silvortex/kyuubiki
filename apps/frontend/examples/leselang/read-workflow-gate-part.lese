@@ -1,0 +1,9 @@
+// Read exactly manifest.parts chunks, in order, on the same grant.
+fn main() = bind(part: gui.find(name: "gate_part"), body:
+  bind(snapshot: gui.observe(target: part), body:
+    bind(next: gui.find(name: "gate_next"), body:
+      bind(before: gui.observe(target: next), body: choose(
+        when: field(value: before, name: "enabled"),
+        then: bind(step: gui.click(target: next, expected_revision: field(value: before, name: "revision")),
+          body: field(value: snapshot, name: "value")),
+        otherwise: field(value: snapshot, name: "value"))))))

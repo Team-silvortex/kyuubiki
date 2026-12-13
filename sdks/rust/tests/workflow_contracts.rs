@@ -91,6 +91,7 @@ fn validates_execution_hints() {
         cache_scope: Some("agent".into()),
     }];
     graph.defaults = Some(kyuubiki_headless_sdk::WorkflowDefaults {
+        max_parallel_solves: None,
         cache_policy: Some("cached".into()),
         orchestrated: Some(false),
         dispatch_policy: Some("central_fetch".into()),
@@ -100,6 +101,90 @@ fn validates_execution_hints() {
     graph.nodes[1].placement_tags = vec!["gpu-preferred".into()];
     graph.nodes[1].required_capabilities = vec!["solver.thermal".into()];
     graph.validate().expect("graph validates");
+}
+
+#[test]
+fn parallel_bar_graph_preserves_placement_and_validates_bounded_parallelism() {
+    use kyuubiki_headless_sdk::workflow_defaults;
+    use serde_json::{Value, json};
+
+    let request: Value =
+        serde_json::from_str(include_str!("../fixtures/parallel-bars.workflow.json")).unwrap();
+    let mut graph: WorkflowGraphDefinition =
+        serde_json::from_value(request["graph"].clone()).unwrap();
+    graph.validate().unwrap();
+    assert_eq!(
+        graph.defaults.as_ref().unwrap().max_parallel_solves,
+        Some(2)
+    );
+    assert_eq!(graph.nodes[2].placement_tags, ["owned-live-owner"]);
+    assert_eq!(graph.nodes[3].placement_tags, ["owned-live-peer"]);
+    assert!(
+        serde_json::to_value(workflow_defaults())
+            .unwrap()
+            .get("max_parallel_solves")
+            .is_none()
+    );
+    for limit in [0, 1, 2, 8, 9] {
+        graph.defaults = Some(workflow_defaults().with_max_parallel_solves(limit));
+        assert_eq!(graph.validate().is_ok(), (1..=8).contains(&limit));
+        assert_eq!(
+            serde_json::to_value(&graph).unwrap()["defaults"]["max_parallel_solves"],
+            limit
+        );
+    }
+    for invalid in [json!(null), json!(-1), json!(1.5), json!("2"), json!(true)] {
+        let mut value = request["graph"].clone();
+        value["defaults"]["max_parallel_solves"] = invalid;
+        assert!(serde_json::from_value::<WorkflowGraphDefinition>(value).is_err());
+    }
+}
+
+#[test]
+fn adaptive_graph_validates_templates_and_gated_edges_before_submission() {
+    use kyuubiki_headless_sdk::workflow_node;
+    use serde_json::{Value, json};
+    let request: Value =
+        serde_json::from_str(include_str!("../fixtures/adaptive-bars.workflow.json")).unwrap();
+    let mut graph: WorkflowGraphDefinition =
+        serde_json::from_value(request["graph"].clone()).unwrap();
+    graph.validate().unwrap();
+    let solve = graph.nodes.iter().find(|n| n.id == "solve_first").unwrap();
+    let built = workflow_node("programmed", "solve")
+        .with_config(json!({"on_error":"fail"}))
+        .try_with_case_map(8, vec!["tip_displacement".into()])
+        .unwrap();
+    let settings = built.config.as_ref().unwrap();
+    assert_eq!(settings["on_error"], "fail");
+    assert_eq!(
+        settings["map_cases"],
+        solve.config.as_ref().unwrap()["map_cases"]
+    );
+    assert!(
+        built
+            .clone()
+            .try_with_case_map(33, vec!["tip_displacement".into()])
+            .is_err()
+    );
+    assert!(
+        built
+            .clone()
+            .try_with_case_map(1, vec!["case_id".into()])
+            .is_err()
+    );
+    assert!(
+        built
+            .clone()
+            .try_with_case_map(1, vec!["v".into(), "v".into()])
+            .is_err()
+    );
+    assert!(
+        workflow_node("bad", "transform")
+            .try_with_case_map(1, vec!["v".into()])
+            .is_err()
+    );
+    graph.edges.retain(|e| e.to.port != "gate");
+    assert!(graph.validate().is_err());
 }
 
 #[test]

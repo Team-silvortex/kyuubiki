@@ -781,6 +781,172 @@ let validated_outputs =
     validate_workflow_result_against_graph(&graph, workflow_run.result.as_ref().unwrap())?;
 ```
 
+### Parallel solves on Orchestra
+
+Use `workflow_defaults().with_max_parallel_solves(2)` for a new graph, or set
+`graph.defaults.max_parallel_solves` in JSON. The limit is per workflow (1 to
+8); omission or 1 preserves serial execution. This is not a request to start
+Agents. Node placement tags, capabilities and available slots still apply.
+
+The [two-bar example](fixtures/parallel-bars.workflow.json) submits two axial
+solves as **one job**, with a two-port output. Replace its test pool tags
+`owned-live-owner` and `owned-live-peer` with your pool's tags, or omit the
+tags to let Orchestra select eligible Agents. With a configured
+`ControlPlaneClient` named `cp`:
+
+```rust
+let request: serde_json::Value = serde_json::from_str(
+    include_str!("../fixtures/parallel-bars.workflow.json")
+)?;
+let graph: WorkflowGraphDefinition = serde_json::from_value(request["graph"].clone())?;
+graph.validate()?;
+let job = cp.submit_workflow_graph_job(&request["graph"], &request["input_artifacts"])?;
+```
+
+Orchestra processes one dependency layer at a time. Non-solve nodes run
+serially, then ready solves run in bounded batches. An admitted batch drains
+before the next one starts. Solve outputs are published in declaration order,
+not network response order. To require a particular execution order, connect
+the corresponding nodes with edges. The setting does not parallelize direct
+single-Agent or local engine execution.
+
+For an opted-in graph, `performance.parallel_solves` reports the configured
+limit, number of multi-solve batches, largest batch and callback overlap in
+milliseconds. This includes overlap **within** mapped solves, whose parent
+duration already counts the batch once. Do not subtract the total overlap
+from summed node durations. Callbacks include queue and RPC waits, so overlap
+alone does not demonstrate simultaneous CPU use or a speedup.
+
+Check `pair.thin.tip_displacement` and `pair.thick.tip_displacement` in the
+completed artifacts against `F L / (E A)`: for the supplied inputs the expected
+displacements are 4.76190476e-7 m and 2.38095238e-7 m. A cancelled job's
+progress events are not a completed pair.
+
+### Optional feedback in a custom pipeline
+
+Wire one ordinary pass first. A pipeline can split, merge and branch without
+any iteration. To repeat **part** of it, give the SDK a seed outlet, a
+feedback outlet, an existing condition node and a hard round limit:
+
+```rust
+use kyuubiki_headless_sdk::{WorkflowGraphDefinition, WorkflowIteration};
+
+let recipe: serde_json::Value = serde_json::from_str(
+    include_str!("../fixtures/load-ramp.iteration.json")
+)?;
+let pipeline: WorkflowGraphDefinition = serde_json::from_value(recipe["graph"].clone())?;
+let graph = pipeline.try_repeat_until(WorkflowIteration::new(
+    ("start", "model"), ("ramp", "model"), "target", 3,
+))?;
+let job = cp.submit_workflow_graph_job(&serde_json::to_value(graph)?, &recipe["input_artifacts"])?;
+```
+
+The [source recipe](fixtures/load-ramp.iteration.json) is an authoring
+example. Its `iteration` is not a server flag. From this SDK directory,
+`cargo run --example workflow_iteration` prints the [compiled v1 request](fixtures/load-ramp.workflow.json).
+Submit that request, or import its `graph` into Workbench and supply the
+`start` input. Submitting the source graph alone runs just one pass.
+
+```text
+start.model -> ramp (force x 2) -> narrow -> solve thin  --+
+                     |          -> wide   -> solve thick --+-> compare -> target
+                     |                                                      | true  -> reached
+                     +---- value -> pass_when <-----------------------------+ false -> gate
+                                    | forwarded
+                                    +-> next ramp (or exhausted on the last false)
+```
+
+Here the **model** feeds back, while the **paired displacements** control
+the decision. With an initial 100 N and a thin-bar threshold of 0.3 µm,
+the graph tests 200 N then 400 N. It reaches the target in round two and
+skips the third pair. Starting at 25 N runs all three rounds and writes
+`exhausted.pair` instead of `reached.pair`. A solver error does not count as
+a false predicate. This example locates a threshold crossing at discrete
+load steps, not the exact crossing load or numerical convergence.
+
+- The condition must have both `if_true` and `if_false` wired. Only these
+  exits may leave the region. The first true result reaches the original
+  success path; only the last false result reaches the exhaustion path.
+- Use one external seed port. The feedback outlet must be inside the
+  condition's upstream pipeline and match the seed's artifact type, dataset
+  binding and cardinality. Ordinary cycles and exports inside the body are
+  rejected. Put reporting and side effects after the exits.
+- The SDK expands 1–32 passes into an acyclic graph before submission.
+  A unique ID per round keeps placement, fetch hints and checkpoints
+  distinct. Limits apply before early exit: 2,048 nodes including maximum
+  mapped cases, 4,096 edges. Only active branches dispatch work.
+- `transform.pass_when` also works outside iteration. It forwards `value`
+  when a `gate` artifact exists (even JSON false); an unselected branch
+  emits no artifact. `transform.first_available` selects by input edge
+  order, not by fastest completion.
+
+### Portable workflow regression
+
+The shared [v1 rules](../../schemas/workflow-regression-gate.schema.json)
+contain thresholds, branch exceptions and case inputs. Try the
+[three load cases](fixtures/load-ramp.gate.json) in the Workbench gate
+editor, then export a [suite](../../schemas/workflow-regression-suite.schema.json)
+from a migration preview. Each ordered pair contains the original and proposed
+executable workflow graphs. No UI or Leselang dependency is required to run it.
+
+```rust
+use kyuubiki_headless_sdk::{ControlPlaneClient, workflow_regression::RegressionSuite};
+
+let suite: RegressionSuite = serde_json::from_slice(&std::fs::read("workflow-regression-suite.json")?)?;
+suite.validate()?; // preflight only, no jobs
+let client = ControlPlaneClient::new("http://127.0.0.1:4000")?;
+let report = client.run_workflow_regression(&suite)?;
+if !report.passed {
+    return Err("migration blocked".into());
+}
+```
+
+From this SDK directory, build with `cargo build --locked --example workflow_gate`.
+Run `target/debug/examples/workflow_gate <orchestra-url> <suite.json|->`
+with a file or stdin. This submits two **real** jobs per workflow and case.
+The [report](../../schemas/workflow-regression-report.schema.json) goes to
+stdout: exit 0 for all pass, 2 for a completed batch with blocks, 1 for
+invalid or interrupted runs. Never auto-retry an uncertain submission.
+Compare outcomes, not job IDs, across runs. Reports cannot authorize writes.
+See the [worked example](../../docs/tutorial-composite-workflow.html#portable-gate).
+
+### Conditional case batches on Orchestra
+
+Submit [adaptive-bars.workflow.json](fixtures/adaptive-bars.workflow.json)
+using the parallel-solves submission code, changing only the fixture path. The graph
+expands `input_artifacts.first.axes[0].values` into axial bar models,
+solves them, joins by case ID and scores the results. It chooses the highest
+tip displacement at or below 0.3 micrometres (the smallest qualifying area
+in this example). A second **predeclared** sweep runs only if the first has
+no qualifying case. This is early stopping, not a global optimum.
+
+| First areas (m²) | Retry areas (m²) | Solves | `decision.score` |
+| --- | --- | ---: | --- |
+| 0.005, 0.010 | 0.012, 0.016, 0.020 | 5 | `retry_1`, 0.016 m², 0.297619 µm |
+| 0.005, 0.010, 0.020 | 0.016 | 3 | `first_2`, 0.020 m², 0.238095 µm |
+| 0.005 | 0.010, 0.012 | 3 | `selection_ready: false`, `best: null` |
+
+To author a mapped solve, use
+`workflow_node("solve_first", "solve").with_operator_id("solve.bar_1d").try_with_case_map(8, vec!["tip_displacement".into()])?`.
+Declare a collection input and a joined output as in the fixture, **not**
+the model and result ports of one Agent invocation.
+
+- The single incoming collection carries `case_count` and ordered `cases`
+  with unique explicit `id` and object `model`. The graph owns the operator,
+  placement and capabilities. Only the model goes to the solver.
+- Each map declares `max_cases` (1–32) and 1–16 distinct finite numeric
+  result fields at the top level. The graph budget counts each map at its
+  maximum (2,048 total nodes); each case list is limited to 8 MiB. Batches
+  share `defaults.max_parallel_solves`. A failed solve or missing metric
+  fails the map rather than ranking an incomplete set.
+- To gate `transform.expand_parameter_sweep`, wire both `plan` and `gate`.
+  The presence of the connected condition output enables the sweep, not
+  its boolean value. Connect `if_false` for a retry on failed selection.
+- Inspect `result.artifacts["decision.score"]` and
+  `result.performance.parallel_solves.case_maps`. A skipped map has no
+  metrics entry. Counts describe logical cases, not new RPCs: recovery may
+  reuse verified case checkpoints bound to the same ordered plan.
+
 Highlights:
 
 - jobs/results/export control-plane surface

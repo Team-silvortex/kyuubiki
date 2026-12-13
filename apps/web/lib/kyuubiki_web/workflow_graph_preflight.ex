@@ -9,9 +9,16 @@ defmodule KyuubikiWeb.WorkflowGraphPreflight do
   # This gate checks execution structure, not the operator implementation catalog.
   # Callback runtimes may provide operators independently of the built-in engine.
   def validate(graph, input_artifacts) do
+    with {:ok, _plan} <- execution_plan(graph, input_artifacts), do: :ok
+  end
+
+  def execution_plan(graph, input_artifacts) do
     case check(graph, input_artifacts) do
-      :ok -> WorkflowGraphRecovery.validate(graph["nodes"])
-      {:error, reason} -> {:error, {:invalid_workflow_graph, reason}}
+      {:ok, plan} ->
+        with :ok <- WorkflowGraphRecovery.validate(graph["nodes"]), do: {:ok, plan}
+
+      {:error, reason} ->
+        {:error, {:invalid_workflow_graph, reason}}
     end
   end
 
@@ -22,20 +29,30 @@ defmodule KyuubikiWeb.WorkflowGraphPreflight do
     with :ok <- schema(graph["schema_version"]),
          :ok <- identifier(graph["id"], "workflow id", true),
          {:ok, _encoding} <- WorkflowTaskDigestPolicy.resolve(graph),
+         {:ok, limit} <- parallel_limit(Map.get(graph, "defaults", %{})),
          :ok <- bounded_list(nodes, "workflow nodes", 2048, false),
          :ok <- bounded_list(edges, "workflow edges", 4096),
          :ok <- WorkflowJsonBudget.validate(graph["dataset_contract"], "dataset_contract", 20_000),
          {:ok, index} <- index_nodes(nodes),
+         :ok <- KyuubikiWeb.WorkflowCaseMap.validate(nodes),
          :ok <- validate_edges(edges, index),
          :ok <- validate_references(graph, index, "entry_nodes", "input"),
          :ok <- validate_references(graph, index, "output_nodes", "output"),
-         :ok <- acyclic(index, edges),
-         :ok <- WorkflowGraphInputs.validate_bindings(nodes, edges) do
-      validate_artifacts(input_artifacts, index)
+         {:ok, plan} <- execution_order(nodes, edges, limit),
+         :ok <- WorkflowGraphInputs.validate_bindings(nodes, edges),
+         :ok <- validate_artifacts(input_artifacts, index) do
+      {:ok, plan}
     end
   end
 
   defp check(_graph, _inputs), do: {:error, "graph and input_artifacts must be objects"}
+
+  defp parallel_limit(defaults) do
+    case Map.get(defaults, "max_parallel_solves", 1) do
+      limit when limit in 1..8 -> {:ok, limit}
+      _ -> {:error, "defaults.max_parallel_solves must be an integer from 1 to 8"}
+    end
+  end
 
   defp schema("kyuubiki.workflow-graph/v1"), do: :ok
   defp schema(_), do: {:error, "schema_version must be kyuubiki.workflow-graph/v1"}
@@ -159,8 +176,10 @@ defmodule KyuubikiWeb.WorkflowGraphPreflight do
     end
   end
 
-  defp acyclic(index, edges) do
-    degrees = Map.new(index, fn {id, _} -> {id, 0} end)
+  # Reuse the cycle check for parallel graphs. Only nodes whose last predecessor
+  # was removed in the previous wave may join the next one.
+  defp execution_order(nodes, edges, limit) do
+    degrees = Map.new(nodes, &{&1["id"], 0})
 
     {degrees, outgoing} =
       Enum.reduce(edges, {degrees, %{}}, fn edge, {counts, outgoing} ->
@@ -172,20 +191,35 @@ defmodule KyuubikiWeb.WorkflowGraphPreflight do
       end)
 
     ready = for {id, 0} <- degrees, do: id
-    visited = visit_ready(ready, degrees, outgoing, 0)
-    if visited == map_size(index), do: :ok, else: {:error, "workflow graph contains a cycle"}
+    plan = if limit == 1, do: :ordered, else: []
+
+    case visit_ready(ready, degrees, outgoing, 0, plan) do
+      {count, _} when count != map_size(degrees) ->
+        {:error, "workflow graph contains a cycle"}
+
+      {_, :ordered} ->
+        {:ok, :ordered}
+
+      {_, waves} ->
+        order = nodes |> Enum.with_index() |> Map.new(fn {node, i} -> {node["id"], i} end)
+        layers = Enum.reverse(waves) |> Enum.map(fn ids -> Enum.sort_by(ids, &order[&1]) end)
+        {:ok, {:waves, limit, layers}}
+    end
   end
 
-  defp visit_ready([], _degrees, _outgoing, visited), do: visited
+  defp visit_ready([], _degrees, _outgoing, visited, plan), do: {visited, plan}
 
-  defp visit_ready([id | rest], degrees, outgoing, visited) do
-    {degrees, ready} =
-      Enum.reduce(Map.get(outgoing, id, []), {degrees, rest}, fn target, {counts, ready} ->
-        count = Map.fetch!(counts, target) - 1
-        {Map.put(counts, target, count), if(count == 0, do: [target | ready], else: ready)}
+  defp visit_ready(ids, degrees, outgoing, visited, plan) do
+    {degrees, next} =
+      Enum.reduce(ids, {degrees, []}, fn id, acc ->
+        Enum.reduce(Map.get(outgoing, id, []), acc, fn target, {counts, ready} ->
+          count = Map.fetch!(counts, target) - 1
+          {Map.put(counts, target, count), if(count == 0, do: [target | ready], else: ready)}
+        end)
       end)
 
-    visit_ready(ready, degrees, outgoing, visited + 1)
+    plan = if plan == :ordered, do: plan, else: [ids | plan]
+    visit_ready(next, degrees, outgoing, visited + length(ids), plan)
   end
 
   defp validate_artifacts(artifacts, index) do

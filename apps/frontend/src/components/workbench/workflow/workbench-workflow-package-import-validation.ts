@@ -1,6 +1,7 @@
 "use client";
 
 import type { WorkflowGraphDefinition } from "@/lib/api";
+import { boundaryArtifacts } from "./workbench-workflow-boundary";
 import type { WorkflowPackage } from "@/components/workbench/workflow/workbench-workflow-package";
 import type { WorkflowPackageImportDiagnostic } from "@/components/workbench/workflow/workbench-workflow-package-adapter";
 
@@ -21,6 +22,7 @@ function uniqueStrings(values: string[]) {
 export function validateImportedWorkflowPackage(
   importedPackage: WorkflowPackage,
   graph: WorkflowGraphDefinition,
+  purpose: "workflow" | "subgraph" = "workflow",
 ) {
   const runtimeManifest = importedPackage.runtime_manifest;
   const contractManifest = importedPackage.contract_manifest;
@@ -32,8 +34,11 @@ export function validateImportedWorkflowPackage(
   const datasetValueIds = new Set(
     graph.dataset_contract?.values.map((value) => value.id) ?? [],
   );
-  const entryInputs = graph.entry_inputs ?? [];
-  const outputArtifacts = graph.output_artifacts ?? [];
+  // Older packages with SDK graphs did not include terminal contracts.
+  const entryInputs = !graph.entry_inputs && !contractManifest.entry_contracts.length
+    && !runtimeManifest.sample_input_node_ids.length ? [] : boundaryArtifacts(graph, "input");
+  const outputArtifacts = !graph.output_artifacts && !contractManifest.output_contracts.length
+    ? [] : boundaryArtifacts(graph, "output");
   const diagnostics: WorkflowPackageImportDiagnostic[] = [];
 
   if (importedPackage.workflow.id !== graph.id) {
@@ -192,7 +197,8 @@ export function validateImportedWorkflowPackage(
 
   const storedContractWarnings: Record<string, string[]> | undefined =
     importedPackage.workflow.input_artifact_contract_warnings;
-  if (storedContractWarnings) {
+  // A subgraph instance never imports the containing project's input texts.
+  if (purpose === "workflow" && storedContractWarnings) {
     diagnostics.push(
       ...Object.entries(storedContractWarnings).flatMap(([nodeId, lines]: [string, string[]]) =>
         lines.map((line: string) => ({

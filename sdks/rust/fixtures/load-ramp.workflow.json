@@ -1,0 +1,96 @@
+{
+  "graph": {
+    "defaults": {
+      "max_parallel_solves": 2,
+      "placement_tags": [],
+      "required_capabilities": []
+    },
+    "edges": [
+      {"artifact_type":"study_model/bar_1d","from":{"node":"start","port":"model"},"id":"e0","to":{"node":"ramp","port":"model"}},
+      {"artifact_type":"study_model/bar_1d","from":{"node":"ramp","port":"model"},"id":"e1","to":{"node":"narrow","port":"model"}},
+      {"artifact_type":"study_model/bar_1d","from":{"node":"ramp","port":"model"},"id":"e2","to":{"node":"wide","port":"model"}},
+      {"artifact_type":"study_model/bar_1d","from":{"node":"narrow","port":"model"},"id":"e3","to":{"node":"thin","port":"model"}},
+      {"artifact_type":"study_model/bar_1d","from":{"node":"wide","port":"model"},"id":"e4","to":{"node":"thick","port":"model"}},
+      {"artifact_type":"result/bar_1d","from":{"node":"thin","port":"result"},"id":"e5","to":{"node":"compare","port":"left"}},
+      {"artifact_type":"result/bar_1d","from":{"node":"thick","port":"result"},"id":"e6","to":{"node":"compare","port":"right"}},
+      {"artifact_type":"artifact/pair","from":{"node":"compare","port":"pair"},"id":"e7","to":{"node":"target","port":"pair"}},
+      {"artifact_type":"artifact/pair","from":{"node":"target__accepted","port":"merged"},"id":"e8","to":{"node":"reached","port":"pair"}},
+      {"artifact_type":"artifact/pair","from":{"node":"target__r3","port":"if_false"},"id":"e9","to":{"node":"exhausted","port":"pair"}},
+      {"artifact_type":"study_model/bar_1d","from":{"node":"ramp","port":"model"},"id":"target__carry2.value","to":{"node":"target__carry2","port":"value"}},
+      {"artifact_type":"artifact/pair","from":{"node":"target","port":"if_false"},"id":"target__carry2.gate","to":{"node":"target__carry2","port":"gate"}},
+      {"artifact_type":"study_model/bar_1d","from":{"node":"target__carry2","port":"forwarded"},"id":"e0__r2","to":{"node":"ramp__r2","port":"model"}},
+      {"artifact_type":"study_model/bar_1d","from":{"node":"ramp__r2","port":"model"},"id":"e1__r2","to":{"node":"narrow__r2","port":"model"}},
+      {"artifact_type":"study_model/bar_1d","from":{"node":"ramp__r2","port":"model"},"id":"e2__r2","to":{"node":"wide__r2","port":"model"}},
+      {"artifact_type":"study_model/bar_1d","from":{"node":"narrow__r2","port":"model"},"id":"e3__r2","to":{"node":"thin__r2","port":"model"}},
+      {"artifact_type":"study_model/bar_1d","from":{"node":"wide__r2","port":"model"},"id":"e4__r2","to":{"node":"thick__r2","port":"model"}},
+      {"artifact_type":"result/bar_1d","from":{"node":"thin__r2","port":"result"},"id":"e5__r2","to":{"node":"compare__r2","port":"left"}},
+      {"artifact_type":"result/bar_1d","from":{"node":"thick__r2","port":"result"},"id":"e6__r2","to":{"node":"compare__r2","port":"right"}},
+      {"artifact_type":"artifact/pair","from":{"node":"compare__r2","port":"pair"},"id":"e7__r2","to":{"node":"target__r2","port":"pair"}},
+      {"artifact_type":"study_model/bar_1d","from":{"node":"ramp__r2","port":"model"},"id":"target__carry3.value","to":{"node":"target__carry3","port":"value"}},
+      {"artifact_type":"artifact/pair","from":{"node":"target__r2","port":"if_false"},"id":"target__carry3.gate","to":{"node":"target__carry3","port":"gate"}},
+      {"artifact_type":"study_model/bar_1d","from":{"node":"target__carry3","port":"forwarded"},"id":"e0__r3","to":{"node":"ramp__r3","port":"model"}},
+      {"artifact_type":"study_model/bar_1d","from":{"node":"ramp__r3","port":"model"},"id":"e1__r3","to":{"node":"narrow__r3","port":"model"}},
+      {"artifact_type":"study_model/bar_1d","from":{"node":"ramp__r3","port":"model"},"id":"e2__r3","to":{"node":"wide__r3","port":"model"}},
+      {"artifact_type":"study_model/bar_1d","from":{"node":"narrow__r3","port":"model"},"id":"e3__r3","to":{"node":"thin__r3","port":"model"}},
+      {"artifact_type":"study_model/bar_1d","from":{"node":"wide__r3","port":"model"},"id":"e4__r3","to":{"node":"thick__r3","port":"model"}},
+      {"artifact_type":"result/bar_1d","from":{"node":"thin__r3","port":"result"},"id":"e5__r3","to":{"node":"compare__r3","port":"left"}},
+      {"artifact_type":"result/bar_1d","from":{"node":"thick__r3","port":"result"},"id":"e6__r3","to":{"node":"compare__r3","port":"right"}},
+      {"artifact_type":"artifact/pair","from":{"node":"compare__r3","port":"pair"},"id":"e7__r3","to":{"node":"target__r3","port":"pair"}},
+      {"artifact_type":"artifact/pair","from":{"node":"target","port":"if_true"},"id":"target__accepted.round_1","to":{"node":"target__accepted","port":"round_1"}},
+      {"artifact_type":"artifact/pair","from":{"node":"target__r2","port":"if_true"},"id":"target__accepted.round_2","to":{"node":"target__accepted","port":"round_2"}},
+      {"artifact_type":"artifact/pair","from":{"node":"target__r3","port":"if_true"},"id":"target__accepted.round_3","to":{"node":"target__accepted","port":"round_3"}}
+    ],
+    "entry_nodes": [
+      "start"
+    ],
+    "id": "load-ramp",
+    "name": "Paired axial bar load ramp",
+    "nodes": [
+      {"id":"start","inputs":[],"kind":"input","outputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"placement_tags":[],"required_capabilities":[]},
+      {"config":{"copy_unmapped":true,"rules":[{"scale":2,"source":"tip_force"}]},"id":"ramp","inputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"kind":"transform","operator_id":"transform.normalize_summary_fields","outputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"placement_tags":[],"required_capabilities":[]},
+      {"config":{"copy_unmapped":true,"rules":[{"scale":0.5,"source":"area"}]},"id":"narrow","inputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"kind":"transform","operator_id":"transform.normalize_summary_fields","outputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"placement_tags":[],"required_capabilities":[]},
+      {"config":{"copy_unmapped":true,"rules":[{"scale":1,"source":"area"}]},"id":"wide","inputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"kind":"transform","operator_id":"transform.normalize_summary_fields","outputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"placement_tags":[],"required_capabilities":[]},
+      {"id":"thin","inputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"kind":"solve","operator_id":"solve.bar_1d","outputs":[{"artifact_type":"result/bar_1d","id":"result"}],"placement_tags":[],"required_capabilities":[]},
+      {"id":"thick","inputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"kind":"solve","operator_id":"solve.bar_1d","outputs":[{"artifact_type":"result/bar_1d","id":"result"}],"placement_tags":[],"required_capabilities":[]},
+      {"config":{"left_prefix":"thin","right_prefix":"thick"},"id":"compare","inputs":[{"artifact_type":"result/bar_1d","id":"left"},{"artifact_type":"result/bar_1d","id":"right"}],"kind":"transform","operator_id":"transform.merge_summary_pair","outputs":[{"artifact_type":"artifact/pair","id":"pair"}],"placement_tags":[],"required_capabilities":[]},
+      {"config":{"predicate":{"operator":"gte","path":"thin_tip_displacement","value":3e-7}},"id":"target","inputs":[{"artifact_type":"artifact/pair","id":"pair"}],"kind":"condition","operator_id":"condition.branch","outputs":[{"artifact_type":"artifact/pair","id":"if_true"},{"artifact_type":"artifact/pair","id":"if_false"}],"placement_tags":[],"required_capabilities":[]},
+      {"id":"reached","inputs":[{"artifact_type":"artifact/pair","id":"pair"}],"kind":"output","outputs":[],"placement_tags":[],"required_capabilities":[]},
+      {"id":"exhausted","inputs":[{"artifact_type":"artifact/pair","id":"pair"}],"kind":"output","outputs":[],"placement_tags":[],"required_capabilities":[]},
+      {"id":"target__carry2","inputs":[{"artifact_type":"study_model/bar_1d","id":"value"},{"artifact_type":"artifact/pair","id":"gate"}],"kind":"transform","operator_id":"transform.pass_when","outputs":[{"artifact_type":"study_model/bar_1d","id":"forwarded"}],"placement_tags":[],"required_capabilities":[]},
+      {"config":{"copy_unmapped":true,"rules":[{"scale":2,"source":"tip_force"}]},"id":"ramp__r2","inputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"kind":"transform","operator_id":"transform.normalize_summary_fields","outputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"placement_tags":[],"required_capabilities":[]},
+      {"config":{"copy_unmapped":true,"rules":[{"scale":0.5,"source":"area"}]},"id":"narrow__r2","inputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"kind":"transform","operator_id":"transform.normalize_summary_fields","outputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"placement_tags":[],"required_capabilities":[]},
+      {"config":{"copy_unmapped":true,"rules":[{"scale":1,"source":"area"}]},"id":"wide__r2","inputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"kind":"transform","operator_id":"transform.normalize_summary_fields","outputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"placement_tags":[],"required_capabilities":[]},
+      {"id":"thin__r2","inputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"kind":"solve","operator_id":"solve.bar_1d","outputs":[{"artifact_type":"result/bar_1d","id":"result"}],"placement_tags":[],"required_capabilities":[]},
+      {"id":"thick__r2","inputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"kind":"solve","operator_id":"solve.bar_1d","outputs":[{"artifact_type":"result/bar_1d","id":"result"}],"placement_tags":[],"required_capabilities":[]},
+      {"config":{"left_prefix":"thin","right_prefix":"thick"},"id":"compare__r2","inputs":[{"artifact_type":"result/bar_1d","id":"left"},{"artifact_type":"result/bar_1d","id":"right"}],"kind":"transform","operator_id":"transform.merge_summary_pair","outputs":[{"artifact_type":"artifact/pair","id":"pair"}],"placement_tags":[],"required_capabilities":[]},
+      {"config":{"predicate":{"operator":"gte","path":"thin_tip_displacement","value":3e-7}},"id":"target__r2","inputs":[{"artifact_type":"artifact/pair","id":"pair"}],"kind":"condition","operator_id":"condition.branch","outputs":[{"artifact_type":"artifact/pair","id":"if_true"},{"artifact_type":"artifact/pair","id":"if_false"}],"placement_tags":[],"required_capabilities":[]},
+      {"id":"target__carry3","inputs":[{"artifact_type":"study_model/bar_1d","id":"value"},{"artifact_type":"artifact/pair","id":"gate"}],"kind":"transform","operator_id":"transform.pass_when","outputs":[{"artifact_type":"study_model/bar_1d","id":"forwarded"}],"placement_tags":[],"required_capabilities":[]},
+      {"config":{"copy_unmapped":true,"rules":[{"scale":2,"source":"tip_force"}]},"id":"ramp__r3","inputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"kind":"transform","operator_id":"transform.normalize_summary_fields","outputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"placement_tags":[],"required_capabilities":[]},
+      {"config":{"copy_unmapped":true,"rules":[{"scale":0.5,"source":"area"}]},"id":"narrow__r3","inputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"kind":"transform","operator_id":"transform.normalize_summary_fields","outputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"placement_tags":[],"required_capabilities":[]},
+      {"config":{"copy_unmapped":true,"rules":[{"scale":1,"source":"area"}]},"id":"wide__r3","inputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"kind":"transform","operator_id":"transform.normalize_summary_fields","outputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"placement_tags":[],"required_capabilities":[]},
+      {"id":"thin__r3","inputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"kind":"solve","operator_id":"solve.bar_1d","outputs":[{"artifact_type":"result/bar_1d","id":"result"}],"placement_tags":[],"required_capabilities":[]},
+      {"id":"thick__r3","inputs":[{"artifact_type":"study_model/bar_1d","id":"model"}],"kind":"solve","operator_id":"solve.bar_1d","outputs":[{"artifact_type":"result/bar_1d","id":"result"}],"placement_tags":[],"required_capabilities":[]},
+      {"config":{"left_prefix":"thin","right_prefix":"thick"},"id":"compare__r3","inputs":[{"artifact_type":"result/bar_1d","id":"left"},{"artifact_type":"result/bar_1d","id":"right"}],"kind":"transform","operator_id":"transform.merge_summary_pair","outputs":[{"artifact_type":"artifact/pair","id":"pair"}],"placement_tags":[],"required_capabilities":[]},
+      {"config":{"predicate":{"operator":"gte","path":"thin_tip_displacement","value":3e-7}},"id":"target__r3","inputs":[{"artifact_type":"artifact/pair","id":"pair"}],"kind":"condition","operator_id":"condition.branch","outputs":[{"artifact_type":"artifact/pair","id":"if_true"},{"artifact_type":"artifact/pair","id":"if_false"}],"placement_tags":[],"required_capabilities":[]},
+      {"id":"target__accepted","inputs":[{"artifact_type":"artifact/pair","id":"round_1"},{"artifact_type":"artifact/pair","id":"round_2"},{"artifact_type":"artifact/pair","id":"round_3"}],"kind":"transform","operator_id":"transform.first_available","outputs":[{"artifact_type":"artifact/pair","id":"merged"}],"placement_tags":[],"required_capabilities":[]}
+    ],
+    "operator_fetch_plan": [],
+    "output_nodes": [
+      "reached",
+      "exhausted"
+    ],
+    "placement_tags": [],
+    "required_capabilities": [],
+    "schema_version": "kyuubiki.workflow-graph/v1",
+    "version": "1.0.0"
+  },
+  "input_artifacts": {
+    "start": {
+      "area": 0.01,
+      "elements": 4,
+      "length": 1.0,
+      "tip_force": 100.0,
+      "youngs_modulus": 210000000000.0
+    }
+  }
+}

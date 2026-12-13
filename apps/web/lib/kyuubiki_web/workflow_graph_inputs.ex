@@ -15,6 +15,7 @@ defmodule KyuubikiWeb.WorkflowGraphInputs do
   )
   @named_operators @enveloped_operators ++
                      ~w(
+                       transform.pass_when
                        transform.merge_summary_pair
                        transform.compare_summary_pair
                        transform.aggregate_summary_collection
@@ -38,6 +39,19 @@ defmodule KyuubikiWeb.WorkflowGraphInputs do
         node["kind"] == "input" and count > 0 ->
           {:halt, {:error, "workflow input node #{node["id"]} cannot have incoming edges"}}
 
+        node["kind"] == "transform" and node["operator_id"] == "transform.pass_when" ->
+          if count == 2 and Enum.sort(Enum.map(node["inputs"], & &1["id"])) == ["gate", "value"],
+            do: {:cont, :ok},
+            else: {:halt, {:error, "pass_when #{node["id"]} requires value and gate edges"}}
+
+        gated_sweep?(node) ->
+          if count == 2,
+            do: {:cont, :ok},
+            else: {:halt, {:error, "gated sweep #{node["id"]} requires both plan and gate edges"}}
+
+        KyuubikiWeb.WorkflowCaseMap.mapped?(node) and count != 1 ->
+          {:halt, {:error, "mapped solve #{node["id"]} requires one case collection"}}
+
         count > 1 and node["kind"] != "output" and not multiple_inputs?(node) ->
           {:halt,
            {:error,
@@ -48,6 +62,15 @@ defmodule KyuubikiWeb.WorkflowGraphInputs do
       end
     end)
   end
+
+  def gated_sweep?(%{
+        "kind" => "transform",
+        "operator_id" => "transform.expand_parameter_sweep",
+        "inputs" => [first, second]
+      }),
+      do: Enum.sort([first["id"], second["id"]]) == ["gate", "plan"]
+
+  def gated_sweep?(_), do: false
 
   def partial_inputs?(%{"kind" => "transform", "operator_id" => "transform.first_available"}),
     do: true

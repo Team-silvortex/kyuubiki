@@ -1,0 +1,106 @@
+{
+  "iteration": {
+    "seed": {"node": "start", "port": "model"},
+    "feedback": {"node": "ramp", "port": "model"},
+    "condition": "target",
+    "max_rounds": 3
+  },
+  "graph": {
+    "schema_version": "kyuubiki.workflow-graph/v1",
+    "id": "load-ramp",
+    "name": "Paired axial bar load ramp",
+    "version": "1.0.0",
+    "defaults": {"max_parallel_solves": 2},
+    "entry_nodes": ["start"],
+    "output_nodes": ["reached", "exhausted"],
+    "nodes": [
+      {
+        "id": "start",
+        "kind": "input",
+        "inputs": [],
+        "outputs": [{"id": "model", "artifact_type": "study_model/bar_1d"}]
+      },
+      {
+        "id": "ramp",
+        "kind": "transform",
+        "operator_id": "transform.normalize_summary_fields",
+        "config": {"copy_unmapped": true, "rules": [{"source": "tip_force", "scale": 2}]},
+        "inputs": [{"id": "model", "artifact_type": "study_model/bar_1d"}],
+        "outputs": [{"id": "model", "artifact_type": "study_model/bar_1d"}]
+      },
+      {
+        "id": "narrow",
+        "kind": "transform",
+        "operator_id": "transform.normalize_summary_fields",
+        "config": {"copy_unmapped": true, "rules": [{"source": "area", "scale": 0.5}]},
+        "inputs": [{"id": "model", "artifact_type": "study_model/bar_1d"}],
+        "outputs": [{"id": "model", "artifact_type": "study_model/bar_1d"}]
+      },
+      {
+        "id": "wide",
+        "kind": "transform",
+        "operator_id": "transform.normalize_summary_fields",
+        "config": {"copy_unmapped": true, "rules": [{"source": "area", "scale": 1}]},
+        "inputs": [{"id": "model", "artifact_type": "study_model/bar_1d"}],
+        "outputs": [{"id": "model", "artifact_type": "study_model/bar_1d"}]
+      },
+      {
+        "id": "thin",
+        "kind": "solve",
+        "operator_id": "solve.bar_1d",
+        "inputs": [{"id": "model", "artifact_type": "study_model/bar_1d"}],
+        "outputs": [{"id": "result", "artifact_type": "result/bar_1d"}]
+      },
+      {
+        "id": "thick",
+        "kind": "solve",
+        "operator_id": "solve.bar_1d",
+        "inputs": [{"id": "model", "artifact_type": "study_model/bar_1d"}],
+        "outputs": [{"id": "result", "artifact_type": "result/bar_1d"}]
+      },
+      {
+        "id": "compare",
+        "kind": "transform",
+        "operator_id": "transform.merge_summary_pair",
+        "config": {"left_prefix": "thin", "right_prefix": "thick"},
+        "inputs": [{"id": "left", "artifact_type": "result/bar_1d"},{"id": "right", "artifact_type": "result/bar_1d"}],
+        "outputs": [{"id": "pair", "artifact_type": "artifact/pair"}]
+      },
+      {
+        "id": "target",
+        "kind": "condition",
+        "operator_id": "condition.branch",
+        "config": {"predicate": {"path": "thin_tip_displacement", "operator": "gte", "value": 3e-7}},
+        "inputs": [{"id": "pair", "artifact_type": "artifact/pair"}],
+        "outputs": [{"id": "if_true", "artifact_type": "artifact/pair"},{"id": "if_false", "artifact_type": "artifact/pair"}]
+      },
+      {
+        "id": "reached",
+        "kind": "output",
+        "inputs": [{"id": "pair", "artifact_type": "artifact/pair"}],
+        "outputs": []
+      },
+      {
+        "id": "exhausted",
+        "kind": "output",
+        "inputs": [{"id": "pair", "artifact_type": "artifact/pair"}],
+        "outputs": []
+      }
+    ],
+    "edges": [
+      {"id": "e0", "from": {"node": "start", "port": "model"}, "to": {"node": "ramp", "port": "model"}, "artifact_type": "study_model/bar_1d"},
+      {"id": "e1", "from": {"node": "ramp", "port": "model"}, "to": {"node": "narrow", "port": "model"}, "artifact_type": "study_model/bar_1d"},
+      {"id": "e2", "from": {"node": "ramp", "port": "model"}, "to": {"node": "wide", "port": "model"}, "artifact_type": "study_model/bar_1d"},
+      {"id": "e3", "from": {"node": "narrow", "port": "model"}, "to": {"node": "thin", "port": "model"}, "artifact_type": "study_model/bar_1d"},
+      {"id": "e4", "from": {"node": "wide", "port": "model"}, "to": {"node": "thick", "port": "model"}, "artifact_type": "study_model/bar_1d"},
+      {"id": "e5", "from": {"node": "thin", "port": "result"}, "to": {"node": "compare", "port": "left"}, "artifact_type": "result/bar_1d"},
+      {"id": "e6", "from": {"node": "thick", "port": "result"}, "to": {"node": "compare", "port": "right"}, "artifact_type": "result/bar_1d"},
+      {"id": "e7", "from": {"node": "compare", "port": "pair"}, "to": {"node": "target", "port": "pair"}, "artifact_type": "artifact/pair"},
+      {"id": "e8", "from": {"node": "target", "port": "if_true"}, "to": {"node": "reached", "port": "pair"}, "artifact_type": "artifact/pair"},
+      {"id": "e9", "from": {"node": "target", "port": "if_false"}, "to": {"node": "exhausted", "port": "pair"}, "artifact_type": "artifact/pair"}
+    ]
+  },
+  "input_artifacts": {
+    "start": {"length": 1.0, "area": 0.01, "youngs_modulus": 210000000000.0, "elements": 4, "tip_force": 100.0}
+  }
+}

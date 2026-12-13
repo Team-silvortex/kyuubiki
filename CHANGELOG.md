@@ -1,5 +1,12 @@
 # Changelog
 
+## daji 3.9.7
+
+- [Build reusable subgraphs](docs/tutorial-composite-workflow.html#subgraphs) with named ports and parameters. Nest them, copy them independently or pin a shared revision.
+- [Review upgrades](docs/tutorial-composite-workflow.html#subgraph-migration) on the canvas, map changed ports and parameters, then compare the original and proposed workflows before applying the batch.
+- [Share regression rules](docs/tutorial-composite-workflow.html#portable-gate) across Workbench, Leselang, the Rust SDK and CI. Require matching branch decisions and numerical tolerances for each case. A failed baseline blocks the upgrade.
+- Run independent solves in parallel on Agents, map batches of cases and assemble bounded feedback rounds with the Rust SDK.
+
 ## daji 3.9.6
 
 - [Plan the next cantilever measurement](docs/lab-first-pilot.html#sequence) using the readings already recorded, instrument precision and remaining budget. Reopen a saved study and check the baseline before continuing.

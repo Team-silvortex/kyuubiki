@@ -15,6 +15,17 @@ type WorkflowNodeTemplateControlPreset = {
 
 export const CONTROL_NODE_TEMPLATE_PRESETS: WorkflowNodeTemplateControlPreset[] = [
   {
+    id: "transform.pass_when",
+    kind: "transform",
+    label: "Pass value when branch is active",
+    operatorId: "transform.pass_when",
+    inputs: [
+      { id: "value", artifact_type: "artifact/json", description: "Data to forward" },
+      { id: "gate", artifact_type: "artifact/json", description: "Selected branch signal" },
+    ],
+    outputs: [{ id: "forwarded", artifact_type: "artifact/json", description: "Unchanged data" }],
+  },
+  {
     id: "transform.first_available",
     kind: "transform",
     label: "Merge first available branch",

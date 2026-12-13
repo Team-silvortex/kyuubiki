@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kyuubiki.dev/schemas/workflow-regression-gate.schema.json",
+  "title": "Kyuubiki workflow regression gate v1",
+  "description": "Selectors (artifact, path), case names and branch IDs are unique. All cases must pass. See tutorial-composite-workflow.html#subgraph-gate for execution semantics.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "metrics",
+    "allowBranchChanges",
+    "cases"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "metrics": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "artifact",
+          "path",
+          "absolute",
+          "relativePercent"
+        ],
+        "properties": {
+          "artifact": {
+            "$ref": "#/$defs/name"
+          },
+          "path": {
+            "$ref": "#/$defs/name",
+            "description": "JSON Pointer, with * for all array elements. At most 32 components.",
+            "pattern": "^/(?:[^~/]|~[01]|/)+$"
+          },
+          "absolute": {
+            "type": "number",
+            "minimum": 0
+          },
+          "relativePercent": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "allowBranchChanges": {
+      "type": "array",
+      "maxItems": 128,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/name",
+        "not": {
+          "const": "*"
+        }
+      }
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "inputs"
+        ],
+        "properties": {
+          "name": {
+            "$ref": "#/$defs/name"
+          },
+          "inputs": {
+            "type": "object",
+            "additionalProperties": {
+              "not": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+    }
+  }
+}

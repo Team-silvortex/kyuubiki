@@ -2,6 +2,9 @@
 
 import type { WorkflowCatalogEntry, WorkflowCatalogEntryArtifact, WorkflowGraphDefinition } from "@/lib/api";
 import { asWorkflowGraphDefinition } from "@/components/workbench/workflow/workbench-workflow-builder-import";
+import { validSubgraphs } from "./subgraph/model";
+import { boundaryArtifacts, boundaryPorts } from "./workbench-workflow-boundary";
+import { executionGraph } from "@/lib/workbench/workflow-executable";
 import type { WorkflowTemplateChainPreferenceSnapshot } from "@/components/workbench/workflow/workbench-workflow-template-chain-storage";
 
 export type WorkflowPackageSearchIndex = {
@@ -85,6 +88,7 @@ export type WorkflowPackage = {
     variant_of_workflow_name?: string;
     notes?: string;
     graph: WorkflowGraphDefinition;
+    editor_subgraphs?: WorkflowGraphDefinition["editor_subgraphs"];
     input_artifact_texts?: Record<string, string>;
     input_artifact_semantic_types?: Record<string, string>;
     input_artifact_contract_warnings?: Record<string, string[]>;
@@ -176,7 +180,7 @@ function buildArtifactContractEntries(params: {
 
   return params.artifacts.map((artifact) => {
     const node = params.graph.nodes.find((entry) => entry.id === artifact.node_id);
-    const ports = params.portDirection === "input" ? node?.inputs ?? [] : node?.outputs ?? [];
+    const ports = node ? boundaryPorts(node, params.portDirection) : [];
     const matchedPort = ports.find((port) => port.artifact_type === artifact.artifact_type);
     const matchedValue =
       (matchedPort?.dataset_value ? valueMap.get(matchedPort.dataset_value) : null) ??
@@ -205,12 +209,12 @@ export function buildWorkflowPackageContractManifest(
     dataset_contract_version: graph.dataset_contract?.version,
     dataset_value_ids: datasetValues.map((value) => value.id),
     entry_contracts: buildArtifactContractEntries({
-      artifacts: graph.entry_inputs ?? [],
+      artifacts: boundaryArtifacts(graph, "input"),
       graph,
       portDirection: "input",
     }),
     output_contracts: buildArtifactContractEntries({
-      artifacts: graph.output_artifacts ?? [],
+      artifacts: boundaryArtifacts(graph, "output"),
       graph,
       portDirection: "output",
     }),
@@ -229,7 +233,7 @@ export function buildWorkflowPackageRuntimeManifest(params: {
     params.graph.nodes.map((node) => node.operator_id).filter((value): value is string => typeof value === "string"),
   );
   const sampleInputNodeIds = uniqueSorted(
-    (params.graph.entry_inputs ?? []).map((artifact) => artifact.node_id),
+    boundaryArtifacts(params.graph, "input").map((artifact) => artifact.node_id),
   );
   const includedInputTextNodeIds = uniqueSorted(
     Object.keys(params.inputArtifactTexts ?? {}),
@@ -299,8 +303,8 @@ export function buildWorkflowPackageSearchIndex(params: {
       ...deriveCapabilityTagsFromGraph(graph),
     ]),
     operator_ids: operatorIds,
-    entry_artifacts: uniqueSorted((graph.entry_inputs ?? []).map((entry) => entry.artifact_type)),
-    output_artifacts: uniqueSorted((graph.output_artifacts ?? []).map((entry) => entry.artifact_type)),
+    entry_artifacts: uniqueSorted(boundaryArtifacts(graph, "input").map((entry) => entry.artifact_type)),
+    output_artifacts: uniqueSorted(boundaryArtifacts(graph, "output").map((entry) => entry.artifact_type)),
   };
 }
 
@@ -343,7 +347,8 @@ export function buildWorkflowPackage(params: {
       variant_of_workflow_id: params.workflow.local?.variant_of_workflow_id,
       variant_of_workflow_name: params.workflow.local?.variant_of_workflow_name,
       notes: params.workflow.local?.notes,
-      graph: params.graph,
+      graph: executionGraph(params.graph),
+      ...(params.graph.editor_subgraphs && { editor_subgraphs: params.graph.editor_subgraphs }),
       input_artifact_texts: params.inputArtifactTexts,
       input_artifact_semantic_types: params.inputArtifactSemanticTypes,
       input_artifact_contract_warnings: params.inputArtifactContractWarnings,
@@ -482,6 +487,8 @@ export function asWorkflowPackage(value: unknown): WorkflowPackage | null {
   const runtimeManifest = asRuntimeManifest(value.runtime_manifest);
   const graph = asWorkflowGraphDefinition(value.workflow.graph);
   if (!searchIndex || !contractManifest || !runtimeManifest || !graph || !isNonEmptyString(value.workflow.id)) return null;
+  const groups = value.workflow.editor_subgraphs as WorkflowGraphDefinition["editor_subgraphs"];
+  if (graph.editor_subgraphs !== undefined || !validSubgraphs({ ...graph, editor_subgraphs: groups })) return null;
   if (!isOptionalString(value.workflow.source_workflow_id) || !isOptionalString(value.workflow.source_workflow_name) || !isOptionalString(value.workflow.variant_of_workflow_id) || !isOptionalString(value.workflow.variant_of_workflow_name) || !isOptionalString(value.workflow.notes)) return null;
 
   const inputArtifactTexts = value.workflow.input_artifact_texts === undefined ? undefined : asStringRecord(value.workflow.input_artifact_texts);
@@ -510,6 +517,7 @@ export function asWorkflowPackage(value: unknown): WorkflowPackage | null {
       variant_of_workflow_name: value.workflow.variant_of_workflow_name,
       notes: value.workflow.notes,
       graph,
+      ...(groups && { editor_subgraphs: groups }),
       input_artifact_texts: inputArtifactTexts,
       input_artifact_semantic_types: inputArtifactSemanticTypes,
       input_artifact_contract_warnings: inputArtifactContractWarnings,

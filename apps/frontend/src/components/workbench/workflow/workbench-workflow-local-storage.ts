@@ -280,8 +280,46 @@ export function findStoredLocalWorkflow(workflowId: string): StoredLocalWorkflow
   return readStoredLocalWorkflows().find((entry) => entry.id === workflowId) ?? null;
 }
 
-export function buildStoredLocalWorkflowCatalogEntries(): WorkflowCatalogEntry[] {
-  return listStoredLocalWorkflows().map((entry) => {
+type LocalChange = (entries: WorkflowCatalogEntry[]) => void;
+const localChanges = new Set<LocalChange>();
+
+export function subscribeLocalWorkflowChanges(listener: LocalChange) {
+  localChanges.add(listener);
+  return () => { localChanges.delete(listener); };
+}
+
+// Bulk updates must not run best-effort migration or discard unrelated records.
+export function readLocalWorkflowBatch() {
+  const raw = window.localStorage.getItem(WORKBENCH_LOCAL_WORKFLOWS_KEY);
+  const values: unknown = raw === null ? [] : JSON.parse(raw);
+  if (!Array.isArray(values)) throw Error("storage");
+  const entries = values.map(asStoredLocalWorkflow);
+  if (entries.some((entry) => !entry) || new Set(entries.map((entry) => entry?.id)).size !== entries.length)
+    throw Error("storage");
+  return { raw, values, entries: entries as StoredLocalWorkflow[] };
+}
+
+export function replaceLocalWorkflowGraphs(expected: string | null, graphs: Map<string, WorkflowGraphDefinition>) {
+  const { raw, entries, values } = readLocalWorkflowBatch();
+  if (raw !== expected || !graphs.size) throw Error("outdated");
+  const changed: StoredLocalWorkflow[] = [];
+  const next = entries.map((entry, i) => {
+    const graph = graphs.get(entry.id);
+    if (!graph) return values[i];
+    if (graph.id !== entry.id || !asWorkflowGraphDefinition(graph)) throw Error("invalid");
+    changed.push({ ...entry, graph });
+    return { ...values[i], graph };
+  });
+  if (changed.length !== graphs.size) throw Error("outdated");
+  const catalog = buildStoredLocalWorkflowCatalogEntries(changed);
+  const encoded = JSON.stringify(next);
+  if (window.localStorage.getItem(WORKBENCH_LOCAL_WORKFLOWS_KEY) !== raw) throw Error("outdated");
+  window.localStorage.setItem(WORKBENCH_LOCAL_WORKFLOWS_KEY, encoded);
+  localChanges.forEach((notify) => notify(catalog));
+}
+
+export function buildStoredLocalWorkflowCatalogEntries(records = listStoredLocalWorkflows()): WorkflowCatalogEntry[] {
+  return records.map((entry) => {
     const contractHealth = summarizeWorkflowInputArtifactContractHealth({
       entryInputs: entry.graph.entry_inputs ?? [],
       inputArtifactTexts: entry.inputArtifactTexts,

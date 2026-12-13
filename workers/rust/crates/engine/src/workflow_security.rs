@@ -256,6 +256,18 @@ fn validate_input_bindings(graph: &WorkflowGraph) -> Result<(), String> {
                 node.id
             ));
         }
+        if node.kind == WorkflowNodeKind::Transform
+            && node.operator_id.as_deref() == Some("transform.pass_when")
+            && (count != 2
+                || node.inputs.len() != 2
+                || !node.inputs.iter().any(|p| p.id == "value")
+                || !node.inputs.iter().any(|p| p.id == "gate"))
+        {
+            return Err(format!(
+                "pass_when {} requires value and gate edges",
+                node.id
+            ));
+        }
         let multiple_inputs = node.kind == WorkflowNodeKind::Transform
             && node.operator_id.as_deref().is_some_and(|operator| {
                 transform_operator_accepts_partial_inputs(operator)

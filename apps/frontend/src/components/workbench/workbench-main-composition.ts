@@ -445,7 +445,7 @@ export function useWorkbenchMainComposition(props: WorkbenchMainCompositionProps
     modelTreeContent,
     handleLanguageChange,
     handleModelToolsPageChange,
-    workflowLabels: buildWorkbenchWorkflowLabels(props.t),
+    workflowLabels: { ...buildWorkbenchWorkflowLabels(props.t), language: props.language },
     createProjectRecord,
     updateProjectRecord,
     deleteProjectRecord,

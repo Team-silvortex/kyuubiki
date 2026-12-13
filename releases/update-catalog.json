@@ -1,7 +1,7 @@
 {
   "schema_version": "kyuubiki.update-catalog/v1",
-  "generated_at": "2026-12-13T06:48:24Z",
-  "shipping_version": "3.9.6",
+  "generated_at": "2026-12-13T12:52:31Z",
+  "shipping_version": "3.9.7",
   "default_channel": "stable",
   "line": "daji 3.x",
   "source": {
@@ -17,12 +17,12 @@
         "daji:latest",
         "daji:3",
         "daji:3.9",
-        "daji:3.9.6"
+        "daji:3.9.7"
       ],
       "line": "3.x",
       "status": "current",
-      "version": "3.9.6",
-      "summary": "Plan sequential cantilever measurements within a budget, resume with a baseline check and compare follow-up measurements across fixture changes. Workflow packages can declare physical inputs separately from local prices.",
+      "version": "3.9.7",
+      "summary": "Build nested workflow subgraphs, preview upgrades and test migrations against the original results. Workbench, Leselang, the Rust SDK and CI share one set of numerical tolerances, branch rules and load cases.",
       "date": "2026-12-13",
       "notes": [
         "Primary operator-facing update track for the current daji 3.x line.",
@@ -65,13 +65,13 @@
         "managed_path_policy": "workspace_relative",
         "rollback": "same-channel reinstall"
       },
-      "snapshot_path": "releases/snapshots/3.9.6.json",
+      "snapshot_path": "releases/snapshots/3.9.7.json",
       "docs": {
         "current_line": "docs/current-line.md",
         "version_line": "docs/version-line.md",
-        "tutorial": "docs/tutorial-first-research.html",
-        "cantilever_review": "docs/lab-first-pilot.html",
-        "operator_sdk": "docs/tutorial-operator-sdk.html"
+        "tutorial": "docs/tutorial-composite-workflow.html",
+        "rust_sdk": "sdks/rust/README.md",
+        "gate_contract": "schemas/workflow-regression-gate.schema.json"
       },
       "product_surfaces": {},
       "desktop_artifacts": []
@@ -79,12 +79,12 @@
   ],
   "versions": [
     {
-      "version": "3.9.6",
+      "version": "3.9.7",
       "line": "3.x",
       "status": "current",
       "date": "2026-12-13",
-      "summary": "Plan sequential cantilever measurements within a budget, resume with a baseline check and compare follow-up measurements across fixture changes. Workflow packages can declare physical inputs separately from local prices.",
-      "snapshot_path": "releases/snapshots/3.9.6.json",
+      "summary": "Build nested workflow subgraphs, preview upgrades and test migrations against the original results. Workbench, Leselang, the Rust SDK and CI share one set of numerical tolerances, branch rules and load cases.",
+      "snapshot_path": "releases/snapshots/3.9.7.json",
       "channels": [
         "stable"
       ],
@@ -93,8 +93,20 @@
         "daji:latest",
         "daji:3",
         "daji:3.9",
-        "daji:3.9.6"
+        "daji:3.9.7"
       ],
+      "product_surfaces": {},
+      "desktop_artifacts": []
+    },
+    {
+      "version": "3.9.6",
+      "line": "3.x",
+      "status": "archived",
+      "date": "2026-12-13",
+      "summary": "Plan sequential cantilever measurements within a budget, resume with a baseline check and compare follow-up measurements across fixture changes. Workflow packages can declare physical inputs separately from local prices.",
+      "snapshot_path": "releases/snapshots/3.9.6.json",
+      "channels": [],
+      "tags": [],
       "product_surfaces": {},
       "desktop_artifacts": []
     },

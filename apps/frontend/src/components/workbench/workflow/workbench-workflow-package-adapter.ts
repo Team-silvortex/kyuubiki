@@ -15,6 +15,7 @@ import {
 } from "@/components/workbench/workflow/workbench-workflow-sample-inputs";
 import { collectWorkflowInputArtifactContractWarnings } from "@/components/workbench/workflow/workbench-workflow-fem-validation";
 import { validateImportedWorkflowPackage } from "@/components/workbench/workflow/workbench-workflow-package-import-validation";
+import { boundaryArtifacts } from "./workbench-workflow-boundary";
 
 function resolveExportInputArtifactTexts(params: {
   workflow: WorkflowCatalogEntry;
@@ -44,17 +45,6 @@ function resolveExportInputArtifactSemanticTypes(params: {
   );
 }
 
-function resolveExportInputArtifactContractWarnings(params: {
-  workflow: WorkflowCatalogEntry;
-  inputArtifactTexts?: Record<string, string>;
-}) {
-  const inputArtifactTexts = resolveExportInputArtifactTexts(params);
-  return collectWorkflowInputArtifactContractWarnings({
-    entryInputs: params.workflow.entry_inputs,
-    inputArtifactTexts,
-  });
-}
-
 export type ImportedWorkflowPayload = {
   diagnostics?: WorkflowPackageImportDiagnostic[];
   error?: string;
@@ -78,11 +68,16 @@ export function buildExportedWorkflowPackage(params: {
   inputArtifactTexts?: Record<string, string>;
   templateChainPreferences?: WorkflowTemplateChainPreferenceSnapshot;
 }) {
+  const { graph, workflow } = params;
+  const related = workflow.id === graph.id || workflow.graph?.id === graph.id;
+  const inputArtifactTexts = related ? resolveExportInputArtifactTexts(params) : params.inputArtifactTexts;
+  const entryInputs = related && !graph.entry_inputs && !graph.entry_nodes
+    ? workflow.entry_inputs : boundaryArtifacts(graph, "input");
   return buildWorkflowPackage({
     ...params,
-    inputArtifactTexts: resolveExportInputArtifactTexts(params),
-    inputArtifactSemanticTypes: resolveExportInputArtifactSemanticTypes(params),
-    inputArtifactContractWarnings: resolveExportInputArtifactContractWarnings(params),
+    inputArtifactTexts,
+    inputArtifactSemanticTypes: related ? resolveExportInputArtifactSemanticTypes(params) : undefined,
+    inputArtifactContractWarnings: collectWorkflowInputArtifactContractWarnings({ entryInputs, inputArtifactTexts }),
   });
 }
 
@@ -115,11 +110,19 @@ export function buildPromotedWorkflowParams(params: {
   };
 }
 
+export function subgraphLibrary(json: unknown): WorkflowGraphDefinition | null {
+  const pkg = asWorkflowPackage(json);
+  if (!pkg?.workflow.editor_subgraphs?.length) return null;
+  if (validateImportedWorkflowPackage(pkg, pkg.workflow.graph, "subgraph").length) return null;
+  return { ...pkg.workflow.graph, editor_subgraphs: pkg.workflow.editor_subgraphs };
+}
+
 export function parseImportedWorkflowPayload(json: unknown): ImportedWorkflowPayload | null {
   const importedPackage = asWorkflowPackage(json);
   const bundle = asWorkflowDraftBundle(json);
-  const graph =
-    importedPackage?.workflow.graph ?? bundle?.graph ?? asWorkflowGraphDefinition(json);
+  const graph = importedPackage?.workflow.editor_subgraphs
+    ? { ...importedPackage.workflow.graph, editor_subgraphs: importedPackage.workflow.editor_subgraphs }
+    : importedPackage?.workflow.graph ?? bundle?.graph ?? asWorkflowGraphDefinition(json);
 
   if (!graph) return null;
   if (importedPackage) {

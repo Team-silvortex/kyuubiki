@@ -1,0 +1,335 @@
+{
+  "graph": {
+    "schema_version": "kyuubiki.workflow-graph/v1",
+    "id": "adaptive-bars",
+    "name": "Bounded axial bar screening",
+    "version": "1.0.0",
+    "defaults": {
+      "max_parallel_solves": 2
+    },
+    "entry_nodes": [
+      "first",
+      "retry"
+    ],
+    "output_nodes": [
+      "decision"
+    ],
+    "nodes": [
+      {
+        "id": "first",
+        "kind": "input",
+        "inputs": [],
+        "outputs": [
+          {"id": "plan", "artifact_type": "artifact/sweep_plan"}
+        ]
+      },
+      {
+        "id": "retry",
+        "kind": "input",
+        "inputs": [],
+        "outputs": [
+          {"id": "plan", "artifact_type": "artifact/sweep_plan"}
+        ]
+      },
+      {
+        "id": "expand_first",
+        "kind": "transform",
+        "operator_id": "transform.expand_parameter_sweep",
+        "config": {
+          "id_prefix": "first",
+          "max_cases": 8
+        },
+        "inputs": [
+          {"id": "plan", "artifact_type": "artifact/sweep_plan"}
+        ],
+        "outputs": [
+          {"id": "cases", "artifact_type": "artifact/sweep_cases"}
+        ]
+      },
+      {
+        "id": "solve_first",
+        "kind": "solve",
+        "operator_id": "solve.bar_1d",
+        "config": {
+          "map_cases": {
+            "max_cases": 8,
+            "fields": [
+              "tip_displacement"
+            ]
+          }
+        },
+        "inputs": [
+          {"id": "cases", "artifact_type": "artifact/sweep_cases"}
+        ],
+        "outputs": [
+          {"id": "joined", "artifact_type": "artifact/sweep_joined"}
+        ]
+      },
+      {
+        "id": "report_first",
+        "kind": "transform",
+        "operator_id": "transform.summarize_parameter_sweep",
+        "config": {
+          "fields": [
+            "tip_displacement"
+          ]
+        },
+        "inputs": [
+          {"id": "joined", "artifact_type": "artifact/sweep_joined"}
+        ],
+        "outputs": [
+          {"id": "rows", "artifact_type": "artifact/sweep_rows"}
+        ]
+      },
+      {
+        "id": "score_first",
+        "kind": "transform",
+        "operator_id": "transform.score_parameter_sweep",
+        "config": {
+          "objectives": [
+            {
+              "field": "tip_displacement",
+              "goal": "max",
+              "max_allowed": 3e-7
+            }
+          ]
+        },
+        "inputs": [
+          {"id": "rows", "artifact_type": "artifact/sweep_rows"}
+        ],
+        "outputs": [
+          {"id": "score", "artifact_type": "artifact/sweep_score"}
+        ]
+      },
+      {
+        "id": "enough",
+        "kind": "condition",
+        "operator_id": "condition.branch",
+        "config": {
+          "predicate": {
+            "path": "selection_ready",
+            "operator": "truthy"
+          }
+        },
+        "inputs": [
+          {"id": "score", "artifact_type": "artifact/sweep_score"}
+        ],
+        "outputs": [
+          {"id": "if_true", "artifact_type": "artifact/sweep_score"},
+          {"id": "if_false", "artifact_type": "artifact/sweep_score"}
+        ]
+      },
+      {
+        "id": "expand_retry",
+        "kind": "transform",
+        "operator_id": "transform.expand_parameter_sweep",
+        "config": {
+          "id_prefix": "retry",
+          "max_cases": 8
+        },
+        "inputs": [
+          {"id": "plan", "artifact_type": "artifact/sweep_plan"},
+          {"id": "gate", "artifact_type": "artifact/sweep_score"}
+        ],
+        "outputs": [
+          {"id": "cases", "artifact_type": "artifact/sweep_cases"}
+        ]
+      },
+      {
+        "id": "solve_retry",
+        "kind": "solve",
+        "operator_id": "solve.bar_1d",
+        "config": {
+          "map_cases": {
+            "max_cases": 8,
+            "fields": [
+              "tip_displacement"
+            ]
+          }
+        },
+        "inputs": [
+          {"id": "cases", "artifact_type": "artifact/sweep_cases"}
+        ],
+        "outputs": [
+          {"id": "joined", "artifact_type": "artifact/sweep_joined"}
+        ]
+      },
+      {
+        "id": "report_retry",
+        "kind": "transform",
+        "operator_id": "transform.summarize_parameter_sweep",
+        "config": {
+          "fields": [
+            "tip_displacement"
+          ]
+        },
+        "inputs": [
+          {"id": "joined", "artifact_type": "artifact/sweep_joined"}
+        ],
+        "outputs": [
+          {"id": "rows", "artifact_type": "artifact/sweep_rows"}
+        ]
+      },
+      {
+        "id": "score_retry",
+        "kind": "transform",
+        "operator_id": "transform.score_parameter_sweep",
+        "config": {
+          "objectives": [
+            {
+              "field": "tip_displacement",
+              "goal": "max",
+              "max_allowed": 3e-7
+            }
+          ]
+        },
+        "inputs": [
+          {"id": "rows", "artifact_type": "artifact/sweep_rows"}
+        ],
+        "outputs": [
+          {"id": "score", "artifact_type": "artifact/sweep_score"}
+        ]
+      },
+      {
+        "id": "select",
+        "kind": "transform",
+        "operator_id": "transform.first_available",
+        "config": {},
+        "inputs": [
+          {"id": "first", "artifact_type": "artifact/sweep_score"},
+          {"id": "retry", "artifact_type": "artifact/sweep_score"}
+        ],
+        "outputs": [
+          {"id": "score", "artifact_type": "artifact/sweep_score"}
+        ]
+      },
+      {
+        "id": "decision",
+        "kind": "output",
+        "inputs": [
+          {"id": "score", "artifact_type": "artifact/sweep_score"}
+        ],
+        "outputs": []
+      }
+    ],
+    "edges": [
+      {
+        "id": "e0",
+        "from": {"node": "first", "port": "plan"},
+        "to": {"node": "expand_first", "port": "plan"},
+        "artifact_type": "artifact/sweep_plan"
+      },
+      {
+        "id": "e1",
+        "from": {"node": "expand_first", "port": "cases"},
+        "to": {"node": "solve_first", "port": "cases"},
+        "artifact_type": "artifact/sweep_cases"
+      },
+      {
+        "id": "e2",
+        "from": {"node": "solve_first", "port": "joined"},
+        "to": {"node": "report_first", "port": "joined"},
+        "artifact_type": "artifact/sweep_joined"
+      },
+      {
+        "id": "e3",
+        "from": {"node": "report_first", "port": "rows"},
+        "to": {"node": "score_first", "port": "rows"},
+        "artifact_type": "artifact/sweep_rows"
+      },
+      {
+        "id": "e4",
+        "from": {"node": "score_first", "port": "score"},
+        "to": {"node": "enough", "port": "score"},
+        "artifact_type": "artifact/sweep_score"
+      },
+      {
+        "id": "e5",
+        "from": {"node": "retry", "port": "plan"},
+        "to": {"node": "expand_retry", "port": "plan"},
+        "artifact_type": "artifact/sweep_plan"
+      },
+      {
+        "id": "e6",
+        "from": {"node": "enough", "port": "if_false"},
+        "to": {"node": "expand_retry", "port": "gate"},
+        "artifact_type": "artifact/sweep_score"
+      },
+      {
+        "id": "e7",
+        "from": {"node": "expand_retry", "port": "cases"},
+        "to": {"node": "solve_retry", "port": "cases"},
+        "artifact_type": "artifact/sweep_cases"
+      },
+      {
+        "id": "e8",
+        "from": {"node": "solve_retry", "port": "joined"},
+        "to": {"node": "report_retry", "port": "joined"},
+        "artifact_type": "artifact/sweep_joined"
+      },
+      {
+        "id": "e9",
+        "from": {"node": "report_retry", "port": "rows"},
+        "to": {"node": "score_retry", "port": "rows"},
+        "artifact_type": "artifact/sweep_rows"
+      },
+      {
+        "id": "e10",
+        "from": {"node": "enough", "port": "if_true"},
+        "to": {"node": "select", "port": "first"},
+        "artifact_type": "artifact/sweep_score"
+      },
+      {
+        "id": "e11",
+        "from": {"node": "score_retry", "port": "score"},
+        "to": {"node": "select", "port": "retry"},
+        "artifact_type": "artifact/sweep_score"
+      },
+      {
+        "id": "e12",
+        "from": {"node": "select", "port": "score"},
+        "to": {"node": "decision", "port": "score"},
+        "artifact_type": "artifact/sweep_score"
+      }
+    ]
+  },
+  "input_artifacts": {
+    "first": {
+      "base": {
+        "length": 1,
+        "area": 0.01,
+        "youngs_modulus": 210000000000,
+        "elements": 4,
+        "tip_force": 1000
+      },
+      "axes": [
+        {
+          "path": "area",
+          "values": [
+            0.005,
+            0.01
+          ]
+        }
+      ]
+    },
+    "retry": {
+      "base": {
+        "length": 1,
+        "area": 0.01,
+        "youngs_modulus": 210000000000,
+        "elements": 4,
+        "tip_force": 1000
+      },
+      "axes": [
+        {
+          "path": "area",
+          "values": [
+            0.012,
+            0.016,
+            0.02
+          ]
+        }
+      ]
+    }
+  }
+}

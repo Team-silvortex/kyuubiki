@@ -28,7 +28,11 @@ export function WorkbenchWorkflowControlFlowReadinessCard({
   const conditionNodes = selectedNodes.filter((node) => node.kind === "condition");
   const mergeNodes = selectedNodes.filter((node) => node.operator_id === "transform.first_available");
   const wiredConditions = conditionNodes.filter((node) => countConnected(node.id, "if_true", selectedEdges, "from") > 0 && countConnected(node.id, "if_false", selectedEdges, "from") > 0).length;
-  const wiredMerges = mergeNodes.filter((node) => countConnected(node.id, "left", selectedEdges, "to") > 0 && countConnected(node.id, "right", selectedEdges, "to") > 0 && countConnected(node.id, "merged", selectedEdges, "from") > 0).length;
+  const wiredMerges = mergeNodes.filter((node) =>
+    node.inputs?.length && node.outputs?.length
+    && node.inputs.every((port) => countConnected(node.id, port.id, selectedEdges, "to") > 0)
+    && node.outputs.every((port) => countConnected(node.id, port.id, selectedEdges, "from") > 0),
+  ).length;
   const blockingMessages = [
     ...unsupportedNodes.map((node) => `unsupported runtime node: ${node.id}`),
     ...validationIssues.slice(0, 3).map((issue) => issue.message),

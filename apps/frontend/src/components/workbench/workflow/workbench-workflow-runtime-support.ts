@@ -1,6 +1,7 @@
 "use client";
 
 import type { WorkflowGraphNode, WorkflowOperatorDescriptor } from "@/lib/api";
+import { isSweepOperator } from "./workbench-workflow-case-map";
 
 const SUPPORTED_WORKFLOW_OPERATOR_IDS = new Set([
   "solve.bar_1d",
@@ -50,6 +51,7 @@ const SUPPORTED_WORKFLOW_OPERATOR_IDS = new Set([
   "bridge.electrostatic_field_to_heat_triangle_2d",
   "bridge.magnetostatic_field_to_heat_quad_2d",
   "transform.first_available",
+  "transform.pass_when",
   "transform.merge_summary_pair",
   "transform.compare_summary_pair",
   "transform.aggregate_summary_collection",
@@ -98,7 +100,7 @@ const SUPPORTED_WORKFLOW_OPERATOR_IDS = new Set([
 const SUPPORTED_NODE_KINDS = new Set(["input", "solve", "transform", "extract", "export", "output", "condition"]);
 
 export function isWorkflowOperatorSupportedInRuntime(operatorId?: string | null) {
-  return Boolean(operatorId && SUPPORTED_WORKFLOW_OPERATOR_IDS.has(operatorId));
+  return Boolean(operatorId && (SUPPORTED_WORKFLOW_OPERATOR_IDS.has(operatorId) || isSweepOperator(operatorId)));
 }
 
 export function isWorkflowNodeSupportedInRuntime(node: WorkflowGraphNode) {

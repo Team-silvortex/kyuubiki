@@ -301,7 +301,7 @@ function buildSyntheticRuns(): WorkflowRunRecord[] {
 }
 
 export default function WorkflowBenchmarkPage() {
-  const labels = useMemo(() => buildWorkbenchWorkflowLabels(copyZhCore), []);
+  const labels = useMemo(() => ({ ...buildWorkbenchWorkflowLabels(copyZhCore), language: "zh" }), []);
   const workflowCatalogEntries = useMemo(
     () => [
       buildSyntheticWorkflow({

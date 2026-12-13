@@ -20,11 +20,11 @@ pub struct WorkflowSchemaRef {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct WorkflowAxis {
     pub id: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<u64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub semantic: Option<String>,
 }
 
@@ -40,13 +40,13 @@ pub struct WorkflowDatasetValue {
     pub data_class: String,
     pub element_type: String,
     pub shape: WorkflowShape,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub semantic_type: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unit: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub encoding: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub schema_ref: Option<WorkflowSchemaRef>,
 }
 
@@ -55,9 +55,9 @@ pub struct WorkflowDatasetContract {
     pub schema_version: String,
     pub id: String,
     pub version: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     pub values: Vec<WorkflowDatasetValue>,
     #[serde(default)]
@@ -67,14 +67,14 @@ pub struct WorkflowDatasetContract {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WorkflowGraphPort {
     pub id: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     pub artifact_type: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub required: Option<bool>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cardinality: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dataset_value: Option<String>,
 }
 
@@ -82,7 +82,7 @@ pub struct WorkflowGraphPort {
 pub struct WorkflowGraphNode {
     pub id: String,
     pub kind: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub operator_id: Option<String>,
     #[serde(
         default,
@@ -90,13 +90,13 @@ pub struct WorkflowGraphNode {
         deserialize_with = "crate::PhysicalResources::deserialize_present"
     )]
     pub physical_resources: Option<crate::PhysicalResources>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub config: Option<Value>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cache_policy: Option<String>,
     #[serde(default)]
     pub placement_tags: Vec<String>,
@@ -120,17 +120,23 @@ pub struct WorkflowGraphEdge {
     pub from: WorkflowNodePortRef,
     pub to: WorkflowNodePortRef,
     pub artifact_type: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dataset_value: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct WorkflowDefaults {
-    #[serde(default)]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_solve_limit"
+    )]
+    pub max_parallel_solves: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cache_policy: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub orchestrated: Option<bool>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dispatch_policy: Option<String>,
     #[serde(default)]
     pub placement_tags: Vec<String>,
@@ -138,17 +144,23 @@ pub struct WorkflowDefaults {
     pub required_capabilities: Vec<String>,
 }
 
+fn deserialize_solve_limit<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<u8>, D::Error> {
+    u8::deserialize(deserializer).map(Some)
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WorkflowOperatorFetchEntry {
     pub node_id: String,
     pub operator_id: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub package_ref: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub integrity: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cache_scope: Option<String>,
 }
 
@@ -158,16 +170,16 @@ pub struct WorkflowGraphDefinition {
     pub id: String,
     pub name: String,
     pub version: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dataset_contract: Option<WorkflowDatasetContract>,
     pub entry_nodes: Vec<String>,
     #[serde(default)]
     pub output_nodes: Vec<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub defaults: Option<WorkflowDefaults>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dispatch_policy: Option<String>,
     #[serde(default)]
     pub operator_fetch_plan: Vec<WorkflowOperatorFetchEntry>,

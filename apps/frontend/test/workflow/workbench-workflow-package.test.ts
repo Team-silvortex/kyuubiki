@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
-import type { WorkflowCatalogEntry, WorkflowGraphDefinition, WorkflowPhysicalResource } from "../../src/lib/api/workflow-types.ts";
+import type { WorkflowCatalogEntry, WorkflowGraphDefinition, WorkflowOperatorDescriptor, WorkflowPhysicalResource } from "../../src/lib/api/workflow-types.ts";
+import { asWorkflowGraphDefinition, normalizeImportedWorkflowGraph } from "../../src/components/workbench/workflow/workbench-workflow-builder-import.ts";
+import { applyAllWorkflowValidationFixes, validateWorkflowGraphDefinition } from "../../src/components/workbench/workflow/workbench-workflow-builder-validation.ts";
 import {
   asWorkflowPackage,
   buildWorkflowPackage,
@@ -49,6 +52,90 @@ function buildPackageFixture(resources?: WorkflowPhysicalResource[]) {
     },
   });
 }
+
+test("workflow packages preserve bounded Orchestra parallelism and reject invalid limits", () => {
+  for (const limit of [1, 2, 8, 0, 9, null, 1.5, "2", true]) {
+    const value = JSON.parse(JSON.stringify(buildPackageFixture()));
+    value.workflow.graph.defaults = { max_parallel_solves: limit };
+    const parsed = asWorkflowPackage(value);
+    if (limit === 1 || limit === 2 || limit === 8) {
+      assert.equal(parsed?.workflow.graph.defaults?.max_parallel_solves, limit);
+    } else {
+      assert.equal(parsed, null);
+    }
+  }
+});
+
+function adaptiveBars() {
+  const url = new URL("../../../../sdks/rust/fixtures/adaptive-bars.workflow.json", import.meta.url);
+  return JSON.parse(readFileSync(url, "utf8"));
+}
+
+test("a compiled feedback pipeline keeps its model gates, three-way merge and separate exits", () => {
+  const url = new URL("../../../../sdks/rust/fixtures/load-ramp.workflow.json", import.meta.url);
+  const fixture = JSON.parse(readFileSync(url, "utf8"));
+  const graph = asWorkflowGraphDefinition(fixture.graph);
+  assert.ok(graph);
+  const merge = {
+    id: "transform.first_available",
+    inputs: ["left", "right"].map((id) => ({ id, artifact_type: "artifact/json" })),
+    outputs: [{ id: "merged", artifact_type: "artifact/json" }],
+  } as WorkflowOperatorDescriptor;
+  const imported = normalizeImportedWorkflowGraph(graph, [merge]);
+  assert.deepEqual(imported.graph, fixture.graph);
+  assert.deepEqual(validateWorkflowGraphDefinition(graph, [], []), []);
+  assert.equal(applyAllWorkflowValidationFixes(imported.graph, [], [], [merge]).appliedCount, 0);
+  graph.edges = graph.edges?.filter((edge) => edge.to.port !== "gate");
+  assert.equal(asWorkflowGraphDefinition(graph), null);
+});
+
+test("adaptive SDK graph keeps branch ports and inputs through import, repair and package reopen", () => {
+  const fixture = adaptiveBars();
+  const graph = asWorkflowGraphDefinition(fixture.graph);
+  assert.ok(graph);
+  const solver = {
+    id: "solve.bar_1d",
+    inputs: [{ id: "model", artifact_type: "artifact/model" }],
+    outputs: [{ id: "result", artifact_type: "artifact/result" }],
+  } as WorkflowOperatorDescriptor;
+  const imported = normalizeImportedWorkflowGraph(graph, [solver]);
+  assert.deepEqual(imported.graph, fixture.graph);
+  assert.deepEqual(imported.autoReconnectEdgeIds, []);
+  assert.deepEqual(validateWorkflowGraphDefinition(graph, [], []), []);
+  const fixed = applyAllWorkflowValidationFixes(imported.graph, [], [], [solver]);
+  assert.equal(fixed.appliedCount, 0);
+  assert.ok(fixed.graph);
+  const inputs = Object.fromEntries(Object.entries(fixture.input_artifacts).map(([key, value]) => [key, JSON.stringify(value)]));
+  const packed = buildWorkflowPackage({
+    workflow: {
+      id: graph.id, name: "Adaptive bars", version: "1.0.0", summary: "Two rounds",
+      graph: fixed.graph, entry_inputs: [], output_artifacts: [],
+    },
+    graph: fixed.graph,
+    inputArtifactTexts: inputs,
+  });
+  const reopened = asWorkflowPackage(JSON.parse(JSON.stringify(packed)));
+  assert.ok(reopened);
+  assert.deepEqual(reopened.workflow.input_artifact_texts, inputs);
+  assert.deepEqual(normalizeImportedWorkflowGraph(reopened.workflow.graph).graph, fixture.graph);
+});
+
+test("mapped solves reject malformed limits, metric names and incomplete gate wiring", () => {
+  for (const bad of [
+    null, { max_cases: 0 }, { max_cases: 33 }, { max_cases: 2.5 }, { extra: true },
+    { fields: [] }, { fields: ["id"] }, { fields: ["a", "a"] }, { fields: ["x".repeat(129)] },
+  ]) {
+    const { graph } = adaptiveBars();
+    const solve = graph.nodes.find((node: { id: string }) => node.id === "solve_first");
+    solve.config.map_cases = bad && { ...solve.config.map_cases, ...bad };
+    assert.equal(asWorkflowGraphDefinition(graph), null);
+  }
+  for (const drop of ["e1", "e5", "e6"]) {
+    const { graph } = adaptiveBars();
+    graph.edges = graph.edges.filter((edge: { id: string }) => edge.id !== drop);
+    assert.equal(asWorkflowGraphDefinition(graph), null);
+  }
+});
 
 test("workflow packages round-trip physical usage without local prices or solver config", () => {
   const item = { resource_id: "lab.read", unit: "reading", quantity: 2, basis: "per_use" } as const;

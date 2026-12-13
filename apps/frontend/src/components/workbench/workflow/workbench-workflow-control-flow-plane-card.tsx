@@ -40,7 +40,7 @@ type HoveredTarget = { nodeId: string; portId: string };
 type WorkflowControlFlowView = "flow" | "add" | "readiness";
 
 function isControlFlowNode(node: WorkflowGraphNode) {
-  return node.kind === "condition" || node.operator_id === "transform.first_available";
+  return node.kind === "condition" || node.operator_id === "transform.first_available" || node.operator_id === "transform.pass_when";
 }
 
 function listOutgoingTargets(
@@ -131,12 +131,12 @@ function buildControlFlowPlaneSnapshot(
       ? findNodeById(selectedNodes, mergeNodeId)
       : null;
   return {
-    source: listIncomingSources(node.id, "value", selectedEdges),
+    source: listIncomingSources(node.id, node.inputs?.[0]?.id ?? "value", selectedEdges),
     conditionId: node.id,
     trueTargets: listOutgoingTargets(node.id, "if_true", selectedEdges),
     falseTargets: listOutgoingTargets(node.id, "if_false", selectedEdges),
     mergeId: mergeNode?.id ?? null,
-    mergeOutgoing: mergeNode ? listOutgoingTargets(mergeNode.id, "merged", selectedEdges) : [],
+    mergeOutgoing: mergeNode?.outputs?.flatMap((port) => listOutgoingTargets(mergeNode.id, port.id, selectedEdges)) ?? [],
   };
 }
 
@@ -245,7 +245,7 @@ function renderControlPlaneCanvas(
   onRegisterPortButton: (key: string, element: HTMLButtonElement | null) => void,
 ) {
   if (node.kind === "condition") {
-    const incoming = listIncomingSources(node.id, "value", selectedEdges);
+    const incoming = listIncomingSources(node.id, node.inputs?.[0]?.id ?? "value", selectedEdges);
     const trueTargets = listOutgoingTargets(node.id, "if_true", selectedEdges);
     const falseTargets = listOutgoingTargets(node.id, "if_false", selectedEdges);
     const trueLaneActive = selectedLaneKey === laneKey(node.id, "true");
@@ -289,11 +289,22 @@ function renderControlPlaneCanvas(
     );
   }
 
-  const leftSources = listIncomingSources(node.id, "left", selectedEdges);
-  const rightSources = listIncomingSources(node.id, "right", selectedEdges);
-  const mergedTargets = listOutgoingTargets(node.id, "merged", selectedEdges);
-  const mergeLaneActive = selectedLaneKey === laneKey(node.id, "merge");
-  const downstreamLaneActive = selectedLaneKey === laneKey(node.id, "downstream");
+  function renderPort(mode: "incoming" | "outgoing", portId: string) {
+    const incoming = mode === "incoming";
+    const lane = incoming ? "merge" : "downstream";
+    const tone = incoming ? "watch" : "good";
+    const endpoints = incoming ? listIncomingSources : listOutgoingTargets;
+    const armed = armedConnection?.mode === mode && armedConnection.nodeId === node.id
+      && armedConnection.portId === portId;
+    return (
+      <div key={mode + ":" + portId} className={"workflow-control-flow-lane workflow-control-flow-lane--" + lane}>
+        {renderConnectionEditor(labels, mode, node, portId, tone, selectedLaneKey === laneKey(node.id, lane),
+          armed, onArmConnection, onConnectionCommitted, recentConnectedSource, onRegisterPortButton,
+          selectedNodes, selectedEdges, onSetControlFlowEdge)}
+        {renderEndpointChips(endpoints(node.id, portId, selectedEdges), tone)}
+      </div>
+    );
+  }
   return (
     <div
       className="workflow-control-flow-canvas workflow-control-flow-canvas--merge"
@@ -307,31 +318,9 @@ function renderControlPlaneCanvas(
         marginBottom: "0.75rem",
       }}
     >
-      <div style={{ display: "grid", gap: "0.35rem", gridTemplateColumns: "88px minmax(0,1fr)" }}>
-        <span className="card-copy">left</span>
-        {renderEndpointChips(leftSources, "watch")}
-      </div>
-      <div className="workflow-control-flow-lane workflow-control-flow-lane--merge">
-        {renderConnectionEditor(labels, "incoming", node, "left", "watch", mergeLaneActive, armedConnection?.nodeId === node.id && armedConnection?.portId === "left", onArmConnection, onConnectionCommitted, recentConnectedSource, onRegisterPortButton, selectedNodes, selectedEdges, onSetControlFlowEdge)}
-      </div>
-      <div style={{ display: "grid", gap: "0.35rem", gridTemplateColumns: "88px minmax(0,1fr)" }}>
-        <span className="card-copy">right</span>
-        {renderEndpointChips(rightSources, "watch")}
-      </div>
-      <div className="workflow-control-flow-lane workflow-control-flow-lane--merge">
-        {renderConnectionEditor(labels, "incoming", node, "right", "watch", mergeLaneActive, armedConnection?.nodeId === node.id && armedConnection?.portId === "right", onArmConnection, onConnectionCommitted, recentConnectedSource, onRegisterPortButton, selectedNodes, selectedEdges, onSetControlFlowEdge)}
-      </div>
-      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-        <span className="status-pill status-pill--good">{node.id}</span>
-        <span className="card-copy">{labels.controlFlowPlaneMergeLabel}</span>
-      </div>
-      <div style={{ display: "grid", gap: "0.35rem", gridTemplateColumns: "88px minmax(0,1fr)" }}>
-        <span className="card-copy">merged</span>
-        {renderEndpointChips(mergedTargets, "good")}
-      </div>
-      <div className="workflow-control-flow-lane workflow-control-flow-lane--downstream">
-        {renderConnectionEditor(labels, "outgoing", node, "merged", "good", downstreamLaneActive, armedConnection?.nodeId === node.id && armedConnection?.portId === "merged", onArmConnection, onConnectionCommitted, recentConnectedSource, onRegisterPortButton, selectedNodes, selectedEdges, onSetControlFlowEdge)}
-      </div>
+      {node.inputs?.map((port) => renderPort("incoming", port.id))}
+      <span className="status-pill status-pill--good">{node.id}</span>
+      {node.outputs?.map((port) => renderPort("outgoing", port.id))}
     </div>
   );
 }
@@ -534,6 +523,7 @@ export function WorkbenchWorkflowControlFlowPlaneCard({
             <button onClick={() => onInsertControlFlowPlane(selectedSourceNodeId)} type="button">{labels.controlFlowPlaneInsertLabel}</button>
             <button onClick={onAddConditionNode} type="button">{labels.controlFlowPlaneConditionLabel}</button>
             <button onClick={onAddMergeNode} type="button">{labels.controlFlowPlaneMergeLabel}</button>
+            <button onClick={() => onAddNode({ kind: "transform", operatorId: "transform.pass_when" })} type="button">pass_when</button>
           </div>
           <WorkbenchWorkflowControlFlowQuickAddCard labels={labels} onAddNode={onAddNode} operatorDescriptors={operatorDescriptors} />
         </>
@@ -597,7 +587,7 @@ export function WorkbenchWorkflowControlFlowPlaneCard({
               >
                 {node.kind === "condition"
                   ? labels.controlFlowPlaneConditionLabel
-                  : labels.controlFlowPlaneMergeLabel}
+                  : node.operator_id === "transform.pass_when" ? "pass_when" : labels.controlFlowPlaneMergeLabel}
               </span>
             </div>
             <WorkbenchWorkflowControlFlowTemplateSwapCard labels={labels} node={node} onSyncNodeTemplate={onSyncNodeTemplate} operatorDescriptors={operatorDescriptors} />

@@ -95,6 +95,13 @@
         "orchestrated": {
           "type": "boolean"
         },
+        "max_parallel_solves": {
+          "description": "Per-graph Orchestra limit for simultaneous ready solve nodes within a dependency layer. Agent capacity and placement still apply.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8,
+          "default": 1
+        },
         "native_task_digest_encoding": {
           "type": "string",
           "description": "Explicit encoding for native diagnostic/scoring TaskIR nodes. Does not change solve RPCs or authorize replay.",
@@ -173,7 +180,26 @@
           "type": "string"
         },
         "config": {
-          "type": "object"
+          "type": "object",
+          "properties": {
+            "map_cases": {
+              "description": "Orchestra: solve each upstream case model, then strictly join the selected numeric fields by case ID.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["max_cases", "fields"],
+              "properties": {
+                "max_cases": {"type": "integer", "minimum": 1, "maximum": 32},
+                "fields": {
+                  "type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true,
+                  "items": {
+                    "type": "string", "minLength": 1, "maxLength": 128,
+                    "pattern": "^\\S(?:.*\\S)?$",
+                    "not": {"enum": ["id", "case_id", "caseId", "model", "parameters", "metadata", "result_status", "result_error", "objective_score", "objective_feasible", "objective_breakdown"]}
+                  }
+                }
+              }
+            }
+          }
         },
         "cache_policy": {
           "type": "string",
@@ -199,6 +225,10 @@
         }
       },
       "allOf": [
+        {
+          "if": {"required": ["config"], "properties": {"config": {"required": ["map_cases"]}}},
+          "then": {"properties": {"kind": {"const": "solve"}}}
+        },
         {
           "if": {
             "properties": {

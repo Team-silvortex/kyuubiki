@@ -9,6 +9,8 @@ defmodule KyuubikiWeb.WorkflowGraphRunnerMetrics do
     node_runs = Enum.reverse(state.node_runs)
     total_elapsed_ms = elapsed_ms(state.started_at_us)
     node_execution_elapsed_ms = total_node_duration_ms(node_runs)
+    # A mapped node is timed once as a whole; only sibling timings double count.
+    overlap_ms = get_in(state, [:parallel_solves, "callback_overlap_ms"]) || 0.0
 
     %{
       "completed_nodes" => Enum.reverse(state.ordered_completed),
@@ -21,7 +23,8 @@ defmodule KyuubikiWeb.WorkflowGraphRunnerMetrics do
       "performance" => %{
         "total_elapsed_ms" => total_elapsed_ms,
         "node_execution_elapsed_ms" => node_execution_elapsed_ms,
-        "scheduler_overhead_ms" => max(total_elapsed_ms - node_execution_elapsed_ms, 0.0),
+        "scheduler_overhead_ms" =>
+          max(total_elapsed_ms - (node_execution_elapsed_ms - overlap_ms), 0.0),
         "loop_passes" => state.loop_passes,
         "artifact_count" => map_size(state.artifacts),
         "completed_node_count" => MapSet.size(state.completed),
@@ -31,6 +34,7 @@ defmodule KyuubikiWeb.WorkflowGraphRunnerMetrics do
         "slowest_nodes" => slowest_nodes(node_runs)
       }
     }
+    |> put_parallel_metrics(state)
     |> maybe_put("branch_decisions", Enum.reverse(state.branch_decisions), result_options)
     |> maybe_put("node_runs", node_runs, result_options)
     |> maybe_put("artifact_lineage", artifact_lineage, result_options)
@@ -41,6 +45,41 @@ defmodule KyuubikiWeb.WorkflowGraphRunnerMetrics do
     )
     |> maybe_put("artifacts", state.artifacts, result_options)
   end
+
+  def record_case_map(state, stats) do
+    empty = %{
+      "configured_limit" => 1,
+      "parallel_batches" => 0,
+      "max_batch_size" => 0,
+      "callback_overlap_ms" => 0.0
+    }
+
+    parallel = Map.get(state, :parallel_solves, empty)
+
+    updated =
+      parallel
+      |> Map.update!("parallel_batches", &(&1 + stats["parallel_batches"]))
+      |> Map.update!("max_batch_size", &max(&1, stats["max_batch_size"]))
+      |> Map.update(
+        "case_maps",
+        %{stats["node_id"] => stats},
+        &Map.put(&1, stats["node_id"], stats)
+      )
+
+    Map.put(state, :parallel_solves, updated)
+  end
+
+  defp put_parallel_metrics(result, %{parallel_solves: stats}) do
+    nested =
+      Enum.reduce(Map.get(stats, "case_maps", %{}), 0.0, fn {_, node}, elapsed ->
+        elapsed + node["callback_overlap_ms"]
+      end)
+
+    stats = Map.update!(stats, "callback_overlap_ms", &(&1 + nested))
+    put_in(result, ["performance", "parallel_solves"], stats)
+  end
+
+  defp put_parallel_metrics(result, _state), do: result
 
   defp maybe_put(payload, key, value, result_options) do
     if Map.get(result_options, "include_#{key}", true),

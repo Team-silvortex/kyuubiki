@@ -20,6 +20,7 @@ const SUPPORTED_TRANSFORM_OPERATORS: &[&str] = &[
     "bridge.electrostatic_field_to_heat_triangle_2d",
     "bridge.magnetostatic_field_to_heat_quad_2d",
     "transform.first_available",
+    "transform.pass_when",
     "transform.merge_summary_pair",
     "transform.compare_summary_pair",
     "transform.validate_summary_tolerance",
@@ -129,6 +130,7 @@ pub fn transform_operator_accepts_partial_inputs(operator_id: &str) -> bool {
 
 pub fn transform_operator_requires_port_map(operator_id: &str) -> bool {
     transform_operator_accepts_input_envelope(operator_id)
+        || operator_id == "transform.pass_when"
         || transform_operator_accepts_seed_input(operator_id)
         || operator_id == "transform.merge_summary_pair"
         || operator_id == "transform.compare_summary_pair"
@@ -178,6 +180,7 @@ pub fn run_transform_operator(
 
     match operator_id {
         crate::solid_face_loads::ID
+        | "transform.pass_when"
         | "bridge.temperature_field_to_thermo_quad_2d"
         | "bridge.temperature_field_to_thermo_triangle_2d"
         | "bridge.electrostatic_field_to_heat_quad_2d"

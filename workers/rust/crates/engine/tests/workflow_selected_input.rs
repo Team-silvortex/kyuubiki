@@ -56,6 +56,71 @@ fn run(
 }
 
 #[test]
+fn compiled_iteration_uses_the_same_exit_in_native_execution() {
+    let example: WorkflowGraphRunRequest = serde_json::from_str(include_str!(
+        "../../../../../sdks/rust/fixtures/load-ramp.workflow.json"
+    ))
+    .unwrap();
+    for (force, rounds, reached) in [
+        (200, 1, true),
+        (100, 2, true),
+        (50, 3, true),
+        (25, 3, false),
+    ] {
+        let mut input = example.clone();
+        input.input_artifacts.get_mut("start").unwrap()["tip_force"] = json!(force);
+        let result = run(input, WorkflowArtifactProjection::Outputs).unwrap();
+        assert_eq!(result.branch_decisions.len(), rounds);
+        assert_eq!(result.artifacts.contains_key("reached.pair"), reached);
+        assert_eq!(result.artifacts.contains_key("exhausted.pair"), !reached);
+        let exit = if reached {
+            "reached.pair"
+        } else {
+            "exhausted.pair"
+        };
+        let tip = result.artifacts[exit]["thin_tip_displacement"]
+            .as_f64()
+            .unwrap();
+        let expected = f64::from(force) * 2f64.powi(rounds as i32) / (210e9 * 0.005);
+        assert!((tip / expected - 1.).abs() < 1e-10);
+    }
+}
+
+#[test]
+fn pass_when_forwards_only_the_value_and_requires_both_sources() {
+    let model = json!({"tip_force": 1000});
+    let mut input = request(model.clone(), json!(false), false, true);
+    let join = &mut input.graph.nodes[1];
+    join.operator_id = Some("transform.pass_when".into());
+    join.inputs[0].id = "value".into();
+    join.inputs[1].id = "gate".into();
+    for edge in &mut input.graph.edges {
+        if edge.to.node == "join" {
+            edge.to.port = if edge.from.node == "primary" {
+                "value"
+            } else {
+                "gate"
+            }
+            .into();
+        }
+    }
+    let result = run(input.clone(), WorkflowArtifactProjection::All).unwrap();
+    assert_eq!(result.artifacts["output.payload"], model);
+    let trace = result
+        .node_runs
+        .iter()
+        .find(|n| n.node_id == "join")
+        .unwrap();
+    assert_eq!(trace.consumed_artifacts.len(), 2);
+    input.graph.edges.retain(|e| e.to.port != "gate");
+    assert!(
+        run(input, WorkflowArtifactProjection::All)
+            .unwrap_err()
+            .contains("requires value and gate")
+    );
+}
+
+#[test]
 fn workflow_selected_input_priority_and_lineage_name_only_the_selected_source() {
     for projection in [
         WorkflowArtifactProjection::All,

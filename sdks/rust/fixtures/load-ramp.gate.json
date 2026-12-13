@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "allowBranchChanges": [],
+  "metrics": [
+    {"artifact":"thin.result", "path":"/tip_displacement", "absolute":0, "relativePercent":30},
+    {"artifact":"reached.pair", "path":"/thin_tip_displacement", "absolute":1e-10, "relativePercent":1},
+    {"artifact":"reached.pair", "path":"/thin_max_stress", "absolute":1, "relativePercent":1}
+  ],
+  "cases": [
+    {"name":"100 N", "inputs":{"start":{"area":0.01,"elements":4,"length":1,"tip_force":100,"youngs_modulus":210000000000}}},
+    {"name":"150 N", "inputs":{"start":{"area":0.01,"elements":4,"length":1,"tip_force":150,"youngs_modulus":210000000000}}},
+    {"name":"160 N", "inputs":{"start":{"area":0.01,"elements":4,"length":1,"tip_force":160,"youngs_modulus":210000000000}}}
+  ]
+}

@@ -243,6 +243,31 @@ impl WorkflowGraphPort {
 }
 
 impl WorkflowGraphNode {
+    /// Expand the upstream case collection at run time, without changing the
+    /// solver payload or dropping existing recovery settings.
+    pub fn try_with_case_map(
+        mut self,
+        max_cases: u8,
+        fields: Vec<String>,
+    ) -> crate::SdkResult<Self> {
+        let config = self.config.get_or_insert_with(|| serde_json::json!({}));
+        let settings = config
+            .as_object_mut()
+            .ok_or_else(|| crate::SdkError::Validation {
+                errors: vec!["map_cases requires an object config".into()],
+            })?;
+        settings.insert(
+            "map_cases".into(),
+            serde_json::json!({"max_cases": max_cases, "fields": fields}),
+        );
+        crate::workflow_contract_validation::case_limit(&self).map_err(|error| {
+            crate::SdkError::Validation {
+                errors: vec![error],
+            }
+        })?;
+        Ok(self)
+    }
+
     pub fn with_physical_resources(mut self, resources: crate::PhysicalResources) -> Self {
         self.physical_resources = Some(resources);
         self
@@ -347,6 +372,13 @@ impl WorkflowGraphDefinition {
 }
 
 impl WorkflowDefaults {
+    /// Limit simultaneous solve nodes per Orchestra workflow (1..=8, default 1).
+    /// Placement and Agent capacity can reduce actual concurrency.
+    pub fn with_max_parallel_solves(mut self, limit: u8) -> Self {
+        self.max_parallel_solves = Some(limit);
+        self
+    }
+
     pub fn with_cache_policy(mut self, cache_policy: impl Into<String>) -> Self {
         self.cache_policy = Some(cache_policy.into());
         self

@@ -1,0 +1,9 @@
+// Reuse one Workbench gate grant. First call starts the reviewed batch;
+// subsequent calls observe it without submitting more jobs.
+fn report() = bind(target: gui.find(name: "gate_report"), body:
+  bind(state: gui.observe(target: target), body: field(value: state, name: "value")))
+fn main() = bind(start: gui.find(name: "gate_start"), body:
+  bind(before: gui.observe(target: start), body: choose(
+    when: field(value: before, name: "enabled"),
+    then: bind(sent: gui.click(target: start, expected_revision: field(value: before, name: "revision")), body: report()),
+    otherwise: report())))

@@ -282,7 +282,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowSolveCheckpoint do
 
     node =
       if is_list(nodes) and Enum.all?(nodes, &is_map/1),
-        do: Enum.find(nodes, &(&1["id"] == request["node_id"]))
+        do: KyuubikiWeb.WorkflowCaseMap.checkpoint_node(nodes, request["node_id"])
 
     if closed?(request, @request_keys) and is_map(node) and node["kind"] == "solve" and
          request["node_sha256"] == digest(node) and valid_digest?(request["invocation_sha256"]),

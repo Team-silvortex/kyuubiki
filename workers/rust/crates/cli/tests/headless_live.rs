@@ -78,6 +78,8 @@ mod original_receipt_limits;
 mod output_paths;
 #[path = "support/headless_output_publication.rs"]
 mod output_publication;
+#[path = "support/headless_parallel_solves.rs"]
+mod parallel_solves;
 #[path = "support/headless_response_budgets.rs"]
 mod response_budgets;
 #[path = "support/result_content_proxy.rs"]

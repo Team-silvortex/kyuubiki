@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kyuubiki.dev/schemas/workflow-regression-suite.schema.json",
+  "title": "Kyuubiki workflow regression suite v1",
+  "description": "Ordered migration pairs without editor metadata. Index identifies the pair, including copies with the same workflow ID. Workflows times cases must not exceed 128.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "program",
+    "workflows"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "kyuubiki.workflow-regression-suite/v1"
+    },
+    "program": {
+      "$ref": "workflow-regression-gate.schema.json"
+    },
+    "workflows": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 128,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "before",
+          "after"
+        ],
+        "properties": {
+          "before": {
+            "$ref": "workflow-graph.schema.json"
+          },
+          "after": {
+            "$ref": "workflow-graph.schema.json"
+          }
+        }
+      }
+    }
+  }
+}

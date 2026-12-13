@@ -18,15 +18,6 @@ function listOutgoingTargets(
     .map((edge) => `${edge.to.node}.${edge.to.port}`);
 }
 
-function listIncomingSources(
-  nodeId: string,
-  portId: string,
-  selectedEdges: WorkflowGraphEdge[],
-) {
-  return selectedEdges
-    .filter((edge) => edge.to.node === nodeId && edge.to.port === portId)
-    .map((edge) => `${edge.from.node}.${edge.from.port}`);
-}
 
 function formatTargets(targets: string[]) {
   return targets.length > 0 ? targets.join(", ") : "--";
@@ -57,28 +48,6 @@ function renderConditionHint(
   );
 }
 
-function renderMergeHint(node: WorkflowGraphNode, selectedEdges: WorkflowGraphEdge[]) {
-  const leftSources = listIncomingSources(node.id, "left", selectedEdges);
-  const rightSources = listIncomingSources(node.id, "right", selectedEdges);
-  const mergedTargets = listOutgoingTargets(node.id, "merged", selectedEdges);
-  return (
-    <>
-      <p className="card-copy">Merge behavior: forward the first branch artifact that actually arrives.</p>
-      <div className="card-copy" style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap", alignItems: "center" }}>
-        <span className="status-pill status-pill--watch">left</span>
-        <span>{formatTargets(leftSources)}</span>
-      </div>
-      <div className="card-copy" style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap", alignItems: "center" }}>
-        <span className="status-pill status-pill--watch">right</span>
-        <span>{formatTargets(rightSources)}</span>
-      </div>
-      <div className="card-copy" style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap", alignItems: "center" }}>
-        <span className="status-pill status-pill--good">merged</span>
-        <span>{formatTargets(mergedTargets)}</span>
-      </div>
-    </>
-  );
-}
 
 export function WorkbenchWorkflowControlFlowHint({
   node,
@@ -88,7 +57,10 @@ export function WorkbenchWorkflowControlFlowHint({
     return <section>{renderConditionHint(node, selectedEdges)}</section>;
   }
   if (node.operator_id === "transform.first_available") {
-    return <section>{renderMergeHint(node, selectedEdges)}</section>;
+    return <p className="card-copy">Forward the first available input in edge order, not arrival order.</p>;
+  }
+  if (node.operator_id === "transform.pass_when") {
+    return <p className="card-copy">Forward value only when the gate branch produces an artifact.</p>;
   }
   return null;
 }

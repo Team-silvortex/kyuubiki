@@ -1,0 +1,24 @@
+{
+  "version": "3.9.7",
+  "codename": "daji",
+  "line": "3.x",
+  "status": "current",
+  "date": "2026-12-13",
+  "git_commit": "c82e1ef9",
+  "summary": "Build nested workflow subgraphs, preview upgrades and test migrations against the original results. Workbench, Leselang, the Rust SDK and CI share one set of numerical tolerances, branch rules and load cases.",
+  "docs": {
+    "current_line": "docs/current-line.md",
+    "version_line": "docs/version-line.md",
+    "tutorial": "docs/tutorial-composite-workflow.html",
+    "rust_sdk": "sdks/rust/README.md",
+    "gate_contract": "schemas/workflow-regression-gate.schema.json"
+  },
+  "verification": {
+    "source_revision_role": "Base commit before the composite workflow changes and version alignment, not a release tag.",
+    "integration_scope": "Two local Rust Agents, two workflow migrations and three loads per migration. Workbench, Leselang and the Rust SDK agreed on two passing and four blocked pairs. The corrected B migration passed all three loads. Local verification only, not hosted CI or desktop installation qualification.",
+    "previous_candidate_record": "releases/snapshots/3.9.6.json",
+    "previous_installation_record": "releases/snapshots/3.8.8.json",
+    "public_distribution": "not performed",
+    "registry_publication": "not performed"
+  }
+}

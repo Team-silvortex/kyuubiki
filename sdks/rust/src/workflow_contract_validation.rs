@@ -1,7 +1,7 @@
 use crate::error::{SdkError, SdkResult};
 use crate::workflow_contracts::{
     WORKFLOW_DATASET_SCHEMA_VERSION, WORKFLOW_DISPATCH_POLICIES, WORKFLOW_GRAPH_SCHEMA_VERSION,
-    WorkflowDatasetContract, WorkflowGraphDefinition, WorkflowGraphPort,
+    WorkflowDatasetContract, WorkflowGraphDefinition, WorkflowGraphNode, WorkflowGraphPort,
     WorkflowOperatorFetchEntry,
 };
 use std::collections::{HashMap, HashSet};
@@ -174,6 +174,11 @@ fn validate_graph_hints(graph: &WorkflowGraphDefinition, errors: &mut Vec<String
         errors,
     );
     if let Some(defaults) = &graph.defaults {
+        if let Some(limit) = defaults.max_parallel_solves {
+            if !(1..=8).contains(&limit) {
+                errors.push("graph.defaults.max_parallel_solves must be in 1..=8".into());
+            }
+        }
         if let Some(cache_policy) = defaults.cache_policy.as_deref() {
             if !matches!(cache_policy, "ephemeral" | "cached" | "persisted") {
                 errors.push("graph.defaults.cache_policy is invalid".into());
@@ -197,6 +202,51 @@ fn validate_graph_hints(graph: &WorkflowGraphDefinition, errors: &mut Vec<String
     }
 }
 
+pub(crate) fn case_limit(node: &WorkflowGraphNode) -> Result<Option<usize>, String> {
+    let Some(settings) = node.config.as_ref().and_then(|c| c.get("map_cases")) else {
+        return Ok(None);
+    };
+    let invalid = || {
+        format!(
+            "node {} requires solve config.map_cases with max_cases in 1..=32 and 1..=16 unique metric fields",
+            node.id
+        )
+    };
+    let fields = settings["fields"].as_array().ok_or_else(invalid)?;
+    let limit = settings["max_cases"].as_u64().ok_or_else(invalid)?;
+    if node.kind != "solve"
+        || settings.as_object().map(|o| o.len()) != Some(2)
+        || !(1..=32).contains(&limit)
+        || !(1..=16).contains(&fields.len())
+    {
+        return Err(invalid());
+    }
+    let mut seen = HashSet::new();
+    for field in fields {
+        let name = field.as_str().ok_or_else(invalid)?;
+        if !(1..=128).contains(&name.len())
+            || name.trim() != name
+            || !seen.insert(name)
+            || matches!(
+                name,
+                "id" | "case_id"
+                    | "caseId"
+                    | "model"
+                    | "parameters"
+                    | "metadata"
+                    | "result_status"
+                    | "result_error"
+                    | "objective_score"
+                    | "objective_feasible"
+                    | "objective_breakdown"
+            )
+        {
+            return Err(invalid());
+        }
+    }
+    Ok(Some(limit as usize))
+}
+
 fn validate_graph_nodes_and_edges(
     graph: &WorkflowGraphDefinition,
     dataset_semantics: &HashMap<&str, Option<&str>>,
@@ -205,8 +255,50 @@ fn validate_graph_nodes_and_edges(
     let mut node_ids = HashSet::new();
     let mut input_ports = HashMap::new();
     let mut output_ports = HashMap::new();
+    let mut expanded = graph.nodes.len();
+    let mut incoming = HashMap::new();
+    for edge in &graph.edges {
+        incoming
+            .entry(edge.to.node.as_str())
+            .or_insert_with(Vec::new)
+            .push(edge.to.port.as_str());
+    }
     for (index, node) in graph.nodes.iter().enumerate() {
         let path = format!("graph.nodes[{index}]");
+        let ports = incoming
+            .get(node.id.as_str())
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        match case_limit(node) {
+            Ok(Some(limit)) => {
+                expanded += limit - 1;
+                if ports.len() != 1 {
+                    errors.push(format!(
+                        "{path}.config.map_cases requires one case collection"
+                    ));
+                }
+            }
+            Ok(None) => {}
+            Err(error) => errors.push(error),
+        }
+        if node.kind == "transform"
+            && node.operator_id.as_deref() == Some("transform.pass_when")
+            && !(node.inputs.len() == 2
+                && ports.len() == 2
+                && ports.contains(&"gate")
+                && ports.contains(&"value"))
+        {
+            errors.push(format!("{path} pass_when requires value and gate edges"));
+        }
+        if node.kind == "transform"
+            && node.operator_id.as_deref() == Some("transform.expand_parameter_sweep")
+            && node.inputs.len() == 2
+            && node.inputs.iter().any(|p| p.id == "gate")
+            && node.inputs.iter().any(|p| p.id == "plan")
+            && !(ports.len() == 2 && ports.contains(&"gate") && ports.contains(&"plan"))
+        {
+            errors.push(format!("{path} gated sweep requires plan and gate edges"));
+        }
         require_string(&node.id, &format!("{path}.id"), errors);
         require_string(&node.kind, &format!("{path}.kind"), errors);
         if !node.id.is_empty() && !node_ids.insert(node.id.as_str()) {
@@ -254,6 +346,9 @@ fn validate_graph_nodes_and_edges(
             errors,
             &format!("{path}.outputs"),
         );
+    }
+    if expanded > 2048 {
+        errors.push("expanded workflow exceeds 2048 nodes".into());
     }
     validate_node_refs("graph.entry_nodes", &graph.entry_nodes, &node_ids, errors);
     validate_node_refs("graph.output_nodes", &graph.output_nodes, &node_ids, errors);

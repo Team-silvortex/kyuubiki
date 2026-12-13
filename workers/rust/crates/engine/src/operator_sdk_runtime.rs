@@ -67,6 +67,10 @@ struct FirstAvailableOperator {
     descriptor: OperatorDescriptor,
 }
 
+struct PassWhenOperator {
+    descriptor: OperatorDescriptor,
+}
+
 struct MergeSummaryPairOperator {
     descriptor: OperatorDescriptor,
 }
@@ -215,6 +219,28 @@ impl JsonOperator for FirstAvailableOperator {
         _context: &OperatorRunContext,
     ) -> Result<OperatorRunResult, OperatorSdkError> {
         run_summary_only(&self.descriptor.id, Ok(input.payload))
+    }
+}
+
+impl JsonOperator for PassWhenOperator {
+    type Input = WorkflowOperatorEnvelope;
+
+    fn descriptor(&self) -> &OperatorDescriptor {
+        &self.descriptor
+    }
+
+    fn run_typed(
+        &self,
+        mut input: Self::Input,
+        _context: &OperatorRunContext,
+    ) -> Result<OperatorRunResult, OperatorSdkError> {
+        let value = input
+            .payload
+            .as_object_mut()
+            .filter(|fields| fields.len() == 2 && fields.contains_key("gate"))
+            .and_then(|fields| fields.remove("value"))
+            .ok_or_else(|| "transform.pass_when requires value and gate inputs".to_string());
+        run_summary_only(&self.descriptor.id, value)
     }
 }
 
@@ -449,6 +475,11 @@ pub fn built_in_operator_registry(kind: BuiltInOperatorRegistryKind) -> Operator
                     descriptor: descriptor("transform.first_available"),
                 })
                 .expect("transform.first_available should register");
+            registry
+                .register_json(PassWhenOperator {
+                    descriptor: descriptor("transform.pass_when"),
+                })
+                .expect("transform.pass_when should register");
             registry
                 .register_json(MergeSummaryPairOperator {
                     descriptor: descriptor("transform.merge_summary_pair"),
