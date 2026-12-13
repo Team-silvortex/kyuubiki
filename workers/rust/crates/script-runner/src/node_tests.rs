@@ -474,6 +474,8 @@ mod tests {
     use super::*;
 
     const CI: &str = include_str!("../../../../../.github/workflows/ci.yml");
+    const UBUNTU_DEPS: &str =
+        include_str!("../../../../../.github/actions/install-ubuntu-deps/action.yml");
 
     fn ci_job(name: &str) -> String {
         CI.replace("\r\n", "\n")
@@ -511,7 +513,9 @@ mod tests {
             .split("\n      - ")
             .next()
             .unwrap();
-        assert!(deps.contains("run: npx playwright install-deps chromium"));
+        assert!(deps.contains("uses: ./.github/actions/install-ubuntu-deps"));
+        assert!(deps.contains("target: chromium"));
+        assert!(UBUNTU_DEPS.contains("npx playwright install-deps chromium"));
         assert!(browser.contains("run: npx playwright install chromium"));
         assert!(!job.contains("--with-deps"));
         let deps_budget = ci_minutes(deps, "timeout-minutes");
@@ -519,6 +523,19 @@ mod tests {
         assert!((1..=15).contains(&deps_budget));
         assert!((1..=3).contains(&browser_budget));
         deps_budget + browser_budget
+    }
+
+    #[test]
+    fn ci_limits_apt_to_the_runner_archive_during_dependency_installation() {
+        let smoke = ci_job("integration-smoke");
+        assert!(smoke.contains("uses: ./.github/actions/install-ubuntu-deps"));
+        assert!(smoke.contains("target: screen"));
+        assert!(UBUNTU_DEPS.contains("sudo apt-get install -y screen"));
+        assert!(UBUNTU_DEPS.contains("/etc/apt/sources.list.d/ubuntu.sources"));
+        assert!(UBUNTU_DEPS.contains(r#"Dir::Etc::sourceparts "-";"#));
+        assert!(UBUNTU_DEPS.contains(r#"trap 'sudo unlink "$config"' EXIT"#));
+        assert!(!UBUNTU_DEPS.contains("continue-on-error:"));
+        assert!(!CI.contains("apt-get update"));
     }
 
     #[test]

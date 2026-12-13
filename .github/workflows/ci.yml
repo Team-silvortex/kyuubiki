@@ -332,7 +332,9 @@ jobs:
       # Slow package mirrors must not silently consume the test execution budget.
       - name: Install browser system dependencies
         timeout-minutes: 15
-        run: npx playwright install-deps chromium
+        uses: ./.github/actions/install-ubuntu-deps
+        with:
+          target: chromium
       - name: Install Chromium
         timeout-minutes: 3
         run: npx playwright install chromium
@@ -429,11 +431,9 @@ jobs:
           workspaces: |
             workers/rust
       - name: Ensure screen is available
-        run: |
-          if ! command -v screen >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y screen
-          fi
+        uses: ./.github/actions/install-ubuntu-deps
+        with:
+          target: screen
       - name: Install frontend static-export dependencies for the local runtime
         working-directory: apps/frontend
         run: npm ci
@@ -585,8 +585,9 @@ jobs:
         run: npm ci
       - name: Install browser system dependencies
         timeout-minutes: 15
-        working-directory: apps/frontend
-        run: npx playwright install-deps chromium
+        uses: ./.github/actions/install-ubuntu-deps
+        with:
+          target: chromium
       - name: Install Chromium
         timeout-minutes: 3
         working-directory: apps/frontend

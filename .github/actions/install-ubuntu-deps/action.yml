@@ -1,0 +1,46 @@
+name: Install Ubuntu dependencies
+description: Install CI packages without refreshing unrelated runner repositories
+inputs:
+  target:
+    description: chromium or screen
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Use the runner's Ubuntu archive
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+      run: |
+        set -euo pipefail
+        case "$TARGET" in
+          chromium) cd "$GITHUB_WORKSPACE/apps/frontend" ;;
+          screen) if command -v screen >/dev/null; then exit 0; fi ;;
+          *) echo "Unsupported dependency: $TARGET" >&2; exit 2 ;;
+        esac
+
+        sources=/etc/apt/sources.list.d/ubuntu.sources
+        if [[ ! -s "$sources" ]]; then
+          sources=/etc/apt/sources.list
+          if ! grep -Eq '^[[:space:]]*deb[[:space:]]' "$sources"; then
+            echo "No Ubuntu package sources found" >&2
+            exit 1
+          fi
+        fi
+
+        # Playwright invokes apt-get through sudo, which drops APT_CONFIG.
+        # Keep the image's mirrors and signing policy; scope the override to this step.
+        config=$(sudo mktemp /etc/apt/apt.conf.d/99kyuubikiXXXXXX)
+        trap 'sudo unlink "$config"' EXIT
+        printf '%s\n' \
+          "Dir::Etc::sourcelist \"$sources\";" \
+          'Dir::Etc::sourceparts "-";' \
+          'APT::Get::List-Cleanup "false";' \
+          'Acquire::Retries "3";' | sudo tee "$config" >/dev/null
+
+        if [[ "$TARGET" == chromium ]]; then
+          npx playwright install-deps chromium
+        else
+          sudo apt-get update
+          sudo apt-get install -y screen
+        fi
