@@ -173,7 +173,9 @@ and keep the earlier observations without assuming the clamp behaves identically
 
 ## Project Status
 
-Current development and packaging version: **daji 3.9.7**. See the [release snapshot](releases/snapshots/3.9.7.json) and [version and evidence ledger](docs/current-line.md#version-and-evidence-ledger).
+Current development and packaging version: **daji 3.9.8**. See the [release snapshot](releases/snapshots/3.9.8.json) and [version and evidence ledger](docs/current-line.md#version-and-evidence-ledger).
+
+[Switch languages](docs/language-packs.md#project-and-subgraph-coverage) without losing a draft regression rule. In Hub, search by the translated project family or the original ID. [See the German project library](docs/assets/screenshots/hub-library-recovery-de.png).
 
 These results describe specific builds and examples. They do not establish
 industrial certification, a public binary release or publication of the SDKs.

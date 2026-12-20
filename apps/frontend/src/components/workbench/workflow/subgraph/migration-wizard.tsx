@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { WorkflowGraphDefinition as Graph } from "@/lib/api/workflow-types";
 import { ASSET_LIBRARY, previewMigration, reviewMigrationBatch, type Library, type previewBatch } from "./asset-storage";
-import { errorLabel, type Labels } from "./copy";
+import { errorKey, errorLabel, type Labels } from "./copy";
 import { latest, root, type Asset } from "./definition";
 import { MappingForm } from "./migration-form";
 import { checkMapping, initialRules, MappingError, type MigrationPlan } from "./migration-rules";
@@ -28,7 +28,7 @@ export function MigrationWizard({ library, asset, labels, source, stale, close, 
   const [trial, setTrial] = useState<"gate" | "trial" | null>(null);
   const [passed, setPassed] = useState(false);
   const [running, setRunning] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{ key: keyof Labels; field?: string }>();
   const next = latest(asset).graph;
   const rows = source.kind === "saved" ? source.batch.rows : [];
   const selected = source.kind === "canvas" ? source.versions
@@ -50,11 +50,11 @@ export function MigrationWizard({ library, asset, labels, source, stale, close, 
     if (trial) return setTrial(null);
     if (!preview) return close();
     setPreview(null);
-    setError("");
+    setError(undefined);
   }
 
   function advance() {
-    setError("");
+    setError(undefined);
     try {
       if (stale || window.localStorage.getItem(ASSET_LIBRARY) !== library.raw) throw Error("outdated");
       if (preview) {
@@ -81,9 +81,9 @@ export function MigrationWizard({ library, asset, labels, source, stale, close, 
       setCursor(0);
       setPassed(false);
       setPreview(source.kind === "saved" ? reviewMigrationBatch(library, asset.id, source.batch.raw, ids, plan)
-        : { items: [previewMigration(source.graph, asset, plan, labels.draft)], commit: () => {} });
+        : { items: [previewMigration(source.graph, asset, plan)], commit: () => {} });
     } catch (issue) {
-      setError((issue instanceof MappingError ? issue.field + ": " : "") + errorLabel(issue, labels));
+      setError({ key: errorKey(issue), field: issue instanceof MappingError ? issue.field : undefined });
     }
   }
 
@@ -98,7 +98,7 @@ export function MigrationWizard({ library, asset, labels, source, stale, close, 
         <button type="button" data-migration-back="" disabled={running} onClick={back}>{trial ? labels.trialBack : preview ? labels.back : labels.cancel}</button>
         {preview && !trial && <button type="button" data-migration-trial="" disabled={stale} onClick={() => setTrial("trial")}>{labels.trial}</button>}
         {preview && !trial && asset.gate && <button type="button" className={passed ? "" : "sg-primary"}
-          data-migration-gate="" disabled={stale} onClick={() => { setError(""); setTrial("gate"); }}>
+          data-migration-gate="" disabled={stale} onClick={() => { setError(undefined); setTrial("gate"); }}>
           {labels.gate} · {passed ? labels.gatePassed : labels.gateRequiredShort}
         </button>}
         {!trial && <button type="button" className="sg-primary" data-migration-next=""
@@ -107,13 +107,15 @@ export function MigrationWizard({ library, asset, labels, source, stale, close, 
             : labels.mapWrite + " · " + preview.items.length}
         </button>}
       </header>
-      {(stale || error) && <div role="alert" className="sg-error">{stale ? labels.stale : error}</div>}
+      {(stale || error) && <div role="alert" className="sg-error">
+        {stale ? labels.stale : error && (error.field ? error.field + ": " : "") + labels[error.key]}
+      </div>}
       {preview ? <>
         {trial !== "gate" && <div className="sg-bar">
           <span>{labels.mapWorkflows} · {cursor + 1}/{preview.items.length}</span>
           <select aria-label={labels.mapWorkflows} data-migration-workflow="" value={cursor} disabled={running}
             onChange={(e) => setCursor(Number(e.target.value))}>
-            {preview.items.map((item, i) => <option key={item.before.id} value={i}>{item.label}</option>)}
+            {preview.items.map((item, i) => <option key={item.before.id} value={i}>{item.label || labels.draft}</option>)}
           </select>
           {preview.items.length > 1 && !running && <>
             <button type="button" aria-label={labels.mapPrevious} disabled={!cursor} onClick={() => setCursor(cursor - 1)}>‹</button>
@@ -136,7 +138,7 @@ export function MigrationWizard({ library, asset, labels, source, stale, close, 
             <input type="checkbox" data-migration-target={row.id} checked={ids.includes(row.id)}
               disabled={!row.pending && row.error !== "incompatible"} onChange={(e) => {
                 setIds(e.target.checked ? [...ids, row.id] : ids.filter((id) => id !== row.id));
-                setError("");
+                setError(undefined);
               }} />
             <span>{row.name}<small>{row.id}</small>
               <small className={row.error ? "sg-warning" : undefined}>
@@ -151,14 +153,14 @@ export function MigrationWizard({ library, asset, labels, source, stale, close, 
             <div className="sg-bar">
               <strong>{labels.mapRules}</strong>
               <select aria-label={labels.mapSource} data-migration-revision="" value={version} onChange={(e) => {
-                setActive(Number(e.target.value)); setError("");
+                setActive(Number(e.target.value)); setError(undefined);
               }}>
                 {revisions.map((n) => <option value={n} key={n}>v{n} → v{asset.versions.length}</option>)}
               </select>
             </div>
             <MappingForm key={version} base={base} next={next} labels={labels} rules={rules} onChange={(value) => {
               setEdited(new Map(edited).set(version, value));
-              setError("");
+              setError(undefined);
             }} />
           </>}
         </section>

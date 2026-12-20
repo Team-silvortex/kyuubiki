@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolveWorkbenchBaseCopy } from "../../src/components/workbench/workbench-copy.ts";
+import { subgraphLabels } from "../../src/components/workbench/workflow/subgraph/copy.ts";
 import { loadWorkbenchTranslatedLanguagePackOverrides } from "../../src/components/workbench/workbench-language-pack-catalog-data.ts";
 import {
   loadBuiltinWorkbenchLanguagePackForLanguage,
@@ -23,7 +24,7 @@ const locales = {
   ro: ["Instrumente", "Proprietăți", "Noduri"],
   sw: ["Zana", "Sifa", "Nodi"],
 };
-const revision = "2026-09-20T03:00:00.000Z";
+const revision = "2026-12-20T00:00:00.000Z";
 const fragmentRevision = "2026-09-20T01:00:00.000Z";
 const scriptPatterns: Record<string, RegExp> = {
   ar: /\p{Script=Arabic}/u, fa: /\p{Script=Arabic}/u,
@@ -51,7 +52,7 @@ function fragments(language: string) {
 }
 
 const swedish = fragments("sv").entries;
-const english = flatten(resolveWorkbenchBaseCopy("en"));
+const english = flatten({ ...resolveWorkbenchBaseCopy("en"), workflowSubgraph: subgraphLabels("en") });
 
 for (const [language, [tools, properties, nodes]] of Object.entries(locales)) {
   test(`${language}: all four extension fragments retain the contract and reject Swedish filler`, async () => {
@@ -66,7 +67,7 @@ for (const [language, [tools, properties, nodes]] of Object.entries(locales)) {
     const catalog = await loadBuiltinWorkbenchLanguagePackForLanguage(language);
     assert.ok(catalog);
     const generated = flatten(catalog.overrides);
-    assert.equal(readPack(language).updatedAt, language === "ar" || language === "fa" ? revision : sourceRevision);
+    assert.equal(readPack(language).updatedAt, revision);
     assert.equal(catalog.updatedAt, revision);
     for (const [key, text] of Object.entries(entries)) {
       assert.ok(text.trim(), key);
@@ -99,7 +100,7 @@ for (const [language, [tools, properties, nodes]] of Object.entries(locales)) {
   test(`${language}: the correction supersedes cached official copy without rewriting imports`, async () => {
     const catalog = await loadBuiltinWorkbenchLanguagePackForLanguage(language);
     assert.ok(catalog);
-    const old = { ...catalog, updatedAt: fragmentRevision, overrides: { properties: "Egenskaper" } };
+    const old = { ...catalog, updatedAt: "2026-12-13T00:00:00.000Z", overrides: { properties: "Egenskaper" } };
     assert.equal(resolveInstalledWorkbenchLanguagePack(old, catalog), catalog);
     assert.deepEqual(old.overrides, { properties: "Egenskaper" });
     const imported = { ...old, source: "imported" as const };
@@ -117,7 +118,9 @@ for (const [language, expected] of Object.entries({
     const root = readPack(language);
     const entries = flatten(root.overrides);
     assert.equal(root.updatedAt, revision);
-    assert.equal(Object.keys(entries).length, 630);
+    const subgraph = Object.keys(entries).filter(key => key.startsWith("workflowSubgraph."));
+    assert.equal(Object.keys(entries).length - subgraph.length, 630);
+    assert.equal(subgraph.length, 16);
     const payload = await loadWorkbenchTranslatedLanguagePackOverrides(language);
     assert.ok(payload);
     const generated = flatten(payload);

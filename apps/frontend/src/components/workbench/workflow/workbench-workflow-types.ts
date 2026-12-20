@@ -43,6 +43,7 @@ export type WorkflowRunRecord = {
 
 export type WorkflowSidebarLabels = {
   language?: string;
+  subgraphCopy?: unknown;
   sectionTitle: string;
   overviewPageLabel: string;
   catalogPageLabel: string;

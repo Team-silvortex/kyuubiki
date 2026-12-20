@@ -4,11 +4,11 @@
   "language": "ro",
   "targetSurface": "workbench",
   "name": "Romanian Workbench Core",
-  "version": "3.9.7",
+  "version": "3.9.8",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.7",
+  "targetAppVersion": "3.9.8",
   "source": "downloaded",
-  "updatedAt": "2026-09-19T02:00:00.000Z",
+  "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Romanian UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -26,9 +26,31 @@
     {
       "batch": "extended-04",
       "path": "ro/extended-04.json"
+    },
+    {
+      "batch": "workflow-subgraph",
+      "path": "ro/workflow-subgraph.json"
     }
   ],
   "overrides": {
+    "workflowSubgraph": {
+      "open": "Spațiu de lucru pentru subgrafuri",
+      "assets": "Bibliotecă de subgrafuri",
+      "apply": "Aplică la schiță",
+      "cancel": "Anulează",
+      "gate": "Verificare de regresie",
+      "gateSetup": "Configurează verificarea",
+      "gateEnabled": "Verificare activată",
+      "gateRun": "Rulează testele de acceptanță",
+      "gateLoad": "Importă reguli",
+      "gateExport": "Exportă reguli",
+      "gateSuite": "Exportă suita de teste",
+      "gateReport": "Exportă raportul",
+      "gateBlocked": "Blocat",
+      "gatePassed": "Admis",
+      "gateStopped": "Oprit",
+      "gatePending": "În așteptare"
+    },
     "workflowStorageWriteFailedLabel": "Datele locale ale fluxului de lucru nu au putut fi salvate. Verificați spațiul de stocare disponibil și încercați din nou.",
     "title": "Kyuubiki Workbench · Română",
     "subtitle": "Spațiu de lucru pentru simulare, workflow-uri și agenți.",

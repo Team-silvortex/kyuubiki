@@ -1,0 +1,512 @@
+{
+  "schema_version": "kyuubiki.ui-copy-review/v1",
+  "modules": {
+    "hub.core": [
+      {"reason":"english", "languages":["es"], "keys":[
+        "assistant.docs", "assistant.llmMode", "assistant.localMode", "assistant.runtime", "bundles.all", "bundles.clear", "bundles.export", "bundles.failed", "bundles.keepFailed",
+        "dynamic.actionCopyCli", "dynamic.actionCopyPython", "dynamic.actionLabel", "dynamic.actionPin", "dynamic.actionPinned", "dynamic.actionRerun", "dynamic.actionRestore",
+        "dynamic.actionsFilterEmpty", "dynamic.favoritesEmpty", "dynamic.favoritesFilterEmpty", "dynamic.modelPlanTitle", "dynamic.noRationale", "dynamic.nonPinnedEmpty",
+        "dynamic.pinnedFavoritesEmpty", "dynamic.recentActionsEmpty", "dynamic.recentEntriesEmpty", "dynamic.restoredActionContext", "guides.accuracyBaselinesCopy", "guides.accuracyCopy",
+        "guides.accuracyPlanCopy", "guides.accuracyTitle", "guides.localizationImportModePack", "guides.operationsCopy", "guides.overviewTroubleshootingCopy",
+        "guides.overviewTroubleshootingTitle", "guides.troubleshootingCopy", "panels.deploy.bootstrap.copy", "panels.deploy.bootstrap.doctor", "panels.deploy.bootstrap.label",
+        "panels.deploy.bootstrap.stage", "panels.deploy.bootstrap.title", "panels.deploy.bootstrap.validate", "panels.deploy.modes.cloud", "panels.deploy.modes.copy",
+        "panels.deploy.modes.distributed", "panels.deploy.modes.label", "panels.deploy.modes.local", "panels.deploy.modes.restart", "panels.deploy.modes.title", "panels.deploy.release.copy",
+        "panels.deploy.release.label", "panels.deploy.release.title", "panels.deploy.tabs.0", "panels.deploy.tabs.1", "panels.deploy.tabs.2", "panels.observe.health.copy",
+        "panels.observe.health.failures", "panels.observe.health.label", "panels.observe.health.security", "panels.observe.health.title", "panels.observe.overview.0.copy",
+        "panels.observe.overview.0.label", "panels.observe.overview.0.title", "panels.observe.overview.1.copy", "panels.observe.overview.1.label", "panels.observe.overview.1.title",
+        "panels.observe.overview.2.copy", "panels.observe.overview.2.label", "panels.observe.overview.2.title", "panels.observe.runtime.copy", "panels.observe.runtime.hotLoop",
+        "panels.observe.runtime.localRuntime", "panels.observe.runtime.logSource", "panels.observe.runtime.mode", "panels.observe.runtime.open", "panels.observe.runtime.refresh",
+        "panels.observe.runtime.title", "panels.observe.stack.auto", "panels.observe.stack.copy", "panels.observe.stack.logs", "panels.observe.stack.note", "panels.observe.stack.refresh",
+        "panels.observe.stack.title", "panels.observe.tabs.0", "panels.observe.tabs.1", "panels.observe.tabs.2", "panels.runtimes.hot.autoRefresh", "panels.runtimes.hot.clearView",
+        "panels.runtimes.hot.cloud", "panels.runtimes.hot.copy", "panels.runtimes.hot.copyTail", "panels.runtimes.hot.distributed", "panels.runtimes.hot.interval", "panels.runtimes.hot.label",
+        "panels.runtimes.hot.local", "panels.runtimes.hot.logs", "panels.runtimes.hot.mode", "panels.runtimes.hot.note", "panels.runtimes.hot.refreshLog", "panels.runtimes.hot.refreshStatus",
+        "panels.runtimes.hot.status", "panels.runtimes.hot.stop", "panels.runtimes.hot.title", "panels.runtimes.local.agents", "panels.runtimes.local.controlPlane", "panels.runtimes.local.copy",
+        "panels.runtimes.local.frontend", "panels.runtimes.local.label", "panels.runtimes.local.status", "panels.runtimes.local.title", "panels.runtimes.overview.0.copy",
+        "panels.runtimes.overview.0.label", "panels.runtimes.overview.0.title", "panels.runtimes.overview.1.copy", "panels.runtimes.overview.1.label", "panels.runtimes.overview.1.title",
+        "panels.runtimes.overview.2.copy", "panels.runtimes.overview.2.label", "panels.runtimes.overview.2.title", "panels.runtimes.tabs.0", "panels.runtimes.tabs.1", "panels.runtimes.tabs.2",
+        "panels.runtimes.targets.copy", "panels.runtimes.targets.label", "panels.runtimes.targets.title", "panels.tools.output.copy", "panels.tools.output.label", "panels.tools.overview.0.copy",
+        "panels.tools.overview.0.label", "panels.tools.overview.0.title", "panels.tools.overview.1.copy", "panels.tools.overview.1.label", "panels.tools.overview.1.title",
+        "panels.tools.overview.2.copy", "panels.tools.overview.2.label", "panels.tools.overview.2.title", "panels.tools.packages.benchmark", "panels.tools.packages.copy",
+        "panels.tools.packages.export", "panels.tools.packages.label", "panels.tools.packages.platform", "panels.tools.packages.stage", "panels.tools.packages.status",
+        "panels.tools.packages.stop", "panels.tools.packages.title", "panels.tools.packages.validate", "panels.tools.status.copy", "panels.tools.status.label", "panels.tools.tabs.0",
+        "panels.tools.tabs.1", "panels.tools.tabs.2"
+      ]},
+      {"reason":"english","languages":["es","fr","nl","pt-BR"],"keys":["nav.runtimes","sections.runtimes.title"]},
+      {"reason":"english", "languages":["es","ja"], "keys":[
+        "assistant.bundle", "assistant.docsTroubleshootingTitle", "guides.accuracyBaselinesTitle", "guides.accuracyPlanTitle", "panels.observe.health.watchdog", "panels.tools.output.title",
+        "panels.tools.status.title", "workspaceGroups.diagnostics.label", "workspaceGroups.project.label", "workspaceGroups.release.label", "workspaceGroups.runtime.label"
+      ]},
+      {"reason":"english", "languages":["es","ja","zh"], "keys":[
+        "guides.overviewCurrentTitle", "home.mainline.steps.0.action", "home.mainline.steps.0.index", "home.mainline.steps.1.action", "home.mainline.steps.1.index",
+        "home.mainline.steps.2.action", "home.mainline.steps.2.index", "home.mainline.steps.3.action", "home.mainline.steps.3.index"
+      ]},
+      {"reason":"english","languages":["es","ms"],"keys":["bundles.import"]},
+      {"reason":"english","languages":["es","nl"],"keys":["bundles.recent"]},
+      {"reason":"english","languages":["id","ro"],"keys":["nav.deploy","sections.deploy.title"]},
+      {"reason":"english","languages":["it","nl"],"keys":["nav.projects","sections.projects.title"]},
+      {"reason":"english", "languages":["ja"], "keys":[
+        "assistant.apiKey", "assistant.baseUrl", "assistant.docsCurrentTitle", "assistant.docsIndexTitle", "bundles.desktopTools", "guides.currentTitle", "guides.docsTitle",
+        "guides.overviewCurrentLabel", "guides.overviewDocsLabel", "guides.overviewTroubleshootingLabel", "guides.regressionBaselinePathLabel", "guides.regressionBaselineTitle",
+        "guides.regressionElapsedLabel", "guides.regressionLaneTitle", "guides.regressionLatestLabel", "guides.regressionNetworkLabel", "guides.regressionOutputPathLabel",
+        "guides.regressionOutputTitle", "guides.regressionRepeatLabel", "guides.regressionRssLabel", "guides.regressionStatusBaselineOnly", "guides.regressionStatusLabel",
+        "guides.regressionStatusRegressed", "guides.regressionStatusWithinBaseline", "guides.regressionTitle", "guides.troubleshootingTitle", "signals.domainsTitle"
+      ]},
+      {"reason":"english","languages":["ja","zh"],"keys":["assistant.docsOperationsTitle","guides.operationsTitle"]},
+      {"reason":"english","languages":["nl"],"keys":["library.project"]},
+      {"reason":"inherits-en", "languages":["ar","bn","cs","da","de","el","fa","fi","fr","he","hi","id","it","ko","ms","nl","no","pl","pt-BR","ro","ru","sv","sw","ta","th","tr","uk","ur","vi","zh-TW"], "keys":[
+        "assistant.apiKey", "assistant.approve", "assistant.ask", "assistant.askButton", "assistant.askEmpty", "assistant.askLabel", "assistant.audit", "assistant.baseUrl", "assistant.bundle",
+        "assistant.close", "assistant.docs", "assistant.docsCurrentCopy", "assistant.docsCurrentTitle", "assistant.docsIndexCopy", "assistant.docsIndexTitle", "assistant.docsOperationsCopy",
+        "assistant.docsOperationsTitle", "assistant.docsTroubleshootingCopy", "assistant.docsTroubleshootingTitle", "assistant.engine", "assistant.execute", "assistant.generate",
+        "assistant.introCopy", "assistant.introLabel", "assistant.introTitle", "assistant.llmIntro", "assistant.llmMode", "assistant.localMode", "assistant.model", "assistant.preset",
+        "assistant.quickActions", "assistant.quickBundles", "assistant.quickGuides", "assistant.quickLibrary", "assistant.quickStart", "assistant.ready", "assistant.request", "assistant.runtime",
+        "assistant.section", "assistant.suggested", "dynamic.actionCopyCli", "dynamic.actionCopyPython", "dynamic.actionLabel", "dynamic.actionPin", "dynamic.actionPinned", "dynamic.actionRerun",
+        "dynamic.actionRestore", "dynamic.actionRun", "dynamic.actionsFilterEmpty", "dynamic.assistantCancelled", "dynamic.assistantExecuteCount", "dynamic.assistantFocusedSection",
+        "dynamic.assistantNoExecutable", "dynamic.assistantNoPlan", "dynamic.assistantNoPlanToExecute", "dynamic.assistantNoUrgent", "dynamic.assistantPanelClosed",
+        "dynamic.assistantPanelOpened", "dynamic.assistantPromptEmpty", "dynamic.assistantReviewFirst", "dynamic.assistantUpdatedBundle", "dynamic.cardBundlePathSummary",
+        "dynamic.cardBundlePathTitle", "dynamic.cardDiffSummary", "dynamic.cardDiffTitle", "dynamic.cardGuidesSummary", "dynamic.cardGuidesTitle", "dynamic.cardInspectSummary",
+        "dynamic.cardInspectTitle", "dynamic.cardNormalizeSummary", "dynamic.cardNormalizeTitle", "dynamic.cardStartLocalSummary", "dynamic.cardStartLocalTitle", "dynamic.cardWorkbenchSummary",
+        "dynamic.cardWorkbenchTitle", "dynamic.endpointPolicyAllowed", "dynamic.endpointPolicyDefault", "dynamic.favoritesEmpty", "dynamic.favoritesFilterEmpty", "dynamic.focusedBundleField",
+        "dynamic.focusedGuidesPage", "dynamic.focusedHomePage", "dynamic.focusedPanelPage", "dynamic.guideBundleGeneral", "dynamic.guideBundleNoPath", "dynamic.guideDiffNoCompare",
+        "dynamic.guideDocs", "dynamic.guideFailure", "dynamic.guideFallback", "dynamic.guideFirstNoBundle", "dynamic.guideFirstNoRuntime", "dynamic.guideFirstReady", "dynamic.guideLibrary",
+        "dynamic.guideNormalizeNoOutput", "dynamic.guidePackaging", "dynamic.guideRuntime", "dynamic.guideWorkbench", "dynamic.hotLogCleared", "dynamic.hotLogCopied", "dynamic.hotLogRefreshed",
+        "dynamic.hotStatusRefreshed", "dynamic.localizationCleared", "dynamic.localizationExported", "dynamic.localizationImportedPack", "dynamic.localizationImportedRegistry",
+        "dynamic.localizationInvalid", "dynamic.modelBoundary", "dynamic.modelControl", "dynamic.modelPlanTitle", "dynamic.modelPlanning", "dynamic.modelProtocol", "dynamic.modelStop",
+        "dynamic.modelStopped", "dynamic.noLogLines", "dynamic.noRationale", "dynamic.nonPinnedEmpty", "dynamic.openedHomeTarget", "dynamic.packagingRefreshed", "dynamic.pinnedFavoritesEmpty",
+        "dynamic.recentActionsEmpty", "dynamic.recentEntriesEmpty", "dynamic.restoredActionContext", "dynamic.runtimeLogCopied", "dynamic.runtimeLogRefreshed", "dynamic.runtimeWatchPlaceholder",
+        "guides.accuracyBaselinesCopy", "guides.accuracyBaselinesTitle", "guides.accuracyCopy", "guides.accuracyLabel", "guides.accuracyPlanCopy", "guides.accuracyPlanTitle",
+        "guides.accuracyTitle", "guides.currentCopy", "guides.currentTitle", "guides.directMeshCopy", "guides.directMeshTitle", "guides.docsCopy", "guides.docsTitle",
+        "guides.localizationActiveLanguageLabel", "guides.localizationClear", "guides.localizationCopy", "guides.localizationCurrentDisabled", "guides.localizationCurrentEnabled",
+        "guides.localizationDefaultDisabled", "guides.localizationDefaultEnabled", "guides.localizationDefaultLayerLabel", "guides.localizationExport", "guides.localizationImport",
+        "guides.localizationImportModeLabel", "guides.localizationImportModeNone", "guides.localizationImportModePack", "guides.localizationImportModeRegistry",
+        "guides.localizationInstalledLanguagesLabel", "guides.localizationLabel", "guides.localizationLanguagesNone", "guides.localizationLatestAssetLabel", "guides.localizationLatestAssetNone",
+        "guides.localizationOutputEmpty", "guides.localizationOutputHint", "guides.localizationOutputReady", "guides.localizationStorageKeyLabel", "guides.localizationTitle",
+        "guides.operationsCopy", "guides.operationsTitle", "guides.overviewCurrentCopy", "guides.overviewCurrentLabel", "guides.overviewCurrentTitle", "guides.overviewDocsCopy",
+        "guides.overviewDocsLabel", "guides.overviewDocsTitle", "guides.overviewTroubleshootingCopy", "guides.overviewTroubleshootingLabel", "guides.overviewTroubleshootingTitle",
+        "guides.primaryCopy", "guides.primaryLabel", "guides.primaryTitle", "guides.regressionBaselineCopy", "guides.regressionBaselinePathLabel", "guides.regressionBaselineTitle",
+        "guides.regressionCopy", "guides.regressionElapsedLabel", "guides.regressionLabel", "guides.regressionLaneCopy", "guides.regressionLaneTitle", "guides.regressionLatestLabel",
+        "guides.regressionNetworkLabel", "guides.regressionNoteBaselineOnly", "guides.regressionNoteRegressed", "guides.regressionNoteWithinBaseline", "guides.regressionOutputCopy",
+        "guides.regressionOutputPathLabel", "guides.regressionOutputTitle", "guides.regressionRepeatLabel", "guides.regressionRssLabel", "guides.regressionStatusBaselineOnly",
+        "guides.regressionStatusLabel", "guides.regressionStatusRegressed", "guides.regressionStatusWithinBaseline", "guides.regressionTitle", "guides.troubleshootingCopy",
+        "guides.troubleshootingTitle", "home.flow.copy1", "home.flow.copy2", "home.flow.copy3", "home.flow.title1", "home.flow.title2", "home.flow.title3", "home.mainline.copy",
+        "home.mainline.label", "home.mainline.steps.0.action", "home.mainline.steps.0.copy", "home.mainline.steps.0.index", "home.mainline.steps.0.title", "home.mainline.steps.1.action",
+        "home.mainline.steps.1.copy", "home.mainline.steps.1.index", "home.mainline.steps.1.title", "home.mainline.steps.2.action", "home.mainline.steps.2.copy", "home.mainline.steps.2.index",
+        "home.mainline.steps.2.title", "home.mainline.steps.3.action", "home.mainline.steps.3.copy", "home.mainline.steps.3.index", "home.mainline.steps.3.title", "home.mainline.title",
+        "home.path.copy", "home.path.label", "home.path.title", "home.quick.bundlesCopy", "home.quick.bundlesTitle", "home.quick.copy", "home.quick.guidesCopy", "home.quick.guidesTitle",
+        "home.quick.installerCopy", "home.quick.installerTitle", "home.quick.label", "home.quick.libraryCopy", "home.quick.libraryTitle", "home.quick.runtimesCopy", "home.quick.runtimesTitle",
+        "home.quick.title", "home.steps.step1Copy", "home.steps.step1Label", "home.steps.step1Title", "home.steps.step2Copy", "home.steps.step2Label", "home.steps.step2Title",
+        "home.steps.step3Copy", "home.steps.step3Label", "home.steps.step3Title", "panels.deploy.bootstrap.copy", "panels.deploy.bootstrap.doctor", "panels.deploy.bootstrap.label",
+        "panels.deploy.bootstrap.stage", "panels.deploy.bootstrap.title", "panels.deploy.bootstrap.validate", "panels.deploy.modes.cloud", "panels.deploy.modes.copy",
+        "panels.deploy.modes.distributed", "panels.deploy.modes.label", "panels.deploy.modes.local", "panels.deploy.modes.restart", "panels.deploy.modes.title", "panels.deploy.release.copy",
+        "panels.deploy.release.label", "panels.deploy.release.title", "panels.deploy.tabs.0", "panels.deploy.tabs.1", "panels.deploy.tabs.2", "panels.observe.health.copy",
+        "panels.observe.health.failures", "panels.observe.health.label", "panels.observe.health.security", "panels.observe.health.title", "panels.observe.health.watchdog",
+        "panels.observe.overview.0.copy", "panels.observe.overview.0.label", "panels.observe.overview.0.title", "panels.observe.overview.1.copy", "panels.observe.overview.1.label",
+        "panels.observe.overview.1.title", "panels.observe.overview.2.copy", "panels.observe.overview.2.label", "panels.observe.overview.2.title", "panels.observe.runtime.copy",
+        "panels.observe.runtime.hotLoop", "panels.observe.runtime.localRuntime", "panels.observe.runtime.logSource", "panels.observe.runtime.mode", "panels.observe.runtime.open",
+        "panels.observe.runtime.refresh", "panels.observe.runtime.title", "panels.observe.stack.auto", "panels.observe.stack.copy", "panels.observe.stack.logs", "panels.observe.stack.note",
+        "panels.observe.stack.refresh", "panels.observe.stack.title", "panels.observe.tabs.0", "panels.observe.tabs.1", "panels.observe.tabs.2", "panels.runtimes.hot.autoRefresh",
+        "panels.runtimes.hot.clearView", "panels.runtimes.hot.cloud", "panels.runtimes.hot.copy", "panels.runtimes.hot.copyTail", "panels.runtimes.hot.distributed",
+        "panels.runtimes.hot.interval", "panels.runtimes.hot.label", "panels.runtimes.hot.local", "panels.runtimes.hot.logs", "panels.runtimes.hot.mode", "panels.runtimes.hot.note",
+        "panels.runtimes.hot.refreshLog", "panels.runtimes.hot.refreshStatus", "panels.runtimes.hot.status", "panels.runtimes.hot.stop", "panels.runtimes.hot.title",
+        "panels.runtimes.local.agents", "panels.runtimes.local.controlPlane", "panels.runtimes.local.copy", "panels.runtimes.local.frontend", "panels.runtimes.local.label",
+        "panels.runtimes.local.status", "panels.runtimes.local.title", "panels.runtimes.overview.0.copy", "panels.runtimes.overview.0.label", "panels.runtimes.overview.0.title",
+        "panels.runtimes.overview.1.copy", "panels.runtimes.overview.1.label", "panels.runtimes.overview.1.title", "panels.runtimes.overview.2.copy", "panels.runtimes.overview.2.label",
+        "panels.runtimes.overview.2.title", "panels.runtimes.tabs.0", "panels.runtimes.tabs.1", "panels.runtimes.tabs.2", "panels.runtimes.targets.copy", "panels.runtimes.targets.label",
+        "panels.runtimes.targets.title", "panels.tools.output.copy", "panels.tools.output.label", "panels.tools.output.title", "panels.tools.overview.0.copy", "panels.tools.overview.0.label",
+        "panels.tools.overview.0.title", "panels.tools.overview.1.copy", "panels.tools.overview.1.label", "panels.tools.overview.1.title", "panels.tools.overview.2.copy",
+        "panels.tools.overview.2.label", "panels.tools.overview.2.title", "panels.tools.packages.benchmark", "panels.tools.packages.copy", "panels.tools.packages.export",
+        "panels.tools.packages.label", "panels.tools.packages.platform", "panels.tools.packages.stage", "panels.tools.packages.status", "panels.tools.packages.stop",
+        "panels.tools.packages.title", "panels.tools.packages.validate", "panels.tools.status.copy", "panels.tools.status.label", "panels.tools.status.title", "panels.tools.tabs.0",
+        "panels.tools.tabs.1", "panels.tools.tabs.2", "sections.observe.copy", "sections.observe.title", "sections.tools.copy", "sections.tools.title", "shell.focus", "signals.domainsCopy",
+        "signals.domainsLabel", "signals.domainsTitle", "signals.firstMoveCopy", "signals.firstMoveLabel", "signals.firstMoveTitle", "signals.intakeCopy", "signals.intakeLabel",
+        "signals.intakeTitle", "workspaceGroups.diagnostics.copy", "workspaceGroups.diagnostics.label", "workspaceGroups.project.copy", "workspaceGroups.project.label",
+        "workspaceGroups.release.copy", "workspaceGroups.release.label", "workspaceGroups.runtime.copy", "workspaceGroups.runtime.label"
+      ]}
+    ],
+    "hub.recent": [],
+    "hub.assistant": [
+      {"reason":"english","languages":["fr"],"keys":["services"]}
+    ],
+    "hub.create": [
+      {"reason":"english","languages":["de"],"keys":["name"]}
+    ],
+    "installer.shell": [
+      {"reason":"english","languages":["bn","hi","ko","ta"],"keys":["setup.postgresUrl"]},
+      {"reason":"english","languages":["da"],"keys":["setup.startCloud"]},
+      {"reason":"english","languages":["da","id","ms","nl","tr"],"keys":["platform"]},
+      {"reason":"english","languages":["da","it","ms"],"keys":["tabs.7"]},
+      {"reason":"english","languages":["da","nl","no","sv"],"keys":["setup.agentManifest"]},
+      {"reason":"english","languages":["de","nl","ro"],"keys":["setup.logOrchestrator"]},
+      {"reason":"english","languages":["fr"],"keys":["tabs.4"]},
+      {"reason":"english","languages":["nl"],"keys":["setup.directMeshToken","tabs.3","tabs.6"]}
+    ],
+    "installer.wizard": [
+      {"reason":"english","languages":["de"],"keys":["optional"]}
+    ],
+    "installer.overview": [
+      {"reason":"english","languages":["fr"],"keys":["source"]}
+    ],
+    "workbench.study": [
+      {"reason":"english","languages":["da"],"keys":["overBudget"]},
+      {"reason":"english","languages":["de","nl"],"keys":["details"]},
+      {"reason":"english","languages":["nl"],"keys":["batchReserve","training"]}
+    ],
+    "workbench.core": [
+      {"reason":"english", "languages":["ar","bn","cs","da","de","es","fa","fi","fr","he","hi","id","it","ja","ko","ms","no","pl","pt-BR","ro","ru","sv","sw","ta","uk","ur","vi","zh","zh-TW"], "keys":[
+        "jumpThreeQuarter"
+      ]},
+      {"reason":"english", "languages":["ar","bn","cs","da","de","es","fa","fi","fr","he","hi","id","it","ja","ko","ms","no","pl","pt-BR","ro","ru","sv","sw","ta","uk","vi","zh","zh-TW"], "keys":[
+        "jumpQuarter"
+      ]},
+      {"reason":"english","languages":["ar","bn","cs","de","es","fa","fi","fr","he","hi","id","it","ja","ko","ms","no","pl","pt-BR","ro","ru","sv","sw","ta","uk","ur","vi","zh","zh-TW"],"keys":["jumpMid"]},
+      {"reason":"english","languages":["ar","bn","cs","es","fa","fi","he","hi","id","ja","ms","no","ro","sw","ur","vi","zh"],"keys":["exportCsv","exportJson"]},
+      {"reason":"english","languages":["cs","da","es","ja","no","ro"],"keys":["momentZ"]},
+      {"reason":"english","languages":["cs","da","fi","id","ms","no","sv","sw"],"keys":["data"]},
+      {"reason":"english","languages":["cs","es","fi","id","ja","ms","no","ro","sw","ur","vi","zh"],"keys":["planeViewVonMises"]},
+      {"reason":"english","languages":["da"],"keys":["routing"]},
+      {"reason":"english","languages":["da","de","no","pl","sv"],"keys":["rail.system","sections.system"]},
+      {"reason":"english","languages":["da","es"],"keys":["online"]},
+      {"reason":"english","languages":["da","es","fr","nl","pt-BR"],"keys":["scripts"]},
+      {"reason":"english","languages":["da","es","id","ja","ms","no"],"keys":["status"]},
+      {"reason":"english","languages":["da","es","id","ja","ms","no","ur"],"keys":["renderStatusLabel"]},
+      {"reason":"english","languages":["da","es","ja"],"keys":["iteration","rotationZ"]},
+      {"reason":"english","languages":["da","es","ja","no"],"keys":["jumpStart","residual"]},
+      {"reason":"english","languages":["da","es","ja","sv","ur"],"keys":["potentialGradient"]},
+      {"reason":"english","languages":["da","es","ja","ur"],"keys":["renderBatchLabel"]},
+      {"reason":"english","languages":["da","es","ja","vi"],"keys":["adminModelVersionId"]},
+      {"reason":"english","languages":["da","es","ur"],"keys":["offline"]},
+      {"reason":"english","languages":["de","nl"],"keys":["details"]},
+      {"reason":"english", "languages":["es"], "keys":[
+        "adminJobs", "adminResults", "assistantClose", "assistantFloatingTitle", "assistantLauncherHint", "assistantOpen", "auditExportLabel", "auditFacetEmptyLabel", "auditRefreshLabel",
+        "auditRiskOptions.destructive", "auditRiskOptions.high", "auditSource", "auditSourceOptions.assistant", "auditStatusOptions.all", "auditStatusOptions.cancelled",
+        "auditStatusOptions.completed", "auditStatusOptions.confirmed", "auditWindowOptions.d7", "auditWindowOptions.h1", "auditWindowOptions.h24", "backend", "clusterTokenHelp", "diagnostics",
+        "directMeshStrategies.healthiest", "frontendModes.direct_mesh_gui", "integrityDegenerateSurfaceElement", "integrityDuplicateMaterialId", "integrityInvalidElementField",
+        "integrityInvalidNodeField", "integrityMissingMaterialReference", "integrityMissingNodeReference", "integrityMissingNodes", "jobWorkspaceTitle", "languagePackCatalogAction",
+        "languagePackCatalogTitle", "languagePackExportInstalled", "languagePackName", "languagePackSourceImported", "languagePackVersion", "material", "modelSavedPage", "modelVersionsPage",
+        "modelWorkspaceTitle", "objectTree", "openLatestJob", "openLatestResult", "ready", "readyResults", "run", "running", "savedCount", "securityAudit", "settingsInstallPolicyHint",
+        "settingsInstallPolicyIntegrityValue", "settingsInstallPolicyUpdateValue", "settingsScriptsHint", "stabilityGood", "stabilityRisk", "stabilityScore", "studyDomains.thermal",
+        "studyFamilies.beamsAndFrames", "subtitle", "suggestedFixes", "summary", "support", "tabs.jobs", "tabs.projects", "tabs.tools", "themes.linen", "title", "versionCount",
+        "workflowAddConnectedNodeLabel", "workflowAddEdgeLabel", "workflowAddInputPortLabel", "workflowAddOutputPortLabel", "workflowArtifactAdoptSuggestedLabel",
+        "workflowArtifactDraftLocalLabel", "workflowArtifactNodeLabel", "workflowArtifactTypeLabel", "workflowBridgeContractPreviewDownstreamLabel", "workflowBridgeContractReductionLabel",
+        "workflowBridgeContractSourceFieldLabel", "workflowBridgeContractTitle", "workflowBridgeSeedModelDraftLabel", "workflowBridgeSeedModelImportWorkspaceLabel",
+        "workflowBridgeSeedModelImportWorkspaceUnavailableLabel", "workflowBridgeSeedModelSummaryLabel", "workflowBridgeSeedModelTitle", "workflowCatalogEmpty",
+        "workflowCatalogFilterBridgeAlignedLabel", "workflowCatalogFilterBridgeMissingRuntimeLabel", "workflowCatalogFilterVariantsLabel", "workflowCatalogHint", "workflowCatalogPage",
+        "workflowCatalogRefresh", "workflowCatalogRun", "workflowCatalogSearchMatchesLabel", "workflowControlFlowPlaneConditionLabel", "workflowControlFlowPlaneEmptyLabel",
+        "workflowControlFlowPlaneMergeLabel", "workflowCurrentNodeLabel", "workflowDatasetAddValueLabel", "workflowDatasetAxesEditorTitle", "workflowDatasetAxesLabel",
+        "workflowDatasetAxisIdLabel", "workflowDatasetAxisSizeLabel", "workflowDatasetContractTitle", "workflowDatasetDraftHint", "workflowDatasetDraftLocalLabel",
+        "workflowDatasetEdgeMappingsTitle", "workflowDatasetEditorTitle", "workflowDatasetMetadataLabel", "workflowDatasetPortMappingsTitle", "workflowDatasetSchemaLabel",
+        "workflowDatasetShapeLabel", "workflowDatasetUnassignedLabel", "workflowDeleteDraftLabel", "workflowDraftLoadedLabel", "workflowDraftSavedLabel", "workflowDuplicateLocalWorkflowLabel",
+        "workflowEdgesTitle", "workflowEntryInputsTitle", "workflowExportDatasetContractLabel", "workflowExportGraphLabel", "workflowFocusStripFromPolicyLabel",
+        "workflowImportDatasetContractLabel", "workflowImportGraphLabel", "workflowImportInvalidDatasetLabel", "workflowImportInvalidGraphLabel", "workflowInputArtifactsHint",
+        "workflowInputArtifactsTitle", "workflowInsertElectrostaticBridgeHeatLabel", "workflowInsertElectrostaticHeatThermoSummaryLabel", "workflowInsertElectrostaticSolveExportLabel",
+        "workflowInsertElectrostaticTriangleHeatThermoTriangleSummaryLabel", "workflowInsertFrame2dSolveExportLabel", "workflowInsertHeatBridgeThermoLabel",
+        "workflowInsertSolveExtractExportLabel", "workflowKindLabel", "workflowLatestSummaryLabel", "workflowLoadDraftLabel", "workflowLocalWorkflowDeletedLabel",
+        "workflowLocalWorkflowDuplicatedLabel", "workflowLocalWorkflowMetadataSavedLabel", "workflowLocalWorkflowNotesLabel", "workflowLocalWorkflowPackageVersionLabel",
+        "workflowLocalWorkflowPromotedAtLabel", "workflowLocalWorkflowPromotedLabel", "workflowLocalWorkflowRenamePrompt", "workflowLocalWorkflowSourceLabel", "workflowLocalWorkflowSummaryLabel",
+        "workflowLocalWorkflowTagsLabel", "workflowLocalWorkflowVariantOfLabel", "workflowNoSelection", "workflowNodesTitle", "workflowOperatorCapabilitiesLabel", "workflowOperatorDocsLabel",
+        "workflowOperatorFavoriteAddLabel", "workflowOperatorFavoritesLabel", "workflowOperatorFilterActiveLabel", "workflowOperatorFilterAllLabel", "workflowOperatorFilterClearLabel",
+        "workflowOperatorFilterMatchesLabel", "workflowOperatorFilterSummaryLabel", "workflowOperatorLabel", "workflowOperatorOutputSchemaLabel", "workflowOperatorSearchPlaceholder",
+        "workflowOperatorSearchReasonLabel", "workflowOperatorSearchScoreLabel", "workflowOperatorValidationVerifiedLabel", "workflowOutputArtifactsTitle", "workflowOutputsTitle",
+        "workflowPackageDiagnosticsDatasetLabel", "workflowPackageDiagnosticsNodeLabel", "workflowPackageDiagnosticsPackageLabel", "workflowPackageDiagnosticsSearchLabel",
+        "workflowPackageInstallRulesExportLabel", "workflowPackageInstallRulesLocalPathLabel", "workflowPackageInstallRulesMaintenancePathLabel", "workflowPackageInstallRulesManualLabel",
+        "workflowPackageInstallRulesPreviewCancelLabel", "workflowPackageInstallRulesReadonlyLabel", "workflowPackageInstallRulesRepairItemLabel", "workflowPackageInstallRulesRepairLabel",
+        "workflowPackageInstallRulesReportExportedLabel", "workflowPackageInstallRulesResidualsCleanLabel", "workflowPackageInstallRulesResidualsLabel",
+        "workflowPackageInstallRulesSnapshotPathLabel", "workflowPackageInstallRulesTitle", "workflowPackageManifestCapabilitiesLabel", "workflowPackageManifestDraftLabel",
+        "workflowPackageManifestMountedLabel", "workflowPackageManifestNoneLabel", "workflowPackageManifestOutputArtifactsLabel", "workflowPackageManifestTitle", "workflowPortIdLabel",
+        "workflowRemoveEdgeLabel", "workflowRemovePortLabel", "workflowRenameLocalWorkflowLabel", "workflowRunsEmpty", "workflowRunsFilterBridgeAlertsLabel", "workflowSaveDraftLabel",
+        "workflowSavedDraftsTitle", "workflowSelectForBuilder", "workflowTemplateChainDeleteImportedLabel", "workflowTemplateChainFavoritesLabel", "workflowTemplateChainImportSuccessLabel",
+        "workflowTemplateChainImportedLabel", "workflowTemplateChainLibraryLabel", "workflowTemplateChainRenameLabel", "workflowTemplateChainSearchPlaceholder",
+        "workflowTemplateChainSummaryEditLabel", "workflowTemplateChainSummaryPrompt", "workflowTemplateChainTagsLabel", "workflowValidationFixAllLabel", "workflowValidationFixPreviewLabel",
+        "workflowValidationFixPreviewMoreLabel", "workflowValidationLatestFixSummaryLabel", "workflowValidationLocateLabel", "workflowValidationSnapshotRestoreLabel",
+        "workflowValidationSnapshotSummaryOnlyLabel", "workflowValidationSummaryFixableLabel", "workflowValidationTitle", "workspaceBrowseHint", "workspaceGenerateHint", "workspaceMaterialsHint",
+        "workspaceStudioHint", "workspaceStudyHint"
+      ]},
+      {"reason":"english","languages":["es","fr","ja"],"keys":["momentJ"]},
+      {"reason":"english","languages":["es","fr","ja","ur"],"keys":["planeViewPrincipal1"]},
+      {"reason":"english", "languages":["es","ja"], "keys":[
+        "addBranchNode", "addMember", "addNode", "adminMessage", "adminProjectId", "applyLoads", "assistantCancelRun", "assistantCancelRunHint", "assistantConfigureDirectMesh",
+        "assistantCurrentResult", "assistantCurrentStudy", "assistantEmpty", "assistantEnterImmersive", "assistantExportResult", "assistantExportResultHint", "assistantOpenSample",
+        "assistantOpenSampleHint", "assistantPromptBoundary", "assistantPromptMaterial", "assistantRefreshRuntime", "assistantReviewControls", "assistantRunStudyHint", "averageTemperature",
+        "bays", "capabilities", "clearLoads", "close", "clusterSize", "conductionField", "conductivity", "connectCurrentNodeAction", "controlPlaneProtocol", "currentField", "deleteMember",
+        "deleteNode", "deleteNodeAction", "deleteRecord", "deleteSavedModel", "directMeshLastRoute", "directMeshStrategy", "download", "dragHint", "dragNode", "dragNodeAction", "editParametric",
+        "electricFieldMagnitude", "electricFluxDensityMagnitude", "elementHeatTable", "enterImmersive", "exitImmersive", "exportData", "exportHotspots", "exportMemberForces", "exportProjectJson",
+        "exportProjectZip", "exportRecord", "familyHints.axialAndSprings", "familyHints.planes", "filterProject", "fixNodeYAction", "fixPotential", "fixRz", "fixY", "frameEditorHint",
+        "freeRigidBody", "generate", "generateAction", "generatePanel", "gradientMembers", "headless", "heartbeatQuiet", "heartbeatStale", "heatFluxX", "heatSourceField", "heatedNodes", "height",
+        "historyHint", "historyLoaded", "immersiveDrawer", "immersiveEmptyJobs", "immersiveEmptyModels", "immersiveHelp", "immersiveLoads", "immersiveMemberOps", "immersiveModeDisabled",
+        "immersiveModeEnabled", "immersiveModels", "immersiveNoNodeSelection", "immersiveNodeSelection", "immersiveQuickProps", "immersiveTools", "immersiveTransform", "immersiveUtilities",
+        "importAction", "importFailed", "importedModel", "initialFailed", "initialLoaded", "invalidJson", "jobCancelled", "jobSaved", "kinds.axial_bar_1d", "kinds.beam_1d", "kinds.heat_bar_1d",
+        "kinds.plane_triangle_2d", "kinds.spring_1d", "kinds.spring_2d", "kinds.spring_3d", "kinds.thermal_bar_1d", "kinds.thermal_beam_1d", "kinds.thermal_frame_2d",
+        "kinds.thermal_plane_triangle_2d", "kinds.torsion_1d", "kinds.truss_3d", "linkMode", "linkModeActive", "linkModeCompleted", "linkModeDisabled", "loadCase", "loadX", "loadY",
+        "maxAxialForce", "maxHeatFlux", "maxInPlaneShear", "maxMoment", "maxShearForce", "maxTemperature", "maxTorque", "mechanicalStrain", "mechanismRisk", "memberCreated", "memberDeleted",
+        "memberForceTable", "memberSelection", "methods", "modelCreated", "modelDeletedStored", "modelDownloaded", "modelStudioHint", "modulus", "momentI", "noElementSelected", "noNodeSelected",
+        "noOperations", "noVersions", "nodalTemperatureRise", "nodeCreated", "nodeDeleted", "nodes", "none", "openJob", "orbitHint", "pageRange", "panelGenerated", "parametric", "peerState",
+        "planeElements", "planeHotspots", "planeResultLegend", "planeThickness", "poissonRatio", "pollingDetached", "potential", "prescribedTemperatureNodes", "principalStress1",
+        "principalStress2", "progress", "projectCreated", "projectDeleted", "projectEmpty", "projectExported", "projectExportedPartial", "projectImported", "properties", "reachableAgents",
+        "recordContextApplied", "redo", "redoApplied", "releaseY", "releaseZ", "renderFallbackHybrid", "renderFallbackProgressive", "renderModeLine", "renderModePlane", "renderModeSpace",
+        "renderStrategyLabel", "renderViewportModeLabel", "renderVisibleLabel", "requestTimedOut", "resultCsvDownloaded", "resultPayload", "resultSaved", "resultWindow", "sampleAction",
+        "saveForSolver", "scanEvery", "sectionModulus", "selectRecord", "selectTwoNodes", "shearForce", "shearJ", "shortcutHints", "shortcutLegendRows.3", "shortcutLegendRows.5", "solverAgent",
+        "solverRpcProtocol", "sortBy", "sourceNodes", "spaceBranchCreated", "spaceNodeCreated", "spaceStudio", "spaceStudioHint", "span", "spatialTrussElements", "stress",
+        "suggestionAppliedLink", "suggestionAppliedSupportX", "suggestionAppliedSupportY", "supportXMissing", "supportYMissing", "switchedTo2dStudio", "switchedTo3dStudio", "temperature",
+        "temperatureDelta", "temperatureGradientY", "themes.graphite", "thermalExpansion", "thermalFrameResponse", "thermalIntent", "thermalStrain", "thermalTrussResponse",
+        "thermoelasticPlaneResponse", "thickness", "toggleMemberAction", "torqueZ", "torsionHint", "totalStrain", "translatedConnectivity", "translatedExecutionTimedOut", "translatedSingular",
+        "translatedWatchdogStalled", "trussElements", "trussSample", "underconnected", "undoApplied", "versionDeleted", "versionLoaded", "versionRenamed", "versions", "watchdog", "worker"
+      ]},
+      {"reason":"english","languages":["es","ja","nl"],"keys":["protocolAgents","topN"]},
+      {"reason":"english","languages":["es","ja","nl","sv"],"keys":["heartbeatStatus"]},
+      {"reason":"english","languages":["es","ja","no"],"keys":["nodeI","nodeJ","nodeK","nodeX","nodeZ"]},
+      {"reason":"english","languages":["es","ja","no","ur"],"keys":["nodeY"]},
+      {"reason":"english","languages":["es","ja","pt-BR","ur"],"keys":["forceJ"]},
+      {"reason":"english","languages":["es","ja","ro"],"keys":["renderFallbackDirect","renderModeAxial"]},
+      {"reason":"english", "languages":["es","ja","ur"], "keys":[
+        "applyRecordContext", "area", "assistantApplyFixHint", "assistantCurrentJob", "assistantCurrentRuntime", "assistantNeedsProjectHint", "assistantOpenProjects", "assistantPromptResults",
+        "assistantReviewReport", "assistantReviewReportHint", "assistantRunStudy", "assistantSummary", "axialElements", "axialSample", "changeStudyType", "chargeDensity", "clearFilters",
+        "clusterHealth", "databaseExported", "defaultModel", "directMeshCompleted", "directMeshEndpoints", "directMeshLastAgent", "discoveryMode", "displacementMagnitude", "distributedLoadY",
+        "dragToEdit", "duplicateNodes", "editMaterial", "electricFluxDensity", "failureReason", "fixCurrentNodeYAction", "fixZ", "frameSelection", "generatedModel", "hasResult",
+        "heartbeatHealthy", "heatFluxY", "historyAction", "historyPanel", "immersiveGuardHelp", "immersiveJobs", "immersiveLibrary", "immersiveNodeOps", "immersiveSamples", "immersiveViewTools",
+        "importProjectHint", "isolatedNode", "jumpEnd", "kinds.heat_plane_quad_2d", "kinds.heat_plane_triangle_2d", "kinds.thermal_truss_2d", "kinds.thermal_truss_3d", "kinds.truss_2d", "length",
+        "linkModeEnabled", "linkModeIdle", "linkedProjectOpened", "loadZ", "maxRotation", "maxStress", "memberEndForces", "memberRemoved", "memberTemperatureGradient", "metrics", "mirrorY",
+        "mirrorZ", "modelSaved", "modelTools", "momentOfInertia", "nextPage", "no", "noResultToExport", "noSavedModels", "openLinkedProject", "orchestrator", "panelGenerator", "peers",
+        "persistedModelLoaded", "planeHint", "planeViewMaxShear", "poisson", "precheckPrefix", "previousPage", "projectHeatToThermo", "projectHeatToThermoAction", "projectLibrary",
+        "projectRequired", "projectUpdated", "projectedHeatToThermo", "reaction", "releaseX", "renameVersion", "renderFallbackChunked", "renderFallbackModeLabel", "renderFocusFieldHint",
+        "renderStatusProgressive", "renderStatusStable", "restrainedSupports", "resultDeleted", "resultJsonDownloaded", "results", "sampleLibrary", "saveRecord", "savedModels", "selectionHint",
+        "shearI", "shortcutLegendRows.0", "shortcutLegendRows.1", "shortcutLegendRows.2", "shortcutLegendRows.4", "shortcutLegendRows.6", "shortcutLegendTitle", "sourceModel",
+        "spaceMemberDeleted", "spaceNodeDeleted", "suggestionNoLinkTarget", "temperatureGradientX", "thermalBarResponse", "thermalBeamResponse", "thermalBoundary", "thermalCurvature",
+        "thermalMembers", "timeoutAfter", "tipDisp", "tipForce", "toggleMember", "torsionStress", "totalElements", "translatedAgentTimeout", "translatedSmallDeformation",
+        "translatedWatchdogTimedOut", "ui", "unstableSupport", "updateProject", "updatedAt", "useCurrentProject", "useCurrentVersion", "yes"
+      ]},
+      {"reason":"english", "languages":["es","ja","ur","vi"], "keys":[
+        "addNodeAction", "applySuggestionAction", "assistantApplyFix", "assistantConfigureDirectMeshHint", "assistantEnterImmersiveHint", "assistantNeedsProject", "assistantReviewControlsHint",
+        "browserLimitsNote", "cluster", "combinedStress", "connectNodeAction", "defaultProject", "deleteVersion", "deploymentMode", "directMeshEndpointsHelp", "editAxialField", "editNodeAction",
+        "familyHints.trusses", "filterVersion", "fixCurrentNodeXAction", "jobDeleted", "kinds.thermal_plane_quad_2d", "mirrorX", "openLinkedVersion", "shortcutHintsHelp", "stalledJobs"
+      ]},
+      {"reason":"english","languages":["es","ja","ur","vi","zh"],"keys":["languages.zh"]},
+      {"reason":"english","languages":["es","ja","ur","zh"],"keys":["languages.ja"]},
+      {"reason":"english", "languages":["es","ja","vi"], "keys":[
+        "activeJobs", "adminCaseId", "assistantPromptExplain", "assistantRefreshRuntimeHint", "assistantStatusReady", "averagePotential", "axialForce", "bendingStress", "branchCreated",
+        "cancelJob", "chunkSize", "createdAt", "databaseRecordCount", "deleteMemberAction", "dispatching", "divisionsX", "divisionsY", "editMemberAction", "electricField", "elements",
+        "familyHints.beamsAndFrames", "fixNodeXAction", "fixTemperature", "fixX", "forceI", "frameElements", "frontendMode", "geometry", "heatLoad", "immersiveGuard", "immersiveModel",
+        "immersiveStudy", "kinds.frame_2d", "kinds.plane_quad_2d", "lastHeartbeat", "mesh", "noProtocolAgents", "nudgeStep", "registeredAgents", "runtimeMode", "staleAfter", "timedOutJobs",
+        "undo"
+      ]},
+      {"reason":"english","languages":["es","ja","zh"],"keys":["brand","languages.en","languages.es","shortTitle"]},
+      {"reason":"english","languages":["es","nl"],"keys":["nodeTable","workflowFocusStripTitle"]},
+      {"reason":"english", "languages":["es","ur"], "keys":[
+        "auditExportCsvLabel", "auditRisk", "auditRiskOptions.all", "auditRiskOptions.sensitive", "auditSessionLabel", "auditSourceOptions.all", "auditSourceOptions.hubAssistant", "auditStatus",
+        "auditStatusOptions.failed", "auditTrendTitle", "auditWindow", "auditWindowOptions.all", "dataAdmin", "directMeshStrategies.first_reachable", "exportDatabase", "importHint",
+        "importModel", "integrityDegenerateLineElement", "integrityDuplicateElementId", "integrityDuplicateNodeId", "integrityMissingElements", "jobWorkspaceHint", "languagePackDownloadTemplate",
+        "languagePackImport", "modelName", "modelWorkspaceHint", "noDomainStudies", "openLatestModel", "permittivity", "projectExchangePage", "refresh", "resultWorkspaceHint",
+        "resultWorkspaceTitle", "sampleCatalogPage", "sampleImportPage", "settingsConfigHint", "settingsInstallPolicyTitle", "stabilityWatch", "studyDomains.thermoMechanical",
+        "studyFamilies.axialAndSprings", "tabs.samples", "tabs.tree", "themes.marine", "waitingJobs", "workflowArtifactAddEntryLabel", "workflowArtifactDescriptionLabel",
+        "workflowBridgeContractAdjustedFieldsLabel", "workflowBridgeContractDefaultValueLabel", "workflowBridgeContractDistributionLabel", "workflowBridgeContractNodeIndexFieldsLabel",
+        "workflowBridgeContractPreviewSummaryLabel", "workflowBridgeContractPreviewTitle", "workflowBridgeContractTargetFieldLabel", "workflowBridgeSeedModelElementCountLabel",
+        "workflowCatalogFilterAllLabel", "workflowCatalogFilterBridgeDriftLabel", "workflowCatalogFilterHealthyLabel", "workflowCatalogFilterLocalLabel", "workflowCatalogQueued",
+        "workflowCatalogSearchLabel", "workflowCatalogSearchScoreLabel", "workflowControlFlowPlaneTitle", "workflowDatasetAxisSemanticLabel", "workflowDatasetClassLabel",
+        "workflowDatasetEncodingLabel", "workflowDatasetNoneLabel", "workflowDatasetRemoveAxisLabel", "workflowDatasetRemoveValueLabel", "workflowDatasetSemanticTypeLabel",
+        "workflowDatasetUnitLabel", "workflowDatasetValueLabel", "workflowDatasetValueSelectLabel", "workflowDatasetValuesTitle", "workflowDraftDeletedLabel", "workflowEdgeIdLabel",
+        "workflowFromLabel", "workflowImportSuccessLabel", "workflowInputsTitle", "workflowInsertThermalFrame2dSolveExportLabel", "workflowInsertTruss3dSolveExportLabel",
+        "workflowLocalWorkflowBadgeLabel", "workflowLocalWorkflowDeleteLabel", "workflowLocalWorkflowMetadataTitle", "workflowLocalWorkflowPackageIdLabel",
+        "workflowLocalWorkflowSaveMetadataLabel", "workflowNodeIdLabel", "workflowOpenRunLabel", "workflowOperatorCapabilityFilterLabel", "workflowOperatorConfigExampleLabel",
+        "workflowOperatorConfigSchemaLabel", "workflowOperatorDomainFilterLabel", "workflowOperatorFavoriteRemoveLabel", "workflowOperatorInputSchemaLabel", "workflowOperatorRecentLabel",
+        "workflowOperatorSearchEmptyLabel", "workflowOperatorSearchLabel", "workflowOperatorValidationFilterLabel", "workflowOperatorValidationUnverifiedLabel", "workflowOverviewPage",
+        "workflowPackageDiagnosticsSearchEmptyLabel", "workflowPackageInstallRulesAutoLabel", "workflowPackageInstallRulesCleanupLabel", "workflowPackageInstallRulesHistoryEmptyLabel",
+        "workflowPackageInstallRulesPreviewApplyLabel", "workflowPackageInstallRulesPreviewTitle", "workflowPackageInstallRulesReceiptTitle", "workflowPackageInstallRulesRepairedLabel",
+        "workflowPackageInstallRulesSnapshotLabel", "workflowPackageInstallRulesStorageLabel", "workflowPackageInstallRulesStorageScopeLabel", "workflowPackageManifestDomainsLabel",
+        "workflowPackageManifestEntryArtifactsLabel", "workflowPromoteDraftLabel", "workflowRemoveNodeLabel", "workflowRunsHint", "workflowTemplateChainBuiltInLabel",
+        "workflowTemplateChainFavoriteAddLabel", "workflowTemplateChainFavoriteRemoveLabel", "workflowTemplateChainImportLabel", "workflowTemplateChainRenameTemplateLabel",
+        "workflowTemplateChainSaveSelectionPrompt", "workflowTemplateChainSaveSelectionSuccessLabel", "workflowValidationAutoFixedLabel", "workflowValidationFixLabel",
+        "workflowValidationLatestFixSummaryMoreLabel", "workflowValidationOkLabel", "workflowValidationPreviewLabel", "workflowValidationSnapshotDeleteLabel",
+        "workflowValidationSnapshotRestoreUnavailableLabel", "workflowValidationSnapshotsEmptyLabel", "workflowValidationSnapshotsTitle", "workflowValidationSummaryAllLabel",
+        "workflowValidationSummaryReviewLabel"
+      ]},
+      {"reason":"english", "languages":["es","ur","vi"], "keys":[
+        "adminEditPage", "assistantFloatingSubtitle", "auditAction", "auditProjectFacetTitle", "auditSourceStatusTitle", "clusterTokenPlaceholder", "controlPlaneTokenHelp",
+        "controlPlaneTokenPlaceholder", "directMeshTokenHelp", "directMeshTokenPlaceholder", "historyEmpty", "hotspotNodes", "languagePackCatalogHint", "languagePackSourceDownloaded",
+        "languagePacksHint", "load", "projectManagePage", "runtimeSecurityFooter", "theme", "workflowCatalogCompleted", "workflowCatalogFailed", "workflowCatalogReady",
+        "workflowCatalogSearchPlaceholder", "workflowCatalogUnsupported", "workflowOverviewBridgeStatusLabel", "workflowOverviewHint", "workflowPackageDiagnosticsSearchPlaceholder",
+        "workflowPackageInstallRulesPortabilityLabel", "workflowPackageManifestExportedAtLabel", "workflowSavedDraftsEmptyLabel", "workflowTopologyEditorTitle"
+      ]},
+      {"reason":"english", "languages":["es","vi"], "keys":[
+        "adminBrowsePage", "auditModelVersionFacetTitle", "auditRiskOptions.low", "auditSourceOptions.script", "auditStatusOptions.prompted", "auditStudyFacetTitle", "auditSummaryTitle",
+        "auditTrendEmptyLabel", "auditWindowOptions.d30", "busy", "diagnosticsClear", "frontendModes.orchestrated_gui", "languagePackRemove", "languagePacksEmptyLabel", "languagePacksTitle",
+        "protocols", "studyDomain", "studyDomains.mechanical", "studyFamilies.planes", "studyFamilies.trusses", "studyTypeLabel", "workflowAddNodeLabel", "workflowArtifactAddOutputLabel",
+        "workflowArtifactRemoveLabel", "workflowBridgeContractScaleLabel", "workflowBridgeSeedModelApplyLabel", "workflowBridgeSeedModelInvalidLabel", "workflowBridgeSeedModelNodeCountLabel",
+        "workflowBridgeSeedModelResetLabel", "workflowBuilderHint", "workflowCatalogFilterNeedsReviewLabel", "workflowCatalogLoaded", "workflowCatalogSearchEmptyLabel",
+        "workflowControlFlowPlaneHint", "workflowControlFlowPlaneInsertLabel", "workflowDatasetAddAxisLabel", "workflowOperatorValidationLabel", "workflowOperatorValidationPartialLabel",
+        "workflowPackageInstallRulesFormatLabel", "workflowPackageInstallRulesMountStateLabel", "workflowPackageInstallRulesRepairUnavailableLabel", "workflowPackageInstallRulesScanLabel",
+        "workflowPackageInstallRulesSnapshotPayloadPathLabel", "workflowPackageManifestOperatorsLabel", "workflowProgressLabel", "workflowRunDraftInvalidInputsLabel", "workflowSavedDraftsHint",
+        "workflowTemplateChainAllLabel", "workflowTemplateChainExportLabel", "workflowTemplateChainImportInvalidLabel", "workflowTemplateChainPinnedLabel", "workflowTemplateChainRenamePrompt",
+        "workflowTemplateChainSaveSelectionLabel", "workflowTemplateChainSearchLabel", "workflowToLabel"
+      ]},
+      {"reason":"english","languages":["fr"],"keys":["actions","assistant","messages"]},
+      {"reason":"english","languages":["fr","ja"],"keys":["projectDescriptionField"]},
+      {"reason":"english","languages":["fr","nl"],"keys":["agents"]},
+      {"reason":"english", "languages":["ja"], "keys":[
+        "createProject", "deleteProject", "exportProject", "importProject", "projectNameField", "renderDiagnosticsTitle", "renderStrategyAuto", "renderStrategyFocus", "renderStrategyFull",
+        "renderStrategyProgressive", "save", "saveAs"
+      ]},
+      {"reason":"inherits-en", "languages":["ar","bn","cs","da","de","el","fa","fi","fr","he","hi","id","it","ko","ms","nl","no","pl","pt-BR","ro","ru","sv","sw","ta","th","tr","uk","ur","vi","zh-TW"], "keys":[
+        "brand", "shortTitle"
+      ]}
+    ],
+    "workbench.subgraph": [
+      {"reason":"english","languages":["da"],"keys":["destination","linked"]},
+      {"reason":"english","languages":["da","de","id","nl","no","pl","ro","sv"],"keys":["node"]},
+      {"reason":"english","languages":["nl"],"keys":["conflict","factor","parameters"]}
+    ],
+    "workbench.model-connection": [
+      {"reason":"english", "languages":["ar","bn","cs","da","de","el","es","fa","fi","fr","he","hi","id","it","ko","ms","nl","no","pl","pt-BR","ro","ru","sv","sw","ta","th","tr","uk","ur","vi"], "keys":[
+        "base", "boundary", "browser", "cancel", "catalogMode", "changed", "clear", "connected", "connectionSection", "count", "current", "editConnection", "empty", "failed", "help", "hide",
+        "hideConnection", "hint", "idle", "key", "loading", "manualMode", "model", "modelHint", "modelSection", "models", "native", "noMatches", "normalize", "notSelected", "planFailed",
+        "presetLocal", "protocol", "ready", "scope", "scopeShort", "search", "searchHint", "select", "sessionOnly", "show", "stop", "stopped", "stopping", "test", "title", "trust", "useModel"
+      ]}
+    ],
+    "workbench.store-download": [
+      {"reason":"english", "languages":["ar","bn","cs","da","de","el","es","fa","fi","fr","he","hi","id","it","ko","ms","nl","no","pl","pt-BR","ro","ru","sv","sw","ta","th","tr","uk","ur","vi"], "keys":[
+        "account", "asset", "cancel", "cap", "charged", "choose", "confirm", "desktop", "empty", "errors.blocked", "errors.busy", "errors.generic", "errors.installer", "errors.login",
+        "errors.quota", "errors.recovery", "errors.trust", "errors.unavailable", "files", "fingerprint", "free", "history", "intro", "key", "kind", "kinds.0", "kinds.1", "kinds.2", "kinds.3",
+        "login", "noInstall", "notCharged", "platform", "prepare", "preview", "quota", "recovery", "refresh", "remove", "removeConfirm", "retry", "selection", "size", "source",
+        "states.authorizing", "states.cancelled", "states.cancelling", "states.downloaded", "states.downloading", "states.failed", "states.interrupted", "states.prepared", "tab", "title",
+        "trust", "trustHint", "unknown", "unlimited", "version", "working"
+      ]}
+    ],
+    "workbench.store-session": [
+      {"reason":"english", "languages":["ar","bn","cs","da","de","el","es","fa","fi","fr","he","hi","id","it","ko","ms","nl","no","pl","pt-BR","ro","ru","sv","sw","ta","th","tr","uk","ur","vi"], "keys":[
+        "ca", "callback", "cancel", "client", "connect", "desktop", "expires", "failed", "fingerprint", "hint", "identity", "invalid", "logout", "memory", "port", "refresh", "save", "scope",
+        "settings", "states.awaiting_browser", "states.error", "states.exchanging", "states.expired", "states.preparing", "states.refreshing", "states.signed_in", "states.signed_out", "storage",
+        "stored", "title", "trust", "trustHint"
+      ]}
+    ],
+    "workbench.store-account": [
+      {"reason":"english", "languages":["ar","bn","cs","da","de","el","es","fa","fi","fr","he","hi","id","it","ja","ko","ms","nl","no","pl","pt-BR","ro","ru","sv","sw","ta","th","tr","uk","ur","vi"], "keys":[
+        "placeholder"
+      ]},
+      {"reason":"english", "languages":["ar","bn","cs","da","de","el","es","fa","fi","fr","he","hi","id","it","ko","ms","nl","no","pl","pt-BR","ro","ru","sv","sw","ta","th","tr","uk","ur","vi"], "keys":[
+        "back", "badge", "certificate", "clear", "destination", "failed", "intro", "invalid", "next", "open", "opening", "origin", "originHint", "save", "saved", "steps.0.0", "steps.0.1",
+        "steps.1.0", "steps.1.1", "steps.2.0", "steps.2.1", "storage", "tab", "title"
+      ]}
+    ],
+    "workbench.operators": [
+      {"reason":"english", "languages":["ar","bn","cs","da","de","el","es","fa","fi","fr","he","hi","id","it","ko","ms","nl","no","pl","pt-BR","ro","ru","sv","sw","ta","th","tr","uk","ur","vi"], "keys":[
+        "ack", "changed", "check", "choose", "config", "confirm", "desktop", "disable", "empty", "enable", "enabled", "endpoint", "error", "export", "input", "intro", "operator", "pending",
+        "prepare", "prepared", "project", "ready", "recovery", "refresh", "root", "route", "run", "runConfirm", "stale", "title"
+      ]}
+    ],
+    "workbench.deployment": [
+      {"reason":"english", "languages":["ar","bn","cs","da","de","el","es","fa","fi","fr","he","hi","id","it","ko","ms","nl","no","pl","pt-BR","ro","ru","sv","sw","ta","th","tr","uk","ur","vi"], "keys":[
+        "abort", "abortConfirm", "activation_failed", "confirm", "deploy", "inspect", "installed_restart_required", "missing", "ready", "uploading", "version_conflict"
+      ]}
+    ],
+    "workbench.variants": [
+      {"reason":"english", "languages":["ar","bn","cs","da","de","el","es","fa","fi","fr","he","hi","id","it","ko","ms","nl","no","pl","pt-BR","ro","ru","sv","sw","ta","th","tr","uk","ur","vi"], "keys":[
+        "confirm", "hint", "local", "mismatch", "platform", "receipt", "refresh", "root", "stage", "unsupported", "variant_stage_failed", "variant_staged", "variant_staging"
+      ]}
+    ],
+    "workbench.direct-recovery": [
+      {"reason":"english", "languages":["ar","bn","cs","da","de","el","es","fa","fi","fr","he","hi","id","it","ko","ms","nl","no","pl","pt-BR","ro","ru","sv","sw","ta","th","tr","uk","ur","vi"], "keys":[
+        "cancel", "cancelSent", "choose", "cleanup", "empty", "endpoint", "hint", "id", "inspect", "localPending", "next", "noOwner", "noRun", "pending", "refresh", "result", "safety",
+        "states.completed", "states.failed", "states.not_found", "states.outcome_unknown", "states.running", "title", "unchecked"
+      ]}
+    ],
+    "workbench.target": [
+      {"reason":"english", "languages":["ar","bn","cs","da","de","el","es","fa","fi","fr","he","hi","id","it","ja","ko","ms","nl","no","pl","pt-BR","ro","ru","sv","sw","ta","th","tr","uk","ur","vi","zh","zh-TW"], "keys":[
+        "placeholder"
+      ]},
+      {"reason":"english", "languages":["ar","bn","cs","da","de","el","es","fa","fi","fr","he","hi","id","it","ko","ms","nl","no","pl","pt-BR","ro","ru","sv","sw","ta","th","tr","uk","ur","vi","zh-TW"], "keys":[
+        "cleared", "effective", "help", "label", "saved", "source", "sources.default", "sources.environment", "sources.local_storage", "sources.query", "sources.settings"
+      ]}
+    ],
+    "workbench.checkpoint": [],
+    "workbench.archive": [
+      {"reason":"english","languages":["id"],"keys":["target"]}
+    ],
+    "workbench.hierarchy": [
+      {"reason":"english","languages":["nl"],"keys":["filters"]}
+    ],
+    "workbench.load-case": [],
+    "workbench.load-case-view": [
+      {"reason":"english","languages":["da","sv"],"keys":["deformation"]}
+    ],
+    "workbench.sections": [],
+    "workbench.profiles": [
+      {"reason":"english","languages":["da"],"keys":["flange"]},
+      {"reason":"english","languages":["fr"],"keys":["rectangle","section"]}
+    ],
+    "workbench.selection-set": [],
+    "workbench.mesh": [],
+    "workbench.batch": [
+      {"reason":"english","languages":["no"],"keys":["perNode"]}
+    ],
+    "workbench.selection": [],
+    "workbench.transform": [
+      {"reason":"english","languages":["fr"],"keys":["angle","pivot"]}
+    ],
+    "workbench.library": [],
+    "workbench.admin": [],
+    "workbench.storage": [],
+    "workbench.packs": [
+      {"reason":"english","languages":["id","it"],"keys":["targetPrefix"]}
+    ],
+    "workbench.compact": [
+      {"reason":"english","languages":["nl"],"keys":["filters"]}
+    ],
+    "workbench.layout": [],
+    "workbench.docks": [
+      {"reason":"english","languages":["da","de","pt-BR","sv"],"keys":["title"]}
+    ],
+    "workbench.pwdt-panel": [
+      {"reason":"english", "languages":["ar","bn","cs","da","de","el","es","fa","fi","fr","he","hi","id","it","ja","ko","ms","nl","no","pl","pt-BR","ro","ru","sv","sw","ta","th","tr","uk","ur","vi","zh","zh-TW"], "keys":[
+        "title"
+      ]},
+      {"reason":"english", "languages":["bn","cs","da","de","es","fi","fr","he","hi","id","it","ko","ms","nl","no","pl","pt-BR","ro","ru","sv","sw","ta","th","tr","uk","ur","vi"], "keys":[
+        "categories.macro", "error", "macrosMode", "riskNormal", "scriptMode", "timelinePreviewIncludedNo"
+      ]},
+      {"reason":"english", "languages":["bn","cs","da","de","fi","fr","he","hi","id","it","ko","ms","nl","no","pl","pt-BR","ro","ru","sv","sw","ta","th","tr","uk","ur","vi"], "keys":[
+        "actionCatalog", "actionCount", "actionLog", "actionNote", "actionPayload", "actionResult", "actionSource", "actionsMode", "assetSnapshotId", "assetSource", "assetSourceBridge",
+        "assetSourceDerived", "assetSourceTimeline", "assetUpdatedAt", "author", "authorRecordHint", "authorScriptHint", "catalog", "catalogHint", "categories.data", "categories.history",
+        "categories.job", "categories.model", "categories.navigation", "categories.project", "categories.runtime", "categories.selection", "categories.settings", "categories.state",
+        "categories.viewport", "clearCompareLeft", "clearCompareRight", "clearOutput", "clearTimelineSteps", "compareLeftAsset", "compareRightAsset", "confirmationRequired", "continueFromStep",
+        "deletePreset", "deriveFrontendMacroAsset", "editor", "excludeTimelineStep", "exportMacroJson", "exportPresetJson", "failureReason", "firstRun", "focusFailureWindow",
+        "frontendMacroAssetDerived", "frontendMacroAssetInserted", "frontendMacroAssets", "frontendMacroAssetsEmpty", "frontendSurface", "frontendSurfaceHint", "headlessSurface",
+        "headlessSurfaceHint", "headlessWorkflowImported", "idle", "importMacroJson", "includeTimelineStep", "insertActionStep", "insertLabel", "insertMacroDraft", "insertPreset",
+        "insertTimelineMacroDraft", "inspect", "inspectOutputHint", "inspectSnapshotHint", "inspectTimelineDetailHint", "inspectTimelineHint", "launch", "lineCount", "loadRuntime", "loading",
+        "macroCatalog", "macroDraftInserted", "macroJsonExported", "macroJsonImported", "macroPayloadHint", "noActionLog", "noMacroDraftSource", "noOutput", "noPresetDraft", "noPresets",
+        "noProjectSelected", "noTimelineMacroDraft", "noTimelineSelection", "output", "outputMode", "payload", "presetDeleted", "presetInserted", "presetName", "presetNamePlaceholder",
+        "presetSaved", "presetsMode", "projectPresets", "ready", "recordMode", "recordingActive", "resetScript", "restoreBridgeMacroToFrontend", "riskDestructive", "riskSensitive", "runScript",
+        "running", "runtime", "savePreset", "saveTimelineMacroPreset", "selectAllTimelineSteps", "sendTimelineMacroToHeadless", "sensitivePresetRejected", "sensitivePresetRejectedDetails",
+        "sessionStorageFailed", "snapshot", "snapshotCompare", "snapshotCompareActionChanged", "snapshotCompareChanged", "snapshotCompareChangedSteps", "snapshotCompareEmpty",
+        "snapshotCompareMissing", "snapshotComparePayloadChanged", "snapshotCompareSame", "snapshotCompareStepMissing", "snapshotMode", "startRecording", "stateKeys", "stepsLabel",
+        "stopRecording", "subtitle", "timelineCompleted", "timelineFailed", "timelineMacroDraftInserted", "timelineMacroPresetSaved", "timelineMode", "timelinePreviewIncluded",
+        "timelinePreviewIncludedYes", "timelinePreviewMacroSteps", "timelinePreviewNotEligible", "timelinePreviewSteps", "timelineRangePreview", "timelineStarted"
+      ]}
+    ],
+    "workbench.pwdt-dsl": [
+      {"reason":"english","languages":["bn","cs","da","de","fi","hi","id","ja","ko","ms","nl","no","pl","ru","sv","sw","ta","th","tr","uk","ur","vi"],"keys":["title"]}
+    ],
+    "workbench.pwdt-catalog": [
+      {"reason":"english", "languages":["bn","cs","da","de","el","fi","fr","he","hi","id","it","ko","ms","nl","no","pl","pt-BR","ro","ru","sv","sw","ta","th","tr","uk","ur","vi","zh-TW"], "keys":[
+        "categoryRuntime", "categoryStudy", "categoryWorkflow", "expectedState", "loadRecipeDsl", "payloadExample", "recipesMode", "requiredActions", "resultKeys"
+      ]},
+      {"reason":"english","languages":["da","de","el","fi","fr","nl","no","pt-BR","sv"],"keys":["snippetsMode"]},
+      {"reason":"english","languages":["da","de","fr"],"keys":["categoryNavigation"]},
+      {"reason":"english","languages":["fr"],"keys":["categoryInspection"]}
+    ],
+    "workbench.pwdt-workspace": [
+      {"reason":"english","languages":["nl"],"keys":["help"]},
+      {"reason":"english","languages":["ro"],"keys":["catalog"]}
+    ],
+    "workbench.guardrails": [],
+    "workbench.runtime-audit": [
+      {"reason":"english","languages":["da","es","fr","it","nl","pt-BR","ro","vi"],"keys":["script"]},
+      {"reason":"english","languages":["fr"],"keys":["assistant"]}
+    ],
+    "workbench.materials": [
+      {"reason":"english","languages":["id","ms","nl","sw"],"keys":["titanium"]}
+    ],
+    "workbench.material-library": [],
+    "workbench.script-errors": [],
+    "workbench.script-inspect": [],
+    "workbench.protocol": [],
+    "workbench.runtime-empty": [],
+    "workbench.project-flow": [],
+    "workbench.assistant-audit": []
+  }
+}

@@ -1,5 +1,11 @@
 # Changelog
 
+## daji 3.9.8
+
+- Switch languages while [reviewing a subgraph migration](docs/tutorial-composite-workflow.html#portable-gate) without losing draft tolerances or changing workflow identifiers.
+- Search the Hub project library by localized family or original ID. If a refresh fails, keep valid local projects available and report a load failure to automation rather than a false “not found”.
+- [Check UI translations](docs/language-packs.md#ui-module-contract) across 34 locales. The report separates inherited strings from explicit translations and checks placeholders and packaged copies.
+
 ## daji 3.9.7
 
 - [Build reusable subgraphs](docs/tutorial-composite-workflow.html#subgraphs) with named ports and parameters. Nest them, copy them independently or pin a shared revision.

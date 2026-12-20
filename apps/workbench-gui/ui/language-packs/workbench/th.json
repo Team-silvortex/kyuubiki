@@ -4,11 +4,11 @@
   "language": "th",
   "targetSurface": "workbench",
   "name": "Thai Workbench Core",
-  "version": "3.9.7",
+  "version": "3.9.8",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.7",
+  "targetAppVersion": "3.9.8",
   "source": "downloaded",
-  "updatedAt": "2026-09-19T00:00:00.000Z",
+  "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Thai UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -26,9 +26,31 @@
     {
       "batch": "extended-04",
       "path": "th/extended-04.json"
+    },
+    {
+      "batch": "workflow-subgraph",
+      "path": "th/workflow-subgraph.json"
     }
   ],
   "overrides": {
+    "workflowSubgraph": {
+      "open": "พื้นที่วาดกราฟย่อย",
+      "assets": "คลังกราฟย่อย",
+      "apply": "นำไปใช้กับฉบับร่าง",
+      "cancel": "ยกเลิก",
+      "gate": "การตรวจสอบการถดถอย",
+      "gateSetup": "ตั้งค่าการตรวจสอบ",
+      "gateEnabled": "เปิดการตรวจสอบแล้ว",
+      "gateRun": "เรียกใช้การทดสอบการยอมรับ",
+      "gateLoad": "นำเข้ากฎ",
+      "gateExport": "ส่งออกกฎ",
+      "gateSuite": "ส่งออกชุดทดสอบ",
+      "gateReport": "ส่งออกรายงาน",
+      "gateBlocked": "ถูกระงับ",
+      "gatePassed": "ผ่าน",
+      "gateStopped": "หยุดแล้ว",
+      "gatePending": "รอดำเนินการ"
+    },
     "workflowStorageWriteFailedLabel": "ไม่สามารถบันทึกข้อมูลเวิร์กโฟลว์ในเครื่องได้ โปรดตรวจสอบพื้นที่จัดเก็บที่พร้อมใช้งานแล้วลองอีกครั้ง",
     "title": "Kyuubiki Workbench · ไทย",
     "subtitle": "พื้นที่ทำงานสำหรับการจำลอง เวิร์กโฟลว์ และเอเจนต์",

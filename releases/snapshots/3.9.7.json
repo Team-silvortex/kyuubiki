@@ -2,7 +2,7 @@
   "version": "3.9.7",
   "codename": "daji",
   "line": "3.x",
-  "status": "current",
+  "status": "archived",
   "date": "2026-12-13",
   "git_commit": "c82e1ef9",
   "summary": "Build nested workflow subgraphs, preview upgrades and test migrations against the original results. Workbench, Leselang, the Rust SDK and CI share one set of numerical tolerances, branch rules and load cases.",

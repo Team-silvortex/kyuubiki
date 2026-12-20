@@ -52,7 +52,7 @@ export function GatePanel({ labels: l, items, program, open, running, stale, set
   const [report, setReport] = useState<RegressionReport>();
   const epoch = useRef(0);
   const pending = useRef<AbortController | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<keyof Labels | "">("");
   useEffect(() => () => pending.current?.abort(), [stale, open, items, program]);
   const total = items.length * program.cases.length;
   const counts = { pending: total, passed: 0, blocked: 0, stopped: 0 };
@@ -87,7 +87,7 @@ export function GatePanel({ labels: l, items, program, open, running, stale, set
   async function start(): Promise<RegressionReport> {
     if (pending.current || stale || invalid) throw Error("unavailable");
     if (readFrontendRuntimeModeFromWindow() !== "orchestrated_gui") {
-      setError(l.trialMode);
+      setError("trialMode");
       throw Error("mode");
     }
     const owns = captureWorkbenchApiAuthority("/api/v1/workflows/graph/jobs", "/api/v1/jobs");
@@ -110,7 +110,7 @@ export function GatePanel({ labels: l, items, program, open, running, stale, set
       setPassed(ok);
       return result;
     } catch (err) {
-      setError(l.trialUncertain);
+      setError("trialUncertain");
       throw err;
     } finally {
       pending.current = null;
@@ -138,13 +138,13 @@ export function GatePanel({ labels: l, items, program, open, running, stale, set
           onClick={() => downloadGate("report", report)}>{l.gateReport}</button>}
       </div>
       {running && <p>{l.trialStopHint}</p>}
-      {(invalid || error) && <p role="alert" className="sg-warning">{invalid || error}</p>}
+      {(invalid || error) && <p role="alert" className="sg-warning">{invalid || (error && l[error])}</p>}
     </section>
     <section className="sg-trial-report" aria-live="polite">
       <h3 data-gate-counts="">{l.gatePassed} {counts.passed} · {l.gateBlocked} {counts.blocked} · {l.gatePending} {counts.pending}
         {counts.stopped > 0 && " · " + l.gateStopped + " " + counts.stopped}</h3>
       {items.map((item, index) => <section key={index}>
-        <h4>{item.label}</h4>
+        <h4>{item.label || l.draft}</h4>
         {program.cases.map((c) => {
           const row = rows.find((r) => r.index === index && r.name === c.name);
           const state = row?.state ?? "pending";

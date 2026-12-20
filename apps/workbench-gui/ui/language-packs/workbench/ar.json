@@ -4,11 +4,11 @@
   "language": "ar",
   "targetSurface": "workbench",
   "name": "Arabic Workbench Core",
-  "version": "3.9.7",
+  "version": "3.9.8",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.7",
+  "targetAppVersion": "3.9.8",
   "source": "downloaded",
-  "updatedAt": "2026-09-20T03:00:00.000Z",
+  "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Arabic UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -26,9 +26,31 @@
     {
       "batch": "extended-04",
       "path": "ar/extended-04.json"
+    },
+    {
+      "batch": "workflow-subgraph",
+      "path": "ar/workflow-subgraph.json"
     }
   ],
   "overrides": {
+    "workflowSubgraph": {
+      "open": "لوحة الرسوم الفرعية",
+      "assets": "مكتبة الرسوم الفرعية",
+      "apply": "تطبيق على المسودة",
+      "cancel": "إلغاء",
+      "gate": "فحص الانحدار",
+      "gateSetup": "إعداد الفحص",
+      "gateEnabled": "الفحص مفعّل",
+      "gateRun": "تشغيل اختبارات القبول",
+      "gateLoad": "استيراد القواعد",
+      "gateExport": "تصدير القواعد",
+      "gateSuite": "تصدير حزمة الاختبارات",
+      "gateReport": "تصدير التقرير",
+      "gateBlocked": "محظور",
+      "gatePassed": "ناجح",
+      "gateStopped": "متوقف",
+      "gatePending": "قيد الانتظار"
+    },
     "workflowStorageWriteFailedLabel": "تعذر حفظ بيانات سير العمل المحلية. تحقق من مساحة التخزين المتاحة وحاول مرة أخرى.",
     "title": "Kyuubiki Workbench · العربية",
     "subtitle": "مساحة عمل للمحاكاة وسير العمل والوكلاء.",

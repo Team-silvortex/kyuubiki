@@ -50,7 +50,7 @@ export function Canvas({ graph, index, scene, labels, selected, armed, zoom, foc
   }, [focus, focusWire, scene, zoom, overview]);
 
   return <>
-  <div className="sg-viewport" ref={viewport}>
+  <div className="sg-viewport" ref={viewport} dir="ltr">
     <div className="sg-sheet" style={{ width: scene.width * zoom, height: scene.height * zoom }}>
       <div className="sg-grid" data-subgraph-grid=""
         style={{ width: 100 / zoom + "%", height: 100 / zoom + "%", transform: "scale(" + zoom + ")" }}

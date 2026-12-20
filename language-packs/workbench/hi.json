@@ -4,11 +4,11 @@
   "language": "hi",
   "targetSurface": "workbench",
   "name": "Hindi Workbench Core",
-  "version": "3.9.7",
+  "version": "3.9.8",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.7",
+  "targetAppVersion": "3.9.8",
   "source": "downloaded",
-  "updatedAt": "2026-09-20T01:00:00.000Z",
+  "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Hindi UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -26,9 +26,31 @@
     {
       "batch": "extended-04",
       "path": "hi/extended-04.json"
+    },
+    {
+      "batch": "workflow-subgraph",
+      "path": "hi/workflow-subgraph.json"
     }
   ],
   "overrides": {
+    "workflowSubgraph": {
+      "open": "उपग्राफ़ कैनवास",
+      "assets": "उपग्राफ़ लाइब्रेरी",
+      "apply": "मसौदे पर लागू करें",
+      "cancel": "रद्द करें",
+      "gate": "रिग्रेशन जाँच",
+      "gateSetup": "जाँच सेट करें",
+      "gateEnabled": "जाँच सक्षम है",
+      "gateRun": "स्वीकृति परीक्षण चलाएँ",
+      "gateLoad": "नियम आयात करें",
+      "gateExport": "नियम निर्यात करें",
+      "gateSuite": "परीक्षण समूह निर्यात करें",
+      "gateReport": "रिपोर्ट निर्यात करें",
+      "gateBlocked": "अवरुद्ध",
+      "gatePassed": "सफल",
+      "gateStopped": "रुका हुआ",
+      "gatePending": "लंबित"
+    },
     "workflowStorageWriteFailedLabel": "स्थानीय वर्कफ़्लो डेटा सहेजा नहीं जा सका। उपलब्ध स्टोरेज जाँचें और फिर प्रयास करें।",
     "title": "Kyuubiki Workbench · हिन्दी",
     "subtitle": "सिमुलेशन, वर्कफ्लो और एजेंटों के लिए कार्यक्षेत्र।",
@@ -652,13 +674,13 @@
     "workflowTemplateChainTagsLabel": "टैग",
     "workflowToLabel": "को",
     "workflowTopologyEditorTitle": "टोपोलॉजी संपादक",
-    "workflowValidationAutoFixedLabel": "स्वचालित रूप से ठीक की गई {गिनती} वर्कफ़्लो समस्याएँ।",
+    "workflowValidationAutoFixedLabel": "वर्कफ़्लो की {count} समस्याएँ अपने आप ठीक की गईं।",
     "workflowValidationFixAllLabel": "सभी सुधार लागू करें",
     "workflowValidationFixLabel": "फिक्स लागू करें",
-    "workflowValidationFixPreviewLabel": "ऑटो-फ़िक्स {गिनती} वर्कफ़्लो समस्याओं पर लागू होगा:",
-    "workflowValidationFixPreviewMoreLabel": "और अधिक मुद्दे गिनाएं।",
+    "workflowValidationFixPreviewLabel": "वर्कफ़्लो की {count} समस्याएँ अपने आप ठीक की जाएँगी:",
+    "workflowValidationFixPreviewMoreLabel": "और {count} समस्याएँ।",
     "workflowValidationLatestFixSummaryLabel": "नवीनतम सुधार सारांश:",
-    "workflowValidationLatestFixSummaryMoreLabel": "और अधिक परिवर्तन {गिनती} करें।",
+    "workflowValidationLatestFixSummaryMoreLabel": "और {count} बदलाव।",
     "workflowValidationLocateLabel": "का पता लगाने",
     "workflowValidationOkLabel": "कोई ग्राफ़ या डेटासेट अनुबंध बेमेल नहीं मिला।",
     "workflowValidationPreviewLabel": "पूर्वावलोकन सुधार",

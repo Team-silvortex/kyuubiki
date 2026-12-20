@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { readFile } from "node:fs/promises";
+import { checkSubgraphLanguages } from "./workbench-subgraph-localization.shared.mjs";
 
 import {
   clickIntegrationControl as click,
@@ -57,6 +58,11 @@ function resetWorkflowRuntimeState() {
   runtime.state.jobPolls = 0; runtime.state.historyFetches = 0;
   runtime.state.submissionBodies.length = 0;
 }
+
+test("Workbench keeps the subgraph library open while switching module language", { timeout: 120_000 }, async () => {
+  resetWorkflowRuntimeState();
+  await checkSubgraphLanguages(browser, runtime, openQualificationBuilder);
+});
 
 test("Workbench isolated workflow UI completes catalog, builder, draft, submit, poll, and result rendering", async () => {
   resetWorkflowRuntimeState();

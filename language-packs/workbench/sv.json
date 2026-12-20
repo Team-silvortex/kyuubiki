@@ -4,11 +4,11 @@
   "language": "sv",
   "targetSurface": "workbench",
   "name": "Swedish Workbench Core",
-  "version": "3.9.7",
+  "version": "3.9.8",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.7",
+  "targetAppVersion": "3.9.8",
   "source": "downloaded",
-  "updatedAt": "2026-09-19T00:00:00.000Z",
+  "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Swedish UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -26,9 +26,31 @@
     {
       "batch": "extended-04",
       "path": "sv/extended-04.json"
+    },
+    {
+      "batch": "workflow-subgraph",
+      "path": "sv/workflow-subgraph.json"
     }
   ],
   "overrides": {
+    "workflowSubgraph": {
+      "open": "Rityta för delgrafer",
+      "assets": "Delgrafbibliotek",
+      "apply": "Tillämpa på utkast",
+      "cancel": "Avbryt",
+      "gate": "Regressionskontroll",
+      "gateSetup": "Konfigurera kontroll",
+      "gateEnabled": "Kontroll aktiverad",
+      "gateRun": "Kör acceptanstester",
+      "gateLoad": "Importera regler",
+      "gateExport": "Exportera regler",
+      "gateSuite": "Exportera testsvit",
+      "gateReport": "Exportera rapport",
+      "gateBlocked": "Blockerad",
+      "gatePassed": "Godkänd",
+      "gateStopped": "Stoppad",
+      "gatePending": "Väntar"
+    },
     "workflowStorageWriteFailedLabel": "Det gick inte att spara lokala arbetsflödesdata. Kontrollera tillgängligt lagringsutrymme och försök igen.",
     "title": "Kyuubiki Workbench · Svenska",
     "subtitle": "Arbetsyta för simulering, workflows och agenter.",

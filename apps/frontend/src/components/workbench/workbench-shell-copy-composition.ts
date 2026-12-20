@@ -11,6 +11,7 @@ export function buildWorkbenchWorkflowLabels(t: Record<string, any>) {
     overviewBridgeStatusLabel: t.workflowOverviewBridgeStatusLabel,
   };
   return {
+    subgraphCopy: t.workflowSubgraph,
     sectionTitle: t.sections.workflow,
     overviewPageLabel: t.workflowOverviewPage,
     catalogPageLabel: t.workflowCatalogPage,

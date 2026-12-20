@@ -76,7 +76,7 @@ function Results({ trial, labels: l }: { trial: Trial; labels: Labels }) {
 
 export function TrialPanel({ items, cursor, labels: l, inputTexts, open, stale, running, setRunning, select }: Props) {
   const [entries, setEntries] = useState<Record<number, Entry>>({});
-  const [error, setError] = useState("");
+  const [error, setError] = useState<keyof Labels | "">("");
   const [active, setActive] = useState(-1);
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), [stale]);
@@ -104,7 +104,7 @@ export function TrialPanel({ items, cursor, labels: l, inputTexts, open, stale, 
 
   async function start(indices: number[], diagnostic = false) {
     if (pending.current || disabled) return;
-    if (readFrontendRuntimeModeFromWindow() !== "orchestrated_gui") return setError(l.trialMode);
+    if (readFrontendRuntimeModeFromWindow() !== "orchestrated_gui") return setError("trialMode");
     const owns = captureWorkbenchApiAuthority("/api/v1/workflows/graph/jobs", "/api/v1/jobs");
     const controller = new AbortController();
     pending.current = controller;
@@ -121,7 +121,7 @@ export function TrialPanel({ items, cursor, labels: l, inputTexts, open, stale, 
             ? { ...list[index], diagnostic: trial } : { texts, original: trial } })), { reference: diagnostic });
       }
     } catch {
-      setError(l.trialUncertain);
+      setError("trialUncertain");
     } finally {
       pending.current = null;
       setActive(-1);
@@ -152,7 +152,7 @@ export function TrialPanel({ items, cursor, labels: l, inputTexts, open, stale, 
         </>}
       </div>
       {running && <p>{l.trialStopHint}</p>}
-      {error && <p role="alert" className="sg-warning">{error}</p>}
+      {error && <p role="alert" className="sg-warning">{l[error]}</p>}
       {items.length > 1 && <nav aria-label={l.mapWorkflows}>
         {items.map((pair, index) => {
           const trial = entries[index]?.original, diff = trial?.comparison;
@@ -165,7 +165,7 @@ export function TrialPanel({ items, cursor, labels: l, inputTexts, open, stale, 
       </nav>}
     </section>
     <section className="sg-trial-report" aria-live="polite" key={cursor}>
-      <h3>{item.label}</h3>
+      <h3>{item.label || l.draft}</h3>
       {entry?.original ? <Results trial={entry.original} labels={l} /> : <p>{l.trialWaiting}</p>}
       {!!conversion.length && <div className="sg-diagnostic">
         <p>{l.trialReferenceHint}</p>

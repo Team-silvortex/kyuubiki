@@ -1,3 +1,4 @@
+import { HubLocalizedError } from "./hub-operator-errors.js";
 import { libraryHandoffView } from "./hub-library-handoff-view.js";
 import { countHubUiPerf, markHubUiPerf, measureHubUiPerf } from "./hub-ui-performance.js";
 const handoffRowKey = (entry) => JSON.stringify([entry.sourceKind, entry.bundlePath, entry.downloadUrl, entry.projectId]);
@@ -23,6 +24,7 @@ function searchTokens(query) {
 }
 function appendHighlightedText(parent, tagName, text, tokens, className = "") {
     const element = document.createElement(tagName);
+    element.dir = "auto";
     if (className) {
         element.className = className;
     }
@@ -77,7 +79,7 @@ function appendHighlightedText(parent, tagName, text, tokens, className = "") {
     return element;
 }
 export function renderHubWorkloadLibraryList(params) {
-    const { elements, entries, state, renderWorkloadFilters, renderEmptyHistoryState, emptyMessage, filterEmptyMessage, matchesWorkloadFilter, matchesWorkloadSearchQuery, workloadSourceBadge, formatProjectActionTime, appendTextElement, workloadDomainLabel, workloadFamilyLabel, workloadProvenanceLabel, setWorkloadLibraryOutput, hubMessage, restoredWorkloadContextMessage, loadedWorkloadContextMessage, removedWorkloadMessage, renderAssistantContext, renderHubAssistantLocalCards, openWorkloadInWorkbench, recoveryByWorkload, openInstallerServices, formatHubOperatorError, runAction, downloadRemoteWorkloadBundle, attachCurrentBundleToWorkload, loadHubWorkloadLibrary, saveHubWorkloadLibrary, workloadIdentity, projectBundlePath, workloadCatalogUrl, hubCopy, hubI18nEn, currentSearchQuery, visibleLimit = 24, } = params;
+    const { elements, entries, state, renderWorkloadFilters, renderEmptyHistoryState, emptyMessage, filterEmptyMessage, matchesWorkloadFilter, matchesWorkloadSearchQuery, workloadSourceBadge, formatProjectActionTime, appendTextElement, workloadDomainLabel, workloadFamilyLabel, workloadProvenanceLabel, setWorkloadLibraryOutput, hubMessage, restoredWorkloadContextMessage, loadedWorkloadContextMessage, removedWorkloadMessage, renderAssistantContext, renderHubAssistantLocalCards, openWorkloadInWorkbench, recoveryByWorkload, openInstallerServices, formatHubOperatorError, runAction, downloadRemoteWorkloadBundle, attachCurrentBundleToWorkload, loadHubWorkloadLibrary, saveHubWorkloadLibrary, workloadIdentity, projectBundlePath, workloadCatalogUrl, library, dynamic, handoffMessage, hubI18nEn, currentSearchQuery, visibleLimit = 24, } = params;
     const workloadLibraryList = elements.workloadLibraryList;
     if (!workloadLibraryList) {
         return;
@@ -94,12 +96,20 @@ export function renderHubWorkloadLibraryList(params) {
     const filteredEntries = entries.filter((entry) => matchesWorkloadFilter(entry) && matchesWorkloadSearchQuery(entry));
     if (!filteredEntries.length) {
         view.redraw([]);
-        renderEmptyHistoryState(workloadLibraryList, filterEmptyMessage);
+        renderEmptyHistoryState(workloadLibraryList, params.loadError || filterEmptyMessage);
         return;
     }
     const tokens = searchTokens(currentSearchQuery);
+    const copy = (name) => dynamic?.[name] || hubI18nEn.dynamic[name];
     const visibleEntries = filteredEntries.slice(0, visibleLimit);
     const fragment = document.createDocumentFragment();
+    if (params.loadError) {
+        const notice = document.createElement("div");
+        notice.className = "desktop-shell-note";
+        notice.setAttribute("role", "status");
+        notice.textContent = params.loadError;
+        fragment.appendChild(notice);
+    }
     view.redraw(visibleEntries.map(handoffRowKey));
     visibleEntries.forEach((entry, index) => {
         const key = handoffRowKey(entry);
@@ -119,11 +129,11 @@ export function renderHubWorkloadLibraryList(params) {
         summary.className = "hub-history-item__summary desktop-shell-button-ghost";
         const [sourceLabel, sourceClass] = workloadSourceBadge(entry);
         const metaBits = [
-            entry.projectId ? `project ${entry.projectId}` : "",
+            entry.projectId ? `${library.project} ${entry.projectId}` : "",
             entry.schema || "",
             entry.layout || "",
-            entry.attachedAt ? `attached ${formatProjectActionTime(entry.attachedAt)}` : "",
-            entry.downloadedAt ? `downloaded ${formatProjectActionTime(entry.downloadedAt)}` : "",
+            entry.attachedAt ? `${library.sourceAttached} ${formatProjectActionTime(entry.attachedAt)}` : "",
+            entry.downloadedAt ? `${library.sourceDownloaded} ${formatProjectActionTime(entry.downloadedAt)}` : "",
         ].filter(Boolean);
         const heading = document.createElement("div");
         heading.className = "hub-history-item__heading";
@@ -139,11 +149,12 @@ export function renderHubWorkloadLibraryList(params) {
         });
         heading.appendChild(meta);
         summary.appendChild(heading);
-        appendHighlightedText(summary, "span", metaBits.join(" · ") || "workload entry", tokens, "hub-history-item__alias");
+        if (metaBits.length)
+            appendHighlightedText(summary, "span", metaBits.join(" · "), tokens, "hub-history-item__alias");
         appendHighlightedText(summary, "span", entry.note || entry.bundlePath || entry.downloadUrl || "--", tokens);
         appendHighlightedText(summary, "span", workloadProvenanceLabel(entry), tokens, "hub-history-item__provenance");
         if (entry.thermalIntents.length) {
-            appendHighlightedText(summary, "span", `thermal: ${entry.thermalIntents.join(", ")}`, tokens, "desktop-shell-note");
+            appendHighlightedText(summary, "span", `${library.thermal}: ${entry.thermalIntents.join(", ")}`, tokens, "desktop-shell-note");
         }
         onRowAction(summary, () => {
             if (entry.bundlePath) {
@@ -164,7 +175,7 @@ export function renderHubWorkloadLibraryList(params) {
         useButton.type = "button";
         useButton.disabled = !entry.bundlePath;
         useButton.className = "desktop-shell-button-ghost";
-        useButton.textContent = hubCopy().dynamic?.workloadUse || hubI18nEn.dynamic?.workloadUse || "Use";
+        useButton.textContent = copy("workloadUse");
         onRowAction(useButton, () => {
             if (entry.bundlePath) {
                 if (projectBundlePath) {
@@ -183,13 +194,17 @@ export function renderHubWorkloadLibraryList(params) {
         handoffNote.setAttribute("role", "status");
         handoffNote.id = `workload-handoff-note-${index}`;
         workbenchButton.setAttribute("aria-describedby", handoffNote.id);
-        const copy = (name) => hubCopy().dynamic?.[name] || hubI18nEn.dynamic[name];
         const checkServices = document.createElement("button");
         checkServices.type = "button";
         checkServices.setAttribute("aria-describedby", handoffNote.id);
         checkServices.className = "desktop-shell-button-ghost";
         checkServices.textContent = copy("handoffCheckServices");
-        let lastNote = entry.bundlePath && entry.projectId ? "" : copy("handoffAttachFirst");
+        // Rebuild guidance from the durable stage, not a message in the previous locale.
+        const restoredStage = recoveryByWorkload.get(entry);
+        let lastNote = !entry.bundlePath || !entry.projectId ? copy("handoffAttachFirst")
+            : restoredStage === "visited" ? hubMessage(copy("handoffServicesOpened"), { id: entry.projectId })
+                : restoredStage === "needed" ? hubMessage(copy("handoffLibraryUnavailable"), { id: entry.projectId })
+                    : "";
         const paintNote = (message) => {
             if (handoffNote.textContent !== message)
                 handoffNote.textContent = message;
@@ -238,13 +253,17 @@ export function renderHubWorkloadLibraryList(params) {
             });
         };
         onHandoff(checkServices, "services", isCurrent => openInstallerServices().then(page => {
+            if (page === "cancelled") {
+                showRecoveryNote(handoffMessage("handoffServicesCancelled"), isCurrent);
+                return;
+            }
             if (page !== "services")
-                throw new Error(copy("handoffServicesUnconfirmed"));
+                throw new HubLocalizedError(handoffMessage("handoffServicesUnconfirmed"));
             if (!isCurrent())
                 return;
             recoveryByWorkload.set(entry, "visited");
-            showRecoveryNote(hubMessage(copy("handoffServicesOpened"), { id: entry.projectId }), isCurrent);
-        }).catch(error => showRecoveryNote(formatHubOperatorError(error, { actionLabel: copy("handoffCheckServices") }), isCurrent)));
+            showRecoveryNote(handoffMessage("handoffServicesOpened", { id: entry.projectId }), isCurrent);
+        }).catch(error => showRecoveryNote(formatHubOperatorError(error, { actionLabel: handoffMessage("handoffCheckServices") }), isCurrent)));
         onHandoff(workbenchButton, "workbench", isCurrent => openWorkloadInWorkbench(entry, isCurrent).then(message => {
             if (isCurrent())
                 recoveryByWorkload.delete(entry);
@@ -255,14 +274,14 @@ export function renderHubWorkloadLibraryList(params) {
                     recoveryByWorkload.set(entry, "needed");
             }
             const message = formatHubOperatorError(error, {
-                actionLabel: copy("handoffLaunch"),
+                actionLabel: handoffMessage("handoffLaunch"),
             });
             showRecoveryNote(message, isCurrent);
         }));
         const inspectButton = document.createElement("button");
         inspectButton.type = "button";
         inspectButton.className = "desktop-shell-button-ghost";
-        inspectButton.textContent = hubCopy().dynamic?.workloadInspect || hubI18nEn.dynamic?.workloadInspect || "Inspect";
+        inspectButton.textContent = copy("workloadInspect");
         inspectButton.disabled = !entry.bundlePath;
         onRowAction(inspectButton, () => {
             if (entry.bundlePath) {
@@ -275,7 +294,7 @@ export function renderHubWorkloadLibraryList(params) {
         const validateButton = document.createElement("button");
         validateButton.type = "button";
         validateButton.className = "desktop-shell-button-ghost";
-        validateButton.textContent = hubCopy().dynamic?.workloadValidate || hubI18nEn.dynamic?.workloadValidate || "Validate";
+        validateButton.textContent = copy("workloadValidate");
         validateButton.disabled = !entry.bundlePath;
         onRowAction(validateButton, () => {
             if (entry.bundlePath) {
@@ -288,25 +307,24 @@ export function renderHubWorkloadLibraryList(params) {
         const downloadButton = document.createElement("button");
         downloadButton.type = "button";
         downloadButton.className = "desktop-shell-button-ghost";
-        downloadButton.textContent = hubCopy().dynamic?.workloadDownload || hubI18nEn.dynamic?.workloadDownload || "Download";
+        downloadButton.textContent = copy("workloadDownload");
         downloadButton.disabled = !entry.downloadUrl;
         onRowAction(downloadButton, () => {
             void downloadRemoteWorkloadBundle(entry).catch((error) => {
                 setWorkloadLibraryOutput(formatHubOperatorError(error, {
-                    actionLabel: "Downloading this workload",
+                    actionLabel: handoffMessage("workloadDownload"),
                 }));
             });
         });
         const attachButton = document.createElement("button");
         attachButton.type = "button";
         attachButton.className = "desktop-shell-button-ghost";
-        attachButton.textContent = entry.bundlePath
-            ? hubCopy().dynamic?.workloadReattach || hubI18nEn.dynamic?.workloadReattach || "Reattach bundle"
-            : hubCopy().dynamic?.workloadAttach || hubI18nEn.dynamic?.workloadAttach || "Attach current bundle";
+        const attachKey = entry.bundlePath ? "workloadReattach" : "workloadAttach";
+        attachButton.textContent = copy(attachKey);
         onRowAction(attachButton, isCurrent => {
             void attachCurrentBundleToWorkload(entry, isCurrent).catch((error) => {
                 const message = formatHubOperatorError(error, {
-                    actionLabel: "Attaching the current bundle",
+                    actionLabel: handoffMessage(attachKey),
                 });
                 setNote(message);
                 if (isCurrent())
@@ -316,7 +334,7 @@ export function renderHubWorkloadLibraryList(params) {
         const removeButton = document.createElement("button");
         removeButton.type = "button";
         removeButton.className = "desktop-shell-button-ghost";
-        removeButton.textContent = hubCopy().dynamic?.workloadRemove || hubI18nEn.dynamic?.workloadRemove || "Remove";
+        removeButton.textContent = copy("workloadRemove");
         onRowAction(removeButton, () => {
             const next = loadHubWorkloadLibrary().filter((candidate) => workloadIdentity(candidate) !== workloadIdentity(entry));
             saveHubWorkloadLibrary(next);
@@ -333,7 +351,7 @@ export function renderHubWorkloadLibraryList(params) {
         countHubUiPerf("workload-library-hidden-items", filteredEntries.length - visibleEntries.length);
         const overflow = document.createElement("div");
         overflow.className = "desktop-shell-note";
-        overflow.textContent = `Showing ${visibleEntries.length} of ${filteredEntries.length} matching workloads. Narrow the search to reveal more.`;
+        overflow.textContent = hubMessage(copy("workloadMore"), { shown: visibleEntries.length, count: filteredEntries.length });
         fragment.appendChild(overflow);
     }
     workloadLibraryList.appendChild(fragment);

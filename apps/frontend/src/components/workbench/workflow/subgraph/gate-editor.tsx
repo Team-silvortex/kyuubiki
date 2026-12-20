@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { WorkflowGraphDefinition as Graph } from "@/lib/api/workflow-types";
 import type { Asset } from "./definition";
-import { errorLabel, type Labels } from "./copy";
+import { errorKey, type Labels } from "./copy";
 import { checkProgram, type GateProgram } from "@/lib/workbench/workflow-regression";
 import { trialInputs } from "./trial";
 import { downloadGate } from "./gate-files";
@@ -41,7 +41,7 @@ export function GateEditor({ asset, graph, labels: l, inputTexts, save, close }:
     rules: [emptyRule], branches: "", cases: [{ name: l.gateCase + " 1", inputs: "{}" }],
   });
   const [raw, setRaw] = useState<string | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{ key: keyof Labels; detail?: string }>();
   useEffect(() => {
     const el = dialog.current!;
     el.showModal();
@@ -50,10 +50,11 @@ export function GateEditor({ asset, graph, labels: l, inputTexts, save, close }:
   const choices = graph.nodes.flatMap((n) => (n.kind === "solve" ? n.outputs : n.kind === "output" ? n.inputs : [])
     ?.map((port) => n.id + "." + port.id) ?? []);
   function attempt(action: () => void) {
-    setError("");
+    setError(undefined);
     try { action(); } catch (e) {
       setError(e instanceof Error && ["outdated", "storage", "limit"].includes(e.message)
-        ? errorLabel(e, l) : l.gateInvalid + " · " + (e instanceof SyntaxError ? "JSON" : (e as Error).message));
+        ? { key: errorKey(e) }
+        : { key: "gateInvalid", detail: e instanceof SyntaxError ? "JSON" : e instanceof Error ? e.message : undefined });
     }
   }
   function editCase(i: number, patch: Partial<{ name: string; inputs: string }>) {
@@ -67,9 +68,9 @@ export function GateEditor({ asset, graph, labels: l, inputTexts, save, close }:
       const value = checkProgram(JSON.parse(await source.text()));
       setRaw(null);
       setForm(toForm(value));
-      setError("");
+      setError(undefined);
     } catch {
-      setError(l.gateInvalid);
+      setError({ key: "gateInvalid" });
     } finally {
       setLoading(false);
     }
@@ -103,12 +104,13 @@ export function GateEditor({ asset, graph, labels: l, inputTexts, save, close }:
         <button type="button" className="sg-primary" data-gate-save="" disabled={loading}
           onClick={() => attempt(() => save(program()))}>{l.gateSave}</button>
       </header>
-      {error && <div role="alert" className="sg-error">{error}</div>}
+      {error && <div role="alert" className="sg-error">{l[error.key]}{error.detail && <> · <bdi dir="ltr">{error.detail}</bdi></>}</div>}
       {raw !== null ? <textarea className="sg-gate-json" data-gate-json="" aria-label="JSON" spellCheck={false}
         value={raw} onChange={(e) => setRaw(e.target.value)} /> :
         <div className="sg-gate-settings">
           <h3>{l.gateLimits}</h3>
-          <p>{l.gateFormula}</p>
+          <p>{l.gateFormula.split(/(\/nodes\/\*\/displacement|% \/ 100)/).map((part, i) =>
+            i % 2 ? <bdi key={i} dir="ltr">{part}</bdi> : part)}</p>
           <datalist id="sg-gate-ports">{choices.map((key) => <option key={key} value={key} />)}</datalist>
           {form.rules.map((rule, i) => <div key={i} className="sg-gate-rule">
             {([["artifact", l.gateMetric], ["path", l.gatePath], ["absolute", l.gateAbsolute],

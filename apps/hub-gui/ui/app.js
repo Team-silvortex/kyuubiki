@@ -94,7 +94,7 @@ import {
 } from "./hub-project-history.js";
 import { createHubProjectHistoryPanel } from "./hub-project-history-panel.js";
 import { createHubWorkloadPanel } from "./hub-workload-panel.js";
-import { importHubCopyPayload, resolveHubCopy } from "./hub-copy-registry.js";
+import { bundledHubCopy, resolveHubCopy } from "./hub-copy-registry.js";
 import { downloadHubBlob, downloadHubJson } from "./hub-downloads.js";
 import { formatHubOperatorError } from "./hub-operator-errors.js";
 import {
@@ -114,14 +114,16 @@ const state = createHubState();
 let hubActionRunner;
 let hubStreamingRuntime;
 
+const hubLanguages = { ...HUB_I18N };
+
 function hubCopy() {
-  return resolveHubCopy(HUB_I18N, state.language);
+  return resolveHubCopy(hubLanguages, state.language);
 }
 
 async function ensureHubLanguagePack(language) {
   const result = await loadDesktopLanguagePack("hub", normalizeDesktopLanguage(language));
   if (result.status === "loaded" && result.pack) {
-    importHubCopyPayload(result.pack);
+    hubLanguages[result.language] = bundledHubCopy(HUB_I18N.en, result.language, result.pack);
   }
   return result;
 }
@@ -399,7 +401,10 @@ const {
   renderHubAssistantLocalCards,
   runAction,
   openEditableProject: id => runActionWithOptions("open-workbench", { existingProjectId: id }),
-  openInstallerServices: async () => (await runActionWithOptions("open-installer", { installerView: "services" })).shownView,
+  openInstallerServices: async () => {
+    const outcome = await runActionWithOptions("open-installer", { installerView: "services" });
+    return outcome.status === "cancelled" ? "cancelled" : outcome.shownView;
+  },
   setWorkloadLibraryOutput,
   state,
   validateHubCatalogUrl,

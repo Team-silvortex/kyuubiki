@@ -4,11 +4,11 @@
   "language": "el",
   "targetSurface": "workbench",
   "name": "Greek Workbench Core",
-  "version": "3.9.7",
+  "version": "3.9.8",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.7",
+  "targetAppVersion": "3.9.8",
   "source": "downloaded",
-  "updatedAt": "2026-09-19T01:00:00.000Z",
+  "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Greek UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -26,9 +26,31 @@
     {
       "batch": "extended-04",
       "path": "el/extended-04.json"
+    },
+    {
+      "batch": "workflow-subgraph",
+      "path": "el/workflow-subgraph.json"
     }
   ],
   "overrides": {
+    "workflowSubgraph": {
+      "open": "Καμβάς υπογράφων",
+      "assets": "Βιβλιοθήκη υπογράφων",
+      "apply": "Εφαρμογή στο προσχέδιο",
+      "cancel": "Ακύρωση",
+      "gate": "Έλεγχος παλινδρόμησης",
+      "gateSetup": "Ρύθμιση ελέγχου",
+      "gateEnabled": "Ενεργός έλεγχος",
+      "gateRun": "Εκτέλεση δοκιμών αποδοχής",
+      "gateLoad": "Εισαγωγή κανόνων",
+      "gateExport": "Εξαγωγή κανόνων",
+      "gateSuite": "Εξαγωγή συνόλου δοκιμών",
+      "gateReport": "Εξαγωγή αναφοράς",
+      "gateBlocked": "Αποκλείστηκε",
+      "gatePassed": "Επιτυχία",
+      "gateStopped": "Διακόπηκε",
+      "gatePending": "Σε αναμονή"
+    },
     "workflowStorageWriteFailedLabel": "Δεν ήταν δυνατή η αποθήκευση των τοπικών δεδομένων ροής εργασίας. Ελέγξτε τον διαθέσιμο χώρο αποθήκευσης και δοκιμάστε ξανά.",
     "title": "Kyuubiki Workbench · Ελληνικά",
     "subtitle": "Χώρος εργασίας για προσομοίωση, ροές και agents.",

@@ -178,13 +178,14 @@ export function applyBatch(library: Library, assetId: string, expected: string |
   replaceLocalWorkflowGraphs(expected, planBatch(library, assetId, expected, workflowIds));
 }
 
-export function previewMigration(graph: Graph, asset: Asset, plan: MigrationPlan, label: string) {
+export function previewMigration(graph: Graph, asset: Asset, plan: MigrationPlan, label = "") {
   try {
     const { graph: after, instances } = migrateReferences(graph, asset, plan);
     if (!asWorkflowGraphDefinition(after)) throw Error("invalid");
     return { label, before: graph, after, instances, to: asset.versions.length };
   } catch (error) {
-    const field = error instanceof MappingError ? label + " / " + error.field : label;
+    const source = label || graph.name || graph.id;
+    const field = error instanceof MappingError ? source + " / " + error.field : source;
     throw new MappingError(error instanceof Error ? error.message : "invalid", field);
   }
 }

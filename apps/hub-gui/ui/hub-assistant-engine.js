@@ -59,7 +59,9 @@ export function ensureRemoteHostTrust(baseUrl, label, options) {
   }
 
   const approved = options.confirm(
-    `${label} will contact ${origin} directly.\n\nOnly continue if you trust this remote host.`,
+    options.trustNotice
+      ? `${label}\n${origin}\n\n${options.trustNotice}`
+      : `${label} will contact ${origin} directly.\n\nOnly continue if you trust this remote host.`,
   );
   if (!approved) {
     return false;

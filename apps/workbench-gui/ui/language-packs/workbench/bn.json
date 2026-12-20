@@ -4,11 +4,11 @@
   "language": "bn",
   "targetSurface": "workbench",
   "name": "Bengali Workbench Core",
-  "version": "3.9.7",
+  "version": "3.9.8",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.7",
+  "targetAppVersion": "3.9.8",
   "source": "downloaded",
-  "updatedAt": "2026-09-20T01:00:00.000Z",
+  "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Bengali UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -26,9 +26,31 @@
     {
       "batch": "extended-04",
       "path": "bn/extended-04.json"
+    },
+    {
+      "batch": "workflow-subgraph",
+      "path": "bn/workflow-subgraph.json"
     }
   ],
   "overrides": {
+    "workflowSubgraph": {
+      "open": "সাবগ্রাফ ক্যানভাস",
+      "assets": "সাবগ্রাফ লাইব্রেরি",
+      "apply": "খসড়ায় প্রয়োগ করুন",
+      "cancel": "বাতিল",
+      "gate": "রিগ্রেশন পরীক্ষা",
+      "gateSetup": "পরীক্ষা কনফিগার করুন",
+      "gateEnabled": "পরীক্ষা সক্রিয়",
+      "gateRun": "গ্রহণযোগ্যতা পরীক্ষা চালান",
+      "gateLoad": "নিয়ম আমদানি করুন",
+      "gateExport": "নিয়ম রপ্তানি করুন",
+      "gateSuite": "পরীক্ষার সেট রপ্তানি করুন",
+      "gateReport": "প্রতিবেদন রপ্তানি করুন",
+      "gateBlocked": "অবরুদ্ধ",
+      "gatePassed": "উত্তীর্ণ",
+      "gateStopped": "থেমেছে",
+      "gatePending": "অপেক্ষমাণ"
+    },
     "workflowStorageWriteFailedLabel": "স্থানীয় ওয়ার্কফ্লো ডেটা সংরক্ষণ করা যায়নি। উপলভ্য স্টোরেজ পরীক্ষা করে আবার চেষ্টা করুন।",
     "title": "Kyuubiki Workbench · বাংলা",
     "subtitle": "সিমুলেশন, ওয়ার্কফ্লো এবং এজেন্টের কর্মক্ষেত্র।",

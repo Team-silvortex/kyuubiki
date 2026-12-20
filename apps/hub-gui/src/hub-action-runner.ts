@@ -1,3 +1,4 @@
+import { HubCancelledAction } from "./hub-operator-errors.js";
 import { runHubDesktopAction } from "./hub-desktop-actions.js";
 import { runHubProjectAction } from "./hub-project-actions.js";
 import { runHubRuntimeAction } from "./hub-runtime-actions.js";
@@ -104,10 +105,17 @@ export function createHubActionRunner(context: HubActionRunnerContext) {
     return runActionWithOptions(action, {});
   }
 
-  function confirmHubDesktopAction(action: string): boolean {
+  function confirmHubDesktopAction(action: string, options: HubActionRunnerOptions): boolean {
     const risk = context.directActionRisk[action] || "low";
     if (risk === "low") {
       return true;
+    }
+
+    if (risk === "sensitive" && action === "workload-clear-library") {
+      return window.confirm(`Hub · ${action}\n\n${context.hubDynamic("workloadConfirmClear")}`);
+    }
+    if (risk === "sensitive" && action === "open-installer" && options.installerView === "services") {
+      return window.confirm(`Hub → Installer · ${action}\n\n${context.hubDynamic("handoffConfirmServices")}`);
     }
 
     const message =
@@ -133,7 +141,7 @@ export function createHubActionRunner(context: HubActionRunnerContext) {
       return { action, status: "blocked" };
     }
 
-    if (!options.skipConfirmation && !confirmHubDesktopAction(action)) {
+    if (!options.skipConfirmation && !confirmHubDesktopAction(action, options)) {
       window.__kyuubikiHubLastAction = action;
       window.__kyuubikiHubActionStatus = "cancelled";
       context.setOperationOutput(`cancelled desktop action: ${action}`);
@@ -237,6 +245,12 @@ export function createHubActionRunner(context: HubActionRunnerContext) {
       context.setEventMessage?.(`completed: ${action}`, "action:complete");
       return { action, status: "completed", ...(selectedProjectId && { selectedProjectId }), ...(shownView && { shownView }) };
     } catch (error) {
+      if (error instanceof HubCancelledAction) {
+        window.__kyuubikiHubActionStatus = "cancelled";
+        context.setOperationOutput(error.message);
+        context.setEventMessage?.(error.message, "action:cancelled");
+        return { action, status: "cancelled" };
+      }
       if (options.modelStep && (error instanceof Error ? error.message : error) === "handoff:model_stopped") {
         window.__kyuubikiHubActionStatus = "cancelled";
         context.setEventMessage?.(context.hubDynamic("modelStopped"), "action:cancelled");

@@ -4,11 +4,11 @@
   "language": "id",
   "targetSurface": "workbench",
   "name": "Indonesian Workbench Core",
-  "version": "3.9.7",
+  "version": "3.9.8",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.7",
+  "targetAppVersion": "3.9.8",
   "source": "downloaded",
-  "updatedAt": "2026-09-19T02:00:00.000Z",
+  "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Indonesian UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -26,9 +26,31 @@
     {
       "batch": "extended-04",
       "path": "id/extended-04.json"
+    },
+    {
+      "batch": "workflow-subgraph",
+      "path": "id/workflow-subgraph.json"
     }
   ],
   "overrides": {
+    "workflowSubgraph": {
+      "open": "Kanvas subgraf",
+      "assets": "Pustaka subgraf",
+      "apply": "Terapkan ke draf",
+      "cancel": "Batal",
+      "gate": "Pemeriksaan regresi",
+      "gateSetup": "Atur pemeriksaan",
+      "gateEnabled": "Pemeriksaan aktif",
+      "gateRun": "Jalankan uji penerimaan",
+      "gateLoad": "Impor aturan",
+      "gateExport": "Ekspor aturan",
+      "gateSuite": "Ekspor paket uji",
+      "gateReport": "Ekspor laporan",
+      "gateBlocked": "Diblokir",
+      "gatePassed": "Lulus",
+      "gateStopped": "Dihentikan",
+      "gatePending": "Menunggu"
+    },
     "workflowStorageWriteFailedLabel": "Data alur kerja lokal tidak dapat disimpan. Periksa penyimpanan yang tersedia lalu coba lagi.",
     "title": "Kyuubiki Workbench · Bahasa Indonesia",
     "subtitle": "Ruang kerja untuk simulasi, workflow, dan agen.",

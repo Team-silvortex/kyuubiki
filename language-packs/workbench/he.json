@@ -4,11 +4,11 @@
   "language": "he",
   "targetSurface": "workbench",
   "name": "Hebrew Workbench Core",
-  "version": "3.9.7",
+  "version": "3.9.8",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.7",
+  "targetAppVersion": "3.9.8",
   "source": "downloaded",
-  "updatedAt": "2026-09-20T01:00:00.000Z",
+  "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Hebrew UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -26,9 +26,31 @@
     {
       "batch": "extended-04",
       "path": "he/extended-04.json"
+    },
+    {
+      "batch": "workflow-subgraph",
+      "path": "he/workflow-subgraph.json"
     }
   ],
   "overrides": {
+    "workflowSubgraph": {
+      "open": "משטח תת־גרפים",
+      "assets": "ספריית תת־גרפים",
+      "apply": "החלה על הטיוטה",
+      "cancel": "ביטול",
+      "gate": "בדיקת רגרסיה",
+      "gateSetup": "הגדרת הבדיקה",
+      "gateEnabled": "הבדיקה מופעלת",
+      "gateRun": "הרצת בדיקות קבלה",
+      "gateLoad": "ייבוא כללים",
+      "gateExport": "ייצוא כללים",
+      "gateSuite": "ייצוא ערכת בדיקות",
+      "gateReport": "ייצוא דוח",
+      "gateBlocked": "נחסם",
+      "gatePassed": "עבר",
+      "gateStopped": "נעצר",
+      "gatePending": "בהמתנה"
+    },
     "workflowStorageWriteFailedLabel": "לא ניתן לשמור את נתוני זרימת העבודה המקומיים. בדוק את שטח האחסון הזמין ונסה שוב.",
     "title": "Kyuubiki Workbench · עברית",
     "subtitle": "מרחב עבודה לסימולציה, זרימות עבודה וסוכנים.",

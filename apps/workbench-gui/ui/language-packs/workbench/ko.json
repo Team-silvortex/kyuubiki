@@ -4,11 +4,11 @@
   "language": "ko",
   "targetSurface": "workbench",
   "name": "Korean Workbench Core",
-  "version": "3.9.7",
+  "version": "3.9.8",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.7",
+  "targetAppVersion": "3.9.8",
   "source": "downloaded",
-  "updatedAt": "2026-09-19T00:00:00.000Z",
+  "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Korean UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -26,9 +26,31 @@
     {
       "batch": "extended-04",
       "path": "ko/extended-04.json"
+    },
+    {
+      "batch": "workflow-subgraph",
+      "path": "ko/workflow-subgraph.json"
     }
   ],
   "overrides": {
+    "workflowSubgraph": {
+      "open": "하위 그래프 캔버스",
+      "assets": "하위 그래프 라이브러리",
+      "apply": "초안에 적용",
+      "cancel": "취소",
+      "gate": "회귀 검사",
+      "gateSetup": "검사 설정",
+      "gateEnabled": "검사 활성화",
+      "gateRun": "인수 테스트 실행",
+      "gateLoad": "규칙 가져오기",
+      "gateExport": "규칙 내보내기",
+      "gateSuite": "테스트 모음 내보내기",
+      "gateReport": "보고서 내보내기",
+      "gateBlocked": "차단됨",
+      "gatePassed": "통과",
+      "gateStopped": "중지됨",
+      "gatePending": "대기 중"
+    },
     "workflowStorageWriteFailedLabel": "로컬 워크플로 데이터를 저장할 수 없습니다. 사용 가능한 저장 공간을 확인한 후 다시 시도하세요.",
     "title": "Kyuubiki Workbench · 한국어",
     "subtitle": "시뮬레이션, 워크플로, 에이전트를 위한 작업 공간입니다.",

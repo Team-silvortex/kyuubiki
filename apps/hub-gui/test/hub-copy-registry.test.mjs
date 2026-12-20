@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 
 import {
   HUB_COPY_OVERRIDE_STORAGE_KEY,
+  bundledHubCopy,
+  clearHubCopyOverrideRegistry,
   importHubCopyPayload,
   resolveHubCopy,
 } from "../ui/hub-copy-registry.js";
@@ -22,6 +24,30 @@ class MemoryStorage {
     this.values.delete(key);
   }
 }
+
+test("Hub ships a read-only base below imported overrides, including after a language round trip", () => {
+  const storage = new MemoryStorage();
+  const en = { nav: { projects: "Projects" }, library: { ready: "Ready", register: "Register" } };
+  const pack = {
+    schema_version: "kyuubiki.language-pack/v1", language: "fr", targetSurface: "hub", name: "Français",
+    overrides: { nav: { projects: "Projets" }, library: { ready: "Prêt" } },
+  };
+  const dictionaries = { en, fr: bundledHubCopy(en, "fr", pack) };
+  assert.equal(resolveHubCopy(dictionaries, "fr", { storage }).library.ready, "Prêt");
+  assert.equal(storage.values.size, 0);
+  importHubCopyPayload({ ...pack, id: "lab", overrides: { library: { ready: "Labo prêt" } } }, storage);
+  const saved = [...storage.values];
+  assert.equal(resolveHubCopy(dictionaries, "en", { storage }).library.ready, "Ready");
+  dictionaries.fr = bundledHubCopy(en, "fr", pack);
+  const custom = resolveHubCopy(dictionaries, "fr", { storage });
+  assert.deepEqual(custom, { nav: { projects: "Projets" }, library: { ready: "Labo prêt", register: "Register" } });
+  assert.deepEqual([...storage.values], saved);
+  clearHubCopyOverrideRegistry(storage);
+  assert.equal(resolveHubCopy(dictionaries, "fr", { storage }).library.ready, "Prêt");
+  assert.throws(() => bundledHubCopy(en, "de", pack), /invalid-hub-copy-pack/);
+  assert.throws(() => bundledHubCopy(en, "fr", { ...pack, targetSurface: "workbench" }), /invalid-hub-copy-pack/);
+  assert.throws(() => bundledHubCopy(en, "fr", { ...pack, overrides: { nav: "<markup>" } }), /unsafe-hub-copy-text/);
+});
 
 test("hub language-pack overrides cannot flatten required copy branches", () => {
   const storage = new MemoryStorage();

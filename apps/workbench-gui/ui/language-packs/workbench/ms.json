@@ -4,11 +4,11 @@
   "language": "ms",
   "targetSurface": "workbench",
   "name": "Malay Workbench Core",
-  "version": "3.9.7",
+  "version": "3.9.8",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.7",
+  "targetAppVersion": "3.9.8",
   "source": "downloaded",
-  "updatedAt": "2026-09-19T02:00:00.000Z",
+  "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Malay UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -26,9 +26,31 @@
     {
       "batch": "extended-04",
       "path": "ms/extended-04.json"
+    },
+    {
+      "batch": "workflow-subgraph",
+      "path": "ms/workflow-subgraph.json"
     }
   ],
   "overrides": {
+    "workflowSubgraph": {
+      "open": "Kanvas subgraf",
+      "assets": "Pustaka subgraf",
+      "apply": "Gunakan pada draf",
+      "cancel": "Batal",
+      "gate": "Semakan regresi",
+      "gateSetup": "Tetapkan semakan",
+      "gateEnabled": "Semakan diaktifkan",
+      "gateRun": "Jalankan ujian penerimaan",
+      "gateLoad": "Import peraturan",
+      "gateExport": "Eksport peraturan",
+      "gateSuite": "Eksport set ujian",
+      "gateReport": "Eksport laporan",
+      "gateBlocked": "Disekat",
+      "gatePassed": "Lulus",
+      "gateStopped": "Dihentikan",
+      "gatePending": "Menunggu"
+    },
     "workflowStorageWriteFailedLabel": "Data aliran kerja setempat tidak dapat disimpan. Semak storan yang tersedia dan cuba lagi.",
     "title": "Kyuubiki Workbench · Bahasa Melayu",
     "subtitle": "Ruang kerja untuk simulasi, aliran kerja dan ejen.",

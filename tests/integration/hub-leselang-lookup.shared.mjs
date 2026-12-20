@@ -56,6 +56,8 @@ export async function verifyLeselangProjectLookup(page, observe, projectFile) {
   await waitPhase("load_failed");
   assert.equal(await list.getAttribute("aria-busy"), "false");
   await check("load_failed");
+  await list.getByText("project " + other.project_id, { exact: true }).waitFor();
+  assert.ok(await list.getByText(/could not load the workload library/i).isVisible());
   await page.unroute(url);
 
   await page.route(url, route => route.fulfill({ json: catalog([pilot]) }));
@@ -78,6 +80,7 @@ export async function verifyLeselangProjectLookup(page, observe, projectFile) {
     await page.locator("#library-filter-all").click();
     await waitPhase("load_failed");
     await check("load_failed");
+    assert.equal(await list.locator(".hub-history-item").count(), 0);
     assert.equal(await page.evaluate(key => localStorage.getItem(key), storageKey), "{truncated");
   } finally {
     await page.evaluate(({ key, saved }) => localStorage.setItem(key, saved), { key: storageKey, saved });

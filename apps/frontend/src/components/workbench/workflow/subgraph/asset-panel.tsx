@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { WorkflowGraphDefinition as Graph, WorkflowSubgraph as Group } from "@/lib/api/workflow-types";
-import { errorLabel, type Labels } from "./copy";
+import { errorKey, errorLabel, type Labels } from "./copy";
 import { insertAsset, latest, linkMatchingGroup, root, updateReferences, type Asset, type RevisionComparison } from "./definition";
 import { RevisionReview, type ReviewRequest } from "./revision-review";
 import { MigrationWizard } from "./migration-wizard";
@@ -36,7 +36,7 @@ export function AssetPanel({ graph, group, stale, labels, onBack, onChange, inpu
   const [active, setActive] = useState(group?.reference?.asset);
   const [query, setQuery] = useState("");
   const [title, setTitle] = useState(group?.name ?? "");
-  const [error, setError] = useState("");
+  const [error, setError] = useState<keyof Labels | "">("");
   const [notice, setNotice] = useState("");
   const [checked, setChecked] = useState<string[]>([]);
   const asset = library?.assets.find((item) => item.id === active);
@@ -59,7 +59,7 @@ export function AssetPanel({ graph, group, stale, labels, onBack, onChange, inpu
     try {
       if (library && window.localStorage.getItem(ASSET_LIBRARY) !== library.raw) throw Error("outdated");
       callback();
-    } catch (issue) { setError(errorLabel(issue, labels)); }
+    } catch (issue) { setError(errorKey(issue)); }
   }
   function save(proposal?: PublicationReview) {
     if (!library || !group) return;
@@ -67,7 +67,7 @@ export function AssetPanel({ graph, group, stale, labels, onBack, onChange, inpu
       const saved = proposal ? proposal.commit() : publish(library, graph, group.id, title);
       setLibrary(saved.library);
       choose(saved.asset.id);
-      setNotice(labels.updated + ": " + root(latest(saved.asset).graph).name + " v" + saved.asset.versions.length);
+      setNotice(root(latest(saved.asset).graph).name + " v" + saved.asset.versions.length);
     });
   }
   function insert(item: Asset, mode: "copy" | "reference") {
@@ -80,7 +80,7 @@ export function AssetPanel({ graph, group, stale, labels, onBack, onChange, inpu
     if (!asset || !library || !batch || !checked.length) return;
     act(() => {
       applyBatch(library, asset.id, batch.raw, checked);
-      setNotice(labels.updated + ": " + checked.length);
+      setNotice(String(checked.length));
       setChecked([]);
       setLibrary(load());
     });
@@ -109,7 +109,7 @@ export function AssetPanel({ graph, group, stale, labels, onBack, onChange, inpu
         setMigration(null);
         choose(asset.id);
         setLibrary(load());
-        setNotice(labels.updated + ": " + count);
+        setNotice(String(count));
       } }} />}
     {library && asset && migration === "canvas" && draft && <MigrationWizard library={library} asset={asset} inputTexts={inputTexts}
       stale={stale} labels={labels} close={() => setMigration(null)} source={{ kind: "canvas", graph,
@@ -121,8 +121,8 @@ export function AssetPanel({ graph, group, stale, labels, onBack, onChange, inpu
       <strong>{labels.assets}</strong>
       <button type="button" onClick={() => { choose(active); setLibrary(load()); }}>{labels.reload}</button>
     </div>
-    {(!library || error) && <p role="alert" className="sg-warning">{error || labels.storage}</p>}
-    {notice && <span role="status">{notice}</span>}
+    {(!library || error) && <p role="alert" className="sg-warning">{labels[error || "storage"]}</p>}
+    {notice && <span role="status">{labels.updated}: {notice}</span>}
     <div className="sg-fields sg-assets">
       {library && asset && current ? <>
         <strong>{name} · v{asset.versions.length}</strong>

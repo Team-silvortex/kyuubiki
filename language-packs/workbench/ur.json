@@ -4,11 +4,11 @@
   "language": "ur",
   "targetSurface": "workbench",
   "name": "Urdu Workbench Core",
-  "version": "3.9.7",
+  "version": "3.9.8",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.7",
+  "targetAppVersion": "3.9.8",
   "source": "downloaded",
-  "updatedAt": "2026-09-19T00:00:00.000Z",
+  "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Urdu UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -26,9 +26,31 @@
     {
       "batch": "extended-04",
       "path": "ur/extended-04.json"
+    },
+    {
+      "batch": "workflow-subgraph",
+      "path": "ur/workflow-subgraph.json"
     }
   ],
   "overrides": {
+    "workflowSubgraph": {
+      "open": "ذیلی گراف کا کینوس",
+      "assets": "ذیلی گراف کی لائبریری",
+      "apply": "مسودے پر لاگو کریں",
+      "cancel": "منسوخ کریں",
+      "gate": "ریگریشن کی جانچ",
+      "gateSetup": "جانچ ترتیب دیں",
+      "gateEnabled": "جانچ فعال ہے",
+      "gateRun": "قبولیت کے ٹیسٹ چلائیں",
+      "gateLoad": "قواعد درآمد کریں",
+      "gateExport": "قواعد برآمد کریں",
+      "gateSuite": "ٹیسٹ کا مجموعہ برآمد کریں",
+      "gateReport": "رپورٹ برآمد کریں",
+      "gateBlocked": "روک دیا گیا",
+      "gatePassed": "کامیاب",
+      "gateStopped": "رک گیا",
+      "gatePending": "زیر التوا"
+    },
     "workflowStorageWriteFailedLabel": "مقامی ورک فلو ڈیٹا محفوظ نہیں ہو سکا۔ دستیاب اسٹوریج چیک کریں اور دوبارہ کوشش کریں۔",
     "title": "Kyuubiki Workbench · اردو",
     "subtitle": "سیمولیشن، ورک فلو اور ایجنٹس کے لیے ورک اسپیس۔",

@@ -112,6 +112,10 @@ check-native-script-audit:
 check-language-packs:
 	@$(ENTRYPOINT) validate-language-packs
 
+.PHONY: check-ui-localization
+check-ui-localization:
+	@$(ENTRYPOINT) frontend-unit-test ui-localization-contract
+
 report-full-language-pack-coverage:
 	@$(ENTRYPOINT) report-full-language-pack-coverage
 

@@ -4,11 +4,11 @@
   "language": "zh-TW",
   "targetSurface": "workbench",
   "name": "Traditional Chinese Workbench Core",
-  "version": "3.9.7",
+  "version": "3.9.8",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.7",
+  "targetAppVersion": "3.9.8",
   "source": "downloaded",
-  "updatedAt": "2026-09-19T00:00:00.000Z",
+  "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Traditional Chinese UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -26,9 +26,31 @@
     {
       "batch": "extended-04",
       "path": "zh-tw/extended-04.json"
+    },
+    {
+      "batch": "workflow-subgraph",
+      "path": "zh-tw/workflow-subgraph.json"
     }
   ],
   "overrides": {
+    "workflowSubgraph": {
+      "open": "子圖畫布",
+      "assets": "子圖資產庫",
+      "apply": "套用至草稿",
+      "cancel": "取消",
+      "gate": "迴歸驗收",
+      "gateSetup": "設定驗收條件",
+      "gateEnabled": "已啟用驗收",
+      "gateRun": "執行驗收",
+      "gateLoad": "匯入規則",
+      "gateExport": "匯出規則",
+      "gateSuite": "匯出驗收套件",
+      "gateReport": "匯出報告",
+      "gateBlocked": "已阻擋",
+      "gatePassed": "已通過",
+      "gateStopped": "已停止",
+      "gatePending": "待處理"
+    },
     "workflowStorageWriteFailedLabel": "無法儲存本機工作流程資料。請檢查可用儲存空間後再試一次。",
     "title": "Kyuubiki Workbench · 繁體中文",
     "subtitle": "用於模擬、工作流與 agent 的工作空間。",

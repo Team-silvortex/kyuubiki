@@ -7,6 +7,7 @@ import {
 import { assertHubRegression } from "./hub-shell-regression.shared.mjs";
 import { assertBundleCreationRegression } from "./hub-bundle-creation.shared.mjs";
 import { assertHubHandoffRace } from "./hub-library-handoff-race.shared.mjs";
+import { assertHubLibraryLanguageMatrix, assertHubTranslatedRecovery } from "./hub-library-localization.shared.mjs";
 import { assertHubBundleLanguageMatrix, assertInstallerLanguageMatrix } from "./desktop-localization.shared.mjs";
 import { assertInstallerServiceLanguageMatrix } from "./installer-service-localization.shared.mjs";
 import { captureDesktopGuiArtifacts } from "./desktop-gui-artifacts.mjs";
@@ -63,6 +64,19 @@ test(
         const page = await browser.newPage();
         try {
           await assertHubHandoffRace(page, environment.hubUrl);
+        } finally {
+          await page.close();
+        }
+      });
+
+      await t.test("Hub keeps translated library search, custom labels and project recovery in sync", async () => {
+        const page = await browser.newPage({ viewport: { width: 1180, height: 920 } });
+        try {
+          await assertHubTranslatedRecovery(page, environment.hubUrl);
+          await assertHubLibraryLanguageMatrix(page);
+        } catch (error) {
+          await captureDesktopGuiArtifacts(page, { suite: "desktop-localization", scenario: "hub-library", error });
+          throw error;
         } finally {
           await page.close();
         }

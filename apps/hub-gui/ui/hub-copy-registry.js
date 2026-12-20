@@ -333,13 +333,25 @@ export function importHubCopyPayload(payload, storage = window.localStorage) {
     }, storage);
     return { mode: "registry", registry: nextRegistry, manifest: loadHubCopyImportManifest(storage), descriptor: null };
 }
+// Shipped packs are an in-memory base, never an import into the user's override registry.
+export function bundledHubCopy(fallback, language, payload) {
+    if (!isPlainObject(payload) || payload.schema_version !== HUB_LANGUAGE_PACK_SCHEMA_VERSION
+        || payload.targetSurface !== "hub" || buildLanguagePackDescriptor(payload)?.language !== language) {
+        throw new Error("invalid-hub-copy-pack");
+    }
+    if (hasUnsafeHubCopyText(payload))
+        throw new Error("unsafe-hub-copy-text");
+    return mergeCopyBranch(fallback, payload.overrides, { preserveShape: true });
+}
 export function resolveHubCopy(baseI18n, language, options = {}) {
     const fallbackLanguage = options.fallbackLanguage || "en";
     const requestedLanguage = typeof language === "string" && language.trim() ? language.trim() : fallbackLanguage;
     const baseLanguage = isPlainObject(baseI18n?.[requestedLanguage]) ? requestedLanguage : fallbackLanguage;
     const baseCopy = baseI18n?.[baseLanguage] || baseI18n?.[fallbackLanguage] || {};
     const registry = loadHubCopyOverrideRegistryRaw(options.storage);
-    const mergedDefaults = mergeCopyBranch(baseCopy, registry.defaults, { preserveShape: true });
+    const mergedDefaults = Object.keys(registry.defaults).length
+        ? mergeCopyBranch(baseCopy, registry.defaults, { preserveShape: true })
+        : baseCopy;
     const languageOverrides = registry.languages[requestedLanguage] || registry.languages[baseLanguage] || {};
     return mergeCopyBranch(mergedDefaults, languageOverrides, { preserveShape: true });
 }

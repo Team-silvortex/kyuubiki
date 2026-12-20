@@ -355,6 +355,28 @@
   },
   "evidence_claims": [
     {
+      "id": "desktop-ui-module-localization",
+      "status": "partial",
+      "grade": "exercised",
+      "modules": ["desktop-shared-ui", "workbench-shell", "installer-shell"],
+      "paradigms": ["validation"],
+      "dimensions": ["contract", "ux_closure"],
+      "files": [
+        "config/localization/ui-copy-modules.json",
+        "config/localization/ui-copy-review.json",
+        "apps/frontend/test/support/ui-copy-contract.ts",
+        "apps/frontend/test/support/ui-copy-probes.ts",
+        "apps/frontend/test/workflow/ui-localization-contract.test.ts",
+        "docs/language-packs.md"
+      ],
+      "required_text": [
+        "kyuubiki.ui-copy-modules/v1",
+        "kyuubiki.ui-copy-review/v1",
+        "UI module localization has no new or stale review coordinates",
+        "make check-ui-localization"
+      ]
+    },
+    {
       "id": "workbench-native-authorized-store-download",
       "status": "partial",
       "grade": "exercised",

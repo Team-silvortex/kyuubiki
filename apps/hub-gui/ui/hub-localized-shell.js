@@ -63,6 +63,9 @@ export function createHubLocalizedShell(context) {
     function renderDesktopLanguagePreference() {
         const copy = context.hubCopy();
         document.documentElement.lang = context.state.language;
+        const library = context.elements.libraryIntroTitle?.closest?.('[data-projects-pane="library"]');
+        if (library)
+            library.dir = /^(ar|fa|he|ur)(-|$)/.test(context.state.language) ? "rtl" : "ltr";
         context.setText(context.elements.languageLabel, copy.shell.language);
         if (context.elements.languageSelect) {
             const options = buildHubLanguageOptions();

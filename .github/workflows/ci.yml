@@ -237,6 +237,13 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run test:unit:coverage
+      - name: Upload UI module localization results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-localization-${{ github.run_attempt }}
+          path: tmp/ui-localization/
+          if-no-files-found: warn
       - name: Upload frontend coverage summary
         if: always()
         uses: actions/upload-artifact@v4

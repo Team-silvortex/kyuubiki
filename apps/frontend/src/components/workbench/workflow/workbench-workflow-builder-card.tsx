@@ -72,7 +72,8 @@ export function WorkbenchWorkflowBuilderCard({
   const [builderStage, setBuilderStage] = useState<WorkflowBuilderStage>("topology");
   const [editingGraph, setEditingGraph] = useState<WorkflowGraphDefinition | null>(null);
   const editorOwner = useRef<string | null>(null);
-  const groupLabels = subgraphLabels(labels.language);
+  const groupLabels = useMemo(() => subgraphLabels(labels.language, labels.subgraphCopy),
+    [labels.language, labels.subgraphCopy]);
   const [contractView, setContractView] = useState<WorkflowContractView>("inputs");
   const [inputFocusRequest, setInputFocusRequest] = useState<string | null>(null);
   const [focusRequestToken, setFocusRequestToken] = useState(0);
@@ -728,7 +729,8 @@ export function WorkbenchWorkflowBuilderCard({
       ) : null}
       {editingGraph && (
         <Suspense fallback={<div role="status">{groupLabels.open}…</div>}>
-          <SubgraphEditor source={editingGraph} language={labels.language} stale={editingGraph !== selectedGraph} inputTexts={draftInputTexts}
+          <SubgraphEditor source={editingGraph} language={labels.language} labels={groupLabels}
+            stale={editingGraph !== selectedGraph} inputTexts={draftInputTexts}
             onClose={() => { editorOwner.current = null; setEditingGraph(null); }}
             onApply={(next) => { editorOwner.current = null; setDraftGraph(next); setEditingGraph(null); resetBuilderFocus(); }} />
         </Suspense>)}

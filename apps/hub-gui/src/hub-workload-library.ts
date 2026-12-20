@@ -281,7 +281,7 @@ export function normalizeRemoteWorkloadCatalogPayload(
       const candidate = asRecord(entry);
       return normalizeHubWorkloadEntry({
         label: candidate.label || candidate.name || candidate.projectName || candidate.project_name,
-        note: candidate.note || candidate.description || `Synced from ${catalogUrl}`,
+        note: candidate.note || candidate.description || "",
         sourceKind: "remote-catalog",
         sourceLabel: candidate.sourceLabel || catalog.sourceLabel || catalogUrl,
         bundlePath: candidate.bundlePath || candidate.bundle_path || "",
@@ -312,22 +312,24 @@ export function inferDownloadFilename(url: unknown, fallback = "kyuubiki-workloa
   }
 }
 
-export function workloadSourceBadge(entry: UnknownRecord): [string, string] {
+type LibraryLabels = Record<string, string>;
+
+export function workloadSourceBadge(entry: UnknownRecord, labels: LibraryLabels = {}): [string, string] {
   if (entry.sourceKind === "remote-catalog" && entry.bundlePath) {
-    return ["attached local", "desktop-shell-state desktop-shell-state--healthy"];
+    return [labels.sourceAttached || "attached local", "desktop-shell-state desktop-shell-state--healthy"];
   }
 
   if (entry.sourceKind === "remote-catalog" && entry.downloadedAt) {
-    return ["downloaded", "desktop-shell-state desktop-shell-state--warning"];
+    return [labels.sourceDownloaded || "downloaded", "desktop-shell-state desktop-shell-state--warning"];
   }
 
   switch (entry.sourceKind) {
     case "remote-catalog":
-      return ["remote catalog", "desktop-shell-state desktop-shell-state--healthy"];
+      return [labels.sourceRemote || "remote catalog", "desktop-shell-state desktop-shell-state--healthy"];
     case "imported-library":
-      return ["imported", "desktop-shell-state desktop-shell-state--warning"];
+      return [labels.sourceImported || "imported", "desktop-shell-state desktop-shell-state--warning"];
     default:
-      return ["local bundle", "desktop-shell-state desktop-shell-state--idle"];
+      return [labels.sourceLocal || "local bundle", "desktop-shell-state desktop-shell-state--idle"];
   }
 }
 
@@ -344,52 +346,49 @@ export function workloadProvenanceHost(value: unknown): string {
   }
 }
 
-export function workloadProvenanceLabel(entry: UnknownRecord): string {
+export function workloadProvenanceLabel(entry: UnknownRecord, labels: LibraryLabels = {}): string {
   if (entry.sourceKind === "remote-catalog") {
     if (entry.sourceLabel === "Kyuubiki Control Plane") {
-      return "first-party control plane catalog";
+      return labels.sourceControl || "first-party control plane catalog";
     }
     const hostHint = workloadProvenanceHost(entry.sourceLabel || entry.downloadUrl || "");
-    if (hostHint) {
-      return `custom remote catalog · ${hostHint}`;
-    }
-    return `custom remote catalog${entry.sourceLabel ? ` · ${entry.sourceLabel}` : ""}`;
+    return [labels.sourceCustom || "custom remote catalog", hostHint || entry.sourceLabel].filter(Boolean).join(" · ");
   }
 
   if (entry.sourceKind === "imported-library") {
-    return "imported library snapshot";
+    return labels.sourceSnapshot || "imported library snapshot";
   }
 
-  if (entry.sourceLabel) {
+  if (entry.sourceLabel && entry.sourceLabel !== "Hub local registration") {
     return String(entry.sourceLabel);
   }
 
-  return "Hub local registration";
+  return labels.sourceHub || "Hub local registration";
 }
 
-export function workloadDomainLabel(domain: unknown): string {
+export function workloadDomainLabel(domain: unknown, labels: LibraryLabels = {}): string {
   switch (domain) {
     case "mechanical":
-      return "Mechanical";
+      return labels.mechanical || "Mechanical";
     case "thermal":
-      return "Thermal";
+      return labels.thermal || "Thermal";
     case "thermo_mechanical":
-      return "Thermo-mechanical";
+      return labels.thermo || "Thermo-mechanical";
     default:
       return String(domain || "").trim();
   }
 }
 
-export function workloadFamilyLabel(family: unknown): string {
+export function workloadFamilyLabel(family: unknown, labels: LibraryLabels = {}): string {
   switch (family) {
     case "axial_and_springs":
-      return "Axial & Springs";
+      return labels.axial || "Axial & Springs";
     case "beams_and_frames":
-      return "Beams & Frames";
+      return labels.beams || "Beams & Frames";
     case "trusses":
-      return "Trusses";
+      return labels.trusses || "Trusses";
     case "planes":
-      return "Planes";
+      return labels.planes || "Planes";
     default:
       return String(family || "").trim();
   }

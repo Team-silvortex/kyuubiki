@@ -4,11 +4,11 @@
   "language": "pl",
   "targetSurface": "workbench",
   "name": "Polish Workbench Core",
-  "version": "3.9.7",
+  "version": "3.9.8",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.7",
+  "targetAppVersion": "3.9.8",
   "source": "downloaded",
-  "updatedAt": "2026-09-19T00:00:00.000Z",
+  "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Polish UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -26,9 +26,31 @@
     {
       "batch": "extended-04",
       "path": "pl/extended-04.json"
+    },
+    {
+      "batch": "workflow-subgraph",
+      "path": "pl/workflow-subgraph.json"
     }
   ],
   "overrides": {
+    "workflowSubgraph": {
+      "open": "Płótno podgrafów",
+      "assets": "Biblioteka podgrafów",
+      "apply": "Zastosuj do szkicu",
+      "cancel": "Anuluj",
+      "gate": "Kontrola regresji",
+      "gateSetup": "Skonfiguruj kontrolę",
+      "gateEnabled": "Kontrola włączona",
+      "gateRun": "Uruchom testy akceptacyjne",
+      "gateLoad": "Importuj reguły",
+      "gateExport": "Eksportuj reguły",
+      "gateSuite": "Eksportuj zestaw testów",
+      "gateReport": "Eksportuj raport",
+      "gateBlocked": "Zablokowano",
+      "gatePassed": "Zaliczono",
+      "gateStopped": "Zatrzymano",
+      "gatePending": "Oczekuje"
+    },
     "workflowStorageWriteFailedLabel": "Nie udało się zapisać lokalnych danych przepływu pracy. Sprawdź dostępne miejsce i spróbuj ponownie.",
     "title": "Kyuubiki Workbench · Polski",
     "subtitle": "Przestrzeń robocza dla symulacji, workflow i agentów.",

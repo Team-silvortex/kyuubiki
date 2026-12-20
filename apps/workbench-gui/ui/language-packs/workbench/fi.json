@@ -4,11 +4,11 @@
   "language": "fi",
   "targetSurface": "workbench",
   "name": "Finnish Workbench Core",
-  "version": "3.9.7",
+  "version": "3.9.8",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.7",
+  "targetAppVersion": "3.9.8",
   "source": "downloaded",
-  "updatedAt": "2026-09-19T02:00:00.000Z",
+  "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Finnish UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -26,9 +26,31 @@
     {
       "batch": "extended-04",
       "path": "fi/extended-04.json"
+    },
+    {
+      "batch": "workflow-subgraph",
+      "path": "fi/workflow-subgraph.json"
     }
   ],
   "overrides": {
+    "workflowSubgraph": {
+      "open": "Aligraafien piirtoalue",
+      "assets": "Aligraafikirjasto",
+      "apply": "Käytä luonnokseen",
+      "cancel": "Peruuta",
+      "gate": "Regressiotarkistus",
+      "gateSetup": "Määritä tarkistus",
+      "gateEnabled": "Tarkistus käytössä",
+      "gateRun": "Suorita hyväksymistestit",
+      "gateLoad": "Tuo säännöt",
+      "gateExport": "Vie säännöt",
+      "gateSuite": "Vie testisarja",
+      "gateReport": "Vie raportti",
+      "gateBlocked": "Estetty",
+      "gatePassed": "Hyväksytty",
+      "gateStopped": "Pysäytetty",
+      "gatePending": "Odottaa"
+    },
     "workflowStorageWriteFailedLabel": "Paikallisia työnkulkutietoja ei voitu tallentaa. Tarkista käytettävissä oleva tallennustila ja yritä uudelleen.",
     "title": "Kyuubiki Workbench · Suomi",
     "subtitle": "Työtila simulaatioille, työnkuluille ja agenteille.",

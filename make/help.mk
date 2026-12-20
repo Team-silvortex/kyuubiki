@@ -130,6 +130,7 @@ help:
 	@echo "  make build-module-topology-report Write module topology benchmark/security lane report to OUT_DIR=tmp/module-topology"
 	@echo "  make check-native-script-audit Verify native runner shell-migration audit logic"
 	@echo "  make check-language-packs Validate shipped Workbench/Hub language packs, paths, and unsafe-text guards"
+	@echo "  make check-ui-localization Check per-module locale fallback and translation regressions in all three UIs"
 	@echo "  make report-full-language-pack-coverage Report every visible Workbench copy key covered by each shipped language pack"
 	@echo "  make plan-language-pack-translations [LANGUAGE=<code>] Show the unified static translation queue"
 	@echo "  make next-language-pack-translation [LANGUAGE=<code>] Show the next incomplete translation batch"

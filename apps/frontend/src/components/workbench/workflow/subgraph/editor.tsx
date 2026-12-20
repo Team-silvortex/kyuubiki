@@ -10,7 +10,7 @@ import { hasValidCaseMaps } from "../workbench-workflow-case-map";
 import { subgraphLibrary } from "../workbench-workflow-package-adapter";
 import { Canvas } from "./canvas";
 import { layout } from "./canvas-layout";
-import { errorLabel, subgraphLabels } from "./copy";
+import { errorKey, type Labels } from "./copy";
 import { AssetPanel } from "./asset-panel";
 import { detach, resetDefaults } from "./definition";
 import { readLibrary } from "./asset-storage";
@@ -21,12 +21,12 @@ import "./subgraph.css";
 
 type Props = {
   inputTexts?: Record<string, string>;
-  source: Graph; language?: string; stale: boolean; onClose: () => void; onApply: (graph: Graph) => void;
+  language?: string;
+  source: Graph; labels: Labels; stale: boolean; onClose: () => void; onApply: (graph: Graph) => void;
 };
 type Snapshot = { graph: Graph; scope?: string; selected: string[] };
 
-export default function SubgraphEditor({ source, language, stale, onClose, onApply, inputTexts }: Props) {
-  const labels = subgraphLabels(language);
+export default function SubgraphEditor({ source, language = "en", labels, stale, onClose, onApply, inputTexts }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const [graph, setGraph] = useState(source);
@@ -38,7 +38,7 @@ export default function SubgraphEditor({ source, language, stale, onClose, onApp
   const [library, setLibrary] = useState<Graph | null>(null);
   const [assets, setAssets] = useState(false);
   const [zoom, setZoom] = useState(85);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<keyof Labels | "">("");
   const [focus, setFocus] = useState<string>();
   const index = useMemo(() => validSubgraphs(graph) ? indexGraph(graph) : null, [graph]);
   const scene = useMemo(() => index && layout(graph, index, scope), [index, graph, scope]);
@@ -56,7 +56,7 @@ export default function SubgraphEditor({ source, language, stale, onClose, onApp
   }
   function attempt(action: () => void) {
     setError("");
-    try { action(); } catch (reason) { setError(errorLabel(reason, labels)); }
+    try { action(); } catch (reason) { setError(errorKey(reason)); }
   }
   function select(ids: string[]) {
     setSelected(ids);
@@ -94,7 +94,7 @@ export default function SubgraphEditor({ source, language, stale, onClose, onApp
       select([]);
       setAssets(false);
       setLibrary(imported);
-    } catch { setError(labels.package); }
+    } catch { setError("package"); }
   }
   function editSelection() {
     attempt(() => {
@@ -105,7 +105,8 @@ export default function SubgraphEditor({ source, language, stale, onClose, onApp
       setArmed(null);
     });
   }
-  return <dialog ref={dialog} className="sg-editor" aria-label={labels.open}
+  return <dialog ref={dialog} className="sg-editor" aria-label={labels.open} lang={language}
+    dir={/^(ar|fa|he|ur)(?:[-_]|$)/i.test(language) ? "rtl" : "ltr"}
     onCancel={(event) => { event.preventDefault(); if (armed) setArmed(null); else close(); }}>
     <div className="sg-frame">
       <header className="sg-bar">
@@ -130,7 +131,7 @@ export default function SubgraphEditor({ source, language, stale, onClose, onApp
           })}>{labels.apply}</button>
       </header>
       {(stale || error || !index) && <div role="alert" className="sg-error">
-        {stale ? labels.stale : error || labels.invalid}
+        {stale ? labels.stale : labels[error || "invalid"]}
         {!index && <button type="button" onClick={() => update(executionGraph(graph), [])}>{labels.reset}</button>}
       </div>}
       {index && scene && <div className="sg-body">

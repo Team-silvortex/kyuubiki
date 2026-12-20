@@ -4,11 +4,11 @@
   "language": "ta",
   "targetSurface": "workbench",
   "name": "Tamil Workbench Core",
-  "version": "3.9.7",
+  "version": "3.9.8",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.7",
+  "targetAppVersion": "3.9.8",
   "source": "downloaded",
-  "updatedAt": "2026-09-19T00:00:00.000Z",
+  "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Tamil UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -26,9 +26,31 @@
     {
       "batch": "extended-04",
       "path": "ta/extended-04.json"
+    },
+    {
+      "batch": "workflow-subgraph",
+      "path": "ta/workflow-subgraph.json"
     }
   ],
   "overrides": {
+    "workflowSubgraph": {
+      "open": "துணை வரைபடத் திரை",
+      "assets": "துணை வரைபட நூலகம்",
+      "apply": "வரைவுக்குப் பயன்படுத்து",
+      "cancel": "ரத்துசெய்",
+      "gate": "பின்னடைவு சோதனை",
+      "gateSetup": "சோதனையை அமை",
+      "gateEnabled": "சோதனை இயக்கப்பட்டது",
+      "gateRun": "ஏற்புச் சோதனைகளை இயக்கு",
+      "gateLoad": "விதிகளை இறக்குமதி செய்",
+      "gateExport": "விதிகளை ஏற்றுமதி செய்",
+      "gateSuite": "சோதனைத் தொகுப்பை ஏற்றுமதி செய்",
+      "gateReport": "அறிக்கையை ஏற்றுமதி செய்",
+      "gateBlocked": "தடுக்கப்பட்டது",
+      "gatePassed": "தேர்ச்சி",
+      "gateStopped": "நிறுத்தப்பட்டது",
+      "gatePending": "காத்திருக்கிறது"
+    },
     "workflowStorageWriteFailedLabel": "உள்ளூர் பணிப்பாய்வு தரவைச் சேமிக்க முடியவில்லை. கிடைக்கும் சேமிப்பிடத்தைச் சரிபார்த்து மீண்டும் முயலவும்.",
     "title": "Kyuubiki Workbench · தமிழ்",
     "subtitle": "உருவகிப்பு, பணியோட்டம் மற்றும் agent களுக்கான பணியிடம்.",

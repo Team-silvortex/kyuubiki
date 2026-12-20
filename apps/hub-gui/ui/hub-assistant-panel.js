@@ -202,6 +202,7 @@ export function createHubAssistantPanel(context) {
   function ensureRemoteHostTrust(baseUrl, label) {
     return ensureRemoteHostTrustEngine(baseUrl, label, {
       trustedHosts: context.state.remoteTrustedHosts,
+      trustNotice: context.hubDynamic("workloadTrust"),
       persistTrustedHosts: (trustedHosts) => context.persistHubTrustedHosts(context.remoteTrustedHostsKey, trustedHosts),
       confirm: window.confirm.bind(window),
     });

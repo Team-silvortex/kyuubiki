@@ -69,4 +69,6 @@ cargo run --locked --manifest-path sdks/rust/Cargo.toml --example workflow_itera
 
 以上均为模拟算例。源码、安装验收、实验室候选包各有自己的[版本和证据记录](current-line.md#version-and-evidence-ledger)，不能据此推定实物性能或工业认证。
 
+**daji 3.9.8**：[切换语言](language-packs.md#project-and-subgraph-coverage)时，工作台保留尚未提交的回归规则。在 Hub 中，既可以按翻译后的项目类别搜索，也可以直接查原始 ID。[查看德语项目库截图](assets/screenshots/hub-library-recovery-de.png) · [本次更新](../CHANGELOG.md)
+
 [文档目录](README.md#choose-a-path) · [本地打开 HTML 手册](book.html) · [架构图](current-architecture-map.md) · [开发与贡献](../CONTRIBUTING.md) · [许可](../LICENSE)

@@ -4,11 +4,11 @@
   "language": "da",
   "targetSurface": "workbench",
   "name": "Danish Workbench Core",
-  "version": "3.9.7",
+  "version": "3.9.8",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.7",
+  "targetAppVersion": "3.9.8",
   "source": "downloaded",
-  "updatedAt": "2026-09-19T02:00:00.000Z",
+  "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Danish UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -26,9 +26,31 @@
     {
       "batch": "extended-04",
       "path": "da/extended-04.json"
+    },
+    {
+      "batch": "workflow-subgraph",
+      "path": "da/workflow-subgraph.json"
     }
   ],
   "overrides": {
+    "workflowSubgraph": {
+      "open": "Lærred til delgrafer",
+      "assets": "Bibliotek med delgrafer",
+      "apply": "Anvend på kladde",
+      "cancel": "Annuller",
+      "gate": "Regressionskontrol",
+      "gateSetup": "Indstil kontrol",
+      "gateEnabled": "Kontrol aktiveret",
+      "gateRun": "Kør accepttest",
+      "gateLoad": "Importér regler",
+      "gateExport": "Eksportér regler",
+      "gateSuite": "Eksportér testsæt",
+      "gateReport": "Eksportér rapport",
+      "gateBlocked": "Blokeret",
+      "gatePassed": "Godkendt",
+      "gateStopped": "Stoppet",
+      "gatePending": "Afventer"
+    },
     "workflowStorageWriteFailedLabel": "Lokale workflowdata kunne ikke gemmes. Kontrollér den ledige lagerplads, og prøv igen.",
     "title": "Kyuubiki Workbench · Dansk",
     "subtitle": "Arbejdsrum til simulering, workflow og agenter.",

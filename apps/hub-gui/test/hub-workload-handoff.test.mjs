@@ -4,6 +4,13 @@ import { normalizeHubWorkloadEntry, normalizeRemoteWorkloadCatalogPayload, proje
   workloadIdentity } from "../ui/hub-workload-library.js";
 import { attachCurrentBundleToWorkload, openWorkloadInWorkbench } from "../ui/hub-workload-runtime.js";
 import { createWorkloadRecovery } from "../ui/hub-workload-recovery.js";
+import { hubMessage } from "../ui/hub-message.js";
+
+test("handoff formats each token once and preserves literal project identifiers", () => {
+  const values = { expected: "Beam $& {actual}", actual: "B $1 $' {expected}" };
+  assert.equal(hubMessage("{expected}/{actual}/{expected}/{unknown}/{toString}", values),
+    "Beam $& {actual}/B $1 $' {expected}/Beam $& {actual}/{unknown}/{toString}");
+});
 
 const current = () => true;
 

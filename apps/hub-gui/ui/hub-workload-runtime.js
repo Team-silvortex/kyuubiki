@@ -1,3 +1,4 @@
+import { HubCancelledAction, HubLocalizedError } from "./hub-operator-errors.js";
 function asEntryList(entries) {
     return entries.filter((entry) => Boolean(entry));
 }
@@ -36,18 +37,18 @@ export async function downloadRemoteWorkloadBundle(context, entry) {
         throw new Error(validation.reason);
     }
     const normalizedUrl = validation.normalized || "";
-    if (!context.ensureRemoteHostTrust(normalizedUrl, "This workload download")) {
-        throw new Error("workload download cancelled before contacting the remote host");
+    if (!context.ensureRemoteHostTrust(normalizedUrl, "download")) {
+        throw new HubCancelledAction(context.handoffMessage("workloadCancelled"));
     }
     const response = await fetch(normalizedUrl);
     if (!response.ok) {
-        throw new Error(`bundle download failed (${response.status})`);
+        throw new HubLocalizedError(context.handoffMessage("workloadDownloadFailed", { status: response.status }));
     }
     const blob = await response.blob();
     const filename = context.inferDownloadFilename(normalizedUrl);
     context.downloadHubBlob(filename, blob);
     markHubWorkloadDownloaded(context, entry);
-    context.setWorkloadLibraryOutput(`downloaded ${entry.label} as ${filename}`);
+    context.setWorkloadLibraryOutput(context.handoffMessage("workloadDownloaded", { label: entry.label, file: filename }));
 }
 async function inspectWorkloadTarget(context, entry, path) {
     const inputBefore = context.elements.projectBundlePath?.value;
@@ -57,32 +58,32 @@ async function inspectWorkloadTarget(context, entry, path) {
     const summary = context.projectSummaryFromInspectPayload(raw);
     if (typeof summary.projectId !== "string" || !summary.projectId.trim() ||
         (entry.projectId && summary.projectId !== entry.projectId)) {
-        throw new Error(context.handoffMessage("handoffWrongId", { expected: entry.projectId || "--", actual: summary.projectId || "--" }));
+        throw new HubLocalizedError(context.handoffMessage("handoffWrongId", { expected: entry.projectId || "--", actual: summary.projectId || "--" }));
     }
     if (context.state.projectRouteRevision !== projectRouteRevision ||
         context.state.activeSection !== activeSection || context.state.projectsPage !== projectsPage ||
         context.elements.projectBundlePath?.value !== inputBefore ||
         !context.loadHubWorkloadLibrary().some(current => context.workloadIdentity(current) === identity)) {
-        throw new Error(context.handoffMessage("handoffChanged"));
+        throw new HubLocalizedError(context.handoffMessage("handoffChanged"));
     }
     return summary;
 }
 export async function openWorkloadInWorkbench(context, entry, isCurrent) {
     if (!entry.bundlePath || !entry.projectId)
-        throw new Error(context.handoffMessage("handoffAttachFirst"));
+        throw new HubLocalizedError(context.handoffMessage("handoffAttachFirst"));
     await inspectWorkloadTarget(context, entry, entry.bundlePath);
     if (!isCurrent())
-        throw new Error(context.handoffMessage("handoffChanged"));
+        throw new HubLocalizedError(context.handoffMessage("handoffChanged"));
     const result = asRecord(await context.openEditableProject(entry.projectId));
     if (result.action !== "open-workbench" || result.status !== "completed" || result.selectedProjectId !== entry.projectId) {
         if (result.action === "open-workbench" && result.status === "failed") {
             if (result.reason === "handoff:project_not_found")
-                throw new Error(context.handoffMessage("handoffNotFound", { id: entry.projectId }));
+                throw new HubLocalizedError(context.handoffMessage("handoffNotFound", { id: entry.projectId }));
             if (result.reason === "handoff:catalog_unavailable") {
-                throw new Error(context.handoffMessage("handoffLibraryUnavailable", { id: entry.projectId }), { cause: result.reason });
+                throw new HubLocalizedError(context.handoffMessage("handoffLibraryUnavailable", { id: entry.projectId }), { cause: result.reason });
             }
         }
-        throw new Error(context.handoffMessage("handoffUnconfirmed", { id: entry.projectId,
+        throw new HubLocalizedError(context.handoffMessage("handoffUnconfirmed", { id: entry.projectId,
             reason: result.reason || (result.status === "completed" ? "handoff:missing_receipt" : result.status) || "--" }));
     }
     return context.handoffMessage("handoffSelected", { id: entry.projectId });
@@ -90,11 +91,11 @@ export async function openWorkloadInWorkbench(context, entry, isCurrent) {
 export async function attachCurrentBundleToWorkload(context, entry, isCurrent) {
     const bundlePath = String(context.elements.projectBundlePath?.value || "").trim();
     if (!bundlePath) {
-        throw new Error("Fill in the current bundle path before attaching it to this workload.");
+        throw new HubLocalizedError(context.handoffMessage("workloadMissingPath"));
     }
     const summary = await inspectWorkloadTarget(context, entry, bundlePath);
     if (!isCurrent())
-        throw new Error(context.handoffMessage("handoffChanged"));
+        throw new HubLocalizedError(context.handoffMessage("handoffChanged"));
     updateHubWorkloadEntry(context, entry, (candidate) => ({
         ...candidate,
         bundlePath,
@@ -112,7 +113,7 @@ export async function attachCurrentBundleToWorkload(context, entry, isCurrent) {
         attachedAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
     }));
-    context.setWorkloadLibraryOutput(`attached local bundle ${bundlePath} to ${entry.label}`);
+    context.setWorkloadLibraryOutput(context.handoffMessage("workloadAttached", { path: bundlePath, label: entry.label }));
 }
 export function saveHubWorkloadLibrary(context, entries) {
     context.persistHubWorkloadLibrary(entries);
@@ -133,7 +134,7 @@ export function matchesWorkloadFilter(context, entry) {
 export function currentWorkloadLibrarySearchQuery(context) {
     return String(context.elements.workloadLibrarySearch?.value || "").trim().toLowerCase();
 }
-export function matchesWorkloadSearchQuery(context, entry) {
+export function matchesWorkloadSearchQuery(context, entry, localizedLabels = []) {
     const query = currentWorkloadLibrarySearchQuery(context);
     if (!query) {
         return true;
@@ -147,6 +148,7 @@ export function matchesWorkloadSearchQuery(context, entry) {
         entry.projectName,
         entry.schema,
         entry.layout,
+        ...localizedLabels,
         ...(Array.isArray(entry.analysisDomains) ? entry.analysisDomains : []),
         ...(Array.isArray(entry.analysisFamilies) ? entry.analysisFamilies : []),
         ...(Array.isArray(entry.thermalIntents) ? entry.thermalIntents : []),
@@ -162,14 +164,14 @@ export function matchesWorkloadSearchQuery(context, entry) {
 export async function registerCurrentBundleAsWorkload(context) {
     const bundlePath = String(context.elements.projectBundlePath?.value || "").trim();
     if (!bundlePath) {
-        throw new Error("Fill in a bundle path before registering a workload.");
+        throw new HubLocalizedError(context.handoffMessage("workloadMissingPath"));
     }
     const inspectRaw = await context.invokeTauri("project_bundle_inspect", { payload: { path: bundlePath } });
     const summary = context.projectSummaryFromInspectPayload(inspectRaw);
     const note = String(context.elements.workloadLabel?.value || "").trim();
     const entry = context.normalizeHubWorkloadEntry({
         label: note || summary.projectName || summary.projectId || bundlePath,
-        note: note || `Registered from local bundle ${bundlePath}`,
+        note,
         sourceKind: "local-bundle",
         sourceLabel: "Hub local registration",
         bundlePath,
@@ -186,11 +188,11 @@ export async function registerCurrentBundleAsWorkload(context) {
         thermalIntents: summary.thermalIntents,
     });
     if (!entry) {
-        throw new Error("Current bundle could not be normalized into a workload entry.");
+        throw new HubLocalizedError(context.handoffMessage("workloadInvalidEntry"));
     }
     const next = context.mergeHubWorkloadLibrary(context.loadHubWorkloadLibrary(), [entry]);
     context.saveHubWorkloadLibrary(next);
-    context.setWorkloadLibraryOutput(`registered ${entry.label} in the workload library`);
+    context.setWorkloadLibraryOutput(context.handoffMessage("workloadRegistered", { label: entry.label }));
 }
 export async function syncRemoteWorkloadCatalog(context, urlOverride = "") {
     const selectedUrl = String(urlOverride || "").trim() || String(context.elements.workloadCatalogUrl?.value || "").trim();
@@ -202,12 +204,12 @@ export async function syncRemoteWorkloadCatalog(context, urlOverride = "") {
     if (context.elements.workloadCatalogUrl) {
         context.elements.workloadCatalogUrl.value = normalizedUrl;
     }
-    if (!context.ensureRemoteHostTrust(normalizedUrl, "This remote catalog sync")) {
-        throw new Error("remote catalog sync cancelled before contacting the remote host");
+    if (!context.ensureRemoteHostTrust(normalizedUrl, "sync")) {
+        throw new HubCancelledAction(context.handoffMessage("workloadCancelled"));
     }
     const response = await fetch(normalizedUrl);
     if (!response.ok) {
-        throw new Error(`catalog sync failed (${response.status})`);
+        throw new HubLocalizedError(context.handoffMessage("workloadSyncFailed", { status: response.status }));
     }
     const payload = await response.json();
     const payloadValidation = context.validateRemoteWorkloadCatalogPayload(payload);
@@ -217,7 +219,7 @@ export async function syncRemoteWorkloadCatalog(context, urlOverride = "") {
     const normalized = context.normalizeRemoteWorkloadCatalogPayload(payload, normalizedUrl);
     const next = context.mergeHubWorkloadLibrary(context.loadHubWorkloadLibrary(), normalized);
     context.saveHubWorkloadLibrary(next);
-    context.setWorkloadLibraryOutput(`synced ${normalized.length} workload entries from remote catalog`);
+    context.setWorkloadLibraryOutput(context.handoffMessage("workloadSynced", { count: normalized.length }));
 }
 export async function syncLocalControlPlaneWorkloads(context) {
     const catalogUrl = context.ensureDefaultWorkloadCatalogUrl(true);
@@ -230,16 +232,22 @@ export function exportHubWorkloadLibrary(context) {
         workloads: context.loadHubWorkloadLibrary(),
     };
     context.downloadHubJson("kyuubiki-hub-workloads.json", payload);
-    context.setWorkloadLibraryOutput(`exported ${payload.workloadCount} workload entries as JSON`);
+    context.setWorkloadLibraryOutput(context.handoffMessage("workloadExported", { count: payload.workloadCount }));
 }
 export async function importHubWorkloadLibrary(context, file) {
     if (!file) {
         return;
     }
     const raw = await file.text();
-    const parsed = asRecord(JSON.parse(raw));
+    let parsed;
+    try {
+        parsed = asRecord(JSON.parse(raw));
+    }
+    catch {
+        throw new HubLocalizedError(context.handoffMessage("workloadInvalidJson"));
+    }
     if (!Array.isArray(parsed.workloads))
-        throw new Error("Expected a workloads array in the Hub library export");
+        throw new HubLocalizedError(context.handoffMessage("workloadInvalidList"));
     const imported = parsed.workloads;
     const normalized = imported
         .map((entry) => {
@@ -251,12 +259,12 @@ export async function importHubWorkloadLibrary(context, file) {
     })
         .filter((entry) => Boolean(entry));
     if (normalized.length !== imported.length)
-        throw new Error("Invalid entry in Hub library export");
+        throw new HubLocalizedError(context.handoffMessage("workloadInvalidEntry"));
     const next = context.mergeHubWorkloadLibrary(context.loadHubWorkloadLibrary(), normalized);
     context.saveHubWorkloadLibrary(next);
-    context.setWorkloadLibraryOutput(`imported ${normalized.length} workload entries into the Hub library`);
+    context.setWorkloadLibraryOutput(context.handoffMessage("workloadImported", { count: normalized.length }));
 }
 export function clearHubWorkloadLibrary(context) {
     context.saveHubWorkloadLibrary([]);
-    context.setWorkloadLibraryOutput("cleared the Hub workload library");
+    context.setWorkloadLibraryOutput(context.handoffMessage("workloadCleared"));
 }

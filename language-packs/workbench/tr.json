@@ -4,11 +4,11 @@
   "language": "tr",
   "targetSurface": "workbench",
   "name": "Turkish Workbench Core",
-  "version": "3.9.7",
+  "version": "3.9.8",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.7",
+  "targetAppVersion": "3.9.8",
   "source": "downloaded",
-  "updatedAt": "2026-09-19T00:00:00.000Z",
+  "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Turkish UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -26,9 +26,31 @@
     {
       "batch": "extended-04",
       "path": "tr/extended-04.json"
+    },
+    {
+      "batch": "workflow-subgraph",
+      "path": "tr/workflow-subgraph.json"
     }
   ],
   "overrides": {
+    "workflowSubgraph": {
+      "open": "Alt grafik tuvali",
+      "assets": "Alt grafik kitaplığı",
+      "apply": "Taslağa uygula",
+      "cancel": "İptal",
+      "gate": "Regresyon denetimi",
+      "gateSetup": "Denetimi yapılandır",
+      "gateEnabled": "Denetim etkin",
+      "gateRun": "Kabul testlerini çalıştır",
+      "gateLoad": "Kuralları içe aktar",
+      "gateExport": "Kuralları dışa aktar",
+      "gateSuite": "Test paketini dışa aktar",
+      "gateReport": "Raporu dışa aktar",
+      "gateBlocked": "Engellendi",
+      "gatePassed": "Geçti",
+      "gateStopped": "Durduruldu",
+      "gatePending": "Bekliyor"
+    },
     "workflowStorageWriteFailedLabel": "Yerel iş akışı verileri kaydedilemedi. Kullanılabilir depolama alanını kontrol edip yeniden deneyin.",
     "title": "Kyuubiki Workbench · Türkçe",
     "subtitle": "Simülasyon, workflow ve agentlar için çalışma alanı.",

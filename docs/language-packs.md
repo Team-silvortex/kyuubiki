@@ -13,6 +13,90 @@ This is intentionally a local-first workflow today:
 The same surface is also the planned home for future remote language-pack
 delivery.
 
+## UI module contract
+
+Run `make check-ui-localization` with the frontend test dependencies installed.
+The same tests run in the frontend coverage CI job. They use the actual copy
+resolvers, local catalog and pack mirrors without connecting to any service.
+The native `make check-language-packs` gate still validates the distributable
+packs independently of the UI test environment.
+
+1. Register a feature's dictionary in [ui-copy-modules.json](../config/localization/ui-copy-modules.json).
+   A normal entry names an exported function taking a locale and returning
+   labels. Register additional resolvers separately. The inventory checks
+   `copy.ts`, `*-copy.ts` and the corresponding JS/JSX/TSX filenames in
+   the Workbench frontend and three desktop UI trees. For dictionaries
+   composed by a registered resolver, record the owner in `composedSources`.
+2. Supply English labels and translations for the other built-ins and shipped
+   locales. For example, Workbench's `workflowSubgraph` namespace is read from
+   the selected pack, not from a new global locale bundle. The canvas opener
+   and editor receive the same labels. Keep identifiers out of translated text
+   and preserve interpolation tokens such as `{count}`.
+3. When changing source packs, run `make build-workbench-language-pack-catalog
+   sync-desktop-shared` and update the official catalog revision for a new
+   shipment. Check the affected panels in the browser as well as the test.
+4. Read `tmp/ui-localization/summary.json` for counts by module and language
+   and the exact changed coordinates. [The review list](../config/localization/ui-copy-review.json)
+   groups keys with the same affected locales. `inherits-en` and `inherits-zh`
+   identify missing overrides for explicitly probed fallback layers. `english`
+   means the resolved value matches English after normalization; it can be
+   a shared term, a copied string, or fallback inside a feature resolver.
+   Review new differences before retiring resolved entries. The test writes
+   `candidate.json` under the same ignored directory, never over the tracked
+   list. Do not approve new untranslated text just to make tests pass.
+
+An empty label or changed substitution fails independently of the review
+list. Replacing one missing translation with another fails even if totals
+stay constant. This measures registered dictionary outputs, **not** language
+quality, hard-coded JSX, backend diagnostics, layout, or installed WebView
+behavior. It counts individual array elements and built-ins, so its totals
+are not comparable to the two-file Workbench report below.
+
+### Project and subgraph coverage
+
+Two focused checks require explicit translations in all 30 extension packs,
+in addition to exercising the four built-ins. A successful lookup through an
+English fallback is not enough.
+
+- **Workbench:** the 235 `workflowSubgraph` labels cover the editor, library,
+  version comparison, migration, trial and acceptance gate. Each extension
+  ships 16 entry labels in its root and 219 in `workflow-subgraph.json`.
+  The files share a revision and must not duplicate keys. The
+  [browser scenario](../tests/integration/workbench-subgraph-localization.shared.mjs)
+  switches the live editor through PWDT with an unfinished gate draft. A
+  language change must not submit a graph or change the saved asset.
+- **Hub:** the 107 labels cover the project library, workflow catalog,
+  bundle creation entry and handoffs. Search accepts localized domain and
+  family labels as well as the stored identifiers. The
+  [browser scenario](../tests/integration/hub-library-localization.shared.mjs)
+  switches languages during a pending Workbench request, cancels and retries
+  the Installer check, then requires an explicit resume for the same project.
+  It also checks project buttons and user overrides across all extension packs.
+  A failed import or refresh leaves readable local rows available, with a
+  warning. The [Leselang lookup scenario](../tests/integration/hub-leselang-lookup.shared.mjs)
+  checks that automation still observes `load_failed`, never `not_found`
+  from an incomplete catalog. Cancelling a connection preserves the previous
+  state. A damaged local index is not treated as a usable snapshot.
+
+![German Hub library filtered by Balken, with a local beam project and the option to check services in Installer](assets/screenshots/hub-library-recovery-de.png)
+
+In this Chromium example, searching for `Balken` matches the translated
+family without changing the project ID `beam-06`. The desktop fixture simulates
+an unavailable catalog. The blue action offers a service check, not an automatic
+restart or a second attempt to open Workbench.
+
+After compiling the UI, run the scenarios from the repository root:
+
+```sh
+node --test tests/integration/desktop-shell-regression.test.mjs
+node --test tests/integration/workbench-ui-workflow-invocation.test.mjs
+# With KYUUBIKI_LESELANG_ROOT set to an already built SDK checkout:
+node --test tests/integration/hub-leselang-navigation.test.mjs
+```
+
+The browser checks run in Chromium with simulated desktop calls. They do not
+test native process startup, a live solver or OS-specific font rendering.
+
 ## Shipped support packs
 
 The repo now keeps distributable support packs under
@@ -216,14 +300,14 @@ Hub is now wired to the same local-first copy philosophy through a lightweight
 override registry:
 
 - storage key: `hub.copy-overrides.v1`
-- merge rule: deep partial override on top of the built-in Hub dictionary
-- current scope: built-in Hub locales still ship in-tree, while overrides act as
-  the compatibility seam for future pack delivery
+- merge order: built-in dictionary (or English plus the requested shipped
+  pack), then user defaults, then per-language user overrides
 - current operator entry: `Home -> Guides -> Localization overrides`
 
-This means Workbench already has operator-facing import and export flows, and
-Hub now has the underlying override contract ready without having to fork the
-entire built-in copy tree first.
+Loading a shipped pack only updates the in-memory dictionary. Switching
+languages does not write the user override registry or import manifest.
+Clearing user overrides reveals the shipped labels again. Entries previously
+saved by older builds are retained, not silently discarded as stock copy.
 
 Hub currently accepts two local JSON entry shapes from that panel:
 

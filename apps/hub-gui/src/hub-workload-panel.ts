@@ -1,3 +1,4 @@
+import { HubCancelledAction, HubLocalizedError } from "./hub-operator-errors.js";
 import { renderHubWorkloadLibraryList, renderWorkloadFilters as renderWorkloadFiltersModule } from "./hub-workload-list.js";
 import {
   attachCurrentBundleToWorkload as attachCurrentBundleToWorkloadModule,
@@ -57,16 +58,16 @@ type HubWorkloadPanelContext = {
   renderHubAssistantLocalCards: () => void;
   runAction: (action: string) => Promise<unknown>;
   openEditableProject: (id: string) => Promise<unknown>;
-  openInstallerServices: () => Promise<"services" | undefined>;
+  openInstallerServices: () => Promise<"services" | "cancelled" | undefined>;
   setWorkloadLibraryOutput: (value: string) => void;
   state: HubWorkloadViewState;
   validateHubCatalogUrl: (value: unknown) => HubCatalogValidation;
   validateRemoteWorkloadCatalogPayload: (payload: unknown) => HubCatalogValidation;
-  workloadDomainLabel: (domain: string) => string;
-  workloadFamilyLabel: (family: string) => string;
+  workloadDomainLabel: (domain: string, labels: Record<string, string>) => string;
+  workloadFamilyLabel: (family: string, labels: Record<string, string>) => string;
   workloadIdentity: (entry: unknown) => string;
-  workloadProvenanceLabel: (entry: HubWorkloadEntry) => string;
-  workloadSourceBadge: (entry: HubWorkloadEntry) => [string, string];
+  workloadProvenanceLabel: (entry: HubWorkloadEntry, labels: Record<string, string>) => string;
+  workloadSourceBadge: (entry: HubWorkloadEntry, labels: Record<string, string>) => [string, string];
 };
 
 type HubWorkloadPanelApi = {
@@ -84,7 +85,9 @@ type HubWorkloadPanelApi = {
 export function createHubWorkloadPanel(context: HubWorkloadPanelContext): HubWorkloadPanelApi {
   let phase: "ready" | "loading" | "load_failed" = "ready";
   function snapshot() {
-    if (phase !== "ready") return { phase, entries: [] };
+    // A failed refresh is not proof that a project is missing. Keep readable local
+    // rows available for manual use, but never report a definitive lookup result.
+    if (phase === "loading") return { phase, entries: [] };
     try {
       return { phase, entries: context.loadHubWorkloadLibrary() };
     } catch {
@@ -99,14 +102,15 @@ export function createHubWorkloadPanel(context: HubWorkloadPanelContext): HubWor
   }
 
   async function load(action: () => Promise<void>) {
-    if (phase === "loading") throw new Error("Workload library is already loading");
+    if (phase === "loading") throw new HubLocalizedError(workloadRuntimeContext().handoffMessage("managedWorkloadsLoading"));
+    const previous = phase;
     phase = "loading";
     try {
       renderHubWorkloadLibrary();
       await action();
       phase = "ready";
     } catch (error) {
-      phase = "load_failed";
+      phase = error instanceof HubCancelledAction ? previous : "load_failed";
       throw error;
     } finally {
       renderHubWorkloadLibrary();
@@ -117,7 +121,10 @@ export function createHubWorkloadPanel(context: HubWorkloadPanelContext): HubWor
     downloadHubJson: context.downloadHubJson,
     elements: context.elements,
     ensureDefaultWorkloadCatalogUrl: context.ensureDefaultWorkloadCatalogUrl,
-    ensureRemoteHostTrust: context.ensureRemoteHostTrust,
+    ensureRemoteHostTrust: (url: string | undefined, action: "download" | "sync") => {
+      const { library, dynamic } = context.hubCopy();
+      return context.ensureRemoteHostTrust(url, action === "download" ? dynamic.workloadDownload : library.syncRemote);
+    },
     inferDownloadFilename: context.inferDownloadFilename,
     invokeTauri: context.invokeTauri,
     handoffMessage: (key: string, values: Record<string, unknown> = {}) =>
@@ -147,7 +154,7 @@ export function createHubWorkloadPanel(context: HubWorkloadPanelContext): HubWor
   let handoffBusy = false;
   const recoveryByWorkload = createWorkloadRecovery();
   async function handoff<T>(action: () => Promise<T>): Promise<T> {
-    if (handoffBusy) throw new Error(workloadRuntimeContext().handoffMessage("handoffBusy"));
+    if (handoffBusy) throw new HubLocalizedError(workloadRuntimeContext().handoffMessage("handoffBusy"));
     handoffBusy = true;
     try { return await action(); } finally { handoffBusy = false; }
   }
@@ -176,10 +183,6 @@ export function createHubWorkloadPanel(context: HubWorkloadPanelContext): HubWor
     return currentWorkloadLibrarySearchQueryModule(workloadRuntimeContext());
   }
 
-  function matchesWorkloadSearchQuery(entry: HubWorkloadEntry): boolean {
-    return matchesWorkloadSearchQueryModule(workloadRuntimeContext(), entry);
-  }
-
   function renderWorkloadFilters(): void {
     return renderWorkloadFiltersModule({
       elements: context.elements,
@@ -189,23 +192,30 @@ export function createHubWorkloadPanel(context: HubWorkloadPanelContext): HubWor
 
   function renderHubWorkloadLibrary(): void {
     const { phase: status, entries } = snapshot();
+    const { library, dynamic } = context.hubCopy();
     if (status === "ready") recoveryByWorkload.reconcile(entries);
     const list = context.elements.workloadLibraryList;
     if (list) {
       list.dataset.loadState = status;
       list.setAttribute("aria-busy", String(status === "loading"));
     }
-    if (status !== "ready") {
+    const loadError = status === "load_failed"
+      ? dynamic?.managedWorkloadsLoadFailed || context.hubI18n.en.dynamic.managedWorkloadsLoadFailed
+      : "";
+    if (status !== "ready" && !entries.length) {
       const key = status === "loading" ? "managedWorkloadsLoading" : "managedWorkloadsLoadFailed";
       if (list) {
         list.replaceChildren();
-        context.renderEmptyHistoryState(list, context.hubCopy().dynamic?.[key] || context.hubI18n.en.dynamic[key]);
+        context.renderEmptyHistoryState(list, dynamic?.[key] || context.hubI18n.en.dynamic[key]);
       }
       return;
     }
     const domainLabel = context.localizedWorkloadFilterLabel(context.state.workloadFilter);
     const familyLabel = context.localizedWorkloadFamilyFilterLabel(context.state.workloadFamilyFilter);
     const query = currentWorkloadLibrarySearchQuery();
+    const runtime = workloadRuntimeContext();
+    const domain = (id: string) => context.workloadDomainLabel(id, library);
+    const family = (id: string) => context.workloadFamilyLabel(id, library);
 
     return renderHubWorkloadLibraryList({
       elements: context.elements,
@@ -214,11 +224,12 @@ export function createHubWorkloadPanel(context: HubWorkloadPanelContext): HubWor
       renderWorkloadFilters,
       renderEmptyHistoryState: context.renderEmptyHistoryState,
       emptyMessage:
-        context.hubCopy().dynamic?.managedWorkloadsEmpty
+        dynamic?.managedWorkloadsEmpty
         || context.hubI18n.en.dynamic?.managedWorkloadsEmpty
         || "No managed workloads yet. Register a current bundle or sync a remote catalog.",
+      loadError,
       filterEmptyMessage: context.hubMessage(
-        context.hubCopy().dynamic?.managedWorkloadsFilterEmpty
+        dynamic?.managedWorkloadsFilterEmpty
           || context.hubI18n.en.dynamic?.managedWorkloadsFilterEmpty
           || "No workloads match {domain} / {family} for \"{query}\".",
         {
@@ -228,26 +239,27 @@ export function createHubWorkloadPanel(context: HubWorkloadPanelContext): HubWor
         },
       ),
       matchesWorkloadFilter,
-      matchesWorkloadSearchQuery,
-      workloadSourceBadge: context.workloadSourceBadge,
+      matchesWorkloadSearchQuery: entry => !query || matchesWorkloadSearchQueryModule(runtime, entry,
+        [...entry.analysisDomains.map(domain), ...entry.analysisFamilies.map(family)]),
+      workloadSourceBadge: entry => context.workloadSourceBadge(entry, library),
       formatProjectActionTime: context.formatProjectActionTime,
       appendTextElement: context.appendTextElement,
-      workloadDomainLabel: context.workloadDomainLabel,
-      workloadFamilyLabel: context.workloadFamilyLabel,
-      workloadProvenanceLabel: context.workloadProvenanceLabel,
+      workloadDomainLabel: domain,
+      workloadFamilyLabel: family,
+      workloadProvenanceLabel: entry => context.workloadProvenanceLabel(entry, library),
       currentSearchQuery: query,
       setWorkloadLibraryOutput: context.setWorkloadLibraryOutput,
       hubMessage: context.hubMessage,
       restoredWorkloadContextMessage:
-        context.hubCopy().dynamic?.restoredWorkloadContext
+        dynamic?.restoredWorkloadContext
         || context.hubI18n.en.dynamic?.restoredWorkloadContext
         || "restored workload context for {label}",
       loadedWorkloadContextMessage:
-        context.hubCopy().dynamic?.loadedWorkloadContext
+        dynamic?.loadedWorkloadContext
         || context.hubI18n.en.dynamic?.loadedWorkloadContext
         || "loaded {label} into the bundle path",
       removedWorkloadMessage:
-        context.hubCopy().dynamic?.removedWorkload
+        dynamic?.removedWorkload
         || context.hubI18n.en.dynamic?.removedWorkload
         || "removed {label} from the workload library",
       renderAssistantContext: context.renderAssistantContext,
@@ -264,7 +276,8 @@ export function createHubWorkloadPanel(context: HubWorkloadPanelContext): HubWor
       workloadIdentity: context.workloadIdentity,
       projectBundlePath: context.elements.projectBundlePath,
       workloadCatalogUrl: context.elements.workloadCatalogUrl,
-      hubCopy: context.hubCopy,
+      library, dynamic,
+      handoffMessage: runtime.handoffMessage,
       hubI18nEn: context.hubI18n.en,
     });
   }
@@ -290,7 +303,7 @@ export function createHubWorkloadPanel(context: HubWorkloadPanelContext): HubWor
   }
 
   function clearHubWorkloadLibrary(): void {
-    if (phase === "loading") throw new Error("Workload library is already loading");
+    if (phase === "loading") throw new HubLocalizedError(workloadRuntimeContext().handoffMessage("managedWorkloadsLoading"));
     clearHubWorkloadLibraryModule(workloadRuntimeContext());
     phase = "ready";
     renderHubWorkloadLibrary();

@@ -4,11 +4,11 @@
   "language": "fr",
   "targetSurface": "workbench",
   "name": "French Workbench Core",
-  "version": "3.9.7",
+  "version": "3.9.8",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.7",
+  "targetAppVersion": "3.9.8",
   "source": "downloaded",
-  "updatedAt": "2026-09-19T00:00:00.000Z",
+  "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "French UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -26,9 +26,31 @@
     {
       "batch": "extended-04",
       "path": "fr/extended-04.json"
+    },
+    {
+      "batch": "workflow-subgraph",
+      "path": "fr/workflow-subgraph.json"
     }
   ],
   "overrides": {
+    "workflowSubgraph": {
+      "open": "Canevas des sous-graphes",
+      "assets": "Bibliothèque de sous-graphes",
+      "apply": "Appliquer au brouillon",
+      "cancel": "Annuler",
+      "gate": "Contrôle de non-régression",
+      "gateSetup": "Configurer le contrôle",
+      "gateEnabled": "Contrôle activé",
+      "gateRun": "Lancer les tests d’acceptation",
+      "gateLoad": "Importer les règles",
+      "gateExport": "Exporter les règles",
+      "gateSuite": "Exporter la suite de tests",
+      "gateReport": "Exporter le rapport",
+      "gateBlocked": "Bloqué",
+      "gatePassed": "Réussi",
+      "gateStopped": "Arrêté",
+      "gatePending": "En attente"
+    },
     "workflowStorageWriteFailedLabel": "Impossible d’enregistrer les données locales du workflow. Vérifiez l’espace de stockage disponible, puis réessayez.",
     "title": "Kyuubiki Workbench · Français",
     "subtitle": "Espace de travail pour la simulation, les workflows et les agents.",

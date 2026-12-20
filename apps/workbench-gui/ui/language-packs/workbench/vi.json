@@ -4,11 +4,11 @@
   "language": "vi",
   "targetSurface": "workbench",
   "name": "Vietnamese Workbench Core",
-  "version": "3.9.7",
+  "version": "3.9.8",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.7",
+  "targetAppVersion": "3.9.8",
   "source": "downloaded",
-  "updatedAt": "2026-09-19T00:00:00.000Z",
+  "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Vietnamese UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -26,9 +26,31 @@
     {
       "batch": "extended-04",
       "path": "vi/extended-04.json"
+    },
+    {
+      "batch": "workflow-subgraph",
+      "path": "vi/workflow-subgraph.json"
     }
   ],
   "overrides": {
+    "workflowSubgraph": {
+      "open": "Vùng vẽ đồ thị con",
+      "assets": "Thư viện đồ thị con",
+      "apply": "Áp dụng cho bản nháp",
+      "cancel": "Hủy",
+      "gate": "Kiểm tra hồi quy",
+      "gateSetup": "Thiết lập kiểm tra",
+      "gateEnabled": "Đã bật kiểm tra",
+      "gateRun": "Chạy kiểm thử nghiệm thu",
+      "gateLoad": "Nhập quy tắc",
+      "gateExport": "Xuất quy tắc",
+      "gateSuite": "Xuất bộ kiểm thử",
+      "gateReport": "Xuất báo cáo",
+      "gateBlocked": "Bị chặn",
+      "gatePassed": "Đạt",
+      "gateStopped": "Đã dừng",
+      "gatePending": "Đang chờ"
+    },
     "workflowStorageWriteFailedLabel": "Không thể lưu dữ liệu quy trình làm việc cục bộ. Hãy kiểm tra dung lượng lưu trữ khả dụng rồi thử lại.",
     "title": "Kyuubiki Workbench · Tiếng Việt",
     "subtitle": "Không gian làm việc cho mô phỏng, workflow và agent.",

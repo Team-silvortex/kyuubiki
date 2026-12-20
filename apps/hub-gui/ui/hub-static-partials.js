@@ -84,13 +84,13 @@
                 <div class="hub-toolbar hub-toolbar--left hub-toolbar--block">
                   <label class="hub-field hub-field--stacked">
                     <span id="library-catalog-url-label">Catalog URL</span>
-                    <input id="workload-catalog-url" placeholder="https://hub.example.com/catalog/workloads.json" type="text" />
+                    <input dir="ltr" id="workload-catalog-url" placeholder="https://hub.example.com/catalog/workloads.json" type="text" />
                   </label>
                 </div>
                 <div class="hub-toolbar hub-toolbar--left hub-toolbar--block">
                   <label class="hub-field hub-field--stacked">
                     <span id="library-label-note-label">Label or note</span>
-                    <input id="workload-label" placeholder="Bridge starter pack / downloaded from release note" type="text" />
+                    <input dir="auto" id="workload-label" placeholder="Bridge starter pack / downloaded from release note" type="text" />
                   </label>
                 </div>
               </div>
@@ -115,7 +115,7 @@
                 <div class="hub-stack desktop-shell-action-row">
                   <label class="hub-field hub-field--stacked hub-workflow-catalog-search">
                     <span id="library-search-label">Search workloads</span>
-                    <input id="workload-library-search" placeholder="bridge frame axial thermal" type="text" />
+                    <input dir="auto" id="workload-library-search" placeholder="bridge frame axial thermal" type="text" />
                   </label>
                   <button id="library-search-clear" type="button">Clear search</button>
                 </div>
@@ -150,7 +150,7 @@
                 <div class="hub-stack desktop-shell-action-row">
                   <label class="hub-field hub-field--stacked hub-workflow-catalog-search">
                     <span id="workflow-catalog-search-label">Search workflows</span>
-                    <input id="workflow-catalog-search" placeholder="bridge thermal export" type="text" />
+                    <input dir="auto" id="workflow-catalog-search" placeholder="bridge thermal export" type="text" />
                   </label>
                   <button id="workflow-catalog-search-clear" type="button">Clear search</button>
                   <button data-action="workflow-catalog-refresh" id="workflow-catalog-refresh">Refresh workflow catalog</button>

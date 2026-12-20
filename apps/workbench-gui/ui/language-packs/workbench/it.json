@@ -4,11 +4,11 @@
   "language": "it",
   "targetSurface": "workbench",
   "name": "Italian Workbench Core",
-  "version": "3.9.7",
+  "version": "3.9.8",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.7",
+  "targetAppVersion": "3.9.8",
   "source": "downloaded",
-  "updatedAt": "2026-09-19T00:00:00.000Z",
+  "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Italian UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -26,9 +26,31 @@
     {
       "batch": "extended-04",
       "path": "it/extended-04.json"
+    },
+    {
+      "batch": "workflow-subgraph",
+      "path": "it/workflow-subgraph.json"
     }
   ],
   "overrides": {
+    "workflowSubgraph": {
+      "open": "Area dei sottografi",
+      "assets": "Libreria di sottografi",
+      "apply": "Applica alla bozza",
+      "cancel": "Annulla",
+      "gate": "Controllo di regressione",
+      "gateSetup": "Configura controllo",
+      "gateEnabled": "Controllo attivo",
+      "gateRun": "Esegui test di accettazione",
+      "gateLoad": "Importa regole",
+      "gateExport": "Esporta regole",
+      "gateSuite": "Esporta suite di test",
+      "gateReport": "Esporta rapporto",
+      "gateBlocked": "Bloccato",
+      "gatePassed": "Superato",
+      "gateStopped": "Interrotto",
+      "gatePending": "In attesa"
+    },
     "workflowStorageWriteFailedLabel": "Impossibile salvare i dati locali del flusso di lavoro. Controlla lo spazio di archiviazione disponibile e riprova.",
     "title": "Kyuubiki Workbench · Italiano",
     "subtitle": "Spazio di lavoro per simulazione, workflow e agenti.",

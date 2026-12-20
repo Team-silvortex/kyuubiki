@@ -1,7 +1,7 @@
 {
   "schema_version": "kyuubiki.update-catalog/v1",
-  "generated_at": "2026-12-13T12:52:31Z",
-  "shipping_version": "3.9.7",
+  "generated_at": "2026-12-20T02:10:37Z",
+  "shipping_version": "3.9.8",
   "default_channel": "stable",
   "line": "daji 3.x",
   "source": {
@@ -17,13 +17,13 @@
         "daji:latest",
         "daji:3",
         "daji:3.9",
-        "daji:3.9.7"
+        "daji:3.9.8"
       ],
       "line": "3.x",
       "status": "current",
-      "version": "3.9.7",
-      "summary": "Build nested workflow subgraphs, preview upgrades and test migrations against the original results. Workbench, Leselang, the Rust SDK and CI share one set of numerical tolerances, branch rules and load cases.",
-      "date": "2026-12-13",
+      "version": "3.9.8",
+      "summary": "Switch languages while reviewing a workflow migration or reopening a project. Workbench preserves the regression draft. Hub distinguishes failed library loads from missing projects and keeps valid local entries available.",
+      "date": "2026-12-20",
       "notes": [
         "Primary operator-facing update track for the current daji 3.x line.",
         "Targets standard installs that follow the visible installation contract."
@@ -65,13 +65,12 @@
         "managed_path_policy": "workspace_relative",
         "rollback": "same-channel reinstall"
       },
-      "snapshot_path": "releases/snapshots/3.9.7.json",
+      "snapshot_path": "releases/snapshots/3.9.8.json",
       "docs": {
         "current_line": "docs/current-line.md",
         "version_line": "docs/version-line.md",
-        "tutorial": "docs/tutorial-composite-workflow.html",
-        "rust_sdk": "sdks/rust/README.md",
-        "gate_contract": "schemas/workflow-regression-gate.schema.json"
+        "language_packs": "docs/language-packs.md",
+        "tutorial": "docs/tutorial-composite-workflow.html"
       },
       "product_surfaces": {},
       "desktop_artifacts": []
@@ -79,12 +78,12 @@
   ],
   "versions": [
     {
-      "version": "3.9.7",
+      "version": "3.9.8",
       "line": "3.x",
       "status": "current",
-      "date": "2026-12-13",
-      "summary": "Build nested workflow subgraphs, preview upgrades and test migrations against the original results. Workbench, Leselang, the Rust SDK and CI share one set of numerical tolerances, branch rules and load cases.",
-      "snapshot_path": "releases/snapshots/3.9.7.json",
+      "date": "2026-12-20",
+      "summary": "Switch languages while reviewing a workflow migration or reopening a project. Workbench preserves the regression draft. Hub distinguishes failed library loads from missing projects and keeps valid local entries available.",
+      "snapshot_path": "releases/snapshots/3.9.8.json",
       "channels": [
         "stable"
       ],
@@ -93,8 +92,20 @@
         "daji:latest",
         "daji:3",
         "daji:3.9",
-        "daji:3.9.7"
+        "daji:3.9.8"
       ],
+      "product_surfaces": {},
+      "desktop_artifacts": []
+    },
+    {
+      "version": "3.9.7",
+      "line": "3.x",
+      "status": "archived",
+      "date": "2026-12-13",
+      "summary": "Build nested workflow subgraphs, preview upgrades and test migrations against the original results. Workbench, Leselang, the Rust SDK and CI share one set of numerical tolerances, branch rules and load cases.",
+      "snapshot_path": "releases/snapshots/3.9.7.json",
+      "channels": [],
+      "tags": [],
       "product_surfaces": {},
       "desktop_artifacts": []
     },

@@ -332,7 +332,7 @@ export function bindHubAppEvents({
       await importHubWorkloadLibrary(file);
     } catch (error) {
       setWorkloadLibraryOutput(formatHubOperatorError(error, {
-        actionLabel: "Importing the workload library",
+        actionLabel: hubCopy().library.import,
       }));
     } finally {
       if (input) {

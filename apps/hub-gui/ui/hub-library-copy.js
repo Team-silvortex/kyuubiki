@@ -5,6 +5,8 @@ export function renderHubLibraryCopy(params) {
     setText(elements.libraryIntroCopy, copy.library.introCopy);
     setText(elements.libraryCatalogUrlLabel, copy.library.catalogUrl);
     setText(elements.libraryLabelNoteLabel, copy.library.labelOrNote);
+    if (elements.workloadLabel)
+        elements.workloadLabel.placeholder = copy.library.notePlaceholder;
     setText(elements.libraryActionRegister, copy.library.register);
     setText(elements.libraryActionSyncLocal, copy.library.syncLocal);
     setText(elements.libraryActionSyncRemote, copy.library.syncRemote);
