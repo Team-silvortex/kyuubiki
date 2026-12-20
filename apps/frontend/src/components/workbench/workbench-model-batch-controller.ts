@@ -1,4 +1,4 @@
-import type { Frame2dJobInput, Truss2dJobInput, Truss3dJobInput } from "@/lib/api";
+import type { Beam1dJobInput, Frame2dJobInput, Truss2dJobInput, Truss3dJobInput } from "@/lib/api";
 import { applyModelBatch, type ModelBatchRequest } from "@/lib/workbench/model-batch-commands";
 import { editLoadCases, isLoadStudy } from "@/lib/workbench/load-cases";
 import { inspectBatchSelection, selectBatchNodes, ModelBatchError, type BatchModel, type BatchQuery } from "@/lib/workbench/model-batch-selection";
@@ -8,6 +8,7 @@ type BatchControllerDeps = {
   trussModel: Truss2dJobInput;
   truss3dModel: Truss3dJobInput;
   frameModel: Frame2dJobInput;
+  beam?: { model: Beam1dJobInput; set: (model: Beam1dJobInput) => void };
   selectedNode: number | null;
   selectedTruss3dNodes: number[];
   planarNodeRange?: number[];
@@ -33,10 +34,13 @@ export function createWorkbenchModelBatchController(deps: BatchControllerDeps) {
     : !spatial && deps.planarNodeRange ? deps.planarNodeRange
     : deps.selectedNode === null ? [] : [deps.selectedNode];
   let committed = false;
-  function commit(next: BatchModel, metadataOnly: boolean) {
+  function checkpoint(metadataOnly: boolean) {
     committed = true;
     deps.recordHistory(deps.historyLabel);
     if (!metadataOnly) deps.resetActiveResult();
+  }
+  function commit(next: BatchModel, metadataOnly: boolean) {
+    checkpoint(metadataOnly);
     if (spatial) deps.setTruss3dModel(next as Truss3dJobInput);
     else if (frame) deps.setFrameModel(next as Frame2dJobInput);
     else deps.setTrussModel(next);
@@ -44,9 +48,18 @@ export function createWorkbenchModelBatchController(deps: BatchControllerDeps) {
 
   return {
     model, spatial, frame, selection, studyKind: deps.studyKind,
+    // Beams have no axial DOF. Share cases without enabling truss-only batch commands.
+    caseModel: deps.studyKind === "beam_1d" ? deps.beam?.model : model,
     editCase(edit: Parameters<typeof editLoadCases>[2]) {
-      if (!model || !isLoadStudy(deps.studyKind)) throw new ModelBatchError("unsupported_study");
       if (committed) throw new ModelBatchError("stale_model");
+      if (deps.studyKind === "beam_1d" && deps.beam) {
+        const next = editLoadCases(deps.studyKind, deps.beam.model, edit);
+        if (next === deps.beam.model) return false;
+        checkpoint(edit.op !== "apply");
+        deps.beam.set(next);
+        return true;
+      }
+      if (!model || !isLoadStudy(deps.studyKind)) throw new ModelBatchError("unsupported_study");
       const next = editLoadCases(deps.studyKind, model, edit);
       if (next !== model) commit(next, edit.op !== "apply");
       return next !== model;

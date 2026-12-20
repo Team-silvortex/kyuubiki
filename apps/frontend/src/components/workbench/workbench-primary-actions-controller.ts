@@ -31,6 +31,7 @@ import {
   openWorkbenchSample,
 } from "@/components/workbench/workbench-sample-import-controller";
 import { runWorkbenchAnalysis } from "@/components/workbench/workbench-run-controller";
+import { solverVersionMismatch } from "./library/solver-version-copy";
 import { isLoadStudy } from "@/lib/workbench/load-cases";
 import type { WithCaseSolver } from "@/lib/workbench/load-case-series";
 import { analyzeTrussModel } from "./workbench-truss-helpers";
@@ -48,6 +49,7 @@ import type {
 } from "@/lib/workbench/admin-data-backend-service-core";
 import type { WorkbenchStudyRunBackendService } from "@/lib/workbench/study-run-backend-service-core";
 import {
+  WorkbenchRunSuperseded,
   runWorkbenchTransitionOperation,
   workbenchOperationFailure,
 } from "@/lib/workbench/operation-result";
@@ -160,35 +162,47 @@ type PrimaryActionsControllerDeps = {
 };
 
 // Shared across renders and all entry points for the same Workbench observer, not across workspaces.
-const activeStudyRuns = new WeakSet<PrimaryActionsControllerDeps["jobPollTokenRef"]>();
+type StudyObserver = PrimaryActionsControllerDeps["jobPollTokenRef"];
+type RunLease = { observation: number };
+const activeStudyRuns = new WeakMap<StudyObserver, RunLease>();
+
+function runInFlight(owner: StudyObserver) {
+  const active = activeStudyRuns.get(owner);
+  return active?.observation === owner.current;
+}
 
 export function createWorkbenchPrimaryActionsController(deps: PrimaryActionsControllerDeps) {
   const withCaseSolver: WithCaseSolver = async (current, run) => {
     const kind = deps.studyKind;
     if (!isLoadStudy(kind)) throw new Error("load_case:unsupported_study");
     const owner = deps.jobPollTokenRef;
-    if (activeStudyRuns.has(owner)) throw new Error("WORKBENCH_RUN_IN_FLIGHT");
+    if (runInFlight(owner)) throw new Error("WORKBENCH_RUN_IN_FLIGHT");
     const ownsProject = deps.projectContext.capture();
     const ownsTarget = captureWorkbenchApiAuthority("/api/v1/fem", "/api/v1/jobs", "/api/direct-mesh/tasks", "/api/direct-mesh/tasks/inspect");
     const observation = owner.current;
     const isCurrent = () => current() && observation === owner.current && ownsProject() && ownsTarget();
     const noop = () => {};
-    activeStudyRuns.add(owner);
+    const lease = { observation };
+    activeStudyRuns.set(owner, lease);
     try {
       await run(async model => {
+        if (!isCurrent()) throw new Error("load_case:stale_model");
         const args = { ...deps, studyKind: kind, thermalPlaneModel: deps.planeModel,
+          beamModel: kind === "beam_1d" ? model : deps.beamModel,
           trussModel: kind === "truss_2d" ? model : deps.trussModel,
           truss3dModel: kind === "truss_3d" ? model : deps.truss3dModel,
           frameModel: kind === "frame_2d" ? model : deps.frameModel };
         const trussDiagnostics = mergeWorkbenchDiagnostics(
-          kind === "truss_2d" ? analyzeTrussModel(model, deps.t, null) : null,
+          kind === "truss_2d" ? analyzeTrussModel(args.trussModel, deps.t, null) : null,
           analyzeWorkbenchComponentIntegrity(args, deps.t),
         );
         let solved: unknown;
+        let workerId: string | undefined;
         const outcome = await runWorkbenchAnalysis({
           ...args, copy: deps.t, labels: deps.t, isCurrent, trussDiagnostics,
           selectedVersionId: null, jobPollTokenRef: { current: 0 },
-          setMessage: noop, setJob: noop, setSystemAlerts: noop, setDirectMeshExecution: noop,
+          setMessage: noop, setJob: job => { workerId = job?.worker_id ?? undefined; },
+          setSystemAlerts: noop, setDirectMeshExecution: noop,
           refreshJobHistory: async () => {}, setResult: value => { solved = value; },
         });
         if (!outcome.ok) throw outcome.error;
@@ -196,9 +210,11 @@ export function createWorkbenchPrimaryActionsController(deps: PrimaryActionsCont
         if (outcome.completion !== "terminal" || outcome.status !== "completed") {
           throw new Error(`load_case:unconfirmed:${outcome.jobId}:${outcome.status}`);
         }
-        return loadCaseResult(kind, model, outcome.jobId, solved);
+        return { ...loadCaseResult(kind, model, outcome.jobId, solved), workerId };
       });
-    } finally { activeStudyRuns.delete(owner); }
+    } finally {
+      if (activeStudyRuns.get(owner) === lease) activeStudyRuns.delete(owner);
+    }
   };
 
   const checkPanelConvergence: PanelCheck = (parameters, signal) => {
@@ -244,9 +260,12 @@ export function createWorkbenchPrimaryActionsController(deps: PrimaryActionsCont
     });
   }
 
-  const submitAndObserve = () =>
+  const submitAndObserve = (lease: RunLease) =>
     runWorkbenchTransitionOperation(deps.startTransition, async () => {
-      const runToken = deps.jobPollTokenRef.current + 1;
+      if (lease.observation !== deps.jobPollTokenRef.current) {
+        return workbenchOperationFailure(new WorkbenchRunSuperseded(), deps.t.initialFailed);
+      }
+      const runToken = ++lease.observation;
       try {
         dismissWorkbenchAlert(deps.setSystemAlerts, "run-analysis-error");
         const outcome = await runWorkbenchAnalysis({
@@ -302,14 +321,11 @@ export function createWorkbenchPrimaryActionsController(deps: PrimaryActionsCont
         return outcome;
       } catch (error) {
         if (runToken !== deps.jobPollTokenRef.current) {
-          return workbenchOperationFailure(error, deps.t.initialFailed);
+          return workbenchOperationFailure(new WorkbenchRunSuperseded(error), deps.t.initialFailed);
         }
-        const message =
-          error instanceof Error
-            ? error.message.startsWith("request timed out:")
-              ? deps.t.requestTimedOut
-              : error.message
-            : deps.t.initialFailed;
+        let message = error instanceof Error ? error.message : deps.t.initialFailed;
+        if (message.startsWith("request timed out:")) message = deps.t.requestTimedOut;
+        if (message === ":model_version_input_mismatch") message = solverVersionMismatch(deps.language);
         upsertWorkbenchAlert(deps.setSystemAlerts, {
           id: "run-analysis-error",
           message,
@@ -322,12 +338,16 @@ export function createWorkbenchPrimaryActionsController(deps: PrimaryActionsCont
 
   const runAnalysis = async () => {
     const owner = deps.jobPollTokenRef;
-    if (activeStudyRuns.has(owner)) {
+    if (runInFlight(owner)) {
       return workbenchOperationFailure(new Error("WORKBENCH_RUN_IN_FLIGHT"), deps.t.initialFailed);
     }
-    activeStudyRuns.add(owner);
-    try { return await submitAndObserve(); }
-    finally { activeStudyRuns.delete(owner); }
+    const lease = { observation: owner.current };
+    activeStudyRuns.set(owner, lease);
+    try { return await submitAndObserve(lease); }
+    finally {
+      // Editing invalidates the old observation, not the replacement run's lock.
+      if (activeStudyRuns.get(owner) === lease) activeStudyRuns.delete(owner);
+    }
   };
 
   const openHistoryJob = (jobId: string) => {

@@ -1,0 +1,55 @@
+{
+  "schema_version": "kyuubiki.robust-workflow/v1",
+  "id": "calibrated-bar-gauge",
+  "variables": [
+    {
+      "id": "gauge",
+      "levels": [
+        {"id":"a80","values":{"area_mm2":80}},
+        {"id":"a100","values":{"area_mm2":100}},
+        {"id":"a120","values":{"area_mm2":120}},
+        {"id":"a140","values":{"area_mm2":140}}
+      ]
+    }
+  ],
+  "cases": [{"id":"pull-1000","values":{"force_N":1000}},{"id":"pull-2000","values":{"force_N":2000}}],
+  "uncertainties": [{"variable":"area_mm2","mode":"absolute","radius":5},{"variable":"force_N","mode":"fraction","radius":0.1}],
+  "stages": [
+    {
+      "id": "cal",
+      "operator_id": "solve.bar_1d",
+      "model": {"length":1,"area":0.0001,"youngs_modulus":200000000000,"elements":4,"tip_force":{"$expr":"force_N"}},
+      "fields": ["tip_displacement"]
+    },
+    {
+      "id": "sensor",
+      "operator_id": "solve.bar_1d",
+      "model": {
+        "length": 1,
+        "area": {"$expr":{"op":"mul","args":["area_mm2",0.000001]}},
+        "youngs_modulus": 200000000000,
+        "elements": 4,
+        "tip_force": {"$expr":{"op":"mul","args":["cal.tip_displacement",10000000]}}
+      },
+      "fields": ["tip_displacement"]
+    }
+  ],
+  "constraints": [
+    {
+      "id": "travel",
+      "value": {"op":"mul","args":["sensor.tip_displacement",1000000]},
+      "relation": "le",
+      "limit": 60,
+      "unit": "um"
+    },
+    {
+      "id": "minimum_signal",
+      "value": {"op":"mul","args":["sensor.tip_displacement",1000000]},
+      "relation": "ge",
+      "limit": 16,
+      "unit": "um"
+    }
+  ],
+  "objective": {"direction":"maximize","unit":"um","value":{"op":"mul","args":["sensor.tip_displacement",1000000]}},
+  "max_parallel_solves": 4
+}

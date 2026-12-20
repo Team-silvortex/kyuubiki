@@ -40,8 +40,28 @@ pub(crate) fn accept(socket: TcpStream) -> Result<Connection, String> {
         Some(security) => security
             .accept(socket, Duration::from_secs(10))
             .map_err(|_| "Agent TLS/authentication rejected; no request dispatched".into()),
-        None => Ok(socket.into()),
+        None => plain_connection(socket),
     }
+}
+
+fn plain_connection(socket: TcpStream) -> Result<Connection, String> {
+    // Length prefixes, progress and final replies are separate writes. Match
+    // TLS transport latency when a caller reuses the socket for another solve.
+    socket
+        .set_nodelay(true)
+        .map_err(|e| format!("Agent TCP_NODELAY: {e}"))?;
+    Ok(socket.into())
+}
+
+#[test]
+fn plain_agent_replies_do_not_wait_for_delayed_acks() {
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let _client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+    let socket = listener.accept().unwrap().0;
+    socket.set_nodelay(false).unwrap();
+    let check = socket.try_clone().unwrap();
+    let _plain = plain_connection(socket).unwrap();
+    assert!(check.nodelay().unwrap());
 }
 
 pub(crate) fn mark_connection_access(reply: &mut crate::transport::AgentReply) {

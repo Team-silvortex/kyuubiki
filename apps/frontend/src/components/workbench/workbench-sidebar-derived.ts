@@ -4,6 +4,7 @@ import { resolveJobStatusDetailLabel } from "@/lib/api";
 import {
   buildAdminJobRows,
   buildAdminResultRows,
+  jobScopeFilter,
   buildLibraryJobRows,
   buildLibraryModelRows,
   buildLibrarySampleRows,
@@ -83,16 +84,9 @@ export function buildWorkbenchSidebarDerived(props: Record<string, any>) {
     label: `${material.name} (${props.round(material.youngs_modulus / 1.0e9)} GPa)`,
   }));
 
+  const matchesJob = jobScopeFilter(adminFilterProjectId, adminFilterModelVersionId);
   const adminJobRows = buildAdminJobRows({
-    jobs: deferredJobHistory.filter((job: any) => {
-      const matchesProject =
-        !adminFilterProjectId ||
-        (job.project_id ?? "").toLowerCase().includes(adminFilterProjectId.trim().toLowerCase());
-      const matchesVersion =
-        !adminFilterModelVersionId ||
-        (job.model_version_id ?? "").toLowerCase().includes(adminFilterModelVersionId.trim().toLowerCase());
-      return matchesProject && matchesVersion;
-    }),
+    jobs: matchesJob ? deferredJobHistory.filter(matchesJob) : deferredJobHistory,
     heartbeatTone: (job: any) => props.heartbeatTone(job),
     heartbeatLabel: (job: any) => props.heartbeatStatus(job, t),
     detailLabel: (job: any) =>
@@ -104,17 +98,9 @@ export function buildWorkbenchSidebarDerived(props: Record<string, any>) {
   });
 
   const adminResultRows = buildAdminResultRows({
-    records: deferredResultRecords.filter((record: any) => {
-      const linkedJob = jobHistory.find((job: any) => job.job_id === record.job_id);
-      const matchesProject =
-        !adminFilterProjectId ||
-        (linkedJob?.project_id ?? "").toLowerCase().includes(adminFilterProjectId.trim().toLowerCase());
-      const matchesVersion =
-        !adminFilterModelVersionId ||
-        (linkedJob?.model_version_id ?? "").toLowerCase().includes(adminFilterModelVersionId.trim().toLowerCase());
-      return matchesProject && matchesVersion;
-    }),
+    records: deferredResultRecords,
     jobs: jobHistory,
+    matchesJob,
     updatedAtLabel: (record: any) => (record.updated_at ? formatTime(record.updated_at, language) : t.hasResult),
     summaryLabel: (record: any) => Object.keys(record.result).join(", ").slice(0, 64) || t.resultPayload,
   });

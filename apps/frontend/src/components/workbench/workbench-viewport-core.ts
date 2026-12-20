@@ -297,6 +297,24 @@ export function equalAxisBounds(left: number, right: number, bottom: number, top
   return { minX, minY, maxX: minX + width, maxY: minY + height, width, height };
 }
 
+export function lineDeformationScale(span: number, peak: number) {
+  const scale = peak > 0 ? span * 0.075 / peak : 1;
+  return Number.isFinite(scale) && scale > 0 ? scale : 1;
+}
+
+// Unlike a drafting grid, a beam has no minimum 1 m extent or fixed origin.
+export function fitBeamViewport(nodes: readonly Pick<DisplayTrussNode, "x" | "uy">[]) {
+  let left = Infinity, right = -Infinity, peak = 0;
+  for (const node of nodes) {
+    left = Math.min(left, node.x);
+    right = Math.max(right, node.x);
+    peak = Math.max(peak, Math.abs(node.uy));
+  }
+  const span = right - left;
+  if (!(span > 0) || !Number.isFinite(span)) return null;
+  return { bounds: equalAxisBounds(left, right, 0, 0, span * 0.1), scale: lineDeformationScale(span, peak) };
+}
+
 export function toSvgPoint(node: { x: number; y: number }, bounds: Bounds) {
   return {
     x: paddingX + ((node.x - bounds.minX) / bounds.width) * usableWidth,

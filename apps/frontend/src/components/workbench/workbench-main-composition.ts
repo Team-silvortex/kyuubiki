@@ -108,7 +108,7 @@ export function useWorkbenchMainComposition(props: WorkbenchMainCompositionProps
     setParametric: props.setParametric,
     setTorsionModel: props.setTorsionModel,
     setHeatBarModel: props.setHeatBarModel,
-    setBeamModel: props.setBeamModel,
+    updateActiveBeam: props.studyKind === "thermal_beam_1d" ? props.setThermalBeamModel : props.setBeamModel,
   });
 
   const interactionControllers = useWorkbenchInteractionControllers({

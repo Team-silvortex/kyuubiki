@@ -1,7 +1,7 @@
 import { applyLoadCase } from "@/lib/workbench/load-cases";
 import type { CaseSeries } from "@/lib/workbench/load-case-series";
 import type { CaseDifference, CaseFields } from "@/lib/workbench/load-case-fields";
-import { equalAxisBounds, type WorkbenchViewportProps } from "../workbench-viewport-core";
+import { equalAxisBounds, lineDeformationScale, type WorkbenchViewportProps } from "../workbench-viewport-core";
 
 export const stressRamp = ["#4999ff", "#e3ecf4", "#ff792c"];
 const neutral = "#419fc5";
@@ -55,20 +55,21 @@ function buildLayer(series: CaseSeries, name: string, data: CaseFields, stress: 
   let xmin = Infinity, ymin = Infinity, zmin = Infinity;
   let xmax = -Infinity, ymax = -Infinity, zmax = -Infinity;
   const nodes = model.nodes.map((node, index) => {
-    const { x, y, z = 0 } = node;
+    const { x } = node;
+    const y = "y" in node ? node.y : 0;
+    const z = "z" in node ? node.z ?? 0 : 0;
     xmin = Math.min(xmin, x); xmax = Math.max(xmax, x);
     ymin = Math.min(ymin, y); ymax = Math.max(ymax, y);
     zmin = Math.min(zmin, z); zmax = Math.max(zmax, z);
     const offset = stride * index;
     const ux = component(offset), uy = component(offset + 1), uz = spatial ? component(offset + 2) : 0;
     const deltaColor = base && !stress ? stressColor(Math.hypot(ux, uy, uz), peakU) : undefined;
-    return { ...node, index, z, ux, uy, uz, deltaColor };
+    return { fix_x: false, load_x: 0, ...node, index, y, z, ux, uy, uz, deltaColor };
   });
   // Fit all cases to the same envelope. A difference has its own documented scale.
   const span = Math.max(xmax - xmin, ymax - ymin, zmax - zmin);
   const pad = span * 0.1;
-  const factor = peakU > 0 ? span * 0.075 / peakU : 1;
-  const scale = stress ? 0 : Number.isFinite(factor) && factor > 0 ? factor : 1;
+  const scale = stress ? 0 : lineDeformationScale(span, peakU);
   let casePeak: WorkbenchViewportProps["casePeak"];
   if (!stress && comparison?.delta.node) {
     const node = nodes.find(item => item.id === comparison.delta.node);

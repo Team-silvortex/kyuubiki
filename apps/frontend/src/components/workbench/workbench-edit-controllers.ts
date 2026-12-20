@@ -160,7 +160,7 @@ export function useWorkbenchEditControllers(props: WorkbenchEditControllerProps)
     setParametric: props.setParametric,
     setTorsionModel: props.setTorsionModel,
     setHeatBarModel: props.setHeatBarModel,
-    setBeamModel: props.setBeamModel,
+    updateActiveBeam: props.updateActiveBeam,
     updateSelectedFrameNodeBase: structureController.updateSelectedFrameNode,
     updateSelectedFrameElementBase: structureController.updateSelectedFrameElement,
     assignSelectedFrameElementMaterialBase: structureController.assignSelectedFrameElementMaterial,

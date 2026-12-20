@@ -15,6 +15,10 @@ use std::borrow::Cow;
 #[path = "modal_frame_2d_ordering.rs"]
 mod ordering;
 
+#[cfg(test)]
+#[path = "modal_stepped_cantilever_tests.rs"]
+mod stepped_tests;
+
 pub fn solve_modal_frame_2d(
     request: &SolveModalFrame2dRequest,
 ) -> Result<SolveModalFrame2dResult, String> {

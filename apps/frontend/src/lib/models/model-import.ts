@@ -109,7 +109,8 @@ export function parsePlaygroundModel(text: string): ImportedModel {
 
   const imported = assertImportedModelIntegrity(parseModelByKind(raw, kind));
   if (raw.load_cases !== undefined) {
-    if (imported.kind !== "truss_2d" && imported.kind !== "truss_3d" && imported.kind !== "frame_2d") {
+    if (imported.kind !== "truss_2d" && imported.kind !== "truss_3d" && imported.kind !== "frame_2d" &&
+        imported.kind !== "beam_1d") {
       throw new Error("load_case:unsupported_study");
     }
     restoreLoadCases(imported.kind, imported.model, raw.load_cases);

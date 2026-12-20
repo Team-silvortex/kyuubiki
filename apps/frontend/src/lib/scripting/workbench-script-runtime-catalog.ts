@@ -1,32 +1,13 @@
 "use client";
 
+import { loadCaseActions } from "./workbench-load-case-catalog.ts";
 import type {
   WorkbenchScriptActionDefinition,
   WorkbenchScriptMacroDefinition,
 } from "./workbench-script-runtime-types.ts";
 
 export const WORKBENCH_SCRIPT_ACTIONS: WorkbenchScriptActionDefinition[] = [
-  { id: "state/listLoadCases", category: "state", risk: "normal",
-    summary: { en: "List named nodal load cases, missing references, comparison and model token. For 2D/3D trusses and 2D frames.",
-      zh: "列出节点工况、缺失数、对比进度和模型 token。支持二维/三维桁架和二维框架。" } },
-  { id: "state/saveLoadCase", category: "state", risk: "normal",
-    summary: { en: "Save current forces, moments and restraints. Use replace:true to overwrite. Pass token to guard against edits.",
-      zh: "保存当前节点力、力矩和约束。覆盖需 replace:true，可传 token 防止模型变化。" }, payloadExample: { name: "Rated" } },
-  { id: "state/applyLoadCase", category: "state", risk: "normal",
-    summary: { en: "Replace current loads and restraints with one saved case. Undoable.",
-      zh: "用已存工况替换当前载荷与约束，可撤销。" }, payloadExample: { name: "Rated" } },
-  { id: "state/deleteLoadCase", category: "state", risk: "normal",
-    summary: { en: "Delete only the saved case, not current loads.", zh: "只删除已存工况，不改当前载荷。" },
-    payloadExample: { name: "Rated" } },
-  { id: "state/compareLoadCases", category: "state", risk: "normal",
-    summary: { en: "Solve all saved cases in order, returning peak displacement (m), stress (Pa) and job IDs.",
-      zh: "依次求解所有已存工况，返回峰值位移 (m)、应力 (Pa) 和任务 ID。" } },
-  { id: "state/previewLoadCase", category: "state", risk: "normal",
-    summary: { en: "Preview deformation or stress. Add compareWith and mode (split or difference: compareWith minus name). Pass name: null to exit.",
-      zh: "预览变形或应力。传 compareWith 和 mode：split 分屏，difference 差值（compareWith 减 name）。传 name: null 退出。" },
-    payloadExample: { name: "Rated", compareWith: "Double", mode: "difference", field: "stress" } },
-  { id: "state/stopLoadCases", category: "state", risk: "normal",
-    summary: { en: "Stop after the current case. The active job is not cancelled.", zh: "当前工况完成后停止，不取消在途任务。" } },
+  ...loadCaseActions,
   {
     id: "nav/setSidebarSection",
     category: "navigation",

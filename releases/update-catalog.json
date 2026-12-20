@@ -1,7 +1,7 @@
 {
   "schema_version": "kyuubiki.update-catalog/v1",
-  "generated_at": "2026-12-20T03:29:08Z",
-  "shipping_version": "3.9.9",
+  "generated_at": "2026-12-20T14:28:56Z",
+  "shipping_version": "3.10.0",
   "default_channel": "stable",
   "line": "daji 3.x",
   "source": {
@@ -16,13 +16,13 @@
       "aliases": [
         "daji:latest",
         "daji:3",
-        "daji:3.9",
-        "daji:3.9.9"
+        "daji:3.10",
+        "daji:3.10.0"
       ],
       "line": "3.x",
       "status": "current",
-      "version": "3.9.9",
-      "summary": "Inspect local services and remote Agents in Hub across 34 languages. Refresh preserves the selected device; conflicting counts show as unknown. A failed log read no longer reports success.",
+      "version": "3.10.0",
+      "summary": "Compare load cases in Workbench, screen beam designs against tolerances and replay a bounded robust workflow with the Rust SDK. Review stepped beams against independent three-dimensional checks.",
       "date": "2026-12-20",
       "notes": [
         "Primary operator-facing update track for the current daji 3.x line.",
@@ -65,12 +65,12 @@
         "managed_path_policy": "workspace_relative",
         "rollback": "same-channel reinstall"
       },
-      "snapshot_path": "releases/snapshots/3.9.9.json",
+      "snapshot_path": "releases/snapshots/3.10.0.json",
       "docs": {
         "current_line": "docs/current-line.md",
         "version_line": "docs/version-line.md",
         "language_packs": "docs/language-packs.md",
-        "tutorial": "docs/language-packs.md#projects-subgraphs-and-runtime-controls"
+        "tutorial": "docs/tutorial-headless-rust.html#coupled-step"
       },
       "product_surfaces": {},
       "desktop_artifacts": []
@@ -78,12 +78,12 @@
   ],
   "versions": [
     {
-      "version": "3.9.9",
+      "version": "3.10.0",
       "line": "3.x",
       "status": "current",
       "date": "2026-12-20",
-      "summary": "Inspect local services and remote Agents in Hub across 34 languages. Refresh preserves the selected device; conflicting counts show as unknown. A failed log read no longer reports success.",
-      "snapshot_path": "releases/snapshots/3.9.9.json",
+      "summary": "Compare load cases in Workbench, screen beam designs against tolerances and replay a bounded robust workflow with the Rust SDK. Review stepped beams against independent three-dimensional checks.",
+      "snapshot_path": "releases/snapshots/3.10.0.json",
       "channels": [
         "stable"
       ],
@@ -91,9 +91,21 @@
         "daji:stable",
         "daji:latest",
         "daji:3",
-        "daji:3.9",
-        "daji:3.9.9"
+        "daji:3.10",
+        "daji:3.10.0"
       ],
+      "product_surfaces": {},
+      "desktop_artifacts": []
+    },
+    {
+      "version": "3.9.9",
+      "line": "3.x",
+      "status": "archived",
+      "date": "2026-12-20",
+      "summary": "Inspect local services and remote Agents in Hub across 34 languages. Refresh preserves the selected device; conflicting counts show as unknown. A failed log read no longer reports success.",
+      "snapshot_path": "releases/snapshots/3.9.9.json",
+      "channels": [],
+      "tags": [],
       "product_surfaces": {},
       "desktop_artifacts": []
     },

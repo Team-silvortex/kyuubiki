@@ -109,6 +109,7 @@ fn banded_transposed_substitution_retains_fused_product_tails() {
     let factor = SymmetricBandCholesky {
         size: 3,
         width: 2,
+        offsets: Vec::new(),
         lower: vec![1.0, 0.0, 0.0, 1.0, 2.0 * (1.0 + delta), 0.0, 1.0, 0.0, -2.0],
         row_scales: vec![1.0; 3],
     };
@@ -126,6 +127,7 @@ fn wide_cancelling_factor() -> SymmetricBandCholesky {
     let mut factor = SymmetricBandCholesky {
         size,
         width: size - 1,
+        offsets: Vec::new(),
         lower: vec![0.0; size * size],
         row_scales: vec![1.0; size],
     };

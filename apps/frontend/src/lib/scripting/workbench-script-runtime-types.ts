@@ -7,6 +7,8 @@ export type WorkbenchScriptSnapshot = {
   solidFaceDraftConflict?:boolean;
   panelEdgeModelId?: string | null;
   selectionModelToken?: string | null;
+  beamDesignBatch?: ReturnType<import("../workbench/beam-design-series").BeamSweep["summary"]> | null;
+  loadCaseBatch?: ReturnType<import("../workbench/load-case-series").CaseSeries["summary"]> | null;
   panelConvergence?: import("../models/panel-check-session").PanelCheckSnapshot | null;
   studyKind: string;
   sidebarSection: string;

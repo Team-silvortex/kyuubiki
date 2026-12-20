@@ -15,8 +15,8 @@ function regressionGateKind(status) {
 export function renderRegressionGateReport(ui, report) {
   if (!report) {
     applyDesktopState(ui.regressionGateStatus, "unavailable", { kind: "activity" });
-    if (ui.regressionGateWarningCount) ui.regressionGateWarningCount.textContent = "0";
-    if (ui.regressionGateFailingCount) ui.regressionGateFailingCount.textContent = "0";
+    if (ui.regressionGateWarningCount) ui.regressionGateWarningCount.textContent = "--";
+    if (ui.regressionGateFailingCount) ui.regressionGateFailingCount.textContent = "--";
     if (ui.regressionGateCatalogPath) ui.regressionGateCatalogPath.textContent = "tmp/regression-lane-catalog.json";
     if (ui.regressionGateSummary) ui.regressionGateSummary.textContent = "Unified gate report unavailable on this machine.";
     if (ui.regressionGateReasons) ui.regressionGateReasons.textContent = "No lane reasons loaded.";

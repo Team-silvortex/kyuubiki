@@ -206,6 +206,7 @@ export function mountInstallerWizard({ navigation, currentMode, hydrateEnv }) {
 
   return {
     renderServices,
+    refreshSummary: render,
     localize(language, languagePack) {
       shell = languagePack;
       labels = installerWizardCopy(language);

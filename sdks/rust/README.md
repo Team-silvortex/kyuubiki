@@ -880,6 +880,233 @@ load steps, not the exact crossing load or numerical convergence.
   emits no artifact. `transform.first_available` selects by input edge
   order, not by fastest completion.
 
+### Programmable robust design studies
+
+Use a [robust program](../../schemas/robust-workflow.schema.json) for a finite
+search over **design × load case × sample**. This is an SDK-level study, not
+a new solver or an Orchestra endpoint. Each stage compiles to ordinary
+`kyuubiki.workflow-graph/v1` input, mapped solve and output nodes. A batch
+carries up to 32 points, and each downstream stage receives its own point's
+upstream metrics. The host grants operator IDs and a total solve budget;
+Orchestra owns placement. Parallelism is a limit, not a machine count.
+
+Start with the [beam](fixtures/robust-cantilever.workflow.json) or the
+[two-stage gauge](fixtures/robust-bar-chain.workflow.json). In Rust, given
+the JSON bytes `source` and a configured `ControlPlaneClient` named `cp`:
+
+```rust
+use kyuubiki_headless_sdk::workflow_optimization::Program;
+let program: Program = serde_json::from_slice(source)?;
+let study = program.compile(&["solve.beam_1d", "solve.bar_1d"], 612)?;
+println!("{:?}", study.preview()); // no I/O
+let report = study.run(&cp)?;
+for &index in &report.winners {
+    let best = &report.designs[index - 1]; // IDs start at 1
+    println!("{:?} {:?}", best.selection, best.worst);
+}
+```
+
+- **Inputs.** `variables` are Cartesian axes. Each level binds a numeric
+  record, so density and modulus can be one material choice, or width and
+  thickness can be paired instead of crossed. All levels of an axis must
+  bind identical keys. `cases` supply the per-load parameters. Names are
+  case-sensitive. Bindings cannot shadow each other.
+- **Uncertainty.** Sample 0 is nominal. For each independent band, both ends
+  and any strictly increasing normalized `interior` fractions in (-1,1) are
+  crossed. Do not count the all-zero vector twice. Each sample uses
+  `center + factor * radius`; for `fraction`, multiply the radius by
+  `abs(center)` as well. Radii use the nominal environment. A corner grid
+  does not certify the interior for non-monotone models.
+- **Expressions.** A number is literal; a string references a binding;
+  `{"op":"div","args":["width_um",1000000]}` converts a declared width to
+  metres. Use `add/mul/min/max` (2–16 args), `sub/div` (2), or
+  `abs/neg/sqrt` (1). Ordered `derived` bindings precede the solver stages.
+  In a model, only `{"$expr": ...}` leaves are numeric substitutions. A
+  later stage may use `"cal.tip_displacement"` if `cal` requested that
+  field. Use the solver's units; unit strings label results, not conversions.
+- **Decisions.** All `le` and `ge` constraints must pass on every sampled
+  point. A negative signed margin fails; there is no hidden epsilon. Each
+  constraint retains its own smallest-margin witness and limit. The
+  objective minimizes the largest value or maximizes the smallest value.
+  Ties retain all design IDs. Infeasible means a complete run with no
+  winners; a failed job, missing field, mismatched input or broken join
+  returns an error instead. Equality or one adjacent float from a limit
+  triggers an advisory via `ConstraintResult::at_numeric_boundary`.
+- **Limits.** At most 4,096 designs, 8 bands, 256 deviation combinations,
+  8 stages, 16 metrics per stage, 32 constraints, and 65,536 total solves.
+  Compilation checks symbol scope and known arithmetic, not the physical
+  validity of arbitrary operator models. The caller must still approve
+  models, units and resources before dispatch.
+
+Run these examples from the repository root. Only `run` and `resume` below
+need a running orchestration service. The example accepts only an explicit
+HTTP loopback address, and only the two demonstrated operator IDs.
+
+```text
+cargo build --manifest-path sdks/rust/Cargo.toml --example robust_workflow --locked
+sdks/rust/target/debug/examples/robust_workflow check sdks/rust/fixtures/robust-cantilever.workflow.json 612
+sdks/rust/target/debug/examples/robust_workflow run sdks/rust/fixtures/robust-cantilever.workflow.json 612 http://127.0.0.1:4000 tmp/beam-run
+sdks/rust/target/debug/examples/robust_workflow audit tmp/beam-run
+sdks/rust/target/debug/examples/robust_workflow rescore tmp/beam-run revised.json tmp/review.json
+```
+
+Use an existing parent directory and a **new** run directory. For
+`revised.json`, change only `constraints` or `objective` in a copy of the
+original program. For example, append
+`{"id":"as_built","value":"h_um","relation":"le","limit":5000,"unit":"um"}`
+to the sample constraints. The new winner should be D5 instead of D4.
+`rescore` reads all original replies and verifies the original observations
+and report. It creates a separate decision with both program digests and
+the source report digest, never a new solve receipt.
+
+After a client interruption, use `resume` with the **same arguments** as
+`run`. It replays completed batches, polls known job IDs and submits only
+the unstarted tail. An intent without a job ID, inconsistent archive or
+unavailable job stops the run. Reconcile with Orchestra; do not delete an
+intent to force a retry. Use one writer per run. The journal is for trusted
+local data; replay checks consistency, not authenticity. `Plan::run_with`
+provides submission and observation hooks for other storage policies.
+
+The [full reproduction grid](fixtures/robust-cantilever-500.workflow.json)
+is a separate input, not saved results: two grades crossed with 250 paired
+sections. Use `check` with an explicit 25,500-solve budget. The reference run
+has 797 graph jobs; 338 nominal and 218 robust passes. The minimum upper mass
+is 34.906464 g at D144 (A, 12.839 × 5.000 mm). Its deflection reserve is only
+0.0481 µm. Modify the displacement limit from 1 to 0.99 mm and rescore:
+206 designs remain and D163 (13.000 × 4.999 mm) wins at 35.336304 g. These
+numbers are for this grid and idealized beam model, not a manufacturing or
+experimental guarantee.
+
+For optional model planning, `model_driven_cantilever robust-plan NEW_DIR`
+also writes `robust-workflow.json`. This planning command uses a model
+API. To convert an existing four-point proposal without contacting a model,
+run `model_driven_cantilever robust-workflow PROBES_JSON NEW_FILE`. Only
+validated dimensions enter the fixed example; never dispatch an unreviewed
+model response. The full study is independent of the proposal.
+
+### Stepped beam: distributed thermal, static and modal checks
+
+Start with the [12 reviewed sections](fixtures/coupled-step-grid.json) rather
+than a provider account. Commands below assume the repository root, an existing
+`tmp` parent and fresh output names. The first three do not call an Agent.
+
+```text
+cargo build --locked --release --manifest-path sdks/rust/Cargo.toml --example model_driven_cantilever --example robust_workflow
+sdks/rust/target/release/examples/model_driven_cantilever coupled-workflow sdks/rust/fixtures/coupled-step-grid.json 8 tmp/steps.json
+sdks/rust/target/release/examples/robust_workflow check tmp/steps.json 7020
+```
+
+The 200 mm cantilever is two 100 mm sections of common depth. The bar
+conduction stage supplies a **temperature difference** in K across the depth,
+not a gradient in K/m, to the thermal beam. The frame checks the first unloaded
+in-plane frequency separately. Loads of 1, 2, 3 N each have a nominal point
+and 64 extremes (both widths, depth, modulus, conductivity and common service
+factor). The mass objective is the upper mass; compare equivalent widths by
+section label, not by local design number. These two synthetic grades are not
+certified materials. All constraints are explicit in the generated program.
+
+With a configured **test** Orchestra and eligible Agents:
+
+```text
+sdks/rust/target/release/examples/robust_workflow run-distinct tmp/steps.json 7020 http://127.0.0.1:4000 tmp/steps-run
+sdks/rust/target/release/examples/robust_workflow audit-distinct tmp/steps-run
+python3 scripts/verify-coupled-cantilever.py --check tmp/steps-run
+```
+
+- `Plan::run_distinct_with` is opt-in for deterministic, interchangeable
+  solvers only. It shares exact evaluated numeric inputs **within a stage**
+  after binding upstream outputs. No approximate matching or cross-run cache.
+  It charges the full logical budget even when reusing a solve. The 12 designs
+  produce 2,340 observations: 7,020 logical steps, 2,706 submitted in 87 jobs
+  versus 222 jobs with ordinary `run`. Compare observations and ranks, not
+  job IDs. Do not share stateful, stochastic or side-effecting operators.
+- Use `resume-distinct` with the same arguments after interruption. A partially
+  started wave, missing ticket prefix or an intent without a job ID needs
+  reconciliation; no automatic re-POST. Use one writer. `audit-distinct` is
+  offline. Plain `resume`, `audit` and `rescore` do not accept shared archives.
+- Optional `coupled-plan NEW_DIR` asks a model only for section coordinates.
+  `coupled-challenge REPORT NEW_DIR` passes rounded margins to propose two
+  bounded perturbations. See the [frozen challenge](fixtures/coupled-step-challenge.json):
+  50 and 600 basis points mean +0.5% force and +6% heat. Use
+  `challenge-workflow GRID N CHALLENGE NEW_FILE` for independent increases,
+  `combined-workflow GRID N CHALLENGE NEW_FILE` for simultaneous increases.
+  The host owns the mapping, constraints, approved IDs and budget. Planning
+  needs explicit provider configuration; replay, verification and all the
+  commands shown above need no model API.
+
+**Larger studies.** The grid generator below enumerates two grades, widths of
+6 to 24 mm in 0.25 mm steps (root at least as wide as tip), and depths of 4 to
+5 mm in 0.25 mm steps. It is independent of any model proposal.
+
+```text
+python3 scripts/verify-coupled-cantilever.py --screen tmp/screen
+python3 scripts/verify-coupled-cantilever.py --combined --challenge sdks/rust/fixtures/coupled-step-challenge.json --screen tmp/front
+python3 scripts/verify-coupled-cantilever.py --modal B-20000-18250-4750
+```
+
+For a native sweep use `model_driven_cantilever coupled-all I/N 128 LANES
+LOOPBACK:PORT AGENT_ID OUT_DIR/part-III.json` on each host for its disjoint
+indices (one-based, e.g. 1/64; 1 to 4 lanes). Each lane reuses a bounded
+`SolverRpcSession`; transport failure closes it and does not retry a call.
+Run `coupled-boundaries LOOPBACK:PORT AGENT_ID NEW_FILE` once per build.
+Pass all shard directories to `--shards` and the probe files to
+`--boundaries`. Use `coupled-shard` instead for an eight-call extreme
+screen without individual verdicts or boundary probes. Do not mix modes.
+`Plan::probe_with` and `probe_grid_with` validate local inputs and readouts,
+but do not make Orchestra receipts. Retain section digests and summaries;
+this is not an archive of every raw field. The full 64-way study makes
+millions of calls; check one small group first.
+
+**Solid follow-up.** For each `solid-I.json` generated under `tmp/front`,
+use `coupled-solid GRID MESH NU LOOPBACK:PORT AGENT_ID NEW_FILE`. Use separate
+files; mesh syntax is `NxK` (width factor and depth divisions both K)
+or `NxWxD` (independent), followed by optional
+`q` (quarter symmetry), `g` (axial grading), `s` (shoulder grading, requires
+`qg`). Each row includes mechanical mean, center and sampled peak; only
+the **area mean** has an additional clamped thermal projection.
+
+- Supply `--combined --challenge CHALLENGE --solid-front FILES...` to the
+  Python checker with 32x2qg, 64x2g, 64x2qg at 0.30 and 64x2qg at 0.27
+  and 0.33. The full model and quarter model have different transverse
+  resolution, not just different symmetry.
+- `--refined-solid` additionally requires 96x2qg and 64x2qgs at 0.27,
+  plus 96x2qgs at 0.27 and 0.33. For `--solid-corners FILES...`, add
+  96x2qgs:corners runs at 0.27, 0.30, 0.33 for every tier (up to 12 stepped
+  sections per input). These cover nominal dimensions and all eight width
+  and depth corners at low modulus and conductivity. Two repeated inputs
+  per section must match the earlier replies.
+- To isolate directional sensitivity, run each tier at Poisson ratio 0.27
+  with `32x2x2qgs`, `32x3x3qgs`, `64x2x2qgs`, `64x3x2qgs`, `64x2x3qgs`,
+  `96x2x2qgs` and `128x2x2qgs`. For these stepped, quarter-symmetric beams
+  N is the axial count, W gives 4W root and 2W tip cells across the modeled
+  half-width, and D divides the half-depth. Pass all seven series to
+  `--combined --challenge CHALLENGE --axis-solid FILES...`. The verifier
+  requires all sections exactly once per mesh. It compares the most adverse
+  sampled mean with the limit and reports signed changes between meshes.
+  Raw `energy_j` is mechanical energy for the modeled quarter at the base
+  load. `mechanical_full_energy_j` accounts for symmetry and the squared
+  challenge force ratio. Neither includes thermal strain energy. Optionally
+  add `--repeat-axis-solid FILES...` for an exact cross-platform comparison
+  on a subset of the same sections. Use one platform per set. Each repeated
+  section needs all seven meshes. This checks the complete decoded result
+  rows, including input digests, not timing or the host-specific envelope.
+- To check interaction, add `--joint-axes` and supply four more meshes in
+  each ladder: `64x3x3qgs`, `96x3x2qgs`, `96x2x3qgs` and `128x3x2qgs`.
+  The interaction diagnostic at 64 is the simultaneous change minus the
+  sum of the two separate changes. A small interaction does not bound
+  the error at higher resolutions. With `--joint-axes` the optional
+  `--solid-corners FILES...` takes **64x3x3qgs:corners** at 0.27, 0.30 and
+  0.33, not the earlier 96x2 corner series. The repeated lower corner at
+  0.27 must match the joint ladder. The reported margin uses the largest
+  sampled displacement, not the last mesh or a presumed worst corner.
+- Only under the prescribed linear temperature profile and homogeneous
+  isotropic linear elasticity does mechanical reciprocity give the thermal
+  contribution to the mean. Boundary work and a separate volume integral
+  check that readout, not a fully coupled 3-D temperature or stress field.
+  Keep the 1-D stress, frequency and thermal checks distinct. A change across
+  sampled meshes is not an error bound. No fillet, damage, fixture compliance
+  or physical data is modeled. The shortlist is not a global 3-D optimum.
+
 ### Portable workflow regression
 
 The shared [v1 rules](../../schemas/workflow-regression-gate.schema.json)

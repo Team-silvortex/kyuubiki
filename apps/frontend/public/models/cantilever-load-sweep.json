@@ -1,0 +1,53 @@
+{
+  "kind": "beam_1d",
+  "model_schema_version": "kyuubiki.model/v1",
+  "name": "cantilever-load-sweep",
+  "material": "custom",
+  "youngs_modulus_gpa": 69,
+  "materials": [
+    { "id": "al-69", "name": "Al · 69 GPa", "youngs_modulus": 69000000000, "poisson_ratio": 0.33 }
+  ],
+  "nodes": [
+    { "id": "clamp", "x": 0, "fix_y": true, "fix_rz": true, "load_y": 0, "moment_z": 0 },
+    { "id": "mid", "x": 0.1, "fix_y": false, "fix_rz": false, "load_y": 0, "moment_z": 0 },
+    { "id": "tip", "x": 0.2, "fix_y": false, "fix_rz": false, "load_y": -1, "moment_z": 0 }
+  ],
+  "elements": [
+    {
+      "id": "span-0", "node_i": 0, "node_j": 1, "material_id": "al-69",
+      "youngs_modulus": 69000000000, "distributed_load_y": 0,
+      "moment_of_inertia": 1.0666666666666667e-10, "section_modulus": 5.3333333333333334e-8
+    },
+    {
+      "id": "span-1", "node_i": 1, "node_j": 2, "material_id": "al-69",
+      "youngs_modulus": 69000000000, "distributed_load_y": 0,
+      "moment_of_inertia": 1.0666666666666667e-10, "section_modulus": 5.3333333333333334e-8
+    }
+  ],
+  "load_cases": {
+    "schema_version": 1,
+    "entries": [
+      {
+        "name": "F ×1", "missing": 0, "member_loads": [],
+        "conditions": [
+          { "id": "clamp", "fix_y": true, "fix_rz": true, "load_y": 0, "moment_z": 0 },
+          { "id": "tip", "fix_y": false, "fix_rz": false, "load_y": -1, "moment_z": 0 }
+        ]
+      },
+      {
+        "name": "F ×2", "missing": 0, "member_loads": [],
+        "conditions": [
+          { "id": "clamp", "fix_y": true, "fix_rz": true, "load_y": 0, "moment_z": 0 },
+          { "id": "tip", "fix_y": false, "fix_rz": false, "load_y": -2, "moment_z": 0 }
+        ]
+      },
+      {
+        "name": "F ×3", "missing": 0, "member_loads": [],
+        "conditions": [
+          { "id": "clamp", "fix_y": true, "fix_rz": true, "load_y": 0, "moment_z": 0 },
+          { "id": "tip", "fix_y": false, "fix_rz": false, "load_y": -3, "moment_z": 0 }
+        ]
+      }
+    ]
+  }
+}

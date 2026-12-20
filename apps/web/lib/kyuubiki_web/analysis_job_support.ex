@@ -23,7 +23,11 @@ defmodule KyuubikiWeb.AnalysisJobSupport do
   end
 
   @spec derive_job_context(map()) :: {:ok, map()} | {:error, term()}
-  def derive_job_context(params) when is_map(params) do
+  def derive_job_context(params), do: derive_job_context(params, fn _ -> :ok end)
+
+  @spec derive_job_context(map(), (map() -> :ok | {:error, term()})) ::
+          {:ok, map()} | {:error, term()}
+  def derive_job_context(params, verify_version) when is_map(params) do
     project_id = fetch_optional_string(params, ["project_id", :project_id])
     model_version_id = fetch_optional_string(params, ["model_version_id", :model_version_id])
 
@@ -35,12 +39,14 @@ defmodule KyuubikiWeb.AnalysisJobSupport do
             {:error, :model_version_project_mismatch}
 
           {:ok, version} ->
-            {:ok,
-             %{
-               project_id: version["project_id"],
-               model_version_id: version["version_id"],
-               simulation_case_id: version["version_id"]
-             }}
+            with :ok <- verify_version.(version) do
+              {:ok,
+               %{
+                 project_id: version["project_id"],
+                 model_version_id: version["version_id"],
+                 simulation_case_id: version["version_id"]
+               }}
+            end
 
           :error ->
             {:error, {:model_version_not_found, model_version_id}}

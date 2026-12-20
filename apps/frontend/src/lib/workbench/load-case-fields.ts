@@ -1,5 +1,4 @@
-import type { LoadStudy } from "./load-cases.ts";
-import type { BatchModel } from "./model-batch-selection.ts";
+import type { LoadCaseModel, LoadStudy } from "./load-cases.ts";
 
 export type CaseField = "deformation" | "stress";
 export type CaseFields = {
@@ -14,7 +13,7 @@ export type CaseDifference = {
 
 // Both buffers are validated against the same model before entering the series.
 // Retain just the extrema: rendered deltas are read directly from the two buffers.
-export function measureCaseDifference(model: BatchModel, a: CaseFields, b: CaseFields): CaseDifference {
+export function measureCaseDifference(model: LoadCaseModel, a: CaseFields, b: CaseFields): CaseDifference {
   const stride = a.spatial ? 3 : 2;
   const count = model.elements.length;
   if (!count || !model.nodes.length || !!a.spatial !== !!b.spatial ||
@@ -47,7 +46,7 @@ type FieldResult = {
   max_stress: number;
   nodes: { index: number; x: number; y: number; z?: number; ux: number; uy: number; uz?: number }[];
   elements: { index: number; node_i: number; node_j: number; stress: number; max_combined_stress: number;
-    strain: number; axial_force: number }[];
+    max_bending_stress: number; strain: number; axial_force: number }[];
 };
 
 // Allow JSON round trips, but do not mask a sign change or a coordinate near zero.
@@ -58,8 +57,9 @@ export function sameCaseNumber(a: number, b: number) {
 
 // The job echo is checked separately. Do not plot incomplete windows, reordered
 // members or fields whose extrema disagree with the accepted summary.
-export function packCaseFields(kind: LoadStudy, model: BatchModel, value: unknown, budget: number): CaseFields | null {
+export function packCaseFields(kind: LoadStudy, model: LoadCaseModel, value: unknown, budget: number): CaseFields | null {
   const result = value as FieldResult;
+  const beam = kind === "beam_1d";
   const spatial = kind === "truss_3d";
   const stride = spatial ? 3 : 2;
   const n = model.nodes.length, m = model.elements.length;
@@ -73,21 +73,23 @@ export function packCaseFields(kind: LoadStudy, model: BatchModel, value: unknow
   for (let i = 0; i < n; i++) {
     const node = result.nodes[i], source = model.nodes[i];
     if (node?.index !== i) return null;
-    const uz = spatial ? node.uz ?? NaN : 0;
-    if (!sameCaseNumber(node.x, source.x) || !sameCaseNumber(node.y, source.y) ||
-      (spatial && !sameCaseNumber(node.z ?? NaN, source.z ?? NaN)) ||
-      !Number.isFinite(node.ux) || !Number.isFinite(node.uy) || !Number.isFinite(uz)) return null;
-    displacement[stride * i] = node.ux;
+    // A beam has transverse displacement only. Embed it in XY solely for the shared viewport.
+    const ux = beam ? 0 : node.ux, uz = spatial ? node.uz ?? NaN : 0;
+    if (!sameCaseNumber(node.x, source.x) ||
+      (!beam && (!("y" in source) || !sameCaseNumber(node.y, source.y))) ||
+      (spatial && (!("z" in source) || !sameCaseNumber(node.z ?? NaN, source.z ?? NaN))) ||
+      !Number.isFinite(ux) || !Number.isFinite(node.uy) || !Number.isFinite(uz)) return null;
+    displacement[stride * i] = ux;
     displacement[stride * i + 1] = node.uy;
     if (spatial) displacement[stride * i + 2] = uz;
-    uMax = Math.max(uMax, Math.hypot(node.ux, node.uy, uz));
+    uMax = Math.max(uMax, Math.hypot(ux, node.uy, uz));
   }
   for (let i = 0; i < m; i++) {
     const member = result.elements[i], source = model.elements[i];
     if (member?.index !== i) return null;
-    const sigma = kind === "frame_2d" ? member.max_combined_stress : member.stress;
+    const sigma = beam ? member.max_bending_stress : kind === "frame_2d" ? member.max_combined_stress : member.stress;
     if (member.node_i !== source.node_i || member.node_j !== source.node_j ||
-      !Number.isFinite(sigma) || (kind === "frame_2d" && sigma < 0)) return null;
+      !Number.isFinite(sigma) || ((beam || kind === "frame_2d") && sigma < 0)) return null;
     stress[i] = sigma;
     stressMax = Math.max(stressMax, Math.abs(sigma));
     if (extra) {

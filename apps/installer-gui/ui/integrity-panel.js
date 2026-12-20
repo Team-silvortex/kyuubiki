@@ -11,7 +11,7 @@ export function mountIntegrityPanel() {
       <div><p class="section-eyebrow desktop-shell-eyebrow">Install contract</p><h2>Installation integrity</h2></div>
       <div class="action-row desktop-shell-action-row">
         <button class="primary desktop-shell-button-primary" data-action="refresh-integrity">Refresh report</button>
-        <button data-action="repair-installation">Repair installation</button>
+        <button data-action="repair-installation" disabled>Repair installation</button>
       </div>
     </div>
     <div class="integrity-subnav">
@@ -20,10 +20,10 @@ export function mountIntegrityPanel() {
     </div>
     <section class="integrity-subview integrity-subview--active" data-integrity-view="overview">
       <div class="integrity-summary-grid">
-        <article class="integrity-summary-card desktop-shell-surface-card"><span class="section-eyebrow desktop-shell-eyebrow">Status</span><strong id="integrity-headline">Loading installation integrity…</strong><span class="integrity-pill" data-desktop-state="health" id="integrity-status-pill">unknown</span></article>
-        <article class="integrity-summary-card desktop-shell-surface-card"><span class="section-eyebrow desktop-shell-eyebrow">Issues</span><strong id="integrity-issue-count">0 issues</strong><p>Version drift, missing standard paths, and cleanup candidates are collected here.</p></article>
-        <article class="integrity-summary-card desktop-shell-surface-card"><span class="section-eyebrow desktop-shell-eyebrow">Residue</span><strong id="integrity-residue-count">0 residue items</strong><p>Repair only removes known stale cache and runtime leftovers from the allowlist.</p></article>
-        <article class="integrity-summary-card desktop-shell-surface-card"><span class="section-eyebrow desktop-shell-eyebrow">Tracked size</span><strong id="integrity-layout-size">0 B</strong><p>Aggregated footprint across the standard workspace layout contract.</p></article>
+        <article class="integrity-summary-card desktop-shell-surface-card"><span class="section-eyebrow desktop-shell-eyebrow">Status</span><strong id="integrity-headline" role="status">Loading installation integrity…</strong><span class="integrity-pill" data-desktop-state="health" id="integrity-status-pill">unknown</span></article>
+        <article class="integrity-summary-card desktop-shell-surface-card"><span class="section-eyebrow desktop-shell-eyebrow">Issues</span><strong id="integrity-issue-count">--</strong><p>Version drift, missing standard paths, and cleanup candidates are collected here.</p></article>
+        <article class="integrity-summary-card desktop-shell-surface-card"><span class="section-eyebrow desktop-shell-eyebrow">Residue</span><strong id="integrity-residue-count">--</strong><p>Repair only removes known stale cache and runtime leftovers from the allowlist.</p></article>
+        <article class="integrity-summary-card desktop-shell-surface-card"><span class="section-eyebrow desktop-shell-eyebrow">Tracked size</span><strong id="integrity-layout-size">--</strong><p>Workspace footprint, including nested paths only once.</p></article>
       </div>
       <div class="integrity-policy-grid">
         <article class="integrity-policy-card desktop-shell-surface-card">
@@ -39,7 +39,7 @@ export function mountIntegrityPanel() {
           <div class="panel-header desktop-shell-section-header"><h3>Current target</h3></div>
           <div class="integrity-target-grid">
             <div><span>Platform</span><strong id="integrity-platform-value">unknown</strong></div>
-            <div><span>Version</span><strong id="integrity-version-value">2.0.0</strong></div>
+            <div><span>Version</span><strong id="integrity-version-value">--</strong></div>
           </div>
           <pre id="integrity-report-output">Waiting for installation integrity report…</pre>
         </article>
@@ -229,17 +229,37 @@ function renderIssueEntry(issue) {
   return item;
 }
 
+export function resetIntegrityReport(state, copy) {
+  const root = document.getElementById("integrity-panel-root");
+  root.setAttribute("aria-busy", String(state === "loading"));
+  root.querySelector('[data-action="repair-installation"]').disabled = true;
+  const text = copy[state] || "--";
+  document.getElementById("integrity-headline").textContent = text;
+  document.getElementById("integrity-report-output").textContent = text;
+  renderSummaryCard("integrity-status-pill", state === "unavailable" ? text : "--", "health");
+  for (const key of ["issue-count", "residue-count", "layout-size", "platform-value", "version-value",
+    "policy-copy", "next-step", "breakdown", "safe-scope"]) {
+    document.getElementById("integrity-" + key).textContent = "--";
+  }
+  for (const key of ["layout-grid", "contract-list", "version-list", "residue-list", "issues"]) {
+    document.getElementById("integrity-" + key).replaceChildren();
+  }
+}
+
 export function renderIntegrityReport(report, brandConfig = null) {
+  if (!["layout", "version_checks", "residues", "issues"].every(key => Array.isArray(report?.[key]))) {
+    throw new Error("Invalid installation integrity report");
+  }
   const issues = Array.isArray(report?.issues) ? report.issues : [];
   const contractRules = Array.isArray(report?.contract_rules) ? report.contract_rules : [];
   const residues = Array.isArray(report?.residues) ? report.residues : [];
   const layout = Array.isArray(report?.layout) ? report.layout : [];
   const versionChecks = Array.isArray(report?.version_checks) ? report.version_checks : [];
-  const totalLayoutBytes = layout.reduce((sum, entry) => sum + Number(entry.size_bytes || 0), 0);
+  const totalLayoutBytes = layout.find(entry => entry.relative_path === ".")?.size_bytes;
   const removableResidues = residues.filter((item) => item.removable);
   const missingPaths = layout.filter((entry) => entry.required && !entry.present).length;
   const versionMismatches = versionChecks.filter((check) => !check.ok).length;
-  const releaseVersion = String(brandConfig?.releaseVersion || report?.current_version || "2.0.0").replace(
+  const releaseVersion = String(brandConfig?.releaseVersion || report?.current_version || "--").replace(
     /^v/u,
     "",
   );
@@ -287,7 +307,7 @@ export function renderIntegrityReport(report, brandConfig = null) {
   renderSummaryCard("integrity-status-pill", issues.length === 0 ? "healthy" : "attention", "health");
   renderSummaryCard("integrity-issue-count", `${issues.length} issues`, "health");
   renderSummaryCard("integrity-residue-count", `${residues.length} residue items`, "health");
-  renderSummaryCard("integrity-layout-size", formatBytes(totalLayoutBytes), "activity");
+  renderSummaryCard("integrity-layout-size", totalLayoutBytes == null ? "--" : formatBytes(totalLayoutBytes), "activity");
 
   renderList("integrity-layout-grid", layout, renderLayoutEntry);
   renderList("integrity-contract-list", contractRules, renderContractRule);
@@ -303,4 +323,7 @@ export function renderIntegrityReport(report, brandConfig = null) {
   } else {
     issues.forEach((issue) => issueList.appendChild(renderIssueEntry(issue)));
   }
+  const root = document.getElementById("integrity-panel-root");
+  root.setAttribute("aria-busy", "false");
+  root.querySelector('[data-action="repair-installation"]').disabled = false;
 }

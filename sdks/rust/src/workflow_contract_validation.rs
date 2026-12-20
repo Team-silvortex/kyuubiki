@@ -110,7 +110,17 @@ impl WorkflowDatasetContract {
 }
 
 impl WorkflowGraphDefinition {
+    /// Structural validation also accepts non-executable resource projections.
     pub fn validate(&self) -> SdkResult<()> {
+        self.validate_graph(false)
+    }
+
+    /// Orchestra additionally requires entry and exit nodes of the proper kinds.
+    pub fn validate_for_execution(&self) -> SdkResult<()> {
+        self.validate_graph(true)
+    }
+
+    fn validate_graph(&self, for_execution: bool) -> SdkResult<()> {
         let mut errors = Vec::new();
         if self.schema_version != WORKFLOW_GRAPH_SCHEMA_VERSION {
             errors.push(format!(
@@ -128,7 +138,7 @@ impl WorkflowGraphDefinition {
         }
         let dataset_semantics = collect_dataset_semantics(self, &mut errors);
         validate_graph_hints(self, &mut errors);
-        validate_graph_nodes_and_edges(self, &dataset_semantics, &mut errors);
+        validate_graph_nodes_and_edges(self, &dataset_semantics, for_execution, &mut errors);
         finish_validation(errors)
     }
 }
@@ -250,9 +260,10 @@ pub(crate) fn case_limit(node: &WorkflowGraphNode) -> Result<Option<usize>, Stri
 fn validate_graph_nodes_and_edges(
     graph: &WorkflowGraphDefinition,
     dataset_semantics: &HashMap<&str, Option<&str>>,
+    for_execution: bool,
     errors: &mut Vec<String>,
 ) {
-    let mut node_ids = HashSet::new();
+    let mut node_ids = HashMap::new();
     let mut input_ports = HashMap::new();
     let mut output_ports = HashMap::new();
     let mut expanded = graph.nodes.len();
@@ -301,7 +312,11 @@ fn validate_graph_nodes_and_edges(
         }
         require_string(&node.id, &format!("{path}.id"), errors);
         require_string(&node.kind, &format!("{path}.kind"), errors);
-        if !node.id.is_empty() && !node_ids.insert(node.id.as_str()) {
+        if !node.id.is_empty()
+            && node_ids
+                .insert(node.id.as_str(), node.kind.as_str())
+                .is_some()
+        {
             errors.push(format!("graph.nodes contains duplicate id {:?}", node.id));
         }
         if !matches!(
@@ -350,8 +365,20 @@ fn validate_graph_nodes_and_edges(
     if expanded > 2048 {
         errors.push("expanded workflow exceeds 2048 nodes".into());
     }
-    validate_node_refs("graph.entry_nodes", &graph.entry_nodes, &node_ids, errors);
-    validate_node_refs("graph.output_nodes", &graph.output_nodes, &node_ids, errors);
+    validate_node_refs(
+        "graph.entry_nodes",
+        &graph.entry_nodes,
+        for_execution.then_some("input"),
+        &node_ids,
+        errors,
+    );
+    validate_node_refs(
+        "graph.output_nodes",
+        &graph.output_nodes,
+        for_execution.then_some("output"),
+        &node_ids,
+        errors,
+    );
     validate_edges(
         graph,
         dataset_semantics,
@@ -538,11 +565,18 @@ fn validate_port_edge_match(
 fn validate_node_refs(
     path: &str,
     values: &[String],
-    node_ids: &HashSet<&str>,
+    expected: Option<&str>,
+    node_ids: &HashMap<&str, &str>,
     errors: &mut Vec<String>,
 ) {
     for (index, node_id) in values.iter().enumerate() {
-        if !node_ids.contains(node_id.as_str()) {
+        if let Some(kind) = node_ids.get(node_id.as_str()) {
+            if let Some(expected) = expected.filter(|k| k != kind) {
+                errors.push(format!(
+                    "{path}[{index}] requires an {expected} node, not {kind}"
+                ));
+            }
+        } else {
             errors.push(format!(
                 "{path}[{index}] references unknown node {node_id:?}"
             ));

@@ -21,14 +21,14 @@ export function mountUpdatePanel() {
         </label>
         <button class="primary desktop-shell-button-primary" data-action="refresh-update-plan">Refresh update plan</button>
         <button data-action="refresh-update-preview">Preview update</button>
-        <button data-action="prepare-update" id="prepare-update-button">Prepare staged update</button>
+        <button data-action="prepare-update" id="prepare-update-button" disabled>Prepare staged update</button>
       </div>
     </div>
     <div class="update-summary-grid">
       <article class="update-summary-card desktop-shell-surface-card"><span class="section-eyebrow desktop-shell-eyebrow">State</span><strong id="update-state-headline">Loading unified update plan…</strong><span class="integrity-pill" data-desktop-state="health" id="update-state-pill">unknown</span></article>
-      <article class="update-summary-card desktop-shell-surface-card"><span class="section-eyebrow desktop-shell-eyebrow">Current</span><strong id="update-current-version">2.0.0</strong><p>Current installed development version from the visible install contract.</p></article>
-      <article class="update-summary-card desktop-shell-surface-card"><span class="section-eyebrow desktop-shell-eyebrow">Target</span><strong id="update-target-version">2.0.0</strong><p id="update-target-channel">stable</p></article>
-      <article class="update-summary-card desktop-shell-surface-card"><span class="section-eyebrow desktop-shell-eyebrow">Artifacts</span><strong id="update-artifact-count">0 references</strong><p>Desktop bundles declared by the selected delivery channel.</p></article>
+      <article class="update-summary-card desktop-shell-surface-card"><span class="section-eyebrow desktop-shell-eyebrow">Current</span><strong id="update-current-version">--</strong><p>Current installed development version from the visible install contract.</p></article>
+      <article class="update-summary-card desktop-shell-surface-card"><span class="section-eyebrow desktop-shell-eyebrow">Target</span><strong id="update-target-version">--</strong><p id="update-target-channel">stable</p></article>
+      <article class="update-summary-card desktop-shell-surface-card"><span class="section-eyebrow desktop-shell-eyebrow">Artifacts</span><strong id="update-artifact-count">--</strong><p>Desktop bundles declared by the selected delivery channel.</p></article>
     </div>
     <div class="integrity-policy-grid">
       <article class="integrity-policy-card desktop-shell-surface-card">
@@ -97,7 +97,7 @@ export function mountUpdatePanel() {
     <div class="integrity-panel-grid">
       <article class="integrity-shell desktop-shell-surface-card">
         <div class="panel-header desktop-shell-section-header"><h3>Latest downloaded update</h3><span class="integrity-pill" data-desktop-state="health" id="downloaded-update-pill">idle</span></div>
-        <div class="action-row desktop-shell-action-row"><button data-action="refresh-downloaded-update">Refresh downloaded record</button><button data-action="apply-downloaded-update" id="apply-downloaded-update-button">Apply downloaded update</button></div>
+        <div class="action-row desktop-shell-action-row"><button data-action="refresh-downloaded-update">Refresh downloaded record</button><button data-action="apply-downloaded-update" id="apply-downloaded-update-button" disabled>Apply downloaded update</button></div>
         <div class="sidebar-list sidebar-list--metrics">
           <div class="sidebar-list__row"><span>channel</span><strong id="downloaded-update-channel">--</strong></div>
           <div class="sidebar-list__row"><span>target version</span><strong id="downloaded-update-version">--</strong></div>
@@ -124,10 +124,10 @@ export function mountUpdatePanel() {
     </div>
     <div class="integrity-panel-grid">
       <article class="integrity-shell desktop-shell-surface-card">
-        <div class="panel-header desktop-shell-section-header"><h3>Update preview</h3><span class="integrity-pill" data-desktop-state="health" id="update-preview-pill">unknown</span></div>
+        <div class="panel-header desktop-shell-section-header"><h3>Update preview</h3><span class="integrity-pill" data-desktop-state="health" id="update-preview-pill" role="status">unknown</span></div>
         <div class="update-preview-summary">
-          <div><span>Blocking issues</span><strong id="update-preview-blockers">0</strong></div>
-          <div><span>Removable residue</span><strong id="update-preview-residue">0</strong></div>
+          <div><span>Blocking issues</span><strong id="update-preview-blockers">--</strong></div>
+          <div><span>Removable residue</span><strong id="update-preview-residue">--</strong></div>
         </div>
         <p id="update-apply-copy">Run update preview to see whether this workspace can prepare a staged update safely.</p>
         <div class="update-preview-steps" id="update-preview-steps"></div>
@@ -139,7 +139,7 @@ export function mountUpdatePanel() {
         <div class="panel-header desktop-shell-section-header"><h3>Latest staged update</h3><span class="integrity-pill" data-desktop-state="health" id="staged-update-pill">idle</span></div>
         <div class="action-row desktop-shell-action-row">
           <button data-action="refresh-staged-update">Refresh staged record</button>
-          <button data-action="reprepare-update" id="reprepare-update-button">Re-prepare current target</button>
+          <button data-action="reprepare-update" id="reprepare-update-button" disabled>Re-prepare current target</button>
         </div>
         <div class="sidebar-list sidebar-list--metrics">
           <div class="sidebar-list__row"><span>channel</span><strong id="staged-update-channel">--</strong></div>
@@ -262,7 +262,35 @@ function renderArtifacts(artifacts) {
   });
 }
 
+export function resetUpdatePreview(state, copy) {
+  const pill = document.getElementById("update-preview-pill");
+  const text = copy[state] || "--";
+  applyDesktopState(pill, "unknown", { kind: "health" });
+  pill.textContent = text;
+  pill.closest("article").setAttribute("aria-busy", String(state === "loading"));
+  for (const id of ["update-preview-blockers", "update-preview-residue"]) {
+    document.getElementById(id).textContent = "--";
+  }
+  document.getElementById("update-preview-steps").replaceChildren();
+  document.getElementById("update-apply-copy").textContent = text;
+  document.getElementById("update-preview-output").textContent = text;
+  document.getElementById("prepare-update-button").disabled = true;
+  document.getElementById("reprepare-update-button").disabled = true;
+}
+
+function syncReprepare() {
+  document.getElementById("reprepare-update-button").disabled =
+    document.getElementById("prepare-update-button").disabled ||
+    document.getElementById("staged-update-pill").dataset.hasRecord !== "true";
+}
+
 export function renderUpdatePreview(preview) {
+  if (!["ready_for_apply", "blocked", "noop"].includes(preview?.overall_status)
+    || !Number.isSafeInteger(preview.blocking_issues) || preview.blocking_issues < 0
+    || !Number.isSafeInteger(preview.removable_residue) || preview.removable_residue < 0
+    || (preview.overall_status === "ready_for_apply" && preview.blocking_issues !== 0)) {
+    throw new Error("Invalid update preview");
+  }
   const steps = Array.isArray(preview?.steps) ? preview.steps : [];
   const status = preview?.overall_status || "unknown";
   const container = document.getElementById("update-preview-steps");
@@ -302,7 +330,9 @@ export function renderUpdatePreview(preview) {
   document.getElementById("update-preview-output").textContent =
     preview?.rendered || "Unified update preview unavailable.";
   document.getElementById("update-preview-pill").textContent = status;
+  document.getElementById("update-preview-pill").closest("article").setAttribute("aria-busy", "false");
   document.getElementById("prepare-update-button").disabled = status !== "ready_for_apply";
+  syncReprepare();
   applyDesktopState(document.getElementById("update-preview-pill"), status, { kind: "health" });
 }
 
@@ -403,7 +433,8 @@ export function renderLatestStagedUpdate(record) {
   document.getElementById("staged-update-output").textContent =
     record?.rendered || "No staged update record has been prepared yet.";
   document.getElementById("staged-update-pill").textContent = state;
-  document.getElementById("reprepare-update-button").disabled = !record;
+  document.getElementById("staged-update-pill").dataset.hasRecord = String(Boolean(record));
+  syncReprepare();
   applyDesktopState(document.getElementById("staged-update-pill"), state, { kind: "health" });
 }
 

@@ -118,7 +118,11 @@ fn positive_millisecond_value(label: &str, value: &str) -> Result<String, String
 }
 
 #[tauri::command]
-pub fn read_env_file() -> Result<EnvFormPayload, String> {
+pub async fn read_env_file() -> Result<EnvFormPayload, String> {
+    crate::background_read(load_environment).await
+}
+
+fn load_environment() -> Result<EnvFormPayload, String> {
     let path = workspace_root().join(".env.local");
     let contents = fs::read_to_string(&path)
         .map_err(|error| format!("failed to read {}: {error}", path.display()))?;

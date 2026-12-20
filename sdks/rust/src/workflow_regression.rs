@@ -156,7 +156,7 @@ fn parse_graph(raw: &Value) -> SdkResult<Graph> {
         return Err(invalid("expected an execution graph"));
     }
     let graph: Graph = serde_json::from_value(raw.clone())?;
-    graph.validate()?;
+    graph.validate_for_execution()?;
     Ok(graph)
 }
 

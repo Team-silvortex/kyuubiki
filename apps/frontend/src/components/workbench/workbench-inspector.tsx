@@ -33,6 +33,21 @@ function formatInspectorMetric(value: number | undefined) {
   return typeof value === "number" ? value.toExponential(3) : "--";
 }
 
+function BeamPointLoad({ value, update }: {
+  value: number;
+  update: WorkbenchInspectorProps["onUpdateSelectedFrameNode"];
+}) {
+  // Keep a partial sign/exponent editable without ever dispatching it as a zero load.
+  const [partial, setPartial] = useState(false);
+  return <input data-model-field="load_y" type="number" step="any" value={partial ? "" : value}
+    onBlur={() => setPartial(false)}
+    onChange={({ currentTarget }) => {
+      const next = currentTarget.valueAsNumber;
+      setPartial(!Number.isFinite(next));
+      if (Number.isFinite(next) && next !== value) update("load_y", next);
+    }} />;
+}
+
 function WorkbenchInspectorInner({
   resultRequest = 0,
   t,
@@ -343,7 +358,8 @@ function WorkbenchInspectorInner({
                 <label><span>{t.dragNode}</span><input value={selectedFrameNodeData.id} readOnly /></label>
                 <label><span>{t.nodeX}</span><input value={selectedFrameNodeData.x} readOnly /></label>
                 <label><span>{t.nodeY}</span><input value={selectedFrameNodeData.y} readOnly /></label>
-                <label><span>{t.loadY}</span><input value={selectedFrameNodeData.load_y} readOnly /></label>
+                <label><span>{t.loadY} (N)</span><BeamPointLoad key={studyKind + ":" + selectedFrameNodeData.id}
+                  value={selectedFrameNodeData.load_y} update={onUpdateSelectedFrameNode} /></label>
                 <label><span>{t.momentZ}</span><input value={selectedFrameNodeData.moment_z} readOnly /></label>
                 <label><span>{t.displacementMagnitude}</span><input value={typeof selectedFrameNodeData.displacement_magnitude === "number" ? selectedFrameNodeData.displacement_magnitude.toExponential(3) : "--"} readOnly /></label>
                 <label><span>{t.rotationZ}</span><input value={typeof selectedFrameNodeData.rz === "number" ? selectedFrameNodeData.rz.toExponential(3) : "--"} readOnly /></label>

@@ -48,6 +48,8 @@ export function buildWorkbenchMainShellComposition(props: WorkbenchMainShellComp
       ...solidFaceControlsState(flowControllers.primaryActionsController.solidProject),
       panelEdgeModelId: flowControllers.primaryActionsController.edgeBinding?.id ?? null,
       selectionModelToken: flowControllers.selectionController?.token ?? null,
+      loadCaseBatch: flowControllers.cases?.series.summary() ?? null,
+      beamDesignBatch: flowControllers.cases?.design?.sweep.summary() ?? null,
       panelConvergence: flowControllers.primaryActionsController.panelSession?.getSnapshot() ?? null }),
     setAssistantApiKey: shellState.setAssistantApiKey,
     setAssistantApiBaseUrl: shellState.setAssistantApiBaseUrl,

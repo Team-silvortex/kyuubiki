@@ -79,8 +79,8 @@ pub struct WriteRemoteNodeRegistryPayload {
 }
 
 #[tauri::command]
-pub fn remote_node_registry() -> Result<RemoteNodeRegistryPayload, String> {
-    let nodes = read_remote_node_registry()?;
+pub async fn remote_node_registry() -> Result<RemoteNodeRegistryPayload, String> {
+    let nodes = crate::background_read(read_remote_node_registry).await?;
     Ok(RemoteNodeRegistryPayload {
         config_path: remote_nodes_path().display().to_string(),
         rendered: render_remote_nodes(&nodes),

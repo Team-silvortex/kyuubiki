@@ -67,8 +67,8 @@ struct RemoteDeployPolicyConfig {
     allowed_workspace_roots: Vec<String>,
 }
 #[tauri::command]
-pub fn remote_deploy_policy() -> Result<RemoteDeployPolicyPayload, String> {
-    build_remote_deploy_policy_payload()
+pub async fn remote_deploy_policy() -> Result<RemoteDeployPolicyPayload, String> {
+    crate::background_read(build_remote_deploy_policy_payload).await
 }
 #[tauri::command]
 pub fn write_remote_deploy_policy(

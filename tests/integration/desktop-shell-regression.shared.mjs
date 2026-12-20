@@ -260,7 +260,7 @@ export async function assertInstallerRegression(page, viewport) {
   await assertLanguageChange(page, "zh");
 
   await page.locator('button.sidebar-tab[data-tab="integrity"]').click();
-  await page.waitForSelector('[data-panel="integrity"].panel-visible #integrity-headline');
+  await page.waitForSelector('[data-panel="integrity"].panel-visible[aria-busy="false"] #integrity-headline');
   assert.match(
     await page.locator("#integrity-headline").textContent(),
     /Standard install contract is healthy/,

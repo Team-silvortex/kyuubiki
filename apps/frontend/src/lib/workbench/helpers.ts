@@ -580,17 +580,23 @@ export function fixed(value: number | null | undefined, digits = 2): string {
   return typeof value === "number" ? value.toFixed(digits) : "--";
 }
 
+// A sweep can render thousands of job and result timestamps in the same frame.
+// Keys are limited to the four resolved locales below, never per job or per user input.
+const timeFormats = new Map<string, Intl.DateTimeFormat>();
+
 export function formatTime(value: string | undefined, language: string): string {
   if (!value) return "--";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   const locale = language === "zh" ? "zh-CN" : language === "ja" ? "ja-JP" : language === "es" ? "es-ES" : "en-US";
-  return new Intl.DateTimeFormat(locale, {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
+  let formatter = timeFormats.get(locale);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, {
+      month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
+    });
+    timeFormats.set(locale, formatter);
+  }
+  return formatter.format(date);
 }
 
 export function formatMilliseconds(value: number | null | undefined) {

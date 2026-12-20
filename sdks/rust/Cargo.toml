@@ -1,12 +1,12 @@
 [package]
 name = "kyuubiki-headless-sdk"
-version = "3.9.9"
+version = "3.10.0"
 edition = "2024"
 license = "MIT"
 
 [dependencies]
-kyuubiki-agent-transport = { version = "3.9.9", path = "../../workers/rust/crates/agent-transport" }
-kyuubiki-resource-contract = { version = "3.9.9", path = "../../workers/rust/crates/resource-contract" }
+kyuubiki-agent-transport = { version = "3.10.0", path = "../../workers/rust/crates/agent-transport" }
+kyuubiki-resource-contract = { version = "3.10.0", path = "../../workers/rust/crates/resource-contract" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0", features = ["float_roundtrip", "raw_value"] }
 sha2 = "0.10"
@@ -22,6 +22,14 @@ test = true
 
 [[example]]
 name = "model_driven_thermal_reference"
+test = true
+
+[[example]]
+name = "model_driven_cantilever"
+test = true
+
+[[example]]
+name = "robust_workflow"
 test = true
 
 [[example]]

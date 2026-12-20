@@ -43,6 +43,16 @@ export async function installProjectionSolver(page, { incompleteHeat = false, el
 }
 
 function buildProjectionResult(kind, input) {
+  if (kind === "beam_1d") {
+    return {
+      input: structuredClone(input), max_displacement: 0, max_stress: 0, max_rotation: 0, max_moment: 0,
+      nodes: input.nodes.map(({ id, x }, index) => ({ id, x, index, uy: 0, rz: 0, displacement_magnitude: 0 })),
+      elements: input.elements.map(({ id, node_i, node_j }, index) => ({
+        id, index, node_i, node_j, length: input.nodes[node_j].x - input.nodes[node_i].x,
+        shear_force_i: 0, moment_i: 0, shear_force_j: 0, moment_j: 0, max_bending_stress: 0,
+      })),
+    };
+  }
   const heat = kind.startsWith("heat_");
   const electrostatic = kind.startsWith("electrostatic_");
   const result = {

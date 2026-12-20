@@ -27,32 +27,43 @@ pub(crate) fn frame_eigenpairs(
 ) -> Result<FrameSpectrum, String> {
     let size = system.free_dofs.len();
     let options = InverseIterationOptions::default();
-    let (mut pairs, residual_tolerance, dense) = if mode_count == Some(1) {
+    enum Search {
+        Dense,
+        AxialChain,
+        Inverse,
+    }
+    let (mut pairs, residual_tolerance, search) = if mode_count == Some(1) {
         if let Some(pair) = system
             .operator
             .smallest_tridiagonal_eigenpair(options.tolerance)
         {
             let pair = pair?;
             // The recognized long axial chain has its own bounded cancellation floor.
-            (vec![(pair.eigenvalue, pair.vector)], 2.0e-4, false)
+            (
+                vec![(pair.eigenvalue, pair.vector)],
+                2.0e-4,
+                Search::AxialChain,
+            )
         } else if size <= SINGLE_MODE_DENSE_LIMIT {
-            (dense_eigenpairs(system)?, 1.0e-8, true)
+            (dense_eigenpairs(system)?, 1.0e-8, Search::Dense)
         } else {
             let inverse = system.prepare_normalized_inverse()?;
+            // In bending the soft mode cancels large opposing row terms.
+            // Use the same compensated physical operator for Ritz and acceptance.
             let pair = inverse_power_iteration(
                 size,
                 options,
-                |vector| system.operator.apply(vector),
+                |vector| system.operator.apply_compensated(vector),
                 |rhs| inverse.solve(rhs),
             )?;
             (
                 vec![(pair.eigenvalue, pair.vector)],
                 options.tolerance,
-                false,
+                Search::Inverse,
             )
         }
     } else {
-        (dense_eigenpairs(system)?, 1.0e-8, true)
+        (dense_eigenpairs(system)?, 1.0e-8, Search::Dense)
     };
     // These are restrained-frame solvers, not free-free solvers. Never conceal a
     // nonpositive mode or discard a resolved soft mode using the stiffest eigenvalue.
@@ -64,7 +75,7 @@ pub(crate) fn frame_eigenpairs(
         return Err("modal frame spectrum contains a nonpositive or non-finite eigenvalue".into());
     }
     pairs.truncate(mode_count.unwrap_or(6).max(1));
-    if dense {
+    if matches!(search, Search::Dense) {
         refinement::refine_dense_modes(system, &mut pairs, residual_tolerance)?;
     }
     for (index, (value, vector)) in pairs.iter().enumerate() {
@@ -76,10 +87,9 @@ pub(crate) fn frame_eigenpairs(
         if !norm.is_finite() || norm <= 0.0 {
             return Err("modal frame eigenvector is zero or non-finite".into());
         }
-        let applied = if dense {
-            system.operator.apply_compensated(vector)?
-        } else {
-            system.operator.apply(vector)?
+        let applied = match search {
+            Search::AxialChain => system.operator.apply(vector)?,
+            Search::Dense | Search::Inverse => system.operator.apply_compensated(vector)?,
         };
         let residual = cancellable_l2_norm(
             applied.iter().zip(vector).map(|(a, v)| a - value * v),

@@ -10,6 +10,9 @@ use crate::solver_control::{SolverStage, checkpoint_chunk};
 use kyuubiki_protocol::SolveSolidTetra3dRequest;
 use std::collections::{BTreeMap, BTreeSet};
 
+#[path = "solid_tetra_p2_direct.rs"]
+mod direct;
+
 const EDGES: [[usize; 2]; 6] = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]];
 const FACES: [[usize; 3]; 4] = [[1, 2, 3], [0, 2, 3], [0, 1, 3], [0, 1, 2]];
 
@@ -118,9 +121,9 @@ pub fn solve(
                 });
                 for [i, j] in [[0, 1], [0, 2], [1, 2]] {
                     let id = edges[&[key[i], key[j]]];
-                    for a in 0..3 {
+                    for (a, value) in share.into_iter().enumerate() {
                         fixed[id][a] |= face.fix[a];
-                        forces[id][a] += share[a];
+                        forces[id][a] += value;
                     }
                 }
             }
@@ -153,15 +156,27 @@ pub fn solve(
     let rhs = forces.as_flattened();
     let (reduced, load, free) = reduce_sparse_system(&matrix, rhs, &constrained)?;
     let mut u = vec![0.; rhs.len()];
-    let mut solution = solve_spd_system(&reduced, &load)?;
+    let direct = direct::OrderedDirect::prepare(&reduced, &free, &points)?;
+    let solve = |b: &[f64]| match &direct {
+        Some(factor) => factor.solve(b),
+        None => solve_spd_system(&reduced, b),
+    };
+    let mut solution = solve(&load)?;
     // Small per-row iterative residuals can accumulate across a clamped face.
     let residual = sparse_residual_vector(&reduced, &load, &solution)?;
     if stable_l2_norm(residual.iter().copied()) > 1e-12 * stable_l2_norm(load.iter().copied()) {
-        for (v, delta) in solution
-            .iter_mut()
-            .zip(solve_spd_system(&reduced, &residual)?)
-        {
+        for (v, delta) in solution.iter_mut().zip(solve(&residual)?) {
             *v += delta;
+        }
+    }
+    if direct.is_some() {
+        use crate::linear_algebra::{SPARSE_RESIDUAL_TOLERANCE, sparse_solution_backward_error};
+        let error =
+            sparse_solution_backward_error(&reduced, &load, &solution, SPARSE_RESIDUAL_TOLERANCE)?;
+        if error > SPARSE_RESIDUAL_TOLERANCE {
+            return Err(format!(
+                "P2 ordered solve failed original equation validation: {error:e}"
+            ));
         }
     }
     for (i, value) in free.into_iter().zip(solution) {
@@ -174,7 +189,7 @@ pub fn solve(
         checkpoint_chunk(SolverStage::ResultNodes, i, forces.len())?;
         let mut reaction = [0.; 3];
         let displacement = std::array::from_fn(|a| u[i * 3 + a]);
-        for a in 0..3 {
+        for (a, component) in reaction.iter_mut().enumerate() {
             let d = i * 3 + a;
             let internal = matrix
                 .row_entries(d)
@@ -182,9 +197,9 @@ pub fn solve(
                 .map(|&(j, k)| k * u[j])
                 .sum::<f64>();
             if fixed[i][a] {
-                reaction[a] = sparse_row_reaction(matrix.row_entries(d), rhs[d], &u)?;
+                *component = sparse_row_reaction(matrix.row_entries(d), rhs[d], &u)?;
             }
-            if !internal.is_finite() || !reaction[a].is_finite() {
+            if !internal.is_finite() || !component.is_finite() {
                 return Err("P2 internal force is not representable".into());
             }
             energy += 0.5 * u[d] * internal;

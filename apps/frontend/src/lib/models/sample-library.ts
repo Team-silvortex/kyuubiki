@@ -150,6 +150,13 @@ export const SAMPLE_LIBRARY: SampleEntry[] = [
     summary: "Euler-Bernoulli cantilever beam with tip load and bending response.",
   },
   {
+    id: "cantilever-load-sweep",
+    name: "F ×1 / ×2 / ×3 · 69 GPa",
+    kind: "beam_1d",
+    href: "/models/cantilever-load-sweep.json",
+    summary: "200 × 20 × 4 mm · Fᵧ = −1 / −2 / −3 N",
+  },
+  {
     id: "spring-chain-1d",
     name: "Spring Chain 1D",
     kind: "spring_1d",

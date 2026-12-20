@@ -1,3 +1,11 @@
+// A newer workspace observation owns the UI. This is not a failure to undo.
+export class WorkbenchRunSuperseded extends Error {
+  constructor(cause?: unknown) {
+    super("Job observation was superseded.", { cause });
+    this.name = "WorkbenchRunSuperseded";
+  }
+}
+
 export type WorkbenchOperationFailure = {
   ok: false;
   error: Error;

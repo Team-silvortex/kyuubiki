@@ -29,7 +29,8 @@ export function useCaseViewport() {
   const pair = preview?.comparison;
   const delta = pair?.delta;
   const other = valid.find(item => item.jobId === pair?.jobId);
-  const frame = series.kind === "frame_2d";
+  const beam = series.kind === "beam_1d";
+  const memberMax = series.kind === "frame_2d" || beam;
   const stress = preview?.field === "stress";
   const cycle = (delta: number) => valid[(index + delta + valid.length) % valid.length].name;
   function show(name: string | null, field?: CaseField, comparison?: CaseComparison) {
@@ -44,7 +45,7 @@ export function useCaseViewport() {
     pair?.mode === mode ? undefined : { mode, name: pair?.name ?? cycle(1) });
   const magnitude = (item: typeof row) => stress ? metric(item.stress) + " Pa" : metric(item.displacement) + " m";
   const peak = stress ? view?.peakStress : delta?.displacement;
-  const signed = stress && (!frame || !!delta);
+  const signed = stress && (!memberMax || !!delta);
   const hotspot = delta && (stress ? delta.member : delta.node);
   const bar = <div className={styles.bar} role="group" aria-label={c.title} data-case-viewport=""
     data-case-field={preview?.field} data-case-job={preview?.jobId} data-case-layout={pair?.mode ?? "single"}
@@ -80,7 +81,7 @@ export function useCaseViewport() {
         <button type="button" data-case-mode="deformation" aria-pressed={!stress}
           onClick={() => show(row.name, "deformation", pair)}>{c.deformation}</button>
         <button type="button" data-case-mode="stress" aria-pressed={stress}
-          onClick={() => show(row.name, "stress", pair)}>{frame ? c.combined : c.axial}</button>
+          onClick={() => show(row.name, "stress", pair)}>{beam ? c.bending : memberMax ? c.combined : c.axial}</button>
       </div>
       {valid.length > 1 && <div className={styles.switches}>
         <button type="button" data-case-split="" aria-pressed={pair?.mode === "split"}
@@ -91,9 +92,9 @@ export function useCaseViewport() {
       <output className={styles.readout} dir="ltr" data-case-scale={stress ? view.peakStress : view.scale}>
         {delta ? <span data-case-hotspot={peak ? hotspot : undefined}>
           {peak ? <bdi>{hotspot} · </bdi> : null}
-          {stress ? (frame ? "Δσₘₐₓ " : "Δσ ") + metric(delta.stress) + " Pa" : "|Δu| " + metric(delta.displacement) + " m"}
+          {stress ? (memberMax ? "Δσₘₐₓ " : "Δσ ") + metric(delta.stress) + " Pa" : "|Δu| " + metric(delta.displacement) + " m"}
         </span> : <span>
-          {stress ? (frame ? "σₘₐₓ" : "|σ|ₘₐₓ") : "uₘₐₓ"} {pair && "A: "}{magnitude(row)}{other && " · B: " + magnitude(other)}
+          {stress ? (memberMax ? "σₘₐₓ" : "|σ|ₘₐₓ") : "uₘₐₓ"} {pair && "A: "}{magnitude(row)}{other && " · B: " + magnitude(other)}
         </span>}
         {!stress && <span>×{Number(view.scale.toPrecision(4))}</span>}
         {!!peak && <span className={styles.ramp}>

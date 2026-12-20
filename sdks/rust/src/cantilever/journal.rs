@@ -62,6 +62,11 @@ pub fn inspect(root: &Path) -> ResultOf<Value> {
 // Export the same values we verified, never a second read after inspection.
 pub(super) fn audit(root: &Path) -> ResultOf<Audit> {
     let (header, _) = read(&root.join("run-intent.json"))?;
+    let legacy = match header.get("tip_limit_rule") {
+        None => true,
+        Some(rule) if rule == super::TIP_LIMIT_RULE => false,
+        _ => return Err("unsupported tip limit rule".into()),
+    };
     let run = header["run_id"].as_str().ok_or("missing run ID")?;
     let agent = header["agent_id"]
         .as_str()
@@ -92,6 +97,7 @@ pub(super) fn audit(root: &Path) -> ResultOf<Audit> {
     }
     let mut cases = Vec::new();
     let mut records = Vec::new();
+    let mut archived_rows = Vec::new();
     let mut gap = false;
     let mut rejected = false;
     for beam in parameters.beams() {
@@ -124,9 +130,25 @@ pub(super) fn audit(root: &Path) -> ResultOf<Audit> {
                     let checked = compare(&reply, beam, f)?;
                     let expected = json!({"case":case,"job_id":job,"agent_id":agent,"thickness_mm":beam.thickness_record(),
                         "downward_force_n":f,"input_sha256":ih,"result_sha256":rh,"check":checked});
-                    if read(&receipt)?.0 != expected {
+                    // Verify the original bytes' semantics, including the old strict
+                    // comparison. Only the recomputed, guarded row leaves this audit.
+                    let archived = read(&receipt)?.0;
+                    let valid = if legacy {
+                        let mut original = expected.clone();
+                        let check = original["check"].as_object_mut().ok_or("invalid check")?;
+                        check.remove("tip_limit_status");
+                        check["within_nominal_tip_limit"] = json!(
+                            checked["tip_uy_m"].as_f64().ok_or("invalid tip")?.abs()
+                                <= super::LIMIT_M
+                        );
+                        archived == original
+                    } else {
+                        archived == expected
+                    };
+                    if !valid {
                         return Err(format!("{case}: receipt mismatch").into());
                     }
+                    archived_rows.push(archived);
                     records.push(CheckedCase {
                         receipt: expected,
                         input: physical,
@@ -163,9 +185,8 @@ pub(super) fn audit(root: &Path) -> ResultOf<Audit> {
             || !modulus_ok
             || m["design_limit_m"] != super::LIMIT_M
             || m["numerical_tolerance"] != json!({"absolute_m":super::ABS_M,"relative":super::REL})
-            || !m["rows"]
-                .as_array()
-                .is_some_and(|rows| rows.iter().eq(records.iter().map(|record| &record.receipt)))
+            || m.get("tip_limit_rule") != header.get("tip_limit_rule")
+            || m["rows"].as_array() != Some(&archived_rows)
             || m["passed"] != !rejected
         {
             return Err("final manifest does not match verified receipts".into());
@@ -214,7 +235,7 @@ mod tests {
         retain(
             &r.0,
             "run-intent.json",
-            &json!({"schema":"kyuubiki.cantilever-attempt/v1",
+            &json!({"schema":"kyuubiki.cantilever-attempt/v1", "tip_limit_rule":super::super::TIP_LIMIT_RULE,
             "run_id":"beam-123","method":"solve_beam_1d","agent_id":"fixture","sdk_version":"test",
             "definition_sha256":"0".repeat(64)}),
         )
@@ -260,21 +281,34 @@ mod tests {
 
     #[test]
     fn review_never_publishes_an_unverified_run_or_overwrites_an_export() {
-        roundtrip(Parameters::default());
+        roundtrip(Parameters::default(), false);
     }
 
     #[test]
     fn separate_moduli_survive_offline_review_but_a_mixed_manifest_is_rejected() {
-        roundtrip(Parameters {
-            span_mm: 250.,
-            width_mm: 25.,
-            thickness_mm: [3.5, 3.5],
-            youngs_gpa: [69., 200.],
-            loads_n: [0.75, 1.5, 3.],
-        });
+        roundtrip(
+            Parameters {
+                span_mm: 250.,
+                width_mm: 25.,
+                thickness_mm: [3.5, 3.5],
+                youngs_gpa: [69., 200.],
+                loads_n: [0.75, 1.5, 3.],
+            },
+            false,
+        );
     }
 
-    fn roundtrip(p: Parameters) {
+    #[test]
+    fn old_strict_receipts_reopen_with_guarded_results_without_rewriting_history() {
+        let p = Parameters {
+            loads_n: [0.5, 1.164375, 2.76],
+            ..Parameters::default()
+        };
+        roundtrip(p, true);
+        roundtrip(p, false);
+    }
+
+    fn roundtrip(p: Parameters, legacy: bool) {
         use super::super::{ABS_M, LIMIT_M, REL, review};
         let r = setup();
         let span = p.span_mm / 1000.;
@@ -283,6 +317,9 @@ mod tests {
             let (mut header, _) = read(&intent).unwrap();
             header["schema"] = json!("kyuubiki.cantilever-attempt/v2");
             header["parameters"] = json!(p);
+            if legacy {
+                header.as_object_mut().unwrap().remove("tip_limit_rule");
+            }
             fs::write(intent, serde_json::to_vec(&header).unwrap()).unwrap();
         }
         let path = r.0.join("result.kyuubiki.json");
@@ -305,9 +342,14 @@ mod tests {
                         {"id":"tip","x":span,"uy":tip}]
                 });
                 let rh = retain(&r.0, &format!("{case}-result.json"), &reply).unwrap();
+                let mut check = compare(&reply, beam, force).unwrap();
+                if legacy {
+                    check.as_object_mut().unwrap().remove("tip_limit_status");
+                    check["within_nominal_tip_limit"] = json!(tip.abs() <= LIMIT_M);
+                }
                 let receipt = json!({"case":case,"job_id":job,"agent_id":"fixture","thickness_mm":t,
                     "downward_force_n":force,"input_sha256":ih,"result_sha256":rh,
-                    "check":compare(&reply, beam, force).unwrap()});
+                    "check":check});
                 retain(&r.0, &format!("{case}-receipt.json"), &receipt).unwrap();
                 receipts.push(receipt);
             }
@@ -326,10 +368,26 @@ mod tests {
         } else {
             manifest["parameters"] = json!(p);
         }
-        retain(&r.0, "predictions.json", &manifest).unwrap();
+        if !legacy {
+            manifest["tip_limit_rule"] = json!(super::super::TIP_LIMIT_RULE);
+        }
+        let original_digest = retain(&r.0, "predictions.json", &manifest).unwrap();
         let verified = review::verified_run(&r.0).unwrap();
         assert_eq!(verified.parameters, p);
-        assert_eq!(verified.rows, receipts);
+        if !legacy {
+            assert_eq!(verified.rows, receipts);
+        }
+        if p.loads_n[2] == 2.76 {
+            for index in [1, 5] {
+                let check = &verified.rows[index]["check"];
+                assert_eq!(check["tip_limit_status"], "boundary");
+                assert_eq!(check["within_nominal_tip_limit"], Value::Null);
+            }
+        }
+        assert_eq!(
+            read(&r.0.join("predictions.json")).unwrap().1,
+            original_digest
+        );
         assert_eq!(verified.run_id, "beam-123");
         assert!(!path.exists());
         review::export(&r.0, &path).unwrap();
@@ -352,7 +410,25 @@ mod tests {
         let second = r.0.join("copy.kyuubiki.json");
         review::export(&r.0, &second).unwrap();
         assert_eq!(read(&second).unwrap().1, digest);
-        if p.nominal() {
+        if p.loads_n[2] == 2.76 {
+            let row = &mut manifest["rows"][5];
+            if legacy {
+                row["check"]["within_nominal_tip_limit"] =
+                    json!(!row["check"]["within_nominal_tip_limit"].as_bool().unwrap());
+            } else {
+                row["check"]["tip_limit_status"] = json!("below");
+            }
+            fs::write(
+                r.0.join("B-F3-receipt.json"),
+                serde_json::to_vec(row).unwrap(),
+            )
+            .unwrap();
+            fs::write(
+                r.0.join("predictions.json"),
+                serde_json::to_vec(&manifest).unwrap(),
+            )
+            .unwrap();
+        } else if p.nominal() {
             fs::write(r.0.join("T3-F1-receipt.json"), b"{}").unwrap();
         } else {
             manifest["parameters"]["youngs_gpa"][1] = json!(210.);

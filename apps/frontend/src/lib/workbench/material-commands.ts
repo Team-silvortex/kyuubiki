@@ -79,12 +79,25 @@ export function ensurePlaneModelMaterials<T extends PlaneStudyJobInput>(model: T
   } as T;
 }
 
-export function ensureBeamModelMaterials<T extends { materials?: Array<{ id: string }>; elements: Array<{ material_id?: string }> }>(
-  model: T, fallbackValue = "70",
-): T {
-  const materials = model.materials?.length ? model.materials : [createMaterialDefinition(fallbackValue, 1, { id: "mat-1" })];
+// Presets populate the editor library; an explicit element stiffness is not a link.
+// Only an element without either source of stiffness needs a default binding.
+export function ensureBeamModelMaterials<T extends {
+  materials?: Array<{ id: string }>;
+  elements: Array<{ material_id?: string; youngs_modulus?: number }>;
+}>(model: T, fallbackValue = "70"): T {
+  let materials = model.materials;
+  if (!materials?.length) {
+    const referenced = new Set(model.elements.map(element => element.material_id));
+    let index = 1;
+    while (referenced.has(`mat-${index}`)) index += 1;
+    materials = [createMaterialDefinition(fallbackValue, index, { id: `mat-${index}` })];
+  }
   const materialId = materials[0].id;
-  return { ...model, materials, elements: model.elements.map((element) => ({ ...element, material_id: element.material_id ?? materialId })) };
+  const needsPreset = (element: T["elements"][number]) =>
+    element.material_id == null && element.youngs_modulus === undefined;
+  if (!model.elements.some(needsPreset)) return materials === model.materials ? model : { ...model, materials };
+  return { ...model, materials, elements: model.elements.map(element =>
+    needsPreset(element) ? { ...element, material_id: materialId } : element) };
 }
 
 export const ensureFrameModelMaterials = ensureTrussModelMaterials<Frame2dJobInput>;

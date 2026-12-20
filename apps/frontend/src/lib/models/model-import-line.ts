@@ -88,8 +88,7 @@ export function parseBeam1dV1(raw: Record<string, unknown>): ImportedBeam1dModel
   const youngsModulusGpa = requiredNumber(raw.youngs_modulus_gpa, "youngs_modulus_gpa");
   const materials = parseMaterials(raw, material, youngsModulusGpa);
   const nodes = Array.isArray(raw.nodes) ? raw.nodes.map(parseBeam1dNode) : [];
-  const defaultMaterialId = materials[0]?.id;
-  const elements = Array.isArray(raw.elements) ? raw.elements.map(parseBeam1dElement).map((element) => ({ ...element, material_id: element.material_id ?? defaultMaterialId })) : [];
+  const elements = Array.isArray(raw.elements) ? raw.elements.map(parseBeam1dElement) : [];
   if (nodes.length < 2) throw new Error("nodes must contain at least two entries");
   if (elements.length < 1) throw new Error("elements must contain at least one entry");
   return { kind: "beam_1d", name: typeof raw.name === "string" ? raw.name : "imported-beam-1d", material, youngsModulusGpa, model: { nodes, elements, materials } };
@@ -107,8 +106,7 @@ export function parseThermalBeam1dV1(raw: Record<string, unknown>): ImportedTher
   const youngsModulusGpa = requiredNumber(raw.youngs_modulus_gpa, "youngs_modulus_gpa");
   const materials = parseMaterials(raw, material, youngsModulusGpa);
   const nodes = Array.isArray(raw.nodes) ? raw.nodes.map(parseThermalBeam1dNode) : [];
-  const defaultMaterialId = materials[0]?.id;
-  const elements = Array.isArray(raw.elements) ? raw.elements.map(parseThermalBeam1dElement).map((element) => ({ ...element, material_id: element.material_id ?? defaultMaterialId })) : [];
+  const elements = Array.isArray(raw.elements) ? raw.elements.map(parseThermalBeam1dElement) : [];
   if (nodes.length < 2) throw new Error("nodes must contain at least two entries");
   if (elements.length < 1) throw new Error("elements must contain at least one entry");
   return { kind: "thermal_beam_1d", name: typeof raw.name === "string" ? raw.name : "imported-thermal-beam-1d", material, youngsModulusGpa, model: { nodes, elements, materials } };

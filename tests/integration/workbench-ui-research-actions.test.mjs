@@ -6,6 +6,133 @@ import { installProjectionSolver } from "./workbench-ui-pwdt-projection-fixture.
 installProjectWorkbenchTestHooks();
 const action = (page, name) => page.locator(`[data-workbench-research-action="${name}"]`);
 
+function cantilever(load) {
+  return {
+    nodes: ["clamp", "mid", "tip"].map((id, i) => ({
+      id, x: i / 10, fix_y: i === 0, fix_rz: i === 0, load_y: i === 2 ? -load : 0, moment_z: 0,
+    })),
+    elements: [0, 1].map(i => ({
+      id: "span-" + i, node_i: i, node_j: i + 1, material_id: "al",
+      youngs_modulus: 69e9, moment_of_inertia: 1.0666666666666667e-10,
+      section_modulus: 5.3333333333333334e-8, distributed_load_y: 0,
+    })),
+    materials: [{ id: "al", name: "Al", youngs_modulus: 69e9, poisson_ratio: 0.33, density: 2700 }],
+  };
+}
+
+async function prepareBeamPlan(page) {
+  const plan = { summary: "Check the cantilever", rationale: "Test handover", suggested_actions: [
+    { action: "job/run", payload: {}, reason: "Solve the current beam" },
+    { action: "nav/setSidebarSection", payload: { section: "store" }, reason: "Only if still in control" },
+  ] };
+  await page.route("**/api/assistant/capabilities", route => route.fulfill({ json: { schema_version: "kyuubiki.model-gateway/v1" } }));
+  await page.route("**/api/assistant/request", route => route.fulfill({
+    json: { choices: [{ message: { content: JSON.stringify(plan) } }] },
+  }));
+  await openWorkbench(page);
+  await invoke(page, "settings/patch", { language: "en" });
+  await invoke(page, "state/replaceBeamModel", cantilever(1));
+  await invoke(page, "model/saveAs", { name: "4 mm cantilever" });
+  const preview = page.locator('[data-workbench-research="preview"]');
+  await preview.locator("summary").click();
+  await preview.getByText(/Load Y -1 N/).waitFor();
+  await page.locator(".assistant-float-launcher").click();
+  const panel = page.locator(".assistant-float-panel");
+  await panel.getByRole("button", { name: "Model API connection", exact: true }).click();
+  await panel.getByLabel("API base URL", { exact: true }).fill("http://localhost:1234/v1");
+  await panel.getByLabel("Model ID", { exact: true }).fill("beam-test");
+  await panel.getByLabel("Request", { exact: true }).fill("Run the beam, then open the store");
+  await panel.getByRole("button", { name: "Generate plan", exact: true }).click();
+  await panel.getByRole("checkbox", { name: /I reviewed this plan/ }).check();
+  return preview;
+}
+
+for (const { description, stopFirst, retryBeforeReceipt } of [
+  { description: "receive 1 N before retry", stopFirst: true, retryBeforeReceipt: false },
+  { description: "receive 1 N after retry", stopFirst: true, retryBeforeReceipt: true },
+  { description: "edit directly without Stop", stopFirst: false, retryBeforeReceipt: true },
+]) {
+  test("assistant handoff preserves a 2 N edit: " + description, { timeout: 90_000 }, async () => {
+    await usingWorkbench(async (page, library) => {
+      const solver = await installProjectionSolver(page);
+      const preview = await prepareBeamPlan(page);
+      let release;
+      const gate = new Promise(resolve => { release = resolve; });
+      solver.beforeJobResponse = async job => {
+        if (job.job_id !== "projection-job-1") return;
+        await page.route("**/api/v1/jobs/projection-job-1", async route => {
+          await gate;
+          await route.fallback();
+        });
+      };
+      const stop = page.locator(".assistant-model-stop");
+      const retry = async () => {
+        const result = await invoke(page, "job/run");
+        assert.equal(result.jobId, "projection-job-2");
+      };
+      try {
+        const poll = page.waitForRequest("**/api/v1/jobs/projection-job-1");
+        await page.getByRole("button", { name: "Execute plan", exact: true }).click();
+        await poll;
+        if (stopFirst) {
+          page.once("dialog", dialog => dialog.accept());
+          await stop.click();
+        }
+        if (retryBeforeReceipt) {
+          await invoke(page, "selection/set", { nodeIndex: 2, elementIndex: null });
+          const load = page.locator('[data-model-field="load_y"]');
+          assert.equal(await load.inputValue({ timeout: 5000 }), "-1");
+          await load.selectText();
+          await load.pressSequentially("-");
+          assert.match(await preview.innerText(), /Load Y -1 N/);
+          await load.pressSequentially("2");
+          await load.press("Tab");
+          assert.equal(await load.inputValue(), "-2");
+          await preview.getByText(/Load Y -2 N/).waitFor();
+        } else {
+          await invoke(page, "state/replaceBeamModel", cantilever(2));
+        }
+        const saved = await invoke(page, "model/save");
+        assert.ok(saved.versionId);
+        assert.equal(library.versions.find(v => v.version_id === saved.versionId).payload.nodes.at(-1).load_y, -2);
+        if (retryBeforeReceipt) await retry();
+        release();
+        await stop.waitFor({ state: "detached" });
+        assert.match(await preview.innerText(), /Load Y -2 N/);
+        if (!retryBeforeReceipt) await retry();
+        assert.deepEqual(solver.submissions.map(({ input }) => input.nodes.at(-1).load_y), [-1, -2]);
+        assert.equal(solver.submissions[1].input.model_version_id, saved.versionId);
+        assert.match(await page.locator('[data-workbench-research="receipt"]').innerText(), /projection-job-2/);
+        const state = await page.evaluate(() => window.__kyuubikiPwdt.state());
+        assert.equal(state.sidebarSection, "model");
+        assert.equal(state.selectedVersionId, saved.versionId);
+        assert.equal(state.hasResult, true);
+      } finally {
+        release();
+      }
+    });
+  });
+}
+
+test("the load field edits the selected thermal beam without changing its thermal section", { timeout: 90_000 }, async () => {
+  await usingWorkbench(async (page, library) => {
+    await openWorkbench(page);
+    await invoke(page, "nav/setStudyKind", { studyKind: "thermal_beam_1d" });
+    await invoke(page, "model/saveAs", { name: "Thermal beam" });
+    const before = structuredClone(library.versions.at(-1).payload);
+    await invoke(page, "selection/set", { nodeIndex: before.nodes.length - 1, elementIndex: null });
+    const field = page.locator('[data-model-field="load_y"]');
+    await field.fill("-2.5");
+    await field.press("Tab");
+    const saved = await invoke(page, "model/save");
+    const after = library.versions.find(v => v.version_id === saved.versionId).payload;
+    assert.equal(after.kind, "thermal_beam_1d");
+    assert.deepEqual(after.elements, before.elements);
+    before.nodes.at(-1).load_y = -2.5;
+    assert.deepEqual(after.nodes, before.nodes);
+  });
+});
+
 test("research toolbar completes setup, inline checkpoint, run and result without leaving the model", { timeout: 90_000 }, async () => {
   await usingWorkbench(async (page, library) => {
     const solver = await installProjectionSolver(page);

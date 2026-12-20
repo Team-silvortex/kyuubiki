@@ -12,20 +12,11 @@ defmodule KyuubikiWeb.Api.ModelArtifactTransportTest do
 
     encoded_model = Jason.encode!(model)
 
-    upload =
-      :post
-      |> conn("/api/v1/model-artifacts", encoded_model)
-      |> put_req_header("content-type", ModelArtifactStore.media_type())
-      |> put_req_header("content-length", Integer.to_string(byte_size(encoded_model)))
-      |> Router.call(@opts)
-
-    assert upload.status == 201
-    artifact = Jason.decode!(upload.resp_body)["artifact"]
+    artifact = upload_model(encoded_model)
     artifact_id = artifact["artifact_id"]
     assert artifact["sha256"] == artifact_id
     assert artifact["size_bytes"] == byte_size(encoded_model)
     assert byte_size(artifact_id) == 64
-    on_exit(fn -> File.rm(artifact_path(artifact_id)) end)
 
     metadata =
       :get
@@ -72,6 +63,45 @@ defmodule KyuubikiWeb.Api.ModelArtifactTransportTest do
 
     assert conn.status == 413
     assert Jason.decode!(conn.resp_body)["error"] == "model_artifact_too_large"
+  end
+
+  test "version binding compares artifact identity, not size or reference display fields" do
+    model = %{"nodes" => [%{"id" => "tip", "x" => 1, "load_y" => -1}], "elements" => []}
+    saved = upload_model(Jason.encode!(model))
+    changed = upload_model(Jason.encode!(put_in(model, ["nodes", Access.at(0), "load_y"], -2)))
+    assert saved["size_bytes"] == changed["size_bytes"]
+    assert saved["artifact_id"] != changed["artifact_id"]
+
+    version = %{
+      "kind" => "beam_1d",
+      "payload" => %{"model_artifact_ref" => Map.take(saved, ["artifact_id"])}
+    }
+
+    compare = fn ref ->
+      KyuubikiWeb.SolverVersionBinding.verify(
+        version,
+        "solve_beam_1d",
+        %{"model_artifact_ref" => ref},
+        fn _ -> flunk("an artifact should not be treated as inline input") end
+      )
+    end
+
+    assert :ok = compare.(saved)
+    assert {:error, :model_version_input_mismatch} = compare.(changed)
+  end
+
+  defp upload_model(encoded_model) do
+    upload =
+      :post
+      |> conn("/api/v1/model-artifacts", encoded_model)
+      |> put_req_header("content-type", ModelArtifactStore.media_type())
+      |> put_req_header("content-length", Integer.to_string(byte_size(encoded_model)))
+      |> Router.call(@opts)
+
+    assert upload.status == 201
+    artifact = Jason.decode!(upload.resp_body)["artifact"]
+    on_exit(fn -> File.rm(artifact_path(artifact["artifact_id"])) end)
+    artifact
   end
 
   defp artifact_path(artifact_id) do

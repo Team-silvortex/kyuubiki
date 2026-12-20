@@ -69,7 +69,11 @@ cargo run --locked --manifest-path sdks/rust/Cargo.toml --example workflow_itera
 
 以上均为模拟算例。源码、安装验收、实验室候选包各有自己的[版本和证据记录](current-line.md#version-and-evidence-ledger)，不能据此推定实物性能或工业认证。
 
-**daji 3.9.9：哪台 Agent 停了？** 在 [Hub 运行时面板](language-packs.md#projects-subgraphs-and-runtime-controls)选中设备就能查看详情，不用重启服务。刷新或切换语言后仍定位到同一台设备，读不到的数量显示为“未知”，不会误报为零。
+**daji 3.10.0：最轻的梁，换成三维模型还能过关吗？** 从 [Workbench 多工况筛选](tutorial-first-research.html#beam-design-sweep)到[阶梯梁三维复核](tutorial-headless-rust.html#coupled-step)，26 个候选中有 11 个在至少一项三维抽样中超过了 1 mm 的位移限值。其余 15 个值得继续验证，不代表已经通过制造验收。
+
+![阶梯梁多档网格下的位移裕度和跨平台复核结果](assets/screenshots/coupled-step-axes.png)
+
+**哪台 Agent 停了？** 在 [Hub 运行时面板](language-packs.md#projects-subgraphs-and-runtime-controls)选中设备就能查看详情，不用重启服务。刷新或切换语言后仍定位到同一台设备，读不到的数量显示为“未知”，不会误报为零。
 
 ![Hub 运行时：两台本机 Agent 中一台运行，另一台停止，选中后可查看详情](assets/screenshots/hub-runtime-zh.png)
 

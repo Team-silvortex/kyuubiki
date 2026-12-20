@@ -22,8 +22,8 @@ use crate::remote::{validate_agent_id, validate_host_token};
 use crate::remote_nodes::validate_control_mode;
 
 #[tauri::command]
-pub fn certificate_authority_policy() -> Result<CertificateAuthorityPayload, String> {
-    build_certificate_authority_payload()
+pub async fn certificate_authority_policy() -> Result<CertificateAuthorityPayload, String> {
+    crate::background_read(build_certificate_authority_payload).await
 }
 
 pub fn write_certificate_authority_policy(

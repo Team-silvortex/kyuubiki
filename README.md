@@ -173,7 +173,11 @@ and keep the earlier observations without assuming the clamp behaves identically
 
 ## Project Status
 
-Current development and packaging version: **daji 3.9.9**. See the [release snapshot](releases/snapshots/3.9.9.json) and [version and evidence ledger](docs/current-line.md#version-and-evidence-ledger).
+Current development and packaging version: **daji 3.10.0**. See the [release snapshot](releases/snapshots/3.10.0.json) and [version and evidence ledger](docs/current-line.md#version-and-evidence-ledger).
+
+**Would the lightest beam still pass in 3D?** [Compare designs in Workbench](docs/tutorial-first-research.html#beam-design-sweep) or [replay the stepped-beam study](docs/tutorial-headless-rust.html#coupled-step). Of 26 shortlisted designs, 11 exceeded the 1 mm limit in at least one of the sampled 3D checks. The remaining 15 are candidates for further testing, not qualified parts.
+
+![Offline comparison of the stepped-beam displacement margins across multiple meshes](docs/assets/screenshots/coupled-step-axes.png)
 
 **Which Agent stopped?** Select a service in [Hub](docs/language-packs.md#projects-subgraphs-and-runtime-controls) to inspect its status without restarting it. The selection survives a refresh or a language change. An unavailable count is not reported as zero.
 

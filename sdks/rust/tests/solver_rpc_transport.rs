@@ -484,3 +484,60 @@ fn partial_header_or_body_disconnect_is_not_a_result() {
         );
     }
 }
+
+#[test]
+fn a_session_reuses_one_socket_without_sharing_reply_or_progress_budgets() {
+    let (client, worker) = peer(|mut req, stream| {
+        let mut ids = std::collections::HashSet::new();
+        for k in 0..8 {
+            if k > 0 {
+                req = read_request(stream);
+            }
+            assert_eq!(req["params"]["trial"], k);
+            assert_eq!(req["method"], "solve_bar_1d");
+            assert!(ids.insert(req["id"].as_str().unwrap().to_owned()));
+            send(stream, &progress(&req["id"])).unwrap();
+            send(
+                stream,
+                &json!({"rpc_version":1,"ok":true,"id":req["id"],"result":{"n":k}}),
+            )
+            .unwrap();
+        }
+    });
+    let client = client
+        .with_limits(SolverRpcLimits {
+            max_progress_frames: 1,
+            ..Default::default()
+        })
+        .unwrap();
+    let mut session = client.session();
+    for k in 0..8 {
+        let result = session
+            .solve_study("axial_bar_1d", json!({"trial":k}))
+            .unwrap();
+        assert_eq!(result.progress_frames.len(), 1);
+        assert_eq!(result.result["n"], k);
+    }
+    worker.join().unwrap();
+}
+
+#[test]
+fn mismatched_or_lost_replies_close_a_session_and_never_repost() {
+    for stale in [true, false] {
+        let (client, worker) = peer(move |req, stream| {
+            let reply = json!({"rpc_version":1,"id":req["id"],"ok":true,"result":{"n":1}});
+            send(stream, &reply).unwrap();
+            let next = read_request(stream);
+            assert_ne!(next["id"], req["id"]);
+            if stale {
+                send(stream, &reply).unwrap();
+            }
+        });
+        let mut session = client.session();
+        session.call("ping", json!({})).unwrap();
+        assert!(session.call("ping", json!({})).is_err());
+        worker.join().unwrap();
+        let error = session.call("ping", json!({})).err().unwrap();
+        assert!(error.to_string().contains("session closed"));
+    }
+}

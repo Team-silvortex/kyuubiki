@@ -99,6 +99,167 @@ test("fleet actions keep their displayed targets across registry refresh and iso
   await assertNoPageErrors(page);
 });
 
+test("Installer idle replies preserve edited fields, newer records and unavailable gate status", async t => {
+  const environment = await createDesktopShellRegressionEnvironment();
+  t.after(() => environment.cleanup());
+  const browser = await launchIntegrationBrowser(chromium);
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1300, height: 850 } });
+  page.setDefaultTimeout(10_000);
+  await page.route("**/mock-tauri.js", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: await response.text() + `
+      ;(() => {
+        const invoke = window.__TAURI__.core.invoke;
+        const pending = window.pendingReads = {};
+        window.__TAURI__.core.invoke = async (command, payload) => {
+          if (command === "regression_gate_report") throw Error("no gate report");
+          if (["update_source_config", "remote_deploy_policy", "latest_downloaded_update_record"].includes(command)) {
+            if (!pending[command]) {
+              const snapshot = await invoke(command, payload);
+              await new Promise(resolve => { pending[command] = resolve; });
+              return snapshot;
+            }
+            if (command === "latest_downloaded_update_record") {
+              return { target_version: "test", rendered: "newer record" };
+            }
+          }
+          return invoke(command, payload);
+        };
+      })();
+    ` });
+  });
+  await page.goto(environment.installerUrl);
+  await page.waitForFunction(() => Object.keys(window.pendingReads ?? {}).length === 3
+    && document.querySelector("#regression-gate-status")?.textContent === "unavailable");
+  const navigate = tab => page.locator(`button.sidebar-tab[data-tab="${tab}"]`).click();
+  await navigate("updates");
+  await page.locator('[data-installer-section-target="source"]').click();
+  const source = page.locator("#update-source-catalog-path");
+  await source.fill("new-catalog.json");
+  await page.locator('[data-installer-section-target="delivery"]').click();
+  await page.locator('[data-action="refresh-downloaded-update"]').click();
+  await page.locator("#downloaded-update-output").filter({ hasText: "newer record" }).waitFor();
+
+  await navigate("remote");
+  const hosts = page.locator("#remote-policy-allowed-hosts");
+  await hosts.fill("my-host");
+  await page.evaluate(() => Object.values(window.pendingReads).forEach(resolve => resolve()));
+  await page.waitForFunction(() =>
+    document.querySelector("#remote-policy-allowed-workspaces").value === "/opt/kyuubiki"
+      && document.querySelector("#update-source-artifact-root").value === "tmp/unified-update/artifacts");
+  assert.equal(await source.inputValue(), "new-catalog.json");
+  assert.equal(await hosts.inputValue(), "my-host");
+  assert.equal(await page.locator("#downloaded-update-output").textContent(), "newer record");
+  await page.locator('[data-action="refresh-remote-policy"]').click();
+  await page.waitForFunction(() => document.querySelector("#remote-policy-allowed-hosts").value === "solver-a");
+  await assertNoPageErrors(page);
+});
+
+test("Installer wizard stays usable without waiting for diagnostics, service probes or disk scans", async t => {
+  const environment = await createDesktopShellRegressionEnvironment();
+  t.after(() => environment.cleanup());
+  const browser = await launchIntegrationBrowser(chromium);
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1300, height: 850 } });
+  page.setDefaultTimeout(10_000);
+  // Hold IPC requests, rather than asserting a wall-clock threshold on shared CI.
+  await page.route("**/mock-tauri.js", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: await response.text() + `
+      ;(() => {
+        const invoke = window.__TAURI__.core.invoke;
+        const pending = window.pendingReads = {};
+        const count = window.readCounts = {};
+        window.__TAURI__.core.invoke = async (command, payload) => {
+          count[command] = (count[command] ?? 0) + 1;
+          const first = count[command] === 1;
+          if (first && ["read_env_file", "doctor_report", "service_status", "installation_integrity_report",
+            "unified_update_preview", "latest_downloaded_update_record"].includes(command)) {
+            await new Promise((resolve, reject) => {
+              pending[command] = fail => fail ? reject(Error("fixture offline")) : resolve();
+            });
+          }
+          const report = await invoke(command, payload);
+          if (command === "unified_update_preview" && !first) {
+            return { ...report, overall_status: "blocked", blocking_issues: 1 };
+          }
+          if (command === "installation_integrity_report") {
+            report.layout = [{ relative_path: ".", size_bytes: 100 }, { relative_path: "tmp", size_bytes: 30 }];
+          }
+          return report;
+        };
+      })();
+    ` });
+  });
+  const navigate = tab => page.locator(`button.sidebar-tab[data-tab="${tab}"]`).click();
+  const count = cmd => page.evaluate(key => window.readCounts[key] ?? 0, cmd);
+  const release = (cmd, fail = false) => page.evaluate(([key, fail]) => window.pendingReads[key](fail), [cmd, fail]);
+  await page.goto(environment.installerUrl);
+  await page.waitForFunction(() => window.pendingReads?.doctor_report && window.pendingReads.service_status
+    && window.pendingReads.latest_downloaded_update_record && document.querySelector("#regression-gate-status")?.textContent === "warn");
+  await navigate("wizard");
+  const profile = page.locator('#wizard-profile [data-action="use-local-mode"]');
+  assert.ok(await profile.isDisabled());
+  assert.equal(await count("packaged_boot_ready"), 0);
+  await release("read_env_file");
+  await page.waitForFunction(() => window.readCounts.packaged_boot_ready === 1);
+  assert.ok(await profile.isEnabled());
+  await profile.click();
+  assert.equal(await profile.getAttribute("aria-pressed"), "true");
+  assert.equal(await count("installation_integrity_report"), 0);
+  assert.equal(await count("unified_update_preview"), 0);
+
+  await navigate("release");
+  await page.locator("#release-platform").selectOption("linux");
+  await page.locator("#release-target").fill("dist/user-selected");
+  await release("doctor_report");
+  await page.waitForFunction(() => document.querySelector("#doctor-grid")?.children.length === 3);
+  assert.equal(await page.locator("#release-platform").inputValue(), "linux");
+  assert.equal(await page.locator("#release-target").inputValue(), "dist/user-selected");
+  assert.equal(await page.locator("#wizard-workspace-path").textContent(), await page.locator("#workspace-label").textContent());
+
+  await navigate("services");
+  await page.locator('[data-panel="services"] [data-action="service-status"]').click();
+  await page.waitForFunction(() => document.querySelector("#service-status-plane")?.children.length > 0);
+  const current = await page.locator("#service-status").textContent();
+  await release("service_status", true);
+  await release("latest_downloaded_update_record");
+
+  await navigate("integrity");
+  const repair = page.locator('[data-action="repair-installation"]');
+  await page.waitForFunction(() => window.pendingReads.installation_integrity_report);
+  assert.ok(await repair.isDisabled());
+  await navigate("overview");
+  await navigate("integrity");
+  assert.equal(await count("installation_integrity_report"), 1);
+  await release("installation_integrity_report", true);
+  await page.locator("#integrity-headline").filter({ hasText: "Unavailable" }).waitFor();
+  assert.ok(await repair.isDisabled());
+  await page.locator('[data-action="refresh-integrity"]').click();
+  await page.locator("#integrity-headline").filter({ hasText: "healthy" }).waitFor();
+  assert.ok(await repair.isEnabled());
+  assert.equal(await page.locator("#integrity-layout-size").textContent(), "100 B");
+
+  await navigate("updates");
+  const prepare = page.locator("#prepare-update-button");
+  assert.equal(await count("unified_update_preview"), 0);
+  assert.ok(await prepare.isDisabled());
+  await page.locator('[data-installer-section-target="staging"]').click();
+  await page.waitForFunction(() => window.pendingReads.unified_update_preview);
+  assert.ok(await prepare.isDisabled());
+  await page.locator("#update-channel-select").selectOption("daji:latest");
+  await page.locator("#update-preview-pill").filter({ hasText: "blocked" }).waitFor();
+  await release("unified_update_preview");
+  await page.waitForFunction(() => window.__mockInvocations.filter(item => item.command === "unified_update_preview").length === 2);
+  assert.equal(await page.locator("#update-preview-pill").textContent(), "blocked");
+  assert.ok(await prepare.isDisabled());
+  assert.ok(await page.locator("#reprepare-update-button").isDisabled());
+  assert.equal(await page.locator("#service-status").textContent(), current);
+  assert.equal(await count("guarded_mutation_action"), 0);
+  await assertNoPageErrors(page);
+});
+
 test("Installer mock-IPC mutations reject overlap and recover after failure without automatic replay", {
   timeout: 120_000,
 }, async () => {

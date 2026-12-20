@@ -17,6 +17,7 @@ export function useWorkbenchFlowControllers(props: Record<string, any>) {
     selectMembers: props.selectionController?.selectMembers,
     studyKind: props.studyKind, trussModel: props.trussModel, truss3dModel: props.truss3dModel,
     frameModel: props.frameModel, selectedNode: props.selectedNode,
+    beam: { model: props.beamModel, set: props.setBeamModel },
     selectedTruss3dNodes: props.selectedTruss3dNodes ?? [],
     planarNodeRange: props.planarNodeRange,
     setTrussModel: props.setTrussModel, setTruss3dModel: props.setTruss3dModel, setFrameModel: props.setFrameModel,
@@ -126,7 +127,10 @@ export function useWorkbenchFlowControllers(props: Record<string, any>) {
   });
 
   const cases = useLoadCaseController(batchModelController, primaryActionsController.withCaseSolver,
-    props.selectionController?.token, primaryActionsController.panelCheckScope);
+    props.selectionController?.token, primaryActionsController.panelCheckScope, {
+      projectId: props.selectedProjectId ?? null, modelId: props.selectedModelId ?? null,
+      selectedVersionId: props.selectedVersionId ?? null,
+    });
   const panelSession = useMemo(() => props.studyKind === "plane_triangle_2d" || props.studyKind === "plane_quad_2d"
     ? createPanelCheckSession(props.studyKind, props.panelParametric) : null,
   [props.studyKind, props.panelParametric, props.planeModel, primaryActionsController.panelCheckScope]);

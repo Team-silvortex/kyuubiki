@@ -54,8 +54,9 @@ import {
   bindInstallerSensitiveFields,
   bindInstallerSidebarTabs,
 } from "./installer-event-bindings.js";
-import { runInstallerStartup } from "./installer-startup.js";
-import { mountIntegrityPanel, renderIntegrityReport } from "./integrity-panel.js";
+import { panelReader, runInstallerStartup } from "./installer-startup.js";
+import { bindReportViews, onDemandReport } from "./installer-reports.js";
+import { mountIntegrityPanel, renderIntegrityReport, resetIntegrityReport } from "./integrity-panel.js";
 import {
   currentRuntimePayloadSource,
   currentUpdateSourcePayload,
@@ -68,6 +69,7 @@ import {
   renderRuntimePayloadStatus,
   renderUpdatePlan,
   renderUpdatePreview,
+  resetUpdatePreview,
   selectedUpdateChannel,
 } from "./update-panel.js";
 import { formatRuntimeStatusReport, renderRuntimeStatusPlane } from "./shared/runtime-status-summary.js";
@@ -270,45 +272,56 @@ import { installerWizardCopy } from "./installer-wizard-copy.js";
     }
   };
 
-  const refreshDoctor = async () => {
-    const report = await invoke("doctor_report");
-    renderDoctor(report, ui.platformLabel, ui.workspaceLabel, ui.doctorGrid);
-    return report.rendered;
-  };
-  const refreshIntegrityReport = async () => {
-    const report = await invoke("installation_integrity_report");
-    renderIntegrityReport(report, brandConfig);
-    return report.rendered;
-  };
+  let releaseTargetEdited = false;
+  ui.releasePlatformSelect?.addEventListener("change", () => { releaseTargetEdited = true; });
+  ui.releaseTargetInput?.addEventListener("input", () => { releaseTargetEdited = true; });
+  const refreshDoctor = panelReader(() => invoke("doctor_report"), (report) => {
+    if (report) {
+      renderDoctor(report, ui.platformLabel, ui.workspaceLabel, ui.doctorGrid);
+      if (!releaseTargetEdited && ui.releasePlatformSelect) {
+        ui.releasePlatformSelect.value = normalizeDesktopPlatform(report.platform);
+        syncReleaseTarget();
+      }
+    } else {
+      ui.platformLabel.textContent = "--";
+      ui.workspaceLabel.textContent = "--";
+      ui.doctorGrid.textContent = `${installerShellCopyFor(currentLanguage).headings.doctor}: ${installerOverviewCopy(currentLanguage).unavailable}`;
+    }
+    wizard.refreshSummary();
+  }, { clearOnError: true });
+  const integrity = onDemandReport({
+    load: () => invoke("installation_integrity_report"),
+    render: report => renderIntegrityReport(report, brandConfig),
+    reset: state => resetIntegrityReport(state, installerOverviewCopy(currentLanguage)),
+  });
+  const refreshIntegrityReport = integrity.refresh;
   const refreshUpdatePlan = inventoryReader(
     () => invoke("unified_update_plan", { channel: selectedUpdateChannel() }),
     packageInventory, renderUpdatePlan, overview.renderPackages,
   );
-  const refreshUpdateSourceConfig = async () => {
-    const config = await invoke("update_source_config");
-    hydrateUpdateSourceConfig(config);
-    return config.rendered;
-  };
-  const refreshUpdatePreview = async () => {
-    const report = await invoke("unified_update_preview", { channel: selectedUpdateChannel() });
-    renderUpdatePreview(report);
-    return report.rendered;
-  };
-  const refreshLatestStagedUpdate = async () => {
-    const record = await invoke("latest_staged_update_record").catch(() => null);
-    renderLatestStagedUpdate(record);
-    return record?.rendered || "no staged update record";
-  };
-  const refreshLatestDownloadedUpdate = async () => {
-    const record = await invoke("latest_downloaded_update_record").catch(() => null);
-    renderLatestDownloadedUpdate(record);
-    return record?.rendered || "no downloaded update record";
-  };
-  const refreshLatestAppliedUpdate = async () => {
-    const record = await invoke("latest_applied_update_record").catch(() => null);
-    renderLatestAppliedUpdate(record);
-    return record?.rendered || "no applied update record";
-  };
+  const refreshUpdateSourceConfig = panelReader(
+    () => invoke("update_source_config"), hydrateUpdateSourceConfig,
+    { fields: document.querySelectorAll('input[id^="update-source-"]') },
+  );
+  const preview = onDemandReport({
+    load: () => invoke("unified_update_preview", { channel: selectedUpdateChannel() }),
+    render: renderUpdatePreview,
+    reset: state => resetUpdatePreview(state, installerOverviewCopy(currentLanguage)),
+  });
+  const refreshUpdatePreview = preview.refresh;
+  bindReportViews(navigation, integrity, preview, refreshUpdatePlan);
+  const refreshLatestStagedUpdate = panelReader(
+    () => invoke("latest_staged_update_record").catch(() => null), renderLatestStagedUpdate,
+    { describe: record => record?.rendered || "no staged update record" },
+  );
+  const refreshLatestDownloadedUpdate = panelReader(
+    () => invoke("latest_downloaded_update_record").catch(() => null), renderLatestDownloadedUpdate,
+    { describe: record => record?.rendered || "no downloaded update record" },
+  );
+  const refreshLatestAppliedUpdate = panelReader(
+    () => invoke("latest_applied_update_record").catch(() => null), renderLatestAppliedUpdate,
+    { describe: record => record?.rendered || "no applied update record" },
+  );
   const refreshRuntimePayloadStatus = inventoryReader(
     () => invoke("runtime_payload_status"), runtimeInventory, renderRuntimePayloadStatus, overview.renderRuntime,
   );
@@ -317,11 +330,10 @@ import { installerWizardCopy } from "./installer-wizard-copy.js";
     const failure = reports.find(result => result.status === "rejected");
     if (failure) throw failure.reason;
   };
-  const refreshInstallerProvenance = async () => {
-    const status = await invoke("installer_provenance_status");
-    renderInstallerProvenanceStatus(status);
-    return `${status.status}: ${status.record_count} provenance record(s)`;
-  };
+  const refreshInstallerProvenance = panelReader(
+    () => invoke("installer_provenance_status"), renderInstallerProvenanceStatus,
+    { describe: status => `${status.status}: ${status.record_count} provenance record(s)` },
+  );
   const refreshUpdateState = async () => {
     const values = await Promise.all([
       refreshUpdatePlan(),
@@ -334,24 +346,17 @@ import { installerWizardCopy } from "./installer-wizard-copy.js";
     ]);
     return values.filter(Boolean).join("\n\n");
   };
-  const refreshServiceStatus = async () => {
-    const report = await invoke("service_status").catch((error) => {
-      renderServiceStatus(null);
-      throw error;
-    });
-    renderServiceStatus(report);
-    return report.rendered;
-  };
-  const refreshRemotePolicy = async () => {
-    const policy = await invoke("remote_deploy_policy");
-    hydrateRemotePolicy(policy);
-    return policy.rendered;
-  };
-  const refreshCertificateAuthority = async () => {
-    const policy = await invoke("certificate_authority_policy");
-    hydrateCertificateAuthority(policy);
-    return policy.rendered;
-  };
+  const refreshServiceStatus = panelReader(
+    () => invoke("service_status"), renderServiceStatus, { clearOnError: true },
+  );
+  const refreshRemotePolicy = panelReader(
+    () => invoke("remote_deploy_policy"), hydrateRemotePolicy,
+    { fields: document.querySelectorAll('[id^="remote-policy-allowed-"]') },
+  );
+  const refreshCertificateAuthority = panelReader(
+    () => invoke("certificate_authority_policy"), hydrateCertificateAuthority,
+    { fields: document.querySelectorAll('input[id^="certificate-policy-"], select[id^="certificate-policy-"]') },
+  );
 
   const { refreshRuntimeLog, startRuntimeLogStream } = createRuntimeLogController({
     invoke,
@@ -379,13 +384,21 @@ import { installerWizardCopy } from "./installer-wizard-copy.js";
     hydrateRemoteNodeRegistry(registry);
     renderRemoteNodeCards(registry?.nodes || []);
   };
-  const refreshRemoteNodes = async () => {
-    const registry = await invoke("remote_node_registry");
-    applyRemoteRegistry(registry);
-    return registry.rendered;
-  };
+  const refreshRemoteNodes = panelReader(
+    () => invoke("remote_node_registry"), applyRemoteRegistry,
+    { fields: [ids("remote-node-registry")] },
+  );
 
+  let languageChanged = false;
+  const loadLanguage = async () => {
+    const language = await loadDesktopLanguagePreference().catch(() => "en");
+    if (languageChanged) return;
+    currentLanguage = language || currentLanguage;
+    await ensureInstallerLanguagePack(currentLanguage);
+    if (!languageChanged) renderDesktopLanguagePreference();
+  };
   ui.languageSelect?.addEventListener("change", async (event) => {
+    languageChanged = true;
     currentLanguage = await saveDesktopLanguagePreference(normalizeDesktopLanguage(event.target.value));
     const packResult = await ensureInstallerLanguagePack(currentLanguage);
     renderDesktopLanguagePreference();
@@ -397,6 +410,7 @@ import { installerWizardCopy } from "./installer-wizard-copy.js";
   watchDesktopLanguagePreference({
     getCurrentLanguage: () => currentLanguage,
     onChange: async (language) => {
+      languageChanged = true;
       currentLanguage = language;
       await ensureInstallerLanguagePack(currentLanguage);
       renderDesktopLanguagePreference();
@@ -425,6 +439,7 @@ import { installerWizardCopy } from "./installer-wizard-copy.js";
     "refresh-integrity": () => runAction("refresh-integrity", refreshIntegrityReport),
     "repair-installation": () => runAction("repair-installation", async () => {
       const result = await invokeGuardedMutation("repair_installation");
+      preview.invalidate();
       await refreshIntegrityReport();
       showCompletion("Installation contract repaired and residue cleanup completed.");
       return result;
@@ -434,6 +449,7 @@ import { installerWizardCopy } from "./installer-wizard-copy.js";
     "refresh-update-preview": () => runAction("refresh-update-preview", refreshUpdatePreview),
     "save-update-source": () => runAction("save-update-source", async () => {
       const result = await invokeGuardedMutation("write_update_source_config", currentUpdateSourcePayload());
+      preview.invalidate();
       await refreshUpdateSourceConfig();
       showCompletion("Update source saved. Refresh the channel plan to validate the selected catalog.");
       return result;
@@ -478,6 +494,8 @@ import { installerWizardCopy } from "./installer-wizard-copy.js";
         platform: ui.releasePlatformSelect?.value || "macos",
         targetDir: ui.releaseTargetInput?.value.trim() || null,
       });
+      integrity.invalidate();
+      preview.invalidate();
       await Promise.all([refreshIntegrityReport(), refreshUpdateState()]);
       showCompletion("Staged update prepared. Review the refreshed integrity and channel state before distributing artifacts.");
       return result;
@@ -488,6 +506,8 @@ import { installerWizardCopy } from "./installer-wizard-copy.js";
         platform: ui.releasePlatformSelect?.value || "macos",
         targetDir: ui.releaseTargetInput?.value.trim() || null,
       });
+      integrity.invalidate();
+      preview.invalidate();
       await Promise.all([refreshIntegrityReport(), refreshUpdateState()]);
       showCompletion("Staged update prepared. Review the refreshed integrity and channel state before distributing artifacts.");
       return result;
@@ -631,51 +651,38 @@ import { installerWizardCopy } from "./installer-wizard-copy.js";
     button => ({ button, page: button.dataset.tab })), desktopSettings?.show);
   mountGuiCommandPanel(document.querySelector("[data-gui-command-panel]"), host);
   bindServicesViewHandoff(invoke, navigation);
-  void reportPackagedBootReady();
 
   void runInstallerStartup({
     invoke,
+    reportPackagedBootReady,
     runAction,
-    loadDesktopLanguagePreference,
-    ensureInstallerLanguagePack,
+    loadLanguage,
     loadDesktopBrand,
-    renderDesktopLanguagePreference,
-    setCurrentLanguage: (language) => { currentLanguage = language || currentLanguage; },
     applyBrandConfig,
     syncDesktopStates,
-    renderDoctor,
-    platformLabel: ui.platformLabel,
-    workspaceLabel: ui.workspaceLabel,
-    doctorGrid: ui.doctorGrid,
-    renderIntegrityReport,
+    refreshDoctor,
+    refreshServiceStatus,
     refreshInventory,
-    hydrateUpdateSourceConfig,
-    renderUpdatePreview,
-    renderLatestDownloadedUpdate,
-    renderLatestAppliedUpdate,
-    renderLatestStagedUpdate,
-    renderInstallerProvenanceStatus,
+    refreshUpdateSourceConfig,
+    refreshLatestDownloadedUpdate,
+    refreshLatestAppliedUpdate,
+    refreshLatestStagedUpdate,
+    refreshInstallerProvenance,
     loadInitialEnvironment: (form) => {
       if (wizard.hydrateEnv(form, true) && !form) {
         applyPreset("local", DEFAULT_PRESET);
         setModeCard("local");
       }
     },
-    hydrateRemotePolicy,
-    hydrateCertificateAuthority,
-    hydrateRemoteNodeRegistry: applyRemoteRegistry,
-    releasePlatformSelect: ui.releasePlatformSelect,
-    populateDesktopPlatformSelect,
-    normalizeDesktopPlatform,
-    syncReleaseTarget,
-    renderServiceStatus,
+    refreshRemotePolicy,
+    refreshCertificateAuthority,
+    refreshRemoteNodes,
     refreshRuntimeLog,
     renderRuntimeLog,
     liveTailToggle: ui.liveTailToggle,
     startRuntimeLogStream,
     renderRegressionGateReport: (report) => renderRegressionGateReport(ui, report),
     showCompletion: (message, severity) => showCompletion(message, severity, "startup"),
-    doctorUnavailable: () => `${installerShellCopyFor(currentLanguage).headings.doctor}: ${installerOverviewCopy(currentLanguage).unavailable}`,
     brandConfigName: () => brandConfig?.installerName || "Installer GUI",
   });
 })();

@@ -1,16 +1,16 @@
 defmodule KyuubikiWeb.Orchestra.WorkflowActivityStore do
   @moduledoc false
 
-  alias KyuubikiWeb.AnalysisResultStore
   alias KyuubikiWeb.Jobs.Store
   alias KyuubikiWeb.Orchestra.{LeaseStore, WorkflowRecoveryEnvelope}
+  alias KyuubikiWeb.Storage.WorkflowActivityReader
 
   @active ~w(queued preprocessing partitioning solving postprocessing)a
 
   def touch(job_id, claim, node_id, lease, persist?) do
     LeaseStore.with_lease(lease, fn ->
       with {:ok, job} <- active_job(job_id),
-           {:ok, _runtime, recovery} <- fetch_runtime(job_id),
+           {:ok, recovery} <- WorkflowActivityReader.read(job_id),
            true <- WorkflowRecoveryEnvelope.fenced?(recovery, claim) do
         if persist? do
           # Activity cannot complete a node or reset its execution deadline.
@@ -35,19 +35,6 @@ defmodule KyuubikiWeb.Orchestra.WorkflowActivityStore do
         error -> error
       end
     end)
-  end
-
-  defp fetch_runtime(job_id) do
-    case AnalysisResultStore.get(job_id) do
-      {:ok, runtime} when is_map(runtime) ->
-        case runtime[WorkflowRecoveryEnvelope.internal_key()] do
-          %{} = recovery -> {:ok, runtime, recovery}
-          _ -> if is_binary(runtime["workflow_id"]), do: {:legacy_workflow, runtime}, else: :error
-        end
-
-      _ ->
-        :error
-    end
   end
 
   defp active_job(job_id) do

@@ -1,8 +1,8 @@
 "use client";
 
-import { createMaterialDefinition } from "@/lib/materials/materials";
 import { parsePlaygroundModel } from "@/lib/models/model-import";
 import {
+  ensureBeamModelMaterials,
   ensureFrameModelMaterials,
   ensurePlaneModelMaterials,
   ensureTruss3dModelMaterials,
@@ -38,24 +38,6 @@ type ModelLoadEffects = {
   setParametric: (updater: (current: any) => any) => void;
   setActiveMaterial: (value: string) => void;
 };
-
-function ensureBeamModelMaterials<T extends { materials?: Array<{ id: string }>; elements: Array<{ material_id?: string | undefined }> }>(
-  model: T,
-  materialValue: string,
-): T {
-  const existingMaterials = model.materials?.length
-    ? model.materials
-    : [createMaterialDefinition(materialValue, 1, { id: "mat-1" })];
-  const defaultMaterialId = existingMaterials[0]?.id ?? "mat-1";
-  return {
-    ...model,
-    materials: existingMaterials,
-    elements: model.elements.map((element) => ({
-      ...element,
-      material_id: element.material_id ?? defaultMaterialId,
-    })),
-  };
-}
 
 export function applyImportedWorkbenchModel(imported: ImportedWorkbenchModel, effects: ModelLoadEffects) {
   effects.setLoadedModelName(imported.name);

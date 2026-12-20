@@ -84,9 +84,28 @@ fn iterate(
         if iteration == options.max_iterations {
             break;
         }
-        let next = solve_inverse(&vector)?;
+        // Near a soft mode, repeatedly solving the separately rounded factor
+        // system can converge to its eigenvector instead of the physical one.
+        // v - A^-1(Av - lambda*v) has the same direction as inverse iteration
+        // in exact arithmetic but corrects the residual of the applied operator.
+        let polish = residual_norm / residual_scale <= (64. * options.tolerance).min(1e-3);
+        let mut next = if polish {
+            let residual = applied
+                .iter()
+                .zip(&vector)
+                .map(|(&a, &x)| (-eigenvalue).mul_add(x, a))
+                .collect::<Vec<_>>();
+            solve_inverse(&residual)?
+        } else {
+            solve_inverse(&vector)?
+        };
         if next.len() != size {
             return Err("sparse modal inverse solve returned an invalid vector size".into());
+        }
+        if polish {
+            for (y, &x) in next.iter_mut().zip(&vector) {
+                *y = x - *y;
+            }
         }
         let norm = stable_l2_norm(next.iter().copied());
         if !norm.is_finite() || norm <= 0.0 {

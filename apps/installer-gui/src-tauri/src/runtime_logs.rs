@@ -28,11 +28,14 @@ fn log_streams() -> &'static Mutex<HashMap<String, Arc<AtomicBool>>> {
 }
 
 #[tauri::command]
-pub fn read_runtime_log(payload: LogPayload) -> Result<RuntimeLogPayload, String> {
-    Ok(RuntimeLogPayload {
-        service: payload.service.clone(),
-        rendered: read_shared_runtime_log(&payload.service, 160)?,
+pub async fn read_runtime_log(payload: LogPayload) -> Result<RuntimeLogPayload, String> {
+    crate::background_read(move || {
+        Ok(RuntimeLogPayload {
+            rendered: read_shared_runtime_log(&payload.service, 160)?,
+            service: payload.service,
+        })
     })
+    .await
 }
 
 #[tauri::command]

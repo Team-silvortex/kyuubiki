@@ -2,7 +2,7 @@
   "version": "3.9.9",
   "codename": "daji",
   "line": "3.x",
-  "status": "current",
+  "status": "archived",
   "date": "2026-12-20",
   "git_commit": "ce2f2ca2",
   "summary": "Inspect local services and remote Agents in Hub across 34 languages. Refresh preserves the selected device; conflicting counts show as unknown. A failed log read no longer reports success.",

@@ -120,6 +120,135 @@
           a matching npm package version alone does not qualify an upgrade.</p>
       </section>
       <section class="docs-card docs-section">
+        <h2 id="load-case-batches">Run a load sweep without changing the working loads</h2>
+        <p>Use a 1D beam, 2D frame or 2D/3D truss. Open the
+          <a href="./tutorial-first-research.html#load-cases">three-load cantilever</a> for the shortest route.
+          It already has three cases. For a different model with loaded members or nodes but no cases,
+          <a href="../apps/frontend/examples/pwdt/create-load-sweep.py">create-load-sweep.py</a> adds the cases as one
+          undoable edit. Save the model to keep definitions. Editing a model or switching the execution context invalidates its batch.</p>
+        <p>Run the following in Workbench PWDT. No polling loop is needed for a foreground comparison.
+          <a href="../apps/frontend/examples/pwdt/compare-load-cases.py">compare-load-cases.py</a> also opens the stress comparison.</p>
+        <pre><code>draft = await ky.invoke("state/listLoadCases")
+assert draft["cases"] and not any(c["missing"] for c in draft["cases"])
+reply = await ky.invoke("state/compareLoadCases", {
+    "token": draft["token"], "maxParallel": 2,
+})
+batch = reply["progress"]
+assert batch["status"] == "completed"
+data = await ky.invoke("state/loadCaseReport", {"runId": batch["runId"]})
+for item in data["report"]["cases"]:
+    ky.log(item["name"], item["workerId"], item["maxDisplacement"], "m", item["maxStress"], "Pa")</code></pre>
+        <p>For long runs, set <code>wait: false</code> (Python <code>False</code>) on compare or resume.
+          Use the returned <code>progress.runId</code> with <code>state/listLoadCases</code>, <code>state/stopLoadCases</code>
+          and <code>state/loadCaseReport</code>. A successful start is not a successful solve. Wait for
+          <code>completed</code>, <code>stopped</code> or <code>failed</code>. Only <code>stopped</code> permits
+          <code>state/resumeLoadCases</code> with that run ID. Keep the new run ID; the old one cannot stop the new run.
+          <code>maxParallel</code> accepts 1 to 4, default 1. This is an admission limit, not worker affinity.</p>
+        <p>Leselang: the host awaits <code>window.__kyuubikiLoadCaseLeseControls(grant)</code> and registers only the
+          returned controls with the Bridge. The program gets no raw page handle or general solver command.
+          Read the JSON string from <code>case_report</code>. A disabled button returns <code>not_available</code>.</p>
+        <table><thead><tr><th>Scoped program</th><th>Host grant</th></tr></thead><tbody>
+          <tr><td><a href="../apps/frontend/examples/leselang/compare-load-cases.lese">Start</a></td>
+            <td><code>{action: "compare", maxParallel: 2}</code></td></tr>
+          <tr><td><a href="../apps/frontend/examples/leselang/observe-load-cases.lese">Read a confirmed row</a></td>
+            <td><code>{action: "observe", runId, name: "F ×2"}</code>. Omit name for progress only.</td></tr>
+          <tr><td><a href="../apps/frontend/examples/leselang/stop-load-cases.lese">Stop dispatch</a></td>
+            <td><code>{action: "stop", runId}</code>. Existing jobs finish normally.</td></tr>
+          <tr><td><a href="../apps/frontend/examples/leselang/resume-load-cases.lese">Solve remaining</a></td>
+            <td><code>{action: "resume", runId, maxParallel: 2}</code>. Only after draining.</td></tr>
+        </tbody></table>
+        <p>The <code>kyuubiki.load-case-report/v1</code> summary records each confirmed job and its originating run.
+          <code>editor.selectedVersionId</code> identifies the editing context, not a claim that derived loads
+          were solved unchanged from that version. Worker IDs can be absent. Missing rows are marked
+          <code>not_dispatched</code> after a clean stop or <code>unconfirmed</code> after a failure, never zero-filled.
+          The report contains neither a field cache nor enough input to restart a solve.</p>
+        <p>Developer check: in a disposable Orchestra test library with two real Agents, set
+          <code>KYUUBIKI_LOAD_CASE_LIVE=1</code> and <code>KYUUBIKI_TRIAL_LIVE_PORT</code> to its loopback port.
+          From the repository root run <code>node --test --test-name-pattern="Live load cases" tests/integration/workbench-ui-load-cases.test.mjs</code>.
+          This creates a project and submits 6 beam jobs plus 24 design jobs. Do not select a daily or production runtime.</p>
+      </section>
+      <section class="docs-card docs-section" id="beam-design">
+        <h2>Scan materials and rectangular beam sections</h2>
+        <p>Use the <a href="./tutorial-first-research.html#beam-design-sweep">200 mm beam</a> in a fresh workspace.
+          Run <a href="../apps/frontend/examples/pwdt/beam-design-sweep.py">beam-design-sweep.py</a> in Workbench PWDT.
+          It preflights 2 materials × 2 widths × 2 thicknesses × 3 load cases, then submits 24 jobs.
+          D3 (A, 12.002 × 4.876 mm) should be lightest at 31.60174608 g. The displacement margin is about
+          0.052 µm, not a machining tolerance. This script refuses to replace an existing run.</p>
+        <p>Use a single continuous 1D beam with complete load cases. The sweep overrides Young's modulus and the
+          solid rectangular section on every member. Density is for mass only. Supply 1–8 named materials,
+          1–32 distinct values per dimension on a 0.001 mm grid, and positive displacement and stress limits.
+          Check the product: at most 256 designs and 768 jobs per run.
+          To change the grid, update the example's expected job count too.</p>
+        <pre><code># After the example (report is the completed batch)
+if report["lightestIds"]:
+    candidate = await ky.invoke("state/exportBeamDesign", {
+        "runId": report["runId"], "designId": report["lightestIds"][0],
+    })
+    ky.log(candidate["model"]["name"])</code></pre>
+        <p>For an interactive run, pass <code>wait: False</code> and the preflight <code>progress.contextId</code>
+          and <code>progress.runId</code> to <code>state/runBeamDesignSweep</code>. Keep the returned run ID.
+          Read <code>ky.state()["beamDesignBatch"]</code> for progress. Use <code>state/stopBeamDesignSweep</code>
+          to stop new dispatches, then <code>state/resumeBeamDesignSweep</code> only after a clean stop in the same context.
+          Both require the current run ID. Resume returns a new ID and reuses confirmed jobs.
+          A different plan starts a new batch. Export the old report first.</p>
+        <p><code>state/beamDesignReport</code> returns <code>kyuubiki.beam-design-sweep/v1</code> once the batch settles.
+          Check <code>outcome</code>: incomplete batches cannot name a winner; a complete infeasible batch has zero passing designs.
+          Read <code>designs[].margins</code> in metres and pascals (limit minus peak), <code>massG</code> in grams,
+          and <code>results[]</code> for each job and worker. An ID such as D3 only has meaning in that run.
+          The model export retains case definitions but does not replace the report or change the open beam.</p>
+        <p>Leselang uses the <a href="#load-case-batches">same four programs</a>. The host grants
+          <code>{scope: "design", action: "compare", plan, maxParallel: 2}</code> with the reviewed plan.
+          For stop, resume and observe, add <code>scope: "design"</code> and the current design run ID to the matching grant;
+          omit <code>name</code> and <code>plan</code>. After completion the read-only observer returns
+          <code>selection.feasibleCount</code>, all tied <code>selection.lightestIds</code> and, if feasible,
+          <code>selection.first</code> including margins. It does not transfer the full job list or field data.</p>
+      </section>
+      <section class="docs-card docs-section" id="beam-envelope">
+        <h2>Check manufacturing tolerances and load variation</h2>
+        <p>Open a fresh copy of <code>cantilever-load-sweep</code>. Run
+          <a href="../apps/frontend/examples/pwdt/beam-robust-sweep.py">beam-robust-sweep.py</a> in PWDT.
+          Expect 72 jobs: two materials, three widths, two thicknesses and three loads, each nominal and adverse.
+          This particular grid has 12 nominal passes, 9 robust passes and winner D4. A new grid can renumber designs.</p>
+        <p>Use the same actions and Leselang grants as <a href="#beam-design">the nominal sweep</a>.
+          Add this field to the plan when A and B are in that order:</p>
+        <pre><code>"uncertainty": {
+  "widthMm": 0.025, "thicknessMm": 0.025,
+  "modulusPct": [3, 5], "loadPct": 10
+}</code></pre>
+        <p>Independent symmetric half-ranges, not standard deviations. Dimensions are absolute, in increments of
+          0.001 mm, and must remain positive. Percentages are in [0, 100), with exactly one modulus entry per material.
+          Omit the block or set all bands to zero for the ordinary report. A nonzero band doubles the job count;
+          preflight enforces 768 jobs total. Only one fully fixed end and one transverse force at the opposite end
+          are supported. No intermediate supports, distributed loads or applied moments.</p>
+        <p><code>kyuubiki.beam-design-envelope/v1</code> lists nominal rows first, then adverse rows.
+          Use <code>scenario</code>, case name and signed <code>tipForceN</code> to identify the row.
+          <code>envelope.adverse</code> uses minimum width, thickness and E with maximum load magnitude.
+          The independent mass ceiling <code>envelope.maxMassG</code> uses both upper dimensions.
+          Only designs passing all cases are ranked. <code>lightestIds</code> minimizes that ceiling;
+          <code>lightestByNominalMassIds</code> minimizes nominal mass over the same passing set.
+          Leselang's observer returns <code>selection.first.maxMassG</code> when feasible. To replay the worst case,
+          pass <code>scenario: "adverse"</code> to <code>state/exportBeamDesign</code> with the run and design IDs.
+          Both exports open on the first solved case of the requested scenario and retain all of its cases.
+          Unsaved working loads stay in the original editor; they never replace a tested load on export.
+          Export also the report: a single model is not the uncertainty specification.</p>
+        <h3>Cross-check the 200 mm example independently</h3>
+        <p>From <code>sdks/rust</code>, use a loopback Agent you control, with the matching ID and a new output directory.
+          The following three steps need no model API. The first covers widths 12–24 mm and thicknesses 3–5 mm
+          on a 1 µm grid using exact integer inequalities, not millions of FEM jobs. It also checks a second grid
+          where the manufactured part must remain within the dimensions. The next two steps solve and re-read
+          16 combinations of bounds at each of the three loads. The last step is offline.</p>
+        <pre><code>cargo run --example model_driven_cantilever -- robust-grid
+cargo run --example model_driven_cantilever -- robust-corners A 12839 5000 127.0.0.1:5001 AGENT_ID NEW_DIR
+cargo run --example model_driven_cantilever -- robust-audit NEW_DIR</code></pre>
+        <p>Optional, paid API step: set <code>KYUUBIKI_MODEL_API_KEY_FILE</code> to a private, external key file
+          and run <code>cargo run --example model_driven_cantilever -- robust-plan NEW_PLAN_DIR</code>.
+          Only the built-in benchmark is sent, not your open model. Review <code>beam-design-plan.json</code>
+          and pass it as <code>plan</code> to preflight. The model suggests four dimension pairs; the host validates
+          integer bounds and tests the Cartesian product of their axes with both materials. This grid is not
+          necessarily the 72-job script. The API cannot set design limits or dispatch jobs.
+          See the <a href="./lab-first-pilot.html#beam-envelope">illustrated comparison (中文)</a>.</p>
+      </section>
+      <section class="docs-card docs-section">
         <h2 id="panel-boundaries">Modeling: apply and verify boundary conditions before solving</h2>
         <p>In a structural plane triangle or quadrilateral study, open <b>Model / Tools / Generate / Boundary conditions · editor mesh</b>.
           Select a straight outer side (left/right = minimum/maximum X; bottom/top = minimum/maximum Y). The readback reports

@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="../apps/hub-gui/ui/docs/docs.css" />
   </head>
   <body>
-    <main class="docs-shell docs-stack">
+    <main class="docs-shell docs-stack docs-automation-tutorial">
       <section class="docs-hero">
         <div class="docs-kicker">Tutorial 04 · Rust Headless SDK</div>
         <h1>Run a material screen without the frontend</h1>
@@ -25,6 +25,8 @@
         <div class="docs-links">
           <a class="docs-link" href="./tutorials.html">Tutorial center</a>
           <a class="docs-link" href="./headless-sdks.md">Headless SDK reference</a>
+          <a class="docs-link" href="#robust-workflow">Robust design workflows</a>
+          <a class="docs-link" href="#coupled-step">Thermal, static and modal checks</a>
           <a class="docs-link" href="./automated-material-research-example.md">Material research example</a>
         </div>
       </section>
@@ -104,6 +106,57 @@
         </ul>
       </section>
 
+      <section class="docs-card docs-section" id="robust-workflow">
+        <h2>Program a robust design study</h2>
+        <p class="docs-copy">Start with the 12-design cantilever, not a model API key. Edit the JSON to choose the design axes, load cases, uncertainty bands, ordered solver stages, constraints and objective. The host grants solver IDs and a maximum solve count. Orchestra schedules the resulting case batches; the SDK does not start services.</p>
+        <pre class="docs-code">cargo build --manifest-path sdks/rust/Cargo.toml --example robust_workflow --locked
+sdks/rust/target/debug/examples/robust_workflow check sdks/rust/fixtures/robust-cantilever.workflow.json 612</pre>
+        <p class="docs-copy">The preview must show 12 designs × 3 loads × 17 samples = 612 solves in 20 jobs. Sample 0 is nominal, the other 16 are combinations of the two bounds on width, thickness, modulus and load. Change the budget to 611 to see a rejection without submitting anything.</p>
+        <pre class="docs-code">sdks/rust/target/debug/examples/robust_workflow run sdks/rust/fixtures/robust-cantilever.workflow.json 612 http://127.0.0.1:4000 tmp/beam-run
+sdks/rust/target/debug/examples/robust_workflow audit tmp/beam-run</pre>
+        <ol class="docs-list">
+          <li>Use a configured loopback Orchestra with eligible Agents, an existing parent directory and a new output name. The sample should have 9 robust designs. D4 wins with a 12.839 × 5.000 mm section. The maximum deflection and upper mass occur at different corners.</li>
+          <li>Inspect <code>report.json</code> and select a constraint's <code>governing.point_id</code>. Look up that point in <code>observations.jsonl</code> for its actual inputs, solver fields and batch ID. A negative margin fails. A numeric-boundary notice does not override the result.</li>
+          <li>To restrict finished thickness, append <code>{"id":"as_built","value":"h_um","relation":"le","limit":5000,"unit":"um"}</code> to <code>constraints</code> in a copy called <code>revised.json</code>. Run the offline command below. Expect 4 feasible designs, D5 selected, and zero new solves.</li>
+          <li>Use <code>resume</code> instead of <code>run</code> with the original arguments after interruption. A known job ID is polled, not reposted. A missing job ID after a saved intent requires reconciliation. Never treat an incomplete grid as a design decision.</li>
+        </ol>
+        <pre class="docs-code">sdks/rust/target/debug/examples/robust_workflow rescore tmp/beam-run revised.json tmp/review.json</pre>
+        <p class="docs-copy">To try a different pipeline, use <code>sdks/rust/fixtures/robust-bar-chain.workflow.json</code> with a budget of 80 and a new run directory. The first bar's displacement sets the second bar's force for the same sample. The objective now maximizes the minimum signal subject to two travel bounds.</p>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/robust-workflow-review.png" width="1400" height="940"
+            alt="Offline Kyuubiki review. The 500-design study shows 218 robust candidates, grade A at 12.839 by 5 mm selected, and 25,500 distributed solves."/>
+          <figcaption>Separate 500-design reproduction, not the built-in 12-design example or a Workbench panel. Mac and Ubuntu returned 18,398 and 7,102 solves respectively. Job request intervals overlapped in all 797 batches; this is not a speedup measurement. Design numbers are local to each program.</figcaption>
+        </figure>
+        <p class="docs-copy">The separate <code>sdks/rust/fixtures/robust-cantilever-500.workflow.json</code> crosses two grades with 250 paired sections. Use <code>check</code> with a budget of 25,500 before choosing whether to run it. D144 is the minimum upper mass (34.906464 g). Reducing the displacement limit to 0.99 mm and rescoring leaves 206 feasible designs; D163 is the lightest at 35.336304 g.</p>
+        <p class="docs-copy">The 200 mm end-loaded beam has closed-form checks. All 500 nominal and robust verdicts matched the previous screen, but the lightest robust design leaves just 0.0481 µm of modeled displacement reserve. This is a finite search, not a physical qualification. Corner checks alone do not prove a bound for a non-monotone response. Add interior samples or independent physical checks as appropriate.</p>
+        <p class="docs-copy">Source tree: <code>schemas/robust-workflow.schema.json</code> and the programmable studies section in <code>sdks/rust/README.md</code>. Only constraint and objective changes allow offline rescoring.</p>
+      </section>
+
+      <section class="docs-card docs-section" id="coupled-step">
+        <h2>Verify a stepped beam across two hosts</h2>
+        <p class="docs-copy">Start from 12 frozen sections, not a provider account. The host compiles the bounded design grid into a regular robust program. One-dimensional conduction supplies the thermal beam's temperature difference. An unloaded frame checks the first bending mode.</p>
+        <pre class="docs-code">cargo build --locked --release --manifest-path sdks/rust/Cargo.toml --example model_driven_cantilever --example robust_workflow
+sdks/rust/target/release/examples/model_driven_cantilever coupled-workflow sdks/rust/fixtures/coupled-step-grid.json 8 tmp/steps.json
+sdks/rust/target/release/examples/robust_workflow check tmp/steps.json 7020</pre>
+        <p class="docs-copy">Expect 12 sections × 3 loads × 65 states × 3 stages. Only for deterministic stages, use <code>run-distinct</code> instead of <code>run</code>, with the same budget, a test Orchestra URL and a new output directory. Resume with <code>resume-distinct</code>. Use <code>audit-distinct</code> for offline receipt replay and <code>python3 scripts/verify-coupled-cantilever.py --check RUN_DIR</code> for the independent physics check. Sharing reduced the test to 2,706 actual solves; the 2,340 observations and rankings matched ordinary execution.</p>
+        <figure>
+          <a href="./assets/screenshots/coupled-step-review.png"><img loading="lazy" src="./assets/screenshots/coupled-step-review.png" width="1400" height="978"
+            alt="Offline stepped-beam report in Chinese. Eleven of 26 light sections exceed 1 mm. Increasing root width from 17.50 to 17.75 mm adds 0.339 g and gains 8.86 micrometres of modeled margin."/></a>
+          <figcaption>Separate extended study, not the 12-section tutorial run or a Workbench view. The baseline native sweep covered 27,010 designs and 5,266,950 states on macOS and Ubuntu. Under additional simultaneous force and heat, all 26 shortlisted sections passed the 1-D checks, but 11 exceeded the limit on mean end-face displacement in the sampled solid checks.</figcaption>
+        </figure>
+        <p class="docs-copy">Vary mesh directions independently before picking a winner. On the 17.50 mm root, changing 96×3×2 to 128×3×2 added 0.041 µm. Changing 128×2×2 to 128×3×2 added 0.057 µm. Two near-limit candidates even traded places. The first number is axial resolution, the second a width multiplier and the third the half-depth count.</p>
+        <details>
+          <summary>Review the eleven meshes and tolerance sweep</summary>
+          <figure>
+            <a href="./assets/screenshots/coupled-step-axes.png"><img loading="lazy" src="./assets/screenshots/coupled-step-axes.png" width="1440" height="930"
+              alt="Offline mesh comparison in Chinese. Sampled displacement margins are 2.619 and 11.479 micrometres for 17.50 and 17.75 mm root widths."/></a>
+            <figcaption>Ubuntu: 26 designs × 11 meshes plus 702 geometry and Poisson-ratio checks, less 26 shared inputs, giving 962 distinct cases. macOS repeated all 11 meshes for six designs. All 66 decoded records matched, including their input digests.</figcaption>
+          </figure>
+          <p class="docs-copy">Run <code>--joint-axes</code> with <code>--axis-solid</code> for all eleven meshes. Supply <code>--solid-corners</code> for the 64×3×3 geometry sweep and <code>--repeat-axis-solid</code> for cross-platform comparison. A repeat may contain fewer designs, but cannot omit any mesh for a selected design.</p>
+        </details>
+        <p class="docs-copy">This compares area-averaged end displacement under a prescribed linear temperature profile, not a full 3-D thermal stress solution. The temperature, nominal stress and frequency limits are still checked with 1-D models. Neither a repeat nor a small mesh change qualifies a part for manufacturing. See <a href="../sdks/rust/README.md#stepped-beam-distributed-thermal-static-and-modal-checks">SDK inputs, evidence modes, mesh recipes and limits</a>.</p>
+      </section>
+
       <section class="docs-card docs-section" id="durable-modal-research">
         <h2>Direct-Agent modal research and durable recovery</h2>
         <p class="docs-copy">For read-only recovery discovery, call <code>client.list_durable_agent_executions(&amp;original_store_id, after, limit)</code> with a bound of 1 through 64. Each call returns one validated <code>DurableExecutionIndexPage</code>: admission identities only, never completed results. Keep the original store pin across pages and explicitly choose whether to follow <code>next_cursor</code>. The SDK rejects foreign stores, malformed identities, duplicate or backward IDs, oversized pages and invalid continuation cursors, without automatic retry, dispatch or cancellation. Bind selected IDs to retained input/intent before inspecting the original receipts and rechecking physics.</p>
@@ -151,7 +204,7 @@ cargo run --locked --manifest-path sdks/rust/Cargo.toml \
         <p class="docs-note">Native job reads reject padded or conflicting identifiers and malformed result preferences before I/O. Optional project, saved-version and simulation-case hints constrain every returned job; explicit null version means a declared unversioned job. Combined saved-version solve/wait carries the selected version through waiting and result reading. Read association failures stop as <code>job_read_invalid</code> under <code>contract_failure</code>, without later steps or replay. A previous solve may already have happened: reconcile and continue reading, not resubmit automatically. See <a href="../reports/headless-job-read-gates-20261007.md">the read association regression</a>.</p>
         <p class="docs-note">Known failed/cancelled job receipts carry explicit terminal markers. Reason text mentioning connection failures, queues, timeouts or authorization cannot turn them into retryable transport errors, during submission or <code>job_wait</code>. Inspect and reconcile before explicitly creating replacement work.</p>
         <p class="docs-note">Native asynchronous submissions require an explicit <code>job</code>, a usable unmodified <code>job_id</code>, a public status and consistent repeated fields. A malformed 2xx receipt stops with <code>service_request_outcome_unknown</code>, without bindings, polling, later writes or automatic replay. The server may already have calculated the job. Explicit failed or cancelled jobs remain known terminal failures. Active or completed submission acknowledgements do not certify a numerical result; result fetching keeps its separate gate. See <a href="../reports/headless-submission-receipts-20261007.md">the submission receipt regression and scope</a>.</p>
-        <p class="docs-note">FEM, composite and explicit mesh submissions also check the project/version fields actually transmitted. Wrong or missing requested association makes the acknowledgement uncertain, even if it claims failure; never replay it automatically. Orchestra rejects contradictory explicit project/version pairs with HTTP 422 and <code>:model_version_project_mismatch</code> before creating work, rather than silently selecting the version's project. Version-only and matching pairs still work. These checks establish consistency, not authorization or scientific provenance. Native workflow SDK context options are not forwarded by this change. See <a href="../reports/headless-submission-context-20261007.md">the submission association regression</a>.</p>
+        <p class="docs-note">FEM, composite and explicit mesh submissions also check the project/version fields actually transmitted. Wrong or missing requested association makes the acknowledgement uncertain, even if it claims failure; never replay it automatically. Orchestra rejects contradictory explicit project/version pairs with HTTP 422 and <code>:model_version_project_mismatch</code> before creating work, rather than silently selecting the version's project. A version alone still identifies its project. For native FEM jobs bound to a version, a different solver, effective input or model artifact returns HTTP 422 and <code>:model_version_input_mismatch</code> before job creation. Save a new version for edited loads, or reload the selected version to replay it. Never retry by silently removing the version ID. These checks establish consistency at submission, not authorization or scientific provenance. Native workflow SDK context options are not forwarded by this change. See <a href="../reports/headless-submission-context-20261007.md">the submission association regression</a>.</p>
         <p class="docs-note">A native service write can take effect even when its reply is lost. Once writing has been attempted, missing or invalid acknowledgements and HTTP 5xx replies stop with <code>kyuubiki.headless.service_request_outcome_unknown</code>, <code>retryable: false</code> and no replay strategy. Zero successful steps does not prove zero server-side effects. Inspect the relevant records and reconcile before authorizing an explicit continuation; do not resend the step or entire batch automatically. Deadline requests and streamed uploads share this gate. Complete 4xx replies retain their diagnostics; an empty 204 is a no-content acknowledgement, not a durability guarantee. TaskIR retains its specialized unknown-outcome inspection rules. See <a href="../reports/headless-write-acknowledgements-20261007.md">the real write-acknowledgement regression and limits</a>.</p>
         <p class="docs-note">A delivered request is not an executed task. For native <code>operator_task_execute</code> batches, blocked or pending runtime receipts stop the chain and do not count as completed computation. Explicit blocked execution returns a nonzero exit code, with <code>headless_execution_blocked</code> on JSON stderr; the requested run report is still written. Inspect the blocking step's <code>execution_readiness.required_action</code>, repair that gate, and retry explicitly. Mock TaskIR execution is only a blocked preview.</p>
         <p class="docs-note">Native whole-value bindings must exist in the actual completed source result, not just in the action's declared outputs. Missing outputs or null/blank required values stop before the dependent request with <code>kyuubiki.headless.binding_resolution</code>. Completed source work remains completed: repair and explicitly run only the intended downstream actions, rather than replaying the entire batch. Dry-run also stops at missing preview outputs or the first confirmation gate. Full results are bound before report compaction; previews are not resumable checkpoints. See <a href="../reports/headless-runtime-bindings-20261007.md">the real-chain binding regression</a>.</p>

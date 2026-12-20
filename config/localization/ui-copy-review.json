@@ -380,12 +380,14 @@
       ]}
     ],
     "workbench.checkpoint": [],
+    "workbench.solver-version": [],
     "workbench.archive": [
       {"reason":"english","languages":["id"],"keys":["target"]}
     ],
     "workbench.hierarchy": [
       {"reason":"english","languages":["nl"],"keys":["filters"]}
     ],
+    "workbench.beam-design": [],
     "workbench.load-case": [],
     "workbench.load-case-view": [
       {"reason":"english","languages":["da","sv"],"keys":["deformation"]}

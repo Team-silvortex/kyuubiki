@@ -116,11 +116,20 @@ export async function handleWorkbenchScriptStateAction({
 }: ScriptStateControllerDeps): Promise<Record<string, unknown> | null> {
   if (action.startsWith("directExecution/")) return durableDirectActions(action, payload);
   switch (action) {
+    case "state/planBeamDesignSweep":
+    case "state/runBeamDesignSweep":
+    case "state/stopBeamDesignSweep":
+    case "state/resumeBeamDesignSweep":
+    case "state/beamDesignReport":
+    case "state/exportBeamDesign":
     case "state/listLoadCases":
     case "state/saveLoadCase":
+    case "state/createLoadSweep":
     case "state/applyLoadCase":
     case "state/deleteLoadCase":
     case "state/compareLoadCases":
+    case "state/resumeLoadCases":
+    case "state/loadCaseReport":
     case "state/previewLoadCase":
     case "state/stopLoadCases": {
       if (!cases) throw new Error("load_case:unsupported_study");

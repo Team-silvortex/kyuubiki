@@ -177,27 +177,45 @@ export function buildAdminJobRows({
   }));
 }
 
+export function jobScopeFilter(project?: string, version?: string) {
+  const p = project?.trim().toLowerCase();
+  const v = version?.trim().toLowerCase();
+  if (!p && !v) return undefined;
+  return (job?: Pick<JobState, "project_id" | "model_version_id">) =>
+    (!p || (job?.project_id ?? "").toLowerCase().includes(p)) &&
+    (!v || (job?.model_version_id ?? "").toLowerCase().includes(v));
+}
+
 export function buildAdminResultRows({
   records,
   jobs,
+  matchesJob,
   updatedAtLabel,
   summaryLabel,
 }: {
   records: ResultRecord[];
   jobs: JobState[];
+  matchesJob?: (job?: JobState) => boolean;
   updatedAtLabel: (record: ResultRecord) => string;
   summaryLabel: (record: ResultRecord) => string;
 }) {
-  const jobLookup = new Map(jobs.map((job) => [job.job_id, job]));
-
-  return records.map((record) => ({
-    id: record.job_id,
-    updatedAt: updatedAtLabel(record),
-    projectId: jobLookup.get(record.job_id)?.project_id?.slice(0, 8) ?? null,
-    modelVersionId: jobLookup.get(record.job_id)?.model_version_id?.slice(0, 8) ?? null,
-    status: jobLookup.get(record.job_id)?.status ?? null,
-    summary: summaryLabel(record),
-  }));
+  // Use the same index for filtering and rendering; never scan all jobs per result.
+  const jobLookup = new Map<string, JobState>();
+  if (records.length) for (const job of jobs) jobLookup.set(job.job_id, job);
+  const rows = [];
+  for (const record of records) {
+    const job = jobLookup.get(record.job_id);
+    if (matchesJob && !matchesJob(job)) continue;
+    rows.push({
+      id: record.job_id,
+      updatedAt: updatedAtLabel(record),
+      projectId: job?.project_id?.slice(0, 8) ?? null,
+      modelVersionId: job?.model_version_id?.slice(0, 8) ?? null,
+      status: job?.status ?? null,
+      summary: summaryLabel(record),
+    });
+  }
+  return rows;
 }
 
 export function buildStudySummaryRows({

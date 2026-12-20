@@ -15,6 +15,7 @@ import {
 } from "@/lib/workbench/security-audit";
 import type { WorkbenchScriptActionLogEntry, WorkbenchScriptSnapshot } from "@/lib/scripting/workbench-script-runtime";
 import type { WorkbenchScriptInvoker } from "./workbench-script-commit-boundary";
+import { WorkbenchRunSuperseded } from "@/lib/workbench/operation-result";
 import { buildWorkbenchGovernanceRuntimeDiagnostics } from "@/lib/workbench/governance";
 import {
   workbenchSecurityEventBackendService,
@@ -255,6 +256,11 @@ export function useWorkbenchAssistantAuditController({
       setMessage(run.signal.aborted ? run.stopped : assistantAuditCopy.planExecuted);
       return transactionId;
     } catch (error) {
+      // A dispatched step can settle after handoff. Its snapshot no longer owns the editor.
+      if (run.signal.aborted || error instanceof WorkbenchRunSuperseded) {
+        finish();
+        return;
+      }
       rollbackAssistantTransaction(transactionId);
       throw error;
     }

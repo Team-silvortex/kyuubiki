@@ -6,6 +6,7 @@ defmodule KyuubikiWeb.AnalysisSolverSubmissions do
   alias KyuubikiWeb.Jobs.{Job, Store}
   alias KyuubikiWeb.ModelArtifactStore
   alias KyuubikiWeb.Playground.AgentClient
+  alias KyuubikiWeb.SolverVersionBinding
 
   @large_model_execution_timeout_ms 1_800_000
   @default_queue_timeout_ms 1_800_000
@@ -383,7 +384,10 @@ defmodule KyuubikiWeb.AnalysisSolverSubmissions do
   defp submit_solver_job(params, normalizer, method)
        when is_map(params) and is_function(normalizer, 1) and is_binary(method) do
     with {:ok, normalized} <- prepare_solver_params(params, normalizer),
-         {:ok, job_context} <- AnalysisJobSupport.derive_job_context(params),
+         {:ok, job_context} <-
+           AnalysisJobSupport.derive_job_context(params, fn version ->
+             SolverVersionBinding.verify(version, method, normalized, normalizer)
+           end),
          timeout_policy = solver_timeout_policy(normalized),
          {:ok, job} <-
            AnalysisJobSupport.create_job(Map.merge(job_context, timeout_policy)) do

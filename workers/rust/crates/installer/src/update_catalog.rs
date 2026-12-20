@@ -170,23 +170,9 @@ pub fn unified_update_plan(channel: Option<String>) -> Result<UnifiedUpdatePlan,
 
 pub fn unified_update_preview(channel: Option<String>) -> Result<UnifiedUpdatePreview, String> {
     let plan = unified_update_plan(channel)?;
-    let integrity = crate::installation_integrity_report();
-    let version_mismatches = integrity
-        .version_checks
-        .iter()
-        .filter(|check| !check.ok)
-        .count();
-    let missing_paths = integrity
-        .layout
-        .iter()
-        .filter(|entry| entry.required && !entry.present)
-        .count();
-    let removable_residue = integrity
-        .residues
-        .iter()
-        .filter(|entry| entry.removable)
-        .count();
-    let blocking_issues = integrity.issues.len() + version_mismatches + missing_paths;
+    let integrity = crate::integrity::installation_integrity_gate();
+    let removable_residue = integrity.removable_residue;
+    let blocking_issues = integrity.issues + integrity.version_mismatches + integrity.missing_paths;
     let overall_status = if plan.update_state == "up_to_date" {
         "noop"
     } else if blocking_issues > 0 {
@@ -199,18 +185,18 @@ pub fn unified_update_preview(channel: Option<String>) -> Result<UnifiedUpdatePr
     let steps = vec![
         UnifiedUpdatePreviewStep {
             label: "resolve install drift".to_string(),
-            status: if integrity.issues.is_empty() {
+            status: if integrity.issues == 0 {
                 "ok"
             } else {
                 "attention"
             }
             .to_string(),
-            detail: if integrity.issues.is_empty() {
+            detail: if integrity.issues == 0 {
                 "installation contract is currently healthy".to_string()
             } else {
                 format!(
                     "{} visible install issues should be cleared first",
-                    integrity.issues.len()
+                    integrity.issues
                 )
             },
         },

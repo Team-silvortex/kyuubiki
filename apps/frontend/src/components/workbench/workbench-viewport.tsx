@@ -5,6 +5,7 @@ import {
   buildProjectedBounds,
   buildTruss3dGrid,
   cameraForPreset,
+  fitBeamViewport,
   pointerToViewport,
   pointInsideViewport,
   projectTruss3dPoint,
@@ -108,7 +109,7 @@ function WorkbenchViewportInner(props: WorkbenchViewportProps & CameraControl) {
     truss3dElementColors,
     truss3dLinkMode,
     truss3dTitle,
-    trussBounds,
+    trussBounds: baseBounds,
     trussElementColors,
     trussHotspotNodes,
     trussLegend,
@@ -124,6 +125,9 @@ function WorkbenchViewportInner(props: WorkbenchViewportProps & CameraControl) {
 
   const svgStyle = viewportPixelWidth ? { width: `${viewportPixelWidth}px`, minWidth: `${viewportPixelWidth}px` } : undefined;
   const preview = props.caseScale !== undefined;
+  const beamFit = useMemo(() => !preview && (studyKind === "beam_1d" || studyKind === "thermal_beam_1d")
+    ? fitBeamViewport(displayTrussNodes) : null, [preview, studyKind, displayTrussNodes]);
+  const trussBounds = beamFit?.bounds ?? baseBounds;
   const isModelMode = !preview && sidebarSection === "model";
   const [trussElementRenderLimit, setTrussElementRenderLimit] = useState(displayTrussElements.length);
   const [trussNodeRenderLimit, setTrussNodeRenderLimit] = useState(displayTrussNodes.length);
@@ -490,6 +494,7 @@ function WorkbenchViewportInner(props: WorkbenchViewportProps & CameraControl) {
       caseDifference: props.caseDifference,
       casePeak: props.casePeak,
       caseScale: props.caseScale,
+      beamScale: beamFit?.scale,
       displayTrussElements,
       displayTrussNodes,
       focusedFrameElement,

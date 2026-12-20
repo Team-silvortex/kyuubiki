@@ -17,6 +17,42 @@ pub const REVIEW_FILE: &str = "cantilever-review.kyuubiki.json";
 const LIMIT_M: f64 = 0.001;
 const ABS_M: f64 = 1e-12;
 const REL: f64 = 1e-9;
+const TIP_LIMIT_RULE: &str = "numerical-band/v1";
+
+/// A numerical comparison is not a design approval. The guard band accounts
+/// for solver tolerance only, not experimental or manufacturing uncertainty.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LimitStatus {
+    Below,
+    Boundary,
+    Above,
+    Unverified,
+}
+
+impl LimitStatus {
+    pub fn nominal_tip(tip_m: f64, verified: bool) -> Self {
+        let tolerance = ABS_M + REL * LIMIT_M;
+        if !verified || !tip_m.is_finite() {
+            Self::Unverified
+        } else if tip_m.abs() < LIMIT_M - tolerance {
+            Self::Below
+        } else if tip_m.abs() > LIMIT_M + tolerance {
+            Self::Above
+        } else {
+            Self::Boundary
+        }
+    }
+
+    fn within(self) -> Option<bool> {
+        match self {
+            Self::Below => Some(true),
+            Self::Above => Some(false),
+            Self::Boundary | Self::Unverified => None,
+        }
+    }
+}
+
 pub type ResultOf<T> = Result<T, Box<dyn Error>>;
 
 /// Two rectangular beam designs, compared at the same three downward point loads.
@@ -182,12 +218,14 @@ fn compare(result: &Value, beam: Beam, force: f64) -> ResultOf<Value> {
             json!({"value":value,"analytic":reference,"unit":unit,"passed":passed}),
         );
     }
+    let passed =
+        mechanics_passed && close(actual, tip) && close(mid, mid_reference) && close(clamp, 0.);
+    let status = LimitStatus::nominal_tip(actual, passed);
     Ok(json!({"tip_uy_m":actual,"analytic_tip_uy_m":tip,
         "abs_error_m":(actual-tip).abs(),"relative_error":((actual-tip)/tip).abs(),
         "mid_uy_m":mid,"analytic_mid_uy_m":mid_reference,"clamp_uy_m":clamp,
-        "within_nominal_tip_limit":actual.abs() <= LIMIT_M,
-        "mechanics":mechanics,
-        "passed":mechanics_passed && close(actual,tip) && close(mid,mid_reference) && close(clamp,0.)}))
+        "tip_limit_status":status, "within_nominal_tip_limit":status.within(),
+        "mechanics":mechanics, "passed":passed}))
 }
 
 fn check_echo(mut input: Value, result: &Value) -> ResultOf<()> {
@@ -267,7 +305,7 @@ pub fn run_with_parameters(
         .as_nanos();
     let run_id = format!("beam-{started}");
     let definition = format!("{:x}", Sha256::digest(include_bytes!("cantilever.rs")));
-    let mut intent = json!({"schema":"kyuubiki.cantilever-attempt/v1",
+    let mut intent = json!({"schema":"kyuubiki.cantilever-attempt/v1","tip_limit_rule":TIP_LIMIT_RULE,
         "run_id":run_id,"agent_id":agent_id,"method":"solve_beam_1d",
         "sdk_version":env!("CARGO_PKG_VERSION"),"definition_sha256":definition});
     if !parameters.nominal() {
@@ -305,7 +343,7 @@ pub fn run_with_parameters(
         "agent_id":agent_id,"method":"solve_beam_1d","sdk_version":env!("CARGO_PKG_VERSION"),
         "definition_sha256":definition,
         "span_m":parameters.span_mm/1000.,"width_m":parameters.width_mm/1000.,"design_limit_m":LIMIT_M,
-        "numerical_tolerance":{"absolute_m":ABS_M,"relative":REL},
+        "tip_limit_rule":TIP_LIMIT_RULE,"numerical_tolerance":{"absolute_m":ABS_M,"relative":REL},
         "rows":rows,"passed":passed
     });
     if parameters.nominal() {
@@ -370,13 +408,38 @@ mod tests {
     }
 
     #[test]
+    fn numerical_band_is_inclusive_and_never_silently_decides() {
+        use LimitStatus::*;
+        let band = ABS_M + REL * LIMIT_M;
+        let low = LIMIT_M - band;
+        let high = LIMIT_M + band;
+        for v in [low, LIMIT_M.next_down(), LIMIT_M, LIMIT_M.next_up(), high] {
+            for sign in [-1., 1.] {
+                assert_eq!(LimitStatus::nominal_tip(v * sign, true), Boundary);
+            }
+        }
+        assert_eq!(LimitStatus::nominal_tip(-low.next_down(), true), Below);
+        assert_eq!(LimitStatus::nominal_tip(-high.next_up(), true), Above);
+        assert_eq!(LimitStatus::nominal_tip(0., false), Unverified);
+        assert_eq!(LimitStatus::nominal_tip(f64::NAN, true), Unverified);
+        assert_eq!(Boundary.within(), None);
+        assert_eq!(Unverified.within(), None);
+    }
+
+    #[test]
     fn requires_signed_tip_and_midspan_not_just_a_matching_maximum() {
         let beam = Parameters::default().beams()[0];
         let tip = -0.0017176596886205046;
         let mut response = json!({"nodes":[{"id":"tip","x":0.2,"uy":tip},{"id":"mid","x":0.1,"uy":tip*5./16.},{"id":"clamp","x":0.0,"uy":0.}],
             "max_moment":0.4,"max_stress":0.4/3e-8,"total_strain_energy":-tip});
-        assert_eq!(compare(&response, beam, 2.).unwrap()["passed"], true);
+        let verified = compare(&response, beam, 2.).unwrap();
+        assert_eq!(verified["passed"], true);
+        assert_eq!(verified["tip_limit_status"], "above");
+        assert_eq!(verified["within_nominal_tip_limit"], false);
         response["total_strain_energy"] = json!(-2. * tip);
+        let invalid = compare(&response, beam, 2.).unwrap();
+        assert_eq!(invalid["tip_limit_status"], "unverified");
+        assert_eq!(invalid["within_nominal_tip_limit"], Value::Null);
         assert_eq!(compare(&response, beam, 2.).unwrap()["passed"], false);
         response["total_strain_energy"] = json!(-tip);
         response["nodes"][1]["x"] = json!(0.2);

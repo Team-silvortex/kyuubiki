@@ -2,7 +2,7 @@ use crate::{
     RpcCallOutcome, SdkError, SdkResult,
     solver_rpc_wire::{self, Reply, invalid},
 };
-use kyuubiki_agent_transport::SocketIo;
+use kyuubiki_agent_transport::{Connection, SocketIo};
 use serde_json::{Value, json};
 use std::{
     io::{self, Write},
@@ -77,6 +77,7 @@ pub(crate) fn call_identified(
     method: &str,
     params: Value,
     security: Option<&crate::AgentApiSecurity>,
+    reuse: &mut Option<Connection>,
 ) -> SdkResult<(String, RpcCallOutcome)> {
     limits.validate()?;
     let id = next_id()?;
@@ -87,27 +88,11 @@ pub(crate) fn call_identified(
     let deadline = Instant::now()
         .checked_add(limits.call_timeout)
         .ok_or_else(|| invalid("RPC deadline overflow"))?;
-    // DNS is synchronous in std; elapsed resolution time still consumes this budget.
-    let addresses = (host, port).to_socket_addrs()?;
-    let mut last = None;
-    let mut connected = None;
-    for address in addresses {
-        let timeout = remaining(deadline, limits.io_timeout)?;
-        match TcpStream::connect_timeout(&address, timeout) {
-            Ok(stream) => {
-                connected = Some(stream);
-                break;
-            }
-            Err(error) => last = Some(error),
-        }
-    }
-    let stream = connected.ok_or_else(|| {
-        last.map(SdkError::from)
-            .unwrap_or_else(|| invalid("RPC host has no addresses"))
-    })?;
-    let mut stream = match security {
-        Some(security) => security.connect(stream, remaining(deadline, limits.io_timeout)?)?,
-        None => stream.into(),
+    // Take ownership before I/O. Only an authenticated, matched terminal
+    // frame (or its plain-transport equivalent) returns the stream to its owner.
+    let mut stream = match reuse.take() {
+        Some(stream) => stream,
+        None => connect(host, port, limits, security, deadline)?,
     };
     let length =
         u32::try_from(payload.len()).map_err(|_| invalid("RPC request exceeds wire length"))?;
@@ -148,6 +133,7 @@ pub(crate) fn call_identified(
                 progress_frames.push(value);
             }
             Reply::Complete(result) => {
+                *reuse = Some(stream);
                 return Ok((
                     id,
                     RpcCallOutcome {
@@ -158,6 +144,38 @@ pub(crate) fn call_identified(
             }
         }
     }
+}
+
+fn connect(
+    host: &str,
+    port: u16,
+    limits: &SolverRpcLimits,
+    security: Option<&crate::AgentApiSecurity>,
+    deadline: Instant,
+) -> SdkResult<Connection> {
+    // DNS is synchronous in std; elapsed resolution time still consumes this budget.
+    let addresses = (host, port).to_socket_addrs()?;
+    let mut last = None;
+    let mut connected = None;
+    for address in addresses {
+        let timeout = remaining(deadline, limits.io_timeout)?;
+        match TcpStream::connect_timeout(&address, timeout) {
+            Ok(stream) => {
+                connected = Some(stream);
+                break;
+            }
+            Err(error) => last = Some(error),
+        }
+    }
+    let stream = connected.ok_or_else(|| {
+        last.map(SdkError::from)
+            .unwrap_or_else(|| invalid("RPC host has no addresses"))
+    })?;
+    stream.set_nodelay(true)?;
+    Ok(match security {
+        Some(security) => security.connect(stream, remaining(deadline, limits.io_timeout)?)?,
+        None => stream.into(),
+    })
 }
 
 fn remaining(deadline: Instant, idle: Duration) -> SdkResult<Duration> {

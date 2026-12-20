@@ -82,6 +82,7 @@ const SOLVER_METHODS: &[(&str, &str)] = &[
     ("thermal_truss_3d", "solve_thermal_truss_3d"),
     ("frame_3d", "solve_frame_3d"),
     ("solid_tetra_3d", "solve_solid_tetra_3d"),
+    ("solid_tetra_p2", "solve_solid_tetra_p2"),
     ("modal_frame_3d", "solve_modal_frame_3d"),
     ("thermal_frame_3d", "solve_thermal_frame_3d"),
 ];
@@ -165,6 +166,12 @@ impl SolverRpcClient {
         self.solve_study("frame_2d_material_p_delta", payload)
     }
 
+    /// Quadratic tetrahedra with native face loads and supports. Requires
+    /// element_order P2; never falls back to the four-node solver.
+    pub fn solve_solid_tetra_p2(&self, payload: Value) -> SdkResult<RpcCallOutcome> {
+        self.solve_study("solid_tetra_p2", payload)
+    }
+
     pub fn solve_modal_frame_3d(&self, payload: Value) -> SdkResult<RpcCallOutcome> {
         self.solve_study("modal_frame_3d", payload)
     }
@@ -201,17 +208,18 @@ impl SolverRpcClient {
     }
 
     pub fn solve_study(&self, solve_kind: &str, payload: Value) -> SdkResult<RpcCallOutcome> {
-        let normalized = normalize_solve_kind(solve_kind);
-        let method = SOLVER_METHODS
-            .iter()
-            .find_map(|(kind, method)| (*kind == normalized).then_some(*method))
-            .ok_or_else(|| SdkError::Rpc {
-                message: format!("unsupported solve kind: {solve_kind}"),
-                code: None,
-                request_id: None,
-                details: None,
-            })?;
-        self.call(method, payload)
+        self.call(solve_method(solve_kind)?, payload)
+    }
+
+    /// Explicit short-lived, serial reuse for high-throughput checks on one
+    /// Agent. The session borrows this client's endpoint, TLS and budgets.
+    /// Create one per lane. Drop after the batch; no global pool or retries.
+    pub fn session(&self) -> SolverRpcSession<'_> {
+        SolverRpcSession {
+            client: self,
+            stream: None,
+            failed: false,
+        }
     }
 
     pub fn cancel_job(&self, job_id: &str) -> SdkResult<RpcCallOutcome> {
@@ -239,7 +247,58 @@ impl SolverRpcClient {
             method,
             params,
             self.security.as_ref(),
+            &mut None,
         )
+    }
+}
+
+fn solve_method(solve_kind: &str) -> SdkResult<&'static str> {
+    let normalized = normalize_solve_kind(solve_kind);
+    SOLVER_METHODS
+        .iter()
+        .find_map(|(kind, method)| (*kind == normalized).then_some(*method))
+        .ok_or_else(|| SdkError::Rpc {
+            message: format!("unsupported solve kind: {solve_kind}"),
+            code: None,
+            request_id: None,
+            details: None,
+        })
+}
+
+/// A failure terminates the session. In particular a timeout is not evidence
+/// that the previous solve was never dispatched.
+pub struct SolverRpcSession<'a> {
+    client: &'a SolverRpcClient,
+    stream: Option<kyuubiki_agent_transport::Connection>,
+    failed: bool,
+}
+
+impl SolverRpcSession<'_> {
+    pub fn solve_study(&mut self, solve_kind: &str, payload: Value) -> SdkResult<RpcCallOutcome> {
+        self.call(solve_method(solve_kind)?, payload)
+    }
+
+    pub fn call(&mut self, method: &str, params: Value) -> SdkResult<RpcCallOutcome> {
+        if self.failed {
+            return Err(crate::solver_rpc_wire::invalid(
+                "RPC session closed after a failed call; do not blindly retry",
+            ));
+        }
+        let c = self.client;
+        let result = solver_rpc_transport::call_identified(
+            &c.host,
+            c.port,
+            &c.limits,
+            method,
+            params,
+            c.security.as_ref(),
+            &mut self.stream,
+        );
+        if result.is_err() {
+            self.stream = None;
+            self.failed = true;
+        }
+        result.map(|(_, outcome)| outcome)
     }
 }
 

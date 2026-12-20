@@ -1,0 +1,23 @@
+{
+  "version": "3.10.0",
+  "codename": "daji",
+  "line": "3.x",
+  "status": "current",
+  "date": "2026-12-20",
+  "git_commit": "105fd870",
+  "summary": "Compare load cases in Workbench, screen beam designs against tolerances and replay a bounded robust workflow with the Rust SDK. Review stepped beams against independent three-dimensional checks.",
+  "docs": {
+    "current_line": "docs/current-line.md",
+    "version_line": "docs/version-line.md",
+    "language_packs": "docs/language-packs.md",
+    "tutorial": "docs/tutorial-headless-rust.html#coupled-step"
+  },
+  "verification": {
+    "source_revision_role": "Base commit before the design study, solver and Installer changes and version alignment, not a release tag.",
+    "integration_scope": "Synthetic beam studies and independent numerical checks, not physical measurements. The 962 distinct three-dimensional cases include 66 repeated on macOS. No desktop reinstall or public distribution.",
+    "previous_candidate_record": "releases/snapshots/3.9.9.json",
+    "previous_installation_record": "releases/snapshots/3.8.8.json",
+    "public_distribution": "not performed",
+    "registry_publication": "not performed"
+  }
+}

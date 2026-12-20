@@ -170,9 +170,9 @@ export function buildWorkbenchResultDerivedData(props: Record<string, any>) {
                     : t.maxMoment
                   : t.combinedStress;
 
-  const frameLegendText = `${frameResultFieldLabel} · ${t.planeResultLegend}`;
+  const frameLegendText = frameResultFieldLabel;
   const truss3dResultFieldLabel = isSpring ? t.axialForce : t.stress;
-  const truss3dLegendText = `${truss3dResultFieldLabel} · ${t.planeResultLegend}`;
+  const truss3dLegendText = truss3dResultFieldLabel;
 
   const frameTreeValueLabel =
     activeLineResultField === "average_temperature_delta"

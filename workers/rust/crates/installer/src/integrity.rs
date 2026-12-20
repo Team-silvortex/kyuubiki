@@ -1,3 +1,5 @@
+mod scan;
+
 use std::fs;
 use std::path::Path;
 
@@ -137,7 +139,35 @@ impl InstallationIntegrityReport {
 }
 
 pub fn installation_integrity_report() -> InstallationIntegrityReport {
-    let root = workspace_root();
+    inspect_installation(workspace_root(), true)
+}
+
+// Read-only gates use the same rules, but never publish a partial disk-usage report.
+pub(crate) struct IntegrityGate {
+    pub issues: usize,
+    pub version_mismatches: usize,
+    pub missing_paths: usize,
+    pub removable_residue: usize,
+}
+
+pub(crate) fn installation_integrity_gate() -> IntegrityGate {
+    let check = inspect_installation(workspace_root(), false);
+    IntegrityGate {
+        issues: check.issues.len(),
+        version_mismatches: check.version_checks.iter().filter(|item| !item.ok).count(),
+        missing_paths: check
+            .layout
+            .iter()
+            .filter(|item| item.required && !item.present)
+            .count(),
+        removable_residue: check.residues.iter().filter(|item| item.removable).count(),
+    }
+}
+
+fn inspect_installation(
+    root: std::path::PathBuf,
+    measure_sizes: bool,
+) -> InstallationIntegrityReport {
     let current_version = current_release_version(&root).unwrap_or_else(|| "unknown".to_string());
     let platform = Platform::current();
     let mut issues = Vec::new();
@@ -168,9 +198,14 @@ pub fn installation_integrity_report() -> InstallationIntegrityReport {
                     .to_string(),
         }))
         .collect();
-    let layout = expected_layout(&root, &contract);
+    let mut layout = expected_layout(&root, &contract);
     let version_checks = collect_version_checks(&root, &contract.shipping_version);
-    let residues = collect_residue_candidates(&root, &contract);
+    let sizes = if measure_sizes {
+        &mut layout[..]
+    } else {
+        &mut []
+    };
+    let residues = scan::collect(&root, &contract, sizes);
     let component_protocol = component_integrity_protocol_report(&contract);
     issues.extend(collect_layout_issues(&layout));
     if current_version != contract.shipping_version {
@@ -225,7 +260,7 @@ pub fn repair_installation() -> Result<String, String> {
     let current_version = current_release_version(&root).unwrap_or_else(|| "unknown".to_string());
     let contract = load_integrity_contract(&root, platform)
         .unwrap_or_else(|_| fallback_contract(platform, &current_version));
-    let residues = collect_residue_candidates(&root, &contract);
+    let residues = scan::collect(&root, &contract, &mut []);
     let mut removed = Vec::new();
     let mut freed_bytes = 0u64;
 
@@ -238,7 +273,9 @@ pub fn repair_installation() -> Result<String, String> {
             continue;
         }
 
-        let size = path_size(&target);
+        let size = fs::symlink_metadata(&target)
+            .map(|entry| entry.len())
+            .unwrap_or(0);
         remove_path(&target)?;
         freed_bytes += size;
         removed.push(residue.relative_path.clone());
@@ -267,7 +304,7 @@ fn expected_layout(root: &Path, contract: &IntegrityContract) -> Vec<Installatio
                 relative_path: rule.relative_path.clone(),
                 required: rule.required,
                 present: absolute_path.exists(),
-                size_bytes: path_size(&absolute_path),
+                size_bytes: 0,
             }
         })
         .collect()
@@ -279,77 +316,6 @@ fn collect_layout_issues(layout: &[InstallationIntegrityEntry]) -> Vec<String> {
         .filter(|entry| entry.required && !entry.present)
         .map(|entry| format!("missing required path: {}", entry.relative_path))
         .collect()
-}
-
-fn collect_residue_candidates(root: &Path, contract: &IntegrityContract) -> Vec<ResidueCandidate> {
-    let mut residues = Vec::new();
-    let live_runtime_owner = runtime_dir_has_live_owner(&root.join("tmp/run"));
-    scan_for_residue_patterns(
-        root,
-        root,
-        &contract.removable_patterns,
-        &contract.protected_paths,
-        live_runtime_owner,
-        &mut residues,
-    );
-    collect_dist_layout_drift(root, &contract.allowed_dist_children, &mut residues);
-    residues.sort_by(|left, right| left.relative_path.cmp(&right.relative_path));
-    residues
-}
-
-fn scan_for_residue_patterns(
-    root: &Path,
-    current: &Path,
-    removable_patterns: &[String],
-    protected_paths: &[String],
-    live_runtime_owner: bool,
-    residues: &mut Vec<ResidueCandidate>,
-) {
-    let Ok(entries) = fs::read_dir(current) else {
-        return;
-    };
-
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let relative_path = relative_display(root, &path);
-        let file_name = entry.file_name();
-        let file_name = file_name.to_string_lossy();
-
-        if file_name == ".git" {
-            continue;
-        }
-
-        if relative_path != "." && is_protected_relative(&relative_path, protected_paths) {
-            continue;
-        }
-
-        if entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false) {
-            scan_for_residue_patterns(
-                root,
-                &path,
-                removable_patterns,
-                protected_paths,
-                live_runtime_owner,
-                residues,
-            );
-            continue;
-        }
-
-        if matches_residue_pattern(&relative_path, &file_name, removable_patterns) {
-            if runtime_artifact_is_active(&path, &relative_path, live_runtime_owner) {
-                continue;
-            }
-            residues.push(ResidueCandidate {
-                reason: if is_runtime_artifact(&relative_path) {
-                    "stale runtime process state".to_string()
-                } else {
-                    "platform cache file".to_string()
-                },
-                relative_path,
-                removable: true,
-            });
-        }
-    }
 }
 
 fn is_runtime_artifact(relative_path: &str) -> bool {
@@ -376,6 +342,7 @@ fn runtime_dir_has_live_owner(run_dir: &Path) -> bool {
         .into_iter()
         .flatten()
         .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()))
         .map(|entry| entry.path())
         .filter(|path| {
             matches!(
@@ -399,34 +366,6 @@ fn runtime_state_owner_pid(path: &Path) -> Option<u32> {
                 .ok()
         })
         .filter(|pid| *pid > 0)
-}
-
-fn collect_dist_layout_drift(
-    root: &Path,
-    allowed_children: &[String],
-    residues: &mut Vec<ResidueCandidate>,
-) {
-    let dist = root.join("dist");
-    let Ok(entries) = fs::read_dir(&dist) else {
-        return;
-    };
-
-    for entry in entries.flatten() {
-        if !entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false) {
-            continue;
-        }
-
-        let name = entry.file_name().to_string_lossy().to_string();
-        if allowed_children.iter().any(|allowed| allowed == &name) {
-            continue;
-        }
-
-        residues.push(ResidueCandidate {
-            relative_path: relative_display(root, &entry.path()),
-            reason: "non-standard dist child; review before removing".to_string(),
-            removable: false,
-        });
-    }
 }
 
 fn fallback_contract(platform: Platform, current_version: &str) -> IntegrityContract {
@@ -489,34 +428,6 @@ fn fallback_layout_rule(
     }
 }
 
-fn matches_residue_pattern(relative_path: &str, file_name: &str, patterns: &[String]) -> bool {
-    patterns.iter().any(|pattern| {
-        if pattern.contains('/') {
-            if let Some((dir, suffix_pattern)) = pattern.rsplit_once('/') {
-                if !relative_path.starts_with(dir) {
-                    return false;
-                }
-
-                if let Some(stripped) = suffix_pattern.strip_prefix("*.") {
-                    return file_name.ends_with(&format!(".{stripped}"));
-                }
-
-                return file_name == suffix_pattern;
-            }
-        }
-
-        if let Some(stripped) = pattern.strip_prefix("*.") {
-            return file_name.ends_with(&format!(".{stripped}"));
-        }
-
-        if let Some(stripped) = pattern.strip_suffix('*') {
-            return file_name.starts_with(stripped);
-        }
-
-        file_name == pattern
-    })
-}
-
 fn is_protected_relative(relative_path: &str, protected_paths: &[String]) -> bool {
     protected_paths.iter().any(|protected| {
         relative_path == protected
@@ -524,25 +435,6 @@ fn is_protected_relative(relative_path: &str, protected_paths: &[String]) -> boo
                 .strip_prefix(protected)
                 .is_some_and(|rest| rest.starts_with('/'))
     })
-}
-
-fn path_size(path: &Path) -> u64 {
-    let Ok(metadata) = fs::metadata(path) else {
-        return 0;
-    };
-
-    if metadata.is_file() {
-        return metadata.len();
-    }
-
-    let Ok(entries) = fs::read_dir(path) else {
-        return 0;
-    };
-
-    entries
-        .flatten()
-        .map(|entry| path_size(&entry.path()))
-        .sum::<u64>()
 }
 
 fn remove_path(path: &Path) -> Result<(), String> {
@@ -559,15 +451,16 @@ fn remove_path(path: &Path) -> Result<(), String> {
 }
 
 fn relative_display(root: &Path, path: &Path) -> String {
-    path.strip_prefix(root)
-        .unwrap_or(path)
-        .display()
-        .to_string()
+    let relative = path.strip_prefix(root).unwrap_or(path).to_string_lossy();
+    #[cfg(windows)]
+    return relative.replace('\\', "/");
+    #[cfg(not(windows))]
+    relative.into_owned()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{runtime_dir_has_live_owner, scan_for_residue_patterns};
+    use super::{Platform, fallback_contract, scan};
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -590,20 +483,95 @@ mod tests {
     }
 
     fn runtime_residues(root: &Path) -> Vec<super::ResidueCandidate> {
-        let mut residues = Vec::new();
-        let patterns = RUNTIME_PATTERNS
-            .iter()
-            .map(|pattern| pattern.to_string())
-            .collect::<Vec<_>>();
-        scan_for_residue_patterns(
-            root,
-            root,
-            &patterns,
-            &[],
-            runtime_dir_has_live_owner(&root.join("tmp/run")),
-            &mut residues,
+        let mut contract = fallback_contract(Platform::current(), "test");
+        contract.removable_patterns = RUNTIME_PATTERNS.iter().map(|s| s.to_string()).collect();
+        scan::collect(root, &contract, &mut [])
+    }
+
+    #[test]
+    fn preview_and_full_scan_share_residue_rules_but_only_full_reports_measure_sizes() {
+        let root = fixture_root("sizes");
+        for dir in [
+            ".git",
+            "tmp/data",
+            "tmp/run",
+            "tmp/run-other",
+            "dist/legacy",
+        ] {
+            fs::create_dir_all(root.join(dir)).unwrap();
+        }
+        for (path, bytes) in [
+            ("tmp/run/stale.pid", "0"),
+            ("tmp/run-other/debug.pid", "00"),
+            ("tmp/data/Thumbs.db", "abc"),
+            (".git/.DS_Store", "abcd"),
+            ("Thumbs.db", "abcde"),
+            ("dist/legacy/document", "abcdef"),
+        ] {
+            fs::write(root.join(path), bytes).unwrap();
+        }
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&root, root.join("tmp/loop")).unwrap();
+
+        let mut contract = fallback_contract(Platform::current(), "test");
+        contract
+            .required_layout
+            .push(super::fallback_layout_rule("file", "Thumbs.db", true));
+        let mut layout = super::expected_layout(&root, &contract);
+        let preview = scan::collect(&root, &contract, &mut []);
+        let full = scan::collect(&root, &contract, &mut layout);
+        assert_eq!(full, preview);
+        assert_eq!(
+            full.iter()
+                .map(|entry| (entry.relative_path.as_str(), entry.removable))
+                .collect::<Vec<_>>(),
+            [
+                ("Thumbs.db", true),
+                ("dist/legacy", false),
+                ("tmp/run/stale.pid", true)
+            ]
         );
-        residues
+        let size = |path: &str| {
+            layout
+                .iter()
+                .find(|item| item.relative_path == path)
+                .unwrap()
+                .size_bytes
+        };
+        assert_eq!(size("."), 21);
+        assert_eq!(size("tmp"), 6);
+        assert_eq!(size("tmp/data"), 3);
+        assert_eq!(size("tmp/run"), 1);
+        assert_eq!(size("dist"), 6);
+        assert_eq!(size("Thumbs.db"), 5);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn dmg_applications_links_do_not_count_or_inspect_host_files() {
+        let temp = fixture_root("dmg");
+        let root = temp.join("workspace");
+        let applications = temp.join("Applications");
+        fs::create_dir_all(applications.join("Example.app")).unwrap();
+        fs::write(applications.join("Example.app/.DS_Store"), "host cache").unwrap();
+        for name in ["a", "b"] {
+            let dmg = root.join("tmp").join(name).join("dmg-root");
+            fs::create_dir_all(&dmg).unwrap();
+            fs::write(dmg.join("Installer"), "local").unwrap();
+            std::os::unix::fs::symlink(&applications, dmg.join("Applications")).unwrap();
+        }
+        let contract = fallback_contract(Platform::current(), "test");
+        let mut layout = super::expected_layout(&root, &contract);
+        assert!(scan::collect(&root, &contract, &mut layout).is_empty());
+        assert!(scan::collect(&root, &contract, &mut []).is_empty());
+        for entry in layout
+            .iter()
+            .filter(|item| matches!(item.relative_path.as_str(), "." | "tmp"))
+        {
+            assert_eq!(entry.size_bytes, 10);
+        }
+        fs::remove_dir_all(temp).unwrap();
     }
 
     #[test]

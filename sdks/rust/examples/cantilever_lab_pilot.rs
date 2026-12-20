@@ -253,11 +253,12 @@ fn main() -> ResultOf<()> {
             |row| {
                 let checked = &row["check"];
                 println!(
-                    "{}: tip={:.9} mm, absolute error={:.3e} m, pass={}",
+                    "{}: tip={:.9} mm, absolute error={:.3e} m, numerical_pass={}, tip_limit_1mm={}",
                     row["case"].as_str().unwrap(),
                     checked["tip_uy_m"].as_f64().unwrap() * 1000.,
                     checked["abs_error_m"].as_f64().unwrap(),
-                    checked["passed"]
+                    checked["passed"],
+                    checked["tip_limit_status"].as_str().unwrap_or("unverified")
                 );
             },
         ),

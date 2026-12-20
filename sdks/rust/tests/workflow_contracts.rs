@@ -200,3 +200,18 @@ fn rejects_invalid_dispatch_policy() {
         other => panic!("expected validation error, got {other:?}"),
     }
 }
+
+#[test]
+fn planning_graphs_are_not_executable_when_boundary_kinds_do_not_match() {
+    let graph: WorkflowGraphDefinition =
+        serde_json::from_str(include_str!("../fixtures/examples.workflow-graph.json")).unwrap();
+    graph.validate_for_execution().unwrap();
+    let mut planning = graph.clone();
+    planning.entry_nodes = graph.output_nodes.clone();
+    planning.validate().unwrap();
+    assert!(planning.validate_for_execution().is_err());
+    planning.entry_nodes = graph.entry_nodes;
+    planning.output_nodes = planning.entry_nodes.clone();
+    planning.validate().unwrap();
+    assert!(planning.validate_for_execution().is_err());
+}

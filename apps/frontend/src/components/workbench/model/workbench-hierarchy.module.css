@@ -53,8 +53,43 @@
 }
 .group { min-width: 0; }
 .tree :is([data-selection-editor], [data-case-editor]) { padding-block: 5px; border-bottom: 1px solid var(--dock-rule); }
-.tree :is([data-selection-editor], [data-case-editor]) :is(input, select) { grid-column: 1 / -1; }
-.results { max-height: 200px; overflow: auto; font-variant-numeric: tabular-nums; }
+.tree :is([data-selection-editor], [data-case-editor]) :is(input:not([type=checkbox]), select) { grid-column: 1 / -1; }
+.tree [data-case-editor] label:has([data-case-factors]) { grid-template-columns: minmax(0, 1fr); }
+.tree [data-case-editor] label:has([data-case-sweep]) {
+  display: flex;
+  justify-content: start;
+  gap: 6px;
+  min-height: var(--dock-target);
+  cursor: pointer;
+}
+.tree [data-case-plan] { max-height: 5em; overflow: auto; }
+.execution {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--dock-label);
+  overflow-wrap: anywhere;
+}
+.execution select {
+  width: 4.5em;
+  flex: none;
+  min-height: var(--dock-target);
+  background: var(--dock-field);
+  color: var(--dock-text);
+  border: 1px solid var(--dock-rule);
+  border-radius: 2px;
+}
+.worker {
+  grid-column: 1 / -1;
+  color: var(--dock-label);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.results { max-height: clamp(148px, 32vh, 312px); overflow: auto; font-variant-numeric: tabular-nums; }
 .results > div {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

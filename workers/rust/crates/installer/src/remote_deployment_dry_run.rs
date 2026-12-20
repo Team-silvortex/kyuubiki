@@ -1,7 +1,7 @@
 use crate::{
     Platform, RemoteArtifactDeliveryManifest, RemoteDeploymentJournal, RemoteDeploymentPlan,
     default_remote_deployment_journal, default_remote_deployment_plan,
-    installation_integrity_report, remote_artifact_delivery_manifest,
+    integrity::installation_integrity_gate, remote_artifact_delivery_manifest,
 };
 use serde::{Deserialize, Serialize};
 
@@ -61,7 +61,7 @@ pub fn remote_deployment_dry_run(
     let plan = default_remote_deployment_plan();
     let journal = default_remote_deployment_journal();
     let artifact_manifest = remote_artifact_delivery_manifest(channel, platform);
-    let integrity = installation_integrity_report();
+    let integrity = installation_integrity_gate();
     let mut blockers = Vec::new();
     let mut warnings = Vec::new();
 
@@ -75,27 +75,19 @@ pub fn remote_deployment_dry_run(
             plan.steps.len()
         ));
     }
-    if !integrity.issues.is_empty() {
+    if integrity.issues != 0 {
         blockers.push(format!(
             "installation integrity has {} blocking issue(s)",
-            integrity.issues.len()
+            integrity.issues
         ));
     }
-    let missing_required_paths = integrity
-        .layout
-        .iter()
-        .filter(|entry| entry.required && !entry.present)
-        .count();
+    let missing_required_paths = integrity.missing_paths;
     if missing_required_paths > 0 {
         blockers.push(format!(
             "installation layout is missing {missing_required_paths} required path(s)"
         ));
     }
-    let version_mismatches = integrity
-        .version_checks
-        .iter()
-        .filter(|check| !check.ok)
-        .count();
+    let version_mismatches = integrity.version_mismatches;
     if version_mismatches > 0 {
         blockers.push(format!(
             "brand/version alignment has {version_mismatches} mismatch(es)"

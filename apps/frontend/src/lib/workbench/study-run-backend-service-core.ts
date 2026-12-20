@@ -144,6 +144,12 @@ export type WorkbenchStudyRunBackendService = {
 export function createStudyRunBackendService(
   transport: WorkbenchStudyRunTransport,
 ): WorkbenchStudyRunBackendService {
+  function solverInput(input: WorkbenchStudyRunInput) {
+    // History/imported inputs may carry another run's identity, even in a detached study.
+    const { project_id, model_version_id, ...physics } = transport.resolveStudyPayload(input);
+    return physics;
+  }
+
   return {
     durableDirect: transport.durableDirect,
     fetchJob: transport.fetchJob,
@@ -159,7 +165,7 @@ export function createStudyRunBackendService(
         if (endpoints.length === 1) {
           if (!transport.durableDirect) throw new Error("Durable single-Agent execution is unavailable; no synchronous fallback was attempted.");
           return { backend: "durable_direct", ...await transport.durableDirect.submit<WorkbenchStudyResult>(
-            input.studyKind, transport.resolveStudyPayload(input), endpoints[0],
+            input.studyKind, solverInput(input), endpoints[0],
           ) };
         }
 
@@ -167,7 +173,7 @@ export function createStudyRunBackendService(
           backend: "direct_mesh",
           envelope: await transport.submitDirectMesh(
             input.studyKind,
-            transport.resolveStudyPayload(input),
+            solverInput(input),
             endpoints,
             input.directMeshSelectionMode,
           ),
@@ -177,7 +183,7 @@ export function createStudyRunBackendService(
       return {
         backend: "orchestrated",
         envelope: await transport.submitOrchestrated(input.studyKind, {
-          ...transport.resolveStudyPayload(input),
+          ...solverInput(input),
           ...resolveJobContext(input),
         }),
       };

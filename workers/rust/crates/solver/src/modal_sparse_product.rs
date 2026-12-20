@@ -55,7 +55,7 @@ impl SparseMassNormalizedOperator {
     }
 
     /// Evaluate the same physical K and mass scaling with compensated products and sums.
-    /// Keep this extra work on the bounded dense-spectrum refinement/validation path.
+    /// Use for dense refinement and sparse frame searches with strong row cancellation.
     pub(crate) fn apply_compensated(&self, vector: &[f64]) -> Result<Vec<f64>, String> {
         if vector.len() != self.inverse_mass_sqrt.len() {
             return Err("sparse modal operator vector dimensions must match".into());

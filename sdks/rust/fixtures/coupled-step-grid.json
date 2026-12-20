@@ -1,0 +1,16 @@
+{
+  "designs": [
+    {"grade": "A", "root_um": 16000, "tip_um": 8000, "h_um": 5000},
+    {"grade": "A", "root_um": 15000, "tip_um": 10000, "h_um": 5000},
+    {"grade": "A", "root_um": 17000, "tip_um": 7000, "h_um": 5000},
+    {"grade": "A", "root_um": 18000, "tip_um": 9000, "h_um": 5000},
+    {"grade": "A", "root_um": 19000, "tip_um": 6000, "h_um": 5000},
+    {"grade": "A", "root_um": 17000, "tip_um": 8500, "h_um": 4750},
+    {"grade": "A", "root_um": 19000, "tip_um": 10000, "h_um": 4500},
+    {"grade": "A", "root_um": 14000, "tip_um": 14000, "h_um": 5000},
+    {"grade": "A", "root_um": 15000, "tip_um": 15000, "h_um": 4750},
+    {"grade": "B", "root_um": 15000, "tip_um": 7500, "h_um": 4000},
+    {"grade": "B", "root_um": 20000, "tip_um": 10000, "h_um": 4500},
+    {"grade": "B", "root_um": 12000, "tip_um": 12000, "h_um": 4250}
+  ]
+}

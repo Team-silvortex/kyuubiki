@@ -1,5 +1,12 @@
 # Changelog
 
+## daji 3.10.0
+
+- [Compare load cases in Workbench](docs/tutorial-first-research.html#beam-design-sweep) without replacing the working loads. Taking back the editor protects manual changes, and a solve is bound to its submitted input.
+- [Program a robust study](docs/tutorial-headless-rust.html#robust-workflow) with explicit designs, loads, uncertainties, solver stages, limits and an objective. Check the solve budget before dispatch and rescore compatible constraints offline.
+- [Cross-check a stepped cantilever](docs/tutorial-headless-rust.html#coupled-step) using an independent 3D mesh study. A passing beam estimate is not a manufacturing qualification.
+- Open Installer without waiting for every diagnostic and integrity report. Request details from the corresponding panel.
+
 ## daji 3.9.9
 
 - [Inspect runtime status in Hub](docs/language-packs.md#projects-subgraphs-and-runtime-controls) across 34 languages. Changing the display language keeps the selected Agent, filters and original diagnostic text.

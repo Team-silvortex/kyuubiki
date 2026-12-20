@@ -131,6 +131,22 @@ test("study run backend routes orchestrated studies with project context", async
   ]);
 });
 
+test("an unbound solve never inherits the version embedded in an imported input", async () => {
+  const body = { tip_force: 1000, project_id: "import-project", model_version_id: "stale" };
+  const service = createStudyRunBackendService({
+    resolveStudyPayload: () => body,
+    fetchJob: async () => assert.fail(),
+    submitDirectMesh: async () => assert.fail(),
+    submitOrchestrated: async (_, input) => {
+      assert.deepEqual(input, { tip_force: 1000, project_id: "project-a" });
+      return jobEnvelope("detached");
+    },
+  });
+
+  await service.submitRun({ ...runInput(), selectedVersionId: null });
+  assert.equal(body.model_version_id, "stale");
+});
+
 test("study run backend routes direct mesh studies without project context", async () => {
   const calls: Array<{
     endpoints: string[];
@@ -146,6 +162,8 @@ test("study run backend routes direct mesh studies without project context", asy
       material: input.axialForm.material,
       tip_force: input.axialForm.tipForce,
       youngs_modulus_gpa: input.axialForm.youngsModulusGpa,
+      project_id: "import-project",
+      model_version_id: "stale",
     }),
     fetchJob: async () => jobEnvelope("unused"),
     submitDirectMesh: async (kind, input, endpoints, selectionMode) => {

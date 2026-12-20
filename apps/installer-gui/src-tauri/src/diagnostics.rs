@@ -185,8 +185,8 @@ fn workspace_root() -> PathBuf {
 }
 
 #[tauri::command]
-pub fn doctor_report() -> Result<DoctorReportPayload, String> {
-    let report = build_doctor_report();
+pub async fn doctor_report() -> Result<DoctorReportPayload, String> {
+    let report = crate::background_read(|| Ok(build_doctor_report())).await?;
     Ok(DoctorReportPayload {
         rendered: report.render(),
         platform: report.platform,
@@ -203,8 +203,8 @@ pub fn doctor_report() -> Result<DoctorReportPayload, String> {
 }
 
 #[tauri::command]
-pub fn installation_integrity_report() -> Result<InstallationIntegrityPayload, String> {
-    let report = build_installation_integrity_report();
+pub async fn installation_integrity_report() -> Result<InstallationIntegrityPayload, String> {
+    let report = crate::background_read(|| Ok(build_installation_integrity_report())).await?;
     let rendered = report.render();
     Ok(InstallationIntegrityPayload {
         schema_version: report.schema_version,
@@ -258,7 +258,11 @@ pub fn installation_integrity_report() -> Result<InstallationIntegrityPayload, S
 }
 
 #[tauri::command]
-pub fn regression_gate_report() -> Result<RegressionGateReportPayload, String> {
+pub async fn regression_gate_report() -> Result<RegressionGateReportPayload, String> {
+    crate::background_read(read_regression_gate).await
+}
+
+fn read_regression_gate() -> Result<RegressionGateReportPayload, String> {
     let report_path = workspace_root()
         .join("tmp")
         .join("regression-gate-report.json");
@@ -274,8 +278,10 @@ pub fn regression_gate_report() -> Result<RegressionGateReportPayload, String> {
 }
 
 #[tauri::command]
-pub fn unified_update_plan(channel: Option<String>) -> Result<UnifiedUpdatePlanPayload, String> {
-    let report = build_unified_update_plan(channel)?;
+pub async fn unified_update_plan(
+    channel: Option<String>,
+) -> Result<UnifiedUpdatePlanPayload, String> {
+    let report = crate::background_read(move || build_unified_update_plan(channel)).await?;
     let rendered = report.render();
     Ok(UnifiedUpdatePlanPayload {
         schema_version: report.schema_version,
@@ -313,10 +319,10 @@ pub fn unified_update_plan(channel: Option<String>) -> Result<UnifiedUpdatePlanP
 }
 
 #[tauri::command]
-pub fn unified_update_preview(
+pub async fn unified_update_preview(
     channel: Option<String>,
 ) -> Result<UnifiedUpdatePreviewPayload, String> {
-    let report = build_unified_update_preview(channel)?;
+    let report = crate::background_read(move || build_unified_update_preview(channel)).await?;
     let rendered = report.render();
     Ok(UnifiedUpdatePreviewPayload {
         schema_version: report.schema_version,
@@ -339,22 +345,22 @@ pub fn unified_update_preview(
 }
 
 #[tauri::command]
-pub fn latest_staged_update_record() -> Result<Option<StagedUpdateRecordPayload>, String> {
-    Ok(
-        build_latest_staged_update_record()?.map(|record| StagedUpdateRecordPayload {
+pub async fn latest_staged_update_record() -> Result<Option<StagedUpdateRecordPayload>, String> {
+    Ok(crate::background_read(build_latest_staged_update_record)
+        .await?
+        .map(|record| StagedUpdateRecordPayload {
             rendered: record.render(),
             channel: record.channel,
             target_version: record.target_version,
             release_dir: record.release_dir,
             manifest_path: record.manifest_path,
             audit_path: record.audit_path,
-        }),
-    )
+        }))
 }
 
 #[tauri::command]
-pub fn update_source_config() -> Result<UpdateSourceConfigPayload, String> {
-    let config = build_read_update_source_config()?;
+pub async fn update_source_config() -> Result<UpdateSourceConfigPayload, String> {
+    let config = crate::background_read(build_read_update_source_config).await?;
     let rendered = config.render();
     Ok(UpdateSourceConfigPayload {
         schema_version: config.schema_version,
@@ -366,29 +372,32 @@ pub fn update_source_config() -> Result<UpdateSourceConfigPayload, String> {
 }
 
 #[tauri::command]
-pub fn latest_downloaded_update_record() -> Result<Option<DownloadedUpdateRecordPayload>, String> {
+pub async fn latest_downloaded_update_record()
+-> Result<Option<DownloadedUpdateRecordPayload>, String> {
     Ok(
-        build_latest_downloaded_update_record()?.map(|record| DownloadedUpdateRecordPayload {
-            rendered: record.render(),
-            channel: record.channel,
-            target_version: record.target_version,
-            download_dir: record.download_dir,
-            manifest_path: record.manifest_path,
-            downloaded_paths: record.downloaded_paths,
-        }),
+        crate::background_read(build_latest_downloaded_update_record)
+            .await?
+            .map(|record| DownloadedUpdateRecordPayload {
+                rendered: record.render(),
+                channel: record.channel,
+                target_version: record.target_version,
+                download_dir: record.download_dir,
+                manifest_path: record.manifest_path,
+                downloaded_paths: record.downloaded_paths,
+            }),
     )
 }
 
 #[tauri::command]
-pub fn latest_applied_update_record() -> Result<Option<AppliedUpdateRecordPayload>, String> {
-    Ok(
-        build_latest_applied_update_record()?.map(|record| AppliedUpdateRecordPayload {
+pub async fn latest_applied_update_record() -> Result<Option<AppliedUpdateRecordPayload>, String> {
+    Ok(crate::background_read(build_latest_applied_update_record)
+        .await?
+        .map(|record| AppliedUpdateRecordPayload {
             rendered: record.render(),
             channel: record.channel,
             target_version: record.target_version,
             apply_dir: record.apply_dir,
             manifest_path: record.manifest_path,
             source_download_manifest_path: record.source_download_manifest_path,
-        }),
-    )
+        }))
 }

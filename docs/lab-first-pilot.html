@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="../apps/hub-gui/ui/docs/docs.css" />
   </head>
   <body>
-    <main class="docs-shell docs-stack">
+    <main class="docs-shell docs-stack docs-automation-tutorial">
       <header class="docs-hero">
         <div class="docs-kicker">Daji · 研究试点 · 2026-11-27 排期基线</div>
         <h1>用一次盲预测，决定原型支架的厚度</h1>
@@ -17,6 +17,7 @@
         <div class="docs-links">
           <a class="docs-link" href="#first-use">首次使用体验题</a>
           <a class="docs-link" href="#first-research">从 Hub 运行首次研究</a>
+          <a class="docs-link" href="#beam-matrix">材料与截面组合扫描</a>
           <a class="docs-link" href="#sweep">扫描厚度与复核排名</a>
           <a class="docs-link" href="#tolerance">检查制造厚度公差</a>
           <a class="docs-link" href="#bounds">叠加材料与载荷波动</a>
@@ -216,6 +217,79 @@
           对相同梁长的轮次调用 <code>VerifiedRun::at_load</code> 并跳过没有该载荷的轮次，
           最后用 <code>cantilever::screening::screen</code> 执行同一筛选。</p>
         <p>如果还没选定厚度，改用<a href="#sweep">厚度扫描</a>：一次计算整个区间，并检查三档载荷。</p>
+      </section>
+
+      <section class="docs-card docs-section" id="beam-matrix">
+        <h2>材料、宽度和厚度一起选：200 mm 等截面梁</h2>
+        <p>这里用的是 Workbench 里的三档端载荷样例，不是下面的 250 mm 试验梁。
+          从「历史 → 示例 → 机械」打开 <a href="../apps/frontend/public/models/cantilever-load-sweep.json">F ×1 / ×2 / ×3 · 69 GPa</a>，
+          在「工作区 → 浏览 → 梁设计扫描」修改计划。原梁宽 20 mm、厚 4 mm，按 A 的密度算重 43.2 g，
+          在 3 N 下位移 1.0870 mm，原设计不达标。</p>
+        <p>材料 A 用 69 GPa、2700 kg/m³，B 用 200 GPa、7800 kg/m³。每个候选用同一实心矩形截面替换整根梁，
+          依次检查向下的 1、2、3 N。每档峰值位移不超过 1 mm，最大弯曲应力不超过 15 MPa 才达标。
+          比较使用未舍入数值；未全部完成时不宣布最轻方案。</p>
+        <table class="docs-table">
+          <thead><tr><th>独立批次</th><th>宽度 b / mm</th><th>厚度 h / mm</th><th>达标 / 方案</th></tr></thead>
+          <tbody>
+            <tr><td>先试 24 次</td><td>b：12 12.002</td><td>h：4.876 4.9</td><td>达标 7 / 8</td></tr>
+            <tr><td>默认 378 次</td><td>b：12 14 16 18 20 22 24</td><td>h：3 3.25 3.5 3.75 4 4.25 4.5 4.75 5</td><td>达标 63 / 126</td></tr>
+            <tr><td>边界 480 次</td><td>b：12 12.001 12.002 12.003 12.004 12.007 12.01 12.02</td>
+              <td>h：4.47 4.471 4.472 4.473 4.875 4.876 4.877 4.88 4.9 5</td><td>达标 107 / 160</td></tr>
+          </tbody>
+        </table>
+        <p>尺寸用空格分隔。核对预计任务数，点「求解并对比」。并行工况上限控制在途任务数，实际机器由 Orchestra 调度。
+          下拉列表先列达标项，各组按质量升序排列。点「导出报告」后再调整方案；跨批次按材料参数和截面尺寸对照，
+          不要按编号拼接。默认和边界两批都包含两种材料的 12 × 5 mm，去重后共 284 个方案，168 个达标。</p>
+        <figure>
+          <img loading="lazy" width="1600" height="1040" src="./assets/screenshots/workbench-beam-design-sweep.png"
+            alt="工作台梁设计扫描：三档载荷共 24 个任务，7 个方案达标，最轻方案的位移余量为 0.05197 微米。" />
+          <figcaption>开发版实测：PWDT 发起，Mac 与 Ubuntu 的 Rust Agent 分担工况，Leselang 读回最轻方案。
+            <a href="./tutorial-pwdt-automation.html#beam-design">自动化示例</a>里的 D3 和边界扫描的 D26 是同一截面。</figcaption>
+        </figure>
+        <p><strong>不要把名义最轻当作加工建议。</strong>默认网格中 A 的 12 × 5 mm 最轻，质量 32.4 g。
+          边界网格中 A 的 12.002 × 4.876 mm 为 31.60174608 g；3 N 下 0.999948 mm 和 12.615994 MPa。
+          若厚度减小 0.001 mm，位移增至 1.000564 mm，已超限。A 的 12 × 4.9 mm 仅多 0.150254 g，
+          位移余量约 14.51 µm。这里的余量是位移限值减位移幅值，不是允许的厚度公差。</p>
+        <p>独立核算：两节点间为线弹性小挠度梁，取 I = bh³/12、W = bh²/6，
+          端部位移幅值 = FL³/(3EI)，固端弯曲应力幅值 = FL/W。用 N、mm、MPa，E 从 GPa 乘 1000 换算。
+          质量（g）= ρ（kg/m³）× Lbh（mm³）/ 10⁶。密度仅计质量，不自动加载自重。
+          这里没有模拟夹具柔度、制造偏差或材料离散性；示例上限不是材料许用值。</p>
+        <p>「导出模型」保存当前选中方案的模量、截面惯性矩、截面模量和载荷工况，不含求解缓存。
+          将模型副本重新导入，在「载荷工况」下复算即可查看变形和应力。要留存密度和筛选条件，请同时导出报告。</p>
+      </section>
+
+      <section class="docs-card docs-section" id="beam-envelope">
+        <h2>加入公差后，原来最轻的截面还能用吗？</h2>
+        <p>沿用<a href="#beam-matrix">上面的 200 mm 悬臂梁</a>，在「工作区 → 浏览 → 梁设计扫描」勾选「稳健设计」。
+          三档向下端力仍为 1、2、3 N，挠度和弯曲应力上限为 1 mm、15 MPa。这里只做有界偏差筛选，不估计失效概率。</p>
+        <ol class="docs-list">
+          <li>两种材料按 A、B 排列。宽、厚各 ±0.025 mm，载荷 ±10%，弹性模量 A ±3%、B ±5%。
+            这些偏差是示例假设，不是实测数据。密度、跨度、支承和加载位置保持不变。</li>
+          <li>输入宽度 <code>12.838 12.839 13.034</code>、厚度 <code>4.975 5</code>。
+            预检应显示 12 × 3 × 2 = 72。也可从新打开的示例运行
+            <a href="../apps/frontend/examples/pwdt/beam-robust-sweep.py">PWDT 脚本</a>，不需要模型密钥。</li>
+          <li>12 个设计名义值都达标，但只有 9 个在偏差下仍达标。选 D2 看超限，再选 D4，比对其名义和最不利三档载荷。
+            导出报告保存假设。可分别导出名义与最不利模型，重新导入后用「载荷工况」求解，不复用原批次的结果。</li>
+        </ol>
+        <figure><img loading="lazy" width="1600" height="1040" src="./assets/screenshots/workbench-beam-robust.png"
+          alt="稳健设计：72 个任务已完成，12 个名义达标，9 个稳健达标，D4 的最不利位移余量为 0.048081 微米。" />
+          <figcaption>PWDT 发起，Mac 和 Ubuntu 的 Agent 执行，Leselang 回读。表内向下的力为负，位移、应力按幅值判断。</figcaption>
+        </figure>
+        <p><strong>最重和最易弯曲不是同一个截面。</strong>该模型的挠度正比于 |F|/(Ebh³)，弯曲应力正比于 |F|/(bh²)。
+          因此，宽、厚和 E 同取下限，载荷幅值取上限，就覆盖每档的力学最不利情况。质量上限则取宽、厚上限。
+          全部名义和最不利任务通过后，按质量上限排名。这一简化不适用于中间支承、分布载荷、额外力矩或其他结构。</p>
+        <table class="docs-table">
+          <thead><tr><th>A 材料 · 宽 × 厚 (mm)</th><th>名义 / 上限 (g)</th><th>最不利位移 (mm)</th><th>应力 (MPa)</th></tr></thead>
+          <tbody>
+            <tr><td>12.002 × 4.876 · 原名义最轻</td><td>31.6017 / 31.8299</td><td>1.153988，超限</td><td>14.0503</td></tr>
+            <tr><td>12.839 × 5 · 名义尺寸受限</td><td>34.6653 / 34.9065</td><td>0.999952</td><td>12.4860</td></tr>
+            <tr><td>13.034 × 4.975 · 成品尺寸受限</td><td>35.0158 / 35.2593</td><td>0.999962</td><td>12.4234</td></tr>
+            <tr><td>13 × 5 · 余量对照</td><td>35.1000 / 35.3433</td><td>0.987544</td><td>12.3311</td></tr>
+          </tbody>
+        </table>
+        <p>表中包含扩展扫描的对照项，不是 72 次示例的完整输出。原宽 12–24 mm、厚 3–5 mm，名义步距 1 µm。
+          只约束名义尺寸时，最轻方案成品厚度可达 5.025 mm，位移余量仅 0.048 µm；若成品也不能越界，先将两轴上下限各向内收 0.025 mm。
+          不应由这些仿真直接推断实际加工能力、材料强度或夹具刚度。详见<a href="./tutorial-pwdt-automation.html#beam-envelope">独立解析筛选和 16 角点复核</a>。</p>
       </section>
 
       <section class="docs-card docs-section" id="sweep">

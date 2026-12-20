@@ -120,6 +120,7 @@ export function renderLineViewport({
   visibleTrussElements,
   visibleTrussNodes,
   trussDeformedStep,
+  beamScale,
   caseScale,
   caseDifference,
   casePeak,
@@ -156,6 +157,7 @@ export function renderLineViewport({
   visibleTrussElements: DisplayTrussElement[];
   visibleTrussNodes: DisplayTrussNode[];
   trussDeformedStep: number;
+  beamScale?: number;
   caseScale?: number;
   caseDifference?: boolean;
   casePeak?: WorkbenchViewportProps["casePeak"];
@@ -163,7 +165,7 @@ export function renderLineViewport({
   title: string;
   svgStyle?: { width: string; minWidth: string };
 }) {
-  const scale = caseScale ?? 10000;
+  const scale = caseScale ?? beamScale ?? 10000;
   const clip = peer ? "viewportClipTrussB" : "viewportClipTruss";
   const prefix = caseDifference ? "Δ" : "";
   const peakPoint = casePeak && toSvgPoint(casePeak, trussBounds);
@@ -186,7 +188,9 @@ export function renderLineViewport({
       </defs>
       <rect x="16" y="16" width="948" height="428" rx="26" className="viewport-frame" />
       <text x="48" y="38" className="svg-title">{trussTitle || title}</text>
-      {trussResult && trussLegend ? <text x="760" y="38" className="svg-copy svg-copy--muted">{trussLegend}</text> : null}
+      {trussResult && trussLegend ? <text x="932" y="38" textAnchor="end" className="svg-copy svg-copy--muted">
+        {trussLegend}{beamScale !== undefined && <tspan data-beam-scale={scale}> · u ×{Number(scale.toPrecision(3))}</tspan>}
+      </text> : null}
       <g clipPath={"url(#" + clip + ")"}>
         {visibleTrussElements.map((element) => {
           if (element.material_id && hiddenTrussMaterialIds.includes(element.material_id)) return null;
@@ -233,7 +237,7 @@ export function renderLineViewport({
                 }
               }}
             >
-              {caseScale !== undefined && <title>{element.id} · {prefix}{studyKind === "frame_2d" ? "σₘₐₓ" : "σ"} {element.stress.toExponential(4)} Pa</title>}
+              {caseScale !== undefined && <title>{element.id} · {prefix}{studyKind === "frame_2d" || studyKind === "beam_1d" ? "σₘₐₓ" : "σ"} {element.stress.toExponential(4)} Pa</title>}
             </line>
           );
         })}

@@ -5,10 +5,15 @@ use crate::solver_control::{SolverStage, checkpoint};
 #[path = "linear_banded_substitution_tests.rs"]
 mod substitution_tests;
 
+#[path = "linear_banded_profile.rs"]
+mod profile;
+
 /// Reusable Cholesky factor for symmetric positive-definite matrices with a narrow band.
 pub(crate) struct SymmetricBandCholesky {
     size: usize,
     width: usize,
+    // The diagonal comes first. Empty offsets mean a fixed stride.
+    offsets: Vec<usize>,
     lower: Vec<f64>,
     row_scales: Vec<f64>,
 }
@@ -63,6 +68,7 @@ impl SymmetricBandCholesky {
         let mut factor = Self {
             size,
             width,
+            offsets: Vec::new(),
             lower: vec![0.0; entry_count],
             row_scales,
         };
@@ -84,7 +90,7 @@ impl SymmetricBandCholesky {
         }
         let mut forward = vec![0.0; self.size];
         for row in 0..self.size {
-            let start = row.saturating_sub(self.width);
+            let start = self.start(row);
             forward[row] = crate::linear_substitution::solve_row(
                 rhs[row],
                 (start..row).map(|column| (self.get(row, column), forward[column])),
@@ -118,11 +124,19 @@ impl SymmetricBandCholesky {
         checkpoint(SolverStage::BandedFactor, 0)?;
         let relative_floor = (64.0 * f64::EPSILON * self.size.max(1) as f64).min(1.0e-8);
         for row in 0..self.size {
-            let row_start = row.saturating_sub(self.width);
+            let row_start = self.start(row);
+            let base = self.offset(row);
             for column in row_start..=row {
-                let overlap_start = row_start.max(column.saturating_sub(self.width));
-                let correction = (overlap_start..column)
-                    .map(|index| self.get(row, index) * self.get(column, index))
+                // A Cholesky row cannot fill to the left of its first input coefficient.
+                // Walk the shared span in ascending column order, as in the fixed band.
+                let len = column - row_start.max(self.start(column));
+                let a = base + (row - column) + 1;
+                let b = self.offset(column) + 1;
+                let correction = self.lower[a..a + len]
+                    .iter()
+                    .zip(&self.lower[b..b + len])
+                    .rev()
+                    .map(|(x, y)| x * y)
                     .sum::<f64>();
                 let reduced = self.get(row, column) - correction;
                 if row == column {
@@ -148,16 +162,32 @@ impl SymmetricBandCholesky {
         Ok(())
     }
 
+    fn offset(&self, row: usize) -> usize {
+        if self.offsets.is_empty() {
+            row * (self.width + 1)
+        } else {
+            self.offsets[row]
+        }
+    }
+
+    fn start(&self, row: usize) -> usize {
+        if self.offsets.is_empty() {
+            row.saturating_sub(self.width)
+        } else {
+            row + 1 - (self.offsets[row + 1] - self.offsets[row])
+        }
+    }
+
     fn get(&self, row: usize, column: usize) -> f64 {
-        if column > row || row - column > self.width {
+        if column > row || column < self.start(row) {
             0.0
         } else {
-            self.lower[row * (self.width + 1) + row - column]
+            self.lower[self.offset(row) + (row - column)]
         }
     }
 
     fn set(&mut self, row: usize, column: usize, value: f64) {
-        let index = row * (self.width + 1) + row - column;
+        let index = self.offset(row) + (row - column);
         self.lower[index] = value;
     }
 }

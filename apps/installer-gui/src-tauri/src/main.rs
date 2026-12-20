@@ -153,9 +153,18 @@ fn append_installer_guarded_mutation_audit(
     append_desktop_provenance_record(INSTALLER_GUARDED_MUTATION_AUDIT_FILE, &record)
 }
 
+// Filesystem walks and subprocess probes must not occupy the WebView event loop.
+async fn background_read<T: Send + 'static>(
+    read: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(read)
+        .await
+        .map_err(|error| format!("installer read worker failed: {error}"))?
+}
+
 #[tauri::command]
-fn installer_provenance_status() -> Result<DesktopAuditLedgerStatus, String> {
-    desktop_provenance_status(INSTALLER_GUARDED_MUTATION_AUDIT_FILE)
+async fn installer_provenance_status() -> Result<DesktopAuditLedgerStatus, String> {
+    background_read(|| desktop_provenance_status(INSTALLER_GUARDED_MUTATION_AUDIT_FILE)).await
 }
 
 fn high_impact_guarded_action(action: &str) -> bool {
@@ -211,8 +220,8 @@ fn stage_release(payload: ReleasePayload) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn service_status() -> Result<ServiceStatusPayload, String> {
-    let rendered = desktop_service_status()?;
+async fn service_status() -> Result<ServiceStatusPayload, String> {
+    let rendered = background_read(desktop_service_status).await?;
     Ok(ServiceStatusPayload {
         summary: desktop_summarize_service_status(&rendered),
         rendered,
@@ -239,8 +248,8 @@ fn packaged_boot_ready() -> Result<String, String> {
 }
 
 #[tauri::command]
-fn runtime_payload_status() -> Result<RuntimePayloadStatusPayload, String> {
-    let status = installer_runtime_payload_status()?;
+async fn runtime_payload_status() -> Result<RuntimePayloadStatusPayload, String> {
+    let status = background_read(installer_runtime_payload_status).await?;
     Ok(RuntimePayloadStatusPayload {
         rendered: status.render(),
         store_root: status.store_root,

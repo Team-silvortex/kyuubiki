@@ -319,6 +319,25 @@ test("primary run action converts backend errors into explicit failures", async 
   assert.deepEqual(messages, ["Direct mesh …", "backend unavailable"]);
 });
 
+test("a mismatched checkpoint explains how to run the edited model instead of silently retrying", async () => {
+  for (const [language, hint] of [["en", /Save a new version or reload/], ["zh", /保存新版本.*重新载入/]] as const) {
+    let submissions = 0;
+    const messages: string[] = [];
+    const result = await createWorkbenchPrimaryActionsController(controllerDeps({
+      language, frontendRuntimeMode: "orchestrated_gui", selectedVersionId: "saved",
+      setMessage: (message: string) => messages.push(message),
+      runBackendService: { submitRun: async () => {
+        submissions++;
+        throw new Error(":model_version_input_mismatch");
+      } },
+    })).runAnalysis();
+    if (result.ok) assert.fail("version conflict was ignored");
+    assert.equal(submissions, 1);
+    assert.match(result.error.message, hint);
+    assert.equal(messages.at(-1), result.error.message);
+  }
+});
+
 for (const failed of [false, true]) {
   test(`superseded primary run ${failed ? "failure" : "success"} cannot replace restored feedback`, async () => {
     let release!: () => void;
@@ -347,6 +366,43 @@ for (const failed of [false, true]) {
     assert.deepEqual(writes, []);
   });
 }
+
+test("a superseded solver yields to an edited model without releasing its replacement's lock", async () => {
+  const token = { current: 0 };
+  const releases: Array<() => void> = [];
+  const deps = controllerDeps({
+    jobPollTokenRef: token,
+    runBackendService: {
+      submitRun: async () => {
+        await new Promise<void>(resolve => releases.push(resolve));
+        return controllerDeps().runBackendService!.submitRun({} as never);
+      },
+    },
+  });
+  const run = () => createWorkbenchPrimaryActionsController(deps).runAnalysis();
+  async function assertLocked() {
+    const duplicate = await run();
+    if (duplicate.ok) assert.fail("duplicate dispatch");
+    assert.match(duplicate.error.message, /WORKBENCH_RUN_IN_FLIGHT/);
+  }
+
+  const old = run();
+  await assertLocked();
+  token.current += 1; // resetActiveResult after a manual edit
+  const replacement = run();
+  try {
+    assert.equal(releases.length, 2);
+    await assertLocked();
+    releases[0]();
+    assert.equal((await old).ok, false);
+    await assertLocked();
+    releases[1]();
+    assert.equal((await replacement).ok, true);
+    assert.equal(releases.length, 2);
+  } finally {
+    for (const release of releases) release();
+  }
+});
 
 test("primary run cannot report owned completion after result refresh is superseded", async () => {
   const token = { current: 0 };

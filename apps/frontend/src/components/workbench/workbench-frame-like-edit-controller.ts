@@ -31,7 +31,7 @@ type FrameLikeEditDeps = {
   setParametric: Dispatch<SetStateAction<ParametricTrussConfig>>;
   setTorsionModel: Dispatch<SetStateAction<Torsion1dJobInput>>;
   setHeatBarModel: Dispatch<SetStateAction<HeatBar1dJobInput>>;
-  setBeamModel: Dispatch<SetStateAction<Beam1dJobInput>>;
+  updateActiveBeam: (edit: <T extends Beam1dJobInput>(current: T) => T) => void;
   updateSelectedFrameNodeBase: (
     key: keyof Frame2dJobInput["nodes"][number] | keyof ThermalFrame2dJobInput["nodes"][number],
     value: number | boolean,
@@ -61,7 +61,7 @@ export function createWorkbenchFrameLikeEditController(deps: FrameLikeEditDeps) 
     setParametric,
     setTorsionModel,
     setHeatBarModel,
-    setBeamModel,
+    updateActiveBeam,
     updateSelectedFrameNodeBase,
     updateSelectedFrameElementBase,
     assignSelectedFrameElementMaterialBase,
@@ -87,8 +87,19 @@ export function createWorkbenchFrameLikeEditController(deps: FrameLikeEditDeps) 
     value: number | boolean,
   ) => {
     if (selectedNode === null) return;
+    if (isBeam && (key !== "load_y" || !Number.isFinite(value))) return;
     recordHistory(labels.editNodeAction);
     resetResults();
+
+    if (isBeam) {
+      updateActiveBeam(current => ({
+        ...current,
+        nodes: current.nodes.map((node, index) =>
+          index === selectedNode ? { ...node, load_y: Number(value) } : node,
+        ),
+      }));
+      return;
+    }
 
     if (isTorsion) {
       setTorsionModel((current) => ({
@@ -173,7 +184,7 @@ export function createWorkbenchFrameLikeEditController(deps: FrameLikeEditDeps) 
     }
 
     if (isBeam) {
-      setBeamModel((current) => ({
+      updateActiveBeam((current) => ({
         ...current,
         elements: current.elements.map((element, index) =>
           index === selectedElement ? { ...element, [key]: value } : element,

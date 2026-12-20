@@ -172,10 +172,32 @@
         </details>
         <details id="load-cases">
           <summary>Optional: compare loads without duplicating the model</summary>
+          <h3>Try three tip loads on one cantilever</h3>
+          <p>In a separate project, open <strong>History / Samples / Mechanical</strong> and choose
+            <strong>F ×1 / ×2 / ×3 · 69 GPa</strong>. The <a href="../apps/frontend/public/models/cantilever-load-sweep.json">input model</a>
+            contains three load cases, not precomputed answers. Return to <strong>Workspace / Browse / Load cases</strong>.
+            Set <strong>Parallel jobs</strong> to 2 and choose <strong>Solve &amp; compare</strong>. This limits in-flight jobs,
+            not the number of machines. Orchestra chooses the workers. Start with 1 if the target can only accept one request.</p>
+          <figure><img loading="lazy" width="1600" height="1040" src="./assets/screenshots/workbench-beam-sweep.png"
+            alt="Workbench showing three completed load cases on two Agents. Split view compares the 1 N and 3 N cantilever deflections."/>
+            <figcaption>200 mm span, 20 mm width, 4 mm bending depth, E = 69 GPa. The downward loads of 1, 2 and 3 N give
+              tip displacement magnitudes of 0.3623, 0.7246 and 1.0870 mm and peak bending stresses of 3.75, 7.50 and 11.25 MPa.
+              These are small-deflection beam predictions, not laboratory readings. The 1 N and 3 N views share one magnification.</figcaption></figure>
+          <p><strong>Stop dispatch</strong> leaves active jobs running. Once they finish, <strong>Solve remaining</strong>
+            reuses the confirmed rows and only submits the rest. This works in the same unchanged session after a clean stop,
+            not after a failure, an edit or reopening the project. <strong>Solve &amp; compare</strong> always starts over.
+            Choose <strong>Export report</strong> after a batch settles to keep task and worker IDs, SI peaks and incomplete cases.
+            A report is a summary, not a saved model or a restart file.</p>
+          <h3>Use your own model</h3>
+          <p>For a 1D beam, 2D frame or 2D/3D truss, enter a name and check <strong>Scale loads</strong>.
+            Enter 2 to 24 distinct space-separated factors such as <code>1 2 -1 0</code>. Review the generated names
+            and confirm once. This scales all forces, moments and beam member loads together, not restraints.
+            Zero unloads the structure. One undo removes the whole group.
+            See <a href="./tutorial-pwdt-automation.html#load-case-batches">PWDT and Leselang controls</a>.</p>
           <p>In <strong>Browse / Load cases</strong>, name the current forces, moments and supports, then choose <strong>Save current</strong>. Edit the loads and save a second case under a new name. Save the model to keep the cases when you reopen the project.</p>
           <p>Choose <strong>Solve &amp; compare</strong> to run the saved cases on the current geometry, materials and sections. This leaves the working loads alone. <strong>Apply</strong> replaces the working conditions with one saved case; undo restores them.</p>
-          <p>Select a result row or use <strong>Case preview</strong> above the viewport. Step through cases with the arrows. <strong>Deformation</strong> overlays the displaced nodes at one magnification for the whole comparison. The lines connect node positions; they do not show bending between frame nodes.</p>
-          <p>Switch to <strong>Axial stress</strong> on a 2D or 3D truss. Blue is compression, orange is tension and pale bars are near zero. A 2D frame instead shows <strong>Max combined stress</strong>, a nonnegative value per member. The color range stays fixed as you switch. Hover over a node or member to see its values.</p>
+          <p>Select a result row or use <strong>Case preview</strong> above the viewport. Step through cases with the arrows. <strong>Deformation</strong> overlays the displaced nodes at one magnification for the whole comparison. The lines connect node positions; they do not show bending between beam or frame nodes.</p>
+          <p>Switch to <strong>Axial stress</strong> on a 2D or 3D truss. Blue is compression, orange is tension and pale bars are near zero. A 2D frame instead shows <strong>Max combined stress</strong>, a nonnegative value per member. A 1D beam shows <strong>Max bending stress</strong>, also a magnitude. The color range stays fixed as you switch. Hover over a node or member to see its values.</p>
           <figure><img loading="lazy" width="1480" height="840" src="./assets/screenshots/workbench-case-preview.png"
             alt="Three load cases on a bowstring truss. Double load is selected. The top chord is blue in compression and the bottom chord is orange in tension."/>
             <figcaption>On the 36 m bridge, doubling the downward load at each interior deck node from 100 to 200 N doubles peak displacement from 0.065 to 0.130 mm. The inspector still shows the working model's upward load of 100 N, not the preview.</figcaption></figure>
@@ -184,7 +206,7 @@
           <figure><img loading="lazy" width="1560" height="780" src="./assets/screenshots/workbench-case-split.png"
             alt="Two views of the same truss. The top chord is blue under downward load and orange under uplift, even though the two peak stress magnitudes match."/>
             <figcaption>Opposite 100 N loads at the eleven interior deck nodes produce the same peak magnitudes. Only the field view shows that tension and compression have switched.</figcaption></figure>
-          <p>Choose <strong>Difference B − A</strong>. This is a subtraction of two results, not a new load case. In stress view, orange means the value increased, blue means it decreased and pale bars changed little. For frames the subtraction uses each member's maximum combined stress, not a signed axial stress. Swap A and B to reverse the signs.</p>
+          <p>Choose <strong>Difference B − A</strong>. This is a subtraction of two results, not a new load case. In stress view, orange means the value increased, blue means it decreased and pale bars changed little. For beams and frames the subtraction uses each member’s maximum bending or combined stress magnitude, not signed axial stress. Reversing a tip force can reverse deflection without changing the stress magnitude. Swap A and B to reverse the signs.</p>
           <figure><img loading="lazy" width="1560" height="780" src="./assets/screenshots/workbench-case-difference.png"
             alt="A yellow marker highlights member A0 on the difference map of the bowstring bridge."/>
             <figcaption>The marker identifies a member with the largest absolute stress change. Here A0 changes by about +0.453 MPa. The change is not the difference between the two peak magnitudes.</figcaption></figure>
@@ -193,6 +215,32 @@
           <figure><img loading="lazy" width="1440" height="1000" src="./assets/screenshots/workbench-load-cases.png"
             alt="Workbench in Chinese. The Load cases panel shows three completed solves with peak displacements of 10, 20 and 30 micrometres and peak stresses of 1, 2 and 3 MPa."/>
             <figcaption>Separate example, not the six-bay truss: a 2 m bar with two elements, area 0.001 m² and elastic modulus 200 GPa. Axial loads of +1, +2 and −3 kN give the three rows shown. The peaks are magnitudes; check signed displacement to confirm direction.</figcaption></figure>
+        </details>
+        <details id="beam-design-sweep">
+          <summary>Which solid rectangular beam is lightest under all three loads?</summary>
+          <p>Open the <a href="#load-cases">200 mm cantilever</a>, then <strong>Workspace / Browse / Beam design sweep</strong>.
+            Keep the two example materials (E in GPa, density in kg/m³), the 1 mm displacement limit and the 15 MPa
+            bending stress limit. Sizes are in mm, separated by spaces. Thickness is the bending depth.</p>
+          <ol class="docs-list">
+            <li>For a quick run enter widths <code>12 12.002</code> and thicknesses <code>4.876 4.9</code>.
+              Check the preview: 8 designs × 3 cases = 24 new jobs. Choose <strong>Solve &amp; compare</strong>.</li>
+            <li>Seven designs pass. Select D1 (A, 12 × 4.876) to see the 3 N deflection exceed the limit;
+              D3 is only 0.002 mm wider and passes by about 0.052 µm. Check the remaining margin, not just the rounded value.</li>
+            <li>Export the report before changing the plan. <strong>Export model</strong> creates an editable copy
+              of the selected design, not necessarily the winner. Reopen it and solve its three load cases to see the fields.
+              The original model and its working loads stay unchanged.</li>
+          </ol>
+          <figure><img loading="lazy" width="1600" height="1040" src="./assets/screenshots/workbench-beam-design-sweep.png"
+            alt="Beam design sweep in Workbench: 24 completed jobs, 7 feasible sections, D3 at 31.60175 g and 0.05197 micrometres of displacement margin."/>
+            <figcaption>PWDT started this run on two Agents. Material A: 69 GPa, 2700 kg/m³. Material B: 200 GPa,
+              7800 kg/m³. Density contributes to mass, not self-weight. This comparison does not assess manufacturing tolerance.</figcaption></figure>
+          <p>To repeat with scripts, see <a href="./tutorial-pwdt-automation.html#beam-design">PWDT and Leselang</a>.
+            For the wider comparison, see the <a href="./lab-first-pilot.html#beam-matrix">two grids and limits (中文)</a>.
+            The default grid submits 378 jobs, not 24.</p>
+          <p>Next, enable <strong>Robust design</strong> to include uncertainty in dimensions, Young’s modulus
+            and end load. The <a href="./tutorial-pwdt-automation.html#beam-envelope">72-job example</a> tests a
+            1 µm change in width. The lower dimensions govern deflection; the upper dimensions govern mass.
+            Do not carry the nominal winner into this comparison without rechecking it.</p>
         </details>
         <details>
           <summary>Make room for the model: group panels or choose a task layout</summary>

@@ -509,11 +509,13 @@ retry. Check association before interpreting a failed/cancelled status: a
 terminal receipt for the wrong context is not an acknowledged failure of the
 requested work. Matching terminal receipts keep their known failure category.
 
-Orchestra now rejects an explicitly contradictory project/checkpoint pair with
-HTTP 422 and `:model_version_project_mismatch`, before creating a job or dispatch.
-This deliberately replaces the previous version-project precedence policy.
-Version-only requests still derive the owning project, and matching both fields
-remains supported. This is consistency validation, not access authorization.
+Orchestra rejects a contradictory project/checkpoint pair before dispatch (HTTP 422,
+`:model_version_project_mismatch`). A version alone still selects its owning project.
+For version-bound native FEM jobs, a different solver, effective input or model
+artifact returns HTTP 422 (`:model_version_input_mismatch`) before job creation.
+Save the edit as a new version or reload the selected checkpoint, including when
+replaying an older version. Do not silently drop the version ID or retry unchanged.
+This is admission-time consistency, not authorization or immutable history.
 
 Unspecified fields are not inferred as caller constraints. Native catalog/graph
 SDK submissions currently send only their workflow graph/ID and input artifacts;

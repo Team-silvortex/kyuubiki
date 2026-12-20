@@ -30,7 +30,9 @@ mod workflow_builders;
 mod workflow_contract_validation;
 mod workflow_contracts;
 mod workflow_iteration;
+mod workflow_job;
 pub use workflow_iteration::WorkflowIteration;
+pub mod workflow_optimization;
 pub mod workflow_regression;
 pub mod workflow_resources;
 mod workflow_results;
@@ -103,7 +105,7 @@ pub use operator_tasks::{
     operator_task_failure_actions, operator_task_failure_receipts, operator_task_recovery_summary,
 };
 pub use session::{JobRequest, JobWaitOutcome, KyuubikiSession};
-pub use solver_rpc::{RpcCallOutcome, SolverRpcClient};
+pub use solver_rpc::{RpcCallOutcome, SolverRpcClient, SolverRpcSession};
 pub use solver_rpc_transport::SolverRpcLimits;
 pub use workflow_builders::{
     workflow_axis, workflow_dataset_contract, workflow_dataset_value, workflow_defaults,

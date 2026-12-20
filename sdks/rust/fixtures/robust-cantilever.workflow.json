@@ -1,0 +1,101 @@
+{
+  "schema_version": "kyuubiki.robust-workflow/v1",
+  "id": "cantilever-envelope",
+  "variables": [
+    {
+      "id": "grade",
+      "levels": [
+        {"id":"A","values":{"E_GPa":69,"density":2700,"E_band":0.03}},
+        {"id":"B","values":{"E_GPa":200,"density":7800,"E_band":0.05}}
+      ]
+    },
+    {
+      "id": "width",
+      "levels": [
+        {"id":"12838","values":{"b_um":12838}},
+        {"id":"12839","values":{"b_um":12839}},
+        {"id":"13034","values":{"b_um":13034}}
+      ]
+    },
+    {"id":"thickness","levels":[{"id":"4975","values":{"h_um":4975}},{"id":"5000","values":{"h_um":5000}}]}
+  ],
+  "cases": [{"id":"F1","values":{"force_N":1}},{"id":"F2","values":{"force_N":2}},{"id":"F3","values":{"force_N":3}}],
+  "uncertainties": [
+    {"variable":"b_um","mode":"absolute","radius":25},
+    {"variable":"h_um","mode":"absolute","radius":25},
+    {"variable":"E_GPa","mode":"fraction","radius":"E_band"},
+    {"variable":"force_N","mode":"fraction","radius":0.1}
+  ],
+  "derived": [
+    {"id":"length_mm","value":200},
+    {"id":"b","value":{"op":"div","args":["b_um",1000000]}},
+    {"id":"h","value":{"op":"div","args":["h_um",1000000]}},
+    {"id":"E","value":{"op":"mul","args":["E_GPa",1000000000]}},
+    {"id":"I","value":{"op":"div","args":[{"op":"mul","args":["b","h","h","h"]},12]}},
+    {"id":"Z","value":{"op":"div","args":[{"op":"mul","args":["b","h","h"]},6]}}
+  ],
+  "stages": [
+    {
+      "id": "beam",
+      "operator_id": "solve.beam_1d",
+      "fields": ["max_displacement","max_stress","total_strain_energy","max_moment"],
+      "model": {
+        "nodes": [
+          {"id":"clamp","x":0,"fix_y":true,"fix_rz":true,"load_y":0,"moment_z":0},
+          {
+            "id": "mid",
+            "x": {"$expr":{"op":"div","args":["length_mm",2000]}},
+            "fix_y": false,
+            "fix_rz": false,
+            "load_y": 0,
+            "moment_z": 0
+          },
+          {
+            "id": "tip",
+            "x": {"$expr":{"op":"div","args":["length_mm",1000]}},
+            "fix_y": false,
+            "fix_rz": false,
+            "load_y": {"$expr":{"op":"neg","args":["force_N"]}},
+            "moment_z": 0
+          }
+        ],
+        "elements": [
+          {
+            "id": "span-0",
+            "node_i": 0,
+            "node_j": 1,
+            "youngs_modulus": {"$expr":"E"},
+            "moment_of_inertia": {"$expr":"I"},
+            "section_modulus": {"$expr":"Z"},
+            "distributed_load_y": 0
+          },
+          {
+            "id": "span-1",
+            "node_i": 1,
+            "node_j": 2,
+            "youngs_modulus": {"$expr":"E"},
+            "moment_of_inertia": {"$expr":"I"},
+            "section_modulus": {"$expr":"Z"},
+            "distributed_load_y": 0
+          }
+        ]
+      }
+    }
+  ],
+  "constraints": [
+    {
+      "id": "displacement",
+      "value": {"op":"mul","args":["beam.max_displacement",1000]},
+      "relation": "le",
+      "limit": 1,
+      "unit": "mm"
+    },
+    {"id":"stress","value":{"op":"div","args":["beam.max_stress",1000000]},"relation":"le","limit":15,"unit":"MPa"}
+  ],
+  "objective": {
+    "direction": "minimize",
+    "unit": "g",
+    "value": {"op":"div","args":[{"op":"mul","args":["density","b_um","h_um","length_mm"]},1000000000000]}
+  },
+  "max_parallel_solves": 4
+}
