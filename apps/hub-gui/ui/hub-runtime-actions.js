@@ -1,4 +1,5 @@
-export async function runHubRuntimeAction(action, options) {
+import { HubLocalizedError } from "./hub-operator-errors.js";
+export async function runHubRuntimeAction(action, options, failureMessage = () => `Refresh failed: ${action}`) {
     switch (action) {
         case "start-local":
             options.setOperationOutput(await options.invokeGuardedMutation("service_start", { mode: "local" }));
@@ -50,12 +51,14 @@ export async function runHubRuntimeAction(action, options) {
             options.setBusy(false, "idle");
             return true;
         case "hot-refresh-status":
-            await options.refreshHotRuntimeStatus();
+            if (await options.refreshHotRuntimeStatus() === false)
+                throw new HubLocalizedError(failureMessage());
             options.setOperationOutput(options.hubDynamic("hotStatusRefreshed"));
             options.setBusy(false, "ready");
             return true;
         case "hot-refresh-log":
-            await options.refreshHotRuntimeLog();
+            if (await options.refreshHotRuntimeLog() === false)
+                throw new HubLocalizedError(failureMessage());
             options.setOperationOutput(options.hubDynamic("hotLogRefreshed", {
                 service: options.currentHotRuntimeLogService(),
             }));
@@ -76,7 +79,8 @@ export async function runHubRuntimeAction(action, options) {
             options.setBusy(false, "idle");
             return true;
         case "observe-refresh-runtime-log":
-            await options.refreshObserveRuntimeLog();
+            if (await options.refreshObserveRuntimeLog() === false)
+                throw new HubLocalizedError(failureMessage());
             options.setOperationOutput(options.hubDynamic("runtimeLogRefreshed", {
                 service: options.currentObserveRuntimeLogService(),
             }));

@@ -1,5 +1,11 @@
 # Changelog
 
+## daji 3.9.9
+
+- [Inspect runtime status in Hub](docs/language-packs.md#projects-subgraphs-and-runtime-controls) across 34 languages. Changing the display language keeps the selected Agent, filters and original diagnostic text.
+- Distinguish local services from registered remote Agents. Missing or contradictory counts no longer imply zero Agents or a healthy installation.
+- Keep a failed log read visible, even when a manual refresh joins background polling. Late replies cannot replace the newly selected log.
+
 ## daji 3.9.8
 
 - Switch languages while [reviewing a subgraph migration](docs/tutorial-composite-workflow.html#portable-gate) without losing draft tolerances or changing workflow identifiers.

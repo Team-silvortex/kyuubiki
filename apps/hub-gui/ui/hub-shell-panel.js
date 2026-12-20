@@ -189,6 +189,7 @@ export function createHubShellPanel(context) {
   }
 
   function renderHubDensityToggles() {
+    const labels = context.hubCopy().panels.status;
     context.elements.densityPanels.forEach((panel) => {
       const densityId = panel.dataset.densityPanel || "";
       const expanded = context.state.density[densityId] !== false;
@@ -198,7 +199,7 @@ export function createHubShellPanel(context) {
     context.elements.densityToggleButtons.forEach((button) => {
       const densityId = button.dataset.densityToggle || "";
       const expanded = context.state.density[densityId] !== false;
-      button.textContent = expanded ? "Collapse" : "Expand";
+      button.textContent = expanded ? labels.collapse : labels.expand;
       button.setAttribute("aria-expanded", String(expanded));
     });
   }

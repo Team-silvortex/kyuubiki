@@ -28,8 +28,13 @@ Expanding it reveals a service list; configuration/paths and raw diagnostics hav
 their own disclosures. Native structured states drive both the count and guide
 recommendations, while raw output remains selectable text. Refresh and language
 changes preserve disclosure state. A failed refresh clears stale service states.
-See `test/hub-assistant-runtime.test.mjs` and
-`tests/integration/desktop-hub-assistant-context.test.mjs` for regression coverage.
+The local Agent count, control-plane detail and assistant share the same
+snapshot validation. They do not infer local readiness from remote registry
+counts. Switching languages preserves a selected Agent by its local or Mesh
+identity, rather than its translated label or position in the list.
+Run `npm run test:smoke` in this directory for the runtime snapshot and log
+tests. The [language pack guide](../../docs/language-packs.md) shows the
+corresponding browser fixture and describes its limits.
 
 - `src/`
   TypeScript source for Hub-owned UI contracts as they are migrated.

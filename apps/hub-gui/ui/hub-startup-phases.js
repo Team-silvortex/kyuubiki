@@ -30,7 +30,7 @@ async function settleStartup(label, task) {
     }
 }
 export async function runHubStartupPhases(context) {
-    const { elements, state, loadDesktopLanguagePreference, ensureHubLanguagePack, rerenderLocalizedHubShell, enhanceHubAccessibility, loadHubDensitySettings, loadHubHotLogSettings, loadHubRuntimeLogSettings, renderHotRuntimeLogServiceLabel, syncDesktopStates, renderHubDensityToggles, renderPanelPages, renderHubRecents, applyAssistantSettings, renderAssistantPanel, setEventMessage, setSection, setBusy, } = context;
+    const { elements, state, loadDesktopLanguagePreference, ensureHubLanguagePack, rerenderLocalizedHubShell, enhanceHubAccessibility, loadHubDensitySettings, loadHubHotLogSettings, loadHubRuntimeLogSettings, renderHotRuntimeLogServiceLabel, syncDesktopStates, renderHubDensityToggles, renderPanelPages, renderHubRecents, applyAssistantSettings, renderAssistantPanel, announceReady, setSection, setBusy, } = context;
     markHubUiPerf("startup:interactive:start");
     state.language = await loadDesktopLanguagePreference();
     await ensureHubLanguagePack?.(state.language);
@@ -49,7 +49,7 @@ export async function runHubStartupPhases(context) {
     syncDesktopStates();
     setSection(state.activeSection);
     setBusy(false, "idle");
-    setEventMessage?.("Hub listeners are mounted.", "startup:ready");
+    announceReady();
     document.documentElement.dataset.hubReady = "true";
     measureHubUiPerf("startup:interactive", "startup:interactive:start");
     void afterFirstPaint(() => runDeferredStartup(context));

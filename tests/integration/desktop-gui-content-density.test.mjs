@@ -413,6 +413,61 @@ test("Hub settings remember the event bar without hiding the assistant or the ma
   assert.equal(await bar.locator("[data-shell-caption=normal]").isVisible(), false);
 });
 
+async function assertRuntimeSelection(page, selector) {
+  const result = await page.evaluate(async selector => {
+    const { renderRuntimeStatusPlane } = await import("./shared/runtime-status-summary.js");
+    const plane = document.querySelector(selector);
+    const summary = { frontend_status: "running", orchestrator_status: "running", agents: [] };
+    const health = {
+      deployment: { mode: "distributed" },
+      remote_solver_registry: { active_agents: 1, total_agents: 1, control_modes: { offline_mesh: 1 } },
+      solver_agents: [{ id: "lab-device", control_mode: "offline_mesh", session_state: "running" }],
+    };
+    const render = () => renderRuntimeStatusPlane(plane, summary, health);
+    const card = () => plane.querySelector('[data-runtime-detail="runtime:mesh:lab-device"]');
+    const read = () => [plane.querySelectorAll(".desktop-runtime-plane__card").length,
+      plane.querySelector(".desktop-runtime-detail__title")?.textContent, plane.querySelectorAll("[data-runtime-filter]").length];
+    render();
+    const initial = read();
+    card().click();
+    const selected = read();
+    plane.querySelector('[data-runtime-filter="offline-mesh"]').click();
+    const filtered = read();
+    render();
+    const refreshed = read();
+    plane.querySelector("[data-runtime-detail^='panel-item:'] .desktop-runtime-plane__mesh-head").click();
+    const nested = read();
+    const nestedKey = plane.dataset.runtimeDetailSelection;
+    card().focus();
+    card().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    const focused = document.activeElement === card();
+    renderRuntimeStatusPlane(plane, summary, null);
+    const lost = read();
+    const agents = [{ id: "lab-device", status: "running" }, { label: "other", status: "stopped" }];
+    renderRuntimeStatusPlane(plane, { ...summary, agents }, health);
+    plane.querySelector('[data-runtime-detail="runtime:local:lab-device"]').click();
+    renderRuntimeStatusPlane(plane, { ...summary, agents: agents.reverse() }, health);
+    const reordered = plane.dataset.runtimeDetailSelection;
+    const selectedCount = plane.querySelectorAll('[data-runtime-detail][aria-current="true"]').length;
+    const reorderedTitle = read()[1];
+    renderRuntimeStatusPlane(plane, { ...summary, agents: [agents[0]] }, health);
+    return { initial, selected, filtered, refreshed, nested, nestedKey, focused, lost, reordered, reorderedTitle, selectedCount,
+      removed: plane.dataset.runtimeDetailSelection };
+  }, selector);
+  assert.deepEqual(result.initial, [3, "Frontend runtime", 2]);
+  assert.deepEqual(result.selected, [3, "lab-device", 2]);
+  assert.deepEqual(result.filtered, [1, "lab-device", 2]);
+  assert.deepEqual(result.refreshed, result.filtered);
+  assert.deepEqual(result.nested, result.filtered);
+  assert.match(result.nestedKey, /^panel-item:/);
+  assert.equal(result.focused, true);
+  assert.deepEqual(result.lost, [2, "Frontend runtime", 0]);
+  assert.equal(result.reordered, "runtime:local:lab-device");
+  assert.equal(result.reorderedTitle, "lab-device");
+  assert.equal(result.selectedCount, 1);
+  assert.equal(result.removed, "runtime:frontend");
+}
+
 async function renderUnevenSummary(page, selector) {
   return page.evaluate(async (selector) => {
     const { renderRuntimeStatusPlane } = await import("./shared/runtime-status-summary.js");
@@ -454,6 +509,7 @@ test("runtime summaries keep short cards compact across all three desktop shells
         const page = await browser.newPage({ viewport });
         try {
           await openSurface(page, url, surface);
+          if (viewport.width === 1080) await assertRuntimeSelection(page, selector);
           const layout = await renderUnevenSummary(page, selector);
           assert.equal(layout.cards.length, 3);
           assert.ok(layout.cards[1].height <= 180, `${surface}: short runtime card stretched to ${layout.cards[1].height}px`);

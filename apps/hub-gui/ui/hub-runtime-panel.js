@@ -1,3 +1,6 @@
+import { controlPlaneMetrics, localServices } from "./hub-runtime-snapshot.js";
+import { runtimeCardPresenter } from "./hub-runtime-cards.js";
+import { renderRuntimeStatusPlane } from "./shared/runtime-status-summary.js";
 import {
   copySanitizedRuntimeLogToClipboard,
   refreshDesktopStatusPanel,
@@ -64,16 +67,34 @@ export function createHubRuntimePanel(context) {
     }
   }
 
+  let statusRevision = 0;
+  let hotRevision = 0;
+  let latestHealth = null;
+
+  function renderRuntimePlane() {
+    const target = context.elements.runtimeStatusPlane;
+    if (!target) return;
+    const report = context.state.assistantRuntimeReport;
+    renderRuntimeStatusPlane(target, report?.summary, {
+      healthPayload: latestHealth,
+      present: runtimeCardPresenter(context.hubCopy(), context.state.language, localServices(report).counts),
+    });
+  }
+
   async function refreshRuntimeStatus() {
+    const revision = ++statusRevision;
     const refreshed = await refreshRuntimeStatusPanel({
       invokeTauri: context.invokeTauri,
       orchestratorBaseUrl: context.currentOrchestratorBaseUrl(),
       setRuntimeStatusOutput: context.setRuntimeStatusOutput,
-      applyDesktopState: context.applyDesktopState,
-      localRuntimeStatus: context.elements.localRuntimeStatus,
-      observeRuntimeStatus: context.elements.observeRuntimeStatus,
-      runtimeStatusPlane: context.elements.runtimeStatusPlane,
-      onRuntimeReport: (report) => { context.state.assistantRuntimeReport = report; },
+      isCurrent: () => revision === statusRevision,
+      onRuntimeReport: (report, health) => {
+        context.state.assistantRuntimeReport = report;
+        latestHealth = health;
+        context.state.controlPlaneMetrics = controlPlaneMetrics(health);
+        context.renderRuntimeMetrics();
+        renderRuntimePlane();
+      },
     });
     context.renderAssistantContext();
     context.renderHubAssistantLocalCards();
@@ -81,21 +102,22 @@ export function createHubRuntimePanel(context) {
   }
 
   async function refreshHotRuntimeStatus() {
-    await refreshHotRuntimeStatusPanel({
+    const revision = ++hotRevision;
+    return refreshHotRuntimeStatusPanel({
       invokeTauri: context.invokeTauri,
       setHotRuntimeStatusOutput: context.setHotRuntimeStatusOutput,
-      applyDesktopState: context.applyDesktopState,
-      hotRuntimeStatus: context.elements.hotRuntimeStatus,
-      observeHotStatus: context.elements.observeHotStatus,
-      hotRuntimeMode: context.elements.hotRuntimeMode,
-      observeHotMode: context.elements.observeHotMode,
+      isCurrent: () => revision === hotRevision,
+      onHotReport: ({ status, mode }) => {
+        context.state.hotStatus = status;
+        context.state.hotMode = mode;
+      },
       syncHotRuntimeLogPolling: context.syncHotRuntimeLogPolling,
       refreshHotRuntimeLog,
     });
   }
 
   async function refreshHotRuntimeLog(options = {}) {
-    await refreshRuntimeLogPanel({
+    return refreshRuntimeLogPanel({
       invokeTauri: context.invokeTauri,
       state: context.state,
       inFlightKey: "hotLogRefreshInFlight",
@@ -108,7 +130,7 @@ export function createHubRuntimePanel(context) {
   }
 
   async function refreshObserveRuntimeLog(options = {}) {
-    await refreshRuntimeLogPanel({
+    return refreshRuntimeLogPanel({
       invokeTauri: context.invokeTauri,
       state: context.state,
       inFlightKey: "runtimeLogRefreshInFlight",
@@ -137,6 +159,7 @@ export function createHubRuntimePanel(context) {
   }
 
   return {
+    renderRuntimePlane,
     copyObserveRuntimeLogView,
     loadDirectMeshRegressionSnapshot,
     loadEnvironment,

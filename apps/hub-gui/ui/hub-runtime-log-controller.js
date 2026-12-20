@@ -1,5 +1,6 @@
 export function createHubRuntimeLogController({
-  applyDesktopState,
+  renderRuntimeMetrics,
+  hubDynamic,
   copySanitizedRuntimeLogToClipboard,
   elements,
   fallbackPollMs,
@@ -16,7 +17,7 @@ export function createHubRuntimeLogController({
   let observeRuntimeLogPollHandle = null;
 
   function currentHotRuntimeStatus() {
-    return String(elements.hotRuntimeStatus?.textContent || "").trim().toLowerCase();
+    return state.hotStatus || "unknown";
   }
 
   function currentHotRuntimeLogService() {
@@ -51,18 +52,18 @@ export function createHubRuntimeLogController({
   }
 
   function renderHotRuntimeLogFollowState() {
-    const label = shouldPollHotRuntimeLog() ? "following" : "frozen";
-    applyDesktopState(elements.hotRuntimeLogFollowState, label, { kind: "activity" });
-    applyDesktopState(elements.observeHotFollowState, label, { kind: "activity" });
+    state.followingHot = shouldPollHotRuntimeLog();
+    renderRuntimeMetrics();
   }
 
   function renderObserveRuntimeLogFollowState() {
-    const label = shouldPollObserveRuntimeLog() ? "following" : "frozen";
-    applyDesktopState(elements.observeRuntimeLogFollowState, label, { kind: "activity" });
+    state.followingStack = shouldPollObserveRuntimeLog();
+    renderRuntimeMetrics();
   }
 
   function clearHotRuntimeLogView() {
-    setHotRuntimeLogOutput(`Cleared local log view for ${currentHotRuntimeLogService()}. Background tail and log files are unchanged.`);
+    state.hotLogRefreshInFlight = null;
+    setHotRuntimeLogOutput(hubDynamic("hotLogCleared", { service: currentHotRuntimeLogService() }));
   }
 
   function sanitizeRuntimeLogForClipboard(text) {
@@ -76,7 +77,7 @@ export function createHubRuntimeLogController({
   }
 
   function inferHotRuntimeState(rendered) {
-    return inferHotRuntimeStateHelper(rendered, elements.hotRuntimeMode?.textContent?.trim() || "local");
+    return inferHotRuntimeStateHelper(rendered, state.hotMode || "unknown");
   }
 
   function renderHotRuntimeLogServiceLabel() {

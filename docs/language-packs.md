@@ -52,9 +52,9 @@ quality, hard-coded JSX, backend diagnostics, layout, or installed WebView
 behavior. It counts individual array elements and built-ins, so its totals
 are not comparable to the two-file Workbench report below.
 
-### Project and subgraph coverage
+### Projects, subgraphs and runtime controls
 
-Two focused checks require explicit translations in all 30 extension packs,
+Three focused checks require explicit translations in all 30 extension packs,
 in addition to exercising the four built-ins. A successful lookup through an
 English fallback is not enough.
 
@@ -77,6 +77,11 @@ English fallback is not enough.
   checks that automation still observes `load_failed`, never `not_found`
   from an incomplete catalog. Cancelling a connection preserves the previous
   state. A damaged local index is not treated as a usable snapshot.
+- **Hub operations:** the [runtime scenario](../tests/integration/hub-runtime-localization.shared.mjs)
+  switches through all 34 languages with a Mesh Agent selected and a panel
+  collapsed. It checks the Runtime, Deploy, Observe and Tools controls, including
+  right-to-left layouts. Switching languages must not change the selected
+  device, clear a failed action or translate a native diagnostic.
 
 ![German Hub library filtered by Balken, with a local beam project and the option to check services in Installer](assets/screenshots/hub-library-recovery-de.png)
 
@@ -85,10 +90,19 @@ family without changing the project ID `beam-06`. The desktop fixture simulates
 an unavailable catalog. The blue action offers a service check, not an automatic
 restart or a second attempt to open Workbench.
 
+![Chinese Hub runtime panel showing one of two local Agents running and the stopped Agent selected](assets/screenshots/hub-runtime-zh.png)
+
+In this simulated desktop session, **Runtime > Local runtime** shows one of two
+Agents running. Select the stopped Agent to inspect its details. **Refresh**
+reads status without starting a service. Missing or contradictory counts show
+as unknown, not zero. If the control plane is unavailable, the local status
+remains visible but stale remote counts disappear.
+
 After compiling the UI, run the scenarios from the repository root:
 
 ```sh
 node --test tests/integration/desktop-shell-regression.test.mjs
+node --test tests/integration/desktop-gui-content-density.test.mjs
 node --test tests/integration/workbench-ui-workflow-invocation.test.mjs
 # With KYUUBIKI_LESELANG_ROOT set to an already built SDK checkout:
 node --test tests/integration/hub-leselang-navigation.test.mjs

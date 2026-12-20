@@ -173,9 +173,13 @@ and keep the earlier observations without assuming the clamp behaves identically
 
 ## Project Status
 
-Current development and packaging version: **daji 3.9.8**. See the [release snapshot](releases/snapshots/3.9.8.json) and [version and evidence ledger](docs/current-line.md#version-and-evidence-ledger).
+Current development and packaging version: **daji 3.9.9**. See the [release snapshot](releases/snapshots/3.9.9.json) and [version and evidence ledger](docs/current-line.md#version-and-evidence-ledger).
 
-[Switch languages](docs/language-packs.md#project-and-subgraph-coverage) without losing a draft regression rule. In Hub, search by the translated project family or the original ID. [See the German project library](docs/assets/screenshots/hub-library-recovery-de.png).
+**Which Agent stopped?** Select a service in [Hub](docs/language-packs.md#projects-subgraphs-and-runtime-controls) to inspect its status without restarting it. The selection survives a refresh or a language change. An unavailable count is not reported as zero.
+
+![Hub in Chinese: one of two local Agents is running, and the stopped Agent is selected](docs/assets/screenshots/hub-runtime-zh.png)
+
+The desktop fixture above simulates two local Agents. [See the project library in German](docs/assets/screenshots/hub-library-recovery-de.png) or [read the changelog](CHANGELOG.md).
 
 These results describe specific builds and examples. They do not establish
 industrial certification, a public binary release or publication of the SDKs.

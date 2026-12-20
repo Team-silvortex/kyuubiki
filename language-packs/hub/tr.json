@@ -4,9 +4,9 @@
   "language": "tr",
   "targetSurface": "hub",
   "name": "Turkish Hub Core",
-  "version": "3.9.8",
+  "version": "3.9.9",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.8",
+  "targetAppVersion": "3.9.9",
   "source": "downloaded",
   "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Turkish UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -119,7 +119,20 @@
       "workloadSyncFailed": "Katalog eşitlenemedi ({status}).",
       "workloadCancelled": "Uzak sunucuya bağlanmadan iptal edildi.",
       "handoffConfirmServices": "Çalışma ortamını denetlemek için Installer içinde hizmetler açılsın mı?",
-      "handoffServicesCancelled": "İptal edildi. Installer açılmadı."
+      "handoffServicesCancelled": "İptal edildi. Installer açılmadı.",
+      "modelControl": "Modelle denetim",
+      "noLogLines": "{service} · Henüz günlük satırı yok",
+      "hotStatusRefreshed": "Canlı yenileme · Güncellendi",
+      "hotLogRefreshed": "{service} · Güncellendi",
+      "hotLogCopied": "{service} · Hassas alanlar gizlenerek kopyalandı",
+      "runtimeLogRefreshed": "{service} · Güncellendi",
+      "runtimeLogCopied": "{service} · Hassas alanlar gizlenerek kopyalandı",
+      "hotLogCleared": "{service} · Günlük görünümü temizlendi",
+      "packagingRefreshed": "Masaüstü durumu · Güncellendi",
+      "runtimeWatchPlaceholder": "Durumu buradan izleyin. Değişiklik için ortamları açın.",
+      "focusedPanelPage": "{group} · {page}",
+      "focusedHomePage": "Ana sayfa · {page}",
+      "openedHomeTarget": "Ana sayfa · {page}"
     },
     "nav": {
       "projects": "Ana sayfa",
@@ -140,6 +153,14 @@
       "deploy": {
         "title": "Dağıt",
         "copy": "Dağıtımdan önce istasyon yollarını, yayın köklerini ve runtime hazır oluşunu doğrulayın."
+      },
+      "observe": {
+        "title": "Gözlemle",
+        "copy": "Durumu buradan izleyin. Değişiklik için ortamları açın."
+      },
+      "tools": {
+        "title": "Araçlar",
+        "copy": "Installer’ı açmadan önce masaüstünü kontrol edin."
       }
     },
     "shell": {
@@ -191,6 +212,233 @@
         "start": "Yerel hizmetleri başlat",
         "sync": "Yerel denetim düzlemini eşitle",
         "open": "Workbench'i aç"
+      }
+    },
+    "panels": {
+      "runtimes": {
+        "tabs": [
+          "Yerel ortam",
+          "Canlı yenileme",
+          "Uzak aracılar"
+        ],
+        "overview": [
+          {
+            "label": "Durum",
+            "title": "Yerel iş istasyonu",
+            "copy": "Projeyi açmadan önce yerel hizmetleri denetleyin."
+          },
+          {
+            "label": "Mod",
+            "title": "Canlı yenileme",
+            "copy": "Değişiklikleri otomatik yüklemek için geliştirme modunu seçin."
+          },
+          {
+            "label": "Etkin / kayıtlı",
+            "title": "Uzak aracılar",
+            "copy": "Mod toplamlarına kayıtlı ancak etkin olmayan aracılar da dahildir."
+          }
+        ],
+        "local": {
+          "label": "Yerel iş istasyonu",
+          "title": "Yerel ortam",
+          "copy": "Projeyi açmadan önce yerel hizmetleri denetleyin.",
+          "status": "Durum",
+          "frontend": "Arayüz",
+          "controlPlane": "Kontrol düzlemi",
+          "agents": "Aracılar (çalışan / toplam)"
+        },
+        "hot": {
+          "label": "Çalışma zamanları",
+          "title": "Canlı yenileme",
+          "copy": "Değişiklikleri otomatik yüklemek için geliştirme modunu seçin.",
+          "status": "Durum",
+          "mode": "Mod",
+          "local": "Yerel",
+          "cloud": "Bulut",
+          "distributed": "Dağıtık",
+          "refreshStatus": "Durumu yenile",
+          "stop": "Yenilemeyi durdur",
+          "logs": "Günlükler",
+          "autoRefresh": "Otomatik yenile",
+          "interval": "Aralık",
+          "refreshLog": "Günlüğü yenile",
+          "copyTail": "Son satırları kopyala",
+          "clearView": "Görünümü temizle",
+          "note": "Yalnızca son satırlar hassas alanlar gizlenerek kopyalanır. Görünümü temizlemek dosyaları silmez."
+        },
+        "fields": {
+          "control": "Denetim modu",
+          "authority": "Denetim yetkisi",
+          "standalone": "Bağımsız",
+          "selfDirected": "Öz yönetimli",
+          "endpoint": "Uç nokta",
+          "session": "Oturum",
+          "region": "Bölge",
+          "zone": "Alan",
+          "cooldown": "Bekleme süresi",
+          "failures": "Ardışık hatalar",
+          "lastFailure": "Son hata"
+        },
+        "targets": {
+          "label": "Kontrol düzlemi",
+          "title": "Uzak aracılar",
+          "copy": "Mod toplamlarına kayıtlı ancak etkin olmayan aracılar da dahildir.",
+          "active": "Etkin / kayıtlı",
+          "managed": "Orchestra yönetiminde",
+          "mesh": "Çevrimdışı ağ"
+        }
+      },
+      "deploy": {
+        "tabs": [
+          "Mod",
+          "Hazırlık",
+          "Yayın adımları"
+        ],
+        "modes": {
+          "label": "Dağıt",
+          "title": "Dağıtım modları",
+          "copy": "Seçilen modun hizmetlerini başlatın. Yeniden başlatma yerel işleri keser.",
+          "local": "Yerel iş istasyonu",
+          "cloud": "Bulut denetimi",
+          "distributed": "Dağıtık denetim",
+          "restart": "Yerel hizmetleri yeniden başlat"
+        },
+        "bootstrap": {
+          "label": "Hazırlık",
+          "title": "Hazırlık denetimleri",
+          "copy": "Paketlemeden önce ortamı ve tanılama sonuçlarını denetleyin.",
+          "validate": "Ortamı doğrula",
+          "stage": "Installer’ı aç",
+          "doctor": "Tanılama çalıştır"
+        },
+        "release": {
+          "label": "Dağıt",
+          "title": "Yayın adımları",
+          "copy": "Installer ile paketleri hazırlayın, doğrulayın ve onarın."
+        }
+      },
+      "observe": {
+        "tabs": [
+          "Sistem sağlığı",
+          "Çalışma izleyicisi",
+          "Hizmet günlükleri"
+        ],
+        "overview": [
+          {
+            "label": "Sistem sağlığı",
+            "title": "Gözcü",
+            "copy": "Kontrol düzleminde takılan veya süresi dolan işleri denetleyin."
+          },
+          {
+            "label": "Durum",
+            "title": "Çalışma izleyicisi",
+            "copy": "Durumu buradan izleyin. Değişiklik için ortamları açın."
+          },
+          {
+            "label": "Günlükler",
+            "title": "Son satırları kopyala",
+            "copy": "Yalnızca son satırlar hassas alanlar gizlenerek kopyalanır. Görünümü temizlemek dosyaları silmez."
+          }
+        ],
+        "health": {
+          "label": "Kontrol düzlemi",
+          "title": "Sistem sağlığı",
+          "copy": "Kontrol düzleminde takılan veya süresi dolan işleri denetleyin.",
+          "watchdog": "Gözcü",
+          "active": "Etkin işler",
+          "stalled": "Takılan işler",
+          "timedOut": "Süresi dolan işler"
+        },
+        "runtime": {
+          "title": "Çalışma izleyicisi",
+          "localRuntime": "Yerel ortam",
+          "hotLoop": "Canlı yenileme",
+          "mode": "Mod",
+          "logSource": "Günlük kaynağı",
+          "open": "Ortamları aç",
+          "refresh": "Günlüğü yenile",
+          "copy": "Son satırları kopyala"
+        },
+        "stack": {
+          "title": "Hizmet günlükleri",
+          "logs": "Günlükler",
+          "auto": "Otomatik yenile",
+          "refresh": "Günlüğü yenile",
+          "copy": "Son satırları kopyala",
+          "note": "Yalnızca son satırlar hassas alanlar gizlenerek kopyalanır. Görünümü temizlemek dosyaları silmez."
+        }
+      },
+      "tools": {
+        "tabs": [
+          "Paketler",
+          "Durum",
+          "Çıktı"
+        ],
+        "overview": [
+          {
+            "label": "Hedef platform",
+            "title": "Hazırlık denetimleri",
+            "copy": "Dışa aktarmadan önce platformu sınayın ve projeyi doğrulayın."
+          },
+          {
+            "label": "Paketler",
+            "title": "Installer’ı aç",
+            "copy": "Installer ile paketleri hazırlayın, doğrulayın ve onarın."
+          },
+          {
+            "label": "Tanılama",
+            "title": "Çıktı",
+            "copy": "Yeniden denemeden önce son işlemi inceleyin."
+          }
+        ],
+        "packages": {
+          "label": "Hazırlık denetimleri",
+          "title": "Tanılama",
+          "copy": "Dışa aktarmadan önce platformu sınayın ve projeyi doğrulayın.",
+          "platform": "Hedef platform",
+          "all": "Tüm platformlar",
+          "benchmark": "Performansı ölç",
+          "validate": "Proje paketini doğrula",
+          "export": "Veritabanını dışa aktar",
+          "status": "Masaüstü durumu",
+          "stage": "Installer’ı aç",
+          "stop": "Yerel hizmetleri durdur"
+        },
+        "status": {
+          "label": "Hazırlık denetimleri",
+          "title": "Masaüstü durumu",
+          "copy": "Installer’ı açmadan önce masaüstünü kontrol edin."
+        },
+        "output": {
+          "label": "Tanılama",
+          "title": "Çıktı",
+          "copy": "Yeniden denemeden önce son işlemi inceleyin."
+        }
+      },
+      "status": {
+        "expand": "Genişlet",
+        "collapse": "Daralt",
+        "following": "İzleniyor",
+        "frozen": "Duraklatıldı",
+        "partial": "Kısmen çalışıyor",
+        "degraded": "Kısıtlı",
+        "healthy": "Sağlıklı",
+        "watch": "Dikkat",
+        "critical": "Kritik",
+        "local": "Yerel",
+        "cloud": "Bulut",
+        "distributed": "Dağıtık",
+        "idle": "boşta",
+        "failed": "Başarısız",
+        "ready": "Hazır",
+        "busy": "Meşgul",
+        "cancelled": "İptal edildi",
+        "completed": "Tamamlandı",
+        "missing": "İşlem kullanılamıyor",
+        "loading": "Yükleniyor…",
+        "refresh": "Yenile",
+        "languageMissing": "Dil paketi kullanılamıyor. Yerleşik metinler kullanılıyor.",
+        "languageSaved": "Dil kaydedildi"
       }
     }
   }

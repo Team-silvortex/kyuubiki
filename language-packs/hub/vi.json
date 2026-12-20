@@ -4,9 +4,9 @@
   "language": "vi",
   "targetSurface": "hub",
   "name": "Vietnamese Hub Core",
-  "version": "3.9.8",
+  "version": "3.9.9",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.8",
+  "targetAppVersion": "3.9.9",
   "source": "downloaded",
   "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Vietnamese UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -119,11 +119,24 @@
       "workloadSyncFailed": "Không đồng bộ được danh mục ({status}).",
       "workloadCancelled": "Đã hủy trước khi kết nối với máy chủ từ xa.",
       "handoffConfirmServices": "Mở trang dịch vụ trong Installer để kiểm tra môi trường chạy?",
-      "handoffServicesCancelled": "Đã hủy. Installer chưa được mở."
+      "handoffServicesCancelled": "Đã hủy. Installer chưa được mở.",
+      "modelControl": "Điều khiển bằng mô hình",
+      "noLogLines": "{service} · Chưa có nhật ký",
+      "hotStatusRefreshed": "Nạp lại nóng · Đã cập nhật",
+      "hotLogRefreshed": "{service} · Đã cập nhật",
+      "hotLogCopied": "{service} · Đã sao chép và ẩn trường nhạy cảm",
+      "runtimeLogRefreshed": "{service} · Đã cập nhật",
+      "runtimeLogCopied": "{service} · Đã sao chép và ẩn trường nhạy cảm",
+      "hotLogCleared": "{service} · Đã xóa nội dung hiển thị",
+      "packagingRefreshed": "Trạng thái ứng dụng · Đã cập nhật",
+      "runtimeWatchPlaceholder": "Xem trạng thái ở đây. Mở môi trường để thay đổi.",
+      "focusedPanelPage": "{group} · {page}",
+      "focusedHomePage": "Trang chủ · {page}",
+      "openedHomeTarget": "Trang chủ · {page}"
     },
     "nav": {
       "projects": "Trang chủ",
-      "runtimes": "Runtime",
+      "runtimes": "Môi trường",
       "deploy": "Triển khai",
       "observe": "Quan sát",
       "tools": "Công cụ"
@@ -134,12 +147,20 @@
         "copy": "Mở Workbench, xác thực môi trường rồi khởi động stack cục bộ theo một luồng rõ ràng."
       },
       "runtimes": {
-        "title": "Runtime",
+        "title": "Môi trường",
         "copy": "Khởi động stack cục bộ và giữ trạng thái hành động hiển thị cho người vận hành."
       },
       "deploy": {
         "title": "Triển khai",
         "copy": "Trước khi triển khai, xác thực đường dẫn trạm, gốc phát hành và mức sẵn sàng runtime."
+      },
+      "observe": {
+        "title": "Quan sát",
+        "copy": "Xem trạng thái ở đây. Mở môi trường để thay đổi."
+      },
+      "tools": {
+        "title": "Công cụ",
+        "copy": "Kiểm tra ứng dụng trước khi mở Installer."
       }
     },
     "shell": {
@@ -191,6 +212,233 @@
         "start": "Khởi động dịch vụ cục bộ",
         "sync": "Đồng bộ lớp điều khiển cục bộ",
         "open": "Mở Workbench"
+      }
+    },
+    "panels": {
+      "runtimes": {
+        "tabs": [
+          "Môi trường cục bộ",
+          "Nạp lại nóng",
+          "Tác nhân từ xa"
+        ],
+        "overview": [
+          {
+            "label": "Trạng thái",
+            "title": "Máy trạm cục bộ",
+            "copy": "Kiểm tra dịch vụ cục bộ trước khi mở dự án."
+          },
+          {
+            "label": "Chế độ",
+            "title": "Nạp lại nóng",
+            "copy": "Chọn chế độ phát triển để tự động nạp lại thay đổi."
+          },
+          {
+            "label": "Hoạt động / đã đăng ký",
+            "title": "Tác nhân từ xa",
+            "copy": "Tổng theo chế độ bao gồm tác nhân đã đăng ký nhưng không hoạt động."
+          }
+        ],
+        "local": {
+          "label": "Máy trạm cục bộ",
+          "title": "Môi trường cục bộ",
+          "copy": "Kiểm tra dịch vụ cục bộ trước khi mở dự án.",
+          "status": "Trạng thái",
+          "frontend": "Giao diện",
+          "controlPlane": "Lớp điều khiển",
+          "agents": "Tác nhân (đang chạy / tổng)"
+        },
+        "hot": {
+          "label": "Môi trường",
+          "title": "Nạp lại nóng",
+          "copy": "Chọn chế độ phát triển để tự động nạp lại thay đổi.",
+          "status": "Trạng thái",
+          "mode": "Chế độ",
+          "local": "Cục bộ",
+          "cloud": "Đám mây",
+          "distributed": "Phân tán",
+          "refreshStatus": "Cập nhật trạng thái",
+          "stop": "Dừng nạp lại",
+          "logs": "Nhật ký",
+          "autoRefresh": "Tự động cập nhật",
+          "interval": "Khoảng thời gian",
+          "refreshLog": "Cập nhật nhật ký",
+          "copyTail": "Sao chép các dòng cuối",
+          "clearView": "Xóa nội dung hiển thị",
+          "note": "Chỉ sao chép các dòng cuối, ẩn trường nhạy cảm. Xóa nội dung hiển thị không xóa tệp."
+        },
+        "fields": {
+          "control": "Chế độ điều khiển",
+          "authority": "Quyền điều khiển",
+          "standalone": "Độc lập",
+          "selfDirected": "Tự quản",
+          "endpoint": "Điểm kết nối",
+          "session": "Phiên",
+          "region": "Khu vực",
+          "zone": "Vùng",
+          "cooldown": "Thời gian chờ",
+          "failures": "Lỗi liên tiếp",
+          "lastFailure": "Lỗi gần nhất"
+        },
+        "targets": {
+          "label": "Lớp điều khiển",
+          "title": "Tác nhân từ xa",
+          "copy": "Tổng theo chế độ bao gồm tác nhân đã đăng ký nhưng không hoạt động.",
+          "active": "Hoạt động / đã đăng ký",
+          "managed": "Do Orchestra quản lý",
+          "mesh": "Mạng lưới ngoại tuyến"
+        }
+      },
+      "deploy": {
+        "tabs": [
+          "Chế độ",
+          "Chuẩn bị",
+          "Các bước phát hành"
+        ],
+        "modes": {
+          "label": "Triển khai",
+          "title": "Chế độ triển khai",
+          "copy": "Khởi chạy dịch vụ theo chế độ đã chọn. Khởi động lại sẽ ngắt công việc cục bộ.",
+          "local": "Máy trạm cục bộ",
+          "cloud": "Điều khiển đám mây",
+          "distributed": "Điều khiển phân tán",
+          "restart": "Khởi động lại dịch vụ cục bộ"
+        },
+        "bootstrap": {
+          "label": "Chuẩn bị",
+          "title": "Kiểm tra sẵn sàng",
+          "copy": "Kiểm tra môi trường và chẩn đoán trước khi đóng gói.",
+          "validate": "Xác thực môi trường",
+          "stage": "Mở Installer",
+          "doctor": "Chạy chẩn đoán"
+        },
+        "release": {
+          "label": "Triển khai",
+          "title": "Các bước phát hành",
+          "copy": "Chuẩn bị, xác minh và sửa gói trong Installer."
+        }
+      },
+      "observe": {
+        "tabs": [
+          "Tình trạng hệ thống",
+          "Theo dõi thực thi",
+          "Nhật ký dịch vụ"
+        ],
+        "overview": [
+          {
+            "label": "Tình trạng hệ thống",
+            "title": "Bộ giám sát",
+            "copy": "Xem tác vụ đình trệ và quá hạn ở lớp điều khiển."
+          },
+          {
+            "label": "Trạng thái",
+            "title": "Theo dõi thực thi",
+            "copy": "Xem trạng thái ở đây. Mở môi trường để thay đổi."
+          },
+          {
+            "label": "Nhật ký",
+            "title": "Sao chép các dòng cuối",
+            "copy": "Chỉ sao chép các dòng cuối, ẩn trường nhạy cảm. Xóa nội dung hiển thị không xóa tệp."
+          }
+        ],
+        "health": {
+          "label": "Lớp điều khiển",
+          "title": "Tình trạng hệ thống",
+          "copy": "Xem tác vụ đình trệ và quá hạn ở lớp điều khiển.",
+          "watchdog": "Bộ giám sát",
+          "active": "Tác vụ đang chạy",
+          "stalled": "Tác vụ đình trệ",
+          "timedOut": "Tác vụ quá hạn"
+        },
+        "runtime": {
+          "title": "Theo dõi thực thi",
+          "localRuntime": "Môi trường cục bộ",
+          "hotLoop": "Nạp lại nóng",
+          "mode": "Chế độ",
+          "logSource": "Nguồn nhật ký",
+          "open": "Mở môi trường",
+          "refresh": "Cập nhật nhật ký",
+          "copy": "Sao chép các dòng cuối"
+        },
+        "stack": {
+          "title": "Nhật ký dịch vụ",
+          "logs": "Nhật ký",
+          "auto": "Tự động cập nhật",
+          "refresh": "Cập nhật nhật ký",
+          "copy": "Sao chép các dòng cuối",
+          "note": "Chỉ sao chép các dòng cuối, ẩn trường nhạy cảm. Xóa nội dung hiển thị không xóa tệp."
+        }
+      },
+      "tools": {
+        "tabs": [
+          "Gói cài đặt",
+          "Trạng thái",
+          "Đầu ra"
+        ],
+        "overview": [
+          {
+            "label": "Nền tảng đích",
+            "title": "Kiểm tra sẵn sàng",
+            "copy": "Kiểm thử nền tảng và xác thực dự án trước khi xuất."
+          },
+          {
+            "label": "Gói cài đặt",
+            "title": "Mở Installer",
+            "copy": "Chuẩn bị, xác minh và sửa gói trong Installer."
+          },
+          {
+            "label": "Chẩn đoán",
+            "title": "Đầu ra",
+            "copy": "Xem lại thao tác cuối trước khi thử lại."
+          }
+        ],
+        "packages": {
+          "label": "Kiểm tra sẵn sàng",
+          "title": "Chẩn đoán",
+          "copy": "Kiểm thử nền tảng và xác thực dự án trước khi xuất.",
+          "platform": "Nền tảng đích",
+          "all": "Mọi nền tảng",
+          "benchmark": "Đo hiệu năng",
+          "validate": "Xác thực gói dự án",
+          "export": "Xuất cơ sở dữ liệu",
+          "status": "Trạng thái ứng dụng",
+          "stage": "Mở Installer",
+          "stop": "Dừng dịch vụ cục bộ"
+        },
+        "status": {
+          "label": "Kiểm tra sẵn sàng",
+          "title": "Trạng thái ứng dụng",
+          "copy": "Kiểm tra ứng dụng trước khi mở Installer."
+        },
+        "output": {
+          "label": "Chẩn đoán",
+          "title": "Đầu ra",
+          "copy": "Xem lại thao tác cuối trước khi thử lại."
+        }
+      },
+      "status": {
+        "expand": "Mở rộng",
+        "collapse": "Thu gọn",
+        "following": "Đang theo dõi",
+        "frozen": "Tạm dừng",
+        "partial": "Chạy một phần",
+        "degraded": "Suy giảm",
+        "healthy": "Bình thường",
+        "watch": "Chú ý",
+        "critical": "Nghiêm trọng",
+        "local": "Cục bộ",
+        "cloud": "Đám mây",
+        "distributed": "Phân tán",
+        "idle": "nhàn rỗi",
+        "failed": "Thất bại",
+        "ready": "Sẵn sàng",
+        "busy": "Đang bận",
+        "cancelled": "Đã hủy",
+        "completed": "Hoàn tất",
+        "missing": "Thao tác không khả dụng",
+        "loading": "Đang tải…",
+        "refresh": "Cập nhật",
+        "languageMissing": "Gói ngôn ngữ không khả dụng. Đang dùng văn bản tích hợp.",
+        "languageSaved": "Đã lưu ngôn ngữ"
       }
     }
   }

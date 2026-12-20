@@ -111,6 +111,38 @@ test("Hub project library, workflow catalog and handoffs ship without implicit f
   }
 });
 
+test("Hub runtime, deploy, observe and tools are supplied in every pack, not borrowed from English", async () => {
+  const rows = await resolveRows(modules["hub.core"]);
+  type PanelCopy = {
+    panels: Record<string, { tabs: string[] }>;
+    sections: Record<string, { title: string; copy: string }>;
+    nav: Record<string, string>;
+    dynamic: Record<string, string>;
+  };
+  const en = rows.find(row => row.language === "en")!.labels as PanelCopy;
+  const dynamic = ["modelControl", "noLogLines", "hotStatusRefreshed", "hotLogRefreshed", "hotLogCopied",
+    "runtimeLogRefreshed", "runtimeLogCopied", "hotLogCleared", "packagingRefreshed", "runtimeWatchPlaceholder",
+    "focusedPanelPage", "focusedHomePage", "openedHomeTarget"];
+  for (const { language, labels, supplied, fallback } of rows) {
+    const copy = labels as PanelCopy;
+    const source = fallback ? supplied as PanelCopy : copy;
+    assert.deepEqual(source.panels, copy.panels, language + ": a panel is inheriting fallback labels");
+    for (const group of ["runtimes", "deploy", "observe", "tools"]) {
+      const where = language + "/" + group;
+      assert.equal(copy.panels[group].tabs.length, 3, where);
+      assert.deepEqual(source.sections[group], copy.sections[group], where);
+      assert.equal(source.nav[group], copy.nav[group], where);
+      if (language !== "en") assert.notEqual(copy.sections[group].copy, en.sections[group].copy, where);
+    }
+    for (const key of dynamic) {
+      const where = language + "/dynamic." + key;
+      assert.ok(copy.dynamic[key]?.trim(), where);
+      assert.equal(source.dynamic[key], copy.dynamic[key], where);
+      if (language !== "en" && en.dynamic[key].length > 25) assert.notEqual(copy.dynamic[key], en.dynamic[key], where);
+    }
+  }
+});
+
 test("UI module localization has no new or stale review coordinates", async t => {
   t.mock.method(globalThis, "fetch", async (url: string) => {
     assert.match(url, /^\.\/language-packs\/hub\/[a-z-]+\.json$/);

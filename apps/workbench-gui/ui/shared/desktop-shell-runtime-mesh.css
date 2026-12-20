@@ -48,14 +48,9 @@
   outline-offset: 2px;
 }
 
-.desktop-runtime-plane__card--selected,
-.desktop-runtime-plane__mesh-panel--selected,
-.desktop-runtime-plane__mesh-item--selected,
-.desktop-mesh-topology__item--selected {
-  border-color: rgba(125, 173, 218, 0.46);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 0 0 1px rgba(125, 173, 218, 0.2);
+.desktop-runtime-plane [data-runtime-detail][aria-current="true"] {
+  border-color: #79bbef;
+  box-shadow: inset 0 0 0 1px #79bbef;
 }
 
 .desktop-runtime-plane__mesh-label {

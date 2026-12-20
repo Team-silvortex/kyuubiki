@@ -25,9 +25,6 @@ export function createHubOutputPanel({ elements, formatRuntimeReport }) {
     if (elements.hotRuntimeStatusOutput) {
       elements.hotRuntimeStatusOutput.textContent = formatRuntimeReport(value);
     }
-    if (elements.observeRuntimeStatusOutput) {
-      elements.observeRuntimeStatusOutput.textContent = formatRuntimeReport(value);
-    }
   }
 
   function setHotRuntimeLogOutput(value) {

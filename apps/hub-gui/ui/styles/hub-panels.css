@@ -20,6 +20,10 @@
   display: block;
 }
 
+.hub-runtime-layout .hub-actions + .desktop-runtime-plane:not(:empty) {
+  margin-block-start: 10px;
+}
+
 .hub-log-stack {
   display: grid;
   gap: 0.75rem;

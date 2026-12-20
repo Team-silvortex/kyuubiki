@@ -1,9 +1,10 @@
 import { countHubUiPerf } from "./hub-ui-performance.js";
 import { bindModelControl } from "./hub-model-control.js";
+import { assistantRuntimeCopy } from "./hub-assistant-runtime-copy.js";
+import { localServices } from "./hub-runtime-snapshot.js";
 
 export function bindHubAppEvents({
   answerWithLocalGuide,
-  applyDesktopState,
   bindHubLibraryControls,
   bindHubLocalizationPanel,
   bindHubRecentActionControls,
@@ -25,6 +26,7 @@ export function bindHubAppEvents({
   refreshDesktopStatusOutput,
   refreshHotRuntimeLog,
   refreshObserveRuntimeLog,
+  refreshRuntimeStatus,
   renderAssistantContext,
   renderHubAssistantLocalCards,
   renderHubAssistantPlan,
@@ -75,45 +77,14 @@ export function bindHubAppEvents({
     renderAssistantContext();
     renderHubAssistantLocalCards();
   });
-  const scheduleCapturedClickMessage = (() => {
-    let frame = 0;
-    let nextMessage = null;
-    return (message, token) => {
-      nextMessage = [message, token];
-      if (frame) {
-        return;
-      }
-      frame = window.requestAnimationFrame(() => {
-        frame = 0;
-        const [queuedMessage, queuedToken] = nextMessage || [];
-        nextMessage = null;
-        if (queuedMessage) {
-          setEventMessage?.(queuedMessage, queuedToken);
-          countHubUiPerf("coalesced-click-messages");
-        }
-      });
-    };
-  })();
+  function announcePage(message) {
+    if (!state.isBusy) setEventMessage?.(message, "target:page");
+  }
 
-  document.addEventListener(
-    "click",
-    (event) => {
-      const target = event.target?.closest?.("[data-action], button, select, input, textarea, a");
-      if (!target) {
-        return;
-      }
-      if (target.dataset?.action) {
-        return;
-      }
-      const label =
-        target.id ||
-        target.getAttribute?.("aria-label") ||
-        target.textContent?.trim()?.slice(0, 48) ||
-        target.tagName;
-      scheduleCapturedClickMessage(`captured click: ${label}`, `target:${target.tagName?.toLowerCase?.() || "unknown"}`);
-    },
-    true,
-  );
+  function openSection(section) {
+    setSection(section);
+    announcePage(hubCopy().sections[section]?.title || section);
+  }
 
   // WebKit can terminate bubbling for controls inside streamed chunks. Claim
   // core actions during capture, before optional panel bindings or target code.
@@ -127,7 +98,7 @@ export function bindHubAppEvents({
       const action = button.dataset.action;
       window.__kyuubikiHubDomClickAt = Date.now();
       window.__kyuubikiHubClaimedAction = action;
-      setEventMessage?.(`button click: ${action}`, "dom:click");
+
       if (button.dataset.bundleCreateSubmit === "true") {
         event.preventDefault();
         await submitBundleCreation();
@@ -140,6 +111,7 @@ export function bindHubAppEvents({
 
   function followProjectsShortcut(button, destination) {
     setProjectsPage(destination);
+    announcePage(hubDynamic("openedHomeTarget", { page: hubCopy().home.tabs[destination] || destination }));
     if (elements.assistantPanel?.contains(button)) setAssistantPanelOpen(false);
     elements.projectsPageButtons.find(tab => tab.dataset.projectsPage === destination)?.focus();
   }
@@ -151,9 +123,9 @@ export function bindHubAppEvents({
     }
 
     const action = button.dataset.mainlineAction;
-    setEventMessage?.(`mainline step: ${action}`, "mainline:click");
+
     if (action === "runtimes") {
-      setSection("runtimes");
+      openSection("runtimes");
       return;
     }
     if (action === "library" || action === "bundles" || action === "guides") {
@@ -166,22 +138,20 @@ export function bindHubAppEvents({
   });
 
   elements.navItems.forEach((item) => {
-    item.addEventListener("click", () => setSection(item.dataset.target));
+    item.addEventListener("click", () => openSection(item.dataset.target));
   });
   
   elements.projectsPageButtons.forEach((button) => {
     button.addEventListener("click", () => {
-      setProjectsPage(button.dataset.projectsPage || "start");
-      applyDesktopState(elements.actionState, "active", { kind: "activity" });
-      setOperationOutput(hubDynamic("focusedHomePage", { page: button.dataset.projectsPage || "start" }));
+      const page = button.dataset.projectsPage || "start";
+      setProjectsPage(page);
+      announcePage(hubDynamic("focusedHomePage", { page: hubCopy().home.tabs[page] || page }));
     });
   });
   
   elements.projectsTargetButtons.forEach((button) => {
     button.addEventListener("click", () => {
       followProjectsShortcut(button, button.dataset.projectsTarget || "start");
-      applyDesktopState(elements.actionState, "active", { kind: "activity" });
-      setOperationOutput(hubDynamic("openedHomeTarget", { page: button.dataset.projectsTarget || "start" }));
     });
   });
   
@@ -190,21 +160,20 @@ export function bindHubAppEvents({
       const group = button.dataset.panelPageGroup || "";
       const page = button.dataset.panelPage || "";
       setPanelPage(group, page);
-      applyDesktopState(elements.actionState, "active", { kind: "activity" });
-      setOperationOutput(hubDynamic("focusedPanelPage", { page, group }));
+      announcePage(hubDynamic("focusedPanelPage", {
+        page: button.textContent.trim(), group: hubCopy().nav[group] || group,
+      }));
     });
   });
   
   elements.assistantFab?.addEventListener("click", () => {
     setAssistantPanelOpen(!state.assistantOpen);
-    applyDesktopState(elements.actionState, "active", { kind: "activity" });
-    setOperationOutput(state.assistantOpen ? hubDynamic("assistantPanelOpened") : hubDynamic("assistantPanelClosed"));
+    announcePage(state.assistantOpen ? hubDynamic("assistantPanelOpened") : hubDynamic("assistantPanelClosed"));
   });
   
   elements.assistantClose?.addEventListener("click", () => {
     setAssistantPanelOpen(false);
-    applyDesktopState(elements.actionState, "idle", { kind: "activity" });
-    setOperationOutput(hubDynamic("assistantPanelClosed"));
+    announcePage(hubDynamic("assistantPanelClosed"));
   });
   
   elements.assistantPanel?.addEventListener("click", (event) => {
@@ -212,8 +181,7 @@ export function bindHubAppEvents({
       return;
     }
     setAssistantPanelOpen(false);
-    applyDesktopState(elements.actionState, "idle", { kind: "activity" });
-    setOperationOutput(hubDynamic("assistantPanelClosed"));
+    announcePage(hubDynamic("assistantPanelClosed"));
   });
   
   elements.assistantLocalAsk?.addEventListener("click", () => {
@@ -230,9 +198,7 @@ export function bindHubAppEvents({
   
   elements.sectionJumpButtons.forEach((button) => {
     button.addEventListener("click", () => {
-      setSection(button.dataset.targetSection);
-      applyDesktopState(elements.actionState, "active", { kind: "activity" });
-      setOperationOutput(`focused ${button.dataset.targetSection} section`);
+      openSection(button.dataset.targetSection);
     });
   });
   
@@ -258,6 +224,34 @@ export function bindHubAppEvents({
   });
   elements.assistantApiKey?.addEventListener("change", syncAssistantSettingsFromInputs);
   elements.assistantModelName?.addEventListener("change", syncAssistantSettingsFromInputs);
+  elements.runtimeRefreshButtons.forEach((button) => {
+    button.addEventListener("click", async () => {
+      const target = button.dataset.runtimeRefresh;
+      for (const item of elements.runtimeRefreshButtons) item.disabled = true;
+      button.setAttribute("aria-busy", "true");
+      try {
+        const localRead = await refreshRuntimeStatus();
+        const plane = state.controlPlaneMetrics;
+        const valid = target === "local" ? localRead
+          : target === "registry" ? Boolean(plane?.counts)
+          : ["healthy", "watch", "critical"].includes(plane?.watchdog);
+        const copy = hubCopy().panels;
+        const title = target === "local" ? copy.runtimes.local.title
+          : target === "registry" ? copy.runtimes.targets.title : copy.observe.health.title;
+        if (target === "local" && valid && localServices(state.assistantRuntimeReport).status === "unknown") {
+          setEventMessage?.(`${title} · ${assistantRuntimeCopy(state.language).unknown}`, "runtime:incomplete");
+        } else {
+          setEventMessage?.(`${title} · ${valid ? copy.status.completed : copy.status.failed}`,
+            valid ? "runtime:refreshed" : "runtime:unavailable");
+        }
+      } catch {
+        setEventMessage?.(hubCopy().panels.status.failed, "runtime:unavailable");
+      } finally {
+        for (const item of elements.runtimeRefreshButtons) item.disabled = false;
+        button.removeAttribute("aria-busy");
+      }
+    });
+  });
   elements.releasePlatform?.addEventListener("change", () => {
     renderToolsPlatformLabel();
     void refreshDesktopStatusOutput();
@@ -349,63 +343,31 @@ export function bindHubAppEvents({
   });
 
   function languageChangeSummary(language, packResult) {
-    const copy = hubCopy();
-    const status = packResult?.status || "builtin";
-    const statusLabel =
-      state.language === "zh"
-        ? status === "loaded"
-          ? "语言包已加载"
-          : status === "missing"
-            ? "语言包缺失，暂用内建文案"
-            : "内建文案已应用"
-        : state.language === "ja"
-          ? status === "loaded"
-            ? "言語パックを読み込みました"
-            : status === "missing"
-              ? "言語パック未同梱、組み込み文言を使用"
-              : "組み込み文言を適用しました"
-          : state.language === "es"
-            ? status === "loaded"
-              ? "paquete de idioma cargado"
-              : status === "missing"
-                ? "paquete no incluido, usando copy integrado"
-                : "copy integrado aplicado"
-            : state.language === "en"
-              ? status === "loaded"
-                ? "language pack loaded"
-                : status === "missing"
-                  ? "language pack missing, using built-in copy"
-                  : "built-in copy applied"
-              : status === "missing"
-                ? "◇ daji 3.x"
-                : "✓ daji 3.x";
-    const refreshHint =
-      state.language === "zh"
-        ? "如已打开其他桌面外壳且未刷新，请重启。"
-        : state.language === "ja"
-          ? "他のデスクトップシェルが更新されない場合は再起動してください。"
-          : state.language === "es"
-            ? "Reinicia otros shells de escritorio si no se actualizan."
-            : state.language === "en"
-              ? "Restart open desktop shells if they were already running."
-              : "↻";
-    return `${copy.shell.language}: ${language} · ${statusLabel}. ${refreshHint}`;
+    const labels = hubCopy().panels.status;
+    const name = elements.languageSelect.selectedOptions[0]?.textContent || language;
+    return `${name} · ${packResult?.status === "missing" ? labels.languageMissing : labels.languageSaved}`;
   }
-  
+
   elements.languageSelect?.addEventListener("change", async (event) => {
     window.__kyuubikiHubLanguageChangeAt = Date.now();
-    setEventMessage?.(`language select changed: ${event.target.value}`, "dom:change");
-    state.language = await saveDesktopLanguagePreference(normalizeDesktopLanguage(event.target.value));
-    const packResult = await ensureHubLanguagePack?.(state.language);
-    rerenderLocalizedHubShell();
-    renderToolsPlatformLabel();
-    applyDesktopState(elements.actionState, "ready", { kind: "activity" });
-    setOperationOutput(languageChangeSummary(state.language, packResult));
-    setEventMessage?.(`language applied: ${state.language} · ${packResult?.status || "builtin"}`, "language:complete");
-    window.requestAnimationFrame(() => {
+    const select = event.target;
+    const previous = state.language;
+    select.disabled = true;
+    try {
+      const language = await saveDesktopLanguagePreference(normalizeDesktopLanguage(select.value));
+      const packResult = await ensureHubLanguagePack?.(language);
+      state.language = language;
       rerenderLocalizedHubShell();
-      renderToolsPlatformLabel();
-    });
+      setEventMessage?.(languageChangeSummary(language, packResult),
+        packResult?.status === "missing" ? "language:missing" : "language:complete");
+    } catch {
+      state.language = previous;
+      select.value = previous;
+      const copy = hubCopy();
+      setEventMessage?.(`${copy.shell.language} · ${copy.panels.status.failed}`, "language:failed");
+    } finally {
+      select.disabled = false;
+    }
   });
   return { openModelControl };
 }

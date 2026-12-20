@@ -1,7 +1,7 @@
 {
   "schema_version": "kyuubiki.update-catalog/v1",
-  "generated_at": "2026-12-20T02:10:37Z",
-  "shipping_version": "3.9.8",
+  "generated_at": "2026-12-20T03:29:08Z",
+  "shipping_version": "3.9.9",
   "default_channel": "stable",
   "line": "daji 3.x",
   "source": {
@@ -17,12 +17,12 @@
         "daji:latest",
         "daji:3",
         "daji:3.9",
-        "daji:3.9.8"
+        "daji:3.9.9"
       ],
       "line": "3.x",
       "status": "current",
-      "version": "3.9.8",
-      "summary": "Switch languages while reviewing a workflow migration or reopening a project. Workbench preserves the regression draft. Hub distinguishes failed library loads from missing projects and keeps valid local entries available.",
+      "version": "3.9.9",
+      "summary": "Inspect local services and remote Agents in Hub across 34 languages. Refresh preserves the selected device; conflicting counts show as unknown. A failed log read no longer reports success.",
       "date": "2026-12-20",
       "notes": [
         "Primary operator-facing update track for the current daji 3.x line.",
@@ -65,12 +65,12 @@
         "managed_path_policy": "workspace_relative",
         "rollback": "same-channel reinstall"
       },
-      "snapshot_path": "releases/snapshots/3.9.8.json",
+      "snapshot_path": "releases/snapshots/3.9.9.json",
       "docs": {
         "current_line": "docs/current-line.md",
         "version_line": "docs/version-line.md",
         "language_packs": "docs/language-packs.md",
-        "tutorial": "docs/tutorial-composite-workflow.html"
+        "tutorial": "docs/language-packs.md#projects-subgraphs-and-runtime-controls"
       },
       "product_surfaces": {},
       "desktop_artifacts": []
@@ -78,12 +78,12 @@
   ],
   "versions": [
     {
-      "version": "3.9.8",
+      "version": "3.9.9",
       "line": "3.x",
       "status": "current",
       "date": "2026-12-20",
-      "summary": "Switch languages while reviewing a workflow migration or reopening a project. Workbench preserves the regression draft. Hub distinguishes failed library loads from missing projects and keeps valid local entries available.",
-      "snapshot_path": "releases/snapshots/3.9.8.json",
+      "summary": "Inspect local services and remote Agents in Hub across 34 languages. Refresh preserves the selected device; conflicting counts show as unknown. A failed log read no longer reports success.",
+      "snapshot_path": "releases/snapshots/3.9.9.json",
       "channels": [
         "stable"
       ],
@@ -92,8 +92,20 @@
         "daji:latest",
         "daji:3",
         "daji:3.9",
-        "daji:3.9.8"
+        "daji:3.9.9"
       ],
+      "product_surfaces": {},
+      "desktop_artifacts": []
+    },
+    {
+      "version": "3.9.8",
+      "line": "3.x",
+      "status": "archived",
+      "date": "2026-12-20",
+      "summary": "Switch languages while reviewing a workflow migration or reopening a project. Workbench preserves the regression draft. Hub distinguishes failed library loads from missing projects and keeps valid local entries available.",
+      "snapshot_path": "releases/snapshots/3.9.8.json",
+      "channels": [],
+      "tags": [],
       "product_surfaces": {},
       "desktop_artifacts": []
     },

@@ -27,11 +27,11 @@ export const HUB_I18N_EN = {
       },
       observe: {
         title: "Observe",
-        copy: "Scan health, tails, and recent risk signals without leaving the desktop shell.",
+        copy: "Read service status here. Switch to Runtimes to change it.",
       },
       tools: {
         title: "Tools",
-        copy: "Run diagnostics, packaging, and verification from one operator surface.",
+        copy: "Check desktop readiness before handing off to Installer.",
       },
     },
     shell: {
@@ -119,135 +119,230 @@ export const HUB_I18N_EN = {
     },
     panels: {
       runtimes: {
-        tabs: ["Local runtime", "Hot loop", "Remote targets"],
+        tabs: [
+          "Local runtime",
+          "Hot reload",
+          "Remote agents"
+        ],
         overview: [
-          { label: "Runtime posture", title: "See the local stack first", copy: "Frontend, control plane, and agents stay visible before you dive into logs or hot-reload details." },
-          { label: "Hot loop", title: "Develop without leaving Hub", copy: "Start the mode you need, then watch the current tail from one stable control surface." },
-          { label: "Targets", title: "Keep expansion visible", copy: "Remote clusters and mesh labs stay in the same runtime map, even when your daily path is local." },
+          {
+            label: "Status",
+            title: "Local workstation",
+            copy: "Check local services before opening a project."
+          },
+          {
+            label: "Mode",
+            title: "Hot reload",
+            copy: "Choose a development mode to reload changes automatically."
+          },
+          {
+            label: "Active / registered",
+            title: "Remote agents",
+            copy: "The registry includes inactive agents. Mode counts cover all registrations."
+          }
         ],
         local: {
-          label: "Managed local loop",
+          label: "Local workstation",
           title: "Local runtime",
-          copy: "Keep the workstation path readable: status first, URLs second, diagnostics close by.",
+          copy: "Check local services before opening a project.",
           status: "Status",
           frontend: "Frontend",
           controlPlane: "Control plane",
-          agents: "Agents",
+          agents: "Agents (running / total)"
         },
         hot: {
-          label: "Developer runtime",
-          title: "Hot reload loop",
-          copy: "Launch the right dev mode, then keep status, follow-state, and tail output in one place.",
+          label: "Runtimes",
+          title: "Hot reload",
+          copy: "Choose a development mode to reload changes automatically.",
           status: "Status",
           mode: "Mode",
-          local: "Hot local",
-          cloud: "Hot cloud",
-          distributed: "Hot distributed",
-          refreshStatus: "Refresh hot status",
-          stop: "Stop hot loop",
-          logs: "Hot logs",
+          local: "Local",
+          cloud: "Cloud",
+          distributed: "Distributed",
+          refreshStatus: "Refresh status",
+          stop: "Stop hot reload",
+          logs: "Logs",
           autoRefresh: "Auto refresh",
           interval: "Interval",
           refreshLog: "Refresh log",
           copyTail: "Copy tail",
           clearView: "Clear view",
-          note: "Copy tail exports a sanitized view, not the raw log file.",
+          note: "Only the last lines are copied, with sensitive fields hidden. Clearing the view leaves log files intact."
+        },
+        fields: {
+          control: "Control",
+          authority: "Authority",
+          standalone: "Standalone",
+          selfDirected: "Self-directed",
+          endpoint: "Endpoint",
+          session: "Session",
+          region: "Region",
+          zone: "Zone",
+          cooldown: "Cooldown",
+          failures: "Failures",
+          lastFailure: "Last failure",
         },
         targets: {
-          label: "Runtime map",
-          title: "Remote targets",
-          copy: "Keep the distributed picture visible even if your main release path stays on one workstation.",
-        },
+          label: "Control plane",
+          title: "Remote agents",
+          copy: "The registry includes inactive agents. Mode counts cover all registrations.",
+          active: "Active / registered",
+          managed: "Orchestra-managed",
+          mesh: "Offline mesh"
+        }
       },
       deploy: {
-        tabs: ["Modes", "Bootstrap", "Release path"],
+        tabs: [
+          "Mode",
+          "Preparation",
+          "Release steps"
+        ],
         modes: {
-          label: "Runtime targeting",
+          label: "Deploy",
           title: "Deployment modes",
-          copy: "Choose the operating posture that matches the current environment, then restart or pivot without leaving Hub.",
+          copy: "Start the services for the selected mode. Restart interrupts local work.",
           local: "Local workstation",
           cloud: "Cloud control plane",
           distributed: "Distributed control plane",
-          restart: "Restart local stack",
+          restart: "Restart local services"
         },
         bootstrap: {
-          label: "Release prep",
-          title: "Bootstrap",
-          copy: "Use Hub for validation and readiness checks, then move into Installer for deployment and packaging work.",
+          label: "Preparation",
+          title: "Readiness checks",
+          copy: "Check the environment and review diagnostics before packaging.",
           validate: "Validate env",
           stage: "Open Installer",
-          doctor: "Run doctor",
+          doctor: "Run diagnostics"
         },
         release: {
-          label: "Suggested deploy path",
-          title: "Mode, validate, hand off",
-          copy: "Switch posture first, validate next, then hand off to Installer for packaging, repair, and release work.",
-        },
+          label: "Deploy",
+          title: "Release steps",
+          copy: "Prepare, verify and repair packages in Installer."
+        }
       },
       observe: {
-        tabs: ["Health", "Runtime watch", "Stack watch"],
+        tabs: [
+          "Health",
+          "Runtime watch",
+          "Stack logs"
+        ],
         overview: [
-          { label: "Signal quality", title: "Health first, then detail", copy: "Keep watchdog, recent security events, and job failures readable before you move into tail output." },
-          { label: "Live watch", title: "Mirror what the runtimes see", copy: "Observe mirrors stay close to the live runtime loop, so watch surfaces stay consistent across sections." },
-          { label: "Operator flow", title: "Refresh, copy, move on", copy: "Use Observe for scanning and copying; use Runtimes when you need to change the underlying loop." },
+          {
+            label: "Health",
+            title: "Watchdog",
+            copy: "Check the control plane for stalled jobs and timeouts."
+          },
+          {
+            label: "Status",
+            title: "Runtime watch",
+            copy: "Read service status here. Switch to Runtimes to change it."
+          },
+          {
+            label: "Logs",
+            title: "Copy tail",
+            copy: "Only the last lines are copied, with sensitive fields hidden. Clearing the view leaves log files intact."
+          }
         ],
         health: {
-          label: "Stability",
-          title: "Health and watchdog",
-          copy: "Keep the short health story compact: stable runtime, recent security signal, and whether failures are actually accumulating.",
+          label: "Control plane",
+          title: "Health",
+          copy: "Check the control plane for stalled jobs and timeouts.",
           watchdog: "Watchdog",
-          security: "Security events",
-          failures: "Failed jobs",
+          active: "Active jobs",
+          stalled: "Stalled jobs",
+          timedOut: "Timed-out jobs"
         },
         runtime: {
           title: "Runtime watch",
           localRuntime: "Local runtime",
-          hotLoop: "Hot loop",
+          hotLoop: "Hot reload",
           mode: "Mode",
           logSource: "Log source",
           open: "Open runtimes",
-          refresh: "Refresh tail",
-          copy: "Copy tail",
+          refresh: "Refresh log",
+          copy: "Copy tail"
         },
         stack: {
-          title: "Stack watch",
-          logs: "Stack logs",
-          auto: "Auto watch",
-          refresh: "Refresh tail",
+          title: "Stack logs",
+          logs: "Logs",
+          auto: "Auto refresh",
+          refresh: "Refresh log",
           copy: "Copy tail",
-          note: "Copy tail exports a sanitized view, not the raw log file.",
-        },
+          note: "Only the last lines are copied, with sensitive fields hidden. Clearing the view leaves log files intact."
+        }
       },
       tools: {
-        tabs: ["Packages", "Status", "Output"],
+        tabs: [
+          "Packages",
+          "Status",
+          "Output"
+        ],
         overview: [
-          { label: "Diagnostics", title: "Read the platform first", copy: "Desktop readiness, benchmarks, and bundle validation stay visible before you hand off heavier packaging work." },
-          { label: "Installer handoff", title: "Readiness here, heavy actions there", copy: "Use Hub for visibility and short checks, then open Installer for stage, build, verify, and cleanup flows." },
-          { label: "Operational outputs", title: "Keep logs and results nearby", copy: "Status and operation output stay together so handoff decisions stay easy to audit while you iterate." },
+          {
+            label: "Target platform",
+            title: "Readiness checks",
+            copy: "Test the target platform and validate the project before export."
+          },
+          {
+            label: "Packages",
+            title: "Open Installer",
+            copy: "Prepare, verify and repair packages in Installer."
+          },
+          {
+            label: "Diagnostics",
+            title: "Output",
+            copy: "Review the latest operation before retrying."
+          }
         ],
         packages: {
-          label: "Platform checks",
-          title: "Diagnostics and readiness",
-          copy: "Use Hub for local diagnostics, bundle validation, and desktop readiness before opening Installer for heavier packaging work.",
+          label: "Readiness checks",
+          title: "Diagnostics",
+          copy: "Test the target platform and validate the project before export.",
           platform: "Target platform",
+          all: "All platforms",
           benchmark: "Run benchmark",
           validate: "Validate project bundle",
           export: "Export database",
           status: "Desktop status",
           stage: "Open Installer",
-          stop: "Stop local stack",
+          stop: "Stop local services"
         },
         status: {
-          label: "Readiness",
+          label: "Readiness checks",
           title: "Desktop status",
-          copy: "Use this output as the short readiness wall before handing packaging, repair, or verification work to Installer.",
+          copy: "Check desktop readiness before handing off to Installer."
         },
         output: {
-          label: "Operations",
-          title: "Tool output",
-          copy: "Keep diagnostics and supporting output close by so Installer handoff stays inspectable.",
-        },
+          label: "Diagnostics",
+          title: "Output",
+          copy: "Review the latest operation before retrying."
+        }
       },
+      status: {
+        expand: "Expand",
+        collapse: "Collapse",
+        following: "Following",
+        frozen: "Paused",
+        partial: "Partially running",
+        degraded: "Degraded",
+        healthy: "Healthy",
+        watch: "Attention",
+        critical: "Critical",
+        local: "Local",
+        cloud: "Cloud",
+        distributed: "Distributed",
+        idle: "idle",
+        failed: "Failed",
+        ready: "Ready",
+        busy: "Busy",
+        cancelled: "Cancelled",
+        completed: "Completed",
+        missing: "Action unavailable",
+        loading: "Loading…",
+        refresh: "Refresh",
+        languageMissing: "Language pack unavailable. Using built-in labels.",
+        languageSaved: "Language saved"
+      }
     },
     library: {
       project: "project",
@@ -373,20 +468,20 @@ export const HUB_I18N_EN = {
       handoffUnconfirmed: "Workbench did not confirm editable project {id} ({reason}). No copy was imported. To review an archive, use Results · Read-only.",
       focusedBundleField: "focused the bundle path field",
       focusedGuidesPage: "focused the guides page",
-      noLogLines: "No log lines yet for {service}.",
-      hotStatusRefreshed: "refreshed hot-reload runtime status",
-      hotLogRefreshed: "refreshed hot log: {service}",
-      hotLogCopied: "copied sanitized hot log tail: {service}",
-      runtimeLogRefreshed: "refreshed runtime log: {service}",
-      runtimeLogCopied: "copied sanitized runtime log tail: {service}",
-      hotLogCleared: "cleared hot log view: {service}",
-      packagingRefreshed: "refreshed desktop packaging readiness",
+      noLogLines: "{service} · No log lines yet",
+      hotStatusRefreshed: "Hot reload · Updated",
+      hotLogRefreshed: "{service} · Updated",
+      hotLogCopied: "{service} · Copied with sensitive fields hidden",
+      runtimeLogRefreshed: "{service} · Updated",
+      runtimeLogCopied: "{service} · Copied with sensitive fields hidden",
+      hotLogCleared: "{service} · Log view cleared",
+      packagingRefreshed: "Desktop status · Updated",
       focusedHomePage: "focused {page} home page",
       openedHomeTarget: "opened {page} from home",
       focusedPanelPage: "focused {page} {group} page",
       assistantPanelOpened: "opened assistant panel",
       assistantPanelClosed: "closed assistant panel",
-      runtimeWatchPlaceholder: "Runtime watch will appear here.",
+      runtimeWatchPlaceholder: "Read service status here. Switch to Runtimes to change it.",
       endpointPolicyAllowed: "Assistant endpoint looks allowed. The API key is sent directly to the configured base URL for plan generation.",
       cardBundlePathTitle: "Start with a bundle path",
       cardBundlePathSummary: "Paste a .kyuubiki path first so the Hub can inspect, validate, or normalize it safely.",

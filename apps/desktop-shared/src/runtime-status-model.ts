@@ -7,7 +7,8 @@ function asRecord(value: unknown): UnknownRecord | null {
 }
 
 function asArray(value: unknown): UnknownRecord[] {
-  return Array.isArray(value) ? (value as UnknownRecord[]) : [];
+  return Array.isArray(value)
+    ? value.filter(item => item && typeof item === "object" && !Array.isArray(item)) : [];
 }
 
 function sentenceCase(value: unknown): string {
@@ -48,9 +49,9 @@ function summarizeAgentHealth(agent: UnknownRecord): string {
   return parts.join(" · ");
 }
 
-function makeDetailEntry(label: string, value: unknown): DetailField | null {
+function makeDetailEntry(label: string, value: unknown, key?: string): DetailField | null {
   const normalized = normalizeMetric(value, "");
-  return normalized ? { label, value: normalized } : null;
+  return normalized ? { label, value: normalized, ...(key && { key }) } : null;
 }
 
 function compactDetails(entries: Array<DetailField | null>): DetailField[] {
@@ -75,10 +76,10 @@ function buildLocalRuntimeEntries(summary: UnknownRecord | null): RuntimeEntry[]
         eyebrow: "Local shell",
         copy: "Desktop frontend shell state stays visible here so GUI/runtime coupling is explicit.",
         fields: compactDetails([
-          makeDetailEntry("Status", summary.frontend_status || "unknown"),
-          makeDetailEntry("Deployment", summary.deployment_mode || "local"),
-          makeDetailEntry("Control", summary.control_mode || "single shell"),
-          makeDetailEntry("Authority", summary.authority_mode || "unknown"),
+          makeDetailEntry("Status", summary.frontend_status || "unknown", "status"),
+          makeDetailEntry("Deployment", summary.deployment_mode || "local", "deployment"),
+          makeDetailEntry("Control", summary.control_mode || "single shell", "control"),
+          makeDetailEntry("Authority", summary.authority_mode || "unknown", "authority"),
         ]),
       },
     },
@@ -103,11 +104,11 @@ function buildLocalRuntimeEntries(summary: UnknownRecord | null): RuntimeEntry[]
         eyebrow: "Authority",
         copy: "Control ownership and orchestration posture stay visible here before you leave the desktop shell.",
         fields: compactDetails([
-          makeDetailEntry("Status", summary.orchestrator_status || "unknown"),
-          makeDetailEntry("Control", summary.control_mode || "unknown"),
-          makeDetailEntry("Authority", summary.authority_mode || "unknown"),
-          makeDetailEntry("Active agents", summary.active_agent_count),
-          makeDetailEntry("Agents", summary.agent_count),
+          makeDetailEntry("Status", summary.orchestrator_status || "unknown", "status"),
+          makeDetailEntry("Control", summary.control_mode || "unknown", "control"),
+          makeDetailEntry("Authority", summary.authority_mode || "unknown", "authority"),
+          makeDetailEntry("Active agents", summary.active_agent_count, "activeAgents"),
+          makeDetailEntry("Agents", summary.agent_count, "agents"),
         ]),
       },
     },
@@ -115,8 +116,8 @@ function buildLocalRuntimeEntries(summary: UnknownRecord | null): RuntimeEntry[]
   const agents = asArray(summary.agents);
   for (const [index, agent] of agents.entries()) {
     entries.push({
-      id: `local-agent-${index + 1}`,
-      label: agent.label || `Agent ${index + 1}`,
+      id: agent.id || agent.label || `local-agent-${index + 1}`,
+      label: agent.label || agent.id || `Agent ${index + 1}`,
       status: agent.status || "unknown",
       deployment: summary.deployment_mode || "local",
       type: "agent",
@@ -133,14 +134,14 @@ function buildLocalRuntimeEntries(summary: UnknownRecord | null): RuntimeEntry[]
         toSlug(agent.status, ""),
       ]),
       detail: {
-        title: agent.label || `Agent ${index + 1}`,
+        title: agent.label || agent.id || `Agent ${index + 1}`,
         eyebrow: "Local agent",
         copy: "This entry comes from the local desktop runtime summary.",
         fields: compactDetails([
-          makeDetailEntry("Status", agent.status || "unknown"),
-          makeDetailEntry("Deployment", summary.deployment_mode || "local"),
-          makeDetailEntry("Control", summary.control_mode || "unknown"),
-          makeDetailEntry("Authority", summary.authority_mode || "unknown"),
+          makeDetailEntry("Status", agent.status || "unknown", "status"),
+          makeDetailEntry("Deployment", summary.deployment_mode || "local", "deployment"),
+          makeDetailEntry("Control", summary.control_mode || "unknown", "control"),
+          makeDetailEntry("Authority", summary.authority_mode || "unknown", "authority"),
         ]),
       },
     });
@@ -155,7 +156,7 @@ function buildMeshRuntimeEntries(healthPayload: UnknownRecord | null): RuntimeEn
     const sessionState = agent.session_state || agent.control_mode || "unknown";
     const healthSummary = summarizeAgentHealth(agent);
     return {
-      id: agent.id || `mesh-agent-${index + 1}`,
+      id: agent.id || (agent.host && agent.port ? `${agent.host}:${agent.port}` : `mesh-agent-${index + 1}`),
       label: agent.id || `${agent.host || "agent"}:${agent.port || "?"}`,
       status:
         typeof agent.cooldown_remaining_ms === "number" && agent.cooldown_remaining_ms > 0
@@ -187,17 +188,17 @@ function buildMeshRuntimeEntries(healthPayload: UnknownRecord | null): RuntimeEn
         eyebrow: sentenceCase(agent.control_mode || "mesh"),
         copy: "Direct mesh runtime state, endpoint identity, and cooldown health all land here together.",
         fields: compactDetails([
-          makeDetailEntry("Endpoint", [agent.host, agent.port].filter(Boolean).join(":")),
-          makeDetailEntry("Session state", sessionState),
-          makeDetailEntry("Control mode", agent.control_mode || "offline_mesh"),
-          makeDetailEntry("Orchestrator", agent.orch_id),
-          makeDetailEntry("Session", agent.orch_session_id),
-          makeDetailEntry("Region", agent.region),
-          makeDetailEntry("Zone", agent.zone),
-          makeDetailEntry("Health", agent.health_score),
-          makeDetailEntry("Cooldown ms", agent.cooldown_remaining_ms),
-          makeDetailEntry("Failures", agent.consecutive_failures),
-          makeDetailEntry("Last failure", agent.last_failure_reason),
+          makeDetailEntry("Endpoint", [agent.host, agent.port].filter(Boolean).join(":"), "endpoint"),
+          makeDetailEntry("Session state", sessionState, "status"),
+          makeDetailEntry("Control mode", agent.control_mode || "offline_mesh", "control"),
+          makeDetailEntry("Orchestrator", agent.orch_id, "orchestrator"),
+          makeDetailEntry("Session", agent.orch_session_id, "session"),
+          makeDetailEntry("Region", agent.region, "region"),
+          makeDetailEntry("Zone", agent.zone, "zone"),
+          makeDetailEntry("Health", agent.health_score, "health"),
+          makeDetailEntry("Cooldown ms", agent.cooldown_remaining_ms, "cooldown"),
+          makeDetailEntry("Failures", agent.consecutive_failures, "failures"),
+          makeDetailEntry("Last failure", agent.last_failure_reason, "lastFailure"),
         ]),
       },
     };
@@ -562,9 +563,15 @@ export function selectRuntimeStatusModelFilter(
   return applyModelFilter(model, filterValue);
 }
 
+// Local and mesh agents may share a name with each other or with the frontend.
+export function runtimeSelectionKey(entry: RuntimeEntry): string {
+  const scope = entry.type !== "agent" ? "" : entry.filterTags?.includes("mesh") ? "mesh:" : "local:";
+  return `runtime:${scope}${entry.id}`;
+}
+
 function collectSelectableEntries(model: RuntimeStatusModel): RuntimeSelection[] {
   return [
-    ...model.runtimes.map((entry) => ({ key: `runtime:${entry.id}`, detail: entry.detail })),
+    ...model.runtimes.map((entry) => ({ key: runtimeSelectionKey(entry), detail: entry.detail })),
     ...model.meshPanels.flatMap((panel, index) => [
       ...(panel.detail ? [{ key: `panel:${index}`, detail: panel.detail }] : []),
       ...panel.items.map((item, itemIndex) => ({

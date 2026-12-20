@@ -1,8 +1,10 @@
 import type { HubRuntimeActionDeps } from "./hub-action-contexts.js";
+import { HubLocalizedError } from "./hub-operator-errors.js";
 
 export async function runHubRuntimeAction(
   action: string,
   options: HubRuntimeActionDeps,
+  failureMessage: () => string = () => `Refresh failed: ${action}`,
 ): Promise<boolean> {
   switch (action) {
     case "start-local":
@@ -55,12 +57,12 @@ export async function runHubRuntimeAction(
       options.setBusy(false, "idle");
       return true;
     case "hot-refresh-status":
-      await options.refreshHotRuntimeStatus();
+      if (await options.refreshHotRuntimeStatus() === false) throw new HubLocalizedError(failureMessage());
       options.setOperationOutput(options.hubDynamic("hotStatusRefreshed"));
       options.setBusy(false, "ready");
       return true;
     case "hot-refresh-log":
-      await options.refreshHotRuntimeLog();
+      if (await options.refreshHotRuntimeLog() === false) throw new HubLocalizedError(failureMessage());
       options.setOperationOutput(options.hubDynamic("hotLogRefreshed", {
         service: options.currentHotRuntimeLogService(),
       }));
@@ -81,7 +83,7 @@ export async function runHubRuntimeAction(
       options.setBusy(false, "idle");
       return true;
     case "observe-refresh-runtime-log":
-      await options.refreshObserveRuntimeLog();
+      if (await options.refreshObserveRuntimeLog() === false) throw new HubLocalizedError(failureMessage());
       options.setOperationOutput(options.hubDynamic("runtimeLogRefreshed", {
         service: options.currentObserveRuntimeLogService(),
       }));

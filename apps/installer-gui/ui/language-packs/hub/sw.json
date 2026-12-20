@@ -4,9 +4,9 @@
   "language": "sw",
   "targetSurface": "hub",
   "name": "Swahili Hub Core",
-  "version": "3.9.8",
+  "version": "3.9.9",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.8",
+  "targetAppVersion": "3.9.9",
   "source": "downloaded",
   "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Swahili UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -119,7 +119,20 @@
       "workloadSyncFailed": "Usawazishaji wa katalogi umeshindikana ({status}).",
       "workloadCancelled": "Imeghairiwa kabla ya kuunganisha kwenye seva ya mbali.",
       "handoffConfirmServices": "Ufungue ukurasa wa huduma katika Installer ili ukague mazingira ya utekelezaji?",
-      "handoffServicesCancelled": "Imeghairiwa. Installer haikufunguliwa."
+      "handoffServicesCancelled": "Imeghairiwa. Installer haikufunguliwa.",
+      "modelControl": "Udhibiti kwa modeli",
+      "noLogLines": "{service} · Bado hakuna mistari",
+      "hotStatusRefreshed": "Pakia upya moja kwa moja · Imesasishwa",
+      "hotLogRefreshed": "{service} · Imesasishwa",
+      "hotLogCopied": "{service} · Imenakiliwa huku taarifa nyeti zikifichwa",
+      "runtimeLogRefreshed": "{service} · Imesasishwa",
+      "runtimeLogCopied": "{service} · Imenakiliwa huku taarifa nyeti zikifichwa",
+      "hotLogCleared": "{service} · Mwonekano wa kumbukumbu umefutwa",
+      "packagingRefreshed": "Hali ya programu · Imesasishwa",
+      "runtimeWatchPlaceholder": "Soma hali hapa. Fungua mazingira ili kuibadilisha.",
+      "focusedPanelPage": "{group} · {page}",
+      "focusedHomePage": "Nyumbani · {page}",
+      "openedHomeTarget": "Nyumbani · {page}"
     },
     "nav": {
       "projects": "Nyumbani",
@@ -140,6 +153,14 @@
       "deploy": {
         "title": "Sambaza",
         "copy": "Kabla ya usambazaji, thibitisha njia za kituo, mizizi ya toleo na utayari wa runtime."
+      },
+      "observe": {
+        "title": "Angalia",
+        "copy": "Soma hali hapa. Fungua mazingira ili kuibadilisha."
+      },
+      "tools": {
+        "title": "Zana",
+        "copy": "Kagua utayari wa programu kabla ya kufungua Installer."
       }
     },
     "shell": {
@@ -191,6 +212,233 @@
         "start": "Anzisha huduma za ndani",
         "sync": "Sawazisha safu ya udhibiti wa ndani",
         "open": "Fungua Workbench"
+      }
+    },
+    "panels": {
+      "runtimes": {
+        "tabs": [
+          "Mazingira ya ndani",
+          "Pakia upya moja kwa moja",
+          "Ajenti za mbali"
+        ],
+        "overview": [
+          {
+            "label": "Hali",
+            "title": "Kituo cha kazi cha ndani",
+            "copy": "Kagua huduma za ndani kabla ya kufungua mradi."
+          },
+          {
+            "label": "Hali ya utendaji",
+            "title": "Pakia upya moja kwa moja",
+            "copy": "Chagua hali ya usanidi ili kupakia mabadiliko kiotomatiki."
+          },
+          {
+            "label": "Hai / zilizosajiliwa",
+            "title": "Ajenti za mbali",
+            "copy": "Jumla za kila hali zinajumuisha ajenti zilizosajiliwa zisizotumika."
+          }
+        ],
+        "local": {
+          "label": "Kituo cha kazi cha ndani",
+          "title": "Mazingira ya ndani",
+          "copy": "Kagua huduma za ndani kabla ya kufungua mradi.",
+          "status": "Hali",
+          "frontend": "Kiolesura",
+          "controlPlane": "Safu ya udhibiti",
+          "agents": "Ajenti (zinazotumika / jumla)"
+        },
+        "hot": {
+          "label": "Muda wa utekelezaji",
+          "title": "Pakia upya moja kwa moja",
+          "copy": "Chagua hali ya usanidi ili kupakia mabadiliko kiotomatiki.",
+          "status": "Hali",
+          "mode": "Hali ya utendaji",
+          "local": "Ndani",
+          "cloud": "Wingu",
+          "distributed": "Iliyosambazwa",
+          "refreshStatus": "Onyesha hali ya sasa",
+          "stop": "Acha kupakia upya",
+          "logs": "Kumbukumbu",
+          "autoRefresh": "Onyesha upya kiotomatiki",
+          "interval": "Muda",
+          "refreshLog": "Onyesha kumbukumbu upya",
+          "copyTail": "Nakili mistari ya mwisho",
+          "clearView": "Futa mwonekano",
+          "note": "Mistari ya mwisho pekee inanakiliwa huku taarifa nyeti zikifichwa. Kufuta mwonekano hakufuti faili."
+        },
+        "fields": {
+          "control": "Hali ya udhibiti",
+          "authority": "Msimamizi",
+          "standalone": "Huru",
+          "selfDirected": "Inajidhibiti",
+          "endpoint": "Anwani ya muunganisho",
+          "session": "Kipindi",
+          "region": "Eneo",
+          "zone": "Kanda",
+          "cooldown": "Muda wa kusubiri",
+          "failures": "Hitilafu mfululizo",
+          "lastFailure": "Hitilafu ya mwisho"
+        },
+        "targets": {
+          "label": "Safu ya udhibiti",
+          "title": "Ajenti za mbali",
+          "copy": "Jumla za kila hali zinajumuisha ajenti zilizosajiliwa zisizotumika.",
+          "active": "Hai / zilizosajiliwa",
+          "managed": "Zinazosimamiwa na Orchestra",
+          "mesh": "Mtandao wa mesh nje ya mtandao"
+        }
+      },
+      "deploy": {
+        "tabs": [
+          "Hali ya utendaji",
+          "Maandalizi",
+          "Hatua za toleo"
+        ],
+        "modes": {
+          "label": "Sambaza",
+          "title": "Njia za kusakinisha",
+          "copy": "Anzisha huduma za hali uliyochagua. Kuanzisha upya hukatiza kazi za ndani.",
+          "local": "Kituo cha kazi cha ndani",
+          "cloud": "Udhibiti wa wingu",
+          "distributed": "Udhibiti uliosambazwa",
+          "restart": "Anzisha upya huduma za ndani"
+        },
+        "bootstrap": {
+          "label": "Maandalizi",
+          "title": "Ukaguzi wa utayari",
+          "copy": "Kagua mazingira na matokeo ya uchunguzi kabla ya kufungasha.",
+          "validate": "Thibitisha mazingira",
+          "stage": "Fungua Installer",
+          "doctor": "Endesha uchunguzi"
+        },
+        "release": {
+          "label": "Sambaza",
+          "title": "Hatua za toleo",
+          "copy": "Andaa, thibitisha na rekebisha vifurushi katika Installer."
+        }
+      },
+      "observe": {
+        "tabs": [
+          "Afya ya mfumo",
+          "Ufuatiliaji",
+          "Kumbukumbu za huduma"
+        ],
+        "overview": [
+          {
+            "label": "Afya ya mfumo",
+            "title": "Mlinzi",
+            "copy": "Kagua kazi zilizokwama na zilizopitwa na muda kwenye safu ya udhibiti."
+          },
+          {
+            "label": "Hali",
+            "title": "Ufuatiliaji",
+            "copy": "Soma hali hapa. Fungua mazingira ili kuibadilisha."
+          },
+          {
+            "label": "Kumbukumbu",
+            "title": "Nakili mistari ya mwisho",
+            "copy": "Mistari ya mwisho pekee inanakiliwa huku taarifa nyeti zikifichwa. Kufuta mwonekano hakufuti faili."
+          }
+        ],
+        "health": {
+          "label": "Safu ya udhibiti",
+          "title": "Afya ya mfumo",
+          "copy": "Kagua kazi zilizokwama na zilizopitwa na muda kwenye safu ya udhibiti.",
+          "watchdog": "Mlinzi",
+          "active": "Kazi zinazoendelea",
+          "stalled": "Kazi zilizokwama",
+          "timedOut": "Kazi zilizopitwa na muda"
+        },
+        "runtime": {
+          "title": "Ufuatiliaji",
+          "localRuntime": "Mazingira ya ndani",
+          "hotLoop": "Pakia upya moja kwa moja",
+          "mode": "Hali ya utendaji",
+          "logSource": "Chanzo cha kumbukumbu",
+          "open": "Fungua mazingira",
+          "refresh": "Onyesha kumbukumbu upya",
+          "copy": "Nakili mistari ya mwisho"
+        },
+        "stack": {
+          "title": "Kumbukumbu za huduma",
+          "logs": "Kumbukumbu",
+          "auto": "Onyesha upya kiotomatiki",
+          "refresh": "Onyesha kumbukumbu upya",
+          "copy": "Nakili mistari ya mwisho",
+          "note": "Mistari ya mwisho pekee inanakiliwa huku taarifa nyeti zikifichwa. Kufuta mwonekano hakufuti faili."
+        }
+      },
+      "tools": {
+        "tabs": [
+          "Vifurushi",
+          "Hali",
+          "Matokeo"
+        ],
+        "overview": [
+          {
+            "label": "Jukwaa lengwa",
+            "title": "Ukaguzi wa utayari",
+            "copy": "Jaribu jukwaa na uthibitishe mradi kabla ya kuhamisha."
+          },
+          {
+            "label": "Vifurushi",
+            "title": "Fungua Installer",
+            "copy": "Andaa, thibitisha na rekebisha vifurushi katika Installer."
+          },
+          {
+            "label": "Uchunguzi",
+            "title": "Matokeo",
+            "copy": "Kagua hatua ya mwisho kabla ya kujaribu tena."
+          }
+        ],
+        "packages": {
+          "label": "Ukaguzi wa utayari",
+          "title": "Uchunguzi",
+          "copy": "Jaribu jukwaa na uthibitishe mradi kabla ya kuhamisha.",
+          "platform": "Jukwaa lengwa",
+          "all": "Majukwaa yote",
+          "benchmark": "Pima utendaji",
+          "validate": "Thibitisha kifurushi cha mradi",
+          "export": "Hamisha hifadhidata",
+          "status": "Hali ya programu",
+          "stage": "Fungua Installer",
+          "stop": "Simamisha huduma za ndani"
+        },
+        "status": {
+          "label": "Ukaguzi wa utayari",
+          "title": "Hali ya programu",
+          "copy": "Kagua utayari wa programu kabla ya kufungua Installer."
+        },
+        "output": {
+          "label": "Uchunguzi",
+          "title": "Matokeo",
+          "copy": "Kagua hatua ya mwisho kabla ya kujaribu tena."
+        }
+      },
+      "status": {
+        "expand": "Panua",
+        "collapse": "Kunja",
+        "following": "Inafuatilia",
+        "frozen": "Imesitishwa",
+        "partial": "Inafanya kazi kwa sehemu",
+        "degraded": "Utendaji umepungua",
+        "healthy": "Salama",
+        "watch": "Tahadhari",
+        "critical": "Hatari",
+        "local": "Ndani",
+        "cloud": "Wingu",
+        "distributed": "Iliyosambazwa",
+        "idle": "kimya",
+        "failed": "Imeshindwa",
+        "ready": "Tayari",
+        "busy": "Inashughulika",
+        "cancelled": "Imeghairiwa",
+        "completed": "Imekamilika",
+        "missing": "Hatua haipatikani",
+        "loading": "Inapakia…",
+        "refresh": "Onyesha upya",
+        "languageMissing": "Kifurushi cha lugha hakipatikani. Maandishi ya ndani yanatumika.",
+        "languageSaved": "Lugha imehifadhiwa"
       }
     }
   }

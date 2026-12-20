@@ -11,6 +11,8 @@
   }
 
   const severities = new Map([
+    ["language:missing", "warning"], ["language:failed", "error"],
+    ["runtime:unavailable", "error"], ["runtime:incomplete", "warning"],
     ["action:busy", "warning"], ["boot-probe:fallback", "warning"],
     ["action:missing", "error"], ["action:failed", "error"], ["boot-probe:error", "error"],
     ["boot-probe:app-missing", "error"], ["boot-probe:tauri-missing", "error"], ["boot-probe:rejection", "error"],
@@ -126,7 +128,6 @@
   function scheduleLanguageFallback(value) {
     window.setTimeout(async () => {
       if (window.__kyuubikiHubLanguageChangeAt && Date.now() - window.__kyuubikiHubLanguageChangeAt < 1200) {
-        write(`app handled language: ${value}`, "boot-probe:app-handled");
         return;
       }
 

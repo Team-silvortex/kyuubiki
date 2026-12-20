@@ -4,9 +4,9 @@
   "language": "sv",
   "targetSurface": "hub",
   "name": "Swedish Hub Core",
-  "version": "3.9.8",
+  "version": "3.9.9",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.8",
+  "targetAppVersion": "3.9.9",
   "source": "downloaded",
   "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Swedish UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -119,11 +119,24 @@
       "workloadSyncFailed": "Kunde inte synkronisera katalogen ({status}).",
       "workloadCancelled": "Avbrutet före anslutning till fjärrvärden.",
       "handoffConfirmServices": "Öppna tjänster i Installer för att kontrollera körmiljön?",
-      "handoffServicesCancelled": "Avbrutet. Installer öppnades inte."
+      "handoffServicesCancelled": "Avbrutet. Installer öppnades inte.",
+      "modelControl": "Modellstyrning",
+      "noLogLines": "{service} · Inga loggrader än",
+      "hotStatusRefreshed": "Direkt omladdning · Uppdaterat",
+      "hotLogRefreshed": "{service} · Uppdaterat",
+      "hotLogCopied": "{service} · Kopierat med känsliga fält dolda",
+      "runtimeLogRefreshed": "{service} · Uppdaterat",
+      "runtimeLogCopied": "{service} · Kopierat med känsliga fält dolda",
+      "hotLogCleared": "{service} · Loggvyn rensad",
+      "packagingRefreshed": "Skrivbordsstatus · Uppdaterat",
+      "runtimeWatchPlaceholder": "Läs status här. Ändra den i körmiljöerna.",
+      "focusedPanelPage": "{group} · {page}",
+      "focusedHomePage": "Hem · {page}",
+      "openedHomeTarget": "Hem · {page}"
     },
     "nav": {
       "projects": "Hem",
-      "runtimes": "Körtider",
+      "runtimes": "Körmiljöer",
       "deploy": "Distribuera",
       "observe": "Observera",
       "tools": "Verktyg"
@@ -134,12 +147,20 @@
         "copy": "Öppna Workbench, validera miljön och starta den lokala stacken i ett tydligt flöde."
       },
       "runtimes": {
-        "title": "Körtider",
+        "title": "Körmiljöer",
         "copy": "Starta den lokala stacken och håll åtgärdsstatus synlig för operatörer."
       },
       "deploy": {
         "title": "Distribuera",
         "copy": "Validera stationssökvägar, release-rötter och runtime-beredskap före distribution."
+      },
+      "observe": {
+        "title": "Observera",
+        "copy": "Läs status här. Ändra den i körmiljöerna."
+      },
+      "tools": {
+        "title": "Verktyg",
+        "copy": "Kontrollera skrivbordet innan du öppnar Installer."
       }
     },
     "shell": {
@@ -191,6 +212,233 @@
         "start": "Starta lokala tjänster",
         "sync": "Synkronisera det lokala kontrollplanet",
         "open": "Öppna Workbench"
+      }
+    },
+    "panels": {
+      "runtimes": {
+        "tabs": [
+          "Lokal körmiljö",
+          "Direkt omladdning",
+          "Fjärragenter"
+        ],
+        "overview": [
+          {
+            "label": "Status",
+            "title": "Lokal arbetsstation",
+            "copy": "Kontrollera lokala tjänster innan du öppnar ett projekt."
+          },
+          {
+            "label": "Läge",
+            "title": "Direkt omladdning",
+            "copy": "Välj utvecklingsläge för att läsa in ändringar automatiskt."
+          },
+          {
+            "label": "Aktiva / registrerade",
+            "title": "Fjärragenter",
+            "copy": "Antalet per läge omfattar även inaktiva registrerade agenter."
+          }
+        ],
+        "local": {
+          "label": "Lokal arbetsstation",
+          "title": "Lokal körmiljö",
+          "copy": "Kontrollera lokala tjänster innan du öppnar ett projekt.",
+          "status": "Status",
+          "frontend": "Gränssnitt",
+          "controlPlane": "Kontrollplan",
+          "agents": "Agenter (aktiva / totalt)"
+        },
+        "hot": {
+          "label": "Körmiljöer",
+          "title": "Direkt omladdning",
+          "copy": "Välj utvecklingsläge för att läsa in ändringar automatiskt.",
+          "status": "Status",
+          "mode": "Läge",
+          "local": "Lokalt",
+          "cloud": "Moln",
+          "distributed": "Distribuerat",
+          "refreshStatus": "Uppdatera status",
+          "stop": "Stoppa omladdning",
+          "logs": "Loggar",
+          "autoRefresh": "Uppdatera automatiskt",
+          "interval": "Intervall",
+          "refreshLog": "Uppdatera logg",
+          "copyTail": "Kopiera sista raderna",
+          "clearView": "Rensa vyn",
+          "note": "Bara de sista raderna kopieras med känsliga fält dolda. Filerna finns kvar när vyn rensas."
+        },
+        "fields": {
+          "control": "Styrningsläge",
+          "authority": "Styransvar",
+          "standalone": "Fristående",
+          "selfDirected": "Självstyrd",
+          "endpoint": "Slutpunkt",
+          "session": "Session",
+          "region": "Region",
+          "zone": "Zon",
+          "cooldown": "Väntetid",
+          "failures": "Fel i följd",
+          "lastFailure": "Senaste fel"
+        },
+        "targets": {
+          "label": "Kontrollplan",
+          "title": "Fjärragenter",
+          "copy": "Antalet per läge omfattar även inaktiva registrerade agenter.",
+          "active": "Aktiva / registrerade",
+          "managed": "Hanteras av Orchestra",
+          "mesh": "Offline-mesh"
+        }
+      },
+      "deploy": {
+        "tabs": [
+          "Läge",
+          "Förberedelser",
+          "Utgivningssteg"
+        ],
+        "modes": {
+          "label": "Distribuera",
+          "title": "Distributionslägen",
+          "copy": "Starta tjänster i valt läge. Omstart avbryter lokala jobb.",
+          "local": "Lokal arbetsstation",
+          "cloud": "Molnstyrning",
+          "distributed": "Distribuerad styrning",
+          "restart": "Starta om lokala tjänster"
+        },
+        "bootstrap": {
+          "label": "Förberedelser",
+          "title": "Förkontroller",
+          "copy": "Kontrollera miljön och diagnostiken före paketering.",
+          "validate": "Validera miljö",
+          "stage": "Öppna Installer",
+          "doctor": "Kör diagnostik"
+        },
+        "release": {
+          "label": "Distribuera",
+          "title": "Utgivningssteg",
+          "copy": "Förbered, kontrollera och reparera paket i Installer."
+        }
+      },
+      "observe": {
+        "tabs": [
+          "Systemhälsa",
+          "Driftövervakning",
+          "Tjänsteloggar"
+        ],
+        "overview": [
+          {
+            "label": "Systemhälsa",
+            "title": "Övervakare",
+            "copy": "Se jobb som fastnat eller tagit för lång tid i kontrollplanet."
+          },
+          {
+            "label": "Status",
+            "title": "Driftövervakning",
+            "copy": "Läs status här. Ändra den i körmiljöerna."
+          },
+          {
+            "label": "Loggar",
+            "title": "Kopiera sista raderna",
+            "copy": "Bara de sista raderna kopieras med känsliga fält dolda. Filerna finns kvar när vyn rensas."
+          }
+        ],
+        "health": {
+          "label": "Kontrollplan",
+          "title": "Systemhälsa",
+          "copy": "Se jobb som fastnat eller tagit för lång tid i kontrollplanet.",
+          "watchdog": "Övervakare",
+          "active": "Aktiva jobb",
+          "stalled": "Fastnade jobb",
+          "timedOut": "Jobb som överskridit tiden"
+        },
+        "runtime": {
+          "title": "Driftövervakning",
+          "localRuntime": "Lokal körmiljö",
+          "hotLoop": "Direkt omladdning",
+          "mode": "Läge",
+          "logSource": "Loggkälla",
+          "open": "Öppna körmiljöer",
+          "refresh": "Uppdatera logg",
+          "copy": "Kopiera sista raderna"
+        },
+        "stack": {
+          "title": "Tjänsteloggar",
+          "logs": "Loggar",
+          "auto": "Uppdatera automatiskt",
+          "refresh": "Uppdatera logg",
+          "copy": "Kopiera sista raderna",
+          "note": "Bara de sista raderna kopieras med känsliga fält dolda. Filerna finns kvar när vyn rensas."
+        }
+      },
+      "tools": {
+        "tabs": [
+          "Paket",
+          "Status",
+          "Utdata"
+        ],
+        "overview": [
+          {
+            "label": "Målplattform",
+            "title": "Förkontroller",
+            "copy": "Testa plattformen och validera projektet före export."
+          },
+          {
+            "label": "Paket",
+            "title": "Öppna Installer",
+            "copy": "Förbered, kontrollera och reparera paket i Installer."
+          },
+          {
+            "label": "Diagnostik",
+            "title": "Utdata",
+            "copy": "Granska den senaste åtgärden innan du försöker igen."
+          }
+        ],
+        "packages": {
+          "label": "Förkontroller",
+          "title": "Diagnostik",
+          "copy": "Testa plattformen och validera projektet före export.",
+          "platform": "Målplattform",
+          "all": "Alla plattformar",
+          "benchmark": "Mät prestanda",
+          "validate": "Validera projektpaket",
+          "export": "Exportera databas",
+          "status": "Skrivbordsstatus",
+          "stage": "Öppna Installer",
+          "stop": "Stoppa lokala tjänster"
+        },
+        "status": {
+          "label": "Förkontroller",
+          "title": "Skrivbordsstatus",
+          "copy": "Kontrollera skrivbordet innan du öppnar Installer."
+        },
+        "output": {
+          "label": "Diagnostik",
+          "title": "Utdata",
+          "copy": "Granska den senaste åtgärden innan du försöker igen."
+        }
+      },
+      "status": {
+        "expand": "Visa mer",
+        "collapse": "Visa mindre",
+        "following": "Följer",
+        "frozen": "Pausad",
+        "partial": "Delvis aktiv",
+        "degraded": "Nedsatt funktion",
+        "healthy": "Normal",
+        "watch": "Varning",
+        "critical": "Kritisk",
+        "local": "Lokalt",
+        "cloud": "Moln",
+        "distributed": "Distribuerat",
+        "idle": "inaktiv",
+        "failed": "Misslyckades",
+        "ready": "Klar",
+        "busy": "Upptagen",
+        "cancelled": "Avbruten",
+        "completed": "Slutfört",
+        "missing": "Åtgärden är inte tillgänglig",
+        "loading": "Läser in…",
+        "refresh": "Uppdatera",
+        "languageMissing": "Språkpaketet saknas. Inbyggda texter används.",
+        "languageSaved": "Språk sparat"
       }
     }
   }

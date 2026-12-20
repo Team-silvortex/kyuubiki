@@ -4,9 +4,9 @@
   "language": "nl",
   "targetSurface": "hub",
   "name": "Dutch Hub Core",
-  "version": "3.9.8",
+  "version": "3.9.9",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.8",
+  "targetAppVersion": "3.9.9",
   "source": "downloaded",
   "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Dutch UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -119,11 +119,24 @@
       "workloadSyncFailed": "Catalogus synchroniseren mislukt ({status}).",
       "workloadCancelled": "Geannuleerd voordat er verbinding met de server werd gemaakt.",
       "handoffConfirmServices": "Services in Installer openen om de uitvoeromgeving te controleren?",
-      "handoffServicesCancelled": "Geannuleerd. Installer is niet geopend."
+      "handoffServicesCancelled": "Geannuleerd. Installer is niet geopend.",
+      "modelControl": "Modelbesturing",
+      "noLogLines": "{service} · Nog geen logregels",
+      "hotStatusRefreshed": "Direct herladen · Bijgewerkt",
+      "hotLogRefreshed": "{service} · Bijgewerkt",
+      "hotLogCopied": "{service} · Gekopieerd met afgeschermde gevoelige velden",
+      "runtimeLogRefreshed": "{service} · Bijgewerkt",
+      "runtimeLogCopied": "{service} · Gekopieerd met afgeschermde gevoelige velden",
+      "hotLogCleared": "{service} · Logweergave gewist",
+      "packagingRefreshed": "Desktopstatus · Bijgewerkt",
+      "runtimeWatchPlaceholder": "Bekijk hier de status. Open de omgevingen om die te wijzigen.",
+      "focusedPanelPage": "{group} · {page}",
+      "focusedHomePage": "Home · {page}",
+      "openedHomeTarget": "Home · {page}"
     },
     "nav": {
       "projects": "Home",
-      "runtimes": "Runtimes",
+      "runtimes": "Omgevingen",
       "deploy": "Uitrollen",
       "observe": "Observeren",
       "tools": "Hulpmiddelen"
@@ -134,12 +147,20 @@
         "copy": "Open Workbench, valideer de omgeving en start de lokale stack in een heldere flow."
       },
       "runtimes": {
-        "title": "Runtimes",
+        "title": "Omgevingen",
         "copy": "Start de lokale stack en houd de actiestatus zichtbaar voor operators."
       },
       "deploy": {
         "title": "Uitrollen",
         "copy": "Valideer vóór uitrol stationpaden, release-roots en runtime-gereedheid."
+      },
+      "observe": {
+        "title": "Observeren",
+        "copy": "Bekijk hier de status. Open de omgevingen om die te wijzigen."
+      },
+      "tools": {
+        "title": "Hulpmiddelen",
+        "copy": "Controleer het bureaublad voordat u Installer opent."
       }
     },
     "shell": {
@@ -191,6 +212,233 @@
         "start": "Lokale diensten starten",
         "sync": "Lokale besturingslaag synchroniseren",
         "open": "Workbench openen"
+      }
+    },
+    "panels": {
+      "runtimes": {
+        "tabs": [
+          "Lokale omgeving",
+          "Direct herladen",
+          "Externe agents"
+        ],
+        "overview": [
+          {
+            "label": "Status",
+            "title": "Lokaal werkstation",
+            "copy": "Controleer lokale services vóór het openen van een project."
+          },
+          {
+            "label": "Modus",
+            "title": "Direct herladen",
+            "copy": "Kies een ontwikkelmodus om wijzigingen automatisch te laden."
+          },
+          {
+            "label": "Actief / geregistreerd",
+            "title": "Externe agents",
+            "copy": "De aantallen per modus omvatten ook inactieve geregistreerde agents."
+          }
+        ],
+        "local": {
+          "label": "Lokaal werkstation",
+          "title": "Lokale omgeving",
+          "copy": "Controleer lokale services vóór het openen van een project.",
+          "status": "Status",
+          "frontend": "Interface",
+          "controlPlane": "Besturingslaag",
+          "agents": "Agents (actief / totaal)"
+        },
+        "hot": {
+          "label": "Omgevingen",
+          "title": "Direct herladen",
+          "copy": "Kies een ontwikkelmodus om wijzigingen automatisch te laden.",
+          "status": "Status",
+          "mode": "Modus",
+          "local": "Lokaal",
+          "cloud": "Cloud",
+          "distributed": "Gedistribueerd",
+          "refreshStatus": "Status vernieuwen",
+          "stop": "Herladen stoppen",
+          "logs": "Logboeken",
+          "autoRefresh": "Automatisch vernieuwen",
+          "interval": "Interval",
+          "refreshLog": "Logboek vernieuwen",
+          "copyTail": "Laatste regels kopiëren",
+          "clearView": "Weergave wissen",
+          "note": "Alleen de laatste regels worden gekopieerd, zonder gevoelige velden. Wissen laat de bestanden intact."
+        },
+        "fields": {
+          "control": "Besturingsmodus",
+          "authority": "Beheerder",
+          "standalone": "Zelfstandig",
+          "selfDirected": "Zelfgestuurd",
+          "endpoint": "Eindpunt",
+          "session": "Sessie",
+          "region": "Regio",
+          "zone": "Zone",
+          "cooldown": "Wachttijd",
+          "failures": "Opeenvolgende fouten",
+          "lastFailure": "Laatste fout"
+        },
+        "targets": {
+          "label": "Besturingslaag",
+          "title": "Externe agents",
+          "copy": "De aantallen per modus omvatten ook inactieve geregistreerde agents.",
+          "active": "Actief / geregistreerd",
+          "managed": "Beheerd door Orchestra",
+          "mesh": "Offline meshnetwerk"
+        }
+      },
+      "deploy": {
+        "tabs": [
+          "Modus",
+          "Voorbereiding",
+          "Releasestappen"
+        ],
+        "modes": {
+          "label": "Uitrollen",
+          "title": "Implementatiemodi",
+          "copy": "Start de gekozen services. Opnieuw starten onderbreekt lokaal werk.",
+          "local": "Lokaal werkstation",
+          "cloud": "Cloudbesturing",
+          "distributed": "Gedistribueerde besturing",
+          "restart": "Lokale services herstarten"
+        },
+        "bootstrap": {
+          "label": "Voorbereiding",
+          "title": "Vooraf controleren",
+          "copy": "Controleer de omgeving en diagnose vóór het inpakken.",
+          "validate": "Omgeving valideren",
+          "stage": "Installer openen",
+          "doctor": "Diagnose uitvoeren"
+        },
+        "release": {
+          "label": "Uitrollen",
+          "title": "Releasestappen",
+          "copy": "Bereid pakketten voor, controleer en herstel ze in Installer."
+        }
+      },
+      "observe": {
+        "tabs": [
+          "Systeemstatus",
+          "Uitvoeringsmonitor",
+          "Servicelogboeken"
+        ],
+        "overview": [
+          {
+            "label": "Systeemstatus",
+            "title": "Waakhond",
+            "copy": "Controleer op vastgelopen taken en time-outs in de besturingslaag."
+          },
+          {
+            "label": "Status",
+            "title": "Uitvoeringsmonitor",
+            "copy": "Bekijk hier de status. Open de omgevingen om die te wijzigen."
+          },
+          {
+            "label": "Logboeken",
+            "title": "Laatste regels kopiëren",
+            "copy": "Alleen de laatste regels worden gekopieerd, zonder gevoelige velden. Wissen laat de bestanden intact."
+          }
+        ],
+        "health": {
+          "label": "Besturingslaag",
+          "title": "Systeemstatus",
+          "copy": "Controleer op vastgelopen taken en time-outs in de besturingslaag.",
+          "watchdog": "Waakhond",
+          "active": "Actieve taken",
+          "stalled": "Vastgelopen taken",
+          "timedOut": "Time-outs"
+        },
+        "runtime": {
+          "title": "Uitvoeringsmonitor",
+          "localRuntime": "Lokale omgeving",
+          "hotLoop": "Direct herladen",
+          "mode": "Modus",
+          "logSource": "Logbron",
+          "open": "Omgevingen openen",
+          "refresh": "Logboek vernieuwen",
+          "copy": "Laatste regels kopiëren"
+        },
+        "stack": {
+          "title": "Servicelogboeken",
+          "logs": "Logboeken",
+          "auto": "Automatisch vernieuwen",
+          "refresh": "Logboek vernieuwen",
+          "copy": "Laatste regels kopiëren",
+          "note": "Alleen de laatste regels worden gekopieerd, zonder gevoelige velden. Wissen laat de bestanden intact."
+        }
+      },
+      "tools": {
+        "tabs": [
+          "Pakketten",
+          "Status",
+          "Uitvoer"
+        ],
+        "overview": [
+          {
+            "label": "Doelplatform",
+            "title": "Vooraf controleren",
+            "copy": "Test het platform en valideer het project vóór de export."
+          },
+          {
+            "label": "Pakketten",
+            "title": "Installer openen",
+            "copy": "Bereid pakketten voor, controleer en herstel ze in Installer."
+          },
+          {
+            "label": "Diagnose",
+            "title": "Uitvoer",
+            "copy": "Controleer de vorige bewerking vóór een nieuwe poging."
+          }
+        ],
+        "packages": {
+          "label": "Vooraf controleren",
+          "title": "Diagnose",
+          "copy": "Test het platform en valideer het project vóór de export.",
+          "platform": "Doelplatform",
+          "all": "Alle platforms",
+          "benchmark": "Prestaties testen",
+          "validate": "Projectpakket valideren",
+          "export": "Database exporteren",
+          "status": "Desktopstatus",
+          "stage": "Installer openen",
+          "stop": "Lokale services stoppen"
+        },
+        "status": {
+          "label": "Vooraf controleren",
+          "title": "Desktopstatus",
+          "copy": "Controleer het bureaublad voordat u Installer opent."
+        },
+        "output": {
+          "label": "Diagnose",
+          "title": "Uitvoer",
+          "copy": "Controleer de vorige bewerking vóór een nieuwe poging."
+        }
+      },
+      "status": {
+        "expand": "Uitklappen",
+        "collapse": "Inklappen",
+        "following": "Wordt gevolgd",
+        "frozen": "Gepauzeerd",
+        "partial": "Deels actief",
+        "degraded": "Beperkt",
+        "healthy": "In orde",
+        "watch": "Let op",
+        "critical": "Kritiek",
+        "local": "Lokaal",
+        "cloud": "Cloud",
+        "distributed": "Gedistribueerd",
+        "idle": "inactief",
+        "failed": "Mislukt",
+        "ready": "Gereed",
+        "busy": "Bezig",
+        "cancelled": "Geannuleerd",
+        "completed": "Voltooid",
+        "missing": "Actie niet beschikbaar",
+        "loading": "Laden…",
+        "refresh": "Vernieuwen",
+        "languageMissing": "Taalpakket niet beschikbaar. Ingebouwde teksten worden gebruikt.",
+        "languageSaved": "Taal opgeslagen"
       }
     }
   }

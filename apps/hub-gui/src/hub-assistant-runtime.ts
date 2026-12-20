@@ -1,41 +1,19 @@
 import { assistantRuntimeCopy, type AssistantRuntimeCopy } from "./hub-assistant-runtime-copy.js";
 
-export type AssistantRuntimeReport = { rendered: string; summary: unknown; failed?: boolean };
-type RuntimeState = "running" | "stopped" | "blocked" | "starting" | "disabled" | "unknown";
-type Service = { label: string; status: RuntimeState };
+import { localServices, type RuntimeReport, type Service } from "./hub-runtime-snapshot.js";
+
+export type AssistantRuntimeReport = RuntimeReport;
 type Field = { label: string; value: string };
 
-function record(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown> : null;
-}
-
-function runtimeState(value: unknown): RuntimeState {
-  return ["running", "stopped", "blocked", "starting", "disabled"].includes(String(value))
-    ? value as RuntimeState : "unknown";
-}
-
 export function assistantRuntimeModel(report: AssistantRuntimeReport | null) {
-  const summary = report?.failed ? null : record(report?.summary);
-  const services: Service[] = summary ? [
-    { label: "orchestrator", status: runtimeState(summary.orchestrator_status) },
-    { label: "frontend", status: runtimeState(summary.frontend_status) },
-    ...(Array.isArray(summary.agents) ? summary.agents.flatMap((entry): Service[] => {
-      const agent = record(entry);
-      return agent ? [{ label: typeof agent.label === "string" ? agent.label : "agent",
-        status: runtimeState(agent.status) }] : [];
-    }) : []),
-  ] : [];
+  const model = localServices(report);
   // Keep native keys intact, split only at the first colon (paths and URLs contain colons).
   const fields: Field[] = (report?.rendered || "").split(/\r?\n/u).flatMap((line) => {
     const match = /^\s*([a-z][\w-]*(?:\[[^\]\r\n]+\])?):\s*(.*)$/u.exec(line);
     if (!match || /^(?:orchestrator|frontend|agent\[[^\]]+\])$/u.test(match[1])) return [];
     return [{ label: match[1], value: match[2] }];
   });
-  return { services, fields, running: services.filter((service) => service.status === "running").length,
-    ready: services.some((service) => service.status === "running") &&
-      services.every((service) => service.status === "running" || service.status === "disabled"),
-    available: Boolean(summary), pending: report === null, raw: report?.rendered || "" };
+  return { ...model, fields, raw: report?.rendered || "" };
 }
 
 function text(root: HTMLElement, selector: string, value: string): void {
@@ -76,7 +54,7 @@ export function createAssistantRuntimeView(root: HTMLElement | null) {
     const key = JSON.stringify([model, language]);
     if (key === previous) return;
     previous = key;
-    text(root, "#assistant-context-runtime", model.available
+    text(root, "#assistant-context-runtime", model.status === "unknown" ? copy.unknown : model.available
       ? `${model.running}/${model.services.length} ${copy.running}`
       : model.pending ? copy.pending : copy.unavailable);
     text(root, "[data-runtime-services-label]", copy.services);

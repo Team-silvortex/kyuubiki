@@ -2,7 +2,7 @@
   "version": "3.9.8",
   "codename": "daji",
   "line": "3.x",
-  "status": "current",
+  "status": "archived",
   "date": "2026-12-20",
   "git_commit": "e199bd0a",
   "summary": "Switch languages while reviewing a workflow migration or reopening a project. Workbench preserves the regression draft. Hub distinguishes failed library loads from missing projects and keeps valid local entries available.",

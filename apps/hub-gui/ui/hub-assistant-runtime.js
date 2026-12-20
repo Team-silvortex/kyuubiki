@@ -1,23 +1,7 @@
 import { assistantRuntimeCopy } from "./hub-assistant-runtime-copy.js";
-function record(value) {
-    return value && typeof value === "object" && !Array.isArray(value)
-        ? value : null;
-}
-function runtimeState(value) {
-    return ["running", "stopped", "blocked", "starting", "disabled"].includes(String(value))
-        ? value : "unknown";
-}
+import { localServices } from "./hub-runtime-snapshot.js";
 export function assistantRuntimeModel(report) {
-    const summary = report?.failed ? null : record(report?.summary);
-    const services = summary ? [
-        { label: "orchestrator", status: runtimeState(summary.orchestrator_status) },
-        { label: "frontend", status: runtimeState(summary.frontend_status) },
-        ...(Array.isArray(summary.agents) ? summary.agents.flatMap((entry) => {
-            const agent = record(entry);
-            return agent ? [{ label: typeof agent.label === "string" ? agent.label : "agent",
-                    status: runtimeState(agent.status) }] : [];
-        }) : []),
-    ] : [];
+    const model = localServices(report);
     // Keep native keys intact, split only at the first colon (paths and URLs contain colons).
     const fields = (report?.rendered || "").split(/\r?\n/u).flatMap((line) => {
         const match = /^\s*([a-z][\w-]*(?:\[[^\]\r\n]+\])?):\s*(.*)$/u.exec(line);
@@ -25,10 +9,7 @@ export function assistantRuntimeModel(report) {
             return [];
         return [{ label: match[1], value: match[2] }];
     });
-    return { services, fields, running: services.filter((service) => service.status === "running").length,
-        ready: services.some((service) => service.status === "running") &&
-            services.every((service) => service.status === "running" || service.status === "disabled"),
-        available: Boolean(summary), pending: report === null, raw: report?.rendered || "" };
+    return { ...model, fields, raw: report?.rendered || "" };
 }
 function text(root, selector, value) {
     const element = root.querySelector(selector);
@@ -68,7 +49,7 @@ export function createAssistantRuntimeView(root) {
         if (key === previous)
             return;
         previous = key;
-        text(root, "#assistant-context-runtime", model.available
+        text(root, "#assistant-context-runtime", model.status === "unknown" ? copy.unknown : model.available
             ? `${model.running}/${model.services.length} ${copy.running}`
             : model.pending ? copy.pending : copy.unavailable);
         text(root, "[data-runtime-services-label]", copy.services);

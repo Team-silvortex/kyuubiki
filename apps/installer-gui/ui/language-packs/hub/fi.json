@@ -4,9 +4,9 @@
   "language": "fi",
   "targetSurface": "hub",
   "name": "Finnish Hub Core",
-  "version": "3.9.8",
+  "version": "3.9.9",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.8",
+  "targetAppVersion": "3.9.9",
   "source": "downloaded",
   "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Finnish UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -119,11 +119,24 @@
       "workloadSyncFailed": "Luettelon synkronointi epäonnistui ({status}).",
       "workloadCancelled": "Peruttu ennen yhteyden muodostamista etäpalvelimeen.",
       "handoffConfirmServices": "Avataanko Installerin palvelut suoritusympäristön tarkistusta varten?",
-      "handoffServicesCancelled": "Peruttu. Installeria ei avattu."
+      "handoffServicesCancelled": "Peruttu. Installeria ei avattu.",
+      "modelControl": "Malliohjaus",
+      "noLogLines": "{service} · Ei vielä lokirivejä",
+      "hotStatusRefreshed": "Lennossa lataus · Päivitetty",
+      "hotLogRefreshed": "{service} · Päivitetty",
+      "hotLogCopied": "{service} · Kopioitu arkaluonteiset kentät piilotettuina",
+      "runtimeLogRefreshed": "{service} · Päivitetty",
+      "runtimeLogCopied": "{service} · Kopioitu arkaluonteiset kentät piilotettuina",
+      "hotLogCleared": "{service} · Lokin näkymä tyhjennetty",
+      "packagingRefreshed": "Työpöydän tila · Päivitetty",
+      "runtimeWatchPlaceholder": "Katso tila tästä. Muuta sitä ajoympäristöissä.",
+      "focusedPanelPage": "{group} · {page}",
+      "focusedHomePage": "Koti · {page}",
+      "openedHomeTarget": "Koti · {page}"
     },
     "nav": {
       "projects": "Koti",
-      "runtimes": "Ajonaikaiset",
+      "runtimes": "Ajoympäristöt",
       "deploy": "Julkaise",
       "observe": "Tarkkaile",
       "tools": "Työkalut"
@@ -134,12 +147,20 @@
         "copy": "Avaa Workbench, vahvista ympäristö ja käynnistä paikallinen pino selkeässä työnkulussa."
       },
       "runtimes": {
-        "title": "Ajonaikaiset",
+        "title": "Ajoympäristöt",
         "copy": "Käynnistä paikallinen pino ja pidä toiminnon tila operaattorien nähtävillä."
       },
       "deploy": {
         "title": "Julkaise",
         "copy": "Vahvista asemapolut, julkaisun juuret ja ajonaikainen valmius ennen julkaisua."
+      },
+      "observe": {
+        "title": "Tarkkaile",
+        "copy": "Katso tila tästä. Muuta sitä ajoympäristöissä."
+      },
+      "tools": {
+        "title": "Työkalut",
+        "copy": "Tarkista työpöytä ennen Installerin avaamista."
       }
     },
     "shell": {
@@ -191,6 +212,233 @@
         "start": "Käynnistä paikalliset palvelut",
         "sync": "Synkronoi paikallinen ohjaustaso",
         "open": "Avaa Workbench"
+      }
+    },
+    "panels": {
+      "runtimes": {
+        "tabs": [
+          "Paikallinen ajoympäristö",
+          "Lennossa lataus",
+          "Etäagentit"
+        ],
+        "overview": [
+          {
+            "label": "Tila",
+            "title": "Paikallinen työasema",
+            "copy": "Tarkista paikalliset palvelut ennen projektin avaamista."
+          },
+          {
+            "label": "Tila",
+            "title": "Lennossa lataus",
+            "copy": "Lataa muutokset automaattisesti valitsemalla kehitystila."
+          },
+          {
+            "label": "Aktiiviset / rekisteröidyt",
+            "title": "Etäagentit",
+            "copy": "Tilakohtaiset määrät sisältävät myös rekisteröidyt passiiviset agentit."
+          }
+        ],
+        "local": {
+          "label": "Paikallinen työasema",
+          "title": "Paikallinen ajoympäristö",
+          "copy": "Tarkista paikalliset palvelut ennen projektin avaamista.",
+          "status": "Tila",
+          "frontend": "Käyttöliittymä",
+          "controlPlane": "Ohjaustaso",
+          "agents": "Agentit (käynnissä / yhteensä)"
+        },
+        "hot": {
+          "label": "Ajoympäristöt",
+          "title": "Lennossa lataus",
+          "copy": "Lataa muutokset automaattisesti valitsemalla kehitystila.",
+          "status": "Tila",
+          "mode": "Tila",
+          "local": "Paikallinen",
+          "cloud": "Pilvi",
+          "distributed": "Hajautettu",
+          "refreshStatus": "Päivitä tila",
+          "stop": "Pysäytä lataus",
+          "logs": "Lokit",
+          "autoRefresh": "Automaattinen päivitys",
+          "interval": "Väli",
+          "refreshLog": "Päivitä loki",
+          "copyTail": "Kopioi loppurivit",
+          "clearView": "Tyhjennä näkymä",
+          "note": "Vain viimeiset rivit kopioidaan arkaluonteiset kentät piilotettuina. Näkymän tyhjennys säilyttää tiedostot."
+        },
+        "fields": {
+          "control": "Ohjaustila",
+          "authority": "Ohjausvastuu",
+          "standalone": "Itsenäinen",
+          "selfDirected": "Itseohjautuva",
+          "endpoint": "Päätepiste",
+          "session": "Istunto",
+          "region": "Alue",
+          "zone": "Vyöhyke",
+          "cooldown": "Odotusaika",
+          "failures": "Peräkkäiset virheet",
+          "lastFailure": "Viimeisin virhe"
+        },
+        "targets": {
+          "label": "Ohjaustaso",
+          "title": "Etäagentit",
+          "copy": "Tilakohtaiset määrät sisältävät myös rekisteröidyt passiiviset agentit.",
+          "active": "Aktiiviset / rekisteröidyt",
+          "managed": "Orchestran hallinnassa",
+          "mesh": "Erillinen mesh-verkko"
+        }
+      },
+      "deploy": {
+        "tabs": [
+          "Tila",
+          "Valmistelu",
+          "Julkaisuvaiheet"
+        ],
+        "modes": {
+          "label": "Julkaise",
+          "title": "Käyttöönottotavat",
+          "copy": "Käynnistä valitun tilan palvelut. Uudelleenkäynnistys keskeyttää paikalliset työt.",
+          "local": "Paikallinen työasema",
+          "cloud": "Pilviohjaus",
+          "distributed": "Hajautettu ohjaus",
+          "restart": "Käynnistä paikalliset palvelut uudelleen"
+        },
+        "bootstrap": {
+          "label": "Valmistelu",
+          "title": "Ennakkotarkistukset",
+          "copy": "Tarkista ympäristö ja diagnostiikka ennen paketointia.",
+          "validate": "Vahvista ympäristö",
+          "stage": "Avaa Installer",
+          "doctor": "Suorita diagnostiikka"
+        },
+        "release": {
+          "label": "Julkaise",
+          "title": "Julkaisuvaiheet",
+          "copy": "Valmistele, tarkista ja korjaa paketit Installerissa."
+        }
+      },
+      "observe": {
+        "tabs": [
+          "Järjestelmän tila",
+          "Suorituksen seuranta",
+          "Palvelulokit"
+        ],
+        "overview": [
+          {
+            "label": "Järjestelmän tila",
+            "title": "Valvonta",
+            "copy": "Tarkista ohjaustason jumittuneet ja aikakatkaistut työt."
+          },
+          {
+            "label": "Tila",
+            "title": "Suorituksen seuranta",
+            "copy": "Katso tila tästä. Muuta sitä ajoympäristöissä."
+          },
+          {
+            "label": "Lokit",
+            "title": "Kopioi loppurivit",
+            "copy": "Vain viimeiset rivit kopioidaan arkaluonteiset kentät piilotettuina. Näkymän tyhjennys säilyttää tiedostot."
+          }
+        ],
+        "health": {
+          "label": "Ohjaustaso",
+          "title": "Järjestelmän tila",
+          "copy": "Tarkista ohjaustason jumittuneet ja aikakatkaistut työt.",
+          "watchdog": "Valvonta",
+          "active": "Aktiiviset työt",
+          "stalled": "Jumiutuneet työt",
+          "timedOut": "Aikakatkaistut työt"
+        },
+        "runtime": {
+          "title": "Suorituksen seuranta",
+          "localRuntime": "Paikallinen ajoympäristö",
+          "hotLoop": "Lennossa lataus",
+          "mode": "Tila",
+          "logSource": "Lokin lähde",
+          "open": "Avaa ajoympäristöt",
+          "refresh": "Päivitä loki",
+          "copy": "Kopioi loppurivit"
+        },
+        "stack": {
+          "title": "Palvelulokit",
+          "logs": "Lokit",
+          "auto": "Automaattinen päivitys",
+          "refresh": "Päivitä loki",
+          "copy": "Kopioi loppurivit",
+          "note": "Vain viimeiset rivit kopioidaan arkaluonteiset kentät piilotettuina. Näkymän tyhjennys säilyttää tiedostot."
+        }
+      },
+      "tools": {
+        "tabs": [
+          "Paketit",
+          "Tila",
+          "Tuloste"
+        ],
+        "overview": [
+          {
+            "label": "Kohdealusta",
+            "title": "Ennakkotarkistukset",
+            "copy": "Testaa alusta ja tarkista projekti ennen vientiä."
+          },
+          {
+            "label": "Paketit",
+            "title": "Avaa Installer",
+            "copy": "Valmistele, tarkista ja korjaa paketit Installerissa."
+          },
+          {
+            "label": "Diagnostiikka",
+            "title": "Tuloste",
+            "copy": "Tarkista edellinen toiminto ennen uutta yritystä."
+          }
+        ],
+        "packages": {
+          "label": "Ennakkotarkistukset",
+          "title": "Diagnostiikka",
+          "copy": "Testaa alusta ja tarkista projekti ennen vientiä.",
+          "platform": "Kohdealusta",
+          "all": "Kaikki alustat",
+          "benchmark": "Mittaa suorituskyky",
+          "validate": "Tarkista projektipaketti",
+          "export": "Vie tietokanta",
+          "status": "Työpöydän tila",
+          "stage": "Avaa Installer",
+          "stop": "Pysäytä paikalliset palvelut"
+        },
+        "status": {
+          "label": "Ennakkotarkistukset",
+          "title": "Työpöydän tila",
+          "copy": "Tarkista työpöytä ennen Installerin avaamista."
+        },
+        "output": {
+          "label": "Diagnostiikka",
+          "title": "Tuloste",
+          "copy": "Tarkista edellinen toiminto ennen uutta yritystä."
+        }
+      },
+      "status": {
+        "expand": "Laajenna",
+        "collapse": "Tiivistä",
+        "following": "Seuranta käytössä",
+        "frozen": "Keskeytetty",
+        "partial": "Osittain käynnissä",
+        "degraded": "Heikentynyt",
+        "healthy": "Kunnossa",
+        "watch": "Huomio",
+        "critical": "Kriittinen",
+        "local": "Paikallinen",
+        "cloud": "Pilvi",
+        "distributed": "Hajautettu",
+        "idle": "jouten",
+        "failed": "Epäonnistui",
+        "ready": "Valmis",
+        "busy": "Varattu",
+        "cancelled": "Peruttu",
+        "completed": "Valmis",
+        "missing": "Toiminto ei ole käytettävissä",
+        "loading": "Ladataan…",
+        "refresh": "Päivitä",
+        "languageMissing": "Kielipaketti puuttuu. Käytetään sisäisiä tekstejä.",
+        "languageSaved": "Kieli tallennettu"
       }
     }
   }

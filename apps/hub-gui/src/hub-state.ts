@@ -1,5 +1,6 @@
 import { detectDesktopPlatform } from "./shared/platform.js";
 import type { AssistantRuntimeReport } from "./hub-assistant-runtime.js";
+import type { controlPlaneMetrics } from "./hub-runtime-snapshot.js";
 import {
   loadHubAssistantTrustedHosts,
   loadHubTrustedHosts,
@@ -11,6 +12,7 @@ import {
 
 export type HubPanelGroup = "runtimes" | "deploy" | "observe" | "tools";
 export type HubAssistantMode = "local" | "llm";
+type PendingLogRead = { service: string; silent: boolean; result: Promise<boolean> };
 
 export type HubState = {
   hostPlatform: string;
@@ -27,8 +29,13 @@ export type HubState = {
   workflowCatalogBusy: boolean;
   assistantMode: HubAssistantMode;
   assistantPlan: Record<string, unknown> | null;
-  hotLogRefreshInFlight: boolean;
-  runtimeLogRefreshInFlight: boolean;
+  hotLogRefreshInFlight: PendingLogRead | null;
+  runtimeLogRefreshInFlight: PendingLogRead | null;
+  controlPlaneMetrics?: ReturnType<typeof controlPlaneMetrics>;
+  hotStatus?: string;
+  hotMode?: string;
+  followingHot?: boolean;
+  followingStack?: boolean;
   assistantRuntimeReport: AssistantRuntimeReport | null;
   density: Record<string, boolean>;
   releaseVersion: string;
@@ -65,8 +72,8 @@ export function createHubState(): HubState {
     workflowCatalogBusy: false,
     assistantMode: "local",
     assistantPlan: null,
-    hotLogRefreshInFlight: false,
-    runtimeLogRefreshInFlight: false,
+    hotLogRefreshInFlight: null,
+    runtimeLogRefreshInFlight: null,
     assistantRuntimeReport: null,
     density: { ...HUB_DENSITY_DEFAULTS },
     releaseVersion: "",

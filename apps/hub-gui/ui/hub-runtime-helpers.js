@@ -1,4 +1,5 @@
-import { formatRuntimeStatusReport, renderRuntimeStatusPlane } from "./shared/runtime-status-summary.js";
+import { formatRuntimeStatusReport } from "./shared/runtime-status-summary.js";
+import { serviceSummary } from "./hub-runtime-snapshot.js";
 
 export function sanitizeRuntimeLogForClipboard(text) {
   return String(text || "")
@@ -26,15 +27,15 @@ export function inferHotRuntimeState(rendered, fallbackMode = "local") {
 
   return {
     status: states[stateMatch?.[1]?.toLowerCase()] || "unknown",
-    mode: modeMatch?.[1] || fallbackMode,
+    mode: modeMatch?.[1].toLowerCase() || fallbackMode,
   };
 }
 
 async function fetchMeshRuntimeHealth(orchestratorBaseUrl) {
   const baseUrl = String(orchestratorBaseUrl || "").trim().replace(/\/+$/u, "");
-  if (!baseUrl) return null;
+  if (!/^https?:\/\//i.test(baseUrl)) return null;
 
-  const response = await fetch(`${baseUrl}/api/health`);
+  const response = await fetch(`${baseUrl}/api/health`, { signal: AbortSignal.timeout(4000) });
   if (!response.ok) {
     throw new Error(`mesh runtime health request failed with ${response.status}`);
   }
@@ -43,75 +44,50 @@ async function fetchMeshRuntimeHealth(orchestratorBaseUrl) {
 }
 
 export async function refreshRuntimeStatusPanel({
-  invokeTauri,
-  orchestratorBaseUrl,
-  setRuntimeStatusOutput,
-  applyDesktopState,
-  localRuntimeStatus,
-  observeRuntimeStatus,
-  runtimeStatusPlane,
-  onRuntimeReport,
+  invokeTauri, orchestratorBaseUrl, setRuntimeStatusOutput,
+  onRuntimeReport, isCurrent = () => true,
 }) {
-  try {
-    const payload = await invokeTauri("service_status");
-    const meshRuntime = await fetchMeshRuntimeHealth(orchestratorBaseUrl).catch(() => null);
-    renderRuntimeStatusPlane(runtimeStatusPlane, payload.summary, meshRuntime);
-    setRuntimeStatusOutput(
-      formatRuntimeStatusReport({
-        title: "Kyuubiki Hub Runtime",
-        rendered: payload.rendered,
-        summary: payload.summary,
-      }, meshRuntime),
-    );
-    applyDesktopState(localRuntimeStatus, payload.rendered, { kind: "health" });
-    applyDesktopState(observeRuntimeStatus, payload.rendered, { kind: "health" });
-    onRuntimeReport?.({ rendered: payload.rendered, summary: payload.summary });
-    return true;
-  } catch (error) {
-    const message = String(error);
-    renderRuntimeStatusPlane(runtimeStatusPlane, null);
-    setRuntimeStatusOutput(message);
-    applyDesktopState(localRuntimeStatus, message, { kind: "health" });
-    applyDesktopState(observeRuntimeStatus, message, { kind: "health" });
-    onRuntimeReport?.({ rendered: message, summary: null, failed: true });
-    return false;
-  }
+  const [local, meshRuntime] = await Promise.all([
+    Promise.resolve().then(() => invokeTauri("service_status"))
+      .then(payload => {
+        const summary = serviceSummary(payload?.summary);
+        if (!summary) {
+          return { rendered: String(payload?.rendered ?? ""), summary: null, failed: true };
+        }
+        return { rendered: String(payload.rendered ?? ""), summary };
+      })
+      .catch(error => ({ rendered: String(error), summary: null, failed: true })),
+    fetchMeshRuntimeHealth(orchestratorBaseUrl).catch(() => null),
+  ]);
+  if (!isCurrent()) return false;
+  onRuntimeReport?.(local, meshRuntime);
+  const report = formatRuntimeStatusReport({ title: "Kyuubiki Hub Runtime", ...local }, meshRuntime);
+  setRuntimeStatusOutput(local.failed ? local.rendered : [report, local.rendered].filter(Boolean).join("\n"));
+  return !local.failed;
 }
 
 export async function refreshHotRuntimeStatusPanel({
-  invokeTauri,
-  setHotRuntimeStatusOutput,
-  applyDesktopState,
-  hotRuntimeStatus,
-  observeHotStatus,
-  hotRuntimeMode,
-  observeHotMode,
-  syncHotRuntimeLogPolling,
-  refreshHotRuntimeLog,
+  invokeTauri, setHotRuntimeStatusOutput, onHotReport, syncHotRuntimeLogPolling,
+  refreshHotRuntimeLog, isCurrent = () => true,
 }) {
+  let payload;
   try {
-    const payload = await invokeTauri("hot_service_status");
-    setHotRuntimeStatusOutput(payload.rendered);
-    const inferred = inferHotRuntimeState(
-      payload.rendered,
-      hotRuntimeMode?.textContent?.trim() || "local",
-    );
-    applyDesktopState(hotRuntimeStatus, inferred.status, { kind: "activity" });
-    applyDesktopState(observeHotStatus, inferred.status, { kind: "activity" });
-    if (hotRuntimeMode) {
-      hotRuntimeMode.textContent = inferred.mode;
-    }
-    if (observeHotMode) {
-      observeHotMode.textContent = inferred.mode;
-    }
-    syncHotRuntimeLogPolling();
-    await refreshHotRuntimeLog({ silent: true });
+    payload = await invokeTauri("hot_service_status");
+    if (typeof payload?.rendered !== "string") throw new Error("hot_service_status: missing report");
   } catch (error) {
+    if (!isCurrent()) return false;
     setHotRuntimeStatusOutput(String(error));
-    applyDesktopState(hotRuntimeStatus, "failed", { kind: "activity" });
-    applyDesktopState(observeHotStatus, "failed", { kind: "activity" });
+    onHotReport({ status: "failed" });
     syncHotRuntimeLogPolling();
+    return false;
   }
+  if (!isCurrent()) return false;
+  setHotRuntimeStatusOutput(payload.rendered);
+  const snapshot = inferHotRuntimeState(payload.rendered, "unknown");
+  onHotReport(snapshot);
+  syncHotRuntimeLogPolling();
+  await refreshHotRuntimeLog({ silent: true });
+  return isCurrent() && snapshot.status !== "unknown";
 }
 
 export async function refreshRuntimeLogPanel({
@@ -124,31 +100,34 @@ export async function refreshRuntimeLogPanel({
   hubDynamic,
   formatHubOperatorError,
 }) {
-  if (state[inFlightKey]) {
-    return;
+  const pending = state[inFlightKey];
+  if (pending?.service === service) {
+    // A manual refresh can join a poll but must still see its error.
+    if (!silent) pending.silent = false;
+    return pending.result;
   }
 
-  state[inFlightKey] = true;
-
-  try {
-    const payload = await invokeTauri("read_runtime_log", {
-      payload: { service },
+  const request = { service, silent };
+  state[inFlightKey] = request;
+  if (!silent) setOutput("");
+  request.result = Promise.resolve()
+    .then(() => invokeTauri("read_runtime_log", { payload: { service } }))
+    .then(payload => {
+      if (state[inFlightKey] !== request) return false;
+      if (typeof payload?.rendered !== "string") throw new Error("read_runtime_log: missing report");
+      setOutput(payload.rendered.trim() || hubDynamic("noLogLines", { service }));
+      return true;
+    })
+    .catch(error => {
+      if (state[inFlightKey] === request && !request.silent) {
+        setOutput(formatHubOperatorError(error, { actionLabel: "Reading runtime logs", context: "log-read", service }));
+      }
+      return false;
+    })
+    .finally(() => {
+      if (state[inFlightKey] === request) state[inFlightKey] = null;
     });
-    const rendered = String(payload?.rendered || "").trim();
-    setOutput(rendered || hubDynamic("noLogLines", { service }));
-  } catch (error) {
-    if (!silent) {
-      setOutput(
-        formatHubOperatorError(error, {
-          actionLabel: "Reading runtime logs",
-          context: "log-read",
-          service,
-        }),
-      );
-    }
-  } finally {
-    state[inFlightKey] = false;
-  }
+  return request.result;
 }
 
 export async function refreshDesktopStatusPanel({

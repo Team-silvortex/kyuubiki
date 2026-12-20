@@ -4,9 +4,9 @@
   "language": "de",
   "targetSurface": "hub",
   "name": "German Hub Core",
-  "version": "3.9.8",
+  "version": "3.9.9",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.8",
+  "targetAppVersion": "3.9.9",
   "source": "downloaded",
   "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "German UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -119,7 +119,20 @@
       "workloadInvalidList": "Die Bibliotheksdatei muss ein Array namens workloads enthalten.",
       "workloadDownloadFailed": "Paketdownload fehlgeschlagen ({status}).",
       "workloadSyncFailed": "Katalogabgleich fehlgeschlagen ({status}).",
-      "workloadCancelled": "Vor der Verbindung zum Server abgebrochen."
+      "workloadCancelled": "Vor der Verbindung zum Server abgebrochen.",
+      "modelControl": "Modellsteuerung",
+      "noLogLines": "{service} · Noch keine Protokolleinträge",
+      "hotStatusRefreshed": "Hot-Reload · Aktualisiert",
+      "hotLogRefreshed": "{service} · Aktualisiert",
+      "hotLogCopied": "{service} · Mit verdeckten sensiblen Feldern kopiert",
+      "runtimeLogRefreshed": "{service} · Aktualisiert",
+      "runtimeLogCopied": "{service} · Mit verdeckten sensiblen Feldern kopiert",
+      "hotLogCleared": "{service} · Protokollansicht geleert",
+      "packagingRefreshed": "Desktop-Status · Aktualisiert",
+      "runtimeWatchPlaceholder": "Hier den Status lesen. Änderungen unter „Laufzeiten“ vornehmen.",
+      "focusedPanelPage": "{group} · {page}",
+      "focusedHomePage": "Start · {page}",
+      "openedHomeTarget": "Start · {page}"
     },
     "nav": {
       "projects": "Start",
@@ -140,6 +153,14 @@
       "deploy": {
         "title": "Bereitstellen",
         "copy": "Vor der Bereitstellung Stationspfade, Release-Wurzeln und Laufzeitbereitschaft prüfen."
+      },
+      "observe": {
+        "title": "Überwachen",
+        "copy": "Hier den Status lesen. Änderungen unter „Laufzeiten“ vornehmen."
+      },
+      "tools": {
+        "title": "Werkzeuge",
+        "copy": "Desktop vor dem Wechsel zu Installer prüfen."
       }
     },
     "shell": {
@@ -191,6 +212,233 @@
         "start": "Lokale Dienste starten",
         "sync": "Lokale Steuerung synchronisieren",
         "open": "Workbench öffnen"
+      }
+    },
+    "panels": {
+      "runtimes": {
+        "tabs": [
+          "Lokale Laufzeit",
+          "Hot-Reload",
+          "Remote-Agenten"
+        ],
+        "overview": [
+          {
+            "label": "Status",
+            "title": "Lokaler Arbeitsplatz",
+            "copy": "Vor dem Öffnen eines Projekts die lokalen Dienste prüfen."
+          },
+          {
+            "label": "Modus",
+            "title": "Hot-Reload",
+            "copy": "Im Entwicklungsmodus werden Änderungen automatisch geladen."
+          },
+          {
+            "label": "Aktiv / registriert",
+            "title": "Remote-Agenten",
+            "copy": "Die Zahlen je Modus umfassen auch inaktive registrierte Agenten."
+          }
+        ],
+        "local": {
+          "label": "Lokaler Arbeitsplatz",
+          "title": "Lokale Laufzeit",
+          "copy": "Vor dem Öffnen eines Projekts die lokalen Dienste prüfen.",
+          "status": "Status",
+          "frontend": "Oberfläche",
+          "controlPlane": "Steuerungsebene",
+          "agents": "Agenten (aktiv / gesamt)"
+        },
+        "hot": {
+          "label": "Laufzeiten",
+          "title": "Hot-Reload",
+          "copy": "Im Entwicklungsmodus werden Änderungen automatisch geladen.",
+          "status": "Status",
+          "mode": "Modus",
+          "local": "Lokal",
+          "cloud": "Cloud",
+          "distributed": "Verteilt",
+          "refreshStatus": "Status aktualisieren",
+          "stop": "Hot-Reload stoppen",
+          "logs": "Protokolle",
+          "autoRefresh": "Automatisch aktualisieren",
+          "interval": "Intervall",
+          "refreshLog": "Protokoll aktualisieren",
+          "copyTail": "Letzte Zeilen kopieren",
+          "clearView": "Ansicht leeren",
+          "note": "Nur die letzten Zeilen werden mit verdeckten sensiblen Feldern kopiert. Die Dateien bleiben beim Leeren erhalten."
+        },
+        "fields": {
+          "control": "Steuerungsmodus",
+          "authority": "Zuständigkeit",
+          "standalone": "Eigenständig",
+          "selfDirected": "Selbstgesteuert",
+          "endpoint": "Endpunkt",
+          "session": "Sitzung",
+          "region": "Region",
+          "zone": "Zone",
+          "cooldown": "Wartezeit",
+          "failures": "Fehler in Folge",
+          "lastFailure": "Letzter Fehler"
+        },
+        "targets": {
+          "label": "Steuerungsebene",
+          "title": "Remote-Agenten",
+          "copy": "Die Zahlen je Modus umfassen auch inaktive registrierte Agenten.",
+          "active": "Aktiv / registriert",
+          "managed": "Von Orchestra verwaltet",
+          "mesh": "Offline-Mesh"
+        }
+      },
+      "deploy": {
+        "tabs": [
+          "Modus",
+          "Vorbereitung",
+          "Freigabeschritte"
+        ],
+        "modes": {
+          "label": "Bereitstellen",
+          "title": "Bereitstellungsarten",
+          "copy": "Dienste im gewählten Modus starten. Ein Neustart unterbricht lokale Aufträge.",
+          "local": "Lokaler Arbeitsplatz",
+          "cloud": "Cloud-Steuerung",
+          "distributed": "Verteilte Steuerung",
+          "restart": "Lokale Dienste neu starten"
+        },
+        "bootstrap": {
+          "label": "Vorbereitung",
+          "title": "Vorabprüfungen",
+          "copy": "Vor dem Packen die Umgebung und den Diagnosebericht prüfen.",
+          "validate": "Umgebung prüfen",
+          "stage": "Installer öffnen",
+          "doctor": "Diagnose starten"
+        },
+        "release": {
+          "label": "Bereitstellen",
+          "title": "Freigabeschritte",
+          "copy": "Pakete in Installer vorbereiten, prüfen und reparieren."
+        }
+      },
+      "observe": {
+        "tabs": [
+          "Systemzustand",
+          "Laufzeitmonitor",
+          "Dienstprotokolle"
+        ],
+        "overview": [
+          {
+            "label": "Systemzustand",
+            "title": "Überwachung",
+            "copy": "Die Steuerungsebene auf festgefahrene Aufträge und Zeitüberschreitungen prüfen."
+          },
+          {
+            "label": "Status",
+            "title": "Laufzeitmonitor",
+            "copy": "Hier den Status lesen. Änderungen unter „Laufzeiten“ vornehmen."
+          },
+          {
+            "label": "Protokolle",
+            "title": "Letzte Zeilen kopieren",
+            "copy": "Nur die letzten Zeilen werden mit verdeckten sensiblen Feldern kopiert. Die Dateien bleiben beim Leeren erhalten."
+          }
+        ],
+        "health": {
+          "label": "Steuerungsebene",
+          "title": "Systemzustand",
+          "copy": "Die Steuerungsebene auf festgefahrene Aufträge und Zeitüberschreitungen prüfen.",
+          "watchdog": "Überwachung",
+          "active": "Aktive Aufträge",
+          "stalled": "Festgefahrene Aufträge",
+          "timedOut": "Zeitüberschreitungen"
+        },
+        "runtime": {
+          "title": "Laufzeitmonitor",
+          "localRuntime": "Lokale Laufzeit",
+          "hotLoop": "Hot-Reload",
+          "mode": "Modus",
+          "logSource": "Protokollquelle",
+          "open": "Laufzeiten öffnen",
+          "refresh": "Protokoll aktualisieren",
+          "copy": "Letzte Zeilen kopieren"
+        },
+        "stack": {
+          "title": "Dienstprotokolle",
+          "logs": "Protokolle",
+          "auto": "Automatisch aktualisieren",
+          "refresh": "Protokoll aktualisieren",
+          "copy": "Letzte Zeilen kopieren",
+          "note": "Nur die letzten Zeilen werden mit verdeckten sensiblen Feldern kopiert. Die Dateien bleiben beim Leeren erhalten."
+        }
+      },
+      "tools": {
+        "tabs": [
+          "Pakete",
+          "Status",
+          "Ausgabe"
+        ],
+        "overview": [
+          {
+            "label": "Zielplattform",
+            "title": "Vorabprüfungen",
+            "copy": "Vor dem Export die Plattform testen und das Projekt prüfen."
+          },
+          {
+            "label": "Pakete",
+            "title": "Installer öffnen",
+            "copy": "Pakete in Installer vorbereiten, prüfen und reparieren."
+          },
+          {
+            "label": "Diagnose",
+            "title": "Ausgabe",
+            "copy": "Vor einem erneuten Versuch das letzte Ergebnis prüfen."
+          }
+        ],
+        "packages": {
+          "label": "Vorabprüfungen",
+          "title": "Diagnose",
+          "copy": "Vor dem Export die Plattform testen und das Projekt prüfen.",
+          "platform": "Zielplattform",
+          "all": "Alle Plattformen",
+          "benchmark": "Leistung testen",
+          "validate": "Projektpaket prüfen",
+          "export": "Datenbank exportieren",
+          "status": "Desktop-Status",
+          "stage": "Installer öffnen",
+          "stop": "Lokale Dienste stoppen"
+        },
+        "status": {
+          "label": "Vorabprüfungen",
+          "title": "Desktop-Status",
+          "copy": "Desktop vor dem Wechsel zu Installer prüfen."
+        },
+        "output": {
+          "label": "Diagnose",
+          "title": "Ausgabe",
+          "copy": "Vor einem erneuten Versuch das letzte Ergebnis prüfen."
+        }
+      },
+      "status": {
+        "expand": "Aufklappen",
+        "collapse": "Einklappen",
+        "following": "Live",
+        "frozen": "Pausiert",
+        "partial": "Teilweise aktiv",
+        "degraded": "Eingeschränkt",
+        "healthy": "Einwandfrei",
+        "watch": "Achtung",
+        "critical": "Kritisch",
+        "local": "Lokal",
+        "cloud": "Cloud",
+        "distributed": "Verteilt",
+        "idle": "inaktiv",
+        "failed": "Fehler",
+        "ready": "Bereit",
+        "busy": "Beschäftigt",
+        "cancelled": "Abgebrochen",
+        "completed": "Abgeschlossen",
+        "missing": "Aktion nicht verfügbar",
+        "loading": "Wird geladen…",
+        "refresh": "Aktualisieren",
+        "languageMissing": "Sprachpaket fehlt. Integrierte Texte werden verwendet.",
+        "languageSaved": "Sprache gespeichert"
       }
     }
   }

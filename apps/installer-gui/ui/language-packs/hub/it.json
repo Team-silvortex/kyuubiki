@@ -4,9 +4,9 @@
   "language": "it",
   "targetSurface": "hub",
   "name": "Italian Hub Core",
-  "version": "3.9.8",
+  "version": "3.9.9",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.8",
+  "targetAppVersion": "3.9.9",
   "source": "downloaded",
   "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Italian UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -119,11 +119,24 @@
       "workloadSyncFailed": "Sincronizzazione del catalogo non riuscita ({status}).",
       "workloadCancelled": "Annullato prima della connessione al server remoto.",
       "handoffConfirmServices": "Aprire i servizi in Installer per verificare l’ambiente di esecuzione?",
-      "handoffServicesCancelled": "Operazione annullata. Installer non è stato aperto."
+      "handoffServicesCancelled": "Operazione annullata. Installer non è stato aperto.",
+      "modelControl": "Controllo tramite modello",
+      "noLogLines": "{service} · Nessuna riga nel registro",
+      "hotStatusRefreshed": "Ricarica a caldo · Aggiornato",
+      "hotLogRefreshed": "{service} · Aggiornato",
+      "hotLogCopied": "{service} · Copiato con i dati sensibili nascosti",
+      "runtimeLogRefreshed": "{service} · Aggiornato",
+      "runtimeLogCopied": "{service} · Copiato con i dati sensibili nascosti",
+      "hotLogCleared": "{service} · Vista del registro pulita",
+      "packagingRefreshed": "Stato del desktop · Aggiornato",
+      "runtimeWatchPlaceholder": "Controlla qui lo stato. Per modificarlo apri gli ambienti.",
+      "focusedPanelPage": "{group} · {page}",
+      "focusedHomePage": "Home · {page}",
+      "openedHomeTarget": "Home · {page}"
     },
     "nav": {
       "projects": "Home",
-      "runtimes": "Runtime",
+      "runtimes": "Ambienti",
       "deploy": "Distribuisci",
       "observe": "Osserva",
       "tools": "Strumenti"
@@ -134,12 +147,20 @@
         "copy": "Apri Workbench, valida l’ambiente e avvia lo stack locale in un flusso chiaro."
       },
       "runtimes": {
-        "title": "Runtime",
+        "title": "Ambienti",
         "copy": "Avvia lo stack locale e mantieni lo stato azione visibile agli operatori."
       },
       "deploy": {
         "title": "Distribuisci",
         "copy": "Prima della distribuzione valida percorsi di stazione, radici di rilascio e prontezza runtime."
+      },
+      "observe": {
+        "title": "Osserva",
+        "copy": "Controlla qui lo stato. Per modificarlo apri gli ambienti."
+      },
+      "tools": {
+        "title": "Strumenti",
+        "copy": "Verifica il desktop prima di aprire Installer."
       }
     },
     "shell": {
@@ -191,6 +212,233 @@
         "start": "Avvia i servizi locali",
         "sync": "Sincronizza il piano di controllo locale",
         "open": "Apri Workbench"
+      }
+    },
+    "panels": {
+      "runtimes": {
+        "tabs": [
+          "Ambiente locale",
+          "Ricarica a caldo",
+          "Agenti remoti"
+        ],
+        "overview": [
+          {
+            "label": "Stato",
+            "title": "Postazione locale",
+            "copy": "Controlla i servizi locali prima di aprire un progetto."
+          },
+          {
+            "label": "Modalità",
+            "title": "Ricarica a caldo",
+            "copy": "Scegli una modalità di sviluppo per ricaricare le modifiche automaticamente."
+          },
+          {
+            "label": "Attivi / registrati",
+            "title": "Agenti remoti",
+            "copy": "I totali per modalità includono anche gli agenti registrati inattivi."
+          }
+        ],
+        "local": {
+          "label": "Postazione locale",
+          "title": "Ambiente locale",
+          "copy": "Controlla i servizi locali prima di aprire un progetto.",
+          "status": "Stato",
+          "frontend": "Interfaccia",
+          "controlPlane": "Piano di controllo",
+          "agents": "Agenti (attivi / totali)"
+        },
+        "hot": {
+          "label": "Ambienti",
+          "title": "Ricarica a caldo",
+          "copy": "Scegli una modalità di sviluppo per ricaricare le modifiche automaticamente.",
+          "status": "Stato",
+          "mode": "Modalità",
+          "local": "Locale",
+          "cloud": "Cloud",
+          "distributed": "Distribuita",
+          "refreshStatus": "Aggiorna stato",
+          "stop": "Ferma ricarica",
+          "logs": "Registri",
+          "autoRefresh": "Aggiornamento automatico",
+          "interval": "Intervallo",
+          "refreshLog": "Aggiorna registro",
+          "copyTail": "Copia ultime righe",
+          "clearView": "Pulisci vista",
+          "note": "Si copiano solo le ultime righe con i dati sensibili nascosti. Pulire la vista non elimina i file."
+        },
+        "fields": {
+          "control": "Modalità di controllo",
+          "authority": "Autorità",
+          "standalone": "Indipendente",
+          "selfDirected": "Autogestito",
+          "endpoint": "Punto di connessione",
+          "session": "Sessione",
+          "region": "Regione",
+          "zone": "Zona",
+          "cooldown": "Tempo di attesa",
+          "failures": "Errori consecutivi",
+          "lastFailure": "Ultimo errore"
+        },
+        "targets": {
+          "label": "Piano di controllo",
+          "title": "Agenti remoti",
+          "copy": "I totali per modalità includono anche gli agenti registrati inattivi.",
+          "active": "Attivi / registrati",
+          "managed": "Gestiti da Orchestra",
+          "mesh": "Rete mesh offline"
+        }
+      },
+      "deploy": {
+        "tabs": [
+          "Modalità",
+          "Preparazione",
+          "Fasi di rilascio"
+        ],
+        "modes": {
+          "label": "Distribuisci",
+          "title": "Modalità di distribuzione",
+          "copy": "Avvia i servizi selezionati. Il riavvio interrompe le attività locali.",
+          "local": "Postazione locale",
+          "cloud": "Controllo cloud",
+          "distributed": "Controllo distribuito",
+          "restart": "Riavvia servizi locali"
+        },
+        "bootstrap": {
+          "label": "Preparazione",
+          "title": "Verifiche preliminari",
+          "copy": "Verifica ambiente e diagnosi prima di creare il pacchetto.",
+          "validate": "Valida ambiente",
+          "stage": "Apri Installer",
+          "doctor": "Esegui diagnosi"
+        },
+        "release": {
+          "label": "Distribuisci",
+          "title": "Fasi di rilascio",
+          "copy": "Prepara, verifica e ripara i pacchetti in Installer."
+        }
+      },
+      "observe": {
+        "tabs": [
+          "Integrità",
+          "Monitoraggio",
+          "Registri dei servizi"
+        ],
+        "overview": [
+          {
+            "label": "Integrità",
+            "title": "Supervisore",
+            "copy": "Verifica le attività bloccate e scadute nel piano di controllo."
+          },
+          {
+            "label": "Stato",
+            "title": "Monitoraggio",
+            "copy": "Controlla qui lo stato. Per modificarlo apri gli ambienti."
+          },
+          {
+            "label": "Registri",
+            "title": "Copia ultime righe",
+            "copy": "Si copiano solo le ultime righe con i dati sensibili nascosti. Pulire la vista non elimina i file."
+          }
+        ],
+        "health": {
+          "label": "Piano di controllo",
+          "title": "Integrità",
+          "copy": "Verifica le attività bloccate e scadute nel piano di controllo.",
+          "watchdog": "Supervisore",
+          "active": "Attività in corso",
+          "stalled": "Attività bloccate",
+          "timedOut": "Tempo scaduto"
+        },
+        "runtime": {
+          "title": "Monitoraggio",
+          "localRuntime": "Ambiente locale",
+          "hotLoop": "Ricarica a caldo",
+          "mode": "Modalità",
+          "logSource": "Origine del registro",
+          "open": "Apri ambienti",
+          "refresh": "Aggiorna registro",
+          "copy": "Copia ultime righe"
+        },
+        "stack": {
+          "title": "Registri dei servizi",
+          "logs": "Registri",
+          "auto": "Aggiornamento automatico",
+          "refresh": "Aggiorna registro",
+          "copy": "Copia ultime righe",
+          "note": "Si copiano solo le ultime righe con i dati sensibili nascosti. Pulire la vista non elimina i file."
+        }
+      },
+      "tools": {
+        "tabs": [
+          "Pacchetti",
+          "Stato",
+          "Risultato"
+        ],
+        "overview": [
+          {
+            "label": "Piattaforma di destinazione",
+            "title": "Verifiche preliminari",
+            "copy": "Prova la piattaforma e convalida il progetto prima di esportarlo."
+          },
+          {
+            "label": "Pacchetti",
+            "title": "Apri Installer",
+            "copy": "Prepara, verifica e ripara i pacchetti in Installer."
+          },
+          {
+            "label": "Diagnostica",
+            "title": "Risultato",
+            "copy": "Controlla l’ultima operazione prima di riprovare."
+          }
+        ],
+        "packages": {
+          "label": "Verifiche preliminari",
+          "title": "Diagnostica",
+          "copy": "Prova la piattaforma e convalida il progetto prima di esportarlo.",
+          "platform": "Piattaforma di destinazione",
+          "all": "Tutte le piattaforme",
+          "benchmark": "Misura prestazioni",
+          "validate": "Convalida pacchetto progetto",
+          "export": "Esporta database",
+          "status": "Stato del desktop",
+          "stage": "Apri Installer",
+          "stop": "Arresta servizi locali"
+        },
+        "status": {
+          "label": "Verifiche preliminari",
+          "title": "Stato del desktop",
+          "copy": "Verifica il desktop prima di aprire Installer."
+        },
+        "output": {
+          "label": "Diagnostica",
+          "title": "Risultato",
+          "copy": "Controlla l’ultima operazione prima di riprovare."
+        }
+      },
+      "status": {
+        "expand": "Espandi",
+        "collapse": "Comprimi",
+        "following": "In tempo reale",
+        "frozen": "In pausa",
+        "partial": "Parzialmente attivo",
+        "degraded": "Limitato",
+        "healthy": "Regolare",
+        "watch": "Attenzione",
+        "critical": "Critico",
+        "local": "Locale",
+        "cloud": "Cloud",
+        "distributed": "Distribuita",
+        "idle": "inattivo",
+        "failed": "Errore",
+        "ready": "Pronto",
+        "busy": "Occupato",
+        "cancelled": "Annullato",
+        "completed": "Completato",
+        "missing": "Azione non disponibile",
+        "loading": "Caricamento…",
+        "refresh": "Aggiorna",
+        "languageMissing": "Pacchetto lingua non disponibile. Verranno usati i testi integrati.",
+        "languageSaved": "Lingua salvata"
       }
     }
   }

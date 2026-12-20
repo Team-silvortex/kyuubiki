@@ -1,5 +1,6 @@
 import {
   buildRuntimeStatusModel,
+  runtimeSelectionKey,
   selectRuntimeStatusModelDetail,
   selectRuntimeStatusModelFilter,
 } from "./runtime-status-model.js";
@@ -10,6 +11,7 @@ type RenderOptions = {
   selectedFilter?: string;
   selectedDetail?: string;
   onFilterChange?: (filter: string) => void;
+  present?: (model: RuntimeStatusModel) => RuntimeStatusModel;
 };
 
 type DecoratedRuntimeStatusModel = RuntimeStatusModel & {
@@ -52,7 +54,7 @@ function buildRuntimeStateCard(runtime: UnknownRecord): string {
   const runtimeType = String(runtime.type || runtime.kind || "runtime").toLowerCase();
   const authority = String(runtime.authority || runtime.controlMode || "").toLowerCase();
   const note = normalizeMetric(runtime.note || runtime.summary || runtime.endpoint, "No details available.");
-  const badge = sentenceCase(runtime.badge || state);
+  const badge = runtime.badgeLabel ?? sentenceCase(runtime.badge || state);
   const selectionKey = normalizeMetric(runtime.selectionKey, "");
   return `
     <article class="desktop-runtime-plane__card ${runtime.isSelected ? "desktop-runtime-plane__card--selected" : ""} desktop-runtime-plane__card--deployment-${escapeHtml(
@@ -64,7 +66,7 @@ function buildRuntimeStateCard(runtime: UnknownRecord): string {
     } tabindex="${selectionKey ? "0" : "-1"}">
       <span class="desktop-runtime-plane__label">${escapeHtml(label)}</span>
       <strong class="desktop-runtime-plane__value desktop-shell-state desktop-shell-state--${escapeHtml(state)}">${escapeHtml(
-        sentenceCase(state),
+        runtime.statusLabel ?? sentenceCase(state),
       )}</strong>
       <span class="desktop-runtime-plane__badge">${escapeHtml(badge)}</span>
       <span class="desktop-runtime-plane__note">${escapeHtml(note)}</span>
@@ -228,8 +230,8 @@ function applySelectionDecorators(model: RuntimeStatusModel): DecoratedRuntimeSt
     ...model,
     runtimes: model.runtimes.map((runtime) => ({
       ...runtime,
-      selectionKey: `runtime:${runtime.id}`,
-      isSelected: selectedKey === `runtime:${runtime.id}`,
+      selectionKey: runtimeSelectionKey(runtime),
+      isSelected: selectedKey === runtimeSelectionKey(runtime),
     })),
     meshPanels: model.meshPanels.map((panel, panelIndex) => ({
       ...panel,
@@ -282,7 +284,10 @@ function buildDetailPane(detailSelection: RuntimeStatusModel["detailSelection"])
 }
 
 function normalizeRenderOptions(options: unknown): RenderOptions {
-  return isRecord(options) ? (options as RenderOptions) : {};
+  if (!isRecord(options)) return {};
+  // Keep positional health payloads as data, even during interaction-driven renders.
+  if (isMeshHealthPayload(options)) return { healthPayload: options };
+  return options;
 }
 
 function isMeshHealthPayload(value: unknown): boolean {
@@ -295,10 +300,7 @@ function normalizeRenderInputs(
 ): { model: DecoratedRuntimeStatusModel; options: RenderOptions } {
   const renderOptions = normalizeRenderOptions(options);
   const nestedSummary = isRecord(payload) && isRecord(payload.summary) ? payload.summary : null;
-  const healthPayload =
-    isRecord(options) && !("onFilterChange" in options) && isMeshHealthPayload(options)
-      ? options
-      : renderOptions.healthPayload;
+  const healthPayload = isMeshHealthPayload(renderOptions.healthPayload) ? renderOptions.healthPayload : null;
   const summaryPayload =
     nestedSummary ||
     (isRecord(payload) &&
@@ -310,16 +312,15 @@ function normalizeRenderInputs(
       : null);
 
   if (summaryPayload || healthPayload) {
-    const model = buildRuntimeStatusModel(summaryPayload, healthPayload);
-    const selectedFilter = typeof renderOptions.selectedFilter === "string" ? renderOptions.selectedFilter : model.selectedFilter;
+    const snapshot = buildRuntimeStatusModel(summaryPayload, healthPayload);
+    const model = renderOptions.present?.(snapshot) ?? snapshot;
+    const selectedFilter = model.filters.find(filter => filter.value === renderOptions.selectedFilter)?.value
+      ?? model.selectedFilter;
     const selectedDetail = typeof renderOptions.selectedDetail === "string" ? renderOptions.selectedDetail : "";
     const filteredModel = selectRuntimeStatusModelFilter(model, selectedFilter);
     return {
       model: applySelectionDecorators(selectRuntimeStatusModelDetail(filteredModel, selectedDetail)),
-      options:
-        isRecord(options) && ("onFilterChange" in options || "healthPayload" in options)
-          ? renderOptions
-          : {},
+      options: renderOptions,
     };
   }
 
@@ -347,7 +348,15 @@ export function renderRuntimeStatusPlane(
   options: unknown = {},
 ): void {
   if (!target) return;
-  const { model, options: resolvedOptions } = normalizeRenderInputs(payload, options);
+  const active = target.ownerDocument.activeElement;
+  const focused = active instanceof HTMLElement && target.contains(active) ? active.dataset : null;
+  const { model, options: resolvedOptions } = normalizeRenderInputs(payload, {
+    selectedFilter: target.dataset.runtimeFilterSelection,
+    selectedDetail: target.dataset.runtimeDetailSelection,
+    ...normalizeRenderOptions(options),
+  });
+  target.dataset.runtimeFilterSelection = model.selectedFilter;
+  target.dataset.runtimeDetailSelection = model.detailSelection?.key ?? "";
   target.innerHTML = `
     ${model.runtimes.length ? `<div class="desktop-runtime-plane__overview">${model.runtimes.map((runtime) => buildRuntimeStateCard(runtime)).join("")}</div>` : ""}
     ${model.meshPanels.length ? `<div class="desktop-runtime-plane__mesh">${model.meshPanels.map((panel) => buildMeshPanel(panel)).join("")}</div>` : ""}
@@ -357,6 +366,8 @@ export function renderRuntimeStatusPlane(
   `;
 
   target.querySelectorAll<HTMLElement>("[data-runtime-filter]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.runtimeFilter === model.selectedFilter));
+    if (focused?.runtimeFilter === button.dataset.runtimeFilter) button.focus({ preventScroll: true });
     button.addEventListener("click", () => {
       const nextFilter = button.dataset.runtimeFilter || "all";
       if (typeof resolvedOptions.onFilterChange === "function") {
@@ -364,11 +375,15 @@ export function renderRuntimeStatusPlane(
         return;
       }
 
-      renderRuntimeStatusPlane(target, payload, { ...resolvedOptions, selectedFilter: nextFilter });
+      renderRuntimeStatusPlane(target, payload, { ...resolvedOptions, selectedFilter: nextFilter,
+        selectedDetail: model.detailSelection?.key });
     });
   });
 
   target.querySelectorAll<HTMLElement>("[data-runtime-detail]").forEach((node) => {
+    const key = node.dataset.runtimeDetail;
+    node.setAttribute("aria-current", String(key === model.detailSelection?.key));
+    if (focused?.runtimeDetail === key) node.focus({ preventScroll: true });
     const applySelection = () => {
       renderRuntimeStatusPlane(target, payload, {
         ...resolvedOptions,
@@ -376,9 +391,11 @@ export function renderRuntimeStatusPlane(
         selectedDetail: node.getAttribute("data-runtime-detail") || "",
       });
     };
-    node.addEventListener("click", applySelection);
+    // Some mesh entries are nested in a selectable panel. Only the nearest one owns the event.
+    const owns = (event: Event) => event.target instanceof Element && event.target.closest("[data-runtime-detail]") === node;
+    node.addEventListener("click", event => { if (owns(event)) applySelection(); });
     node.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
+      if (owns(event) && (event.key === "Enter" || event.key === " ")) {
         event.preventDefault();
         applySelection();
       }

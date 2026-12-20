@@ -16,7 +16,8 @@ import {
   extractAssistantJsonBlock as extractAssistantJsonBlockModule,
   renderHubAssistantLocalCards as renderHubAssistantLocalCardsModule,
 } from "./hub-assistant-local.js";
-import { assistantRuntimeModel, createAssistantRuntimeView } from "./hub-assistant-runtime.js";
+import { createAssistantRuntimeView } from "./hub-assistant-runtime.js";
+import { localServices } from "./hub-runtime-snapshot.js";
 
 export function createHubAssistantPanel(context) {
   const renderRuntime = createAssistantRuntimeView(context.elements.assistantRuntimeDetails);
@@ -38,10 +39,11 @@ export function createHubAssistantPanel(context) {
   }
 
   function currentAssistantSnapshot() {
+    const local = localServices(context.state.assistantRuntimeReport ?? null);
     return {
       activeSection: context.state.activeSection,
-      runtimeStatus: context.elements.localRuntimeStatus?.textContent?.trim() || "unknown",
-      runtimeReady: assistantRuntimeModel(context.state.assistantRuntimeReport ?? null).ready,
+      runtimeStatus: local.status,
+      runtimeReady: local.ready,
       profile: context.elements.currentProfile?.textContent?.trim() || "unknown",
       bundlePath: context.elements.projectBundlePath?.value?.trim() || "",
       comparePath: context.elements.projectBundleComparePath?.value?.trim() || "",

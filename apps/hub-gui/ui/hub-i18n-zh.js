@@ -27,11 +27,11 @@ export const HUB_I18N_ZH = {
       },
       observe: {
         title: "观察",
-        copy: "在这里查看健康状态、最新日志和近期风险。",
+        copy: "这里只查看服务状态。要修改配置，请前往「运行时」。",
       },
       tools: {
         title: "工具",
-        copy: "从一个操作面完成诊断、打包和验证。",
+        copy: "进入 Installer 前先检查桌面端是否就绪。",
       },
     },
     shell: {
@@ -119,135 +119,230 @@ export const HUB_I18N_ZH = {
     },
     panels: {
       runtimes: {
-        tabs: ["本地运行时", "热重载", "远端目标"],
+        tabs: [
+          "本机运行时",
+          "热重载",
+          "远端 Agent"
+        ],
         overview: [
-          { label: "运行模式", title: "先检查本地服务", copy: "先检查前端、控制面和执行节点，再查看日志与热重载详情。" },
-          { label: "热重载", title: "在管理中心进行开发", copy: "启动需要的模式，然后在同一个稳定控制面查看当前日志尾部。" },
-          { label: "目标", title: "保持扩展视野", copy: "在同一页面管理本地运行时、远程集群和去中心化测试网络。" },
+          {
+            label: "状态",
+            title: "本机工作站",
+            copy: "打开项目前，先确认本机各项服务的状态。"
+          },
+          {
+            label: "模式",
+            title: "热重载",
+            copy: "选择开发模式，代码变更后自动重载。"
+          },
+          {
+            label: "活跃 / 已注册",
+            title: "远端 Agent",
+            copy: "注册表包含不活跃的 Agent。各模式的数量按全部注册记录统计。"
+          }
         ],
         local: {
-          label: "本地托管服务",
-          title: "本地运行时",
-          copy: "先检查服务状态，再查看连接地址和诊断信息。",
+          label: "本机工作站",
+          title: "本机运行时",
+          copy: "打开项目前，先确认本机各项服务的状态。",
           status: "状态",
           frontend: "前端",
           controlPlane: "控制面",
-          agents: "执行节点",
+          agents: "Agent（运行中 / 总数）"
         },
         hot: {
-          label: "开发运行时",
-          title: "热重载服务",
-          copy: "启动所需开发模式，在同一页面查看状态和最新日志。",
+          label: "运行时",
+          title: "热重载",
+          copy: "选择开发模式，代码变更后自动重载。",
           status: "状态",
           mode: "模式",
-          local: "本地热重载",
-          cloud: "云端热重载",
-          distributed: "分布式热重载",
-          refreshStatus: "刷新热重载状态",
-          stop: "停止热重载服务",
-          logs: "热重载日志",
+          local: "本机",
+          cloud: "云端",
+          distributed: "分布式",
+          refreshStatus: "刷新状态",
+          stop: "停止热重载",
+          logs: "日志",
           autoRefresh: "自动刷新",
           interval: "间隔",
           refreshLog: "刷新日志",
-          copyTail: "复制最新日志",
+          copyTail: "复制末尾日志",
           clearView: "清空视图",
-          note: "复制的是脱敏后的最新日志，不是原始日志文件。",
+          note: "仅复制末尾日志，敏感字段会隐藏。清空视图不会删除日志文件。"
+        },
+        fields: {
+          control: "控制模式",
+          authority: "控制权归属",
+          standalone: "独立运行",
+          selfDirected: "自主控制",
+          endpoint: "服务地址",
+          session: "会话",
+          region: "区域",
+          zone: "可用区",
+          cooldown: "冷却时间",
+          failures: "连续失败次数",
+          lastFailure: "上次失败原因",
         },
         targets: {
-          label: "运行时地图",
-          title: "远端目标",
-          copy: "即使主要发布路径仍在单机上，也要把分布式全景保持可见。",
-        },
+          label: "控制面",
+          title: "远端 Agent",
+          copy: "注册表包含不活跃的 Agent。各模式的数量按全部注册记录统计。",
+          active: "活跃 / 已注册",
+          managed: "Orchestra 托管",
+          mesh: "离线 Mesh"
+        }
       },
       deploy: {
-        tabs: ["模式", "预备", "发布路径"],
+        tabs: [
+          "模式",
+          "准备工作",
+          "发布步骤"
+        ],
         modes: {
-          label: "运行时定位",
+          label: "部署",
           title: "部署模式",
-          copy: "选择与当前环境匹配的部署模式，然后重启或切换服务。",
-          local: "本地工作站",
+          copy: "按所选模式启动服务。重启会中断本机任务。",
+          local: "本机工作站",
           cloud: "云端控制面",
           distributed: "分布式控制面",
-          restart: "重启本地服务",
+          restart: "重启本机服务"
         },
         bootstrap: {
-          label: "发布预备",
-          title: "预备",
-          copy: "先完成环境验证和就绪检查，再进入安装器处理部署与打包。",
+          label: "准备工作",
+          title: "就绪检查",
+          copy: "打包前先验证环境，查看诊断结果。",
           validate: "验证环境",
-          stage: "打开安装器",
-          doctor: "运行诊断",
+          stage: "打开 Installer",
+          doctor: "运行诊断"
         },
         release: {
-          label: "推荐部署路径",
-          title: "模式、验证、交接",
-          copy: "先选择部署模式并验证环境，再交给安装器完成打包、修复和发布。",
-        },
+          label: "部署",
+          title: "发布步骤",
+          copy: "在 Installer 中准备、验证和修复安装包。"
+        }
       },
       observe: {
-        tabs: ["健康", "运行时观察", "栈观察"],
+        tabs: [
+          "健康状态",
+          "运行监视",
+          "服务日志"
+        ],
         overview: [
-          { label: "信号质量", title: "先看健康，再看细节", copy: "先检查看门狗、近期安全事件和失败任务，再查看详细日志。" },
-          { label: "实时观察", title: "镜像运行时所见", copy: "监控页面跟随当前运行时，确保不同页面显示一致的服务状态。" },
-          { label: "操作员路径", title: "刷新、复制、继续前进", copy: "在这里查看和复制诊断信息；需要调整服务时，请进入运行时页面。" },
+          {
+            label: "健康状态",
+            title: "看门狗",
+            copy: "检查控制面的停滞和超时任务。"
+          },
+          {
+            label: "状态",
+            title: "运行监视",
+            copy: "这里只查看服务状态。要修改配置，请前往「运行时」。"
+          },
+          {
+            label: "日志",
+            title: "复制末尾日志",
+            copy: "仅复制末尾日志，敏感字段会隐藏。清空视图不会删除日志文件。"
+          }
         ],
         health: {
-          label: "稳定性",
-          title: "健康与看门狗",
-          copy: "把短健康故事保持紧凑：运行时是否稳定、最近安全信号、失败是否真的在累积。",
+          label: "控制面",
+          title: "健康状态",
+          copy: "检查控制面的停滞和超时任务。",
           watchdog: "看门狗",
-          security: "安全事件",
-          failures: "失败任务",
+          active: "活动任务",
+          stalled: "停滞任务",
+          timedOut: "超时任务"
         },
         runtime: {
-          title: "运行时观察",
-          localRuntime: "本地运行时",
-          hotLoop: "热重载服务",
+          title: "运行监视",
+          localRuntime: "本机运行时",
+          hotLoop: "热重载",
           mode: "模式",
           logSource: "日志来源",
           open: "打开运行时",
-          refresh: "刷新最新日志",
-          copy: "复制最新日志",
+          refresh: "刷新日志",
+          copy: "复制末尾日志"
         },
         stack: {
-          title: "栈观察",
-          logs: "栈日志",
-          auto: "自动观察",
-          refresh: "刷新最新日志",
-          copy: "复制最新日志",
-          note: "复制的是脱敏后的最新日志，不是原始日志文件。",
-        },
+          title: "服务日志",
+          logs: "日志",
+          auto: "自动刷新",
+          refresh: "刷新日志",
+          copy: "复制末尾日志",
+          note: "仅复制末尾日志，敏感字段会隐藏。清空视图不会删除日志文件。"
+        }
       },
       tools: {
-        tabs: ["打包", "状态", "输出"],
+        tabs: [
+          "安装包",
+          "状态",
+          "输出"
+        ],
         overview: [
-          { label: "诊断", title: "先读平台状态", copy: "先检查桌面就绪度、性能基准和项目包，再决定是否进入安装器执行打包。" },
-          { label: "交给安装器", title: "这里看就绪，那边做重动作", copy: "管理中心负责状态查看和快速检查，安装器负责暂存、构建、验证和清理。" },
-          { label: "操作输出", title: "让日志和结果留在手边", copy: "状态和操作输出放在一起，让交接判断时更容易审阅。" },
+          {
+            label: "目标平台",
+            title: "就绪检查",
+            copy: "导出前先测试目标平台，验证项目包。"
+          },
+          {
+            label: "安装包",
+            title: "打开 Installer",
+            copy: "在 Installer 中准备、验证和修复安装包。"
+          },
+          {
+            label: "诊断",
+            title: "输出",
+            copy: "重试前请查看上次操作的结果。"
+          }
         ],
         packages: {
-          label: "平台检查",
-          title: "诊断与就绪度",
-          copy: "在这里完成本地诊断、项目包验证和桌面就绪检查；打包工作交给安装器。",
+          label: "就绪检查",
+          title: "诊断",
+          copy: "导出前先测试目标平台，验证项目包。",
           platform: "目标平台",
-          benchmark: "运行性能基准测试",
+          all: "所有平台",
+          benchmark: "运行基准测试",
           validate: "验证项目包",
           export: "导出数据库",
-          status: "桌面状态",
-          stage: "打开安装器",
-          stop: "停止本地服务",
+          status: "桌面端状态",
+          stage: "打开 Installer",
+          stop: "停止本机服务"
         },
         status: {
-          label: "就绪度",
-          title: "桌面状态",
-          copy: "先查看就绪检查结果，再决定是否进入安装器执行打包、修复或验证。",
+          label: "就绪检查",
+          title: "桌面端状态",
+          copy: "进入 Installer 前先检查桌面端是否就绪。"
         },
         output: {
-          label: "操作输出",
-          title: "工具输出",
-          copy: "保留诊断信息和辅助输出，方便在使用安装器前后核对结果。",
-        },
+          label: "诊断",
+          title: "输出",
+          copy: "重试前请查看上次操作的结果。"
+        }
       },
+      status: {
+        expand: "展开",
+        collapse: "收起",
+        following: "跟踪中",
+        frozen: "已暂停",
+        partial: "部分运行",
+        degraded: "性能下降",
+        healthy: "正常",
+        watch: "需关注",
+        critical: "严重",
+        local: "本机",
+        cloud: "云端",
+        distributed: "分布式",
+        idle: "空闲",
+        failed: "失败",
+        ready: "就绪",
+        busy: "忙碌",
+        cancelled: "已取消",
+        completed: "已完成",
+        missing: "操作不可用",
+        loading: "加载中…",
+        refresh: "刷新",
+        languageMissing: "无法加载语言包，暂时使用内置文案。",
+        languageSaved: "已保存语言设置"
+      }
     },
     library: {
       project: "项目",
@@ -376,20 +471,20 @@ export const HUB_I18N_ZH = {
       handoffUnconfirmed: "工作台未确认可编辑项目 {id}（{reason}），没有导入副本。若只需查看结果包，请使用「结果 · 只读」。",
       focusedBundleField: "已聚焦到项目包路径输入框",
       focusedGuidesPage: "已打开指南页面",
-      noLogLines: "{service} 目前还没有日志。",
-      hotStatusRefreshed: "已刷新热重载运行时状态",
-      hotLogRefreshed: "已刷新热日志：{service}",
-      hotLogCopied: "已复制热日志尾部（脱敏）：{service}",
-      runtimeLogRefreshed: "已刷新运行时日志：{service}",
-      runtimeLogCopied: "已复制运行时日志尾部（脱敏）：{service}",
-      hotLogCleared: "已清空热日志视图：{service}",
-      packagingRefreshed: "已刷新桌面打包就绪状态",
+      noLogLines: "{service} · 暂无日志",
+      hotStatusRefreshed: "热重载 · 已刷新",
+      hotLogRefreshed: "{service} · 已刷新",
+      hotLogCopied: "{service} · 已隐藏敏感字段并复制",
+      runtimeLogRefreshed: "{service} · 已刷新",
+      runtimeLogCopied: "{service} · 已隐藏敏感字段并复制",
+      hotLogCleared: "{service} · 已清空日志视图",
+      packagingRefreshed: "桌面端状态 · 已刷新",
       focusedHomePage: "已聚焦到首页子页：{page}",
       openedHomeTarget: "已从首页打开：{page}",
       focusedPanelPage: "已聚焦到 {group} / {page} 页面",
       assistantPanelOpened: "已打开助手面板",
       assistantPanelClosed: "已关闭助手面板",
-      runtimeWatchPlaceholder: "运行时监视会显示在这里。",
+      runtimeWatchPlaceholder: "这里只查看服务状态。要修改配置，请前往「运行时」。",
       endpointPolicyAllowed: "当前助手服务地址符合访问策略。生成计划时，API 密钥会直接发送到配置的服务地址。",
       cardBundlePathTitle: "先选择项目包",
       cardBundlePathSummary: "选择一个 .kyuubiki 文件，也可以手动输入路径，然后检查、验证或规范化项目包。",

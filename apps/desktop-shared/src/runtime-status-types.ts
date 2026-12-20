@@ -1,6 +1,7 @@
 export type UnknownRecord = Record<string, any>;
 
 export type DetailField = {
+  key?: string;
   label: string;
   value: string;
 };
@@ -20,11 +21,13 @@ export type RuntimeEntry = Filterable & {
   id: string;
   label: string;
   status: any;
+  statusLabel?: string;
   deployment: any;
   type: string;
   authority: any;
   note: string;
   badge: any;
+  badgeLabel?: string;
   detail: RuntimeDetail;
 };
 

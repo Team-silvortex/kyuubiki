@@ -4,9 +4,9 @@
   "language": "pl",
   "targetSurface": "hub",
   "name": "Polish Hub Core",
-  "version": "3.9.8",
+  "version": "3.9.9",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.8",
+  "targetAppVersion": "3.9.9",
   "source": "downloaded",
   "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Polish UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -119,7 +119,20 @@
       "workloadSyncFailed": "Synchronizacja katalogu nie powiodła się ({status}).",
       "workloadCancelled": "Anulowano przed połączeniem z serwerem zdalnym.",
       "handoffConfirmServices": "Otworzyć usługi w Installer, aby sprawdzić środowisko uruchomieniowe?",
-      "handoffServicesCancelled": "Anulowano. Nie otwarto programu Installer."
+      "handoffServicesCancelled": "Anulowano. Nie otwarto programu Installer.",
+      "modelControl": "Sterowanie modelem",
+      "noLogLines": "{service} · Brak wpisów w dzienniku",
+      "hotStatusRefreshed": "Przeładowanie na żywo · Odświeżono",
+      "hotLogRefreshed": "{service} · Odświeżono",
+      "hotLogCopied": "{service} · Skopiowano z ukrytymi danymi wrażliwymi",
+      "runtimeLogRefreshed": "{service} · Odświeżono",
+      "runtimeLogCopied": "{service} · Skopiowano z ukrytymi danymi wrażliwymi",
+      "hotLogCleared": "{service} · Wyczyszczono widok dziennika",
+      "packagingRefreshed": "Stan pulpitu · Odświeżono",
+      "runtimeWatchPlaceholder": "Tu odczytasz stan. Zmian dokonasz w środowiskach.",
+      "focusedPanelPage": "{group} · {page}",
+      "focusedHomePage": "Start · {page}",
+      "openedHomeTarget": "Start · {page}"
     },
     "nav": {
       "projects": "Start",
@@ -140,6 +153,14 @@
       "deploy": {
         "title": "Wdróż",
         "copy": "Przed wdrożeniem sprawdź ścieżki stacji, katalogi wydań i gotowość runtime."
+      },
+      "observe": {
+        "title": "Obserwuj",
+        "copy": "Tu odczytasz stan. Zmian dokonasz w środowiskach."
+      },
+      "tools": {
+        "title": "Narzędzia",
+        "copy": "Przed otwarciem Installer sprawdź gotowość pulpitu."
       }
     },
     "shell": {
@@ -191,6 +212,233 @@
         "start": "Uruchom usługi lokalne",
         "sync": "Synchronizuj lokalną warstwę sterowania",
         "open": "Otwórz Workbench"
+      }
+    },
+    "panels": {
+      "runtimes": {
+        "tabs": [
+          "Środowisko lokalne",
+          "Przeładowanie na żywo",
+          "Zdalni agenci"
+        ],
+        "overview": [
+          {
+            "label": "Stan",
+            "title": "Lokalna stacja robocza",
+            "copy": "Przed otwarciem projektu sprawdź lokalne usługi."
+          },
+          {
+            "label": "Tryb",
+            "title": "Przeładowanie na żywo",
+            "copy": "Wybierz tryb programisty, by automatycznie wczytywać zmiany."
+          },
+          {
+            "label": "Aktywni / zarejestrowani",
+            "title": "Zdalni agenci",
+            "copy": "Liczby według trybu obejmują też zarejestrowanych nieaktywnych agentów."
+          }
+        ],
+        "local": {
+          "label": "Lokalna stacja robocza",
+          "title": "Środowisko lokalne",
+          "copy": "Przed otwarciem projektu sprawdź lokalne usługi.",
+          "status": "Stan",
+          "frontend": "Interfejs",
+          "controlPlane": "Warstwa sterowania",
+          "agents": "Agenci (aktywni / wszyscy)"
+        },
+        "hot": {
+          "label": "Środowiska uruchomieniowe",
+          "title": "Przeładowanie na żywo",
+          "copy": "Wybierz tryb programisty, by automatycznie wczytywać zmiany.",
+          "status": "Stan",
+          "mode": "Tryb",
+          "local": "Lokalnie",
+          "cloud": "Chmura",
+          "distributed": "Rozproszony",
+          "refreshStatus": "Odśwież stan",
+          "stop": "Zatrzymaj przeładowanie",
+          "logs": "Dzienniki",
+          "autoRefresh": "Odświeżaj automatycznie",
+          "interval": "Odstęp",
+          "refreshLog": "Odśwież dziennik",
+          "copyTail": "Kopiuj ostatnie wiersze",
+          "clearView": "Wyczyść widok",
+          "note": "Kopiowane są tylko ostatnie wiersze z ukrytymi danymi wrażliwymi. Czyszczenie widoku nie usuwa plików."
+        },
+        "fields": {
+          "control": "Tryb sterowania",
+          "authority": "Podmiot sterujący",
+          "standalone": "Samodzielny",
+          "selfDirected": "Samosterowanie",
+          "endpoint": "Punkt końcowy",
+          "session": "Sesja",
+          "region": "Region",
+          "zone": "Strefa",
+          "cooldown": "Czas oczekiwania",
+          "failures": "Kolejne błędy",
+          "lastFailure": "Ostatni błąd"
+        },
+        "targets": {
+          "label": "Warstwa sterowania",
+          "title": "Zdalni agenci",
+          "copy": "Liczby według trybu obejmują też zarejestrowanych nieaktywnych agentów.",
+          "active": "Aktywni / zarejestrowani",
+          "managed": "Zarządzani przez Orchestra",
+          "mesh": "Sieć mesh offline"
+        }
+      },
+      "deploy": {
+        "tabs": [
+          "Tryb",
+          "Przygotowanie",
+          "Etapy wydania"
+        ],
+        "modes": {
+          "label": "Wdróż",
+          "title": "Tryby wdrożenia",
+          "copy": "Uruchom usługi w wybranym trybie. Restart przerywa lokalne zadania.",
+          "local": "Lokalna stacja robocza",
+          "cloud": "Sterowanie w chmurze",
+          "distributed": "Sterowanie rozproszone",
+          "restart": "Uruchom ponownie usługi lokalne"
+        },
+        "bootstrap": {
+          "label": "Przygotowanie",
+          "title": "Testy gotowości",
+          "copy": "Przed pakowaniem sprawdź środowisko i wyniki diagnostyki.",
+          "validate": "Sprawdź środowisko",
+          "stage": "Otwórz Installer",
+          "doctor": "Uruchom diagnostykę"
+        },
+        "release": {
+          "label": "Wdróż",
+          "title": "Etapy wydania",
+          "copy": "Przygotuj, sprawdź i napraw pakiety w Installer."
+        }
+      },
+      "observe": {
+        "tabs": [
+          "Kondycja",
+          "Monitor pracy",
+          "Dzienniki usług"
+        ],
+        "overview": [
+          {
+            "label": "Kondycja",
+            "title": "Nadzorca",
+            "copy": "Sprawdź w warstwie sterowania zadania zablokowane lub po terminie."
+          },
+          {
+            "label": "Stan",
+            "title": "Monitor pracy",
+            "copy": "Tu odczytasz stan. Zmian dokonasz w środowiskach."
+          },
+          {
+            "label": "Dzienniki",
+            "title": "Kopiuj ostatnie wiersze",
+            "copy": "Kopiowane są tylko ostatnie wiersze z ukrytymi danymi wrażliwymi. Czyszczenie widoku nie usuwa plików."
+          }
+        ],
+        "health": {
+          "label": "Warstwa sterowania",
+          "title": "Kondycja",
+          "copy": "Sprawdź w warstwie sterowania zadania zablokowane lub po terminie.",
+          "watchdog": "Nadzorca",
+          "active": "Aktywne zadania",
+          "stalled": "Zablokowane zadania",
+          "timedOut": "Przekroczony czas"
+        },
+        "runtime": {
+          "title": "Monitor pracy",
+          "localRuntime": "Środowisko lokalne",
+          "hotLoop": "Przeładowanie na żywo",
+          "mode": "Tryb",
+          "logSource": "Źródło dziennika",
+          "open": "Otwórz środowiska",
+          "refresh": "Odśwież dziennik",
+          "copy": "Kopiuj ostatnie wiersze"
+        },
+        "stack": {
+          "title": "Dzienniki usług",
+          "logs": "Dzienniki",
+          "auto": "Odświeżaj automatycznie",
+          "refresh": "Odśwież dziennik",
+          "copy": "Kopiuj ostatnie wiersze",
+          "note": "Kopiowane są tylko ostatnie wiersze z ukrytymi danymi wrażliwymi. Czyszczenie widoku nie usuwa plików."
+        }
+      },
+      "tools": {
+        "tabs": [
+          "Pakiety",
+          "Stan",
+          "Wynik"
+        ],
+        "overview": [
+          {
+            "label": "Platforma docelowa",
+            "title": "Testy gotowości",
+            "copy": "Przed eksportem przetestuj platformę i sprawdź projekt."
+          },
+          {
+            "label": "Pakiety",
+            "title": "Otwórz Installer",
+            "copy": "Przygotuj, sprawdź i napraw pakiety w Installer."
+          },
+          {
+            "label": "Diagnostyka",
+            "title": "Wynik",
+            "copy": "Przed ponowieniem sprawdź ostatnią operację."
+          }
+        ],
+        "packages": {
+          "label": "Testy gotowości",
+          "title": "Diagnostyka",
+          "copy": "Przed eksportem przetestuj platformę i sprawdź projekt.",
+          "platform": "Platforma docelowa",
+          "all": "Wszystkie platformy",
+          "benchmark": "Zmierz wydajność",
+          "validate": "Sprawdź pakiet projektu",
+          "export": "Eksportuj bazę danych",
+          "status": "Stan pulpitu",
+          "stage": "Otwórz Installer",
+          "stop": "Zatrzymaj usługi lokalne"
+        },
+        "status": {
+          "label": "Testy gotowości",
+          "title": "Stan pulpitu",
+          "copy": "Przed otwarciem Installer sprawdź gotowość pulpitu."
+        },
+        "output": {
+          "label": "Diagnostyka",
+          "title": "Wynik",
+          "copy": "Przed ponowieniem sprawdź ostatnią operację."
+        }
+      },
+      "status": {
+        "expand": "Rozwiń",
+        "collapse": "Zwiń",
+        "following": "Śledzenie",
+        "frozen": "Wstrzymano",
+        "partial": "Częściowo działa",
+        "degraded": "Ograniczone działanie",
+        "healthy": "Prawidłowy",
+        "watch": "Uwaga",
+        "critical": "Krytyczny",
+        "local": "Lokalnie",
+        "cloud": "Chmura",
+        "distributed": "Rozproszony",
+        "idle": "bezczynny",
+        "failed": "Błąd",
+        "ready": "Gotowe",
+        "busy": "Zajęte",
+        "cancelled": "Anulowano",
+        "completed": "Ukończono",
+        "missing": "Akcja niedostępna",
+        "loading": "Ładowanie…",
+        "refresh": "Odśwież",
+        "languageMissing": "Pakiet językowy niedostępny. Użyto wbudowanych tekstów.",
+        "languageSaved": "Zapisano język"
       }
     }
   }

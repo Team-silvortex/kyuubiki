@@ -4,9 +4,9 @@
   "language": "ro",
   "targetSurface": "hub",
   "name": "Romanian Hub Core",
-  "version": "3.9.8",
+  "version": "3.9.9",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.8",
+  "targetAppVersion": "3.9.9",
   "source": "downloaded",
   "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Romanian UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -119,12 +119,25 @@
       "workloadSyncFailed": "Sincronizarea catalogului a eșuat ({status}).",
       "workloadCancelled": "Acțiune anulată înainte de conectarea la server.",
       "handoffConfirmServices": "Deschideți serviciile din Installer pentru a verifica mediul de execuție?",
-      "handoffServicesCancelled": "Acțiune anulată. Installer nu s-a deschis."
+      "handoffServicesCancelled": "Acțiune anulată. Installer nu s-a deschis.",
+      "modelControl": "Control prin model",
+      "noLogLines": "{service} · Nu există încă înregistrări",
+      "hotStatusRefreshed": "Reîncărcare la cald · Actualizat",
+      "hotLogRefreshed": "{service} · Actualizat",
+      "hotLogCopied": "{service} · Copiat cu datele sensibile ascunse",
+      "runtimeLogRefreshed": "{service} · Actualizat",
+      "runtimeLogCopied": "{service} · Copiat cu datele sensibile ascunse",
+      "hotLogCleared": "{service} · Afișarea jurnalului a fost golită",
+      "packagingRefreshed": "Stare desktop · Actualizat",
+      "runtimeWatchPlaceholder": "Consultă starea aici. Deschide mediile pentru modificări.",
+      "focusedPanelPage": "{group} · {page}",
+      "focusedHomePage": "Acasă · {page}",
+      "openedHomeTarget": "Acasă · {page}"
     },
     "nav": {
       "projects": "Acasă",
-      "runtimes": "Runtime-uri",
-      "deploy": "Deploy",
+      "runtimes": "Medii",
+      "deploy": "Implementare",
       "observe": "Observă",
       "tools": "Instrumente"
     },
@@ -134,12 +147,20 @@
         "copy": "Deschide Workbench, validează mediul și pornește stack-ul local într-un flux clar."
       },
       "runtimes": {
-        "title": "Runtime-uri",
+        "title": "Medii",
         "copy": "Pornește stack-ul local și păstrează starea acțiunii vizibilă pentru operatori."
       },
       "deploy": {
-        "title": "Deploy",
+        "title": "Implementare",
         "copy": "Înainte de deploy, validează căile stației, rădăcinile release și pregătirea runtime."
+      },
+      "observe": {
+        "title": "Observă",
+        "copy": "Consultă starea aici. Deschide mediile pentru modificări."
+      },
+      "tools": {
+        "title": "Instrumente",
+        "copy": "Verifică mediul desktop înainte de a deschide Installer."
       }
     },
     "shell": {
@@ -191,6 +212,233 @@
         "start": "Pornește serviciile locale",
         "sync": "Sincronizează planul de control local",
         "open": "Deschide Workbench"
+      }
+    },
+    "panels": {
+      "runtimes": {
+        "tabs": [
+          "Mediu local",
+          "Reîncărcare la cald",
+          "Agenți la distanță"
+        ],
+        "overview": [
+          {
+            "label": "Stare",
+            "title": "Stație locală",
+            "copy": "Verifică serviciile locale înainte de a deschide un proiect."
+          },
+          {
+            "label": "Mod",
+            "title": "Reîncărcare la cald",
+            "copy": "Alege modul de dezvoltare pentru a reîncărca automat modificările."
+          },
+          {
+            "label": "Activi / înregistrați",
+            "title": "Agenți la distanță",
+            "copy": "Totalurile pe mod includ și agenții înregistrați inactivi."
+          }
+        ],
+        "local": {
+          "label": "Stație locală",
+          "title": "Mediu local",
+          "copy": "Verifică serviciile locale înainte de a deschide un proiect.",
+          "status": "Stare",
+          "frontend": "Interfață",
+          "controlPlane": "Plan de control",
+          "agents": "Agenți (activi / total)"
+        },
+        "hot": {
+          "label": "Medii",
+          "title": "Reîncărcare la cald",
+          "copy": "Alege modul de dezvoltare pentru a reîncărca automat modificările.",
+          "status": "Stare",
+          "mode": "Mod",
+          "local": "Local",
+          "cloud": "Cloud",
+          "distributed": "Distribuit",
+          "refreshStatus": "Actualizează starea",
+          "stop": "Oprește reîncărcarea",
+          "logs": "Jurnale",
+          "autoRefresh": "Actualizare automată",
+          "interval": "Interval",
+          "refreshLog": "Actualizează jurnalul",
+          "copyTail": "Copiază ultimele linii",
+          "clearView": "Golește afișarea",
+          "note": "Se copiază numai ultimele linii, cu datele sensibile ascunse. Golirea afișării păstrează fișierele."
+        },
+        "fields": {
+          "control": "Mod de control",
+          "authority": "Autoritate",
+          "standalone": "Independent",
+          "selfDirected": "Autogestionat",
+          "endpoint": "Punct de conectare",
+          "session": "Sesiune",
+          "region": "Regiune",
+          "zone": "Zonă",
+          "cooldown": "Timp de așteptare",
+          "failures": "Erori consecutive",
+          "lastFailure": "Ultima eroare"
+        },
+        "targets": {
+          "label": "Plan de control",
+          "title": "Agenți la distanță",
+          "copy": "Totalurile pe mod includ și agenții înregistrați inactivi.",
+          "active": "Activi / înregistrați",
+          "managed": "Gestionați de Orchestra",
+          "mesh": "Rețea mesh offline"
+        }
+      },
+      "deploy": {
+        "tabs": [
+          "Mod",
+          "Pregătire",
+          "Pașii publicării"
+        ],
+        "modes": {
+          "label": "Implementare",
+          "title": "Moduri de implementare",
+          "copy": "Pornește serviciile în modul ales. Repornirea întrerupe sarcinile locale.",
+          "local": "Stație locală",
+          "cloud": "Control în cloud",
+          "distributed": "Control distribuit",
+          "restart": "Repornește serviciile locale"
+        },
+        "bootstrap": {
+          "label": "Pregătire",
+          "title": "Verificări preliminare",
+          "copy": "Verifică mediul și diagnosticul înainte de împachetare.",
+          "validate": "Validează mediul",
+          "stage": "Deschide Installer",
+          "doctor": "Rulează diagnosticarea"
+        },
+        "release": {
+          "label": "Implementare",
+          "title": "Pașii publicării",
+          "copy": "Pregătește, verifică și repară pachetele în Installer."
+        }
+      },
+      "observe": {
+        "tabs": [
+          "Starea sistemului",
+          "Monitorizare",
+          "Jurnale de servicii"
+        ],
+        "overview": [
+          {
+            "label": "Starea sistemului",
+            "title": "Supraveghetor",
+            "copy": "Caută în planul de control sarcini blocate sau expirate."
+          },
+          {
+            "label": "Stare",
+            "title": "Monitorizare",
+            "copy": "Consultă starea aici. Deschide mediile pentru modificări."
+          },
+          {
+            "label": "Jurnale",
+            "title": "Copiază ultimele linii",
+            "copy": "Se copiază numai ultimele linii, cu datele sensibile ascunse. Golirea afișării păstrează fișierele."
+          }
+        ],
+        "health": {
+          "label": "Plan de control",
+          "title": "Starea sistemului",
+          "copy": "Caută în planul de control sarcini blocate sau expirate.",
+          "watchdog": "Supraveghetor",
+          "active": "Sarcini active",
+          "stalled": "Sarcini blocate",
+          "timedOut": "Timp depășit"
+        },
+        "runtime": {
+          "title": "Monitorizare",
+          "localRuntime": "Mediu local",
+          "hotLoop": "Reîncărcare la cald",
+          "mode": "Mod",
+          "logSource": "Sursa jurnalului",
+          "open": "Deschide mediile",
+          "refresh": "Actualizează jurnalul",
+          "copy": "Copiază ultimele linii"
+        },
+        "stack": {
+          "title": "Jurnale de servicii",
+          "logs": "Jurnale",
+          "auto": "Actualizare automată",
+          "refresh": "Actualizează jurnalul",
+          "copy": "Copiază ultimele linii",
+          "note": "Se copiază numai ultimele linii, cu datele sensibile ascunse. Golirea afișării păstrează fișierele."
+        }
+      },
+      "tools": {
+        "tabs": [
+          "Pachete",
+          "Stare",
+          "Rezultat"
+        ],
+        "overview": [
+          {
+            "label": "Platforma țintă",
+            "title": "Verificări preliminare",
+            "copy": "Testează platforma și validează proiectul înainte de export."
+          },
+          {
+            "label": "Pachete",
+            "title": "Deschide Installer",
+            "copy": "Pregătește, verifică și repară pachetele în Installer."
+          },
+          {
+            "label": "Diagnosticare",
+            "title": "Rezultat",
+            "copy": "Verifică ultima operație înainte de a reîncerca."
+          }
+        ],
+        "packages": {
+          "label": "Verificări preliminare",
+          "title": "Diagnosticare",
+          "copy": "Testează platforma și validează proiectul înainte de export.",
+          "platform": "Platforma țintă",
+          "all": "Toate platformele",
+          "benchmark": "Măsoară performanța",
+          "validate": "Validează pachetul proiectului",
+          "export": "Exportă baza de date",
+          "status": "Stare desktop",
+          "stage": "Deschide Installer",
+          "stop": "Oprește serviciile locale"
+        },
+        "status": {
+          "label": "Verificări preliminare",
+          "title": "Stare desktop",
+          "copy": "Verifică mediul desktop înainte de a deschide Installer."
+        },
+        "output": {
+          "label": "Diagnosticare",
+          "title": "Rezultat",
+          "copy": "Verifică ultima operație înainte de a reîncerca."
+        }
+      },
+      "status": {
+        "expand": "Extinde",
+        "collapse": "Restrânge",
+        "following": "Urmărire activă",
+        "frozen": "În pauză",
+        "partial": "Parțial activ",
+        "degraded": "Degradat",
+        "healthy": "Normal",
+        "watch": "Atenție",
+        "critical": "Critic",
+        "local": "Local",
+        "cloud": "Cloud",
+        "distributed": "Distribuit",
+        "idle": "inactiv",
+        "failed": "Eșec",
+        "ready": "Pregătit",
+        "busy": "Ocupat",
+        "cancelled": "Anulat",
+        "completed": "Finalizat",
+        "missing": "Acțiune indisponibilă",
+        "loading": "Se încarcă…",
+        "refresh": "Actualizează",
+        "languageMissing": "Pachetul lingvistic lipsește. Se folosesc textele integrate.",
+        "languageSaved": "Limba a fost salvată"
       }
     }
   }

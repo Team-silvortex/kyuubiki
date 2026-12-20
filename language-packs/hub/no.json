@@ -4,9 +4,9 @@
   "language": "no",
   "targetSurface": "hub",
   "name": "Norwegian Hub Core",
-  "version": "3.9.8",
+  "version": "3.9.9",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.8",
+  "targetAppVersion": "3.9.9",
   "source": "downloaded",
   "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Norwegian UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -119,11 +119,24 @@
       "workloadSyncFailed": "Synkronisering av katalogen mislyktes ({status}).",
       "workloadCancelled": "Avbrutt før tilkobling til den eksterne verten.",
       "handoffConfirmServices": "Åpne tjenester i Installer for å sjekke kjøremiljøet?",
-      "handoffServicesCancelled": "Avbrutt. Installer ble ikke åpnet."
+      "handoffServicesCancelled": "Avbrutt. Installer ble ikke åpnet.",
+      "modelControl": "Modellstyring",
+      "noLogLines": "{service} · Ingen logglinjer ennå",
+      "hotStatusRefreshed": "Direkte omlasting · Oppdatert",
+      "hotLogRefreshed": "{service} · Oppdatert",
+      "hotLogCopied": "{service} · Kopiert med følsomme felt skjult",
+      "runtimeLogRefreshed": "{service} · Oppdatert",
+      "runtimeLogCopied": "{service} · Kopiert med følsomme felt skjult",
+      "hotLogCleared": "{service} · Loggvisning tømt",
+      "packagingRefreshed": "Skrivebordsstatus · Oppdatert",
+      "runtimeWatchPlaceholder": "Se status her. Åpne kjøremiljøene for å gjøre endringer.",
+      "focusedPanelPage": "{group} · {page}",
+      "focusedHomePage": "Hjem · {page}",
+      "openedHomeTarget": "Hjem · {page}"
     },
     "nav": {
       "projects": "Hjem",
-      "runtimes": "Kjøretider",
+      "runtimes": "Kjøremiljøer",
       "deploy": "Distribuer",
       "observe": "Overvåk",
       "tools": "Verktøy"
@@ -134,12 +147,20 @@
         "copy": "Åpne Workbench, valider miljøet og start den lokale stacken i en tydelig flyt."
       },
       "runtimes": {
-        "title": "Kjøretider",
+        "title": "Kjøremiljøer",
         "copy": "Start den lokale stacken og hold handlingsstatus synlig for operatører."
       },
       "deploy": {
         "title": "Distribuer",
         "copy": "Valider stasjonsstier, utgivelsesrøtter og runtime-beredskap før distribusjon."
+      },
+      "observe": {
+        "title": "Overvåk",
+        "copy": "Se status her. Åpne kjøremiljøene for å gjøre endringer."
+      },
+      "tools": {
+        "title": "Verktøy",
+        "copy": "Kontroller skrivebordet før du åpner Installer."
       }
     },
     "shell": {
@@ -191,6 +212,233 @@
         "start": "Start lokale tjenester",
         "sync": "Synkroniser lokalt kontrollplan",
         "open": "Åpne Workbench"
+      }
+    },
+    "panels": {
+      "runtimes": {
+        "tabs": [
+          "Lokalt kjøremiljø",
+          "Direkte omlasting",
+          "Eksterne agenter"
+        ],
+        "overview": [
+          {
+            "label": "Status",
+            "title": "Lokal arbeidsstasjon",
+            "copy": "Kontroller lokale tjenester før du åpner et prosjekt."
+          },
+          {
+            "label": "Modus",
+            "title": "Direkte omlasting",
+            "copy": "Velg utviklingsmodus for å laste endringer automatisk."
+          },
+          {
+            "label": "Aktive / registrerte",
+            "title": "Eksterne agenter",
+            "copy": "Tall per modus inkluderer inaktive registrerte agenter."
+          }
+        ],
+        "local": {
+          "label": "Lokal arbeidsstasjon",
+          "title": "Lokalt kjøremiljø",
+          "copy": "Kontroller lokale tjenester før du åpner et prosjekt.",
+          "status": "Status",
+          "frontend": "Grensesnitt",
+          "controlPlane": "Kontrollplan",
+          "agents": "Agenter (aktive / totalt)"
+        },
+        "hot": {
+          "label": "Kjøremiljøer",
+          "title": "Direkte omlasting",
+          "copy": "Velg utviklingsmodus for å laste endringer automatisk.",
+          "status": "Status",
+          "mode": "Modus",
+          "local": "Lokal",
+          "cloud": "Sky",
+          "distributed": "Distribuert",
+          "refreshStatus": "Oppdater status",
+          "stop": "Stopp omlasting",
+          "logs": "Logger",
+          "autoRefresh": "Oppdater automatisk",
+          "interval": "Intervall",
+          "refreshLog": "Oppdater logg",
+          "copyTail": "Kopier siste linjer",
+          "clearView": "Tøm visning",
+          "note": "Bare de siste linjene kopieres, med følsomme felt skjult. Filene beholdes når visningen tømmes."
+        },
+        "fields": {
+          "control": "Styringsmodus",
+          "authority": "Styringsansvar",
+          "standalone": "Frittstående",
+          "selfDirected": "Selvstyrt",
+          "endpoint": "Endepunkt",
+          "session": "Økt",
+          "region": "Region",
+          "zone": "Sone",
+          "cooldown": "Ventetid",
+          "failures": "Feil på rad",
+          "lastFailure": "Siste feil"
+        },
+        "targets": {
+          "label": "Kontrollplan",
+          "title": "Eksterne agenter",
+          "copy": "Tall per modus inkluderer inaktive registrerte agenter.",
+          "active": "Aktive / registrerte",
+          "managed": "Administrert av Orchestra",
+          "mesh": "Frakoblet mesh"
+        }
+      },
+      "deploy": {
+        "tabs": [
+          "Modus",
+          "Klargjøring",
+          "Utgivelsestrinn"
+        ],
+        "modes": {
+          "label": "Distribuer",
+          "title": "Utrullingsmoduser",
+          "copy": "Start tjenester i valgt modus. Omstart avbryter lokale jobber.",
+          "local": "Lokal arbeidsstasjon",
+          "cloud": "Skystyring",
+          "distributed": "Distribuert styring",
+          "restart": "Start lokale tjenester på nytt"
+        },
+        "bootstrap": {
+          "label": "Klargjøring",
+          "title": "Forhåndskontroller",
+          "copy": "Kontroller miljø og diagnostikk før pakking.",
+          "validate": "Valider miljø",
+          "stage": "Åpne Installer",
+          "doctor": "Kjør diagnostikk"
+        },
+        "release": {
+          "label": "Distribuer",
+          "title": "Utgivelsestrinn",
+          "copy": "Klargjør, kontroller og reparer pakker i Installer."
+        }
+      },
+      "observe": {
+        "tabs": [
+          "Systemhelse",
+          "Driftsovervåking",
+          "Tjenestelogger"
+        ],
+        "overview": [
+          {
+            "label": "Systemhelse",
+            "title": "Vakthund",
+            "copy": "Se fastlåste jobber og tidsavbrudd i kontrollplanet."
+          },
+          {
+            "label": "Status",
+            "title": "Driftsovervåking",
+            "copy": "Se status her. Åpne kjøremiljøene for å gjøre endringer."
+          },
+          {
+            "label": "Logger",
+            "title": "Kopier siste linjer",
+            "copy": "Bare de siste linjene kopieres, med følsomme felt skjult. Filene beholdes når visningen tømmes."
+          }
+        ],
+        "health": {
+          "label": "Kontrollplan",
+          "title": "Systemhelse",
+          "copy": "Se fastlåste jobber og tidsavbrudd i kontrollplanet.",
+          "watchdog": "Vakthund",
+          "active": "Aktive jobber",
+          "stalled": "Stansede jobber",
+          "timedOut": "Tidsavbrudd"
+        },
+        "runtime": {
+          "title": "Driftsovervåking",
+          "localRuntime": "Lokalt kjøremiljø",
+          "hotLoop": "Direkte omlasting",
+          "mode": "Modus",
+          "logSource": "Loggkilde",
+          "open": "Åpne kjøremiljøer",
+          "refresh": "Oppdater logg",
+          "copy": "Kopier siste linjer"
+        },
+        "stack": {
+          "title": "Tjenestelogger",
+          "logs": "Logger",
+          "auto": "Oppdater automatisk",
+          "refresh": "Oppdater logg",
+          "copy": "Kopier siste linjer",
+          "note": "Bare de siste linjene kopieres, med følsomme felt skjult. Filene beholdes når visningen tømmes."
+        }
+      },
+      "tools": {
+        "tabs": [
+          "Pakker",
+          "Status",
+          "Utdata"
+        ],
+        "overview": [
+          {
+            "label": "Målplattform",
+            "title": "Forhåndskontroller",
+            "copy": "Test plattformen og valider prosjektet før eksport."
+          },
+          {
+            "label": "Pakker",
+            "title": "Åpne Installer",
+            "copy": "Klargjør, kontroller og reparer pakker i Installer."
+          },
+          {
+            "label": "Diagnostikk",
+            "title": "Utdata",
+            "copy": "Se på den siste handlingen før du prøver igjen."
+          }
+        ],
+        "packages": {
+          "label": "Forhåndskontroller",
+          "title": "Diagnostikk",
+          "copy": "Test plattformen og valider prosjektet før eksport.",
+          "platform": "Målplattform",
+          "all": "Alle plattformer",
+          "benchmark": "Mål ytelse",
+          "validate": "Valider prosjektpakke",
+          "export": "Eksporter database",
+          "status": "Skrivebordsstatus",
+          "stage": "Åpne Installer",
+          "stop": "Stopp lokale tjenester"
+        },
+        "status": {
+          "label": "Forhåndskontroller",
+          "title": "Skrivebordsstatus",
+          "copy": "Kontroller skrivebordet før du åpner Installer."
+        },
+        "output": {
+          "label": "Diagnostikk",
+          "title": "Utdata",
+          "copy": "Se på den siste handlingen før du prøver igjen."
+        }
+      },
+      "status": {
+        "expand": "Utvid",
+        "collapse": "Skjul",
+        "following": "Følger",
+        "frozen": "På pause",
+        "partial": "Delvis aktiv",
+        "degraded": "Redusert drift",
+        "healthy": "Normal",
+        "watch": "Advarsel",
+        "critical": "Kritisk",
+        "local": "Lokal",
+        "cloud": "Sky",
+        "distributed": "Distribuert",
+        "idle": "inaktiv",
+        "failed": "Mislyktes",
+        "ready": "Klar",
+        "busy": "Opptatt",
+        "cancelled": "Avbrutt",
+        "completed": "Fullført",
+        "missing": "Handlingen er utilgjengelig",
+        "loading": "Laster…",
+        "refresh": "Oppdater",
+        "languageMissing": "Språkpakken mangler. Innebygde tekster brukes.",
+        "languageSaved": "Språk lagret"
       }
     }
   }

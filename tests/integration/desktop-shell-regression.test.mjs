@@ -8,6 +8,7 @@ import { assertHubRegression } from "./hub-shell-regression.shared.mjs";
 import { assertBundleCreationRegression } from "./hub-bundle-creation.shared.mjs";
 import { assertHubHandoffRace } from "./hub-library-handoff-race.shared.mjs";
 import { assertHubLibraryLanguageMatrix, assertHubTranslatedRecovery } from "./hub-library-localization.shared.mjs";
+import { assertHubRuntimeLocalization } from "./hub-runtime-localization.shared.mjs";
 import { assertHubBundleLanguageMatrix, assertInstallerLanguageMatrix } from "./desktop-localization.shared.mjs";
 import { assertInstallerServiceLanguageMatrix } from "./installer-service-localization.shared.mjs";
 import { captureDesktopGuiArtifacts } from "./desktop-gui-artifacts.mjs";
@@ -76,6 +77,18 @@ test(
           await assertHubLibraryLanguageMatrix(page);
         } catch (error) {
           await captureDesktopGuiArtifacts(page, { suite: "desktop-localization", scenario: "hub-library", error });
+          throw error;
+        } finally {
+          await page.close();
+        }
+      });
+
+      await t.test("Hub panels keep readings, logs and status separate across 34 languages", async () => {
+        const page = await browser.newPage({ viewport: { width: 1080, height: 760 } });
+        try {
+          await assertHubRuntimeLocalization(page, environment.hubUrl);
+        } catch (error) {
+          await captureDesktopGuiArtifacts(page, { suite: "desktop-localization", scenario: "hub-runtime", error });
           throw error;
         } finally {
           await page.close();

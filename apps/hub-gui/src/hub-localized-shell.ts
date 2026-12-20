@@ -35,6 +35,7 @@ type HubLocalizedShellState = {
 };
 
 type HubLocalizedShellContext = {
+  applyActionState: (element: HTMLElement, code: string) => void;
   applyDesktopState: (element: Element | null | undefined, state: string, options?: Record<string, unknown>) => void;
   elements: HubLocalizedShellElements;
   fallbackCopy: HubI18nCopy;
@@ -44,6 +45,9 @@ type HubLocalizedShellContext = {
   renderHubAssistantAudit: () => void;
   renderHubAssistantLocalCards: () => void;
   renderHubRecents: () => void;
+  renderHubDensityToggles: () => void;
+  renderRuntimeMetrics: () => void;
+  renderRuntimePlane: () => void;
   renderToolsPlatformLabel: () => void;
   renderWorkflowCatalog: () => void;
   setText: (element: Element | string | null | undefined, value: unknown) => void;
@@ -122,7 +126,12 @@ export function createHubLocalizedShell(context: HubLocalizedShellContext): HubL
     const copy = context.hubCopy();
     document.documentElement.lang = context.state.language;
     const library = context.elements.libraryIntroTitle?.closest?.('[data-projects-pane="library"]');
-    if (library) library.dir = /^(ar|fa|he|ur)(-|$)/.test(context.state.language) ? "rtl" : "ltr";
+    const direction = /^(ar|fa|he|ur)(-|$)/.test(context.state.language) ? "rtl" : "ltr";
+    if (library) library.dir = direction;
+    for (const group of ["runtimes", "deploy", "observe", "tools"]) {
+      const panel = document.getElementById(group + "-panel");
+      if (panel) panel.dir = direction;
+    }
     context.setText(context.elements.languageLabel, copy.shell.language);
     if (context.elements.languageSelect) {
       const options = buildHubLanguageOptions();
@@ -147,8 +156,9 @@ export function createHubLocalizedShell(context: HubLocalizedShellContext): HubL
     context.setText(context.elements.heroStartLocal, copy.shell.startLocal);
     context.setText(context.elements.heroValidateEnv, copy.shell.validateEnv);
 
-    if (!context.state.isBusy && context.elements.actionState) {
-      context.elements.actionState.textContent = copy.shell.idle;
+    const actionState = context.elements.actionState;
+    if (actionState) {
+      context.applyActionState(actionState, actionState.dataset.actionCode || (context.state.isBusy ? "running" : "idle"));
     }
 
     renderHubHomeCopy({ elements: context.elements, copy, setText: context.setText });
@@ -185,6 +195,9 @@ export function createHubLocalizedShell(context: HubLocalizedShellContext): HubL
       setText: context.setText,
     });
     renderPanelLanguage(copy);
+    context.renderHubDensityToggles();
+    context.renderRuntimeMetrics();
+    context.renderRuntimePlane();
 
     const activeSectionCopy = copy.sections[context.state.activeSection];
     if (activeSectionCopy && context.elements.title && context.elements.copy) {

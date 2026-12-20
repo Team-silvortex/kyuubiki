@@ -69,6 +69,10 @@ cargo run --locked --manifest-path sdks/rust/Cargo.toml --example workflow_itera
 
 以上均为模拟算例。源码、安装验收、实验室候选包各有自己的[版本和证据记录](current-line.md#version-and-evidence-ledger)，不能据此推定实物性能或工业认证。
 
-**daji 3.9.8**：[切换语言](language-packs.md#project-and-subgraph-coverage)时，工作台保留尚未提交的回归规则。在 Hub 中，既可以按翻译后的项目类别搜索，也可以直接查原始 ID。[查看德语项目库截图](assets/screenshots/hub-library-recovery-de.png) · [本次更新](../CHANGELOG.md)
+**daji 3.9.9：哪台 Agent 停了？** 在 [Hub 运行时面板](language-packs.md#projects-subgraphs-and-runtime-controls)选中设备就能查看详情，不用重启服务。刷新或切换语言后仍定位到同一台设备，读不到的数量显示为“未知”，不会误报为零。
+
+![Hub 运行时：两台本机 Agent 中一台运行，另一台停止，选中后可查看详情](assets/screenshots/hub-runtime-zh.png)
+
+图中两台本机 Agent 使用模拟状态。[查看德语项目库截图](assets/screenshots/hub-library-recovery-de.png) · [本次更新](../CHANGELOG.md)
 
 [文档目录](README.md#choose-a-path) · [本地打开 HTML 手册](book.html) · [架构图](current-architecture-map.md) · [开发与贡献](../CONTRIBUTING.md) · [许可](../LICENSE)

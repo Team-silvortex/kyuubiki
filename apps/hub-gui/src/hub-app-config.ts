@@ -103,8 +103,8 @@ export const HUB_ASSISTANT_ACTIONS: HubAssistantAction[] = [
 
 export const HUB_DENSITY_DEFAULTS: Record<string, boolean> = {
   "projects-workflow": false,
-  "runtimes-remote-targets": false,
-  "deploy-suggested-flow": false,
-  "tools-output": false,
+  "runtimes-remote-targets": true,
+  "deploy-suggested-flow": true,
+  "tools-output": true,
   "side-current-mode": false,
 };

@@ -106,19 +106,20 @@
                 <p class="desktop-shell-note" id="runtime-local-copy">Keep the workstation path readable: status first, URLs second, diagnostics close by.</p>
               </div>
               <div class="hub-metrics">
-                <div class="desktop-shell-metric-row"><span id="runtime-local-status-label">Status</span><strong class="desktop-shell-state" data-desktop-state="health" id="local-runtime-status">ready</strong></div>
-                <div class="desktop-shell-metric-row"><span id="runtime-local-frontend-label">Frontend</span><strong id="local-workbench-url">127.0.0.1:3000</strong></div>
-                <div class="desktop-shell-metric-row"><span id="runtime-local-control-label">Control plane</span><strong id="local-orchestrator-url">127.0.0.1:4000</strong></div>
-                <div class="desktop-shell-metric-row"><span id="runtime-local-agents-label">Agents</span><strong class="desktop-shell-state" data-desktop-state="activity">2 online</strong></div>
+                <div class="desktop-shell-metric-row"><span id="runtime-local-status-label">Status</span><strong class="desktop-shell-state" data-desktop-state="health" id="local-runtime-status">--</strong></div>
+                <div class="desktop-shell-metric-row"><span id="runtime-local-frontend-label">Frontend</span><strong id="local-workbench-url">--</strong></div>
+                <div class="desktop-shell-metric-row"><span id="runtime-local-control-label">Control plane</span><strong id="local-orchestrator-url">--</strong></div>
+                <div class="desktop-shell-metric-row"><span id="runtime-local-agents-label">Agents</span><strong class="desktop-shell-state" dir="ltr" id="local-agent-count">--</strong></div>
               </div>
               <div class="hub-actions desktop-shell-action-row">
+                <button type="button" data-runtime-refresh="local">Refresh</button>
                 <button class="desktop-shell-button-primary" data-action="start-local" id="hero-start-local">Start local stack</button>
                 <button data-action="validate-env" id="hero-validate-env">Validate env</button>
               </div>
               <div class="desktop-runtime-plane" id="runtime-status-plane"></div>
               <details class="hub-bundle-details">
                 <summary data-bundle-copy="details">Operation details</summary>
-                <pre class="hub-log hub-log--compact" id="runtime-status-output">Loading runtime status…</pre>
+                <pre class="hub-log hub-log--compact" id="runtime-status-output"></pre>
               </details>
             </article>
           </div>
@@ -133,8 +134,8 @@
                   <p class="desktop-shell-note" id="runtime-hot-copy">Launch the right dev mode, then keep status, follow-state, and tail output in one place.</p>
                 </div>
                 <div class="hub-metrics">
-                  <div class="desktop-shell-metric-row"><span id="runtime-hot-status-label">Status</span><strong class="desktop-shell-state" data-desktop-state="activity" id="hot-runtime-status">idle</strong></div>
-                  <div class="desktop-shell-metric-row"><span id="runtime-hot-mode-label">Mode</span><strong class="desktop-shell-state" data-desktop-state="activity" id="hot-runtime-mode">local</strong></div>
+                  <div class="desktop-shell-metric-row"><span id="runtime-hot-status-label">Status</span><strong class="desktop-shell-state" data-desktop-state="activity" id="hot-runtime-status">--</strong></div>
+                  <div class="desktop-shell-metric-row"><span id="runtime-hot-mode-label">Mode</span><strong class="desktop-shell-state" data-desktop-state="activity" id="hot-runtime-mode">--</strong></div>
                 </div>
                 <div class="hub-stack desktop-shell-action-row">
                   <button class="desktop-shell-button-primary" data-action="hot-start-local" id="runtime-hot-action-local">Hot local</button>
@@ -173,8 +174,8 @@
                 </div>
                 <p class="desktop-shell-note" id="runtime-hot-note">Copy tail exports a sanitized view, not the raw log file.</p>
                 <div class="hub-log-stack">
-                  <pre class="hub-log hub-log--compact" id="hot-runtime-status-output">Hot-reload loop is ready.</pre>
-                  <pre class="hub-log hub-log--compact" id="hot-runtime-log-output">Select a hot-reload service to inspect its latest tail.</pre>
+                  <pre class="hub-log hub-log--compact" id="hot-runtime-status-output"></pre>
+                  <pre class="hub-log hub-log--compact" id="hot-runtime-log-output"></pre>
                 </div>
             </article>
           </div>
@@ -189,17 +190,14 @@
                   <p class="desktop-shell-note" id="runtime-targets-copy">Keep the distributed picture visible even if your main release path stays on one workstation.</p>
                 </div>
                 <div class="hub-toolbar hub-toolbar--left hub-toolbar--dense">
+                  <button type="button" data-runtime-refresh="registry">Refresh</button>
                   <button class="hub-density-toggle" data-density-toggle="runtimes-remote-targets">Collapse</button>
                 </div>
                 <div class="hub-density-panel" data-density-panel="runtimes-remote-targets">
-                <div class="hub-list">
-                  <div class="hub-list__row">
-                    <strong>cluster-a</strong>
-                    <span>distributed</span>
-                  </div>
-                  <div class="hub-list__row">
-                    <strong>mesh-lab</strong>
-                    <span>direct mesh</span>
+                  <div class="hub-metrics">
+                    <div class="desktop-shell-metric-row"><span id="registry-count-label">Active / registered</span><strong id="registry-count" dir="ltr">--</strong></div>
+                    <div class="desktop-shell-metric-row"><span id="registry-managed-label">Orchestra-managed</span><strong id="registry-managed">--</strong></div>
+                    <div class="desktop-shell-metric-row"><span id="registry-mesh-label">Offline mesh</span><strong id="registry-mesh">--</strong></div>
                   </div>
                 </div>
             </article>
@@ -319,12 +317,16 @@
                   <div class="hub-card__eyebrow" id="observe-health-label">Stability</div>
                   <h2 id="observe-health-title">Health and watchdog</h2>
                 </div>
-                <p class="desktop-shell-note" id="observe-health-copy">Keep the short health story compact: stable runtime, recent security signal, and whether failures are actually accumulating.</p>
+                <p class="desktop-shell-note" id="observe-health-copy">Check the control plane for stalled jobs and timeouts.</p>
               </div>
               <div class="hub-metrics">
-                <div class="desktop-shell-metric-row"><span id="observe-health-watchdog-label">Watchdog</span><strong class="desktop-shell-state" data-desktop-state="health">stable</strong></div>
-                <div class="desktop-shell-metric-row"><span id="observe-health-security-label">Security events</span><strong class="desktop-shell-state" data-desktop-state="health">2 recent</strong></div>
-                <div class="desktop-shell-metric-row"><span id="observe-health-failures-label">Failed jobs</span><strong class="desktop-shell-state" data-desktop-state="health" data-state-value="0 failed">0</strong></div>
+                <div class="desktop-shell-metric-row"><span id="observe-health-watchdog-label">Watchdog</span><strong id="watchdog-status">--</strong></div>
+                <div class="desktop-shell-metric-row"><span id="observe-health-active-label">Active jobs</span><strong id="active-jobs">--</strong></div>
+                <div class="desktop-shell-metric-row"><span id="observe-health-stalled-label">Stalled jobs</span><strong id="stalled-jobs">--</strong></div>
+                <div class="desktop-shell-metric-row"><span id="observe-health-timeout-label">Timed-out jobs</span><strong id="timed-out-jobs">--</strong></div>
+              </div>
+              <div class="hub-actions desktop-shell-action-row">
+                <button type="button" data-runtime-refresh="watchdog">Refresh</button>
               </div>
             </article>
           </div>
@@ -336,9 +338,9 @@
                 <strong class="desktop-shell-state" data-desktop-state="activity" id="observe-hot-follow-state">frozen</strong>
               </div>
               <div class="hub-metrics">
-                <div class="desktop-shell-metric-row"><span id="observe-runtime-status-label">Local runtime</span><strong class="desktop-shell-state" data-desktop-state="health" id="observe-runtime-status">ready</strong></div>
-                <div class="desktop-shell-metric-row"><span id="observe-runtime-hot-label">Hot loop</span><strong class="desktop-shell-state" data-desktop-state="activity" id="observe-hot-status">idle</strong></div>
-                <div class="desktop-shell-metric-row"><span id="observe-runtime-mode-label">Mode</span><strong id="observe-hot-mode">local</strong></div>
+                <div class="desktop-shell-metric-row"><span id="observe-runtime-status-label">Local runtime</span><strong class="desktop-shell-state" data-desktop-state="health" id="observe-runtime-status">--</strong></div>
+                <div class="desktop-shell-metric-row"><span id="observe-runtime-hot-label">Hot loop</span><strong class="desktop-shell-state" data-desktop-state="activity" id="observe-hot-status">--</strong></div>
+                <div class="desktop-shell-metric-row"><span id="observe-runtime-mode-label">Mode</span><strong id="observe-hot-mode">--</strong></div>
                 <div class="desktop-shell-metric-row"><span id="observe-runtime-source-label">Log source</span><strong id="observe-hot-log-service">hot-stack</strong></div>
               </div>
               <div class="hub-stack desktop-shell-action-row">
@@ -347,8 +349,8 @@
                 <button data-action="hot-copy-log-view" id="observe-runtime-copy">Copy tail</button>
               </div>
               <div class="hub-log-stack">
-                <pre class="hub-log hub-log--compact" id="observe-runtime-status-output">Runtime watch will appear here.</pre>
-                <pre class="hub-log hub-log--compact" id="observe-hot-log-output">Hot tail mirror will appear here.</pre>
+                <pre class="hub-log hub-log--compact" id="observe-runtime-status-output"></pre>
+                <pre class="hub-log hub-log--compact" id="observe-hot-log-output"></pre>
               </div>
             </article>
           </div>
@@ -377,7 +379,7 @@
                 <button data-action="observe-copy-runtime-log" id="observe-stack-copy">Copy tail</button>
               </div>
               <p class="desktop-shell-note" id="observe-stack-note">Copy tail exports a sanitized view, not the raw log file.</p>
-              <pre class="hub-log hub-log--compact" id="observe-runtime-log-output">Stack tail mirror will appear here.</pre>
+              <pre class="hub-log hub-log--compact" id="observe-runtime-log-output"></pre>
             </article>
           </div>
         </section>
@@ -450,7 +452,7 @@
                   </div>
                   <p class="desktop-shell-note" id="tools-status-copy">Use this output as the short readiness wall before you stage, build, or verify host bundles.</p>
                 </div>
-                <pre class="hub-log hub-log--compact" id="hub-desktop-status-output">Desktop release readiness will appear here.</pre>
+                <pre class="hub-log hub-log--compact" id="hub-desktop-status-output"></pre>
               </article>
           </div>
 
@@ -467,7 +469,7 @@
                   <button class="hub-density-toggle" data-density-toggle="tools-output">Collapse</button>
                 </div>
                 <div class="hub-density-panel" data-density-panel="tools-output">
-                <pre class="hub-log" id="hub-operation-output">Hub desktop release actions are ready.</pre>
+                <pre class="hub-log" id="hub-operation-output"></pre>
                 </div>
               </article>
           </div>

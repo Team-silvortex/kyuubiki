@@ -4,9 +4,9 @@
   "language": "fr",
   "targetSurface": "hub",
   "name": "French Hub Core",
-  "version": "3.9.8",
+  "version": "3.9.9",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.8",
+  "targetAppVersion": "3.9.9",
   "source": "downloaded",
   "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "French UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -119,11 +119,24 @@
       "workloadInvalidList": "Le fichier de bibliothèque doit contenir un tableau workloads.",
       "workloadDownloadFailed": "Échec du téléchargement du paquet ({status}).",
       "workloadSyncFailed": "Échec de la synchronisation du catalogue ({status}).",
-      "workloadCancelled": "Opération annulée avant la connexion au serveur distant."
+      "workloadCancelled": "Opération annulée avant la connexion au serveur distant.",
+      "modelControl": "Pilotage par modèle",
+      "noLogLines": "{service} · Aucune ligne pour le moment",
+      "hotStatusRefreshed": "Rechargement à chaud · Mis à jour",
+      "hotLogRefreshed": "{service} · Mis à jour",
+      "hotLogCopied": "{service} · Copié avec les champs sensibles masqués",
+      "runtimeLogRefreshed": "{service} · Mis à jour",
+      "runtimeLogCopied": "{service} · Copié avec les champs sensibles masqués",
+      "hotLogCleared": "{service} · Vue du journal effacée",
+      "packagingRefreshed": "État du bureau · Mis à jour",
+      "runtimeWatchPlaceholder": "Consultez l’état ici. Ouvrez les environnements pour le modifier.",
+      "focusedPanelPage": "{group} · {page}",
+      "focusedHomePage": "Accueil · {page}",
+      "openedHomeTarget": "Accueil · {page}"
     },
     "nav": {
       "projects": "Accueil",
-      "runtimes": "Runtimes",
+      "runtimes": "Environnements",
       "deploy": "Déployer",
       "observe": "Observer",
       "tools": "Outils"
@@ -134,12 +147,20 @@
         "copy": "Ouvrez Workbench, validez l’environnement, puis démarrez la pile locale dans un parcours clair."
       },
       "runtimes": {
-        "title": "Runtimes",
+        "title": "Environnements",
         "copy": "Démarrez la pile locale et gardez l’état de l’action visible pour les opérateurs."
       },
       "deploy": {
         "title": "Déployer",
         "copy": "Avant le déploiement, validez les chemins de poste, les racines de publication et la préparation runtime."
+      },
+      "observe": {
+        "title": "Observer",
+        "copy": "Consultez l’état ici. Ouvrez les environnements pour le modifier."
+      },
+      "tools": {
+        "title": "Outils",
+        "copy": "Vérifiez le bureau avant d’ouvrir Installer."
       }
     },
     "shell": {
@@ -191,6 +212,233 @@
         "start": "Démarrer les services locaux",
         "sync": "Synchroniser le plan de contrôle local",
         "open": "Ouvrir Workbench"
+      }
+    },
+    "panels": {
+      "runtimes": {
+        "tabs": [
+          "Exécution locale",
+          "Rechargement à chaud",
+          "Agents distants"
+        ],
+        "overview": [
+          {
+            "label": "État",
+            "title": "Poste local",
+            "copy": "Vérifiez les services locaux avant d’ouvrir un projet."
+          },
+          {
+            "label": "Mode",
+            "title": "Rechargement à chaud",
+            "copy": "Choisissez un mode de développement pour recharger les modifications automatiquement."
+          },
+          {
+            "label": "Actifs / inscrits",
+            "title": "Agents distants",
+            "copy": "Les totaux par mode incluent les agents inscrits inactifs."
+          }
+        ],
+        "local": {
+          "label": "Poste local",
+          "title": "Exécution locale",
+          "copy": "Vérifiez les services locaux avant d’ouvrir un projet.",
+          "status": "État",
+          "frontend": "Interface",
+          "controlPlane": "Plan de contrôle",
+          "agents": "Agents (actifs / total)"
+        },
+        "hot": {
+          "label": "Environnements",
+          "title": "Rechargement à chaud",
+          "copy": "Choisissez un mode de développement pour recharger les modifications automatiquement.",
+          "status": "État",
+          "mode": "Mode",
+          "local": "Local",
+          "cloud": "Cloud",
+          "distributed": "Distribué",
+          "refreshStatus": "Actualiser l’état",
+          "stop": "Arrêter le rechargement",
+          "logs": "Journaux",
+          "autoRefresh": "Actualisation automatique",
+          "interval": "Intervalle",
+          "refreshLog": "Actualiser le journal",
+          "copyTail": "Copier les dernières lignes",
+          "clearView": "Effacer la vue",
+          "note": "Seules les dernières lignes sont copiées, données sensibles masquées. Effacer la vue conserve les fichiers."
+        },
+        "fields": {
+          "control": "Mode de contrôle",
+          "authority": "Autorité",
+          "standalone": "Autonome",
+          "selfDirected": "Autogéré",
+          "endpoint": "Point de terminaison",
+          "session": "Session",
+          "region": "Région",
+          "zone": "Zone",
+          "cooldown": "Délai d’attente",
+          "failures": "Échecs consécutifs",
+          "lastFailure": "Dernier échec"
+        },
+        "targets": {
+          "label": "Plan de contrôle",
+          "title": "Agents distants",
+          "copy": "Les totaux par mode incluent les agents inscrits inactifs.",
+          "active": "Actifs / inscrits",
+          "managed": "Gérés par Orchestra",
+          "mesh": "Maillage hors ligne"
+        }
+      },
+      "deploy": {
+        "tabs": [
+          "Mode",
+          "Préparation",
+          "Étapes de publication"
+        ],
+        "modes": {
+          "label": "Déployer",
+          "title": "Modes de déploiement",
+          "copy": "Démarrez les services du mode choisi. Un redémarrage interrompt les tâches locales.",
+          "local": "Poste local",
+          "cloud": "Contrôle cloud",
+          "distributed": "Contrôle distribué",
+          "restart": "Redémarrer les services locaux"
+        },
+        "bootstrap": {
+          "label": "Préparation",
+          "title": "Vérifications préalables",
+          "copy": "Avant de créer le paquet, vérifiez l’environnement et le diagnostic.",
+          "validate": "Valider l’environnement",
+          "stage": "Ouvrir Installer",
+          "doctor": "Lancer le diagnostic"
+        },
+        "release": {
+          "label": "Déployer",
+          "title": "Étapes de publication",
+          "copy": "Préparez, vérifiez et réparez les paquets dans Installer."
+        }
+      },
+      "observe": {
+        "tabs": [
+          "État du système",
+          "Suivi d’exécution",
+          "Journaux des services"
+        ],
+        "overview": [
+          {
+            "label": "État du système",
+            "title": "Surveillance",
+            "copy": "Repérez les tâches bloquées ou hors délai sur le plan de contrôle."
+          },
+          {
+            "label": "État",
+            "title": "Suivi d’exécution",
+            "copy": "Consultez l’état ici. Ouvrez les environnements pour le modifier."
+          },
+          {
+            "label": "Journaux",
+            "title": "Copier les dernières lignes",
+            "copy": "Seules les dernières lignes sont copiées, données sensibles masquées. Effacer la vue conserve les fichiers."
+          }
+        ],
+        "health": {
+          "label": "Plan de contrôle",
+          "title": "État du système",
+          "copy": "Repérez les tâches bloquées ou hors délai sur le plan de contrôle.",
+          "watchdog": "Surveillance",
+          "active": "Tâches actives",
+          "stalled": "Tâches bloquées",
+          "timedOut": "Délais dépassés"
+        },
+        "runtime": {
+          "title": "Suivi d’exécution",
+          "localRuntime": "Exécution locale",
+          "hotLoop": "Rechargement à chaud",
+          "mode": "Mode",
+          "logSource": "Source du journal",
+          "open": "Voir les environnements",
+          "refresh": "Actualiser le journal",
+          "copy": "Copier les dernières lignes"
+        },
+        "stack": {
+          "title": "Journaux des services",
+          "logs": "Journaux",
+          "auto": "Actualisation automatique",
+          "refresh": "Actualiser le journal",
+          "copy": "Copier les dernières lignes",
+          "note": "Seules les dernières lignes sont copiées, données sensibles masquées. Effacer la vue conserve les fichiers."
+        }
+      },
+      "tools": {
+        "tabs": [
+          "Paquets",
+          "État",
+          "Sortie"
+        ],
+        "overview": [
+          {
+            "label": "Plateforme cible",
+            "title": "Vérifications préalables",
+            "copy": "Testez la plateforme et validez le projet avant l’export."
+          },
+          {
+            "label": "Paquets",
+            "title": "Ouvrir Installer",
+            "copy": "Préparez, vérifiez et réparez les paquets dans Installer."
+          },
+          {
+            "label": "Diagnostic",
+            "title": "Sortie",
+            "copy": "Consultez la dernière opération avant de réessayer."
+          }
+        ],
+        "packages": {
+          "label": "Vérifications préalables",
+          "title": "Diagnostic",
+          "copy": "Testez la plateforme et validez le projet avant l’export.",
+          "platform": "Plateforme cible",
+          "all": "Toutes les plateformes",
+          "benchmark": "Mesurer les performances",
+          "validate": "Valider le paquet du projet",
+          "export": "Exporter la base de données",
+          "status": "État du bureau",
+          "stage": "Ouvrir Installer",
+          "stop": "Arrêter les services locaux"
+        },
+        "status": {
+          "label": "Vérifications préalables",
+          "title": "État du bureau",
+          "copy": "Vérifiez le bureau avant d’ouvrir Installer."
+        },
+        "output": {
+          "label": "Diagnostic",
+          "title": "Sortie",
+          "copy": "Consultez la dernière opération avant de réessayer."
+        }
+      },
+      "status": {
+        "expand": "Développer",
+        "collapse": "Réduire",
+        "following": "En direct",
+        "frozen": "En pause",
+        "partial": "Partiellement actif",
+        "degraded": "Dégradé",
+        "healthy": "Normal",
+        "watch": "Attention",
+        "critical": "Critique",
+        "local": "Local",
+        "cloud": "Cloud",
+        "distributed": "Distribué",
+        "idle": "inactif",
+        "failed": "Échec",
+        "ready": "Prêt",
+        "busy": "Occupé",
+        "cancelled": "Annulé",
+        "completed": "Terminé",
+        "missing": "Action indisponible",
+        "loading": "Chargement…",
+        "refresh": "Actualiser",
+        "languageMissing": "Pack indisponible. Les textes intégrés sont utilisés.",
+        "languageSaved": "Langue enregistrée"
       }
     }
   }

@@ -4,9 +4,9 @@
   "language": "ms",
   "targetSurface": "hub",
   "name": "Malay Hub Core",
-  "version": "3.9.8",
+  "version": "3.9.9",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.8",
+  "targetAppVersion": "3.9.9",
   "source": "downloaded",
   "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Malay UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -119,11 +119,24 @@
       "workloadSyncFailed": "Penyegerakan katalog gagal ({status}).",
       "workloadCancelled": "Dibatalkan sebelum bersambung ke pelayan jauh.",
       "handoffConfirmServices": "Buka perkhidmatan dalam Installer untuk menyemak persekitaran masa jalan?",
-      "handoffServicesCancelled": "Dibatalkan. Installer tidak dibuka."
+      "handoffServicesCancelled": "Dibatalkan. Installer tidak dibuka.",
+      "modelControl": "Kawalan model",
+      "noLogLines": "{service} · Belum ada baris log",
+      "hotStatusRefreshed": "Muat semula langsung · Dikemas kini",
+      "hotLogRefreshed": "{service} · Dikemas kini",
+      "hotLogCopied": "{service} · Disalin dengan medan sensitif disembunyikan",
+      "runtimeLogRefreshed": "{service} · Dikemas kini",
+      "runtimeLogCopied": "{service} · Disalin dengan medan sensitif disembunyikan",
+      "hotLogCleared": "{service} · Paparan log dikosongkan",
+      "packagingRefreshed": "Status desktop · Dikemas kini",
+      "runtimeWatchPlaceholder": "Lihat status di sini. Buka persekitaran untuk mengubahnya.",
+      "focusedPanelPage": "{group} · {page}",
+      "focusedHomePage": "Laman utama · {page}",
+      "openedHomeTarget": "Laman utama · {page}"
     },
     "nav": {
       "projects": "Laman utama",
-      "runtimes": "Runtime",
+      "runtimes": "Persekitaran",
       "deploy": "Laksana",
       "observe": "Pantau",
       "tools": "Alat"
@@ -134,12 +147,20 @@
         "copy": "Buka Workbench, sahkan persekitaran, kemudian mulakan stack tempatan dalam aliran yang jelas."
       },
       "runtimes": {
-        "title": "Runtime",
+        "title": "Persekitaran",
         "copy": "Mulakan stack tempatan dan kekalkan status tindakan kelihatan kepada operator."
       },
       "deploy": {
         "title": "Laksana",
         "copy": "Sebelum pelaksanaan, sahkan laluan stesen, akar keluaran dan kesediaan runtime."
+      },
+      "observe": {
+        "title": "Pantau",
+        "copy": "Lihat status di sini. Buka persekitaran untuk mengubahnya."
+      },
+      "tools": {
+        "title": "Alat",
+        "copy": "Semak kesediaan desktop sebelum membuka Installer."
       }
     },
     "shell": {
@@ -191,6 +212,233 @@
         "start": "Mulakan perkhidmatan setempat",
         "sync": "Segerakkan lapisan kawalan setempat",
         "open": "Buka Workbench"
+      }
+    },
+    "panels": {
+      "runtimes": {
+        "tabs": [
+          "Persekitaran setempat",
+          "Muat semula langsung",
+          "Ejen jauh"
+        ],
+        "overview": [
+          {
+            "label": "Status",
+            "title": "Stesen kerja setempat",
+            "copy": "Semak perkhidmatan setempat sebelum membuka projek."
+          },
+          {
+            "label": "Mod",
+            "title": "Muat semula langsung",
+            "copy": "Pilih mod pembangunan untuk memuat semula perubahan secara automatik."
+          },
+          {
+            "label": "Aktif / berdaftar",
+            "title": "Ejen jauh",
+            "copy": "Jumlah setiap mod termasuk ejen berdaftar yang tidak aktif."
+          }
+        ],
+        "local": {
+          "label": "Stesen kerja setempat",
+          "title": "Persekitaran setempat",
+          "copy": "Semak perkhidmatan setempat sebelum membuka projek.",
+          "status": "Status",
+          "frontend": "Antara muka",
+          "controlPlane": "Satah kawalan",
+          "agents": "Ejen (aktif / jumlah)"
+        },
+        "hot": {
+          "label": "Persekitaran",
+          "title": "Muat semula langsung",
+          "copy": "Pilih mod pembangunan untuk memuat semula perubahan secara automatik.",
+          "status": "Status",
+          "mode": "Mod",
+          "local": "Setempat",
+          "cloud": "Awan",
+          "distributed": "Teragih",
+          "refreshStatus": "Muat semula status",
+          "stop": "Hentikan muat semula",
+          "logs": "Log",
+          "autoRefresh": "Muat semula automatik",
+          "interval": "Selang",
+          "refreshLog": "Muat semula log",
+          "copyTail": "Salin baris terakhir",
+          "clearView": "Kosongkan paparan",
+          "note": "Hanya baris terakhir disalin dengan medan sensitif disembunyikan. Mengosongkan paparan tidak memadam fail."
+        },
+        "fields": {
+          "control": "Mod kawalan",
+          "authority": "Pihak pengawal",
+          "standalone": "Kendiri",
+          "selfDirected": "Kawalan sendiri",
+          "endpoint": "Titik akhir",
+          "session": "Sesi",
+          "region": "Wilayah",
+          "zone": "Zon",
+          "cooldown": "Tempoh menunggu",
+          "failures": "Kegagalan berturut-turut",
+          "lastFailure": "Kegagalan terakhir"
+        },
+        "targets": {
+          "label": "Satah kawalan",
+          "title": "Ejen jauh",
+          "copy": "Jumlah setiap mod termasuk ejen berdaftar yang tidak aktif.",
+          "active": "Aktif / berdaftar",
+          "managed": "Diurus oleh Orchestra",
+          "mesh": "Mesh luar talian"
+        }
+      },
+      "deploy": {
+        "tabs": [
+          "Mod",
+          "Persediaan",
+          "Langkah keluaran"
+        ],
+        "modes": {
+          "label": "Laksana",
+          "title": "Mod penggunaan",
+          "copy": "Mulakan perkhidmatan mengikut mod. Memulakan semula mengganggu tugas setempat.",
+          "local": "Stesen kerja setempat",
+          "cloud": "Kawalan awan",
+          "distributed": "Kawalan teragih",
+          "restart": "Mulakan semula perkhidmatan setempat"
+        },
+        "bootstrap": {
+          "label": "Persediaan",
+          "title": "Semakan kesediaan",
+          "copy": "Semak persekitaran dan diagnostik sebelum pembungkusan.",
+          "validate": "Sahkan persekitaran",
+          "stage": "Buka Installer",
+          "doctor": "Jalankan diagnostik"
+        },
+        "release": {
+          "label": "Laksana",
+          "title": "Langkah keluaran",
+          "copy": "Sedia, sahkan dan baiki pakej dalam Installer."
+        }
+      },
+      "observe": {
+        "tabs": [
+          "Kesihatan sistem",
+          "Pemantauan masa jalan",
+          "Log perkhidmatan"
+        ],
+        "overview": [
+          {
+            "label": "Kesihatan sistem",
+            "title": "Pengawas",
+            "copy": "Semak tugas tersekat dan tamat masa pada satah kawalan."
+          },
+          {
+            "label": "Status",
+            "title": "Pemantauan masa jalan",
+            "copy": "Lihat status di sini. Buka persekitaran untuk mengubahnya."
+          },
+          {
+            "label": "Log",
+            "title": "Salin baris terakhir",
+            "copy": "Hanya baris terakhir disalin dengan medan sensitif disembunyikan. Mengosongkan paparan tidak memadam fail."
+          }
+        ],
+        "health": {
+          "label": "Satah kawalan",
+          "title": "Kesihatan sistem",
+          "copy": "Semak tugas tersekat dan tamat masa pada satah kawalan.",
+          "watchdog": "Pengawas",
+          "active": "Tugas aktif",
+          "stalled": "Tugas tersekat",
+          "timedOut": "Tugas tamat masa"
+        },
+        "runtime": {
+          "title": "Pemantauan masa jalan",
+          "localRuntime": "Persekitaran setempat",
+          "hotLoop": "Muat semula langsung",
+          "mode": "Mod",
+          "logSource": "Sumber log",
+          "open": "Buka persekitaran",
+          "refresh": "Muat semula log",
+          "copy": "Salin baris terakhir"
+        },
+        "stack": {
+          "title": "Log perkhidmatan",
+          "logs": "Log",
+          "auto": "Muat semula automatik",
+          "refresh": "Muat semula log",
+          "copy": "Salin baris terakhir",
+          "note": "Hanya baris terakhir disalin dengan medan sensitif disembunyikan. Mengosongkan paparan tidak memadam fail."
+        }
+      },
+      "tools": {
+        "tabs": [
+          "Pakej",
+          "Status",
+          "Keluaran"
+        ],
+        "overview": [
+          {
+            "label": "Platform sasaran",
+            "title": "Semakan kesediaan",
+            "copy": "Uji platform dan sahkan projek sebelum eksport."
+          },
+          {
+            "label": "Pakej",
+            "title": "Buka Installer",
+            "copy": "Sedia, sahkan dan baiki pakej dalam Installer."
+          },
+          {
+            "label": "Diagnostik",
+            "title": "Keluaran",
+            "copy": "Semak operasi terakhir sebelum mencuba lagi."
+          }
+        ],
+        "packages": {
+          "label": "Semakan kesediaan",
+          "title": "Diagnostik",
+          "copy": "Uji platform dan sahkan projek sebelum eksport.",
+          "platform": "Platform sasaran",
+          "all": "Semua platform",
+          "benchmark": "Uji prestasi",
+          "validate": "Sahkan pakej projek",
+          "export": "Eksport pangkalan data",
+          "status": "Status desktop",
+          "stage": "Buka Installer",
+          "stop": "Hentikan perkhidmatan setempat"
+        },
+        "status": {
+          "label": "Semakan kesediaan",
+          "title": "Status desktop",
+          "copy": "Semak kesediaan desktop sebelum membuka Installer."
+        },
+        "output": {
+          "label": "Diagnostik",
+          "title": "Keluaran",
+          "copy": "Semak operasi terakhir sebelum mencuba lagi."
+        }
+      },
+      "status": {
+        "expand": "Kembangkan",
+        "collapse": "Runtuhkan",
+        "following": "Mengikuti",
+        "frozen": "Dijeda",
+        "partial": "Aktif sebahagian",
+        "degraded": "Prestasi merosot",
+        "healthy": "Normal",
+        "watch": "Perhatian",
+        "critical": "Kritikal",
+        "local": "Setempat",
+        "cloud": "Awan",
+        "distributed": "Teragih",
+        "idle": "melahu",
+        "failed": "Gagal",
+        "ready": "Sedia",
+        "busy": "Sibuk",
+        "cancelled": "Dibatalkan",
+        "completed": "Selesai",
+        "missing": "Tindakan tidak tersedia",
+        "loading": "Memuatkan…",
+        "refresh": "Muat semula",
+        "languageMissing": "Pek bahasa tidak tersedia. Teks terbina dalam digunakan.",
+        "languageSaved": "Bahasa disimpan"
       }
     }
   }

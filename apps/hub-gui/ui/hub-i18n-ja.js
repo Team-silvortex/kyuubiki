@@ -27,11 +27,11 @@ export const HUB_I18N_JA = {
       },
       observe: {
         title: "観察",
-        copy: "デスクトップシェルから離れずに、ヘルス、ログの末尾、最近のリスク信号を確認します。",
+        copy: "ここでは状態を確認します。変更は実行環境で行います。",
       },
       tools: {
         title: "ツール",
-        copy: "診断、パッケージング、検証を一つの操作面から行います。",
+        copy: "Installer を開く前にデスクトップの準備状況を確認します。",
       },
     },
     shell: {
@@ -119,135 +119,230 @@ export const HUB_I18N_JA = {
     },
     panels: {
       runtimes: {
-        tabs: ["ローカル runtime", "ホット loop", "リモート targets"],
+        tabs: [
+          "ローカル環境",
+          "ホットリロード",
+          "リモートエージェント"
+        ],
         overview: [
-          { label: "ランタイム姿勢", title: "まずローカルスタックを見る", copy: "ログや hot-reload の細部に入る前に、frontend、control plane、agents を見える状態にします。" },
-          { label: "ホット loop", title: "Hub を離れずに開発", copy: "必要なモードを起動し、同じ安定した操作面から現在の tail を確認します。" },
-          { label: "ターゲット", title: "拡張先を見失わない", copy: "日常の経路がローカルでも、リモート cluster と mesh lab は同じ runtime map に残ります。" },
+          {
+            label: "状態",
+            title: "ローカル端末",
+            copy: "プロジェクトを開く前にローカルサービスを確認します。"
+          },
+          {
+            label: "モード",
+            title: "ホットリロード",
+            copy: "開発モードを選ぶと変更が自動で反映されます。"
+          },
+          {
+            label: "稼働中 / 登録済み",
+            title: "リモートエージェント",
+            copy: "停止中のエージェントも含め、登録済みの全件をモード別に集計します。"
+          }
         ],
         local: {
-          label: "ローカル管理 loop",
-          title: "ローカル runtime",
-          copy: "ワークステーションの経路を読みやすく保ちます。まず状態、その次に URL、診断は近くに。",
+          label: "ローカル端末",
+          title: "ローカル環境",
+          copy: "プロジェクトを開く前にローカルサービスを確認します。",
           status: "状態",
           frontend: "フロントエンド",
-          controlPlane: "コントロールプレーン",
-          agents: "エージェント",
+          controlPlane: "制御プレーン",
+          agents: "エージェント（稼働中 / 合計）"
         },
         hot: {
-          label: "開発 runtime",
-          title: "ホットリロード loop",
-          copy: "必要な開発モードを起動し、状態、追従状態、tail 出力を一か所にまとめます。",
+          label: "ランタイム",
+          title: "ホットリロード",
+          copy: "開発モードを選ぶと変更が自動で反映されます。",
           status: "状態",
           mode: "モード",
-          local: "ローカル hot",
-          cloud: "クラウド hot",
-          distributed: "分散 hot",
-          refreshStatus: "hot 状態を更新",
-          stop: "hot loop を停止",
-          logs: "hot ログ",
+          local: "ローカル",
+          cloud: "クラウド",
+          distributed: "分散",
+          refreshStatus: "状態を更新",
+          stop: "ホットリロードを停止",
+          logs: "ログ",
           autoRefresh: "自動更新",
           interval: "間隔",
-          refreshLog: "ログ更新",
-          copyTail: "tail をコピー",
+          refreshLog: "ログを更新",
+          copyTail: "末尾をコピー",
           clearView: "表示をクリア",
-          note: "Copy tail は生ログではなく、整えたビューを書き出します。",
+          note: "機密項目を隠して末尾だけをコピーします。表示を消してもファイルは残ります。"
+        },
+        fields: {
+          control: "制御モード",
+          authority: "制御権",
+          standalone: "スタンドアロン",
+          selfDirected: "自律制御",
+          endpoint: "接続先",
+          session: "セッション",
+          region: "リージョン",
+          zone: "ゾーン",
+          cooldown: "待機時間",
+          failures: "連続失敗回数",
+          lastFailure: "直近の失敗原因",
         },
         targets: {
-          label: "ランタイムマップ",
-          title: "リモート targets",
-          copy: "主要なリリース経路が一台のワークステーションでも、分散の全体像を見失わないようにします。",
-        },
+          label: "制御プレーン",
+          title: "リモートエージェント",
+          copy: "停止中のエージェントも含め、登録済みの全件をモード別に集計します。",
+          active: "稼働中 / 登録済み",
+          managed: "Orchestra 管理下",
+          mesh: "オフラインメッシュ"
+        }
       },
       deploy: {
-        tabs: ["モード", "ブートストラップ", "リリース経路"],
+        tabs: [
+          "モード",
+          "事前準備",
+          "リリース手順"
+        ],
         modes: {
-          label: "ランタイム選定",
-          title: "デプロイモード",
-          copy: "現在の環境に合う運用姿勢を選び、Hub を離れずに再起動や切り替えを行います。",
-          local: "ローカル workstation",
-          cloud: "クラウド control plane",
-          distributed: "分散 control plane",
-          restart: "ローカル stack を再起動",
+          label: "デプロイ",
+          title: "展開モード",
+          copy: "選択したモードでサービスを起動します。再起動するとローカルの処理が中断されます。",
+          local: "ローカル端末",
+          cloud: "クラウド制御プレーン",
+          distributed: "分散制御プレーン",
+          restart: "ローカルサービスを再起動"
         },
         bootstrap: {
-          label: "リリース準備",
-          title: "ブートストラップ",
-          copy: "Hub で検証と readiness を確認し、その後 Installer で deployment と packaging を進めます。",
+          label: "事前準備",
+          title: "準備状況の確認",
+          copy: "パッケージ作成前に環境を確認し、診断結果を読みます。",
           validate: "環境を確認",
           stage: "Installer を開く",
-          doctor: "doctor を実行",
+          doctor: "診断を実行"
         },
         release: {
-          label: "推奨デプロイ経路",
-          title: "モード、検証、引き継ぎ",
-          copy: "まず姿勢を切り替え、次に確認し、その後 Installer に packaging・repair・release 作業を引き渡します。",
-        },
+          label: "デプロイ",
+          title: "リリース手順",
+          copy: "準備、検証、修復は Installer で行います。"
+        }
       },
       observe: {
-        tabs: ["ヘルス", "ランタイム監視", "スタック監視"],
+        tabs: [
+          "稼働状況",
+          "実行監視",
+          "サービスログ"
+        ],
         overview: [
-          { label: "信号品質", title: "まずヘルス、次に詳細", copy: "tail 出力に入る前に、watchdog、最近の security event、失敗ジョブを読みやすく保ちます。" },
-          { label: "ライブ監視", title: "ランタイムが見ているものを映す", copy: "Observe のミラーは live runtime loop に寄り添い、各 section の監視面を揃えます。" },
-          { label: "オペレータの流れ", title: "更新して、コピーして、次へ進む", copy: "Observe は確認とコピー用、loop を変えるときは Runtimes に戻ります。" },
+          {
+            label: "稼働状況",
+            title: "ウォッチドッグ",
+            copy: "制御プレーンで停滞や時間切れを確認します。"
+          },
+          {
+            label: "状態",
+            title: "実行監視",
+            copy: "ここでは状態を確認します。変更は実行環境で行います。"
+          },
+          {
+            label: "ログ",
+            title: "末尾をコピー",
+            copy: "機密項目を隠して末尾だけをコピーします。表示を消してもファイルは残ります。"
+          }
         ],
         health: {
-          label: "安定性",
-          title: "ヘルスと watchdog",
-          copy: "短いヘルスの物語を保ちます。runtime の安定性、最近の security signal、失敗の蓄積が一目でわかるようにします。",
-          watchdog: "Watchdog",
-          security: "セキュリティイベント",
-          failures: "失敗ジョブ",
+          label: "制御プレーン",
+          title: "稼働状況",
+          copy: "制御プレーンで停滞や時間切れを確認します。",
+          watchdog: "ウォッチドッグ",
+          active: "実行中のジョブ",
+          stalled: "停滞したジョブ",
+          timedOut: "時間切れのジョブ"
         },
         runtime: {
-          title: "ランタイム監視",
-          localRuntime: "ローカル runtime",
-          hotLoop: "ホット loop",
+          title: "実行監視",
+          localRuntime: "ローカル環境",
+          hotLoop: "ホットリロード",
           mode: "モード",
-          logSource: "ログソース",
-          open: "Runtimes を開く",
-          refresh: "tail を更新",
-          copy: "tail をコピー",
+          logSource: "ログの取得元",
+          open: "実行環境を開く",
+          refresh: "ログを更新",
+          copy: "末尾をコピー"
         },
         stack: {
-          title: "スタック監視",
-          logs: "スタックログ",
-          auto: "自動監視",
-          refresh: "tail を更新",
-          copy: "tail をコピー",
-          note: "Copy tail は生ログではなく、整えたビューを書き出します。",
-        },
+          title: "サービスログ",
+          logs: "ログ",
+          auto: "自動更新",
+          refresh: "ログを更新",
+          copy: "末尾をコピー",
+          note: "機密項目を隠して末尾だけをコピーします。表示を消してもファイルは残ります。"
+        }
       },
       tools: {
-        tabs: ["パッケージ", "状態", "出力"],
+        tabs: [
+          "パッケージ",
+          "状態",
+          "出力"
+        ],
         overview: [
-          { label: "診断", title: "まずプラットフォームを読む", copy: "desktop readiness、benchmark、bundle validation を先に見て、重い packaging 作業を Installer に渡す前提を保ちます。" },
-          { label: "Installer への引き継ぎ", title: "ここで readiness、向こうで重い作業", copy: "Hub は可視化と短いチェック、Installer は stage・build・verify・cleanup を担当します。" },
-          { label: "操作出力", title: "ログと結果を近くに置く", copy: "status と operation output を近くに置き、引き継ぎ判断を監査しやすくします。" },
+          {
+            label: "対象プラットフォーム",
+            title: "準備状況の確認",
+            copy: "出力前に対象環境でテストし、プロジェクトを検証します。"
+          },
+          {
+            label: "パッケージ",
+            title: "Installer を開く",
+            copy: "準備、検証、修復は Installer で行います。"
+          },
+          {
+            label: "診断",
+            title: "出力",
+            copy: "再試行する前に直前の操作結果を確認します。"
+          }
         ],
         packages: {
-          label: "プラットフォーム確認",
-          title: "診断と readiness",
-          copy: "Hub ではローカル診断、bundle validation、desktop readiness を扱い、重い packaging 作業は Installer に渡します。",
+          label: "準備状況の確認",
+          title: "診断",
+          copy: "出力前に対象環境でテストし、プロジェクトを検証します。",
           platform: "対象プラットフォーム",
-          benchmark: "benchmark を実行",
-          validate: "project bundle を検証",
+          all: "すべての環境",
+          benchmark: "ベンチマークを実行",
+          validate: "プロジェクトパッケージを検証",
           export: "データベースを出力",
-          status: "desktop status",
+          status: "デスクトップの状態",
           stage: "Installer を開く",
-          stop: "ローカル stack を停止",
+          stop: "ローカルサービスを停止"
         },
         status: {
-          label: "準備状況",
-          title: "Desktop status",
-          copy: "packaging・repair・verification を Installer に渡す前に、この出力を短い readiness wall として使います。",
+          label: "準備状況の確認",
+          title: "デスクトップの状態",
+          copy: "Installer を開く前にデスクトップの準備状況を確認します。"
         },
         output: {
-          label: "操作出力",
-          title: "Tool output",
-          copy: "diagnostics と補助出力を近くに置き、Installer への引き継ぎ判断を確認しやすくします。",
-        },
+          label: "診断",
+          title: "出力",
+          copy: "再試行する前に直前の操作結果を確認します。"
+        }
       },
+      status: {
+        expand: "展開",
+        collapse: "折りたたむ",
+        following: "追跡中",
+        frozen: "一時停止中",
+        partial: "一部稼働",
+        degraded: "機能低下",
+        healthy: "正常",
+        watch: "要注意",
+        critical: "重大",
+        local: "ローカル",
+        cloud: "クラウド",
+        distributed: "分散",
+        idle: "待機",
+        failed: "失敗",
+        ready: "準備完了",
+        busy: "処理中",
+        cancelled: "キャンセル済み",
+        completed: "完了",
+        missing: "操作できません",
+        loading: "読み込み中…",
+        refresh: "更新",
+        languageMissing: "言語パックが使えないため、内蔵の表示に切り替えました。",
+        languageSaved: "言語を保存しました"
+      }
     },
     library: {
       project: "プロジェクト",
@@ -378,20 +473,20 @@ export const HUB_I18N_JA = {
       managedWorkloadsLoadFailed: "ライブラリを読み込めませんでした。操作結果を確認して再試行してください。",
       focusedBundleField: "bundle パス入力欄に移動しました",
       focusedGuidesPage: "ガイドページを開きました",
-      noLogLines: "{service} にはまだログ行がありません。",
-      hotStatusRefreshed: "ホットリロードのランタイム状態を更新しました",
-      hotLogRefreshed: "ホットログを更新しました: {service}",
-      hotLogCopied: "サニタイズ済みホットログ末尾をコピーしました: {service}",
-      runtimeLogRefreshed: "ランタイムログを更新しました: {service}",
-      runtimeLogCopied: "サニタイズ済みランタイムログ末尾をコピーしました: {service}",
-      hotLogCleared: "ホットログ表示をクリアしました: {service}",
-      packagingRefreshed: "デスクトップ packaging readiness を更新しました",
+      noLogLines: "{service} · ログはまだありません",
+      hotStatusRefreshed: "ホットリロード · 更新しました",
+      hotLogRefreshed: "{service} · 更新しました",
+      hotLogCopied: "{service} · 機密項目を隠してコピーしました",
+      runtimeLogRefreshed: "{service} · 更新しました",
+      runtimeLogCopied: "{service} · 機密項目を隠してコピーしました",
+      hotLogCleared: "{service} · ログ表示をクリアしました",
+      packagingRefreshed: "デスクトップの状態 · 更新しました",
       focusedHomePage: "ホームの {page} ページに移動しました",
       openedHomeTarget: "ホームから {page} を開きました",
       focusedPanelPage: "{group} / {page} ページに移動しました",
       assistantPanelOpened: "アシスタントパネルを開きました",
       assistantPanelClosed: "アシスタントパネルを閉じました",
-      runtimeWatchPlaceholder: "ランタイム監視はここに表示されます。",
+      runtimeWatchPlaceholder: "ここでは状態を確認します。変更は実行環境で行います。",
       endpointPolicyAllowed: "現在のアシスタント endpoint は許可された形に見えます。API key は計画生成のために設定された Base URL に直接送信されます。",
       cardBundlePathTitle: "まず bundle パスを入れる",
       cardBundlePathSummary: "まず .kyuubiki パスを貼り付けると、Hub が安全に inspect・validate・normalize できます。",

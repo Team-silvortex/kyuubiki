@@ -4,9 +4,9 @@
   "language": "cs",
   "targetSurface": "hub",
   "name": "Czech Hub Core",
-  "version": "3.9.8",
+  "version": "3.9.9",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.8",
+  "targetAppVersion": "3.9.9",
   "source": "downloaded",
   "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Czech UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -119,7 +119,20 @@
       "workloadSyncFailed": "Synchronizace katalogu se nezdařila ({status}).",
       "workloadCancelled": "Zrušeno před připojením ke vzdálenému serveru.",
       "handoffConfirmServices": "Otevřít v Installer stránku služeb pro kontrolu běhového prostředí?",
-      "handoffServicesCancelled": "Akce zrušena. Installer nebyl otevřen."
+      "handoffServicesCancelled": "Akce zrušena. Installer nebyl otevřen.",
+      "modelControl": "Ovládání modelem",
+      "noLogLines": "{service} · Zatím žádné záznamy",
+      "hotStatusRefreshed": "Načítání za běhu · Aktualizováno",
+      "hotLogRefreshed": "{service} · Aktualizováno",
+      "hotLogCopied": "{service} · Zkopírováno se skrytými citlivými údaji",
+      "runtimeLogRefreshed": "{service} · Aktualizováno",
+      "runtimeLogCopied": "{service} · Zkopírováno se skrytými citlivými údaji",
+      "hotLogCleared": "{service} · Zobrazení protokolu vymazáno",
+      "packagingRefreshed": "Stav počítače · Aktualizováno",
+      "runtimeWatchPlaceholder": "Zde stav zjistíte. Změny proveďte v prostředích.",
+      "focusedPanelPage": "{group} · {page}",
+      "focusedHomePage": "Domů · {page}",
+      "openedHomeTarget": "Domů · {page}"
     },
     "nav": {
       "projects": "Domů",
@@ -140,6 +153,14 @@
       "deploy": {
         "title": "Nasadit",
         "copy": "Před nasazením ověřte cesty stanice, kořeny vydání a připravenost běhu."
+      },
+      "observe": {
+        "title": "Sledovat",
+        "copy": "Zde stav zjistíte. Změny proveďte v prostředích."
+      },
+      "tools": {
+        "title": "Nástroje",
+        "copy": "Před otevřením Installeru zkontrolujte připravenost počítače."
       }
     },
     "shell": {
@@ -191,6 +212,233 @@
         "start": "Spustit místní služby",
         "sync": "Synchronizovat místní řídicí vrstvu",
         "open": "Otevřít Workbench"
+      }
+    },
+    "panels": {
+      "runtimes": {
+        "tabs": [
+          "Místní prostředí",
+          "Načítání za běhu",
+          "Vzdálení agenti"
+        ],
+        "overview": [
+          {
+            "label": "Stav",
+            "title": "Místní stanice",
+            "copy": "Před otevřením projektu zkontrolujte místní služby."
+          },
+          {
+            "label": "Režim",
+            "title": "Načítání za běhu",
+            "copy": "Zvolte vývojový režim pro automatické načítání změn."
+          },
+          {
+            "label": "Aktivní / registrovaní",
+            "title": "Vzdálení agenti",
+            "copy": "Počty podle režimu zahrnují i neaktivní registrované agenty."
+          }
+        ],
+        "local": {
+          "label": "Místní stanice",
+          "title": "Místní prostředí",
+          "copy": "Před otevřením projektu zkontrolujte místní služby.",
+          "status": "Stav",
+          "frontend": "Rozhraní",
+          "controlPlane": "Řídicí vrstva",
+          "agents": "Agenti (aktivní / celkem)"
+        },
+        "hot": {
+          "label": "Běhová prostředí",
+          "title": "Načítání za běhu",
+          "copy": "Zvolte vývojový režim pro automatické načítání změn.",
+          "status": "Stav",
+          "mode": "Režim",
+          "local": "Místní",
+          "cloud": "Cloud",
+          "distributed": "Distribuovaný",
+          "refreshStatus": "Obnovit stav",
+          "stop": "Zastavit načítání",
+          "logs": "Protokoly",
+          "autoRefresh": "Automatická obnova",
+          "interval": "Interval",
+          "refreshLog": "Obnovit protokol",
+          "copyTail": "Kopírovat poslední řádky",
+          "clearView": "Vymazat zobrazení",
+          "note": "Kopírují se jen poslední řádky se skrytými citlivými údaji. Vymazání zobrazení ponechá soubory."
+        },
+        "fields": {
+          "control": "Režim řízení",
+          "authority": "Řídicí autorita",
+          "standalone": "Samostatný",
+          "selfDirected": "Vlastní řízení",
+          "endpoint": "Koncový bod",
+          "session": "Relace",
+          "region": "Oblast",
+          "zone": "Zóna",
+          "cooldown": "Doba čekání",
+          "failures": "Následná selhání",
+          "lastFailure": "Poslední chyba"
+        },
+        "targets": {
+          "label": "Řídicí vrstva",
+          "title": "Vzdálení agenti",
+          "copy": "Počty podle režimu zahrnují i neaktivní registrované agenty.",
+          "active": "Aktivní / registrovaní",
+          "managed": "Spravuje Orchestra",
+          "mesh": "Síť mesh offline"
+        }
+      },
+      "deploy": {
+        "tabs": [
+          "Režim",
+          "Příprava",
+          "Kroky vydání"
+        ],
+        "modes": {
+          "label": "Nasadit",
+          "title": "Režimy nasazení",
+          "copy": "Spusťte služby ve zvoleném režimu. Restart přeruší místní úlohy.",
+          "local": "Místní stanice",
+          "cloud": "Řízení v cloudu",
+          "distributed": "Distribuované řízení",
+          "restart": "Restartovat místní služby"
+        },
+        "bootstrap": {
+          "label": "Příprava",
+          "title": "Kontroly připravenosti",
+          "copy": "Před zabalením zkontrolujte prostředí a diagnostiku.",
+          "validate": "Ověřit prostředí",
+          "stage": "Otevřít Installer",
+          "doctor": "Spustit diagnostiku"
+        },
+        "release": {
+          "label": "Nasadit",
+          "title": "Kroky vydání",
+          "copy": "V aplikaci Installer připravte, ověřte a opravte balíčky."
+        }
+      },
+      "observe": {
+        "tabs": [
+          "Stav systému",
+          "Sledování běhu",
+          "Protokoly služeb"
+        ],
+        "overview": [
+          {
+            "label": "Stav systému",
+            "title": "Dohled",
+            "copy": "Vyhledejte v řídicí vrstvě zaseknuté úlohy a překročení času."
+          },
+          {
+            "label": "Stav",
+            "title": "Sledování běhu",
+            "copy": "Zde stav zjistíte. Změny proveďte v prostředích."
+          },
+          {
+            "label": "Protokoly",
+            "title": "Kopírovat poslední řádky",
+            "copy": "Kopírují se jen poslední řádky se skrytými citlivými údaji. Vymazání zobrazení ponechá soubory."
+          }
+        ],
+        "health": {
+          "label": "Řídicí vrstva",
+          "title": "Stav systému",
+          "copy": "Vyhledejte v řídicí vrstvě zaseknuté úlohy a překročení času.",
+          "watchdog": "Dohled",
+          "active": "Aktivní úlohy",
+          "stalled": "Zaseknuté úlohy",
+          "timedOut": "Vypršel čas"
+        },
+        "runtime": {
+          "title": "Sledování běhu",
+          "localRuntime": "Místní prostředí",
+          "hotLoop": "Načítání za běhu",
+          "mode": "Režim",
+          "logSource": "Zdroj protokolu",
+          "open": "Otevřít prostředí",
+          "refresh": "Obnovit protokol",
+          "copy": "Kopírovat poslední řádky"
+        },
+        "stack": {
+          "title": "Protokoly služeb",
+          "logs": "Protokoly",
+          "auto": "Automatická obnova",
+          "refresh": "Obnovit protokol",
+          "copy": "Kopírovat poslední řádky",
+          "note": "Kopírují se jen poslední řádky se skrytými citlivými údaji. Vymazání zobrazení ponechá soubory."
+        }
+      },
+      "tools": {
+        "tabs": [
+          "Balíčky",
+          "Stav",
+          "Výstup"
+        ],
+        "overview": [
+          {
+            "label": "Cílová platforma",
+            "title": "Kontroly připravenosti",
+            "copy": "Před exportem otestujte platformu a ověřte projekt."
+          },
+          {
+            "label": "Balíčky",
+            "title": "Otevřít Installer",
+            "copy": "V aplikaci Installer připravte, ověřte a opravte balíčky."
+          },
+          {
+            "label": "Diagnostika",
+            "title": "Výstup",
+            "copy": "Před opakováním zkontrolujte poslední operaci."
+          }
+        ],
+        "packages": {
+          "label": "Kontroly připravenosti",
+          "title": "Diagnostika",
+          "copy": "Před exportem otestujte platformu a ověřte projekt.",
+          "platform": "Cílová platforma",
+          "all": "Všechny platformy",
+          "benchmark": "Změřit výkon",
+          "validate": "Ověřit balíček projektu",
+          "export": "Exportovat databázi",
+          "status": "Stav počítače",
+          "stage": "Otevřít Installer",
+          "stop": "Zastavit místní služby"
+        },
+        "status": {
+          "label": "Kontroly připravenosti",
+          "title": "Stav počítače",
+          "copy": "Před otevřením Installeru zkontrolujte připravenost počítače."
+        },
+        "output": {
+          "label": "Diagnostika",
+          "title": "Výstup",
+          "copy": "Před opakováním zkontrolujte poslední operaci."
+        }
+      },
+      "status": {
+        "expand": "Rozbalit",
+        "collapse": "Sbalit",
+        "following": "Sledování",
+        "frozen": "Pozastaveno",
+        "partial": "Částečný provoz",
+        "degraded": "Omezený provoz",
+        "healthy": "V pořádku",
+        "watch": "Pozor",
+        "critical": "Kritický",
+        "local": "Místní",
+        "cloud": "Cloud",
+        "distributed": "Distribuovaný",
+        "idle": "nečinné",
+        "failed": "Selhání",
+        "ready": "Připraveno",
+        "busy": "Zaneprázdněno",
+        "cancelled": "Zrušeno",
+        "completed": "Dokončeno",
+        "missing": "Akce není dostupná",
+        "loading": "Načítání…",
+        "refresh": "Obnovit",
+        "languageMissing": "Jazykový balíček není dostupný. Použijí se vestavěné texty.",
+        "languageSaved": "Jazyk uložen"
       }
     }
   }

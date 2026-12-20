@@ -4,9 +4,9 @@
   "language": "id",
   "targetSurface": "hub",
   "name": "Indonesian Hub Core",
-  "version": "3.9.8",
+  "version": "3.9.9",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.8",
+  "targetAppVersion": "3.9.9",
   "source": "downloaded",
   "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Indonesian UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -119,12 +119,25 @@
       "workloadSyncFailed": "Sinkronisasi katalog gagal ({status}).",
       "workloadCancelled": "Dibatalkan sebelum terhubung ke server jarak jauh.",
       "handoffConfirmServices": "Buka layanan di Installer untuk memeriksa lingkungan eksekusi?",
-      "handoffServicesCancelled": "Dibatalkan. Installer tidak dibuka."
+      "handoffServicesCancelled": "Dibatalkan. Installer tidak dibuka.",
+      "modelControl": "Kendali model",
+      "noLogLines": "{service} · Belum ada baris log",
+      "hotStatusRefreshed": "Muat ulang langsung · Diperbarui",
+      "hotLogRefreshed": "{service} · Diperbarui",
+      "hotLogCopied": "{service} · Disalin dengan data sensitif disembunyikan",
+      "runtimeLogRefreshed": "{service} · Diperbarui",
+      "runtimeLogCopied": "{service} · Disalin dengan data sensitif disembunyikan",
+      "hotLogCleared": "{service} · Tampilan log dibersihkan",
+      "packagingRefreshed": "Status desktop · Diperbarui",
+      "runtimeWatchPlaceholder": "Lihat status di sini. Buka lingkungan untuk mengubahnya.",
+      "focusedPanelPage": "{group} · {page}",
+      "focusedHomePage": "Beranda · {page}",
+      "openedHomeTarget": "Beranda · {page}"
     },
     "nav": {
       "projects": "Beranda",
-      "runtimes": "Runtime",
-      "deploy": "Deploy",
+      "runtimes": "Lingkungan",
+      "deploy": "Terapkan",
       "observe": "Pantau",
       "tools": "Alat"
     },
@@ -134,12 +147,20 @@
         "copy": "Buka Workbench, validasi lingkungan, lalu mulai stack lokal dalam alur yang jelas."
       },
       "runtimes": {
-        "title": "Runtime",
+        "title": "Lingkungan",
         "copy": "Mulai stack lokal dan biarkan status aksi terlihat oleh operator."
       },
       "deploy": {
-        "title": "Deploy",
+        "title": "Terapkan",
         "copy": "Sebelum deploy, validasi path stasiun, akar rilis, dan kesiapan runtime."
+      },
+      "observe": {
+        "title": "Pantau",
+        "copy": "Lihat status di sini. Buka lingkungan untuk mengubahnya."
+      },
+      "tools": {
+        "title": "Alat",
+        "copy": "Periksa kesiapan desktop sebelum membuka Installer."
       }
     },
     "shell": {
@@ -191,6 +212,233 @@
         "start": "Jalankan layanan lokal",
         "sync": "Sinkronkan lapisan kendali lokal",
         "open": "Buka Workbench"
+      }
+    },
+    "panels": {
+      "runtimes": {
+        "tabs": [
+          "Lingkungan lokal",
+          "Muat ulang langsung",
+          "Agen jarak jauh"
+        ],
+        "overview": [
+          {
+            "label": "Status",
+            "title": "Stasiun kerja lokal",
+            "copy": "Periksa layanan lokal sebelum membuka proyek."
+          },
+          {
+            "label": "Mode",
+            "title": "Muat ulang langsung",
+            "copy": "Pilih mode pengembangan untuk memuat ulang perubahan secara otomatis."
+          },
+          {
+            "label": "Aktif / terdaftar",
+            "title": "Agen jarak jauh",
+            "copy": "Jumlah per mode juga mencakup agen terdaftar yang tidak aktif."
+          }
+        ],
+        "local": {
+          "label": "Stasiun kerja lokal",
+          "title": "Lingkungan lokal",
+          "copy": "Periksa layanan lokal sebelum membuka proyek.",
+          "status": "Status",
+          "frontend": "Antarmuka",
+          "controlPlane": "Bidang kendali",
+          "agents": "Agen (aktif / total)"
+        },
+        "hot": {
+          "label": "Lingkungan",
+          "title": "Muat ulang langsung",
+          "copy": "Pilih mode pengembangan untuk memuat ulang perubahan secara otomatis.",
+          "status": "Status",
+          "mode": "Mode",
+          "local": "Lokal",
+          "cloud": "Awan",
+          "distributed": "Terdistribusi",
+          "refreshStatus": "Segarkan status",
+          "stop": "Hentikan pemuatan ulang",
+          "logs": "Log",
+          "autoRefresh": "Segarkan otomatis",
+          "interval": "Interval",
+          "refreshLog": "Segarkan log",
+          "copyTail": "Salin baris terakhir",
+          "clearView": "Bersihkan tampilan",
+          "note": "Hanya baris terakhir yang disalin dengan data sensitif disembunyikan. Membersihkan tampilan tidak menghapus berkas."
+        },
+        "fields": {
+          "control": "Mode kendali",
+          "authority": "Pemegang kendali",
+          "standalone": "Mandiri",
+          "selfDirected": "Dikendalikan sendiri",
+          "endpoint": "Titik akhir",
+          "session": "Sesi",
+          "region": "Wilayah",
+          "zone": "Zona",
+          "cooldown": "Waktu tunggu",
+          "failures": "Kegagalan beruntun",
+          "lastFailure": "Kegagalan terakhir"
+        },
+        "targets": {
+          "label": "Bidang kendali",
+          "title": "Agen jarak jauh",
+          "copy": "Jumlah per mode juga mencakup agen terdaftar yang tidak aktif.",
+          "active": "Aktif / terdaftar",
+          "managed": "Dikelola Orchestra",
+          "mesh": "Mesh luring"
+        }
+      },
+      "deploy": {
+        "tabs": [
+          "Mode",
+          "Persiapan",
+          "Tahap rilis"
+        ],
+        "modes": {
+          "label": "Terapkan",
+          "title": "Mode penerapan",
+          "copy": "Mulai layanan sesuai mode. Memulai ulang akan memutus tugas lokal.",
+          "local": "Stasiun kerja lokal",
+          "cloud": "Kendali awan",
+          "distributed": "Kendali terdistribusi",
+          "restart": "Mulai ulang layanan lokal"
+        },
+        "bootstrap": {
+          "label": "Persiapan",
+          "title": "Pemeriksaan kesiapan",
+          "copy": "Periksa lingkungan dan hasil diagnostik sebelum mengemas.",
+          "validate": "Validasi lingkungan",
+          "stage": "Buka Installer",
+          "doctor": "Jalankan diagnostik"
+        },
+        "release": {
+          "label": "Terapkan",
+          "title": "Tahap rilis",
+          "copy": "Siapkan, periksa, dan perbaiki paket di Installer."
+        }
+      },
+      "observe": {
+        "tabs": [
+          "Kesehatan sistem",
+          "Pemantauan proses",
+          "Log layanan"
+        ],
+        "overview": [
+          {
+            "label": "Kesehatan sistem",
+            "title": "Pengawas",
+            "copy": "Periksa tugas macet dan kedaluwarsa di bidang kendali."
+          },
+          {
+            "label": "Status",
+            "title": "Pemantauan proses",
+            "copy": "Lihat status di sini. Buka lingkungan untuk mengubahnya."
+          },
+          {
+            "label": "Log",
+            "title": "Salin baris terakhir",
+            "copy": "Hanya baris terakhir yang disalin dengan data sensitif disembunyikan. Membersihkan tampilan tidak menghapus berkas."
+          }
+        ],
+        "health": {
+          "label": "Bidang kendali",
+          "title": "Kesehatan sistem",
+          "copy": "Periksa tugas macet dan kedaluwarsa di bidang kendali.",
+          "watchdog": "Pengawas",
+          "active": "Tugas aktif",
+          "stalled": "Tugas macet",
+          "timedOut": "Tugas melewati batas waktu"
+        },
+        "runtime": {
+          "title": "Pemantauan proses",
+          "localRuntime": "Lingkungan lokal",
+          "hotLoop": "Muat ulang langsung",
+          "mode": "Mode",
+          "logSource": "Sumber log",
+          "open": "Buka lingkungan",
+          "refresh": "Segarkan log",
+          "copy": "Salin baris terakhir"
+        },
+        "stack": {
+          "title": "Log layanan",
+          "logs": "Log",
+          "auto": "Segarkan otomatis",
+          "refresh": "Segarkan log",
+          "copy": "Salin baris terakhir",
+          "note": "Hanya baris terakhir yang disalin dengan data sensitif disembunyikan. Membersihkan tampilan tidak menghapus berkas."
+        }
+      },
+      "tools": {
+        "tabs": [
+          "Paket",
+          "Status",
+          "Keluaran"
+        ],
+        "overview": [
+          {
+            "label": "Platform tujuan",
+            "title": "Pemeriksaan kesiapan",
+            "copy": "Uji platform dan validasi proyek sebelum mengekspor."
+          },
+          {
+            "label": "Paket",
+            "title": "Buka Installer",
+            "copy": "Siapkan, periksa, dan perbaiki paket di Installer."
+          },
+          {
+            "label": "Diagnostik",
+            "title": "Keluaran",
+            "copy": "Periksa operasi terakhir sebelum mencoba lagi."
+          }
+        ],
+        "packages": {
+          "label": "Pemeriksaan kesiapan",
+          "title": "Diagnostik",
+          "copy": "Uji platform dan validasi proyek sebelum mengekspor.",
+          "platform": "Platform tujuan",
+          "all": "Semua platform",
+          "benchmark": "Uji kinerja",
+          "validate": "Validasi paket proyek",
+          "export": "Ekspor basis data",
+          "status": "Status desktop",
+          "stage": "Buka Installer",
+          "stop": "Hentikan layanan lokal"
+        },
+        "status": {
+          "label": "Pemeriksaan kesiapan",
+          "title": "Status desktop",
+          "copy": "Periksa kesiapan desktop sebelum membuka Installer."
+        },
+        "output": {
+          "label": "Diagnostik",
+          "title": "Keluaran",
+          "copy": "Periksa operasi terakhir sebelum mencoba lagi."
+        }
+      },
+      "status": {
+        "expand": "Perluas",
+        "collapse": "Ciutkan",
+        "following": "Mengikuti",
+        "frozen": "Dijeda",
+        "partial": "Berjalan sebagian",
+        "degraded": "Menurun",
+        "healthy": "Normal",
+        "watch": "Perhatian",
+        "critical": "Kritis",
+        "local": "Lokal",
+        "cloud": "Awan",
+        "distributed": "Terdistribusi",
+        "idle": "diam",
+        "failed": "Gagal",
+        "ready": "Siap",
+        "busy": "Sibuk",
+        "cancelled": "Dibatalkan",
+        "completed": "Selesai",
+        "missing": "Tindakan tidak tersedia",
+        "loading": "Memuat…",
+        "refresh": "Segarkan",
+        "languageMissing": "Paket bahasa tidak tersedia. Teks bawaan digunakan.",
+        "languageSaved": "Bahasa disimpan"
       }
     }
   }

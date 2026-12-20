@@ -20,8 +20,23 @@ function renderPanelTabGroup(group, labels) {
   });
 }
 
+function renderReleaseSteps({ modes, bootstrap, release }, setText) {
+  const flow = document.querySelector('[data-density-panel="deploy-suggested-flow"]');
+  if (!flow) return;
+  const steps = [modes, bootstrap, { title: bootstrap.stage, copy: release.copy }];
+  flow.querySelectorAll(".hub-flow-step").forEach((row, i) => {
+    setText(row.querySelector("strong"), steps[i].title);
+    setText(row.querySelector(".desktop-shell-note"), steps[i].copy);
+  });
+  setText(flow.querySelector('[data-action="validate-env"]'), bootstrap.validate);
+  setText(flow.querySelector('[data-action="run-doctor"]'), bootstrap.doctor);
+  setText(flow.querySelector('[data-action="open-installer"]'), bootstrap.stage);
+}
+
 export function renderHubPanelCopy(params) {
   const { elements, copy, setText, renderToolsPlatformLabel } = params;
+  setText("model-control-open", copy.dynamic.modelControl);
+  for (const button of elements.runtimeRefreshButtons) setText(button, copy.panels.status.refresh);
   renderPanelTabGroup("runtimes", copy.panels.runtimes.tabs);
   renderPanelTabGroup("deploy", copy.panels.deploy.tabs);
   renderPanelTabGroup("observe", copy.panels.observe.tabs);
@@ -56,6 +71,9 @@ export function renderHubPanelCopy(params) {
   setText(elements.runtimeTargetsLabel, copy.panels.runtimes.targets.label);
   setText(elements.runtimeTargetsTitle, copy.panels.runtimes.targets.title);
   setText(elements.runtimeTargetsCopy, copy.panels.runtimes.targets.copy);
+  setText("registry-count-label", copy.panels.runtimes.targets.active);
+  setText("registry-managed-label", copy.panels.runtimes.targets.managed);
+  setText("registry-mesh-label", copy.panels.runtimes.targets.mesh);
   setText(elements.deployModesLabel, copy.panels.deploy.modes.label);
   setText(elements.deployModesTitle, copy.panels.deploy.modes.title);
   setText(elements.deployModesCopy, copy.panels.deploy.modes.copy);
@@ -72,12 +90,14 @@ export function renderHubPanelCopy(params) {
   setText(elements.deployReleaseLabel, copy.panels.deploy.release.label);
   setText(elements.deployReleaseTitle, copy.panels.deploy.release.title);
   setText(elements.deployReleaseCopy, copy.panels.deploy.release.copy);
+  renderReleaseSteps(copy.panels.deploy, setText);
   setText(elements.observeHealthLabel, copy.panels.observe.health.label);
   setText(elements.observeHealthTitle, copy.panels.observe.health.title);
   setText(elements.observeHealthCopy, copy.panels.observe.health.copy);
   setText(elements.observeHealthWatchdogLabel, copy.panels.observe.health.watchdog);
-  setText(elements.observeHealthSecurityLabel, copy.panels.observe.health.security);
-  setText(elements.observeHealthFailuresLabel, copy.panels.observe.health.failures);
+  setText("observe-health-active-label", copy.panels.observe.health.active);
+  setText("observe-health-stalled-label", copy.panels.observe.health.stalled);
+  setText("observe-health-timeout-label", copy.panels.observe.health.timedOut);
   setText(elements.observeRuntimeTitle, copy.panels.observe.runtime.title);
   setText(elements.observeRuntimeStatusLabel, copy.panels.observe.runtime.localRuntime);
   setText(elements.observeRuntimeHotLabel, copy.panels.observe.runtime.hotLoop);
@@ -101,8 +121,6 @@ export function renderHubPanelCopy(params) {
   setText(elements.toolsPackagesExport, copy.panels.tools.packages.export);
   setText(elements.toolsPackagesStatus, copy.panels.tools.packages.status);
   setText(elements.toolsPackagesStage, copy.panels.tools.packages.stage);
-  setText(elements.toolsPackagesBuild, copy.panels.tools.packages.build);
-  setText(elements.toolsPackagesVerify, copy.panels.tools.packages.verify);
   setText(elements.toolsPackagesStop, copy.panels.tools.packages.stop);
   setText(elements.toolsStatusLabel, copy.panels.tools.status.label);
   setText(elements.toolsStatusTitle, copy.panels.tools.status.title);
@@ -110,4 +128,6 @@ export function renderHubPanelCopy(params) {
   setText(elements.toolsOutputLabel, copy.panels.tools.output.label);
   setText(elements.toolsOutputTitle, copy.panels.tools.output.title);
   setText(elements.toolsOutputCopy, copy.panels.tools.output.copy);
+  if (elements.desktopStatusOutput) elements.desktopStatusOutput.dataset.empty = copy.panels.tools.status.title;
+  if (elements.operationOutput) elements.operationOutput.dataset.empty = copy.panels.tools.output.title;
 }

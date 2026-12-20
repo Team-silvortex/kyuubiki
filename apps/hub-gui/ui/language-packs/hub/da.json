@@ -4,9 +4,9 @@
   "language": "da",
   "targetSurface": "hub",
   "name": "Danish Hub Core",
-  "version": "3.9.8",
+  "version": "3.9.9",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.9.8",
+  "targetAppVersion": "3.9.9",
   "source": "downloaded",
   "updatedAt": "2026-12-20T00:00:00.000Z",
   "description": "Danish UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -119,7 +119,20 @@
       "workloadSyncFailed": "Kataloget kunne ikke synkroniseres ({status}).",
       "workloadCancelled": "Annulleret før forbindelse til den eksterne vært.",
       "handoffConfirmServices": "Åbn tjenester i Installer for at kontrollere kørselsmiljøet?",
-      "handoffServicesCancelled": "Annulleret. Installer blev ikke åbnet."
+      "handoffServicesCancelled": "Annulleret. Installer blev ikke åbnet.",
+      "modelControl": "Modelstyring",
+      "noLogLines": "{service} · Ingen loglinjer endnu",
+      "hotStatusRefreshed": "Direkte genindlæsning · Opdateret",
+      "hotLogRefreshed": "{service} · Opdateret",
+      "hotLogCopied": "{service} · Kopieret med følsomme felter skjult",
+      "runtimeLogRefreshed": "{service} · Opdateret",
+      "runtimeLogCopied": "{service} · Kopieret med følsomme felter skjult",
+      "hotLogCleared": "{service} · Logvisning ryddet",
+      "packagingRefreshed": "Skrivebordsstatus · Opdateret",
+      "runtimeWatchPlaceholder": "Læs status her. Åbn miljøerne for at ændre den.",
+      "focusedPanelPage": "{group} · {page}",
+      "focusedHomePage": "Hjem · {page}",
+      "openedHomeTarget": "Hjem · {page}"
     },
     "nav": {
       "projects": "Hjem",
@@ -140,6 +153,14 @@
       "deploy": {
         "title": "Udrul",
         "copy": "Valider stationsstier, release-rødder og runtime-parathed før udrulning."
+      },
+      "observe": {
+        "title": "Overvåg",
+        "copy": "Læs status her. Åbn miljøerne for at ændre den."
+      },
+      "tools": {
+        "title": "Værktøjer",
+        "copy": "Kontrollér skrivebordet, før du åbner Installer."
       }
     },
     "shell": {
@@ -191,6 +212,233 @@
         "start": "Start lokale tjenester",
         "sync": "Synkroniser det lokale kontrolplan",
         "open": "Åbn Workbench"
+      }
+    },
+    "panels": {
+      "runtimes": {
+        "tabs": [
+          "Lokalt miljø",
+          "Direkte genindlæsning",
+          "Fjernagenter"
+        ],
+        "overview": [
+          {
+            "label": "Tilstand",
+            "title": "Lokal arbejdsstation",
+            "copy": "Kontrollér lokale tjenester, før du åbner et projekt."
+          },
+          {
+            "label": "Tilstand",
+            "title": "Direkte genindlæsning",
+            "copy": "Vælg udviklingstilstand for automatisk at indlæse ændringer."
+          },
+          {
+            "label": "Aktive / registrerede",
+            "title": "Fjernagenter",
+            "copy": "Antallet pr. tilstand omfatter også inaktive registrerede agenter."
+          }
+        ],
+        "local": {
+          "label": "Lokal arbejdsstation",
+          "title": "Lokalt miljø",
+          "copy": "Kontrollér lokale tjenester, før du åbner et projekt.",
+          "status": "Tilstand",
+          "frontend": "Brugerflade",
+          "controlPlane": "Kontrolplan",
+          "agents": "Agenter (aktive / i alt)"
+        },
+        "hot": {
+          "label": "Kørselsmiljøer",
+          "title": "Direkte genindlæsning",
+          "copy": "Vælg udviklingstilstand for automatisk at indlæse ændringer.",
+          "status": "Tilstand",
+          "mode": "Tilstand",
+          "local": "Lokal",
+          "cloud": "Sky",
+          "distributed": "Distribueret",
+          "refreshStatus": "Opdater status",
+          "stop": "Stop genindlæsning",
+          "logs": "Logfiler",
+          "autoRefresh": "Opdater automatisk",
+          "interval": "Interval",
+          "refreshLog": "Opdater log",
+          "copyTail": "Kopiér sidste linjer",
+          "clearView": "Ryd visning",
+          "note": "Kun de sidste linjer kopieres med følsomme felter skjult. Filerne bevares, når visningen ryddes."
+        },
+        "fields": {
+          "control": "Styringstilstand",
+          "authority": "Styringsansvar",
+          "standalone": "Selvstændig",
+          "selfDirected": "Selvstyret",
+          "endpoint": "Slutpunkt",
+          "session": "Session",
+          "region": "Område",
+          "zone": "Zone",
+          "cooldown": "Ventetid",
+          "failures": "Fejl i træk",
+          "lastFailure": "Seneste fejl"
+        },
+        "targets": {
+          "label": "Kontrolplan",
+          "title": "Fjernagenter",
+          "copy": "Antallet pr. tilstand omfatter også inaktive registrerede agenter.",
+          "active": "Aktive / registrerede",
+          "managed": "Styret af Orchestra",
+          "mesh": "Offline meshnetværk"
+        }
+      },
+      "deploy": {
+        "tabs": [
+          "Tilstand",
+          "Klargøring",
+          "Udgivelsestrin"
+        ],
+        "modes": {
+          "label": "Udrul",
+          "title": "Udrulningstilstande",
+          "copy": "Start tjenester i den valgte tilstand. Genstart afbryder lokale job.",
+          "local": "Lokal arbejdsstation",
+          "cloud": "Styring i skyen",
+          "distributed": "Distribueret styring",
+          "restart": "Genstart lokale tjenester"
+        },
+        "bootstrap": {
+          "label": "Klargøring",
+          "title": "Kontrol af parathed",
+          "copy": "Kontrollér miljø og diagnose før pakning.",
+          "validate": "Valider miljø",
+          "stage": "Åbn Installer",
+          "doctor": "Kør diagnostik"
+        },
+        "release": {
+          "label": "Udrul",
+          "title": "Udgivelsestrin",
+          "copy": "Klargør, kontrollér og reparer pakker i Installer."
+        }
+      },
+      "observe": {
+        "tabs": [
+          "Systemtilstand",
+          "Driftsovervågning",
+          "Tjenestelogge"
+        ],
+        "overview": [
+          {
+            "label": "Systemtilstand",
+            "title": "Vagthund",
+            "copy": "Se fastlåste job og tidsoverskridelser på kontrolplanet."
+          },
+          {
+            "label": "Tilstand",
+            "title": "Driftsovervågning",
+            "copy": "Læs status her. Åbn miljøerne for at ændre den."
+          },
+          {
+            "label": "Logfiler",
+            "title": "Kopiér sidste linjer",
+            "copy": "Kun de sidste linjer kopieres med følsomme felter skjult. Filerne bevares, når visningen ryddes."
+          }
+        ],
+        "health": {
+          "label": "Kontrolplan",
+          "title": "Systemtilstand",
+          "copy": "Se fastlåste job og tidsoverskridelser på kontrolplanet.",
+          "watchdog": "Vagthund",
+          "active": "Aktive job",
+          "stalled": "Fastlåste job",
+          "timedOut": "Job med timeout"
+        },
+        "runtime": {
+          "title": "Driftsovervågning",
+          "localRuntime": "Lokalt miljø",
+          "hotLoop": "Direkte genindlæsning",
+          "mode": "Tilstand",
+          "logSource": "Logkilde",
+          "open": "Åbn miljøer",
+          "refresh": "Opdater log",
+          "copy": "Kopiér sidste linjer"
+        },
+        "stack": {
+          "title": "Tjenestelogge",
+          "logs": "Logfiler",
+          "auto": "Opdater automatisk",
+          "refresh": "Opdater log",
+          "copy": "Kopiér sidste linjer",
+          "note": "Kun de sidste linjer kopieres med følsomme felter skjult. Filerne bevares, når visningen ryddes."
+        }
+      },
+      "tools": {
+        "tabs": [
+          "Pakker",
+          "Tilstand",
+          "Resultat"
+        ],
+        "overview": [
+          {
+            "label": "Målplatform",
+            "title": "Kontrol af parathed",
+            "copy": "Test platformen og validér projektet før eksport."
+          },
+          {
+            "label": "Pakker",
+            "title": "Åbn Installer",
+            "copy": "Klargør, kontrollér og reparer pakker i Installer."
+          },
+          {
+            "label": "Diagnostik",
+            "title": "Resultat",
+            "copy": "Se den sidste handling, før du prøver igen."
+          }
+        ],
+        "packages": {
+          "label": "Kontrol af parathed",
+          "title": "Diagnostik",
+          "copy": "Test platformen og validér projektet før eksport.",
+          "platform": "Målplatform",
+          "all": "Alle platforme",
+          "benchmark": "Mål ydeevne",
+          "validate": "Validér projektpakke",
+          "export": "Eksportér database",
+          "status": "Skrivebordsstatus",
+          "stage": "Åbn Installer",
+          "stop": "Stop lokale tjenester"
+        },
+        "status": {
+          "label": "Kontrol af parathed",
+          "title": "Skrivebordsstatus",
+          "copy": "Kontrollér skrivebordet, før du åbner Installer."
+        },
+        "output": {
+          "label": "Diagnostik",
+          "title": "Resultat",
+          "copy": "Se den sidste handling, før du prøver igen."
+        }
+      },
+      "status": {
+        "expand": "Fold ud",
+        "collapse": "Fold sammen",
+        "following": "Følger",
+        "frozen": "På pause",
+        "partial": "Delvist aktiv",
+        "degraded": "Nedsat drift",
+        "healthy": "Normal",
+        "watch": "Advarsel",
+        "critical": "Kritisk",
+        "local": "Lokal",
+        "cloud": "Sky",
+        "distributed": "Distribueret",
+        "idle": "inaktiv",
+        "failed": "Mislykkedes",
+        "ready": "Klar",
+        "busy": "Optaget",
+        "cancelled": "Annulleret",
+        "completed": "Fuldført",
+        "missing": "Handling ikke tilgængelig",
+        "loading": "Indlæser…",
+        "refresh": "Opdater",
+        "languageMissing": "Sprogpakken mangler. Indbyggede tekster bruges.",
+        "languageSaved": "Sprog gemt"
       }
     }
   }

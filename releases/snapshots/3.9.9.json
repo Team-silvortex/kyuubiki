@@ -1,0 +1,23 @@
+{
+  "version": "3.9.9",
+  "codename": "daji",
+  "line": "3.x",
+  "status": "current",
+  "date": "2026-12-20",
+  "git_commit": "ce2f2ca2",
+  "summary": "Inspect local services and remote Agents in Hub across 34 languages. Refresh preserves the selected device; conflicting counts show as unknown. A failed log read no longer reports success.",
+  "docs": {
+    "current_line": "docs/current-line.md",
+    "version_line": "docs/version-line.md",
+    "language_packs": "docs/language-packs.md",
+    "tutorial": "docs/language-packs.md#projects-subgraphs-and-runtime-controls"
+  },
+  "verification": {
+    "source_revision_role": "Base commit before Hub runtime changes and version alignment, not a release tag.",
+    "integration_scope": "UI copy contracts and desktop browser scenarios with simulated service and control-plane responses, plus Leselang navigation. No native installation or external Agent qualification.",
+    "previous_candidate_record": "releases/snapshots/3.9.8.json",
+    "previous_installation_record": "releases/snapshots/3.8.8.json",
+    "public_distribution": "not performed",
+    "registry_publication": "not performed"
+  }
+}

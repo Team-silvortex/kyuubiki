@@ -42,6 +42,7 @@ import {
   sanitizeRuntimeLogForClipboard as sanitizeRuntimeLogForClipboardHelper,
 } from "./hub-runtime-helpers.js";
 import { createHubRuntimeLogController } from "./hub-runtime-log-controller.js";
+import { renderRuntimeMetrics } from "./hub-runtime-metrics.js";
 import { createHubRuntimePanel } from "./hub-runtime-panel.js";
 import { HUB_I18N } from "./hub-i18n-core.js";
 import { collectHubElements } from "./hub-elements.js";
@@ -130,6 +131,7 @@ async function ensureHubLanguagePack(language) {
 
 const elements = collectHubElements(document);
 
+const updateRuntimeMetrics = () => renderRuntimeMetrics(elements, state, hubCopy(), applyDesktopState);
 const renderToolsPlatformLabel = createToolsPlatformLabelRenderer({ elements, hubCopy, state });
 
 const {
@@ -164,15 +166,19 @@ const {
   renderPanelLanguage,
   rerenderLocalizedHubShell,
 } = createHubLocalizedShell({
+  applyActionState,
   applyDesktopState,
   elements,
   fallbackCopy: HUB_I18N.en,
   hubCopy,
+  renderRuntimeMetrics: updateRuntimeMetrics,
+  renderRuntimePlane: () => renderRuntimePlane(),
   renderAssistantContext: (...args) => renderAssistantContext(...args),
   renderAssistantPanel: (...args) => renderAssistantPanel(...args),
   renderHubAssistantAudit: (...args) => renderHubAssistantAudit(...args),
   renderHubAssistantLocalCards: (...args) => renderHubAssistantLocalCards(...args),
   renderHubRecents: (...args) => renderHubRecents(...args),
+  renderHubDensityToggles: () => renderHubDensityToggles(),
   renderToolsPlatformLabel,
   renderWorkflowCatalog: (...args) => renderWorkflowCatalog(...args),
   setText,
@@ -433,7 +439,8 @@ const {
   syncHotRuntimeLogPolling,
   syncObserveRuntimeLogPolling,
 } = createHubRuntimeLogController({
-  applyDesktopState,
+  renderRuntimeMetrics: updateRuntimeMetrics,
+  hubDynamic,
   copySanitizedRuntimeLogToClipboard,
   elements,
   fallbackPollMs: HUB_HOT_LOG_POLL_MS,
@@ -448,6 +455,7 @@ const {
 });
 
 const {
+  renderRuntimePlane,
   copyObserveRuntimeLogView,
   loadDirectMeshRegressionSnapshot,
   loadEnvironment,
@@ -457,6 +465,7 @@ const {
   refreshObserveRuntimeLog,
   refreshRuntimeStatus,
 } = createHubRuntimePanel({
+  renderRuntimeMetrics: updateRuntimeMetrics,
   applyDesktopState,
   currentHotRuntimeLogService,
   currentObserveRuntimeLogService,
@@ -541,7 +550,11 @@ hubStreamingRuntime = setupHubStreamingRuntime({
 });
 
 hubActionRunner = createHubActionRunner({
-  applyDesktopState,
+  applyDesktopState: applyActionState,
+  actionMessage(action, status) {
+    const button = elements.actionButtons.find(item => item.dataset.action === action && item.textContent.trim());
+    return `${hubCopy().panels.status[status]} · ${button?.textContent.trim() || action}`;
+  },
   clearHotRuntimeLogView,
   clearHubWorkloadLibrary,
   copyHotRuntimeLogView,
@@ -578,9 +591,18 @@ function hubDynamic(key, replacements = {}) {
   return hubMessage(hubCopy().dynamic?.[key] || HUB_I18N.en.dynamic?.[key] || "", replacements);
 }
 
+function applyActionState(element, code) {
+  applyDesktopState(element, code, { kind: "activity" });
+  if (element) {
+    element.dataset.actionCode = code;
+    const copy = hubCopy();
+    element.textContent = code === "idle" ? copy.shell.idle : copy.panels.status[code === "running" ? "busy" : code] || code;
+  }
+}
+
 function setBusy(isBusy, label = "idle") {
   state.isBusy = isBusy;
-  applyDesktopState(elements.actionState, label, { kind: "activity" });
+  applyActionState(elements.actionState, label);
   elements.actionButtons.forEach((button) => {
     button.disabled = isBusy;
     button.classList.toggle("is-busy", isBusy);
@@ -597,7 +619,7 @@ async function runActionWithOptions(action, options = {}) {
 
 function buildHubAppEventsContext() {
   return {
-    elements, state, applyDesktopState, formatHubOperatorError,
+    elements, state, formatHubOperatorError,
     hubCopy, hubDynamic, localizedWorkflowCatalogLabel, normalizeDesktopLanguage,
     ensureHubLanguagePack,
     bindHubLibraryControls, bindHubLocalizationPanel, bindHubRecentActionControls,
@@ -608,7 +630,7 @@ function buildHubAppEventsContext() {
     syncAssistantSettingsFromInputs, updateAssistantEndpointPolicy,
     clearHubWorkloadLibrary, importHubWorkloadLibrary, renderHubWorkloadLibrary, setWorkloadLibraryOutput,
     fetchWorkflowCatalog, renderWorkflowCatalog, setWorkflowCatalogOutput,
-    refreshDesktopStatusOutput, refreshHotRuntimeLog, refreshObserveRuntimeLog,
+    refreshDesktopStatusOutput, refreshHotRuntimeLog, refreshObserveRuntimeLog, refreshRuntimeStatus,
     renderHotRuntimeLogServiceLabel, stopHotRuntimeLogPolling,
     persistCurrentHotLogSettings, persistCurrentObserveRuntimeLogSettings,
     syncHotRuntimeLogPolling, syncObserveRuntimeLogPolling,
@@ -629,11 +651,15 @@ mountShellActionMenus();
 watchDesktopLanguagePreference({
   getCurrentLanguage: () => state.language,
   onChange: async (language) => {
+    if (elements.languageSelect?.disabled) return;
+    const previous = state.language;
     const packResult = await ensureHubLanguagePack(language);
+    if (elements.languageSelect?.disabled || previous !== state.language) return;
     state.language = language;
     rerenderLocalizedHubShell();
-    renderToolsPlatformLabel();
-    setEventMessage(`language synced: ${language} · ${packResult.status}`, "language:sync");
+    const labels = hubCopy().panels.status;
+    const missing = packResult.status === "missing";
+    setEventMessage(missing ? labels.languageMissing : labels.languageSaved, missing ? "language:missing" : "language:sync");
   },
 });
 const libraryTasks = bindLibraryTasks(document.getElementById("library-tasks"), () => { state.projectRouteRevision++; });
@@ -674,7 +700,7 @@ export function createHubLeselangProjectLookup(projectId) {
 }
 mountGuiCommandPanel(document.querySelector("[data-gui-command-panel]"), guiShell.host);
 window.__kyuubikiHubAppReadyAt = Date.now();
-setEventMessage("Hub app module ready.", "app:ready");
+setEventMessage(hubCopy().panels.status.ready, "app:ready");
 void reportPackagedBootReady();
 
 void runHubStartupPhases({
@@ -684,5 +710,6 @@ void runHubStartupPhases({
   loadRegressionGateReport, refreshDesktopStatusOutput, refreshHotRuntimeStatus,
   refreshRuntimeStatus, renderAssistantPanel, renderHotRuntimeLogServiceLabel,
   renderHubDensityToggles, renderHubRecents, renderPanelPages, rerenderLocalizedHubShell,
-  setBusy, setEventMessage, setSection, state, syncDesktopStates,
+  announceReady: () => setEventMessage(hubCopy().panels.status.ready, "startup:ready"),
+  setBusy, setSection, state, syncDesktopStates,
 });

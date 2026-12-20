@@ -34,7 +34,7 @@ type HubStartupContext = {
   renderHubRecents: () => void;
   applyAssistantSettings: () => void;
   renderAssistantPanel: () => void;
-  setEventMessage?: (message: string, kind?: string) => void;
+  announceReady: () => void;
   setSection: (section: string) => void;
   setBusy: (busy: boolean, label?: string) => void;
   applyBrand: MaybeAsyncTask;
@@ -97,7 +97,7 @@ export async function runHubStartupPhases(context: HubStartupContext): Promise<v
     renderHubRecents,
     applyAssistantSettings,
     renderAssistantPanel,
-    setEventMessage,
+    announceReady,
     setSection,
     setBusy,
   } = context;
@@ -120,7 +120,7 @@ export async function runHubStartupPhases(context: HubStartupContext): Promise<v
   syncDesktopStates();
   setSection(state.activeSection);
   setBusy(false, "idle");
-  setEventMessage?.("Hub listeners are mounted.", "startup:ready");
+  announceReady();
   document.documentElement.dataset.hubReady = "true";
   measureHubUiPerf("startup:interactive", "startup:interactive:start");
 

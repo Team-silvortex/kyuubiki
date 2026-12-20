@@ -64,8 +64,14 @@ export function createHubLocalizedShell(context) {
         const copy = context.hubCopy();
         document.documentElement.lang = context.state.language;
         const library = context.elements.libraryIntroTitle?.closest?.('[data-projects-pane="library"]');
+        const direction = /^(ar|fa|he|ur)(-|$)/.test(context.state.language) ? "rtl" : "ltr";
         if (library)
-            library.dir = /^(ar|fa|he|ur)(-|$)/.test(context.state.language) ? "rtl" : "ltr";
+            library.dir = direction;
+        for (const group of ["runtimes", "deploy", "observe", "tools"]) {
+            const panel = document.getElementById(group + "-panel");
+            if (panel)
+                panel.dir = direction;
+        }
         context.setText(context.elements.languageLabel, copy.shell.language);
         if (context.elements.languageSelect) {
             const options = buildHubLanguageOptions();
@@ -87,8 +93,9 @@ export function createHubLocalizedShell(context) {
         context.setText("brand-hub-focus", copy.shell.focus);
         context.setText(context.elements.heroStartLocal, copy.shell.startLocal);
         context.setText(context.elements.heroValidateEnv, copy.shell.validateEnv);
-        if (!context.state.isBusy && context.elements.actionState) {
-            context.elements.actionState.textContent = copy.shell.idle;
+        const actionState = context.elements.actionState;
+        if (actionState) {
+            context.applyActionState(actionState, actionState.dataset.actionCode || (context.state.isBusy ? "running" : "idle"));
         }
         renderHubHomeCopy({ elements: context.elements, copy, setText: context.setText });
         renderHubLibraryCopy({
@@ -124,6 +131,9 @@ export function createHubLocalizedShell(context) {
             setText: context.setText,
         });
         renderPanelLanguage(copy);
+        context.renderHubDensityToggles();
+        context.renderRuntimeMetrics();
+        context.renderRuntimePlane();
         const activeSectionCopy = copy.sections[context.state.activeSection];
         if (activeSectionCopy && context.elements.title && context.elements.copy) {
             context.elements.title.textContent = activeSectionCopy.title;

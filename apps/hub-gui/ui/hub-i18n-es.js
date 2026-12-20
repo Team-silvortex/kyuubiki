@@ -3,14 +3,14 @@ export function createHubI18nEs(en) {
     ...en,
     nav: {
       projects: "Inicio",
-      runtimes: "Runtimes",
+      runtimes: "Entornos",
       deploy: "Despliegue",
       observe: "Observación",
       tools: "Herramientas",
     },
     workspaceGroups: {
       project: { label: "Project", copy: "Assets, bundles, catálogos y ruta principal." },
-      runtime: { label: "Runtime", copy: "Loops locales, hot reload, agentes y estado de ejecución." },
+      runtime: { label: "Entorno", copy: "Servicios locales, recarga en caliente, agentes y estado de ejecución." },
       release: { label: "Release", copy: "Traspaso a Installer, postura de deploy y checks de estación." },
       diagnostics: { label: "Diagnostics", copy: "Señales, logs, validación y herramientas de operador." },
     },
@@ -20,7 +20,7 @@ export function createHubI18nEs(en) {
       copy: "Sigue una sola ruta clara: trae trabajo, revísalo una vez y luego entra en Workbench.",
     },
     runtimes: {
-      title: "Runtimes",
+      title: "Entornos",
       copy: "Inicia el bucle correcto, revisa la salud del runtime y mantén los registros cerca.",
     },
     deploy: {
@@ -29,11 +29,11 @@ export function createHubI18nEs(en) {
     },
     observe: {
       title: "Observación",
-      copy: "Revisa salud, colas y señales recientes sin salir del shell de escritorio.",
+      copy: "Consulta el estado aquí. Para cambiarlo, abre los entornos.",
     },
     tools: {
       title: "Herramientas",
-      copy: "Ejecuta diagnósticos, empaquetado y verificación desde una sola superficie.",
+      copy: "Comprueba el escritorio antes de abrir Installer.",
     },
   },
   shell: {
@@ -112,7 +112,7 @@ export function createHubI18nEs(en) {
       guidesCopy: "Ve a una sola estantería de documentación para línea actual, operaciones, troubleshooting y exactitud.",
       installerTitle: "Abrir Installer",
       installerCopy: "Prepara layouts de release, empaquetado de escritorio y setup de estación desde un solo shell.",
-      runtimesTitle: "Abrir Runtimes",
+      runtimesTitle: "Abrir Entornos",
       runtimesCopy: "Revisa la salud de la pila, el estado hot-reload y los tails del runtime.",
     },
     actions: {
@@ -120,6 +120,233 @@ export function createHubI18nEs(en) {
       sync: "Sincronizar plano de control local",
       open: "Abrir Workbench",
     },
+  },
+  panels: {
+    runtimes: {
+      tabs: [
+        "Entorno local",
+        "Recarga en caliente",
+        "Agentes remotos"
+      ],
+      overview: [
+        {
+          label: "Estado",
+          title: "Equipo local",
+          copy: "Comprueba los servicios locales antes de abrir un proyecto."
+        },
+        {
+          label: "Modo",
+          title: "Recarga en caliente",
+          copy: "Elige un modo de desarrollo para recargar los cambios automáticamente."
+        },
+        {
+          label: "Activos / registrados",
+          title: "Agentes remotos",
+          copy: "Los totales por modo incluyen a los agentes inactivos registrados."
+        }
+      ],
+      local: {
+        label: "Equipo local",
+        title: "Entorno local",
+        copy: "Comprueba los servicios locales antes de abrir un proyecto.",
+        status: "Estado",
+        frontend: "Interfaz",
+        controlPlane: "Plano de control",
+        agents: "Agentes (activos / total)"
+      },
+      hot: {
+        label: "Entornos",
+        title: "Recarga en caliente",
+        copy: "Elige un modo de desarrollo para recargar los cambios automáticamente.",
+        status: "Estado",
+        mode: "Modo",
+        local: "Local",
+        cloud: "Nube",
+        distributed: "Distribuido",
+        refreshStatus: "Actualizar estado",
+        stop: "Detener recarga",
+        logs: "Registros",
+        autoRefresh: "Actualizar automáticamente",
+        interval: "Intervalo",
+        refreshLog: "Actualizar registro",
+        copyTail: "Copiar últimas líneas",
+        clearView: "Limpiar vista",
+        note: "Solo se copian las últimas líneas con los datos sensibles ocultos. Limpiar la vista no borra archivos."
+      },
+      fields: {
+        control: "Modo de control",
+        authority: "Autoridad",
+        standalone: "Independiente",
+        selfDirected: "Autogestión",
+        endpoint: "Punto de conexión",
+        session: "Sesión",
+        region: "Región",
+        zone: "Zona",
+        cooldown: "Espera",
+        failures: "Fallos consecutivos",
+        lastFailure: "Último fallo",
+      },
+      targets: {
+        label: "Plano de control",
+        title: "Agentes remotos",
+        copy: "Los totales por modo incluyen a los agentes inactivos registrados.",
+        active: "Activos / registrados",
+        managed: "Gestionados por Orchestra",
+        mesh: "Malla sin conexión"
+      }
+    },
+    deploy: {
+      tabs: [
+        "Modo",
+        "Preparación",
+        "Pasos de publicación"
+      ],
+      modes: {
+        label: "Despliegue",
+        title: "Modos de despliegue",
+        copy: "Inicia los servicios del modo elegido. Reiniciar interrumpe el trabajo local.",
+        local: "Equipo local",
+        cloud: "Control en la nube",
+        distributed: "Control distribuido",
+        restart: "Reiniciar servicios locales"
+      },
+      bootstrap: {
+        label: "Preparación",
+        title: "Comprobaciones previas",
+        copy: "Comprueba el entorno y revisa el diagnóstico antes de empaquetar.",
+        validate: "Validar entorno",
+        stage: "Abrir Installer",
+        doctor: "Ejecutar diagnóstico"
+      },
+      release: {
+        label: "Despliegue",
+        title: "Pasos de publicación",
+        copy: "Prepara, verifica y repara paquetes en Installer."
+      }
+    },
+    observe: {
+      tabs: [
+        "Estado del sistema",
+        "Supervisión",
+        "Registros de servicios"
+      ],
+      overview: [
+        {
+          label: "Estado del sistema",
+          title: "Supervisor",
+          copy: "Comprueba las tareas bloqueadas o fuera de plazo en el plano de control."
+        },
+        {
+          label: "Estado",
+          title: "Supervisión",
+          copy: "Consulta el estado aquí. Para cambiarlo, abre los entornos."
+        },
+        {
+          label: "Registros",
+          title: "Copiar últimas líneas",
+          copy: "Solo se copian las últimas líneas con los datos sensibles ocultos. Limpiar la vista no borra archivos."
+        }
+      ],
+      health: {
+        label: "Plano de control",
+        title: "Estado del sistema",
+        copy: "Comprueba las tareas bloqueadas o fuera de plazo en el plano de control.",
+        watchdog: "Supervisor",
+        active: "Tareas activas",
+        stalled: "Tareas bloqueadas",
+        timedOut: "Tareas fuera de plazo"
+      },
+      runtime: {
+        title: "Supervisión",
+        localRuntime: "Entorno local",
+        hotLoop: "Recarga en caliente",
+        mode: "Modo",
+        logSource: "Origen del registro",
+        open: "Abrir entornos",
+        refresh: "Actualizar registro",
+        copy: "Copiar últimas líneas"
+      },
+      stack: {
+        title: "Registros de servicios",
+        logs: "Registros",
+        auto: "Actualizar automáticamente",
+        refresh: "Actualizar registro",
+        copy: "Copiar últimas líneas",
+        note: "Solo se copian las últimas líneas con los datos sensibles ocultos. Limpiar la vista no borra archivos."
+      }
+    },
+    tools: {
+      tabs: [
+        "Paquetes",
+        "Estado",
+        "Salida"
+      ],
+      overview: [
+        {
+          label: "Plataforma de destino",
+          title: "Comprobaciones previas",
+          copy: "Prueba la plataforma y valida el proyecto antes de exportarlo."
+        },
+        {
+          label: "Paquetes",
+          title: "Abrir Installer",
+          copy: "Prepara, verifica y repara paquetes en Installer."
+        },
+        {
+          label: "Diagnóstico",
+          title: "Salida",
+          copy: "Revisa la última operación antes de repetirla."
+        }
+      ],
+      packages: {
+        label: "Comprobaciones previas",
+        title: "Diagnóstico",
+        copy: "Prueba la plataforma y valida el proyecto antes de exportarlo.",
+        platform: "Plataforma de destino",
+        all: "Todas las plataformas",
+        benchmark: "Medir rendimiento",
+        validate: "Validar paquete del proyecto",
+        export: "Exportar base de datos",
+        status: "Estado del escritorio",
+        stage: "Abrir Installer",
+        stop: "Detener servicios locales"
+      },
+      status: {
+        label: "Comprobaciones previas",
+        title: "Estado del escritorio",
+        copy: "Comprueba el escritorio antes de abrir Installer."
+      },
+      output: {
+        label: "Diagnóstico",
+        title: "Salida",
+        copy: "Revisa la última operación antes de repetirla."
+      }
+    },
+    status: {
+      expand: "Expandir",
+      collapse: "Contraer",
+      following: "En seguimiento",
+      frozen: "En pausa",
+      partial: "Operación parcial",
+      degraded: "Degradado",
+      healthy: "Normal",
+      watch: "Atención",
+      critical: "Crítico",
+      local: "Local",
+      cloud: "Nube",
+      distributed: "Distribuido",
+      idle: "inactivo",
+      failed: "Error",
+      ready: "Listo",
+      busy: "Ocupado",
+      cancelled: "Cancelado",
+      completed: "Completado",
+      missing: "Acción no disponible",
+      loading: "Cargando…",
+      refresh: "Actualizar",
+      languageMissing: "Paquete de idioma no disponible. Se usarán los textos integrados.",
+      languageSaved: "Idioma guardado"
+    }
   },
   library: {
     ...en.library,
@@ -176,7 +403,7 @@ export function createHubI18nEs(en) {
     localGuide: "Guía local",
     modelAssist: "Asistencia con modelo",
     section: "Sección",
-    runtime: "Runtime",
+    runtime: "Entorno",
     bundle: "Bundle",
     quickStart: "Iniciar pila local",
     quickLibrary: "Abrir biblioteca",
@@ -264,20 +491,20 @@ export function createHubI18nEs(en) {
     workloadCancelled: "Se canceló antes de conectar con el servidor remoto.",
     focusedBundleField: "se enfocó el campo de ruta del bundle",
     focusedGuidesPage: "se enfocó la página de guías",
-    noLogLines: "Todavía no hay líneas de log para {service}.",
-    hotStatusRefreshed: "se actualizó el estado del runtime hot-reload",
-    hotLogRefreshed: "se actualizó el log hot: {service}",
-    hotLogCopied: "se copió la cola saneada del log hot: {service}",
-    runtimeLogRefreshed: "se actualizó el log del runtime: {service}",
-    runtimeLogCopied: "se copió la cola saneada del log del runtime: {service}",
-    hotLogCleared: "se limpió la vista del log hot: {service}",
-    packagingRefreshed: "se actualizó la disponibilidad del empaquetado de escritorio",
+    noLogLines: "{service} · Aún no hay registros",
+    hotStatusRefreshed: "Recarga en caliente · Actualizado",
+    hotLogRefreshed: "{service} · Actualizado",
+    hotLogCopied: "{service} · Copia con datos sensibles ocultos",
+    runtimeLogRefreshed: "{service} · Actualizado",
+    runtimeLogCopied: "{service} · Copia con datos sensibles ocultos",
+    hotLogCleared: "{service} · Vista del registro vaciada",
+    packagingRefreshed: "Estado del escritorio · Actualizado",
     focusedHomePage: "se enfocó la página de inicio {page}",
     openedHomeTarget: "se abrió {page} desde inicio",
     focusedPanelPage: "se enfocó la página {page} de {group}",
     assistantPanelOpened: "se abrió el panel del asistente",
     assistantPanelClosed: "se cerró el panel del asistente",
-    runtimeWatchPlaceholder: "La observación del runtime aparecerá aquí.",
+    runtimeWatchPlaceholder: "Consulta el estado aquí. Para cambiarlo, abre los entornos.",
     endpointPolicyAllowed: "El endpoint del asistente parece permitido. La API key se envía directamente a la URL base configurada para generar el plan.",
     cardBundlePathTitle: "Empieza con una ruta de bundle",
     cardBundlePathSummary: "Pega primero una ruta .kyuubiki para que Hub pueda inspeccionarla, validarla o normalizarla con seguridad.",
