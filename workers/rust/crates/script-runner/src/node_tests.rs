@@ -105,6 +105,7 @@ pub(crate) fn run_node_command(
                 "tests/integration/desktop-study-bounds.test.mjs",
                 "tests/integration/desktop-gui-navigation-closure.test.mjs",
                 "tests/integration/hub-leselang-navigation.test.mjs",
+                "tests/integration/installer-leselang-navigation.test.mjs",
                 "tests/integration/desktop-hub-assistant-context.test.mjs",
                 "tests/integration/desktop-installer-action-recovery.test.mjs",
                 "tests/integration/desktop-shell-regression.test.mjs",

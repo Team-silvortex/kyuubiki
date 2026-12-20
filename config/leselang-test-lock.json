@@ -1,0 +1,17 @@
+{
+  "repository": "https://github.com/Team-silvortex/leselang.git",
+  "ref": "refs/heads/codex/0.5.0-rc",
+  "revision": "75d5026b63871d41519754f552ec0434c0b0708c",
+  "stage": "candidate",
+  "projectVersion": "0.5.0",
+  "sourceRevision": "dea5b4e52addb7aa17a43eb6b439f91d85c13aae",
+  "bridgePackage": "@leselang/bridge",
+  "bridgeVersion": "0.5.0",
+  "javascriptSha256": "132c78347e73ef0f2dd923498fa12d7d3572ca259b4528eb5f72b30f3322a3a5",
+  "registered": {
+    "profile": "javascript.registered",
+    "schema": 1,
+    "protocol": 1,
+    "catalog": 1
+  }
+}

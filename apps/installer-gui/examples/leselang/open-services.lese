@@ -1,0 +1,9 @@
+// Only the current page and one navigation are granted. Services are never started.
+fn main() = bind(page: gui.find(name: "current_page"), body: bind(
+  button: gui.find(name: "open_services"), body: bind(
+    before: gui.observe(target: button), body: choose(
+      when: field(value: before, name: "enabled"),
+      then: bind(sent: gui.click(target: button, expected_revision: field(value: before, name: "revision")),
+        body: choose(when: sent, then: bind(after: gui.observe(target: page),
+          body: eq(left: field(value: after, name: "value"), right: "services")), otherwise: false)),
+      otherwise: false))))

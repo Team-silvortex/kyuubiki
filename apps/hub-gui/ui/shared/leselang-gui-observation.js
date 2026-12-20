@@ -18,11 +18,11 @@ function navigation(title, current, allowed, navigate) {
     return {
         read() {
             const value = current.read().value;
-            return { role: "button", title, value, enabled: allowed(value), editable: false, clicks };
+            return { role: "button", title, value, enabled: allowed(value, clicks), editable: false, clicks };
         },
         click(context) {
             context.commit(() => {
-                if (!allowed(current.read().value))
+                if (!allowed(current.read().value, clicks))
                     throw new Error("GUI navigation not available from this location");
                 navigate();
                 clicks++;
@@ -41,6 +41,12 @@ export function createLeselangLibraryLookup(host, projectId, lookup) {
         }) };
 }
 // Each session gets one fixed destination, never a generic dispatcher.
+export function createLeselangInstallerControls(shell) {
+    if (shell.host.surface !== "installer")
+        throw new Error("Expected Installer GUI");
+    const current = createLeselangPageObservation(shell.host);
+    return { current_page: current, open_services: navigation("Open Services", current, (page, clicks) => page === "overview" && clicks === 0, () => shell.openPage("services")) };
+}
 export function createLeselangHubControls(shell, profile = "tools") {
     if (shell.host.surface !== "hub")
         throw new Error("Expected Hub GUI");

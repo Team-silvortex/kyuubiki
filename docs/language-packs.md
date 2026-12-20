@@ -104,8 +104,9 @@ After compiling the UI, run the scenarios from the repository root:
 node --test tests/integration/desktop-shell-regression.test.mjs
 node --test tests/integration/desktop-gui-content-density.test.mjs
 node --test tests/integration/workbench-ui-workflow-invocation.test.mjs
-# With KYUUBIKI_LESELANG_ROOT set to an already built SDK checkout:
+# With KYUUBIKI_LESELANG_ROOT set to a clean build of config/leselang-test-lock.json:
 node --test tests/integration/hub-leselang-navigation.test.mjs
+node --test tests/integration/installer-leselang-navigation.test.mjs
 ```
 
 The browser checks run in Chromium with simulated desktop calls. They do not

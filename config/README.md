@@ -113,6 +113,12 @@ Run `make audit-dependencies` after changing dependency-audit lanes.
 
 ## Toolchains
 
+- `leselang-test-lock.json`
+  Reproducible checkout, JavaScript output and registered-worker protocol for
+  optional GUI integration tests. It does not install a language runtime or
+  add a dependency to any desktop package. See the
+  [build and verification steps](../docs/tutorial-pwdt-automation.html#leselang-compatibility).
+
 - `toolchains.json`
   Self-host toolchain expectation map for Elixir, Mix, OTP, and related
   runtime checks.

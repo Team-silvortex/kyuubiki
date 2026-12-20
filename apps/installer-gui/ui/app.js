@@ -1,4 +1,5 @@
 import { installShellAutomation } from "./shared/gui-automation.js";
+import { createLeselangInstallerControls } from "./shared/leselang-gui-observation.js";
 import { mountShellPalette } from "./shared/command-palette.js";
 import { mountShellActionMenus } from "./shared/action-menu.js";
 import { desktopSettings } from "./shared/desktop-preferences.js";
@@ -79,7 +80,7 @@ import { installerOverviewCopy } from "./installer-overview-copy.js";
 import { mountInstallerWizard } from "./installer-wizard.js";
 import { installerWizardCopy } from "./installer-wizard-copy.js";
 
-(function () {
+const guiShell = (function () {
   mountRemotePanel();
   const ids = (id) => document.getElementById(id);
   const ui = {
@@ -638,7 +639,7 @@ import { installerWizardCopy } from "./installer-wizard-copy.js";
   };
 
   const dispatch = bindInstallerActionHandlers(actionHandlers);
-  const { host } = installShellAutomation({
+  const shell = installShellAutomation({
     surface: "installer", ...navigation,
     commands: {
       "diagnostics/doctor": () => dispatch("doctor"),
@@ -646,6 +647,7 @@ import { installerWizardCopy } from "./installer-wizard-copy.js";
       "runtime/refreshStatus": () => dispatch("service-status"),
     },
   });
+  const { host } = shell;
   mountShellActionMenus();
   mountShellPalette(host, Array.from(document.querySelectorAll(".sidebar-tab"),
     button => ({ button, page: button.dataset.tab })), desktopSettings?.show);
@@ -685,4 +687,9 @@ import { installerWizardCopy } from "./installer-wizard-copy.js";
     showCompletion: (message, severity) => showCompletion(message, severity, "startup"),
     brandConfigName: () => brandConfig?.installerName || "Installer GUI",
   });
+  return shell;
 })();
+
+export function createInstallerLeselangSessionControls() {
+  return createLeselangInstallerControls(guiShell);
+}

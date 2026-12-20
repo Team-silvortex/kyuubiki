@@ -106,18 +106,31 @@
           <code>KYUUBIKI_PILOT_PROJECT_JSON</code> to the RC1 app's <code>Contents/Resources/pilot/project.json</code>.
           The integration checks the pinned digest, six case IDs and matching result IDs, then serves its metadata via
           a controlled catalog. It does not seed the installed Hub or assert the project was already registered there.</p>
-        <p>To reproduce from the repository root, set <code>KYUUBIKI_LESELANG_ROOT</code> to a trusted local
-          Leselang checkout with its JavaScript SDK built and its Rust <code>agent_worker</code> built in the lean profile.
-          Run <code>node --test tests/integration/hub-leselang-navigation.test.mjs</code>.
-          This uses the Rust VM and the Hub UI in Chromium, with native services simulated; without the checkout
-          the integration test is skipped. It does not install a VM in the desktop app or expose native commands.</p>
-        <p><strong>Following Leselang upgrades:</strong> the tested December 3 baseline is project 0.2.5,
-          upstream HEAD <code>07007c2</code>, JS bridge package 0.1.0. This acceptance used a development
-          checkout with local changes, not an independently built release artifact. The Hub navigation and
-          Workbench solid-study tests report the checkout revision, dirty flag, bridge entry and worker SHA-256,
-          and check the worker's actual <code>javascript.registered</code> catalog before running the VM.
-          When upgrading, rebuild both the SDK and worker from the intended revision and rerun both tests;
-          a matching npm package version alone does not qualify an upgrade.</p>
+        <p><b>Leselang / Installer:</b> a trusted host can register only <code>current_page</code> and
+          <code>open_services</code> with <code>createInstallerLeselangSessionControls()</code>.
+          Run <code>apps/installer-gui/examples/leselang/open-services.lese</code> from Overview.
+          One click per grant is allowed; readback must still show Services. A repeated run from Services
+          or a human navigating away before readback returns false. This is a navigation test, not
+          permission to refresh, start or install a service.</p>
+        <h3 id="leselang-compatibility">Reproduce the optional Leselang tests</h3>
+        <p>The <code>config/leselang-test-lock.json</code> candidate pins the 0.5.0 sources and bridge at
+          <code>75d5026b63871d41519754f552ec0434c0b0708c</code>. This is an upstream release candidate,
+          not a published tag. Do not substitute the project metadata's source revision for the Git commit.
+          Use a new, trusted checkout. Example from the Kyuubiki root:</p>
+        <pre><code>git clone --no-checkout https://github.com/Team-silvortex/leselang.git ../lese-test
+git -C ../lese-test switch --detach 75d5026b63871d41519754f552ec0434c0b0708c
+npm --prefix ../lese-test/packages/javascript ci --ignore-scripts
+npm --prefix ../lese-test/packages/javascript run build
+cargo build --locked --manifest-path ../lese-test/hosts/tauri/Cargo.toml --no-default-features --profile lean --example agent_worker --target-dir ../lese-test/target
+export KYUUBIKI_LESELANG_ROOT="../lese-test"
+node --test --test-concurrency=1 apps/desktop-shared/test/leselang-gui-observation.test.mjs tests/integration/hub-leselang-navigation.test.mjs tests/integration/installer-leselang-navigation.test.mjs tests/integration/workbench-ui-load-cases.test.mjs</code></pre>
+        <p>The test host validates the clean revision, project metadata and compiled JS tree before importing it.
+          It checks the real worker's <code>javascript.registered</code> catalog and records the binary hash,
+          which varies across platforms. If <code>KYUUBIKI_LESELANG_BRIDGE_ENTRY</code> is set, point it at the
+          same checkout's <code>packages/javascript/dist/bridge.js</code>. Rebuild both parts before upgrading.
+          A matching version string alone is not enough. Without the checkout the optional VM tests skip;
+          ordinary GUI controls still work. Chromium runs the shell UI with simulated native commands.
+          This does not install a VM in the apps or introduce a Node runtime into the desktop products.</p>
       </section>
       <section class="docs-card docs-section">
         <h2 id="load-case-batches">Run a load sweep without changing the working loads</h2>

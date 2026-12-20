@@ -16,17 +16,17 @@ export function createLeselangPageObservation(host: ReturnType<typeof installGui
   });
 }
 
-function navigation(title: string, current: ReturnType<typeof observation>, allowed: (value: string) => boolean,
+function navigation(title: string, current: ReturnType<typeof observation>, allowed: (value: string, clicks: number) => boolean,
   navigate: () => void) {
   let clicks = 0;
   return {
     read() {
       const value = current.read().value;
-      return { role: "button", title, value, enabled: allowed(value), editable: false, clicks };
+      return { role: "button", title, value, enabled: allowed(value, clicks), editable: false, clicks };
     },
     click(context: { commit(mutation: () => void): void }) {
       context.commit(() => {
-        if (!allowed(current.read().value)) throw new Error("GUI navigation not available from this location");
+        if (!allowed(current.read().value, clicks)) throw new Error("GUI navigation not available from this location");
         navigate();
         clicks++;
       });
@@ -47,6 +47,13 @@ export function createLeselangLibraryLookup(host: ReturnType<typeof installGuiAu
 }
 
 // Each session gets one fixed destination, never a generic dispatcher.
+export function createLeselangInstallerControls(shell: ReturnType<typeof installShellAutomation>) {
+  if (shell.host.surface !== "installer") throw new Error("Expected Installer GUI");
+  const current = createLeselangPageObservation(shell.host);
+  return { current_page: current, open_services: navigation("Open Services", current,
+    (page, clicks) => page === "overview" && clicks === 0, () => shell.openPage("services")) };
+}
+
 export function createLeselangHubControls(shell: ReturnType<typeof installShellAutomation>, profile: "tools" | "library" = "tools") {
   if (shell.host.surface !== "hub") throw new Error("Expected Hub GUI");
   if (profile === "library") {

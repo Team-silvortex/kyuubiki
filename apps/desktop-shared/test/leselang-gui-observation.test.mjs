@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
+import path from "node:path";
 import { installShellAutomation } from "../ui/gui-automation.js";
-import { createLeselangHubControls, createLeselangPageObservation } from "../ui/leselang-gui-observation.js";
+import { createLeselangHubControls, createLeselangInstallerControls, createLeselangPageObservation } from "../ui/leselang-gui-observation.js";
 
 function fixture(t) {
   const previous = globalThis.window;
@@ -53,7 +54,38 @@ test("Library grants a fixed shortcut only on Projects / Start; stale controls c
   assert.throws(() => button.click(commit), /GUI_CONTEXT_CHANGED/);
 });
 
-const entry = process.env.KYUUBIKI_LESELANG_BRIDGE_ENTRY;
+const root = process.env.KYUUBIKI_LESELANG_ROOT;
+const entry = process.env.KYUUBIKI_LESELANG_BRIDGE_ENTRY || (root && path.resolve(root, "packages/javascript/dist/bridge.js"));
+test("Installer grants a single Overview to Services navigation and no service command", t => {
+  const hub = fixture(t);
+  assert.throws(() => createLeselangInstallerControls(hub), /Installer/);
+  let page = "overview";
+  const shell = installShellAutomation({
+    surface: "installer", pages: ["overview", "services", "setup"], page: () => page,
+    navigate: next => { page = next; },
+    commands: { "runtime/refreshStatus": () => assert.fail("unexpected service command") },
+  });
+  const grant = createLeselangInstallerControls(shell);
+  assert.deepEqual(Object.keys(grant).sort(), ["current_page", "open_services"]);
+  const button = grant.open_services;
+  assert.equal(button.read().enabled, true);
+  assert.throws(() => button.click({ commit() { throw Error("cancelled"); } }), /cancelled/);
+  assert.equal(page, "overview");
+  const live = { commit: fn => fn() };
+  shell.openPage("setup");
+  assert.throws(() => button.click(live), /not available/);
+  assert.equal(page, "setup");
+  shell.openPage("overview");
+  button.click(live);
+  assert.equal(grant.current_page.read().value, "services");
+  assert.equal(button.read().clicks, 1);
+  shell.openPage("overview");
+  assert.equal(button.read().enabled, false);
+  assert.throws(() => button.click(live), /not available/);
+  shell.dispose();
+  assert.throws(() => grant.current_page.read(), /GUI_CONTEXT_CHANGED/);
+});
+
 test("Hub exposes only a fenced Tools navigation button and a read-only page", t => {
   const shell = fixture(t);
   const { current_page, open_tools, ...other } = createLeselangHubControls(shell);
@@ -74,6 +106,8 @@ test("Hub exposes only a fenced Tools navigation button and a read-only page", t
 });
 
 test("real Leselang bridge finds and observes a Kyuubiki control but cannot click it", { skip: !entry }, async t => {
+  const { verifyLeseCheckout } = await import("../../../tests/integration/leselang-version.shared.mjs");
+  await verifyLeseCheckout(root || path.resolve(path.dirname(entry), "../../.."), entry);
   const { Bridge } = await import(pathToFileURL(entry).href);
   const { host } = fixture(t);
   const scope = { window: "hub", epoch: "test-instance", session: "test-session" };

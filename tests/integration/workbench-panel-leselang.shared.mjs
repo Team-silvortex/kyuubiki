@@ -5,9 +5,11 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { routeLeselangBridge } from "./leselang-browser-bridge.shared.mjs";
+import { describeLeselang, leseWorker } from "./leselang-version.shared.mjs";
 
 // Run only the checked-in program in the real VM with the profile's scoped controls, not the page.
 export async function runPanelLese(page, root, program, boundary, profile = "refine", existingControls) {
+  await describeLeselang(root);
   const dist = path.resolve(root, "packages/javascript/dist");
   const { createNodeAgentTransport } = await import(pathToFileURL(path.join(dist, "node/index.js")));
   const source = await readFile(new URL("../../apps/frontend/examples/leselang/" + program, import.meta.url), "utf8");
@@ -41,7 +43,7 @@ export async function runPanelLese(page, root, program, boundary, profile = "ref
       for (const [id,control] of Object.entries(controls)) bridge.register(id,control);
       return bridge;
     },{sdk,scope});
-    const carrier = createNodeAgentTransport({ executable: path.resolve(root, "target/lean/examples/agent_worker"), catalog: raw => raw });
+    const carrier = createNodeAgentTransport({ executable: leseWorker(root), catalog: raw => raw });
     const controller = new AbortController();
     let transportError;
     const ops = [];

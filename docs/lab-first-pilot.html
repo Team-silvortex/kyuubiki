@@ -1428,7 +1428,7 @@ cargo run --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab
         <p><b>开发验收分三层，不互相替代：</b>先在仓库根目录运行
           <code>cargo test --manifest-path workers/rust/Cargo.toml -p kyuubiki-desktop-runtime --test project_handoff_process</code>，
           验证首次交接、已有接收进程复用，以及找不到项目后能重试。再设置
-          <code>KYUUBIKI_LESELANG_ROOT</code> 指向本地 Leselang 源码，运行
+          <code>KYUUBIKI_LESELANG_ROOT</code> 指向<a href="./tutorial-pwdt-automation.html#leselang-compatibility">按锁定版本编译好桥接模块和执行器的 Leselang 目录</a>，运行
           <code>node --test tests/integration/workbench-ui-project-handoff.test.mjs</code>，
           用两个同名项目复核编辑器实际选中的 ID。最后才在同一套候选 Hub 和 Workbench 安装包上，
           分别从未启动和已有窗口交接。前两项通过不代表安装版通过。</p>

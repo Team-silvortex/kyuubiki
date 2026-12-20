@@ -7,8 +7,8 @@ import { pathToFileURL } from "node:url";
 import { assertNoPageErrors, chromium, createDesktopShellRegressionEnvironment } from "./desktop-shell-regression.shared.mjs";
 import { launchIntegrationBrowser } from "./playwright-browser.shared.mjs";
 import { verifyLeselangProjectLookup } from "./hub-leselang-lookup.shared.mjs";
-import { routeLeselangBridge } from "./leselang-browser-bridge.shared.mjs";
-import { describeLeselang } from "./leselang-version.shared.mjs";
+import { routeLeselangBridge, runShellLese } from "./leselang-browser-bridge.shared.mjs";
+import { describeLeselang, leseWorker } from "./leselang-version.shared.mjs";
 
 const root = process.env.KYUUBIKI_LESELANG_ROOT;
 const sample = new URL("../../apps/hub-gui/examples/leselang/open-tools.lese", import.meta.url);
@@ -38,39 +38,13 @@ test("Leselang VM navigates the real Hub and reads the visible destination", {
   }
   const endpoint = { window: "hub", epoch: randomUUID() };
   const carrier = createNodeAgentTransport({
-    executable: path.resolve(root, "target/lean/examples/agent_worker"),
+    executable: leseWorker(root),
     catalog: raw => raw,
   });
   t.after(() => carrier.close(endpoint));
-  async function run(afterClick, profile = "tools", projectId) {
-    const scope = { ...endpoint, session: randomUUID() };
-    const bridge = await page.evaluateHandle(async ({ sdk, scope, profile, projectId }) => {
-      const { Bridge } = await import(sdk);
-      const { createHubLeselangSessionControls, createHubLeselangProjectLookup } = await import("./app.js");
-      const live = new Bridge(scope);
-      const controls = profile === "lookup" ? createHubLeselangProjectLookup(projectId) : createHubLeselangSessionControls(profile);
-      for (const [name, control] of Object.entries(controls)) live.register(name, control);
-      return live;
-    }, { sdk, scope, profile, projectId });
-    const trace = [];
-    const controller = new AbortController();
-    let transportError;
-    try {
-      const program = { tools: source, library: librarySource, lookup: lookupSource }[profile];
-      const raw = await carrier.execute({ scope, source: program, arguments: {}, onRequest(req) {
-        void bridge.evaluate((live, req) => live.handle(req), req).then(async reply => {
-          trace.push({ op: req.operation, target: req.arguments.target?.name, value: reply.value });
-          if (req.operation === "gui.click" && reply.status === "ok") await afterClick?.();
-          return carrier.reply(reply);
-        }).catch(error => { transportError = error; controller.abort(); });
-      } }, controller.signal);
-      return { report: JSON.parse(raw), trace };
-    } catch (error) {
-      throw transportError ?? error;
-    } finally {
-      await bridge.evaluate(live => live.close());
-      await bridge.dispose();
-    }
+  function run(afterClick, profile = "tools", projectId) {
+    const program = { tools: source, library: librarySource, lookup: lookupSource }[profile];
+    return runShellLese({ page, carrier, endpoint, sdk, program, profile, projectId, afterClick });
   }
   await assertVisiblePage("projects", "tools");
   const assertLibrary = async () => {
