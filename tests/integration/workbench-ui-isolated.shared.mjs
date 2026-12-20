@@ -427,7 +427,7 @@ function createIsolatedFrontendWorkspace() {
   }
 }
 
-export async function startIsolatedWorkbenchUiRuntime() {
+export async function startIsolatedWorkbenchUiRuntime({ frontendOnly = false } = {}) {
   const { workspaceBase, workspaceRoot } = createIsolatedFrontendWorkspace();
   let backend;
   let child;
@@ -440,7 +440,7 @@ export async function startIsolatedWorkbenchUiRuntime() {
     rmSync(workspaceBase, { force: true, recursive: true });
   }
   try {
-    backend = await startMockBackend();
+    if (!frontendOnly) backend = await startMockBackend();
     const port = await reservePort();
     child = spawn(process.execPath, [nextBin, "dev", "-H", "127.0.0.1", "-p", String(port)], {
       cwd: workspaceRoot,
@@ -451,9 +451,9 @@ export async function startIsolatedWorkbenchUiRuntime() {
     const frontendUrl = `http://127.0.0.1:${port}`;
     await waitForFrontend(frontendUrl, child, readLog);
     return {
-      backendUrl: backend.url,
+      backendUrl: backend?.url,
       frontendUrl,
-      state: backend.state,
+      state: backend?.state,
       stop: cleanup,
     };
   } catch (error) {

@@ -216,6 +216,42 @@ if report["lightestIds"]:
           <code>selection.feasibleCount</code>, all tied <code>selection.lightestIds</code> and, if feasible,
           <code>selection.first</code> including margins. It does not transfer the full job list or field data.</p>
       </section>
+      <section class="docs-card docs-section" id="beam-pilot">
+        <h2>Ask for sizes once, then let the solver check them</h2>
+        <p>Use an isolated project with a running solver. This option is for the unchanged
+          <a href="./tutorial-first-research.html#load-cases">200 mm cantilever</a>
+          (<code>cantilever-load-sweep</code>) before a design run. It does not start services.
+          For your own loads or geometry, use the <a href="#beam-design">manual sweep</a>.</p>
+        <ol class="docs-list">
+          <li>Open <strong>Workspace / Browse / Beam design sweep / Model-guided trial</strong>.
+            Use <strong>Set up model</strong> to select a Chat Completions endpoint and model that can
+            return a JSON object. Confirm the destination in the connection panel, then return to the sweep.
+            Opening the trial does not request a proposal.</li>
+          <li>Check the destination, model and job limit. <strong>Request and solve</strong> sends one fixed sample
+            brief, not your project or manual plan. The provider may charge for the request.
+            Workbench accepts only four distinct section sizes in whole micrometres. An invalid reply
+            stops the trial without sending a job. No automatic retry.</li>
+          <li>Watch <strong>API / FEM / Results</strong>. Workbench crosses the proposed widths and thicknesses
+            with both materials, three tip loads and the nominal and adverse states: at most 192 jobs.
+            The solver supplies the numbers. Counts next to Agent IDs are completed jobs, not estimates.</li>
+          <li>Use <strong>Export report</strong> before closing. To rerun without another model call,
+            choose <strong>Edit plan</strong>, verify the dimensions and tolerances and use
+            <strong>Solve &amp; compare</strong>. This submits new solver jobs. It does not ask for new sizes.</li>
+        </ol>
+        <figure><img loading="lazy" width="1552" height="1000" src="./assets/screenshots/beam-pilot-result.png"
+          alt="Beam design sweep after 192 jobs on two local Agents: 20 nominal passes, 14 robust passes, D12 selected." />
+          <figcaption>A live model request through a local SDK adapter, followed by two local Agents.
+            Each completed 96 jobs. The viewport still shows the original beam; selecting a row does not overwrite it.</figcaption></figure>
+        <p><b>Read the margin, not just the rank.</b> In this run A, 12.839 × 5.000 mm was the lightest passing
+          section on the sampled grid (upper mass 34.906464 g). Its worst displacement margin was just
+          0.048 µm. The 5 mm limit here applies to nominal thickness: the upper tolerance reaches 5.025 mm.
+          If the finished section must fit within 5 mm, restrict nominal thickness to 4.975 mm or less.
+          This is neither a manufacturing qualification nor a guarantee of a global optimum.</p>
+        <p><b>Taking over:</b> stopping during the model request discards a late reply locally; it cannot
+          undo provider billing. Once solving starts, <strong>Stop</strong> drains jobs already sent.
+          A stopped run has no winner. Resume in the same session to keep confirmed rows and solve only
+          the remaining ones. A failed job or a closed editor is not a clean stop.</p>
+      </section>
       <section class="docs-card docs-section" id="beam-envelope">
         <h2>Check manufacturing tolerances and load variation</h2>
         <p>Open a fresh copy of <code>cantilever-load-sweep</code>. Run

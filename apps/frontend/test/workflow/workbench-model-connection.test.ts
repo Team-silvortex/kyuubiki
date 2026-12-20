@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { requestBeamProposal } from "../../src/lib/assistant/beam-proposal.ts";
+import { setAssistantEndpointTrusted } from "../../src/lib/assistant/model-connection.ts";
 import { validateAssistantEndpoint, listAssistantModels, requestAssistantJson, AssistantConnectionError, sameAssistantEndpoint, filterAssistantModels } from "@/lib/assistant/model-connection";
 
 test("model picker searches all results while bounding rendered choices", () => {
@@ -75,4 +77,100 @@ test("model calls have a deadline, support cancellation, and never retry", async
     await assert.rejects(listAssistantModels({ baseUrl:"http://localhost:1234/v1", signal:controller.signal }), (error: unknown) => error instanceof AssistantConnectionError && error.code === "cancelled");
     assert.equal(calls, 1);
   } finally { globalThis.fetch = original; }
+});
+
+test("the trial requests extra time only from a capable gateway; other calls keep the v1 shape", async () => {
+  const original = globalThis.fetch;
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { value: {}, configurable:true });
+  const endpoint = "http://127.0.0.1:1234/v1";
+  const input = { baseUrl:endpoint, transport:"native" as const };
+  let cap: unknown;
+  const sent: Record<string,unknown>[] = [];
+  try {
+    globalThis.fetch = async (url, options) => {
+      if (url === "/api/assistant/capabilities") {
+        return Response.json({schema_version:"kyuubiki.model-gateway/v1", max_plan_timeout_ms:cap});
+      }
+      assert.equal(url,"/api/assistant/request");
+      const envelope = JSON.parse(String(options?.body));
+      sent.push(envelope);
+      assert.equal(envelope.payload.plan_timeout_ms,undefined);
+      return Response.json({choices:[{finish_reason:"stop", message:{content:"{}"}}]});
+    };
+    for (const value of [undefined, "180000", 60000, 90000, 180000, 999999]) {
+      cap = value;
+      await requestBeamProposal(endpoint, "test", "", new AbortController().signal);
+    }
+    await requestAssistantJson(input,"plan",{model:"test",messages:[]});
+    assert.deepEqual(sent.map(body => body.plan_timeout_ms), [undefined, undefined, undefined, 90000, 180000, 180000, undefined]);
+    await assert.rejects(requestAssistantJson({...input, timeoutMs:180001},"plan"),/timeout/);
+    await assert.rejects(requestAssistantJson({...input, timeoutMs:180000},"models"),/timeout/);
+    assert.equal(sent.length,7);
+  } finally {
+    globalThis.fetch = original;
+    if (previous) Object.defineProperty(globalThis, "window", previous);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
+});
+
+test("a revoked model endpoint or truncated response cannot hand a suggestion to the solver", async () => {
+  const original = globalThis.fetch;
+  const base = "https://planner.invalid/v1";
+  let status = 200;
+  let finish = "stop";
+  let count = 0;
+  const run = () => requestBeamProposal(base, "test", "", new AbortController().signal);
+  try {
+    globalThis.fetch = async () => {
+      if (++count === 1) setAssistantEndpointTrusted(base,false);
+      return Response.json({choices:[{finish_reason:finish,message:{content:"{}"}}]},{status});
+    };
+    setAssistantEndpointTrusted(base,true);
+    await assert.rejects(run(), /trust_required/);
+    setAssistantEndpointTrusted(base,true);
+    finish = "length";
+    await assert.rejects(run(), /invalid_response/);
+    status = 504;
+    await assert.rejects(run(), /timeout/);
+    assert.equal(count,3);
+  } finally {
+    setAssistantEndpointTrusted(base,false);
+    globalThis.fetch = original;
+  }
+});
+
+test("re-authorising the same origin cannot revive a pending trial or approve a delayed send", async () => {
+  const base = "https://planner.invalid/v1";
+  const original = globalThis.fetch;
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { value: {}, configurable: true });
+  let phase = "capabilities", dispatched = 0;
+  const run = () => requestBeamProposal(base, "test", "", new AbortController().signal);
+  try {
+    globalThis.fetch = async url => {
+      const discovery = url === "/api/assistant/capabilities";
+      if (!discovery) dispatched++;
+      if (phase === (discovery ? "capabilities" : "response")) {
+        setAssistantEndpointTrusted(base, false);
+        setAssistantEndpointTrusted(base, true);
+      }
+      if (discovery) return Response.json({schema_version:"kyuubiki.model-gateway/v1"});
+      return Response.json({choices:[{finish_reason:"stop", message:{content:"{}"}}]});
+    };
+    setAssistantEndpointTrusted(base, true);
+    await assert.rejects(run(), /trust_required/);
+    assert.equal(dispatched, 0);
+    phase = "response";
+    await assert.rejects(run(), /trust_required/);
+    assert.equal(dispatched, 1);
+    phase = "unchanged";
+    assert.deepEqual(await run(), {});
+    assert.equal(dispatched, 2);
+  } finally {
+    setAssistantEndpointTrusted(base, false);
+    globalThis.fetch = original;
+    if (previous) Object.defineProperty(globalThis, "window", previous);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
 });

@@ -14,6 +14,7 @@ export function beamDesignController(sweep: BeamSweep, solve: WithCaseSolver, so
   const resume = (id: unknown, parallel?: unknown) => sweep.resume(solve, id, parallel);
   return {
     sweep, start, resume, report, exportModel,
+    pilot: (propose: () => Promise<unknown>, signal: AbortSignal) => sweep.pilot(solve, propose, signal),
     async invoke(action: string, payload: Record<string, unknown>) {
       const { runId, contextId, maxParallel, wait, plan } = payload;
       const before = sweep.summary();

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { invoke } from "./workbench-ui-project-fixture.shared.mjs";
 import { runPython } from "./workbench-pwdt-script.shared.mjs";
 
-async function verifyReceipts(page, server, projectId, report, seen, robust) {
+export async function verifyReceipts(page, server, projectId, report, seen, robust, record) {
   const workers = new Set();
   for (const d of report.designs) {
     assert.equal(d.results.length, robust ? 6 : 3);
@@ -41,6 +41,11 @@ async function verifyReceipts(page, server, projectId, report, seen, robust) {
       assert.ok(Math.abs(row.maxDisplacement * 1e3 - mm) < 1e-12);
       assert.ok(Math.abs(row.maxStress / 1e6 - mpa) < 1e-11);
       assert.equal(row.passed, mm <= 1 && mpa <= 15);
+      record?.({ jobId: job.job_id, workerId: job.worker_id, design: d.id, scenario: row.scenario,
+        input: result.input, tipM: result.nodes[2].uy, energyJ: result.total_strain_energy,
+        displacementErrorMm: Math.abs(result.nodes[2].uy * 1e3 + mm),
+        stressErrorMPa: Math.abs(row.maxStress / 1e6 - mpa),
+        energyErrorJ: Math.abs(result.total_strain_energy - 0.5 * force * mm / 1000) });
     }
   }
   assert.equal(workers.size, 2);

@@ -2,10 +2,12 @@ import type { Beam1dJobInput } from "../api/fem-1d.ts";
 import { checkedParallelism, createCaseSeries, type CaseSeries, type WithCaseSolver } from "./load-case-series.ts";
 import { designModel, designProjection, planBeamDesigns, type BeamGrid } from "./beam-design-plan.ts";
 import { beamDesignReport, beamDesignSelection } from "./beam-design-report.ts";
+import { beamPilotPlan, isPilotSample, pilotJobLimit } from "./beam-pilot.ts";
 import type { CaseSource } from "./load-case-report.ts";
 
 type Session = {
   grid: BeamGrid;
+  source: "manual" | "pilot";
   runner: CaseSeries;
   selection?: ReturnType<typeof beamDesignSelection>;
   dispose(): void;
@@ -15,6 +17,7 @@ export function createBeamSweep(parent: CaseSeries) {
   if (parent.kind !== "beam_1d") throw new Error("beam_design:unsupported");
   const model = parent.model as Beam1dJobInput;
   let session: Session | null = null;
+  let pending: symbol | null = null;
   const listeners = new Set<() => void>();
   const notify = () => { for (const fn of listeners) fn(); };
   const busy = () => !!session?.runner.busy();
@@ -46,17 +49,46 @@ export function createBeamSweep(parent: CaseSeries) {
     parent.assertScope({});
     return planBeamDesigns(model, input);
   }
+  function startGrid(solve: WithCaseSolver, limit: number, grid: BeamGrid, source: Session["source"]) {
+    const runner = createCaseSeries("beam_1d", model, designProjection(model, grid));
+    session?.dispose();
+    const detach = runner.attach();
+    const unsubscribe = runner.subscribe(notify);
+    session = { grid, source, runner, dispose() { unsubscribe(); detach(); } };
+    return runner.compare(solve, limit);
+  }
+  function start(solve: WithCaseSolver, input: unknown, parallel: unknown = 1) {
+    return startGrid(solve, ready(parallel), plan(input), "manual");
+  }
   return {
-    plan, summary, busy,
-    start(solve: WithCaseSolver, input: unknown, parallel: unknown = 1) {
-      const limit = ready(parallel);
-      const grid = plan(input);
-      const runner = createCaseSeries("beam_1d", model, designProjection(model, grid));
-      session?.dispose();
-      const detach = runner.attach();
-      const unsubscribe = runner.subscribe(notify);
-      session = { grid, runner, dispose() { unsubscribe(); detach(); } };
-      return runner.compare(solve, limit);
+    plan, summary, busy, start,
+    isPilotRun: () => session?.source === "pilot",
+    isPilotSample: () => isPilotSample(model),
+    async pilot(solve: WithCaseSolver, propose: () => Promise<unknown>, signal: AbortSignal) {
+      if (pending) throw new Error("load_case:busy");
+      const scope = parent.summary();
+      const ticket = Symbol();
+      const verify = () => {
+        if (signal.aborted) throw new Error("beam_design:cancelled");
+        parent.assertScope(scope);
+        if (ticket !== pending || session || parent.busy() || !isPilotSample(model)) {
+          throw new Error("load_case:stale_model");
+        }
+      };
+      pending = ticket;
+      try {
+        verify();
+        const proposal = await propose();
+        verify();
+        const spec = beamPilotPlan(proposal);
+        const grid = plan(spec);
+        if (grid.jobs > pilotJobLimit || grid.lengthMm !== 200) throw new Error("beam_design:invalid_proposal");
+        // No await between the final scope check and start. Once admitted, use
+        // the normal stop-and-drain operation, not the model request's signal.
+        return startGrid(solve, ready(4), grid, "pilot");
+      } finally {
+        if (pending === ticket) pending = null;
+      }
     },
     resume(solve: WithCaseSolver, runId: unknown, parallel: unknown = 1) {
       const limit = ready(parallel);
@@ -81,7 +113,7 @@ export function createBeamSweep(parent: CaseSeries) {
     },
     getSnapshot: () => session?.runner.getSnapshot() ?? null,
     subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; },
-    dispose() { session?.dispose(); session = null; },
+    dispose() { pending = null; session?.dispose(); session = null; },
   };
 }
 export type BeamSweep = ReturnType<typeof createBeamSweep>;

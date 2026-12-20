@@ -36,6 +36,7 @@
     "workbench.archive": { "source": "apps/frontend/src/components/workbench/library/archive-review-copy.ts", "entry": "reviewCopy" },
     "workbench.hierarchy": { "source": "apps/frontend/src/components/workbench/model/hierarchy-copy.ts", "entry": "hierarchyCopy" },
     "workbench.beam-design": { "source": "apps/frontend/src/components/workbench/model/beam-design-copy.ts", "entry": "beamDesignCopy" },
+    "workbench.beam-pilot": { "source": "apps/frontend/src/components/workbench/model/beam-pilot-copy.ts", "entry": "beamPilotCopy" },
     "workbench.load-case": { "source": "apps/frontend/src/components/workbench/model/load-case-copy.ts", "entry": "loadCaseCopy" },
     "workbench.load-case-view": { "source": "apps/frontend/src/components/workbench/model/load-case-view-copy.ts", "entry": "caseViewCopy" },
     "workbench.sections": { "source": "apps/frontend/src/components/workbench/model/section-library-copy.ts", "entry": "sectionLibraryCopy" },

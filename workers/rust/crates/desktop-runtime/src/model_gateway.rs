@@ -6,6 +6,7 @@ use std::time::Duration;
 
 static ACTIVE: AtomicUsize = AtomicUsize::new(0);
 const MAX_BYTES: usize = 1024 * 1024;
+const MAX_PLAN_MS: u64 = 180_000;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -15,6 +16,16 @@ struct ModelRequest {
     api_key: String,
     operation: String,
     payload: Option<Value>,
+    plan_timeout_ms: Option<u64>,
+}
+
+fn deadline(operation: &str, requested: Option<u64>) -> Option<Duration> {
+    match (operation, requested) {
+        ("models", None) => Some(Duration::from_secs(15)),
+        ("plan", None) => Some(Duration::from_secs(60)),
+        ("plan", Some(ms @ 1..=MAX_PLAN_MS)) => Some(Duration::from_millis(ms)),
+        _ => None,
+    }
 }
 
 fn failure(status: u16, code: &str) -> HttpResponse {
@@ -67,7 +78,8 @@ pub(crate) fn handle(request: &HttpRequest) -> HttpResponse {
     if request.path == "/api/assistant/capabilities" && request.method == "GET" {
         return json_response(
             200,
-            json!({"schema_version":"kyuubiki.model-gateway/v1", "protocol":"chat_completions", "credential_storage":"none", "automatic_retry":false}),
+            json!({"schema_version":"kyuubiki.model-gateway/v1", "protocol":"chat_completions",
+                "credential_storage":"none", "automatic_retry":false, "max_plan_timeout_ms":MAX_PLAN_MS}),
         );
     }
     if request.path != "/api/assistant/request" || request.method != "POST" {
@@ -85,6 +97,9 @@ pub(crate) fn handle(request: &HttpRequest) -> HttpResponse {
     };
     let Some(url) = endpoint(&input.base_url, &input.operation) else {
         return failure(400, "invalid_model_endpoint");
+    };
+    let Some(timeout) = deadline(&input.operation, input.plan_timeout_ms) else {
+        return failure(400, "invalid_model_timeout");
     };
     if input.api_key.len() > 8192 || !input.api_key.bytes().all(|b| b.is_ascii_graphic()) {
         return failure(400, "invalid_model_credentials");
@@ -115,11 +130,7 @@ pub(crate) fn handle(request: &HttpRequest) -> HttpResponse {
     }
     let _permit = Permit;
     let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(if input.operation == "models" {
-            15
-        } else {
-            60
-        })))
+        .timeout_global(Some(timeout))
         .max_redirects(0)
         .http_status_as_error(false)
         .build()
@@ -137,8 +148,10 @@ pub(crate) fn handle(request: &HttpRequest) -> HttpResponse {
         }
         call.send_json(input.payload.as_ref().expect("validated model payload"))
     };
-    let Ok(mut response) = response else {
-        return failure(502, "model_connection_failed");
+    let mut response = match response {
+        Ok(value) => value,
+        Err(ureq::Error::Timeout(_)) => return failure(504, "model_connection_timeout"),
+        Err(_) => return failure(502, "model_connection_failed"),
     };
     let status = response.status().as_u16();
     if !(200..300).contains(&status) {
@@ -254,6 +267,26 @@ mod tests {
     }
 
     #[test]
+    fn model_plan_timeout_is_bounded_and_does_not_change_existing_requests() {
+        assert_eq!(deadline("models", None), Some(Duration::from_secs(15)));
+        assert_eq!(deadline("plan", None), Some(Duration::from_secs(60)));
+        assert_eq!(
+            deadline("plan", Some(180_000)),
+            Some(Duration::from_secs(180))
+        );
+        assert_eq!(deadline("plan", Some(180_001)), None);
+        assert_eq!(deadline("plan", Some(0)), None);
+        assert_eq!(deadline("models", Some(180_000)), None);
+        let mut req = request("http://127.0.0.1:1/v1");
+        req.body = serde_json::to_vec(&json!({
+            "base_url":"http://127.0.0.1:1/v1", "operation":"plan", "plan_timeout_ms":180_001,
+            "payload":{"model":"local", "messages":[]}
+        }))
+        .unwrap();
+        assert_eq!(handle(&req).status, 400);
+    }
+
+    #[test]
     fn native_model_plan_forwards_only_explicit_model_credentials_and_payload() {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
@@ -286,7 +319,8 @@ mod tests {
             "unrelated-agent-key".into(),
         );
         req.body = serde_json::to_vec(&json!({
-            "base_url":format!("http://{address}/v1"), "api_key":"model-test-secret", "operation":"plan", "payload":payload
+            "base_url":format!("http://{address}/v1"), "api_key":"model-test-secret", "operation":"plan",
+            "payload":payload, "plan_timeout_ms":180_000
         })).unwrap();
         let response = handle(&req);
         assert_eq!(response.status, 200);

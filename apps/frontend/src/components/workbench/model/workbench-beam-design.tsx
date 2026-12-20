@@ -8,6 +8,7 @@ import { caseParallelLimits, type CaseProgress } from "@/lib/workbench/load-case
 import { downloadTextFile } from "../workbench-file-helpers";
 import type { BeamDesignController } from "../workbench-beam-design";
 import { useModelInspection } from "./workbench-model-inspection";
+import { BeamPilot, BeamPilotProgress } from "./workbench-beam-pilot";
 import { beamDesignCopy } from "./beam-design-copy";
 import { loadCaseCopy } from "./load-case-copy";
 import tree from "./workbench-hierarchy.module.css";
@@ -243,6 +244,7 @@ export function BeamDesignPanel({ controller, progress, blocked }: {
     </button>
     {open && <div className={tools.editor} data-design-editor="">
       {issue && <span role="alert" className={tools.issue}>{issue}</span>}
+      {progress && sweep.isPilotRun() && editing !== id && <BeamPilotProgress progress={progress} />}
       {busy && <>
         <progress className={css.progress} value={stats.completed} max={stats.total} aria-label={t.title} />
         <div className={tools.identity} data-design-active=""><span>{progress?.current}</span></div>
@@ -264,8 +266,10 @@ export function BeamDesignPanel({ controller, progress, blocked }: {
               onClick={() => downloadTextFile(report.runId + "-designs.json", JSON.stringify(report, null, 2))}>{c.report}</button>
             <button className="ghost-button" type="button" data-design-edit="" onClick={() => edit(report.runId)}>{t.edit}</button>
           </div>
-        </> : <BeamPlan controller={controller} initial={report?.plan ?? exampleBeamDesignPlan()}
-          initialParallel={report?.maxParallel ?? 2} start={run} cancel={report ? () => edit("") : undefined} />}
+        </> : <BeamPilot controller={controller} enabled={!blocked && !id}>
+          <BeamPlan controller={controller} initial={report?.plan ?? exampleBeamDesignPlan()}
+            initialParallel={report?.maxParallel ?? 2} start={run} cancel={report ? () => edit("") : undefined} />
+        </BeamPilot>}
       </fieldset>}
     </div>}
   </div>;

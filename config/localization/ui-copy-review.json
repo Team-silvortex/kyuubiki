@@ -388,6 +388,7 @@
       {"reason":"english","languages":["nl"],"keys":["filters"]}
     ],
     "workbench.beam-design": [],
+    "workbench.beam-pilot": [],
     "workbench.load-case": [],
     "workbench.load-case-view": [
       {"reason":"english","languages":["da","sv"],"keys":["deformation"]}

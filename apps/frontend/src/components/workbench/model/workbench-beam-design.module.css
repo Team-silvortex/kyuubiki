@@ -11,6 +11,24 @@
 }
 .content { padding: 6px 0; }
 .content:disabled { opacity: .65; }
+.manual:not([hidden]) { display: contents; }
+.pilot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid var(--dock-blue);
+  line-height: 1.45;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dock-label);
+}
+.pilot > strong, .stages [aria-current=step] { color: var(--dock-blue); font-weight: 650; }
+.stages { display: flex; gap: 4px; align-items: baseline; flex-wrap: wrap; }
+.stages > :not(:last-child)::after { content: " /"; color: var(--dock-label); font-weight: normal; }
+.stages > strong { font-weight: 400; }
+.receipt { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr) auto; }
+.receipt bdi { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .plan label:has(input), .result > label { grid-template-columns: minmax(0, 1fr); }
 .limits, .matrix, .values {
   display: grid;

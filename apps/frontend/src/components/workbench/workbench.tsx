@@ -6,6 +6,7 @@ import { arrange, DOCK_LAYOUT_KEY, presetState, readArrangement, reveal, type Do
 import { useWorkbenchCoreComposition } from "@/components/workbench/workbench-core-composition";
 import { WorkbenchAppRail } from "@/components/workbench/workbench-app-rail";
 import { ModelInspectionProvider } from "./model/workbench-model-inspection";
+import { BeamPilotProvider } from "./model/workbench-beam-pilot";
 import { WorkbenchCommandPalette } from "./workbench-command-palette";
 import { WorkbenchMainShellMount } from "@/components/workbench/workbench-main-shell-mount";
 import { useWorkbenchRootState } from "@/components/workbench/workbench-root-state";
@@ -79,6 +80,7 @@ export function Workbench() {
   }
 
   return (
+    <BeamPilotProvider source={mainShellMountProps}>
     <ModelInspectionProvider source={mainShellMountProps} workspace={rootState.workspaceState} language={rootState.language}
       meshEdits={meshEdits}
       materialsLabel={rootState.t.modelMaterialsPage}
@@ -138,5 +140,6 @@ export function Workbench() {
         }} />}
     />
     </ModelInspectionProvider>
+    </BeamPilotProvider>
   );
 }

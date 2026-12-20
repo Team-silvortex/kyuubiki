@@ -10,7 +10,9 @@ export type AssistantConnection = {
   baseUrl: string; apiKey?: string; trustedOrigins?: ReadonlySet<string>;
   signal?: AbortSignal; timeoutMs?: number; transport?: "browser" | "native";
 };
-const sessionTrust = new Set<string>();
+// Re-authorising the same origin cannot authorise an earlier, in-flight response.
+const sessionTrust = new Map<string, symbol>();
+const trustListeners = new Set<() => void>();
 const MAX_RESPONSE_BYTES = 1024 * 1024;
 
 export function filterAssistantModels(models: readonly string[], query: string) {
@@ -36,21 +38,37 @@ export function sameAssistantEndpoint(left: string, right: string) {
   return a.ok && b.ok && a.normalized === b.normalized;
 }
 
-export function assistantTrustedOrigins() { return new Set(sessionTrust); }
+export function assistantTrustedOrigins() { return new Set(sessionTrust.keys()); }
+export function assistantOriginGrant(origin: string) { return sessionTrust.get(origin); }
+export function subscribeAssistantTrust(notify: () => void) {
+  trustListeners.add(notify);
+  return () => { trustListeners.delete(notify); };
+}
 export function setAssistantEndpointTrusted(baseUrl: string, trusted: boolean) {
   const value = validateAssistantEndpoint(baseUrl);
-  if (!value.ok || !value.origin) return;
-  if (trusted) sessionTrust.add(value.origin); else sessionTrust.delete(value.origin);
+  if (!value.ok || !value.origin || trusted === sessionTrust.has(value.origin)) return;
+  if (trusted) sessionTrust.set(value.origin, Symbol()); else sessionTrust.delete(value.origin);
+  for (const notify of trustListeners) notify();
 }
 
-export async function assistantTransport(): Promise<"browser" | "native"> {
-  if (typeof window === "undefined") return "browser";
+const MAX_PLAN_MS = 180_000;
+export async function assistantGateway(): Promise<{ transport:"browser" | "native"; maxPlanMs:number }> {
+  const browser = { transport:"browser" as const, maxPlanMs:MAX_PLAN_MS };
+  if (typeof window === "undefined") return browser;
   // Capability discovery contains no model URL, key or research data.
   try {
     const response = await fetch("/api/assistant/capabilities", { credentials:"omit", cache:"no-store", redirect:"error", signal:AbortSignal.timeout(2000) });
-    if (response.ok && (await response.json()).schema_version === "kyuubiki.model-gateway/v1") return "native";
+    const gateway = response.ok ? await response.json() : null;
+    if (gateway?.schema_version === "kyuubiki.model-gateway/v1") {
+      const max = gateway.max_plan_timeout_ms;
+      return { transport:"native", maxPlanMs:Number.isSafeInteger(max) && max > 60_000 ? Math.min(MAX_PLAN_MS, max) : 60_000 };
+    }
   } catch { /* Older/web-only frontends retain the direct browser transport. */ }
-  return "browser";
+  return browser;
+}
+
+export async function assistantTransport(): Promise<"browser" | "native"> {
+  return (await assistantGateway()).transport;
 }
 
 async function readBoundedJson(response: Response): Promise<unknown> {
@@ -86,7 +104,7 @@ export async function requestAssistantJson(input: AssistantConnection, operation
   if (input.signal?.aborted) throw new AssistantConnectionError("cancelled");
   input.signal?.addEventListener("abort", cancel, { once:true });
   const timeout = input.timeoutMs ?? (operation === "models" ? 15_000 : 60_000);
-  if (!Number.isFinite(timeout) || timeout <= 0 || timeout > 60_000) {
+  if (!Number.isSafeInteger(timeout) || timeout <= 0 || timeout > (operation === "plan" ? MAX_PLAN_MS : 60_000)) {
     input.signal?.removeEventListener("abort", cancel); throw new AssistantConnectionError("timeout");
   }
   const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeout);
@@ -98,13 +116,14 @@ export async function requestAssistantJson(input: AssistantConnection, operation
     const response = await fetch(native ? "/api/assistant/request" : `${validation.normalized}/${operation === "models" ? "models" : "chat/completions"}`, {
       method:native || operation === "plan" ? "POST" : "GET", headers,
       credentials:"omit", cache:"no-store", redirect:"error", referrerPolicy:"no-referrer", signal:controller.signal,
-      body:native ? JSON.stringify({ base_url:validation.normalized, api_key:key, operation, ...(payload ? { payload } : {}) })
+      body:native ? JSON.stringify({ base_url:validation.normalized, api_key:key, operation, ...(payload ? { payload } : {}),
+        ...(operation === "plan" && timeout > 60_000 ? { plan_timeout_ms:timeout } : {}) })
         : operation === "plan" ? JSON.stringify(payload) : undefined,
     });
     if (!response.ok) {
       await response.body?.cancel();
       const status = response.status;
-      throw new AssistantConnectionError(status === 401 ? "unauthorized" : status === 403 ? "forbidden" : status === 404 || status === 405 ? "not_found" : status === 429 ? "rate_limited" : "server", status);
+      throw new AssistantConnectionError(status === 401 ? "unauthorized" : status === 403 ? "forbidden" : status === 404 || status === 405 ? "not_found" : status === 429 ? "rate_limited" : status === 504 ? "timeout" : "server", status);
     }
     return await readBoundedJson(response);
   } catch (error) {
