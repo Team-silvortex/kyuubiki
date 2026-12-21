@@ -61,34 +61,50 @@ fn open_local_file(path: &Path, create: bool) -> Result<Option<File>, String> {
     }
 }
 
+struct HandoffLock(File);
+
+impl HandoffLock {
+    fn acquire(file: File, wait: Duration) -> Result<Self, String> {
+        let deadline = Instant::now() + wait;
+        loop {
+            match file.try_lock_exclusive() {
+                Ok(()) => return Ok(Self(file)),
+                Err(e) if e.raw_os_error() == fs2::lock_contended_error().raw_os_error() => {
+                    if Instant::now() >= deadline {
+                        return Err(BUSY.into());
+                    }
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                Err(_) => return Err(UNAVAILABLE.into()),
+            }
+        }
+    }
+}
+
+impl Drop for HandoffLock {
+    fn drop(&mut self) {
+        // A concurrent fork can keep this open file description alive after the handoff.
+        let _ = FileExt::unlock(&self.0);
+    }
+}
+
 // All transitions, including claiming a request across two open windows, are serialized.
 fn access<T>(
     path: &Path,
     create: bool,
     f: impl FnOnce(&mut Option<Record>) -> Result<(T, bool), String>,
 ) -> Result<T, String> {
-    let Some(mut file) = open_local_file(path, create)? else {
+    let Some(file) = open_local_file(path, create)? else {
         return Ok(f(&mut None)?.0);
     };
-    let deadline = Instant::now() + Duration::from_millis(250);
-    loop {
-        match file.try_lock_exclusive() {
-            Ok(()) => break,
-            Err(e) if e.raw_os_error() == fs2::lock_contended_error().raw_os_error() => {
-                if Instant::now() >= deadline {
-                    return Err(BUSY.into());
-                }
-                std::thread::sleep(Duration::from_millis(5));
-            }
-            Err(_) => return Err(UNAVAILABLE.into()),
-        }
-    }
+    let mut lock = HandoffLock::acquire(file, Duration::from_millis(250))?;
+    let file = &mut lock.0;
     let meta = file.metadata().map_err(|_| UNAVAILABLE)?;
     if !meta.is_file() || meta.len() > 4096 {
         return Err(UNAVAILABLE.into());
     }
     let mut bytes = Vec::new();
-    (&mut file)
+    Read::by_ref(file)
         .take(4097)
         .read_to_end(&mut bytes)
         .map_err(|_| UNAVAILABLE)?;
@@ -195,13 +211,7 @@ fn launch_at(
     // Separate from the short mailbox lock: the receiver must be able to claim and finish
     // while Hub waits. The OS releases this lease even when Hub cannot run its cleanup.
     let sender = open_local_file(&path.with_extension("sender.lock"), true)?.ok_or(UNAVAILABLE)?;
-    sender.try_lock_exclusive().map_err(|e| {
-        if e.raw_os_error() == fs2::lock_contended_error().raw_os_error() {
-            BUSY
-        } else {
-            UNAVAILABLE
-        }
-    })?;
+    let _sender = HandoffLock::acquire(sender, Duration::ZERO)?;
     access(path, true, |slot| {
         // An older sender has no lease; keep its original TTL rather than stealing it.
         if slot.as_ref().is_some_and(|r| !r.sender_guarded) {
@@ -361,6 +371,31 @@ pub mod installer_services {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn sender_release_does_not_wait_for_inherited_descriptors() {
+        let root = std::env::temp_dir().join(format!("kyuubiki-sender-{}", std::process::id()));
+        let mailbox = root.join("handoff.json");
+        let file = open_local_file(&mailbox.with_extension("sender.lock"), true)
+            .unwrap()
+            .unwrap();
+        let first = HandoffLock::acquire(file, Duration::ZERO).unwrap();
+        // A process forked before exec can hold the same open file description.
+        let inherited = first.0.try_clone().unwrap();
+        let attempt = || launch_at(&mailbox, "p".into(), None, || Err("launch failed".into()));
+        assert_eq!(attempt().unwrap_err(), BUSY);
+        drop(first);
+        let retry = launch_at(&mailbox, "p".into(), None, || {
+            drop(inherited);
+            assert_eq!(attempt().unwrap_err(), BUSY);
+            Err("retry reached launcher".into())
+        });
+        assert_eq!(retry.unwrap_err(), "retry reached launcher");
+        assert_eq!(attempt().unwrap_err(), "launch failed");
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn live_legacy_services_ticket_keeps_its_ttl() {
         let root =
@@ -413,7 +448,11 @@ mod tests {
                     Ok("launched".into())
                 })
             });
-            assert_eq!(result.is_ok(), selected == Some("p"));
+            if selected == Some("p") {
+                assert_eq!(result.as_deref(), Ok("p"));
+            } else {
+                assert_eq!(result.unwrap_err(), "handoff:unconfirmed");
+            }
             assert!(claim_at(&mailbox).unwrap().is_none());
         }
         assert!(launch_at(&mailbox, "p".into(), None, || Err("not installed".into())).is_err());
