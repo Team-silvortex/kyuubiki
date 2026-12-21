@@ -113,18 +113,32 @@
           or a human navigating away before readback returns false. This is a navigation test, not
           permission to refresh, start or install a service.</p>
         <h3 id="leselang-compatibility">Reproduce the optional Leselang tests</h3>
-        <p>The <code>config/leselang-test-lock.json</code> candidate pins the 0.5.0 sources and bridge at
-          <code>75d5026b63871d41519754f552ec0434c0b0708c</code>. This is an upstream release candidate,
-          not a published tag. Do not substitute the project metadata's source revision for the Git commit.
+        <p>Hub, Workbench and Installer share <code>config/leselang-test-lock.json</code>.
+          It pins the LeseLang 0.5.0 bridge, VM and registered host at upstream main commit
+          <code>fac5db2d1c6ef7abfadb45a820cb6d33e9e46808</code>, not a moving branch or a presumed tag.
+          Do not substitute the project metadata's source revision for the Git commit.
           Use a new, trusted checkout. Example from the Kyuubiki root:</p>
         <pre><code>git clone --no-checkout https://github.com/Team-silvortex/leselang.git ../lese-test
-git -C ../lese-test switch --detach 75d5026b63871d41519754f552ec0434c0b0708c
+git -C ../lese-test switch --detach fac5db2d1c6ef7abfadb45a820cb6d33e9e46808
 npm --prefix ../lese-test/packages/javascript ci --ignore-scripts
 npm --prefix ../lese-test/packages/javascript run build
-cargo build --locked --manifest-path ../lese-test/hosts/tauri/Cargo.toml --no-default-features --profile lean --example agent_worker --target-dir ../lese-test/target
-export KYUUBIKI_LESELANG_ROOT="../lese-test"
-node --test --test-concurrency=1 apps/desktop-shared/test/leselang-gui-observation.test.mjs tests/integration/hub-leselang-navigation.test.mjs tests/integration/installer-leselang-navigation.test.mjs tests/integration/workbench-ui-load-cases.test.mjs</code></pre>
-        <p>The test host validates the clean revision, project metadata and compiled JS tree before importing it.
+(cd ../lese-test &amp;&amp; cargo build --locked --manifest-path hosts/tauri/Cargo.toml --no-default-features --profile lean --example agent_worker --target-dir target)
+cargo build --locked --manifest-path workers/rust/Cargo.toml -p kyuubiki-solver --example workbench_load_case
+export KYUUBIKI_LESELANG_ROOT="$PWD/../lese-test"
+export KYUUBIKI_LOAD_CASE_SOLVER="$PWD/workers/rust/target/debug/examples/workbench_load_case"
+make test-integration-leselang</code></pre>
+        <p>For the complete run, install the Web test dependencies and use
+          <code>NODE_DEBUG=kyuubiki-lese make test-integration-leselang-live</code> instead.
+          Leave the test port overrides unset. After the browser suite, the live checks start isolated
+          Orchestra and Rust Agent processes on loopback. They verify the <a href="./tutorial-composite-workflow.html#portable-gate">migration gate</a>
+          and require a five-grid solid report large enough to exercise the multipart reader.
+          Match each completed surface and SHA-256 against the local <code>apps/*/examples/leselang/*.lese</code>
+          files. The trace omits control values. A VM return is not an assertion that navigation succeeded:
+          also check the test verdicts, including the interruption and rejection cases.</p>
+        <p>Run after the usual browser test setup. On Windows use the corresponding <code>.exe</code>.
+          The dedicated target requires both inputs; it never silently falls back to the ordinary preview.
+          The host checks the exact clean revision, project metadata, the native VM and host versions
+          in the resolved worker lock, and the compiled JavaScript tree before importing the bridge.
           It checks the real worker's <code>javascript.registered</code> catalog and records the binary hash,
           which varies across platforms. If <code>KYUUBIKI_LESELANG_BRIDGE_ENTRY</code> is set, point it at the
           same checkout's <code>packages/javascript/dist/bridge.js</code>. Rebuild both parts before upgrading.

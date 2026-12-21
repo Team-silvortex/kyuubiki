@@ -87,6 +87,11 @@ export async function checkSolidBending(t,runPython,axes=false) {
     if (process.env.KYUUBIKI_LESELANG_ROOT) {
       const report=await runPanelLese(page,process.env.KYUUBIKI_LESELANG_ROOT,"inspect-solid-meshes.lese",{side:"x_max"});
       assert.equal(report.clicks,0);assert.deepEqual(JSON.parse(report.value),check);
+      if (axes) {
+        assert.equal(report.value, JSON.stringify(check));
+        if (port) assert.ok(report.parts >= 2, "live five-grid study must exercise the Lese part reader");
+        t.diagnostic(`Lese solid meshes: ${Buffer.byteLength(report.value)} bytes, ${report.parts ?? 1} parts`);
+      }
     }
     bad=true;if (axes) await assert.rejects(run(),/external work/);else await run();
     await card.locator('[data-solid-check="failed"]').waitFor();

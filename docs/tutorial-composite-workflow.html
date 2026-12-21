@@ -223,6 +223,20 @@
           a report or a stopped status. If the response names <code>kyuubiki.workflow-regression-report.parts/v1</code>,
           concatenate exactly <code>parts</code> calls to <code>read-workflow-gate-part.lese</code> in order and verify the UTF-8 byte count
           before parsing. A new grant may start a new batch. Closing the panel invalidates the grant.</p>
+        <details>
+          <summary>Reproduce the Lese 0.5.0 readback check with two local Agents</summary>
+          <p>Prepare the <a href="./tutorial-pwdt-automation.html#leselang-compatibility">pinned test host</a>,
+            Workbench browser dependencies and the Web test dependencies. From the repository root,
+            use an absolute path for <code>KYUUBIKI_LESELANG_ROOT</code>. The test starts its own
+            Orchestra and Agents on temporary loopback ports. It does not update saved projects.</p>
+          <pre><code>cargo test --locked --manifest-path workers/rust/Cargo.toml -p kyuubiki-cli --test headless_live \
+  parallel_solves::workbench_lese_gate_readback -- --exact --ignored --nocapture</code></pre>
+          <p>This check uses a separate area-only change (0.50 to 0.75 of the original area).
+            Twelve starting loads from 100 to 210 N produce 24 receipts. The first ramp doubles the
+            force. The test compares both first-round displacements with FL/(EA), reads the report
+            without resubmitting, checks it against the UI export and verifies that the blocked migration
+            stays disabled. The ordinary browser fixture tests rejected jobs instead of solving.</p>
+        </details>
         <p>Compare rows by zero-based pair index, workflow ID and case name. Job IDs must be distinct but will differ across runs.
           At 160 N the final stress for B changes from 64,000 to 128,000 Pa and two conditions change.
           All three original C jobs fail on a nonnumeric scale, so their rows contain no invented differences.</p>

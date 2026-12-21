@@ -1,6 +1,17 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { debuglog } from "node:util";
+
+const execution = debuglog("kyuubiki-lese");
+// Count completed scripts, not files opened by a fixture. Never log control values.
+export function readLeseReport(surface, source, raw) {
+  const report = JSON.parse(raw);
+  if (execution.enabled && report?.result?.type) {
+    execution("completed %s sha256=%s", surface, createHash("sha256").update(source).digest("hex"));
+  }
+  return report;
+}
 
 const snapshots = new Map();
 export async function routeLeselangBridge(page, origin, dist) {
@@ -48,7 +59,7 @@ export async function runShellLese({ page, carrier, endpoint, sdk, program, prof
         return carrier.reply(reply);
       }).catch(error => { transportError = error; controller.abort(); });
     } }, controller.signal);
-    return { report: JSON.parse(raw), trace };
+    return { report: readLeseReport(scope.window, program, raw), trace };
   } catch (error) {
     throw transportError ?? error;
   } finally {

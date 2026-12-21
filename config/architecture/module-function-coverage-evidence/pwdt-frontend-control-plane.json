@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/module-function-coverage-evidence.schema.json",
   "schema_version": "kyuubiki.module-function-coverage-evidence/v2",
-  "summary": "Scoped evidence that Pwdt is a product-owned programmable Workbench UI control plane, not a headless SDK surface.",
+  "summary": "Product-owned GUI controls for PWDT and scoped Lese clients across the three shells, independent of headless SDKs.",
   "paradigm_contract_evidence": {
     "product_surface": [
       {
@@ -75,6 +75,53 @@
       }
     ],
     "validation": [
+      {
+        "id": "leselang-host-compatibility",
+        "modules": ["hub-shell", "workbench-shell", "installer-shell"],
+        "files": [
+          "config/leselang-test-lock.json",
+          "tests/integration/leselang-version.shared.mjs",
+          "apps/desktop-shared/test/leselang-gui-observation.test.mjs",
+          "workers/rust/crates/script-runner/src/node_tests.rs",
+          "make/tests.mk"
+        ],
+        "required_text": ["test-integration-leselang-live", "verifyLeseCheckout", "javascriptSha256", "verifyLesePackages", "leselang-registered-host", "leselang-vm", "workerSha256"]
+      },
+      {
+        "id": "installer-leselang-services-readback",
+        "modules": ["installer-shell"],
+        "files": [
+          "apps/installer-gui/examples/leselang/open-services.lese",
+          "apps/installer-gui/ui/app.js",
+          "tests/integration/installer-leselang-navigation.test.mjs"
+        ],
+        "required_text": ["createInstallerLeselangSessionControls", "open_services", "gui.observe", "interrupted.report.result", "navigating must not invoke native commands"]
+      },
+      {
+        "id": "workbench-leselang-gate-readback",
+        "modules": ["workbench-shell"],
+        "files": [
+          "apps/frontend/examples/leselang/check-workflow-gate.lese",
+          "apps/frontend/examples/leselang/read-workflow-gate-part.lese",
+          "apps/frontend/src/lib/scripting/leselang-workflow-gate.ts",
+          "tests/integration/workbench-ui-leselang-gate.test.mjs",
+          "workers/rust/crates/cli/tests/support/headless_parallel_solves.rs"
+        ],
+        "required_text": ["gate_start", "gate_report", "gate_part", "checkAxialSolution", "data-gate-report", "workbench_lese_gate_readback"]
+      },
+      {
+        "id": "workbench-leselang-multipart-mesh-readback",
+        "modules": ["workbench-shell"],
+        "files": [
+          "apps/frontend/examples/leselang/inspect-solid-meshes.lese",
+          "apps/frontend/examples/leselang/inspect-solid-mesh-part.lese",
+          "apps/frontend/src/lib/scripting/leselang-report-parts.ts",
+          "tests/integration/workbench-panel-leselang.shared.mjs",
+          "tests/integration/workbench-panel-solid-bending.shared.mjs",
+          "workers/rust/crates/cli/tests/support/headless_parallel_solves.rs"
+        ],
+        "required_text": ["kyuubiki.mesh-report.parts/v1", "mesh_part_", "report.parts >= 2", "workbench_lese_solid_mesh_readback"]
+      },
       {
         "id": "workbench-leselang-scoped-solid-study",
         "modules": ["workbench-shell"],

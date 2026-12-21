@@ -1510,7 +1510,12 @@ Workbench  7ecd879fa120b1dd453d898f0007fd137c0fb651ed7c9560999aa233972093fd</cod
             alt="Hub 的提示写明：Workbench 中找不到原项目 ID recovery-beam，只读结果仍可查看。">
             <figcaption>项目库中还有同名项目，但不算打开成功；需要恢复的是提示里的项目 ID。</figcaption></figure>
         </details>
-        <p>Leselang 在每个次版本的首次候选验收、以及 GUI 适配层变更时随这条回归核对一次；
+        <p>Hub、Workbench 和 Installer 共用<a href="./tutorial-pwdt-automation.html#leselang-compatibility">锁定的 Lese 0.5.0 宿主</a>。
+          准备好宿主和原生求解器后，执行 <code>make test-integration-leselang</code> 检查三个界面。
+          需要验证实际求解时，备好 Web 测试依赖，改用 <code>make test-integration-leselang-live</code>。
+          除界面测试外，它还会在临时本机端口启动 Orchestra 和 Rust Agent，核对迁移门禁与三维网格报告的分段回读。
+          不能把未设置宿主时跳过的普通预览测试算作 Lese 验收。
+          在每个次版本的首次候选验收、以及 GUI 适配层变更时随这条回归核对一次；
           记录本地版本、提交、协议和产物摘要。平时不轮询上游，不自动升级。维护方通知变更时提前复核。</p>
         <details><summary>macOS：不停止日常服务，如何验候选包和系统 WebView？</summary>
           <p>用 <code>make desktop-build-host</code> 成套打包。不要串行调用单应用打包入口来收集 DMG：

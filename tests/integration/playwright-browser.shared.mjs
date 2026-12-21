@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
 
+// One-shot handoff for browser fixtures, including the Node 20 CI runners.
+export function pendingStep() {
+  let resolve;
+  const promise = new Promise(done => { resolve = done; });
+  return { promise, resolve };
+}
+
 function isMissingBundledBrowser(error) {
   const message = String(error?.message || error || "");
   return message.includes("Executable doesn't exist") || message.includes("playwright install");

@@ -40,6 +40,48 @@ fn workbench_rust_gate_parity() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+#[ignore = "requires the pinned Lese host, Chromium and Workbench test dependencies"]
+fn workbench_lese_gate_readback() -> Result<(), Box<dyn Error>> {
+    let (owner, peer) = run_lese_workbench(
+        "KYUUBIKI_TRIAL_LIVE_PORT",
+        &["tests/integration/workbench-ui-leselang-gate.test.mjs"],
+    )?;
+    assert!(owner > 0 && peer > 0);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires the pinned Lese host, Chromium and Workbench test dependencies"]
+fn workbench_lese_solid_mesh_readback() -> Result<(), Box<dyn Error>> {
+    let (owner, peer) = run_lese_workbench(
+        "KYUUBIKI_SOLID_WORKFLOW_HTTP_PORT",
+        &[
+            "--test-name-pattern=^cantilever direction comparison",
+            "tests/integration/workbench-ui-solid-model.test.mjs",
+        ],
+    )?;
+    assert!(owner + peer >= 5, "expected all five directional solves");
+    Ok(())
+}
+
+fn run_lese_workbench(port_var: &str, args: &[&str]) -> Result<(u64, u64), Box<dyn Error>> {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..");
+    let host = std::env::var("KYUUBIKI_LESELANG_ROOT")?;
+    assert!(!host.trim().is_empty() && root.join(host).is_dir());
+    let owner = LiveAgent::start()?;
+    let peer = LiveAgent::start()?;
+    let server = start_live_server_with_agents(Some(owner.port()), Some(peer.port()))?;
+    let status = std::process::Command::new("node")
+        .current_dir(root)
+        .arg("--test")
+        .args(args)
+        .env(port_var, server.port.to_string())
+        .status()?;
+    assert!(status.success(), "Lese readback failed: {status}");
+    Ok((count(&owner)?, count(&peer)?))
+}
+
+#[test]
 fn real_feedback_routes_only_executed_rounds_to_the_agents() -> Result<(), Box<dyn Error>> {
     let owner = LiveAgent::start()?;
     let peer = LiveAgent::start()?;

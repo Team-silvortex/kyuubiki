@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { closeHttpPreview } from "./http-preview-lifecycle.shared.mjs";
+import { clickIntegrationControl as click } from "./playwright-browser.shared.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const FRONTEND_ROOT = path.join(ROOT, "apps/frontend");
@@ -460,6 +461,22 @@ export async function startIsolatedWorkbenchUiRuntime({ frontendOnly = false } =
     await cleanup();
     throw error;
   }
+}
+
+export async function openQualificationBuilder(page, runtime) {
+  await page.goto(workbenchUrl(runtime), { waitUntil: "networkidle", timeout: 60_000 });
+  await click(page, '[aria-label="workbench-rail:workflow"]', "Workflow rail");
+  await page.locator('[data-workbench-workflow-surface]').waitFor({ state: "visible", timeout: 30_000 });
+  await click(page, '[data-workflow-surface-tab="catalog"]', "Workflow catalog tab");
+  const catalogSearch = page.locator('[data-workflow-catalog-search="query"]');
+  await catalogSearch.waitFor({ state: "visible", timeout: 30_000 });
+  await catalogSearch.fill("mechanical");
+  const catalogCard = page.locator('[data-workflow-catalog-id="workflow.bar-1d-summary-json"]');
+  await catalogCard.waitFor({ state: "visible", timeout: 30_000 });
+  await catalogCard.locator('[data-workflow-catalog-action="open-builder"]').click();
+  const builder = page.locator('[data-workflow-builder-shell="builder"]');
+  await builder.waitFor({ state: "visible", timeout: 30_000 });
+  return builder;
 }
 
 export function workbenchUrl(runtime) {

@@ -105,6 +105,19 @@ test("Hub exposes only a fenced Tools navigation button and a read-only page", t
   assert.throws(() => open_tools.click(active), /GUI_CONTEXT_CHANGED/);
 });
 
+test("Lese host lock rejects missing, duplicate and mixed native versions without a local checkout", async () => {
+  const { leseLock, verifyLesePackages } = await import("../../../tests/integration/leselang-version.shared.mjs");
+  const pkg = (name, version = leseLock.projectVersion) =>
+    `[[package]]\r\nname = "leselang-${name}"\r\nversion = "${version}"\r\n`;
+  const hosts = pkg("tauri-host") + pkg("registered-host");
+  const valid = hosts + pkg("vm");
+  verifyLesePackages(valid);
+  assert.throws(() => verifyLesePackages(hosts), /exactly one leselang-vm/);
+  assert.throws(() => verifyLesePackages(valid + pkg("vm", "0.0.1")), /exactly one leselang-vm/);
+  assert.throws(() => verifyLesePackages(hosts + pkg("vm", "0.0.1")), /leselang-vm differs/);
+  assert.throws(() => verifyLesePackages(valid + pkg("runtime-core", "0.0.1")), /runtime-core differs/);
+});
+
 test("real Leselang bridge finds and observes a Kyuubiki control but cannot click it", { skip: !entry }, async t => {
   const { verifyLeseCheckout } = await import("../../../tests/integration/leselang-version.shared.mjs");
   await verifyLeseCheckout(root || path.resolve(path.dirname(entry), "../../.."), entry);

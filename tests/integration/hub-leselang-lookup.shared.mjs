@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { verifyHubLibraryHandoff } from "./hub-lab-handoff.shared.mjs";
+import { pendingStep } from "./playwright-browser.shared.mjs";
 
 async function catalogProject(file) {
   if (!file) return { project_id: "fixture-six-case-project", label: "Fixture only", job_count: 6, result_count: 6 };
@@ -42,7 +43,7 @@ export async function verifyLeselangProjectLookup(page, observe, projectFile) {
   await check("not_found");
   await page.unroute(url);
 
-  const request = Promise.withResolvers();
+  const request = pendingStep();
   await page.route(url, route => { request.resolve(route); });
   await sync();
   const pending = await request.promise;

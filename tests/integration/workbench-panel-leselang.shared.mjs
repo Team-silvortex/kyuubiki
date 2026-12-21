@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { routeLeselangBridge } from "./leselang-browser-bridge.shared.mjs";
+import { readLeseReport, routeLeselangBridge } from "./leselang-browser-bridge.shared.mjs";
 import { describeLeselang, leseWorker } from "./leselang-version.shared.mjs";
 
 // Run only the checked-in program in the real VM with the profile's scoped controls, not the page.
@@ -24,16 +24,18 @@ export async function runPanelLese(page, root, program, boundary, profile = "ref
     if (program!=="inspect-solid-meshes.lese") return first;
     const header=JSON.parse(first.value);
     if (header.format!=="kyuubiki.mesh-report.parts/v1") return first;
-    assert.ok(header.parts.length>0 && header.parts.length<=62);
+    assert.ok(header.bytes > 4096 && header.parts.length >= 2 && header.parts.length <= 62);
     const reader=await readFile(new URL("../../apps/frontend/examples/leselang/inspect-solid-mesh-part.lese",import.meta.url),"utf8");
     let value="",clicks=first.clicks;
     for (const [i,part] of header.parts.entries()) {
       assert.equal(part,"mesh_part_"+i);
       const pageRead=await execute(reader,{part});
+      const bytes = Buffer.byteLength(pageRead.value);
+      assert.ok(bytes > 0 && bytes <= 4096);
       value+=pageRead.value;clicks+=pageRead.clicks;
     }
     assert.equal(Buffer.byteLength(value),header.bytes);
-    return {value,clicks};
+    return {value,clicks,parts:header.parts.length};
   } finally {if (!existingControls) await controls.dispose();await close();}
 
   async function execute(source,args) {
@@ -53,7 +55,7 @@ export async function runPanelLese(page, root, program, boundary, profile = "ref
         void bridge.evaluate((live, req) => live.handle(req), req).then(reply => carrier.reply(reply))
           .catch(error => { transportError = error; controller.abort(); });
       } }, controller.signal);
-      const report = JSON.parse(raw);
+      const report = readLeseReport(scope.window, source, raw);
       assert.equal(report.result?.type, "string", raw);
       return { value: report.result.value, clicks: ops.filter(op => op === "gui.click").length };
     } catch (error) { throw transportError ?? error; }

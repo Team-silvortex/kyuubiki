@@ -192,6 +192,7 @@ lab remote-ssh-fixture\n  \
   integration-cluster-node-test\n  \
   integration-direct-mesh-node-test\n  \
   integration-desktop-gui-node-test\n  \
+  integration-leselang-gui-node-test\n  \
   check-desktop-ui-validation\n  \
   check-desktop-deployment-update-qualification\n  \
   qualify-desktop-bundle-update-operational-host\n  \

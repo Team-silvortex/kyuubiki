@@ -109,8 +109,14 @@ node --test tests/integration/hub-leselang-navigation.test.mjs
 node --test tests/integration/installer-leselang-navigation.test.mjs
 ```
 
-The browser checks run in Chromium with simulated desktop calls. They do not
+These browser checks run in Chromium with simulated desktop calls. They do not
 test native process startup, a live solver or OS-specific font rendering.
+For the three-app Lese 0.5.0 suite, follow the [host and solver setup](tutorial-pwdt-automation.html#leselang-compatibility)
+and run `make test-integration-leselang`. Unlike the individual shell tests,
+this target fails if the host checkout or native load-case solver is missing.
+With Web test dependencies installed, use `make test-integration-leselang-live`
+to add two isolated checks against real Agents. Neither target qualifies native
+desktop typography.
 
 ## Shipped support packs
 

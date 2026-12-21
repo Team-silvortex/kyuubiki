@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { pendingStep } from "./playwright-browser.shared.mjs";
 import { installProjectWorkbenchTestHooks, openWorkbench, usingWorkbench }
   from "./workbench-ui-project-fixture.shared.mjs";
 import { openPilot, verifyProposalRequest } from "./workbench-beam-pilot.shared.mjs";
@@ -10,7 +11,7 @@ test("Model trial: withdrawing and re-granting trust drops the old proposal with
   { timeout: 90_000 }, async () => usingWorkbench(async page => {
     const base = "https://planner.invalid/v1";
     const url = base + "/chat/completions";
-    const late = Promise.withResolvers();
+    const late = pendingStep();
     let calls = 0, submitted = 0;
     await page.route("**/api/v1/fem/beam-1d/jobs", route => { submitted++; return route.abort(); });
     await page.route(url, async route => {
@@ -48,7 +49,7 @@ test("Model trial: consent, malformed response, takeover and stop never dispatch
   { timeout: 90_000 }, async () => usingWorkbench(async page => {
     const url = "http://127.0.0.1:30191/v1";
     let calls = 0, submitted = 0;
-    const gates = [Promise.withResolvers(), Promise.withResolvers()];
+    const gates = [pendingStep(), pendingStep()];
     await page.route("**/api/v1/fem/beam-1d/jobs", route => { submitted++; return route.abort(); });
     await page.route(url + "/chat/completions", async route => {
       const n = calls++;

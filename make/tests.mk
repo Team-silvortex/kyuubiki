@@ -1,6 +1,6 @@
 .PHONY: test test-web test-rust test-rust-scale-profiles test-frontend workflow-preflight test-runtime-surfaces test-sdk
 .PHONY: test-agent-capability-smoke test-playground
-.PHONY: test-hub-gui test-installer-gui test-workbench-gui
+.PHONY: test-hub-gui test-installer-gui test-workbench-gui test-integration-leselang test-integration-leselang-live
 .PHONY: test-integration test-integration-api test-integration-cluster
 .PHONY: test-integration-direct-mesh test-integration-desktop-gui qualify-desktop-ui-validation qualify-protocol-validation qualify-contracts-validation qualify-workbench-validation
 .PHONY: qualify-headless-sdk-validation qualify-runtime-api-verification qualify-benchmark qualify-orchestra-benchmark qualify-headless-sdk-operational-remote check-headless-sdk-operational-qualification qualify-desktop-deployment-update qualify-system-security qualify-agent-control-link-operational-remote qualify-orchestra-takeover-operational-remote qualify-orchestra-network-partition-operational-remote qualify-orchestra-long-workflow-takeover-operational-remote qualify-orchestra-installed-takeover-operational-remote qualify-agent-solver-operational-remote qualify-agent-update-operational-remote check-agent-update-operational-qualification qualify-runtime-payload-operational-remote check-runtime-payload-operational-qualification qualify-orchestra-workflow-operational-remote qualify-persistence-provenance
@@ -129,6 +129,12 @@ test-integration-direct-mesh:
 
 test-integration-desktop-gui:
 	@$(ENTRYPOINT) integration-desktop-gui-node-test
+
+test-integration-leselang:
+	@$(ENTRYPOINT) integration-leselang-gui-node-test
+
+test-integration-leselang-live: test-integration-leselang
+	@cargo test --locked --manifest-path workers/rust/Cargo.toml -p kyuubiki-cli --test headless_live parallel_solves::workbench_lese_ -- --ignored --test-threads=1 --nocapture
 
 qualify-desktop-ui-validation:
 	@$(ENTRYPOINT) check-desktop-ui-validation --out $${OUTPUT:-tmp/desktop-ui-validation-report.json}

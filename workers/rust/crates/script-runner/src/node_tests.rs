@@ -81,6 +81,7 @@ pub(crate) fn run_node_command(
             &paths.root,
             &["tests/integration/direct-mesh-gui-smoke.test.mjs"],
         ),
+        "integration-leselang-gui-node-test" => run_leselang_tests(&paths.root),
         "integration-desktop-gui-node-test" => run_node_test_serial(
             &paths.root,
             &[
@@ -220,6 +221,39 @@ fn run_node_test_serial(cwd: &Path, test_paths: &[&str]) -> RunnerResult<u8> {
         ]
         .into_iter()
         .chain(test_paths.iter().map(OsString::from)),
+    )
+}
+
+// Ordinary desktop tests allow an absent host. A dedicated Lese run must
+// exercise the real bridge, worker and solver, not a skipped or fixture path.
+fn run_leselang_tests(root: &Path) -> RunnerResult<u8> {
+    let input = |key: &str, check: fn(&Path) -> bool| -> RunnerResult<()> {
+        let value = std::env::var(key).unwrap_or_default();
+        if value.trim().is_empty() || !check(&root.join(value)) {
+            return Err(format!(
+                "Set {key} (see docs/tutorial-pwdt-automation.html)"
+            ));
+        }
+        Ok(())
+    };
+    input("KYUUBIKI_LESELANG_ROOT", Path::is_dir)?;
+    input("KYUUBIKI_LOAD_CASE_SOLVER", Path::is_file)?;
+    run_node_test_serial(
+        root,
+        &[
+            "apps/desktop-shared/test/leselang-gui-observation.test.mjs",
+            "tests/integration/hub-leselang-navigation.test.mjs",
+            "tests/integration/installer-leselang-navigation.test.mjs",
+            "tests/integration/workbench-ui-leselang-gate.test.mjs",
+            "tests/integration/workbench-ui-load-cases.test.mjs",
+            "tests/integration/workbench-ui-model-batch.test.mjs",
+            "tests/integration/workbench-ui-panel-convergence.test.mjs",
+            "tests/integration/workbench-ui-panel-edge.test.mjs",
+            "tests/integration/workbench-ui-project-handoff.test.mjs",
+            "tests/integration/workbench-ui-solid-model.test.mjs",
+            "tests/integration/workbench-ui-model-connection.test.mjs",
+            "tests/integration/workbench-ui-beam-pilot.test.mjs",
+        ],
     )
 }
 

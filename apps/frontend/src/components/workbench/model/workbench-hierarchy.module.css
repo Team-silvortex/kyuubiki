@@ -57,7 +57,7 @@
 .tree [data-case-editor] label:has([data-case-factors]) { grid-template-columns: minmax(0, 1fr); }
 .tree [data-case-editor] label:has([data-case-sweep]) {
   display: flex;
-  justify-content: start;
+  justify-content: flex-start;
   gap: 6px;
   min-height: var(--dock-target);
   cursor: pointer;

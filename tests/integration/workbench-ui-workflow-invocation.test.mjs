@@ -10,6 +10,7 @@ import {
 } from "./playwright-browser.shared.mjs";
 import {
   chromium,
+  openQualificationBuilder,
   startIsolatedWorkbenchUiRuntime,
   workbenchUrl,
 } from "./workbench-ui-isolated.shared.mjs";
@@ -25,22 +26,6 @@ after(async () => {
   await browser?.close();
   await runtime?.stop();
 }, { timeout: 90_000 });
-
-async function openQualificationBuilder(page) {
-  await page.goto(workbenchUrl(runtime), { waitUntil: "networkidle", timeout: 60_000 });
-  await click(page, '[aria-label="workbench-rail:workflow"]', "Workflow rail");
-  await page.locator('[data-workbench-workflow-surface]').waitFor({ state: "visible", timeout: 30_000 });
-  await click(page, '[data-workflow-surface-tab="catalog"]', "Workflow catalog tab");
-  const catalogSearch = page.locator('[data-workflow-catalog-search="query"]');
-  await catalogSearch.waitFor({ state: "visible", timeout: 30_000 });
-  await catalogSearch.fill("mechanical");
-  const catalogCard = page.locator('[data-workflow-catalog-id="workflow.bar-1d-summary-json"]');
-  await catalogCard.waitFor({ state: "visible", timeout: 30_000 });
-  await catalogCard.locator('[data-workflow-catalog-action="open-builder"]').click();
-  const builder = page.locator('[data-workflow-builder-shell="builder"]');
-  await builder.waitFor({ state: "visible", timeout: 30_000 });
-  return builder;
-}
 
 async function openBuilderSecondaryTools(builder) {
   const tools = builder.locator('[data-workflow-builder-tools="secondary"]');
@@ -61,7 +46,7 @@ function resetWorkflowRuntimeState() {
 
 test("Workbench keeps the subgraph library open while switching module language", { timeout: 120_000 }, async () => {
   resetWorkflowRuntimeState();
-  await checkSubgraphLanguages(browser, runtime, openQualificationBuilder);
+  await checkSubgraphLanguages(browser, runtime, page => openQualificationBuilder(page, runtime));
 });
 
 test("Workbench isolated workflow UI completes catalog, builder, draft, submit, poll, and result rendering", async () => {
@@ -69,7 +54,7 @@ test("Workbench isolated workflow UI completes catalog, builder, draft, submit, 
   const context = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
   const page = await context.newPage();
   try {
-    const builder = await openQualificationBuilder(page);
+    const builder = await openQualificationBuilder(page, runtime);
     assert.equal(await builder.getAttribute("data-workflow-builder-stage"), "topology");
     assert.equal(await builder.locator("[data-workflow-builder-stage-target]").count(), 4);
     const nodeView = builder.locator('[data-workflow-topology-view-target="nodes"]');
@@ -137,7 +122,7 @@ test("Workbench isolated workflow UI blocks invalid draft input without backend 
   const context = await browser.newContext({ viewport: { width: 1180, height: 920 } });
   const page = await context.newPage();
   try {
-    const builder = await openQualificationBuilder(page);
+    const builder = await openQualificationBuilder(page, runtime);
     const runDraft = builder.locator('[data-workflow-builder-action="run-draft"]');
     await waitForVisibleOrPageError(
       page,

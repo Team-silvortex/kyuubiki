@@ -10,6 +10,20 @@ export const leseLock = JSON.parse(await readFile(new URL("../../config/leselang
 export const leseWorker = root => path.resolve(root, "target/lean/examples", process.platform === "win32" ? "agent_worker.exe" : "agent_worker");
 const digest = async file => createHash("sha256").update(await readFile(file)).digest("hex");
 
+// Inspect the worker's actual resolved packages, not just the version advertised
+// by the JS bridge. A second, older VM must not be hidden by the first match.
+export function verifyLesePackages(lock) {
+  const packages = lock.split(/^\[\[package\]\]\s*$/m).slice(1)
+    .map(p => [p.match(/^name = "([^"]+)"/m)?.[1], p.match(/^version = "([^"]+)"/m)?.[1]])
+    .filter(([name]) => name?.startsWith("leselang-"));
+  for (const name of ["leselang-vm", "leselang-registered-host", "leselang-tauri-host"]) {
+    assert.equal(packages.filter(([pkg]) => pkg === name).length, 1, "Expected exactly one " + name);
+  }
+  for (const [name, version] of packages) {
+    assert.equal(version, leseLock.projectVersion, name + " differs from the pinned Lese version");
+  }
+}
+
 // This is a compatibility lock for opt-in test hosts, not a packaged runtime.
 // Compare the emitted modules (including the transitive node transport), not maps or platform binaries.
 async function javascriptDigest(dir) {
@@ -36,6 +50,7 @@ export async function verifyLeseCheckout(root, entry) {
     [1, leseLock.projectVersion, leseLock.sourceRevision], "Leselang project metadata mismatch");
   const {name,version}=JSON.parse(await read("packages/javascript/package.json"));
   assert.deepEqual([name,version], [leseLock.bridgePackage,leseLock.bridgeVersion], "Unexpected bridge package");
+  verifyLesePackages(await read("hosts/tauri/Cargo.lock"));
   assert.equal(await javascriptDigest(dist), leseLock.javascriptSha256, "Rebuild all JS bridge modules from the pinned source");
   return { projectVersion:meta.project_version, bridgeVersion:version, revision, dirty:false,
     bridgeSha256:await digest(path.join(dist,"bridge.js")) };
@@ -47,8 +62,9 @@ export async function describeLeselang(root) {
   const catalog=JSON.parse((await exec(worker,["--describe"],{timeout:5000})).stdout);
   assert.deepEqual({ profile:catalog.profile, schema:catalog.schema_version, protocol:catalog.protocol_version,
     catalog:catalog.catalog_version }, leseLock.registered, "Review the Leselang registered-worker catalog before using the new version.");
-  for (const [name,params,cap] of [["gui.find",["name"],"gui.read"],["gui.observe",["target"],"gui.read"],
-    ["gui.click",["target","expected_revision"],"gui.write"]]) {
+  for (const [name,params,cap] of [["gui.list",[],"gui.read"],["gui.find",["name"],"gui.read"],
+    ["gui.observe",["target"],"gui.read"],["gui.click",["target","expected_revision"],"gui.write"],
+    ["gui.set_text",["target","expected_revision","text"],"gui.write"]]) {
     const op=catalog.operations.find(o=>o.name===name);
     assert.equal(op?.required_capability,cap,name);
     assert.deepEqual(op.parameters.filter(p=>p.required).map(p=>p.name),params,name);
