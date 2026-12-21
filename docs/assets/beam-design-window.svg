@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1152 468" role="img" aria-labelledby="title desc">
+  <title id="title">Kyuubiki 3.10.0 | Cantilever design sweep</title>
+  <desc id="desc">Two materials, four widths and four thicknesses. Of 32 sections, 20 pass at nominal conditions and 14 also pass the adverse cases. D12 is the lightest of those 14. Its adverse tip displacement is 0.999952 mm. The beam diagram exaggerates displacement 40 times.</desc>
+  <defs>
+    <linearGradient id="plate" x2="1" y2="0.5">
+      <stop stop-color="#112939"/><stop offset=".65" stop-color="#0a1824"/><stop offset="1" stop-color="#0c1922"/>
+    </linearGradient>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M0 20V0H20" stroke="#7ca6c4" opacity=".13" fill="none"/>
+    </pattern>
+    <pattern id="fixture" width="8" height="8" patternUnits="userSpaceOnUse">
+      <path d="M0 8L8 0" stroke="#9fb8c9" stroke-width="2"/>
+    </pattern>
+    <linearGradient id="strain">
+      <stop stop-color="#379ac8"/><stop offset=".5" stop-color="#46d6d6"/><stop offset="1" stop-color="#67f4c4"/>
+    </linearGradient>
+    <rect id="cell" width="48" height="39" rx="5"/>
+    <style>
+      text { font-family: "Helvetica Neue", Helvetica, sans-serif; fill: #f4f9ff }
+      .label { font-size: 16px; font-weight: 600; fill: #a9c1d3; letter-spacing: 1.5px }
+      .note { font-size: 17px; fill: #b7cfdd }
+      .value { font-size: 34px; font-weight: 700; letter-spacing: -.8px }
+      .axis { font: 13px ui-monospace, Menlo, monospace; fill: #bad1e0; text-anchor: middle }
+      .cells text { font-size: 17px; font-weight: 600; text-anchor: middle }
+      .pass use, .pass rect { fill: #15534f; stroke: #2c8278 }
+      .pass text { fill: #9ff5d6 }
+      .best use { fill: #71f4be; stroke: white; stroke-width: 2 }
+      .best text { fill: #0d302c; font-weight: 800 }
+      .nom use, .nom rect { fill: #54402a; stroke: #966838 }
+      .nom text { fill: #ffcc85 }
+      .miss use, .miss rect { fill: #20303f; stroke: #34495b }
+      .miss text { fill: #9cb2c5 }
+    </style>
+  </defs>
+  <rect width="1152" height="468" fill="url(#plate)" rx="16"/>
+  <rect width="511" height="205" x="24" y="82" fill="url(#grid)"/>
+  <path d="M560 22V337M28 356H1124M304 378V447M581 378V447M848 378V447" stroke="#2c4557"/>
+  <g>
+    <text x="32" y="39" class="label">01 / CANTILEVER</text>
+    <text x="588" y="39" class="label">02 / SECTION MAP</text>
+  </g>
+  <text x="32" y="72" font-size="26" font-weight="700">D12 · 12.839 × 5.000 mm</text>
+  <text x="530" y="71" text-anchor="end" class="note">Material A</text>
+  <rect x="45" y="114" width="23" height="65" fill="url(#fixture)"/>
+  <path d="M68 114V179" stroke="#e2f1fc" stroke-width="4"/>
+  <path d="M69 139H468" fill="none" stroke="#83a5bb" stroke-width="2" stroke-dasharray="7 6"/>
+  <path d="M68 139C201.33 139 334.66 179 468 219" stroke-width="10" fill="none" stroke="url(#strain)"/>
+  <path d="M468 112V198" stroke="#ffb560" stroke-width="3"/>
+  <path d="M460 193H476L468 207Z" fill="#ffb560"/>
+  <text x="452" y="124" text-anchor="end" style="fill:#ffbf79" font-size="20" font-weight="700">3.30 N</text>
+  <circle cx="468" cy="219" r="6" fill="#95ffe1"/>
+  <path d="M68 196V274M468 234V274M68 263H215M321 263H468M63 268L73 258M463 268L473 258" stroke="#91acbe"/>
+  <text x="268" y="269" text-anchor="middle" class="note">200 mm</text>
+  <text x="32" y="314" class="note">Adverse load · deflection shown at 40×</text>
+  <text x="32" y="337" class="note">Tip 0.999952 mm · stress 12.486 MPa</text>
+  <text x="588" y="72" class="note">Thickness ↓</text>
+  <text x="772" y="72" font-size="20" text-anchor="middle" font-weight="700">A · 69 GPa</text>
+  <text x="1004" y="72" font-size="20" text-anchor="middle" font-weight="700">B · 200 GPa</text>
+  <text x="588" y="107" class="note">mm</text>
+  <text class="axis" x="693" y="107">12.000</text>
+  <text class="axis" x="746" y="107">12.002</text>
+  <text class="axis" x="799" y="107">12.839</text>
+  <text class="axis" x="852" y="107">13.034</text>
+  <text class="axis" x="925" y="107">12.000</text>
+  <text class="axis" x="978" y="107">12.002</text>
+  <text class="axis" x="1031" y="107">12.839</text>
+  <text class="axis" x="1084" y="107">13.034</text>
+  <text class="axis" x="622" y="149" style="font-size:16px">5.000</text>
+  <text class="axis" x="622" y="194" style="font-size:16px">4.975</text>
+  <text class="axis" x="622" y="239" style="font-size:16px">4.720</text>
+  <text class="axis" x="622" y="284" style="font-size:16px">3.000</text>
+  <g class="cells">
+    <g transform="translate(669 259)" class="miss"><use href="#cell"/><text x="24" y="25">D1</text></g>
+    <g transform="translate(669 214)" class="miss"><use href="#cell"/><text x="24" y="25">D2</text></g>
+    <g transform="translate(669 169)" class="nom"><use href="#cell"/><text x="24" y="25">D3</text></g>
+    <g transform="translate(669 124)" class="nom"><use href="#cell"/><text x="24" y="25">D4</text></g>
+    <g transform="translate(722 259)" class="miss"><use href="#cell"/><text x="24" y="25">D5</text></g>
+    <g transform="translate(722 214)" class="miss"><use href="#cell"/><text x="24" y="25">D6</text></g>
+    <g transform="translate(722 169)" class="nom"><use href="#cell"/><text x="24" y="25">D7</text></g>
+    <g transform="translate(722 124)" class="nom"><use href="#cell"/><text x="24" y="25">D8</text></g>
+    <g transform="translate(775 259)" class="miss"><use href="#cell"/><text x="24" y="25">D9</text></g>
+    <g transform="translate(775 214)" class="miss"><use href="#cell"/><text x="24" y="25">D10</text></g>
+    <g transform="translate(775 169)" class="nom"><use href="#cell"/><text x="24" y="25">D11</text></g>
+    <g transform="translate(775 124)" class="best"><use href="#cell"/><text x="24" y="25">D12</text></g>
+    <g transform="translate(828 259)" class="miss"><use href="#cell"/><text x="24" y="25">D13</text></g>
+    <g transform="translate(828 214)" class="miss"><use href="#cell"/><text x="24" y="25">D14</text></g>
+    <g transform="translate(828 169)" class="pass"><use href="#cell"/><text x="24" y="25">D15</text></g>
+    <g transform="translate(828 124)" class="pass"><use href="#cell"/><text x="24" y="25">D16</text></g>
+    <g transform="translate(901 259)" class="miss"><use href="#cell"/><text x="24" y="25">D17</text></g>
+    <g transform="translate(901 214)" class="nom"><use href="#cell"/><text x="24" y="25">D18</text></g>
+    <g transform="translate(901 169)" class="pass"><use href="#cell"/><text x="24" y="25">D19</text></g>
+    <g transform="translate(901 124)" class="pass"><use href="#cell"/><text x="24" y="25">D20</text></g>
+    <g transform="translate(954 259)" class="miss"><use href="#cell"/><text x="24" y="25">D21</text></g>
+    <g transform="translate(954 214)" class="pass"><use href="#cell"/><text x="24" y="25">D22</text></g>
+    <g transform="translate(954 169)" class="pass"><use href="#cell"/><text x="24" y="25">D23</text></g>
+    <g transform="translate(954 124)" class="pass"><use href="#cell"/><text x="24" y="25">D24</text></g>
+    <g transform="translate(1007 259)" class="miss"><use href="#cell"/><text x="24" y="25">D25</text></g>
+    <g transform="translate(1007 214)" class="pass"><use href="#cell"/><text x="24" y="25">D26</text></g>
+    <g transform="translate(1007 169)" class="pass"><use href="#cell"/><text x="24" y="25">D27</text></g>
+    <g transform="translate(1007 124)" class="pass"><use href="#cell"/><text x="24" y="25">D28</text></g>
+    <g transform="translate(1060 259)" class="miss"><use href="#cell"/><text x="24" y="25">D29</text></g>
+    <g transform="translate(1060 214)" class="pass"><use href="#cell"/><text x="24" y="25">D30</text></g>
+    <g transform="translate(1060 169)" class="pass"><use href="#cell"/><text x="24" y="25">D31</text></g>
+    <g transform="translate(1060 124)" class="pass"><use href="#cell"/><text x="24" y="25">D32</text></g>
+  </g>
+  <g class="pass"><rect x="590" y="318" width="14" height="14" rx="3"/></g>
+  <text x="613" y="331" class="note">Pass both</text>
+  <g class="nom"><rect x="717" y="318" width="14" height="14" rx="3"/></g>
+  <text x="740" y="331" class="note">Nominal only</text>
+  <g class="miss"><rect x="870" y="318" width="14" height="14" rx="3"/></g>
+  <text x="893" y="331" class="note">Fail</text>
+  <text x="1108" y="331" text-anchor="end" class="note">Width →</text>
+  <text x="32" y="394" class="label">SOLVES</text>
+  <text x="32" y="438" class="value">192 <tspan class="note"> / 2 Agents</tspan></text>
+  <text x="332" y="394" class="label">ADVERSE PASS</text>
+  <text x="332" y="438" class="value">14 <tspan class="note"> / 32 designs</tspan></text>
+  <text x="610" y="394" class="label">D12 UPPER MASS</text>
+  <text x="610" y="438" class="value">34.906 <tspan class="note">g</tspan></text>
+  <text x="873" y="394" class="label">MARGIN TO 1 mm</text>
+  <text x="873" y="438" class="value" style="fill:#ffbf79">0.048 µm</text>
+</svg>

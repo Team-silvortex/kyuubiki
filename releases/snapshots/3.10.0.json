@@ -14,7 +14,46 @@
   },
   "verification": {
     "source_revision_role": "Base commit before the design study, solver and Installer changes and version alignment, not a release tag.",
-    "integration_scope": "Synthetic beam studies and independent numerical checks, not physical measurements. The 962 distinct three-dimensional cases include 66 repeated on macOS. No desktop reinstall or public distribution.",
+    "baseline_commit": "13d7a897fa3aa649d3b249705178b712ee6366c7",
+    "integration_scope": "Synthetic beam studies and independent numerical checks, not physical measurements. The 962 distinct three-dimensional cases include 66 repeated on macOS. The local installation below includes the later Lese and model-guided trial integration.",
+    "leselang": {
+      "version": "0.5.0",
+      "lock": "config/leselang-test-lock.json",
+      "revision": "fac5db2d1c6ef7abfadb45a820cb6d33e9e46808",
+      "command": "NODE_DEBUG=kyuubiki-lese make test-integration-leselang-live",
+      "scope": "Optional registered host, not a bundled VM. The 75 browser tests use simulated desktop commands. Two additional isolated live tests cover a migration gate and a five-grid solid study on real Rust Agents.",
+      "distinct_examples_returned": { "hub": 3, "installer": 1, "workbench": 22 },
+      "live_gate": { "cases": 12, "job_receipts": 24, "report_parts": 4 },
+      "live_mesh": { "grids": 5, "report_bytes": 4506, "report_parts": 2 }
+    },
+    "beam_recheck": {
+      "scope": "Reused a recorded model proposal, not previous solver results. Continuous and resumed runs each matched the Rust SDK and the analytical reference.",
+      "designs": 32,
+      "workbench_solves_per_run": 192,
+      "sdk_solves_per_run": 1632,
+      "completed_before_stop": 16,
+      "nominal_passes": 20,
+      "adverse_passes": 14,
+      "lightest_by_upper_mass": "D12"
+    },
+    "desktop_packaging": {
+      "date": "2026-12-21",
+      "status": "built and installed",
+      "platform": "macos-aarch64",
+      "kind": "app",
+      "signing": "local ad hoc; not a notarized distribution",
+      "installed_startup": { "passed": 3, "failed": 0 },
+      "startup_report": "releases/usability-evidence/3.10.0/macos-installed-desktop-smoke.json"
+    },
+    "runtime_payload": {
+      "previous_active_version": "3.9.3",
+      "manifest_sha256": "a6a9ebf0ad1d140f9385546d0f5c6e800dd908ebccd9a8c9e7f218adfc78030c",
+      "installed_manifest_digest_comparison": "matches the sealed payload; 1762 file digests verified",
+      "served_frontend_brand_version": "3.10.0",
+      "orchestra_health": "Two ready local endpoints, healthy watchdog, no active jobs, queues or leases. Returned to the initial stopped state after the test.",
+      "live_ui_check": "Chromium embedded the installed editor with desktopLayout=1. Lese and PWDT agreed on the empty catalog; eight built-in samples exposed results, history and JSON/CSV export controls. No project or job was created. Native startup was checked separately.",
+      "state_policy": "Fresh version-scoped state; previous research databases and WAL files retained without migration. The prior recorded installation below is distinct from the local rollback target."
+    },
     "previous_candidate_record": "releases/snapshots/3.9.9.json",
     "previous_installation_record": "releases/snapshots/3.8.8.json",
     "public_distribution": "not performed",

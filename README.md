@@ -8,7 +8,23 @@ Automate studies from Rust, Python or Elixir without opening the editor.
 
 [Quick start](#quick-start) · [Workbench tour](#inside-workbench) · [SDKs](docs/headless-sdks.md) · [What's new](CHANGELOG.md) · [简体中文](docs/README.zh-CN.md)
 
-## One extra round, twice the stress
+## How light can a 200 mm cantilever be?
+
+**daji 3.10.0** · A model proposed four widths and four thicknesses. Workbench
+paired them with two materials and sent **192 solves** to two local Rust Agents.
+Each checked 96 cases. The solver, not the model, supplied the results.
+
+[![A map of 32 sections: 20 pass nominal loads, 14 also pass adverse conditions. D12 has 0.048 micrometres of displacement margin.](docs/assets/beam-design-window.svg)](docs/assets/screenshots/beam-pilot-result.png)
+
+**Six of the 20 nominal passes drop out** once dimensions, stiffness and load
+vary. D12 was the lightest remaining section by upper mass (34.906 g). At
+3.30 N its tip moved **0.999952 mm** against a 1 mm limit. That tiny margin is
+a reason to check the design in the lab, not a manufacturing approval.
+
+[See the Workbench run](docs/assets/screenshots/beam-pilot-result.png) · [Try the study](docs/tutorial-pwdt-automation.html#beam-pilot) · [Program the sweep in Rust](docs/tutorial-headless-rust.html#robust-workflow)
+
+<details>
+<summary><strong>Another example: one extra round, twice the stress</strong></summary>
 
 A shared operator changed. At **100 N** and **150 N**, the old and new workflows
 agree at the end. Start at **160 N** and they stop at different loads.
@@ -49,6 +65,8 @@ cannot establish a verdict. Only the listed quantities and cases are checked.
 
 </details>
 
+</details>
+
 ## Quick Start
 
 **Try a workflow without running any services.** From the repository root with
@@ -66,7 +84,8 @@ This builds the request; it does not submit a solve.
 | :--- | :--- |
 | Model a structure | [First study](docs/tutorial-first-research.html) · [Compare load cases](docs/tutorial-first-research.html#load-cases) |
 | Build a pipeline | [Connect operators](docs/tutorial-composite-workflow.html) · [Create a reusable subgraph](docs/tutorial-composite-workflow.html#subgraphs) |
-| Automate research | [Headless SDKs](docs/headless-sdks.md) · [Research agent guide](llms.txt) |
+| Drive the GUI | [Lese 0.5.0 for Hub, Workbench and Installer](docs/tutorial-pwdt-automation.html#leselang-compatibility) · [PWDT](docs/tutorial-pwdt-automation.html) |
+| Run without a GUI | [Headless SDKs](docs/headless-sdks.md) · [Research agent guide](llms.txt) |
 | Run locally | [Runtime modes](docs/book-ch04-runtime-modes.html) · `make help` then `make hot-local` with prerequisites installed |
 
 Open [the HTML book](docs/book.html) locally after cloning, or browse the
@@ -191,10 +210,12 @@ industrial certification, a public binary release or publication of the SDKs.
 <details>
 <summary>Installed builds, test coverage and open qualification work</summary>
 
-The three macOS shells and runtime were installed and verified as **daji 3.8.8**
-on December 7, 2026 ([startup receipts](releases/usability-evidence/3.8.8/macos-installed-desktop-smoke.json)).
+On December 21, 2026, all three **daji 3.10.0** arm64 apps passed
+[installed startup checks](releases/usability-evidence/3.10.0/macos-installed-desktop-smoke.json).
+Separately, Chromium opened eight samples in the installed editor. Lese 0.5.0
+and PWDT agreed on the project selection. This is a local installation, not a public binary release.
 The sealed [Workbench lab RC1](docs/lab-workbench-rc1-card.html) is **3.8.4**
-(build 3080401). Neither qualifies a later build. The development
+(build 3080401). Its lab qualification does not transfer to later builds. The development
 [edited-panel mesh check](docs/lab-first-pilot.html#edited-panel) is a local
 Agent test, not a physical measurement.
 

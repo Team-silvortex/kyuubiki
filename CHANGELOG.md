@@ -2,6 +2,9 @@
 
 ## daji 3.10.0
 
+- [Run a model-guided cantilever trial](docs/tutorial-pwdt-automation.html#beam-pilot). Workbench validates proposed dimensions before dispatch and shows the completed jobs, design margins and stop/resume state. [See the 32-section comparison](docs/assets/beam-design-window.svg).
+- [Verify Lese 0.5.0 across Hub, Workbench and Installer](docs/tutorial-pwdt-automation.html#leselang-compatibility) with one pinned checkout. `make test-integration-leselang-live` also checks workflow upgrades and multipart solid reports on real local Agents. The optional automation host is not bundled with the apps.
+- Inspect reclaimable build caches with `make disk-usage`. Cache maintenance now runs independently of the full development runner.
 - [Compare load cases in Workbench](docs/tutorial-first-research.html#beam-design-sweep) without replacing the working loads. Taking back the editor protects manual changes, and a solve is bound to its submitted input.
 - [Program a robust study](docs/tutorial-headless-rust.html#robust-workflow) with explicit designs, loads, uncertainties, solver stages, limits and an objective. Check the solve budget before dispatch and rescore compatible constraints offline.
 - [Cross-check a stepped cantilever](docs/tutorial-headless-rust.html#coupled-step) using an independent 3D mesh study. A passing beam estimate is not a manufacturing qualification.

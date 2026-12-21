@@ -17,7 +17,7 @@ they are not a claim that every screen has been translated.
 
 ## Version And Evidence Ledger
 
-Reviewed December 20, 2026. Distinguish these identities before reproducing a run:
+Reviewed December 21, 2026. Distinguish these identities before reproducing a run:
 
 | Identity | Recorded state | Authority |
 | --- | --- | --- |
@@ -25,8 +25,9 @@ Reviewed December 20, 2026. Distinguish these identities before reproducing a ru
 | Development checkpoint | `3.10.0`, based on `105fd870` | [Book manifest](book-manifest.json); not an immutable release tag |
 | Packaging and shipping baseline | `3.10.0` | [Release snapshot](../releases/snapshots/3.10.0.json) |
 | Sealed lab candidate | `3.8.4`, RC1 build 3080401; new build configuration 3080501 has no installation evidence | [Operator card for the sealed build](lab-workbench-rc1-card.html) |
-| Last recorded macOS installation | `3.8.8`, three arm64 shells and native runtime, verified December 7 | [Installation snapshot](../releases/snapshots/3.8.8.json), [installed startup receipts](../releases/usability-evidence/3.8.8/macos-installed-desktop-smoke.json) |
-| Previous installed baseline | `3.8.5`, December 3; research data retained separately | [Previous installation snapshot](../releases/snapshots/3.8.5.json) |
+| Last recorded macOS installation | `3.10.0`, three arm64 shells and native runtime, verified December 21 | [Installation snapshot](../releases/snapshots/3.10.0.json), [installed startup receipts](../releases/usability-evidence/3.10.0/macos-installed-desktop-smoke.json) |
+| Previous installation | Local rollback target `3.9.3`; earlier research data retained separately | [Previous recorded installation](../releases/snapshots/3.8.8.json), December 7 |
+| GUI automation | [Lese 0.5.0](tutorial-pwdt-automation.html#leselang-compatibility), pinned optional host | All 26 example programs returned in the combined suite. Not a count of all GUI actions. |
 | Candidate provenance | `0e2ff1e4` plus lab version-alignment changes | Working-tree build, not a clean release commit |
 | Desktop evidence | Browser checks cover panel layouts, project handoffs, object selection and a 100,000-node WebGL round trip | These checks do not qualify a new native installation |
 

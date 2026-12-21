@@ -6,7 +6,18 @@
 
 [快速开始](#快速开始) · [看算例](#走进工作台) · [无头 SDK](headless-sdks.md) · [更新记录](../CHANGELOG.md) · [English](../README.md)
 
-## 多算一轮，应力翻倍
+## 一根 200 mm 的悬臂梁，能做多轻？
+
+**daji 3.10.0** · 模型提出四档宽度和四档厚度。Workbench 配上两种材料、三档载荷，分别计算标称和不利工况。两台本机 Rust Agent 各完成 96 次求解，**共 192 次**。模型只提尺寸，位移和应力由求解器计算。
+
+[![32 个截面方案中，20 个通过标称工况，14 个还能通过不利工况。D12 的位移余量只有 0.048 微米。](assets/beam-design-window.svg)](assets/screenshots/beam-pilot-result.png)
+
+**把尺寸公差、刚度偏差和载荷波动算进去，原本合格的 20 个方案只剩 14 个。** 按质量上界排序，最轻的是 D12（34.906 g）。在 3.30 N 的不利载荷下，梁端位移为 **0.999952 mm**，离 1 mm 限值只差 **0.048 微米**。这是值得复测的候选，不能据此认定可以投产。
+
+[查看工作台实测截图](assets/screenshots/beam-pilot-result.png) · [试跑这个算例](tutorial-pwdt-automation.html#beam-pilot) · [用 Rust 编排扫描](tutorial-headless-rust.html#robust-workflow)
+
+<details>
+<summary><strong>另一个算例：为什么多算一轮，应力就翻倍？</strong></summary>
 
 换了一个共享算子，起始载荷为 **100 N** 和 **150 N** 时，新旧工作流的最终应力都一样。把起始载荷调到 **160 N**，结果就不同了。
 
@@ -35,6 +46,8 @@
 
 </details>
 
+</details>
+
 ## 快速开始
 
 **不用先部署服务。** 安装 Rust 和 Cargo 后，在仓库根目录运行这条命令，把[逐级加载的迭代定义](../sdks/rust/fixtures/load-ramp.iteration.json)展开成可执行的工作流：
@@ -49,7 +62,8 @@ cargo run --locked --manifest-path sdks/rust/Cargo.toml --example workflow_itera
 | :--- | :--- |
 | 自己建模 | [第一次研究](tutorial-first-research.html) · [对比多个工况](tutorial-first-research.html#load-cases) |
 | 组合算子 | [连接算子](tutorial-composite-workflow.html) · [封装可复用的子图](tutorial-composite-workflow.html#subgraphs) |
-| 自动化研究 | [无头 SDK](headless-sdks.md) · [模型接入指南](../llms.txt) |
+| 驱动图形界面 | [用 Lese 0.5.0 操作 Hub、Workbench 和 Installer](tutorial-pwdt-automation.html#leselang-compatibility) · [PWDT](tutorial-pwdt-automation.html) |
+| 不开界面做研究 | [无头 SDK](headless-sdks.md) · [模型接入指南](../llms.txt) |
 | 本机运行 | [运行模式与依赖](book-ch04-runtime-modes.html) · 先看 `make help`，备好依赖后再执行 `make hot-local` |
 
 ## 走进工作台
@@ -68,6 +82,8 @@ cargo run --locked --manifest-path sdks/rust/Cargo.toml --example workflow_itera
 - **做到第九步中断了怎么办？** 恢复读数和剩余预算，先复测基准，再决定沿用还是重新装夹。[查看恢复过程](lab-first-pilot.html#sequence-baseline)
 
 以上均为模拟算例。源码、安装验收、实验室候选包各有自己的[版本和证据记录](current-line.md#version-and-evidence-ledger)，不能据此推定实物性能或工业认证。
+
+**本机验收（2026 年 12 月 21 日）**：[三款 3.10.0 macOS 应用均已通过启动检查](../releases/usability-evidence/3.10.0/macos-installed-desktop-smoke.json)。另用浏览器打开了安装版编辑器的 8 个内置样例，Lese 0.5.0 和 PWDT 读到的项目状态一致。此次未公开发布安装包。
 
 **daji 3.10.0：最轻的梁，换成三维模型还能过关吗？** 从 [Workbench 多工况筛选](tutorial-first-research.html#beam-design-sweep)到[阶梯梁三维复核](tutorial-headless-rust.html#coupled-step)，26 个候选中有 11 个在至少一项三维抽样中超过了 1 mm 的位移限值。其余 15 个值得继续验证，不代表已经通过制造验收。
 

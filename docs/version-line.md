@@ -11,8 +11,8 @@ The active product identity is defined by the
 - current development point: `daji 3.10.0`
 - current documentation target: `daji 3.10.x` line
 - source packaging target: `daji 3.10.0`; lab build configuration: 3080501, not an installed candidate
-- last recorded macOS installation: `daji 3.8.8`, verified December 7, 2026 in the [installation snapshot](../releases/snapshots/3.8.8.json); previous runtime `3.8.5` and its research state are retained
-- source base: `105fd870`; the 3.10.0 source snapshot does not imply a new installation
+- last recorded macOS installation: `daji 3.10.0`, verified December 21, 2026 in the [installation snapshot](../releases/snapshots/3.10.0.json); the previous active runtime `3.9.3` and earlier research data are retained separately
+- source base: `105fd870`; the independent `13d7a897` checkpoint predates the Lese 0.5.0 and model-guided trial integration
 - sealed 3.8.4 candidate provenance: base `0e2ff1e4` plus lab version-alignment overlay, build 3080401
 - first version: `3.0.0`
 - terminal version: `3.20.9`
