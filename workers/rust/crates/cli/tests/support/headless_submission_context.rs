@@ -54,14 +54,44 @@ fn real_submission_association_loss_stops_sdk_and_cli_without_replaying_computat
         rejected,
         (422, json!({"error":":model_version_project_mismatch"}))
     );
+    let mut revised_bar = version["version"]["payload"].clone();
+    revised_bar["tip_force"] = json!(2000.0);
+    let mut stale = revised_bar.clone();
+    stale["project_id"] = project["project_id"].clone();
+    stale["model_version_id"] = version_id.clone();
+    assert_eq!(
+        http_json(server.port, "/api/v1/fem/axial-bar/jobs", Some(stale))?,
+        (422, json!({"error":":model_version_input_mismatch"}))
+    );
     assert_eq!(
         http_json(server.port, "/api/v1/jobs", None)?.1["jobs"],
         json!([])
     );
     assert_eq!(count(&owner)? + count(&peer)?, 0);
 
+    // Each lost receipt must follow an accepted write bound to its own saved load.
+    let revised = direct
+        .execute_step(
+            "model_version_create",
+            1,
+            &json!({"model_id":model["model_id"], "payload":revised_bar}),
+        )
+        .map_err(|e| e.message)?
+        .result;
+    let revised_id = &revised["model_version_id"];
+    assert!(revised_id.is_string());
+    assert_ne!(version_id, revised_id);
     let mut ids = Vec::new();
-    for (index, missing) in ["project_id", "model_version_id"].into_iter().enumerate() {
+    let cases = [
+        (
+            "project_id",
+            version_id,
+            &version["version"]["payload"],
+            1000.0,
+        ),
+        ("model_version_id", revised_id, &revised_bar, 2000.0),
+    ];
+    for (index, (missing, version_id, bar, force)) in cases.into_iter().enumerate() {
         let proxy = AckLossProxy::http_without_record_identity(
             server.port,
             "POST",
@@ -70,9 +100,6 @@ fn real_submission_association_loss_stops_sdk_and_cli_without_replaying_computat
             missing,
         )?;
         let url = format!("http://127.0.0.1:{}", proxy.port);
-        let force = 1000.0 * (index + 1) as f64;
-        let mut bar = version["version"]["payload"].clone();
-        bar["tip_force"] = json!(force);
         let batch = document(
             "solve_bar_1d",
             json!({"model":bar,"project_id":project["project_id"],"model_version_id":version_id}),
