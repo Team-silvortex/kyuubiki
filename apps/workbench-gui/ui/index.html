@@ -187,6 +187,10 @@
           </svg>
         </div>
         <p id="study-description" data-study-label="description"></p>
+        <div id="study-notice">
+          <div id="study-status" role="status"></div>
+          <button id="study-control" type="button" hidden></button>
+        </div>
         <fieldset id="study-parameters" aria-labelledby="study-title">
           <div class="study-sizes">
             <label><span data-study-label="length"></span> <bdi>L (mm)</bdi>
@@ -228,8 +232,7 @@
           </tr></thead>
           <tbody></tbody>
         </table>
-        <div class="study-agent" dir="ltr">127.0.0.1:5001 · <bdi id="study-agent"></bdi></div>
-        <div id="study-status" role="status"></div>
+        <div class="study-agent" dir="ltr"><span id="study-endpoint">127.0.0.1:5001 · </span><bdi id="study-agent"></bdi></div>
         <p id="study-path" dir="auto" hidden></p>
         <details hidden><summary data-study-label="details"></summary><code dir="auto"></code></details>
       </div>

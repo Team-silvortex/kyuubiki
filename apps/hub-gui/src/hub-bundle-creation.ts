@@ -1,5 +1,6 @@
 import { bundleCreationCopy, type BundleCreationCopy } from "./hub-bundle-creation-copy.js";
 import type { HubActionOutcome } from "./hub-action-runner.js";
+import { firstStudyGuidance } from "./shared/first-study-guidance.js";
 
 const studyCopy: Record<string, [string, string]> = {
   en: ["First study", "Workbench did not confirm the study page."],
@@ -45,6 +46,8 @@ type CreationContext = {
   runActionWithOptions: (action: string, options: { skipConfirmation: boolean; bundleCreate: CreatePayload }) => Promise<HubActionOutcome>;
   setProjectBundlePath: (path: string) => void;
   showBundleTools: () => void;
+  showLocalRuntime: (restart: boolean) => void;
+  showStudyHome: () => void;
   language: () => string;
   isBusy: () => boolean;
 };
@@ -69,12 +72,47 @@ export function bundleCreationTarget(directory: string, inputName: string): Targ
 
 export function renderBundleCreationCopy(language: string): void {
   const study = document.getElementById("home-first-research");
-  if (study) study.textContent = (studyCopy[language] ?? studyCopy.en)[0];
+  if (study) {
+    study.textContent = (studyCopy[language] ?? studyCopy.en)[0];
+    study.title = firstStudyGuidance(language).local;
+    const again = document.getElementById("runtime-first-study");
+    if (again) again.textContent = study.textContent + " →";
+    const message = document.querySelector<HTMLElement>("#home-project-feedback [data-study]");
+    if (message) renderStudyFeedback(message, language);
+  }
   const copy = bundleCreationCopy(language);
   document.querySelectorAll<HTMLElement>("[data-bundle-copy]").forEach((element) => {
     const value = copy[element.dataset.bundleCopy as keyof BundleCreationCopy];
     if (value) element.textContent = value;
   });
+}
+
+function renderStudyFeedback(message: HTMLElement, language: string) {
+  const t = firstStudyGuidance(language);
+  const [title, failed] = studyCopy[language] ?? studyCopy.en;
+  const restart = message.dataset.study === "study:identity";
+  const section = document.getElementById(restart ? "nav-deploy" : "nav-runtimes")?.textContent?.trim();
+  const action = document.getElementById(restart ? "deploy-action-restart" : "hero-start-local")?.textContent?.trim();
+  const link = message.parentElement?.querySelector("button");
+  if (link) {
+    link.hidden = !restart && message.dataset.study !== "study:unreachable";
+    link.textContent = link.hidden ? "" : section || "Hub";
+  }
+  switch (message.dataset.study) {
+    case "checking": message.textContent = t.local + " · " + t.pending; break;
+    case "ready": message.textContent = "Workbench → " + title + " → " + t.run; break;
+    case "study:unreachable":
+    case "study:identity":
+      message.textContent = (restart ? t.identity : t.offline) + " " +
+        ["Hub", section, action, title].filter(Boolean).join(" → ");
+      break;
+    case "study:busy": message.textContent = t.busy; break;
+    case "study:capability":
+    case "study:configuration": message.textContent = t.repair; break;
+    case "study:blocked":
+    case "study:unverified": message.textContent = t.blocked; break;
+    default: message.textContent = failed;
+  }
 }
 
 export function bindHubBundleCreation(context: CreationContext) {
@@ -236,20 +274,43 @@ export function bindHubBundleCreation(context: CreationContext) {
 
   name.addEventListener("input", edit);
   const study = get<HTMLButtonElement>("home-first-research");
-  study?.addEventListener("click", async () => {
+  const again = get<HTMLButtonElement>("runtime-first-study");
+  async function launchStudy() {
     if (context.isBusy() || pending || choosing || study.disabled) return;
+    if (again) again.hidden = true;
     study.disabled = true;
     study.setAttribute("aria-busy", "true");
-    homeFeedback.textContent = "";
+    const message = document.createElement("span");
+    const services = document.createElement("button");
+    services.type = "button";
+    services.addEventListener("click", () => {
+      if (services.hidden || study.disabled) return;
+      context.showLocalRuntime(message.dataset.study === "study:identity");
+    });
+    homeFeedback.replaceChildren(message, services);
+    const announce = (code: string) => {
+      if (message.parentElement !== homeFeedback) return;
+      message.dataset.study = code;
+      renderStudyFeedback(message, context.language());
+    };
+    announce("checking");
     try {
       const receipt = await context.invokeTauri("launch_workbench_gui", { view: "first-research" });
       if (receipt !== "first-research") throw new Error("handoff:unconfirmed");
-    } catch {
-      homeFeedback.textContent = (studyCopy[context.language()] ?? studyCopy.en)[1];
+      announce("ready");
+    } catch (error) {
+      const code = error instanceof Error ? error.message : String(error);
+      announce(/^study:[a-z]{1,24}$/.test(code) ? code : "unconfirmed");
     } finally {
       study.disabled = false;
       study.removeAttribute("aria-busy");
     }
+  }
+  study?.addEventListener("click", launchStudy);
+  again?.addEventListener("click", () => {
+    if (context.isBusy() || pending || choosing || study.disabled) return;
+    context.showStudyHome();
+    void launchStudy();
   });
   directory.addEventListener("input", edit);
   newButton.addEventListener("click", () => open(newButton));

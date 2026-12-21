@@ -2,6 +2,7 @@ import { studyCopy } from "./first-research-copy.js";
 import { bindStudyDesigns, sameParameters, studyCases } from "./first-research-designs.js";
 import { bindStudyHistory, checkedMechanics } from "./first-research-history.js";
 import { bindStudySweep } from "./first-research-sweep.js";
+import { firstStudyGuidance } from "./shared/first-study-guidance.js";
 
 const mm = m => m && Math.abs(m) < 1e-9 ? (m * 1000).toExponential(3) : (m * 1000).toFixed(6);
 
@@ -21,12 +22,13 @@ function checkedRows(report, agent, parameters, cases) {
       r.check.within_nominal_tip_limit === (Math.abs(r.check.tip_uy_m) <= 0.001))));
 }
 
-export function bindFirstResearch(invoke) {
+export function bindFirstResearch(invoke, control) {
   const dialog = document.getElementById("first-study");
   const opener = document.getElementById("open-study");
   const action = dialog.querySelector("#study-action");
   const close = dialog.querySelector("#study-close");
   const status = dialog.querySelector("#study-status");
+  const goToControl = dialog.querySelector("#study-control");
   const path = dialog.querySelector("#study-path");
   const details = dialog.querySelector("details");
   const designs = bindStudyDesigns(dialog, render);
@@ -37,7 +39,7 @@ export function bindFirstResearch(invoke) {
     const row = dialog.querySelector("tbody").insertRow();
     return Array.from({ length: 6 }, () => row.insertCell());
   });
-  let copy = studyCopy("en"), phase = "idle", agent = "", generation = 0;
+  let copy = studyCopy("en"), hints = firstStudyGuidance("en"), phase = "idle", agent = "", generation = 0;
   let completed = 0, report = null, error = "", requestId;
   const busy = () => phase === "running" || phase === "stopping";
   const history = bindStudyHistory(dialog, invoke, designs.nominal, checkedRows, parameters => {
@@ -47,11 +49,27 @@ export function bindFirstResearch(invoke) {
   });
   const sweep = bindStudySweep(dialog, invoke, () => agent, check);
 
+  function unavailable(labels) {
+    switch (error) {
+      case "study:unreachable": return [hints.offline, labels.shellPages.control + " → " + labels.startLocal + " → " + copy.title].join(" ");
+      case "study:identity": return hints.identity + " " + labels.shellPages.control + " → " + labels.restartLocal + " → " + copy.title;
+      case "study:busy": return hints.busy;
+      case "study:capability":
+      case "study:configuration": return hints.repair;
+      case "study:changed": return hints.blocked;
+      default: return copy.unavailable;
+    }
+  }
+
   function render() {
     dialog.dataset.phase = phase;
     designs.display(submitted);
-    dialog.querySelector("#study-agent").textContent = agent || "…";
-    const label = { unavailable: copy.unavailable, failed: copy.failed, complete: copy.passed,
+    const labels = control.labels();
+    dialog.querySelector("#study-agent").textContent = agent || (phase === "checking" ? "…" : "--");
+    dialog.querySelector("#study-endpoint").hidden = agent === "127.0.0.1:5001";
+    goToControl.hidden = phase !== "unavailable" || !["study:unreachable", "study:identity"].includes(error);
+    goToControl.textContent = labels.shellPages.control;
+    const label = { unavailable: unavailable(labels), failed: copy.failed, complete: copy.passed,
       stopped: copy.stopped, stopping: copy.stop, checking: "…" }[phase];
     status.textContent = [label, submitted && completed + " / 6"].filter(Boolean).join(" · ");
     status.hidden = !status.textContent;
@@ -99,15 +117,16 @@ export function bindFirstResearch(invoke) {
     try {
       const id = await invoke("study_agent");
       if (attempt !== generation) return;
-      if (typeof id !== "string" || !id.trim()) throw new Error("Missing Agent ID");
+      if (typeof id !== "string" || !id.trim()) throw new Error("study:identity");
       agent = id;
       phase = "ready";
     } catch (err) {
       if (attempt !== generation) return;
       phase = "unavailable";
-      error = String(err);
+      error = err instanceof Error ? err.message : String(err);
     }
     render();
+    return attempt;
   }
 
   async function run() {
@@ -139,8 +158,13 @@ export function bindFirstResearch(invoke) {
         error = phase === "failed" ? String(report.error || "") : "";
       }
     } catch (err) {
-      phase = "failed";
-      error = String(err);
+      error = err instanceof Error ? err.message : String(err);
+      // Only a native, pre-submit check may return to editable/retry mode.
+      if (/^study:(unreachable|identity|busy|capability|configuration|changed)$/.test(error)) {
+        phase = "unavailable";
+        agent = "";
+        submitted = null;
+      } else phase = "failed";
     }
     render();
   }
@@ -167,18 +191,32 @@ export function bindFirstResearch(invoke) {
   });
   dialog.addEventListener("cancel", event => { if (busy() || sweep.busy()) event.preventDefault(); });
   close.addEventListener("click", () => { if (!busy() && !sweep.busy()) dialog.close(); });
+  goToControl.addEventListener("click", () => {
+    if (goToControl.hidden || phase !== "unavailable" || sweep.busy()) return;
+    dialog.close();
+    control.showControl(error === "study:identity" ? "restart-local" : "start-local");
+  });
 
-  function open() {
-    if (dialog.open || document.querySelector("dialog[open]")) return false;
-    dialog.showModal();
-    void check();
-    return dialog.open && dialog.getClientRects().length > 0;
+  async function open() {
+    if (dialog.open) {
+      // A second Hub visit may recheck readiness, never dismiss a result or
+      // replace another study, comparison or sweep already in progress.
+      if (!["ready", "unavailable"].includes(phase) || dialog.hasAttribute("data-comparing") ||
+          dialog.hasAttribute("data-sweeping") || sweep.busy()) return;
+    } else {
+      if (document.querySelector("dialog[open]")) return;
+      dialog.showModal();
+    }
+    const attempt = await check();
+    if (attempt !== generation || !dialog.open || !dialog.getClientRects().length) return;
+    return { visible: true, agent: phase === "ready" ? agent : null };
   }
   opener.addEventListener("click", open);
   return {
     open,
     translate(language) {
       copy = studyCopy(language);
+      hints = firstStudyGuidance(language);
       history.translate(copy);
       opener.textContent = copy.title;
       dialog.querySelectorAll("[data-study-label]").forEach(el => {

@@ -3,7 +3,7 @@ import { mountShellPalette } from "./shared/command-palette.js";
 import { mountShellActionMenus } from "./shared/action-menu.js";
 import { desktopSettings } from "./shared/desktop-preferences.js";
 import { bindLibraryTasks } from "./hub-library-tasks.js";
-import { createLeselangHubControls, createLeselangLibraryLookup } from "./shared/leselang-gui-observation.js";
+import { createLeselangHubControls, createLeselangLibraryLookup, createLeselangStudyControls } from "./shared/leselang-gui-observation.js";
 import { mountGuiCommandPanel } from "./shared/gui-command-panel.js";
 import {
   applyDesktopState,
@@ -628,6 +628,8 @@ function buildHubAppEventsContext() {
     renderAssistantContext, renderHubAssistantLocalCards, renderHubAssistantPlan,
     setAssistantMode, setAssistantOutput, setAssistantPanelOpen,
     syncAssistantSettingsFromInputs, updateAssistantEndpointPolicy,
+    research: { validateAssistantBaseUrl, ensureAssistantHostTrust, assistantHostRequiresTrust,
+      rememberHubAssistantAudit, invokeTauri, runActionWithOptions },
     clearHubWorkloadLibrary, importHubWorkloadLibrary, renderHubWorkloadLibrary, setWorkloadLibraryOutput,
     fetchWorkflowCatalog, renderWorkflowCatalog, setWorkflowCatalogOutput,
     refreshDesktopStatusOutput, refreshHotRuntimeLog, refreshObserveRuntimeLog, refreshRuntimeStatus,
@@ -644,9 +646,25 @@ function buildHubAppEventsContext() {
 const hubBundleCreation = bindHubBundleCreation({
   invokeTauri, runActionWithOptions, setProjectBundlePath,
   showBundleTools: () => setProjectsPage("bundles"),
+  showStudyHome: () => {
+    setSection("projects");
+    setProjectsPage("start");
+  },
+  showLocalRuntime: (restart) => {
+    const section = restart ? "deploy" : "runtimes";
+    setSection(section);
+    setPanelPage(section, restart ? "modes" : "local");
+    const target = restart ? elements.deployActionRestart : elements.heroStartLocal;
+    const again = document.getElementById("runtime-first-study");
+    if (target && again) {
+      target.after(again);
+      again.hidden = false;
+    }
+    target?.focus();
+  },
   language: () => state.language, isBusy: () => state.isBusy,
 });
-const { openModelControl } = bindHubAppEvents(buildHubAppEventsContext());
+const { openModelControl, study } = bindHubAppEvents(buildHubAppEventsContext());
 mountShellActionMenus();
 watchDesktopLanguagePreference({
   getCurrentLanguage: () => state.language,
@@ -691,8 +709,16 @@ mountShellPalette(guiShell.host, [
   ...elements.panelPageButtons.map(button => ({ button, page: button.dataset.panelPageGroup, tab: button.dataset.panelPage })),
 ], desktopSettings?.show, [
   { button: document.getElementById("model-control-open"), keywords: "model control assistant ai api llm", show: openModelControl },
+  { button: document.getElementById("hub-mission-open"), keywords: "study research ai beam cantilever 自动研究 悬臂梁", show: study.open },
 ]);
-export function createHubLeselangSessionControls(profile = "tools") {
+export function createHubLeselangSessionControls(profile = "tools", modelProfile) {
+  if (profile === "study-read") {
+    if (modelProfile !== undefined) throw Error("Study observation cannot configure a model");
+    const { study_view, study_progress, open_study } = createLeselangStudyControls(guiShell.host, study.controls());
+    // A resumed observer can run the same source, but gets no mutation handler.
+    return { study_view, study_progress, open_study: { read: () => ({ ...open_study.read(), enabled: false }) } };
+  }
+  if (profile === "study") return createLeselangStudyControls(guiShell.host, study.controls(modelProfile));
   return createLeselangHubControls(guiShell, profile);
 }
 export function createHubLeselangProjectLookup(projectId) {

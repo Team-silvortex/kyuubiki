@@ -266,7 +266,18 @@ function populateWorkbenchShellLanguageSelect(select, language) {
   select.value = normalized;
 }
 
-const study = bindFirstResearch(invokeTauri);
+const study = bindFirstResearch(invokeTauri, {
+  labels: shellText,
+  showControl(action) {
+    setShellPage("control");
+    state.consoleTab = "status";
+    renderConsoleTabs();
+    const button = action === "restart-local"
+      ? document.querySelector('.panel--console [data-action="restart-local"]')
+      : document.querySelector('.panel--console [data-action="start-local"]');
+    button?.focus();
+  },
+});
 
 function renderLanguage() {
   const t = shellText();
@@ -682,8 +693,8 @@ async function boot() {
     elements.viewerCaption.textContent = `Hub → ${id}`;
   }, undefined, () => navigation.signal, study.open);
   const check = () => {
-    if (document.getElementById("first-study").open) return;
-    void checkHandoff().catch(error => console.warn("Project handoff:", String(error)));
+    void checkHandoff(document.getElementById("first-study").open)
+      .catch(error => console.warn("Project handoff:", String(error)));
   };
   window.addEventListener("focus", check);
   check();

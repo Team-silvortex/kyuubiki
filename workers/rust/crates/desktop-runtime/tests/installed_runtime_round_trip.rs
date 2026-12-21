@@ -6,7 +6,16 @@ use support::RuntimeFixture;
 #[test]
 fn installed_runtime_starts_and_stops_without_source_toolchains() {
     let runtime = RuntimeFixture::new();
-    runtime.success("start-local");
+    runtime.set_service_args("agent", &["{port}", "--static-agent"]);
+    runtime.set_service_args("frontend", &["{port}", "--frontend-proxy"]);
+    let start = runtime
+        .command("start-local")
+        .env_remove("KYUUBIKI_AGENT_ID")
+        .env_remove("KYUUBIKI_CLUSTER_API_TOKEN")
+        .env_remove("KYUUBIKI_ORCHESTRATOR_URL")
+        .output()
+        .unwrap();
+    assert!(start.status.success(), "{}", RuntimeFixture::render(&start));
     let status = runtime.success("status");
     assert!(status.contains("runtime-policy: installer-managed"));
     for label in [

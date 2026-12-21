@@ -45,6 +45,14 @@
 #first-study tbody tr:nth-child(4) td { border-top: 2px solid var(--dock-label); }
 #first-study :where(table:not(.sensitivity-table)) td:nth-child(3) { color: var(--dock-blue); font-weight: 600; }
 #first-study[data-phase="complete"] #study-status { color: #85dcb0; }
+#study-notice { display: flex; gap: 8px 16px; align-items: center; flex-wrap: wrap; }
+#study-notice:has(#study-status[hidden]) { display: none; }
+#study-notice #study-status { flex: 1 1 260px; min-width: 0; }
+#first-study[data-phase="unavailable"] #study-notice {
+  background: var(--dock-field); border-inline-start: 3px solid #ffb469; padding: 8px 12px;
+}
+#first-study footer { flex-wrap: wrap; }
+#first-study footer button, #study-control { max-width: 100%; white-space: normal; }
 #first-study :is(tr[data-result="fail"] td, code),
 #first-study:is([data-phase="unavailable"], [data-phase="failed"]) #study-status { color: #ffb49e; }
 #first-study summary { cursor: pointer; }

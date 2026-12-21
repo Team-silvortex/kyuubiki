@@ -86,6 +86,16 @@ impl Provider {
             "parallel_tool_calls":false,"store":false,"service_tier":"default",
             "reasoning":{"effort":"high"},"include":["reasoning.encrypted_content"],
             "max_output_tokens":policy::MAX_OUTPUT_TOKENS});
+        self.send(model, &body)
+    }
+
+    pub(super) fn send(&mut self, model: &str, body: &Value) -> Result<Vec<Value>, String> {
+        if body["model"] != model
+            || body["store"] != false
+            || body["max_output_tokens"] != policy::MAX_OUTPUT_TOKENS
+        {
+            return Err("unexpected provider request scope".into());
+        }
         let encoded = serde_json::to_vec(&body).map_err(|_| "request encoding failed")?;
         let reserved = self.budget.reserve(model, encoded.len())?;
         let call = self.budget.calls;

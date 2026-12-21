@@ -37,23 +37,41 @@ export async function routeLeselangBridge(page, origin, dist) {
   }};
 }
 
-export async function runShellLese({ page, carrier, endpoint, sdk, program, profile, projectId, afterClick }) {
+export async function runShellLese({ page, carrier, endpoint, sdk, program, profile, projectId, modelProfile, beforeClick, afterClick }) {
   const scope = { ...endpoint, session: randomUUID() };
-  const bridge = await page.evaluateHandle(async ({ sdk, scope, profile, projectId }) => {
+  const bridge = await page.evaluateHandle(async ({ sdk, scope, profile, projectId, modelProfile }) => {
     const { Bridge } = await import(sdk);
     const app = await import("./app.js");
     const live = new Bridge(scope);
     const controls = scope.window === "installer" ? app.createInstallerLeselangSessionControls()
-      : profile === "lookup" ? app.createHubLeselangProjectLookup(projectId) : app.createHubLeselangSessionControls(profile);
+      : profile === "lookup" ? app.createHubLeselangProjectLookup(projectId)
+      : app.createHubLeselangSessionControls(profile, modelProfile);
     for (const [name, control] of Object.entries(controls)) live.register(name, control);
     return live;
-  }, { sdk, scope, profile, projectId });
+  }, { sdk, scope, profile, projectId, modelProfile });
+  return executeBridge({ bridge, carrier, scope, program, beforeClick, afterClick });
+}
+
+export async function runGrantedLese({ controls, carrier, endpoint, sdk, program }) {
+  const scope = { ...endpoint, session: randomUUID() };
+  const bridge = await controls.evaluateHandle(async (entries, { sdk, scope }) => {
+    const { Bridge } = await import(sdk);
+    const live = new Bridge(scope);
+    for (const [name, control] of Object.entries(entries)) live.register(name, control);
+    return live;
+  }, { sdk, scope });
+  return executeBridge({ bridge, carrier, scope, program });
+}
+
+async function executeBridge({ bridge, carrier, scope, program, beforeClick, afterClick }) {
   const trace = [];
   const controller = new AbortController();
   let transportError;
   try {
     const raw = await carrier.execute({ scope, source: program, arguments: {}, onRequest(req) {
-      void bridge.evaluate((live, req) => live.handle(req), req).then(async reply => {
+      void Promise.resolve().then(async () => {
+        if (req.operation === "gui.click") await beforeClick?.();
+        const reply = await bridge.evaluate((live, req) => live.handle(req), req);
         trace.push({ op: req.operation, target: req.arguments.target?.name, value: reply.value });
         if (req.operation === "gui.click" && reply.status === "ok") await afterClick?.();
         return carrier.reply(reply);

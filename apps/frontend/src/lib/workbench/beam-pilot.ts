@@ -1,36 +1,18 @@
 import type { Beam1dJobInput } from "../api/fem-1d.ts";
 import { exampleBeamDesignPlan, type BeamDesignPlan } from "./beam-design-plan.ts";
 import { loadCases } from "./load-cases.ts";
+import { beamMission, checkedBeamPoints } from "../../../../desktop-shared/src/beam-mission.ts";
 
 // Mirrors the public SDK's robust-plan experiment. The provider supplies points,
 // never a job, script, material, destination, convergence claim or acceptance rule.
-export const pilotJobLimit = 2 * 4 * 4 * 3 * 2;
-
-function exact(value: unknown, keys: string[]): asserts value is Record<string, unknown> {
-  if (!value || Array.isArray(value) || typeof value !== "object" ||
-      Object.keys(value).length !== keys.length || !keys.every(k => Object.hasOwn(value, k))) {
-    throw new Error("beam_design:invalid_proposal");
-  }
-}
+export const pilotJobLimit = beamMission.jobsPerRound;
 
 export function beamPilotPlan(value: unknown): BeamDesignPlan {
-  const names = ["a", "b", "inside", "control"];
-  exact(value, names);
-  const points = new Set<string>(), widths = new Set<number>(), thicknesses = new Set<number>();
-  for (const name of names) {
-    const p = value[name];
-    exact(p, ["width_um", "thickness_um"]);
-    const { width_um: b, thickness_um: h } = p;
-    const pad = name === "inside" ? 25 : 0;
-    if (typeof b !== "number" || !Number.isInteger(b) || b < 12000 + pad || b > 24000 - pad ||
-        typeof h !== "number" || !Number.isInteger(h) || h < 3000 + pad || h > 5000 - pad) {
-      throw new Error("beam_design:invalid_proposal");
-    }
-    points.add(b + ":" + h);
+  const widths = new Set<number>(), thicknesses = new Set<number>();
+  for (const { width_um: b, thickness_um: h } of Object.values(checkedBeamPoints(value))) {
     widths.add(b);
     thicknesses.add(h);
   }
-  if (points.size !== names.length) throw new Error("beam_design:invalid_proposal");
   const mm = (values: Set<number>) => Array.from(values).sort((a, b) => a - b).map(n => n / 1000);
   return { ...exampleBeamDesignPlan(), widthsMm: mm(widths), thicknessesMm: mm(thicknesses),
     uncertainty: { widthMm: 0.025, thicknessMm: 0.025, modulusPct: [3, 5], loadPct: 10 } };

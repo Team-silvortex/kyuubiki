@@ -5,12 +5,16 @@ import { chromium, createDesktopShellRegressionEnvironment } from "./desktop-she
 import { createWorkbenchRegressionEnvironment } from "./workbench-shell-regression.shared.mjs";
 import { launchIntegrationBrowser } from "./playwright-browser.shared.mjs";
 import { studyCopy } from "../../apps/workbench-gui/ui/first-research-copy.js";
+import { firstStudyGuidance } from "../../apps/workbench-gui/ui/shared/first-study-guidance.js";
 import { BUNDLE_CREATION_TRANSLATIONS } from "../../apps/hub-gui/ui/hub-bundle-creation-copy.js";
 
 test("first study offers translated actions in every desktop language", () => {
   const english = studyCopy("en");
   for (const locale of Object.keys(BUNDLE_CREATION_TRANSLATIONS)) {
     const copy = studyCopy(locale);
+    const hints = firstStudyGuidance(locale);
+    assert.equal(hints.run, copy.run, locale);
+    if (locale !== "en") assert.notEqual(hints.identity, firstStudyGuidance("en").identity, locale);
     assert.ok(Object.values(copy).every(v => v?.trim()), locale);
     if (locale !== "en") {
       assert.notEqual(copy.title, english.title, locale);
@@ -58,7 +62,8 @@ test("Hub asks only for the study view and requires its exact receipt", { timeou
   await study.click();
   await page.locator("#home-project-feedback").getByText(/did not confirm/).waitFor();
   await study.click();
-  assert.equal(await page.locator("#home-project-feedback").textContent(), "");
+  await page.locator("#home-project-feedback [data-study=ready]").waitFor();
+  assert.match(await page.locator("#home-project-feedback").textContent(), /Workbench.*Choose folder and run/);
   assert.deepEqual(await page.evaluate(() => window.visits), Array(2).fill({ view: "first-research" }));
 });
 
@@ -130,7 +135,8 @@ test("a study visit never submits; only verified native receipts complete the pr
   const phase = name => page.locator('#first-study[data-phase="' + name + '"]').waitFor();
   const act = () => page.locator("#study-action").click();
   await phase("unavailable");
-  assert.deepEqual(await page.evaluate(() => window.receipts), [{ id: "visit", visible: true }]);
+  await page.waitForFunction(() => window.receipts.length);
+  assert.deepEqual(await page.evaluate(() => window.receipts), [{ id: "visit", visible: true, agent: null }]);
   await act();
   await phase("ready");
   assert.equal(await page.evaluate(() => window.runs), 0);

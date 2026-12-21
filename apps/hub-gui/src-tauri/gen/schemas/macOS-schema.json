@@ -327,6 +327,12 @@
           "markdownDescription": "Enables the read_runtime_log command."
         },
         {
+          "description": "Save a study report or study model only via the native Save dialog.",
+          "type": "string",
+          "const": "allow-save-study-document",
+          "markdownDescription": "Save a study report or study model only via the native Save dialog."
+        },
+        {
           "description": "Enables the service_status command.",
           "type": "string",
           "const": "allow-service-status",

@@ -39,6 +39,11 @@ description = "Shows a native single-file or directory chooser; cancellation ret
 commands.allow = ["project_bundle_pick_path"]
 
 [[permission]]
+identifier = "allow-save-study-document"
+description = "Save a study report or study model only via the native Save dialog."
+commands.allow = ["save_study_document"]
+
+[[permission]]
 identifier = "allow-project-bundle-inspect"
 description = "Enables the project_bundle_inspect command."
 commands.allow = ["project_bundle_inspect"]

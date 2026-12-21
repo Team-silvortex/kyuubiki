@@ -149,6 +149,7 @@ fn main() -> ResultOf<()> {
         [mode, input, n, out] if matches!(mode.as_str(),"coupled-workflow"|"coupled-modal") =>
             coupled_model::compile(Path::new(input), n.parse()?, Path::new(out), mode=="coupled-modal",None)?,
         [mode, out] if mode == "robust-plan" => robust::propose(Path::new(out))?,
+        [mode, out] if mode == "hub-sample-turn" => robust::hub::run(Path::new(out))?,
         [mode, probes, out] if mode=="robust-workflow" => robust::workflow(Path::new(probes),Path::new(out))?,
         [mode] if mode == "robust-grid" => println!("{}", envelope::grid()),
         [mode, mat, b, h, endpoint, agent, out] if mode == "robust-corners" => {

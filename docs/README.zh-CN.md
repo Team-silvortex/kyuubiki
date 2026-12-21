@@ -6,6 +6,14 @@
 
 [快速开始](#快速开始) · [看算例](#走进工作台) · [无头 SDK](headless-sdks.md) · [更新记录](../CHANGELOG.md) · [English](../README.md)
 
+## 从一句设计要求，到一份可以核对的求解记录
+
+**daji 3.10.1** · 在 Hub 打开 **AI study**，设定预算并批准研究。模型提出截面尺寸，Workbench 将工况交给 Rust Agent 求解。选中推荐方案后，你可以核对它最不利工况的实际输入和结果。
+
+[![Hub 对比候选截面和一个更轻但位移超限的截面](assets/screenshots/hub-automatic-study.png)](tutorial-pwdt-automation.html#automatic-study)
+
+截图摄于更新版本号之前，使用已记录的模型提案和本机真实求解结果。[查看任务回读](assets/screenshots/hub-study-saved-job.png) · [试跑自动研究](tutorial-pwdt-automation.html#automatic-study) · [从 Lese 存档接着算](tutorial-pwdt-automation.html#beam-lese-authoring)
+
 ## 一根 200 mm 的悬臂梁，能做多轻？
 
 **daji 3.10.0** · 模型提出四档宽度和四档厚度。Workbench 配上两种材料、三档载荷，分别计算标称和不利工况。两台本机 Rust Agent 各完成 96 次求解，**共 192 次**。模型只提尺寸，位移和应力由求解器计算。

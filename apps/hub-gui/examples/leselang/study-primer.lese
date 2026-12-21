@@ -1,0 +1,25 @@
+// Kyuubiki Hub | Lese 0.5.0 | javascript.registered
+// This starter reads the view. Write a replacement program that visits the
+// study if allowed and returns the actual progress. Output only .lese source.
+//
+// One fn main(), no inputs. Only these registered names exist:
+//   study_view     read-only text: "open" or "closed"
+//   open_study     button: enabled alone decides; the host checks visibility
+//   study_progress read-only text: JSON; return the entire value unchanged
+//
+// bind(x: EXPR, body: NEXT) evaluates once. choose(when: BOOL, then: A,
+// otherwise: B) takes a PURE condition and branches of the same type.
+// Read before branching, never call a GUI-reading helper inside "when".
+// Text equality: eq(left: x, right: "text"), not x == "text" or x = "text".
+// For button b, bind s to gui.observe(target: b). Test field(value: s,
+// name: "enabled"). Only if true, bind the result of this ONE request:
+// gui.click(target: b, expected_revision: field(value: s, name: "revision"))
+//
+// In both branches find and observe study_progress AFTER the decision.
+// A click does not prove the view stayed open. A human can close it.
+// No retries, polling, text edits, approval or solving. The host chooses
+// the grant. A resumed observer has no click handler, even if closed.
+
+fn main() =
+  bind(view: gui.find(name: "study_view"), body:
+    bind(state: gui.observe(target: view), body: field(value: state, name: "value")))

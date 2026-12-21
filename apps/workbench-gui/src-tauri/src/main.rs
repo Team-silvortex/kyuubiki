@@ -245,17 +245,19 @@ enum WorkbenchVisit {
 }
 
 #[tauri::command]
-fn claim_project_handoff() -> Result<Option<WorkbenchVisit>, String> {
+fn claim_project_handoff(research_only: Option<bool>) -> Result<Option<WorkbenchVisit>, String> {
     use kyuubiki_desktop_runtime::project_handoff;
-    if let Some(ticket) = project_handoff::claim()? {
-        return Ok(Some(WorkbenchVisit::Project(ticket)));
+    if !research_only.unwrap_or(false) {
+        if let Some(ticket) = project_handoff::claim()? {
+            return Ok(Some(WorkbenchVisit::Project(ticket)));
+        }
     }
     Ok(project_handoff::first_research::claim()?.map(WorkbenchVisit::Research))
 }
 
 #[tauri::command]
-fn finish_first_research(id: String, visible: bool) -> Result<(), String> {
-    kyuubiki_desktop_runtime::project_handoff::first_research::finish(&id, visible)
+fn finish_first_research(id: String, visible: bool, agent: Option<String>) -> Result<(), String> {
+    kyuubiki_desktop_runtime::project_handoff::first_research::finish(&id, visible, agent)
 }
 
 #[tauri::command]

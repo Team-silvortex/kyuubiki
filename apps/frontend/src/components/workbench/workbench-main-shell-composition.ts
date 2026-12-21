@@ -23,6 +23,8 @@ export function buildWorkbenchMainShellComposition(props: WorkbenchMainShellComp
     assistantWindowOpen: shellState.assistantWindowOpen,
     setAssistantWindowOpen: shellState.setAssistantWindowOpen,
     job: workspaceState.job,
+    beamEditor: { beam: workspaceState.studyKind === "beam_1d" ? workspaceState.beamModel : undefined,
+      history: workspaceState.undoStack, result: workspaceState.result, job: workspaceState.job, restart: props.beamRestart },
     runPreview: {
       modelName: workspaceState.loadedModelName, kind: workspaceState.studyKind,
       mode: shellState.frontendRuntimeMode, endpoints: shellState.directMeshEndpointsText,

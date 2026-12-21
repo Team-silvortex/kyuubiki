@@ -30,9 +30,38 @@
         </div>
       </section>
 
+      <section class="docs-card docs-section" id="local-first-study">
+        <h2>Quick start: compare two beams without a model API</h2>
+        <p>In Hub, choose <strong>Home → First study</strong>, not AI study. Switch to the
+          <strong>Workbench</strong> window when prompted. In the Cantilever beam dialog, keep the defaults
+          and select <strong>Choose folder and run</strong>. No new project is needed. Canceling the folder
+          picker submits nothing.</p>
+        <p>Look for 6/6 numerical checks and open <code>cantilever-review.kyuubiki.json</code> in the
+          new output folder. The check compares the simulation with an analytical solution; it does not
+          certify either design for manufacture.</p>
+        <details>
+          <summary>What if Hub shows 2/2 but First study is not ready?</summary>
+          <p>The process count does not establish solver identity. Hub checks the local beam solver;
+            Workbench must show the study and confirm the same Agent before Hub reports success.</p>
+          <ul class="docs-list">
+            <li>Offline: select <strong>Runtimes → Start local stack</strong>. Once started, choose <strong>First study</strong> again.</li>
+            <li>Missing ID: install the matching runtime and wait for all jobs to finish. Use
+              <strong>Deploy → Restart local services</strong>, confirm, then retry <strong>First study</strong>.
+              Reopening the dialog alone does not replace the running Agent.</li>
+            <li>Busy: wait and check again. Do not restart a busy solver. For a capability or configuration mismatch,
+              check the local installation in Installer.</li>
+          </ul>
+          <figure class="docs-figure">
+            <img loading="lazy" src="./assets/screenshots/hub-first-study-identity.png"
+              alt="Hub shows the Agent ID warning directly below First study, with a Deploy shortcut."/>
+            <figcaption>Desktop test fixture with a missing Agent ID. Deploy navigates to the restart control; it does not restart services.</figcaption>
+          </figure>
+        </details>
+      </section>
+
       <section class="docs-card docs-section">
-        <h2>Before starting</h2>
-        <p class="docs-note">In daji 3.3.0, the compact action bar above the model keeps <strong>Study, Model, Save, Run, and Result</strong> together. Save opens an inline checkpoint form without leaving the model; Result focuses the result inspector. Fullscreen modeling uses its existing tool rail instead of adding a second toolbar.</p>
+        <h2>Before starting a project in the editor</h2>
+        <p class="docs-note">The compact action bar above the model keeps <strong>Study, Model, Save, Run, and Result</strong> together. Save opens an inline checkpoint form without leaving the model; Result focuses the result inspector. Fullscreen modeling uses its existing tool rail instead of adding a second toolbar.</p>
         <ul class="docs-list">
           <li>Open Workbench through Hub or the installed Workbench shell.</li>
           <li>Check the result of the runtime or project action itself. A normal event is not a health check for the whole system.</li>

@@ -1,0 +1,375 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { startIsolatedWorkbenchUiRuntime } from "./workbench-ui-isolated.shared.mjs";
+import { pendingStep } from "./playwright-browser.shared.mjs";
+import { initial, launchStudyBrowser, missionBrowser } from "./hub-research.shared.mjs";
+
+// A small, independent response oracle. The opt-in hub-research-live driver
+// separately sends the same browser flow through the Rust proxy and two Agents.
+function receipt(input, n) {
+  const { nodes, elements } = input;
+  const e = elements[1], moment = -nodes[2].load_y * 0.2;
+  return {
+    job: { project_id: input.project_id, job_id: "study-" + n, worker_id: "solver-" + n % 2,
+      status: "completed", progress: 1, has_result: true },
+    result: { input, nodes, elements, max_stress: moment / e.section_modulus,
+      max_displacement: moment / (75 * e.youngs_modulus * e.moment_of_inertia) },
+  };
+}
+
+test("Hub study: visible consent, isolated Workbench, grants, supervision and stops", { timeout: 180_000 }, async t => {
+  const frontend = await startIsolatedWorkbenchUiRuntime({ frontendOnly: true });
+  t.after(() => frontend.stop());
+  const browser = await launchStudyBrowser();
+  t.after(() => browser.close());
+  await fetch(frontend.frontendUrl + "/research/beam");
+  async function setup(ctx, { alter, savedJob, healthy = true, ...options } = {}) {
+    const run = await missionBrowser(browser, { frontend: frontend.frontendUrl, ...options,
+      async intercept({ url, req, route, submissions }) {
+        if (url.pathname === "/api/health") {
+          await route.fulfill({ json: { service: "kyuubiki-orchestrator", status: "ok",
+            transport: { solver_agents: healthy ? ["local"] : [] } } });
+          return true;
+        }
+        if (savedJob && req.method() === "GET" && url.pathname.startsWith("/api/v1/jobs/")) {
+          const n = Number(url.pathname.split("/").at(-1).replace("study-", ""));
+          const data = receipt(submissions[n - 1], n);
+          data.result.nodes = data.result.nodes.map((node, i) => ({ ...node, uy: i === 2 ? -data.result.max_displacement : 0 }));
+          savedJob(data);
+          await route.fulfill({ json: data });
+          return true;
+        }
+        if (req.method() === "POST") {
+          const data = receipt(req.postDataJSON(), submissions.length);
+          await alter?.(data, submissions.length);
+          await route.fulfill({ json: data });
+          return true;
+        }
+        return false;
+      } });
+    ctx.after(() => run.context.close());
+    const { page, requests, submissions } = run;
+    await run.open();
+    assert.equal(await page.locator("#assistant-api-key").count(), 1);
+    assert.equal(await page.locator("#mission-connection[open]").count(), 1);
+    await run.start();
+    assert.equal(requests.length + submissions.length, 0);
+    assert.equal(await page.locator("#mission-room").getAttribute("data-tone"), "failed");
+    return run;
+  }
+  async function terminal(run, phase) {
+    await run.page.locator("#mission-new").waitFor({ timeout: 35_000 });
+    assert.equal(await run.page.locator("#mission-room").getAttribute("data-tone"), phase,
+      await run.page.locator("#mission-status").innerText());
+    assert.deepEqual(run.errors, []);
+    assert.doesNotMatch(await run.page.evaluate(() => JSON.stringify([localStorage, sessionStorage, window.__mockInvocations])),
+      /test-session-only|private-test-response/);
+  }
+  await t.test("setup does not contact a provider; cancelling consent cannot start a stopped stack", async ctx => {
+    const run = await setup(ctx, { language: "zh", boot: "stopped", confirm: () => false });
+    const { page, requests, submissions } = run;
+    await page.locator("#mission-responses").click();
+    assert.equal(await page.locator("#assistant-model-preset").inputValue(), "responses");
+    assert.equal(await page.locator("#assistant-base-url").inputValue(), "https://api.openai.com/v1");
+    await run.start();
+    assert.ok(await page.locator("#assistant-api-key[aria-invalid=true]").isVisible());
+    assert.equal(run.confirmations.length, 0);
+    await page.locator("#assistant-api-key").fill("test-session-only");
+    await page.locator("#assistant-base-url").fill("https://model.example/v1/chat/completions");
+    await run.start();
+    assert.match(await page.locator("#mission-status").innerText(), /协议不一致/);
+    assert.equal(await page.evaluate(() => document.activeElement.id), "assistant-base-url");
+    assert.equal(run.confirmations.length, 0);
+    await page.locator("#assistant-base-url").fill("https://model.example/v1/responses/");
+    assert.equal(await page.locator("#assistant-api-key").inputValue(), "");
+    await run.start();
+    assert.equal(run.confirmations.length, 1);
+    assert.match(await page.locator("#mission-status").innerText(), /没有发送/);
+    assert.equal(requests.length + submissions.length, 0);
+    assert.deepEqual(run.errors, []);
+    assert.equal(await page.evaluate(() => window.__mockInvocations.some(x => x.command === "guarded_mutation_action")), false);
+  });
+  const requestId = "req_0123456789abcdef0123456789abcdef";
+  const missing = code => ({ status: 404, json: { error: { code, message: "private-test-response" } } });
+  for (const [code, protocol, reply, hint, field, providerCode] of [
+    ["transport", "chat", { transportFailure: true }, /无法确认是否送达/, "base-url"],
+    ["http", "responses", { status: 403, requestId }, /HTTP 403.*Chat Completions/, "model-preset"],
+    ["http", "chat", missing("model_not_found"), /HTTP 404.*model_not_found.*模型 ID/, "model-name", "model_not_found"],
+    ["http", "chat", missing("route_not_found"), /HTTP 404.*route_not_found.*接口路径/, "base-url", "route_not_found"],
+    ["http", "chat", missing("private-test-response"), /HTTP 404.*接口路径或模型不可用/, "base-url"],
+    ["http", "chat", { status: 429, requestId: "private-test-response" }, /HTTP 429.*额度/, "model-name"],
+    ["envelope", "chat", { status: 200, requestId }, /HTTP 200.*协议/, "model-preset"],
+    ["proposal_json", "chat", { status: 200, body: JSON.stringify({
+      choices: [{ message: { content: "private-test-response" } }],
+    }) }, /HTTP 200.*JSON/, "model-name"],
+    ["clearance", "chat", { ...initial, inside: { ...initial.inside, thickness_um: 4990 } }, /25 µm/, "model-name"],
+    ["duplicate", "chat", { ...initial, control: initial.a }, /尺寸重复/, "model-name"],
+  ]) await t.test("one sanitized diagnosis, no retry: " + [code, protocol, reply.status, providerCode].filter(Boolean).join(" "), async ctx => {
+    const checkRoute = reply.status === 404;
+    const run = await setup(ctx, { language: "zh", width: 1080, height: 760, openAISetup: checkRoute, advise: async () => reply });
+    const { page, frame } = run;
+    if (checkRoute) {
+      await page.locator("#mission-chat").click();
+      await page.locator("#assistant-model-name").fill("gpt-5");
+      await page.locator("#assistant-api-key").fill("test-session-only");
+      await page.locator("#mission-settings").click();
+      await page.locator("#mission-rounds").selectOption("1");
+    } else await run.configure(protocol);
+    await page.locator("#mission-goal").fill("private-note");
+    await run.start();
+    await terminal(run, "failed");
+    assert.match(await page.locator("#mission-status").innerText(), hint);
+    await frame.locator('[data-mission-failure="' + code + '"]').waitFor();
+    const projected = await page.evaluate(async () => {
+      const controls = (await import("./app.js")).createHubLeselangSessionControls("study");
+      return JSON.parse(controls.study_progress.read().value);
+    });
+    const failure = code === "transport" ? { code } : { code, status: reply.status ?? 200 };
+    if (providerCode) {
+      failure.providerCode = providerCode;
+      assert.ok((await frame.locator("[data-mission-failure]").innerText()).includes(providerCode));
+    }
+    assert.deepEqual(projected, { visible: true, jobs: 0, round: 1, feasible: null, phase: "failed", failure });
+    const visibleId = reply.requestId === requestId;
+    assert.equal(await page.locator("#mission-request-id").isVisible(), visibleId);
+    assert.equal(await page.locator("#mission-design").isVisible(), false);
+    await page.locator("#mission-report").click();
+    await page.locator("#mission-report:enabled").waitFor();
+    const saved = await page.evaluate(() => window.__studySaves[0].content);
+    const report = JSON.parse(saved);
+    assert.deepEqual(report.modelFailure, { protocol, ...failure });
+    if (providerCode) assert.ok(report.readout.notes[0].includes(providerCode));
+    assert.equal(report.modelCalls[0].requestId, visibleId ? requestId : undefined);
+    assert.equal(report.readout.title, await frame.locator("h1").innerText());
+    assert.equal(report.progress.jobs, 0);
+    assert.deepEqual(report.winners, []);
+    assert.doesNotMatch(saved + await page.locator("#mission-room").innerText() + await frame.locator("body").innerText(),
+      /private-test-response|test-session-only|private-note|Authorization/);
+    await page.locator("#mission-new").click();
+    assert.equal(await page.evaluate(() => document.activeElement.id), "assistant-" + field);
+    assert.equal(await page.locator("#mission-goal").inputValue(), "private-note");
+    assert.equal(await page.locator("#mission-request-id").textContent(), "");
+    assert.equal(run.requests.length, 1);
+    assert.equal(run.submissions.length, 0);
+  });
+  await t.test("Chat Completions-only setup shows the real route; failed refinement preserves checked jobs only", async ctx => {
+    const run = await setup(ctx, { openAISetup: true, advise: async (n, _, body) => {
+      assert.equal(body.model, "gpt-5");
+      assert.equal(body.messages.length, 2);
+      assert.equal(body.input, undefined);
+      return n === 1 ? initial : { status: 503, requestId };
+    } });
+    const { page, frame } = run;
+    await page.locator("#mission-chat").click();
+    assert.equal(await page.locator("#assistant-model-preset").inputValue(), "chat");
+    assert.equal(await page.locator("#assistant-base-url").inputValue(), "https://api.openai.com/v1");
+    assert.equal(await page.locator("#assistant-model-name").inputValue(), "");
+    await page.locator("#assistant-model-name").fill("gpt-5");
+    await page.locator("#assistant-api-key").fill("test-session-only");
+    await page.locator("#mission-provider").click();
+    assert.match(await page.locator("#mission-provider").innerText(), /https:\/\/api.openai.com\/v1\/chat\/completions/);
+    assert.equal(run.requests.length, 0);
+    await run.start();
+    await terminal(run, "failed");
+    assert.match(await page.locator("#mission-status").innerText(), /HTTP 503/);
+    await frame.locator('[data-mission-failure="http"]').waitFor();
+    assert.equal(await frame.locator("[data-mission-jobs]").innerText(), "192");
+    assert.ok(await page.locator("#mission-design").isHidden());
+    await page.locator("#mission-report").click();
+    const record = await page.evaluate(() => JSON.parse(window.__studySaves[0].content));
+    assert.equal(record.progress.round, 2);
+    assert.deepEqual(record.modelCalls.map(c => c.status), [200, 503]);
+    assert.equal(record.batches.length, 1);
+    assert.deepEqual(record.winners, []);
+    assert.equal(run.requests.length, 2);
+    assert.equal(run.submissions.length, 192);
+  });
+  await t.test("after approval, returning to Hub keeps the same run; a new approval receives a new group", async ctx => {
+    const gate = pendingStep();
+    ctx.after(() => gate.resolve());
+    const run = await setup(ctx, { boot: "stopped", width: 1080, height: 760,
+      alter: (_, n) => n <= 4 ? gate.promise : undefined });
+    const { page, frame } = run;
+    await run.configure("ollama");
+    await page.locator("#mission-goal").fill("Look near the deflection limit");
+    await run.start();
+    await frame.locator('[data-mission-phase="solving"]').waitFor();
+    await page.locator("#mission-hide").click();
+    await page.locator("#mission-return").waitFor();
+    assert.ok(await page.locator("#assistant-model-name").isDisabled());
+    gate.resolve();
+    await page.locator('#mission-room[data-tone="done"]').waitFor({ state: "attached", timeout: 35_000 });
+    await page.locator("#mission-return").click();
+    await terminal(run, "done");
+    assert.equal(run.submissions.length, 192);
+    assert.equal(run.requests.length, 2);
+    assert.equal(run.requests[1].goal, "Look near the deflection limit");
+    assert.equal(run.requests[1].verified[0].length, 32);
+    assert.equal(new Set(run.submissions.map(row => row.project_id)).size, 1);
+    const group = run.submissions[0].project_id;
+    const starts = await page.evaluate(() => window.__mockInvocations.filter(x => x.command === "guarded_mutation_action"));
+    assert.deepEqual(starts.map(x => x.payload.payload.action), ["service_start"]);
+    assert.match(await frame.locator("[data-mission-winner]").innerText(), /34\.906464/);
+    assert.equal(await page.evaluate(() => window.__studySaves), undefined);
+    for (const state of ["cancel", "fail", "save"]) {
+      await page.evaluate(s => { window.__saveResult = s; }, state);
+      await page.locator("#mission-report").click();
+      await page.locator("#mission-report:enabled").waitFor();
+      if (state !== "save") assert.equal(await page.evaluate(() => window.__studySaves), undefined);
+      if (state === "fail") assert.match(await page.locator("#mission-status").innerText(), /Not saved/);
+    }
+    assert.match(await page.locator("#mission-status").innerText(), /Report saved/);
+    await page.locator("#mission-design").click();
+    const files = await page.evaluate(() => window.__studySaves);
+    assert.deepEqual(files.map(x => x.kind), ["page", "design"]);
+    assert.equal(JSON.parse(files[0].content).jobGroup, group);
+    assert.equal(JSON.parse(files[0].content).readout.title, "Lightest passing design tested");
+    assert.equal(JSON.parse(files[1].content).kind, "beam_1d");
+    assert.equal(run.submissions.length, 192);
+    await page.locator("#mission-new").click();
+    assert.ok(await page.locator("#mission-report").isHidden());
+    assert.ok(await page.locator("#mission-design").isHidden());
+    await page.locator("#mission-settings").click();
+    await page.locator("#mission-rounds").selectOption("1");
+    run.requests.length = 0;
+    run.submissions.length = 0;
+    await run.start();
+    await terminal(run, "done");
+    assert.equal(run.requests.length, 1);
+    assert.equal(run.submissions.length, 192);
+    assert.notEqual(run.submissions[0].project_id, group);
+    assert.equal(run.confirmations.length, 1);
+  });
+  await t.test("reading a mismatched saved job cannot claim a match; a retry does not re-run the study", async ctx => {
+    let reads = 0;
+    const run = await setup(ctx, { savedJob(data) {
+      if (++reads !== 2) data.job.project_id = "different-group";
+    } });
+    await run.configure();
+    await run.page.locator("#mission-settings").click();
+    await run.page.locator("#mission-rounds").selectOption("1");
+    await run.start();
+    await terminal(run, "done");
+    const before = run.reads.length;
+    for (const expected of ["failed", "verified", "failed"]) {
+      await run.frame.locator("[data-mission-verify]").click();
+      await run.frame.locator('[data-mission-readback="' + expected + '"]').waitFor();
+      const content = await run.frame.locator("[data-mission-readback]").innerText();
+      if (expected === "failed") assert.doesNotMatch(content, /Saved job matches|study-\d+/);
+      else assert.match(content, /Saved job matches.*study-\d+/);
+    }
+    assert.equal(reads, 3);
+    assert.equal(new Set(run.reads.slice(before)).size, 1);
+    assert.equal(run.reads.length, before + 3);
+    assert.equal(run.requests.length, 1);
+    assert.equal(run.submissions.length, 192);
+    assert.deepEqual(run.errors, []);
+  });
+  await t.test("stop while admitted jobs drain submits no new jobs and does not rank a partial batch", async ctx => {
+    const gate = pendingStep();
+    ctx.after(() => gate.resolve());
+    const admitted = pendingStep();
+    const run = await setup(ctx, { alter: (_, n) => {
+      if (n === 4) admitted.resolve();
+      return gate.promise;
+    } });
+    await run.configure("responses");
+    await run.start();
+    await run.frame.locator('[data-mission-phase="solving"]').waitFor();
+    await admitted.promise;
+    await run.page.locator("#mission-stop").click();
+    await run.frame.locator('[data-mission-phase="draining"]').waitFor();
+    gate.resolve();
+    await terminal(run, "stopped");
+    assert.equal(run.requests.length, 1);
+    assert.equal(run.submissions.length, 4);
+    assert.ok(await run.page.locator("#mission-design").isHidden());
+    await run.page.locator("#mission-report").click();
+    const record = await run.page.evaluate(() => JSON.parse(window.__studySaves[0].content));
+    assert.deepEqual(record.winners, []);
+    assert.equal(record.progress.phase, "stopped");
+    assert.equal(run.confirmations.length, 2);
+    assert.equal(await run.frame.locator("[data-mission-winner]").count(), 0);
+  });
+  await t.test("stop at the model boundary discards late replies; ordinary Hub controls are restored", async ctx => {
+    const gate = pendingStep();
+    ctx.after(() => gate.resolve());
+    const run = await setup(ctx, { advise: async () => { await gate.promise; return { finish: true }; } });
+    await run.configure();
+    await run.start();
+    await run.frame.locator('[data-mission-phase="planning"]').waitFor();
+    await run.page.locator("#mission-hide").click();
+    await run.page.locator("#model-run-strip [data-model-stop]").click();
+    gate.resolve();
+    await run.page.locator("#mission-return").click();
+    await terminal(run, "stopped");
+    assert.equal(run.submissions.length, 0);
+    await run.page.locator("#mission-hide").click();
+    await run.page.locator("#model-control-open").click();
+    await run.page.locator("#assistant-llm-panel #assistant-model-name").waitFor();
+    assert.ok(await run.page.locator("#assistant-model-name").isEnabled());
+  });
+  for (const view of ["services", "updates"]) {
+    await t.test("service recovery only accepts the requested Installer destination: " + view, async ctx => {
+      const run = await setup(ctx, { boot: "blocked", servicesView: view });
+      const { page } = run;
+      await run.configure();
+      await page.locator("#mission-goal").fill("Keep this request");
+      await page.locator("#mission-settings").click();
+      await page.locator("#mission-rounds").selectOption("2");
+      await run.start();
+      await terminal(run, "failed");
+      assert.equal(await page.evaluate(() => window.__installerVisits), undefined);
+      await page.locator("#mission-services").click();
+      const pattern = view === "services" ? /Services opened/ : /Could not confirm/;
+      await page.locator("#mission-status").filter({ hasText: pattern }).waitFor();
+      assert.deepEqual(await page.evaluate(() => window.__installerVisits), [{ view: "services" }]);
+      await page.locator("#mission-new").click();
+      assert.equal(await page.locator("#mission-goal").inputValue(), "Keep this request");
+      assert.equal(await page.locator("#mission-rounds").inputValue(), "2");
+      assert.equal(await page.locator("#mission-stage iframe").count(), 0);
+      assert.equal(run.requests.length + run.submissions.length, 0);
+      assert.deepEqual(run.errors, []);
+    });
+  }
+  await t.test("lost editor during a pending model turn revokes the port, not another run", async ctx => {
+    const reply = pendingStep(), sent = pendingStep();
+    ctx.after(() => reply.resolve());
+    const run = await setup(ctx, { advise: async () => { sent.resolve(); await reply.promise; return { finish: true }; } });
+    await run.configure();
+    await run.start();
+    await sent.promise;
+    await run.page.locator("#mission-stage iframe").evaluate(frame => { frame.src = frame.src; });
+    await terminal(run, "failed");
+    reply.resolve();
+    assert.equal(run.requests.length, 1);
+    assert.equal(run.submissions.length, 0);
+    assert.match(await run.page.locator("#mission-status").innerText(), /Workbench unavailable/);
+    assert.equal(await run.page.locator("#mission-stage iframe").count(), 0);
+    assert.ok(await run.page.locator("#mission-report").isHidden());
+  });
+  for (const [why, opts, expected] of [
+    ["runtime incomplete", { boot: "blocked" }, /Installer/],
+    ["no solver", { healthy: false }, /Installer/],
+    ["denied", { advise: async () => ({ status: 401 }) }, /denied/],
+    ["wrong receipt", { alter: data => { data.job.project_id = "other"; } }, /unconfirmed/],
+    ["mismatched physics", { alter: data => { data.result.max_stress *= 2; } }, /Verification failed/],
+  ]) await t.test(why, async ctx => {
+    const run = await setup(ctx, opts);
+    await run.configure();
+    await run.start();
+    await terminal(run, "failed");
+    assert.match(await run.page.locator("#mission-status").innerText(), expected);
+    assert.ok(run.submissions.length <= (opts.alter ? 4 : 0));
+    assert.equal(run.requests.length, opts.boot || opts.healthy === false ? 0 : 1);
+    if (await run.page.locator("#mission-stage iframe").count()) {
+      assert.equal(await run.frame.locator("[data-mission-winner]").count(), 0);
+    }
+    if (why === "denied") {
+      await run.page.locator("#mission-new").click();
+      assert.equal(await run.page.locator("#mission-connection[open]").count(), 1);
+      assert.equal(await run.page.evaluate(() => document.activeElement.id), "assistant-api-key");
+      assert.equal(run.requests.length, 1);
+    }
+  });
+});

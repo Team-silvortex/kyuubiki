@@ -14,6 +14,7 @@
     "allow-guarded-mutation-action",
     "allow-project-bundle-inspect",
     "allow-project-bundle-pick-path",
+    "allow-save-study-document",
     "allow-project-bundle-validate",
     "allow-project-bundle-diff",
     "allow-launch-workbench-gui",

@@ -1,0 +1,74 @@
+.view {
+  --verified: #83d9c8;
+  height: 100dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--dock-text);
+  background: var(--dock-header);
+  font: 14px/1.45 var(--dock-font);
+  font-variant-numeric: tabular-nums;
+  padding: 16px 20px;
+  scrollbar-width: thin;
+}
+.view header, .agents {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.view header { justify-content: space-between; margin-bottom: 14px; }
+.view h1, .view h2, .view p { margin: 0; letter-spacing: normal; }
+.view h1 { font-size: clamp(18px, 2.3vw, 24px); font-weight: 600; }
+.view small { color: var(--dock-label); font-size: 12px; }
+.view header p { color: var(--verified); font-size: 18px; }
+.view[data-mission-phase="failed"] h1 { color: #ffa895; }
+.plot { display: grid; align-items: center; grid-template-columns: 1.7fr minmax(245px, 1fr);
+  gap: 16px; background: var(--dock-body); border: 1px solid var(--dock-rule); }
+.beam { width: 100%; background: #171f28; font-size: 15px; }
+.plot > div { padding: 10px 14px 10px 0; }
+.trial { color: var(--dock-blue); margin-top: 3px; font-size: 13px; overflow-wrap: anywhere; }
+.plot dl { display: grid; grid-template-columns: 1fr auto; margin: 8px 0; gap: 6px; }
+.plot dt { color: var(--dock-label); }
+.plot dd { text-align: right; margin: 0; font-weight: 600; }
+.plot progress { width: 100%; accent-color: var(--dock-blue); height: 8px; display: block; margin-top: 5px; }
+.agents { margin: 9px 0; color: var(--dock-label); font-size: 12px; overflow-wrap: anywhere; }
+.agents span { border-left: 2px solid var(--verified); padding-inline: 6px; }
+.candidates { margin-top: 14px; }
+.candidates h2 { font-size: 16px; }
+.candidates p { color: var(--dock-label); padding-top: 5px; }
+.candidates .caution { color: #efca88; }
+.explain { margin-top: 8px; border-left: 2px solid var(--verified); padding: 4px 13px 10px; background: var(--dock-body); }
+.explain [data-mission-comparison] { color: var(--dock-text); }
+.readback {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
+  padding: 10px 0; color: var(--dock-label); font-size: 13px; overflow-wrap: anywhere;
+}
+.readback button {
+  padding: 6px 10px; background: var(--dock-field); border: 1px solid var(--dock-rule);
+  color: var(--dock-blue); cursor: pointer; font: inherit;
+}
+.readback button:is(:hover, :focus-visible) { border-color: var(--dock-blue); }
+.readback button:disabled { cursor: progress; }
+.readback div { flex: 1 1 280px; user-select: text; }
+.readback [data-mission-readback="failed"] { color: #ffa895; }
+.readback [data-mission-readback="verified"] { color: var(--dock-text); }
+.readback strong { color: var(--verified); }
+.view summary { cursor: pointer; color: var(--dock-blue); padding: 9px 0; }
+.view summary:focus-visible { outline: 2px solid var(--dock-blue); }
+.view details { margin-top: 9px; border-top: 1px solid var(--dock-rule); }
+.view .receipts { margin-top: 0; }
+.receipts p { font-size: 13px; color: var(--dock-label); }
+.receipts code { overflow-wrap: anywhere; user-select: text; }
+.rows { margin-top: 11px; overflow: auto; max-height: min(45vh, 490px); scrollbar-width: thin; }
+.rows table { width: 100%; font-size: 13px; border-collapse: collapse; white-space: nowrap; }
+.rows :is(th, td) { padding: 7px 10px; text-align: right; border-bottom: 1px solid var(--dock-rule); }
+.rows :is(th, td):first-child { text-align: left; }
+.rows th { color: var(--dock-label); background: var(--dock-field); position: sticky; top: 0; text-transform: none; }
+.rows tr[data-ok="true"] td:last-child { color: var(--verified); }
+.rows tr[data-ok="false"] td:last-child { color: #f2bf87; }
+@media (max-width: 670px) {
+  .view { padding: 12px; }
+  .plot { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .plot > div { padding: 10px 14px; }
+  .rows { max-height: none; }
+}

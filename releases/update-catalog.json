@@ -1,7 +1,7 @@
 {
   "schema_version": "kyuubiki.update-catalog/v1",
-  "generated_at": "2026-12-20T14:28:56Z",
-  "shipping_version": "3.10.0",
+  "generated_at": "2026-12-21T13:20:00Z",
+  "shipping_version": "3.10.1",
   "default_channel": "stable",
   "line": "daji 3.x",
   "source": {
@@ -17,13 +17,13 @@
         "daji:latest",
         "daji:3",
         "daji:3.10",
-        "daji:3.10.0"
+        "daji:3.10.1"
       ],
       "line": "3.x",
       "status": "current",
-      "version": "3.10.0",
-      "summary": "Compare load cases in Workbench, screen beam designs against tolerances and replay a bounded robust workflow with the Rust SDK. Review stepped beams against independent three-dimensional checks.",
-      "date": "2026-12-20",
+      "version": "3.10.1",
+      "summary": "Launch a bounded cantilever study in Hub, inspect the saved worst-case job in Workbench and distinguish model, transport and solver failures. Rehearse a cold Lese handoff without resubmitting a completed version.",
+      "date": "2026-12-21",
       "notes": [
         "Primary operator-facing update track for the current daji 3.x line.",
         "Targets standard installs that follow the visible installation contract."
@@ -65,12 +65,12 @@
         "managed_path_policy": "workspace_relative",
         "rollback": "same-channel reinstall"
       },
-      "snapshot_path": "releases/snapshots/3.10.0.json",
+      "snapshot_path": "releases/snapshots/3.10.1.json",
       "docs": {
         "current_line": "docs/current-line.md",
         "version_line": "docs/version-line.md",
         "language_packs": "docs/language-packs.md",
-        "tutorial": "docs/tutorial-headless-rust.html#coupled-step"
+        "tutorial": "docs/tutorial-pwdt-automation.html#automatic-study"
       },
       "product_surfaces": {},
       "desktop_artifacts": []
@@ -78,12 +78,12 @@
   ],
   "versions": [
     {
-      "version": "3.10.0",
+      "version": "3.10.1",
       "line": "3.x",
       "status": "current",
-      "date": "2026-12-20",
-      "summary": "Compare load cases in Workbench, screen beam designs against tolerances and replay a bounded robust workflow with the Rust SDK. Review stepped beams against independent three-dimensional checks.",
-      "snapshot_path": "releases/snapshots/3.10.0.json",
+      "date": "2026-12-21",
+      "summary": "Launch a bounded cantilever study in Hub, inspect the saved worst-case job in Workbench and distinguish model, transport and solver failures. Rehearse a cold Lese handoff without resubmitting a completed version.",
+      "snapshot_path": "releases/snapshots/3.10.1.json",
       "channels": [
         "stable"
       ],
@@ -92,8 +92,20 @@
         "daji:latest",
         "daji:3",
         "daji:3.10",
-        "daji:3.10.0"
+        "daji:3.10.1"
       ],
+      "product_surfaces": {},
+      "desktop_artifacts": []
+    },
+    {
+      "version": "3.10.0",
+      "line": "3.x",
+      "status": "archived",
+      "date": "2026-12-20",
+      "summary": "Compare load cases in Workbench, screen beam designs against tolerances and replay a bounded robust workflow with the Rust SDK. Review stepped beams against independent three-dimensional checks.",
+      "snapshot_path": "releases/snapshots/3.10.0.json",
+      "channels": [],
+      "tags": [],
       "product_surfaces": {},
       "desktop_artifacts": []
     },

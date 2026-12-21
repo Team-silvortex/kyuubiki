@@ -4,10 +4,31 @@ import test from "node:test";
 import { launchIntegrationBrowser, pendingStep } from "./playwright-browser.shared.mjs";
 import { chromium, openQualificationBuilder, startIsolatedWorkbenchUiRuntime } from "./workbench-ui-isolated.shared.mjs";
 import { runPanelLese } from "./workbench-panel-leselang.shared.mjs";
+import { beamDraftWindow } from "./workbench-beam-handoff.shared.mjs";
 
 const root = process.env.KYUUBIKI_LESELANG_ROOT;
 const live = process.env.KYUUBIKI_TRIAL_LIVE_PORT;
 const fixture = async name => JSON.parse(await readFile(new URL("../../sdks/rust/fixtures/" + name, import.meta.url), "utf8"));
+
+test("cold beam grants narrow in tenths and stop if a new draft goes the wrong way", () => {
+  const limits = { maxTipMm: 1, maxStressMPa: 15 };
+  const response = depthMm => ({ depthMm, tipMm: -4 * 3 * 200 ** 3 / (69000 * 12 * depthMm ** 3),
+    peakStressMPa: 6 * 3 * 200 / (12 * depthMm ** 2) });
+  const screen = beamDraftWindow(limits);
+  assert.equal(screen.hint(), "");
+  assert.match(screen.check(response(5)), /Decrease.*< 5\.0/);
+  assert.match(screen.check(response(4.8)), /Increase.*> 4\.8 and < 5\.0/);
+  assert.doesNotMatch(screen.hint(), /4\.9/);
+  assert.equal(screen.check(response(4.9)), undefined);
+  const wrong = beamDraftWindow(limits);
+  assert.match(wrong.check(response(5)), /not_lightest/);
+  assert.match(wrong.check(response(5.1)), /no_progress/);
+  assert.ok(wrong.stopped);
+  assert.throws(() => wrong.check(response(5.2)), /screen_closed/);
+  const impossible = beamDraftWindow({ ...limits, maxStressMPa: 1 });
+  assert.match(impossible.check(response(7)), /infeasible/);
+  assert.ok(impossible.stopped);
+});
 
 async function reviewedBatch() {
   await import("../../apps/frontend/test/support/register-alias-loader.mjs");

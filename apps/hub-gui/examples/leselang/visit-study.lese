@@ -1,0 +1,13 @@
+// Hub study: open once if granted, then report what is actually visible.
+// Re-enter with study-read after a handoff. Never infer approval from visibility.
+fn progress() =
+  bind(target: gui.find(name: "study_progress"), body:
+    bind(now: gui.observe(target: target), body: field(value: now, name: "value")))
+
+fn main() =
+  bind(button: gui.find(name: "open_study"), body:
+    bind(before: gui.observe(target: button), body:
+      choose(when: field(value: before, name: "enabled"),
+        then: bind(sent: gui.click(target: button, expected_revision: field(value: before, name: "revision")),
+          body: progress()),
+        otherwise: progress())))

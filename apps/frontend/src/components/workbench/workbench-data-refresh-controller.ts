@@ -293,9 +293,11 @@ export function useWorkbenchDataRefreshController({
     void refreshResults();
     // The embedded editor may be opening a Hub handoff. Merely loading an empty
     // library must not create a project before the requested ID can be checked.
-    const embeddedDesktop = typeof window !== "undefined" && window.parent !== window &&
-      new URLSearchParams(window.location.search).get("desktopLayout") === "1";
-    void refreshProjects(!embeddedDesktop);
+    const query = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    const embeddedDesktop = query?.get("desktopLayout") === "1" && window.parent !== window;
+    // A standalone authoring session can request an empty start too. This only
+    // suppresses the implicit first project; it grants no actions or storage.
+    void refreshProjects(!embeddedDesktop && query?.get("newProject") !== "manual");
   }, []);
 
   useEffect(() => {

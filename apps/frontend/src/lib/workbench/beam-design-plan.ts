@@ -105,14 +105,22 @@ export type BeamDesign = Section & {
   };
 };
 
+// WebKit and V8 can disagree by one ULP on h ** 3. Each valid dimension
+// is >= 1 µm, so its binary64 metre value has at most 72 fractional bits
+// (52 + 20). Cube that integer exactly, round once, then undo the scaling.
+function cubedThickness(h: number) {
+  const fixed = BigInt(h * 2 ** 72);
+  return Number(fixed * fixed * fixed) * 2 ** -216;
+}
+
 function section(material: BeamMaterial, bUm: number, hUm: number, lengthMm: number): Section {
   // Multiply integer micrometres first so equal-area sections have identical mass.
   const areaUm2 = bUm * hUm;
+  check(bUm > 0 && hUm > 0 && Number.isSafeInteger(areaUm2), "invalid_range");
   const massG = areaUm2 * material.densityKgM3 * lengthMm / 1e12;
   const b = bUm / 1e3 / 1e3, h = hUm / 1e3 / 1e3;
-  const inertiaM4 = b * h ** 3 / 12, sectionModulusM3 = b * h ** 2 / 6;
-  check(bUm > 0 && hUm > 0 && Number.isSafeInteger(areaUm2) && positive(massG) &&
-    positive(inertiaM4) && positive(sectionModulusM3) && positive(material.modulusGPa * 1e9) &&
+  const inertiaM4 = b * cubedThickness(h) / 12, sectionModulusM3 = b * (h * h) / 6;
+  check(positive(massG) && positive(inertiaM4) && positive(sectionModulusM3) && positive(material.modulusGPa * 1e9) &&
     positive(material.modulusGPa * 1e9 * inertiaM4), "invalid_range");
   return { material, widthMm: bUm / 1000, thicknessMm: hUm / 1000, inertiaM4, sectionModulusM3, massG };
 }

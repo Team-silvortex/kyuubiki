@@ -586,6 +586,7 @@
                 <span id="assistant-preset-label">API protocol</span>
                 <select id="assistant-model-preset">
                   <option value="chat">Chat Completions</option>
+                  <option value="responses">Responses</option>
                   <option value="ollama">Ollama · /api/chat</option>
                 </select>
               </label>

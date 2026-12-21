@@ -2,7 +2,7 @@
   "version": "3.10.0",
   "codename": "daji",
   "line": "3.x",
-  "status": "current",
+  "status": "archived",
   "date": "2026-12-20",
   "git_commit": "105fd870",
   "summary": "Compare load cases in Workbench, screen beam designs against tolerances and replay a bounded robust workflow with the Rust SDK. Review stepped beams against independent three-dimensional checks.",

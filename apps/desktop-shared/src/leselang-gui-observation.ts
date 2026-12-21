@@ -1,4 +1,5 @@
 import type { installGuiAutomation, installShellAutomation } from "./gui-automation.ts";
+import { readStudyFailure } from "./beam-mission.ts";
 
 function observation(title: string, value: () => string) {
   // The registered Rust host accepts text_field or button, not a DOM label.
@@ -44,6 +45,31 @@ export function createLeselangLibraryLookup(host: ReturnType<typeof installGuiAu
     const { page, tab } = host.state() as { page: string; tab: string };
     return page === "projects" && tab === "library" ? lookup(projectId) : "not_in_library";
   }) };
+}
+
+// The embedder may pre-bind a model profile. Lese sees only a destination and
+// counters and coarse failure codes, never a connection, approval or prompt.
+export function createLeselangStudyControls(host: ReturnType<typeof installGuiAutomation>["host"], study: {
+  read(): { visible: boolean; phase: string; round: number; jobs: number; feasible: boolean | null; failure?: unknown };
+  open(): void;
+  canOpen(): boolean;
+}) {
+  if (host.surface !== "hub") throw new Error("Expected Hub GUI");
+  const read = () => {
+    host.state();
+    const { visible, phase, round, jobs, feasible, failure } = study.read();
+    const issue = phase === "failed" && readStudyFailure(failure);
+    return { visible, phase, round, jobs, feasible,
+      ...(issue && { failure: { code: issue.code, status: issue.status,
+        ...(issue.providerCode && { providerCode: issue.providerCode }) } }) };
+  };
+  const current = observation("Study view", () => read().visible ? "open" : "closed");
+  return {
+    study_view: current,
+    study_progress: observation("Study progress", () => JSON.stringify(read())),
+    open_study: navigation("View study", current,
+      (value, clicks) => value === "closed" && clicks === 0 && study.canOpen(), study.open),
+  };
 }
 
 // Each session gets one fixed destination, never a generic dispatcher.

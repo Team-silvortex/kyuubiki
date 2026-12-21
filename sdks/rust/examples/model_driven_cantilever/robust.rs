@@ -10,6 +10,9 @@ use std::{
     io::{Read, Write},
 };
 
+#[path = "hub.rs"]
+pub(super) mod hub;
+
 const BRIEF: &str = "Plan a small independent check for an ideal 200 mm end-loaded Euler-Bernoulli \
 cantilever. SI density, no self-weight. Material A: E=69 GPa, density 2700 kg/m^3, E +/-3%; \
 B: E=200 GPa, density 7800 kg/m^3, E +/-5%. Downward tip loads 1,2,3 N each +/-10%. \

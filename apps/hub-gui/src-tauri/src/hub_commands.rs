@@ -288,6 +288,7 @@ fn main() {
             guarded_mutation_action,
             project_bundle_inspect,
             project_bundle_pick_path,
+            save_study_document,
             project_bundle_validate,
             project_bundle_diff,
             launch_workbench_gui,

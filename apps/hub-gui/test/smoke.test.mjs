@@ -6,5 +6,6 @@ import "./hub-bundle-creation.test.mjs";
 import "./hub-assistant-runtime.test.mjs";
 import "./hub-runtime-snapshot.test.mjs";
 import "./hub-model-control.test.mjs";
+import "./hub-research.test.mjs";
 import "./hub-library-lookup.test.mjs";
 import "./hub-workload-handoff.test.mjs";

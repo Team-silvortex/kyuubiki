@@ -29,7 +29,7 @@ export type HubRecents = {
 export type HubAssistantSettings = {
   mode: "local" | "llm";
   baseUrl: string;
-  protocol: "chat" | "ollama";
+  protocol: "chat" | "ollama" | "responses";
   model: string;
 };
 
@@ -99,7 +99,7 @@ export function loadHubAssistantSettings(): HubAssistantSettings {
     return {
       mode: parsed.mode === "llm" ? "llm" : "local",
       baseUrl: String(parsed.baseUrl || ""),
-      protocol: parsed.protocol === "ollama" ? "ollama" : "chat",
+      protocol: parsed.protocol === "ollama" || parsed.protocol === "responses" ? parsed.protocol : "chat",
       model: String(parsed.model || ""),
     };
   } catch {

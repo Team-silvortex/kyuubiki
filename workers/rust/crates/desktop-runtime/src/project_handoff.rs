@@ -26,6 +26,8 @@ pub struct Ticket {
 struct Record {
     ticket: Ticket,
     phase: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    study_agent: Option<String>,
     #[serde(default)]
     sender_guarded: bool,
 }
@@ -193,6 +195,16 @@ fn launch_at(
     model_step: Option<[u8; 2]>,
     launch: impl FnOnce() -> Result<String, String>,
 ) -> Result<String, String> {
+    launch_checked_at(path, project_id, model_step, None, launch)
+}
+
+fn launch_checked_at(
+    path: &Path,
+    project_id: String,
+    model_step: Option<[u8; 2]>,
+    expected_agent: Option<&str>,
+    launch: impl FnOnce() -> Result<String, String>,
+) -> Result<String, String> {
     if model_step.is_some_and(|[step, total]| step == 0 || step > total || total > 16) {
         return Err("handoff:invalid_step".into());
     }
@@ -225,6 +237,7 @@ fn launch_at(
                 model_step,
             },
             phase: "starting".into(),
+            study_agent: None,
             sender_guarded: true,
         });
         Ok(((), true))
@@ -240,6 +253,12 @@ fn launch_at(
                 let publish = r.phase == "starting";
                 if publish {
                     r.phase = "pending".into();
+                }
+                if r.phase == "selected" && r.study_agent.as_deref() != expected_agent {
+                    return Err("study:unverified".into());
+                }
+                if r.phase == "study_blocked" {
+                    return Err("study:blocked".into());
                 }
                 Ok((r.phase.clone(), publish))
             }) {
@@ -287,40 +306,7 @@ pub fn launch_with_step(
 }
 
 /// The existing project catalog is not a prerequisite for the guided study.
-pub mod first_research {
-    use super::*;
-
-    const VIEW: &str = "first-research";
-
-    fn mailbox() -> Result<PathBuf, String> {
-        Ok(super::super::desktop_preferences_dir()?.join("desktop-research-handoff-v1.json"))
-    }
-
-    pub fn launch(start: impl FnOnce() -> Result<String, String>) -> Result<String, String> {
-        launch_at(&mailbox()?, VIEW.into(), None, start)
-    }
-
-    #[derive(Serialize)]
-    pub struct Visit {
-        id: String,
-        expires: u64,
-        view: &'static str,
-    }
-
-    pub fn claim() -> Result<Option<Visit>, String> {
-        Ok(claim_at(&mailbox()?)?
-            .filter(|t| t.project_id == VIEW && t.model_step.is_none())
-            .map(|t| Visit {
-                id: t.id,
-                expires: t.expires,
-                view: VIEW,
-            }))
-    }
-
-    pub fn finish(id: &str, visible: bool) -> Result<(), String> {
-        finish_at(&mailbox()?, id, visible.then_some(VIEW), None)
-    }
-}
+pub mod first_research;
 
 /// Separate mailbox and fixed destination: Installer never receives a research project or a service action.
 pub mod installer_services {

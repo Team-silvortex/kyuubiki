@@ -24,9 +24,282 @@
         </div>
         <div class="docs-links">
           <a class="docs-link" href="./tutorials.html">Tutorial center</a>
+          <a class="docs-link" href="#automatic-study">Start in Hub</a>
+          <a class="docs-link" href="#study-model-card">Connect a new model</a>
+          <a class="docs-link" href="#study-lese-authoring">Write a Lese program</a>
+          <a class="docs-link" href="#beam-lese-authoring">Author a beam</a>
           <a class="docs-link" href="./ui-automation-contract.html">UI automation contract</a>
           <a class="docs-link" href="./tutorial-headless-rust.html">Headless alternative</a>
         </div>
+      </section>
+
+      <section class="docs-card docs-section" id="automatic-study">
+        <h2>Find a lighter beam from Hub</h2>
+        <p><strong>Development build.</strong> Use matching Hub and Workbench frontend builds.
+          This example is not in the original 3.10.0 installer. It starts from a 200 mm cantilever with a
+          rectangular cross section, two illustrative materials and three tip loads. You do not need
+          to create a project, write a script or pick an Agent.</p>
+        <ol>
+          <li>Open <strong>AI study</strong> in Hub. Choose a model connection. Use the exact model ID
+            and a trusted HTTPS address or a loopback model. Responses, Chat Completions and Ollama
+            are distinct protocols. A matching full endpoint works as well as a base URL. The model needs
+            to return structured JSON. Its server must accept requests from the desktop WebView.</li>
+          <li>Optionally describe what to compare. Check the destination and <strong>Study limits &amp; permissions</strong>.
+            The note, fixed example and checked numbers can leave the computer. Do not include private data.
+            Keys stay in the Hub session and go only to the selected service. A request can incur charges.</li>
+          <li>Approve once. If allowed, Hub starts a fully stopped local stack. If it cannot establish
+            readiness, inspect Services in Installer, return to Hub and review again. No extra model
+            request or solver job is a substitute for a missing readiness receipt.</li>
+          <li>Keep Hub open. Watch the model choose sizes, the Workbench run and check each load, and
+            the model decide whether to refine. The figure exaggerates the deflection. Read the numbers
+            and the nominal or adverse label, not the apparent bend.</li>
+          <li>If a design passed, choose <strong>Read back worst-case job</strong>. Workbench fetches
+            the saved job for the recommended design, not necessarily the last solve. Compare the job ID,
+            adverse dimensions, load, stiffness, signed tip displacement and stress. A failed lookup is
+            not confirmation. The button sends no model request and submits no job.</li>
+          <li>Save the report before starting a new study or quitting Hub. HTML opens offline; print the
+            summary or expand the complete JSON record. Choose JSON instead for machine processing.
+            <strong>Export model</strong> gives the selected nominal section and three loads, not the
+            worst-case section, the full search or a manufacturing drawing. Use a new filename.</li>
+        </ol>
+        <figure><img loading="lazy" width="1440" height="900" src="./assets/screenshots/hub-automatic-study.png"
+          alt="Hub displays the selected cross section, deflection, stress, a lighter failed alternative and the report actions."/>
+          <figcaption>Real local solver jobs, replaying two previously recorded model decisions.
+            This is an integration fixture with two Rust Agents, not an installed-app user study.</figcaption></figure>
+        <p><strong>Read the margin.</strong> Of 32 tested designs, 16 passed. A 12.839 × 5 mm section in
+          material A had an upper mass of 34.906464 g. A tested section 25 µm thinner exceeded the 1 mm
+          tip limit. Even the selected section had just 0.0481 µm of displacement margin. The 5 mm limit
+          is nominal, not a guarantee that the finished part fits. Neither a global optimum nor suitability
+          for manufacture follows from this example.</p>
+        <details id="study-model-card">
+          <summary>New model quick start: which side of the screen are you on?</summary>
+          <p><strong>Model chosen in Hub.</strong> You are the planner for this one beam, not the GUI driver.
+            No Lese installation is required. Hub sends the task, units and output rules on every call.
+            For the first trial, select the provider's matching protocol and one round. Human approval
+            applies to this study only. A valid answer proposes four distinct pairs of integer micrometres.
+            Reply with one JSON object, no explanation, code fences, tool calls or solver predictions.</p>
+          <pre><code id="study-example-proposal">{
+  "a":       { "width_um": 12839, "thickness_um": 5000 },
+  "b":       { "width_um": 12002, "thickness_um": 4720 },
+  "inside":  { "width_um": 13034, "thickness_um": 4975 },
+  "control": { "width_um": 12000, "thickness_um": 3000 }
+}</code></pre>
+          <p>This is a format example, not a recommended part. Width: 12000–24000 µm. Thickness: 3000–5000 µm.
+            Keep <code>inside</code> at least 25 µm from all four limits. In a later turn only, use
+            <code>columns</code> and <code>verified</code> to refine or return exactly <code>{"finish":true}</code>.
+            Workbench, not the planner, checks feasibility. Never paste a key into a goal or a script.</p>
+          <p><strong>Assistant operating Hub.</strong> A trusted host starts with
+            <code>createHubLeselangSessionControls("study-read")</code>. Use <code>study</code>
+            only for a newly requested opening, never as the default on resume.
+            Do not infer a Lese session from the installed app or from a model connection. For the
+            <a href="./model-research-onboarding.html">Headless SDK path</a>, follow its own preflight instead.</p>
+          <ol>
+            <li>Start read-only. Run <a href="../apps/hub-gui/examples/leselang/observe-study.lese">observe-study.lese</a>
+              and parse <code>study_progress</code> as JSON. If the host or control is missing, stop.
+              Visibility is independent of phase: closing the view does not cancel work.</li>
+            <li>Only for a fresh <code>idle</code> session and an explicit request, grant <code>study</code> and run
+              <a href="../apps/hub-gui/examples/leselang/open-study.lese">open-study.lese</a> once.
+              It checks the revision of <code>open_study</code> and reads <code>study_view</code> back.
+              Switch back to <code>study-read</code>: expect <code>connection</code> or <code>review</code>, zero jobs and no approval.
+              A failed or ambiguous click is a reason to observe, not to click again.</li>
+            <li>Leave credentials and approval to the operator. After approval, observe only.
+              In <code>planning</code>, <code>solving</code> or <code>draining</code>, do not restart.
+              A nonzero <code>jobs</code> count alone is not success. For <code>failed</code> report
+              the optional <code>failure.code</code>, <code>failure.status</code> and
+              <code>failure.providerCode</code>. For a stop, unknown
+              state or lost receipt, pause and reconcile. Never silently retry a write.</li>
+            <li>Only <code>done</code> with <code>feasible: true</code> indicates a recommendation.
+              Ask the operator to verify it in Workbench and reopen the exported report. The three Lese
+              controls cannot read a key, approve a call, verify the stored job or save a file.</li>
+          </ol>
+          <p><strong>Developer rehearsal, no account.</strong> Use the
+            <a href="#leselang-compatibility">pinned Lese bridge and worker</a>, a production Workbench
+            frontend build, the release CLI and runtime, and a compiled Web test environment.
+            From the repository root, choose one fixture protocol: <code>chat</code>,
+            <code>responses</code> or <code>ollama</code>. For example:</p>
+          <pre><code>KYUUBIKI_STUDY_TEST_PLANNER=chat node tests/integration/hub-research-live.mjs</code></pre>
+          <p>The same two Lese programs open and observe the study. The harness simulates approval,
+            model replies and the file chooser, never sends a paid request, and runs 192 real jobs
+            in an isolated service stack. Check <code>timeline.json</code> for the Lese observations,
+            <code>checks.json</code> for the physics checks and <code>readback.png</code> for the
+            governing job in the printed output directory. A match verifies transport of the same
+            proposal; it says nothing about the availability or quality of a particular model.</p>
+          <figure><img loading="lazy" width="1440" height="900" src="./assets/screenshots/hub-study-saved-job.png"
+            alt="Workbench confirms a stored adverse load of −3.3 N, tip travel of −0.999952 mm and stress of 12.486 MPa."/>
+            <figcaption>Two local Rust Agents, 240 checked jobs and a single read of the governing job.
+              Model decisions and desktop commands were fixtures. This is not a paid API receipt.</figcaption></figure>
+        </details>
+        <details id="study-lese-authoring">
+          <summary>Teach a model to write Lese: visit the study without starting it</summary>
+          <p>Give the GUI author just the <a href="../apps/hub-gui/examples/leselang/study-primer.lese">executable starter</a>.
+            The comments specify the task; the code reads the current view. Ask for raw Lese source, not a
+            description. This exercise does not change the JSON contract for a beam planner in Hub.</p>
+          <p>After the <a href="#leselang-compatibility">pinned worker setup</a>, put the returned source in
+            <code>outputs/visit.lese</code>. From the repository root, test that local file without a model connection:</p>
+          <pre><code>KYUUBIKI_LESELANG_STUDY_SOURCE=outputs/visit.lese node --test tests/integration/hub-leselang-navigation.test.mjs</code></pre>
+          <p><strong>Blind retry.</strong> Save each answer separately. Give the author only the first
+            failing assertion or compiler diagnostic, without local paths, a reference solution or other
+            tests. If the registered worker only reports <code>syntax rejected</code>, the pinned CLI
+            can locate the token without invoking GUI operations:</p>
+          <pre><code>cargo build --locked --manifest-path "$KYUUBIKI_LESELANG_ROOT/Cargo.toml" --profile lean -p leselang-vm --bin leselang --target-dir "$KYUUBIKI_LESELANG_ROOT/target"
+"$KYUUBIKI_LESELANG_ROOT/target/lean/leselang" fmt outputs/visit.lese --check --diagnostic-format text</code></pre>
+          <p>Keep the diagnostic code, line, column and caret. A formatting difference
+            (<code>LSF0001</code>) is not a syntax error. Always rerun the browser test:
+            a valid program can still skip the requested action. Record first attempts separately
+            from corrections. Start a new session when changing the starter.</p>
+          <p>Compare the <a href="../apps/hub-gui/examples/leselang/open-study.lese">prepared opener</a> plus
+            <a href="../apps/hub-gui/examples/leselang/observe-study.lese">reader</a> with
+            <a href="../apps/hub-gui/examples/leselang/visit-study.lese">one authored program</a>.
+            Both must respect a disabled button, open once when allowed, avoid duplicate clicks, and read the
+            actual state even when the operator closes the dialog before readback. If the operator opens
+            and closes it between observation and dispatch, the pending request must fail. Observe again;
+            only a new request can reopen it. The test excludes automatic worker inventory reads.
+            A constant answer cannot satisfy the observation requirement.</p>
+          <p><strong>Authoring notes.</strong> The host already accounts for visibility and permission in
+            <code>open_study.enabled</code>. A closed view alone is not permission to open it.
+            For a text comparison use <code>eq(left: x, right: "text")</code>, not an infix operator.
+            If a condition needs a GUI value, bind the result
+            of <code>gui.observe</code> first, even when hidden inside a helper. Keep <code>choose(when: ...)</code>
+            pure. For a click, pass <code>expected_revision</code> from the same button observation that
+            confirmed it was enabled. Never guess or automatically refresh that revision to force a click.</p>
+          <p>For a second check with the isolated beam stack described above, set both variables on one command:</p>
+          <pre><code>KYUUBIKI_LESELANG_STUDY_SOURCE=outputs/visit.lese KYUUBIKI_STUDY_TEST_PLANNER=chat node tests/integration/hub-research-live.mjs</code></pre>
+          <p>This runs the same source once to open and then in fresh <code>study-read</code> sessions.
+            Only the fixture supplies consent and model replies. The timeline records the source digest.
+            Live model, replay and recovery modes cannot be combined with a candidate.
+            Saved source is a procedure, not proof of a previous action or permission to repeat it.</p>
+        </details>
+        <details id="beam-lese-authoring">
+          <summary>From a blank Workbench to two solved beam versions with Lese 0.5.0</summary>
+          <p>This local developer trial uses a <strong>real web editor, Orchestra and two local Rust Agents</strong>.
+            It does not drive an installed desktop app, request an API key or include a model. The author writes
+            separate Lese programs; the host issues one grant at a time. Do not give the author the worked results
+            below, example programs or a list of future tools.</p>
+          <ol>
+            <li>Use the <a href="#leselang-compatibility">pinned worker and browser bridge</a> with the same frontend,
+              Web test and runtime builds as the Hub study rehearsal. Create a dedicated directory such as
+              <code>outputs/lese-beam-loop.local1</code>. Launch the runner from the repository root:
+              <pre><code>node tests/integration/workbench-beam-authoring-live.mjs lese-beam-loop.local1</code></pre>
+              The runner uses a temporary database and <code>?newProject=manual</code> to suppress creating an
+              example. The authoring grant requires an empty catalog. The query does not grant write access.</li>
+            <li>Give the author only the title, mission and protocol from the
+              <a href="../apps/frontend/examples/leselang/beam-authoring-cards.json">card deck</a>, then the current
+              <code>ready.task</code> and <code>ready.available</code>. Request raw source only. Place the returned
+              source in the trial directory, e.g. <code>01-project.lese</code>. Use the pinned formatter above
+              for syntax diagnostics. Send just the filename on standard input. Use a different filename per draft.</li>
+            <li>On <code>accepted</code>, give the author that receipt and the new card. A submitted job is
+              not a checked result. Result grants expose only <code>receipt</code>. The resize program is
+              authored after the first numerical readback. No second redesign is granted.</li>
+            <li>Bound retries. Only correct preflight errors or a <code>rejected</code> attempt with a fresh grant.
+              On <code>reconcile</code>, timeout or loss of contact, stop. Never assume a write failed and repeat it.
+              The rehearsal closes after 15 minutes. The isolated database is temporary; keep the evidence files.</li>
+          </ol>
+          <p>In the printed session folder compare <code>timeline.json</code>, <code>writes.json</code> and
+            <code>verified.json</code>. The verifier checks the saved inputs, requests, jobs and solver outputs
+            against beam theory. A verified execution can still have <code>design: constraints_failed</code>.
+            Replay the reviewed source files only in a new isolated run, feeding the generated
+            <code>accepted.txt</code> to the same command. Compare the 12 source digests, new identities and numerical
+            readbacks. This reuses decisions, not credentials, observations or old job IDs.</p>
+          <h3>Switch authors after the first solve</h3>
+          <pre><code>node tests/integration/workbench-beam-authoring-live.mjs lese-beam-loop.local1 --handoff</code></pre>
+          <p>At <code>paused</code>, disconnect the first author. The Workbench stays open with a read-only
+            grant. Inspect <code>checkpoint.lese</code> and <code>first-readback.json</code>, then send
+            <code>TAKEOVER &lt;sha256&gt;</code> on stdin using the digest printed at the pause. This acknowledges
+            the handoff; it is not an access token. The runner executes the checkpoint against the live receipt
+            and checks the project, versions, jobs and solver inputs before enabling the next grant.</p>
+          <p>Start a fresh author without conversation history. Provide only the checkpoint (including the original
+            mission), the <code>handoff.receipt</code> and the current card with its protocol. The first writable
+            stage must be <code>resize</code>. Do not send the first author's scripts, the reference answer or
+            the entire deck. Confirm in <code>handoff.json</code> that only one new version and one new job were
+            added, and the first input and result digests stayed unchanged. This mode keeps the editor open.
+            Never reuse its expired handles or treat the checkpoint as a database backup.</p>
+          <p>Negative control: in a new isolated run, append the prior session directory name after
+            <code>--handoff</code>. Supply the same accepted filenames through the first readback, acknowledge
+            the <em>new</em> digest, then supply the remaining filenames. The runner must record
+            <code>foreign_checkpoint_rejected</code> before <code>handoff</code> even when both solves have
+            identical numerical values. This is a replay test, not another independent model decision.</p>
+          <h3>Close Workbench and continue in a different process</h3>
+          <p>Start in a new, empty trial directory. Use the same cards up to the first <code>result</code>.
+            The two commands below are separate launches, not a script to pipe together:</p>
+          <pre><code>node tests/integration/workbench-beam-authoring-live.mjs lese-beam-loop.local1 --suspend
+node tests/integration/workbench-beam-authoring-live.mjs lese-beam-loop.local1 --resume session-ABC123</code></pre>
+          <ol>
+            <li>Wait for <code>suspended</code> and process exit. Retain its SHA-256 independently and end
+              the first author session. Keep the first session folder, including <code>study-db</code> and the
+              audit files. Substitute its actual directory name for <code>session-ABC123</code>.</li>
+            <li>On the new launch, send <code>TAKEOVER &lt;approved-sha256&gt;</code> at <code>awaiting_ack</code>.
+              Do not derive the approval from the file being opened. The new editor checks the saved model head,
+              exact input, completed job and result against the read-only Lese program. The original editor
+              and author are not needed. Missing or inconsistent evidence is a stop, not a request to recreate it.</li>
+            <li>Give a blank author only <code>checkpoint.lese</code>, the confirmed <code>handoff.receipt</code>
+              and the current card with its protocol. Continue with resize, save, solve and result. On restart a
+              click only prepares a change: the program must return its exact receipt before the host commits.
+              If a write is uncertain, reconcile it; do not submit again.</li>
+            <li>Optional: choose <code>--resume-screened</code> <em>instead of</em> <code>--resume</code>.
+              For this uniform end-loaded beam only, the host checks the proposed depth and next thinner grid
+              point against the first measured response before editing. Send the next card verbatim: it retains
+              strict bounds for proposals in this session. A proposal outside those bounds or an empty range
+              ends screening with <code>screen_closed</code>, not an automatic restart. A prediction is not a
+              solver result. On completion check <code>verified.json</code> for both real jobs and the separate
+              design verdict. A completed job can still fail its design limits.</li>
+            <li>After the new version is saved, use <code>--check-spent session-ABC123</code> with the same
+              original digest. Expect <code>superseded</code> and zero writes. This checks a controlled restart,
+              not recovery after power loss or a desktop installer upgrade.</li>
+          </ol>
+          <figure><img loading="lazy" width="1500" height="950" src="./assets/screenshots/workbench-lese-cantilever-result.png"
+            alt="Workbench showing the completed second solve of the clamped beam with its downward tip load."/>
+            <figcaption>One cold run: a 200 × 12 mm beam under −3 N, E = 69 GPa. Increasing depth from
+              4.0 to 4.9 mm reduced travel from 1.811594 to 0.985491 mm and bending stress from 18.75 to
+              12.494794 MPa. The display scales deformation automatically; compare values, not pixels.
+              This is a linear beam check, not validation of a physical prototype.</figcaption></figure>
+        </details>
+        <details>
+          <summary>Model call 1, zero checked jobs: what happened?</summary>
+          <p>First check the protocol and destination shown in Hub. A key limited to Chat Completions
+            needs <code>/chat/completions</code>, not <code>/responses</code>. Select one call for a
+            bounded test. Changing protocol or address, or quitting Hub, clears the session key.</p>
+          <ul class="docs-list">
+            <li>No readable HTTP response or a timeout does not prove that the service never received
+              the request. Check the network, the WebView origin policy and provider usage before a new approval.</li>
+            <li>401: verify the project key. 403: check the API and model permissions. 429: check quota
+              and rate limits. A service or gateway failure is not a malformed design.</li>
+            <li>404: <code>model_not_found</code> means to check the model ID and project access.
+              For <code>route_not_found</code> or <code>endpoint_not_found</code>, check the protocol
+              and address. A bare 404 cannot tell you which one failed. Hub never infers a specific
+              cause from a gateway page or a provider's free-form message.</li>
+            <li>2xx: distinguish an incomplete or incompatible reply from a rejected design. The four
+              sections must be distinct integer micrometre pairs. The inside pair needs 25 µm clearance
+              on each side. A failed refinement keeps checked jobs, without recommending a winner.</li>
+          </ul>
+          <p>Save the HTML or JSON report before reviewing setup. It can include the status and request ID
+            when exposed, but not the key, raw response or goal note. A new approval starts a separate study.</p>
+          <figure><img loading="lazy" width="1440" height="900" src="./assets/screenshots/hub-study-api-diagnostic.png"
+            alt="Hub and Workbench show HTTP 403 with zero checked jobs and a shortcut to review the protocol."/>
+            <figcaption>Simulated denial, not evidence of a billed request. The ID and service are fixtures.</figcaption></figure>
+        </details>
+        <p><strong>Control is separate from computation.</strong> Return to Hub to work while the study
+          continues. Stop prevents new submissions; already dispatched work may still finish. No final
+          recommendation is issued for an interrupted or unverified run. A stopped study does not shut
+          down services. Closing Hub is not a resumable pause.</p>
+        <details><summary>Budget, automation and evidence</summary>
+          <p>Each proposed grid crosses both materials with up to four widths and four thicknesses,
+            three loads and two states. Four lanes, at most 192 jobs per call, up to three model calls.
+            The 15-minute execution grant starts at Workbench handoff. A review can end with no new jobs.
+            The model proposes dimensions; it cannot change the limits, invoke arbitrary desktop commands,
+            or decide if a design passes. Repeated grids are not retried automatically.</p>
+          <p>The optional Lese study profile can open the review and read visibility, phase, round,
+            checked jobs and feasibility. A failed model turn can also report <code>failure.code</code> and
+            the HTTP <code>failure.status</code> if observed, not a request ID, model or credentials.
+            A host can prefill an empty connection with a protocol, model
+            and address. It cannot include a key or grant consent through these controls.
+            See <a href="../apps/hub-gui/examples/leselang/open-study.lese">open-study.lese</a> and
+            <a href="../apps/hub-gui/examples/leselang/observe-study.lese">observe-study.lese</a>.</p>
+          <p>For developers: <a href="../tests/integration/hub-research-live.mjs">the local harness</a>
+            uses fixed model decisions by default, isolated runtime ports and a simulated desktop
+            status and file chooser. The optional <code>--replay</code> checks the exact request against
+            a prior live run and performs new solves. The <a href="../tests/integration/hub-research-macos.mjs">macOS check</a>
+            exercises the desktop origin and a background run, not an installed Tauri bundle.</p>
+        </details>
       </section>
 
       <section class="docs-card docs-section" id="model-control">

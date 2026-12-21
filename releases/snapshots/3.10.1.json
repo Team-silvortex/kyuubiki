@@ -1,0 +1,29 @@
+{
+  "version": "3.10.1",
+  "codename": "daji",
+  "line": "3.x",
+  "status": "current",
+  "date": "2026-12-21",
+  "git_commit": "87791ec3",
+  "summary": "Launch a bounded cantilever study in Hub, inspect the saved worst-case job in Workbench and distinguish model, transport and solver failures. Rehearse a cold Lese handoff without resubmitting a completed version.",
+  "docs": {
+    "current_line": "docs/current-line.md",
+    "version_line": "docs/version-line.md",
+    "language_packs": "docs/language-packs.md",
+    "tutorial": "docs/tutorial-pwdt-automation.html#automatic-study"
+  },
+  "verification": {
+    "source_revision_role": "Base revision before this source checkpoint, not a release tag.",
+    "integration_scope": "Synthetic cantilever only. Controlled restarts of the web Workbench, isolated local Orchestra and Rust Agents. The primary handoff completed a second solve without duplicating the first. Its proposed section still missed the displacement limit.",
+    "leselang": {
+      "version": "0.5.0",
+      "lock": "config/leselang-test-lock.json",
+      "revision": "fac5db2d1c6ef7abfadb45a820cb6d33e9e46808",
+      "scope": "Optional registered automation host; the experiment requires a retained study database and a separately approved file digest."
+    },
+    "previous_installation_record": "releases/snapshots/3.10.0.json",
+    "installed_acceptance": "not claimed for this source version",
+    "public_distribution": "not performed",
+    "registry_publication": "not performed"
+  }
+}

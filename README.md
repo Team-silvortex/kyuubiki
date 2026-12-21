@@ -8,6 +8,16 @@ Automate studies from Rust, Python or Elixir without opening the editor.
 
 [Quick start](#quick-start) · [Workbench tour](#inside-workbench) · [SDKs](docs/headless-sdks.md) · [What's new](CHANGELOG.md) · [简体中文](docs/README.zh-CN.md)
 
+## From a design brief to a saved solver job
+
+**daji 3.10.1** · Start **AI study** in Hub. Set the budget and approve the study.
+The model proposes dimensions. Workbench sends the cases to Rust Agents, checks
+the limits and lets you inspect the exact job behind the recommendation.
+
+[![Hub comparing a candidate with a lighter section that failed the displacement limit](docs/assets/screenshots/hub-automatic-study.png)](docs/tutorial-pwdt-automation.html#automatic-study)
+
+Captured before the version bump using recorded proposals and real local solves. [Read back a saved job](docs/assets/screenshots/hub-study-saved-job.png) · [Try the study](docs/tutorial-pwdt-automation.html#automatic-study) · [Resume a beam from a Lese checkpoint](docs/tutorial-pwdt-automation.html#beam-lese-authoring)
+
 ## How light can a 200 mm cantilever be?
 
 **daji 3.10.0** · A model proposed four widths and four thicknesses. Workbench
@@ -192,7 +202,7 @@ and keep the earlier observations without assuming the clamp behaves identically
 
 ## Project Status
 
-Current development and packaging version: **daji 3.10.0**. See the [release snapshot](releases/snapshots/3.10.0.json) and [version and evidence ledger](docs/current-line.md#version-and-evidence-ledger).
+Current development and packaging version: **daji 3.10.1**. See the [release snapshot](releases/snapshots/3.10.1.json) and [version and evidence ledger](docs/current-line.md#version-and-evidence-ledger).
 
 **Would the lightest beam still pass in 3D?** [Compare designs in Workbench](docs/tutorial-first-research.html#beam-design-sweep) or [replay the stepped-beam study](docs/tutorial-headless-rust.html#coupled-step). Of 26 shortlisted designs, 11 exceeded the 1 mm limit in at least one of the sampled 3D checks. The remaining 15 are candidates for further testing, not qualified parts.
 

@@ -1,7 +1,7 @@
 {
   "schema_version": "kyuubiki.language-pack-catalog/v1",
   "line": "daji 3.x",
-  "shipping_version": "3.10.0",
+  "shipping_version": "3.10.1",
   "updatedAt": "2026-12-20T03:25:46.000Z",
   "packs": [
     {

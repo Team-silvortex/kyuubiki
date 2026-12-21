@@ -55,6 +55,7 @@ export function bindHubAppEvents({
   state,
   stopHotRuntimeLogPolling,
   syncAssistantSettingsFromInputs,
+  research,
   syncHotRuntimeLogPolling,
   syncObserveRuntimeLogPolling,
   toggleHubDensityPanel,
@@ -288,7 +289,7 @@ export function bindHubAppEvents({
     scheduleAssistantContextRender();
   });
   
-  const openModelControl = bindModelControl({ elements, state, hubDynamic, setAssistantPanelOpen, setAssistantMode, syncAssistantSettingsFromInputs,
+  const controls = bindModelControl({ elements, state, research, hubDynamic, setAssistantPanelOpen, setAssistantMode, syncAssistantSettingsFromInputs,
     setAssistantOutput, renderHubAssistantPlan, requestHubAssistantPlan, executeHubAssistantPlan, formatHubOperatorError });
   
   bindHubRecentActionControls({
@@ -369,5 +370,5 @@ export function bindHubAppEvents({
       select.disabled = false;
     }
   });
-  return { openModelControl };
+  return controls;
 }

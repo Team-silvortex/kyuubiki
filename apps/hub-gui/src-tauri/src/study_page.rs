@@ -1,0 +1,113 @@
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+struct Report {
+    readout: Readout,
+    #[serde(rename = "jobGroup")]
+    group: String,
+}
+
+#[derive(Deserialize)]
+struct Readout {
+    language: String,
+    caption: String,
+    title: String,
+    facts: Vec<(String, String)>,
+    notes: Vec<String>,
+    caution: Option<String>,
+    spec: String,
+    details: String,
+}
+
+fn text(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+// The renderer owns all markup. No script, active content, local resource
+// references, or filenames from the model or the embedded Workbench.
+pub(super) fn render(json: &str) -> Result<String, String> {
+    let Report { readout: r, group } =
+        serde_json::from_str(json).map_err(|_| "study_document:readout")?;
+    if r.facts.is_empty() || r.facts.len() > 10 || r.notes.len() > 10 {
+        return Err("study_document:readout".into());
+    }
+    let facts = r
+        .facts
+        .iter()
+        .map(|(label, value)| {
+            format!(
+                "<div><dt>{}</dt><dd>{}</dd></div>",
+                text(label),
+                text(value)
+            )
+        })
+        .collect::<String>();
+    let notes = r
+        .notes
+        .iter()
+        .map(|s| format!("<p>{}</p>", text(s)))
+        .collect::<String>();
+    let notice = r
+        .caution
+        .map(|s| format!("<aside>{}</aside>", text(&s)))
+        .unwrap_or_default();
+    Ok(format!(
+        r#"<!doctype html>
+<html lang="{}"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kyuubiki · {}</title>
+<style>
+*{{box-sizing:border-box}}
+body{{margin:0 auto;padding:clamp(16px,5vw,64px);max-width:980px;color:#193446;background:#fbfcfd;
+font:16px/1.55 'Avenir Next','Segoe UI','PingFang SC',sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}}
+header{{padding:0 0 10px;border-bottom:3px solid #117674;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}}
+header b{{letter-spacing:.12em;color:#116866}}h1{{font-size:clamp(23px,4vw,36px);line-height:1.25}}
+dl{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(218px,100%),1fr));margin:24px 0;gap:1px;background:#d7e1e6;border:1px solid #d7e1e6}}
+dl div{{background:white;padding:14px}}dt,footer{{font-size:14px;color:#486074}}dd{{font-size:20px;font-weight:600;margin:4px 0 0}}
+aside{{padding:14px 16px;background:#fff3d8;border-left:4px solid #bc7622;color:#693606}}
+footer{{margin-top:24px;border-top:1px solid #c4d4dd}}
+summary{{cursor:pointer;color:#0b6666;padding:16px 0}}pre{{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}}
+@media print{{body{{background:white;padding:0}}details{{display:none}}aside,dl{{break-inside:avoid}}}}
+</style></head><body>
+<header><b>KYUUBIKI</b><span>{}</span></header><main>
+<h1>{}</h1><dl>{facts}</dl>{notes}{notice}</main>
+<footer><p>{}</p><code>{}</code></footer>
+<details><summary>{} · JSON</summary><pre>{}</pre></details>
+</body></html>"#,
+        text(&r.language),
+        text(&r.caption),
+        text(&r.caption),
+        text(&r.title),
+        text(&r.spec),
+        text(&group),
+        text(&r.details),
+        text(json)
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn offline_report_only_renders_text_and_keeps_the_original_record() {
+        let raw = serde_json::json!({
+            "jobGroup": "beam-study-1",
+            "readout": {
+                "language":"en", "caption":"Cantilever", "title":"A & B", "details":"Data",
+                "notes":["<b>study</b>"], "spec":"1 / 2 / 3 N", "facts":[["Mass", "35 g"]],
+                "caution":"</aside><img src=x>"
+            }
+        })
+        .to_string();
+        let html = render(&raw).unwrap();
+        assert!(html.contains("A &amp; B") && html.contains("default-src 'none'"));
+        assert!(!html.contains("<img") && !html.contains("<script"));
+        assert!(html.contains(&format!("<pre>{}</pre>", text(&raw))));
+        assert!(render("{}").is_err());
+    }
+}

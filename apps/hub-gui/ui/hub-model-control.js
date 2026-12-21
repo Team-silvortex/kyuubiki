@@ -1,5 +1,7 @@
+import { bindResearch } from "./hub-research.js";
+
 // Hub owns the queue. Other apps receive typed navigation requests, never provider credentials.
-export function bindModelControl({ elements: e, state, hubDynamic: t, setAssistantPanelOpen, setAssistantMode,
+export function bindModelControl({ elements: e, state, research, hubDynamic: t, setAssistantPanelOpen, setAssistantMode,
   syncAssistantSettingsFromInputs, setAssistantOutput, renderHubAssistantPlan, requestHubAssistantPlan,
   executeHubAssistantPlan, formatHubOperatorError }) {
   const strip = document.getElementById("model-run-strip");
@@ -21,7 +23,7 @@ export function bindModelControl({ elements: e, state, hubDynamic: t, setAssista
     e.assistantApprovePlan.checked = false;
     if (state.assistantPlan) { state.assistantPlan = null; renderHubAssistantPlan(); }
     refreshApproval();
-    strip.hidden = true;
+    if (!run) strip.hidden = true;
   }
   for (const field of fields) field.addEventListener("input", invalidate);
   const show = message => { status.textContent = message; setAssistantOutput(message); };
@@ -34,15 +36,19 @@ export function bindModelControl({ elements: e, state, hubDynamic: t, setAssista
     dismiss.setAttribute("aria-label", e.assistantClose.textContent || "Close");
     for (const stop of stops) { stop.hidden = !active; stop.disabled = false; }
   }
-  const begin = () => {
-    run = { controller: new AbortController(), dispatched: false };
+  const begin = (mission = false) => {
+    run = { controller: new AbortController(), dispatched: false, mission };
+    document.getElementById("mission-return").hidden = !mission;
     lock(true);
     return run;
   };
   const finish = () => { run = null; lock(false); };
+  const study = bindResearch({ ...research, e, state, setAssistantPanelOpen, syncAssistantSettingsFromInputs,
+    show, active: () => run, start: () => { invalidate(); return begin(true); }, finish, stops });
   dismiss.onclick = () => { strip.hidden = true; };
   for (const stop of stops) stop.addEventListener("click", () => {
     if (!run || run.controller.signal.aborted) return;
+    if (run.mission) return study.stop();
     run.controller.abort();
     for (const button of stops) button.disabled = true;
     const message = t(run.dispatched ? "modelBoundary" : "modelStopped");
@@ -105,5 +111,5 @@ export function bindModelControl({ elements: e, state, hubDynamic: t, setAssista
       e.assistantApprovePlan.checked = false; finish();
     }
   }
-  return openModelControl;
+  return { openModelControl, study };
 }

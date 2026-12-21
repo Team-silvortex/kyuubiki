@@ -7,10 +7,14 @@ import { pathToFileURL } from "node:url";
 import { assertNoPageErrors, chromium, createDesktopShellRegressionEnvironment } from "./desktop-shell-regression.shared.mjs";
 import { launchIntegrationBrowser } from "./playwright-browser.shared.mjs";
 import { verifyLeselangProjectLookup } from "./hub-leselang-lookup.shared.mjs";
+import { checkStudyAuthoring } from "./hub-leselang-authoring.shared.mjs";
 import { routeLeselangBridge, runShellLese } from "./leselang-browser-bridge.shared.mjs";
 import { describeLeselang, leseWorker } from "./leselang-version.shared.mjs";
 
 const root = process.env.KYUUBIKI_LESELANG_ROOT;
+if (process.env.KYUUBIKI_LESELANG_STUDY_SOURCE !== undefined && !root) {
+  throw Error("Set KYUUBIKI_LESELANG_ROOT to test a candidate study program");
+}
 const sample = new URL("../../apps/hub-gui/examples/leselang/open-tools.lese", import.meta.url);
 
 test("Leselang VM navigates the real Hub and reads the visible destination", {
@@ -37,16 +41,19 @@ test("Leselang VM navigates the real Hub and reads the visible destination", {
     assert.equal(await page.locator(".hub-nav__item[aria-current=page]").getAttribute("data-target"), current);
   }
   const endpoint = { window: "hub", epoch: randomUUID() };
-  const carrier = createNodeAgentTransport({
+  const makeCarrier = () => createNodeAgentTransport({
     executable: leseWorker(root),
     catalog: raw => raw,
   });
+  const carrier = makeCarrier();
   t.after(() => carrier.close(endpoint));
   function run(afterClick, profile = "tools", projectId) {
     const program = { tools: source, library: librarySource, lookup: lookupSource }[profile];
     return runShellLese({ page, carrier, endpoint, sdk, program, profile, projectId, afterClick });
   }
   await assertVisiblePage("projects", "tools");
+  await t.test("Study source: prewritten and authored programs use the same bounded Hub controls",
+    async ctx => checkStudyAuthoring(ctx, { browser, carrier: makeCarrier(), dist, hubUrl: desktop.hubUrl }));
   const assertLibrary = async () => {
     await assertVisiblePage("projects", "tools");
     await page.locator("[data-projects-pane=library]").waitFor({ state: "visible" });
@@ -54,6 +61,36 @@ test("Leselang VM navigates the real Hub and reads the visible destination", {
     await page.locator("[data-projects-pane=start]").waitFor({ state: "hidden" });
     assert.equal(await page.locator("[data-projects-page][aria-pressed=true]").getAttribute("data-projects-page"), "library");
   };
+  await t.test("Lese can prepare a blank study and read progress but cannot run or replace a connection", async () => {
+    const profile = "study";
+    const open = await readFile(new URL("open-study.lese", sample), "utf8");
+    const observe = await readFile(new URL("observe-study.lese", sample), "utf8");
+    const study = (program, modelProfile) =>
+      runShellLese({ page, carrier, endpoint, sdk, program, profile, modelProfile });
+    const progress = async () => JSON.parse((await study(observe)).report.result.value);
+    const idle = { visible: false, phase: "idle", round: 0, jobs: 0, feasible: null };
+    assert.deepEqual(await progress(), idle);
+    const model = { protocol: "ollama", baseUrl: "http://127.0.0.1:11434", model: "test:small" };
+    for (const invalid of [{ ...model, apiKey: "not-allowed" }, { ...model, approve: true },
+      { ...model, baseUrl: "http://model.example" }, { ...model, baseUrl: "https://test.invalid?key=test" }]) {
+      await assert.rejects(study(open, invalid), /Invalid non-secret model profile/);
+    }
+    const result = await study(open, model);
+    assert.deepEqual(result.report.result, { type: "boolean", value: true });
+    assert.ok(!JSON.stringify(result.trace).includes(model.model));
+    assert.equal(await page.locator("#mission-room[open]").count(), 1);
+    assert.equal(await page.locator("#assistant-model-name").inputValue(), model.model);
+    assert.equal(await page.locator("#assistant-base-url").inputValue(), model.baseUrl);
+    assert.deepEqual(await progress(), { ...idle, visible: true, phase: "review" });
+    assert.equal(await page.locator("#mission-stage iframe").count(), 0);
+    assert.equal((await study(open)).report.result.value, false);
+    await page.locator("#mission-hide").click();
+    assert.deepEqual(await progress(), idle);
+    assert.equal((await study(open, { ...model, model: "other" })).report.result.value, false);
+    assert.equal(await page.locator("#assistant-model-name").inputValue(), model.model);
+    const exposed = await page.evaluate(async () => Object.keys((await import("./app.js")).createHubLeselangSessionControls("study")));
+    assert.deepEqual(exposed.sort(), ["open_study", "study_progress", "study_view"]);
+  });
   const library = await run(undefined, "library");
   assert.deepEqual(library.report.result, { type: "boolean", value: true });
   const libraryClicks = library.trace.filter(row => row.op === "gui.click");

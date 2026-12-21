@@ -28,6 +28,52 @@
       </section>
 
       <section class="docs-stack">
+        <article class="docs-card" id="first-study">
+          <h2>First study: 2/2 running, but no solver?</h2>
+          <p>Running processes do not guarantee a ready solver. Choose <strong>Home → First study</strong>.
+            This local example needs no model API or project.</p>
+          <ul class="docs-list">
+            <li>Offline: <strong>Runtimes → Start local stack</strong>.</li>
+            <li>Missing Agent ID: update the local runtime and wait for all tasks to finish.
+              Choose <strong>Deploy → Restart local services</strong> and confirm. Reopening the dialog alone does not restart an Agent.</li>
+            <li>Busy: wait for the running jobs. For a setup or capability issue, check the local solver in Installer.</li>
+          </ul>
+          <p>Retry <strong>First study</strong>. Switch to <strong>Workbench</strong> and choose
+            <strong>Choose folder and run</strong> in the cantilever dialog. Look for 6/6 numerical checks.</p>
+          <details>
+            <summary>Where to find the shortcut</summary>
+            <figure>
+              <img loading="lazy" style="max-width:100%;height:auto" src="./hub-first-study-identity.png"
+                alt="Agent ID warning below First study. The Deploy shortcut is on the right."/>
+              <figcaption>Example warning. Deploy locates the control without restarting services.</figcaption>
+            </figure>
+          </details>
+        </article>
+
+        <article class="docs-card" id="ai-study">
+          <h2>AI study: why are there no checked jobs?</h2>
+          <p>Before approving, match the protocol, endpoint and model to the service you can use.
+            A Chat Completions-only key needs <strong>Chat Completions</strong>, not Responses.
+            Choose one call in <strong>Study limits &amp; permissions</strong> for a small trial.</p>
+          <ul class="docs-list">
+            <li><strong>No readable response or timeout:</strong> delivery is unknown. Check the address,
+              network and provider usage before resubmitting. A desktop WebView needs cross-origin access.</li>
+            <li><strong>HTTP 401 / 403:</strong> check the project key or the API and model permissions.
+              Keep the request ID if shown, never share your key.</li>
+            <li><strong>HTTP 404:</strong> for <code>model_not_found</code>, check the exact model ID
+              and whether your project can use it. For <code>endpoint_not_found</code> or
+              <code>route_not_found</code>, check the protocol and base address. Without a specific code
+              the cause is unknown. The HTTP status alone cannot distinguish these cases.</li>
+            <li><strong>HTTP 429:</strong> check remaining quota for <code>insufficient_quota</code> or
+              wait for the request limit to reset for <code>rate_limit_exceeded</code>.</li>
+            <li><strong>HTTP 200 with a rejected proposal:</strong> check the protocol, JSON output and
+              dimension limits. A reply is not a solver result. Invalid plans never start a batch.</li>
+          </ul>
+          <p>Save the report before reviewing setup. Reviewing a connection does not retry; a new approval
+            starts a new study. Keys are session-only: changing the address or protocol, or quitting Hub,
+            requires entering the key again.</p>
+        </article>
+
         <article class="docs-card">
           <h2>First checks</h2>
           <ul class="docs-list">

@@ -14,6 +14,12 @@ runtime behavior from UI text or isolated source files.
   authority.
 - [Research onboarding](docs/model-research-onboarding.html): readable startup
   sequence from environment discovery to retained research evidence.
+- [Hub AI study quick start](docs/tutorial-pwdt-automation.html#study-model-card):
+  desktop beam example only. Distinguish the model's JSON proposal from a
+  trusted host's Lese observation. Neither is Headless dispatch authority.
+- [Write Lese for Hub](apps/hub-gui/examples/leselang/study-primer.lese):
+  executable starter for a GUI author, not the beam planner. Test a candidate
+  against the [isolated study exercise](docs/tutorial-pwdt-automation.html#study-lese-authoring).
 - [Model collaboration SDK](docs/model-collaboration-sdk.md): provider-neutral
   tools, response normalization, redaction, policy, and confirmation gates.
 - [Headless SDKs](docs/headless-sdks.md): Rust, Python, and Elixir control and

@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>读到了，不等于可以下结论 | Kyuubiki 给 Leselang 的集成反馈 · 2026-12-20</title>
+  <style>
+    :root { color-scheme:light; --ink:#172d38; --dim:#465d69; --line:#cbd6d8; --teal:#086659; --warm:#8b420c; }
+    * { box-sizing:border-box }
+    body { margin:0; background:linear-gradient(#edf4f3,#fff 30rem); color:var(--ink);
+      font:16px/1.74 "Avenir Next","PingFang SC","Microsoft YaHei",sans-serif; overflow-wrap:anywhere }
+    main { margin:auto; max-width:940px; padding:36px clamp(16px,4vw,48px) 60px }
+    header { border-top:5px solid var(--teal); padding-top:14px }
+    .bar { display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px 18px;
+      color:var(--teal); font:700 13px/1.5 ui-monospace,monospace; letter-spacing:.04em }
+    h1,h2,h3 { line-height:1.35; text-wrap:balance }
+    h1 { font-size:clamp(1.95rem,5vw,3.2rem); letter-spacing:-.025em; margin:24px 0 10px }
+    h2 { padding-top:22px; margin:30px 0 12px; border-top:1px solid var(--line); font-size:1.45rem }
+    h2 span { color:var(--teal); font:700 .85em ui-monospace,monospace; margin-right:.6em }
+    h3 { font-size:1.08rem; margin:24px 0 6px }
+    p { margin:9px 0 }
+    .intro { font-size:1.15rem; max-width:44em }
+    .note,figcaption,footer { color:var(--dim); font-size:.9rem }
+    aside { background:#fff4e3; padding:12px 18px; border-left:4px solid #b45918; margin:18px 0 }
+    code,pre { font: .9em/1.55 ui-monospace,"SFMono-Regular",Consolas,monospace }
+    code { color:#134e60; background:#edf3f4; padding:.08em .22em; border-radius:3px }
+    pre { max-width:100%; overflow:auto; padding:16px; background:#122d37; border-radius:6px;color:#eaffff }
+    pre code { color:inherit; font:inherit; padding:0; background:none }
+    table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; margin:16px 0 6px;text-align:left }
+    th,td { padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top }
+    th { background:#e5efef; font-size:.9rem }
+    .bad { color:var(--warm); font-weight:650 }
+    .good { color:var(--teal); font-weight:650 }
+    figure { margin:20px 0 }
+    .origins { display:grid; grid-template-columns:2fr 2fr 8fr; gap:3px; text-align:center; color:white;
+      font:bold 16px/2.8 ui-monospace,monospace; margin-bottom:8px }
+    .origins span { background:#21506b }
+    .origins span:nth-child(2) { background:#5c677e }
+    .origins span:last-child { background:#086659 }
+    details { border-top:1px solid var(--line); margin:18px 0 0; padding:12px 0 }
+    summary { font-weight:700; color:var(--teal); cursor:pointer }
+    dt { margin-top:9px; font-weight:650 }
+    dd { margin:2px 0 }
+    footer { border-top:1px solid var(--line); padding-top:12px; margin-top:26px }
+    @media(max-width:620px){
+      main { padding-top:18px } body { font-size:15px }
+      th,td { padding:7px 4px; font-size:.9rem }
+      .origins { font-size:.8rem } .intro { font-size:1.06rem }
+    }
+    @media print {
+      body { background:white; font-size:10.5pt } main { max-width:none; padding:0 }
+      pre { white-space:pre-wrap; background:none; color:var(--ink) }
+      h1,h2,h3 { break-after:avoid } figure, tr, aside { break-inside:avoid }
+      .origins span { color:var(--ink); border:1px solid var(--ink) }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="bar"><span>KYUUBIKI / LESELANG</span><time datetime="2026-12-20">2026.12.20</time></div>
+    <h1>读到了，不等于可以下结论</h1>
+    <p class="intro">建议给 Leselang 的自动化示例加一个反例：<strong>同一批任务已全部结束，读值也核验通过，但决定下一步所需的字段还没拿到。</strong>此时助手应该说“尚不能判断”，不能说“没有合格方案”，更不能再点一次运行。</p>
+    <p class="note">下游反馈 · Kyuubiki daji 3.9.9 开发工作树 · Leselang 本地项目与 JS Bridge 标记 0.4.8 · macOS arm64</p>
+  </header>
+  <section>
+    <h2><span>01</span>同一批梁，两个相反的答案</h2>
+    <p>用 Workbench 内置的悬臂梁样例，取两种材料、一个宽度、两种厚度、三档载荷，共 12 个任务。先暂缓返回计算结果，在运行中取得只读控件。让任务完成后，用同一控件再读，最后为<strong>相同的批次 ID</strong>重新取得只读控件并读一次。两次都不重新求解。</p>
+    <table>
+      <thead><tr><th>工况</th><th>首次观察</th><th>复用旧控件</th><th>新控件与完整报告一致</th></tr></thead>
+      <tbody>
+        <tr><td>有合格方案</td><td>0/12</td><td>12/12，缺结论</td><td class="good">D2，32.4 g</td></tr>
+        <tr><td>收紧应力上限</td><td>0/12</td><td>12/12，缺结论</td><td>明确无合格方案</td></tr>
+        <tr><td>保留两条后续跑</td><td>2/12</td><td>12/12，缺结论</td><td class="good">D2，32.4 g</td></tr>
+      </tbody>
+    </table>
+    <p class="note">每组 12 个不同的任务 ID。复用控件的结果均为 <code>status=completed</code>，未提供 <code>selection</code>。这里是小型联调样例，不是 500 个设计的分布式优化，也不是实测材料结论。</p>
+    <aside><strong>问题在 Kyuubiki 适配器。</strong>它创建只读控件时，仅在当时已完成的情况下准备排名；控件实际读取时又使用了实时进度。批次 ID 没变，两个字段却来自两个时刻。直接读取宿主与经 Leselang 读回的 JSON 内容在三组中都一致。</aside>
+    <p><strong>下游应做：</strong>同一份观察只用同一时刻的数据。尚不能给结论时，返回清晰的“待复核”状态。必要时重新申请只读观察，核对原批次和输入版本；如果用户已换对象或权限失效，就停止，不重放提交。</p>
+  </section>
+  <section>
+    <h2><span>02</span>给 Leselang 的第一条建议：示范如何把“未知”保留下来</h2>
+    <p>另做了一个不依赖 Kyuubiki 的最小对照。用官方 <code>executeVerified</code> 读取一个文本控件，契约只要求：结果与控件值相同，读前读后的控件集合不变。每次执行恰好两个只读操作，无写入。</p>
+    <table>
+      <thead><tr><th>交给 SDK 的内容</th><th>verified</th><th>应用能下的结论</th></tr></thead>
+      <tbody>
+        <tr><td>已结束，未给排名</td><td>true</td><td class="bad">未知，不能按无解处理</td></tr>
+        <tr><td>已结束，明确无合格方案</td><td>true</td><td>无解，名单为空</td></tr>
+        <tr><td>已结束，明确给出 D2</td><td>true</td><td>有解，D2 入选</td></tr>
+        <tr><td>worker 返回后，核验前从 B 换到 C</td><td>false</td><td>拒收旧值：<code>after_observation_mismatch</code></td></tr>
+      </tbody>
+    </table>
+    <p>这些结果都符合声明，<strong>无需改变 verified 的定义</strong>。建议在现有示例旁示范一层由应用提供的判定：先验证观察，再检查输入身份、终态与必需证据。缺字段、字段矛盾、明确否定、明确肯定要能分开；只有最后两种能给业务结论。</p>
+    <p><strong>建议验收：</strong>一条任务、一次提交。首次读到终态但缺依据，界面显示“待核实”；补齐后只读确认；若期间换了批次，不更新现有页面。对缺字段与互相矛盾的数据，不能自动改投下一组方案。</p>
+  </section>
+  <section>
+    <h2><span>03</span>第二条建议：多轮续跑，核对谁真正产出了结果</h2>
+    <p>另一次把同一 12 任务批次停两次。每次都停止新派发、等已派发的任务结束，再用新批次接着做。三个批次的结果合在一起，最终仍选中 D2。</p>
+    <figure>
+      <div class="origins" aria-label="第一轮贡献两条，第二轮贡献两条，第三轮贡献八条"><span>A · 2</span><span>B · 2</span><span>C · 8</span></div>
+      <figcaption>完整报告逐条核对：累计完成 2 → 4 → 12。12 个任务 ID 均不同，已完成行在续跑后保持一致，旧批次停止指令未生效。C 的观察摘要仅指向直接前序 B，未包含 A 的 ID。</figcaption>
+    </figure>
+    <p>“目标状态已满足”和“本次请求成功”仍然都很有用，但它们回答不了“最终这 12 条记录分别由哪次请求产出”。建议在既有恢复范例上增加<strong>多个请求共同组成一份结果</strong>的只读验收。让宿主给出有界的来源清单或不可变快照引用，不要求 VM 理解 FEM。</p>
+    <p><strong>建议验收：</strong>读者只持读取权限，也能核对 A/B/C 各贡献 2/2/8。模拟一条重复、一条缺失或输入版本不匹配，即使总数仍是 12，也不得宣称证据齐全。这几种异常是建议新增的用例，不是本次已测结果。</p>
+  </section>
+  <section>
+    <h2><span>04</span>复现与证据边界</h2>
+    <p>12 月 7 日反馈的两项需求，在本地 Leselang 工作树中已有可参考的实现：<code>docs/node-agent-host.md</code> 区分回执与独立回读；<code>docs/guarded-jobs.md</code> 讲解同一版本的读取与按快照分页。<code>docs/recovery-proof.md</code> 还区分目标状态与单次请求，文档标明是 0.4.8 之后的开发实验。本轮未把这些范例全部重测，不应将开发树等同于正式发行版。</p>
+    <details>
+      <summary>独立复现：仅需已构建的 Leselang，不依赖 Kyuubiki</summary>
+      <p>在 Leselang 根目录使用 Node.js 运行以下 ES 模块，入口相对于仓库根目录。依赖本地的 JS Bridge 构建产物和 <code>target/lean/examples/agent_worker</code>。可用 <code>node --input-type=module</code> 从标准输入执行。四组为合成输入，演示验证语义，不模拟求解。</p>
+      <pre><code id="probe">import { createRegisteredAgentHost, createRegisteredApplication, defineRegisteredTask,
+  defineSemanticCatalog, prepareSemanticCatalog } from "./packages/javascript/dist/index.js";
+import { createNodeAgentTransport } from "./packages/javascript/dist/node/index.js";
+import { randomUUID } from "node:crypto";
+import assert from "node:assert/strict";
+import { resolve } from "node:path";
+const field = name =&gt; ({kind:"field",name});
+const rows = name =&gt; ({kind:"path",path:[field(name)]});
+const task = defineRegisteredTask({
+  id:"read_batch", summary:"Observe this batch without writing.",
+  inputs:[], execution:"no_text", failure:{kind:"string",value:"unavailable"},
+  steps:[{kind:"read_control",control:"report",binding:"observed"}],
+  result:{kind:"field",binding:"observed",name:"value"},
+  verification:{kind:"javascript_task_run",max_fuel:10000,require_verified:false,
+    result:{kind:"observed",scalar_type:"string",path:[field("objects_after"),
+      {kind:"match",field:"identifier",value:"report"},field("value")]},
+    predicates:[{id:"unchanged",left:rows("objects_before"),relation:{kind:"equal"},right:rows("objects_after")}]}
+});
+const catalog = base =&gt; defineSemanticCatalog(base,{version:2,
+  operations:["gui.find","gui.observe"].map(operation =&gt; ({
+    operation,summary:"Read registered control.",effect:"read",completion:"value"
+  })),tasks:[task]});
+const executable=resolve("target/lean/examples/agent_worker");
+const done={runId:"B",status:"completed",completed:12,total:12};
+const none={outcome:"infeasible",lightestIds:[]}, ok={outcome:"feasible",lightestIds:["D2"]};
+for (const [mode,selection] of [["missing",undefined],["none",none],["winner",ok],["drift",ok]]) {
+  let value=JSON.stringify({...done,selection});
+  const application=createRegisteredApplication({report:{read:()=&gt;({
+    role:"text_field",title:"Batch",value,enabled:true,editable:false,clicks:0
+  })}});
+  const reader=createNodeAgentTransport({executable,catalog});
+  const host=createRegisteredAgentHost({window:"lab",epoch:randomUUID(),application,
+    transport:{...reader,async execute(run,signal) {
+      const raw=await reader.execute(run,signal);
+      if (mode==="drift") {
+        value=JSON.stringify({...done,runId:"C"});
+        application.changed("report");
+      }
+      return raw;
+    }},
+    observations:{before:"objects_before",after:"objects_after"}});
+  try {
+    const signal=AbortSignal.timeout(10000);
+    const {plan}=prepareSemanticCatalog(await host.describe(signal)).prepare("read_batch",{});
+    const {verification,report}=await host.executeVerified(plan,signal);
+    const raw=JSON.parse(report);
+    const observed=verification.verified?JSON.parse(raw.result.value):null;
+    assert.equal(raw.effects,2);
+    assert.equal(verification.verified, mode!=="drift");
+    if (mode==="drift") assert.equal(verification.diagnostic.code,"after_observation_mismatch");
+    else assert.equal(raw.result.value,value);
+    const outcome=observed?.selection?.outcome??"unknown";
+    assert.equal(outcome, {missing:"unknown",none:"infeasible",winner:"feasible",drift:"unknown"}[mode]);
+    console.log(mode,verification,raw.effects,outcome);
+  } finally { host.close(); }
+}</code></pre>
+      <p>本次实际输出：</p>
+      <pre><code id="transcript">missing { verified: true } 2 unknown
+none { verified: true } 2 infeasible
+winner { verified: true } 2 feasible
+drift { verified: false, diagnostic: { code: 'after_observation_mismatch' } } 2 unknown</code></pre>
+    </details>
+    <details>
+      <summary>Kyuubiki 场景、通过项与时序复现步骤</summary>
+      <p>既有回归：5 个顶层场景，含两个子测试共 7 项通过，零跳过。覆盖 Hub 导航、项目库同步与失败、离开再返回、编辑器项目身份、梁工况停止与续跑、尺寸偏差筛选、最轻设计回读。另做 3 组定时观察和 1 组连续续跑探针，没有把这些探索性检查计为已落库的长期门禁。</p>
+      <p>实际使用 macOS arm64、Chromium、Workbench 与 Hub 前端、JS Bridge、Leselang worker 和本地 Rust 梁求解器。HTTP 调度、任务标识和桌面交接采用隔离夹具，不是线上多机、已安装桌面应用、模型 API 或断电恢复验收。</p>
+      <p>复跑既有选测：在含本轮未提交适配的 Kyuubiki 工作树设置 <code>KYUUBIKI_LESELANG_ROOT</code> 指向已构建的 Leselang 根目录，<code>KYUUBIKI_LOAD_CASE_SOLVER</code> 指向 <code>workers/rust/target/debug/examples/workbench_load_case</code>，从 Kyuubiki 根目录执行：</p>
+      <pre><code>node --test --test-concurrency=1 --test-reporter=tap --test-name-pattern='Leselang VM|desktop handoff reads|Load cases: scoped automation|Beam designs: scoped Leselang|Beam envelope: reject' \
+  tests/integration/hub-leselang-navigation.test.mjs \
+  tests/integration/workbench-ui-project-handoff.test.mjs \
+  tests/integration/workbench-ui-load-cases.test.mjs</code></pre>
+      <p>复现第一节时序：参考 <code>tests/integration/workbench-ui-load-cases.test.mjs</code> 中的 <code>Beam designs: scoped Leselang</code>。宽 12 mm，厚 4 或 5 mm，材料 A/B，位移上限 1 mm，应力上限 15 MPa，对照组改 0.01 MPa。两路并行，在返回结果前暂停夹具。创建 <code>scope: "design", action: "observe"</code> 的只读控件，执行 <code>observe-load-cases.lese</code>。放行并等到完成，再用原控件读一次；最后对同一 runId 重新创建只读控件，与 <code>state/beamDesignReport</code> 核对。续跑组在两条任务在途时先申请停止，再放行这两条，等待停止后续跑。</p>
+      <p>第三节用相同 15 MPa 方案，在 A 和 B 各有两条在途时分别申请停止，再放行并等待 stopped；C 续跑至完成。逐条比较报告中的 <code>sourceRunId</code>、<code>jobId</code> 与两轮已完成记录，另检查旧批次停止请求均返回 <code>stale_run</code>。</p>
+      <p>下游定位：<code>apps/frontend/src/lib/scripting/leselang-load-cases.ts:53</code> 和 <code>:78</code>，分别准备选择结果、组合当前进度；<code>apps/frontend/src/lib/workbench/load-case-series.ts:72</code> 保留来源，<code>load-case-report.ts:38</code> 输出逐条来源。</p>
+    </details>
+    <details>
+      <summary>本地版本与产物身份</summary>
+      <dl>
+        <dt>Leselang · 开发工作树，有未提交改动</dt>
+        <dd>HEAD <code>cc17aefc92dea71dd19eb8b8a89d223f529f2a10</code>，项目清单与 Bridge 包均为 <code>0.4.8</code>。实际 worker 报告 <code>javascript.registered</code>、协议 v1、目录 v1。Node.js v24.6.0。</dd>
+        <dt>worker SHA-256</dt><dd><code>5a879128a7dae9cc0571ecd8819301f87fd6aad2f603241e54827c32c827ed32</code></dd>
+        <dt>dist/bridge.js SHA-256（仅入口文件）</dt><dd><code>01ab6dd326e858919cad9843177aa9552ae6d75d6bfdef7563b6d6b96e3df941</code></dd>
+        <dt>Kyuubiki · 含未提交的集成改动</dt>
+        <dd>HEAD <code>105fd870142eee1d372e836636c427e12d9986b7</code>，仅检出该提交不足以复现本次下游实验。</dd>
+        <dt>leselang-load-cases.ts SHA-256</dt><dd><code>d92fba960fff0142c06544c6f681af14ae8dc5dfe7ef6935053c2314fb99217a</code></dd>
+        <dt>workbench_load_case SHA-256</dt><dd><code>619990acc887eb52fe4874df2225c3b7afa30f4400317a7c679f8c24ea8b0a56</code></dd>
+      </dl>
+    </details>
+  </section>
+  <footer>建议交付两个小型 Consumer 示例。物理规则、批次调度、结果资格与来源记录归应用；Leselang 负责执行与核验所声明的证据。</footer>
+</main>
+</body>
+</html>

@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="./styles/hub-diagnostics.css" />
     <link rel="stylesheet" href="./shared/editor-chrome.css" />
     <link rel="stylesheet" href="./styles/hub-docks.css" />
+    <link rel="stylesheet" href="./styles/hub-research.css" />
   </head>
   <body>
     <a class="hub-skip-link" href="#hub-main">Skip to main content</a>
@@ -37,6 +38,7 @@
       <main class="hub-main" id="hub-main">
         <div id="model-run-strip" hidden>
           <span id="model-run-status" role="status" aria-live="polite"></span>
+          <button type="button" id="mission-return" hidden>View study</button>
           <button type="button" data-model-stop>Stop</button>
           <button type="button" id="model-run-dismiss" hidden>×</button>
         </div>
@@ -49,6 +51,7 @@
           <div class="hub-head__aside">
             <div class="hub-head__status">
               <button type="button" data-command-trigger hidden></button>
+              <button type="button" id="hub-mission-open" aria-controls="mission-room" aria-haspopup="dialog">AI study</button>
               <button type="button" id="model-control-open" aria-controls="assistant-llm-panel" data-desktop-settings-link>Model control</button>
               <label class="hub-field hub-field--stacked" data-desktop-language-field="Hub">
                 <span id="shell-language-label">Language</span>
@@ -114,6 +117,7 @@
               <div class="hub-actions desktop-shell-action-row">
                 <button type="button" data-runtime-refresh="local">Refresh</button>
                 <button class="desktop-shell-button-primary" data-action="start-local" id="hero-start-local">Start local stack</button>
+                <button type="button" id="runtime-first-study" hidden></button>
                 <button data-action="validate-env" id="hero-validate-env">Validate env</button>
               </div>
               <div class="desktop-runtime-plane" id="runtime-status-plane"></div>
@@ -487,6 +491,56 @@
         </button>
       </aside>
       <div id="hub-assistant-slot"></div>
+      <dialog id="mission-room" aria-labelledby="mission-title">
+        <header>
+          <div><span class="mission-kicker" id="mission-kicker"></span><h2 id="mission-title"></h2></div>
+          <button id="mission-hide" type="button"></button>
+        </header>
+        <section id="mission-brief">
+          <p id="mission-intro"></p>
+          <label for="mission-goal" id="mission-goal-label"></label>
+          <textarea id="mission-goal" rows="2" maxlength="1000"></textarea>
+          <details id="mission-connection">
+            <summary id="mission-provider"></summary>
+            <div id="mission-presets" hidden>
+              <span id="mission-quick"></span>
+              <button type="button" id="mission-chat">OpenAI · Chat Completions</button>
+              <button type="button" id="mission-responses">OpenAI · Responses</button>
+              <button type="button" id="mission-local"></button>
+            </div>
+            <div id="mission-credentials"></div>
+            <p id="mission-route" hidden></p>
+            <p id="mission-key-note"></p>
+          </details>
+          <details id="mission-options">
+            <summary id="mission-settings"></summary>
+            <p id="mission-spec"></p>
+            <div><label for="mission-rounds" id="mission-rounds-label"></label>
+              <select id="mission-rounds"><option>1</option><option>2</option><option selected>3</option></select>
+            </div>
+            <label><input id="mission-start-local" type="checkbox" checked/> <span id="mission-start-label"></span></label>
+          </details>
+          <p id="mission-scope"></p>
+        </section>
+        <div id="mission-stage" hidden></div>
+        <footer>
+          <output id="mission-status" role="status" aria-live="polite"></output>
+          <code id="mission-request-id" hidden></code>
+          <span id="mission-clock" role="timer" hidden></span>
+          <button id="mission-services" type="button" hidden></button>
+          <button type="button" id="mission-new" hidden></button>
+          <button type="button" id="mission-design" hidden></button>
+          <div id="mission-save" hidden>
+            <select id="mission-format" aria-labelledby="mission-report">
+              <option value="page">HTML</option>
+              <option value="report">JSON</option>
+            </select>
+            <button type="button" id="mission-report"></button>
+          </div>
+          <button type="button" id="mission-stop" hidden></button>
+          <button type="button" id="mission-start"></button>
+        </footer>
+      </dialog>
     </div>
 
     <script src="./hub-boot-probe.js"></script>

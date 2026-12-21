@@ -8,8 +8,11 @@ import type { PanelSide, PanelEdgeEdit } from "../models/panel-edge";
 import { createSolidFaceControls, type SolidEdit } from "./leselang-solid-face.ts";
 import type { SolidSide } from "../models/solid-face-case";
 import { createSolidCheckControls,createSolidStudyObservation, type SolidCheckGrant } from "./leselang-solid-check.ts";
+import type { BeamEditor, createBeamAuthoring, resumeBeamAuthoring } from "./leselang-beam-authoring";
 
 declare global {
+  interface Window { __kyuubikiBeginBeamLese?: () => Promise<ReturnType<typeof createBeamAuthoring>> }
+  interface Window { __kyuubikiResumeBeamLese?: (source: string, approvedDigest: string) => ReturnType<typeof resumeBeamAuthoring> }
   interface Window { __kyuubikiLoadCaseLeseControls?: (grant: LoadCaseGrant) => ReturnType<typeof createLoadCaseControls> }
   interface Window { __kyuubikiSelectionSetLeseControls?: (name: string) => ReturnType<typeof createSelectionSetControls> }
   interface Window { __kyuubikiProjectLeseObservation?: () => { active_project: { read: () => { role: string; title: string; value: string; enabled: boolean; editable: boolean; clicks: number } } } }
@@ -22,6 +25,7 @@ declare global {
 
 export function installWorkbenchGuiHost(input: {
   getSnapshot: () => unknown;
+  getBeamEditor?: () => BeamEditor;
   invokeAction: (id: string, payload: Record<string, unknown>, source: "script", note: string) => Promise<unknown>;
 }) {
   const installation = installGuiAutomation({
@@ -38,6 +42,28 @@ export function installWorkbenchGuiHost(input: {
   window.__kyuubikiSelectionSetLeseControls = setControls;
   const caseControls = (grant: LoadCaseGrant) => createLoadCaseControls(installation.host, grant);
   window.__kyuubikiLoadCaseLeseControls = caseControls;
+  let active = true;
+  const beamContext = async () => {
+    const [scripting, { captureWorkbenchApiAuthority }] = await Promise.all([
+      import("./leselang-beam-authoring"), import("../api/auth-context"),
+    ]);
+    if (!active || !input.getBeamEditor) throw Error("beam:editor_unavailable");
+    const owns = captureWorkbenchApiAuthority("/api/v1/projects", "/api/v1/models", "/api/v1/model-versions",
+      "/api/v1/fem", "/api/v1/jobs");
+    return { scripting, editor: input.getBeamEditor, owns: () => active && owns() };
+  };
+  const beginBeam = async () => {
+    const { scripting, editor, owns } = await beamContext();
+    return scripting.createBeamAuthoring(installation.host, editor, owns);
+  };
+  const resumeBeam = async (source: string, digest: string) => {
+    const { scripting, editor, owns } = await beamContext();
+    return scripting.resumeBeamAuthoring(installation.host, editor, owns, source, digest);
+  };
+  if (input.getBeamEditor) {
+    window.__kyuubikiBeginBeamLese = beginBeam;
+    window.__kyuubikiResumeBeamLese = resumeBeam;
+  }
   const solid = (s:SolidSide,edit?:SolidEdit) => createSolidFaceControls(installation.host,s,edit);
   window.__kyuubikiSolidFaceLeseControls = solid;
   const check=(grant:SolidCheckGrant)=>createSolidCheckControls(installation.host,grant);
@@ -52,6 +78,9 @@ export function installWorkbenchGuiHost(input: {
   } } });
   window.__kyuubikiProjectLeseObservation = projectObservation;
   return { host: installation.host, dispose() {
+    active = false;
+    if (window.__kyuubikiBeginBeamLese === beginBeam) delete window.__kyuubikiBeginBeamLese;
+    if (window.__kyuubikiResumeBeamLese === resumeBeam) delete window.__kyuubikiResumeBeamLese;
     if (window.__kyuubikiLoadCaseLeseControls === caseControls) delete window.__kyuubikiLoadCaseLeseControls;
     if (window.__kyuubikiSelectionSetLeseControls === setControls) delete window.__kyuubikiSelectionSetLeseControls;
     if (window.__kyuubikiProjectLeseObservation === projectObservation) delete window.__kyuubikiProjectLeseObservation;

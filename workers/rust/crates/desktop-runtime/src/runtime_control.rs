@@ -313,10 +313,8 @@ fn prepare_start(paths: &RuntimePaths, requested_mode: &str) -> Result<PreparedS
     if mode != "distributed" && !options.orchestrator_only {
         crate::runtime_agent_storage::network_policy(&env)?;
     }
-    env.entry("KYUUBIKI_ORCHESTRATOR_URL".to_string())
-        .or_insert_with(|| options.orchestrator_url());
     let endpoints = agent_endpoints(&env);
-    env.insert("KYUUBIKI_AGENT_ENDPOINTS".to_string(), endpoints.clone());
+    env.insert("KYUUBIKI_AGENT_ENDPOINTS".to_string(), endpoints);
     env.entry("KYUUBIKI_AGENT_DISCOVERY".to_string())
         .or_insert_with(|| "static".to_string());
     augment_path(paths, &mut env);
@@ -331,7 +329,7 @@ fn prepare_start(paths: &RuntimePaths, requested_mode: &str) -> Result<PreparedS
 
 fn start_prepared(paths: &RuntimePaths, prepared: PreparedStart) -> Result<String, String> {
     let PreparedStart {
-        env,
+        mut env,
         mode,
         existing_mode,
         options,
@@ -372,7 +370,7 @@ fn start_prepared(paths: &RuntimePaths, prepared: PreparedStart) -> Result<Strin
         for port in agent_ports(&paths.root, &env) {
             let pid = paths.run.join(format!("agent-{port}.pid"));
             let previous_pid = read_pid(&pid);
-            let result = start_agent(paths, port, &env);
+            let result = start_agent(paths, port, &env, options);
             record_started(
                 &mut started,
                 &pid,
@@ -383,6 +381,9 @@ fn start_prepared(paths: &RuntimePaths, prepared: PreparedStart) -> Result<Strin
             lines.push(rollback_on_error(result, &mut started)?);
         }
     }
+    // The frontend's proxy destination is not an Agent registration request.
+    env.entry("KYUUBIKI_ORCHESTRATOR_URL".into())
+        .or_insert_with(|| options.orchestrator_url());
     let orchestrator_pid = options.orchestrator_pid(&paths.run);
     let previous_pid = read_pid(&orchestrator_pid);
     let result = start_orchestrator(paths, &env, &mode, options);
@@ -451,6 +452,7 @@ fn start_agent(
     paths: &RuntimePaths,
     port: u16,
     env: &HashMap<String, String>,
+    options: RuntimeOptions,
 ) -> Result<String, String> {
     if already_running(
         &paths.run.join(format!("agent-{port}.pid")),
@@ -471,6 +473,8 @@ fn start_agent(
         let spec = paths.service("agent", &[("port", port.to_string())])?;
         (spec.command, spec.args, spec.cwd)
     };
+    let mut agent_env = crate::runtime_agent_storage::agent_environment(&paths.state, port, env)?;
+    crate::runtime_agent_storage::configure_agent_route(&mut agent_env, port, options);
     let process = ManagedProcess {
         label: format!("agent[{port}]"),
         command,
@@ -479,7 +483,7 @@ fn start_agent(
         pid: paths.run.join(format!("agent-{port}.pid")),
         log: paths.run.join(format!("agent-{port}.log")),
         port: Some(port),
-        env: crate::runtime_agent_storage::agent_environment(&paths.state, port, env)?,
+        env: agent_env,
     };
     spawn_managed(process, Duration::from_secs(60))?;
     Ok(format!("started Rust FEM agent at tcp://127.0.0.1:{port}"))

@@ -1,3 +1,4 @@
+import { readStudyFailure } from "./beam-mission.js";
 function observation(title, value) {
     // The registered Rust host accepts text_field or button, not a DOM label.
     return { read: () => ({ role: "text_field", title, value: value(), enabled: true, editable: false, clicks: 0 }) };
@@ -39,6 +40,26 @@ export function createLeselangLibraryLookup(host, projectId, lookup) {
             const { page, tab } = host.state();
             return page === "projects" && tab === "library" ? lookup(projectId) : "not_in_library";
         }) };
+}
+// The embedder may pre-bind a model profile. Lese sees only a destination and
+// counters and coarse failure codes, never a connection, approval or prompt.
+export function createLeselangStudyControls(host, study) {
+    if (host.surface !== "hub")
+        throw new Error("Expected Hub GUI");
+    const read = () => {
+        host.state();
+        const { visible, phase, round, jobs, feasible, failure } = study.read();
+        const issue = phase === "failed" && readStudyFailure(failure);
+        return { visible, phase, round, jobs, feasible,
+            ...(issue && { failure: { code: issue.code, status: issue.status,
+                    ...(issue.providerCode && { providerCode: issue.providerCode }) } }) };
+    };
+    const current = observation("Study view", () => read().visible ? "open" : "closed");
+    return {
+        study_view: current,
+        study_progress: observation("Study progress", () => JSON.stringify(read())),
+        open_study: navigation("View study", current, (value, clicks) => value === "closed" && clicks === 0 && study.canOpen(), study.open),
+    };
 }
 // Each session gets one fixed destination, never a generic dispatcher.
 export function createLeselangInstallerControls(shell) {

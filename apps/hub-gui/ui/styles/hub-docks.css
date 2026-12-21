@@ -175,6 +175,16 @@
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M12 3v18M3 12h18'/%3E%3C/svg%3E") center/contain;
 }
 #home-project-feedback { padding: 8px 16px; margin: 0; color: #ffa895; overflow-wrap: anywhere; }
+#home-project-feedback:has([data-study]) {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px;
+  background: var(--dock-field); border-inline-start: 3px solid currentColor;
+  color: #ffbf80;
+}
+#home-project-feedback:has([data-study="checking"]) { color: var(--dock-blue); }
+#home-project-feedback:has([data-study="ready"]) { color: #85dcb0; }
+#home-project-feedback [data-study] { flex: 1 1 280px; min-width: 0; }
+#home-project-feedback button { max-width: 100%; white-space: normal; }
+#home-project-feedback button[hidden] { display: none; }
 .home-recent-columns, #home-recent-list button {
   display: grid;
   grid-template-columns: 22px minmax(0, 2fr) minmax(0, 3fr) 14px;

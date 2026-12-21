@@ -3,19 +3,8 @@ import {
   requestAssistantJson, validateAssistantEndpoint,
 } from "./model-connection.ts";
 
-// Fixed synthetic input only. The SDK compatibility test compares the actual message.
-export const beamPilotBrief = [
-  "Plan a small independent check for an ideal 200 mm end-loaded Euler-Bernoulli cantilever. SI density, no self-weight.",
-  "Material A: E=69 GPa, density 2700 kg/m^3, E +/-3%; B: E=200 GPa, density 7800 kg/m^3, E +/-5%.",
-  "Downward tip loads 1,2,3 N each +/-10%.",
-  "Uniform solid rectangle: nominal width b=12000..24000 and bending thickness h=3000..5000, in whole micrometres, each with independent +/-25 micrometre tolerance.",
-  "Require |tip|<=1 mm and |bending stress|<=15 MPa even at simultaneous adverse bounds.",
-  "Minimize upper mass.",
-  "Select one boundary candidate per material for the nominal dimensions domain; also propose one candidate where all realized dimensions must remain inside those limits and one deliberately lighter control likely to fail. I=bh^3/12, W=bh^2/6.",
-  "All four points must be distinct.",
-  "Return only this strict JSON shape, with integer micrometres, no prose: {\"a\":{\"width_um\":0,\"thickness_um\":0},\"b\":{\"width_um\":0,\"thickness_um\":0},\"inside\":{\"width_um\":0,\"thickness_um\":0},\"control\":{\"width_um\":0,\"thickness_um\":0}}.",
-  "The host will simulate BOTH materials at all proposed dimensions, not trust any predictions.",
-].join(" ");
+import { beamPilotBrief } from "../../../../desktop-shared/src/beam-mission.ts";
+export { beamPilotBrief };
 
 export async function requestBeamProposal(baseUrl: string, model: string, apiKey: string, signal: AbortSignal) {
   if (!model.trim() || model.length > 256 || /[\u0000-\u001f\u007f]/u.test(model)) {

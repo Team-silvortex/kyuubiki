@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import type { BeamRestartIO } from "@/lib/scripting/leselang-beam-checkpoint";
 import { withWorkbenchFeedbackInvalidation } from "./workbench-feedback";
 import { workbenchAdminRecordSources } from "./workbench-admin-record-source";
 import type { ModelBatchDraftCache } from "./model/workbench-model-batch-draft";
@@ -521,6 +522,17 @@ export function useWorkbenchMainComposition(props: WorkbenchMainCompositionProps
   });
 
   const mainShellMountProps = buildWorkbenchMainShellComposition({
+    beamRestart: {
+      fetchModel: id => props.projectLibraryBackendService.fetchModel(id),
+      fetchJob: id => props.adminDataBackendService.fetchJob(id),
+      openVersion: openModelVersionById,
+      showResult(job, result, modelName) {
+        ++props.jobPollTokenRef.current;
+        props.workspaceState.setLoadedModelName(modelName);
+        props.workspaceState.setJob(job);
+        props.workspaceState.setResult(result);
+      },
+    } satisfies BeamRestartIO,
     immersiveModelStorage: {
       projects: props.projects, selectedProjectId: props.selectedProjectId,
       selectedModelId: props.selectedModelId, selectedVersionId: props.selectedVersionId,

@@ -293,8 +293,7 @@ pub(crate) fn request_secured(
     exchange_secured(endpoint, method, params, RPC_TIMEOUT, security)
 }
 
-#[cfg(test)]
-fn request_with_timeout(
+pub(crate) fn request_with_timeout(
     endpoint: &str,
     method: &str,
     params: Value,
@@ -303,7 +302,6 @@ fn request_with_timeout(
     exchange_with_timeout(endpoint, method, params, timeout).map_err(|error| error.message)
 }
 
-#[cfg(test)]
 fn exchange_with_timeout(
     endpoint: &str,
     method: &str,

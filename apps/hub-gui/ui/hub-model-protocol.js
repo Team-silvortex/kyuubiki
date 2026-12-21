@@ -1,36 +1,158 @@
+import { studyProviderCode, studyRequestId } from "./shared/beam-mission.js";
+
 // Only this adapter needs to know the provider's request and response envelopes.
-export async function requestModelContent({ protocol, baseUrl, model, apiKey, messages, signal }) {
-  if (!["chat", "ollama"].includes(protocol)) throw new Error("Unsupported model protocol");
+const paths = { chat: "/chat/completions", ollama: "/api/chat", responses: "/responses" };
+export const modelProtocol = name => typeof name === "string" && Object.hasOwn(paths, name);
+export function modelRoutePreview(protocol, baseUrl) {
+  const { pathname } = modelRequestUrl(protocol, baseUrl);
+  const path = paths[protocol];
+  // A custom gateway may carry private routing information in its prefix.
+  return pathname === path || pathname === "/v1" + path ? pathname : "…" + path;
+}
+
+// Only bounded, client-defined categories cross into an assistant or study.
+// Never attach the fetch exception, status text, response body or credentials.
+export class ModelRequestError extends Error {
+  constructor(code, message = "Invalid model response", providerCode) {
+    super(message);
+    this.code = code;
+    if (providerCode) this.providerCode = providerCode;
+  }
+}
+
+// A copied endpoint and the provider's base address should reach the same
+// service. A conflicting explicit protocol is a local setup error, not a retry.
+export function modelRequestUrl(protocol, baseUrl) {
+  if (!modelProtocol(protocol)) throw new Error("Unsupported model protocol");
+  const url = new URL(baseUrl);
+  const base = url.pathname.replace(/\/+$/u, "") ||
+    (url.origin === "https://api.openai.com" && protocol !== "ollama" ? "/v1" : "");
+  const supplied = Object.entries(paths).find(([, suffix]) => base.endsWith(suffix));
+  if (supplied && supplied[0] !== protocol) throw new Error("Model protocol and endpoint differ");
+  if (supplied) url.pathname = base;
+  else if (protocol === "ollama" && base.endsWith("/api")) url.pathname = base + "/chat";
+  else url.pathname = base + paths[protocol];
+  return url;
+}
+
+function requestBody(protocol, model, messages) {
+  if (protocol === "ollama") return { model, messages, stream: false, format: "json" };
+  if (protocol === "responses") {
+    return { model, input: messages, store: false, max_output_tokens: 8192, text: { format: { type: "json_object" } } };
+  }
+  return { model, messages, response_format: { type: "json_object" } };
+}
+
+function readMessage(protocol, result) {
+  const invalid = (code = "envelope") => { throw new ModelRequestError(code); };
+  if (!result || typeof result !== "object") return invalid();
+  if (result.error || result.status === "failed") return invalid("api_error");
+  if (protocol === "responses") {
+    if (result.status === "incomplete") {
+      return invalid(result.incomplete_details?.reason === "content_filter" ? "refused" : "incomplete");
+    }
+    if (result.status !== "completed" || !Array.isArray(result.output)) return invalid();
+    const messages = result.output.filter(item => item?.type !== "reasoning");
+    const [reply] = messages;
+    if (reply?.status === "incomplete") return invalid("incomplete");
+    if (reply?.content?.[0]?.type === "refusal") return invalid("refused");
+    if (messages.length !== 1 || reply?.type !== "message" || reply.role !== "assistant" ||
+        (reply.status !== undefined && reply.status !== "completed") ||
+        !Array.isArray(reply.content) || reply.content.length !== 1 || reply.content[0]?.type !== "output_text") return invalid();
+    return reply.content[0].text;
+  }
   const native = protocol === "ollama";
-  const endpoint = new URL(baseUrl);
-  endpoint.pathname = endpoint.pathname.replace(/\/+$/u, "") + (native ? "/api/chat" : "/chat/completions");
-  const response = await fetch(endpoint, {
-    method: "POST", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", cache: "no-store",
-    signal, headers: { "Content-Type": "application/json", ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
-    body: JSON.stringify(native ? { model, messages, stream: false, format: "json" }
-      : { model, messages, response_format: { type: "json_object" } }),
-  });
+  const reason = native ? result.done_reason : result.choices?.[0]?.finish_reason;
+  if (reason === "length" || (native && result.done === false)) return invalid("incomplete");
+  if (reason === "content_filter") return invalid("refused");
+  if (native ? result.done === false || (result.done_reason !== undefined && result.done_reason !== "stop") :
+    !Array.isArray(result.choices) || result.choices.length !== 1 ||
+    (result.choices[0]?.finish_reason !== undefined && result.choices[0].finish_reason !== "stop")) return invalid();
+  const message = native ? result.message : result.choices[0]?.message;
+  if (message?.refusal) return invalid("refused");
+  if (message?.tool_calls?.length || message?.function_call ||
+      (message?.role !== undefined && message.role !== "assistant")) return invalid();
+  return message?.content;
+}
+
+export async function requestModelContent({ protocol, baseUrl, model, apiKey, messages, signal, onUsage, onResponse }) {
+  const endpoint = modelRequestUrl(protocol, baseUrl);
+  if (apiKey && /[^\x21-\x7e]/u.test(apiKey)) throw new ModelRequestError("key_format", "Invalid API key format");
+  let response;
+  try {
+    response = await fetch(endpoint, {
+      method: "POST", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", cache: "no-store",
+      signal, headers: { "Content-Type": "application/json", ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
+      body: JSON.stringify(requestBody(protocol, model, messages)),
+    });
+  } catch {
+    throw new ModelRequestError("transport", "No readable model response");
+  }
+  const id = studyRequestId(response.headers.get("x-request-id"));
+  onResponse?.(response.status, apiKey && id?.includes(apiKey) ? undefined : id);
   if (!response.ok) {
-    await response.body?.cancel();
-    throw new Error(`Model request failed (HTTP ${response.status})`);
+    const providerCode = await httpDetail(response, signal);
+    throw new ModelRequestError("http", `Model request failed (HTTP ${response.status})`, providerCode);
   }
   const reader = response.body?.getReader();
-  if (!reader) throw new Error("Empty model response");
+  if (!reader) throw new ModelRequestError("empty", "Empty model response");
+  const result = await readJson(reader, 1024 * 1024);
+  const input = result?.usage?.input_tokens ?? result?.usage?.prompt_tokens ?? result?.prompt_eval_count;
+  const output = result?.usage?.output_tokens ?? result?.usage?.completion_tokens ?? result?.eval_count;
+  if ([input, output].every(n => Number.isSafeInteger(n) && n >= 0)) onUsage?.({ input, output });
+  const content = readMessage(protocol, result);
+  if (typeof content !== "string" || !content.trim()) throw new ModelRequestError("empty", "Missing model message");
+  return content;
+}
+
+// The status is authoritative even if a gateway streams an endless error page.
+// Keep only a recognized error.code, never a message or an arbitrary body.
+async function httpDetail(response, signal) {
+  const limit = 16 * 1024;
+  const mime = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+  if (![404, 429].includes(response.status) || !["application/json", "application/problem+json"].includes(mime) ||
+      Number(response.headers.get("content-length")) > limit || signal?.aborted) {
+    void response.body?.cancel().catch(() => {});
+    return;
+  }
+  const reader = response.body?.getReader();
+  if (!reader) return;
+  let abandoned = false;
+  const cancel = () => { abandoned = true; void reader.cancel().catch(() => {}); };
+  const timer = setTimeout(cancel, 750);
+  signal?.addEventListener("abort", cancel, { once: true });
+  try {
+    const data = await readJson(reader, limit);
+    if (!abandoned) return studyProviderCode(response.status, data?.error?.code);
+  } catch {
+    return;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", cancel);
+  }
+}
+
+async function readJson(reader, limit) {
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let length = 0, text = "";
   try {
     for (;;) {
-      const { value, done } = await reader.read();
+      const { value, done } = await reader.read().catch(() => { throw new ModelRequestError("interrupted"); });
       if (done) break;
       length += value.length;
-      if (length > 1024 * 1024) { await reader.cancel(); throw new Error("Model response exceeds 1 MiB"); }
-      text += decoder.decode(value, { stream: true });
+      if (length > limit) {
+        void reader.cancel().catch(() => {});
+        throw new ModelRequestError("response_size", limit === 1024 * 1024
+          ? "Model response exceeds 1 MiB" : "Error detail too large");
+      }
+      try { text += decoder.decode(value, { stream: true }); }
+      catch {
+        void reader.cancel().catch(() => {});
+        throw new ModelRequestError("envelope");
+      }
     }
-    let result;
-    try { result = JSON.parse(text + decoder.decode()); }
-    catch { throw new Error("Invalid model response"); }
-    const content = native ? result?.message?.content : result?.choices?.[0]?.message?.content;
-    if (typeof content !== "string" || !content.trim()) throw new Error("Missing model message");
-    return content;
+    if (!length) throw new ModelRequestError("empty", "Empty model response");
+    try { return JSON.parse(text + decoder.decode()); }
+    catch { throw new ModelRequestError("envelope"); }
   } finally { reader.releaseLock(); }
 }

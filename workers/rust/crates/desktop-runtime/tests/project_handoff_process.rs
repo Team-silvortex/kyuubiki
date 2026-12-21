@@ -3,6 +3,8 @@ use kyuubiki_desktop_runtime::project_handoff::{
     FailureReason, claim, finish, first_research, installer_services, launch,
 };
 use std::fs;
+use std::io::{Read, Write};
+use std::net::TcpListener;
 use std::path::Path;
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
@@ -10,6 +12,59 @@ use std::time::{Duration, Instant};
 const ROLE: &str = "KYUUBIKI_HANDOFF_TEST_ROLE";
 const FIRST: &str = "beam-a";
 const SECOND: &str = "beam-b";
+
+fn study_visit(
+    agent: Option<&str>,
+    start: impl FnOnce() -> Result<String, String>,
+) -> Result<String, String> {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            listener.set_nonblocking(true).unwrap();
+            let deadline = Instant::now() + Duration::from_secs(5);
+            let mut socket = loop {
+                match listener.accept() {
+                    Ok((socket, _)) => break socket,
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        assert!(Instant::now() < deadline, "missing study preflight");
+                        std::thread::sleep(Duration::from_millis(5));
+                    }
+                    Err(e) => panic!("study listener failed: {e}"),
+                }
+            };
+            socket.set_nonblocking(false).unwrap();
+            socket
+                .set_read_timeout(Some(Duration::from_secs(3)))
+                .unwrap();
+            let mut size = [0; 4];
+            socket.read_exact(&mut size).unwrap();
+            let len = u32::from_be_bytes(size) as usize;
+            assert!(len < 4096);
+            let mut frame = vec![0; len];
+            socket.read_exact(&mut frame).unwrap();
+            let req: serde_json::Value = serde_json::from_slice(&frame).unwrap();
+            assert_eq!(req["method"], "describe_agent");
+            let reply = kyuubiki_protocol::RpcResponse::success(
+                req["id"].as_str().unwrap(),
+                serde_json::json!({
+                    "program":"kyuubiki-rust-agent", "role":"solver_agent",
+                    "protocol":{"rpc_version":1,"methods":["describe_agent","solve_beam_1d"]},
+                    "deployment_readiness":{"agent_id":agent,"ready":true},
+                    "connection_access":{"control_allowed":true},
+                    "lifecycle":{"accepting_new_work":true},
+                    "execution_admission":{"active_execution_count":0,"max_active_executions":1}
+                }),
+            );
+            let bytes = serde_json::to_vec(&reply).unwrap();
+            socket
+                .write_all(&(bytes.len() as u32).to_be_bytes())
+                .unwrap();
+            socket.write_all(&bytes).unwrap();
+        });
+        first_research::launch_on_loopback(port, start)
+    })
+}
 
 fn actor(home: &Path, role: &str) -> Command {
     let mut command = Command::new(std::env::current_exe().unwrap());
@@ -153,7 +208,12 @@ fn isolated_actor() {
             };
             finish(&ticket.id, selected, reason).unwrap();
         }
-        for visible in [false, true] {
+        for (visible, agent) in [
+            (false, Some("beam-solver")),
+            (true, None),
+            (true, Some("stale-solver")),
+            (true, Some("beam-solver")),
+        ] {
             let visit = loop {
                 if let Some(v) = first_research::claim().unwrap() {
                     break serde_json::to_value(v).unwrap();
@@ -168,8 +228,8 @@ fn isolated_actor() {
             assert!(claim().unwrap().is_none());
             assert!(finish(id, Some("first-research"), None).is_err());
             assert!(installer_services::finish(id, true).is_err());
-            first_research::finish(id, visible).unwrap();
-            assert!(first_research::finish(id, true).is_err());
+            first_research::finish(id, visible, agent.map(str::to_owned)).unwrap();
+            assert!(first_research::finish(id, true, Some("beam-solver".into())).is_err());
         }
         return;
     }
@@ -201,11 +261,17 @@ fn isolated_actor() {
     );
     assert_eq!(launch(SECOND.into(), &mut reactivate).unwrap(), SECOND);
     assert_eq!(
-        first_research::launch(&mut reactivate).unwrap_err(),
-        "handoff:unconfirmed"
+        study_visit(None, || panic!("anonymous Agent launched Workbench")).unwrap_err(),
+        "study:identity"
     );
+    for expected in ["handoff:unconfirmed", "study:blocked", "study:unverified"] {
+        assert_eq!(
+            study_visit(Some("beam-solver"), &mut reactivate).unwrap_err(),
+            expected
+        );
+    }
     assert_eq!(
-        first_research::launch(reactivate).unwrap(),
+        study_visit(Some("beam-solver"), reactivate).unwrap(),
         "first-research"
     );
     assert!(receiver.0.wait().unwrap().success());

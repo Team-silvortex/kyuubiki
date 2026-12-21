@@ -1,0 +1,29 @@
+{
+  "title": "Build and revise a cantilever | Workbench | Lese 0.5.0 | javascript.registered",
+  "mission": "Start a new project without a sample. Rectangular uniform cantilever, length 200 mm, width 12 mm, first depth 4 mm, E 69 GPa, density 2700 kg/m^3. Clamp the left end, free end carries 3 N down. Save, solve and read. Based on that measured result, use your one redesign to choose the lightest depth (4.0 to 7.0 mm, increments of 0.1 mm) meeting |tip deflection| <= 1.0 mm and peak bending stress <= 15 MPa. No other changes. Save, solve and read again.",
+  "protocol": [
+    "Write only the program for this stage. No Markdown. One fn main() with no arguments. Helper functions may take named typed parameters, for example fn label(s: string) = s. No infix syntax.",
+    "bind(a: EXPR, body: NEXT) evaluates EXPR once and makes a available in NEXT. Example of two local variables: fn label() = bind(word: \"ready\", body: bind(copy: word, body: copy)). Use an expression after body:, never a lambda or a bare function name. Only top-level fn declarations. choose(when: PURE_BOOL, then: A, otherwise: B) needs two branches of the same type. Never put a GUI read inside when.",
+    "Every control is found by gui.find(name: \"NAME\"). For target t bind a fresh s to gui.observe(target: t). field(value: s, name: \"value\") is its text. For all actions use field(value: s, name: \"revision\") from that same target.",
+    "Types: gui.find returns an object handle. gui.observe returns a snapshot record, never a target. gui.set_text and gui.click return bool. Use a DISTINCT variable name for each bind to avoid shadowing handles. Snapshot fields: enabled: bool (not text), revision: integer, value: string. Every bind has a literal body: label.",
+    "Write each listed field once using gui.set_text(target: t, expected_revision: REV, text: \"TEXT\"). Decimal numbers use ASCII dot and no units. Then find and observe the listed button. For its handle t and snapshot s use bind(ok: choose(when: field(value: s, name: \"enabled\"), then: gui.click(target: t, expected_revision: field(value: s, name: \"revision\")), otherwise: false), body: NEXT). Do not compare enabled with text. No polling or retries.",
+    "Finally find and observe read-only receipt AFTER the decision. Return its complete value string unchanged as the final expression, not the boolean returned by a button. A restored editor only prepares a change until the host verifies this readback. On a read-only stage there is only receipt. No control outside this card exists. Old handles and grants expire.",
+    "Registered host: at most 8 functions including main, 16 GUI call sites including both branches, 16 live bindings. Keep nesting shallow. A small leaf helper may accept an object handle (type object) or text (type string). Keep branching in main. Prefer simple, distinct binding names."
+  ],
+  "depthScreen": {
+    "maxTipMm": 1,
+    "maxStressMPa": 15,
+    "card": "For this unchanged uniform linear cantilever only: displacement magnitude scales as depth^-3, bending stress as depth^-2 and mass as depth. Check both limits and the next thinner grid point before choosing. The host screens the proposal before changing the draft; only a real solve counts as the final result."
+  },
+  "stages": {
+    "project": "Field: project_name (choose an ASCII name, 1-48 characters, letters, digits, spaces or hyphens). Button: create_project.",
+    "section": "Fields: width_mm, depth_mm. Button: define_section. Keep a rectangular section in this session. Nothing in the editor is changed yet.",
+    "geometry": "Fields: span_mm, modulus_gpa. Button: build_beam. This constructs a new two-element straight beam using the confirmed section, without supports or loads.",
+    "support": "Fields: end (left or right), fix_y, fix_rz (yes or no for each translation and rotation restraint). Button: apply_support. This trial requires full clamping.",
+    "load": "Fields: end (left or right), force_n (signed, upward positive). Button: apply_load.",
+    "save": "No fields. Button: save_version. Commit the current design as a new project model version.",
+    "solve": "No fields. Button: solve. Submit only the saved version; the button returns a submission receipt. This is not proof of the numerical result.",
+    "result": "Read only. The only registered control is receipt. Return its value for the current saved version. No button is available.",
+    "resize": "The first saved version has already been solved and verified. It and any archive are read-only. This card authorizes one new draft of the SAME beam. Use the original mission and the verified first result to choose the lightest compliant new depth yourself. Return a Lese program for this stage only: set depth_mm, click change_depth when enabled, then read receipt. Leave material, width, span, support and load unchanged. Never replay the first version. Saving and solving the new draft are separate later grants."
+  }
+}

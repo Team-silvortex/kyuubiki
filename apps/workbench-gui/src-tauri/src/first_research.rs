@@ -1,6 +1,7 @@
 //! Local study. Neither Hub nor the embedded editor supplies a path or endpoint.
 pub mod history;
 pub mod sweep;
+use kyuubiki_desktop_runtime::project_handoff::first_research::{LOCAL, check_agent};
 use kyuubiki_headless_sdk::cantilever::{self, Parameters};
 use serde::Serialize;
 use serde_json::Value;
@@ -14,11 +15,6 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 use tauri_plugin_dialog::DialogExt;
-
-const LOCAL: SocketAddr = SocketAddr::V4(std::net::SocketAddrV4::new(
-    std::net::Ipv4Addr::LOCALHOST,
-    5001,
-));
 
 #[derive(Clone, Default)]
 pub struct Session(Arc<Mutex<Option<Attempt>>>);
@@ -66,11 +62,9 @@ impl Session {
 
 #[tauri::command]
 pub async fn study_agent() -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(|| {
-        cantilever::local_agent(LOCAL).map_err(|e| e.to_string())
-    })
-    .await
-    .map_err(|_| "study_unavailable".to_owned())?
+    tauri::async_runtime::spawn_blocking(check_agent)
+        .await
+        .map_err(|_| "study_unavailable".to_owned())?
 }
 
 #[tauri::command]
@@ -150,6 +144,10 @@ pub async fn run_study(
             return Ok(None);
         };
         let parent = folder.into_path().map_err(|e| e.to_string())?;
+        // The folder picker may have been open across a service restart.
+        if check_agent()? != agent {
+            return Err("study:changed".into());
+        }
         execute(LOCAL, &agent, &parent, parameters, &stop, |count| {
             if progress.send(count).is_err() {
                 stop.store(true, Ordering::Release);

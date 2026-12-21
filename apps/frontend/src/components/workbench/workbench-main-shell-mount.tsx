@@ -37,6 +37,8 @@ type WorkbenchMainShellMountProps = Record<string, any>;
 
 export function WorkbenchMainShellMount(props: WorkbenchMainShellMountProps) {
   const getScriptSnapshotRef = useRef(props.getScriptSnapshot);
+  const beamEditor = useRef(props.beamEditor);
+  beamEditor.current = props.beamEditor;
   const invokeScriptActionRef = useRef(props.invokeScriptAction);
   const revealToolsRef = useRef(props.onRevealTools);
   revealToolsRef.current = props.onRevealTools;
@@ -48,6 +50,7 @@ export function WorkbenchMainShellMount(props: WorkbenchMainShellMountProps) {
     if (!bridgeReady) return undefined;
     const { host, dispose } = installWorkbenchGuiHost({
       getSnapshot: () => getScriptSnapshotRef.current(),
+      getBeamEditor: () => beamEditor.current,
       invokeAction: async (action, payload, source, note) => {
         const response = await invokeScriptActionRef.current(action, payload, source, note);
         // Selecting the current module again does not trigger a section-change effect.

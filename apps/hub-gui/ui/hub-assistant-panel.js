@@ -193,11 +193,11 @@ export function createHubAssistantPanel(context) {
     return assistantHostRequiresTrustEngine(baseUrl);
   }
 
-  function ensureAssistantHostTrust(baseUrl, apiKey) {
+  function ensureAssistantHostTrust(baseUrl, apiKey, notice) {
     return ensureAssistantHostTrustEngine(baseUrl, apiKey, {
       trustedHosts: context.state.assistantTrustedHosts,
       persistTrustedHosts: context.persistHubAssistantTrustedHosts,
-      confirm: window.confirm.bind(window),
+      confirm: message => window.confirm(notice ?? message),
     });
   }
 

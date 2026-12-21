@@ -35,27 +35,32 @@ export function installProjectHandoff(frame, invoke, reveal, origin = "http://12
     } catch { port2.close(); done(null); }
   });
   let busy = false;
-  return async () => {
+  return async (researchOnly = false) => {
     if (busy || !foreground()) return;
     busy = true;
     let control;
     try {
       const signal = captureNavigation();
-      const ticket = await invoke("claim_project_handoff");
+      const ticket = await invoke("claim_project_handoff", researchOnly ? { researchOnly: true } : undefined);
       if (!ticket) return;
       if (ticket.view === "first-research") {
-        // A visit acknowledges the native preview only, never a solver action.
+        // A visit acknowledges the visible preview and a read-only Agent
+        // check, never a folder choice or a solve.
         let visible = false;
+        let agent = null;
         try {
           if (!signal?.aborted && foreground() && Number.isSafeInteger(ticket.expires) &&
               ticket.expires > Date.now() && !ticket.projectId && !ticket.modelStep) {
-            visible = showStudy?.() === true;
+            const study = await showStudy?.();
+            visible = study?.visible === true && !signal?.aborted && foreground() && ticket.expires > Date.now();
+            if (visible && typeof study.agent === "string" && study.agent.trim()) agent = study.agent;
           }
         } finally {
-          await invoke("finish_first_research", { id: ticket.id, visible });
+          await invoke("finish_first_research", { id: ticket.id, visible, agent });
         }
         return;
       }
+      if (researchOnly) return;
       if (ticket.modelStep) control = (await import("./shared/model-handoff.js")).showModelHandoff(ticket);
       let selected = null, reason;
       const latestStart = ticket.expires - 3500;

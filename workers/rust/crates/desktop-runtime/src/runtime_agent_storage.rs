@@ -1,9 +1,53 @@
+use crate::runtime_options::RuntimeOptions;
 use kyuubiki_protocol::{
     AGENT_ALLOWED_PEER_IPS_ENV, AGENT_TRUSTED_LAN_CONTROL_ENV, AgentNetworkAccessPolicy,
 };
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+
+/// A static local pool is polled by Orchestra. Its agents don't register
+/// themselves. Use the same configured id (or host:port) as AgentPool.
+pub(crate) fn configure_agent_route(
+    env: &mut HashMap<String, String>,
+    port: u16,
+    options: RuntimeOptions,
+) {
+    if env.get("KYUUBIKI_DEPLOYMENT_MODE").map(String::as_str) != Some("local")
+        || env.get("KYUUBIKI_AGENT_DISCOVERY").map(String::as_str) != Some("static")
+        || ["KYUUBIKI_CLUSTER_API_TOKEN", "KYUUBIKI_ORCHESTRATOR_URL"]
+            .iter()
+            .any(|name| env.get(*name).is_some_and(|v| !v.trim().is_empty()))
+    {
+        env.entry("KYUUBIKI_ORCHESTRATOR_URL".into())
+            .or_insert_with(|| options.orchestrator_url());
+        return;
+    }
+    if env
+        .get("KYUUBIKI_AGENT_ID")
+        .is_some_and(|s| !s.trim().is_empty())
+    {
+        return;
+    }
+    let Some(endpoints) = env.get("KYUUBIKI_AGENT_ENDPOINTS") else {
+        return;
+    };
+    for endpoint in endpoints.split(',').map(str::trim) {
+        let (id, address) = endpoint.split_once('@').unwrap_or((endpoint, endpoint));
+        let Some((host, number)) = address.rsplit_once(':') else {
+            continue;
+        };
+        if matches!(host, "127.0.0.1" | "localhost")
+            && number.parse::<u16>() == Ok(port)
+            && !id.is_empty()
+            && id.trim() == id
+            && !id.chars().any(char::is_control)
+        {
+            env.insert("KYUUBIKI_AGENT_ID".into(), id.to_owned());
+            return;
+        }
+    }
+}
 
 pub(crate) fn network_policy(
     env: &HashMap<String, String>,
@@ -87,6 +131,54 @@ pub(crate) fn agent_environment(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn local_pool_gives_each_agent_its_own_identity_not_a_registration_url() {
+        let base: HashMap<String, String> = [
+            ("KYUUBIKI_DEPLOYMENT_MODE".into(), "local".into()),
+            ("KYUUBIKI_AGENT_DISCOVERY".into(), "static".into()),
+            (
+                "KYUUBIKI_AGENT_ENDPOINTS".into(),
+                "127.0.0.1:5001, west@127.0.0.1:5002".into(),
+            ),
+            ("KYUUBIKI_ORCHESTRATOR_PORT".into(), "6400".into()),
+        ]
+        .into();
+        let options = RuntimeOptions::from_env(&base).unwrap();
+        for (port, id) in [(5001, "127.0.0.1:5001"), (5002, "west")] {
+            let mut env = base.clone();
+            configure_agent_route(&mut env, port, options);
+            assert_eq!(env["KYUUBIKI_AGENT_ID"], id);
+            assert!(!env.contains_key("KYUUBIKI_ORCHESTRATOR_URL"));
+        }
+        for (key, value, url) in [
+            (
+                "KYUUBIKI_AGENT_DISCOVERY",
+                "registry",
+                "http://127.0.0.1:6400",
+            ),
+            (
+                "KYUUBIKI_CLUSTER_API_TOKEN",
+                "test",
+                "http://127.0.0.1:6400",
+            ),
+            (
+                "KYUUBIKI_ORCHESTRATOR_URL",
+                "https://control.test",
+                "https://control.test",
+            ),
+        ] {
+            let mut env = base.clone();
+            env.insert(key.into(), value.into());
+            configure_agent_route(&mut env, 5001, options);
+            assert_eq!(env["KYUUBIKI_ORCHESTRATOR_URL"], url);
+            assert!(!env.contains_key("KYUUBIKI_AGENT_ID"));
+        }
+        let mut explicit = base;
+        explicit.insert("KYUUBIKI_AGENT_ID".into(), "installed-id".into());
+        configure_agent_route(&mut explicit, 5001, options);
+        assert_eq!(explicit["KYUUBIKI_AGENT_ID"], "installed-id");
+    }
     #[test]
     fn network_preflight_rejects_before_creating_managed_storage() {
         let root = std::env::temp_dir()

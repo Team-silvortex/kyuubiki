@@ -91,6 +91,14 @@
     "hub.assistant": [
       {"reason":"english","languages":["fr"],"keys":["services"]}
     ],
+    "hub.research": [
+      {"reason":"english", "languages":["ar","bn","cs","da","de","el","fa","fi","fr","he","hi","id","it","ko","ms","nl","no","pl","pt-BR","ro","ru","sv","sw","ta","th","tr","uk","ur","vi"], "keys":[
+        "background", "busy", "checking", "connection", "credentials", "design", "disconnected", "done", "draining", "edit", "exported", "goal-label", "hide", "hint", "intro", "invalid",
+        "key-note", "kicker", "loading", "local", "mismatch", "missingKey", "missingModel", "missingServer", "missingView", "new", "notSaved", "open", "opened", "planning", "proposal", "quick",
+        "ready", "report", "retry", "return", "reviewing", "rounds-label", "runtime", "saved", "scope", "services", "settings", "setup", "solving", "spec", "start", "start-label", "starting",
+        "stop", "stopped", "title", "trust", "trustNotice", "unconfirmed", "waiting", "warning", "wrongProtocol"
+      ]}
+    ],
     "hub.create": [
       {"reason":"english","languages":["de"],"keys":["name"]}
     ],
@@ -389,6 +397,14 @@
     ],
     "workbench.beam-design": [],
     "workbench.beam-pilot": [],
+    "workbench.beam-mission": [
+      {"reason":"english", "languages":["ar","bn","cs","da","de","el","fa","fi","fr","he","hi","id","it","ko","ms","nl","no","pl","pt-BR","ro","ru","sv","sw","ta","th","tr","uk","ur","vi"], "keys":[
+        "batch", "batches", "beam", "budget", "call", "caution", "checked", "checking", "compare", "cost", "counts", "deflectionExceeded", "details", "disconnected", "displacement", "draining",
+        "drawing", "exceeded", "finish", "id", "jobs", "latest", "limits", "mass", "material", "mismatch", "noUsage", "none", "opening", "passed", "planning", "progress", "proposal", "question",
+        "rank", "reduction", "refine", "repeated", "rule", "runtime", "scale", "size", "solving", "standAlone", "stopped", "stress", "stressExceeded", "summary", "thickness", "thisRound", "tied",
+        "tip", "unconfirmed", "width", "worst"
+      ]}
+    ],
     "workbench.load-case": [],
     "workbench.load-case-view": [
       {"reason":"english","languages":["da","sv"],"keys":["deformation"]}

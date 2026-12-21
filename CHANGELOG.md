@@ -1,5 +1,11 @@
 # Changelog
 
+## daji 3.10.1
+
+- [Run a bounded study from Hub](docs/tutorial-pwdt-automation.html#automatic-study). Review permissions and limits, compare the returned sections, read back the saved worst-case job, and export the study or nominal model. Provider, transport and invalid proposal errors have separate guidance.
+- [Start a first study](docs/tutorial-first-research.html#local-first-study) with a readiness check for the local solver identity, not just a process count.
+- [Hand off a cantilever after closing Workbench](docs/tutorial-pwdt-automation.html#beam-lese-authoring) in the opt-in Lese rehearsal. Verify the original result before editing, reject spent checkpoints and distinguish a completed solve from a design that meets its limits.
+
 ## daji 3.10.0
 
 - [Run a model-guided cantilever trial](docs/tutorial-pwdt-automation.html#beam-pilot). Workbench validates proposed dimensions before dispatch and shows the completed jobs, design margins and stop/resume state. [See the 32-section comparison](docs/assets/beam-design-window.svg).

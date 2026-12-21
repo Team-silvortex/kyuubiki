@@ -28,4 +28,6 @@ include!("hub_desktop_launch.rs");
 include!("hub_reports_projects.rs");
 include!("hub_project_bundles.rs");
 include!("hub_path_picker.rs");
+mod study_page;
+include!("hub_study_export.rs");
 include!("hub_commands.rs");

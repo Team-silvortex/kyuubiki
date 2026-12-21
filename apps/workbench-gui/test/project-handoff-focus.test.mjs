@@ -43,7 +43,8 @@ test("study visits cannot select a project or open after expiry, focus loss or n
   let focused = true;
   globalThis.document = { visibilityState: "visible", hasFocus: () => focused };
   t.after(() => { delete globalThis.document; });
-  for (const cause of ["expired", "mixed", "background", "navigated", "not-visible", "ok"]) {
+  const probes = ["not-visible", "legacy", "offline", "lost-focus", "expired-during", "navigate-during", "ok"];
+  for (const cause of ["expired", "mixed", "background", "navigated", ...probes]) {
     focused = true;
     const navigation = new AbortController();
     const ticket = { id: cause, view: "first-research", expires: Date.now() + 30000 };
@@ -60,10 +61,20 @@ test("study visits cannot select a project or open after expiry, focus loss or n
       assert.equal(cmd, "finish_first_research");
       receipts.push(args);
     }, () => assert.fail("a study visit cannot reveal a project"), undefined, () => navigation.signal,
-    () => { previews++; return cause !== "not-visible"; });
+    async () => {
+      previews++;
+      assert.equal(receipts.length, 0);
+      await Promise.resolve();
+      if (cause === "lost-focus") focused = false;
+      if (cause === "expired-during") ticket.expires = Date.now() - 1;
+      if (cause === "navigate-during") navigation.abort();
+      if (cause === "legacy") return true;
+      return { visible: cause !== "not-visible", agent: cause === "offline" ? null : "agent-a" };
+    });
     await check();
-    assert.equal(previews, ["ok", "not-visible"].includes(cause) ? 1 : 0);
-    assert.deepEqual(receipts, [{ id: cause, visible: cause === "ok" }]);
+    assert.equal(previews, probes.includes(cause) ? 1 : 0);
+    assert.deepEqual(receipts, [{ id: cause, visible: ["ok", "offline"].includes(cause),
+      agent: cause === "ok" ? "agent-a" : null }]);
   }
 });
 
