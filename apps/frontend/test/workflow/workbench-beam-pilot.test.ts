@@ -70,15 +70,16 @@ test("pilot: cancel, takeover, input changes, duplicate request and new manual s
     let dispatched = 0;
     const solve: WithCaseSolver = async () => { dispatched++; };
     const controller = new AbortController();
-    const reply = Promise.withResolvers<unknown>();
-    const work = sweep.pilot(solve, () => reply.promise, controller.signal);
+    let deliver!: (proposal: typeof probes) => void;
+    const reply = new Promise<typeof probes>(resolve => { deliver = resolve; });
+    const work = sweep.pilot(solve, () => reply, controller.signal);
     await assert.rejects(sweep.pilot(solve, async () => probes, controller.signal), /busy/);
     if (change === "cancel") controller.abort();
     if (change === "detach") { detach(); sweep.dispose(); }
     if (change === "edit") input.nodes[2].load_y = -99;
     if (change === "replace") { sweep.dispose(); parent.attach(); }
     if (change === "manual") await sweep.start(solve, beamPilotPlan(probes));
-    reply.resolve(probes);
+    deliver(probes);
     await assert.rejects(work, /cancelled|stale/);
     assert.equal(dispatched, change === "manual" ? 1 : 0);
     if (change === "edit") assert.equal(input.nodes[2].load_y, -99);
