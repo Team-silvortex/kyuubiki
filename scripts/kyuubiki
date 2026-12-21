@@ -6,6 +6,11 @@ export KYUUBIKI_REPO_ROOT="$ROOT_DIR"
 RUNNER="$ROOT_DIR/workers/rust/target/debug/kyuubiki-script-runner"
 RUST_ROOT="$ROOT_DIR/workers/rust"
 
+if [ "${1:-}" = "dev-disk" ]; then
+  cd "$RUST_ROOT"
+  exec cargo run --quiet --locked --release -p kyuubiki-dev-disk -- "$@"
+fi
+
 runner_is_fresh() {
   [ -x "$RUNNER" ] || return 1
   [ "$RUST_ROOT/Cargo.toml" -nt "$RUNNER" ] && return 1

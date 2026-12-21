@@ -561,6 +561,7 @@
         "workers/rust/crates/cli",
         "workers/rust/crates/agent-transport",
         "workers/rust/crates/script-runner",
+        "workers/rust/crates/dev-disk",
         "workers/rust/crates/deploy-server",
         "workers/rust/crates/platform",
         "workers/rust/crates/desktop-runtime"

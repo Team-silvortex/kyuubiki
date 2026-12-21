@@ -5,6 +5,7 @@ members = [
   "crates/cli",
   "crates/deploy-server",
   "crates/desktop-runtime",
+  "crates/dev-disk",
   "crates/engine",
   "crates/headless-sdk",
   "crates/installer",

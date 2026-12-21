@@ -47,12 +47,15 @@
       <section class="docs-card docs-section" id="source-ownership">
         <h2>One owner per responsibility</h2>
         <p class="docs-copy">
-          As of December 20, 2026, distinguish three views:
-          13 logical topology modules, 18 Rust workspace crates, and independently
+          As of December 21, 2026, distinguish three views:
+          13 logical topology modules, 19 Rust workspace crates, and independently
           deployed processes. They are not the same count. Engine and Solver are
           libraries used by the Agent; keeping their responsibilities separate
           does not require another service. Hub, Workbench and Installer remain
-          independent Apps sharing native lifecycle and UI helper code.
+          independent Apps sharing native lifecycle and UI helper code. The
+          <code>dev-disk</code> crate is a checkout maintenance tool, not a
+          runtime component. Use <code>make disk-usage</code> to distinguish
+          regenerable caches from retained builds.
         </p>
         <ul class="docs-list">
           <li>GUI and Headless SDKs are clients. PWDT automates the fixed UI;

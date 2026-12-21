@@ -1,8 +1,8 @@
 # Current Architecture Map
 
-This is the compact navigation map for the current `daji 3.x` line, reviewed
-on December 2, 2026 against the workspace manifests, topology and modeling
-call paths. It describes ownership and call paths, not installed qualification.
+This is the compact navigation map for the current `daji 3.x` line.
+The workspace and topology were reconciled on December 21, 2026.
+It describes ownership and call paths, not installed qualification.
 Version declarations belong to the manifests and [current line](current-line.md),
 not a second release timeline in this navigation map.
 
@@ -56,8 +56,10 @@ Arrows show interactions, not an exhaustive Cargo dependency graph. Shared
 schemas, TaskIR, digests, receipts and artifact contracts constrain these paths.
 The [module topology](../config/architecture/module-topology.json) groups source
 ownership and verification lanes; Cargo manifests define actual crate dependencies.
-There are 13 logical topology modules and 18 Rust workspace crates. These are
+There are 13 logical topology modules and 19 Rust workspace crates. These are
 different views, not missing modules or a requirement to merge executables.
+The [workspace test](../workers/rust/crates/script-runner/src/module_topology/workspace_tests.rs)
+checks that each Cargo member has one topology owner and one row below.
 
 The optional resource path was separated on December 13. The
 [resource contract](../workers/rust/crates/resource-contract/src/lib.rs) is a
@@ -143,9 +145,16 @@ next step's receipt, and a lost response is not permission to repeat a write.
 
 ## Runtime Data Plane
 
+### Rust Workspace
+
+The table includes the data plane's clients and development tools as well
+as its runtime libraries. Only the components on an execution path need to
+run for that workload.
+
 | Rust crate | Responsibility |
 | --- | --- |
 | `protocol` | RPC/TaskIR contracts, digests and pure shared admission rules |
+| `resource-contract` | Shared physical resource declarations, not pricing or execution receipts |
 | `agent-transport` | Shared native TLS/token transport, separate from task payloads and numerical execution |
 | `cli` | Agent process, transport, authority, Mesh, durable receipts and native command entrypoints |
 | `engine` | Reusable execution dispatch, workflow helpers and operator host |
@@ -161,7 +170,8 @@ next step's receipt, and a lost response is not permission to repeat a write.
 | `kcore` | Frozen `.kcore` computation exchange |
 | `deploy-server` | Native artifact delivery service |
 | `benchmark` | Native solver/runtime performance lanes |
-| `script-runner` | Repository operations, checks and native maintenance tools |
+| `script-runner` | Repository operations and verification entrypoints |
+| `dev-disk` | Local cache plans, footprint accounting and explicit cleanup, independent of product crates |
 
 All crate paths above are under `workers/rust/crates/`. Independent crate
 boundaries do not imply independent running processes. Engine and Solver are
@@ -379,9 +389,12 @@ Agent, Engine, SDK and desktop shells merely to reduce build artifacts.
 - Desktop icon generation owns the role variants; shared-asset sync owns the
   runtime mirrors. The [storage boundaries](project-architecture-organization.md#storage-boundaries)
   also distinguish compact project archives from human-readable JSON exports.
-- Incremental caches and hashed test executables are regenerable. Use the native
-  `make disk-usage` preview and `make clean-dev-cache` cleanup while builds/tests
-  are idle; dependency libraries, top-level tools and release bundles are retained.
+- Incremental caches and hashed test executables are regenerable. Use
+  `make disk-usage` to compare the cleanup estimate with retained Cargo profiles.
+  Run `make clean-dev-cache` only when builds, tests and frontend servers are idle.
+  Neither command needs to build the product. Dependency libraries, top-level
+  tools and release bundles are retained. For historical builds, use the
+  [separate opt-in version cleanup](development.md#development-disk-use).
 - Stop confirmed orphaned test children by exact ownership before cleanup, never
   by a broad Agent/BEAM process-name match. Installed and unrelated services stay running.
 - `tmp/` is mixed: reports can be temporary, but journals, SQLite files and

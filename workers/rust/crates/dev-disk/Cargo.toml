@@ -1,0 +1,12 @@
+[package]
+name = "kyuubiki-dev-disk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+fs2 = "0.4.3"
+
+[dev-dependencies]
+getrandom = "0.4"

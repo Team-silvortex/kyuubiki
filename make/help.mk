@@ -3,7 +3,7 @@
 help:
 	@echo "Available targets:"
 	@echo "  make tree        Print the repository scaffold"
-	@echo "  make disk-usage Preview regenerable development caches without deleting files"
+	@echo "  make disk-usage Preview reclaimable development caches and retained Cargo profiles"
 	@echo "  make clean-dev-cache Remove regenerable debug/test caches after builds and frontend servers stop"
 	@echo "  make build-frontend Build the Next.js workbench production bundle"
 	@echo "  make build-orchestrator Compile the Elixir control plane in production mode"

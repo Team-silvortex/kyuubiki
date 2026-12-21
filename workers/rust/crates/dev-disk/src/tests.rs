@@ -1,6 +1,9 @@
 use super::*;
 
+mod superseded;
+
 struct Fixture(PathBuf);
+
 impl Fixture {
     fn new() -> Self {
         let mut random = [0; 16];
@@ -248,4 +251,70 @@ fn development_disk_counts_blocks_only_when_all_links_are_in_scope() {
     assert_eq!(usage::measure(&f.0, &candidates).unwrap().reclaimable, 0);
     apply(&f.0, &candidates).unwrap();
     assert_eq!(fs::read(retained).unwrap(), vec![1; 8192]);
+}
+
+#[test]
+fn small_nonempty_sizes_do_not_round_down_to_zero() {
+    assert_eq!(usage::size(0), "0 B");
+    assert_eq!(usage::size(1023), "1023 B");
+    assert_eq!(usage::size(1024), "1.00 KiB");
+    assert_eq!(usage::size(5 << 20), "5.00 MiB");
+    assert_eq!(usage::size(1 << 30), "1.00 GiB");
+}
+
+#[test]
+fn inventory_only_reports_managed_profiles_and_never_applies_the_plan() {
+    let f = Fixture::new();
+    let debug = "workers/rust/target/debug";
+    let release = "target/desktop-cache/macos/release";
+    let removed = f.write(&format!("{debug}/incremental/one.o"));
+    let hashed = f.write(&format!("{debug}/deps/test-0123456789abcdef"));
+    f.write(&format!("{debug}/deps/test-0123456789abcdef.d"));
+    let lib = f.write(&format!("{debug}/deps/libkept.rlib"));
+    let bundle = f.write(&format!("{release}/bundle/example.app/package"));
+    f.write("tmp/data/project");
+    f.write("external/target/debug/deps/libexternal.rlib");
+    f.write("dist/release/installer");
+    let preview = |mode: &str| {
+        let options = parse_options(&["--inventory".into(), mode.into()]).unwrap();
+        assert!(options.inventory && !options.apply);
+        usage::retained(&f.0, &plan(&f.0, &options).unwrap()).unwrap()
+    };
+    let warm = preview("--test-binaries");
+    let cold = preview("--cold-debug");
+    assert_eq!(warm.len(), 2);
+    assert!(warm[Path::new(debug)] > 0);
+    assert_eq!(cold[Path::new(debug)], 0);
+    assert_eq!(warm[Path::new(release)], cold[Path::new(release)]);
+    assert!(run(&f.0, vec!["--inventory".into(), "--apply".into()]).is_err());
+    assert!(!f.0.join(debug).join(".cargo-lock").exists());
+    for path in [removed, hashed, lib, bundle] {
+        assert_eq!(fs::read(path).unwrap(), b"fixture");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn inventory_excludes_planned_aliases_and_counts_each_retained_inode_once() {
+    use std::os::unix::fs::{MetadataExt, symlink};
+    let f = Fixture::new();
+    let other = Fixture::new();
+    let keep = f.write("workers/rust/target/debug/example");
+    fs::write(&keep, [3; 8192]).unwrap();
+    let retained = f.0.join("sdks/rust/target/release");
+    let planned = f.0.join("workers/rust/target/debug/incremental");
+    for path in [&retained, &planned] {
+        fs::create_dir_all(path).unwrap();
+        fs::hard_link(&keep, path.join("alias")).unwrap();
+    }
+    let outside = other.write("unmanaged");
+    symlink(&other.0, retained.join("outside")).unwrap();
+    let files = plan(&f.0, &Options::default()).unwrap();
+    assert_eq!(usage::measure(&f.0, &files).unwrap().reclaimable, 0);
+    let inventory = usage::retained(&f.0, &files).unwrap();
+    assert_eq!(
+        inventory.values().sum::<u64>(),
+        keep.metadata().unwrap().blocks() * 512
+    );
+    assert!(outside.exists());
 }

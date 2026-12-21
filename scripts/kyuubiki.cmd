@@ -7,6 +7,7 @@ set "COMMAND=%~1"
 if "%COMMAND%"=="" set "COMMAND=help"
 
 if /I "%COMMAND%"=="help" goto :help
+if /I "%COMMAND%"=="dev-disk" goto :dev_disk
 if /I "%COMMAND%"=="status" goto :runtime
 if /I "%COMMAND%"=="start" goto :runtime
 if /I "%COMMAND%"=="start-local" goto :runtime
@@ -35,9 +36,15 @@ echo Supported commands on Windows today:
 echo   status, start*, restart*, stop, export-db
 echo   hot-status, hot-start-*, hot-stop
 echo   doctor, validate-env, install, package, package-runtime
+echo   dev-disk
 echo.
 echo For advanced desktop build and dev commands, use the Unix entrypoint or extend the Windows wrapper.
 exit /b 1
+
+:dev_disk
+cd /d "%ROOT%\workers\rust"
+cargo run --quiet --locked --release -p kyuubiki-dev-disk -- %*
+exit /b %ERRORLEVEL%
 
 :runtime
 cd /d "%ROOT%\workers\rust"
@@ -69,5 +76,6 @@ echo Examples:
 echo   scripts\kyuubiki.cmd status
 echo   scripts\kyuubiki.cmd restart-local
 echo   scripts\kyuubiki.cmd doctor
+echo   scripts\kyuubiki.cmd dev-disk --test-binaries
 echo   scripts\kyuubiki.cmd package-runtime
 exit /b 0

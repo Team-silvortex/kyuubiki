@@ -140,6 +140,10 @@ The implementation anchors are:
 - `workers/rust/crates/script-runner`
   should own native repository maintenance and verification entrypoints, not
   numerical policy or a second implementation of Installer deployment logic.
+- `workers/rust/crates/dev-disk`
+  owns the development cache allowlist, accounting and cleanup. The runner
+  delegates to this library; the lightweight CLI does not depend on the runner,
+  the solver, Installer or Agent. It does not manage installed software.
 - `schemas`
   should hold JSON contracts and examples, not app-specific implementation
   prose.
@@ -450,6 +454,7 @@ An ignored directory is not automatically safe to delete. In particular,
 | --- | --- | --- |
 | Rebuildable debug artifacts | `workers/rust/target`, `sdks/rust/target`, `workers/rust/templates/operator-crate-template/target`, desktop debug targets | Native `dev-disk` removes incremental/object output and optionally hashed executables |
 | Reusable dependencies | Cargo libraries/build dependencies, `apps/web/deps`, `apps/web/_build`, UI `node_modules` | Keep during ordinary cleanup to avoid network downloads and full recompilation |
+| Superseded first-party libraries | Hashed Cargo library files with versioned dep-info and matching fingerprints | Only `dev-disk --superseded` selects confirmed older sets. Keep the newest complete variants per profile. |
 | Shared packaging cache | `target/desktop-cache/<platform>/release` | Keep current reusable release cache; do not merge the three Apps |
 | Frontend output | `apps/frontend/.next` | Native cleanup targets `.next/cache`, not the exported/current UI payload |
 | Release products | `dist`, desktop bundles, runtime payloads | Separate review; do not delete the only usable package as cache |
@@ -463,13 +468,21 @@ make disk-usage
 make clean-dev-cache
 ```
 
-The first command previews; the second explicitly opts into removal of hashed
+The first command previews and shows the retained Cargo debug and release
+footprint. The second explicitly opts into removal of hashed
 debug Cargo executables as well as incremental/object/frontend caches. Underlying
 `./scripts/kyuubiki dev-disk --apply` omits the executable cleanup for a smaller
 tradeoff. Cargo output locks block cleanup during builds; ensure tests and
 frontend build/dev servers are idle too. Tracked output and symlinked roots
 reject cleanup. Top-level tools, dependency libraries, release products and
 runtime data are retained. Subsequent tests may need to relink.
+
+After a version change, `./scripts/kyuubiki dev-disk --superseded --inventory`
+previews historical library intermediates separately, including those in
+release profiles. No build date, filename hash or size alone proves a version.
+Missing source, unknown dep-info, incomplete fingerprints and extra files
+prevent selection. Replace `--inventory` with `--apply` only after review.
+This never selects a bundle, named executable or an entire release tree.
 
 Check process ownership separately from Cargo locks. A finished or interrupted
 test may leave an Agent or BEAM child alive after its parent exits. Confirm the
@@ -478,12 +491,14 @@ age or a process name alone is not authorization. Recheck released test ports an
 the installed service listeners. Do not delete the test's data until its owner
 and retention needs are known. Stopping leftovers does not fix the harness leak.
 
-The cleanup plan is the sole source of the per-directory size breakdown. The
-[accounting module](../workers/rust/crates/script-runner/src/development_disk/usage.rs)
-does not choose or delete files. On Unix it counts allocated file blocks only
-once and only when all hard links are in the plan. Other platforms show logical
-sizes. Neither number promises a matching free-space delta: APFS clones, snapshots
-and concurrent activity can change the observed `du`/`df` delta.
+The [cleanup plan](../workers/rust/crates/dev-disk/src/lib.rs) alone chooses
+removable files. The [accounting module](../workers/rust/crates/dev-disk/src/usage.rs)
+does not choose or delete files. Its read-only inventory excludes planned paths
+and does not scan arbitrary project or runtime data. On Unix, a file's blocks
+are reclaimable only if all links are in the plan; retained links count once
+across the listed profiles. Other platforms show logical sizes. Neither number
+promises a matching free-space delta: APFS clones, snapshots and concurrent
+activity can change the observed `du`/`df` delta.
 Never back up caches into the same repository before deleting them.
 
 Keep the existing build roots rather than inventing a target directory per test
@@ -507,7 +522,26 @@ Repository cleanup does not uninstall desktop apps or manage installed runtime
 data. Use Installer lifecycle/storage operations for those separate locations.
 Container build contexts exclude temporary research outputs and local env files.
 
-### Latest Local Maintenance: December 12, 2026
+### Latest Local Maintenance: December 21, 2026
+
+On this macOS checkout, the same `du -kd 1 .` walk measured 29,805,664 KiB
+before maintenance, 19,332,160 KiB after ordinary cleanup and 17,302,396 KiB
+after version cleanup, regression builds and final cache cleanup. Net reduction:
+11.92 GiB (about 42%). These are checkout measurements, not free-space guarantees.
+
+Version cleanup removed 161 superseded library sets. Both previews then had
+zero candidates. The retained Cargo debug and release profiles still occupied
+14.58 GiB, including 7.23 GiB of shared macOS packaging output. No cold cleanup
+was applied. The 1,767 files under the macOS bundle directory and `dist`
+matched their pre-pruning digests. The existing research archive passed its
+1,086-file checksum check and offline SDK replay.
+
+The standalone maintenance CLI built offline from an empty Cargo target with
+cached dependency sources. A two-version Cargo fixture reused the newer library
+without rebuilding, regenerated the old version on rollback and refused cleanup
+while a real release build held the output lock.
+
+### Previous Local Maintenance: December 12, 2026
 
 The first warm cleanup removed 42,098 entries. A same-root `du -x -k -d 1 .`
 walk changed from 30,649,992 to 18,788,604 KiB, a reduction of 11.31 GiB,

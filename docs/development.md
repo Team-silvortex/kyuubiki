@@ -84,15 +84,19 @@ The standalone Rust SDK uses the same development/test defaults.
 
 Use `make disk-usage` to preview regenerable caches, and `make clean-dev-cache`
 to remove them after builds and frontend development servers have stopped.
-Both use the native `dev-disk` command. Its default is preview-only:
+Both use the native `dev-disk` command. The Unix and Windows wrappers run
+`kyuubiki-dev-disk` in the existing Rust release profile, outside the debug
+trees being cleaned. This requires Cargo and its small dependency set, not a
+build of the full script runner or the product. The default is preview-only:
 
 ```text
 ./scripts/kyuubiki dev-disk
+./scripts/kyuubiki dev-disk --inventory --test-binaries
 ./scripts/kyuubiki dev-disk --apply
 ./scripts/kyuubiki dev-disk --apply --test-binaries
 ```
 
-Cleanup is limited to known Cargo debug incremental directories, leftover
+Ordinary cleanup is limited to known Cargo debug incremental directories, leftover
 `*.rcgu.o` files, and `apps/frontend/.next/cache`. In `debug/examples`, object
 files must also match a hashed Cargo target with a dep-info companion.
 `--test-binaries` additionally removes hashed executables with Cargo dep-info
@@ -102,19 +106,37 @@ checked-in evidence, generated exports and installed applications. Cargo output
 locks prevent cleanup during a Rust build; tracked files or symlinked cache
 ancestors cause refusal. The next affected build regenerates removed artifacts.
 
-If old hashed libraries and metadata dominate the checkout after many revisions,
-first preview `./scripts/kyuubiki dev-disk --cold-debug`. After stopping local
-builds, tests and frontend development servers, add `--apply` to run it. This
-also removes the hashed example executables and the allowlisted debug profiles' entire `deps`, `.fingerprint` and
-`build` directories together. The next build recompiles its dependencies; use
-the ordinary warm cleanup during daily iteration. Named top-level executables,
-release/packaging outputs, installed runtimes, credentials and research records
-are outside the cold cleanup. No global Cargo, npm or browser cache is purged.
+After switching versions, preview a separate, narrower alternative to rebuilding
+dependencies from scratch:
 
-Preview sizes are logical bytes: incremental files can be hard-linked to the
-objects in `deps`, so summing them overstates freed disk space. Measure actual
-space with filesystem usage before and after cleanup. Repeated on-disk test
-fixtures are disposable during development; retain compact results and their
+```text
+./scripts/kyuubiki dev-disk --superseded --inventory
+./scripts/kyuubiki dev-disk --superseded --apply
+```
+
+This mode only selects complete older Kyuubiki library intermediates
+(`.rlib`, `.rmeta`, dep-info and matching Cargo fingerprint) in managed
+debug and release profiles. It requires explicit version and source evidence.
+It keeps all variants of the newest complete version per library and profile;
+ambiguous records are skipped. Switching back to an older version may recompile
+it. This mode does not run through `make clean-dev-cache` or combine with
+`--test-binaries` or `--cold-debug`.
+
+If still short of space, preview `./scripts/kyuubiki dev-disk --cold-debug`.
+Adding `--apply` after builds, tests and frontend servers stop also removes hashed
+examples and the allowlisted debug profiles' entire `deps`, `.fingerprint` and
+`build` directories. This forces dependency recompilation. No cleanup mode
+purges global caches, installed runtimes, credentials, research records,
+distribution bundles or named tools.
+
+On Windows use `scripts\kyuubiki.cmd dev-disk` with the same options.
+`--inventory` lists the managed Cargo profiles that would remain after the
+plan. It cannot be combined with `--apply` and is not a total for the checkout.
+On Unix the reclaimable estimate excludes blocks shared with retained hard
+links; a per-directory logical byte count may be larger. Other platforms
+report logical bytes only. Measure actual space with filesystem usage before
+and after cleanup. Repeated on-disk test fixtures are disposable during
+development; retain compact results and their
 reproduction commands instead of copying large meshes or whole build trees.
 
 ## Default loops

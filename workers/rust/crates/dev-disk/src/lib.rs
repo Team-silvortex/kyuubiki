@@ -1,3 +1,5 @@
+//! Repository-local cache maintenance, independent of the product build graph.
+
 use fs2::FileExt;
 use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
@@ -5,6 +7,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+mod superseded;
 mod usage;
 
 type Result<T> = std::result::Result<T, String>;
@@ -26,24 +29,35 @@ const COLD_DEBUG_DIRS: &[&str] = &["deps", ".fingerprint", "build"];
 #[derive(Default)]
 struct Options {
     apply: bool,
+    inventory: bool,
     test_binaries: bool,
     cold_debug: bool,
+    superseded: bool,
 }
 
 #[derive(Debug)]
 struct Candidate {
     path: PathBuf,
-    directory: bool,
+    kind: Kind,
 }
 
-pub(crate) fn run(root: &Path, args: Vec<OsString>) -> Result<u8> {
+#[derive(Debug)]
+enum Kind {
+    File,
+    CacheTree,
+    Fingerprint(String),
+}
+
+pub fn run(root: &Path, args: Vec<OsString>) -> Result<u8> {
     if args.iter().any(|arg| arg == "--help" || arg == "-h") {
         println!(
-            "usage: dev-disk [--apply] [--test-binaries | --cold-debug]\n\
+            "usage: dev-disk [--inventory | --apply] [--test-binaries | --cold-debug | --superseded]\n\
             Preview regenerable incremental, Rust object and frontend build caches.\n\
+            --inventory also lists retained Cargo debug and release footprints (preview only).\n\
             --apply removes the previewed caches; --test-binaries also removes hashed Cargo executables in deps and examples.\n\
             --cold-debug also drops debug dependency libraries, fingerprints and build script output.\n\
-            Top-level tools, releases, exports and installed apps are retained."
+            --superseded instead selects older verified Kyuubiki library intermediates in debug and release.\n\
+            Top-level tools, release bundles, exports and installed apps are retained."
         );
         return Ok(0);
     }
@@ -51,13 +65,13 @@ pub(crate) fn run(root: &Path, args: Vec<OsString>) -> Result<u8> {
     let root = root.canonicalize().map_err(|e| e.to_string())?;
     // Hold Cargo's own output locks throughout both inspection and deletion.
     let _locks = if options.apply {
-        lock_builds(&root)?
+        lock_builds(&root, &options)?
     } else {
         Vec::new()
     };
     let candidates = plan(&root, &options)?;
     if options.apply {
-        ensure_no_tracked_outputs(&root)?;
+        ensure_no_tracked_outputs(&root, &options)?;
     }
     let usage = usage::measure(&root, &candidates)?;
     let count = candidates.len();
@@ -65,11 +79,20 @@ pub(crate) fn run(root: &Path, args: Vec<OsString>) -> Result<u8> {
         apply(&root, &candidates)?;
     }
     println!(
-        "Development cache {}: {count} entries, {:.2} GiB logical.",
+        "Development cache {}: {count} entries, {} logical.",
         if options.apply { "removed" } else { "preview" },
-        usage.logical as f64 / 1_073_741_824.0
+        usage::size(usage.logical)
     );
     usage.report();
+    if options.inventory {
+        usage::report_retained(&root, &candidates)?;
+    }
+    if options.superseded {
+        println!(
+            "Scope: superseded Kyuubiki library builds only (debug and release); newest complete version per profile retained."
+        );
+        return Ok(0);
+    }
     println!(
         "Scope: debug incremental caches, *.rcgu.o, {FRONTEND_CACHE}{}.",
         if options.cold_debug {
@@ -88,8 +111,10 @@ fn parse_options(args: &[OsString]) -> Result<Options> {
     for arg in args {
         match arg.to_str() {
             Some("--apply") => options.apply = true,
+            Some("--inventory") => options.inventory = true,
             Some("--test-binaries") => options.test_binaries = true,
             Some("--cold-debug") => options.cold_debug = true,
+            Some("--superseded") => options.superseded = true,
             _ => {
                 return Err(format!(
                     "unsupported dev-disk option: {}",
@@ -98,13 +123,26 @@ fn parse_options(args: &[OsString]) -> Result<Options> {
             }
         }
     }
+    if options.apply && options.inventory {
+        return Err("--inventory is preview only; do not combine it with --apply".into());
+    }
+    if options.superseded && (options.cold_debug || options.test_binaries) {
+        return Err("--superseded is separate from debug cache cleanup".into());
+    }
     Ok(options)
 }
 
-fn lock_builds(root: &Path) -> Result<Vec<File>> {
+fn profiles(include_release: bool) -> impl Iterator<Item = PathBuf> {
+    CARGO_ROOTS.iter().flat_map(move |target| {
+        let target = Path::new(target);
+        std::iter::once(target.join("debug")).chain(include_release.then(|| target.join("release")))
+    })
+}
+
+fn lock_builds(root: &Path, options: &Options) -> Result<Vec<File>> {
     let mut locks = Vec::new();
-    for cargo_root in CARGO_ROOTS {
-        let profile = root.join(cargo_root).join("debug");
+    for relative in profiles(options.superseded) {
+        let profile = root.join(&relative);
         if !checked_exists(root, &profile)? {
             continue;
         }
@@ -118,7 +156,10 @@ fn lock_builds(root: &Path) -> Result<Vec<File>> {
             .open(&path)
             .map_err(|e| format!("cannot open build lock: {e}"))?;
         file.try_lock_exclusive().map_err(|e| {
-            format!("build cache is in use at {cargo_root}; retry after Cargo finishes: {e}")
+            format!(
+                "build cache is in use at {}; retry after Cargo finishes: {e}",
+                relative.display()
+            )
         })?;
         locks.push(file);
     }
@@ -127,9 +168,13 @@ fn lock_builds(root: &Path) -> Result<Vec<File>> {
 
 fn plan(root: &Path, options: &Options) -> Result<Vec<Candidate>> {
     let mut candidates = Vec::new();
-    for cargo_root in CARGO_ROOTS {
-        let profile = root.join(cargo_root).join("debug");
+    for relative in profiles(options.superseded) {
+        let profile = root.join(relative);
         if !checked_exists(root, &profile)? {
+            continue;
+        }
+        if options.superseded {
+            superseded::collect(root, &profile, &mut candidates)?;
             continue;
         }
         let incremental = profile.join("incremental");
@@ -146,7 +191,9 @@ fn plan(root: &Path, options: &Options) -> Result<Vec<Candidate>> {
             collect_artifacts(root, &profile.join("deps"), options, &mut candidates)?;
         }
     }
-    add_directory(root, root.join(FRONTEND_CACHE), &mut candidates)?;
+    if !options.superseded {
+        add_directory(root, root.join(FRONTEND_CACHE), &mut candidates)?;
+    }
     Ok(candidates)
 }
 
@@ -176,7 +223,7 @@ fn collect_artifacts(
         if remove {
             candidates.push(Candidate {
                 path,
-                directory: false,
+                kind: Kind::File,
             });
         }
     }
@@ -214,7 +261,7 @@ fn add_directory(root: &Path, path: PathBuf, candidates: &mut Vec<Candidate>) ->
         }
         candidates.push(Candidate {
             path,
-            directory: true,
+            kind: Kind::CacheTree,
         });
     }
     Ok(())
@@ -242,15 +289,15 @@ fn checked_exists(root: &Path, path: &Path) -> Result<bool> {
     Ok(true)
 }
 
-fn ensure_no_tracked_outputs(root: &Path) -> Result<()> {
+fn ensure_no_tracked_outputs(root: &Path, options: &Options) -> Result<()> {
     let mut command = Command::new("git");
     command
         .current_dir(root)
         .args(["ls-files", "--cached", "-z", "--"]);
-    for cargo_root in CARGO_ROOTS {
-        command.arg(format!("{cargo_root}/debug"));
+    command.args(profiles(options.superseded));
+    if !options.superseded {
+        command.arg(FRONTEND_CACHE);
     }
-    command.arg(FRONTEND_CACHE);
     let output = command
         .output()
         .map_err(|e| format!("cannot check tracked output protection: {e}"))?;
@@ -268,10 +315,10 @@ fn apply(root: &Path, candidates: &[Candidate]) -> Result<()> {
         if !checked_exists(root, &item.path)? {
             continue;
         }
-        let result = if item.directory {
-            fs::remove_dir_all(&item.path)
-        } else {
-            fs::remove_file(&item.path)
+        let result = match &item.kind {
+            Kind::CacheTree => fs::remove_dir_all(&item.path),
+            Kind::File => fs::remove_file(&item.path),
+            Kind::Fingerprint(name) => superseded::remove_fingerprint(&item.path, name),
         };
         result.map_err(|e| format!("failed to remove cache {}: {e}", item.path.display()))?;
     }
@@ -279,5 +326,4 @@ fn apply(root: &Path, candidates: &[Candidate]) -> Result<()> {
 }
 
 #[cfg(test)]
-#[path = "development_disk_tests.rs"]
 mod tests;

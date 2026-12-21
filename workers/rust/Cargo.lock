@@ -658,6 +658,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "kyuubiki-dev-disk"
+version = "3.10.0"
+dependencies = [
+ "fs2",
+ "getrandom 0.4.3",
+]
+
+[[package]]
 name = "kyuubiki-engine"
 version = "3.10.0"
 dependencies = [
@@ -779,10 +787,10 @@ dependencies = [
 name = "kyuubiki-script-runner"
 version = "3.10.0"
 dependencies = [
- "fs2",
  "getrandom 0.4.3",
  "kyuubiki-cli",
  "kyuubiki-desktop-runtime",
+ "kyuubiki-dev-disk",
  "kyuubiki-engine",
  "kyuubiki-installer",
  "kyuubiki-kcore",

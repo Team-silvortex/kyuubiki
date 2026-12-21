@@ -36,7 +36,6 @@ mod desktop_runtime_payload;
 mod desktop_shared_sync;
 mod desktop_ui_validation;
 mod desktop_usability_journeys;
-mod development_disk;
 mod direct_mesh_benchmark_compare;
 mod direct_mesh_container;
 mod direct_mesh_remote;

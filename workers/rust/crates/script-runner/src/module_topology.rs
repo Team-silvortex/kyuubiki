@@ -4,6 +4,9 @@ use std::ffi::OsString;
 use std::fs;
 use std::path::Path;
 
+#[cfg(test)]
+mod workspace_tests;
+
 type RunnerResult<T> = Result<T, String>;
 
 const TOPOLOGY_PATH: &str = "config/architecture/module-topology.json";

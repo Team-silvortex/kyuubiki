@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 kyuubiki-desktop-runtime = { path = "../desktop-runtime" }
+kyuubiki-dev-disk = { path = "../dev-disk" }
 kyuubiki-cli = { path = "../cli" }
 kyuubiki-engine = { path = "../engine" }
 kyuubiki-installer = { path = "../installer" }
@@ -19,5 +20,4 @@ serde_json = { version = "1.0", features = ["preserve_order"] }
 sha2 = "0.10"
 libc = "0.2"
 getrandom = "0.4"
-fs2 = "0.4.3"
 ureq = { version = "3.4", default-features = false, features = ["json", "rustls"] }
