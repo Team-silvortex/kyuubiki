@@ -441,7 +441,18 @@ test("Store PWDT selects an exact source/version and agrees with the GUI referen
     await page.evaluate(() => window.__kyuubikiPwdt.waitForState({ storeManifestEntryCount: 0 }));
     const chosenCard = page.locator('[data-workbench-store-entry-id="shared.operator"]').nth(2);
     await chosenCard.locator('[data-workbench-store-entry-action="details"]').click();
-    await page.locator('[data-workbench-store-detail-action="stage"]').click();
+    const add = page.locator('[data-workbench-store-detail-action="stage"]');
+    await add.scrollIntoViewIfNeeded();
+    // Font metrics can leave the centre clickable while an overlay covers the left of the label.
+    const blocked = await add.evaluate(button => {
+      const { left, top, width, height } = button.getBoundingClientRect();
+      return [0.25, 0.5, 0.75].flatMap(fraction => {
+        const hit = document.elementFromPoint(left + width * fraction, top + height / 2);
+        return button.contains(hit) ? [] : [{ fraction, hit: hit?.tagName ?? "outside viewport" }];
+      });
+    });
+    assert.deepEqual(blocked, [], "Add to project must not be obscured");
+    await add.click();
     await page.evaluate(() => window.__kyuubikiPwdt.waitForState({ storeManifestEntryCount: 1 }));
     const fromGui = await manifestEntries();
     assert.deepEqual({ ...fromGui[0], installed_at: null }, { ...staged[0], installed_at: null });

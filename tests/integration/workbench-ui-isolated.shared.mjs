@@ -445,7 +445,7 @@ export async function startIsolatedWorkbenchUiRuntime({ frontendOnly = false } =
     const port = await reservePort();
     child = spawn(process.execPath, [nextBin, "dev", "-H", "127.0.0.1", "-p", String(port)], {
       cwd: workspaceRoot,
-      env: { ...process.env },
+      env: { ...process.env, KYUUBIKI_ISOLATED_UI_TEST: "1" },
       stdio: ["ignore", "pipe", "pipe"],
     });
     const readLog = collectProcessLog(child);
