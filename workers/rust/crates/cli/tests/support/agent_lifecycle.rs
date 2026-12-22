@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use std::collections::{BTreeMap, btree_map::Entry};
 use std::error::Error;
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
@@ -13,8 +14,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 pub(crate) const RPC_VERSION: u8 = 1;
 pub(crate) const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
 
-// Serialize port selection through readiness, not the live tests themselves.
-static STARTUP: Mutex<()> = Mutex::new(());
+// Hold the lock through readiness, but keep the assignment across child restarts.
+static STARTUP: Mutex<BTreeMap<u16, String>> = Mutex::new(BTreeMap::new());
 static AGENT_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 fn agent_run_id(timestamp: u128) -> String {
@@ -173,12 +174,13 @@ impl LiveAgent {
         &mut self,
         binary: &std::path::Path,
     ) -> Result<(), Box<dyn Error>> {
-        let _startup = STARTUP.lock().map_err(|_| "Agent startup lock poisoned")?;
+        let mut owners = STARTUP.lock().map_err(|_| "Agent startup lock poisoned")?;
         if self.child.is_some() {
             return Ok(());
         }
         if self.port == 0 {
-            self.port = reserve_port()?;
+            let candidate = TcpListener::bind(("127.0.0.1", 0))?;
+            self.port = reserve_port(&mut owners, &self.agent_id, candidate)?;
         }
         let log = OpenOptions::new()
             .create(true)
@@ -511,6 +513,10 @@ impl LiveAgent {
 impl Drop for LiveAgent {
     fn drop(&mut self) {
         let _ = self.stop_process();
+        // Mesh replacement tests can point self.port at another fixture's address.
+        if let Ok(mut owners) = STARTUP.lock() {
+            owners.retain(|_, owner| owner != &self.agent_id);
+        }
         if self.retain_evidence {
             eprintln!("retained Agent lifecycle evidence: {}", self.root.display());
         } else {
@@ -519,9 +525,22 @@ impl Drop for LiveAgent {
     }
 }
 
-fn reserve_port() -> Result<u16, Box<dyn Error>> {
-    let listener = TcpListener::bind(("127.0.0.1", 0))?;
-    Ok(listener.local_addr()?.port())
+fn reserve_port(
+    owners: &mut BTreeMap<u16, String>,
+    agent_id: &str,
+    mut candidate: TcpListener,
+) -> std::io::Result<u16> {
+    let mut skipped = Vec::new();
+    loop {
+        let port = candidate.local_addr()?.port();
+        if let Entry::Vacant(slot) = owners.entry(port) {
+            slot.insert(agent_id.into());
+            return Ok(port);
+        }
+        // Keep skipped sockets bound so the OS cannot return the same port in a loop.
+        skipped.push(candidate);
+        candidate = TcpListener::bind(("127.0.0.1", 0))?;
+    }
 }
 
 pub(crate) fn rpc_request(
@@ -626,6 +645,20 @@ mod readiness_tests {
     use super::*;
 
     #[test]
+    fn restarting_agents_keep_their_ports_when_the_os_reoffers_them() -> std::io::Result<()> {
+        let startup = STARTUP.lock().unwrap();
+        let candidate = TcpListener::bind(("127.0.0.1", 0))?;
+        let restarting = candidate.local_addr()?.port();
+        let mut owners = BTreeMap::from([(restarting, "restarting".to_owned())]);
+        let assigned = reserve_port(&mut owners, "other", candidate)?;
+        drop(startup);
+        assert_ne!(assigned, restarting);
+        assert_eq!(owners[&restarting], "restarting");
+        assert_eq!(owners[&assigned], "other");
+        Ok(())
+    }
+
+    #[test]
     fn identical_clock_samples_do_not_share_agent_scratch_directories() {
         let identities: std::collections::BTreeSet<_> =
             (0..100).map(|_| agent_run_id(123)).collect();
@@ -636,6 +669,7 @@ mod readiness_tests {
     fn another_agents_listener_cannot_mask_a_rejected_child() -> Result<(), Box<dyn Error>> {
         let owner = LiveAgent::start()?;
         let mut rejected = LiveAgent::start()?;
+        let rejected_id = rejected.agent_id.clone();
         rejected.stop_process()?;
         rejected.port = owner.port;
         rejected.solver_hold = Some(("linear_prepare".into(), "solve_heat_plane_quad_2d".into()));
@@ -647,6 +681,10 @@ mod readiness_tests {
                 .to_string()
                 .contains("KYUUBIKI_AGENT_FAULT_INJECTION_SOLVER_STAGE")
         );
+        drop(rejected);
+        let claims = STARTUP.lock().unwrap().clone();
+        assert_eq!(claims[&owner.port], owner.agent_id);
+        assert!(!claims.values().any(|id| id == &rejected_id));
         let response = owner.request("still-owned", "describe_agent", json!({}))?;
         assert_eq!(
             response["result"]["deployment_readiness"]["agent_id"],
