@@ -10,8 +10,8 @@ import {
 } from "../../src/lib/workbench/load-cases.ts";
 import { createCaseSeries, type CaseResult, type WithCaseSolver } from "../../src/lib/workbench/load-case-series.ts";
 import { loadCaseReport } from "../../src/lib/workbench/load-case-report.ts";
-import { loadCaseResult } from "../../src/components/workbench/workbench-load-case-result.ts";
-import { fitBeamViewport, toSvgPoint, VIEWPORT_CLIP } from "../../src/components/workbench/workbench-viewport-core.ts";
+import { loadCaseResult } from "../../src/lib/workbench/load-case-result.ts";
+import { fitBeamViewport, fitTrussResult, toSvgPoint, VIEWPORT_CLIP } from "../../src/components/workbench/workbench-viewport-core.ts";
 
 function beam(): Beam1dJobInput {
   return {
@@ -223,6 +223,33 @@ test("load cases: sub-metre and translated beams fit the same view, including or
   }
   assert.equal(fitBeamViewport([]), null);
   assert.equal(fitBeamViewport([{ x: 0, uy: 0 }]), null);
+});
+
+test("truss result: keep every displaced joint inside the frame without changing vector direction", () => {
+  // Five-joint stand, fourth load. The previous fixed 10000x overlay clipped N3.
+  const sample = [
+    [0, 0, 0, 0], [0.72, 0, 1.23793e-5, 0], [0.36, 0.22, -8.38872e-5, -1.8976e-4],
+    [0.18, 0.145, -2.10259e-6, -3.86043e-4], [0.54, 0.145, -2.10259e-6, -9.99168e-6],
+  ];
+  for (const factor of [0, 1, 1e-8, 1e4]) for (const rotate of [false, true]) {
+    const nodes = sample.map(([x, y, a, b]) => rotate
+      ? { x: 35 - y, y: 11 + x, ux: -factor * b, uy: factor * a }
+      : { x, y, ux: factor * a, uy: factor * b });
+    const { bounds, scale } = fitTrussResult(nodes)!;
+    assert.ok(Number.isFinite(scale) && scale > 0);
+    if (!factor) assert.equal(scale, 1);
+    for (const node of nodes) {
+      const a = toSvgPoint(node, bounds);
+      const b = toSvgPoint({ x: node.x + node.ux * scale, y: node.y + node.uy * scale }, bounds);
+      assert.ok(Math.abs((b.x - a.x) * node.uy + (b.y - a.y) * node.ux) < 1e-9);
+      for (const point of [a, b]) {
+        assert.ok(point.x > VIEWPORT_CLIP.x && point.x < VIEWPORT_CLIP.x + VIEWPORT_CLIP.width);
+        assert.ok(point.y > VIEWPORT_CLIP.y && point.y < VIEWPORT_CLIP.y + VIEWPORT_CLIP.height);
+      }
+    }
+  }
+  assert.equal(fitTrussResult([]), null);
+  assert.equal(fitTrussResult([{ x: 0, y: 0, ux: 0, uy: 0 }]), null);
 });
 
 const context = { projectId: "lab", modelId: "beam", selectedVersionId: "reference" };

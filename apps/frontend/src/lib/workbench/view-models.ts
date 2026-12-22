@@ -8,7 +8,8 @@ import type {
   Truss3dElementInput,
   Truss3dNodeInput,
 } from "@/lib/api";
-export type { StudyDomainOption, StudyKind, StudyKindOptionGroup } from "@/lib/workbench/view-model-study-options";
+import type { StudyDomainKey, StudyFamilyKey } from "./view-model-study-options";
+export type { StudyDomainKey, StudyFamilyKey, StudyDomainOption, StudyKind, StudyKindOptionGroup } from "./view-model-study-options";
 export {
   buildStudyDomainOptions,
   buildStudyKindOptionGroups,
@@ -23,9 +24,6 @@ export type SampleLibraryEntry = {
   href: string;
   summary: string;
 };
-
-export type StudyDomainKey = "mechanical" | "thermal" | "thermoMechanical";
-export type StudyFamilyKey = "axialAndSprings" | "beamsAndFrames" | "trusses" | "planes";
 
 export function classifyStudyKindDomain(kind: string): StudyDomainKey {
   switch (kind) {

@@ -1,12 +1,13 @@
 /* A separate Workbench view: no project selection, bootstrap writes or editor draft. */
 "use client";
 
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import sample from "../../../../public/models/cantilever-load-sweep.json";
 import { mountBeamMission, type MissionViewer } from "@/lib/scripting/beam-mission-port";
-import { checkMissionRuntime, missionSolver } from "@/components/workbench/model/beam-mission-solver";
+import { checkMissionRuntime } from "@/lib/api/beam-mission-client";
+import { missionSolver, readGoverningJob } from "@/lib/workbench/beam-mission-solver";
 import { JobReadback } from "./receipt";
-import { exportWinner, studyReadout } from "./report";
+import { exportWinner, proposalLine, studyReadout } from "./report";
 import { beamDesignCopy } from "@/components/workbench/model/beam-design-copy";
 import { Comparison } from "./comparison";
 import { beamMissionCopy, type MissionLabels } from "./copy";
@@ -43,6 +44,7 @@ function message(s: MissionViewer, t: MissionLabels) {
   if (s.error === "runtime") return t.runtime;
   if (s.error === "disconnected") return t.disconnected;
   if (s.error === "stopped" || p?.phase === "stopped") return t.stopped;
+  if (s.checkingJob) return t.reading;
   if (!p) return t.checking;
   if (p.phase === "failed") {
     if (p.reason === "proposal") return t.proposal;
@@ -57,13 +59,22 @@ function message(s: MissionViewer, t: MissionLabels) {
   return best ? t.passed : t.none;
 }
 
+const EditorStudy = lazy(() => import("./guided"));
+
 export default function BeamMissionPage() {
+  const [guided, setGuided] = useState<boolean>();
+  useEffect(() => setGuided(window.parent !== window && new URLSearchParams(location.search).get("study") === "beam-editor"), []);
+  if (guided == null) return null;
+  return guided ? <Suspense fallback={null}><EditorStudy /></Suspense> : <BatchStudy />;
+}
+
+function BatchStudy() {
   const [view, setView] = useState<MissionViewer>();
   const [standalone, setStandalone] = useState(false);
   useEffect(() => {
     if (window.parent === window) { setStandalone(true); return; }
     return mountBeamMission(window, {
-      sample, check: checkMissionRuntime, solver: missionSolver, render: setView, studyReadout,
+      sample, check: checkMissionRuntime, solver: missionSolver, readWinner: readGoverningJob, render: setView, studyReadout,
       exportWinner: record => exportWinner(record, sample),
     });
   }, []);
@@ -71,19 +82,26 @@ export default function BeamMissionPage() {
   const labels = beamDesignCopy(view?.language ?? "en");
   const p = view?.progress, record = view?.record, best = record?.winners[0];
   const diagnosis = record?.modelFailure && !view?.error
-    ? studyFailureText(record.modelFailure, view?.language ?? "en") : undefined;
+    ? studyFailureText(record.modelFailure, view?.language ?? "en", record.compactReview && record.progress.round > 1)
+    : undefined;
   const status = p?.phase ?? (view?.error ? "failed" : "checking");
   const draw = best ? { forceN: 3.3, displacementMm: best.displacementMm, stressMPa: best.stressMPa } : p?.latest;
   const finished = p?.phase === "done" && record;
-  return <main className={css.view} data-mission-phase={status} lang={view?.language ?? "en"}>
+  // A later refinement can be heavier. Never pair that grid with the
+  // dimensions or drawing of a design retained from an earlier round.
+  const plan = best ? record?.batches[best.round - 1] :
+    p?.points ? { points: p.points, round: p.round, probe: p.probe } : record?.batches.at(-1);
+  return <main className={css.view} data-mission-phase={status} data-result={finished && best ? "" : undefined}
+    lang={view?.language ?? "en"}>
     <header>
       <div>
         <small>WORKBENCH · {t.beam}{p && " · " + (finished ?
           t.summary(record.batches.length, p.round) :
           t.call(p.round, view?.rounds ?? "–"))}</small>
         <h1 role="status">{diagnosis?.title ?? (view ? message(view, t) : standalone ? t.standAlone : t.opening)}</h1>
+        {plan && <small data-mission-plan={plan.round}>{proposalLine(plan.points, plan.round, t, plan.probe)}</small>}
         {diagnosis && <small data-mission-failure={record?.modelFailure?.code}>{diagnosis.evidence}</small>}
-        {best && <p data-mission-winner="">{best.material} · {best.widthMm} × {best.thicknessMm} mm · ≤ {best.massG.toFixed(6)} g
+        {best && <p data-mission-winner=""><bdi>{best.round} · {best.id}</bdi> · {best.material} · {best.widthMm} × {best.thicknessMm} mm · ≤ {best.massG.toFixed(6)} g
           {record && record.winners.length > 1 && " · " + record.winners.length + t.tied}</p>}
       </div>
     </header>
@@ -104,8 +122,8 @@ export default function BeamMissionPage() {
         <progress aria-label={t.progress} max={p?.total || 1} value={p?.completed ?? 0}/>
       </div>
     </section>
-    <Comparison p={p} record={record} language={view?.language ?? "en"} t={t}/>
     {finished && best && <JobReadback key={record.jobGroup} record={record} sample={sample} t={t}/>}
+    <Comparison p={p} record={record} language={view?.language ?? "en"} t={t}/>
     {p && (p.jobs > 0 || !!record?.modelCalls?.length) && <details className={css.receipts}>
       <summary>{t.details} · {Object.keys(p.workers).length} Agent</summary>
       <div className={css.agents}>{Object.entries(p.workers).map(([name, n]) =>
@@ -114,8 +132,9 @@ export default function BeamMissionPage() {
         {t.call(round, record.rounds)} · {(ms / 1000).toFixed(2)} s · {tokens ? t.cost(tokens.input, tokens.output) : t.noUsage}
         {status && " · HTTP " + status}{requestId && <code> · {requestId}</code>}
       </p>)}
-      {record?.batches.map(({ round, report }) => <p key={round}>
-        {t.batch} {round} · {report.completed} / {report.total} {t.checked}
+      {record?.batches.map(({ round, report, points, probe }) => <p key={round} className={css.batch}>
+        <span data-batch-plan={round}>{proposalLine(points, round, t, probe)}</span>
+        <br/>{report.completed} / {report.total} {t.checked}
         {report.feasibleCount !== null && ` · ${report.feasibleCount} / ${report.designs.length} ${labels.feasible}`}
       </p>)}
     </details>}

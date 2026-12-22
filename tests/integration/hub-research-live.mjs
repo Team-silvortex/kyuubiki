@@ -1,7 +1,8 @@
 // Local acceptance: npm run build in apps/frontend, build release CLI + runtime,
 // compile the Web test environment, then node tests/integration/hub-research-live.mjs.
 // Synthetic Tauri status and native Save picker; real Hub, editor, proxy, Orchestra, Agents. Decisions
-// are fixtures unless --live-model or --replay <output-directory-name> is explicit.
+// are fixtures unless --local-model or --local-chat <name> <port> [rounds] [coverage|bands|cards|margin],
+// --live-model or --replay <output-directory-name> is explicit. Neither loopback mode tests a cloud account.
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { createHash, randomUUID } from "node:crypto";
@@ -15,10 +16,16 @@ import { routeLeselangBridge, runShellLese } from "./leselang-browser-bridge.sha
 import { readStudyCandidate, verifyStudyCandidate } from "./hub-leselang-authoring.shared.mjs";
 import { describeLeselang, leseWorker } from "./leselang-version.shared.mjs";
 import { sampleProvider } from "./hub-research-provider.shared.mjs";
+import { localStudyArgs, reviewsEnabled, useLoopbackStudy } from "./hub-research-loopback.shared.mjs";
 
 const planner = process.env.KYUUBIKI_STUDY_TEST_PLANNER;
 const candidateFile = process.env.KYUUBIKI_LESELANG_STUDY_SOURCE;
 const testRecovery = process.env.KYUUBIKI_STUDY_TEST_RECOVERY === "1";
+const testRejectedRefinement = process.env.KYUUBIKI_STUDY_TEST_REJECT_REFINEMENT === "1";
+if (testRejectedRefinement) {
+  assert.ok(!planner && !testRecovery && process.argv.length === 2 && process.env.KYUUBIKI_LESELANG_ROOT,
+    "The rejected-refinement check requires Lese and synthetic model replies only.");
+}
 if (candidateFile !== undefined) assert.ok(planner, "Candidate Lese source requires a single-round fixture planner");
 if (planner !== undefined) {
   assert.ok(["chat", "responses", "ollama"].includes(planner) && !testRecovery &&
@@ -33,7 +40,10 @@ console.log("Local evidence:", path.relative(ROOT, out));
 const log = [];
 const at = performance.now();
 const mark = (event, data = {}) => log.push({ event, ms: Math.round(performance.now() - at), ...data });
-const provider = sampleProvider(out, mark);
+const local = localStudyArgs(process.argv.slice(2), { allowChat: true });
+const provider = local ? undefined : sampleProvider(out, mark);
+if (local) assert.ok(!planner && !testRecovery, "Local inference must not use a fixture planner or test recovery");
+const fixed = !provider && !local;
 if (testRecovery) assert.ok(!provider && process.env.KYUUBIKI_LESELANG_ROOT,
   "Recovery requires the pinned Lese worker and fixture provider, never a paid request or replay.");
 async function save(name, obj) {
@@ -64,20 +74,20 @@ async function attachObserver(page) {
       assert.deepEqual(trace.filter(row => row.op === "gui.click").map(row => row.target), ["open_study"]);
       mark("lese-open");
     },
-    async expect(phase, failure) {
+    async expect(phase, failure, jobs = 0, round = 1) {
       const { report, trace } = await runShellLese({ page, carrier, endpoint, sdk: bridge.sdk, program, profile: "study-read" });
       assert.ok(!trace.some(t => t.op === "gui.click"));
       const snapshot = candidate ? verifyStudyCandidate({ report, trace }, 0) : JSON.parse(report.result.value);
+      mark("lese-read", snapshot);
       if (phase === "failed") {
-        assert.deepEqual(snapshot, { visible: true, jobs: 0, round: 1, phase, feasible: null, failure });
+        assert.deepEqual(snapshot, { visible: true, jobs, round, phase, feasible: null, failure });
       } else assert.deepEqual(Object.keys(snapshot).sort(), ["feasible", "jobs", "phase", "round", "visible"]);
       assert.equal(snapshot.phase, phase);
       assert.ok(snapshot.visible);
       if (phase === "review") assert.equal(snapshot.jobs, 0);
       if (phase === "solving") assert.ok(snapshot.jobs > 0 && snapshot.jobs <= 192);
-      if (phase === "done" && !provider) assert.deepEqual(snapshot,
+      if (phase === "done" && fixed) assert.deepEqual(snapshot,
         { phase, visible: true, round: planner ? 1 : 3, jobs: planner ? 192 : 240, feasible: true });
-      mark("lese-read", snapshot);
       return snapshot;
     },
     async close() {
@@ -93,6 +103,9 @@ async function experiment({ frontend, api }) {
   assert.ok(["zh", "en", "ja", "es"].includes(language));
   let denyOnce = testRecovery;
   const run = await missionBrowser(browser, { frontend, language, width: 1440, height: 900, provider,
+    // Only record this blank, credential-free loopback test context.
+    recordVideo: local && process.env.KYUUBIKI_STUDY_RECORD_LOCAL === "1"
+      ? { dir: out, size: { width: 1440, height: 900 } } : undefined,
     advise: async (n, input, body) => {
       if (planner) {
         assert.equal(n, 1);
@@ -101,7 +114,7 @@ async function experiment({ frontend, api }) {
         assert.deepEqual(input.verified, []);
         if (planner === "chat") assert.equal(body.response_format.type, "json_object");
         if (planner === "responses") assert.equal(body.text.format.type, "json_object");
-        if (planner === "ollama") assert.equal(body.format, "json");
+        if (planner === "ollama") assert.deepEqual(body.format.required, ["a", "b", "inside", "control"]);
         mark("one-call-fixture", { protocol: planner });
         return initial;
       }
@@ -123,6 +136,10 @@ async function experiment({ frontend, api }) {
         .sort((a, b) => a[3] - b[3])[0];
       assert.deepEqual([material, width, height], [0, 12839, 5000]);
       assert.ok(Math.abs(mass - 34.906464) < 1e-8);
+      if (testRejectedRefinement) {
+        assert.equal(n, 2);
+        return { ...initial, control: initial.a };
+      }
       if (n === 3) return { finish: true };
       return {
         a: { width_um: width - 1, thickness_um: height },
@@ -144,6 +161,90 @@ async function experiment({ frontend, api }) {
     assert.doesNotMatch(data, /test-session-only|model\.example|Authorization/i);
     await writeFile(path.join(out, name + ".json"), data, { flag: "wx", mode: 0o600 });
     return JSON.parse(data);
+  }
+  async function exportRecord() {
+    assert.equal(await page.locator("#mission-format").inputValue(), "page");
+    await page.locator("#mission-report").click();
+    await page.waitForFunction(() => window.__studySaves?.length === 1);
+    const printable = await page.evaluate(() => window.__studySaves.pop());
+    assert.equal(printable.kind, "page");
+    await page.locator("#mission-format").selectOption("report");
+    const record = await saveDocument("report");
+    assert.deepEqual(JSON.parse(printable.content), record);
+    const meter = await page.locator("#mission-usage").innerText();
+    assert.ok(meter.includes("× " + record.modelCalls.length));
+    if (local && record.modelCalls.every(c => c.tokens)) {
+      const total = key => record.modelCalls.reduce((sum, c) => sum + c.tokens[key], 0);
+      assert.ok(meter.includes("↑ " + total("input") + " ↓ " + total("output") + " tokens"));
+    }
+    assert.equal(!!record.stratified, local?.goal === "bands" || reviewsEnabled(local?.goal));
+    assert.equal(!!record.compactReview, reviewsEnabled(local?.goal));
+    if (record.compactReview) {
+      const comparison = record.readout.notes.find(note => note.includes("≤ 95%"));
+      if (record.progress.phase === "done" && record.winners.length) {
+        assert.ok(comparison && (await frame.locator("p").allTextContents()).includes(comparison));
+        const extra = record.batches.some(b => b.probe === "reserve");
+        if (language === "zh") assert.ok(comparison.includes(extra ? "已为此目标补算" : "仅筛选已有结果"));
+        const options = record.progress.candidates.filter(d => d.displacementMm <= 0.95 && d.stressMPa <= 14.25);
+        if (options.length) assert.ok(comparison.includes(Math.min(...options.map(d => d.massG)).toFixed(6) + " g"));
+      } else assert.equal(comparison, undefined);
+      const seen = new Set();
+      for (const b of record.batches) {
+        if (b.round > 1) {
+          const call = log.find(r => r.event === "local-reply" && r.round === b.round);
+          assert.ok(["boundary", "reserve"].includes(call.probe));
+          assert.equal(b.probe, call.probe);
+        }
+        for (const d of b.report.designs) {
+          const id = [d.material.name, d.widthMm, d.thicknessMm].join("/");
+          assert.ok(!seen.has(id), "A refinement repeated an already checked section");
+          seen.add(id);
+        }
+      }
+    }
+    assert.equal(await frame.locator("h1").innerText(), record.readout.title);
+    assert.ok(record.readout.spec.includes("15 MPa"));
+    return record;
+  }
+  async function verifyBatches(record) {
+    const ids = new Set(), checks = [];
+    assert.ok(submissions.every(input => input.project_id === record.jobGroup));
+    for (const { report } of record.batches) {
+      await verifyReceipts(page, api, record.jobGroup, report, ids, true, row => checks.push(row));
+    }
+    assert.equal(checks.length, submissions.length);
+    assert.equal(ids.size, submissions.length);
+    await save("checks", checks);
+    await save("observations", requests);
+    return checks;
+  }
+  async function failedProposal() {
+    await frame.locator('[data-mission-phase="failed"] [data-mission-failure]').waitFor({ timeout: 5000 });
+    await capture("rejected");
+    assert.ok(await page.locator("#mission-design").isHidden());
+    assert.equal(await frame.locator("[data-mission-winner], [data-mission-verify]").count(), 0);
+    const record = await exportRecord();
+    const { code, status, providerCode } = record.modelFailure;
+    assert.equal(record.progress.reason, "proposal");
+    assert.equal(record.progress.phase, "failed");
+    assert.equal(record.progress.jobs, submissions.length);
+    assert.equal(record.progress.round, requests.length);
+    assert.equal(record.modelCalls.length, requests.length);
+    assert.equal(record.batches.length, requests.length - 1);
+    assert.ok(record.batches.every(b => b.report.status === "completed"));
+    assert.deepEqual(record.winners, []);
+    assert.equal(record.savedJob, undefined);
+    assert.deepEqual(errors, []);
+    await observer?.expect("failed", { code, ...(status && { status }), ...(providerCode && { providerCode }) },
+      submissions.length, requests.length);
+    if (record.batches.length) assert.ok(record.readout.notes.includes(await frame.locator("[data-mission-plan]").textContent()));
+    const checks = await verifyBatches(record);
+    mark("rejected-with-evidence", { code, calls: requests.length, checked: checks.length, winners: 0 });
+    if (testRejectedRefinement) {
+      assert.deepEqual([code, status, requests.length, checks.length], ["duplicate", 200, 2, 192]);
+      return console.log(log.at(-1));
+    }
+    throw Error("No valid result: " + code + "; recorded checks: " + checks.length);
   }
   let observer;
   try {
@@ -199,7 +300,8 @@ async function experiment({ frontend, api }) {
       assert.equal(await page.locator("#assistant-model-preset").inputValue(), planner);
       await page.locator("#mission-settings").click();
       await page.locator("#mission-rounds").selectOption("1");
-    } else await run.configure();
+    } else if (local) await useLoopbackStudy(run, local, mark);
+    else await run.configure();
     await page.locator("#mission-provider").click();
     await observer?.expect("review");
     await capture("consent");
@@ -207,42 +309,61 @@ async function experiment({ frontend, api }) {
     mark("approve");
     await run.start();
     // Observe only; no actions between approval and terminal result.
-    const timeout = provider ? 155_000 : 40_000;
-    await Promise.race([frame.locator('[data-mission-phase="solving"]').waitFor({ timeout }),
-      page.locator("#mission-new").waitFor({ timeout }).then(() => { throw Error("ended before solving"); })]);
+    const timeout = fixed ? 40_000 : 155_000;
+    const started = await Promise.race([frame.locator('[data-mission-phase="solving"]').waitFor({ timeout }).then(() => true),
+      page.locator("#mission-new").waitFor({ timeout }).then(() => false)]);
+    if (!started) {
+      mark("terminal", { requests: requests.length, submissions: submissions.length });
+      if (local && await page.locator("#mission-room").getAttribute("data-tone") === "failed") {
+        await failedProposal();
+      }
+      throw Error("ended before solving");
+    }
     mark("solving");
     await frame.locator("[data-mission-jobs]").filter({ hasText: /^[1-9]/ }).waitFor();
     await frame.locator("[data-mission-trial]").filter({ hasText: /D\d+ · [AB] · [\d.]+ × [\d.]+ mm/ }).waitFor();
     await observer?.expect("solving");
     await capture("progress");
-    await page.locator("#mission-new").waitFor({ timeout: provider ? 900_000 : 120_000 });
+    await page.locator("#mission-new").waitFor({ timeout: fixed ? 120_000 : 900_000 });
     mark("terminal", { requests: requests.length, submissions: submissions.length });
+    if (testRejectedRefinement || (local && await page.locator("#mission-room").getAttribute("data-tone") === "failed")) {
+      await failedProposal();
+      return;
+    }
     const observed = await observer?.expect("done");
     await frame.locator('[data-mission-phase="done"]').waitFor();
     await capture("result");
     assert.equal(await page.locator("#mission-room").getAttribute("data-tone"), "done", await summary());
     assert.deepEqual(errors, []);
-    if (planner) assert.equal(requests.length, 1);
+    if (local) assert.ok(requests.length >= 1 && requests.length <= local.rounds);
+    else if (planner) assert.equal(requests.length, 1);
     else assert.ok(requests.length >= 2 && requests.length <= 3);
     assert.ok(submissions.length > 0 && submissions.length <= 576);
     assert.equal(await frame.locator("[data-mission-jobs]").innerText(), String(submissions.length));
-    assert.equal(await page.locator("#mission-format").inputValue(), "page");
-    await page.locator("#mission-report").click();
-    await page.waitForFunction(() => window.__studySaves?.length === 1);
-    const printable = await page.evaluate(() => window.__studySaves.pop());
-    assert.equal(printable.kind, "page");
-    await page.locator("#mission-format").selectOption("report");
-    const record = await saveDocument("report");
-    assert.deepEqual(JSON.parse(printable.content), record);
-    assert.equal(await frame.locator("h1").innerText(), record.readout.title);
-    assert.ok(record.readout.spec.includes("15 MPa"));
+    const record = await exportRecord();
+    assert.match(await page.locator("#mission-design").getAttribute("title"), /-1 \/ -2 \/ -3 N/);
     const model = await saveDocument("design");
+    await page.locator("#mission-status").filter({ hasText: "-1 / -2 / -3 N" }).waitFor();
     assert.equal(model.kind, "beam_1d");
-    assert.equal(model.load_cases.entries.length, 3);
     const winner = record.winners[0];
     assert.ok(winner.passed);
+    assert.deepEqual(model.load_cases.entries, record.batches[winner.round - 1].report.loadCases);
+    assert.deepEqual(model.load_cases.entries.map(c => c.conditions.find(n => n.id === "tip").load_y), [-1, -2, -3]);
+    const nominal = model.youngs_modulus_gpa + " GPa · -1 / -2 / -3 N";
+    assert.ok(record.readout.facts.some(([label, value]) => label.includes("JSON") && value === nominal));
     const design = record.batches[winner.round - 1].report.designs.find(d => d.id === winner.id);
     const worst = design.results.find(r => r.scenario === "adverse" && r.tipForceN === -3.3);
+    assert.equal(record.savedJob.jobId, worst.jobId);
+    assert.equal(record.savedJob.forceN, -3.3);
+    assert.equal(run.reads.at(-1), "/api/v1/jobs/" + worst.jobId);
+    assert.ok(Math.abs(record.savedJob.tipMm + winner.displacementMm) < 1e-9);
+    assert.ok(Math.abs(record.savedJob.stressMPa - winner.stressMPa) < 1e-8);
+    assert.equal(await frame.locator('[data-mission-readback="verified"] code').innerText(), worst.jobId);
+    const shownPlan = await frame.locator('[data-mission-plan="' + winner.round + '"]').textContent();
+    assert.equal(await frame.locator("[data-mission-winner] bdi").innerText(), winner.round + " · " + winner.id);
+    assert.equal(await frame.locator('[data-batch-plan="' + winner.round + '"]').textContent(), shownPlan);
+    assert.equal(await frame.locator("tr[data-recommended]").count(), record.winners.length);
+    assert.ok(shownPlan && record.readout.notes.includes(shownPlan));
     const beforeRead = [requests.length, submissions.length], readCount = run.reads.length;
     await frame.locator("[data-mission-verify]").click();
     const readback = frame.locator('[data-mission-readback="verified"]');
@@ -256,10 +377,10 @@ async function experiment({ frontend, api }) {
     await capture("readback");
     assert.ok(Math.abs(model.elements[0].moment_of_inertia - winner.widthMm * winner.thicknessMm ** 3 / 12e12) < 1e-22);
     assert.deepEqual(record.modelCalls.map(c => c.round), requests.map(r => r.round));
-    assert.ok(record.modelCalls.every(c => c.ms >= 0 && !!c.tokens === !!provider));
+    assert.ok(record.modelCalls.every(c => c.ms >= 0 && !!c.tokens === !fixed));
     if (observed) assert.deepEqual([observed.round, observed.jobs, observed.feasible],
       [requests.length, submissions.length, true]);
-    if (!provider) {
+    if (fixed) {
       assert.equal(requests.length, planner ? 1 : 3);
       assert.equal(submissions.length, planner ? 192 : 240);
       assert.match(await frame.locator("[data-mission-winner]").innerText(), /34\.906464/);
@@ -271,23 +392,32 @@ async function experiment({ frontend, api }) {
       .filter(d => d.results.every(row => row.passed))
       .map(d => 0.0002 * (d.material.name === "A" ? 2700 : 7800) * (d.widthMm + 0.025) * (d.thicknessMm + 0.025));
     assert.ok(Math.abs(winner.massG - Math.min(...validMasses)) < 1e-10);
-    const ids = new Set(), checks = [];
-    assert.ok(submissions.every(input => input.project_id === record.jobGroup));
-    for (const { report } of record.batches) await verifyReceipts(page, api, record.jobGroup, report, ids, true, row => checks.push(row));
-    assert.equal(ids.size, submissions.length);
-    await save("checks", checks);
-    await save("observations", requests);
-    mark("verified", { jobs: ids.size, workers: record.progress.workers, winner: record.winners[0],
+    const checks = await verifyBatches(record);
+    mark("verified", { jobs: checks.length, workers: record.progress.workers, winner: record.winners[0],
       maxDisplacementErrorMm: Math.max(...checks.map(row => row.displacementErrorMm)),
       maxStressErrorMPa: Math.max(...checks.map(row => row.stressErrorMPa)),
       maxEnergyErrorJ: Math.max(...checks.map(row => row.energyErrorJ)) });
     console.log(log.at(-1));
   } catch (error) {
+    if (local) {
+      const code = await frame.locator("[data-mission-failure]").first().getAttribute("data-mission-failure", { timeout: 900 })
+        .catch(() => null);
+      const failure = code && /^[a-z_]{1,32}$/.test(code) ? code : undefined;
+      mark("local-not-verified", { failure, submissions: submissions.length, calls: requests.length });
+    }
     console.error("Study state:", await summary(), requests.length, submissions.length, errors.slice(0, 3));
     await capture("failure").catch(() => {});
     throw error;
   } finally {
-    try { await observer?.close(); } finally { await browser.close(); }
+    try {
+      await observer?.close();
+      const video = page.video();
+      if (video) {
+        await run.context.close();
+        await video.saveAs(path.join(out, "study.webm"));
+        await video.delete();
+      }
+    } finally { await browser.close(); }
   }
 }
 try {

@@ -4,11 +4,11 @@
   "language": "no",
   "targetSurface": "workbench",
   "name": "Norwegian Workbench Core",
-  "version": "3.10.1",
+  "version": "3.10.2",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.1",
+  "targetAppVersion": "3.10.2",
   "source": "downloaded",
-  "updatedAt": "2026-12-20T00:00:00.000Z",
+  "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Norwegian UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -288,6 +288,8 @@
     "kinds": {
       "axial_bar_1d": "1D aksial stang",
       "beam_1d": "1D stråle",
+      "electrostatic_plane_quad_2d": "2D-elektrostatikk, firkant",
+      "electrostatic_plane_triangle_2d": "2D-elektrostatikk, trekant",
       "frame_2d": "2D ramme",
       "heat_bar_1d": "1D varmestang",
       "heat_plane_quad_2d": "2D varmeplan quad",

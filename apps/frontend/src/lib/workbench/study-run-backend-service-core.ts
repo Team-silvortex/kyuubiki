@@ -40,8 +40,8 @@ import type {
   DirectMeshSolveEnvelope,
   FrontendRuntimeMode,
 } from "@/lib/api/runtime-types";
-import type { AxialFormState } from "@/components/workbench/workbench-defaults";
 import type {
+  AxialFormState,
   BeamStudyJobInput,
   FrameStudyJobInput,
   HeatBarStudyJobInput,
@@ -56,7 +56,7 @@ import type {
   ThermalFrameStudyJobInput,
   ThermalTruss2dStudyJobInput,
   ThermalTruss3dStudyJobInput,
-} from "@/components/workbench/workbench-types";
+} from "@/lib/models/modeler-types";
 import { validateWorkbenchExecutionGovernance } from "@/lib/workbench/governance";
 import { parseDirectMeshEndpoints } from "@/lib/workbench/helpers";
 import type { DurableDirectRunService } from "./durable-direct-run";

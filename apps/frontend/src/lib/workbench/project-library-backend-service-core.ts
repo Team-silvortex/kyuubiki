@@ -1,5 +1,6 @@
 "use client";
 
+import type { ProjectScriptService } from "./project-script-service";
 import { createCheckpointRetry, type CheckpointRetryOptions } from "./checkpoint-retry.ts";
 
 import type {
@@ -36,12 +37,14 @@ export type WorkbenchModelCreateInput = WorkbenchModelMutationInput & {
 
 export type WorkbenchModelVersionCreateInput = WorkbenchModelMutationInput & {
   request_id?: string;
+  expected_version_id?: string;
   payload: Record<string, unknown>;
 };
 
 export type WorkbenchProjectLibraryBackendTransport = {
   createModel(projectId: string, input: WorkbenchModelCreateInput): Promise<ModelEnvelope>;
   createModelVersion(modelId: string, input: WorkbenchModelVersionCreateInput): Promise<ModelVersionEnvelope>;
+  scripts?: ProjectScriptService;
   createProject(input: WorkbenchProjectCreateInput): Promise<ProjectEnvelope>;
   deleteModel(modelId: string): Promise<ModelEnvelope>;
   deleteModelVersion(versionId: string): Promise<ModelVersionEnvelope>;
@@ -58,6 +61,7 @@ export type WorkbenchProjectLibraryBackendTransport = {
 export type WorkbenchProjectLibraryBackendService = {
   createModel(projectId: string, input: WorkbenchModelCreateInput): Promise<ModelEnvelope>;
   createModelVersion(modelId: string, input: WorkbenchModelVersionCreateInput): Promise<ModelVersionEnvelope>;
+  scripts?: ProjectScriptService;
   createProject(input: WorkbenchProjectCreateInput): Promise<ProjectEnvelope>;
   deleteModel(modelId: string): Promise<ModelEnvelope>;
   deleteModelVersion(versionId: string): Promise<ModelVersionEnvelope>;
@@ -95,6 +99,7 @@ export function createProjectLibraryBackendService(
       }
       return response;
     }),
+    ...(transport.scripts ? { scripts: transport.scripts } : {}),
     createProject: async (input) => validateLibraryMutation(await transport.createProject(input), "project"),
     deleteModel: async (id) => validateLibraryMutation(await transport.deleteModel(id), "model", id),
     deleteModelVersion: async (id) => validateLibraryMutation(await transport.deleteModelVersion(id), "version", id),

@@ -1,15 +1,13 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
+import type { buildWorkbenchMainShellComposition } from "./workbench-main-shell-composition";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import {
   type WorkbenchUiChunkId,
 } from "@/components/workbench/workbench-ui-streaming";
 import { buildWorkbenchUiChunkRuntimeAttrs } from "@/components/workbench/workbench-ui-streaming-runtime";
 import { scheduleWorkbenchSidebarChunkPrefetch } from "@/components/workbench/workbench-sidebar-chunk-loader";
-import type { SidebarSection } from "@/components/workbench/workbench-types";
-import { installWorkbenchPwdtBrowserBridge } from "@/lib/scripting/workbench-script-runtime";
-import { installWorkbenchGuiHost } from "@/lib/scripting/workbench-gui-host";
-import { listenForProjectHandoff } from "@/lib/scripting/workbench-project-handoff";
+import type { ModelPanelTab, SidebarSection } from "@/components/workbench/workbench-types";
 import { WorkbenchPanelResizeHandle } from "./workbench-panel-resize-handle";
 
 const WorkbenchAssistantFloat = lazy(() =>
@@ -33,41 +31,15 @@ const WorkbenchMainViewportPanelMount = lazy(() =>
   })),
 );
 
-type WorkbenchMainShellMountProps = Record<string, any>;
+type WorkbenchMainShellMountProps = ReturnType<typeof buildWorkbenchMainShellComposition> & {
+  onRevealTools: () => void;
+  onRevealInspector: () => void;
+  inspectorRequest?: { page: "result" | "properties" };
+};
 
 export function WorkbenchMainShellMount(props: WorkbenchMainShellMountProps) {
-  const getScriptSnapshotRef = useRef(props.getScriptSnapshot);
-  const beamEditor = useRef(props.beamEditor);
-  beamEditor.current = props.beamEditor;
-  const invokeScriptActionRef = useRef(props.invokeScriptAction);
-  const revealToolsRef = useRef(props.onRevealTools);
-  revealToolsRef.current = props.onRevealTools;
-  getScriptSnapshotRef.current = props.getScriptSnapshot;
-  invokeScriptActionRef.current = props.invokeScriptAction;
-  const bridgeReady = typeof props.getScriptSnapshot === "function" && typeof props.invokeScriptAction === "function";
-
-  useEffect(() => {
-    if (!bridgeReady) return undefined;
-    const { host, dispose } = installWorkbenchGuiHost({
-      getSnapshot: () => getScriptSnapshotRef.current(),
-      getBeamEditor: () => beamEditor.current,
-      invokeAction: async (action, payload, source, note) => {
-        const response = await invokeScriptActionRef.current(action, payload, source, note);
-        // Selecting the current module again does not trigger a section-change effect.
-        if (action === "nav/setSidebarSection" || action === "nav/setTabs") revealToolsRef.current?.();
-        return response;
-      },
-    });
-    const detachPwdt = installWorkbenchPwdtBrowserBridge({
-      getSnapshot: host.state,
-      invokeAction: (id, payload) => host.invoke(id, payload),
-    });
-    const stopHandoff = listenForProjectHandoff(window, host);
-    return () => { stopHandoff(); detachPwdt(); dispose(); };
-  }, [bridgeReady]);
-
   useEffect(
-    () => scheduleWorkbenchSidebarChunkPrefetch(props.sidebarSection as SidebarSection),
+    () => scheduleWorkbenchSidebarChunkPrefetch(props.sidebarSection),
     [props.sidebarSection],
   );
 
@@ -91,7 +63,7 @@ export function WorkbenchMainShellMount(props: WorkbenchMainShellMountProps) {
         jobStatus={props.job?.status}
         hasAnyResult={props.hasAnyResult}
         frontendRuntimeMode={props.frontendRuntimeMode}
-        studyKind={props.studyKind}
+        currentStudyLabel={props.currentStudyLabel}
         language={props.language}
         assistantApiKey={props.assistantApiKey}
         assistantApiBaseUrl={props.assistantApiBaseUrl}
@@ -99,15 +71,12 @@ export function WorkbenchMainShellMount(props: WorkbenchMainShellMountProps) {
         assistantCards={props.assistantCards}
         assistantMode={props.assistantMode}
         assistantPromptPresets={props.assistantPromptPresets}
-        assistantTransactions={props.assistantTransactions}
-        executeAssistantPlan={props.executeAssistantPlan}
-        invokeScriptAction={props.invokeScriptAction}
+        assistantActions={props.assistantActions}
         setAssistantApiKey={props.setAssistantApiKey}
         setAssistantApiBaseUrl={props.setAssistantApiBaseUrl}
         setAssistantModel={props.setAssistantModel}
         setAssistantMode={props.setAssistantMode}
         requestLlmAssistantPlan={props.requestLlmAssistantPlan}
-          rollbackAssistantTransaction={props.rollbackAssistantTransaction}
         />,
       )}
 
@@ -144,7 +113,7 @@ export function WorkbenchMainShellMount(props: WorkbenchMainShellMountProps) {
           immersiveToolDrawerOpen={props.immersiveToolDrawerOpen}
           immersiveHelpDrawerOpen={props.immersiveHelpDrawerOpen}
           handleSidebarSectionChange={props.handleSidebarSectionChange}
-          setModelTab={(tab: string) => {
+          setModelTab={(tab: ModelPanelTab) => {
             props.onRevealTools?.();
             props.setModelTab(tab);
           }}
@@ -231,7 +200,6 @@ export function WorkbenchMainShellMount(props: WorkbenchMainShellMountProps) {
           setBeamResultField={props.setBeamResultField}
           setRenderStrategy={props.setRenderStrategy}
           setResultWindowOffset={props.setResultWindowOffset}
-          clampChunkOffset={props.clampChunkOffset}
           shouldStretchSpaceViewport={props.shouldStretchSpaceViewport}
           onCanvasStageScroll={props.handleCanvasStageScroll}
           isSpring2d={props.isSpring2d}
@@ -365,7 +333,7 @@ export function WorkbenchMainShellMount(props: WorkbenchMainShellMountProps) {
         props.sidebarSection,
         "workspace.inspector",
         <WorkbenchInspectorMount
-        resultRequest={props.resultRequest}
+        inspectorRequest={props.inspectorRequest}
         t={props.t}
         reportScopeLabel={props.currentStudyFamilyLabel}
         reportScopeHint={props.currentStudyFamilyHint}

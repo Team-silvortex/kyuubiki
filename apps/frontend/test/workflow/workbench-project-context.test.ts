@@ -73,3 +73,43 @@ for (const kind of ["projectId", "modelId", "versionId"] as const) {
     assert.deepEqual(context.current(), original);
   });
 }
+
+test("opening a model marks only the latest read busy without changing the input binding", () => {
+  const context = createWorkbenchProjectContext(original);
+  const binding = context.captureBinding();
+  const seen: (string | undefined)[] = [];
+  const off = context.navigation.subscribe(() => seen.push(context.navigation.current()?.id));
+  const stale = context.beginOpen("model", "new");
+  const latest = context.beginOpen("model", "new");
+  stale.finish();
+  assert.equal(stale.isCurrent(), false);
+  assert.equal(latest.isCurrent(), true);
+  assert.deepEqual(context.navigation.current(), { kind: "model", id: "new" });
+  assert.equal(binding(), true);
+  assert.deepEqual(context.current(), original);
+  latest.finish();
+  latest.finish();
+  assert.deepEqual(seen, ["new", "new", undefined]);
+  assert.equal(binding(), true);
+  off();
+  context.beginOpen("version", "version-b");
+  context.update({ ...original, versionId: "version-b" });
+  assert.equal(binding(), false);
+  context.dispose();
+  assert.equal(context.navigation.current(), null);
+  assert.equal(seen.length, 3);
+});
+
+test("leaving a project removes its pending selection guard even if the read never returns", () => {
+  const context = createWorkbenchProjectContext(original);
+  const first = context.beginOpen("version", "version-b");
+  context.begin();
+  assert.equal(first.isCurrent(), false);
+  assert.equal(context.navigation.current(), null);
+  const other = context.beginOpen("model", "model-b");
+  first.finish();
+  assert.equal(context.navigation.current()?.id, "model-b");
+  context.update({ projectId: "different", modelId: null, versionId: null });
+  assert.equal(other.isCurrent(), false);
+  assert.equal(context.navigation.current(), null);
+});

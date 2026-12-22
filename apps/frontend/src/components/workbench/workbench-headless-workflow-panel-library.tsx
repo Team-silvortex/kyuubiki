@@ -1,6 +1,6 @@
 "use client";
 
-import type { PayloadObject } from "@/components/workbench/workbench-headless-workflow-contract";
+import type { PayloadObject } from "@/lib/scripting/workbench-headless-workflow-contract";
 import { buildHeadlessWorkflowPanelCopy } from "@/components/workbench/workbench-headless-workflow-panel-helpers";
 import type { FrontendMacroAssetRecord } from "@/components/workbench/workbench-headless-workflow-panel-state";
 import {

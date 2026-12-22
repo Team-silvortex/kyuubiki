@@ -1,6 +1,6 @@
 "use client";
 
-import { buildWorkbenchStudyFlags } from "@/components/workbench/workbench-admin-context";
+import { buildWorkbenchStudyFlags } from "@/lib/workbench/study-flags";
 import { buildWorkbenchActiveResultState } from "@/components/workbench/workbench-active-result-state";
 import { humanizeSolverFailure } from "@/components/workbench/workbench-copy";
 import { buildWorkbenchResultDerivedData } from "@/components/workbench/workbench-result-derived";

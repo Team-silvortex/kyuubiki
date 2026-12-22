@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import JSZip from "jszip";
 
-import { bindWorkbenchWorkspaceState } from "../../src/components/workbench/workbench-shell-bindings.ts";
+import { buildWorkbenchMainShellComposition } from "../../src/components/workbench/workbench-main-shell-composition.ts";
 import {
   defaultProjectFileManifest,
   parseProjectBundleFile,
@@ -24,10 +24,17 @@ function bundle(): ProjectBundle {
   };
 }
 
-test("workspace binding preserves the import notice state and setter", () => {
+test("the console receives the import notice state and setter", () => {
   const notice = { id: "import", message: "import failed" };
   const setImportNotice = () => {};
-  const bound = bindWorkbenchWorkspaceState({ importNotice: notice, setImportNotice });
+  const bindings: Record<string, unknown> = {
+    workspaceState: { importNotice: notice, setImportNotice }, shellState: {},
+    interactionControllers: { assistantAudit: {}, editorHistory: {}, uiActionController: {} },
+    flowControllers: { assistantController: {}, primaryActionsController: {} }, studyResultDerived: {}, editControllers: {},
+    runtime: {}, guards: {}, downloads: {}, study: {},
+    session: { workflowController: {}, jobHistoryController: {}, projectFlows: { projectStorageController: {} } },
+  };
+  const bound = buildWorkbenchMainShellComposition(bindings as Parameters<typeof buildWorkbenchMainShellComposition>[0]);
   assert.equal(bound.importNotice, notice);
   assert.equal(bound.setImportNotice, setImportNotice);
 });

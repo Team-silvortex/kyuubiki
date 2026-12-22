@@ -1,7 +1,7 @@
 "use client";
 
 import type { WorkflowNodeTemplateSelection } from "@/components/workbench/workflow/workbench-workflow-node-templates";
-import type { WorkflowTemplateChainConnection, WorkflowTemplateChainDefinition } from "@/components/workbench/workflow/workbench-workflow-template-chain-library";
+import type { WorkflowTemplateChainConnection, WorkflowTemplateChainDefinition } from "./workbench-workflow-template-chain-contract";
 
 function buildHotspotAlertTemplateChain(params: {
   id: string;

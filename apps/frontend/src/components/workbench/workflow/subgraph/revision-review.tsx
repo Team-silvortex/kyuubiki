@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, type Annotations } from "./canvas";
 import { layout } from "./canvas-layout";
-import type { MigrationPreview, PublicationReview } from "./asset-storage";
+import type { PublicationReview } from "./asset-storage";
 import { directions } from "./model";
 import { ImpactPanel } from "./impact-panel";
-import type { Asset, RevisionComparison } from "./definition";
+import type { Asset, RevisionComparison, MigrationPreview } from "./definition";
 import type { Labels } from "./copy";
 import { diffRevisions, type Difference, type Field } from "./revision-diff";
 import "./revision-review.css";

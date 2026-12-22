@@ -8,7 +8,7 @@ type RunnerResult<T> = Result<T, String>;
 const CONTRACT_PATH: &str = "docs/ui-automation-contract.json";
 const HTML_PATH: &str = "docs/ui-automation-contract.html";
 const TS_CONTRACT_PATH: &str =
-    "apps/frontend/src/components/workbench/workbench-ui-automation-contract.ts";
+    "apps/frontend/src/lib/scripting/workbench-ui-automation-contract.ts";
 
 pub(crate) fn run_check_ui_automation_contract(
     root: &Path,

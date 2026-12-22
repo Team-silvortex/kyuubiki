@@ -1,37 +1,13 @@
 "use client";
 
 import { requestJson } from "./core.ts";
-import type { HeadlessOrchestraHandoffEnvelope } from "@/lib/scripting/workbench-headless-orchestra-handoff";
+import type {
+  HeadlessHandoffHistoryPayload, HeadlessHandoffReceipt, HeadlessHandoffSnapshot, HeadlessOrchestraHandoffEnvelope,
+} from "./headless-handoff-types";
+
+export type { HeadlessHandoffHistoryPayload, HeadlessHandoffReceipt, HeadlessHandoffSnapshot };
 
 type HeadlessHandoffRequestJson = <T>(url: string, init?: RequestInit, timeoutMs?: number) => Promise<T>;
-
-export type HeadlessHandoffReceipt = {
-  accepted: boolean;
-  handoff_id: string;
-  workflow_id: string;
-  received_at: string;
-  authority_mode: string;
-  step_count: number;
-  chosen_agent_count: number;
-  warning_count: number;
-  target_clusters: string[];
-  has_dispatch_override: boolean;
-  dispatch_override_count: number;
-  override_acknowledged: boolean;
-  override_note: string | null;
-  override_step_keys: string[];
-  override_summary: string | null;
-  stage: string;
-  status_message: string;
-};
-
-export type HeadlessHandoffHistoryPayload = {
-  handoffs: HeadlessHandoffReceipt[];
-};
-
-export type HeadlessHandoffSnapshot = HeadlessHandoffReceipt & {
-  envelope: HeadlessOrchestraHandoffEnvelope;
-};
 
 export function submitHeadlessOrchestraHandoff(input: HeadlessOrchestraHandoffEnvelope) {
   return defaultHeadlessHandoffApiClient.submitHeadlessOrchestraHandoff(input);

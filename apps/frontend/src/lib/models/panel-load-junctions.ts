@@ -1,5 +1,12 @@
-import type { PanelModel, PanelRule, PanelSide, preparePanelEdge } from "./panel-edge";
+import type { PanelModel, PanelRule, PanelSide } from "./panel-boundary-types";
 import { isDistributed, type PanelDistributedLoad } from "./panel-span-load.ts";
+
+// Assembly only needs edge contributions, never the editor's mutation API.
+type JunctionEdge = {
+  readonly endpoints: readonly [number, number];
+  pointNode(atM: number): number;
+  shareAt(id: number, load: PanelDistributedLoad): { x: number; y: number } | undefined;
+};
 
 export function adjacentDistributions(rules: PanelRule[]) {
   let vertical = false, horizontal = false;
@@ -18,10 +25,10 @@ function combine(a: number, b: number) {
 
 // Single-edge interiors are already assigned. Only junctions and concentrated loads
 // need rebuilding, from declarations rather than the previous combined nodal value.
-export function assemblePanelJunctions(model: PanelModel, rules: PanelRule[], getEdge: (s: PanelSide) => ReturnType<typeof preparePanelEdge>,
+export function assemblePanelJunctions(model: PanelModel, rules: PanelRule[], getEdge: (s: PanelSide) => JunctionEdge,
   legacy: boolean, newPoint?: PanelRule) {
   if (!rules.some(r => r.edit.kind === "pointLoad") && (legacy || !adjacentDistributions(rules))) return model;
-  const loads: { op: ReturnType<typeof preparePanelEdge>; edit: PanelDistributedLoad }[] = [];
+  const loads: { op: JunctionEdge; edit: PanelDistributedLoad }[] = [];
   const ends = new Set<number>(), targets = new Set<number>();
   const points = new Map<number, { x: number; y: number; checkPrevious: boolean }>();
   for (const rule of rules) {

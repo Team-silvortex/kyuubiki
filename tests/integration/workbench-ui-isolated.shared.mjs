@@ -135,7 +135,7 @@ const completedResult = {
       node_id: "bar_1d_model",
       port_id: "result",
       payload: {
-        contract_version: "kyuubiki.workflow-summary-artifact/v1",
+        contract_version: "kyuubiki.workflow.summary_artifact@1",
         summary_kind: "mechanical_bar",
         fields: { max_displacement: 0.00125, node_count: 3 },
       },
@@ -245,6 +245,20 @@ async function startMockBackend() {
         state.projects.push(project);
         state.projectMutations.push({ method: "POST", project_id: project.project_id, body });
         return respondJson(response, 201, { project }, request);
+      }
+      if (request.method === "GET" && url.pathname === "/api/v1/project-asset-formats") {
+        return respondJson(response, 200, { lese: "kyuubiki.project-lese/v1" }, request);
+      }
+      const scriptsMatch = url.pathname.match(/^\/api\/v1\/projects\/([^/]+)\/lese$/u);
+      if (request.method === "GET" && scriptsMatch) {
+        const projectId = decodeURIComponent(scriptsMatch[1]);
+        if (!state.projects.some(project => project.project_id === projectId)) {
+          return respondJson(response, 404, { error: "project not found" }, request);
+        }
+        return respondJson(response, 200, { script_set: {
+          project_id: projectId, revision: 0,
+          lese: { schema_version: "kyuubiki.project-lese/v1", scripts: [], bindings: [] },
+        } }, request);
       }
       const projectMatch = url.pathname.match(/^\/api\/v1\/projects\/([^/]+)$/u);
       if (projectMatch && request.method === "PATCH") {

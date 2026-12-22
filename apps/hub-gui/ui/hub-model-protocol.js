@@ -1,4 +1,4 @@
-import { studyProviderCode, studyRequestId } from "./shared/beam-mission.js";
+import { studyProviderCode, studyRequestId } from "./shared/study-model-evidence.js";
 
 // Only this adapter needs to know the provider's request and response envelopes.
 const paths = { chat: "/chat/completions", ollama: "/api/chat", responses: "/responses" };
@@ -35,8 +35,11 @@ export function modelRequestUrl(protocol, baseUrl) {
   return url;
 }
 
-function requestBody(protocol, model, messages) {
-  if (protocol === "ollama") return { model, messages, stream: false, format: "json" };
+function requestBody(protocol, model, messages, responseSchema) {
+  if (protocol === "ollama") return {
+    model, messages, stream: false, format: responseSchema ?? "json",
+    ...(responseSchema && { options: { temperature: 0 } }),
+  };
   if (protocol === "responses") {
     return { model, input: messages, store: false, max_output_tokens: 8192, text: { format: { type: "json_object" } } };
   }
@@ -75,15 +78,59 @@ function readMessage(protocol, result) {
   return message?.content;
 }
 
-export async function requestModelContent({ protocol, baseUrl, model, apiKey, messages, signal, onUsage, onResponse }) {
+// A saved binding never has a JS "get token" operation. Stopping an already
+// dispatched native request discards its reply; never try a second transport.
+async function savedCompletion({ completeSaved, protocol, endpoint, revision, body, signal, onResponse }) {
+  const stopped = () => new ModelRequestError("interrupted", "Model request stopped");
+  if (signal?.aborted) throw stopped();
+  let cancel;
+  const stop = new Promise((_, reject) => { cancel = () => reject(stopped()); });
+  signal?.addEventListener("abort", cancel, { once: true });
+  try {
+    const result = await Promise.race([completeSaved({
+      binding: { protocol, endpoint: endpoint.href }, revision, body,
+    }), stop]);
+    if (signal?.aborted) throw stopped();
+    const { status, requestId } = result;
+    if (!Number.isInteger(status) || status < 200 || status > 599) throw new ModelRequestError("envelope");
+    onResponse?.(status, studyRequestId(requestId));
+    if (status >= 300) throw new ModelRequestError("http", "Model request failed (HTTP " + status + ")",
+      studyProviderCode(status, result.body?.error?.code));
+    return result.body;
+  } catch (error) {
+    if (error instanceof ModelRequestError) throw error;
+    if (["credential_invalid", "credential_unavailable", "credential_changed"].includes(error))
+      throw new ModelRequestError("credential", "Saved key unavailable or changed. Check it before retrying.");
+    throw new ModelRequestError(["empty", "envelope", "interrupted", "response_size", "timeout"].includes(error)
+      ? error : "transport", "No usable model response");
+  } finally {
+    signal?.removeEventListener("abort", cancel);
+  }
+}
+
+export async function requestModelContent({ protocol, baseUrl, model, apiKey, savedRevision, completeSaved, messages, signal, onUsage, onResponse, responseSchema }) {
   const endpoint = modelRequestUrl(protocol, baseUrl);
   if (apiKey && /[^\x21-\x7e]/u.test(apiKey)) throw new ModelRequestError("key_format", "Invalid API key format");
+  if (savedRevision && (typeof completeSaved !== "function" || apiKey || endpoint.protocol !== "https:")) throw new ModelRequestError("credential");
+  const body = JSON.stringify(requestBody(protocol, model, messages, responseSchema));
+  const result = savedRevision
+    ? await savedCompletion({ completeSaved, protocol, endpoint, revision: savedRevision, body, signal, onResponse })
+    : await fetchCompletion({ apiKey, endpoint, body, signal, onResponse });
+  const input = result?.usage?.input_tokens ?? result?.usage?.prompt_tokens ?? result?.prompt_eval_count;
+  const output = result?.usage?.output_tokens ?? result?.usage?.completion_tokens ?? result?.eval_count;
+  if ([input, output].every(n => Number.isSafeInteger(n) && n >= 0)) onUsage?.({ input, output });
+  const content = readMessage(protocol, result);
+  if (typeof content !== "string" || !content.trim()) throw new ModelRequestError("empty", "Missing model message");
+  return content;
+}
+
+async function fetchCompletion({ apiKey, endpoint, body, signal, onResponse }) {
   let response;
   try {
     response = await fetch(endpoint, {
       method: "POST", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", cache: "no-store",
       signal, headers: { "Content-Type": "application/json", ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
-      body: JSON.stringify(requestBody(protocol, model, messages)),
+      body,
     });
   } catch {
     throw new ModelRequestError("transport", "No readable model response");
@@ -96,13 +143,7 @@ export async function requestModelContent({ protocol, baseUrl, model, apiKey, me
   }
   const reader = response.body?.getReader();
   if (!reader) throw new ModelRequestError("empty", "Empty model response");
-  const result = await readJson(reader, 1024 * 1024);
-  const input = result?.usage?.input_tokens ?? result?.usage?.prompt_tokens ?? result?.prompt_eval_count;
-  const output = result?.usage?.output_tokens ?? result?.usage?.completion_tokens ?? result?.eval_count;
-  if ([input, output].every(n => Number.isSafeInteger(n) && n >= 0)) onUsage?.({ input, output });
-  const content = readMessage(protocol, result);
-  if (typeof content !== "string" || !content.trim()) throw new ModelRequestError("empty", "Missing model message");
-  return content;
+  return readJson(reader, 1024 * 1024);
 }
 
 // The status is authoritative even if a gateway streams an endless error page.

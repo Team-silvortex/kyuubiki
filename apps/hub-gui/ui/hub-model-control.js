@@ -1,3 +1,4 @@
+import { bindModelCredentials } from "./hub-model-credentials.js";
 import { bindResearch } from "./hub-research.js";
 
 // Hub owns the queue. Other apps receive typed navigation requests, never provider credentials.
@@ -27,7 +28,10 @@ export function bindModelControl({ elements: e, state, research, hubDynamic: t, 
   }
   for (const field of fields) field.addEventListener("input", invalidate);
   const show = message => { status.textContent = message; setAssistantOutput(message); };
+  const vault = bindModelCredentials({ e, state, invokeTauri: research.invokeTauri,
+    active: () => !!run, invalidate, syncAssistantSettingsFromInputs });
   function lock(active) {
+    vault.render();
     for (const el of [...fields, e.assistantRequestPlan]) el.disabled = active;
     refreshApproval();
     e.assistantPlanActions.inert = active;
@@ -43,7 +47,7 @@ export function bindModelControl({ elements: e, state, research, hubDynamic: t, 
     return run;
   };
   const finish = () => { run = null; lock(false); };
-  const study = bindResearch({ ...research, e, state, setAssistantPanelOpen, syncAssistantSettingsFromInputs,
+  const study = bindResearch({ ...research, e, state, vault, setAssistantPanelOpen, syncAssistantSettingsFromInputs,
     show, active: () => run, start: () => { invalidate(); return begin(true); }, finish, stops });
   dismiss.onclick = () => { strip.hidden = true; };
   for (const stop of stops) stop.addEventListener("click", () => {
@@ -62,12 +66,13 @@ export function bindModelControl({ elements: e, state, research, hubDynamic: t, 
   document.getElementById("model-control-open").addEventListener("click", openModelControl);
   e.assistantRequestPlan.addEventListener("click", async () => {
     if (run) return;
+    if (vault.blocked()) return show(vault.blocked());
     invalidate();
     const { controller } = begin();
     const timer = setTimeout(() => controller.abort("timeout"), 60_000);
     try {
       show(t("modelPlanning")); syncAssistantSettingsFromInputs();
-      const plan = await requestHubAssistantPlan(controller.signal);
+      const plan = await requestHubAssistantPlan(controller.signal, vault.connection());
       if (controller.signal.aborted) return;
       state.assistantPlan = plan; renderHubAssistantPlan();
       show(plan.summary || t("modelPlanTitle"));

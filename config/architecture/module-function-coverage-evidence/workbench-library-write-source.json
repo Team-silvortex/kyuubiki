@@ -16,7 +16,6 @@
         "apps/frontend/src/components/workbench/workbench-script-project-model-controller.ts",
         "apps/frontend/src/components/workbench/workbench-script-invoker.ts",
         "apps/frontend/src/components/workbench/workbench-flow-composition.ts",
-        "apps/frontend/src/components/workbench/workbench-flow-controller-props.ts",
         "apps/frontend/src/components/workbench/workbench-flow-controllers.ts",
         "apps/frontend/test/workflow/workbench-library-write-source.test.ts",
         "apps/frontend/test/workflow/workbench-project-storage-controller.test.ts",

@@ -4,11 +4,11 @@
   "language": "sw",
   "targetSurface": "workbench",
   "name": "Swahili Workbench Core",
-  "version": "3.10.1",
+  "version": "3.10.2",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.1",
+  "targetAppVersion": "3.10.2",
   "source": "downloaded",
-  "updatedAt": "2026-12-20T00:00:00.000Z",
+  "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Swahili UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -288,6 +288,8 @@
     "kinds": {
       "axial_bar_1d": "Upau wa axial wa 1D",
       "beam_1d": "boriti ya 1D",
+      "electrostatic_plane_quad_2d": "Pembe nne ya umeme tuli ya 2D",
+      "electrostatic_plane_triangle_2d": "Pembetatu ya umeme tuli ya 2D",
       "frame_2d": "fremu ya 2D",
       "heat_bar_1d": "Sehemu ya joto ya 1D",
       "heat_plane_quad_2d": "2D ndege ya joto quad",

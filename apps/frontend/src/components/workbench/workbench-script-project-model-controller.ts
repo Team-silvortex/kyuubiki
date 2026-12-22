@@ -4,6 +4,7 @@ import type {
   WorkbenchModelCreateInput,
   WorkbenchProjectLibraryBackendService,
 } from "@/lib/workbench/project-library-backend-service-core";
+import { leseInventory } from "@/lib/projects/project-lese";
 import type { WorkbenchDownloadResult } from "@/components/workbench/workbench-export-controller";
 import type { ModelVersionRecord, ProjectRecord } from "@/lib/api/project-types";
 import type { WorkbenchProjectContext, WorkbenchProjectRefresh } from "@/lib/workbench/project-context";
@@ -19,6 +20,7 @@ import { getWorkbenchLibraryMutations, resolveWorkbenchLibraryMutationTarget, Wo
 import { getWorkbenchLibraryMutationPendingLabel } from "./workbench-library-mutation-copy";
 
 type ScriptProjectModelControllerDeps = {
+  signal?: AbortSignal;
   language?: string;
   checkpointRecovery?: CheckpointRecovery;
   openModelVersionById?: CheckpointVersionOpener;
@@ -70,6 +72,7 @@ type ScriptProjectModelControllerDeps = {
 };
 
 async function executeWorkbenchScriptProjectModelAction({
+  signal,
   language = "en",
   checkpointRecovery,
   openModelVersionById,
@@ -119,6 +122,7 @@ async function executeWorkbenchScriptProjectModelAction({
   versionDeletedLabel,
   setMessage,
 }: ScriptProjectModelControllerDeps): Promise<Record<string, unknown> | null> {
+  const whileOwned = (current: () => boolean) => () => !signal?.aborted && current();
   const captureWriteSource = (kind: WorkbenchLibraryWriteKind) => {
     try {
       return captureWorkbenchLibraryWriteSource({ kind, projectId: selectedProjectId, modelId: selectedModelId,
@@ -140,15 +144,34 @@ async function executeWorkbenchScriptProjectModelAction({
       if (action === "model/checkPendingSave") return { ok: true, action, checkpoint: await checkpointRecovery.check(key) };
       if (action === "model/acknowledgeSave") return { ok: true, action, checkpoint: await checkpointRecovery.acknowledge(key) };
       if (!openModelVersionById) throw new Error("checkpoint:recovery_unavailable");
-      const isCurrent = projectContext.begin();
+      const isCurrent = whileOwned(projectContext.begin());
       return { ok: true, action, checkpoint: await checkpointRecovery.open(key, (id, guard) => {
         if (!isCurrent()) throw new Error("checkpoint:context_changed");
-        return openModelVersionById(id, guard);
+        return openModelVersionById(id, version => {
+          signal?.throwIfAborted();
+          guard(version);
+        });
       }) };
+    }
+    case "project/listScripts": {
+      if (Object.keys(payload).length) throw new Error("project/listScripts: unexpected parameters");
+      const project = projects.find(item => item.project_id === selectedProjectId);
+      if (!project || !selectedProjectId) throw new Error(projectRequiredLabel);
+      if (!projectLibraryBackendService.scripts) throw new Error("project:script_service_unavailable");
+      const ownsSource = captureWriteSource("project");
+      const isCurrent = whileOwned(projectContext.captureBinding());
+      const models = project.models ?? [];
+      if (models.some(m => m.project_id !== selectedProjectId)) throw workbenchProjectContextChangedError();
+      const session = projectLibraryBackendService.scripts.open(selectedProjectId,
+        models.map(m => m.model_id), () => isCurrent() && ownsSource());
+      const snapshot = await session.read();
+      if (!isCurrent() || !ownsSource() || snapshot.project_id !== selectedProjectId) throw workbenchProjectContextChangedError();
+      return { ok: true, action, projectId: selectedProjectId, revision: snapshot.revision,
+        scripts: leseInventory(snapshot.lese) };
     }
     case "project/create": {
       const ownsSource = captureWriteSource("createProject");
-      const isCurrent = projectContext.begin();
+      const isCurrent = whileOwned(projectContext.begin());
       const name = typeof payload.name === "string" && payload.name.trim() ? payload.name.trim() : defaultProjectLabel;
       const description = typeof payload.description === "string" ? payload.description : "";
       const created = await projectLibraryBackendService.createProject({ name, description });
@@ -170,7 +193,7 @@ async function executeWorkbenchScriptProjectModelAction({
       const reopen = payload.preserveIfActive === true;
       if (reopen && (!projectId || projectId !== payload.projectId)) throw new Error(projectRequiredLabel);
       if (!reopen && !project && payload.projectId !== null) throw new Error(projectRequiredLabel);
-      const current = projectContext.capture();
+      const current = whileOwned(projectContext.capture());
       if (!current()) throw workbenchProjectContextChangedError();
       const source = workbenchLibraryRecordSources.sourceOf(projects);
       if ((reopen || project) && !isWorkbenchAdminRecordSourceCurrent(source, source)) {
@@ -208,7 +231,7 @@ async function executeWorkbenchScriptProjectModelAction({
         throw new Error(projectRequiredLabel);
       }
       const ownsSource = captureWriteSource("project");
-      const isCurrent = projectContext.begin();
+      const isCurrent = whileOwned(projectContext.begin());
       const name = typeof payload.name === "string" && payload.name.trim() ? payload.name.trim() : projectNameDraft || defaultProjectLabel;
       const description = typeof payload.description === "string" ? payload.description : projectDescriptionDraft;
       await projectLibraryBackendService.updateProject(selectedProjectId, { name, description });
@@ -225,7 +248,7 @@ async function executeWorkbenchScriptProjectModelAction({
         throw new Error(projectRequiredLabel);
       }
       const ownsSource = captureWriteSource("project");
-      const isCurrent = projectContext.begin();
+      const isCurrent = whileOwned(projectContext.begin());
       await projectLibraryBackendService.deleteProject(selectedProjectId);
       if (!ownsSource()) return { ok: true, action, projectId: selectedProjectId, contextChanged: true };
       const contextChanged = !isCurrent();
@@ -236,7 +259,7 @@ async function executeWorkbenchScriptProjectModelAction({
         setSelectedVersionId(null);
         setModelVersions([]);
       }
-      const ownsFeedback = projectContext.capture();
+      const ownsFeedback = whileOwned(projectContext.capture());
       await refreshProjects(false, undefined, { preserveSelection: true });
       if (contextChanged || !ownsFeedback() || !ownsSource()) return { ok: true, action, projectId: selectedProjectId, contextChanged: true };
       setMessage(projectDeletedLabel);
@@ -308,10 +331,13 @@ async function executeWorkbenchScriptProjectModelAction({
       if (payload.request_id !== undefined && (typeof payload.request_id !== "string" || !/^[A-Za-z0-9_-]{16,128}$/.test(payload.request_id))) {
         throw new Error("model:invalid_checkpoint_request_id");
       }
+      const base = payload.expected_version_id;
+      if (base !== undefined && (action !== "model/save" || !selectedModelId || !selectedVersionId ||
+          base !== selectedVersionId)) throw Error("model:invalid_expected_version_id");
       const name = typeof payload.name === "string" ? payload.name.trim() : loadedModelName;
       const material = typeof payload.material === "string" ? payload.material.trim() : activeMaterial;
       const ownsSource = captureWriteSource(!selectedModelId || action === "model/saveAs" ? "project" : "model");
-      let isCurrent = projectContext.begin();
+      let isCurrent = whileOwned(projectContext.begin());
       const payloadModel: Record<string, unknown> = { ...serializeCurrentModel(), name, material };
       const modelPayload: WorkbenchModelCreateInput = {
         ...(typeof payload.request_id === "string" ? { request_id: payload.request_id } : {}),
@@ -327,8 +353,8 @@ async function executeWorkbenchScriptProjectModelAction({
         if (!ownsSource()) return { ok: true, action, modelId: created.model.model_id, contextChanged: true };
         await refreshProjects(false, undefined, { preserveSelection: true });
         if (!isCurrent() || !ownsSource()) return { ok: true, action, modelId: created.model.model_id, contextChanged: true };
-        isCurrent = projectContext.update({ projectId: selectedProjectId, modelId: created.model.model_id,
-          versionId: created.model.latest_version_id ?? null });
+        isCurrent = whileOwned(projectContext.update({ projectId: selectedProjectId, modelId: created.model.model_id,
+          versionId: created.model.latest_version_id ?? null }));
         setSelectedModelId(created.model.model_id);
         setSelectedVersionId(created.model.latest_version_id ?? null);
         if (payload.name !== undefined) setLoadedModelName(name);
@@ -340,12 +366,13 @@ async function executeWorkbenchScriptProjectModelAction({
       }
 
       // Checkpoint creation already commits the model metadata, payload and version atomically.
-      const version = await projectLibraryBackendService.createModelVersion(selectedModelId, modelPayload);
+      const version = await projectLibraryBackendService.createModelVersion(selectedModelId,
+        typeof base === "string" ? { ...modelPayload, expected_version_id: base } : modelPayload);
       if (!ownsSource()) return { ok: true, action, versionId: version.version.version_id, contextChanged: true };
       await refreshProjects(false, undefined, { preserveSelection: true });
       if (!isCurrent() || !ownsSource()) return { ok: true, action, versionId: version.version.version_id, contextChanged: true };
-      isCurrent = projectContext.update({ projectId: selectedProjectId, modelId: selectedModelId,
-        versionId: version.version.version_id });
+      isCurrent = whileOwned(projectContext.update({ projectId: selectedProjectId, modelId: selectedModelId,
+        versionId: version.version.version_id }));
       setSelectedVersionId(version.version.version_id);
       if (payload.name !== undefined) setLoadedModelName(name);
       if (payload.material !== undefined) setActiveMaterial(material);
@@ -359,7 +386,7 @@ async function executeWorkbenchScriptProjectModelAction({
         throw new Error(noSavedModelsLabel);
       }
       const ownsSource = captureWriteSource("model");
-      const isCurrent = projectContext.begin();
+      const isCurrent = whileOwned(projectContext.begin());
       await projectLibraryBackendService.deleteModel(selectedModelId);
       if (!ownsSource()) return { ok: true, action, modelId: selectedModelId, contextChanged: true };
       const contextChanged = !isCurrent();
@@ -369,7 +396,7 @@ async function executeWorkbenchScriptProjectModelAction({
         setSelectedVersionId(null);
         setModelVersions([]);
       }
-      const ownsFeedback = projectContext.capture();
+      const ownsFeedback = whileOwned(projectContext.capture());
       await refreshProjects(false, undefined, { preserveSelection: true });
       if (contextChanged || !ownsFeedback() || !ownsSource()) return { ok: true, action, modelId: selectedModelId, contextChanged: true };
       setMessage(modelDeletedLabel);
@@ -380,7 +407,7 @@ async function executeWorkbenchScriptProjectModelAction({
         throw new Error(noVersionsLabel);
       }
       const ownsSource = captureWriteSource("version");
-      const isCurrent = projectContext.begin();
+      const isCurrent = whileOwned(projectContext.begin());
       await projectLibraryBackendService.updateModelVersion(selectedVersionId, { name: loadedModelName });
       if (!ownsSource()) return { ok: true, action, versionId: selectedVersionId, contextChanged: true };
       if (selectedModelId && projectContext.hasModel(selectedModelId)) await refreshVersions(selectedModelId);
@@ -393,13 +420,13 @@ async function executeWorkbenchScriptProjectModelAction({
         throw new Error(noVersionsLabel);
       }
       const ownsSource = captureWriteSource("version");
-      const isCurrent = projectContext.begin();
+      const isCurrent = whileOwned(projectContext.begin());
       const removed = await projectLibraryBackendService.deleteModelVersion(selectedVersionId);
       if (!ownsSource()) return { ok: true, action, versionId: selectedVersionId, contextChanged: true };
       const contextChanged = !isCurrent();
       removeConfirmedLibraryRecord("versionId", selectedVersionId, removed.version.model_id);
       if (projectContext.detachDeleted("versionId", selectedVersionId)) setSelectedVersionId(null);
-      const ownsFeedback = projectContext.capture();
+      const ownsFeedback = whileOwned(projectContext.capture());
       await Promise.all([refreshProjects(false, undefined, { preserveSelection: true }),
         selectedModelId && projectContext.hasModel(selectedModelId) ? refreshVersions(selectedModelId) : Promise.resolve()]);
       if (contextChanged || !ownsFeedback() || !ownsSource()) return { ok: true, action, versionId: selectedVersionId, contextChanged: true };
@@ -432,7 +459,7 @@ export async function handleWorkbenchScriptProjectModelAction(deps: ScriptProjec
     return await getWorkbenchLibraryMutations(deps.projectContext).run(target, () => executeWorkbenchScriptProjectModelAction(deps),
       getWorkbenchLibraryMutationPendingLabel(deps.language ?? "en"));
   } catch (error) {
-    if (error instanceof WorkbenchLibraryWritePendingError && ownsIntent() && error.isCurrent()) deps.setMessage(error.message);
+    if (!deps.signal?.aborted && error instanceof WorkbenchLibraryWritePendingError && ownsIntent() && error.isCurrent()) deps.setMessage(error.message);
     throw error;
   }
 }

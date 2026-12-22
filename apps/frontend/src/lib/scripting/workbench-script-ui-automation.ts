@@ -4,7 +4,7 @@ import {
   WORKBENCH_UI_AUTOMATION_CONTRACT_VERSION,
   workbenchAutomationContractRules,
   workbenchAutomationSelectors,
-} from "@/components/workbench/workbench-ui-automation-contract";
+} from "@/lib/scripting/workbench-ui-automation-contract";
 
 const SELECTOR_ARGUMENT_TOKEN = "__WORKBENCH_SELECTOR_ARG__";
 

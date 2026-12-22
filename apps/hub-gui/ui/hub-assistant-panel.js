@@ -210,9 +210,9 @@ export function createHubAssistantPanel(context) {
     });
   }
 
-  async function requestHubAssistantPlan(signal) {
+  async function requestHubAssistantPlan(signal, { savedRevision, completeSaved } = {}) {
     return requestHubAssistantPlanEngine({
-      signal, protocol: context.elements.assistantModelPreset.value,
+      signal, savedRevision, completeSaved, protocol: context.elements.assistantModelPreset.value,
       assistantBaseUrl: context.elements.assistantBaseUrl,
       assistantModelName: context.elements.assistantModelName,
       assistantPrompt: context.elements.assistantPrompt,
@@ -316,6 +316,7 @@ export function createHubAssistantPanel(context) {
     if (context.elements.assistantApiKey) {
       context.elements.assistantApiKey.value = context.state.assistantApiKey || "";
     }
+    context.elements.assistantApiKey?.dispatchEvent?.(new Event("hub-credential-ready"));
     setAssistantMode(settings.mode);
     updateAssistantEndpointPolicy();
     renderAssistantContext();

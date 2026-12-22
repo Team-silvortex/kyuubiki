@@ -21,20 +21,22 @@ fn version(s: &str) -> Option<Version> {
     fields.next().is_none().then_some(values)
 }
 
-struct Build {
-    version: Version,
-    fingerprint: PathBuf,
-    artifacts: [PathBuf; 3],
+pub(super) struct Build {
+    version: Option<Version>,
+    pub(super) fingerprint: PathBuf,
+    pub(super) artifacts: [PathBuf; 3],
 }
 
-pub(super) fn collect(root: &Path, profile: &Path, plan: &mut Vec<Candidate>) -> Result<()> {
+// Some crates do not read CARGO_PKG_VERSION. They can be counted when their
+// source and fingerprint match, but can never establish a replacement version.
+pub(super) fn verified(root: &Path, profile: &Path) -> Result<BTreeMap<String, Vec<Build>>> {
+    let mut builds: BTreeMap<String, Vec<Build>> = BTreeMap::new();
     let deps = profile.join("deps");
     let fingerprints = profile.join(".fingerprint");
     if !checked_exists(root, &deps)? || !checked_exists(root, &fingerprints)? {
-        return Ok(());
+        return Ok(builds);
     }
     let current = version(env!("CARGO_PKG_VERSION")).ok_or("unsupported workspace version")?;
-    let mut builds: BTreeMap<String, Vec<Build>> = BTreeMap::new();
     for entry in fs::read_dir(&deps).map_err(|e| e.to_string())? {
         let path = entry.map_err(|e| e.to_string())?.path();
         let Some((name, hash)) = path
@@ -56,16 +58,23 @@ pub(super) fn collect(root: &Path, profile: &Path, plan: &mut Vec<Candidate>) ->
         }
         if let Some(build) = complete(root, &path, &fingerprints, name, hash)? {
             // Never use a future build as evidence to prune a rollback checkout.
-            if build.version <= current {
+            if build.version.is_none_or(|v| v <= current) {
                 builds.entry(name.to_owned()).or_default().push(build);
             }
         }
     }
-    for (name, builds) in builds {
-        let Some(keep) = builds.iter().map(|b| b.version).max() else {
+    Ok(builds)
+}
+
+pub(super) fn collect(root: &Path, profile: &Path, plan: &mut Vec<Candidate>) -> Result<()> {
+    for (name, builds) in verified(root, profile)? {
+        let Some(keep) = builds.iter().filter_map(|b| b.version).max() else {
             continue;
         };
-        for build in builds.into_iter().filter(|b| b.version < keep) {
+        for build in builds
+            .into_iter()
+            .filter(|b| b.version.is_some_and(|v| v < keep))
+        {
             plan.push(Candidate {
                 path: build.fingerprint,
                 kind: Kind::Fingerprint(name.clone()),
@@ -109,8 +118,12 @@ fn complete(
     let mut versions = info
         .lines()
         .filter_map(|l| l.strip_prefix("# env-dep:CARGO_PKG_VERSION="));
-    let Some(version) = versions.next().and_then(version) else {
-        return Ok(None);
+    let version = match versions.next() {
+        None => None,
+        Some(s) => match version(s) {
+            Some(v) => Some(v),
+            None => return Ok(None),
+        },
     };
     if versions.next().is_some() {
         return Ok(None);

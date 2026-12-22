@@ -3,7 +3,14 @@
 import type { WorkflowGraphDefinition } from "@/lib/api";
 import { boundaryArtifacts } from "./workbench-workflow-boundary";
 import type { WorkflowPackage } from "@/components/workbench/workflow/workbench-workflow-package";
-import type { WorkflowPackageImportDiagnostic } from "@/components/workbench/workflow/workbench-workflow-package-adapter";
+
+export type WorkflowPackageImportDiagnostic = {
+  message: string;
+  locate?:
+    | { kind: "node"; nodeId: string }
+    | { kind: "dataset"; datasetValueId?: string }
+    | { kind: "package" };
+};
 
 function matchesArtifactNode(
   artifacts: Array<{ node_id: string; artifact_type: string }>,

@@ -1,4 +1,15 @@
 import type { ResultChunkPayload } from "@/lib/api";
+import type { StudyKind } from "@/lib/models/modeler-types";
+
+export type ResultWindowState = {
+  jobId: string;
+  studyKind: Exclude<StudyKind, "axial_bar_1d">;
+  nodes: Record<string, unknown>[];
+  elements: Record<string, unknown>[];
+  totalNodes: number;
+  totalElements: number;
+  limit: number;
+};
 
 export const RESULT_WINDOW_THRESHOLD = 400;
 export const RESULT_WINDOW_BASE_SIZE = 240;

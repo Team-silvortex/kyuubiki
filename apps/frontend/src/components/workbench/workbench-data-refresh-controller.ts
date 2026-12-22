@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { createWorkbenchProjectContext, type WorkbenchProjectRefresh } from "@/lib/workbench/project-context";
+import type { WorkbenchProjectContext, WorkbenchProjectRefresh } from "@/lib/workbench/project-context";
 import { removeConfirmedWorkbenchLibraryRecord, type RemoveConfirmedWorkbenchLibraryRecord } from "./workbench-library-record-recovery";
 import type {
   DirectMeshSelectionMode,
@@ -43,8 +43,7 @@ type UseWorkbenchDataRefreshControllerArgs = {
   securityEventStatusFilter: "" | "allowed" | "blocked";
   securityEventWindowFilter: SecurityEventWindow;
   selectedModelId: string | null;
-  selectedProjectId: string | null;
-  selectedVersionId: string | null;
+  projectContext: WorkbenchProjectContext;
   versionHistoryLabel: string;
   setHealth: (value: HealthPayload | null) => void;
   setModelVersions: Dispatch<SetStateAction<ModelVersionRecord[]>>;
@@ -73,8 +72,7 @@ export function useWorkbenchDataRefreshController({
   securityEventStatusFilter,
   securityEventWindowFilter,
   selectedModelId,
-  selectedProjectId,
-  selectedVersionId,
+  projectContext,
   versionHistoryLabel,
   setHealth,
   setModelVersions,
@@ -98,16 +96,6 @@ export function useWorkbenchDataRefreshController({
   const [securityEventReadPending, setSecurityEventReadPending] = useState(true);
   const versionsRefreshSeqRef = useRef(0);
   const versionListModelIdRef = useRef(selectedModelId);
-  const [projectContext] = useState(() => createWorkbenchProjectContext({
-    projectId: selectedProjectId, modelId: selectedModelId, versionId: selectedVersionId,
-  }));
-  useLayoutEffect(() => {
-    projectContext.update({ projectId: selectedProjectId, modelId: selectedModelId, versionId: selectedVersionId });
-  }, [projectContext, selectedProjectId, selectedModelId, selectedVersionId]);
-  useLayoutEffect(() => {
-    projectContext.mount();
-    return () => projectContext.dispose();
-  }, [projectContext]);
 
   function clearRecovery(channel: "health" | "projects" | "model_versions" | "security_events") {
     setRuntimeRecovery((current) => clearWorkbenchRuntimeRecoveryIssue(current, channel));
@@ -297,7 +285,11 @@ export function useWorkbenchDataRefreshController({
     const embeddedDesktop = query?.get("desktopLayout") === "1" && window.parent !== window;
     // A standalone authoring session can request an empty start too. This only
     // suppresses the implicit first project; it grants no actions or storage.
-    void refreshProjects(!embeddedDesktop && query?.get("newProject") !== "manual");
+    const manual = query?.get("newProject") === "manual";
+    if (manual && (query?.get("study") === "beam-editor" || query?.get("study") === "truss-editor")) {
+      // A fresh, opt-in editor must never attach the first project in the library.
+      void refreshProjects(false, undefined, { preserveSelection: true });
+    } else void refreshProjects(!embeddedDesktop && !manual);
   }, []);
 
   useEffect(() => {
@@ -345,7 +337,6 @@ export function useWorkbenchDataRefreshController({
   }, [selectedModelId]);
 
   return {
-    projectContext,
     removeConfirmedLibraryRecord,
     refreshHealth,
     refreshProjects,

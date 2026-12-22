@@ -28,7 +28,9 @@ export type ModelUpdateInput = Partial<{
   model_schema_version: string;
   payload: Record<string, unknown>;
 }>;
-export type ModelVersionCreateInput = ModelUpdateInput & { request_id?: string; payload: Record<string, unknown> };
+export type ModelVersionCreateInput = ModelUpdateInput & {
+  request_id?: string; expected_version_id?: string; payload: Record<string, unknown>;
+};
 export type ModelVersionUpdateInput = ModelUpdateInput;
 
 export function fetchProjects(): Promise<ProjectListPayload> {
@@ -148,10 +150,16 @@ export function createProjectApiClient(request: ProjectRequestJson) {
       });
     },
     createModelVersion(modelId: string, input: ModelVersionCreateInput) {
-      return request<ModelVersionEnvelope>(`/api/v1/models/${modelId}/versions`, {
+      const { expected_version_id: base, ...body } = input;
+      if (base !== undefined && (typeof base !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(base))) {
+        throw Error("model:invalid_expected_version_id");
+      }
+      // Do not retry an unsupported conditional append as an unconditional one.
+      const suffix = base === undefined ? "" : "/after/" + base;
+      return request<ModelVersionEnvelope>(`/api/v1/models/${modelId}/versions${suffix}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
+        body: JSON.stringify(body),
       });
     },
     updateModelVersion(versionId: string, input: ModelVersionUpdateInput) {

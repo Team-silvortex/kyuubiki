@@ -1,4 +1,4 @@
-import type { MigrationPreview } from "./asset-storage";
+import type { MigrationPreview } from "./definition";
 import { gatePreflight, evaluateGate, type GateProgram, type Check } from "@/lib/workbench/workflow-regression";
 import { runTrial, type Receipt, type Service } from "./trial";
 

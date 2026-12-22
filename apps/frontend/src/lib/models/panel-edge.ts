@@ -1,17 +1,11 @@
-import type { PlaneNodeInput, PlaneQuad2dJobInput, PlaneTriangle2dJobInput } from "../api/fem-2d-surface";
+import type { PlaneNodeInput } from "../api/fem-2d-surface";
+import type { PanelModel, PanelSide, PanelEdgeEdit, PanelEdgeReceipt, PanelRule } from "./panel-boundary-types";
 import { isDistributed, panelSpanForces, panelSpanWeights, validPanelSpans, type PanelDistributedLoad } from "./panel-span-load.ts";
 import { adjacentDistributions, assemblePanelJunctions } from "./panel-load-junctions.ts";
 
-export type PanelModel = PlaneTriangle2dJobInput | PlaneQuad2dJobInput;
-export type PanelSide = "left" | "right" | "bottom" | "top";
-export type PanelEdgeEdit = PanelDistributedLoad | { kind: "supports"; x: boolean; y: boolean } |
-  { kind: "pointSupport"; atM: number; x: boolean; y: boolean } | { kind: "pointLoad"; atM: number; x: number; y: number };
+export type { PanelModel, PanelSide, PanelEdgeEdit, PanelEdgeReceipt, PanelRule };
 type BaseEdit = Exclude<PanelEdgeEdit, { kind: "pointLoad" }>;
-export type PanelEdgeReceipt = {
-  edge: PanelSide; nodes: number; lengthM: number; fixedX: number; fixedY: number; totalX: number; totalY: number;
-};
 
-export type PanelRule = { edge: PanelSide; edit: PanelEdgeEdit };
 // Editor-only intent. The model serializer, not the solver request, carries it across sessions.
 const editorRules = new WeakMap<object, PanelRule[]>();
 const orderedCorners = new WeakSet<PanelRule[]>();

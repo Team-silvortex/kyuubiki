@@ -289,6 +289,8 @@ fn main() {
             project_bundle_inspect,
             project_bundle_pick_path,
             save_study_document,
+            model_credential::model_credential,
+            model_credential::model_completion,
             project_bundle_validate,
             project_bundle_diff,
             launch_workbench_gui,

@@ -22,9 +22,10 @@ and |bending stress|<=15 MPa even at simultaneous adverse bounds. Minimize upper
 Select one boundary candidate per material for the nominal dimensions domain; also propose \
 one candidate where all realized dimensions must remain inside those limits and one deliberately \
 lighter control likely to fail. I=bh^3/12, W=bh^2/6. All four points must be distinct. \
-Return only this strict JSON shape, with integer micrometres, no prose: \
-{\"a\":{\"width_um\":0,\"thickness_um\":0},\"b\":{\"width_um\":0,\"thickness_um\":0},\
-\"inside\":{\"width_um\":0,\"thickness_um\":0},\"control\":{\"width_um\":0,\"thickness_um\":0}}. \
+Return only one JSON object. Its four keys must be \"a\", \"b\", \"inside\", \"control\". \
+For each key give an object with just \"width_um\" and \"thickness_um\". Both are positive \
+integers, not arrays, strings or formulas. For \"inside\" keep width_um in 12025..23975 \
+and thickness_um in 3025..4975. \
 The host will simulate BOTH materials at all proposed dimensions, not trust any predictions.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]

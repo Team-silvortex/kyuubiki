@@ -4,192 +4,201 @@ import { createWorkbenchFrameLikeEditController } from "@/components/workbench/w
 import { createWorkbenchMaterialEditController } from "@/components/workbench/workbench-material-edit-controller";
 import { createWorkbenchStructureEditController } from "@/components/workbench/workbench-structure-edit-controller";
 import { createWorkbenchTrussGestureController } from "@/components/workbench/workbench-truss-gesture-controller";
-import { findNearestConnectableNode } from "@/components/workbench/workbench-truss-helpers";
+import { findNearestConnectableNode, round } from "@/components/workbench/workbench-truss-helpers";
+import type { TrussSuggestion } from "./workbench-defaults";
+import type { WorkbenchRootState } from "./workbench-root-state";
+import type { WorkbenchWorkspaceState } from "./workbench-workspace-state";
+import type { useWorkbenchStudyResultDerived } from "./workbench-study-result-derived";
 
-type WorkbenchEditControllerProps = Record<string, any> & {
+type EditContext = {
+  workspace: WorkbenchWorkspaceState;
+  shell: Pick<WorkbenchRootState["shellState"], "t" | "language" | "truss3dBatchLoadX" | "truss3dBatchLoadY" | "truss3dBatchLoadZ">;
+  gestures: Pick<WorkbenchRootState["runtimeGuards"], "dragHistoryCapturedRef" | "dragFrameRef" | "pendingDragPointRef">;
+  derived: ReturnType<typeof useWorkbenchStudyResultDerived>;
   recordHistory: (label: string) => void;
-  resetResults: () => void;
 };
 
-export function useWorkbenchEditControllers(props: WorkbenchEditControllerProps) {
+export function createWorkbenchEditControllers({ workspace, shell, gestures, derived, recordHistory }: EditContext) {
+  const { t, language } = shell;
+  const { resetActiveResult: resetResults } = workspace;
   const materialController = createWorkbenchMaterialEditController({
-    activeMaterial: props.activeMaterial,
+    activeMaterial: workspace.activeMaterial,
     labels: {
-      editMemberAction: props.t.editMemberAction,
-      editMaterial: props.t.editMaterial,
+      editMemberAction: t.editMemberAction,
+      editMaterial: t.editMaterial,
       importedMaterialLibrary:
-        props.language === "zh"
+        language === "zh"
           ? "外部材料库已导入。"
-          : props.language === "ja"
+          : language === "ja"
             ? "外部材料ライブラリを取り込みました。"
             : "Imported external material library.",
-      initialFailed: props.t.initialFailed,
+      initialFailed: t.initialFailed,
     },
-    recordHistory: props.recordHistory,
-    resetResults: props.resetResults,
-    setFrameModel: props.setFrameModel,
-    setHiddenMaterials: props.setHiddenMaterials,
-    setMessage: props.setMessage,
-    setPlaneModel: props.setPlaneModel,
-    setThermalFrameModel: props.setThermalFrameModel,
-    setThermalTruss3dModel: props.setThermalTruss3dModel,
-    setThermalTrussModel: props.setThermalTrussModel,
-    setTruss3dModel: props.setTruss3dModel,
-    setTrussModel: props.setTrussModel,
-    studyKind: props.studyKind,
+    recordHistory,
+    resetResults,
+    setFrameModel: workspace.setFrameModel,
+    setHiddenMaterials: workspace.setHiddenMaterials,
+    setMessage: workspace.setMessage,
+    setPlaneModel: workspace.setPlaneModel,
+    setThermalFrameModel: workspace.setThermalFrameModel,
+    setThermalTruss3dModel: workspace.setThermalTruss3dModel,
+    setThermalTrussModel: workspace.setThermalTrussModel,
+    setTruss3dModel: workspace.setTruss3dModel,
+    setTrussModel: workspace.setTrussModel,
+    studyKind: workspace.studyKind,
   });
 
   const structureController = createWorkbenchStructureEditController({
-    activeFrameLikeModel: props.activeFrameLikeModel,
-    isFrameLike: props.isFrameLike,
-    isHeatPlane: props.isHeatPlane,
-    isThermalFrame: props.isThermalFrame,
-    isThermalTruss2d: props.isThermalTruss2d,
-    isThermalTruss3d: props.isThermalTruss3d,
+    activeFrameLikeModel: derived.activeFrameLikeModel,
+    isFrameLike: derived.isFrameLike,
+    isHeatPlane: derived.isHeatPlane,
+    isThermalFrame: derived.isThermalFrame,
+    isThermalTruss2d: derived.isThermalTruss2d,
+    isThermalTruss3d: derived.isThermalTruss3d,
     labels: {
-      addNodeAction: props.t.addNodeAction,
-      branchCreated: props.t.branchCreated,
-      deleteMemberAction: props.t.deleteMemberAction,
-      deleteNodeAction: props.t.deleteNodeAction,
-      editMemberAction: props.t.editMemberAction,
-      editNodeAction: props.t.editNodeAction,
-      memberCreated: props.t.memberCreated,
-      memberDeleted: props.t.memberDeleted,
-      memberRemoved: props.t.memberRemoved,
-      nodeCreated: props.t.nodeCreated,
-      nodeDeleted: props.t.nodeDeleted,
-      selectTwoNodes: props.t.selectTwoNodes,
-      spaceMemberDeleted: props.t.spaceMemberDeleted,
-      spaceNodeDeleted: props.t.spaceNodeDeleted,
-      toggleMemberAction: props.t.toggleMemberAction,
+      addNodeAction: t.addNodeAction,
+      branchCreated: t.branchCreated,
+      deleteMemberAction: t.deleteMemberAction,
+      deleteNodeAction: t.deleteNodeAction,
+      editMemberAction: t.editMemberAction,
+      editNodeAction: t.editNodeAction,
+      memberCreated: t.memberCreated,
+      memberDeleted: t.memberDeleted,
+      memberRemoved: t.memberRemoved,
+      nodeCreated: t.nodeCreated,
+      nodeDeleted: t.nodeDeleted,
+      selectTwoNodes: t.selectTwoNodes,
+      spaceMemberDeleted: t.spaceMemberDeleted,
+      spaceNodeDeleted: t.spaceNodeDeleted,
+      toggleMemberAction: t.toggleMemberAction,
     },
-    memberDraftNodes: props.memberDraftNodes,
-    parametric: props.parametric,
-    recordHistory: props.recordHistory,
-    resetResults: props.resetResults,
-    roundValue: props.round,
-    selectedElement: props.selectedElement,
-    selectedNode: props.selectedNode,
-    selectedTruss3dNodes: props.selectedTruss3dNodes,
-    setFrameModel: props.setFrameModel,
-    setHeatPlaneModel: props.setHeatPlaneModel,
-    setMemberDraftNodes: props.setMemberDraftNodes,
-    setMessage: props.setMessage,
-    setPlaneModel: props.setPlaneModel,
-    setSelectedElement: props.setSelectedElement,
-    setSelectedNode: props.setSelectedNode,
-    setSelectedTruss3dNodes: props.setSelectedTruss3dNodes,
-    setSidebarSection: props.setSidebarSection,
-    setSpring3dModel: props.setSpring3dModel,
-    setStudyKind: props.setStudyKind,
-    setThermalFrameModel: props.setThermalFrameModel,
-    setThermalTruss3dModel: props.setThermalTruss3dModel,
-    setThermalTrussModel: props.setThermalTrussModel,
-    setTruss3dModel: props.setTruss3dModel,
-    setTrussModel: props.setTrussModel,
-    studyKind: props.studyKind,
-    truss3dBatchLoadX: props.truss3dBatchLoadX,
-    truss3dBatchLoadY: props.truss3dBatchLoadY,
-    truss3dBatchLoadZ: props.truss3dBatchLoadZ,
-    truss3dModel: props.truss3dModel,
-    trussModel: props.trussModel,
+    memberDraftNodes: workspace.memberDraftNodes,
+    parametric: workspace.parametric,
+    recordHistory,
+    resetResults,
+    roundValue: round,
+    selectedElement: workspace.selectedElement,
+    selectedNode: workspace.selectedNode,
+    selectedTruss3dNodes: workspace.selectedTruss3dNodes,
+    setFrameModel: workspace.setFrameModel,
+    setHeatPlaneModel: workspace.setHeatPlaneModel,
+    setMemberDraftNodes: workspace.setMemberDraftNodes,
+    setMessage: workspace.setMessage,
+    setPlaneModel: workspace.setPlaneModel,
+    setSelectedElement: workspace.setSelectedElement,
+    setSelectedNode: workspace.setSelectedNode,
+    setSelectedTruss3dNodes: workspace.setSelectedTruss3dNodes,
+    setSidebarSection: workspace.setSidebarSection,
+    setSpring3dModel: workspace.setSpring3dModel,
+    setStudyKind: workspace.setStudyKind,
+    setThermalFrameModel: workspace.setThermalFrameModel,
+    setThermalTruss3dModel: workspace.setThermalTruss3dModel,
+    setThermalTrussModel: workspace.setThermalTrussModel,
+    setTruss3dModel: workspace.setTruss3dModel,
+    setTrussModel: workspace.setTrussModel,
+    studyKind: workspace.studyKind,
+    truss3dBatchLoadX: shell.truss3dBatchLoadX,
+    truss3dBatchLoadY: shell.truss3dBatchLoadY,
+    truss3dBatchLoadZ: shell.truss3dBatchLoadZ,
+    truss3dModel: workspace.truss3dModel,
+    trussModel: workspace.trussModel,
   });
 
   const gestureController = createWorkbenchTrussGestureController({
-    studyKind: props.studyKind,
-    isFrameLike: props.isFrameLike,
-    isBeam: props.isBeam,
-    isTorsion: props.isTorsion,
-    isHeatBar: props.isHeatBar,
-    isThermal: props.isThermal,
-    isThermalBar: props.isThermalBar,
-    truss3dLinkMode: props.truss3dLinkMode,
-    truss3dModel: props.truss3dModel,
-    trussBounds: props.trussBounds,
-    roundValue: props.round,
-    selectedNode: props.selectedNode,
-    selectedTruss3dNodes: props.selectedTruss3dNodes,
-    memberDraftNodes: props.memberDraftNodes,
-    draggingNode: props.draggingNode,
-    dragHistoryCapturedRef: props.dragHistoryCapturedRef,
-    dragFrameRef: props.dragFrameRef,
-    pendingDragPointRef: props.pendingDragPointRef,
-    setSidebarSection: props.setSidebarSection,
-    setSelectedNode: props.setSelectedNode,
-    setSelectedTruss3dNodes: props.setSelectedTruss3dNodes,
-    setSelectedElement: props.setSelectedElement,
-    setMemberDraftNodes: props.setMemberDraftNodes,
-    setMessage: props.setMessage,
-    setTruss3dLinkMode: props.setTruss3dLinkMode,
-    setDraggingNode: props.setDraggingNode,
-    setTruss3dModel: props.setTruss3dModel,
-    setTrussModel: props.setTrussModel,
-    setFrameModel: props.setFrameModel,
-    setThermalFrameModel: props.setThermalFrameModel,
-    resetResults: props.resetResults,
-    recordHistory: props.recordHistory,
+    studyKind: workspace.studyKind,
+    isFrameLike: derived.isFrameLike,
+    isBeam: derived.isBeam,
+    isTorsion: derived.isTorsion,
+    isHeatBar: derived.isHeatBar,
+    isThermal: derived.isThermal,
+    isThermalBar: derived.isThermalBar,
+    truss3dLinkMode: workspace.truss3dLinkMode,
+    truss3dModel: workspace.truss3dModel,
+    trussBounds: derived.trussBounds,
+    roundValue: round,
+    selectedNode: workspace.selectedNode,
+    selectedTruss3dNodes: workspace.selectedTruss3dNodes,
+    memberDraftNodes: workspace.memberDraftNodes,
+    draggingNode: workspace.draggingNode,
+    dragHistoryCapturedRef: gestures.dragHistoryCapturedRef,
+    dragFrameRef: gestures.dragFrameRef,
+    pendingDragPointRef: gestures.pendingDragPointRef,
+    setSidebarSection: workspace.setSidebarSection,
+    setSelectedNode: workspace.setSelectedNode,
+    setSelectedTruss3dNodes: workspace.setSelectedTruss3dNodes,
+    setSelectedElement: workspace.setSelectedElement,
+    setMemberDraftNodes: workspace.setMemberDraftNodes,
+    setMessage: workspace.setMessage,
+    setTruss3dLinkMode: workspace.setTruss3dLinkMode,
+    setDraggingNode: workspace.setDraggingNode,
+    setTruss3dModel: workspace.setTruss3dModel,
+    setTrussModel: workspace.setTrussModel,
+    setFrameModel: workspace.setFrameModel,
+    setThermalFrameModel: workspace.setThermalFrameModel,
+    resetResults,
+    recordHistory,
     labels: {
-      addNodeAction: props.t.addNodeAction,
-      branchCreated: props.t.spaceBranchCreated,
-      spaceNodeCreated: props.t.spaceNodeCreated,
-      linkModeEnabled: props.t.linkModeEnabled,
-      linkModeDisabled: props.t.linkModeDisabled,
-      toggleMemberAction: props.t.toggleMemberAction,
-      memberRemoved: props.t.memberRemoved,
-      linkModeCompleted: props.t.linkModeCompleted,
-      selectTwoNodes: props.t.selectTwoNodes,
-      dragNodeAction: props.t.dragNodeAction,
+      addNodeAction: t.addNodeAction,
+      branchCreated: t.spaceBranchCreated,
+      spaceNodeCreated: t.spaceNodeCreated,
+      linkModeEnabled: t.linkModeEnabled,
+      linkModeDisabled: t.linkModeDisabled,
+      toggleMemberAction: t.toggleMemberAction,
+      memberRemoved: t.memberRemoved,
+      linkModeCompleted: t.linkModeCompleted,
+      selectTwoNodes: t.selectTwoNodes,
+      dragNodeAction: t.dragNodeAction,
     },
   });
 
   const frameLikeController = createWorkbenchFrameLikeEditController({
     labels: {
-      editMaterial: props.t.editMaterial,
-      editMemberAction: props.t.editMemberAction,
-      editNodeAction: props.t.editNodeAction,
+      editMaterial: t.editMaterial,
+      editMemberAction: t.editMemberAction,
+      editNodeAction: t.editNodeAction,
     },
-    recordHistory: props.recordHistory,
-    resetResults: props.resetResults,
-    selectedElement: props.selectedElement,
-    selectedNode: props.selectedNode,
-    isTorsion: props.isTorsion,
-    isHeatBar: props.isHeatBar,
-    isBeam: props.isBeam,
-    setActiveMaterial: props.setActiveMaterial,
-    setAxialForm: props.setAxialForm,
-    setParametric: props.setParametric,
-    setTorsionModel: props.setTorsionModel,
-    setHeatBarModel: props.setHeatBarModel,
-    updateActiveBeam: props.updateActiveBeam,
+    recordHistory,
+    resetResults,
+    selectedElement: workspace.selectedElement,
+    selectedNode: workspace.selectedNode,
+    isTorsion: derived.isTorsion,
+    isHeatBar: derived.isHeatBar,
+    isBeam: derived.isBeam,
+    setActiveMaterial: workspace.setActiveMaterial,
+    setAxialForm: workspace.setAxialForm,
+    setParametric: workspace.setParametric,
+    setTorsionModel: workspace.setTorsionModel,
+    setHeatBarModel: workspace.setHeatBarModel,
+    updateActiveBeam: workspace.studyKind === "thermal_beam_1d" ? workspace.setThermalBeamModel : workspace.setBeamModel,
     updateSelectedFrameNodeBase: structureController.updateSelectedFrameNode,
     updateSelectedFrameElementBase: structureController.updateSelectedFrameElement,
     assignSelectedFrameElementMaterialBase: structureController.assignSelectedFrameElementMaterial,
   });
 
-  const applyTrussSuggestion = (suggestion: any) => {
-    props.recordHistory(props.t.applySuggestionAction);
-    props.resetResults();
-    props.setStudyKind("truss_2d");
-    props.setSidebarSection("model");
-    props.setSelectedElement(null);
-    props.setSelectedNode(suggestion.nodeIndex);
-    props.setMemberDraftNodes([]);
+  const applyTrussSuggestion = (suggestion: TrussSuggestion) => {
+    recordHistory(t.applySuggestionAction);
+    resetResults();
+    workspace.setStudyKind("truss_2d");
+    workspace.setSidebarSection("model");
+    workspace.setSelectedElement(null);
+    workspace.setSelectedNode(suggestion.nodeIndex);
+    workspace.setMemberDraftNodes([]);
 
     if (suggestion.kind === "fix_support") {
-      props.setTrussModel((current: any) => ({
+      workspace.setTrussModel(current => ({
         ...current,
-        nodes: current.nodes.map((node: any, index: number) =>
+        nodes: current.nodes.map((node, index) =>
           index === suggestion.nodeIndex
             ? { ...node, [suggestion.axis === "x" ? "fix_x" : "fix_y"]: true }
             : node,
         ),
       }));
-      props.setMessage(suggestion.axis === "x" ? props.t.suggestionAppliedSupportX : props.t.suggestionAppliedSupportY);
+      workspace.setMessage(suggestion.axis === "x" ? t.suggestionAppliedSupportX : t.suggestionAppliedSupportY);
       return;
     }
 
     let connected = false;
-    props.setTrussModel((current: any) => {
+    workspace.setTrussModel(current => {
       const nearestIndex = findNearestConnectableNode(current, suggestion.nodeIndex);
       if (nearestIndex === null) return current;
       connected = true;
@@ -202,14 +211,14 @@ export function useWorkbenchEditControllers(props: WorkbenchEditControllerProps)
             id: `e${current.elements.length}`,
             node_i: suggestion.nodeIndex,
             node_j: nearestIndex,
-            area: props.parametric.area,
-            youngs_modulus: material?.youngs_modulus ?? props.parametric.youngsModulusGpa * 1.0e9,
+            area: workspace.parametric.area,
+            youngs_modulus: material?.youngs_modulus ?? workspace.parametric.youngsModulusGpa * 1.0e9,
             material_id: material?.id,
           },
         ],
       };
     });
-    props.setMessage(connected ? props.t.suggestionAppliedLink : props.t.suggestionNoLinkTarget);
+    workspace.setMessage(connected ? t.suggestionAppliedLink : t.suggestionNoLinkTarget);
   };
 
   return {

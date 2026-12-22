@@ -1,10 +1,10 @@
 import { generateRectangularPanelMesh, generateRectangularQuadPanelMesh, MAX_PANEL_DIVISIONS } from "./modeler-generators.ts";
 import type { ParametricPanelConfig } from "./modeler-types";
-import type { PanelEdgeReceipt, PanelModel } from "./panel-edge";
+import type { PanelKind, PanelEdgeReceipt, PanelModel } from "./panel-boundary-types";
 import { editorPanelFamily } from "./panel-editor-refinement.ts";
 import type { PanelForceBalance } from "./panel-force-balance";
 
-export type PanelKind = "plane_triangle_2d" | "plane_quad_2d";
+export type { PanelKind };
 export type PanelMesh = ReturnType<typeof generateRectangularPanelMesh> | ReturnType<typeof generateRectangularQuadPanelMesh>;
 export const REFERENCE_PANEL: Readonly<ParametricPanelConfig> = Object.freeze({
   width: 0.04023, height: 0.01537, thickness: 0.00035, youngsModulusGpa: 0.045,

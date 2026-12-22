@@ -1,7 +1,5 @@
 "use client";
 
-import type { ResultWindowState } from "./workbench-result-window-controller";
-
 export type ViewportRenderMode = "axial" | "line" | "plane" | "space";
 export type ViewportRenderStrategy = "auto" | "full" | "progressive" | "focus";
 export type ViewportLodDiagnostics = { active: boolean; nodeBudget: number; elementBudget: number };
@@ -22,10 +20,9 @@ export type RenderFallbackMode = "direct" | "progressive" | "chunked" | "hybrid"
 
 export function resolveRenderFallbackMode(
   diagnostics: ViewportRenderDiagnostics | null,
-  resultWindow: ResultWindowState | null,
+  usesChunkedWindow: boolean,
 ): RenderFallbackMode {
   const usesProgressive = diagnostics?.progressiveActive ?? false;
-  const usesChunkedWindow = Boolean(resultWindow);
 
   if (usesProgressive && usesChunkedWindow) return "hybrid";
   if (usesChunkedWindow) return "chunked";

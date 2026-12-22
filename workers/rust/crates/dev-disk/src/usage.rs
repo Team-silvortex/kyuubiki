@@ -40,21 +40,33 @@ impl Usage {
 }
 
 pub(super) fn measure(root: &Path, candidates: &[Candidate]) -> Result<Usage> {
+    measure_paths(
+        root,
+        candidates.iter().map(|item| {
+            (
+                item.path.as_path(),
+                matches!(item.kind, super::Kind::CacheTree),
+            )
+        }),
+    )
+}
+
+fn measure_paths<'a>(root: &Path, paths: impl Iterator<Item = (&'a Path, bool)>) -> Result<Usage> {
     let mut usage = Usage::default();
     #[cfg(unix)]
     let mut links = std::collections::HashMap::new();
     let skip = HashSet::new();
-    for item in candidates {
-        let directory = if matches!(item.kind, super::Kind::CacheTree) {
-            item.path.as_path()
+    for (path, is_tree) in paths {
+        let directory = if is_tree {
+            path
         } else {
-            item.path.parent().ok_or("missing cache directory")?
+            path.parent().ok_or("missing cache directory")?
         };
         let relative = directory
             .strip_prefix(root)
             .map_err(|_| "invalid cache directory")?;
         let mut bytes = 0;
-        visit_files(&item.path, &skip, |meta| {
+        visit_files(path, &skip, |meta| {
             bytes += meta.len();
             #[cfg(unix)]
             {
@@ -126,8 +138,37 @@ pub(super) fn retained(root: &Path, plan: &[Candidate]) -> Result<BTreeMap<PathB
     Ok(profiles)
 }
 
+// A subset of the retained total, not part of any cleanup plan.
+pub(super) fn retained_release_libraries(
+    root: &Path,
+    plan: &[Candidate],
+) -> Result<(usize, Usage)> {
+    let skip: HashSet<_> = plan.iter().map(|item| &item.path).collect();
+    let mut builds = Vec::new();
+    for relative in super::profiles(true).filter(|p| p.ends_with("release")) {
+        let profile = root.join(relative);
+        if !checked_exists(root, &profile)? {
+            continue;
+        }
+        for build in super::superseded::verified(root, &profile)?
+            .into_values()
+            .flatten()
+        {
+            if !skip.contains(&build.fingerprint) {
+                builds.push(build);
+            }
+        }
+    }
+    let paths = builds.iter().flat_map(|build| {
+        std::iter::once((build.fingerprint.as_path(), false))
+            .chain(build.artifacts.iter().map(|file| (file.as_path(), false)))
+    });
+    Ok((builds.len(), measure_paths(root, paths)?))
+}
+
 pub(super) fn report_retained(root: &Path, plan: &[Candidate]) -> Result<()> {
     let profiles = retained(root, plan)?;
+    let (libraries, local) = retained_release_libraries(root, plan)?;
     #[cfg(unix)]
     let basis = "file blocks, hard links counted once";
     #[cfg(not(unix))]
@@ -140,6 +181,16 @@ pub(super) fn report_retained(root: &Path, plan: &[Candidate]) -> Result<()> {
     profiles.sort_by_key(|(_, bytes)| std::cmp::Reverse(*bytes));
     for (path, bytes) in profiles {
         println!("  {:>12} kept     {}", size(bytes), path.display());
+    }
+    if libraries > 0 {
+        #[cfg(unix)]
+        let bytes = local.reclaimable;
+        #[cfg(not(unix))]
+        let bytes = local.logical;
+        println!(
+            "  Included above: {} in {libraries} verified local release library builds (including current builds; estimate only, not selected for removal).",
+            size(bytes)
+        );
     }
     Ok(())
 }

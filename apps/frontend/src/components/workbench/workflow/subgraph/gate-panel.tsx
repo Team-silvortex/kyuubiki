@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { captureWorkbenchApiAuthority, readFrontendRuntimeModeFromWindow } from "@/lib/api/auth-context";
 import { orchestratedWorkflowBackendService } from "@/lib/workbench/workflow-backend-service";
-import type { MigrationPreview } from "./asset-storage";
+import type { MigrationPreview } from "./definition";
 import { regressionSuite, gatePreflight, type GateProgram, type Check } from "@/lib/workbench/workflow-regression";
 import { workflowGateControls } from "@/lib/scripting/leselang-workflow-gate";
 import { runGate, type GateRow, type RegressionReport } from "./gate-run";

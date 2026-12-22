@@ -3,7 +3,7 @@
   "language": "uk",
   "targetSurface": "workbench",
   "batch": "workflow-subgraph",
-  "updatedAt": "2026-12-20T00:00:00.000Z",
+  "updatedAt": "2026-12-22T09:18:00.000Z",
   "overrides": {
     "workflowSubgraph": {
       "gateSave": "Зберегти й вимагати перевірку",

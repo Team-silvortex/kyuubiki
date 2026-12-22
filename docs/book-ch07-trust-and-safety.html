@@ -95,10 +95,15 @@
           does not echo provider error bodies. It is not a public forwarding API. Web-only or older
           frontends use browser-direct transport and require the provider to allow their browser origin.</p>
         <p class="docs-copy">Model keys are separate from Agent, Orchestra and Mesh gateway tokens.
-          Keys stay in page memory, not project exports or browser storage; a reload requires entry
+          Standalone Workbench keys stay in page memory, not project exports or browser storage; a reload requires entry
           again. Changing the normalized endpoint clears the previous key. Changing connection settings
           cancels local waiting and clears old model lists/plans. Cancellation does not guarantee that
           a provider has stopped an already received inference, and no automatic retry is performed.</p>
+        <p class="docs-copy">Desktop Hub separately offers <strong>Save on device</strong> for model
+          keys. A saved key is scoped to the exact HTTPS completion URL and protocol, and sent
+          by the native Hub only. It is not inherited by a browser, Agent or Workbench. Changing
+          or removing the key invalidates older references. Stop discards outstanding replies;
+          it cannot withdraw a provider request already sent.</p>
         <p class="docs-copy">This Workbench path currently uses Chat Completions, not every provider's
           proprietary API. Hub and Installer assistant parity, installed WebView acceptance and broader
           provider qualification remain separate follow-ups. Default automated suites use controlled

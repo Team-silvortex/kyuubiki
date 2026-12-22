@@ -1,5 +1,10 @@
 "use client";
 
+import { solidFaceControlsState } from "@/lib/workbench/solid-face-workspace";
+import type { WorkbenchAssistantSession } from "@/lib/workbench/assistant-session";
+import { isStructuralPanel } from "@/lib/models/panel-input-kind";
+import type { buildWorkbenchFlowComposition } from "./workbench-flow-composition";
+
 import { useLayoutEffect, useMemo } from "react";
 import { createPanelCheckSession } from "@/lib/models/panel-check-session";
 import { createPanelEdgeBinding, panelSide, type PanelEdgeEdit } from "@/lib/models/panel-edge";
@@ -12,7 +17,7 @@ import { serializeCurrentModel } from "@/lib/workbench/helpers";
 import { createWorkbenchModelBatchController } from "./workbench-model-batch-controller";
 import { useLoadCaseController } from "./workbench-load-cases";
 
-export function useWorkbenchFlowControllers(props: Record<string, any>) {
+export function useWorkbenchFlowControllers(props: ReturnType<typeof buildWorkbenchFlowComposition>, assistantSession: WorkbenchAssistantSession) {
   const batchModelController = createWorkbenchModelBatchController({
     selectMembers: props.selectionController?.selectMembers,
     studyKind: props.studyKind, trussModel: props.trussModel, truss3dModel: props.truss3dModel,
@@ -26,6 +31,8 @@ export function useWorkbenchFlowControllers(props: Record<string, any>) {
     recordHistory: props.recordHistory, resetActiveResult: props.resetActiveResult, historyLabel: props.t.editNodeAction,
   });
   const primaryActionsController = createWorkbenchPrimaryActionsController({
+    refreshResults: props.refreshResults,
+    resetActiveResult: props.resetActiveResult,
     projectContext: props.projectContext,
     t: props.t,
     setMessage: props.setMessage,
@@ -136,7 +143,8 @@ export function useWorkbenchFlowControllers(props: Record<string, any>) {
   [props.studyKind, props.panelParametric, props.planeModel, primaryActionsController.panelCheckScope]);
   useLayoutEffect(() => panelSession?.attach(), [panelSession]);
   const structural = props.studyKind === "plane_triangle_2d" || props.studyKind === "plane_quad_2d";
-  const edgeBinding = useMemo(() => structural ? createPanelEdgeBinding(props.planeModel) : null,
+  const edgeBinding = useMemo(() => structural && isStructuralPanel(props.planeModel)
+    ? createPanelEdgeBinding(props.planeModel) : null,
     [structural, props.studyKind, props.planeModel, primaryActionsController.panelCheckScope]);
   useLayoutEffect(() => edgeBinding?.attach(), [edgeBinding]);
   const panelEdgeAction = (action: string, payload: Record<string, unknown>) => {
@@ -190,6 +198,7 @@ export function useWorkbenchFlowControllers(props: Record<string, any>) {
     assistantApiBaseUrl: props.assistantApiBaseUrl,
     assistantApiKey: props.assistantApiKey,
     assistantModel: props.assistantModel,
+    assistantPlanProvider: props.assistantPlanProvider,
     getScriptSnapshot: props.getScriptSnapshot,
   });
 
@@ -364,15 +373,20 @@ export function useWorkbenchFlowControllers(props: Record<string, any>) {
     openLinkedContext: props.openLinkedContext,
     openModelVersionById: props.openModelVersionById,
     downloadDatabaseSnapshot: props.downloadDatabaseSnapshot,
-  }));
+  }), assistantSession);
 
+  const solidProject = { ctx: props.projectContext, id: props.selectedProjectId, mode: props.frontendRuntimeMode };
   return {
-    cases,
-    selectionController: props.selectionController,
-    batchModelController,
-    assistantController,
-    invokeScriptAction,
-    primaryActionsController: { ...primaryActionsController, panelSession, edgeBinding, panelEdgeAction,
-      solidProject:{ctx:props.projectContext, id:props.selectedProjectId, mode:props.frontendRuntimeMode} },
+    cases, batchModelController, assistantController, invokeScriptAction,
+    readAutomationSnapshot: () => ({
+      ...props.getScriptSnapshot(),
+      ...solidFaceControlsState(solidProject),
+      panelEdgeModelId: edgeBinding?.id ?? null,
+      selectionModelToken: props.selectionController?.token ?? null,
+      loadCaseBatch: cases?.series.summary() ?? null,
+      beamDesignBatch: cases?.design?.sweep.summary() ?? null,
+      panelConvergence: panelSession?.getSnapshot() ?? null,
+    }),
+    primaryActionsController: { ...primaryActionsController, panelSession, edgeBinding, panelEdgeAction, solidProject },
   };
 }

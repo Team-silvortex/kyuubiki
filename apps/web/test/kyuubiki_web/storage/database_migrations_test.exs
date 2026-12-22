@@ -20,7 +20,7 @@ defmodule KyuubikiWeb.Storage.DatabaseMigrationsTest do
     DatabaseMigrations.boot!(db, :sqlite)
     assert DatabaseMigrations.plan!(db, :sqlite)["status"] == "current"
     assert MigrationQuery.rows!(db, "SELECT * FROM kyuubiki_data_migrations") == history
-    assert length(history) == 3
+    assert length(history) == 4
   end
 
   test "legacy startup refuses before any schema or data mutation", %{connection: db} do
@@ -183,7 +183,7 @@ defmodule KyuubikiWeb.Storage.DatabaseMigrationsTest do
       previous = repo.put_dynamic_repo(pid)
 
       try do
-        assert [[3]] ==
+        assert [[4]] ==
                  MigrationQuery.rows!(repo, "SELECT count(*) FROM kyuubiki_data_migrations")
       after
         repo.put_dynamic_repo(previous)
@@ -197,6 +197,7 @@ defmodule KyuubikiWeb.Storage.DatabaseMigrationsTest do
     connection: db
   } do
     DatabaseMigrations.boot!(db, :sqlite)
+    MigrationQuery.rows!(db, "DROP TABLE kyuubiki_project_scripts")
     MigrationQuery.rows!(db, "DROP TABLE kyuubiki_project_requests")
     MigrationQuery.rows!(db, "DROP TABLE kyuubiki_checkpoint_requests")
     MigrationQuery.rows!(db, "DELETE FROM kyuubiki_data_migrations WHERE version >= 2")
@@ -214,7 +215,7 @@ defmodule KyuubikiWeb.Storage.DatabaseMigrationsTest do
     assert MigrationQuery.rows!(db, "SELECT * FROM kyuubiki_data_migrations WHERE version = 1") ==
              baseline
 
-    assert DatabaseMigrations.plan!(db, :sqlite)["data_version"] == 3
+    assert DatabaseMigrations.plan!(db, :sqlite)["data_version"] == 4
     assert "kyuubiki_checkpoint_requests" in DatabaseShape.tables!(db, :sqlite)
   end
 
@@ -222,6 +223,7 @@ defmodule KyuubikiWeb.Storage.DatabaseMigrationsTest do
     connection: db
   } do
     DatabaseMigrations.boot!(db, :sqlite)
+    MigrationQuery.rows!(db, "DROP TABLE kyuubiki_project_scripts")
     MigrationQuery.rows!(db, "DROP TABLE kyuubiki_project_requests")
     MigrationQuery.rows!(db, "DROP TABLE kyuubiki_checkpoint_requests")
     MigrationQuery.rows!(db, "DELETE FROM kyuubiki_data_migrations WHERE version >= 2")

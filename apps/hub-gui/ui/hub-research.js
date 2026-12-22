@@ -1,21 +1,66 @@
-import { beamMission, validRounds } from "./shared/beam-mission.js";
-import { prepareResearchRuntime, startResearchSession, createBeamAdvisor } from "./hub-research-session.js";
+import { beamMission, beamApprovalActive, validRounds, guidedBeam, isGuidedLoad } from "./shared/beam-mission.js";
+import { startResearchSession } from "./hub-research-session.js";
+import { createBeamAdvisor } from "./hub-beam-advisor.js";
+import { prepareResearchRuntime } from "./hub-study-runtime.js";
 import { missionLabels } from "./hub-research-copy.js";
 import { modelProtocol, modelRequestUrl, modelRoutePreview } from "./hub-model-protocol.js";
 import { studyFailureText } from "./shared/beam-study-diagnostics.js";
+import { guidedCopy } from "./shared/beam-guided-copy.js";
+import { trussCopy } from "./shared/truss-study-copy.js";
+import { describeTruss, readTrussBrief } from "./hub-truss-form.js";
+import { startTrussSession } from "./hub-truss-session.js";
+import { createTrussAdvisor } from "./hub-truss-advisor.js";
+import { startGuidedSession } from "./hub-guided-beam.js";
 
-export function bindResearch({ e, state, setAssistantPanelOpen, syncAssistantSettingsFromInputs,
+export function bindResearch({ e, state, vault, setAssistantPanelOpen, syncAssistantSettingsFromInputs,
   show, active, start, finish, stops, validateAssistantBaseUrl, ensureAssistantHostTrust,
   assistantHostRequiresTrust, invokeTauri, runActionWithOptions, rememberHubAssistantAudit }) {
   const byId = id => document.getElementById("mission-" + id);
   const openStudy = document.getElementById("hub-mission-open");
   const room = byId("room"), stage = byId("stage"), brief = byId("brief");
   const goal = byId("goal"), limit = byId("rounds"), boot = byId("start-local");
+  const force = byId("force");
+  const nominalLoads = beamMission.nominalForcesN.join(" / ") + " N";
+  const bands = byId("bands");
+  const compact = byId("compact");
+  bands.addEventListener("change", context);
+  compact.addEventListener("change", context);
+  for (const n of guidedBeam.forcesN) force.add(new Option(n + " N", String(n)));
+  force.value = String(guidedBeam.defaultForceN);
+  force.addEventListener("change", context);
   const settings = byId("connection");
   const inputs = [e.assistantModelPreset, e.assistantModelName, e.assistantBaseUrl, e.assistantApiKey];
-  const labels = inputs.map(input => input.closest("label"));
+  const labels = [...inputs.map(input => input.closest("label")), vault.panel];
   const anchor = e.assistantPrompt.closest("label");
   let session, receipt, saving = false;
+  let mode = "batch";
+  const following = () => mode !== "batch";
+  const truss = () => mode === "truss";
+  const editor = () => mode === "follow";
+  const tc = () => trussCopy(state.language);
+  byId("truss-form").addEventListener("input",context);
+  const guided = () => guidedCopy(state.language);
+  function diagnosis(failure) {
+    if (!failure) return;
+    const detail = studyFailureText(failure, state.language, receipt?.modelReceipt?.review);
+    if (!editor() || !["proposal_shape", "proposal_size", "proposal_json", "dimensions", "decision"].includes(failure.code)) {
+      return detail;
+    }
+    return { ...detail, field: "model", title: guided().decision, action: guided().rejected };
+  }
+  function meter() {
+    const row = session?.modelReceipt ?? receipt?.modelReceipt;
+    const usage = byId("usage");
+    usage.hidden = !row;
+    usage.textContent = "";
+    if (usage.hidden) return;
+    const { tokens, ms, status } = row;
+    const service = row.protocol === "ollama" ? "Ollama" : "API";
+    usage.textContent = [row.count ? service + " × " + row.count : service, status && "HTTP " + status,
+      Number.isFinite(ms) && (ms / 1000).toFixed(2) + " s",
+      tokens ? "↑ " + tokens.input + " ↓ " + tokens.output + " tokens" : "tokens: ?",
+    ].filter(Boolean).join(" · ");
+  }
   let visit = 0;
   const copy = () => missionLabels(state.language);
   const connection = () => ({
@@ -23,6 +68,7 @@ export function bindResearch({ e, state, setAssistantPanelOpen, syncAssistantSet
     model: e.assistantModelName.value.trim(),
     baseUrl: validateAssistantBaseUrl(e.assistantBaseUrl.value).normalized,
     apiKey: e.assistantApiKey.value.trim(),
+    ...vault.connection(),
   });
   const blank = () => !state.assistantApiKey && !inputs.slice(1).some(field => field.value);
   function fill({ protocol, baseUrl, model }) {
@@ -60,7 +106,8 @@ export function bindResearch({ e, state, setAssistantPanelOpen, syncAssistantSet
       },
       read() {
         const visible = room.open;
-        const phase = receipt?.phase ?? (session?.controller.signal.aborted ? "draining" : session?.phase) ??
+        const phase = receipt?.phase ?? (session?.controller.signal.aborted ? "draining" :
+          session?.waitingVisibility ? "waiting_visibility" : session?.paused ? "paused" : session?.phase) ??
           (!visible ? "idle" : settings.open ? "connection" : "review");
         return { visible, phase, round: receipt?.round ?? session?.round ?? 0,
           jobs: receipt?.jobs ?? session?.jobs ?? 0, feasible: phase === "done" ? receipt.feasible : null,
@@ -85,21 +132,49 @@ export function bindResearch({ e, state, setAssistantPanelOpen, syncAssistantSet
     byId("key-note").textContent = origin === "https://api.openai.com" && protocol === "responses"
       ? t.chatOnly + " " + t["key-note"] : t["key-note"];
     const rounds = Number(limit.value);
-    byId("scope").textContent = t.scope(rounds, rounds * beamMission.jobsPerRound, boot.checked);
+    byId("compact-field").hidden = following() || rounds < 2;
+    if (truss()) return describeTruss(byId,state.language,t);
+    if (editor()) byId("spec").textContent =
+      "200 × 12 × 4 mm · 69 GPa · " + force.value + " N · |Uy| ≤ 1 mm · σ ≤ 15 MPa · Δh = 0.1 mm";
+    byId("scope").textContent = editor() ? guided().scope + (boot.checked ? " · " + t["start-label"] : "") :
+      t.scope(rounds, rounds * beamMission.jobsPerRound, boot.checked) + (bands.checked ? " " + t.bands : "") +
+      (rounds > 1 && compact.checked ? " " + t.compact : "");
   }
   function caption() {
     const t = copy();
     openStudy.textContent = session || receipt ? t.return : t.open;
     for (const key of ["title", "kicker", "intro", "goal-label", "key-note", "settings", "spec",
       "rounds-label", "start-label", "start", "new", "return", "stop", "quick", "local", "report", "design"]) byId(key).textContent = t[key];
+    const g = guided();
+    byId("batch").textContent = g.batch;
+    byId("follow").textContent = g.follow;
+    byId("truss").textContent = tc().open;
+    for (const item of ["batch","follow","truss"]) byId(item).setAttribute("aria-pressed",String(item === mode));
+    room.toggleAttribute("data-editor", following());
+    byId("force-field").hidden = !editor();
+    byId("truss-form").hidden = !truss();
+    byId("force-label").textContent = g.load;
+    byId("design").title = t.design + " · " + nominalLoads;
+    byId("bands-label").textContent = t.bands;
+    byId("compact-label").textContent = t.compact;
+    byId("bands-field").hidden = following();
+    limit.parentElement.hidden = following();
+    for (const field of [goal, byId("goal-label")]) field.hidden = editor();
+    if (following()) byId("stop").textContent = g.take;
+    if (editor()) {
+      byId("title").textContent = g.follow;
+      byId("intro").textContent = g.intro;
+      byId("report").textContent = g.save + " V1 / V2";
+    }
     if (needsConnection()) byId("new").textContent = receipt?.failure?.status < 300 ? t.review : t.edit;
     if (receipt?.reason === "runtime") byId("new").textContent = t.retry;
     byId("services").textContent = t.services;
-    byId("hide").textContent = session ? t.background : t.hide;
+    byId("hide").textContent = !session ? t.hide : session.paused ? g.stayPaused : t.background;
     goal.placeholder = t.hint;
     context();
   }
   function feedback(message, tone = "", broadcast = true) {
+    if (receipt && tone === receipt.phase) receipt.summary = message;
     byId("status").removeAttribute("data-save-error");
     byId("status").textContent = message;
     room.dataset.tone = tone;
@@ -125,13 +200,15 @@ export function bindResearch({ e, state, setAssistantPanelOpen, syncAssistantSet
   function setup() {
     const busy = !!active();
     byId("credentials").append(...labels);
-    const { model, baseUrl, apiKey } = connection();
-    settings.open = !model || !baseUrl || (!apiKey && assistantHostRequiresTrust(baseUrl));
+    vault.render();
+    const { model, baseUrl, apiKey, savedRevision } = connection();
+    settings.open = !model || !baseUrl || (!apiKey && !savedRevision && assistantHostRequiresTrust(baseUrl));
     byId("start").disabled = busy;
     feedback(busy ? copy().busy : copy().ready, "", false);
   }
   function layout() {
     const live = !!session || !!receipt;
+    meter();
     brief.hidden = live;
     byId("start").hidden = live;
     byId("new").hidden = !receipt;
@@ -157,7 +234,18 @@ export function bindResearch({ e, state, setAssistantPanelOpen, syncAssistantSet
     }
   }
   room.addEventListener("close", () => { if (!room.open) restore(); });
+  const goals = {};
   openStudy.addEventListener("click", open);
+  for (const id of ["batch", "follow", "truss"]) byId(id).addEventListener("click", () => {
+    if (session || receipt || !room.open) return;
+    if (id === mode) return;
+    goals[mode] = goal.value;
+    mode = id;
+    goal.value = goals[mode] ?? "";
+    goal.removeAttribute("aria-invalid");
+    feedback(copy().ready,"",false);
+    caption();
+  });
   byId("return").addEventListener("click", open);
   byId("hide").addEventListener("click", () => room.close());
   byId("services").addEventListener("click", async () => {
@@ -194,15 +282,21 @@ export function bindResearch({ e, state, setAssistantPanelOpen, syncAssistantSet
     saving = true;
     layout();
     const status = byId("status");
+    // File I/O and study acceptance are independent. In particular a saved
+    // failure report must not replace the reason or the recovery instruction.
+    const notice = text => {
+      const outcome = receipt.phase !== "done" && receipt.summary;
+      status.textContent = outcome ? outcome + " · " + text : text;
+    };
     try {
       const saved = await invokeTauri("save_study_document", { payload: { kind, content } });
       if (saved === false) return;
       if (saved !== true) throw Error("study:no_receipt");
       status.removeAttribute("data-save-error");
-      status.textContent = id === "report" ? copy().saved : copy().exported;
+      notice(id === "report" ? copy().saved : copy().exported + " · " + nominalLoads);
     } catch {
       status.setAttribute("data-save-error", "");
-      status.textContent = copy().notSaved;
+      notice(copy().notSaved);
     } finally {
       saving = false;
       layout();
@@ -210,8 +304,9 @@ export function bindResearch({ e, state, setAssistantPanelOpen, syncAssistantSet
   });
   byId("new").addEventListener("click", () => {
     if (session || saving) return;
+    if (following() && !stage.hidden && !window.confirm(guided().discard)) return;
     const edit = needsConnection();
-    const diagnosis = receipt?.failure && studyFailureText(receipt.failure, state.language);
+    const hint = diagnosis(receipt?.failure);
     receipt = null;
     stage.replaceChildren();
     stage.hidden = true;
@@ -221,8 +316,8 @@ export function bindResearch({ e, state, setAssistantPanelOpen, syncAssistantSet
       settings.open = true;
       const fields = { key: e.assistantApiKey, protocol: e.assistantModelPreset,
         address: e.assistantBaseUrl, model: e.assistantModelName };
-      (fields[diagnosis?.field] ?? e.assistantModelName).focus();
-      if (diagnosis) feedback(diagnosis.action, "", false);
+      (fields[hint?.field] ?? e.assistantModelName).focus();
+      if (hint) feedback(hint.action, "", false);
     }
   });
   for (const field of [...inputs, limit, boot]) field.addEventListener("input", context);
@@ -235,7 +330,7 @@ export function bindResearch({ e, state, setAssistantPanelOpen, syncAssistantSet
 
   function stop() {
     if (!session || session.controller.signal.aborted) return;
-    if (session.dispatched && !window.confirm(copy().warning)) return;
+    if (session.dispatched && !following() && !window.confirm(copy().warning)) return;
     session.controller.abort();
     byId("stop").disabled = true;
     for (const button of stops) button.disabled = true;
@@ -243,35 +338,51 @@ export function bindResearch({ e, state, setAssistantPanelOpen, syncAssistantSet
   }
   byId("stop").addEventListener("click", stop);
   const audit = (status, note) => rememberHubAssistantAudit({
-    action: "workbench/beamMission", source: "hub", risk: "sensitive", status, note, sync: false,
+    action: truss() ? "workbench/trussStudy" : "workbench/beamMission", source: "hub", risk: "sensitive", status, note, sync: false,
   });
   function complete(outcome) {
     clearInterval(session.clock);
     // Drop any pending provider fetch if the Workbench disappeared first.
     session.controller.abort();
-    if (outcome.reason === "disconnected") {
+    if (["disconnected", "expired"].includes(outcome.reason) && !following()) {
       stage.replaceChildren();
       stage.hidden = true;
     }
-    receipt = { ...outcome, round: session.round };
+    receipt = { ...outcome, round: session.round, modelReceipt: session.modelReceipt };
     session = null;
     finish();
     layout();
     const t = copy();
-    const reason = ["runtime", "disconnected", "credentials", "proposal", "mismatch", "unconfirmed"].includes(outcome.reason)
+    const reason = ["runtime", "disconnected", "expired", "credentials", "proposal", "mismatch", "unconfirmed"].includes(outcome.reason)
       ? outcome.reason : "unconfirmed";
-    const diagnosis = outcome.failure && studyFailureText(outcome.failure, state.language);
-    feedback(diagnosis ? [diagnosis.evidence, diagnosis.title, diagnosis.action].join(" · ") :
-      outcome.phase === "done" ? t.done(outcome.jobs, outcome.feasible) :
-      outcome.phase === "stopped" ? t.stopped : t[reason], outcome.phase);
+    const hint = diagnosis(outcome.failure);
+    const trussStatus = outcome.reason === "rejected" ? tc().rejected + " · " + outcome.rejected :
+      outcome.phase === "done" ? (outcome.duplicateSkipped ? tc().unchanged : tc().complete) + " · FEM " + outcome.jobs + " · " +
+        (outcome.best ? tc().best + " #" + outcome.best : tc().noPass) : "";
+    const editorStatus = !following() || outcome.reason === "runtime" ? "" : outcome.reason === "disconnected" ? t.disconnected :
+      outcome.reason === "superseded" ? guided().superseded :
+      outcome.phase === "done" ? "FEM ✓ 2/2" : outcome.phase === "stopped" ? guided().manual : guided().failed;
+    feedback(truss() && trussStatus ? trussStatus : reason === "expired" ? guided().expired : hint ? [hint.evidence, hint.title, hint.action].join(" · ") : editorStatus ||
+      (outcome.phase === "done" ? t.done(outcome.jobs, outcome.feasible) :
+        outcome.phase === "stopped" ? t.stopped : t[reason]), outcome.phase);
     audit(outcome.phase === "done" ? "completed" : outcome.phase,
-      diagnosis ? [reason, outcome.failure.code, outcome.failure.status].filter(Boolean).join(":") :
+      hint ? [reason, outcome.failure.code, outcome.failure.status].filter(Boolean).join(":") :
         outcome.phase === "failed" ? reason : "checked=" + outcome.jobs);
   }
   byId("start").addEventListener("click", async () => {
     if (session || receipt || active() || !room.open) return;
-    const t = copy(), config = connection(), rounds = Number(limit.value), note = goal.value.trim();
+    const t = copy(), config = connection(), note = editor() ? "" : goal.value.trim();
+    const study = truss() && readTrussBrief(byId);
+    if (truss() && (!study || !note)) {
+      if (!note) goal.focus();
+      return feedback(study ? tc().invalid : byId("scope").textContent,"failed",false);
+    }
+    const rounds = study ? study.calls : editor() ? 1 : Number(limit.value);
     const allowStart = boot.checked, language = state.language;
+    const forceN = editor() ? Number(force.value) : undefined;
+    const stratified = !following() && bands.checked;
+    const compactReview = !following() && rounds > 1 && compact.checked;
+    if (editor() && !isGuidedLoad(forceN)) return feedback(t.invalid, "failed", false);
     if (state.isBusy) return feedback(t.busy, "", false);
     resetFields();
     if (!config.model) return invalid(e.assistantModelName, t.missingModel);
@@ -279,20 +390,25 @@ export function bindResearch({ e, state, setAssistantPanelOpen, syncAssistantSet
     try { modelRequestUrl(config.protocol, config.baseUrl); }
     catch { return invalid(e.assistantBaseUrl, t.wrongProtocol); }
     const origin = new URL(config.baseUrl).origin;
-    if (origin === "https://api.openai.com" && !config.apiKey) return invalid(e.assistantApiKey, t.missingKey);
-    if (!validRounds(rounds) || note.length > 1000 || !modelProtocol(config.protocol)) return feedback(t.invalid, "failed", false);
-    if (!ensureAssistantHostTrust(config.baseUrl, config.apiKey, t.trustNotice(origin, !!config.apiKey))) {
+    if (vault.blocked()) return invalid(e.assistantApiKey, vault.blocked());
+    const hasKey = !!(config.apiKey || config.savedRevision);
+    if (origin === "https://api.openai.com" && !hasKey) return invalid(e.assistantApiKey, t.missingKey);
+    if ((!study && !validRounds(rounds)) || note.length > 1000 || !modelProtocol(config.protocol)) return feedback(t.invalid, "failed", false);
+    if (!ensureAssistantHostTrust(config.baseUrl, hasKey, t.trustNotice(origin, hasKey))) {
       return feedback(t.trust, "stopped", false);
     }
+    const approvedAt = Date.now();
     syncAssistantSettingsFromInputs();
     restore();
     const task = session = start();
     task.phase = "checking";
     const startedAt = performance.now();
     const tick = () => {
-      const seconds = Math.floor((performance.now() - startedAt) / 1000);
-      byId("clock").textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
-      if (!task.controller.signal.aborted && task.phase === "planning" &&
+      const seconds = task.paused ? Math.max(0, Math.ceil((task.expires - Date.now()) / 1000)) :
+        Math.floor((performance.now() - startedAt) / 1000);
+      byId("clock").textContent = (task.paused ? guided().expiresIn + " " : "") +
+        Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+      if (!task.controller.signal.aborted && !task.paused && task.phase === "planning" &&
           performance.now() - task.waitingAt >= 8000 && !task.explained) {
         task.explained = true;
         feedback(task.round === 1 ? copy().waiting : copy().reviewing);
@@ -303,15 +419,21 @@ export function bindResearch({ e, state, setAssistantPanelOpen, syncAssistantSet
     const signal = task.controller.signal;
     const current = () => {
       const now = connection();
-      return task === active() && !signal.aborted && Object.keys(config).every(key => config[key] === now[key]) &&
+      return task === active() && !signal.aborted && (!editor() || Number(force.value) === forceN) &&
+        (!study || (goal.value.trim() === note && JSON.stringify(readTrussBrief(byId)) === JSON.stringify(study))) &&
+        Object.keys(config).every(key => config[key] === now[key]) &&
+        (following() || (bands.checked === stratified && Number(limit.value) === rounds &&
+          (rounds > 1 && compact.checked) === compactReview)) &&
         (!assistantHostRequiresTrust(config.baseUrl) || state.assistantTrustedHosts.has(new URL(config.baseUrl).origin));
     };
     layout();
     feedback(t.checking);
     let outcome;
     try {
-      audit("approved", "calls≤" + rounds + "; local-start=" + allowStart);
+      audit("approved", "calls≤" + rounds + "; local-start=" + allowStart +
+        (study ? "; new-project; solves≤" + rounds * study.forcesN.length : editor() ? "; new-project; solves≤2; load=" + forceN + "N" : ""));
       const ready = await prepareResearchRuntime({ signal, allowStart,
+        approved: () => current() && beamApprovalActive(approvedAt),
         read: () => invokeTauri("service_status"),
         start: () => {
           if (!current() || !allowStart) return;
@@ -321,7 +443,12 @@ export function bindResearch({ e, state, setAssistantPanelOpen, syncAssistantSet
           return runActionWithOptions("start-local", { skipConfirmation: true });
         },
       });
-      if (!current() || !ready) return;
+      if (!current()) return;
+      if (!beamApprovalActive(approvedAt)) {
+        outcome = { phase: "failed", reason: "expired", jobs: 0 };
+        return;
+      }
+      if (!ready) return;
       task.dispatched = false;
       const frame = document.createElement("iframe");
       frame.title = "Workbench · " + t.title;
@@ -333,10 +460,88 @@ export function bindResearch({ e, state, setAssistantPanelOpen, syncAssistantSet
       task.phase = "loading";
       feedback(t.loading);
       const usage = [];
+      function record(entry) {
+        usage.push(entry);
+        if (task !== session || signal.aborted) return;
+        const sum = key => usage.reduce((n, call) => n + call.tokens?.[key], 0);
+        const input = sum("input"), output = sum("output");
+        task.modelReceipt = {
+          protocol: config.protocol, count: usage.length, status: entry.status,
+          review: compactReview && entry.round > 1,
+          ms: usage.reduce((n, call) => n + call.ms, 0),
+          // Missing provider usage isn't zero; never show a partial total.
+          tokens: [input, output].every(Number.isSafeInteger) ? { input, output } : undefined,
+        };
+        meter();
+      }
+      if (study) {
+        let stepLabel = t.loading;
+        const announce = () => feedback(task.waitingVisibility ? guided().hidden :
+          (task.paused ? guided().paused + " · " : "") + stepLabel,task.paused ? "paused" : "");
+        outcome = await startTrussSession({
+          frame, language, brief:study, signal, current, usage, approvedAt,
+          model:config.model, protocol:config.protocol,
+          decide:createTrussAdvisor({connection:config, goal:note, brief:study, signal, current, record,
+            onAttempt(round,name) {
+              Object.assign(task,{phase:"planning",round,explained:true});
+              stepLabel = tc()[name] + " · " + tc().calls + " " + round + "/" + rounds;
+              announce();
+            },
+          }),
+          onPause(paused,expires,waitingVisibility) {
+            Object.assign(task,{paused,expires,waitingVisibility});
+            byId("hide").textContent = paused ? guided().stayPaused : copy().background;
+            announce();
+            tick();
+          },
+          progress({name,confirmed,jobs,trial,caseIndex}) {
+            Object.assign(task,{phase:"solving",jobs,dispatched:!confirmed});
+            stepLabel = tc().round + " " + trial + " · " + tc().load + " " + (caseIndex + 1) + "/" +
+              study.forcesN.length + " · " + tc()[name] + (confirmed ? " ✓" : "…") + " · FEM " + jobs;
+            announce();
+          },
+        });
+        return;
+      }
+      if (editor()) {
+        let stepLabel = t.loading, inFlight = false;
+        const announce = () => {
+          const pause = inFlight ? guided().pausing : guided().paused;
+          const message = task.waitingVisibility ? guided().hidden : task.paused ? pause + " · " + stepLabel : stepLabel;
+          feedback(message, task.paused ? "paused" : "");
+        };
+        outcome = await startGuidedSession({
+          frame, language, forceN, signal, current, usage, approvedAt,
+          decide: createBeamAdvisor({ connection: config, rounds, editor: true, forceN, signal, isCurrent: current,
+            record }),
+          onPause: (paused, expires, waitingVisibility) => {
+            task.paused = paused;
+            task.expires = expires;
+            task.waitingVisibility = waitingVisibility;
+            byId("hide").textContent = paused ? guided().stayPaused : copy().background;
+            announce();
+            tick();
+          },
+          progress: ({ step, name, jobs, confirmed }) => {
+            const planning = name === "decision" && !confirmed;
+            if (planning) {
+              task.waitingAt = performance.now();
+              task.explained = false;
+              task.modelReceipt = { protocol: config.protocol };
+              meter();
+            }
+            Object.assign(task, { phase: planning ? "planning" : "solving", round: Number(step >= 8), jobs });
+            inFlight = !confirmed;
+            stepLabel = guided()[name] + (confirmed ? " ✓" : "…") + " · FEM " + jobs + "/2";
+            announce();
+          },
+        });
+        return;
+      }
       outcome = await startResearchSession({
-        frame, language, rounds, signal, usage,
-        decide: createBeamAdvisor({ connection: config, rounds, goal: note, signal, isCurrent: current,
-          record: entry => usage.push(entry) }),
+        frame, language, rounds, signal, usage, stratified, compactReview, approvedAt,
+        decide: createBeamAdvisor({ connection: config, rounds, goal: note, signal, isCurrent: current, stratified, compactReview,
+          record }),
         progress: ({ phase, round, completed, total, jobs }) => {
           if (phase === "planning") {
             task.waitingAt = performance.now();

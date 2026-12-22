@@ -2,7 +2,7 @@
   "version": "3.10.1",
   "codename": "daji",
   "line": "3.x",
-  "status": "current",
+  "status": "archived",
   "date": "2026-12-21",
   "git_commit": "87791ec3",
   "summary": "Launch a bounded cantilever study in Hub, inspect the saved worst-case job in Workbench and distinguish model, transport and solver failures. Rehearse a cold Lese handoff without resubmitting a completed version.",

@@ -41,6 +41,12 @@ defmodule KyuubikiWeb.Router do
     })
   end
 
+  get "/api/v1/project-asset-formats" do
+    with_auth(conn, :read, fn conn ->
+      respond_json(conn, 200, %{"lese" => Library.ProjectScripts.schema()})
+    end)
+  end
+
   get "/api/health" do
     with_auth(conn, :read, fn conn ->
       agent_endpoints = KyuubikiWeb.Playground.AgentPool.endpoints()
@@ -514,7 +520,12 @@ defmodule KyuubikiWeb.Router do
   end
 
   get "/api/v1/export/database" do
-    with_auth(conn, :read, fn conn -> respond_analysis_read(conn, Analysis.export_database()) end)
+    with_auth(conn, :read, fn conn ->
+      respond_analysis_read(
+        put_resp_header(conn, "cache-control", "no-store"),
+        Analysis.export_database()
+      )
+    end)
   end
 
   get "/api/v1/export/security-events" do
@@ -588,28 +599,15 @@ defmodule KyuubikiWeb.Router do
   end
 
   get "/api/v1/projects/:project_id/bundle" do
-    with_auth(conn, :read, fn conn ->
-      case Workloads.export_project_bundle(project_id) do
-        {:ok, bundle} ->
-          filename = Workloads.bundle_filename(bundle["project"])
+    with_auth(conn, :read, &KyuubikiWeb.ProjectAssets.bundle(&1, project_id))
+  end
 
-          conn
-          |> Plug.Conn.put_resp_header(
-            "content-disposition",
-            ~s(attachment; filename="#{filename}")
-          )
-          |> respond_json(200, bundle)
+  get "/api/v1/projects/:project_id/lese" do
+    with_auth(conn, :read, &KyuubikiWeb.ProjectAssets.read(&1, project_id))
+  end
 
-        {:error, :project_not_found} ->
-          respond_json(conn, 404, %{"error" => "project_not_found"})
-
-        {:error, :analysis_store_unavailable} ->
-          analysis_read_unavailable(conn)
-
-        {:error, reason} ->
-          unprocessable(conn, reason)
-      end
-    end)
+  patch "/api/v1/projects/:project_id/lese" do
+    with_auth(conn, :write, &KyuubikiWeb.ProjectAssets.save(&1, project_id))
   end
 
   patch "/api/v1/projects/:project_id" do
@@ -658,17 +656,7 @@ defmodule KyuubikiWeb.Router do
 
   post "/api/v1/projects/:project_id/models" do
     with_auth(conn, :write, fn conn ->
-      case Library.create_model(project_id, conn.body_params) do
-        {:ok, model} ->
-          respond_json(conn, 201, %{"model" => model})
-
-        {:error, reason}
-        when reason in [:checkpoint_request_conflict, :checkpoint_result_deleted] ->
-          respond_json(conn, 409, %{"error" => Atom.to_string(reason)})
-
-        {:error, reason} ->
-          unprocessable(conn, reason)
-      end
+      respond_checkpoint(conn, "model", Library.create_model(project_id, conn.body_params))
     end)
   end
 
@@ -705,16 +693,18 @@ defmodule KyuubikiWeb.Router do
 
   post "/api/v1/models/:model_id/versions" do
     with_auth(conn, :write, fn conn ->
-      case Library.create_version(model_id, conn.body_params) do
-        {:ok, version} ->
-          respond_json(conn, 201, %{"version" => version})
+      respond_checkpoint(conn, "version", Library.create_version(model_id, conn.body_params))
+    end)
+  end
 
-        {:error, reason}
-        when reason in [:checkpoint_request_conflict, :checkpoint_result_deleted] ->
-          respond_json(conn, 409, %{"error" => Atom.to_string(reason)})
-
-        {:error, reason} ->
-          unprocessable(conn, reason)
+  # A distinct path prevents old servers silently ignoring the precondition.
+  post "/api/v1/models/:model_id/versions/after/:base" do
+    with_auth(conn, :write, fn conn ->
+      if Map.get(conn.body_params, "expected_version_id", base) == base do
+        input = Map.put(conn.body_params, "expected_version_id", base)
+        respond_checkpoint(conn, "version", Library.create_version(model_id, input))
+      else
+        unprocessable(conn, :invalid_expected_version_id)
       end
     end)
   end
@@ -755,6 +745,18 @@ defmodule KyuubikiWeb.Router do
   match _ do
     Plug.Conn.send_resp(conn, 404, "not found")
   end
+
+  defp respond_checkpoint(conn, key, {:ok, value}), do: respond_json(conn, 201, %{key => value})
+
+  defp respond_checkpoint(conn, _, {:error, reason})
+       when reason in [
+              :checkpoint_request_conflict,
+              :checkpoint_result_deleted,
+              :checkpoint_superseded
+            ],
+       do: respond_json(conn, 409, %{"error" => Atom.to_string(reason)})
+
+  defp respond_checkpoint(conn, _, {:error, reason}), do: unprocessable(conn, reason)
 
   defp run_submit(conn, submit_fun, params) do
     {conn, apply(Analysis, submit_fun, [params])}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useLayoutEffect, useState } from "react";
+import { useWorkbenchAutomationHost, type WorkbenchFollowProps } from "./workbench-automation-host";
 import { arrange, DOCK_LAYOUT_KEY, presetState, readArrangement, reveal, type DockPreset, type DockState } from "./workbench-dock-layout";
 
 import { useWorkbenchCoreComposition } from "@/components/workbench/workbench-core-composition";
@@ -12,20 +13,13 @@ import { WorkbenchMainShellMount } from "@/components/workbench/workbench-main-s
 import { useWorkbenchRootState } from "@/components/workbench/workbench-root-state";
 import { WorkbenchShellFrame } from "@/components/workbench/workbench-shell-frame";
 import { WorkbenchSidebarPanel } from "@/components/workbench/workbench-sidebar-panel";
-import {
-  cancelJob,
-  resolvePlaneQuad2dJobInput,
-  resolvePlaneTriangle2dJobInput,
-  resolveTruss2dJobInput,
-  resolveTruss3dJobInput,
-} from "@/lib/api";
-import { downloadTextFile } from "@/components/workbench/workbench-file-helpers";
-import { workbenchProjectLibraryBackendService } from "@/lib/workbench/project-library-backend-service";
 
-export function Workbench() {
+export type { EditorFollowHandle, EditorObservation } from "./workbench-automation-host";
+
+export function Workbench(follow: WorkbenchFollowProps = {}) {
   const rootState = useWorkbenchRootState();
   const [docks, setDocks] = useState(() => arrange("split"));
-  const [resultRequest, setResultRequest] = useState(0);
+  const [inspectorRequest, setInspectorRequest] = useState<{ page: "result" | "properties" }>();
   useLayoutEffect(() => {
     try { setDocks(arrange(readArrangement(localStorage.getItem(DOCK_LAYOUT_KEY)))); }
     catch { /* Storage is optional in embedded browsers. */ }
@@ -44,35 +38,24 @@ export function Workbench() {
     setDocks(current => reveal(current, "sidebar"));
   }
 
-  const { sidebarMountProps, mainShellMountProps, meshEdits } = useWorkbenchCoreComposition({
-    rootState,
-    createProject: workbenchProjectLibraryBackendService.createProject,
-    createModel: workbenchProjectLibraryBackendService.createModel,
-    createModelVersion: workbenchProjectLibraryBackendService.createModelVersion,
-    updateModelVersion: workbenchProjectLibraryBackendService.updateModelVersion,
-    fetchModel: workbenchProjectLibraryBackendService.fetchModel,
-    fetchModelVersion: workbenchProjectLibraryBackendService.fetchModelVersion,
-    updateProject: workbenchProjectLibraryBackendService.updateProject,
-    deleteProject: workbenchProjectLibraryBackendService.deleteProject,
-    updateModel: workbenchProjectLibraryBackendService.updateModel,
-    deleteModel: workbenchProjectLibraryBackendService.deleteModel,
-    deleteModelVersion: workbenchProjectLibraryBackendService.deleteModelVersion,
-    fetchModelVersions: workbenchProjectLibraryBackendService.fetchModelVersions,
-    cancelJob,
-    resolveTruss2dJobInput,
-    resolveTruss3dJobInput,
-    resolvePlaneQuad2dJobInput,
-    resolvePlaneTriangle2dJobInput,
-    downloadTextFile,
-  });
+  const { sidebarMountProps, mainShellMountProps, meshEdits, automation, onEditIntent } = useWorkbenchCoreComposition(rootState);
 
   // Scripted navigation must reveal the requested tool just like a tab click.
   useLayoutEffect(revealTools, [sidebarMountProps.sidebarSection, mainShellMountProps.modelTab, mainShellMountProps.modelToolsPage]);
 
+  useWorkbenchAutomationHost({
+    ...automation,
+    revealTools,
+    revealInspector(result) {
+      setDocks(current => reveal(current, "inspector"));
+      setInspectorRequest({ page: result ? "result" : "properties" });
+    },
+  }, follow);
+
   function openPreset(task: DockPreset) {
     commitDocks(presetState(task));
     if (task === "result") {
-      setResultRequest(request => request + 1);
+      setInspectorRequest({ page: "result" });
       return;
     }
     sidebarMountProps.onSidebarSectionChange(task);
@@ -81,9 +64,9 @@ export function Workbench() {
 
   return (
     <BeamPilotProvider source={mainShellMountProps}>
-    <ModelInspectionProvider source={mainShellMountProps} workspace={rootState.workspaceState} language={rootState.language}
+    <ModelInspectionProvider source={mainShellMountProps} workspace={rootState.workspaceState} language={rootState.shellState.language}
       meshEdits={meshEdits}
-      materialsLabel={rootState.t.modelMaterialsPage}
+      materialsLabel={rootState.shellState.t.modelMaterialsPage}
       reveal={() => setDocks(current => reveal(current, "inspector"))}
       openTool={page => {
         mainShellMountProps.setModelTab("tools");
@@ -91,15 +74,16 @@ export function Workbench() {
         revealTools();
       }}>
     <WorkbenchShellFrame
+      onEditIntent={onEditIntent}
       docks={docks}
       onToggleDock={dock => setDocks(current => current[dock] ? { ...current, [dock]: false } : reveal(current, dock))}
       onCommitDocks={commitDocks}
       onTask={openPreset}
       tasks={{
-        model: rootState.t.immersiveModel, study: rootState.t.sections.study,
-        result: rootState.t.result, store: rootState.t.sections.store,
+        model: rootState.shellState.t.immersiveModel, study: rootState.shellState.t.sections.study,
+        result: rootState.shellState.t.result, store: rootState.shellState.t.sections.store,
       }}
-      language={rootState.language}
+      language={rootState.shellState.language}
       sidebarSection={sidebarMountProps.sidebarSection}
       rail={<>
         <WorkbenchAppRail
@@ -114,7 +98,7 @@ export function Workbench() {
           assistantOpen={sidebarMountProps.assistantOpen}
           onAssistantToggle={sidebarMountProps.onAssistantToggle}
         />
-        <WorkbenchCommandPalette t={rootState.t} language={rootState.language} />
+        <WorkbenchCommandPalette t={rootState.shellState.t} language={rootState.shellState.language} />
       </>}
       sidebar={
         <WorkbenchSidebarPanel
@@ -132,11 +116,11 @@ export function Workbench() {
         />
       }
       workspace={<WorkbenchMainShellMount {...mainShellMountProps}
-        resultRequest={resultRequest}
+        inspectorRequest={inspectorRequest}
         onRevealTools={revealTools}
         onRevealInspector={() => {
           setDocks(current => reveal(current, "inspector"));
-          setResultRequest(request => request + 1);
+          setInspectorRequest({ page: "result" });
         }} />}
     />
     </ModelInspectionProvider>

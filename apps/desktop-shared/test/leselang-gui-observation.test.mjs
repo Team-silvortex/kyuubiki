@@ -3,7 +3,9 @@ import test from "node:test";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
 import { installShellAutomation } from "../ui/gui-automation.js";
-import { createLeselangHubControls, createLeselangInstallerControls, createLeselangPageObservation } from "../ui/leselang-gui-observation.js";
+import { createLeselangPageObservation } from "../ui/leselang-gui-observation.js";
+import { createLeselangHubControls } from "../ui/leselang-hub.js";
+import { createLeselangInstallerControls } from "../ui/leselang-installer.js";
 
 function fixture(t) {
   const previous = globalThis.window;

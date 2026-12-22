@@ -3,6 +3,17 @@
 Hub GUI is the desktop operator shell for workload entry, runtime posture, and
 project/workflow navigation.
 
+## Model connections
+
+Model control and AI study share one connection editor. Enter a key for this
+session, or select **Save on device** for an HTTPS endpoint. Keys are never
+imported from a project or an old browser session. **Check saved key** is a
+local lookup, not a test of the provider or its billing. Only the desktop Hub
+can use the saved binding; a different protocol, path or origin needs its own
+binding. Deleting an entry does not revoke the key at the provider.
+See [credential storage](../../docs/security.md#credential-storage-stance) and
+the [operator tutorial](../../docs/tutorial-pwdt-automation.html).
+
 ## Bundle Entry
 
 Bundle tools separates creating or opening a file from advanced archive work.

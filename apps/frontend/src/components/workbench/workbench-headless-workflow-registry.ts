@@ -7,7 +7,7 @@ import type {
   HeadlessReferenceToken,
   HeadlessWorkflowTemplate,
   PayloadObject,
-} from "@/components/workbench/workbench-headless-workflow-contract";
+} from "@/lib/scripting/workbench-headless-workflow-contract";
 import headlessServiceActionContracts from "@/lib/scripting/headless-service-action-contracts.json";
 import type { WorkbenchScriptLanguage } from "@/lib/scripting/workbench-script-runtime";
 

@@ -89,3 +89,18 @@ test("project API client routes model version CRUD through injected request", as
     { body: null, method: "DELETE", url: "/api/v1/model-versions/version-a" },
   ]);
 });
+
+test("conditional version append does not fall back to an older server's ordinary save", async () => {
+  const { client, seen } = createRecordingClient();
+  const input = { name: "v2", payload: { h: 4.9 }, request_id: "checkpoint-00001" };
+  await client.createModelVersion("model-a", { ...input, expected_version_id: "v1" });
+  for (const invalid of ["", " ", "/", ".", "v1/2", "v1?next", "v1\n", "x".repeat(161)]) {
+    assert.throws(() => client.createModelVersion("model-a", { ...input, expected_version_id: invalid }),
+      /invalid_expected_version_id/);
+  }
+  assert.deepEqual(seen, [{ url: "/api/v1/models/model-a/versions/after/v1", method: "POST", body: input }]);
+  const paths: string[] = [];
+  const old = createProjectApiClient(async url => { paths.push(url); throw Error("404"); });
+  await assert.rejects(old.createModelVersion("model-a", { ...input, expected_version_id: "v1" }), /404/);
+  assert.deepEqual(paths, [seen[0].url]);
+});

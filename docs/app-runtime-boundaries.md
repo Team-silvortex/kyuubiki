@@ -185,6 +185,13 @@ The browser-side API client must stay thin:
   selection and validation
 - `apps/frontend/src/lib/api/*-types.ts` files own public data contracts for
   project storage, runtime/agent state, and result/security payloads
+- [Study types](../apps/frontend/src/lib/api/study-types.ts) describe a study or
+  durable execution handle without importing the client that runs it. The
+  [gateway](../apps/frontend/src/lib/runtime-gateway/direct-mesh-study-contract.ts)
+  still owns RPC method selection and input normalization.
+- [Headless handoff types](../apps/frontend/src/lib/api/headless-handoff-types.ts)
+  describe batches, dispatch plans, overrides and receipts. Both the compiler
+  and HTTP client consume this contract; neither is an entry point to the other.
 - `apps/frontend/src/lib/api/index.ts` is an export facade only; API clients
   inside `lib/api` should import concrete contract files instead of importing
   the facade back into themselves

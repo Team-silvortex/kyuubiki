@@ -5,6 +5,7 @@ import {
   listWorkflowDiagnosticsReports,
 } from "../../src/components/workbench/workflow/workbench-workflow-diagnostics-report-contract.ts";
 import {
+  resolveWorkflowSummaryArtifact,
   summarizeWorkflowResultArtifacts,
 } from "../../src/components/workbench/workflow/workbench-workflow-summary-contract.ts";
 import {
@@ -157,4 +158,29 @@ test("focus card summaries resolve thermo-mechanical domain framing", () => {
     { label: "sample", lines: ["source thermo · field thermo_stress_peak · anchor te1"] },
     { label: "response", lines: ["stress: x=1.400e+1"] },
   ]);
+});
+
+test("only the current scalar summary contract can supply named metrics", () => {
+  const payload = { contract_version: "kyuubiki.workflow.summary_artifact@1", fields: { width: 0.023, pass: true } };
+  const resolve = (artifact: unknown) => resolveWorkflowSummaryArtifact("measurement.values", artifact);
+  for (const invalid of [
+    { metrics: payload.fields }, { summary: payload.fields }, { fields: payload.fields },
+    { ...payload, contract_version: "other" }, { ...payload, fields: [0.023] },
+    { ...payload, fields: { width: Infinity, pass: true } }, { ...payload, fields: { width: [], pass: true } },
+  ]) assert.equal(resolve(invalid), null);
+  assert.deepEqual(resolve(payload)?.payload.fields, payload.fields);
+  assert.equal(resolve({ node_id: "stage", payload })?.nodeId, "stage");
+});
+
+test("engine JSON exports are previewed by shape, never a reserved node name", () => {
+  const preview = (artifacts: WorkflowGraphJobResult["artifacts"]) =>
+    summarizeWorkflowResultArtifacts({ workflow_id: "custom", completed_nodes: [], artifacts });
+  const raw = { format: "json", content_type: "application/json", content: '{"max_stress":1250}' };
+  const fake = { "json_output.json": { content: '{"unverified":12}' } };
+  assert.equal(preview(fake), null);
+  assert.equal(preview({ ...fake, "free.design": raw }), "max_stress=1.250e+3");
+  assert.equal(preview({ "custom.name": { artifact_type: "export/json", payload: raw } }), "max_stress=1.250e+3");
+  for (const content of ["[1,2]", "bad", '{"contract_version":"unknown","fields":{"mass":5}}']) {
+    assert.equal(preview({ "result.json": { ...raw, content } }), null);
+  }
 });

@@ -96,8 +96,18 @@ pub fn credential_storage_contract() -> CredentialStorageContract {
                 "kyuubiki-sandbox-files",
                 "path-backed, owner-visible, git-ignored",
                 &[
-                    "private material stays under .kyuubiki/credentials",
+                    "file-backed private material stays under .kyuubiki/credentials",
                     "installer integrity can report owned paths and residue",
+                ],
+            ),
+            platform_backend(
+                "desktop-hub",
+                "platform-secure-store-handle",
+                "opt-in device BYOK; native-only completion, no token readback",
+                &[
+                    "com.kyuubiki.hub.model.v1: exact HTTPS endpoint and protocol",
+                    "manage in Hub; deleting the local item does not revoke it at the provider",
+                    "no file fallback or Agent, project or web credential sharing",
                 ],
             ),
             platform_backend(
@@ -155,7 +165,7 @@ pub fn credential_storage_contract() -> CredentialStorageContract {
             "config/certificates".to_string(),
         ],
         requirements: vec![
-            "credentials must live under the Kyuubiki sandbox root unless they are ignored integration-fixture state".to_string(),
+            "file-backed credentials must live under the Kyuubiki sandbox root unless they are ignored integration-fixture state".to_string(),
             "mobile shells must expose opaque credential handles instead of raw secret bytes".to_string(),
             "project files may store references and fingerprints, never plaintext passwords or private keys".to_string(),
             "managed SSH must use pinned host trust before non-dev execution".to_string(),

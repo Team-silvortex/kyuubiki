@@ -330,6 +330,14 @@ fn run_diff(options: Options) -> RunnerResult<u8> {
             "Active version changed: {}",
             report["active_version_changed"]
         );
+        if let Some(changes) = report["asset_kind_diff"].get("lese_script") {
+            println!(
+                "Lese added: {} / removed: {}",
+                changes["added"], changes["removed"]
+            );
+            println!("Lese edited: {}", report["lese_changed_guids"]);
+            println!("Lese bindings changed: {}", report["lese_bindings_changed"]);
+        }
     }
     Ok(0)
 }
@@ -535,6 +543,22 @@ fn print_inspection(summary: &Value) {
     );
     println!("Jobs: {}", summary["job_count"].as_u64().unwrap_or(0));
     println!("Results: {}", summary["result_count"].as_u64().unwrap_or(0));
+    if summary["lese_script_count"].as_u64().unwrap_or(0) > 0 {
+        println!(
+            "Lese scripts: {} / bindings: {}",
+            summary["lese_script_count"], summary["lese_binding_count"]
+        );
+        for entry in summary["lese_scripts"].as_array().into_iter().flatten() {
+            println!(
+                "  {} ({}, {} bytes) project: {} models: {}",
+                entry["path"].as_str().unwrap_or("--"),
+                entry["guid"].as_str().unwrap_or("--"),
+                entry["bytes"],
+                entry["project"],
+                entry["model_ids"]
+            );
+        }
+    }
 }
 
 #[cfg(test)]

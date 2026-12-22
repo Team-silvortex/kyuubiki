@@ -1,33 +1,11 @@
 "use client";
 
 import type { PointerEvent as ReactPointerEvent } from "react";
+import type { StudyKind } from "@/lib/api/study-types";
 import type { ViewportRenderDiagnostics, ViewportRenderStrategy } from "./workbench-render-diagnostics";
 
-type SidebarSection = "study" | "model" | "workflow" | "library" | "system";
-export type StudyKind =
-  | "axial_bar_1d"
-  | "heat_bar_1d"
-  | "electrostatic_plane_triangle_2d"
-  | "electrostatic_plane_quad_2d"
-  | "heat_plane_triangle_2d"
-  | "heat_plane_quad_2d"
-  | "thermal_bar_1d"
-  | "thermal_beam_1d"
-  | "thermal_frame_2d"
-  | "thermal_truss_2d"
-  | "thermal_truss_3d"
-  | "thermal_plane_triangle_2d"
-  | "thermal_plane_quad_2d"
-  | "spring_1d"
-  | "spring_2d"
-  | "spring_3d"
-  | "beam_1d"
-  | "torsion_1d"
-  | "truss_2d"
-  | "truss_3d"
-  | "plane_triangle_2d"
-  | "plane_quad_2d"
-  | "frame_2d";
+import type { SidebarSection } from "./workbench-types";
+export type { StudyKind };
 
 export type PlaneResultField =
   | "von_mises"
@@ -313,6 +291,21 @@ export function fitBeamViewport(nodes: readonly Pick<DisplayTrussNode, "x" | "uy
   const span = right - left;
   if (!(span > 0) || !Number.isFinite(span)) return null;
   return { bounds: equalAxisBounds(left, right, 0, 0, span * 0.1), scale: lineDeformationScale(span, peak) };
+}
+
+// Reserve room on every side for the largest displacement, including lateral motion.
+export function fitTrussResult(nodes: readonly Pick<DisplayTrussNode, "x" | "y" | "ux" | "uy">[]) {
+  let left = Infinity, right = -Infinity, bottom = Infinity, top = -Infinity, peak = 0;
+  for (const node of nodes) {
+    left = Math.min(left, node.x);
+    right = Math.max(right, node.x);
+    bottom = Math.min(bottom, node.y);
+    top = Math.max(top, node.y);
+    peak = Math.max(peak, Math.hypot(node.ux, node.uy));
+  }
+  const span = Math.max(right - left, top - bottom);
+  if (!(span > 0) || !Number.isFinite(span) || !Number.isFinite(peak)) return null;
+  return { bounds: equalAxisBounds(left, right, bottom, top, span * 0.1), scale: lineDeformationScale(span, peak) };
 }
 
 export function toSvgPoint(node: { x: number; y: number }, bounds: Bounds) {

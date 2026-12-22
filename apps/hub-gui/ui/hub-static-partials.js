@@ -602,6 +602,15 @@
                 <span id="assistant-api-key-label">API key</span>
                 <input id="assistant-api-key" type="password" autocomplete="off" spellcheck="false" maxlength="8192" />
               </label>
+              <div id="model-credentials" hidden>
+                <div id="model-credential-note" role="status" aria-live="polite"></div>
+                <div class="model-credential-actions">
+                  <select id="model-credential-list" hidden></select>
+                  <button type="button" id="model-credential-check"></button>
+                  <button type="button" id="model-credential-save"></button>
+                  <button type="button" id="model-credential-delete"></button>
+                </div>
+              </div>
               <label class="hub-field hub-field--stacked">
                 <span id="assistant-request-label">Request</span>
                 <textarea id="assistant-prompt" placeholder="Example: help me get from a fresh Hub session to a safe first project inspection." rows="4"></textarea>

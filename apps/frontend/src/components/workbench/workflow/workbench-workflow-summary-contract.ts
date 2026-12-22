@@ -20,45 +20,31 @@ export type WorkflowResolvedSummaryArtifact = {
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isFieldValue(value: unknown): value is WorkflowSummaryArtifactFieldValue {
   return (
     value === null ||
     typeof value === "string" ||
-    typeof value === "number" ||
+    (typeof value === "number" && Number.isFinite(value)) ||
     typeof value === "boolean"
   );
 }
 
-function normalizeFieldMap(value: unknown) {
-  if (!isRecord(value)) return null;
-  const entries = Object.entries(value).filter((entry) => isFieldValue(entry[1]));
-  if (entries.length === 0) return null;
-  return Object.fromEntries(entries) as Record<string, WorkflowSummaryArtifactFieldValue>;
+function normalizeFieldMap(value: unknown): Record<string, WorkflowSummaryArtifactFieldValue> | null {
+  if (!isRecord(value) || !Object.keys(value).length || !Object.values(value).every(isFieldValue)) return null;
+  return value as Record<string, WorkflowSummaryArtifactFieldValue>;
 }
 
-function normalizeMetadata(value: unknown) {
-  if (!isRecord(value)) return undefined;
-  const entries = Object.entries(value).filter((entry) => isFieldValue(entry[1]));
-  return entries.length > 0
-    ? (Object.fromEntries(entries) as Record<string, string | number | boolean | null>)
-    : undefined;
-}
+const version = `${WORKFLOW_SUMMARY_ARTIFACT_CONTRACT.schema}@${WORKFLOW_SUMMARY_ARTIFACT_CONTRACT.version}`;
 
 function normalizeSummaryPayload(value: unknown): WorkflowSummaryArtifactPayload | null {
-  if (!isRecord(value)) return null;
-  const fields =
-    normalizeFieldMap(value.fields) ??
-    normalizeFieldMap(value.summary) ??
-    normalizeFieldMap(value.metrics);
+  if (!isRecord(value) || value.contract_version !== version) return null;
+  const fields = normalizeFieldMap(value.fields);
   if (!fields) return null;
   return {
-    contract_version:
-      typeof value.contract_version === "string" && value.contract_version.trim().length > 0
-        ? value.contract_version
-        : `${WORKFLOW_SUMMARY_ARTIFACT_CONTRACT.schema}@${WORKFLOW_SUMMARY_ARTIFACT_CONTRACT.version}`,
+    contract_version: version,
     summary_kind:
       typeof value.summary_kind === "string" ? value.summary_kind : undefined,
     source_operator_id:
@@ -68,7 +54,7 @@ function normalizeSummaryPayload(value: unknown): WorkflowSummaryArtifactPayload
     field_namespace:
       typeof value.field_namespace === "string" ? value.field_namespace : undefined,
     fields,
-    metadata: normalizeMetadata(value.metadata),
+    metadata: normalizeFieldMap(value.metadata) ?? undefined,
   };
 }
 
@@ -125,31 +111,26 @@ export function summarizeWorkflowResultArtifacts(result: WorkflowGraphJobResult)
   const diagnosticsReport = listWorkflowDiagnosticsReports(result)[0];
   const diagnosticsPreview = summarizeWorkflowDiagnosticsReport(diagnosticsReport);
   if (diagnosticsPreview) return diagnosticsPreview;
-  const summaries = listWorkflowSummaryArtifacts(result);
-  const firstSummary = summaries[0];
-  if (firstSummary) {
-    const preview = Object.entries(firstSummary.payload.fields)
-      .slice(0, 3)
-      .map(([key, value]) =>
-        `${key}=${typeof value === "number" ? value.toExponential(3) : String(value)}`,
-      )
-      .join(", ");
-    return preview || null;
+  const summary = listWorkflowSummaryArtifacts(result)[0];
+  if (summary) return previewFields(summary.payload.fields);
+
+  // The engine's export.summary_json node is user-named. Its file descriptor,
+  // not a hard-coded output key, identifies an untyped JSON preview.
+  for (const artifact of Object.values(result.artifacts ?? {})) {
+    if (!isRecord(artifact)) continue;
+    const file = artifact.artifact_type === "export/json" ? artifact.payload ?? artifact : artifact;
+    if (!isRecord(file) || file.format !== "json" || file.content_type !== "application/json" ||
+        typeof file.content !== "string") continue;
+    const parsed = parseJsonString(file.content);
+    if (!isRecord(parsed)) continue;
+    const fields = "contract_version" in parsed ? normalizeSummaryPayload(parsed)?.fields : normalizeFieldMap(parsed);
+    if (fields) return previewFields(fields);
   }
-  const legacyArtifact = result.artifacts?.["json_output.json"];
-  if (legacyArtifact === undefined) return null;
-  const envelope = normalizeEnvelope(legacyArtifact);
-  const rawContent = envelope?.content ?? legacyArtifact;
-  const parsed =
-    typeof rawContent === "string"
-      ? parseJsonString(rawContent)
-      : rawContent;
-  if (!isRecord(parsed)) return null;
-  const preview = Object.entries(parsed)
-    .slice(0, 3)
-    .map(([key, value]) =>
-      `${key}=${typeof value === "number" ? value.toExponential(3) : String(value)}`,
-    )
+  return null;
+}
+
+function previewFields(fields: WorkflowSummaryArtifactPayload["fields"]) {
+  return Object.entries(fields).slice(0, 3)
+    .map(([key, value]) => `${key}=${typeof value === "number" ? value.toExponential(3) : String(value)}`)
     .join(", ");
-  return preview || null;
 }

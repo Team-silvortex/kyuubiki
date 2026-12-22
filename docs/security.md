@@ -26,7 +26,17 @@ Default mutable credential material belongs under:
 
 Platform credential backends are intentionally different:
 
-- desktop shells use Kyuubiki-owned sandbox files under `.kyuubiki/credentials`
+- file-backed desktop credentials use Kyuubiki-owned sandbox files under `.kyuubiki/credentials`
+- desktop Hub model keys are session-only by default. Explicit **Save on device**
+  uses the native credential service (Keychain on macOS, Credential Manager on
+  Windows, Secret Service on Linux) under `com.kyuubiki.hub.model.v1`. The
+  account is scoped to a protocol and a digest of the exact HTTPS completion
+  URL. The public connection picker retains only the URL and protocol, not
+  a token, token fingerprint or access grant. Never put secrets in an address.
+  The native layer uses a random revision to reject stale updates and requests;
+  it does not return stored keys to the WebView. A manually typed key stays a
+  session override unless explicitly saved. Removing a local key is **not**
+  provider revocation. No plaintext fallback exists when the vault is locked.
 - browser shells use in-memory or remote-session state and must not persist
   private keys locally
 - mobile WebView shells use platform secure storage through the native shell,
@@ -41,8 +51,7 @@ Denied or discouraged roots include:
   checks
 - old project configuration paths such as `config/certificates`
 
-The design goal is sandboxed ownership: Kyuubiki may reference OS services in
-future, but the product contract must still describe where credentials live,
+The design goal is sandboxed ownership: Kyuubiki may use OS services, but the product contract must still describe where credentials live,
 which component owns them, whether they are mutable, and how they are excluded
 from git and ordinary project export.
 
@@ -58,7 +67,8 @@ configured state.
 
 Workbench keeps control-plane, cluster, direct-mesh, and assistant credentials
 in process memory. Settings serialization removes secret-shaped fields and
-startup cleanup deletes legacy session-storage residue. Route-scoped auth tests
+startup discards the retired session slot without reading it. Old preference fields
+are never used for authentication, even if the browser blocks cleanup. Route-scoped auth tests
 also prove that control-plane tokens are not attached to direct-mesh requests,
 and vice versa. Imported language-pack text is rejected before state mutation
 when it contains script, event-handler, JavaScript URL, or browser-storage

@@ -13,6 +13,40 @@ struct StudyDocument {
     content: String,
 }
 
+// Admission to the native picker, not a numerical proof. The two job
+// identities must refer to distinct versions of a single project and model.
+fn is_editor_report(data: &serde_json::Value) -> bool {
+    let Some([first, last]) = data["versions"].as_array().map(Vec::as_slice) else {
+        return false;
+    };
+    data["format"] == "kyuubiki.beam-editor/v1"
+        && data["sample"] == "cantilever-editor"
+        && data["progress"]["phase"] == "done"
+        && data["progress"]["jobs"] == 2
+        && data["modelCalls"].as_array().is_some_and(|v| v.len() == 1)
+        && first["version"] == 1
+        && last["version"] == 2
+        && first["projectId"] == data["jobGroup"]
+        && first["projectId"] == last["projectId"]
+        && first["modelId"] == last["modelId"]
+        && first["jobId"] != last["jobId"]
+        && first["versionId"] != last["versionId"]
+        && [first, last].iter().all(|row| {
+            ["projectId", "modelId", "versionId", "jobId"]
+                .iter()
+                .all(|key| {
+                    row[*key].as_str().is_some_and(|s| {
+                        (1..=160).contains(&s.len())
+                            && s.bytes()
+                                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+                    })
+                })
+                && ["depthMm", "tipMm", "peakStressMPa", "strainEnergyJ"]
+                    .iter()
+                    .all(|key| row[*key].is_number())
+        })
+}
+
 impl StudyDocument {
     fn suggested_name(&self) -> Result<&'static str, String> {
         let limit = match self.kind {
@@ -25,6 +59,20 @@ impl StudyDocument {
         let data: serde_json::Value =
             serde_json::from_str(&self.content).map_err(|_| "study_document:invalid")?;
         match self.kind {
+            StudyDocumentKind::Report | StudyDocumentKind::Page if truss_report::complete(&data) => {
+                Ok(if matches!(self.kind, StudyDocumentKind::Page) {
+                    "truss-study.html"
+                } else {
+                    "truss-study.json"
+                })
+            }
+            StudyDocumentKind::Report | StudyDocumentKind::Page if is_editor_report(&data) => {
+                Ok(if matches!(self.kind, StudyDocumentKind::Page) {
+                    "beam-editor.html"
+                } else {
+                    "beam-editor.json"
+                })
+            }
             StudyDocumentKind::Report | StudyDocumentKind::Page
                 if data["format"] == "kyuubiki.beam-mission/v1"
                     && data["sample"] == "cantilever-load-sweep"
@@ -163,12 +211,47 @@ mod study_document_tests {
         assert_eq!(doc.suggested_name().unwrap(), "beam-design.json");
         doc.content.push_str(&" ".repeat(65536));
         assert!(doc.suggested_name().is_err());
-        assert!(
-            serde_json::from_value::<StudyDocument>(json!({
-                "kind":"report", "content":report().content, "path":"other.json"
-            }))
-            .is_err()
-        );
+        assert!(serde_json::from_value::<StudyDocument>(json!({
+            "kind":"report", "content":report().content, "path":"other.json"
+        }))
+        .is_err());
+    }
+
+    #[test]
+    fn editor_reports_cannot_reuse_a_job_or_export_a_design() {
+        let mut record = json!({
+            "format": "kyuubiki.beam-editor/v1", "sample": "cantilever-editor",
+            "jobGroup": "p", "progress": {"phase":"done","jobs":2}, "modelCalls":[{"round":1}],
+            "versions": [
+                {"projectId":"p","modelId":"m","version":1,"versionId":"v1","jobId":"j1",
+                 "depthMm":4,"tipMm":-1.812,"peakStressMPa":18.75,"strainEnergyJ":0.00272},
+                {"projectId":"p","modelId":"m","version":2,"versionId":"v2","jobId":"j2",
+                 "depthMm":4.9,"tipMm":-0.9855,"peakStressMPa":12.49,"strainEnergyJ":0.00148}
+            ]
+        });
+        let mut doc = StudyDocument {
+            kind: StudyDocumentKind::Report,
+            content: record.to_string(),
+        };
+        assert_eq!(doc.suggested_name().unwrap(), "beam-editor.json");
+        doc.kind = StudyDocumentKind::Design;
+        assert!(doc.suggested_name().is_err());
+        doc.kind = StudyDocumentKind::Page;
+        assert_eq!(doc.suggested_name().unwrap(), "beam-editor.html");
+        for (key, value) in [
+            ("versionId", "v1"),
+            ("jobId", "j1"),
+            ("projectId", "other"),
+            ("modelId", "different"),
+            ("jobId", ""),
+            ("versionId", "../v2"),
+        ] {
+            let mut bad = record.clone();
+            bad["versions"][1][key] = json!(value);
+            assert!(!is_editor_report(&bad));
+        }
+        record["progress"]["phase"] = json!("stopped");
+        assert!(!is_editor_report(&record));
     }
 
     #[test]
@@ -197,19 +280,59 @@ mod study_document_tests {
     #[ignore = "requires hub-research-live.mjs output; set KYUUBIKI_STUDY_RUN to its directory name"]
     fn native_export_from_study_receipts() {
         let run = std::env::var("KYUUBIKI_STUDY_RUN").unwrap();
-        let suffix = run.strip_prefix("hub-beam-live-").unwrap();
+        let guided = run.starts_with("guided-beam-");
+        let truss = run.starts_with("truss-study-");
+        let prefix = if truss {
+            "truss-study-"
+        } else if guided {
+            "guided-beam-"
+        } else {
+            "hub-beam-live-"
+        };
+        let suffix = run.strip_prefix(prefix).unwrap();
         assert!(suffix.len() == 6 && suffix.bytes().all(|b| b.is_ascii_alphanumeric()));
         let root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../../outputs")
             .canonicalize()
             .unwrap();
-        let dir = root.join(run).canonicalize().unwrap();
+        let mut dir = root.join(run);
+        assert_eq!(dir.canonicalize().unwrap(), dir);
         assert_eq!(dir.parent(), Some(root.as_path()));
-        for (input, kind) in [
+        let mut files = vec![
             ("report.json", StudyDocumentKind::Page),
             ("report.json", StudyDocumentKind::Report),
-            ("design.json", StudyDocumentKind::Design),
-        ] {
+        ];
+        if guided {
+            let case = std::env::var("KYUUBIKI_GUIDED_CASE").unwrap();
+            assert!(matches!(
+                case.as_str(),
+                "fixture" | "model-2N" | "model-3N" | "model-5N"
+            ));
+            dir.push(case);
+            assert_eq!(dir.canonicalize().unwrap(), dir);
+        } else if !truss {
+            let path = dir.join("report.json");
+            let info = path.symlink_metadata().unwrap();
+            assert!(info.is_file() && info.len() < 2 * 1024 * 1024);
+            let report: serde_json::Value =
+                serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+            let winners = report["winners"].as_array().unwrap();
+            if winners.is_empty() {
+                assert!(report["savedJob"].is_null());
+                assert_eq!(
+                    dir.join("design.json")
+                        .symlink_metadata()
+                        .unwrap_err()
+                        .kind(),
+                    std::io::ErrorKind::NotFound
+                );
+            } else {
+                assert_eq!(report["progress"]["phase"], "done");
+                assert!(report["savedJob"].is_object());
+                files.push(("design.json", StudyDocumentKind::Design));
+            }
+        }
+        for (input, kind) in files {
             let source = dir.join(input);
             let info = source.symlink_metadata().unwrap();
             assert!(info.is_file() && info.len() < 2 * 1024 * 1024);

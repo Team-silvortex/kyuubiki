@@ -120,7 +120,7 @@ export function renderLineViewport({
   visibleTrussElements,
   visibleTrussNodes,
   trussDeformedStep,
-  beamScale,
+  lineScale,
   caseScale,
   caseDifference,
   casePeak,
@@ -157,7 +157,7 @@ export function renderLineViewport({
   visibleTrussElements: DisplayTrussElement[];
   visibleTrussNodes: DisplayTrussNode[];
   trussDeformedStep: number;
-  beamScale?: number;
+  lineScale?: number;
   caseScale?: number;
   caseDifference?: boolean;
   casePeak?: WorkbenchViewportProps["casePeak"];
@@ -165,7 +165,8 @@ export function renderLineViewport({
   title: string;
   svgStyle?: { width: string; minWidth: string };
 }) {
-  const scale = caseScale ?? beamScale ?? 10000;
+  const isTruss = studyKind === "truss_2d" || studyKind === "thermal_truss_2d";
+  const scale = caseScale ?? lineScale ?? (isTruss ? 1 : 10000);
   const clip = peer ? "viewportClipTrussB" : "viewportClipTruss";
   const prefix = caseDifference ? "Δ" : "";
   const peakPoint = casePeak && toSvgPoint(casePeak, trussBounds);
@@ -188,8 +189,11 @@ export function renderLineViewport({
       </defs>
       <rect x="16" y="16" width="948" height="428" rx="26" className="viewport-frame" />
       <text x="48" y="38" className="svg-title">{trussTitle || title}</text>
-      {trussResult && trussLegend ? <text x="932" y="38" textAnchor="end" className="svg-copy svg-copy--muted">
-        {trussLegend}{beamScale !== undefined && <tspan data-beam-scale={scale}> · u ×{Number(scale.toPrecision(3))}</tspan>}
+      {trussResult && (trussLegend || lineScale !== undefined) ? <text x="932" y="38" textAnchor="end" className="svg-copy svg-copy--muted">
+        {trussLegend}{lineScale !== undefined && <tspan
+          data-beam-scale={!isTruss ? scale : undefined} data-truss-scale={isTruss ? scale : undefined}>
+          {trussLegend ? " · " : ""}u ×{Number(scale.toPrecision(3))}
+        </tspan>}
       </text> : null}
       <g clipPath={"url(#" + clip + ")"}>
         {visibleTrussElements.map((element) => {

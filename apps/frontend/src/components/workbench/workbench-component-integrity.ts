@@ -114,7 +114,10 @@ export function analyzeWorkbenchComponentIntegrity(
   args: AnalyzeWorkbenchComponentIntegrityArgs,
   t: WorkbenchCopy,
 ): TrussDiagnostics | null {
-  const model = getStudyModel(args);
+  return analyzeModelIntegrity(getStudyModel(args), t);
+}
+
+export function analyzeModelIntegrity(model: ModelLike | null, t: WorkbenchCopy): TrussDiagnostics | null {
   if (!model) return null;
 
   const blockingMessages: string[] = [];

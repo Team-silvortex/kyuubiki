@@ -1,5 +1,6 @@
 defmodule KyuubikiWeb.TestSupport.DatabaseFixture do
   alias Exqlite.Sqlite3
+  alias KyuubikiWeb.SqliteRepo, as: Repo
   alias KyuubikiWeb.Storage.{MigrationQuery, RuntimeSchema}
 
   def directory do
@@ -12,6 +13,41 @@ defmodule KyuubikiWeb.TestSupport.DatabaseFixture do
     File.mkdir!(path)
     ExUnit.Callbacks.on_exit(fn -> File.rm_rf!(path) end)
     path
+  end
+
+  def with_sqlite_repo(path, options \\ [], callback) do
+    # Exercise concurrent runtime connections in WAL mode, not the offline copy-upgrade mode.
+    # Set the persistent journal mode before competing pool connections configure the new file.
+    {:ok, db} = Sqlite3.open(path)
+
+    try do
+      :ok = Sqlite3.execute(db, "PRAGMA journal_mode=WAL")
+    after
+      Sqlite3.close(db)
+    end
+
+    {:ok, pid} =
+      Repo.start_link(
+        Keyword.merge(
+          [
+            name: nil,
+            database: path,
+            pool_size: 2,
+            journal_mode: :wal,
+            busy_timeout: 5_000
+          ],
+          options
+        )
+      )
+
+    previous = Repo.put_dynamic_repo(pid)
+
+    try do
+      callback.()
+    after
+      Repo.put_dynamic_repo(previous)
+      Supervisor.stop(pid)
+    end
   end
 
   def open!(path) do

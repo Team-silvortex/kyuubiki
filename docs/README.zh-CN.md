@@ -6,13 +6,26 @@
 
 [快速开始](#快速开始) · [看算例](#走进工作台) · [无头 SDK](headless-sdks.md) · [更新记录](../CHANGELOG.md) · [English](../README.md)
 
-## 从一句设计要求，到一份可以核对的求解记录
+## 从空白工程到 28 次求解
 
-**daji 3.10.1** · 在 Hub 打开 **AI study**，设定预算并批准研究。模型提出截面尺寸，Workbench 将工况交给 Rust Agent 求解。选中推荐方案后，你可以核对它最不利工况的实际输入和结果。
+**daji 3.10.2** · 给出跨度、支承条件和四组载荷。模型提出桁架方案，Workbench 逐个画出来，交给两台本地 Rust Agent 求解，再从保存的任务里核对结果。需要改设计时，可以随时接回工作台。
 
-[![Hub 对比候选截面和一个更轻但位移超限的截面](assets/screenshots/hub-automatic-study.png)](tutorial-pwdt-automation.html#automatic-study)
+[![Workbench 完成 28 次求解，显示五节点桁架的变形](assets/screenshots/workbench-blank-project-truss.png)](tutorial-pwdt-automation.html#blank-project-truss)
 
-截图摄于更新版本号之前，使用已记录的模型提案和本机真实求解结果。[查看任务回读](assets/screenshots/hub-study-saved-job.png) · [试跑自动研究](tutorial-pwdt-automation.html#automatic-study) · [从 Lese 存档接着算](tutorial-pwdt-automation.html#beam-lese-authoring)
+**7 个方案，6 个达标。** 材料相同时，达标方案中最轻的一个用料为 **1,771.56 cm³**。截图来自升级版本号前的浏览器实测，使用本地 Qwen2.5 3B，不是云模型测试。视口只展示一组载荷，排名依据全部四组。
+
+[试跑桁架研究](tutorial-pwdt-automation.html#blank-project-truss) · [对比悬臂梁](tutorial-pwdt-automation.html#automatic-study) · [核对任务回执](assets/screenshots/hub-study-saved-job.png)
+
+<details>
+<summary><strong>把研究脚本和工程一起交接</strong></summary>
+
+[![一份 Lese 脚本同时挂载到工程和两个同名模型](assets/screenshots/workbench-project-lese.png)](tutorial-pwdt-automation.html#project-scripts)
+
+脚本在 `Assets/Scripts/` 里只保存一份，可以挂载给多个模型。改文件名不会断开绑定，打开 `.kyuubiki` 工程不会自动运行脚本。模型 API 凭证由 Hub 单独管理，不跟工程走。
+
+[挂载脚本](tutorial-pwdt-automation.html#project-scripts) · [从 Lese 存档接着算](tutorial-pwdt-automation.html#beam-lese-authoring) · [复制升级旧研究库](data-lifecycle.html#sqlite-maintenance)
+
+</details>
 
 ## 一根 200 mm 的悬臂梁，能做多轻？
 
@@ -91,7 +104,7 @@ cargo run --locked --manifest-path sdks/rust/Cargo.toml --example workflow_itera
 
 以上均为模拟算例。源码、安装验收、实验室候选包各有自己的[版本和证据记录](current-line.md#version-and-evidence-ledger)，不能据此推定实物性能或工业认证。
 
-**本机验收（2026 年 12 月 21 日）**：[三款 3.10.0 macOS 应用均已通过启动检查](../releases/usability-evidence/3.10.0/macos-installed-desktop-smoke.json)。另用浏览器打开了安装版编辑器的 8 个内置样例，Lese 0.5.0 和 PWDT 读到的项目状态一致。此次未公开发布安装包。
+**本机验收（2026 年 12 月 22 日）**：[三款 3.10.2 macOS 应用均已通过启动检查](../releases/usability-evidence/3.10.2/macos-installed-desktop-smoke.json)。研究库从第 3 版[复制升级到第 4 版](data-lifecycle.html#sqlite-maintenance)，历史任务和结果逐条双向比对一致。另用浏览器打开了安装版编辑器的 8 个内置样例，Lese 0.5.0 和 PWDT 读到的项目状态一致。此次未公开发布安装包。
 
 **daji 3.10.0：最轻的梁，换成三维模型还能过关吗？** 从 [Workbench 多工况筛选](tutorial-first-research.html#beam-design-sweep)到[阶梯梁三维复核](tutorial-headless-rust.html#coupled-step)，26 个候选中有 11 个在至少一项三维抽样中超过了 1 mm 的位移限值。其余 15 个值得继续验证，不代表已经通过制造验收。
 

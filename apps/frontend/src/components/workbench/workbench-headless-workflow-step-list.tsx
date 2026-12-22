@@ -4,8 +4,8 @@ import type {
   DraftStep,
   HeadlessActionContract,
   PayloadObject,
-} from "@/components/workbench/workbench-headless-workflow-contract";
-import { parsePayloadText } from "@/components/workbench/workbench-headless-workflow-contract";
+} from "@/lib/scripting/workbench-headless-workflow-contract";
+import { parsePayloadText } from "@/lib/scripting/workbench-headless-workflow-contract";
 import { buildHeadlessWorkflowPanelCopy } from "@/components/workbench/workbench-headless-workflow-panel-helpers";
 import { parseFrontendMacroBridgePayload } from "@/components/workbench/workbench-headless-workflow-panel-state";
 import { buildReferenceTokens, localizeWorkflowText } from "@/components/workbench/workbench-headless-workflow-registry";

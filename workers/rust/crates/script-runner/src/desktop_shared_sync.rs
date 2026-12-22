@@ -12,47 +12,72 @@ mod asset_io;
 #[path = "desktop_build_tests.rs"]
 mod tests;
 
-const DESKTOP_APPS: [(&str, &str); 3] = [
-    ("hub-gui", "hub"),
-    ("installer-gui", "hub"),
-    ("workbench-gui", "workbench"),
+const HUB: &str = "hub-gui";
+const WORKBENCH: &str = "workbench-gui";
+const INSTALLER: &str = "installer-gui";
+const DESKTOP_APPS: [(&str, &str); 3] =
+    [(HUB, "hub"), (INSTALLER, "hub"), (WORKBENCH, "workbench")];
+const ALL: &[&str] = &[HUB, INSTALLER, WORKBENCH];
+
+// Compile once. Mirror each module only into the shells which consume it;
+// the editor served by the runtime imports the TypeScript sources directly.
+const SHARED_UI_FILES: &[(&str, &[&str])] = &[
+    ("action-menu.js", ALL),
+    ("beam-guided-copy.js", &[HUB]),
+    ("beam-mission.js", &[HUB]),
+    ("beam-study-diagnostics.js", &[HUB]),
+    ("checkpoint-recovery-bridge.js", &[WORKBENCH]),
+    ("command-palette.js", ALL),
+    ("desktop-preferences.js", ALL),
+    ("desktop-shell-runtime-mesh.css", ALL),
+    ("desktop-shell.css", ALL),
+    ("direct-execution-journal-bridge.js", &[WORKBENCH]),
+    ("editor-chrome.css", ALL),
+    ("editor-preferences.js", &[WORKBENCH]),
+    ("first-study-guidance.js", &[HUB, WORKBENCH]),
+    ("gui-automation.js", ALL),
+    ("gui-command-panel.js", &[HUB, INSTALLER]),
+    ("journal-session-client.js", &[WORKBENCH]),
+    ("language-pack-loader.js", ALL),
+    ("leselang-gui-observation.js", &[HUB, INSTALLER]),
+    ("leselang-hub.js", &[HUB]),
+    ("leselang-installer.js", &[INSTALLER]),
+    ("model-handoff.js", &[INSTALLER, WORKBENCH]),
+    ("peer-choices.css", ALL),
+    ("platform.js", ALL),
+    ("runtime-status-model.js", ALL),
+    ("runtime-status-summary.js", ALL),
+    ("store-account-bridge.js", &[WORKBENCH]),
+    ("store-download-bridge.js", &[WORKBENCH]),
+    ("store-identity-bridge.js", &[WORKBENCH]),
+    ("study-model-evidence.js", &[HUB]),
+    ("tauri-bridge.js", ALL),
+    ("truss-study.js", &[HUB]),
+    ("truss-study-copy.js", &[HUB]),
+    ("workbench-panel-layout-bridge.js", &[WORKBENCH]),
 ];
-const SHARED_UI_FILES: [&str; 27] = [
-    "action-menu.js",
-    "beam-mission.js",
-    "beam-study-diagnostics.js",
-    "command-palette.js",
-    "editor-chrome.css",
-    "first-study-guidance.js",
-    "model-handoff.js",
-    "peer-choices.css",
-    "desktop-preferences.js",
-    "editor-preferences.js",
-    "gui-automation.js",
-    "gui-command-panel.js",
-    "leselang-gui-observation.js",
-    "desktop-shell.css",
-    "desktop-shell-runtime-mesh.css",
-    "language-pack-loader.js",
-    "platform.js",
-    "runtime-status-model.js",
-    "runtime-status-summary.js",
-    "tauri-bridge.js",
-    "workbench-panel-layout-bridge.js",
-    "checkpoint-recovery-bridge.js",
-    "direct-execution-journal-bridge.js",
-    "journal-session-client.js",
-    "store-account-bridge.js",
-    "store-identity-bridge.js",
-    "store-download-bridge.js",
-];
+
+fn shared_scripts() -> impl Iterator<Item = &'static str> {
+    SHARED_UI_FILES
+        .iter()
+        .map(|&(file, _)| file)
+        .filter(|file| file.ends_with(".js"))
+}
+
+fn shell_files(app: &str) -> Vec<&'static str> {
+    SHARED_UI_FILES
+        .iter()
+        .filter_map(|&(file, targets)| targets.contains(&app).then_some(file))
+        .collect()
+}
+
 const INSTALLER_PRIMARY_BUTTON_CSS: &str = "\n.desktop-shell-button-primary {\n  background: linear-gradient(180deg, rgba(255, 174, 72, 0.28), rgba(79, 84, 93, 0.96));\n  border-color: rgba(255, 174, 72, 0.34);\n}\n";
 
 pub(crate) fn run_sync_desktop_shared(root: &Path) -> RunnerResult<u8> {
     let stats = with_generated_ui(root, |generated| {
         let mut stats = SyncStats::default();
         let canonical = root.join("apps/desktop-shared/ui");
-        for file in SHARED_UI_FILES.iter().filter(|file| file.ends_with(".js")) {
+        for file in shared_scripts() {
             copy_changed(&generated.join(file), &canonical.join(file), &mut stats)?;
         }
         remove_if_exists(&canonical.join("runtime-status-types.js"))?;
@@ -129,11 +154,7 @@ fn compile_desktop_shared_typescript(root: &Path, out_dir: &Path) -> RunnerResul
 
 fn verify_shared_assets(root: &Path, generated_ui_dir: &Path) -> RunnerResult<()> {
     let shared_ui_dir = root.join("apps/desktop-shared/ui");
-    for file in SHARED_UI_FILES
-        .iter()
-        .copied()
-        .filter(|file| file.ends_with(".js"))
-    {
+    for file in shared_scripts() {
         assert_same_file(
             &generated_ui_dir.join(file),
             &shared_ui_dir.join(file),
@@ -160,11 +181,12 @@ fn verify_app_shared_assets(
 ) -> RunnerResult<()> {
     let app_ui_dir = root.join("apps").join(app).join("ui");
     let shared_target_dir = app_ui_dir.join("shared");
-    assert_directory_entries(&shared_target_dir, &SHARED_UI_FILES)?;
-    for file in SHARED_UI_FILES {
+    let files = shell_files(app);
+    assert_directory_entries(&shared_target_dir, &files)?;
+    for file in files {
         let source = shared_ui_dir.join(file);
         let target = shared_target_dir.join(file);
-        if app == "installer-gui" && file == "desktop-shell.css" {
+        if app == INSTALLER && file == "desktop-shell.css" {
             let mut expected = fs::read(&source)
                 .map_err(|error| format!("failed to read {}: {error}", source.display()))?;
             expected.extend_from_slice(INSTALLER_PRIMARY_BUTTON_CSS.as_bytes());
@@ -230,8 +252,9 @@ fn sync_shared_assets(root: &Path, stats: &mut SyncStats) -> RunnerResult<()> {
     let shared_ui_dir = root.join("apps/desktop-shared/ui");
     for (app, language_surface) in DESKTOP_APPS {
         let shared_target_dir = root.join("apps").join(app).join("ui/shared");
-        for file in SHARED_UI_FILES {
-            if app == "installer-gui" && file == "desktop-shell.css" {
+        let files = shell_files(app);
+        for &file in &files {
+            if app == INSTALLER && file == "desktop-shell.css" {
                 let mut bytes = fs::read(shared_ui_dir.join(file))
                     .map_err(|error| format!("read shared stylesheet: {error}"))?;
                 bytes.extend_from_slice(INSTALLER_PRIMARY_BUTTON_CSS.as_bytes());
@@ -246,7 +269,7 @@ fn sync_shared_assets(root: &Path, stats: &mut SyncStats) -> RunnerResult<()> {
         }
         prune_entries(
             &shared_target_dir,
-            &SHARED_UI_FILES.map(OsString::from),
+            &files.into_iter().map(OsString::from).collect::<Vec<_>>(),
             stats,
         )?;
         copy_changed(

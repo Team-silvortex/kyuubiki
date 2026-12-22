@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { readGoverningJob } from "@/components/workbench/model/beam-mission-solver";
+import { readGoverningJob } from "@/lib/workbench/beam-mission-solver";
 import type { BeamMissionRecord } from "@/lib/workbench/beam-mission-run";
 import type { MissionLabels } from "./copy";
 import css from "./view.module.css";
@@ -9,13 +9,21 @@ type Readback = Awaited<ReturnType<typeof readGoverningJob>>;
 export function JobReadback({ record, sample, t }: {
   record: BeamMissionRecord; sample: unknown; t: MissionLabels;
 }) {
-  const [result, setResult] = useState<"idle" | "reading" | "failed" | Readback>("idle");
+  const [result, setResult] = useState<"idle" | "reading" | "failed" | Readback>(record.savedJob ?? "idle");
   const pending = useRef<AbortController | null>(null);
+  const receipt = useRef<HTMLDivElement>(null);
+  const reveal = useRef(false);
   useEffect(() => () => pending.current?.abort(), []);
+  useEffect(() => {
+    if (!reveal.current || result === "reading") return;
+    reveal.current = false;
+    receipt.current?.scrollIntoView({ block: "nearest" });
+  }, [result]);
 
   async function verify() {
     if (pending.current) return;
     const controller = new AbortController();
+    reveal.current = true;
     pending.current = controller;
     setResult("reading");
     try {
@@ -30,7 +38,7 @@ export function JobReadback({ record, sample, t }: {
 
   return <section className={css.readback}>
     <button type="button" data-mission-verify="" disabled={result === "reading"} onClick={verify}>{t.verifyJob}</button>
-    <div role="status" data-mission-readback={typeof result === "string" ? result : "verified"}>
+    <div ref={receipt} role="status" data-mission-readback={typeof result === "string" ? result : "verified"}>
       {typeof result === "string" ? result === "failed" ? t.readFailed : result === "reading" ? t.reading : t.readOnly :
         <>
           <strong>{t.verified}</strong> · <code>{result.jobId}</code>

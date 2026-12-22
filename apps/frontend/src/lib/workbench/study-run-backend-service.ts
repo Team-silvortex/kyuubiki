@@ -65,7 +65,7 @@ import { defaultRuntimeApiClient, type RuntimeApiClient } from "@/lib/api/runtim
 import {
   type JobEnvelope,
 } from "@/lib/api/fem-shared";
-import type { StudyKind } from "@/components/workbench/workbench-types";
+import type { StudyKind } from "@/lib/models/modeler-types";
 import {
   createStudyRunBackendService,
   type WorkbenchStudyResult,

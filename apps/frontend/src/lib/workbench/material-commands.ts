@@ -1,24 +1,9 @@
 import { createCustomMaterial } from "@/lib/materials/material-library";
 import { createMaterialDefinition } from "@/lib/materials/materials";
-import type {
-  ElectrostaticPlaneQuad2dJobInput,
-  ElectrostaticPlaneTriangle2dJobInput,
-  PlaneQuad2dJobInput,
-  PlaneTriangle2dJobInput,
-  ThermalPlaneQuad2dJobInput,
-  ThermalPlaneTriangle2dJobInput,
-} from "@/lib/api/fem-2d-surface";
+import type { PlaneStudyJobInput } from "@/lib/models/modeler-types";
 import type { Frame2dJobInput, Truss2dJobInput } from "@/lib/api/fem-2d-line";
 import type { Truss3dJobInput } from "@/lib/api/fem-3d";
 import type { ModelMaterial } from "@/lib/api/fem-shared";
-
-type PlaneStudyJobInput =
-  | ElectrostaticPlaneTriangle2dJobInput
-  | ElectrostaticPlaneQuad2dJobInput
-  | PlaneTriangle2dJobInput
-  | PlaneQuad2dJobInput
-  | ThermalPlaneTriangle2dJobInput
-  | ThermalPlaneQuad2dJobInput;
 
 type MaterialField = "name" | "youngs_modulus" | "poisson_ratio";
 

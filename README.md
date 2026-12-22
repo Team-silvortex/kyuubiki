@@ -8,15 +8,32 @@ Automate studies from Rust, Python or Elixir without opening the editor.
 
 [Quick start](#quick-start) · [Workbench tour](#inside-workbench) · [SDKs](docs/headless-sdks.md) · [What's new](CHANGELOG.md) · [简体中文](docs/README.zh-CN.md)
 
-## From a design brief to a saved solver job
+## From a blank project to 28 checked load cases
 
-**daji 3.10.1** · Start **AI study** in Hub. Set the budget and approve the study.
-The model proposes dimensions. Workbench sends the cases to Rust Agents, checks
-the limits and lets you inspect the exact job behind the recommendation.
+**daji 3.10.2** · Start with a span, supports and four loads. A local model proposes
+a truss. Workbench draws each design, sends the cases to two Rust Agents and
+checks the saved results. Take over to edit it yourself.
 
-[![Hub comparing a candidate with a lighter section that failed the displacement limit](docs/assets/screenshots/hub-automatic-study.png)](docs/tutorial-pwdt-automation.html#automatic-study)
+[![Workbench showing the deformed five-joint truss after 28 solves](docs/assets/screenshots/workbench-blank-project-truss.png)](docs/tutorial-pwdt-automation.html#blank-project-truss)
 
-Captured before the version bump using recorded proposals and real local solves. [Read back a saved job](docs/assets/screenshots/hub-study-saved-job.png) · [Try the study](docs/tutorial-pwdt-automation.html#automatic-study) · [Resume a beam from a Lese checkpoint](docs/tutorial-pwdt-automation.html#beam-lese-authoring)
+**7 designs · 6 passed · 1,771.56 cm³** for the lightest passing design at fixed density.
+The screenshot is from a pre-bump browser run with Qwen2.5 3B, not a cloud benchmark.
+The drawing shows one load. The ranking uses all four.
+
+[Run the truss study](docs/tutorial-pwdt-automation.html#blank-project-truss) · [Compare a cantilever](docs/tutorial-pwdt-automation.html#automatic-study) · [Inspect the saved job](docs/assets/screenshots/hub-study-saved-job.png)
+
+<details>
+<summary><strong>Take the automation with the project</strong></summary>
+
+[![The Lese editor with one script attached to two saved models and the project](docs/assets/screenshots/workbench-project-lese.png)](docs/tutorial-pwdt-automation.html#project-scripts)
+
+Keep a single source file in `Assets/Scripts/` and bind it to several models.
+Renaming the file does not break those links. Opening a `.kyuubiki` project
+does not run its scripts. Model credentials stay in Hub, outside the project.
+
+[Attach a script](docs/tutorial-pwdt-automation.html#project-scripts) · [Resume a beam from a Lese checkpoint](docs/tutorial-pwdt-automation.html#beam-lese-authoring) · [Upgrade a copy of an older library](docs/data-lifecycle.html#sqlite-maintenance)
+
+</details>
 
 ## How light can a 200 mm cantilever be?
 
@@ -202,7 +219,7 @@ and keep the earlier observations without assuming the clamp behaves identically
 
 ## Project Status
 
-Current development and packaging version: **daji 3.10.1**. See the [release snapshot](releases/snapshots/3.10.1.json) and [version and evidence ledger](docs/current-line.md#version-and-evidence-ledger).
+Current development and packaging version: **daji 3.10.2**. See the [release snapshot](releases/snapshots/3.10.2.json) and [version and evidence ledger](docs/current-line.md#version-and-evidence-ledger).
 
 **Would the lightest beam still pass in 3D?** [Compare designs in Workbench](docs/tutorial-first-research.html#beam-design-sweep) or [replay the stepped-beam study](docs/tutorial-headless-rust.html#coupled-step). Of 26 shortlisted designs, 11 exceeded the 1 mm limit in at least one of the sampled 3D checks. The remaining 15 are candidates for further testing, not qualified parts.
 
@@ -220,8 +237,10 @@ industrial certification, a public binary release or publication of the SDKs.
 <details>
 <summary>Installed builds, test coverage and open qualification work</summary>
 
-On December 21, 2026, all three **daji 3.10.0** arm64 apps passed
-[installed startup checks](releases/usability-evidence/3.10.0/macos-installed-desktop-smoke.json).
+On December 22, 2026, all three **daji 3.10.2** macOS arm64 apps passed
+[installed startup checks](releases/usability-evidence/3.10.2/macos-installed-desktop-smoke.json).
+We [upgraded a copy of the research library](docs/data-lifecycle.html#sqlite-maintenance)
+from revision 3 to 4 and compared saved jobs and results in both directions.
 Separately, Chromium opened eight samples in the installed editor. Lese 0.5.0
 and PWDT agreed on the project selection. This is a local installation, not a public binary release.
 The sealed [Workbench lab RC1](docs/lab-workbench-rc1-card.html) is **3.8.4**

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { isSpatialStudy } from "../workbench-admin-context";
+import { isSpatialStudy } from "@/lib/workbench/study-flags";
 import type { StudyKind } from "../workbench-types";
 
 import type { MeshEdits } from "../workbench-mesh-edits";
@@ -9,7 +9,7 @@ import { chooseObjects, currentTarget, type SelectionController } from "../workb
 import type { ModelRecord } from "@/lib/api/project-types";
 import { getModelBatchCopy } from "./workbench-model-batch-copy";
 import { hierarchyCopy } from "./hierarchy-copy";
-import type { HierarchyRange, ObjectKind } from "./hierarchy-selection";
+import type { HierarchyRange, ObjectKind, ViewTarget } from "./hierarchy-selection";
 import type { useWorkbenchWorkspaceState } from "../workbench-workspace-state";
 
 export type NodePage = "geometry" | "load" | "support";
@@ -50,7 +50,7 @@ function resolveSelection(source: SelectionSource): Selection {
   return { kind: "none" };
 }
 
-export type ViewTarget = { kind: ObjectKind; indices: number[] };
+export type { ViewTarget };
 export type ViewCommand = { study: string; scope: string; target: ViewTarget | null };
 const RangeContext = createContext<HierarchyRange | null>(null);
 const FrameContext = createContext<ViewCommand | null>(null);

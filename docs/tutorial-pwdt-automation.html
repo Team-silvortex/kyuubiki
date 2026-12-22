@@ -25,7 +25,10 @@
         <div class="docs-links">
           <a class="docs-link" href="./tutorials.html">Tutorial center</a>
           <a class="docs-link" href="#automatic-study">Start in Hub</a>
+          <a class="docs-link" href="#follow-a-beam">Watch and take over</a>
           <a class="docs-link" href="#study-model-card">Connect a new model</a>
+          <a class="docs-link" href="#blank-project-truss">From a design brief</a>
+          <a class="docs-link" href="#project-scripts">Attach Lese scripts</a>
           <a class="docs-link" href="#study-lese-authoring">Write a Lese program</a>
           <a class="docs-link" href="#beam-lese-authoring">Author a beam</a>
           <a class="docs-link" href="./ui-automation-contract.html">UI automation contract</a>
@@ -35,31 +38,49 @@
 
       <section class="docs-card docs-section" id="automatic-study">
         <h2>Find a lighter beam from Hub</h2>
-        <p><strong>Development build.</strong> Use matching Hub and Workbench frontend builds.
-          This example is not in the original 3.10.0 installer. It starts from a 200 mm cantilever with a
-          rectangular cross section, two illustrative materials and three tip loads. You do not need
-          to create a project, write a script or pick an Agent.</p>
+        <p><strong>Choose the outcome first.</strong> In Hub → <strong>AI study</strong>, use
+          <strong>Scan designs</strong> to compare sections without creating a project, or
+          <a href="#follow-a-beam">Follow in Workbench</a> to watch one editable model change.
+          Neither path requires you to write code or select an Agent. The mode selector, four thickness
+          bands and compact review require matching development builds of Hub and the Workbench editor.
+          An older Hub may offer only the scan, or no AI study at all.</p>
+        <p>The scan compares two illustrative materials for a 200 mm cantilever with a rectangular
+          cross section. Each section and material runs under three tip loads, each at nominal and
+          adverse conditions. Four starting points seed combinations of widths and depths, not just
+          four jobs. The number of distinct combinations can change between runs.</p>
         <ol>
           <li>Open <strong>AI study</strong> in Hub. Choose a model connection. Use the exact model ID
             and a trusted HTTPS address or a loopback model. Responses, Chat Completions and Ollama
             are distinct protocols. A matching full endpoint works as well as a base URL. The model needs
-            to return structured JSON. Its server must accept requests from the desktop WebView.</li>
+            to return structured JSON. For session keys, its server must accept WebView requests.
+            HTTP 200 means a reply arrived, not that Workbench accepted a plan. If the plan is
+            rejected, check the reason, recorded usage and number of checked jobs before considering
+            another paid call. If a job's state is unknown, check its receipt instead of resubmitting.</li>
           <li>Optionally describe what to compare. Check the destination and <strong>Study limits &amp; permissions</strong>.
             The note, fixed example and checked numbers can leave the computer. Do not include private data.
-            Keys stay in the Hub session and go only to the selected service. A request can incur charges.</li>
+            A request can incur charges.</li>
+          <li>Keys are session-only by default. For HTTPS, choose <strong>Save on device</strong>
+            to reuse a key from the desktop credential store. Changing models at this same endpoint
+            keeps it selected. Changing protocol or endpoint requires its own key. Use
+            <strong>Saved connections</strong> to switch back. If preferences were cleared, re-enter
+            the same endpoint and choose <strong>Check saved key</strong>. This checks local storage,
+            not provider permissions or billing. Type a replacement for one session or choose
+            <strong>Replace saved key</strong> to rotate. Delete removes only the local copy.</li>
           <li>Approve once. If allowed, Hub starts a fully stopped local stack. If it cannot establish
             readiness, inspect Services in Installer, return to Hub and review again. No extra model
             request or solver job is a substitute for a missing readiness receipt.</li>
           <li>Keep Hub open. Watch the model choose sizes, the Workbench run and check each load, and
             the model decide whether to refine. The figure exaggerates the deflection. Read the numbers
             and the nominal or adverse label, not the apparent bend.</li>
-          <li>If a design passed, choose <strong>Read back worst-case job</strong>. Workbench fetches
-            the saved job for the recommended design, not necessarily the last solve. Compare the job ID,
+          <li>In the development build, Workbench checks the saved worst-case job before recommending
+            a design. Look for <strong>Saved job matches</strong>. To check again, or if using an older
+            manual-only build, choose <strong>Read back worst-case job</strong>. This job is not
+            necessarily the last solve. Compare the job ID,
             adverse dimensions, load, stiffness, signed tip displacement and stress. A failed lookup is
             not confirmation. The button sends no model request and submits no job.</li>
           <li>Save the report before starting a new study or quitting Hub. HTML opens offline; print the
             summary or expand the complete JSON record. Choose JSON instead for machine processing.
-            <strong>Export model</strong> gives the selected nominal section and three loads, not the
+            <strong>Export nominal model</strong> gives the selected nominal section and three loads, not the
             worst-case section, the full search or a manufacturing drawing. Use a new filename.</li>
         </ol>
         <figure><img loading="lazy" width="1440" height="900" src="./assets/screenshots/hub-automatic-study.png"
@@ -71,6 +92,82 @@
           tip limit. Even the selected section had just 0.0481 µm of displacement margin. The 5 mm limit
           is nominal, not a guarantee that the finished part fits. Neither a global optimum nor suitability
           for manufacture follows from this example.</p>
+        <details id="beam-compact-review">
+          <summary>Compare the lightest section with one that leaves room for error</summary>
+          <p>In <strong>Study limits &amp; permissions</strong> select three rounds, the first-round
+            thickness bands and <strong>Compact review</strong>. Try this goal:</p>
+          <blockquote>Compare the lightest passing design with a design that leaves 5% headroom.
+            Test both before stopping if the call budget permits.</blockquote>
+          <p>After the first scan, Workbench estimates two grids from the checked results. The model
+            can select one untested grid at a time or stop early. <strong>100%</strong> uses the fixed
+            1 mm and 15 MPa limits; <strong>95%</strong> targets at most 0.95 mm and 14.25 MPa.
+            Potential savings compare only designs meeting the same target. A missing baseline
+            means no design has yet passed that target. Estimates never count as solved cases.</p>
+          <figure><img loading="lazy" width="1440" height="900" src="./assets/screenshots/hub-study-reserve.png"
+            alt="Scan result: 33 of 64 designs pass; leaving 5% headroom adds 1.828899 g. The stored adverse job matches."/>
+            <figcaption>Local Qwen2.5 0.5B, three calls, two Rust Agents, 384 checked jobs. The 95% option
+              weighs at most 36.735363 g instead of 34.906464 g. Isolated browser run, not an installed-app test.</figcaption></figure>
+          <p>Open <strong>Compare all tested sizes</strong>. Here <strong>n=10</strong> widths
+            and <strong>n=8</strong> thicknesses describe the distinct sizes sampled, not every
+            combination. The 384 checked jobs represent 64 material and section choices, each
+            checked in six load cases. Of these choices, 33 passed and 26 also met the tighter target.</p>
+          <p>Look for <strong>reserve grid tested</strong> or <strong>existing trials only</strong>.
+            The latter filters already solved cases; the planner did not request that extra grid.
+            The recommendation is the lightest passing section tested, not a claim of global optimality.
+            The round count is a cap. To interrupt, use the stop control, not a sentence in the goal.
+            Already submitted jobs may still finish.</p>
+          <p>If a compact review reply is rejected, check which round failed. The first reply
+            proposes four sections. A compact reply is a JSON object of at most 256 characters.
+            Its only field, <code>probe</code>, names an offered grid. To stop, the model returns
+            <code>{"probe":"finish"}</code>. A new set of dimensions is not a review decision.</p>
+        </details>
+        <details id="beam-reopen-design">
+          <summary>Reopen the design and compare the three nominal loads</summary>
+          <p>In Hub, use <strong>Save report</strong> to keep the study and its adverse case.
+            <strong>Export nominal model</strong> saves a different JSON file for editing in Workbench.
+            Do not import the study report as a model.</p>
+          <ol>
+            <li>In Workbench, choose <strong>History → Samples → Import</strong> and select the model JSON.
+              Select <strong>Workspace → Browse → Load cases</strong>. Check the three entries before solving.
+              Importing alone does not start a job.</li>
+            <li>Select <strong>Solve &amp; compare</strong> once. This submits three new jobs, not the entire scan.
+              In the example above, material A at 12.839 × 5 mm and 69 GPa gives tip deflections of
+              −0.288975, −0.577949 and −0.866924 mm under −1, −2 and −3 N. The sidebar shows magnitudes in metres.</li>
+            <li>In the viewport, choose <strong>F ×1</strong>, <strong>Max bending stress</strong> and
+              <strong>Difference B − A</strong>. Set B to <strong>F ×3</strong>. The change at
+              <code>span-0</code> is +7.477218 MPa. Swap A and B to reverse the sign without solving again.
+              Choose <strong>Export report · JSON</strong> in Load cases to keep the three new job IDs.</li>
+          </ol>
+          <p><strong>Why is the tip displacement smaller?</strong> Hub checked a thinner, less stiff section
+            at a higher load: 12.814 × 4.975 mm, 66.93 GPa and −3.3 N. Its tip displacement was
+            −0.999952 mm. To verify that case, use <strong>Read back worst-case job</strong> in Hub;
+            compare the new jobs only with the nominal rows of the original study.</p>
+        </details>
+        <h3 id="follow-a-beam">Watch one beam change in Workbench</h3>
+        <ol>
+          <li>In Hub → <strong>AI study</strong> choose <strong>Follow in Workbench</strong>.
+            Select −3 N and check the scope: one new project, two versions, at most two solves and
+            one model call. This is a fixed example, not a scan or a free-form model instruction.</li>
+          <li>Approve and keep the editor visible. Watch the section, left clamp and right tip load
+            appear. Workbench saves and solves V1, then checks the stored input and result before
+            asking the model to choose a depth. The model sees sample numbers, not the project.</li>
+          <li>Workbench checks the choice on a 4–7 mm grid in 0.1 mm steps. It saves V2 only if
+            the choice is the lightest estimated passing depth and V1 is still current. The second
+            solve verifies the change. Neither an estimate nor a model response is a solver receipt.</li>
+          <li>Wait for <strong>Both versions verified</strong>. Choose HTML and <strong>Save V1 / V2</strong>,
+            reopen the report offline and compare both job IDs, depths, signed displacements and stresses.
+            Later manual edits are not part of this report.</li>
+        </ol>
+        <figure><img loading="lazy" width="1512" height="940" src="./assets/screenshots/hub-follow-beam.png"
+          alt="The live editor shows the clamped beam, tip load and deflection. The top row compares V1 and V2 at step 13 of 13."/>
+          <figcaption>Isolated WebKit run with local Qwen2.5 1.5B. At −3 N, thickness changed from
+            4.0 to 4.9 mm, tip displacement from −1.8116 to −0.9855 mm, and peak bending stress
+            from 18.75 to 12.49 MPa. The drawing magnifies displacement.</figcaption></figure>
+        <p><strong>Pause</strong> holds the next step, not an operation already sent. A hidden editor
+          waits for visibility; a manual pause also needs <strong>Resume</strong>. Neither extends
+          the 15-minute approval. <strong>Take over</strong> or edit the model to end automatic control.
+          If a save or solve was in flight, inspect the project library or job history before retrying.
+          If someone saved a newer version, open that version instead of running this study again.</p>
         <details id="study-model-card">
           <summary>New model quick start: which side of the screen are you on?</summary>
           <p><strong>Model chosen in Hub.</strong> You are the planner for this one beam, not the GUI driver.
@@ -85,9 +182,12 @@
   "control": { "width_um": 12000, "thickness_um": 3000 }
 }</code></pre>
           <p>This is a format example, not a recommended part. Width: 12000–24000 µm. Thickness: 3000–5000 µm.
-            Keep <code>inside</code> at least 25 µm from all four limits. In a later turn only, use
-            <code>columns</code> and <code>verified</code> to refine or return exactly <code>{"finish":true}</code>.
-            Workbench, not the planner, checks feasibility. Never paste a key into a goal or a script.</p>
+            Keep <code>inside</code> at least 25 µm from all four limits and respect any per-point
+            thickness bands. In ordinary later rounds use <code>columns</code> and <code>verified</code>
+            to refine or return exactly <code>{"finish":true}</code>. For compact review, instead return
+            one offered probe such as <code>{"probe":"reserve"}</code> or <code>{"probe":"finish"}</code>.
+            The guided editor uses a different card: one numeric <code>depth_mm</code> field.
+            These planners do not author or execute Lese source. Never paste a key into a goal or script.</p>
           <p><strong>Assistant operating Hub.</strong> A trusted host starts with
             <code>createHubLeselangSessionControls("study-read")</code>. Use <code>study</code>
             only for a newly requested opening, never as the default on resume.
@@ -104,6 +204,8 @@
               A failed or ambiguous click is a reason to observe, not to click again.</li>
             <li>Leave credentials and approval to the operator. After approval, observe only.
               In <code>planning</code>, <code>solving</code> or <code>draining</code>, do not restart.
+              In the guided editor, <code>paused</code> means wait for human input;
+              <code>waiting_visibility</code> means show the editor. Neither calls for a new approval.
               A nonzero <code>jobs</code> count alone is not success. For <code>failed</code> report
               the optional <code>failure.code</code>, <code>failure.status</code> and
               <code>failure.providerCode</code>. For a stop, unknown
@@ -302,17 +404,138 @@ node tests/integration/workbench-beam-authoring-live.mjs lese-beam-loop.local1 -
         </details>
       </section>
 
+      <section class="docs-card docs-section" id="blank-project-truss">
+        <h2>Let the model design a truss, then check its work</h2>
+        <p>In Hub, configure a model in <a href="#model-control">Model control</a>, then open
+          <strong>AI study → Blank project</strong>. This mode does not start with a beam or a list of
+          candidate designs. The model proposes a planar pin-jointed structure, then revises bar areas
+          using the results computed by the Agents. It returns design data, not executable scripts.</p>
+        <ol>
+          <li>Describe a light aluminum instrument stand. Ask for a triangulated layout, meeting all
+            limits first and minimizing total bar volume second. Do not send private information.
+            Constraints in the fields are checked; preferences in the brief, such as symmetry, are not.</li>
+          <li>Set span to <strong>720 mm</strong>, displacement limit to <strong>0.28 mm</strong>,
+            axial stress limit to <strong>26 MPa</strong> and modulus to <strong>69 GPa</strong>.
+            Enter the following rows in the two separate fields. The first point carries the loads.
+            Supports are at (0, 0) and (720, 0) mm.</li>
+        </ol>
+        <div class="docs-grid">
+          <div><strong>Load point, then joints (mm)</strong><pre><code>360,220
+180,145
+540,145</code></pre></div>
+          <div><strong>Load cases (N), one per line</strong><pre><code>0,-210
+70,-150
+-65,-135
+25,-190</code></pre></div>
+        </div>
+        <p>Choose up to eight model calls and review the request before approval. Each distinct, accepted
+          design requires a solve for every load case. A repeated proposal can cost a model call but not
+          another set of solves. Check the envelope across all cases, not just the last shape in view.
+          If none pass, there is no winner.</p>
+        <p>To intervene, click <strong>Take over</strong> and wait for the editor to confirm manual
+          control. This stops further automated steps. It does not undo finished jobs or guarantee
+          cancellation of a request already sent. If contact is lost, check job history before retrying.</p>
+        <p>To share the conclusion, select <strong>HTML</strong> and click <strong>Save report</strong>.
+          To keep working on the designs, open the saved model in Workbench and
+          <a href="#project-scripts">attach a script</a> before exporting the project instead.</p>
+        <figure><img loading="lazy" src="./assets/screenshots/workbench-blank-project-truss.png"
+          alt="Workbench displaying the final deformed five-joint truss, its bar connections and the results of 28 solves" />
+          <figcaption>Local Qwen2.5 3B trial, two local Rust Agents. Eight calls, one repeat, seven designs
+            and 28 solves. Six designs passed. Design 7 used 1,771.56 cm³ with 0.27953 mm peak displacement and
+            1.9773 MPa peak absolute stress across four loads. The view shows the final load case, not the envelope.
+            Display magnification affects the drawing only.</figcaption></figure>
+        <p>This is a browser-driven example with a local model API, not a cloud or installed-app test.
+          Results can differ between trials. The ranking covers only evaluated designs, not a global optimum.
+          Linear truss analysis does not check buckling, connections or manufacturing tolerances.</p>
+      </section>
+
+      <section class="docs-card docs-section" id="project-scripts">
+        <h2>Keep Lese source with the project</h2>
+        <p>One file can belong to the project, to several saved models, or to neither. Attachments
+          describe where the script applies. They do not grant control, schedule a job or execute
+          code on open. A saved model keeps the attachment across geometry versions.</p>
+        <ol>
+          <li>Open a saved project in Workbench. Choose <strong>History → Projects → Manage → Lese scripts</strong>.
+            Choose <strong>New</strong> or import an existing UTF-8 file such as
+            <a href="../apps/frontend/examples/leselang/read-active-project.lese">read-active-project.lese</a>.
+            This is a copy, not a link to your Downloads folder. Use Hub for keys, never a source file.</li>
+          <li>From Projects, a new script initially targets <strong>This project</strong>. From a saved
+            model's <strong>Lese scripts</strong> button, it targets that model. Clear
+            <strong>Only this model</strong> to find and attach a file from elsewhere in the same project.
+            Compare the ID under each name. Check additional owners, then choose <strong>Save</strong>
+            or press Cmd/Ctrl+S. Changes to the shared file apply to all its owners.</li>
+          <li>Rename in the editor. This preserves the asset GUID. Unchecking all owners keeps the
+            script in the project. Delete removes the source and all attachments after confirmation;
+            deleting one model removes only that model's attachments. Creating another model with the
+          same name never restores a binding. To reuse the file, clear the model filter, select
+          the script, check the new model and save. A conflicting or uncertain save
+            keeps your draft: copy it before reloading. Check what was saved before making another edit.</li>
+        </ol>
+        <figure><img loading="lazy" width="1330" height="820" src="./assets/screenshots/workbench-project-lese.png"
+          alt="ActiveProject.lese attached to the project and two Test frame models with different IDs."/>
+          <figcaption>One source, three bindings. The revision here counts changes to the script set,
+            not the number of model versions.</figcaption></figure>
+        <p>Use the <a href="../apps/frontend/examples/pwdt/list-project-scripts.py">read-only PWDT inventory</a>
+          or call <code>await ky.list_project_scripts()</code>.
+          The equivalent GUI action is <code>project/listScripts</code> with an empty payload.
+          Compare the relative paths, GUIDs, byte counts and targets to
+          <code>lese_scripts</code> in the native <code>project inspect &lt;file.kyuubiki&gt; --json</code> output.
+          Neither listing includes source. A trusted Lese host must still select a reviewed program,
+          confirm the current project and supply only the required controls.</p>
+        <p>Other sessions using the same updated project service can reload this revision.
+          To transfer it, export a new <code>.kyuubiki</code> file. The copy has its own project and
+          model IDs; the attachment map follows the new IDs. It is not live-synced with the original.
+          In an unpacked directory, edit <code>Assets/Scripts/</code> in place. Keep each
+          <code>.lese.meta</code> file and the project indexes. Use the editor to add or rename files,
+          not an untracked file dropped next to the manifest.</p>
+        <p class="docs-checkpoint"><strong>Check the handoff:</strong> In Projects, open the
+          exchange page and inspect the results file first. Match the job ID, worker, version and
+          result to the original. Import a copy only to edit it: the models, versions and script
+          attachments transfer, but the old solves do not become jobs of the new project.
+          Keep the original archive for the computation records. Opening the archive or attaching
+          a script does not authorize or run it.</p>
+        <p>Limits per project: 32 files, 64 KiB per file, 256 KiB of source and 256 attachments.
+          Use an ASCII letter or digit first, then letters, digits, hyphens or underscores
+          (64 characters total before <code>.lese</code>). Avoid reserved device names.
+          If the service cannot read scripts, check the
+          <a href="./data-lifecycle.html#project-scripts-v4">revision-4 storage requirements</a>.
+          Do not overwrite an old research database or assume an unavailable script list means an empty one.</p>
+        <details id="project-scripts-rehearsal">
+          <summary>Rehearse a project handoff from a checkout (no API key)</summary>
+          <p>Run from the repository root with Playwright Chromium, a production frontend build,
+            release CLI and runtime, debug script runner, compiled Web test environment and the
+            <a href="#leselang-compatibility">pinned Lese checkout</a> in <code>KYUUBIKI_LESELANG_ROOT</code>.
+            For a PWDT cross-check, set <code>KYUUBIKI_PANEL_PYODIDE_DIST</code> to the local
+            <code>pyodide</code> 0.27.7 package directory. Otherwise that check is marked “not requested”.</p>
+          <pre><code>node tests/integration/workbench-project-lese-live.mjs
+node tests/integration/hub-truss-study-live.mjs --fixture</code></pre>
+          <p>Each command starts an isolated library and prints its own directory under <code>outputs/</code>.
+            The first checks two same-named owners, an independent editor, a lost acknowledgement and
+            reattachment after the last model is removed. It closes the browser and services, then
+            verifies three projects against the same temporary database. Inspect <code>verified.json</code>,
+            <code>Detached.kyuubiki</code> and <code>Reattached.kyuubiki</code>. Only the test host
+            invokes the reviewed read-only Lese example.</p>
+          <p>The second uses scripted model decisions and desktop controls, but real Rust solves.
+            In <code>study-transfer.json</code> expect nine jobs reviewed, nine versions copied,
+            zero project writes during review and zero new jobs. After a service restart,
+            <code>restart.matchedJobs</code> should still be nine. The checks count startup
+            <code>governance/runtime-drift</code> audit events separately from project writes. Open <code>Study.kyuubiki</code> read-only to
+            review the results. Import a copy to inspect or edit <code>Review.lese</code> and its
+            model binding. This is not a test of an installed app or cloud provider.</p>
+        </details>
+      </section>
+
       <section class="docs-card docs-section" id="model-control">
         <h2>Follow a reviewed plan across three windows</h2>
         <p>In Hub, choose <strong>Model control</strong> in the header. Choose the API protocol, enter
           the exact model ID and the service base URL. Use a trusted HTTPS endpoint such as
           <code>https://model.example/v1</code> for Chat Completions, or a local Ollama server such as
           <code>http://127.0.0.1:11434</code>. Do not append <code>/chat/completions</code> or
-          <code>/api/chat</code>. Hub contacts the endpoint directly, so the provider must allow the
-          desktop WebView origin. Use a model key only if required, not an Agent token.</p>
+          <code>/api/chat</code>. Session-key requests need the provider to allow the desktop WebView origin.
+          Saved-key requests use the desktop credential service. Use a model key only if required, not an Agent token.</p>
         <figure><img loading="lazy" width="481" src="./assets/screenshots/hub-model-control.png"
           alt="Hub model control: API protocol and model ID, service base URL, optional key and a task request."/>
-          <figcaption>The model and address are remembered. Keys stay in memory and are not passed to the other windows.</figcaption></figure>
+          <figcaption>The model and address are remembered. Keys are session-only unless saved on this device. They are not passed to other windows.</figcaption></figure>
         <p>Try: <q>Show Observe in Hub, show Services in Installer without starting anything, then open project
           beam-1 in Workbench.</q> Substitute an existing local project ID. Generate a plan and check the actual
           actions and targets, not just the summary. The request includes the prompt, active Hub section,

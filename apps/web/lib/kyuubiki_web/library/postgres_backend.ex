@@ -4,14 +4,15 @@ defmodule KyuubikiWeb.Library.PostgresBackend do
   import Ecto.Query
 
   alias KyuubikiWeb.Storage
-  alias KyuubikiWeb.Library.CheckpointRequest
+  alias KyuubikiWeb.Library.{CheckpointRequest, ProjectScripts}
 
   alias KyuubikiWeb.Storage.{
     CheckpointRequestRecord,
     ModelRecord,
     ModelVersionRecord,
     ProjectRecord,
-    ProjectRequestRecord
+    ProjectRequestRecord,
+    ProjectScriptRecord
   }
 
   def list_projects do
@@ -38,6 +39,68 @@ defmodule KyuubikiWeb.Library.PostgresBackend do
       project ->
         {:ok,
          project |> serialize_project() |> Map.put("models", list_models_for_project(project_id))}
+    end
+  end
+
+  def export_project_scripts do
+    {:ok,
+     ProjectScriptRecord
+     |> order_by(asc: :project_id)
+     |> repo_all()
+     |> Enum.map(&serialize_scripts/1)}
+  end
+
+  defp serialize_scripts(record),
+    do: %{
+      "project_id" => record.project_id,
+      "revision" => record.revision,
+      "lese" => record.assets
+    }
+
+  def get_project_scripts(id) do
+    if repo_get(ProjectRecord, id), do: {:ok, scripts(id)}, else: :error
+  end
+
+  def save_project_scripts(id, base, assets) do
+    transaction(fn ->
+      if lock_project(id) do
+        current = scripts(id)
+
+        owners =
+          from(m in ModelRecord, where: m.project_id == ^id, select: m.model_id)
+          |> repo_all()
+          |> MapSet.new()
+
+        with {:ok, next} <- ProjectScripts.change(current, base, assets, owners) do
+          persist_scripts(current, next)
+          {:ok, next}
+        end
+      else
+        :error
+      end
+    end)
+  end
+
+  defp scripts(id) do
+    case repo_get(ProjectScriptRecord, id) do
+      nil -> ProjectScripts.empty(id)
+      record -> serialize_scripts(record)
+    end
+  end
+
+  defp persist_scripts(same, same), do: :ok
+
+  defp persist_scripts(current, next) do
+    attrs = %{revision: next["revision"], assets: next["lese"]}
+
+    if current["revision"] == 0 do
+      %ProjectScriptRecord{project_id: current["project_id"]}
+      |> Ecto.Changeset.change(attrs)
+      |> repo_insert!()
+    else
+      repo_get!(ProjectScriptRecord, current["project_id"])
+      |> Ecto.Changeset.change(attrs)
+      |> repo_update!()
     end
   end
 
@@ -155,10 +218,18 @@ defmodule KyuubikiWeb.Library.PostgresBackend do
   end
 
   def delete_model(model_id) do
-    case repo_get(ModelRecord, model_id) do
-      nil -> :error
-      record -> {:ok, serialize_model(repo_delete!(record))}
-    end
+    transaction(fn ->
+      # All binding mutations lock the project before inspecting or deleting an owner.
+      with %ModelRecord{project_id: id} <- repo_get(ModelRecord, model_id),
+           %ProjectRecord{} <- lock_project(id),
+           %ModelRecord{project_id: ^id} = record <- lock_model(model_id) do
+        current = scripts(id)
+        persist_scripts(current, ProjectScripts.detach(current, model_id))
+        {:ok, serialize_model(repo_delete!(record))}
+      else
+        _ -> :error
+      end
+    end)
   end
 
   def list_versions(model_id) do
@@ -175,8 +246,16 @@ defmodule KyuubikiWeb.Library.PostgresBackend do
   def create_version(attrs) do
     transaction(fn ->
       case lock_model(attrs["model_id"]) do
-        nil -> {:error, {:model_not_found, attrs["model_id"]}}
-        model -> checkpoint(:version, attrs, fn -> insert_version(model, attrs, false) end)
+        nil ->
+          {:error, {:model_not_found, attrs["model_id"]}}
+
+        model ->
+          # Replays must resolve the original receipt even if the head advanced.
+          checkpoint(:version, attrs, fn ->
+            with :ok <- CheckpointRequest.guard_version(attrs, model.latest_version_id) do
+              insert_version(model, attrs, false)
+            end
+          end)
       end
     end)
   end
@@ -310,6 +389,12 @@ defmodule KyuubikiWeb.Library.PostgresBackend do
     end
   end
 
+  defp lock_project(id) do
+    query = where(ProjectRecord, [p], p.project_id == ^id)
+    query = if Storage.postgres?(), do: lock(query, "FOR UPDATE"), else: query
+    apply(repo(), :one, [query])
+  end
+
   defp lock_model(model_id) do
     query = where(ModelRecord, [model], model.model_id == ^model_id)
     query = if Storage.postgres?(), do: lock(query, "FOR UPDATE"), else: query
@@ -331,6 +416,7 @@ defmodule KyuubikiWeb.Library.PostgresBackend do
   end
 
   def reset do
+    repo_delete_all(ProjectScriptRecord)
     repo_delete_all(ProjectRequestRecord)
     repo_delete_all(CheckpointRequestRecord)
     repo_delete_all(ModelVersionRecord)

@@ -43,9 +43,13 @@ Automation support:
 - The assistant surface now supports two execution modes:
   `local` for built-in rule/diagnostic guidance, and `llm` for OpenAI-compatible
   remote model planning.
-- LLM-assisted execution is guarded by an explicit approval step before actions
-  can run.
-- Executed assistant plans are grouped into rollbackable frontend transactions.
+- In the Workbench assistant, a plan must be reviewed and approved for the
+  current workspace. If the input, project or execution target changes, request
+  a fresh plan instead of applying the old one.
+- **Stop** hands the editor back immediately. It does not cancel a submitted
+  solve or undo a save. Check the job before deciding whether to cancel it.
+  **Rollback** restores only the latest eligible editor snapshot, never a
+  backend write or a later manual edit.
 - Frontend operations are registered behind a script action bridge so browser
   workflows can be automated without coupling to backend internals.
 - The scripting bridge exposes live state polling helpers such as
@@ -57,6 +61,9 @@ Automation support:
 
 This app should stay API-driven. It should consume control-plane, solver-RPC,
 and schema contracts rather than backend implementation details.
+
+For state ownership, adding a script action and testing late replies, see
+[Workbench ownership and takeover](../../docs/frontend-implementation.md#workbench-ownership-and-takeover).
 
 ## Workflow Preflight
 

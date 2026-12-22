@@ -72,6 +72,44 @@ test("scrubPersistedWorkbenchSecrets removes legacy session storage secrets", ()
   }
 });
 
+for (const writable of [true, false]) {
+  test("stored fields cannot replace a live session, cleanup writable=" + writable, () => {
+    const previous = globalThis.window;
+    const live = { directMeshApiToken: "current" };
+    const retired = { controlPlaneApiToken: "old", clusterApiToken: "old", directMeshApiToken: "old", assistantApiKey: "old" };
+    let settings = JSON.stringify({ language: "zh", assistantApiBaseUrl: "https://model.example.test/v1", ...retired });
+    let reads = 0, removed = false;
+    writeInMemoryWorkbenchSecrets(live);
+    globalThis.window = {
+      localStorage: {
+        getItem: () => settings,
+        setItem(_key: string, value: string) {
+          if (!writable) throw Error("read-only");
+          settings = value;
+        },
+      },
+      sessionStorage: {
+        getItem() { ++reads; return JSON.stringify(retired); },
+        removeItem(key: string) { removed = key === WORKBENCH_SECRETS_KEY; },
+      },
+    } as unknown as Window & typeof globalThis;
+    try {
+      const result = safeStorageGetResult();
+      assert.equal(reads, 0);
+      assert.equal(removed, true);
+      assert.equal(result.readable, writable);
+      assert.equal(result.settings.language, "zh");
+      assert.equal(result.settings.directMeshApiToken, live.directMeshApiToken);
+      assert.equal(result.settings.assistantApiKey, undefined);
+      assert.deepEqual(readInMemoryWorkbenchSecrets(), live);
+      for (const key of Object.keys(retired)) assert.equal(key in JSON.parse(settings), !writable);
+    } finally {
+      writeInMemoryWorkbenchSecrets({});
+      globalThis.window = previous;
+    }
+  });
+}
+
 test("sanitizeWorkbenchSettings never persists secret-shaped fields", () => {
   const sanitized = sanitizeWorkbenchSettings(buildSettingsInput());
 

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import type { HeadlessWorkflowExecutionBatch } from "@/components/workbench/workbench-headless-workflow-export";
+import type { HeadlessWorkflowExecutionBatch } from "@/lib/scripting/workbench-headless-workflow-export";
 import {
   buildHeadlessAgentDispatchPlanFromBackend,
   buildHeadlessOrchestraHandoffFromBackend,

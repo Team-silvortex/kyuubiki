@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { refreshWorkbenchResults } from "../../src/components/workbench/workbench-admin-result-controller.ts";
 import { createWorkbenchPrimaryActionsController } from "../../src/components/workbench/workbench-primary-actions-controller.ts";
+import { createWorkbenchStudyObserver } from "../../src/lib/workbench/study-observation.ts";
 import { createWorkbenchProjectContext } from "../../src/lib/workbench/project-context.ts";
 import { historyEffects, historyResult } from "../support/history-result-fixture.ts";
 import { cancelWorkbenchJob } from "../../src/components/workbench/workbench-job-history-controller.ts";
@@ -10,7 +12,7 @@ import { createWorkbenchFeedback, withWorkbenchFeedbackInvalidation } from "../.
 
 function controllerDeps(overrides: Record<string, unknown> = {}) {
   const source = { isCurrent: () => true };
-  return {
+  const deps = {
     language: "en",
     adminJobRecordSource: source, adminJobDraftSource: source,
     adminResultRecordSource: source, adminResultDraftSource: source,
@@ -19,7 +21,7 @@ function controllerDeps(overrides: Record<string, unknown> = {}) {
     directMeshEndpointsText: "agent:5001",
     directMeshSelectionMode: "healthiest",
     frontendRuntimeMode: "direct_mesh_gui",
-    jobPollTokenRef: { current: 0 },
+    jobPollTokenRef: createWorkbenchStudyObserver(),
     resultRefreshSeqRef: { current: 0 },
     setResultReadPending: () => {},
     setRuntimeRecovery: () => {},
@@ -64,6 +66,13 @@ function controllerDeps(overrides: Record<string, unknown> = {}) {
     trussDiagnostics: null,
     ...overrides,
   } as unknown as Parameters<typeof createWorkbenchPrimaryActionsController>[0];
+  deps.refreshResults ??= () => refreshWorkbenchResults({ ...deps, resultScopeLabel: deps.t.results });
+  deps.resetActiveResult ??= () => {
+    deps.jobPollTokenRef.current++;
+    deps.setResult(null);
+    deps.setJob(null);
+  };
+  return deps;
 }
 
 for (const studyKind of ["truss_2d", "plane_triangle_2d", "plane_quad_2d"]) {
@@ -342,7 +351,7 @@ for (const failed of [false, true]) {
   test(`superseded primary run ${failed ? "failure" : "success"} cannot replace restored feedback`, async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => { release = resolve; });
-    const token = { current: 0 };
+    const token = createWorkbenchStudyObserver();
     const writes: unknown[] = [];
     const controller = createWorkbenchPrimaryActionsController(controllerDeps({
       jobPollTokenRef: token,
@@ -367,8 +376,74 @@ for (const failed of [false, true]) {
   });
 }
 
+for (const mode of ["submitted", "rejected", "polled", "queued"] as const) {
+  test(`a ${mode} run cannot reclaim the editor after an A -> B -> A binding change`, async () => {
+    const initial = { projectId: "project", modelId: "model", versionId: "version" };
+    const context = createWorkbenchProjectContext(initial);
+    const writes: unknown[] = [];
+    let dispatch!: () => void;
+    let release!: () => void;
+    let started!: () => void;
+    const pending = new Promise<void>(resolve => { started = resolve; });
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    let submissions = 0;
+    const write = (value: unknown) => writes.push(value);
+    const deps = controllerDeps({
+      selectedProjectId: initial.projectId, selectedVersionId: initial.versionId,
+      projectContext: context,
+      startTransition: (submit: () => void) => { dispatch = submit; },
+      setMessage: write, setJob: write, setResult: write, setSystemAlerts: write,
+      runBackendService: {
+        submitRun: async () => {
+          submissions++;
+          if (mode === "polled") return { backend: "orchestrated", envelope: { job: { job_id: "old", status: "queued" } } };
+          started();
+          await gate;
+          if (mode === "rejected") throw new Error("previous project failed");
+          return controllerDeps().runBackendService!.submitRun({} as never);
+        },
+        fetchJob: async () => {
+          started();
+          await gate;
+          return { job: { job_id: "old", status: "completed" }, result: { stale: true } };
+        },
+      },
+    });
+    const waiting = createWorkbenchPrimaryActionsController(deps).runAnalysis();
+    if (mode !== "queued") {
+      dispatch();
+      await pending;
+    }
+    context.update({ ...initial, versionId: "other-version" });
+    context.update(initial);
+    writes.length = 0;
+    if (mode === "queued") dispatch();
+    release();
+    const outcome = await waiting;
+    if (outcome.ok) assert.fail("superseded run reported success");
+    assert.equal(outcome.error.name, "WorkbenchRunSuperseded");
+    assert.deepEqual(writes, []);
+    assert.equal(submissions, mode === "queued" ? 0 : 1);
+  });
+}
+
+test("a library intent without a binding change leaves an unchanged solve observable", async () => {
+  const context = createWorkbenchProjectContext({ projectId: "project", modelId: "model", versionId: "version" });
+  const deps = controllerDeps({
+    projectContext: context,
+    runBackendService: {
+      submitRun: async () => {
+        context.begin();
+        context.update(context.current());
+        return controllerDeps().runBackendService!.submitRun({} as never);
+      },
+    },
+  });
+  assert.equal((await createWorkbenchPrimaryActionsController(deps).runAnalysis()).ok, true);
+});
+
 test("a superseded solver yields to an edited model without releasing its replacement's lock", async () => {
-  const token = { current: 0 };
+  const token = createWorkbenchStudyObserver();
   const releases: Array<() => void> = [];
   const deps = controllerDeps({
     jobPollTokenRef: token,
@@ -405,7 +480,7 @@ test("a superseded solver yields to an edited model without releasing its replac
 });
 
 test("primary run cannot report owned completion after result refresh is superseded", async () => {
-  const token = { current: 0 };
+  const token = createWorkbenchStudyObserver();
   const controller = createWorkbenchPrimaryActionsController(controllerDeps({
     jobPollTokenRef: token,
     resultRefreshSeqRef: { current: 0 },
@@ -482,7 +557,7 @@ for (const phase of ["submission", "polling"]) {
       let reached!: () => void;
       const gate = new Promise<void>((resolve) => { release = resolve; });
       const pending = new Promise<void>((resolve) => { reached = resolve; });
-      const token = { current: 0 };
+      const token = createWorkbenchStudyObserver();
       const writes: unknown[] = [];
       const result = historyResult("heat_bar_1d");
       let submissions = 0;
@@ -554,7 +629,7 @@ for (const first of ["history", "cancellation"]) {
       let releaseCancel!: () => void;
       const historyGate = new Promise<void>((resolve) => { releaseHistory = resolve; });
       const cancelGate = new Promise<void>((resolve) => { releaseCancel = resolve; });
-      const token = { current: 0 };
+      const token = createWorkbenchStudyObserver();
       const { effects, writes } = historyEffects();
       const controller = createWorkbenchPrimaryActionsController(controllerDeps({ ...effects,
         jobPollTokenRef: token,

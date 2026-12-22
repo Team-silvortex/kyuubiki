@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { WorkbenchWorkflowSectionMount } from "@/components/workbench/workbench-workflow-section-mount";
 import { buildWorkbenchWorkflowLabels } from "@/components/workbench/workbench-shell-copy-composition";
-import { copyZhCore } from "@/components/workbench/workbench-copy-zh-core";
+import { copyByLanguage } from "@/components/workbench/workbench-copy";
 import type {
   WorkflowCatalogEntry,
   WorkflowGraphDefinition,
@@ -301,7 +301,7 @@ function buildSyntheticRuns(): WorkflowRunRecord[] {
 }
 
 export default function WorkflowBenchmarkPage() {
-  const labels = useMemo(() => ({ ...buildWorkbenchWorkflowLabels(copyZhCore), language: "zh" }), []);
+  const labels = useMemo(() => ({ ...buildWorkbenchWorkflowLabels(copyByLanguage.zh), language: "zh" }), []);
   const workflowCatalogEntries = useMemo(
     () => [
       buildSyntheticWorkflow({

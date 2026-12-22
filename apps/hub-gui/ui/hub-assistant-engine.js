@@ -84,7 +84,7 @@ export async function requestHubAssistantPlan(options) {
   }
   if (!prompt) throw new Error("Describe a task before requesting a plan.");
 
-  if (!ensureAssistantHostTrust(baseUrlValidation.normalized, apiKey, {
+  if (!ensureAssistantHostTrust(baseUrlValidation.normalized, apiKey || options.savedRevision, {
     trustedHosts: options.assistantTrustedHosts,
     persistTrustedHosts: options.persistAssistantTrustedHosts,
     confirm: options.confirm,
@@ -94,7 +94,8 @@ export async function requestHubAssistantPlan(options) {
 
   const snapshot = options.currentAssistantSnapshot();
   const content = await requestModelContent({
-      baseUrl: baseUrlValidation.normalized, protocol: options.protocol, model, apiKey, signal: options.signal,
+      baseUrl: baseUrlValidation.normalized, protocol: options.protocol, model, apiKey,
+      savedRevision: options.savedRevision, completeSaved: options.completeSaved, signal: options.signal,
       messages: [
         {
           role: "system",

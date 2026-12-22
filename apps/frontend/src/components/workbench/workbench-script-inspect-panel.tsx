@@ -21,7 +21,7 @@ type WorkbenchScriptInspectPanelProps = {
   macroCatalogCount: number;
   output: string[];
   scriptCode: string;
-  snapshot: WorkbenchScriptSnapshot;
+  getSnapshot: () => WorkbenchScriptSnapshot;
 };
 
 export function WorkbenchScriptInspectPanel({
@@ -37,7 +37,7 @@ export function WorkbenchScriptInspectPanel({
   macroCatalogCount,
   output,
   scriptCode,
-  snapshot,
+  getSnapshot,
 }: WorkbenchScriptInspectPanelProps) {
   const [mode, setMode] = useState<InspectMode>(initialMode);
   const [selectedActionId, setSelectedActionId] = useState<string | null>(null);
@@ -52,6 +52,7 @@ export function WorkbenchScriptInspectPanel({
   );
   const selectedMacroSteps = selectableMacroSteps.filter((entry) => includedEntryIds.includes(entry.id));
   const layoutReportSummary = parseWorkbenchScriptLayoutReportSummary(output);
+  const snapshot = getSnapshot();
   const inspectCopy = getWorkbenchScriptInspectCopy(snapshot.language);
 
   useEffect(() => {

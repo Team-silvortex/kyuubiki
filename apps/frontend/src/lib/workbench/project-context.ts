@@ -6,6 +6,8 @@ export type WorkbenchProjectSelection = {
   versionId: string | null;
 };
 
+export type WorkbenchOpening = { kind: "model" | "version"; id: string };
+
 export type WorkbenchProjectRefresh = (
   bootstrap?: boolean,
   preferredProjectId?: string | null,
@@ -15,7 +17,15 @@ export type WorkbenchProjectRefresh = (
 export function createWorkbenchProjectContext(initial: WorkbenchProjectSelection) {
   let selection = { ...initial };
   let revision = 0;
+  let bindingRevision = 0;
   let mounted = true;
+  let opening: WorkbenchOpening | null = null;
+  const listeners = new Set<() => void>();
+  function setOpening(next: WorkbenchOpening | null) {
+    if (opening === next) return;
+    opening = next;
+    listeners.forEach(listener => listener());
+  }
   const capture = () => {
     const captured = mounted ? revision : -1;
     return () => mounted && captured === revision;
@@ -23,6 +33,27 @@ export function createWorkbenchProjectContext(initial: WorkbenchProjectSelection
 
   return {
     capture,
+    navigation: {
+      current: () => opening,
+      subscribe(notify: () => void) {
+        listeners.add(notify);
+        return () => { listeners.delete(notify); };
+      },
+    },
+    // A pending read is not a committed model binding. Its target can be
+    // superseded, including by a second read of exactly the same record.
+    beginOpen(kind: WorkbenchOpening["kind"], id: string) {
+      const target = { kind, id };
+      revision += 1;
+      const isCurrent = capture();
+      if (mounted) setOpening(target);
+      return { isCurrent, finish: () => { if (opening === target) setOpening(null); } };
+    },
+    // Opening a picker or starting a save is not a change of the solver's input binding.
+    captureBinding() {
+      const bound = mounted ? bindingRevision : -1;
+      return () => mounted && bound === bindingRevision;
+    },
     current: () => ({ ...selection }),
     hasModel: (modelId: string) => mounted && selection.modelId === modelId,
     detachDeleted: (kind: keyof WorkbenchProjectSelection, id: string) => {
@@ -34,22 +65,30 @@ export function createWorkbenchProjectContext(initial: WorkbenchProjectSelection
       };
       // Invalidate reads still in flight so they cannot reattach a deleted record.
       revision += 1;
+      bindingRevision += 1;
+      setOpening(null);
       return { ...selection };
     },
     begin: () => {
       // The latest load/save intent wins even before its selection has committed.
       revision += 1;
+      setOpening(null);
       return capture();
     },
     update: (next: WorkbenchProjectSelection) => {
-      if (selection.projectId !== next.projectId || selection.modelId !== next.modelId ||
-          selection.versionId !== next.versionId) revision += 1;
+      const moved = selection.projectId !== next.projectId || selection.modelId !== next.modelId ||
+        selection.versionId !== next.versionId;
+      if (moved) {
+        revision += 1;
+        bindingRevision += 1;
+      }
       selection = { ...next };
+      if (moved && opening && opening.id !== (opening.kind === "model" ? next.modelId : next.versionId)) setOpening(null);
       // A caller applying its own selection can keep guarding subsequent awaits.
       return capture();
     },
     mount: () => { mounted = true; },
-    dispose: () => { mounted = false; revision += 1; },
+    dispose: () => { mounted = false; revision += 1; bindingRevision += 1; setOpening(null); },
   };
 }
 

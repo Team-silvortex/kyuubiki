@@ -4,7 +4,7 @@ import { WorkbenchViewport } from "./workbench-viewport";
 import type { WorkbenchCopy } from "./workbench-copy";
 import type { DisplayTruss3dElement, DisplayTruss3dNode, DisplayTrussElement, DisplayTrussNode } from "./workbench-defaults";
 import type { ViewportRenderDiagnostics, ViewportRenderStrategy } from "./workbench-render-diagnostics";
-import type { BeamResultField } from "./workbench-types";
+import type { BeamResultField, SidebarSection } from "./workbench-types";
 import type { PlaneElement, PlaneNode, PlaneResultField } from "./workbench-viewport-core";
 import type { LineResultField } from "./workbench-viewport-core";
 
@@ -12,7 +12,7 @@ type WorkbenchViewportMountProps = {
   caseView?: Partial<React.ComponentProps<typeof WorkbenchViewport>>;
   t: WorkbenchCopy;
   studyKind: string;
-  sidebarSection: "study" | "model" | "workflow" | "library" | "system";
+  sidebarSection: SidebarSection;
   isSpring2d: boolean;
   isSpring1d: boolean;
   isHeatBar: boolean;

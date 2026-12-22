@@ -17,7 +17,9 @@ export function captureWorkbenchLibraryWriteSource({ kind, projectId, modelId, v
   projectContext: WorkbenchProjectContext;
   sourceChangedLabel: string;
 }) {
-  if (!projectContext.capture()()) throw workbenchProjectContextChangedError();
+  if (!projectContext.capture()() || ((kind === "model" || kind === "version") && projectContext.navigation.current())) {
+    throw workbenchProjectContextChangedError();
+  }
   const selection = projectContext.current();
   if (kind !== "createProject" && (selection.projectId !== projectId
     || (kind !== "project" && selection.modelId !== modelId)

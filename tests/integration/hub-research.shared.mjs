@@ -61,9 +61,9 @@ export function studyShellMock(language, boot = "running", servicesView = "servi
 
 export async function missionBrowser(browser, { frontend, language = "en", width = 1280, height = 800,
   advise = async round => round === 1 ? initial : { finish: true }, intercept, boot = "running",
-  confirm = () => true, provider, servicesView = "services", openAISetup = false } = {}) {
+  confirm = () => true, provider, servicesView = "services", openAISetup = false, recordVideo } = {}) {
   const origin = provider || openAISetup ? "https://api.openai.com" : "https://model.example";
-  const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: "block", acceptDownloads: true });
+  const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: "block", acceptDownloads: true, recordVideo });
   const errors = [], requests = [], submissions = [], reads = [], confirmations = [];
   const hubConfig = JSON.parse(await readFile(path.join(ui, "../src-tauri/tauri.conf.json"), "utf8"));
   if (frontend) {

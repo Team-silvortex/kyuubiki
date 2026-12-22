@@ -1,4 +1,7 @@
-import { durableTaskMethod as directMeshMethodForStudyKind, normalizeDurableTaskInput as normalizeDirectMeshStudyInput, type DurableTaskKind as DirectMeshStudyKind } from "../runtime-gateway/durable-task-contract.ts";
+import type { DurableDirectHandle, DurableTaskKind } from "./study-types";
+import { durableTaskMethod, normalizeDurableTaskInput } from "../runtime-gateway/durable-task-contract.ts";
+
+export type { DurableDirectHandle, DurableDirectRecoveryHandle } from "./study-types";
 
 export const DURABLE_DIRECT_SCHEMA = "kyuubiki.agent-durable-execution/v1";
 export const DURABLE_DIRECT_REJECTION_SCHEMA = "kyuubiki.agent-durable-admission-rejection/v1";
@@ -12,12 +15,6 @@ export class DurableDirectSubmissionRejected extends Error {
   }
 }
 
-export type DurableDirectHandle = { execution_id: string; endpoint: string; store_id?: string };
-export type DurableDirectRecoveryHandle = Readonly<DurableDirectHandle & {
-  schema_version: "kyuubiki.direct-execution-handle/v1";
-  gateway_id: string;
-  study_kind: DirectMeshStudyKind;
-}>;
 export type DurableDirectExecution<TResult = unknown> = {
   schema_version: typeof DURABLE_DIRECT_SCHEMA;
   execution_id: string;
@@ -122,11 +119,12 @@ export function createDurableDirectApiClient(request: Request) {
     return validateDurableDirectEnvelope<TResult>(value, pinned);
   }
   return {
-    async submitDurableDirectStudy<TResult>(handle: DurableDirectHandle, studyKind: DirectMeshStudyKind, input: Record<string, unknown>) {
+    async submitDurableDirectStudy<TResult>(handle: DurableDirectHandle, studyKind: DurableTaskKind, input: Record<string, unknown>) {
+      const method = durableTaskMethod(studyKind);
       const envelope = await exchange<TResult>(handle, "/api/direct-mesh/tasks", {
-        study_kind: studyKind, input: normalizeDirectMeshStudyInput(studyKind, input),
-      }, directMeshMethodForStudyKind(studyKind));
-      if (envelope.execution.status === "not_found" || envelope.execution.method !== directMeshMethodForStudyKind(studyKind)) {
+        study_kind: studyKind, input: normalizeDurableTaskInput(studyKind, input),
+      }, method);
+      if (envelope.execution.status === "not_found" || envelope.execution.method !== method) {
         throw new Error("Submission did not return the expected admitted execution.");
       }
       return envelope;

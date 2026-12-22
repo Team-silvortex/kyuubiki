@@ -1,6 +1,6 @@
 "use client";
 
-import type { WorkbenchAlertItem } from "@/components/workbench/workbench-alert-strip";
+import type { WorkbenchAlertItem } from "@/components/workbench/workbench-alert-state";
 import type { WorkbenchRequestError, WorkbenchRequestFailureKind } from "@/lib/api/request-errors";
 
 export type WorkbenchRuntimeRecoveryChannel =

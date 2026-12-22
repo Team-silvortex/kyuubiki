@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
-import type { WorkbenchAlertItem } from "@/components/workbench/workbench-alert-strip";
+import type { WorkbenchAlertItem } from "@/components/workbench/workbench-alert-state";
 import { dismissWorkbenchAlert, upsertWorkbenchAlert } from "@/components/workbench/workbench-alert-state";
 import {
   isWorkflowJobStatusContractValid,

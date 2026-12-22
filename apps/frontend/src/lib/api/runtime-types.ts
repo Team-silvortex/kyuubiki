@@ -354,6 +354,49 @@ export type RegisteredAgentRegistryPayload = {
 };
 
 export type FrontendRuntimeMode = "orchestrated_gui" | "direct_mesh_gui";
+
+export type WorkbenchGovernanceConfig = {
+  contractVersion: "kyuubiki.system-governance/v1";
+  controlMode: "orchestrated_gui" | "direct_mesh_gui";
+  orchestration: {
+    topology: "single_orchestrator" | "offline_mesh";
+    singleOrchestratorPerAgent: true;
+    multiOrchestratorAuthentication: "forbidden";
+    offlineMeshWithoutOrchestratorAllowed: true;
+  };
+  uiSurface: {
+    extensible: false;
+    authority: "built_in_only";
+    wasmPythonAutomationTarget: "stable_builtin_ui";
+  };
+  ownership: {
+    hub: "system_entrypoint";
+    workbench: "workflow_state_and_execution_intent";
+    installer: "runtime_and_agent_deployment";
+    agent: "execution_only";
+  };
+  library: {
+    sourceOfTruth: "central_orchestrator_library";
+    replication: "pull_on_demand";
+    fullAgentMirrorAllowed: false;
+  };
+  connectivity: {
+    declaredDirectMeshEndpoints: number;
+    controlPlaneTokenConfigured: boolean;
+    clusterTokenConfigured: boolean;
+    directMeshTokenConfigured: boolean;
+  };
+};
+
+export type WorkbenchGovernanceRuntimeDiagnostics = {
+  authorityLabel: string;
+  exposureLabel: string;
+  driftLabel: string;
+  hasViolation: boolean;
+  visibleClusterIds: string[];
+  visibleRuntimeModes: string[];
+  visibleAuthorityModes: string[];
+};
 export type DirectMeshSelectionMode = "first_reachable" | "healthiest";
 
 export type DirectMeshTransportPolicy = {

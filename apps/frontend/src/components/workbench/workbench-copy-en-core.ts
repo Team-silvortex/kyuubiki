@@ -12,6 +12,8 @@ export const copyEnCore = {
       heat_bar_1d: "1D heat bar",
       heat_plane_triangle_2d: "2D heat plane triangle",
       heat_plane_quad_2d: "2D heat plane quad",
+      electrostatic_plane_triangle_2d: "2D electrostatic triangle",
+      electrostatic_plane_quad_2d: "2D electrostatic quad",
       thermal_bar_1d: "1D thermal bar",
       thermal_beam_1d: "1D thermal beam",
       thermal_frame_2d: "2D thermal frame",

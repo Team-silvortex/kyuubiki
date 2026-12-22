@@ -123,6 +123,9 @@ export const WorkbenchLibrarySidebar = memo(function WorkbenchLibrarySidebar(
             onExportProjectJson={props.onExportProjectJson}
             onExportProjectZip={props.onExportProjectZip}
             onImportProjectBundle={props.onImportProjectBundle}
+            opening={props.opening}
+            openProjectScripts={props.openProjectScripts}
+            selectedModelId={props.selectedModelId}
             onProjectDescriptionDraftChange={props.onProjectDescriptionDraftChange}
             onProjectNameDraftChange={props.onProjectNameDraftChange}
             onSelectedProjectChange={props.onSelectedProjectChange}
@@ -137,6 +140,11 @@ export const WorkbenchLibrarySidebar = memo(function WorkbenchLibrarySidebar(
         ) : null}
         {libraryTab === "models" ? (
           <WorkbenchLibraryModelsPanel
+            projects={props.projects}
+            selectedProjectId={props.selectedProjectId}
+            opening={props.opening}
+            openProjectScripts={props.openProjectScripts}
+            language={props.language}
             labels={labels}
             loadedModelName={props.loadedModelName}
             modelPage={modelPage}

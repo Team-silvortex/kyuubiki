@@ -10,6 +10,20 @@ export type WorkflowTemplateChainTopologyConnection = {
   toPort?: string;
 };
 
+export type WorkflowTemplateChainConnection = WorkflowTemplateChainTopologyConnection;
+
+export type WorkflowTemplateChainDefinition = {
+  id: string;
+  label: string;
+  templates: WorkflowNodeTemplateSelection[];
+  connections?: WorkflowTemplateChainConnection[];
+  summary?: string;
+  version?: string;
+  tags?: string[];
+  updatedAt?: string;
+  source: "built-in" | "imported";
+};
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

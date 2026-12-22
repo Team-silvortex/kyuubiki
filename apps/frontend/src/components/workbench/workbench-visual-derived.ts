@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { materialModelKey } from "./workbench-mesh-edits";
+import { materialModelKey } from "./model/material-model-key";
 import { lineResultFieldValue, planeStressFill } from "@/components/workbench/workbench-result-helpers";
 import { parseDirectMeshEndpoints } from "@/lib/workbench/helpers";
 import { clampChunkOffset } from "@/lib/workbench/result-window";

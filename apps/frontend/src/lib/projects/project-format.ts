@@ -1,3 +1,5 @@
+import { parseProjectLese, type ProjectLese } from "./project-lese.ts";
+import { checkProjectLeseIndex, projectLeseIndex, readLeseEntries, writeLeseEntries } from "./project-lese-archive.ts";
 import type { WorkbenchMacroPresetRecord, WorkbenchScriptSnippetPresetRecord } from "@/lib/scripting/workbench-script-runtime";
 import type { JobResultRecord, ModelRecord, ModelVersionRecord, ProjectRecord } from "@/lib/api";
 import { extractAnalysisMetadata } from "@/lib/projects/project-format-analysis";
@@ -9,6 +11,8 @@ import {
   PROJECT_FORMAT_PATHS,
   PROJECT_SCHEMA_VERSION,
   defaultProjectFileManifest,
+  type ProjectAssetMetaRecord,
+  type ProjectAssetReferenceRecord,
   type ProjectFileManifest,
 } from "@/lib/projects/project-format-contract";
 
@@ -18,7 +22,7 @@ export {
   PROJECT_SCHEMA_VERSION,
   defaultProjectFileManifest,
 } from "@/lib/projects/project-format-contract";
-export type { ProjectFileManifest } from "@/lib/projects/project-format-contract";
+export type { ProjectAssetMetaRecord, ProjectAssetReferenceRecord, ProjectFileManifest } from "@/lib/projects/project-format-contract";
 
 const PROJECT_MANIFEST_PATH = PROJECT_FORMAT_PATHS.projectManifest;
 const PROJECT_ENGINE_MANIFEST_PATH = PROJECT_FORMAT_PATHS.projectEngineManifest;
@@ -28,48 +32,8 @@ const STANDARD_ASSET_REFERENCES_PATH = PROJECT_FORMAT_PATHS.assetReferences;
 const JOBS_INDEX_PATH = PROJECT_FORMAT_PATHS.legacyJobsIndex;
 const RESULTS_INDEX_PATH = PROJECT_FORMAT_PATHS.legacyResultsIndex;
 
-export type ProjectAssetMetaRecord = {
-  guid: string;
-  meta_version: "kyuubiki.asset-meta/v1";
-  kind:
-    | "project"
-    | "workspace_settings"
-    | "workspace_snapshot"
-    | "store_manifest"
-    | "automation_preset"
-    | "snippet_preset"
-    | "model"
-    | "model_version"
-    | "job"
-    | "result";
-  path: string;
-  source_id: string;
-  name?: string;
-  updated_at?: string | null;
-  analysis_domain?: "mechanical" | "thermal" | "thermo_mechanical";
-  analysis_family?: "axial_and_springs" | "beams_and_frames" | "trusses" | "planes";
-  thermal_intent?: string[];
-};
-
-export type ProjectAssetReferenceRecord = {
-  from_guid: string;
-  relation:
-    | "contains"
-    | "active_model"
-    | "active_version"
-    | "workspace_snapshot_of"
-    | "workspace_settings_for"
-    | "store_manifest_for"
-    | "automation_for"
-    | "snippet_for"
-    | "version_of"
-    | "job_for_project"
-    | "job_for_version"
-    | "result_for_job";
-  to_guid: string;
-};
-
 export type ProjectBundle = {
+  lese?: ProjectLese;
   solid_face_case?: SolidFaceCase;
   project_schema_version: string;
   exported_at?: string;
@@ -135,12 +99,13 @@ function normalizeBundle(raw: Partial<ProjectBundle>): ProjectBundle {
   validateBundleSections(raw);
   if (!raw.project || !raw.models || !raw.model_versions) throw new Error("project bundle is missing required sections");
 
-  return {
+  const normalized: ProjectBundle = {
     project_schema_version: raw.project_schema_version === LEGACY_PROJECT_SCHEMA_VERSION ? LEGACY_PROJECT_SCHEMA_VERSION : PROJECT_SCHEMA_VERSION,
     exported_at: raw.exported_at,
     project_file_manifest: { ...defaultProjectFileManifest(), ...(raw.project_file_manifest ?? {}) },
     project: raw.project,
     models: raw.models,
+    ...(Object.hasOwn(raw, "lese") ? { lese: parseProjectLese(raw.lese, raw.models.map(model => model.model_id)) } : {}),
     model_versions: raw.model_versions,
     active_model_id: raw.active_model_id ?? null,
     active_version_id: raw.active_version_id ?? null,
@@ -154,6 +119,8 @@ function normalizeBundle(raw: Partial<ProjectBundle>): ProjectBundle {
     jobs: raw.jobs ?? [],
     results: raw.results ?? [],
   };
+  checkProjectLeseIndex(normalized);
+  return normalized;
 }
 
 function slugifyPathSegment(value: string) {
@@ -405,7 +372,9 @@ export async function parseProjectBundleFile(file: File): Promise<ProjectBundle>
       throw new Error(`missing ${PROJECT_MANIFEST_PATH} in project archive`);
     }
 
-    const bundle = parseProjectBundleJson(await manifest.async("string"));
+    const raw = JSON.parse(await manifest.async("string"));
+    if (isBundleRecord(raw)) await readLeseEntries(zip, raw);
+    const bundle = normalizeBundle(raw);
     const fileManifest = bundle.project_file_manifest ?? defaultProjectFileManifest();
 
     if (!bundle.workspace_snapshot) {
@@ -466,20 +435,22 @@ export async function parseProjectBundleFile(file: File): Promise<ProjectBundle>
 }
 
 export async function exportProjectBundleZip(bundleJson: string): Promise<Blob> {
-  const bundle = parseProjectBundleJson(bundleJson);
+  const raw = JSON.parse(bundleJson);
+  const bundle = normalizeBundle(raw);
   const { default: JSZip } = await import("jszip");
   const fileManifest = bundle.project_file_manifest ?? defaultProjectFileManifest();
-  const assetCatalog = bundle.asset_catalog?.length ? bundle.asset_catalog : buildProjectAssetCatalog(bundle, fileManifest);
-  const assetReferences = bundle.asset_references?.length ? bundle.asset_references : buildProjectAssetReferences(bundle, assetCatalog);
+  const catalog = bundle.asset_catalog?.length ? bundle.asset_catalog : buildProjectAssetCatalog(bundle, fileManifest);
+  const references = bundle.asset_references?.length ? bundle.asset_references : buildProjectAssetReferences(bundle, catalog);
+  const { assetCatalog, assetReferences } = projectLeseIndex(bundle, catalog, references);
   const zip = new JSZip();
-  // Keep the supplied manifest verbatim. Serialize each derived record once for
+  // Preserve manifests without scripts verbatim. Serialize each derived record once for
   // both current and legacy paths, including large snapshots and result fields.
   function writeJson(value: unknown, ...paths: string[]) {
     const content = JSON.stringify(value);
     for (const path of paths) zip.file(path, content);
   }
 
-  zip.file(PROJECT_MANIFEST_PATH, bundleJson);
+  if (!bundle.lese) zip.file(PROJECT_MANIFEST_PATH, bundleJson);
   writeJson(fileManifest, PROJECT_ENGINE_MANIFEST_PATH);
   writeJson(bundle.project, PROJECT_RECORD_PATH, fileManifest.project_record_path);
   writeJson({
@@ -580,6 +551,11 @@ export async function exportProjectBundleZip(bundleJson: string): Promise<Blob> 
     if (storeManifestMeta) {
       writeJson(storeManifestMeta, `${fileManifest.store_manifest_path}.meta`);
     }
+  }
+
+  if (bundle.lese) {
+    const lese = writeLeseEntries(zip, bundle.lese);
+    writeJson({ ...raw, lese, asset_catalog: assetCatalog, asset_references: assetReferences }, PROJECT_MANIFEST_PATH);
   }
 
   zip.file("README.txt", buildProjectBundleReadme({

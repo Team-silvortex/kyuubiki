@@ -172,6 +172,26 @@ function baseArgs(calls: string[]) {
   };
 }
 
+test("scripted version precondition is bound to the active model and only used for appends", async () => {
+  const calls: string[] = [], args = baseArgs(calls);
+  const guarded = { ...args, action: "model/save", selectedProjectId: "project-a", selectedModelId: "model-a",
+    selectedVersionId: "version-a", payload: { expected_version_id: "version-a" } };
+  for (const change of [{ selectedVersionId: null }, { action: "model/saveAs" }, { selectedModelId: null },
+    { selectedVersionId: "version-b" }, { payload: { expected_version_id: null } }]) {
+    await assert.rejects(handleWorkbenchScriptProjectModelAction({ ...guarded, ...change }), /invalid_expected_version_id/);
+  }
+  assert.equal(calls.length, 0);
+  args.projectLibraryBackendService.createModelVersion = async (model, input) => {
+    assert.equal(model, "model-a");
+    assert.equal(input.expected_version_id, "version-a");
+    assert.ok(!("expected_version_id" in input.payload));
+    calls.push("append");
+    return versionEnvelope("version-created");
+  };
+  assert.equal((await handleWorkbenchScriptProjectModelAction(guarded))?.ok, true);
+  assert.equal(calls[0], "append");
+});
+
 test("PWDT invoker preserves the canonical version history for real version write admission", async () => {
   const calls: string[] = [], args = baseArgs(calls);
   const invoke = createWorkbenchScriptInvoker({ ...args, selectedProjectId: "project-a", selectedModelId: "model-a",

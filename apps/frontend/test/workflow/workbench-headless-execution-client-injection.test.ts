@@ -5,7 +5,7 @@ import type { HeadlessResultsApiClient } from "@/lib/api/headless-results-client
 import type { ProjectApiClient } from "@/lib/api/project-client";
 import type { RuntimeApiClient } from "@/lib/api/runtime-client";
 import { runHeadlessExecutionBatch } from "@/lib/scripting/workbench-headless-execution";
-import type { HeadlessWorkflowExecutionBatch } from "@/components/workbench/workbench-headless-workflow-export";
+import type { HeadlessWorkflowExecutionBatch } from "@/lib/scripting/workbench-headless-workflow-export";
 
 function literal(value: unknown) {
   return { kind: "literal" as const, value };

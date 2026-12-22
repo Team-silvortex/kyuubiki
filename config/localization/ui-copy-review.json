@@ -93,12 +93,13 @@
     ],
     "hub.research": [
       {"reason":"english", "languages":["ar","bn","cs","da","de","el","fa","fi","fr","he","hi","id","it","ko","ms","nl","no","pl","pt-BR","ro","ru","sv","sw","ta","th","tr","uk","ur","vi"], "keys":[
-        "background", "busy", "checking", "connection", "credentials", "design", "disconnected", "done", "draining", "edit", "exported", "goal-label", "hide", "hint", "intro", "invalid",
-        "key-note", "kicker", "loading", "local", "mismatch", "missingKey", "missingModel", "missingServer", "missingView", "new", "notSaved", "open", "opened", "planning", "proposal", "quick",
-        "ready", "report", "retry", "return", "reviewing", "rounds-label", "runtime", "saved", "scope", "services", "settings", "setup", "solving", "spec", "start", "start-label", "starting",
-        "stop", "stopped", "title", "trust", "trustNotice", "unconfirmed", "waiting", "warning", "wrongProtocol"
+        "background", "busy", "checking", "connection", "credentials", "disconnected", "done", "draining", "edit", "goal-label", "hide", "hint", "intro", "invalid", "key-note", "kicker",
+        "loading", "local", "mismatch", "missingKey", "missingModel", "missingServer", "missingView", "new", "notSaved", "open", "opened", "planning", "proposal", "quick", "ready", "report",
+        "retry", "return", "reviewing", "rounds-label", "runtime", "saved", "scope", "services", "settings", "setup", "solving", "spec", "start", "start-label", "starting", "stop", "stopped",
+        "title", "trust", "trustNotice", "unconfirmed", "waiting", "warning", "wrongProtocol"
       ]}
     ],
+    "hub.credential": [],
     "hub.create": [
       {"reason":"english","languages":["de"],"keys":["name"]}
     ],
@@ -388,10 +389,12 @@
       ]}
     ],
     "workbench.checkpoint": [],
+    "workbench.model-import": [],
     "workbench.solver-version": [],
     "workbench.archive": [
       {"reason":"english","languages":["id"],"keys":["target"]}
     ],
+    "workbench.project-scripts": [],
     "workbench.hierarchy": [
       {"reason":"english","languages":["nl"],"keys":["filters"]}
     ],
@@ -405,6 +408,8 @@
         "tip", "unconfirmed", "width", "worst"
       ]}
     ],
+    "workbench.guided-beam": [],
+    "workbench.truss-study": [],
     "workbench.load-case": [],
     "workbench.load-case-view": [
       {"reason":"english","languages":["da","sv"],"keys":["deformation"]}

@@ -1,29 +1,8 @@
-import type { StudyDomainKey, StudyFamilyKey } from "@/lib/workbench/view-models";
+import type { StudyKind } from "@/lib/models/modeler-types";
 
-export type StudyKind =
-  | "axial_bar_1d"
-  | "heat_bar_1d"
-  | "electrostatic_plane_triangle_2d"
-  | "electrostatic_plane_quad_2d"
-  | "heat_plane_triangle_2d"
-  | "heat_plane_quad_2d"
-  | "thermal_bar_1d"
-  | "thermal_beam_1d"
-  | "thermal_frame_2d"
-  | "thermal_truss_2d"
-  | "thermal_truss_3d"
-  | "thermal_plane_triangle_2d"
-  | "thermal_plane_quad_2d"
-  | "spring_1d"
-  | "spring_2d"
-  | "spring_3d"
-  | "beam_1d"
-  | "torsion_1d"
-  | "truss_2d"
-  | "truss_3d"
-  | "plane_triangle_2d"
-  | "plane_quad_2d"
-  | "frame_2d";
+export type { StudyKind };
+export type StudyDomainKey = "mechanical" | "thermal" | "thermoMechanical";
+export type StudyFamilyKey = "axialAndSprings" | "beamsAndFrames" | "trusses" | "planes";
 
 export type StudyKindOptionGroup = {
   domainKey: StudyDomainKey;

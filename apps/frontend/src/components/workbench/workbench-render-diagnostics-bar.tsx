@@ -1,7 +1,7 @@
 "use client";
 
 import type { WorkbenchCopy } from "./workbench-copy";
-import type { ResultWindowState } from "./workbench-result-window-controller";
+import type { ResultWindowState } from "@/lib/workbench/result-window";
 import {
   resolveRenderFallbackMode,
   type ViewportRenderDiagnostics,
@@ -56,7 +56,7 @@ export function WorkbenchRenderDiagnosticsBar({
 }: WorkbenchRenderDiagnosticsBarProps) {
   if (!diagnostics) return null;
 
-  const fallback = resolveRenderFallbackMode(diagnostics, resultWindow);
+  const fallback = resolveRenderFallbackMode(diagnostics, Boolean(resultWindow));
 
   return (
     <details className="viewport-render-bar" data-workbench-render-details="true">

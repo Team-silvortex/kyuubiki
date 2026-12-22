@@ -2,7 +2,7 @@ defmodule KyuubikiWeb.Library.MemoryBackend do
   @moduledoc false
 
   use Agent
-  alias KyuubikiWeb.Library.{CheckpointRequest, ProjectRequest}
+  alias KyuubikiWeb.Library.{CheckpointRequest, ProjectRequest, ProjectScripts}
   alias KyuubikiWeb.Storage.MemorySnapshot
 
   def start_link(_opts) do
@@ -10,6 +10,18 @@ defmodule KyuubikiWeb.Library.MemoryBackend do
       &empty_state/0,
       name: __MODULE__
     )
+  end
+
+  def export_project_scripts do
+    MemorySnapshot.get(__MODULE__, fn state ->
+      rows =
+        state.scripts
+        |> Map.values()
+        |> Enum.filter(&(&1["revision"] > 0))
+        |> Enum.sort_by(& &1["project_id"])
+
+      {:ok, rows}
+    end)
   end
 
   def list_projects do
@@ -43,6 +55,32 @@ defmodule KyuubikiWeb.Library.MemoryBackend do
       case Map.get(state.projects, project_id) do
         nil -> :error
         project -> {:ok, Map.put(project, "models", list_models_for_state(state, project_id))}
+      end
+    end)
+  end
+
+  def get_project_scripts(id) do
+    MemorySnapshot.get(__MODULE__, fn state ->
+      if Map.has_key?(state.projects, id),
+        do: {:ok, state.scripts[id] || ProjectScripts.empty(id)},
+        else: :error
+    end)
+  end
+
+  def save_project_scripts(id, base, assets) do
+    MemorySnapshot.get_and_update(__MODULE__, fn state ->
+      if Map.has_key?(state.projects, id) do
+        owners =
+          for {key, model} <- state.models, model["project_id"] == id, into: MapSet.new(), do: key
+
+        current = state.scripts[id] || ProjectScripts.empty(id)
+
+        case ProjectScripts.change(current, base, assets, owners) do
+          {:ok, next} -> {{:ok, next}, put_in(state, [:scripts, id], next)}
+          error -> {error, state}
+        end
+      else
+        {:error, state}
       end
     end)
   end
@@ -121,6 +159,7 @@ defmodule KyuubikiWeb.Library.MemoryBackend do
           next_state =
             state
             |> update_in([:projects], &Map.delete(&1, project_id))
+            |> update_in([:scripts], &Map.delete(&1, project_id))
             |> update_in([:models], fn models ->
               Enum.reduce(model_ids, models, &Map.delete(&2, &1))
             end)
@@ -213,6 +252,13 @@ defmodule KyuubikiWeb.Library.MemoryBackend do
 
           next_state =
             state
+            |> update_in([:scripts], fn scripts ->
+              id = model["project_id"]
+
+              if scripts[id],
+                do: Map.update!(scripts, id, &ProjectScripts.detach(&1, model_id)),
+                else: scripts
+            end)
             |> update_in([:models], &Map.delete(&1, model_id))
             |> update_in([:versions], fn versions ->
               Enum.reduce(version_ids, versions, &Map.delete(&2, &1))
@@ -239,33 +285,33 @@ defmodule KyuubikiWeb.Library.MemoryBackend do
   def create_version(attrs) do
     MemorySnapshot.get_and_update(__MODULE__, fn state ->
       checkpoint(state, :version, attrs, fn state ->
-        case Map.get(state.models, attrs["model_id"]) do
-          nil ->
-            {{:error, {:model_not_found, attrs["model_id"]}}, state}
+        with model when not is_nil(model) <- Map.get(state.models, attrs["model_id"]),
+             :ok <- CheckpointRequest.guard_version(attrs, model["latest_version_id"]) do
+          version = build_version(model["project_id"], model, attrs)
 
-          model ->
-            version = build_version(model["project_id"], model, attrs)
+          updated_model =
+            model
+            |> Map.put("name", attrs["name"] || model["name"])
+            |> Map.put("kind", attrs["kind"] || model["kind"])
+            |> Map.put("material", attrs["material"] || model["material"])
+            |> Map.put(
+              "model_schema_version",
+              attrs["model_schema_version"] || model["model_schema_version"]
+            )
+            |> Map.put("payload", attrs["payload"])
+            |> Map.put("latest_version_id", version["version_id"])
+            |> Map.put("latest_version_number", version["version_number"])
+            |> Map.put("updated_at", DateTime.utc_now(:second))
 
-            updated_model =
-              model
-              |> Map.put("name", attrs["name"] || model["name"])
-              |> Map.put("kind", attrs["kind"] || model["kind"])
-              |> Map.put("material", attrs["material"] || model["material"])
-              |> Map.put(
-                "model_schema_version",
-                attrs["model_schema_version"] || model["model_schema_version"]
-              )
-              |> Map.put("payload", attrs["payload"])
-              |> Map.put("latest_version_id", version["version_id"])
-              |> Map.put("latest_version_number", version["version_number"])
-              |> Map.put("updated_at", DateTime.utc_now(:second))
+          next_state =
+            state
+            |> put_in([:models, updated_model["model_id"]], updated_model)
+            |> put_in([:versions, version["version_id"]], version)
 
-            next_state =
-              state
-              |> put_in([:models, updated_model["model_id"]], updated_model)
-              |> put_in([:versions, version["version_id"]], version)
-
-            {{:ok, version}, next_state}
+          {{:ok, version}, next_state}
+        else
+          nil -> {{:error, {:model_not_found, attrs["model_id"]}}, state}
+          {:error, _} = error -> {error, state}
         end
       end)
     end)
@@ -345,7 +391,14 @@ defmodule KyuubikiWeb.Library.MemoryBackend do
   end
 
   defp empty_state,
-    do: %{projects: %{}, models: %{}, versions: %{}, requests: %{}, project_requests: %{}}
+    do: %{
+      projects: %{},
+      models: %{},
+      versions: %{},
+      requests: %{},
+      project_requests: %{},
+      scripts: %{}
+    }
 
   defp list_models_for_state(state, project_id) do
     state.models

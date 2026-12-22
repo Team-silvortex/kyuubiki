@@ -7,7 +7,7 @@ import {
 } from "@/lib/api/job-status";
 import type { DirectMeshSelectionMode } from "@/lib/api/runtime-types";
 import type { WorkflowGraphDefinition } from "@/lib/api/workflow-types";
-import type { HeadlessExecutionValue, HeadlessWorkflowExecutionBatch } from "@/components/workbench/workbench-headless-workflow-export";
+import type { HeadlessExecutionValue, HeadlessWorkflowExecutionBatch } from "@/lib/scripting/workbench-headless-workflow-export";
 import { defaultHeadlessResultsApiClient, type HeadlessResultsApiClient } from "@/lib/api/headless-results-client";
 import { defaultProjectApiClient, type ProjectApiClient } from "@/lib/api/project-client";
 import {

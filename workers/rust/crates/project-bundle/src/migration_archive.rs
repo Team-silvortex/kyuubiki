@@ -57,7 +57,9 @@ pub(crate) fn build_candidate(
                     &mut budget,
                 )?;
                 receipt.rewritten_entries.push(name.clone());
-            } else if name == "README.txt" {
+            } else if name == "README.txt"
+                || (name.starts_with(crate::lese::ROOT) && name.ends_with(".lese"))
+            {
                 copy_entry(
                     original.as_mut().unwrap(),
                     &mut writer,

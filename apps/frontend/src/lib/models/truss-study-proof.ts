@@ -1,0 +1,88 @@
+import type { Truss2dJobInput, Truss2dResult } from "../api/fem-2d-line";
+import type { JobEnvelope } from "../api/fem-shared";
+import type { Pair, TrussDraft, TrussProof } from "../../../../desktop-shared/src/truss-study";
+
+export function trussInput(design: TrussDraft, force: Pair): Truss2dJobInput {
+  return {
+    nodes: design.nodes.map(([x,y], i) => ({
+      id: "N" + i, x:x / 1000, y:y / 1000, fix_x:i === design.pin,
+      fix_y:i === design.pin || i === design.roller,
+      load_x:i === design.loadNode ? force[0] : 0, load_y:i === design.loadNode ? force[1] : 0,
+    })),
+    elements: design.bars.map(([node_i,node_j,area], i) => ({
+      id:"B" + i, node_i, node_j, area:area / 1e6, youngs_modulus:design.modulusGPa * 1e9,
+    })),
+  };
+}
+
+function close(a: number, b: number, floor = 1e-12) {
+  return Number.isFinite(a) && Number.isFinite(b) &&
+    Math.abs(a - b) <= floor + 1e-8 * Math.max(Math.abs(a),Math.abs(b));
+}
+
+function assert(ok: unknown): asserts ok {
+  if (!ok) throw Error("truss:readback_mismatch");
+}
+
+export function sameTrussInput(raw: unknown, expected: Truss2dJobInput) {
+  const actual = raw as Truss2dJobInput;
+  if (!Array.isArray(actual?.nodes) || !Array.isArray(actual?.elements) ||
+      actual.nodes.length !== expected.nodes.length || actual.elements.length !== expected.elements.length) return false;
+  const matches = (row: object, wanted: object) => Object.entries(wanted).every(([k,v]) => {
+    const a = row?.[k as keyof typeof row];
+    return typeof v === "number" ? Number.isFinite(a) && Math.abs(v-a) <= Math.abs(v) * 1e-13 : a === v;
+  });
+  return expected.nodes.every((n,i) => matches(actual.nodes[i],n)) &&
+    expected.elements.every((e,i) => matches(actual.elements[i],e) &&
+      !actual.elements[i].material_id);
+}
+
+export type TrussIdentity = Pick<TrussProof,"projectId"|"modelId"|"versionId"|"version"|"jobId">;
+
+// Reconstruct members from returned nodal motion, not from a summary metric.
+// All calculations here are SI. Only the final receipt uses mm and MPa.
+export function trussProof(ids: TrussIdentity, input: Truss2dJobInput, envelope: JobEnvelope): TrussProof {
+  const {job} = envelope, r = envelope.result as Truss2dResult & {total_strain_energy?:number};
+  assert(job?.job_id === ids.jobId && job.worker_id && job.status === "completed" && job.has_result !== false &&
+    job.project_id === ids.projectId && job.model_version_id === ids.versionId);
+  assert(sameTrussInput(r?.input,input) && Array.isArray(r.nodes) && Array.isArray(r.elements) &&
+    r.nodes.length === input.nodes.length && r.elements.length === input.elements.length);
+  const residual: Pair[] = [];
+  let max = 0, energyJ = 0, work = 0, magnitude = 0;
+  for (const [i,n] of input.nodes.entries()) {
+    const a = r.nodes[i];
+    assert(a?.index === i && a.id === n.id && close(a.x,n.x) && close(a.y,n.y) &&
+      Number.isFinite(a.ux) && Number.isFinite(a.uy));
+    assert((!n.fix_x || a.ux === 0) && (!n.fix_y || a.uy === 0));
+    max = Math.max(max,Math.hypot(a.ux,a.uy));
+    residual.push([n.load_x,n.load_y]);
+    work += n.load_x * a.ux + n.load_y * a.uy;
+    magnitude += Math.hypot(n.load_x,n.load_y);
+  }
+  const stressesMPa = input.elements.map((b,k) => {
+    const {node_i:i,node_j:j} = b, a = r.elements[k], p = r.nodes[i], q = r.nodes[j];
+    const dx = q.x-p.x, dy = q.y-p.y, length = Math.hypot(dx,dy);
+    const strain = ((q.ux-p.ux)*dx+(q.uy-p.uy)*dy)/(length*length);
+    const stress = strain*b.youngs_modulus, force = stress*b.area;
+    assert(a?.index === k && a.id === b.id && a.node_i === i && a.node_j === j &&
+      close(a.length,length) && close(a.strain,strain) && close(a.stress,stress,1e-4) &&
+      close(a.axial_force,force,1e-7));
+    residual[i][0] += force*dx/length;
+    residual[i][1] += force*dy/length;
+    residual[j][0] -= force*dx/length;
+    residual[j][1] -= force*dy/length;
+    energyJ += force*strain*length/2;
+    return a.stress / 1e6;
+  });
+  input.nodes.forEach((n,i) => {
+    const [x,y] = residual[i];
+    const tol = magnitude*1e-7;
+    assert((n.fix_x || Math.abs(x) < tol) && (n.fix_y || Math.abs(y) < tol));
+  });
+  const peakMPa = Math.max(...stressesMPa.map(Math.abs));
+  assert(close(energyJ,work/2,0) && energyJ > 0 && close(max,r.max_displacement,0) &&
+    close(peakMPa * 1e6, r.max_stress,0));
+  if (r.total_strain_energy !== undefined) assert(close(energyJ,r.total_strain_energy,0));
+  return { ...ids, workerId:job.worker_id, maxMm:max*1000, peakMPa, energyJ, stressesMPa,
+    criticalBar:stressesMPa.findIndex(s => Math.abs(s) === peakMPa) };
+}

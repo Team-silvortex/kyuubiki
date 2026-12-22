@@ -1,5 +1,13 @@
 # Changelog
 
+## daji 3.10.2
+
+- [Start a truss study from a blank project](docs/tutorial-pwdt-automation.html#blank-project-truss). Follow the model's proposals in Workbench, compare multiple loads, take over manually and reopen the report without contacting the model.
+- [Keep Lese scripts with the project](docs/tutorial-pwdt-automation.html#project-scripts). Share one source file between saved models, preserve bindings across rename and export, and inspect the inventory through PWDT or the native project CLI.
+- Store model API credentials separately in the desktop credential store, scoped to the exact provider endpoint and protocol. Session-only access remains available.
+- [Upgrade a copy of an existing library](docs/data-lifecycle.html#sqlite-maintenance) to database revision 4 before activating this runtime. Opening an old database does not upgrade it.
+- Prevent edits against the previous saved model during a pending selection, without blocking manual edits to the local draft.
+
 ## daji 3.10.1
 
 - [Run a bounded study from Hub](docs/tutorial-pwdt-automation.html#automatic-study). Review permissions and limits, compare the returned sections, read back the saved worst-case job, and export the study or nominal model. Provider, transport and invalid proposal errors have separate guidance.

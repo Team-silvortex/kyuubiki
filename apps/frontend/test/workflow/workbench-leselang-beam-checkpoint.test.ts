@@ -3,9 +3,8 @@ import { createHash } from "node:crypto";
 import test from "node:test";
 import { beamDepthEstimate, rectangularBeamInput } from "../../src/lib/models/beam-authoring.ts";
 import type { ModelRecord, ModelVersionRecord } from "../../src/lib/api/project-types.ts";
-import {
-  beamCheckpointSource, beamResultReceipt, type BeamEditor,
-} from "../../src/lib/scripting/leselang-beam-checkpoint.ts";
+import { beamResultReceipt, type BeamEditor } from "../../src/lib/workbench/beam-editor.ts";
+import { beamCheckpointSource } from "../../src/lib/scripting/leselang-beam-checkpoint.ts";
 import { resumeBeamAuthoring } from "../../src/lib/scripting/leselang-beam-authoring.ts";
 
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");

@@ -1,5 +1,8 @@
-import { directMeshMethodForStudyKind, normalizeDirectMeshStudyInput, type DirectMeshStudyKind } from "./direct-mesh-study-contract.ts";
-export type DurableTaskKind = DirectMeshStudyKind | "operator_task";
+import type { DurableTaskKind } from "../api/study-types";
+import { directMeshMethodForStudyKind, normalizeDirectMeshStudyInput } from "./direct-mesh-study-contract.ts";
+
+export type { DurableTaskKind };
+
 export function durableTaskMethod(kind: DurableTaskKind) {
   return kind === "operator_task" ? "run_operator_task_ir" : directMeshMethodForStudyKind(kind);
 }

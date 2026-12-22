@@ -31,11 +31,11 @@ test("Hub study: visible consent, isolated Workbench, grants, supervision and st
             transport: { solver_agents: healthy ? ["local"] : [] } } });
           return true;
         }
-        if (savedJob && req.method() === "GET" && url.pathname.startsWith("/api/v1/jobs/")) {
+        if (req.method() === "GET" && url.pathname.startsWith("/api/v1/jobs/")) {
           const n = Number(url.pathname.split("/").at(-1).replace("study-", ""));
           const data = receipt(submissions[n - 1], n);
           data.result.nodes = data.result.nodes.map((node, i) => ({ ...node, uy: i === 2 ? -data.result.max_displacement : 0 }));
-          savedJob(data);
+          await savedJob?.(data);
           await route.fulfill({ json: data });
           return true;
         }
@@ -64,6 +64,29 @@ test("Hub study: visible consent, isolated Workbench, grants, supervision and st
     assert.deepEqual(run.errors, []);
     assert.doesNotMatch(await run.page.evaluate(() => JSON.stringify([localStorage, sessionStorage, window.__mockInvocations])),
       /test-session-only|private-test-response/);
+  }
+  for (const [mode, boot] of [["batch", "stopped"], ["follow", "running"]]) {
+    await t.test("resume after consent expires during readiness: " + mode, async ctx => {
+      const run = await setup(ctx, { boot });
+      await run.configure();
+      const { page } = run;
+      await page.locator("#mission-" + mode).click();
+      await page.evaluate(() => {
+        const bridge = window.__TAURI__.core;
+        const invoke = bridge.invoke, now = Date.now;
+        bridge.invoke = async (command, payload) => {
+          const result = await invoke(command, payload);
+          if (command === "service_status") Date.now = () => now() + 901_000;
+          return result;
+        };
+      });
+      await run.start();
+      await terminal(run, "failed");
+      assert.match(await page.locator("#mission-status").innerText(), /15-minute approval expired/);
+      assert.equal(await page.locator("#mission-stage iframe").count(), 0);
+      assert.equal(await page.evaluate(() => window.__studyBoot), boot);
+      assert.equal(run.requests.length + run.submissions.length, 0);
+    });
   }
   await t.test("setup does not contact a provider; cancelling consent cannot start a stopped stack", async ctx => {
     const run = await setup(ctx, { language: "zh", boot: "stopped", confirm: () => false });
@@ -172,6 +195,7 @@ test("Hub study: visible consent, isolated Workbench, grants, supervision and st
     await run.start();
     await terminal(run, "failed");
     assert.match(await page.locator("#mission-status").innerText(), /HTTP 503/);
+    assert.match(await page.locator("#mission-usage").innerText(), /API × 2 · HTTP 503 .*tokens: \?/);
     await frame.locator('[data-mission-failure="http"]').waitFor();
     assert.equal(await frame.locator("[data-mission-jobs]").innerText(), "192");
     assert.ok(await page.locator("#mission-design").isHidden());
@@ -179,10 +203,106 @@ test("Hub study: visible consent, isolated Workbench, grants, supervision and st
     const record = await page.evaluate(() => JSON.parse(window.__studySaves[0].content));
     assert.equal(record.progress.round, 2);
     assert.deepEqual(record.modelCalls.map(c => c.status), [200, 503]);
+    assert.match(await page.locator("#mission-status").innerText(), /HTTP 503.*Report saved/);
+    assert.ok(record.readout.notes.includes(await frame.locator("[data-mission-plan]").textContent()));
     assert.equal(record.batches.length, 1);
     assert.deepEqual(record.winners, []);
     assert.equal(run.requests.length, 2);
     assert.equal(run.submissions.length, 192);
+  });
+  const seeds = {
+    a: initial.a, b: { width_um: 18000, thickness_um: 3750 },
+    inside: { width_um: 18000, thickness_um: 4250 }, control: { width_um: 12839, thickness_um: 3100 },
+  };
+  for (const [name, decision, phase, failure] of [
+    ["heavier follow-up", { probe: "reserve" }, "done"],
+    ["wrong schema", { probe: "reserve", a: initial.a }, "failed", "proposal_shape"],
+    ["unavailable choice", { probe: "not-offered" }, "failed", "decision"],
+    ["oversized response", { probe: "x".repeat(257) }, "failed", "proposal_size"],
+    ["provider unavailable", { status: 503, requestId }, "failed", "http"],
+  ]) await t.test("compact review: " + name, async ctx => {
+    const run = await setup(ctx, { width: 1080, height: 760, advise: async n => n === 1 ? seeds : decision });
+    const { page, frame } = run;
+    await run.configure();
+    await page.locator("#mission-settings").click();
+    await page.locator("#mission-rounds").selectOption("1");
+    assert.ok(await page.locator("#mission-compact").isHidden());
+    await page.locator("#mission-rounds").selectOption("2");
+    await page.locator("#mission-bands").check();
+    await page.locator("#mission-compact").check();
+    await run.start();
+    await terminal(run, phase);
+    assert.equal(run.requests.length, 2);
+    const review = run.requests[1];
+    assert.deepEqual(review.grids.map(g => g.probe), ["boundary", "reserve"]);
+    assert.equal(review.verified[0].tested, 16);
+    assert.ok(Math.abs(review.verified[0].min_upper_mass_g - 34.906464) < 1e-9);
+    assert.equal(review.grids.some(g => g.improves), false);
+    await page.locator("#mission-report").click();
+    await page.waitForFunction(() => window.__studySaves?.length === 1);
+    const record = await page.evaluate(() => JSON.parse(window.__studySaves[0].content));
+    assert.ok(record.compactReview && record.stratified);
+    assert.equal(record.progress.jobs, run.submissions.length);
+    assert.equal(record.batches[0].report.completed, 96);
+    assert.deepEqual(record.batches[0].points, seeds);
+    if (phase === "failed") {
+      assert.equal(record.progress.reason, "proposal");
+      assert.equal(record.modelCalls[1].status, decision.status ?? 200);
+      const message = await page.locator("#mission-status").innerText();
+      assert.equal(record.modelFailure.code, failure);
+      assert.equal(record.readout.title, await frame.locator("h1[role=status]").textContent());
+      assert.ok(message.includes(record.readout.title));
+      assert.ok(message.includes(record.readout.notes[1]));
+      if (failure === "http") {
+        assert.match(message, /HTTP 503/);
+        assert.doesNotMatch(message, /probe/);
+      } else {
+        assert.match(message, /probe/);
+        assert.match(message, /finish/);
+        assert.doesNotMatch(message, /width_um|thickness_um|4096|not-offered/);
+        if (failure === "proposal_size") assert.match(message, /256/);
+      }
+      assert.equal(record.batches.length, 1);
+      assert.deepEqual(record.winners, []);
+      assert.equal(record.savedJob, undefined);
+      assert.equal(run.submissions.length, 96);
+      assert.equal(await frame.locator("[data-recommended], [data-mission-winner], [data-mission-sampling]").count(), 0);
+      assert.ok(await page.locator("#mission-design").isHidden());
+      return;
+    }
+    assert.equal(record.batches.length, 2);
+    assert.equal(record.progress.reason, "budget");
+    assert.equal(record.batches[1].probe, "reserve");
+    assert.equal(record.winners[0].round, 1);
+    assert.equal(run.submissions.length, 240);
+    const sampling = await frame.locator("[data-mission-sampling]").innerText();
+    assert.match(sampling, /width \(n=\d+\): .* mm · thickness \(n=\d+\): .* mm/);
+    assert.ok(record.readout.notes[0].endsWith(sampling.trim()));
+    assert.equal(await frame.locator("[data-mission-plan]").getAttribute("data-mission-plan"), "1");
+    assert.equal(await frame.locator("[data-mission-winner] bdi").innerText(), "1 · " + record.winners[0].id);
+    assert.equal(await frame.locator("tr[data-recommended] td:first-child").textContent(), "1 · " + record.winners[0].id);
+    for (const [width, height] of [[1440, 900], [1280, 800], [1080, 760], [390, 760]]) {
+      await page.setViewportSize({ width, height });
+      const box = await frame.locator("[data-mission-readback]").evaluate(async receipt => {
+        await document.fonts.ready;
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const panel = receipt.closest("main");
+        const { top, bottom } = receipt.getBoundingClientRect();
+        return { top, bottom, height: panel.clientHeight, spill: panel.scrollWidth - panel.clientWidth };
+      });
+      assert.ok(box.spill <= 1, "Study overflows at " + width + ": " + JSON.stringify(box));
+      if (width >= 1080) assert.ok(box.top >= 0 && box.bottom <= box.height + 1,
+        "Receipt clipped at " + width + ": " + JSON.stringify(box));
+    }
+    const plans = await frame.locator("[data-batch-plan]").allTextContents();
+    assert.equal(plans[0], await frame.locator("[data-mission-plan]").textContent());
+    assert.match(plans[1], /Target utilization 95%/);
+    const summary = record.readout.notes.find(note => note.includes("≤ 95%"));
+    assert.match(summary, /reserve grid tested/);
+    assert.ok(summary.includes("36.735363 g (+1.828899 g)"));
+    assert.ok((await frame.locator("p").allTextContents()).includes(summary));
+    assert.ok(plans.every(p => record.readout.notes.includes(p)));
+    assert.equal(await frame.locator('[data-mission-readback="verified"] code').innerText(), record.savedJob.jobId);
   });
   await t.test("after approval, returning to Hub keeps the same run; a new approval receives a new group", async ctx => {
     const gate = pendingStep();
@@ -219,11 +339,21 @@ test("Hub study: visible consent, isolated Workbench, grants, supervision and st
       if (state === "fail") assert.match(await page.locator("#mission-status").innerText(), /Not saved/);
     }
     assert.match(await page.locator("#mission-status").innerText(), /Report saved/);
+    assert.match(await page.locator("#mission-design").innerText(), /nominal/i);
     await page.locator("#mission-design").click();
+    await page.locator("#mission-status").filter({ hasText: "-1 / -2 / -3 N" }).waitFor();
     const files = await page.evaluate(() => window.__studySaves);
     assert.deepEqual(files.map(x => x.kind), ["page", "design"]);
-    assert.equal(JSON.parse(files[0].content).jobGroup, group);
-    assert.equal(JSON.parse(files[0].content).readout.title, "Lightest passing design tested");
+    const record = JSON.parse(files[0].content);
+    assert.equal(record.jobGroup, group);
+    assert.equal(record.readout.title, "Lightest passing design tested");
+    assert.deepEqual(record.batches[0].points, initial);
+    assert.equal(record.savedJob.forceN, -3.3);
+    assert.equal(record.savedJob.tipMm, -record.winners[0].displacementMm);
+    assert.equal(record.savedJob.stressMPa, record.winners[0].stressMPa);
+    assert.deepEqual(run.reads.filter(path => path.includes("/jobs/")), ["/api/v1/jobs/" + record.savedJob.jobId]);
+    assert.match(await frame.locator("[data-mission-plan]").innerText(), /12\.839 × 5/);
+    assert.equal(await frame.locator('[data-mission-readback="verified"] code').innerText(), record.savedJob.jobId);
     assert.equal(JSON.parse(files[1].content).kind, "beam_1d");
     assert.equal(run.submissions.length, 192);
     await page.locator("#mission-new").click();
@@ -240,10 +370,50 @@ test("Hub study: visible consent, isolated Workbench, grants, supervision and st
     assert.notEqual(run.submissions[0].project_id, group);
     assert.equal(run.confirmations.length, 1);
   });
+  await t.test("a mismatched automatic readback retains the batch, not a winner or exportable design", async ctx => {
+    const run = await setup(ctx, { savedJob(data) { data.job.project_id = "another-run"; } });
+    await run.configure();
+    await run.page.locator("#mission-settings").click();
+    await run.page.locator("#mission-rounds").selectOption("1");
+    await run.start();
+    await terminal(run, "failed");
+    assert.equal(await run.frame.locator("[data-mission-winner]").count(), 0);
+    assert.ok(await run.page.locator("#mission-design").isHidden());
+    await run.page.locator("#mission-report").click();
+    const record = await run.page.evaluate(() => JSON.parse(window.__studySaves[0].content));
+    assert.equal(record.progress.reason, "mismatch");
+    assert.equal(record.progress.jobs, 192);
+    assert.equal(record.batches[0].report.completed, 192);
+    assert.deepEqual(record.winners, []);
+    assert.equal(record.savedJob, undefined);
+    assert.equal(run.reads.filter(path => path.includes("/jobs/")).length, 1);
+    assert.equal(run.requests.length, 1);
+    assert.equal(run.submissions.length, 192);
+  });
+  await t.test("stop during the last read wins over a late correct job, without a new solve", async ctx => {
+    const read = pendingStep(), gate = pendingStep();
+    ctx.after(() => gate.resolve());
+    const run = await setup(ctx, { savedJob: () => { read.resolve(); return gate.promise; } });
+    await run.configure();
+    await run.page.locator("#mission-settings").click();
+    await run.page.locator("#mission-rounds").selectOption("1");
+    await run.start();
+    await run.frame.locator("h1").filter({ hasText: "Reading saved job" }).waitFor();
+    await read.promise;
+    assert.ok(await run.page.locator("#mission-design").isHidden());
+    await run.page.locator("#mission-stop").click();
+    gate.resolve();
+    await terminal(run, "stopped");
+    assert.ok(await run.page.locator("#mission-design").isHidden());
+    assert.equal(await run.frame.locator("[data-mission-winner]").count(), 0);
+    assert.equal(run.requests.length, 1);
+    assert.equal(run.submissions.length, 192);
+    assert.equal(run.reads.filter(path => path.includes("/jobs/")).length, 1);
+  });
   await t.test("reading a mismatched saved job cannot claim a match; a retry does not re-run the study", async ctx => {
     let reads = 0;
     const run = await setup(ctx, { savedJob(data) {
-      if (++reads !== 2) data.job.project_id = "different-group";
+      if (++reads % 2 === 0) data.job.project_id = "different-group";
     } });
     await run.configure();
     await run.page.locator("#mission-settings").click();
@@ -258,7 +428,7 @@ test("Hub study: visible consent, isolated Workbench, grants, supervision and st
       if (expected === "failed") assert.doesNotMatch(content, /Saved job matches|study-\d+/);
       else assert.match(content, /Saved job matches.*study-\d+/);
     }
-    assert.equal(reads, 3);
+    assert.equal(reads, 4);
     assert.equal(new Set(run.reads.slice(before)).size, 1);
     assert.equal(run.reads.length, before + 3);
     assert.equal(run.requests.length, 1);

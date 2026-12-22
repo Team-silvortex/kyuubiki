@@ -1,5 +1,7 @@
 "use client";
 
+import { requestJson } from "@/lib/api/core";
+import { createProjectScriptService } from "./project-script-service";
 import { defaultProjectApiClient } from "@/lib/api/project-client";
 import { buildWorkbenchApiAuthHeaders, captureWorkbenchApiAuthority } from "@/lib/api/auth-context";
 import { resolveWorkbenchApiUrl } from "@/lib/api/backend-target";
@@ -29,6 +31,7 @@ export const workbenchProjectLibraryBackendService = createProjectLibraryBackend
   createModel: defaultProjectApiClient.createModel,
   createModelVersion: defaultProjectApiClient.createModelVersion,
   createProject: defaultProjectApiClient.createProject,
+  scripts: createProjectScriptService(requestJson, captureWorkbenchApiAuthority),
   deleteModel: defaultProjectApiClient.deleteModel,
   deleteModelVersion: defaultProjectApiClient.deleteModelVersion,
   deleteProject: defaultProjectApiClient.deleteProject,

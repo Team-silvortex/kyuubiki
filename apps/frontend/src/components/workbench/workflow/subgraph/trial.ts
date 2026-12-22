@@ -3,7 +3,7 @@ import type { JobEnvelope } from "@/lib/api/fem-shared";
 import { isWorkflowJobStatusContractValid, resolveWorkflowRunPollDisposition } from "@/lib/api/job-status";
 import type { WorkbenchWorkflowBackendService } from "@/lib/workbench/workflow-backend-service-core";
 import { executionGraph } from "@/lib/workbench/workflow-executable";
-import type { MigrationPreview } from "./asset-storage";
+import type { MigrationPreview } from "./definition";
 import { parameterValue } from "./model";
 import { compareRegression } from "./regression";
 

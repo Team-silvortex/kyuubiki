@@ -38,17 +38,29 @@ function installStorageHarness() {
   };
 }
 
-test("script panel storage migrates a valid legacy draft into session scope", () => {
+test("new sessions neither import nor delete previous local scripts", () => {
   const harness = installStorageHarness();
   const key = "script-draft";
-  harness.local.set(key, JSON.stringify({ code: "print('legacy')" }));
+  const old = JSON.stringify({ code: "print('legacy')" });
+  harness.local.set(key, old);
   try {
-    assert.deepEqual(safeWorkbenchPanelStorageGetResult(key), {
-      value: { code: "print('legacy')" },
-      readable: true,
-    });
-    assert.equal(harness.local.has(key), false);
-    assert.equal(harness.session.get(key), JSON.stringify({ code: "print('legacy')" }));
+    assert.deepEqual(safeWorkbenchPanelStorageGetResult(key), { value: null, readable: true });
+    assert.equal(harness.session.has(key), false);
+    assert.equal(writeWorkbenchPanelStorage(key, "new draft"), true);
+    assert.deepEqual(safeWorkbenchPanelStorageGetResult(key), { value: { code: "new draft" }, readable: true });
+    assert.equal(harness.local.get(key), old);
+  } finally {
+    harness.restore();
+  }
+});
+
+test("blocked session storage never falls back to persisted scripts", () => {
+  const harness = installStorageHarness();
+  harness.local.set("draft", JSON.stringify({ code: "old script" }));
+  Object.defineProperty(window, "sessionStorage", { get() { throw Error("storage unavailable"); } });
+  try {
+    assert.deepEqual(safeWorkbenchPanelStorageGetResult("draft"), { value: null, readable: false });
+    assert.equal(writeWorkbenchPanelStorage("draft", "new script"), false);
   } finally {
     harness.restore();
   }
@@ -57,6 +69,7 @@ test("script panel storage migrates a valid legacy draft into session scope", ()
 test("script panel storage reports corrupt drafts without overwriting them", () => {
   const harness = installStorageHarness();
   const key = "script-draft";
+  harness.local.set(key, JSON.stringify({ code: "old" }));
   harness.session.set(key, "");
   try {
     assert.deepEqual(safeWorkbenchPanelStorageGetResult(key), {

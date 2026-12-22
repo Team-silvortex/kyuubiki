@@ -1,5 +1,6 @@
 "use client";
 
+import { ProjectScriptEntry } from "./project-script-entry";
 import { HistoryWorkspaceCard } from "@/components/workbench/library/workbench-history-workspace-card";
 import type {
   ModelPage,
@@ -10,6 +11,11 @@ import { VirtualList } from "@/components/ui/virtual-list";
 type WorkbenchLibraryModelsPanelProps = Pick<
   WorkbenchLibrarySidebarProps,
   | "labels"
+  | "projects"
+  | "selectedProjectId"
+  | "opening"
+  | "openProjectScripts"
+  | "language"
   | "loadedModelName"
   | "modelRows"
   | "modelVersionCount"
@@ -31,6 +37,11 @@ type WorkbenchLibraryModelsPanelProps = Pick<
 
 export function WorkbenchLibraryModelsPanel({
   labels,
+  projects,
+  selectedProjectId,
+  opening,
+  openProjectScripts,
+  language,
   loadedModelName,
   modelPage,
   modelRows,
@@ -48,7 +59,10 @@ export function WorkbenchLibraryModelsPanel({
   setModelPage,
   versionRows,
 }: WorkbenchLibraryModelsPanelProps) {
+  const project = projects.find(item => item.project_id === selectedProjectId);
   const latestModelRow = modelRows[0] ?? null;
+  const loadingModel = opening?.kind === "model" ? opening.id : null;
+  const loadingVersion = opening?.kind === "version" ? opening.id : null;
 
   return (
     <>
@@ -91,20 +105,24 @@ export function WorkbenchLibraryModelsPanel({
             <div className="form-grid compact">
               <label>
                 <span>{labels.modelName}</span>
+                {/* A local edit supersedes the pending read; only persisted actions need locking. */}
                 <input value={loadedModelName} onChange={(event) => onLoadedModelNameChange(event.target.value)} />
               </label>
             </div>
             <div className="button-row">
-              <button className="ghost-button" onClick={() => onSaveModel(false)} type="button">
+              <button className="ghost-button" disabled={!!opening} onClick={() => onSaveModel(false)} type="button">
                 {labels.save}
               </button>
-              <button className="ghost-button" onClick={() => onSaveModel(true)} type="button">
+              <button className="ghost-button" disabled={!!opening} onClick={() => onSaveModel(true)} type="button">
                 {labels.saveAs}
               </button>
-              <button className="ghost-button" disabled={!selectedModelId} onClick={onDeleteSavedModel} type="button">
+              <button className="ghost-button" disabled={!!opening || !selectedModelId} onClick={onDeleteSavedModel} type="button">
                 {labels.deleteSavedModel}
               </button>
             </div>
+            {project && selectedModelId && project.models?.some(m => m.model_id === selectedModelId) &&
+              <ProjectScriptEntry key={project.project_id} project={project} modelOnly
+                disabled={!!opening} language={language} selectedModelId={selectedModelId} open={openProjectScripts} />}
             <VirtualList
               className="history-list"
               items={modelRows}
@@ -115,10 +133,11 @@ export function WorkbenchLibraryModelsPanel({
               renderItem={(model) => (
                 <button
                   className={`history-item${selectedModelId === model.id ? " history-item--active" : ""}`}
+                  aria-busy={loadingModel === model.id}
                   onClick={() => onOpenSavedModel(model.id)}
                   type="button"
                 >
-                  <strong>{model.name}</strong>
+                  <strong>{model.name}{loadingModel === model.id && " …"}</strong>
                   <span>{model.kindLabel}</span>
                   <small>
                     {labels.updatedAt}: {model.updatedAt}
@@ -135,10 +154,10 @@ export function WorkbenchLibraryModelsPanel({
               <span>{modelVersionCount}</span>
             </div>
             <div className="button-row">
-              <button className="ghost-button" disabled={!selectedVersionId} onClick={onRenameSelectedVersion} type="button">
+              <button className="ghost-button" disabled={!!opening || !selectedVersionId} onClick={onRenameSelectedVersion} type="button">
                 {labels.renameVersion}
               </button>
-              <button className="ghost-button" disabled={!selectedVersionId} onClick={onDeleteSelectedVersion} type="button">
+              <button className="ghost-button" disabled={!!opening || !selectedVersionId} onClick={onDeleteSelectedVersion} type="button">
                 {labels.deleteVersion}
               </button>
             </div>
@@ -152,10 +171,11 @@ export function WorkbenchLibraryModelsPanel({
               renderItem={(version) => (
                 <button
                   className={`history-item${selectedVersionId === version.id ? " history-item--active" : ""}`}
+                  aria-busy={loadingVersion === version.id}
                   onClick={() => onOpenSavedVersion(version.id)}
                   type="button"
                 >
-                  <strong>{version.name}</strong>
+                  <strong>{version.name}{loadingVersion === version.id && " …"}</strong>
                   <span>{version.versionLabel}</span>
                   <small>
                     {labels.updatedAt}: {version.updatedAt}

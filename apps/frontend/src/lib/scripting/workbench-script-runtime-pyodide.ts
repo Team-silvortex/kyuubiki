@@ -206,6 +206,9 @@ class _KyuubikiBridge:
         self._require_current_context(result)
         return result.get("projectId")
 
+    async def list_project_scripts(self):
+        return await self.invoke("project/listScripts")
+
     async def select_project(self, project_id):
         return await self.invoke("project/select", {"projectId": project_id})
 

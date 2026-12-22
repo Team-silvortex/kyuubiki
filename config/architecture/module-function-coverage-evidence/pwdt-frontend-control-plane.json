@@ -178,7 +178,7 @@
           "apps/frontend/src/components/workbench/workbench-heat-thermo-projection.ts",
           "apps/frontend/test/workflow/workbench-heat-thermo-projection.test.ts",
           "apps/frontend/src/lib/workbench/history.ts",
-          "apps/frontend/src/components/workbench/workbench-top-level-actions-controller.ts",
+          "apps/frontend/src/components/workbench/workbench-script-snapshot.ts",
           "apps/frontend/src/components/workbench/workbench-run-controller.ts",
           "apps/frontend/src/components/workbench/workbench-primary-actions-controller.ts",
           "apps/frontend/test/workflow/workbench-history.test.ts",

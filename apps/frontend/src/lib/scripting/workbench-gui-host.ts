@@ -8,7 +8,8 @@ import type { PanelSide, PanelEdgeEdit } from "../models/panel-edge";
 import { createSolidFaceControls, type SolidEdit } from "./leselang-solid-face.ts";
 import type { SolidSide } from "../models/solid-face-case";
 import { createSolidCheckControls,createSolidStudyObservation, type SolidCheckGrant } from "./leselang-solid-check.ts";
-import type { BeamEditor, createBeamAuthoring, resumeBeamAuthoring } from "./leselang-beam-authoring";
+import type { BeamEditor } from "../workbench/beam-editor";
+import type { createBeamAuthoring, resumeBeamAuthoring } from "./leselang-beam-authoring";
 
 declare global {
   interface Window { __kyuubikiBeginBeamLese?: () => Promise<ReturnType<typeof createBeamAuthoring>> }

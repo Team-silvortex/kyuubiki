@@ -44,6 +44,11 @@ export const copyByLanguage: Record<BuiltInWorkbenchLanguage, WorkbenchCopy> = {
   es: {
     ...copyEn,
     ...copyEsPrimary,
+    kinds: {
+      ...copyEn.kinds,
+      electrostatic_plane_triangle_2d: "Triángulo electrostático 2D",
+      electrostatic_plane_quad_2d: "Cuadrilátero electrostático 2D",
+    },
     rail: { ...copyEn.rail, ...copyEsPrimary.rail },
     sections: { ...copyEn.sections, ...copyEsPrimary.sections },
     tabs: { ...copyEn.tabs, ...copyEsPrimary.tabs },

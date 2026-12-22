@@ -237,6 +237,18 @@
           "markdownDescription": "Enables the launch_workbench_gui command."
         },
         {
+          "description": "Request one HTTPS completion using the selected saved Hub credential.",
+          "type": "string",
+          "const": "allow-model-completion",
+          "markdownDescription": "Request one HTTPS completion using the selected saved Hub credential."
+        },
+        {
+          "description": "Manage an endpoint-bound Hub model credential. No secret readback.",
+          "type": "string",
+          "const": "allow-model-credential",
+          "markdownDescription": "Manage an endpoint-bound Hub model credential. No secret readback."
+        },
+        {
           "description": "Enables the open_accuracy_baselines_doc command.",
           "type": "string",
           "const": "allow-open-accuracy-baselines-doc",

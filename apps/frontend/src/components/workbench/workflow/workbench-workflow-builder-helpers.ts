@@ -1,7 +1,7 @@
 "use client";
 
 import type { Dispatch, RefObject, SetStateAction } from "react";
-import type { WorkbenchAlertItem } from "@/components/workbench/workbench-alert-strip";
+import type { WorkbenchAlertItem } from "@/components/workbench/workbench-alert-state";
 import { dismissWorkbenchAlert, upsertWorkbenchAlert } from "@/components/workbench/workbench-alert-state";
 import {
   dismissWorkbenchNotice,

@@ -12,6 +12,20 @@ defmodule KyuubikiWeb.Library do
     read(fn -> backend().list_projects() end, true)
   end
 
+  def export_project_scripts do
+    read(fn -> backend().export_project_scripts() end, true)
+  end
+
+  def get_project_scripts(id) when is_binary(id) do
+    read(fn -> backend().get_project_scripts(id) end, true)
+  end
+
+  def save_project_scripts(id, attrs) when is_binary(id) do
+    with {:ok, base, assets} <- KyuubikiWeb.Library.ProjectScripts.validate(attrs) do
+      FailureBoundary.run(fn -> backend().save_project_scripts(id, base, assets) end)
+    end
+  end
+
   def get_project(project_id) when is_binary(project_id) do
     read(fn -> backend().get_project(project_id) end, true)
   end
@@ -177,9 +191,10 @@ defmodule KyuubikiWeb.Library do
   defp normalize_version_attrs(attrs) do
     with {:ok, model_id} <- fetch_required_string(attrs, ["model_id", :model_id]),
          {:ok, payload} <- fetch_required_map(attrs, ["payload", :payload]),
+         {:ok, guard} <- version_guard(attrs),
          {:ok, request_id} <- KyuubikiWeb.Library.CheckpointRequest.normalize(attrs) do
       {:ok,
-       %{
+       Map.merge(guard, %{
          "version_id" => random_id(),
          "request_id" => request_id,
          "model_id" => model_id,
@@ -190,7 +205,22 @@ defmodule KyuubikiWeb.Library do
            fetch_optional_string(attrs, ["model_schema_version", :model_schema_version]) ||
              @default_model_schema_version,
          "payload" => payload
-       }}
+       })}
+    end
+  end
+
+  defp version_guard(attrs) do
+    case Map.get(attrs, "expected_version_id", Map.get(attrs, :expected_version_id, :absent)) do
+      :absent ->
+        {:ok, %{}}
+
+      value when is_binary(value) and byte_size(value) in 1..160 ->
+        if Regex.match?(~r/\A[A-Za-z0-9_-]+\z/, value),
+          do: {:ok, %{"expected_version_id" => value}},
+          else: {:error, :invalid_expected_version_id}
+
+      _ ->
+        {:error, :invalid_expected_version_id}
     end
   end
 

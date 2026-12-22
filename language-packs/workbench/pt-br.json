@@ -4,11 +4,11 @@
   "language": "pt-BR",
   "targetSurface": "workbench",
   "name": "Portuguese (Brazil) Workbench Core",
-  "version": "3.10.1",
+  "version": "3.10.2",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.1",
+  "targetAppVersion": "3.10.2",
   "source": "downloaded",
-  "updatedAt": "2026-12-20T00:00:00.000Z",
+  "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Portuguese (Brazil) UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -288,6 +288,8 @@
     "kinds": {
       "axial_bar_1d": "Barra axial 1D",
       "beam_1d": "Feixe 1D",
+      "electrostatic_plane_quad_2d": "Quadrilátero eletrostático 2D",
+      "electrostatic_plane_triangle_2d": "Triângulo eletrostático 2D",
       "frame_2d": "Quadro 2D",
       "heat_bar_1d": "Barra de calor 1D",
       "heat_plane_quad_2d": "Quad plano de calor 2D",

@@ -137,3 +137,13 @@ commands.allow = ["hub_direct_mesh_regression_snapshot"]
 identifier = "allow-hub-regression-gate-report"
 description = "Enables the hub_regression_gate_report command."
 commands.allow = ["hub_regression_gate_report"]
+
+[[permission]]
+identifier = "allow-model-credential"
+description = "Manage an endpoint-bound Hub model credential. No secret readback."
+commands.allow = ["model_credential"]
+
+[[permission]]
+identifier = "allow-model-completion"
+description = "Request one HTTPS completion using the selected saved Hub credential."
+commands.allow = ["model_completion"]

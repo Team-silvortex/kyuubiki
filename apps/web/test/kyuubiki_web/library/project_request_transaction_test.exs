@@ -39,14 +39,14 @@ defmodule KyuubikiWeb.Library.ProjectRequestTransactionTest do
       path = Path.join(Fixture.directory(), "project-receipt.sqlite3")
 
       created =
-        with_repo(path, fn ->
+        Fixture.with_sqlite_repo(path, fn ->
           DatabaseMigrations.boot!(Repo, :sqlite)
           {:ok, created} = Library.create_project(input())
           if unquote(deleted), do: Library.delete_project(created["project_id"])
           created
         end)
 
-      with_repo(path, fn ->
+      Fixture.with_sqlite_repo(path, fn ->
         DatabaseMigrations.boot!(Repo, :sqlite)
 
         expected =
@@ -62,7 +62,7 @@ defmodule KyuubikiWeb.Library.ProjectRequestTransactionTest do
   test "independent SQLite connections serialize the same project request" do
     path = Path.join(Fixture.directory(), "concurrent.sqlite3")
 
-    with_repo(path, fn ->
+    Fixture.with_sqlite_repo(path, fn ->
       DatabaseMigrations.boot!(Repo, :sqlite)
       repo = Repo.get_dynamic_repo()
 
@@ -84,7 +84,7 @@ defmodule KyuubikiWeb.Library.ProjectRequestTransactionTest do
   test "a busy writer leaves no partial project or receipt, and explicit retry commits once" do
     path = Path.join(Fixture.directory(), "busy-writer.sqlite3")
 
-    with_repo(path, [pool_size: 1, busy_timeout: 0], fn ->
+    Fixture.with_sqlite_repo(path, [pool_size: 1, busy_timeout: 0], fn ->
       DatabaseMigrations.boot!(Repo, :sqlite)
       repo = Repo.get_dynamic_repo()
       {:sqlite, lock} = connection = Fixture.open!(path)
@@ -116,41 +116,6 @@ defmodule KyuubikiWeb.Library.ProjectRequestTransactionTest do
       assert listed["models"] == []
       assert SQL.query!(repo, "SELECT count(*) FROM kyuubiki_project_requests", []).rows == [[1]]
     end)
-  end
-
-  defp with_repo(path, options \\ [], callback) do
-    # Exercise concurrent runtime connections in WAL mode, not the offline copy-upgrade mode.
-    # Set the persistent journal mode before competing pool connections configure the new file.
-    {:ok, db} = Exqlite.Sqlite3.open(path)
-
-    try do
-      :ok = Exqlite.Sqlite3.execute(db, "PRAGMA journal_mode=WAL")
-    after
-      Exqlite.Sqlite3.close(db)
-    end
-
-    {:ok, pid} =
-      Repo.start_link(
-        Keyword.merge(
-          [
-            name: nil,
-            database: path,
-            pool_size: 2,
-            journal_mode: :wal,
-            busy_timeout: 5_000
-          ],
-          options
-        )
-      )
-
-    previous = Repo.put_dynamic_repo(pid)
-
-    try do
-      callback.()
-    after
-      Repo.put_dynamic_repo(previous)
-      Supervisor.stop(pid)
-    end
   end
 
   defp input, do: %{"request_id" => "durable-project-request-0001", "name" => "Durable study"}

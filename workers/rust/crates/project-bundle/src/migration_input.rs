@@ -74,7 +74,8 @@ pub(crate) fn read_source(path: &Path, limits: &ProjectMigrationLimits) -> Resul
     if paths::has_extension(path, "kyuubiki") {
         let mut archive = open_archive(path, limits)?;
         inventory(&mut archive, limits)?;
-        read_json_entry(&mut archive, "project.json", limits.max_manifest_bytes)
+        let raw = read_json_entry(&mut archive, "project.json", limits.max_manifest_bytes)?;
+        crate::lese_files::from_archive(&mut archive, raw)
     } else {
         let file = File::open(path).map_err(|error| error.to_string())?;
         read_json(file, limits.max_manifest_bytes)

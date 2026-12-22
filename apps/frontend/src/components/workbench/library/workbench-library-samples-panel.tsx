@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 
 import type {
   SamplePage,
@@ -39,6 +39,9 @@ export function WorkbenchLibrarySamplesPanel({
   workflowCatalogBusy,
   workflowCatalogEntries,
 }: WorkbenchLibrarySamplesPanelProps) {
+  const errorId = useId();
+  const [importError, setImportError] = useState<string>();
+  const [reading, setReading] = useState(false);
   const groupedSampleRows = useMemo(() => {
     const groups = new Map<string, { label: string; rows: typeof sampleRows }>();
     for (const sample of sampleRows.filter((entry) => entry.domainKey === selectedSampleDomain)) {
@@ -167,15 +170,34 @@ export function WorkbenchLibrarySamplesPanel({
           </div>
         </>
       ) : (
-        <label className="import-box">
-          <span>{labels.importModel}</span>
-          <small>{labels.importHint}</small>
-          <input
-            type="file"
-            accept=".json,application/json"
-            onChange={(event) => onImportModel(event.target.files?.[0])}
-          />
-        </label>
+        <div className="import-box" data-model-import="">
+          <label>
+            <span>{labels.importModel}</span>
+            <small>{labels.importHint}</small>
+            <input
+              type="file"
+              accept=".json,application/json"
+              disabled={reading}
+              aria-invalid={!!importError}
+              aria-describedby={importError ? errorId : undefined}
+              onChange={async (event) => {
+                const input = event.currentTarget;
+                const file = input.files?.[0];
+                if (!file) return;
+                setImportError(undefined);
+                setReading(true);
+                try {
+                  const error = await onImportModel(file);
+                  if (error) input.value = "";
+                  setImportError(error);
+                } finally {
+                  setReading(false);
+                }
+              }}
+            />
+          </label>
+          {importError && <small id={errorId} role="alert" dir="auto" data-model-import-error="">{importError}</small>}
+        </div>
       )}
     </section>
   );

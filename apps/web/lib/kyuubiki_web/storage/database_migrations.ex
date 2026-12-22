@@ -5,6 +5,7 @@ defmodule KyuubikiWeb.Storage.DatabaseMigrations do
     DatabaseShape,
     MigrationQuery,
     ProjectRequestSchema,
+    ProjectScriptSchema,
     RuntimeSchema
   }
 
@@ -12,7 +13,8 @@ defmodule KyuubikiWeb.Storage.DatabaseMigrations do
   @migration_id "runtime-baseline-0001"
   @checkpoint_id "runtime-checkpoint-requests-0002"
   @project_id "runtime-project-requests-0003"
-  @version 3
+  @script_id "runtime-project-scripts-0004"
+  @version 4
   @checksums %{
     sqlite: "47a5d48a814f16803536b3edbaa4e15542f496b15e49ac656f62452258a6e586",
     postgres: "7655c5ee1acdb0e82367ba730d72acbd48b24a5ea420c0adc1c0ad2622d7e5a7"
@@ -24,6 +26,11 @@ defmodule KyuubikiWeb.Storage.DatabaseMigrations do
   @project_checksums %{
     sqlite: "ff80cdbfd531319e8e3375ef5e8bad9824c6f8663c1808ba0ad278432ce2a370",
     postgres: "de30c7e026d93749f963cd96a5e3e7de306e21fa6cc800e970ea07ed24187f2f"
+  }
+
+  @script_checksums %{
+    sqlite: "f045f120caabc21734beff42f4b64e618cb4d6182ec0766e3d370813ce4ad1c5",
+    postgres: "32c9fd6186054f173c0e0f3c4093da4e3383caad4b0761c113604210e2dc4f86"
   }
 
   def version, do: @version
@@ -61,21 +68,20 @@ defmodule KyuubikiWeb.Storage.DatabaseMigrations do
     actual
   end
 
-  def checksum(backend, 2) do
-    recipe = [@checkpoint_id | CheckpointSchema.statements(backend)]
+  def checksum(backend, 2),
+    do: verify_recipe(backend, @checkpoint_id, CheckpointSchema, @checkpoint_checksums)
+
+  def checksum(backend, 3),
+    do: verify_recipe(backend, @project_id, ProjectRequestSchema, @project_checksums)
+
+  def checksum(backend, 4),
+    do: verify_recipe(backend, @script_id, ProjectScriptSchema, @script_checksums)
+
+  defp verify_recipe(backend, id, schema, checksums) do
+    recipe = [id | schema.statements(backend)]
     actual = :crypto.hash(:sha256, Enum.join(recipe, "\n")) |> Base.encode16(case: :lower)
 
-    if actual != Map.fetch!(@checkpoint_checksums, backend),
-      do: raise("immutable migration recipe changed; add a new revision instead")
-
-    actual
-  end
-
-  def checksum(backend, 3) do
-    recipe = [@project_id | ProjectRequestSchema.statements(backend)]
-    actual = :crypto.hash(:sha256, Enum.join(recipe, "\n")) |> Base.encode16(case: :lower)
-
-    if actual != Map.fetch!(@project_checksums, backend),
+    if actual != Map.fetch!(checksums, backend),
       do: raise("immutable migration recipe changed; add a new revision instead")
 
     actual
@@ -106,7 +112,7 @@ defmodule KyuubikiWeb.Storage.DatabaseMigrations do
       "data_version" => data_version,
       "target_data_version" => @version,
       "minimum_reader_version" => @version,
-      "migration_id" => @project_id,
+      "migration_id" => migration_id(@version),
       "migration_sha256" => checksum(backend),
       "managed_table_count" => length(managed),
       "pending_columns" =>
@@ -123,6 +129,7 @@ defmodule KyuubikiWeb.Storage.DatabaseMigrations do
           apply_baseline!(connection, backend)
           apply_checkpoint!(connection, backend)
           apply_project_requests!(connection, backend)
+          apply_project_scripts!(connection, backend)
 
         "current" ->
           :ok
@@ -144,6 +151,7 @@ defmodule KyuubikiWeb.Storage.DatabaseMigrations do
       if version < 1, do: apply_baseline!(connection, backend)
       if version < 2, do: apply_checkpoint!(connection, backend)
       if version < 3, do: apply_project_requests!(connection, backend)
+      if version < 4, do: apply_project_scripts!(connection, backend)
 
       plan!(connection, backend)
     end)
@@ -184,9 +192,16 @@ defmodule KyuubikiWeb.Storage.DatabaseMigrations do
     record_migration!(connection, backend, 3, @project_id)
   end
 
+  defp apply_project_scripts!(connection, backend) do
+    Enum.each(ProjectScriptSchema.statements(backend), &MigrationQuery.rows!(connection, &1))
+    DatabaseShape.validate!(connection, backend, :current, 4)
+    record_migration!(connection, backend, 4, @script_id)
+  end
+
   defp migration_id(1), do: @migration_id
   defp migration_id(2), do: @checkpoint_id
   defp migration_id(3), do: @project_id
+  defp migration_id(4), do: @script_id
 
   defp record_migration!(connection, backend, version, id) do
     MigrationQuery.rows!(

@@ -270,7 +270,7 @@
         ],
         "files": [
           "apps/frontend/src/lib/scripting/headless-service-action-contracts.json",
-          "apps/frontend/src/components/workbench/workbench-headless-workflow-contract.ts",
+          "apps/frontend/src/lib/scripting/workbench-headless-workflow-contract.ts",
           "apps/frontend/package.json",
           "apps/web/lib/kyuubiki_web/analysis_job_records.ex",
           "apps/web/lib/kyuubiki_web/router.ex",

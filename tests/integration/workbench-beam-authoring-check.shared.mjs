@@ -7,7 +7,7 @@ function near(value, expected) {
     "Expected " + expected + ", got " + value);
 }
 
-export function compareInput(input, depthMm) {
+export function compareInput(input, depthMm, forceN = -3) {
   assert.equal(input.nodes.length, 3);
   assert.equal(input.elements.length, 2);
   input.nodes.forEach((node, i) => {
@@ -15,7 +15,7 @@ export function compareInput(input, depthMm) {
     near(node.x, 0.1 * i);
     assert.equal(node.fix_y, i === 0);
     assert.equal(node.fix_rz, i === 0);
-    near(node.load_y, i === 2 ? -3 : 0);
+    near(node.load_y, i === 2 ? forceN : 0);
     near(node.moment_z, 0);
   });
   input.elements.forEach((e, i) => {
@@ -28,13 +28,30 @@ export function compareInput(input, depthMm) {
   });
 }
 
-function analytical(depth) {
-  const tipMm = -3 * 200 ** 3 / (3 * 69000 * (12 * depth ** 3 / 12));
-  const peakStressMPa = 3 * 200 * (depth / 2) / (12 * depth ** 3 / 12);
+export function analytical(depth, forceN = -3) {
+  const tipMm = forceN * 200 ** 3 / (3 * 69000 * (12 * depth ** 3 / 12));
+  const peakStressMPa = Math.abs(forceN) * 200 * (depth / 2) / (12 * depth ** 3 / 12);
   // Euler-Bernoulli point load: u(x)/u(L) = (x/L)^2 (3 - x/L)/2.
   return { tipMm, midMm: tipMm * 5 / 16, tipRad: 3 * tipMm / 400,
-    rootShearN: 3, rootMomentNm: 3 * 0.2, peakStressMPa, strainEnergyJ: -3 * tipMm / 2000,
+    rootShearN: -forceN, rootMomentNm: -forceN * 0.2, peakStressMPa, strainEnergyJ: forceN * tipMm / 2000,
     massG: 200 * 12 * depth * 2700 / 1e6, feasible: Math.abs(tipMm) <= 1 && peakStressMPa <= 15 };
+}
+
+export function compareBeamResult(result, depth, forceN = -3) {
+  const reference = analytical(depth, forceN);
+  near(result.nodes[0].uy, 0);
+  near(result.nodes[0].rz, 0);
+  near(result.nodes[1].uy * 1000, reference.midMm);
+  near(result.nodes[2].rz, reference.tipRad);
+  near(result.nodes[2].uy * 1000, reference.tipMm);
+  near(result.elements[0].shear_force_i, reference.rootShearN);
+  near(result.elements[0].moment_i, reference.rootMomentNm);
+  near(result.elements[0].moment_j, -reference.rootMomentNm / 2);
+  near(result.elements[1].moment_i, reference.rootMomentNm / 2);
+  near(result.elements.reduce((sum, e) => sum + e.strain_energy, 0), reference.strainEnergyJ);
+  near(result.max_stress / 1e6, reference.peakStressMPa);
+  near(result.total_strain_energy, reference.strainEnergyJ);
+  return reference;
 }
 
 export async function verifyBeamStudy(request, api, writes, timeline) {
@@ -65,6 +82,7 @@ export function verifyBeamRecords(writes, timeline, archive) {
   assert.notEqual(rows[0].jobId, rows[1].jobId);
   assert.notEqual(rows[0].versionId, rows[1].versionId);
   assert.equal(rows[0].modelId, rows[1].modelId);
+  assert.equal(writes[3].path, "/api/v1/models/" + rows[0].modelId + "/versions/after/" + rows[0].versionId);
   assert.equal(rows[0].beam.depthMm, 4);
   const results = [];
   for (const [i, row] of rows.entries()) {
@@ -96,19 +114,7 @@ export function verifyBeamRecords(writes, timeline, archive) {
     assert.equal(job.project_id, row.projectId);
     assert.equal(job.project_id, version.project_id);
     for (const input of [saved.payload, version.payload, submitted, result.input]) compareInput(input, depth);
-    const reference = analytical(depth);
-    near(result.nodes[0].uy, 0);
-    near(result.nodes[0].rz, 0);
-    near(result.nodes[1].uy * 1000, reference.midMm);
-    near(result.nodes[2].rz, reference.tipRad);
-    near(result.nodes[2].uy * 1000, reference.tipMm);
-    near(result.elements[0].shear_force_i, reference.rootShearN);
-    near(result.elements[0].moment_i, reference.rootMomentNm);
-    near(result.elements[0].moment_j, -reference.rootMomentNm / 2);
-    near(result.elements[1].moment_i, reference.rootMomentNm / 2);
-    near(result.elements.reduce((sum, e) => sum + e.strain_energy, 0), reference.strainEnergyJ);
-    near(result.max_stress / 1e6, reference.peakStressMPa);
-    near(result.total_strain_energy, reference.strainEnergyJ);
+    const reference = compareBeamResult(result, depth);
     for (const key of ["tipMm", "peakStressMPa", "strainEnergyJ"]) near(row[key], reference[key]);
     const displacementPass = Math.abs(row.tipMm) <= 1;
     const stressPass = row.peakStressMPa <= 15;

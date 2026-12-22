@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { captureWorkbenchApiAuthority, readFrontendRuntimeModeFromWindow } from "@/lib/api/auth-context";
 import { orchestratedWorkflowBackendService } from "@/lib/workbench/workflow-backend-service";
 import { parseWorkflowInputArtifactTexts } from "../workbench-workflow-input-artifacts";
-import type { MigrationPreview } from "./asset-storage";
+import type { MigrationPreview } from "./definition";
 import type { Labels } from "./copy";
 import { convertedReference, inputContract, runTrial, trialInputs, validInput, type Trial } from "./trial";
 import "./trial-panel.css";

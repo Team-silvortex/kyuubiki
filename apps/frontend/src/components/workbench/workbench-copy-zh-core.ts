@@ -13,6 +13,8 @@ export const copyZhCore = {
       heat_bar_1d: "一维导热杆",
       heat_plane_triangle_2d: "二维导热三角形单元",
       heat_plane_quad_2d: "二维导热四边形单元",
+      electrostatic_plane_triangle_2d: "二维静电场三角形单元",
+      electrostatic_plane_quad_2d: "二维静电场四边形单元",
       thermal_bar_1d: "一维热轴杆",
       thermal_beam_1d: "一维热梁",
       thermal_frame_2d: "二维热刚架",

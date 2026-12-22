@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import type { AssistantPlan } from "@/lib/assistant/openai-compatible";
+import { useRef, useState } from "react";
+import type { AssistantPlan } from "@/lib/assistant/workbench-plan";
 import { getWorkbenchScriptActionDefinition, isWorkbenchScriptActionHighRisk } from "@/lib/scripting/workbench-script-runtime";
 import {
   getWorkbenchGuardrailCopy,
@@ -10,7 +10,8 @@ import {
 import { getWorkbenchScriptActionSummary } from "@/components/workbench/workbench-script-catalog-copy";
 import { WORKFLOW_BRIDGE_CONTRACT_DOCS_HREF } from "@/lib/workbench/workflow-bridge-contract";
 import { WorkbenchModelConnection } from "./workbench-model-connection";
-import { modelConnectionCopy, modelConnectionError } from "./workbench-model-connection-copy";
+import { useWorkbenchPlanReview } from "./workbench-plan-review";
+import { modelConnectionCopy } from "./workbench-model-connection-copy";
 
 type AssistantMode = "local" | "llm";
 
@@ -37,6 +38,8 @@ type WorkbenchAssistantPanelProps = {
   llmBaseUrl: string;
   llmApiKey: string;
   llmModel: string;
+  workspaceRevision: number;
+  rollbackId: string | null;
   transactions: Array<{ id: string; summary: string; createdAt: string; executedActions: string[] }>;
   onLlmBaseUrlChange: (value: string) => void;
   onLlmApiKeyChange: (value: string) => void;
@@ -234,6 +237,8 @@ export function WorkbenchAssistantPanel({
   llmApiKey,
   llmModel,
   transactions,
+  rollbackId,
+  workspaceRevision,
   onLlmBaseUrlChange,
   onLlmApiKeyChange,
   onLlmModelChange,
@@ -245,41 +250,10 @@ export function WorkbenchAssistantPanel({
   const t = resolveAssistantPanelCopy(language);
   const floating = variant === "floating";
   const [prompt, setPrompt] = useState("");
-  const [plan, setPlan] = useState<AssistantPlan | null>(null);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [approvedExecution, setApprovedExecution] = useState(false);
-  const request = useRef<AbortController | null>(null);
   const promptInput = useRef<HTMLTextAreaElement | null>(null);
-  useEffect(() => {
-    request.current?.abort(); request.current = null;
-    setPlan(null); setApprovedExecution(false); setPending(false); setError(null);
-    return () => { request.current?.abort(); request.current = null; };
-  }, [llmBaseUrl, llmApiKey, llmModel, mode, prompt]);
-
-  const requestPlan = async () => {
-    if (!llmBaseUrl.trim() || !llmModel.trim()) {
-      setError(t.notConfigured);
-      return;
-    }
-
-    setPending(true);
-    setError(null);
-    setPlan(null); setApprovedExecution(false);
-    request.current?.abort();
-    const controller = new AbortController(); request.current = controller;
-
-    try {
-      const nextPlan = await onRequestPlan(prompt.trim() || t.promptPlaceholder, controller.signal);
-      if (request.current !== controller || controller.signal.aborted) return;
-      setPlan(nextPlan);
-      setApprovedExecution(false);
-    } catch (requestError) {
-      if (request.current === controller) setError(modelConnectionError(requestError, language));
-    } finally {
-      if (request.current === controller) { setPending(false); request.current = null; }
-    }
-  };
+  const { plan, pending, error, requestPlan, approvedExecution, setApprovedExecution, cancelRequest } = useWorkbenchPlanReview({
+    workspaceRevision, language, mode, llmBaseUrl, llmApiKey, llmModel, prompt, onRequestPlan,
+  }, t);
 
   const handlePromptKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key !== "Enter" || event.shiftKey) return;
@@ -429,7 +403,7 @@ export function WorkbenchAssistantPanel({
               <button className="ghost-button" disabled={pending} onClick={() => void requestPlan()} type="button">
                 {pending ? t.requesting : t.requestPlan}
               </button>
-              {pending ? <button className="ghost-button" type="button" onClick={() => request.current?.abort()}>{modelConnectionCopy(language).cancel}</button> : null}
+              {pending ? <button className="ghost-button" type="button" onClick={cancelRequest}>{modelConnectionCopy(language).cancel}</button> : null}
             </div>
           </section>
 
@@ -531,7 +505,7 @@ export function WorkbenchAssistantPanel({
                     <code>{entry.executedActions.join(", ")}</code>
                   </div>
                   <div className="button-row">
-                    <button className="ghost-button ghost-button--compact" onClick={() => onRollbackTransaction(entry.id)} type="button">
+                    <button className="ghost-button ghost-button--compact" disabled={entry.id !== rollbackId} onClick={() => onRollbackTransaction(entry.id)} type="button">
                       {t.rollback}
                     </button>
                   </div>

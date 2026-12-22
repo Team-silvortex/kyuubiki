@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="../apps/hub-gui/ui/docs/docs.css" />
   </head>
   <body>
-    <main class="docs-shell docs-stack">
+    <main class="docs-shell docs-stack docs-automation-tutorial">
       <section class="docs-hero">
         <div class="docs-kicker">Kyuubiki Data Lifecycle</div>
         <h1>Keep research data independent of application upgrades</h1>
@@ -74,6 +74,15 @@
             project records, model versions, jobs, results, workspace state and attachments.
             The root <code>project.json</code> is the primary manifest; contradictory mirrors
             require explicit resolution. Owner: <code>kyuubiki-project-bundle</code>.</li>
+          <li id="project-script-ownership"><strong>Lese scripts:</strong> keep one UTF-8 source file per
+            project asset, not one copy per attached model. A saved project in the library is the working
+            copy; a <code>.kyuubiki</code> export is a portable snapshot, not a live link. The archive
+            stores source at <code>Assets/Scripts/&lt;name&gt;.lese</code> and identity in its adjacent
+            <code>.lese.meta</code> file. The <code>lese</code> section of <code>project.json</code>
+            holds descriptors and bindings, not a second editable copy. Standalone JSON carries the
+            source inline. Keep the manifest, catalog, references and metadata together. Use the
+            <a href="./tutorial-pwdt-automation.html#project-scripts">Workbench editor</a> to rename or
+            rebind. Editing the contents of an unpacked script does not change its GUID.</li>
           <li><strong>Research evidence and Kcore:</strong> retain immutable output artifacts,
             inputs, manifests, contracts and provenance together. Kcore verification is an
             existing exchange-format boundary, not permission to recompute or rewrite results.
@@ -1213,7 +1222,7 @@ cargo kyuubiki project migration-verify studies/upgraded.kyuubiki \
           <li>A genuinely empty database is initialized in one transaction. The
             <code>kyuubiki_data_migrations</code> ledger records data version, immutable
             migration ID/checksum, minimum reader version and application time. Data version
-            <code>3</code> is independent of the product's release number. The original
+            <code>4</code> is independent of the product's release number. The original
             <code>runtime-baseline-0001</code> recipe and checksum remain unchanged.</li>
           <li>A known current ledger is checked, never rewritten merely on restart. Missing
             managed tables, incompatible column types/nullability/primary keys/foreign-key
@@ -1247,11 +1256,19 @@ cargo kyuubiki project migration-verify studies/upgraded.kyuubiki \
             transfer this private retry history. SQLite uses an immediate write transaction;
             PostgreSQL serializes matching creation identities using a transaction-scoped lock.
             PostgreSQL execution and installed-app activation remain unqualified in this round.</li>
-          <li>A valid revision-1 or revision-2 ledger reports <code>upgrade_required</code> and startup refuses
+          <li id="project-scripts-v4">Revision 4, <code>runtime-project-scripts-0004</code>, adds
+            <code>kyuubiki_project_scripts</code>. An untouched project reads as revision zero with no scripts.
+            The per-project revision counts asset-set changes, not model versions or database migrations.
+            A save replaces sources and bindings together only at the expected revision. A redelivery of
+            identical content at the next revision is idempotent. A conflicting edit returns HTTP 409;
+            keep the draft and reconcile against the current project before writing again.
+            Deleting a model removes its bindings without deleting the source. Deleting a project
+            deletes its script set. Opening the project never runs code.</li>
+          <li>A valid revision-1, revision-2 or revision-3 ledger reports <code>upgrade_required</code> and startup refuses
             writes until an explicit candidate upgrade. It is not silently upgraded on restart.
             Use the existing digest-approved copy-upgrade and verification procedure below, stop
             every writer, then explicitly switch the service database. A clean empty development
-            database initializes all three revisions atomically. Trusted revision-1 and revision-2 snapshot receipts
+            database initializes all four revisions atomically. Trusted revision-1, revision-2 and revision-3 snapshot receipts
             remain independently verifiable; their old reader target is checked against the known
             immutable recipes, not rewritten to appear current. This change does not migrate or
             switch any installed service's active database automatically.</li>
@@ -1259,6 +1276,11 @@ cargo kyuubiki project migration-verify studies/upgraded.kyuubiki \
             advisory lock. DDL and ledger writes commit together or roll back together.
             The lock coordinates cooperating migrators, not arbitrary old application
             writers. Stop every writer before service activation or maintenance on a clone.</li>
+          <li>Scope of revision-4 checks: the SQLite copy upgrade and rollback use temporary data;
+            the concurrency test closes and reopens two connections, not the host. The project-script
+            API and competing updates were also exercised against disposable PostgreSQL and the
+            in-memory backend. These are not installed-app, cross-device, live Postgres upgrade or
+            power-loss acceptance. No working database is switched by these tests.</li>
           <li>Future revisions must append an explicit migration and compatibility rule,
             with fixtures and qualification. Never edit the pinned baseline recipe or
             manually stamp an unknown database as current.</li>
@@ -1348,8 +1370,8 @@ mix kyuubiki.data restore path/to/snapshot.sqlite3 \
       <section class="docs-card docs-section" id="rollout">
         <h2>Next lifecycle work</h2>
         <ol class="docs-list">
-          <li><strong>Runtime database evolution:</strong> baseline ledger, checkpoint receipt revision 2
-            and startup gate are implemented. SQLite additive upgrade, rollback and older-receipt
+          <li><strong>Runtime database evolution:</strong> the baseline ledger, receipt revisions 2 and 3,
+            project script revision 4 and the startup gate are implemented. SQLite additive upgrade, rollback and older-receipt
             verification are tested. The September 13
             <a href="./acceptance-immersive-modeling.html">installed macOS acceptance</a> also
             upgraded the existing revision-1 store through a verified candidate, preserved existing

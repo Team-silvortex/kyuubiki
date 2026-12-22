@@ -1,9 +1,11 @@
 import { useEffect, useRef, type RefObject } from "react";
 import type { layout } from "./canvas-layout";
-import type { Annotations } from "./canvas";
+import type { Change } from "./revision-diff";
+
+type OverviewMarks = ReadonlyMap<string, { tone: Change }>;
 
 export function WorkflowOverview({ scene, review, viewport, zoom, label }: {
-  scene: ReturnType<typeof layout>; review: Annotations; viewport: RefObject<HTMLDivElement | null>;
+  scene: ReturnType<typeof layout>; review: { node: OverviewMarks; wire: OverviewMarks }; viewport: RefObject<HTMLDivElement | null>;
   zoom: number; label: string;
 }) {
   const frame = useRef<SVGRectElement>(null);

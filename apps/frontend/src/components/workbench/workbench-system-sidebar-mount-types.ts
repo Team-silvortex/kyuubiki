@@ -102,7 +102,6 @@ export type WorkbenchSystemSidebarMountProps = {
   scriptRecordingMode: boolean;
   invokeScriptAction: (action: string, payload?: Record<string, unknown>) => Promise<unknown>;
   setScriptRecordingMode: Dispatch<SetStateAction<boolean>>;
-  scriptSnapshot: WorkbenchScriptSnapshot;
   systemDataTab: "jobs" | "results";
   handleSystemDataTabChange: (tab: "jobs" | "results") => void;
   adminJobRows: Array<{ id: string; status: string; projectId: string | null; heartbeatTone: string; heartbeatLabel: string; statusDetail?: string | null; detail: string }>;

@@ -1,7 +1,8 @@
 "use client";
 
 import { applyImportedWorkbenchModel } from "@/components/workbench/workbench-model-load";
-import { parsePlaygroundModel } from "@/lib/models/model-import";
+import { parsePlaygroundModel, ReportInsteadOfModel } from "@/lib/models/model-import";
+import { reportImportHint } from "./library/model-import-copy";
 
 type ImportedModelDeps = Parameters<typeof applyImportedWorkbenchModel>[1];
 
@@ -36,6 +37,7 @@ export async function fetchWorkbenchTextWithTimeout(
 
 export async function importWorkbenchModelFile(params: {
   file: File | undefined;
+  language: string;
   labels: {
     importAction: string;
     importedModel: string;
@@ -54,7 +56,10 @@ export async function importWorkbenchModelFile(params: {
     applyImportedWorkbenchModel(imported, applyImportedModel);
     setMessage(`${labels.importedModel}: ${imported.name}`);
   } catch (error) {
-    setMessage(error instanceof Error ? `${labels.importFailed}: ${error.message}` : labels.importFailed);
+    const message = error instanceof ReportInsteadOfModel ? reportImportHint(params.language, error.hasNominalModel)
+      : error instanceof Error && !(error instanceof SyntaxError) ? `${labels.importFailed}: ${error.message}` : labels.importFailed;
+    setMessage(message);
+    return message;
   }
 }
 

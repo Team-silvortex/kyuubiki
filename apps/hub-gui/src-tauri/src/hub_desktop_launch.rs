@@ -6,7 +6,7 @@ fn spawn_background_command(mut command: Command, failure_context: &str) -> Resu
 
     command
         .spawn()
-        .map_err(|error| format!("failed to {}: {error}", failure_context))?;
+        .map_err(|error| format!("failed to {failure_context}: {error}"))?;
 
     Ok(())
 }
@@ -149,7 +149,7 @@ fn launch_built_desktop_app(app_dir: &str, product_name: &str, crate_name: &str)
     let candidate = built_app_candidates(app_dir, product_name, crate_name)
         .into_iter()
         .find(|path| path.exists())
-        .ok_or_else(|| format!("no built desktop app found for {}", product_name))?;
+        .ok_or_else(|| format!("no built desktop app found for {product_name}"))?;
 
     #[cfg(target_os = "macos")]
     if candidate.extension().is_some_and(|ext| ext == "app") {

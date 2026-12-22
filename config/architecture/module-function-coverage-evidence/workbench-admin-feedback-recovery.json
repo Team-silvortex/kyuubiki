@@ -13,10 +13,9 @@
       "files": [
         "apps/frontend/src/components/workbench/workbench-feedback.ts",
         "apps/frontend/src/components/workbench/workbench-workspace-state.ts",
-        "apps/frontend/src/components/workbench/workbench-shell-bindings.ts",
+        "apps/frontend/src/components/workbench/workbench-main-shell-composition.ts",
         "apps/frontend/src/components/workbench/workbench-main-composition.ts",
         "apps/frontend/src/components/workbench/workbench-flow-composition.ts",
-        "apps/frontend/src/components/workbench/workbench-flow-controller-props.ts",
         "apps/frontend/src/components/workbench/workbench-flow-controllers.ts",
         "apps/frontend/src/components/workbench/workbench-admin-record-mutations.ts",
         "apps/frontend/src/components/workbench/workbench-primary-actions-controller.ts",

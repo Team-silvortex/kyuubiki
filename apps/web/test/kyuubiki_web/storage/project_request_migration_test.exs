@@ -8,8 +8,9 @@ defmodule KyuubikiWeb.Storage.ProjectRequestMigrationTest do
     on_exit(fn -> Fixture.close!(db) end)
     Fixture.legacy!(db)
     DatabaseMigrations.upgrade_candidate!(db, :sqlite)
+    MigrationQuery.rows!(db, "DROP TABLE kyuubiki_project_scripts")
     MigrationQuery.rows!(db, "DROP TABLE kyuubiki_project_requests")
-    MigrationQuery.rows!(db, "DELETE FROM kyuubiki_data_migrations WHERE version = 3")
+    MigrationQuery.rows!(db, "DELETE FROM kyuubiki_data_migrations WHERE version >= 3")
     %{db: db}
   end
 
@@ -21,7 +22,7 @@ defmodule KyuubikiWeb.Storage.ProjectRequestMigrationTest do
     plan = DatabaseMigrations.plan!(db, :sqlite)
     assert plan["status"] == "upgrade_required"
     assert plan["data_version"] == 2
-    assert plan["target_data_version"] == 3
+    assert plan["target_data_version"] == 4
     old_plan = DatabaseMigrations.plan_for_target(plan, 2)
     assert old_plan["status"] == "current"
     assert old_plan["migration_id"] == "runtime-checkpoint-requests-0002"
@@ -42,7 +43,7 @@ defmodule KyuubikiWeb.Storage.ProjectRequestMigrationTest do
            ) == before
 
     assert MigrationQuery.rows!(db, "SELECT payload FROM kyuubiki_analysis_results") == payload
-    assert DatabaseMigrations.plan!(db, :sqlite)["data_version"] == 3
+    assert DatabaseMigrations.plan!(db, :sqlite)["data_version"] == 4
     assert DatabaseShape.contracts(:sqlite)["kyuubiki_project_requests"]
   end
 
@@ -61,7 +62,7 @@ defmodule KyuubikiWeb.Storage.ProjectRequestMigrationTest do
 
     MigrationQuery.rows!(
       db,
-      "INSERT INTO kyuubiki_data_migrations VALUES (4, 'future', 'unknown', 4, '2026-10-12T00:00:00Z')"
+      "INSERT INTO kyuubiki_data_migrations VALUES (5, 'future', 'unknown', 5, '2026-10-12T00:00:00Z')"
     )
 
     assert_raise RuntimeError, ~r/history/, fn -> DatabaseMigrations.boot!(db, :sqlite) end

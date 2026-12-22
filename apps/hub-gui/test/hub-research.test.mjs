@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { createBeamAdvisor, prepareResearchRuntime } from "../ui/hub-research-session.js";
-import { beamDecision, checkedFeedback, readStudyFailure, studyRequestId } from "../ui/shared/beam-mission.js";
+import { createBeamAdvisor } from "../ui/hub-beam-advisor.js";
+import { prepareResearchRuntime } from "../ui/hub-study-runtime.js";
+import { beamDecision, beamReviewCard, checkedFeedback } from "../ui/shared/beam-mission.js";
+import { readStudyFailure, studyRequestId } from "../ui/shared/study-model-evidence.js";
 import { studyFailureText } from "../ui/shared/beam-study-diagnostics.js";
 import { modelRequestUrl, modelRoutePreview, requestModelContent } from "../ui/hub-model-protocol.js";
 
@@ -28,7 +30,7 @@ const report = (status = "running", patch = {}) => ({ summary: {
   deployment_mode: "local", frontend_status: status, orchestrator_status: status,
   agents: [{ status }], ...patch,
 } });
-const options = { signal: new AbortController().signal, allowStart: true };
+const options = { approved: () => true, signal: new AbortController().signal, allowStart: true };
 
 test("research preflight never repairs remote, partial, contradictory or unknown state", async () => {
   const off = report("stopped");
@@ -42,6 +44,18 @@ test("research preflight never repairs remote, partial, contradictory or unknown
   assert.equal(await prepareResearchRuntime({ ...options, allowStart: false, read: async () => off, start: () => changed++ }), false);
   assert.equal(await prepareResearchRuntime({ ...options, read: async () => report(), start: () => changed++ }), true);
   assert.equal(changed, 0);
+});
+
+test("research preflight loses authority while awaiting a service snapshot", async () => {
+  for (const status of ["running", "stopped"]) {
+    let allowed = true;
+    const ready = await prepareResearchRuntime({ ...options, approved: () => allowed,
+      read: () => { allowed = false; return report(status); },
+      start: () => assert.fail("a stale snapshot must not start anything") });
+    assert.equal(ready, false, status);
+  }
+  assert.equal(await prepareResearchRuntime({ ...options, approved: undefined,
+    read: () => assert.fail("no implicit approval") }), false);
 });
 
 test("research preflight starts at most once and requires a fresh ready receipt", async () => {
@@ -80,7 +94,12 @@ test("the desktop onboarding example is one planner contract across all three wi
         content: [{ type: "output_text", text: example }] }] });
     }
     if (endpoint.pathname === "/api/chat") {
-      assert.equal(body.format, "json");
+      assert.deepEqual(body.format.required, ["a", "b", "inside", "control"]);
+      assert.deepEqual(body.format.properties.inside.properties.thickness_um,
+        { type: "integer", minimum: 3025, maximum: 4975 });
+      assert.equal(body.format.properties.control.properties.width_um.minimum, 12000);
+      assert.equal(body.format.properties.a.properties.width_um.maximum, 24000);
+      assert.equal(body.format.additionalProperties, false);
       return Response.json({ done: true, message });
     }
     assert.equal(endpoint.pathname, "/v1/chat/completions");
@@ -97,6 +116,162 @@ test("the desktop onboarding example is one planner contract across all three wi
   assert.deepEqual(prompts[0].map(m => m.role), ["system", "user"]);
   assert.deepEqual(prompts[1], prompts[0]);
   assert.deepEqual(prompts[2], prompts[0]);
+});
+
+test("the optional first grid stratifies thickness, never fixes width, and leaves refinement free", async () => {
+  const stratified = { a: point(16100, 4900), b: point(19000, 3600), inside: point(14100, 4499), control: point(12000, 3000) };
+  for (const protocol of ["chat", "responses", "ollama"]) {
+    const profiles = [];
+    const advisor = createBeamAdvisor({ ...config, stratified: true, connection: { ...connection, protocol },
+      async request({ messages, responseSchema }) {
+        profiles.push({ messages, responseSchema });
+        return JSON.stringify(profiles.length === 1 ? stratified : probes);
+      } });
+    assert.deepEqual(await advisor({ round: 1 }), stratified);
+    assert.deepEqual(await advisor({ round: 2, feedback: [row] }), probes);
+    assert.match(profiles[0].messages[0].content, /a=4500\.\.5000/);
+    assert.doesNotMatch(profiles[1].messages[0].content, /a=4500/);
+    const [first, next] = profiles.map(p => JSON.parse(p.messages[1].content));
+    assert.equal(first.columns, undefined);
+    assert.deepEqual(first.choose_integers, [
+      "a: width_um 12000..24000, thickness_um 4500..5000",
+      "b: width_um 12000..24000, thickness_um 3500..3999",
+      "inside: width_um 12025..23975, thickness_um 4000..4499",
+      "control: width_um 12000..24000, thickness_um 3000..3499",
+    ]);
+    assert.equal(next.columns[2], "thickness_um");
+    assert.equal(next.choose_integers[2], "inside: width_um 12025..23975, thickness_um 3025..4975");
+    assert.doesNotMatch(JSON.stringify(profiles), /height_um/);
+    assert.doesNotMatch(profiles[0].messages[0].content, /_um":0/);
+    if (protocol === "ollama") {
+      const spec = profiles[0].responseSchema;
+      const covered = [];
+      for (const key of spec.required) {
+        const { minimum, maximum } = spec.properties[key].properties.thickness_um;
+        for (let i = minimum; i <= maximum; ++i) covered.push(i);
+      }
+      assert.deepEqual(covered.sort((a, b) => a - b), Array.from({ length: 2001 }, (_, n) => n + 3000));
+      const [free, finish] = profiles[1].responseSchema.anyOf;
+      assert.equal(free.properties.a.properties.thickness_um.minimum, 3000);
+      assert.equal(finish.properties.finish.const, true);
+    }
+    const decline = createBeamAdvisor({ ...config, stratified: true, connection: { ...connection, protocol },
+      request: async () => JSON.stringify(probes) });
+    await assert.rejects(decline({ round: 1 }), e => e.failure?.code === "bands");
+    await assert.rejects(decline({ round: 1 }), /scope/);
+  }
+});
+
+test("a denied local model origin does not send the user to rotate a cloud key", () => {
+  for (const language of ["zh", "en", "ja", "es"]) {
+    const hint = studyFailureText({ code:"http", protocol:"ollama", status:403 }, language);
+    assert.equal(hint.field, "address");
+    assert.match(hint.action, /Hub/);
+    assert.match(hint.evidence, /Ollama · HTTP 403/);
+  }
+});
+
+test("compact error messages describe the review decision, not the first design", () => {
+  for (const language of ["en", "zh", "es", "ja"]) {
+    const explain = (code, review) => studyFailureText({ code, protocol: "chat", status: 200 }, language, review);
+    for (const code of ["proposal_json", "proposal_shape", "proposal_size", "decision"]) {
+      const detail = explain(code, true);
+      assert.match(detail.action, /probe.*finish/);
+      assert.equal(detail.evidence, "Chat Completions · HTTP 200");
+      assert.doesNotMatch(detail.title, /4096|width_um|thickness_um/);
+      assert.notEqual(detail.title, explain(code, false).title);
+    }
+    assert.match(explain("proposal_size", true).title, /256/);
+    assert.match(explain("proposal_size", false).title, /4096/);
+    assert.match(explain("proposal_shape", false).title, /width_um/);
+    assert.deepEqual(explain("transport", true), explain("transport", false));
+  }
+});
+
+test("compact review sends only bounded summaries and rejects a replayed or malformed strategy", async () => {
+  const rows = [[0, 18000, 5000, 48.9108375, 0.7128447228516714, 8.901026965117515],
+    [1, 18000, 5000, 141.297975, 0.251115, 8.901026965117515]];
+  for (const protocol of ["responses", "chat", "ollama"]) {
+    const sent = [];
+    const decide = createBeamAdvisor({ ...config, rounds: 3, compactReview: true, connection: { ...connection, protocol },
+      async request({ messages, responseSchema }) {
+        sent.push({ note: JSON.parse(messages[1].content), schema: responseSchema });
+        return JSON.stringify(sent.length === 1 ? probes : { probe: "boundary" });
+      } });
+    await decide({ round: 1 });
+    assert.deepEqual(await decide({ round: 2, feedback: rows }), { probe: "boundary" });
+    const { note } = sent[1];
+    assert.deepEqual(note.verified, [{ tested: 2, passing: 2, min_upper_mass_g: 48.9108375 }]);
+    assert.equal(note.grids[0].estimate_A_g, 34.906464);
+    assert.equal(note.grids[0].potential_saving_g, 14.004373);
+    assert.equal(note.tests_left, 2);
+    assert.deepEqual(note.stop, { probe: "finish" });
+    assert.ok(JSON.stringify(note).length < 512);
+    assert.doesNotMatch(JSON.stringify(note), /job_id|worker_id|0\.712844|fixture-key/);
+    await assert.rejects(decide({ round: 3, feedback: rows }), e => e.failure?.code === "decision");
+    assert.equal(sent[2].note.tests_left, 1);
+    assert.equal(sent[2].note.verified[1].probe, "boundary");
+    assert.deepEqual(sent[2].note.grids.map(g => g.probe), ["reserve"]);
+    if (protocol === "ollama") {
+      assert.deepEqual(sent[1].schema.properties.probe.enum, ["boundary", "reserve", "finish"]);
+      assert.deepEqual(sent[2].schema.properties.probe.enum, ["reserve", "finish"]);
+    }
+  }
+  for (const answer of [{ probe: "finish", patch: true }, { probe: 1 }, probes, null]) {
+    const decide = createBeamAdvisor({ ...config, compactReview: true,
+      async request({ messages }) { return JSON.stringify(JSON.parse(messages[1].content).round === 1 ? probes : answer); } });
+    await decide({ round: 1 });
+    await assert.rejects(decide({ round: 2, feedback: rows }), /decision/);
+  }
+  const decide = createBeamAdvisor({ ...config, compactReview: true, request: async () => JSON.stringify(probes) });
+  await decide({ round: 1 });
+  await assert.rejects(decide({ round: 2, feedback: [rows[0]] }), /incomplete_grid/);
+});
+
+test("each review compares mass to verified sections meeting that target, not a lighter out-of-target winner", () => {
+  // Two A/B pairs from the 3.3 N adverse cases, one grid per round.
+  const wide = [[0, 16000, 5000, 43.4838375, 0.8020897585764494, 10.015396538215152],
+    [1, 16000, 5000, 125.619975, 0.2825466712711675, 10.015396538215159]];
+  const edge = [[0, 12839, 5000, 34.906464, 0.999951919249164, 12.486027758544338],
+    [1, 12839, 5000, 100.840896, 0.3522462208176143, 12.486027758544374]];
+  const card = beamReviewCard("Compare both targets", 3, [wide, edge], ["boundary"]);
+  const { grids, verified } = JSON.parse(card.messages[1].content);
+  assert.equal(verified[1].min_upper_mass_g, 34.906464);
+  assert.deepEqual(grids, [{ probe: "reserve", target: 0.95,
+    estimate_A_g: 36.735363, best_at_target_g: 43.4838375, potential_saving_g: 6.748475 }]);
+  assert.deepEqual(card.schema.properties.probe.enum, ["reserve", "finish"]);
+  const first = JSON.parse(beamReviewCard("", 3, [edge], []).messages[1].content);
+  assert.equal(first.grids[0].best_at_target_g, 34.906464);
+  assert.ok(first.grids[0].potential_saving_g <= 0);
+  assert.equal(first.grids[1].best_at_target_g, 100.840896);
+  assert.equal(first.grids[1].potential_saving_g, 64.105533);
+  // B is stiff enough but exceeds the reserve stress limit; A fails on travel.
+  const shallow = [[0, 12002, 4720, 30.8167821, 1.2728823186526097, 14.999471017234978],
+    [1, 12002, 4720, 89.0262594, 0.4483895451969459, 14.999471017235095]];
+  const next = JSON.parse(beamReviewCard("", 2, [shallow], []).messages[1].content);
+  assert.equal(next.grids[0].best_at_target_g, 89.0262594);
+  assert.equal(next.grids[1].best_at_target_g, null);
+  assert.equal(next.grids[1].potential_saving_g, null);
+});
+
+test("the advisor cannot spend another call after a model stop or a rejected answer", async () => {
+  for (const compactReview of [false, true]) {
+    for (const accepted of [true, false]) {
+      const rows = [[0, 18000, 5000, 48.9108375, 0.7128447228516714, 8.901026965117515],
+        [1, 18000, 5000, 141.297975, 0.251115, 8.901026965117515]];
+      let calls = 0;
+      const finish = compactReview ? { probe: "finish" } : { finish: true };
+      const decide = createBeamAdvisor({ ...config, rounds: 3, compactReview, async request() {
+        return JSON.stringify(++calls === 1 ? probes : accepted ? finish : {});
+      } });
+      await decide({ round: 1 });
+      const second = decide({ round: 2, feedback: rows });
+      if (accepted) assert.deepEqual(await second, finish);
+      else await assert.rejects(second, /decision/);
+      await assert.rejects(decide({ round: 3, feedback: rows }), /scope/);
+      assert.equal(calls, 2);
+    }
+  }
 });
 
 test("only bounded, explicit provider codes consistent with the HTTP response reach study evidence", async t => {

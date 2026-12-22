@@ -16,26 +16,41 @@ import {
   classifyStudyKindFamily,
 } from "@/lib/workbench/view-models";
 
-export function useWorkbenchStudyShellController(props: Record<string, any>) {
+import { hasQuadCells, isElectrostaticPanel } from "@/lib/models/panel-input-kind";
+import { localMaterialLabel } from "./workbench-result-helpers";
+import { fixed } from "@/lib/workbench/helpers";
+import type { StudyPanelTab } from "./workbench-types";
+import type { WorkbenchRootState } from "./workbench-root-state";
+import type { useWorkbenchStudyResultDerived } from "./workbench-study-result-derived";
+
+type StudyShellProps = {
+  workspaceState: WorkbenchRootState["workspaceState"];
+  shellState: Pick<WorkbenchRootState["shellState"], "language" | "applyLanguagePreference" | "t">;
+  studyResultDerived: ReturnType<typeof useWorkbenchStudyResultDerived>;
+  recordHistory: (label: string) => void;
+  openWorkspaceStudy: (tab?: StudyPanelTab) => void;
+};
+
+export function useWorkbenchStudyShellController(props: StudyShellProps) {
   const studyKindOptionGroups = buildStudyKindOptionGroups({
-    kinds: props.t.kinds,
-    domains: props.t.studyDomains,
-    families: props.t.studyFamilies,
+    kinds: props.shellState.t.kinds,
+    domains: props.shellState.t.studyDomains,
+    families: props.shellState.t.studyFamilies,
   });
-  const studyDomainOptions = buildStudyDomainOptions(props.t.studyDomains);
+  const studyDomainOptions = buildStudyDomainOptions(props.shellState.t.studyDomains);
   const currentStudyFamily = classifyStudyKindFamily(props.workspaceState.studyKind);
-  const currentStudyFamilyLabel = props.t.studyFamilies[currentStudyFamily];
-  const currentStudyFamilyHint = props.t.familyHints[currentStudyFamily];
+  const currentStudyFamilyLabel = props.shellState.t.studyFamilies[currentStudyFamily];
+  const currentStudyFamilyHint = props.shellState.t.familyHints[currentStudyFamily];
 
   const { thermalIntentValue, thermalBoundaryValue, studySummaryRows, studyControlsRows, truss3dTreeRows } =
     buildWorkbenchStudySidebarData({
-      t: props.t,
+      t: props.shellState.t,
       language: props.shellState.language,
       studyKind: props.workspaceState.studyKind,
       loadedModelName: props.workspaceState.loadedModelName,
       activeMaterial: props.workspaceState.activeMaterial,
-      localMaterialLabel: props.localMaterialLabel,
-      fixed: props.fixed,
+      localMaterialLabel,
+      fixed,
       isAxial: props.studyResultDerived.isAxial,
       isSpring: props.studyResultDerived.isSpring,
       isSpring1d: props.studyResultDerived.isSpring1d,
@@ -127,9 +142,9 @@ export function useWorkbenchStudyShellController(props: Record<string, any>) {
 
   function commitProjection(kind: WorkbenchStudyKind, applyModel: () => void, label: string, message: string) {
     props.recordHistory(label);
-    props.projectContext.begin();
-    props.projectContext.update({ projectId: props.workspaceState.selectedProjectId, modelId: null, versionId: null });
-    props.resetActiveResult();
+    props.workspaceState.projectContext.begin();
+    props.workspaceState.projectContext.update({ projectId: props.workspaceState.selectedProjectId, modelId: null, versionId: null });
+    props.workspaceState.resetActiveResult();
     props.workspaceState.setSelectedModelId(null);
     props.workspaceState.setSelectedVersionId(null);
     props.workspaceState.setModelVersions([]);
@@ -141,10 +156,12 @@ export function useWorkbenchStudyShellController(props: Record<string, any>) {
   }
 
   const projectElectrostaticToHeatStudy = () => {
-    const electrostaticResult = props.studyResultDerived.electrostaticPlaneResult;
-    if (props.workspaceState.studyKind === "electrostatic_plane_triangle_2d" && electrostaticResult) {
+    const { planeModel, heatPlaneModel, studyKind } = props.workspaceState;
+    const { electrostaticPlaneTriangleResult, electrostaticPlaneQuadResult } = props.studyResultDerived;
+    if (!isElectrostaticPanel(planeModel)) return null;
+    if (studyKind === "electrostatic_plane_triangle_2d" && electrostaticPlaneTriangleResult && !hasQuadCells(planeModel)) {
       const model = projectElectrostaticPlaneTriangleResultToHeatModel(
-        electrostaticResult, props.workspaceState.heatPlaneModel, undefined, props.workspaceState.planeModel,
+        electrostaticPlaneTriangleResult, hasQuadCells(heatPlaneModel) ? undefined : heatPlaneModel, undefined, planeModel,
       );
       return commitProjection("heat_plane_triangle_2d", () => {
         props.workspaceState.setHeatPlaneModel(model);
@@ -152,9 +169,9 @@ export function useWorkbenchStudyShellController(props: Record<string, any>) {
       }, "Mapped electrostatic result into heat study", electrostaticHeatMessage);
     }
 
-    if (props.workspaceState.studyKind === "electrostatic_plane_quad_2d" && electrostaticResult) {
+    if (studyKind === "electrostatic_plane_quad_2d" && electrostaticPlaneQuadResult && hasQuadCells(planeModel)) {
       const model = projectElectrostaticPlaneQuadResultToHeatModel(
-        electrostaticResult, props.workspaceState.heatPlaneModel, undefined, props.workspaceState.planeModel,
+        electrostaticPlaneQuadResult, hasQuadCells(heatPlaneModel) ? heatPlaneModel : undefined, undefined, planeModel,
       );
       return commitProjection("heat_plane_quad_2d", () => {
         props.workspaceState.setHeatPlaneModel(model);
@@ -171,10 +188,10 @@ export function useWorkbenchStudyShellController(props: Record<string, any>) {
         props.workspaceState.heatBarModel, props.studyResultDerived.heatBarResult, props.workspaceState.thermalBarModel,
       );
       return commitProjection("thermal_bar_1d", () => props.workspaceState.setThermalBarModel(model),
-        props.t.projectHeatToThermoAction, props.t.projectedHeatToThermo);
+        props.shellState.t.projectHeatToThermoAction, props.shellState.t.projectedHeatToThermo);
     }
 
-    if (props.workspaceState.studyKind === "heat_plane_triangle_2d" && props.studyResultDerived.heatPlaneTriangleResult) {
+    if (props.workspaceState.studyKind === "heat_plane_triangle_2d" && props.studyResultDerived.heatPlaneTriangleResult && !hasQuadCells(props.workspaceState.heatPlaneModel)) {
       const model = buildThermalPlaneTriangleFromHeatResult(
         props.workspaceState.heatPlaneModel, props.studyResultDerived.heatPlaneTriangleResult,
         props.workspaceState.planeModel, props.workspaceState.activeMaterial,
@@ -182,10 +199,10 @@ export function useWorkbenchStudyShellController(props: Record<string, any>) {
       return commitProjection("thermal_plane_triangle_2d", () => {
         props.workspaceState.setPlaneModel(model);
         props.workspaceState.setPlaneResultField("average_temperature_delta");
-      }, props.t.projectHeatToThermoAction, props.t.projectedHeatToThermo);
+      }, props.shellState.t.projectHeatToThermoAction, props.shellState.t.projectedHeatToThermo);
     }
 
-    if (props.workspaceState.studyKind === "heat_plane_quad_2d" && props.studyResultDerived.heatPlaneQuadResult) {
+    if (props.workspaceState.studyKind === "heat_plane_quad_2d" && props.studyResultDerived.heatPlaneQuadResult && hasQuadCells(props.workspaceState.heatPlaneModel)) {
       const model = buildThermalPlaneQuadFromHeatResult(
         props.workspaceState.heatPlaneModel, props.studyResultDerived.heatPlaneQuadResult,
         props.workspaceState.planeModel, props.workspaceState.activeMaterial,
@@ -193,7 +210,7 @@ export function useWorkbenchStudyShellController(props: Record<string, any>) {
       return commitProjection("thermal_plane_quad_2d", () => {
         props.workspaceState.setPlaneModel(model);
         props.workspaceState.setPlaneResultField("average_temperature_delta");
-      }, props.t.projectHeatToThermoAction, props.t.projectedHeatToThermo);
+      }, props.shellState.t.projectHeatToThermoAction, props.shellState.t.projectedHeatToThermo);
     }
 
     return null;

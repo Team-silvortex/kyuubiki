@@ -49,7 +49,7 @@ function BeamPointLoad({ value, update }: {
 }
 
 function WorkbenchInspectorInner({
-  resultRequest = 0,
+  inspectorRequest,
   t,
   reportScopeLabel,
   reportScopeHint,
@@ -164,12 +164,17 @@ function WorkbenchInspectorInner({
     inspection.finish();
   }, [inspection, sidebarSection, inspectorTab, statusPage]);
   useEffect(() => {
-    if (!resultRequest) return;
-    setInspectorTab("result");
-    setResultPage("summary");
+    if (!inspectorRequest) return;
+    if (inspectorRequest.page === "properties") {
+      setInspectorTab("status");
+      setStatusPage("properties");
+    } else {
+      setInspectorTab("result");
+      setResultPage("summary");
+    }
     panelRef.current?.focus({ preventScroll: true });
     panelRef.current?.scrollIntoView({ block: "nearest" });
-  }, [resultRequest]);
+  }, [inspectorRequest]);
   const isTruss = studyKind === "truss_2d" || studyKind === "thermal_truss_2d";
   const isTruss3d = studyKind === "truss_3d" || studyKind === "thermal_truss_3d";
   const isSpring3d = studyKind === "spring_3d";

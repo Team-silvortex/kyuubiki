@@ -20,8 +20,8 @@ function cantilever(load) {
   };
 }
 
-async function prepareBeamPlan(page) {
-  const plan = { summary: "Check the cantilever", rationale: "Test handover", suggested_actions: [
+async function prepareBeamPlan(page, steps) {
+  const plan = { summary: "Check the cantilever", rationale: "Test handover", suggested_actions: steps ?? [
     { action: "job/run", payload: {}, reason: "Solve the current beam" },
     { action: "nav/setSidebarSection", payload: { section: "store" }, reason: "Only if still in control" },
   ] };
@@ -46,6 +46,243 @@ async function prepareBeamPlan(page) {
   await panel.getByRole("checkbox", { name: /I reviewed this plan/ }).check();
   return preview;
 }
+
+for (const cause of ["edited", "cancelled"]) {
+  test("a late model reply cannot reopen a plan after the request was " + cause, { timeout: 60_000 }, async () => {
+    await usingWorkbench(async page => {
+      const solver = await installProjectionSolver(page);
+      await prepareBeamPlan(page);
+      const panel = page.locator(".assistant-float-panel");
+      const held = await holdRequest(page, "/api/assistant/request", "POST");
+      const finished = page.waitForEvent("requestfailed", { predicate: request => request.url().endsWith("/api/assistant/request") });
+      try {
+        await panel.getByRole("button", { name: "Generate plan", exact: true }).click();
+        await held.received;
+        if (cause === "edited") {
+          await invoke(page, "state/replaceBeamModel", cantilever(2));
+          await panel.getByText(/Workspace changed/).waitFor();
+        } else {
+          await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+          await panel.getByText(/Stopped waiting/).waitFor();
+        }
+      } finally {
+        held.release();
+      }
+      await finished;
+      assert.equal(await panel.getByRole("checkbox", { name: /I reviewed this plan/ }).count(), 0);
+      assert.equal(solver.submissions.length, 0);
+      await panel.getByRole("button", { name: "Generate plan", exact: true }).click();
+      const approve = panel.getByRole("checkbox", { name: /I reviewed this plan/ });
+      await approve.waitFor();
+      assert.equal(await approve.isChecked(), false);
+    });
+  });
+}
+
+test("a binding change while solving must not leave the new project busy or publish the old result", { timeout: 60_000 }, async () => {
+  await usingWorkbench(async (page, library) => {
+    const solver = await installProjectionSolver(page);
+    await prepareBeamPlan(page);
+    let held;
+    solver.beforeJobResponse = async job => { held = await holdRequest(page, "/api/v1/jobs/" + job.job_id); };
+    const poll = page.waitForRequest("**/api/v1/jobs/projection-job-1");
+    const response = page.waitForResponse("**/api/v1/jobs/projection-job-1");
+    const state = () => page.evaluate(() => window.__kyuubikiPwdt.state());
+    try {
+      await page.getByRole("button", { name: "Execute plan", exact: true }).click();
+      await poll;
+      assert.equal((await state()).jobStatus, "solving");
+      await invoke(page, "project/select", { projectId: null });
+      const next = await state();
+      assert.equal(next.selectedProjectId, null);
+      assert.equal(next.jobStatus, null, "the previous solve is still pinned");
+      assert.equal(next.hasResult, false);
+    } finally {
+      held?.release();
+    }
+    const { job } = await (await response).json();
+    assert.equal(job.job_id, "projection-job-1");
+    assert.equal(job.status, "completed");
+    assert.equal(job.model_version_id, library.versions[0].version_id);
+    await page.waitForTimeout(850);
+    const current = await state();
+    assert.equal(current.hasResult, false);
+    assert.equal(current.sidebarSection, "model");
+    assert.equal(current.jobStatus, null);
+    assert.equal(solver.submissions.length, 1);
+  });
+});
+
+test("manual rail navigation during an assistant save is not part of the save", { timeout: 60_000 }, async () => {
+  await usingWorkbench(async (page, library) => {
+    const solver = await installProjectionSolver(page);
+    await prepareBeamPlan(page, [
+      { action: "model/save", payload: { name: "AI checkpoint" }, reason: "Save the current beam" },
+      { action: "job/run", reason: "Only while the plan still owns the editor" },
+    ]);
+    const state = () => page.evaluate(() => window.__kyuubikiPwdt.state());
+    const before = await state();
+    const path = `/api/v1/models/${before.selectedModelId}/versions`;
+    const held = await holdRequest(page, path, "POST");
+    const response = page.waitForResponse(res => res.url().endsWith(path) && res.request().method() === "POST");
+    let stillRunning;
+    try {
+      await page.getByRole("button", { name: "Execute plan", exact: true }).click();
+      await held.received;
+      await page.getByLabel("workbench-rail:workflow").click();
+      await page.locator('[data-workbench-section="workflow"]').waitFor();
+      stillRunning = await page.locator(".assistant-model-stop").count();
+    } finally {
+      held.release();
+    }
+    assert.ok((await response).ok());
+    await page.waitForTimeout(850);
+    const after = await state();
+    assert.equal(solver.submissions.length, 0, "navigation must stop further dispatch");
+    assert.equal(stillRunning, 0, "navigation must release the editor before the POST returns");
+    assert.equal(after.sidebarSection, "workflow");
+    assert.equal(after.selectedVersionId, before.selectedVersionId);
+    assert.equal(after.loadedModelName, before.loadedModelName);
+    assert.equal(library.versions.length, 2, "a sent write may commit, but must never be replayed");
+  });
+});
+
+test("review follows the workflow context but a read-only inspection does not revoke approval", { timeout: 60_000 }, async () => {
+  await usingWorkbench(async page => {
+    const solver = await installProjectionSolver(page);
+    await prepareBeamPlan(page);
+    const execute = page.getByRole("button", { name: "Execute plan", exact: true });
+    await invoke(page, "state/listLoadCases", {});
+    assert.equal(await execute.isEnabled(), true);
+    await invoke(page, "nav/setTabs", { workflowPanelTab: "runs" });
+    assert.equal(await page.evaluate(() => window.__kyuubikiPwdt.state().workflowPanelTab), "runs");
+    await execute.waitFor({ state: "hidden", timeout: 3000 });
+    await page.getByText("Workspace changed. Generate a new plan before running.", { exact: true }).waitFor({ timeout: 2000 });
+    assert.equal(solver.submissions.length, 0);
+  });
+});
+
+test("a reviewed plan cannot follow a replacement beam into execution", { timeout: 60_000 }, async () => {
+  await usingWorkbench(async page => {
+    const solver = await installProjectionSolver(page);
+    await prepareBeamPlan(page);
+    const execute = page.getByRole("button", { name: "Execute plan", exact: true });
+    assert.equal(await execute.isEnabled(), true);
+    await invoke(page, "state/replaceBeamModel", cantilever(2));
+    await execute.waitFor({ state: "hidden", timeout: 3000 });
+    await page.getByText("Workspace changed. Generate a new plan before running.", { exact: true }).waitFor({ timeout: 2000 });
+    assert.equal(solver.submissions.length, 0);
+    await page.getByRole("button", { name: "Generate plan", exact: true }).click();
+    await execute.waitFor();
+    assert.equal(await execute.isEnabled(), false);
+  });
+});
+
+test("an editor change during the first preview prevents dispatch, not just a late result", { timeout: 60_000 }, async () => {
+  await usingWorkbench(async page => {
+    const solver = await installProjectionSolver(page);
+    const preview = await prepareBeamPlan(page);
+    await page.getByRole("button", { name: "Execute plan", exact: true }).click();
+    const stop = page.locator(".assistant-model-stop");
+    await stop.waitFor();
+    await invoke(page, "state/replaceBeamModel", cantilever(2));
+    await stop.waitFor({ state: "detached", timeout: 5000 });
+    await page.waitForTimeout(800);
+    assert.equal(solver.submissions.length, 0);
+    assert.match(await preview.innerText(), /Load Y -2 N/);
+    assert.equal(await page.evaluate(() => window.__kyuubikiPwdt.state().sidebarSection), "model");
+  });
+});
+
+test("taking control does not wait for or cancel an unchanged solve, or allow the next navigation", { timeout: 60_000 }, async () => {
+  await usingWorkbench(async page => {
+    const solver = await installProjectionSolver(page);
+    await prepareBeamPlan(page);
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    solver.beforeJobResponse = async () => {
+      await page.route("**/api/v1/jobs/projection-job-1", async route => {
+        await gate;
+        await route.fallback();
+      });
+    };
+    const poll = page.waitForRequest("**/api/v1/jobs/projection-job-1");
+    try {
+      await page.getByRole("button", { name: "Execute plan", exact: true }).click();
+      await poll;
+      page.once("dialog", dialog => dialog.accept());
+      await page.locator(".assistant-model-stop").click();
+      await page.locator(".assistant-float-launcher:not(.assistant-model-stop)").waitFor({ timeout: 2000 });
+      assert.equal(await page.evaluate(() => window.__kyuubikiPwdt.state().hasResult), false);
+    } finally {
+      release();
+    }
+    await page.waitForFunction(() => window.__kyuubikiPwdt.state().hasResult);
+    await page.waitForTimeout(800);
+    assert.match(await page.locator('[data-workbench-research="receipt"]').innerText(), /projection-job-1/);
+    assert.equal(await page.evaluate(() => window.__kyuubikiPwdt.state().sidebarSection), "model");
+    assert.equal(solver.submissions.length, 1);
+  });
+});
+
+test("an assistant save may finish after takeover but cannot select its receipt over a human edit", { timeout: 90_000 }, async () => {
+  await usingWorkbench(async (page, library) => {
+    const solver = await installProjectionSolver(page);
+    const preview = await prepareBeamPlan(page, [
+      { action: "model/save", payload: { name: "AI checkpoint" }, reason: "Save the reviewed 1 N beam" },
+      { action: "job/run", reason: "Only if still in control" },
+    ]);
+    const before = await page.evaluate(() => window.__kyuubikiPwdt.state());
+    const path = `/api/v1/models/${before.selectedModelId}/versions`;
+    const held = await holdRequest(page, path, "POST");
+    const response = page.waitForResponse(res => res.url().endsWith(path) && res.request().method() === "POST");
+    try {
+      await page.getByRole("button", { name: "Execute plan", exact: true }).click();
+      await held.received;
+      page.once("dialog", dialog => dialog.accept());
+      await page.locator(".assistant-model-stop").click();
+      await invoke(page, "state/replaceBeamModel", cantilever(2));
+    } finally {
+      held.release();
+    }
+    assert.ok((await response).ok());
+    await page.waitForTimeout(850);
+    const after = await page.evaluate(() => window.__kyuubikiPwdt.state());
+    assert.equal(after.selectedVersionId, before.selectedVersionId);
+    assert.equal(after.loadedModelName, before.loadedModelName);
+    assert.equal(library.versions.length, 2);
+    assert.notEqual(library.versions.at(-1).version_id, after.selectedVersionId);
+    assert.equal(library.versions.at(-1).payload.nodes.at(-1).load_y, -1);
+    assert.equal(solver.submissions.length, 0);
+    assert.match(await preview.innerText(), /Load Y -2 N/);
+  });
+});
+
+test("approved edits advance their own revision and solve exactly the newly saved 2 N version", { timeout: 90_000 }, async () => {
+  await usingWorkbench(async (page, library) => {
+    const solver = await installProjectionSolver(page);
+    await prepareBeamPlan(page, [
+      { action: "state/replaceBeamModel", payload: cantilever(2), reason: "Increase load" },
+      { action: "model/save", reason: "Save the revision" },
+      { action: "job/run", reason: "Solve the saved beam" },
+    ]);
+    await page.getByRole("button", { name: "Execute plan", exact: true }).click();
+    await page.locator(".assistant-model-stop").waitFor();
+    await page.locator(".assistant-model-stop").waitFor({ state: "detached" });
+    assert.equal(library.versions.length, 2);
+    const version = library.versions.at(-1);
+    assert.equal(version.payload.nodes.at(-1).load_y, -2);
+    assert.equal(solver.submissions.length, 1);
+    const { input } = solver.submissions[0];
+    assert.equal(input.model_version_id, version.version_id);
+    assert.equal(input.nodes.at(-1).load_y, -2);
+    const state = await page.evaluate(() => window.__kyuubikiPwdt.state());
+    assert.equal(state.selectedVersionId, version.version_id);
+    assert.equal(state.hasResult, true);
+    await page.locator(".assistant-float-launcher").click();
+    assert.equal(await page.getByRole("button", { name: "Rollback", exact: true }).isDisabled(), true);
+  });
+});
 
 for (const { description, stopFirst, retryBeforeReceipt } of [
   { description: "receive 1 N before retry", stopFirst: true, retryBeforeReceipt: false },
@@ -113,6 +350,39 @@ for (const { description, stopFirst, retryBeforeReceipt } of [
     });
   });
 }
+
+test("a 2D truss edit in the inspector reaches the saved model, not just the displayed field", { timeout: 60_000 }, async () => {
+  await usingWorkbench(async (page, library) => {
+    await openWorkbench(page);
+    await invoke(page, "nav/setStudyKind", { studyKind: "truss_2d" });
+    await invoke(page, "model/saveAs", { name: "Planar truss" });
+    const before = structuredClone(library.versions.at(-1).payload);
+    const nodeIndex = before.nodes.length - 1;
+    await invoke(page, "selection/set", { nodeIndex, elementIndex: null });
+    await page.locator('[data-model-node-page="load"]').click();
+    const field = page.locator('[data-model-node] [data-model-field="load_y"]');
+    await field.fill("-275");
+    await field.press("Tab");
+    const saved = await invoke(page, "model/save");
+    const after = library.versions.find(v => v.version_id === saved.versionId).payload;
+    assert.equal(after.kind, "truss_2d");
+    assert.notEqual(before.nodes[nodeIndex].load_y, -275);
+    before.nodes[nodeIndex].load_y = -275;
+    assert.deepEqual(after.nodes, before.nodes);
+    assert.deepEqual(after.elements, before.elements);
+  });
+});
+
+test("the assistant follows the active workflow tab instead of an unrelated workspace field", { timeout: 60_000 }, async () => {
+  await usingWorkbench(async page => {
+    await openWorkbench(page);
+    await invoke(page, "nav/setSidebarSection", { section: "workflow" });
+    await invoke(page, "nav/setTabs", { workflowPanelTab: "runs" });
+    await page.locator(".assistant-float-launcher--workflow-runs").waitFor();
+    await invoke(page, "nav/setTabs", { workflowPanelTab: "overview" });
+    await page.locator(".assistant-float-launcher:not(.assistant-float-launcher--workflow-runs)").waitFor();
+  });
+});
 
 test("the load field edits the selected thermal beam without changing its thermal section", { timeout: 90_000 }, async () => {
   await usingWorkbench(async (page, library) => {

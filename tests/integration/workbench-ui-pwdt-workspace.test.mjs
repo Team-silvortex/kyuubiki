@@ -16,6 +16,54 @@ const tab = (page, name) => page.locator(`[data-workbench-pwdt-page="${name}"]`)
 const panel = (page, name) => page.locator(`[data-workbench-pwdt-content="${name}"]`);
 const python = (page) => panel(page, "script").locator("textarea");
 
+test("one PWDT host follows committed edits across panels and only reads the store on demand", { timeout: 60_000 }, async () => {
+  await usingWorkbench(async (page, library) => {
+    await openPwdt(page);
+    const host = await page.evaluateHandle(() => window.__kyuubikiPwdt);
+    const saved = await host.evaluate(async bridge => {
+      await bridge.openSidebar("model");
+      await bridge.invoke("nav/setStudyKind", { studyKind: "truss_2d" });
+      const receipt = await bridge.invoke("model/saveAs", { name: "Host continuity" });
+      await bridge.invoke("selection/set", { nodeIndex: 1, elementIndex: null });
+      return receipt;
+    });
+    assert.ok(saved.modelId);
+    const version = library.versions.find(row => row.model_id === saved.modelId);
+    assert.ok(version?.version_id);
+    const field = page.locator('[data-model-node] [data-model-field="load_y"]');
+    await page.locator('[data-model-node-page="load"]').click();
+    const meter = await page.evaluateHandle(() => {
+      const get = Storage.prototype.getItem;
+      let reads = 0;
+      Storage.prototype.getItem = function (key) {
+        if (key === "kyuubiki-workbench-store-manifests") reads++;
+        return get.call(this, key);
+      };
+      return { count: () => reads, restore() { Storage.prototype.getItem = get; } };
+    });
+    try {
+      await field.fill("-275");
+      await field.press("Tab");
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.equal(await meter.evaluate(m => m.count()), 0, "editing should not read a script snapshot");
+      const state = await host.evaluate(bridge => {
+        if (bridge !== window.__kyuubikiPwdt) throw new Error("editor replaced the bridge");
+        return bridge.state();
+      });
+      assert.ok(state.selectedProjectId);
+      assert.equal(state.selectedModelId, saved.modelId);
+      assert.equal(state.selectedVersionId, version.version_id);
+      assert.equal(state.sidebarSection, "model");
+      assert.equal(state.selectedNode, 1);
+      assert.equal(await meter.evaluate(m => m.count()), 1, "explicit state() reads one manifest");
+    } finally {
+      await meter.evaluate(m => m.restore());
+      await meter.dispose();
+      await host.dispose();
+    }
+  });
+});
+
 test("PWDT starts with one editor and preserves Python, DSL and SDK drafts across subpages", { timeout: 90_000 }, async () => {
   await usingWorkbench(async (page) => {
     await openPwdt(page);

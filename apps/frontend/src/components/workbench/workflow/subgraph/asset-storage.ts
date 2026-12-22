@@ -1,7 +1,7 @@
 import type { WorkflowGraphDefinition as Graph } from "@/lib/api/workflow-types";
 import { asWorkflowGraphDefinition, asWorkflowGraphFragment } from "../workbench-workflow-builder-import";
 import { readLocalWorkflowBatch, replaceLocalWorkflowGraphs, WORKBENCH_LOCAL_WORKFLOWS_KEY } from "../workbench-workflow-local-storage";
-import { definitionOf, inspectUpgrade, latest, root, updateReferences, migrateReferences, type Asset, type Revision, type RevisionComparison } from "./definition";
+import { definitionOf, inspectUpgrade, latest, root, updateReferences, migrateReferences, type Asset, type Revision, type RevisionComparison, type MigrationPreview } from "./definition";
 import { MappingError, type MigrationPlan } from "./migration-rules";
 import { sameDefinition } from "./operations";
 import { checkProgram, type GateProgram } from "@/lib/workbench/workflow-regression";
@@ -178,7 +178,7 @@ export function applyBatch(library: Library, assetId: string, expected: string |
   replaceLocalWorkflowGraphs(expected, planBatch(library, assetId, expected, workflowIds));
 }
 
-export function previewMigration(graph: Graph, asset: Asset, plan: MigrationPlan, label = "") {
+export function previewMigration(graph: Graph, asset: Asset, plan: MigrationPlan, label = ""): MigrationPreview {
   try {
     const { graph: after, instances } = migrateReferences(graph, asset, plan);
     if (!asWorkflowGraphDefinition(after)) throw Error("invalid");
@@ -190,7 +190,7 @@ export function previewMigration(graph: Graph, asset: Asset, plan: MigrationPlan
   }
 }
 
-export type MigrationPreview = ReturnType<typeof previewMigration>;
+export type { MigrationPreview };
 
 export function reviewMigrationBatch(library: Library, assetId: string, expected: string | null,
   workflowIds: string[], plan: MigrationPlan) {

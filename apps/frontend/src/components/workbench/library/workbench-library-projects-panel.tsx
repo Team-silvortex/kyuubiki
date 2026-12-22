@@ -1,5 +1,6 @@
 "use client";
 
+import { ProjectScriptEntry } from "./project-script-entry";
 import { WorkbenchArchiveReader } from "./workbench-archive-reader";
 import type {
   ProjectPage,
@@ -15,6 +16,9 @@ type WorkbenchLibraryProjectsPanelProps = Pick<
   | "onExportProjectJson"
   | "onExportProjectZip"
   | "onImportProjectBundle"
+  | "opening"
+  | "openProjectScripts"
+  | "selectedModelId"
   | "onProjectDescriptionDraftChange"
   | "onProjectNameDraftChange"
   | "onSelectedProjectChange"
@@ -36,6 +40,9 @@ export function WorkbenchLibraryProjectsPanel({
   onExportProjectJson,
   onExportProjectZip,
   onImportProjectBundle,
+  opening,
+  openProjectScripts,
+  selectedModelId,
   onProjectDescriptionDraftChange,
   onProjectNameDraftChange,
   onSelectedProjectChange,
@@ -47,6 +54,7 @@ export function WorkbenchLibraryProjectsPanel({
   selectedProjectId,
   setProjectPage,
 }: WorkbenchLibraryProjectsPanelProps) {
+  const project = projects.find(item => item.project_id === selectedProjectId);
   const projectSelector = (
     <label>
       <span>{labels.projectLibrary}</span>
@@ -108,13 +116,15 @@ export function WorkbenchLibraryProjectsPanel({
             <button className="ghost-button" data-workbench-library-project-action="create" onClick={onCreateProject} type="button">
               {labels.createProject}
             </button>
-            <button className="ghost-button" data-workbench-library-project-action="update" disabled={!selectedProjectId} onClick={onUpdateProject} type="button">
+            <button className="ghost-button" data-workbench-library-project-action="update" disabled={!!opening || !selectedProjectId} onClick={onUpdateProject} type="button">
               {labels.updateProject}
             </button>
-            <button className="ghost-button" data-workbench-library-project-action="delete" disabled={!selectedProjectId} onClick={onDeleteProject} type="button">
+            <button className="ghost-button" data-workbench-library-project-action="delete" disabled={!!opening || !selectedProjectId} onClick={onDeleteProject} type="button">
               {labels.deleteProject}
             </button>
           </div>
+          {project && <ProjectScriptEntry key={project.project_id} project={project}
+            disabled={!!opening} language={language} selectedModelId={selectedModelId} open={openProjectScripts} />}
           {projects.length === 0 ? <p className="card-copy">{labels.projectEmpty}</p> : null}
         </>
       ) : (
@@ -127,10 +137,10 @@ export function WorkbenchLibraryProjectsPanel({
                 </p>
               : <div className="form-grid">{projectSelector}</div>}
             <div className="button-row">
-              <button className="ghost-button" data-workbench-library-project-action="export-zip" disabled={!selectedProjectId} onClick={onExportProjectZip} type="button">
+              <button className="ghost-button" data-workbench-library-project-action="export-zip" disabled={!!opening || !selectedProjectId} onClick={onExportProjectZip} type="button">
                 {labels.exportProjectZip} <small>(.kyuubiki)</small>
               </button>
-              <button className="ghost-button" data-workbench-library-project-action="export-json" disabled={!selectedProjectId} onClick={onExportProjectJson} type="button">
+              <button className="ghost-button" data-workbench-library-project-action="export-json" disabled={!!opening || !selectedProjectId} onClick={onExportProjectJson} type="button">
                 {labels.exportProjectJson}
               </button>
             </div>

@@ -4,8 +4,73 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { auditCopyModule, compareCopyDebt, renderReview, type Baseline } from "../support/ui-copy-contract.ts";
 import { checkModuleInventory, languages, modules, readJson, resolveRows, root } from "../support/ui-copy-probes.ts";
 import { errorKey, subgraphLabels } from "../../src/components/workbench/workflow/subgraph/copy.ts";
+import { LESE_FILE_BYTES, LESE_PROJECT_BYTES, LESE_MAX_FILES, LESE_MAX_BINDINGS } from "../../src/lib/projects/project-lese.ts";
+
+test("the Lese editor explains binding, file type and actual project limits in every language", async () => {
+  const rows = await resolveRows(modules["workbench.project-scripts"]);
+  const en = rows.find(row => row.language === "en")!.labels as Record<string, string>;
+  assert.equal(Object.keys(en).length, 34);
+  for (const { language, labels } of rows) {
+    const t = labels as typeof en;
+    assert.deepEqual(Object.keys(t), Object.keys(en), language);
+    for (const [key, value] of Object.entries(t)) {
+      assert.ok(value?.trim(), language + "/" + key);
+      if (language !== "en" && en[key].length > 12) assert.notEqual(value, en[key], language + "/" + key);
+    }
+    for (const key of ["importFile", "invalid", "nameHint"]) assert.ok(t[key].includes(".lese"), language);
+    assert.match(t.invalid, /UTF-8/, language);
+    assert.deepEqual(t.size.match(/\d+/g)?.map(Number), [
+      LESE_MAX_FILES, LESE_FILE_BYTES / 1024, LESE_PROJECT_BYTES / 1024, LESE_MAX_BINDINGS,
+    ], language);
+  }
+});
+
+test("saved model keys and blank studies explain the same limits in every language", async () => {
+  for (const [id, length] of [["hub.credential", 17], ["workbench.truss-study", 39]] as const) {
+    const rows = await resolveRows(modules[id]);
+    const english = rows.find(r => r.language === "en")!.labels as Record<string, string>;
+    assert.equal(Object.keys(english).length, length);
+    for (const { language, labels } of rows) {
+      const t = labels as typeof english;
+      const at = id + "/" + language;
+      assert.deepEqual(Object.keys(t), Object.keys(english), at);
+      for (const [key, value] of Object.entries(t)) {
+        assert.ok(value?.trim(), at + "/" + key);
+      }
+      const numbers = (text: string) => text.match(/\d+/g)?.map(Number);
+      if (id === "hub.credential") {
+        assert.match(t.local, /HTTPS/, at);
+        assert.match(t.invalid, /ASCII/, at);
+        assert.deepEqual(numbers(t.invalid), [1, 2400], at);
+        assert.notEqual(t.confirmDelete, t.confirmReplace, at);
+        assert.notEqual(t.session, t.active, at);
+      } else {
+        assert.match(t.forces, /Fx, Fy.*N/, at);
+        assert.match(t.point, /X, Y/, at);
+        assert.deepEqual(numbers(t.forces)?.slice(0, 2), [2, 4], at);
+        assert.deepEqual(numbers(t.invalid), [10, 10000, 2, 4], at);
+        assert.deepEqual(numbers(t.badPoint)?.sort((a,b) => a-b), [1, 10], at);
+        assert.match(t.badPoint, /mm/, at);
+        assert.match(t.badModulus, /GPa/, at);
+        assert.deepEqual(numbers(t.badModulus), [1, 500], at);
+        assert.notEqual(t.pass, t.fail, at);
+      }
+    }
+  }
+});
 
 test("UI copy inventory includes new feature dictionaries and the shared locale set", checkModuleInventory);
+
+test("the model import hint names the exact Hub export action in each language", async () => {
+  const hub = await resolveRows(modules["hub.research"]);
+  const hints = await resolveRows(modules["workbench.model-import"]);
+  const actions = new Map(hub.map(({ language, labels }) => [language, (labels as { design: string }).design]));
+  for (const { language, labels } of hints) {
+    const { hint, action } = labels as { hint: string; action: string };
+    assert.match(hint, /JSON/, language);
+    assert.equal(action, actions.get(language), language);
+  }
+});
 
 test("the review list protects individual keys, languages and fallback types, not totals", () => {
   const audit = (de: Record<string, string>) => auditCopyModule("demo", [

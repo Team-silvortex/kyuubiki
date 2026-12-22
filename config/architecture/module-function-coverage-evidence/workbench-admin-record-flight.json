@@ -17,7 +17,6 @@
         "apps/frontend/src/components/workbench/workbench-admin-context.ts",
         "apps/frontend/src/components/workbench/workbench-core-composition.ts",
         "apps/frontend/src/components/workbench/workbench-flow-composition.ts",
-        "apps/frontend/src/components/workbench/workbench-flow-controller-props.ts",
         "apps/frontend/src/components/workbench/workbench-flow-controllers.ts",
         "apps/frontend/src/components/workbench/workbench-main-composition.ts",
         "apps/frontend/src/components/workbench/workbench-session-composition.ts",

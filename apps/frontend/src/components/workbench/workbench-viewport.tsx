@@ -6,6 +6,7 @@ import {
   buildTruss3dGrid,
   cameraForPreset,
   fitBeamViewport,
+  fitTrussResult,
   pointerToViewport,
   pointInsideViewport,
   projectTruss3dPoint,
@@ -29,7 +30,7 @@ import {
 import { buildTruss3dLodIndex, queryTruss3dLod, truss3dLodBudget } from "./workbench-truss3d-lod";
 import { focusTruss3d, zoomTruss3dAt } from "./workbench-truss3d-camera";
 
-import { isSpatialStudy } from "./workbench-admin-context";
+import { isSpatialStudy } from "@/lib/workbench/study-flags";
 import { findPlaneItemByIndex } from "./workbench-plane-topology";
 import { useHierarchyRange, useFrameCommand, type ViewTarget } from "./model/workbench-model-inspection";
 import { frameBounds, targetNodes } from "./model/hierarchy-frame";
@@ -125,9 +126,13 @@ function WorkbenchViewportInner(props: WorkbenchViewportProps & CameraControl) {
 
   const svgStyle = viewportPixelWidth ? { width: `${viewportPixelWidth}px`, minWidth: `${viewportPixelWidth}px` } : undefined;
   const preview = props.caseScale !== undefined;
-  const beamFit = useMemo(() => !preview && (studyKind === "beam_1d" || studyKind === "thermal_beam_1d")
-    ? fitBeamViewport(displayTrussNodes) : null, [preview, studyKind, displayTrussNodes]);
-  const trussBounds = beamFit?.bounds ?? baseBounds;
+  const lineFit = useMemo(() => {
+    if (preview) return null; // Multi-case views supply a shared scale for direct comparison.
+    if (studyKind === "beam_1d" || studyKind === "thermal_beam_1d") return fitBeamViewport(displayTrussNodes);
+    if (trussResult && (studyKind === "truss_2d" || studyKind === "thermal_truss_2d")) return fitTrussResult(displayTrussNodes);
+    return null;
+  }, [preview, studyKind, displayTrussNodes, trussResult]);
+  const trussBounds = lineFit?.bounds ?? baseBounds;
   const isModelMode = !preview && sidebarSection === "model";
   const [trussElementRenderLimit, setTrussElementRenderLimit] = useState(displayTrussElements.length);
   const [trussNodeRenderLimit, setTrussNodeRenderLimit] = useState(displayTrussNodes.length);
@@ -494,7 +499,7 @@ function WorkbenchViewportInner(props: WorkbenchViewportProps & CameraControl) {
       caseDifference: props.caseDifference,
       casePeak: props.casePeak,
       caseScale: props.caseScale,
-      beamScale: beamFit?.scale,
+      lineScale: lineFit?.scale,
       displayTrussElements,
       displayTrussNodes,
       focusedFrameElement,

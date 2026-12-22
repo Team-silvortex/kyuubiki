@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 import { WorkbenchRouteJourney } from "@/components/workbench/workbench-route-journey";
 import { WorkbenchPanelPages } from "../workbench-panel-pages";
 
-type ModelPanelTab = "tools" | "tree";
-export type ModelToolsPage = "overview" | "study" | "studio" | "materials" | "generate";
+import type { ModelPanelTab, ModelToolsPage } from "../workbench-types";
+export type { ModelToolsPage } from "../workbench-types";
 
 type WorkbenchModelSidebarProps = {
   modelTab: ModelPanelTab;

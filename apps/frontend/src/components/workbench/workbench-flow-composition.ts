@@ -1,37 +1,69 @@
 "use client";
 
-import { buildWorkbenchFlowControllerProps } from "@/components/workbench/workbench-flow-controller-props";
+import { readWorkbenchScriptSnapshot } from "./workbench-script-snapshot";
+import type { WorkbenchWorkspaceState } from "./workbench-workspace-state";
+import type { useWorkbenchShellState } from "./workbench-shell-state";
+import type { useWorkbenchInteractionControllers } from "./workbench-interaction-controllers";
 import {
   openWorkbenchLinkedContext,
 } from "@/components/workbench/workbench-admin-data-controller";
 
-export function buildWorkbenchFlowComposition(props: Record<string, any>) {
-  const { shellState, workspaceState, studyResultDerived, interactionControllers, projectFlows } = props;
-  const { assistantAudit, topLevelActions, uiActionController, toggleImmersiveViewport } = interactionControllers;
+import type { WorkbenchRootState } from "./workbench-root-state";
+import type { WorkbenchServices } from "./workbench-controller-services";
+import type { WorkbenchSession } from "./workbench-session-composition";
+import type { createWorkbenchEditControllers } from "./workbench-edit-controllers";
+import type { createMeshEdits } from "./workbench-mesh-edits";
+import type { useWorkbenchStudyResultDerived } from "./workbench-study-result-derived";
+import type { useWorkbenchStudyShellController } from "./workbench-study-shell-controller";
+import type { StudyPanelTab } from "./workbench-types";
+import { ensureBeamModelMaterials, ensureFrameModelMaterials } from "@/lib/workbench/material-commands";
+import { round } from "./workbench-truss-helpers";
 
-  return buildWorkbenchFlowControllerProps({
+type FlowComposition = {
+  workspaceState: WorkbenchWorkspaceState;
+  shellState: ReturnType<typeof useWorkbenchShellState>;
+  runtime: Pick<WorkbenchRootState, "health" | "protocolAgents" | "runtimeRecovery" | "startTransition" | "jobIsActive" | "setRuntimeRecovery">;
+  session: WorkbenchSession;
+  services: WorkbenchServices;
+  interactionControllers: ReturnType<typeof useWorkbenchInteractionControllers>;
+  studyResultDerived: ReturnType<typeof useWorkbenchStudyResultDerived>;
+  study: Pick<ReturnType<typeof useWorkbenchStudyShellController>,
+    "handleLanguageChange" | "studyKindResetHandlers" | "projectElectrostaticToHeatStudy" | "projectHeatToThermoStudy"
+  >;
+  selectionController?: NonNullable<ReturnType<typeof createMeshEdits>>["sets"];
+  applyTrussSuggestion: ReturnType<typeof createWorkbenchEditControllers>["applyTrussSuggestion"];
+  openWorkspaceStudy: (tab?: StudyPanelTab) => void;
+  downloadResultCsv: () => Promise<void>;
+};
+
+export function buildWorkbenchFlowComposition(props: FlowComposition) {
+  const { shellState, workspaceState, studyResultDerived, interactionControllers, session, services, study, runtime } = props;
+  const { projectFlows, workflowController, adminSecurityState: admin, jobHistoryController: jobs } = session;
+  const { assistantAudit, editorHistory, uiActionController, toggleImmersiveViewport } = interactionControllers;
+
+  return {
     selectionController: props.selectionController,
     projectContext: projectFlows.projectContext,
     removeConfirmedLibraryRecord: projectFlows.removeConfirmedLibraryRecord,
-    t: props.t,
+    t: shellState.t,
     setMessage: workspaceState.setMessage,
     feedback: workspaceState.feedback,
     setSystemAlerts: workspaceState.setSystemAlerts,
-    recordHistory: props.recordHistory,
+    recordHistory: editorHistory.recordHistory,
     setAxialForm: workspaceState.setAxialForm,
     setParametric: workspaceState.setParametric,
     setPanelParametric: workspaceState.setPanelParametric,
-    startTransition: props.startTransition,
-    adminDataBackendService: props.adminDataBackendService,
-    adminRecordMutations: props.adminRecordMutations,
-    cancelJob: props.cancelJob,
-    storeBackendService: props.storeBackendService,
-    projectLibraryBackendService: props.projectLibraryBackendService,
-    resultRefreshSeqRef: props.resultRefreshSeqRef,
+    startTransition: runtime.startTransition,
+    adminDataBackendService: services.adminDataBackendService,
+    adminRecordMutations: admin.adminRecordMutations,
+    cancelJob: services.cancelJob,
+    storeBackendService: services.storeBackendService,
+    projectLibraryBackendService: services.projectLibraryBackendService,
+    resultRefreshSeqRef: workspaceState.resultRefreshSeqRef,
     setResultReadPending: workspaceState.setResultReadPending,
-    setRuntimeRecovery: props.setRuntimeRecovery,
+    setRuntimeRecovery: runtime.setRuntimeRecovery,
     setResultRecords: workspaceState.setResultRecords,
-    setSelectedAdminResultJobId: props.setSelectedAdminResultJobId,
+    setSelectedAdminResultJobId: admin.setSelectedAdminResultJobId,
     directMeshEndpointsText: shellState.directMeshEndpointsText,
     directMeshSelectionMode: shellState.directMeshSelectionMode,
     frontendRuntimeMode: shellState.frontendRuntimeMode,
@@ -39,7 +71,7 @@ export function buildWorkbenchFlowComposition(props: Record<string, any>) {
     clusterApiToken: shellState.clusterApiToken,
     directMeshApiToken: shellState.directMeshApiToken,
     languagePackCount: shellState.languagePacks.length,
-    jobPollTokenRef: props.jobPollTokenRef,
+    jobPollTokenRef: workspaceState.jobPollTokenRef,
     selectedProjectId: workspaceState.selectedProjectId,
     projects: workspaceState.projects,
     modelVersions: workspaceState.modelVersions,
@@ -71,12 +103,12 @@ export function buildWorkbenchFlowComposition(props: Record<string, any>) {
     planarNodeRange: workspaceState.hierarchyRange?.kind === "node" ? workspaceState.hierarchyRange.indices : undefined,
     truss3dModel: workspaceState.truss3dModel,
     trussDiagnostics: studyResultDerived.trussDiagnostics,
-    refreshJobHistory: props.refreshJobHistory,
-    removeConfirmedJobRecord: props.removeConfirmedJobRecord,
+    refreshJobHistory: jobs.refreshJobHistory,
+    removeConfirmedJobRecord: jobs.removeConfirmedJobRecord,
     setSidebarSection: workspaceState.setSidebarSection,
-    setWorkflowPanelTab: props.workflowController.setWorkflowPanelTab,
-    setSelectedWorkflowId: props.workflowController.setSelectedWorkflowId,
-    setWorkflowRuns: props.workflowController.setWorkflowRuns,
+    setWorkflowPanelTab: workflowController.setWorkflowPanelTab,
+    setSelectedWorkflowId: workflowController.setSelectedWorkflowId,
+    setWorkflowRuns: workflowController.setWorkflowRuns,
     openWorkspaceStudy: props.openWorkspaceStudy,
     setStudyKind: workspaceState.setStudyKind,
     setHeatBarModel: workspaceState.setHeatBarModel,
@@ -106,75 +138,76 @@ export function buildWorkbenchFlowComposition(props: Record<string, any>) {
     setSelectedTruss3dNodes: workspaceState.setSelectedTruss3dNodes,
     setMemberDraftNodes: workspaceState.setMemberDraftNodes,
     activeMaterial: workspaceState.activeMaterial,
-    round: props.round,
+    round,
     parametric: workspaceState.parametric,
     panelParametric: workspaceState.panelParametric,
     loadedModelName: workspaceState.loadedModelName,
-    selectedAdminJobId: props.selectedAdminJobId,
-    adminJobRecordSource: props.adminJobRecordSource,
-    adminJobDraftSource: props.adminJobDraftSource,
-    adminResultRecordSource: props.adminResultRecordSource,
-    adminResultDraftSource: props.adminResultDraftSource,
-    adminJobMessage: props.adminJobMessage,
-    adminJobProjectId: props.adminJobProjectId,
-    adminJobModelVersionId: props.adminJobModelVersionId,
-    adminJobCaseId: props.adminJobCaseId,
-    selectedAdminResultJobId: props.selectedAdminResultJobId,
-    adminResultDraft: props.adminResultDraft,
-    downloadTextFile: props.downloadTextFile,
+    selectedAdminJobId: jobs.selectedAdminJobId,
+    adminJobRecordSource: session.adminJobRecordSource,
+    adminJobDraftSource: admin.adminJobDraftSource,
+    adminResultRecordSource: session.adminResultRecordSource,
+    adminResultDraftSource: admin.adminResultDraftSource,
+    adminJobMessage: admin.adminJobMessage,
+    adminJobProjectId: admin.adminJobProjectId,
+    adminJobModelVersionId: admin.adminJobModelVersionId,
+    adminJobCaseId: admin.adminJobCaseId,
+    selectedAdminResultJobId: admin.selectedAdminResultJobId,
+    adminResultDraft: admin.adminResultDraft,
+    downloadTextFile: services.downloadTextFile,
     adminDataEffects: projectFlows.adminDataEffects,
     language: shellState.language,
     directMeshEndpoints: studyResultDerived.directMeshEndpoints,
-    health: props.health,
-    jobIsActive: props.jobIsActive,
+    health: runtime.health,
+    jobIsActive: runtime.jobIsActive,
     isTruss: studyResultDerived.isTruss,
     isTruss3d: studyResultDerived.isTruss3d,
     immersiveViewport: shellState.immersiveViewport,
     hasAnyResult: studyResultDerived.hasAnyResult,
-    cancelCurrentJob: props.cancelCurrentJob,
+    cancelCurrentJob: jobs.cancelCurrentJob,
     applyTrussSuggestion: props.applyTrussSuggestion,
     assistantApiBaseUrl: shellState.assistantApiBaseUrl,
     assistantApiKey: shellState.assistantApiKey,
     assistantModel: shellState.assistantModel,
-    getScriptSnapshot: assistantAudit.getScriptSnapshot,
+    assistantPlanProvider: services.assistantPlanProvider,
+    getScriptSnapshot: () => readWorkbenchScriptSnapshot(props, studyResultDerived.hasAnyResult),
     downloadResultCsv: props.downloadResultCsv,
     toggleImmersiveViewport,
     setLibraryTab: workspaceState.setLibraryTab,
     setSystemPanelTab: workspaceState.setSystemPanelTab,
-    refreshHealth: props.refreshHealth,
+    refreshHealth: session.refreshHealth,
     setTheme: shellState.setTheme,
     setFrontendRuntimeMode: shellState.setFrontendRuntimeMode,
     setDirectMeshEndpointsText: shellState.setDirectMeshEndpointsText,
     setDirectMeshSelectionMode: shellState.setDirectMeshSelectionMode,
-    refreshResults: props.refreshResults,
-    refreshProjects: props.refreshProjects,
-    refreshSecurityEvents: props.refreshSecurityEvents,
+    refreshResults: session.refreshResults,
+    refreshProjects: session.refreshProjects,
+    refreshSecurityEvents: session.refreshSecurityEvents,
     projectNameDraft: workspaceState.projectNameDraft,
     projectDescriptionDraft: workspaceState.projectDescriptionDraft,
     setProjectNameDraft: workspaceState.setProjectNameDraft,
     setProjectDescriptionDraft: workspaceState.setProjectDescriptionDraft,
-    refreshVersions: props.refreshVersions,
+    refreshVersions: session.refreshVersions,
     downloadProjectBundleJson: projectFlows.projectStorageController.downloadProjectBundleJson,
     downloadProjectBundleZip: projectFlows.projectStorageController.downloadProjectBundleZip,
-    handleLanguageChange: props.handleLanguageChange,
-    studyKindResetHandlers: props.studyKindResetHandlers,
+    handleLanguageChange: study.handleLanguageChange,
+    studyKindResetHandlers: study.studyKindResetHandlers,
     handleSidebarSectionChange: uiActionController.handleSidebarSectionChange,
     setStudyTab: workspaceState.setStudyTab,
     setModelTab: workspaceState.setModelTab,
     setModelToolsPage: workspaceState.setModelToolsPage,
     setAssistantWindowOpen: shellState.setAssistantWindowOpen,
     setSystemDataTab: workspaceState.setSystemDataTab,
-    ensureFrameModelMaterials: props.ensureFrameModelMaterials,
-    ensureBeamModelMaterials: props.ensureBeamModelMaterials,
-    resolveTruss2dJobInput: props.resolveTruss2dJobInput,
-    resolveTruss3dJobInput: props.resolveTruss3dJobInput,
-    resolvePlaneQuad2dJobInput: props.resolvePlaneQuad2dJobInput,
-    resolvePlaneTriangle2dJobInput: props.resolvePlaneTriangle2dJobInput,
-    projectElectrostaticToHeatStudy: props.projectElectrostaticToHeatStudy,
-    projectHeatToThermoStudy: props.projectHeatToThermoStudy,
-    handleUndo: topLevelActions.handleUndo,
-    handleRedo: topLevelActions.handleRedo,
-    resetActiveResult: props.resetActiveResult,
+    ensureFrameModelMaterials,
+    ensureBeamModelMaterials,
+    resolveTruss2dJobInput: services.resolveTruss2dJobInput,
+    resolveTruss3dJobInput: services.resolveTruss3dJobInput,
+    resolvePlaneQuad2dJobInput: services.resolvePlaneQuad2dJobInput,
+    resolvePlaneTriangle2dJobInput: services.resolvePlaneTriangle2dJobInput,
+    projectElectrostaticToHeatStudy: study.projectElectrostaticToHeatStudy,
+    projectHeatToThermoStudy: study.projectHeatToThermoStudy,
+    handleUndo: editorHistory.handleUndo,
+    handleRedo: editorHistory.handleRedo,
+    resetActiveResult: workspaceState.resetActiveResult,
     setTruss3dLinkMode: workspaceState.setTruss3dLinkMode,
     setTruss3dFocusRequestVersion: shellState.setTruss3dFocusRequestVersion,
     setTruss3dResetRequestVersion: shellState.setTruss3dResetRequestVersion,
@@ -187,14 +220,14 @@ export function buildWorkbenchFlowComposition(props: Record<string, any>) {
     setTruss3dBoxSelectMode: shellState.setTruss3dBoxSelectMode,
     setTruss3dViewPreset: shellState.setTruss3dViewPreset,
     setTruss3dProjectionMode: shellState.setTruss3dProjectionMode,
-    setAdminFilterProjectId: props.setAdminFilterProjectId,
-    setAdminFilterModelVersionId: props.setAdminFilterModelVersionId,
-    setSelectedAdminJobId: props.setSelectedAdminJobId,
+    setAdminFilterProjectId: admin.setAdminFilterProjectId,
+    setAdminFilterModelVersionId: admin.setAdminFilterModelVersionId,
+    setSelectedAdminJobId: jobs.setSelectedAdminJobId,
     openLinkedContext: (nextPayload: Record<string, unknown>) =>
       openWorkbenchLinkedContext(nextPayload, projectFlows.adminDataEffects),
     openModelVersionById: projectFlows.projectStorageController.openModelVersionById,
-    downloadDatabaseSnapshot: props.downloadDatabaseSnapshot,
+    downloadDatabaseSnapshot: projectFlows.projectStorageController.downloadDatabaseSnapshot,
     recordSecurityAuditEvent: assistantAudit.recordSecurityAuditEvent,
     appendScriptActionLog: assistantAudit.appendScriptActionLog,
-  });
+  };
 }

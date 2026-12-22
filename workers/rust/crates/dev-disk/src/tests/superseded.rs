@@ -159,3 +159,73 @@ fn tracked_release_artifacts_are_not_removed() {
     assert!(error.contains("tracked files"), "{error}");
     assert!(old.exists());
 }
+
+#[test]
+fn inventory_counts_only_retained_verified_release_libraries() {
+    let f = Fixture::new();
+    let desktop = "target/desktop-cache/macos/release";
+    let hash = "1111111111111111";
+    let unversioned = library(&f, PROFILE, hash, "3.1.0");
+    let info = f.0.join(format!("{PROFILE}/deps/{NAME}-{hash}.d"));
+    let contents = fs::read_to_string(&info).unwrap();
+    fs::write(&info, contents.split_once("# env-dep").unwrap().0).unwrap();
+    let desktop_lib = library(&f, desktop, hash, env!("CARGO_PKG_VERSION"));
+    let info = f.0.join(format!("{desktop}/deps/{NAME}-{hash}.d"));
+    let local = f.0.join("workers/rust/crates/fixture/src/lib.rs");
+    let contents = fs::read_to_string(&info).unwrap();
+    fs::write(
+        &info,
+        contents.replace("crates/fixture/src/lib.rs", &local.to_string_lossy()),
+    )
+    .unwrap();
+
+    let other = library(&f, PROFILE, "2222222222222222", "3.1.0");
+    let info =
+        f.0.join(format!("{PROFILE}/deps/{NAME}-2222222222222222.d"));
+    let contents = fs::read_to_string(&info).unwrap();
+    fs::write(&info, contents.replace(": crates/", ": /external/crates/")).unwrap();
+    let extra = library(&f, PROFILE, "3333333333333333", "3.0.0");
+    f.write(&format!(
+        "{}/extra",
+        fingerprint(PROFILE, "3333333333333333")
+    ));
+    let keep = [
+        other,
+        extra,
+        library(&f, "workers/rust/target/debug", hash, "3.0.0"),
+        library(&f, PROFILE, "4444444444444444", "99.0.0"),
+        library(&f, PROFILE, "5555555555555555", "malformed"),
+        f.write(&format!("{PROFILE}/deps/libserde-{hash}.rlib")),
+        f.write(&format!("{PROFILE}/deps/{NAME}-{hash}")),
+        f.write(&format!(
+            "{desktop}/bundle/macos/Workbench.app/Contents/test"
+        )),
+        f.write(&format!("{desktop}/build/fixture/out/output")),
+        f.write("apps/frontend/.next/cache/keep"),
+        f.write("workers/rust/target/release/kyuubiki-cli"),
+    ];
+    assert!(plan(&f.0, &options()).unwrap().is_empty());
+    run(&f.0, vec!["--inventory".into()]).unwrap();
+    let (count, measured) = usage::retained_release_libraries(&f.0, &[]).unwrap();
+    assert_eq!(count, 2);
+    assert!(measured.logical > 0);
+    assert!(unversioned.exists() && desktop_lib.exists());
+    assert!(keep.iter().all(|p| p.exists()));
+    assert!(!f.0.join(PROFILE).join(".cargo-lock").exists());
+}
+
+#[test]
+fn release_estimate_does_not_double_count_the_superseded_plan() {
+    let f = Fixture::new();
+    let previous = library(&f, PROFILE, "1111111111111111", "2.9.0");
+    let current = library(&f, PROFILE, "2222222222222222", "2.10.0");
+    let plan = plan(&f.0, &options()).unwrap();
+    let (all, before) = usage::retained_release_libraries(&f.0, &[]).unwrap();
+    let (kept, after) = usage::retained_release_libraries(&f.0, &plan).unwrap();
+    assert_eq!((all, kept), (2, 1));
+    assert_eq!(
+        before.logical - after.logical,
+        usage::measure(&f.0, &plan).unwrap().logical
+    );
+    assert!(previous.exists() && current.exists());
+}

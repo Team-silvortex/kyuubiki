@@ -8,20 +8,26 @@ import { beamMission, checkedBeamPoints } from "../../../../desktop-shared/src/b
 export const pilotJobLimit = beamMission.jobsPerRound;
 
 export function beamPilotPlan(value: unknown): BeamDesignPlan {
+  return beamPilotGrid(value).plan;
+}
+
+export function beamPilotGrid(value: unknown, stratified = false) {
+  const points = checkedBeamPoints(value, stratified);
   const widths = new Set<number>(), thicknesses = new Set<number>();
-  for (const { width_um: b, thickness_um: h } of Object.values(checkedBeamPoints(value))) {
+  for (const { width_um: b, thickness_um: h } of Object.values(points)) {
     widths.add(b);
     thicknesses.add(h);
   }
   const mm = (values: Set<number>) => Array.from(values).sort((a, b) => a - b).map(n => n / 1000);
-  return { ...exampleBeamDesignPlan(), widthsMm: mm(widths), thicknessesMm: mm(thicknesses),
+  const plan: BeamDesignPlan = { ...exampleBeamDesignPlan(), widthsMm: mm(widths), thicknessesMm: mm(thicknesses),
     uncertainty: { widthMm: 0.025, thicknessMm: 0.025, modulusPct: [3, 5], loadPct: 10 } };
+  return { points, plan };
 }
 
 // This opt-in run is for the unedited three-load teaching sample only.
 export function isPilotSample(model: Beam1dJobInput) {
   const cases = loadCases(model);
-  return model.nodes.length === 3 && model.elements.length === 2 && cases.length === 3 &&
+  return model.nodes.length === 3 && model.elements.length === 2 && cases.length === beamMission.nominalForcesN.length &&
     model.nodes.every((n, i) => n.id === ["clamp", "mid", "tip"][i] && n.x === i / 10 &&
       n.load_y === (i === 2 ? -1 : 0) && n.fix_y === (i === 0) && n.fix_rz === (i === 0) && n.moment_z === 0) &&
     model.elements.every((e, i) => e.node_i === i && e.node_j === i + 1 && e.distributed_load_y === 0 &&
@@ -30,5 +36,6 @@ export function isPilotSample(model: Beam1dJobInput) {
     cases.every((entry, i) => entry.missing === 0 && !entry.member_loads?.length &&
       entry.conditions.length === 2 && entry.conditions.some(n => n.id === "clamp" &&
         n.fix_y && n.fix_rz && n.load_y === 0 && n.moment_z === 0) &&
-      entry.conditions.some(n => n.id === "tip" && !n.fix_y && !n.fix_rz && n.load_y === -(i + 1) && n.moment_z === 0));
+      entry.conditions.some(n => n.id === "tip" && !n.fix_y && !n.fix_rz &&
+        n.load_y === beamMission.nominalForcesN[i] && n.moment_z === 0));
 }

@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { beginWorkbenchScriptStep } from "@/lib/workbench/assistant-script-step";
+import type { WorkbenchAssistantSession } from "@/lib/workbench/assistant-session";
 import type { createWorkbenchScriptInvoker } from "./workbench-script-invoker";
 
 export type WorkbenchScriptInvoker = ReturnType<typeof createWorkbenchScriptInvoker>;
 
-export function useWorkbenchScriptCommitBoundary(invoke: WorkbenchScriptInvoker): WorkbenchScriptInvoker {
+export function useWorkbenchScriptCommitBoundary(invoke: WorkbenchScriptInvoker, session: WorkbenchAssistantSession): WorkbenchScriptInvoker {
   const latest = useRef(invoke);
-  latest.current = invoke;
+  useLayoutEffect(() => { latest.current = invoke; }, [invoke]);
   const mounted = useRef(true);
   const requested = useRef(0);
   const [committed, setCommitted] = useState(0);
@@ -36,6 +38,8 @@ export function useWorkbenchScriptCommitBoundary(invoke: WorkbenchScriptInvoker)
   if (!stable.current) {
     stable.current = async (...args) => {
       if (!mounted.current) throw new Error("Workbench automation host unmounted.");
+      const [action, payload, , , signal] = args;
+      const leave = beginWorkbenchScriptStep(session, action, payload, signal);
       try {
         return await latest.current(...args);
       } finally {
@@ -48,7 +52,7 @@ export function useWorkbenchScriptCommitBoundary(invoke: WorkbenchScriptInvoker)
           const revision = ++requested.current;
           pending.current.set(revision, { resolve, reject });
           setCommitted(revision);
-        });
+        }).finally(leave);
       }
     };
   }

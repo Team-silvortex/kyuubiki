@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import type { Beam1dJobInput } from "../../src/lib/api/fem-1d.ts";
-import { missionSample, runBeamMission, type MissionProgress } from "../../src/lib/workbench/beam-mission-run.ts";
-import { settleBeamRecord } from "../../src/lib/scripting/beam-mission-port.ts";
+import {
+  confirmBeamRecommendation, missionSample, runBeamMission, settleBeamRecord, type MissionProgress,
+} from "../../src/lib/workbench/beam-mission-run.ts";
 import { exportWinner, studyReadout } from "../../src/app/research/beam/report.ts";
-import { governingJob, verifyGoverningJob } from "../../src/components/workbench/model/beam-mission-receipt.ts";
-import { parsePlaygroundModel } from "../../src/lib/models/model-import.ts";
+import { governingJob, verifyGoverningJob } from "../../src/lib/workbench/beam-mission-receipt.ts";
+import { parsePlaygroundModel, ReportInsteadOfModel } from "../../src/lib/models/model-import.ts";
+import { reportImportHint } from "../../src/components/workbench/library/model-import-copy.ts";
 import { applyLoadCase, loadCases } from "../../src/lib/workbench/load-cases.ts";
 import { planBeamDesigns } from "../../src/lib/workbench/beam-design-plan.ts";
 import { beamPilotPlan } from "../../src/lib/workbench/beam-pilot.ts";
@@ -24,7 +26,7 @@ const oracle = (id: number, m: Beam1dJobInput): CaseResult => {
   return { jobId: "job-" + id, workerId: "worker-" + id % 2, displacement: M / (75 * E * I), stress: M / W };
 };
 
-function setup() {
+function setup(compactReview = false) {
   const model = missionSample(sample);
   const controller = new AbortController();
   const progress: MissionProgress[] = [];
@@ -35,10 +37,76 @@ function setup() {
       const input = m as Beam1dJobInput;
       return solve(inputs.push(input), input);
     });
-    return runBeamMission({ model, rounds, signal: controller.signal, withSolver, decide, observe: p => progress.push(p) });
+    return runBeamMission({ model, rounds, compactReview, signal: controller.signal, withSolver, decide, observe: p => progress.push(p) });
   };
   return { run, model, controller, progress, inputs };
 }
+
+test("study: a compact review is a strategy, not accepted geometry or an analytical result", async () => {
+  const { run, inputs } = setup(true);
+  const record = await run(async round => round === 1 ? second : { probe: round === 2 ? "boundary" : "reserve" });
+  assert.equal(record.progress.phase, "done");
+  assert.deepEqual(record.batches.map(b => b.probe), [undefined, "boundary", "reserve"]);
+  assert.equal(record.batches[1].points.a.width_um, 12839);
+  assert.equal(record.batches[1].points.control.width_um, 12838);
+  assert.equal(record.batches[1].points.inside.width_um, 13034);
+  assert.equal(record.winners[0].round, 2);
+  assert.ok(Math.abs(record.winners[0].massG - 34.906464) < 1e-8);
+  const checked = record.batches.flatMap(b => b.report.designs.map(d => [d.material.name, d.widthMm, d.thicknessMm].join("/")));
+  assert.equal(new Set(checked).size, checked.length);
+  assert.equal(inputs.length, 6 * checked.length);
+  assert.equal(record.progress.jobs, inputs.length);
+  assert.ok(studyReadout(record, "en").notes.some(n => n.includes("95%")));
+});
+
+test("study: a 95% target compares tested designs and identifies whether the model requested a reserve grid", async () => {
+  const review = (record: Awaited<ReturnType<typeof runBeamMission>>) =>
+    studyReadout(record, "en").notes.find(n => n.includes("≤ 95%"));
+  const complete = await setup(true).run(async n => n === 1 ? second : { probe: n === 2 ? "boundary" : "reserve" });
+  const note = review(complete)!;
+  assert.match(note, /reserve grid tested/);
+  assert.match(note, /3 · D9 · A · 13.513 × 5 mm/);
+  assert.match(note, /36.735363 g .*\+1.828899 g/);
+  assert.match(note, /0.949984 mm .*11.862 MPa/);
+  assert.equal(complete.winners[0].widthMm, 12.839);
+  assert.equal(complete.winners[0].round, 2);
+  const early = await setup(true).run(async n => n === 1 ? second : { probe: "finish" });
+  assert.match(review(early)!, /existing trials only/);
+  assert.doesNotMatch(review(early)!, /13.513|36.735363/);
+  const boundary = await setup(true).run(async n => n === 1 ? first : { probe: "finish" });
+  assert.match(review(boundary)!, /B · 12.839 × 4.975 mm/);
+  const stressBound = await setup(true).run(async n => n === 1 ? grid(12025, 4720) : { probe: "finish" });
+  assert.equal(stressBound.winners[0].material, "B");
+  assert.ok(stressBound.winners[0].stressMPa > 14.25 && stressBound.winners[0].displacementMm < 0.95);
+  assert.match(review(stressBound)!, /None of the tested designs passed/);
+  const failed = await setup(true).run(async n => n === 1 ? second : {});
+  assert.equal(review(failed), undefined);
+  assert.equal(review(await setup().run(async () => second, 1)), undefined);
+});
+
+test("study: compact reviews cannot supply raw dimensions, repeat or upgrade a failed review to a winner", async () => {
+  for (const choice of [{ probe: "boundary", points: first }, second, { probe: "unknown" }, { finish: true }, null]) {
+    const { run, inputs } = setup(true);
+    const record = await run(async round => round === 1 ? first : choice);
+    assert.equal(record.progress.reason, "proposal");
+    assert.equal(inputs.length, 48);
+    assert.deepEqual(record.winners, []);
+  }
+  const { run } = setup(true);
+  const repeated = await run(async n => n === 1 ? first : { probe: "boundary" });
+  assert.equal(repeated.progress.phase, "failed");
+  assert.equal(repeated.batches.length, 2);
+  assert.deepEqual(repeated.winners, []);
+  const finish = await setup(true).run(async n => n === 1 ? first : { probe: "finish" });
+  assert.equal(finish.progress.reason, "finish");
+  assert.equal(finish.progress.jobs, 48);
+  assert.equal(finish.untestedLighterGrid, undefined);
+  const early = await setup(true).run(async n => n === 1 ? second : { probe: "finish" });
+  assert.equal(early.untestedLighterGrid, true);
+  assert.ok(studyReadout(early, "en").notes.some(n => n.includes("untested")));
+  assert.equal(early.progress.jobs, 48);
+  assert.ok(early.winners[0].widthMm >= 18);
+});
 
 test("study: re-read a winner from its own batch, not the last job or an unrelated stored result", async () => {
   const { run, inputs } = setup();
@@ -57,6 +125,29 @@ test("study: re-read a winner from its own batch, not the last job or an unrelat
   assert.equal(data.tipMm, -record.winners[0].displacementMm);
   assert.equal(data.stressMPa, record.winners[0].stressMPa);
   assert.ok(studyReadout(record, "en").facts.some(([, value]) => value === ref.jobId));
+  const confirmed = await confirmBeamRecommendation(record, async () => read(reply), () => true);
+  assert.deepEqual(confirmed.savedJob, data);
+  assert.equal(confirmed.batches.length, 2);
+  assert.deepEqual(confirmed.batches.map(b => b.points), [first, second]);
+  const printed = studyReadout(confirmed, "en");
+  assert.equal(printed.facts.length, 10);
+  assert.equal(printed.notes.filter(n => n.startsWith("AI")).length, 2);
+  assert.ok(printed.facts.some(([, value]) => value.includes("Uy = -") && value.includes("mm⁴")));
+  const missing = await confirmBeamRecommendation(record, async () => { throw Error("transport"); }, () => true);
+  assert.equal(missing.progress.reason, "unconfirmed");
+  assert.equal(missing.progress.jobs, 96);
+  assert.equal(missing.savedJob, undefined);
+  assert.deepEqual(missing.winners, []);
+  let live = true;
+  const stopped = await confirmBeamRecommendation(record, async () => {
+    live = false;
+    return read(reply);
+  }, () => live);
+  assert.equal(stopped.progress.phase, "stopped");
+  assert.deepEqual(stopped.winners, []);
+  assert.equal(stopped.savedJob, undefined);
+  assert.equal(stopped.progress.jobs, 96);
+  assert.equal(settleBeamRecord(confirmed, undefined, false).savedJob, undefined);
   for (const delta of [{ worker_id: "other" }, { project_id: "other" }, { job_id: "other" }, { status: "running" },
     { has_result: false }, { model_version_id: "other" }]) {
     assert.throws(() => read({ ...reply, job: { ...reply.job, ...delta } }), /receipt_mismatch/);
@@ -73,6 +164,47 @@ test("study: re-read a winner from its own batch, not the last job or an unrelat
   const stale = structuredClone(reply);
   stale.result.max_stress *= 1.01;
   assert.throws(() => read(stale), /receipt_mismatch/);
+  // A solver can echo the right EI while the summary carries the wrong
+  // human-readable dimensions, density or mass. Do not certify such a report.
+  for (const field of ["width", "thickness", "modulus", "density", "mass", "nominal", "seeds", "stress-limit"]) {
+    const mixed = structuredClone(record);
+    const winner = mixed.winners[0];
+    const batch = mixed.batches[winner.round - 1];
+    const design = batch.report.designs.find(d => d.id === winner.id)!;
+    const envelope = design.envelope!;
+    if (field === "width") envelope.adverse.widthMm += 0.001;
+    if (field === "thickness") envelope.adverse.thicknessMm -= 0.001;
+    if (field === "modulus") envelope.adverse.material.modulusGPa = 69;
+    if (field === "density") design.material.densityKgM3 += 50;
+    if (field === "mass") winner.massG = envelope.maxMassG -= 0.05;
+    if (field === "nominal") winner.widthMm = design.widthMm += 0.001;
+    if (field === "seeds") batch.points = second;
+    if (field === "stress-limit") batch.report.plan.maxStressMPa = 25;
+    const checked = await confirmBeamRecommendation(mixed,
+      async () => verifyGoverningJob(mixed, sample, reply as unknown as Parameters<typeof verifyGoverningJob>[2]), () => true);
+    assert.equal(checked.progress.reason, "mismatch", field);
+    assert.equal(checked.savedJob, undefined);
+    assert.deepEqual(checked.winners, []);
+  }
+});
+
+test("study: nominal file and checked adverse result must describe the same load family", async () => {
+  const output = await setup().run(async () => first, 1);
+  for (const field of ["force", "support", "member-load", "order", "missing", "row", "length", "upper"]) {
+    const edited = structuredClone(output);
+    const batch = edited.batches[0].report;
+    const cases = batch.loadCases;
+    const design = batch.designs.find(d => d.id === edited.winners[0].id)!;
+    if (field === "force") cases[1].conditions.find(c => c.id === "tip")!.load_y = -2.2;
+    if (field === "support") cases[2].conditions.find(c => c.id === "clamp")!.fix_rz = false;
+    if (field === "member-load") cases[0].member_loads = [{ id: "span-0", distributed_load_y: -1 }];
+    if (field === "order") batch.loadCases = [...cases].reverse();
+    if (field === "missing") cases[1].missing = 1;
+    if (field === "row") design.results[1].tipForceN = -2.2;
+    if (field === "length") batch.lengthMm = 201;
+    if (field === "upper") design.envelope!.upperWidthMm += 0.001;
+    assert.throws(() => exportWinner(edited, sample), /receipt_mismatch/, field);
+  }
 });
 
 test("study: verified observations drive the next decision; a later heavier grid cannot erase the winner", async () => {
@@ -144,6 +276,45 @@ test("study: a fixed 4695 µm adverse section has one binary64 inertia across br
   assert.equal(design.envelope!.adverse.sectionModulusM3, 4.399420406250001e-8);
 });
 
+test("study: report JSON cannot become an untyped bar or promise an unavailable nominal file", () => {
+  const bar = { length: 1, area: 0.0001, elements: 2, youngs_modulus_gpa: 69 };
+  assert.equal(parsePlaygroundModel(JSON.stringify(bar)).kind, "axial_bar_1d");
+  const mission = { format: "kyuubiki.beam-mission/v1", winners: [{ id: "D1" }], progress: { phase: "done" } };
+  const wrong = (data: object, expected: boolean) => {
+    assert.throws(() => parsePlaygroundModel(JSON.stringify({ ...bar, ...data })),
+      (err: unknown) => err instanceof ReportInsteadOfModel && err.hasNominalModel === expected);
+  };
+  wrong(mission, true);
+  wrong({ ...mission, winners: [] }, false);
+  wrong({ ...mission, progress: { phase: "failed" } }, false);
+  for (const kind of ["beam-editor", "load-case-report", "beam-design-sweep", "beam-design-envelope"]) {
+    wrong({ ...mission, format: "kyuubiki." + kind + "/v1" }, false);
+  }
+  assert.match(reportImportHint("en", true), /Hub → Export nominal model/);
+  assert.match(reportImportHint("zh", true), /Hub → 导出名义模型/);
+  assert.match(reportImportHint("zh-TW", true), /Hub → 匯出標稱模型/);
+  assert.match(reportImportHint("pt-BR", true), /Hub → Exportar modelo nominal/);
+  assert.doesNotMatch(reportImportHint("en", false), /Hub/);
+});
+
+test("study: distinguish the dimensions actually sampled from the number of jobs", async () => {
+  const narrow = {
+    a: point(12000, 5000), b: point(12000, 3999),
+    inside: point(12025, 4000), control: point(12000, 3000),
+  };
+  const single = await setup().run(async () => narrow, 1);
+  assert.equal(single.progress.jobs, 96);
+  assert.equal(single.progress.candidates.length, 16);
+  assert.ok(studyReadout(single, "en").notes[0].includes(
+    "width (n=2): 12 / 12.025 mm · thickness (n=4): 3 / 3.999 / 4 / 5 mm"));
+  const more = await setup().run(async n => [narrow, first, second][n - 1]);
+  const report = studyReadout(more, "zh");
+  assert.ok(report.notes[0].includes("宽度 (n=6): 12 … 18.01 mm · 厚度 (n=5): 3 … 5 mm"));
+  assert.ok(report.notes.length <= 10);
+  const invalid = await setup().run(async n => n === 1 ? narrow : {});
+  assert.ok(!studyReadout(invalid, "en").notes.some(n => n.includes("(n=")));
+});
+
 test("study: printable explanation and reimported nominal model match the verified batch", async () => {
   const output = await setup().run(async () => first, 1);
   const best = output.winners[0];
@@ -161,6 +332,7 @@ test("study: printable explanation and reimported nominal model match the verifi
     const report = studyReadout(output, language);
     assert.ok(report.facts.some(([, value]) => value === "12.839 × 5 mm"));
     assert.ok(report.facts.some(([, value]) => value === "≤ 34.906464 g"));
+    assert.ok(report.facts.some(([label, value]) => label.includes("JSON") && value === "69 GPa · -1 / -2 / -3 N"));
     assert.match(report.caution!, /0\.0481/);
   }
 });

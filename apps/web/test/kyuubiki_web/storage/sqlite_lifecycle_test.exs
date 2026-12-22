@@ -19,7 +19,7 @@ defmodule KyuubikiWeb.Storage.SqliteLifecycleTest do
     receipt = SqliteLifecycle.upgrade!(ctx.source, output, ctx.digest)
     assert Files.digest!(ctx.source) == ctx.digest
     assert receipt["source_data_version"] == 0
-    assert receipt["database"]["data_version"] == 3
+    assert receipt["database"]["data_version"] == 4
     assert receipt["source_retained"]
     assert is_boolean(receipt["directory_synced"])
     moved = Path.join(ctx.dir, "relocated.sqlite3")
@@ -39,6 +39,7 @@ defmodule KyuubikiWeb.Storage.SqliteLifecycleTest do
     baseline = Path.join(ctx.dir, "baseline.sqlite3")
     SqliteLifecycle.upgrade!(ctx.source, baseline, ctx.digest)
     db = Fixture.open!(baseline)
+    MigrationQuery.rows!(db, "DROP TABLE kyuubiki_project_scripts")
     MigrationQuery.rows!(db, "DROP TABLE kyuubiki_project_requests")
     MigrationQuery.rows!(db, "DROP TABLE kyuubiki_checkpoint_requests")
     MigrationQuery.rows!(db, "DELETE FROM kyuubiki_data_migrations WHERE version >= 2")
@@ -71,7 +72,7 @@ defmodule KyuubikiWeb.Storage.SqliteLifecycleTest do
       SqliteLifecycle.upgrade!(snapshot, Path.join(ctx.dir, "revision-three.sqlite3"), digest)
 
     assert upgraded["source_data_version"] == 1
-    assert upgraded["database"]["data_version"] == 3
+    assert upgraded["database"]["data_version"] == 4
     assert Files.digest!(snapshot) == digest
     assert SqliteLifecycle.verify!(snapshot, old_receipt)["status"] == "verified"
   end
@@ -113,8 +114,9 @@ defmodule KyuubikiWeb.Storage.SqliteLifecycleTest do
     baseline = Path.join(ctx.dir, "revision-two.sqlite3")
     SqliteLifecycle.upgrade!(ctx.source, baseline, ctx.digest)
     db = Fixture.open!(baseline)
+    MigrationQuery.rows!(db, "DROP TABLE kyuubiki_project_scripts")
     MigrationQuery.rows!(db, "DROP TABLE kyuubiki_project_requests")
-    MigrationQuery.rows!(db, "DELETE FROM kyuubiki_data_migrations WHERE version = 3")
+    MigrationQuery.rows!(db, "DELETE FROM kyuubiki_data_migrations WHERE version >= 3")
     Fixture.close!(db)
     snapshot = Path.join(ctx.dir, "revision-two-snapshot.sqlite3")
     receipt = SqliteLifecycle.backup!(baseline, snapshot)
@@ -123,7 +125,7 @@ defmodule KyuubikiWeb.Storage.SqliteLifecycleTest do
     digest = Files.digest!(snapshot)
     upgraded = SqliteLifecycle.upgrade!(snapshot, Path.join(ctx.dir, "current.sqlite3"), digest)
     assert upgraded["source_data_version"] == 2
-    assert upgraded["database"]["data_version"] == 3
+    assert upgraded["database"]["data_version"] == 4
     assert Files.digest!(snapshot) == digest
     assert SqliteLifecycle.verify!(snapshot, old)["status"] == "verified"
   end
@@ -263,7 +265,7 @@ defmodule KyuubikiWeb.Storage.SqliteLifecycleTest do
     second =
       SqliteLifecycle.upgrade!(output, Path.join(ctx.dir, "next.sqlite3"), first["output_sha256"])
 
-    assert second["database"]["data_version"] == 3
+    assert second["database"]["data_version"] == 4
     assert second["output_sha256"] == first["output_sha256"]
   end
 

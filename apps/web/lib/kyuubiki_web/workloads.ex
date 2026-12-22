@@ -69,6 +69,7 @@ defmodule KyuubikiWeb.Workloads do
 
   defp read_project_bundle(project_id) do
     with {:ok, project} <- Library.get_project(project_id),
+         {:ok, %{"lese" => scripts}} <- Library.get_project_scripts(project_id),
          {:ok, models} <- Library.list_models(project_id),
          %{"jobs" => jobs} <- Analysis.list_jobs(),
          %{"results" => results} <- Analysis.list_results(),
@@ -80,6 +81,7 @@ defmodule KyuubikiWeb.Workloads do
       {:ok,
        %{
          "project_schema_version" => @project_schema_version,
+         "lese" => scripts,
          "exported_at" => DateTime.utc_now(:second) |> DateTime.to_iso8601(),
          "project_file_manifest" => project_file_manifest(),
          "project" => project,

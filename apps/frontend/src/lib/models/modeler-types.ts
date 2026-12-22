@@ -1,3 +1,25 @@
+import type {
+  Beam1dJobInput,
+  ElectrostaticPlaneQuad2dJobInput,
+  ElectrostaticPlaneTriangle2dJobInput,
+  Frame2dJobInput,
+  HeatBar1dJobInput,
+  HeatPlaneQuad2dJobInput,
+  HeatPlaneTriangle2dJobInput,
+  PlaneQuad2dJobInput,
+  PlaneTriangle2dJobInput,
+  Spring1dJobInput,
+  Spring2dJobInput,
+  Spring3dJobInput,
+  ThermalBar1dJobInput,
+  ThermalBeam1dJobInput,
+  ThermalFrame2dJobInput,
+  ThermalPlaneQuad2dJobInput,
+  ThermalPlaneTriangle2dJobInput,
+  ThermalTruss2dJobInput,
+  ThermalTruss3dJobInput,
+} from "@/lib/api";
+
 export type ParametricTrussConfig = {
   bays: number;
   span: number;
@@ -22,27 +44,33 @@ export type ParametricPanelElementKind = "triangle" | "quad";
 
 export const MODEL_SCHEMA_VERSION = "kyuubiki.model/v1";
 
-export type StudyKind =
-  | "axial_bar_1d"
-  | "heat_bar_1d"
-  | "electrostatic_plane_triangle_2d"
-  | "electrostatic_plane_quad_2d"
-  | "heat_plane_triangle_2d"
-  | "heat_plane_quad_2d"
-  | "thermal_bar_1d"
-  | "thermal_beam_1d"
-  | "thermal_frame_2d"
-  | "thermal_truss_2d"
-  | "thermal_truss_3d"
-  | "thermal_plane_triangle_2d"
-  | "thermal_plane_quad_2d"
-  | "spring_1d"
-  | "spring_2d"
-  | "spring_3d"
-  | "beam_1d"
-  | "torsion_1d"
-  | "truss_2d"
-  | "truss_3d"
-  | "plane_triangle_2d"
-  | "plane_quad_2d"
-  | "frame_2d";
+export type { StudyKind } from "../api/study-types";
+
+export type AxialFormState = {
+  length: number;
+  area: number;
+  elements: number;
+  tipForce: number;
+  material: string;
+  youngsModulusGpa: number;
+};
+
+export type PlaneStudyJobInput =
+  | ElectrostaticPlaneTriangle2dJobInput
+  | ElectrostaticPlaneQuad2dJobInput
+  | PlaneTriangle2dJobInput
+  | PlaneQuad2dJobInput
+  | ThermalPlaneTriangle2dJobInput
+  | ThermalPlaneQuad2dJobInput;
+export type HeatPlaneStudyJobInput = HeatPlaneTriangle2dJobInput | HeatPlaneQuad2dJobInput;
+export type FrameStudyJobInput = Frame2dJobInput;
+export type ThermalFrameStudyJobInput = ThermalFrame2dJobInput;
+export type BeamStudyJobInput = Beam1dJobInput;
+export type ThermalBeamStudyJobInput = ThermalBeam1dJobInput;
+export type ThermalBarStudyJobInput = ThermalBar1dJobInput;
+export type HeatBarStudyJobInput = HeatBar1dJobInput;
+export type ThermalTruss2dStudyJobInput = ThermalTruss2dJobInput;
+export type ThermalTruss3dStudyJobInput = ThermalTruss3dJobInput;
+export type SpringStudyJobInput = Spring1dJobInput;
+export type Spring2dStudyJobInput = Spring2dJobInput;
+export type Spring3dStudyJobInput = Spring3dJobInput;

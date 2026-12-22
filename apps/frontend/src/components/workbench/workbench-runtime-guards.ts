@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { exitWorkbenchViewportFullscreen, isWorkbenchViewportFullscreen, workbenchFullscreenEvents } from "@/components/workbench/workbench-fullscreen";
-import { isSpatialStudy } from "./workbench-admin-context";
+import { isSpatialStudy } from "@/lib/workbench/study-flags";
 import { heartbeatTone } from "@/components/workbench/workbench-result-helpers";
 import { buildWorkbenchGovernanceEnforcementPlan, buildWorkbenchGovernanceRuntimeDiagnostics } from "@/lib/workbench/governance";
 import type {
@@ -94,8 +94,6 @@ export function useWorkbenchRuntimeGuards(params: {
   const dragFrameRef = useRef<number | null>(null);
   const pendingDragPointRef = useRef<{ x: number; y: number } | null>(null);
   const canvasStageRef = useRef<HTMLDivElement | null>(null);
-  const resultRefreshSeqRef = useRef(0);
-  const jobPollTokenRef = useRef(0);
 
   useEffect(() => {
     const diagnostics = buildWorkbenchGovernanceRuntimeDiagnostics({
@@ -205,7 +203,6 @@ export function useWorkbenchRuntimeGuards(params: {
 
   useEffect(() => {
     return () => {
-      jobPollTokenRef.current += 1;
     };
   }, []);
 
@@ -326,9 +323,7 @@ export function useWorkbenchRuntimeGuards(params: {
     drag3dHistoryCapturedRef,
     dragFrameRef,
     dragHistoryCapturedRef,
-    jobPollTokenRef,
     pendingDragPointRef,
-    resultRefreshSeqRef,
     staleHeartbeatAlertedRef,
   };
 }

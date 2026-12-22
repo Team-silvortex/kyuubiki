@@ -1,6 +1,6 @@
-import { studyProviderCode } from "./beam-mission.js";
+import { studyProviderCode } from "./study-model-evidence.js";
 const protocols = { chat: "Chat Completions", responses: "Responses", ollama: "Ollama" };
-export function studyFailureText(issue, language) {
+export function studyFailureText(issue, language, review = false) {
     const { code, protocol, status } = issue;
     const detail = code === "http" ? studyProviderCode(status, issue.providerCode) : undefined;
     const t = (en, zh, ja, es) => language.startsWith("zh") ? zh : language === "ja" ? ja : language === "es" ? es : en;
@@ -12,7 +12,17 @@ export function studyFailureText(issue, language) {
     const model = t("Check the model name, project access and JSON support.", "核对模型名称、项目权限和 JSON 输出支持。", "モデル名、プロジェクトの権限、JSON 対応を確認してください。", "Revisa el modelo, los permisos del proyecto y la compatibilidad con JSON.");
     const json = t("Use a model that returns a single JSON object without commentary.", "请选择能直接返回单个 JSON 对象的模型，不要附加说明。", "説明なしで JSON オブジェクトを 1 つ返すモデルを選択してください。", "Usa un modelo que devuelva un único objeto JSON sin comentarios.");
     const edit = t("Check the model and remove conflicting instructions from the note.", "核对模型，移除备注中与示例冲突的要求。", "モデルを確認し、例と矛盾する指示をメモから削除してください。", "Revisa el modelo y quita las indicaciones que contradigan el ejemplo.");
+    if (review && ["proposal_size", "proposal_json", "proposal_shape", "decision"].includes(code)) {
+        const title = code === "proposal_size"
+            ? t("Review reply exceeded 256 characters.", "复查回复超过 256 个字符。", "再検討の回答が 256 文字を超えました。", "La respuesta de revisión superó los 256 caracteres.")
+            : code === "decision"
+                ? t("That review choice is not available.", "本轮没有这个复查选项。", "今回選べない項目です。", "Esa opción de revisión no está disponible.")
+                : t("Invalid review reply. Expected one JSON field: probe.", "复查回复格式错误，JSON 只能包含 probe 字段。", "再検討の回答には JSON の probe だけが必要です。", "La revisión requiere un único campo JSON: probe.");
+        return explain("model", title, t("Use a model that returns only probe with an offered choice or finish.", "请选择能仅通过 probe 返回本轮可选项或 finish 的模型。", "probe だけで今回の選択肢または finish を返せるモデルを使ってください。", "Usa un modelo que devuelva solo probe con una opción ofrecida o finish."));
+    }
     switch (code) {
+        case "credential":
+            return explain("key", t("Saved key unavailable or changed. Nothing sent.", "已保存的密钥不可用或已更换，本次未发送。", "保存したキーが利用できないか変更されました。未送信です。", "La clave guardada no está disponible o cambió. No se envió nada."), t("Check the saved key for this endpoint, or enter a session key.", "重新检查此接口保存的密钥，或输入本次使用的密钥。", "保存したキーを確認するか今回のみのキーを入力してください。", "Comprueba la clave de este destino o utiliza una clave de sesión."));
         case "key_format":
             return explain("key", t("Key format invalid. Nothing sent.", "密钥格式有误，未发送请求。", "キーの書式が不正です。未送信です。", "Formato de clave incorrecto. No se envió nada."), t("Paste only the key without spaces or a Bearer prefix.", "只粘贴密钥，不要包含空格或 Bearer 前缀。", "空白や Bearer を付けずにキーを入力してください。", "Pega solo la clave, sin espacios ni el prefijo Bearer."));
         case "transport":
@@ -32,6 +42,8 @@ export function studyFailureText(issue, language) {
                 return explain("model", t("Rate limit reached.", "已触发限流。", "レート制限に達しました。", "Se alcanzó el límite de frecuencia."), t("Check the project's rate limits and wait before retrying.", "核对项目的速率限制，稍后再试。", "プロジェクトのレート制限を確認し、時間をおいて再試行してください。", "Revisa los límites de frecuencia y espera antes de reintentar."));
             if (status === 401)
                 return explain("key", t("Access denied.", "身份验证失败。", "認証に失敗しました。", "Acceso denegado."), t("Check that the key belongs to this project and has not expired.", "检查密钥所属项目、有效期，必要时重新填写。", "キーのプロジェクトと有効期限を確認してください。", "Comprueba el proyecto y la fecha de caducidad de la clave."));
+            if (status === 403 && protocol === "ollama")
+                return explain("address", t("Ollama denied access.", "Ollama 拒绝访问。", "Ollama がアクセスを拒否しました。", "Ollama denegó el acceso."), t("Check the service URL, its allowed origins for Hub and any gateway permissions.", "请核对服务地址、Hub 来源是否获准，以及网关权限。", "サービスの URL、Hub のオリジン許可とゲートウェイ権限を確認してください。", "Revisa la URL del servicio, los orígenes permitidos de Hub y los permisos de la pasarela."));
             if (status === 403)
                 return explain("protocol", t("API access denied.", "API 拒绝访问。", "API へのアクセスが拒否されました。", "Acceso a la API denegado."), protocol === "responses"
                     ? t("Check endpoint and model permissions. For a Chat Completions-only key, select Chat Completions.", "检查接口和模型权限。密钥若只允许 Chat Completions，请改选该协议。", "権限を確認してください。Chat Completions 専用のキーなら、その API を選択してください。", "Revisa los permisos. Si la clave solo admite Chat Completions, elige ese protocolo.")
@@ -69,6 +81,8 @@ export function studyFailureText(issue, language) {
             return explain("model", t("The inside candidate needs 25 µm clearance from every size limit.", "inside 方案未给宽度或厚度的上下限留足 25 µm 余量。", "inside の寸法には上下限から 25 µm の余裕が必要です。", "La propuesta inside requiere 25 µm de margen en cada límite."), edit);
         case "duplicate":
             return explain("model", t("Repeated dimensions. Four distinct sections are required.", "方案尺寸重复，需要四组不同的截面尺寸。", "寸法が重複しています。異なる断面が 4 つ必要です。", "Hay dimensiones repetidas. Se requieren cuatro secciones distintas."), edit);
+        case "bands":
+            return explain("model", t("The first grid did not follow the four thickness bands.", "首轮未按四个厚度区间分别选点。", "初回の案が4つの厚さ区間に対応していません。", "La primera propuesta no respetó los cuatro intervalos de espesor."), edit);
         case "decision":
             return explain("model", t("Could not confirm the planning step.", "未能确认本轮规划。", "計画ステップを確認できません。", "No se pudo confirmar la planificación."), verify);
     }

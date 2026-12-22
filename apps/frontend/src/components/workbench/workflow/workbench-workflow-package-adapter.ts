@@ -14,8 +14,10 @@ import {
   builtInWorkflowSampleInputSemanticTypes,
 } from "@/components/workbench/workflow/workbench-workflow-sample-inputs";
 import { collectWorkflowInputArtifactContractWarnings } from "@/components/workbench/workflow/workbench-workflow-fem-validation";
-import { validateImportedWorkflowPackage } from "@/components/workbench/workflow/workbench-workflow-package-import-validation";
+import { validateImportedWorkflowPackage, type WorkflowPackageImportDiagnostic } from "./workbench-workflow-package-import-validation";
 import { boundaryArtifacts } from "./workbench-workflow-boundary";
+
+export type { WorkflowPackageImportDiagnostic };
 
 function resolveExportInputArtifactTexts(params: {
   workflow: WorkflowCatalogEntry;
@@ -52,14 +54,6 @@ export type ImportedWorkflowPayload = {
   importedPackage: WorkflowPackage | null;
   inputArtifactTexts?: Record<string, string>;
   templateChainPreferences?: WorkflowTemplateChainPreferenceSnapshot;
-};
-
-export type WorkflowPackageImportDiagnostic = {
-  message: string;
-  locate?:
-    | { kind: "node"; nodeId: string }
-    | { kind: "dataset"; datasetValueId?: string }
-    | { kind: "package" };
 };
 
 export function buildExportedWorkflowPackage(params: {

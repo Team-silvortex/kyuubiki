@@ -4,11 +4,11 @@
   "language": "fa",
   "targetSurface": "workbench",
   "name": "Persian Workbench Core",
-  "version": "3.10.1",
+  "version": "3.10.2",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.1",
+  "targetAppVersion": "3.10.2",
   "source": "downloaded",
-  "updatedAt": "2026-12-20T00:00:00.000Z",
+  "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Persian UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -288,6 +288,8 @@
     "kinds": {
       "axial_bar_1d": "میله محوری یک‌بعدی",
       "beam_1d": "تیر یک‌بعدی",
+      "electrostatic_plane_quad_2d": "المان چهارضلعی الکترواستاتیک دوبعدی",
+      "electrostatic_plane_triangle_2d": "المان مثلثی الکترواستاتیک دوبعدی",
       "frame_2d": "قاب دوبعدی",
       "heat_bar_1d": "انتقال حرارت در میله یک‌بعدی",
       "heat_plane_quad_2d": "انتقال حرارت دوبعدی با المان چهارضلعی",

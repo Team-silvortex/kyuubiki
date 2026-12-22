@@ -1,0 +1,67 @@
+{
+  "version": "3.10.2",
+  "codename": "daji",
+  "line": "3.x",
+  "status": "current",
+  "date": "2026-12-22",
+  "git_commit": "81b6d531",
+  "summary": "Design and compare trusses from a blank Workbench project, keep Lese scripts and their model bindings in the project, and manage reusable model credentials separately in Hub.",
+  "docs": {
+    "current_line": "docs/current-line.md",
+    "version_line": "docs/version-line.md",
+    "language_packs": "docs/language-packs.md",
+    "tutorial": "docs/tutorial-pwdt-automation.html#project-scripts",
+    "truss_study": "docs/tutorial-pwdt-automation.html#blank-project-truss",
+    "storage": "docs/data-lifecycle.html#project-scripts-v4"
+  },
+  "verification": {
+    "source_revision_role": "Base revision before this source checkpoint, not a release tag.",
+    "integration_scope": "Local macOS installation, browser checks and separate synthetic studies. Not physical validation or a cloud provider acceptance result.",
+    "leselang": {
+      "version": "0.5.0",
+      "lock": "config/leselang-test-lock.json",
+      "revision": "fac5db2d1c6ef7abfadb45a820cb6d33e9e46808",
+      "scope": "Optional test host. Opening a project does not run its Lese scripts or grant permissions."
+    },
+    "project_scripting": {
+      "schema": "kyuubiki.project-lese/v1",
+      "library_revision": 4,
+      "scope": "Isolated Chromium and WebKit. Original, detached and reattached assets were checked after restarting the editor and local services. A separate fixture reviewed nine real solves; importing an editable copy did not schedule work."
+    },
+    "truss_study": {
+      "model": "qwen2.5:3b",
+      "provider": "local",
+      "model_calls": 8,
+      "distinct_designs": 7,
+      "load_cases": 4,
+      "solver_jobs": 28,
+      "feasible": 6,
+      "scope": "Pre-bump development web build, local model, two local Rust Agents. Not an installed application or cloud test.",
+      "recheck": "3.10.2 isolated browser fixture with simulated proposals and nine real solver jobs. All nine matched after restart; no duplicate jobs. Native HTML export reopened offline."
+    },
+    "previous_installation_record": "releases/snapshots/3.10.0.json",
+    "public_distribution": "not performed",
+    "registry_publication": "not performed",
+    "desktop_packaging": {
+      "date": "2026-12-22",
+      "status": "built and installed",
+      "platform": "macos-aarch64",
+      "kind": "app",
+      "signing": "Local ad hoc, not a notarized distribution.",
+      "installed_startup": {
+        "passed": 3,
+        "failed": 0
+      },
+      "startup_report": "releases/usability-evidence/3.10.2/macos-installed-desktop-smoke.json"
+    },
+    "runtime_payload": {
+      "previous_active_version": "3.10.0",
+      "manifest_sha256": "659055a984838d44b9ec0bff3d97a9a825c83da0b74a5e04038dfa9183830f4c",
+      "installed_manifest_digest_comparison": "Matches the sealed payload; 1783 file digests verified.",
+      "served_frontend_brand_version": "3.10.2",
+      "orchestra_health": "Two ready local endpoints and a healthy watchdog, with no active leases or queued requests at verification.",
+      "live_ui_check": "A separate read-only Chromium session embedded the installed editor. Lese 0.5.0 and PWDT agreed on the active project state; eight bundled samples exposed result, history and JSON/CSV export controls. No browser write requests.",
+      "state_policy": "Copied a verified SQLite snapshot from revision 3 to 4 without modifying the original library. Integrity, foreign keys and bidirectional job and result comparisons passed after the service restart. The previous runtime and its original library were retained."
+    }
+  }
+}

@@ -106,6 +106,12 @@ checked-in evidence, generated exports and installed applications. Cargo output
 locks prevent cleanup during a Rust build; tracked files or symlinked cache
 ancestors cause refusal. The next affected build regenerates removed artifacts.
 
+For faster packaging, keep the Release cache. `--inventory` shows the estimated
+footprint of verified local release libraries **within** the retained profiles.
+This includes current variants, not just obsolete versions. Do not add it to
+the cleanup estimate. Libraries without version evidence are counted only
+when the source and artifacts match; they cannot authorize version cleanup.
+
 After switching versions, preview a separate, narrower alternative to rebuilding
 dependencies from scratch:
 

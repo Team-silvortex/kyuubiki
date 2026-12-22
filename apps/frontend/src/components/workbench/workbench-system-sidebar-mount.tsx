@@ -103,7 +103,6 @@ export function WorkbenchSystemSidebarMount({
   scriptRecordingMode,
   invokeScriptAction,
   setScriptRecordingMode,
-  scriptSnapshot,
   systemDataTab,
   handleSystemDataTabChange,
   adminJobRows,
@@ -353,7 +352,7 @@ export function WorkbenchSystemSidebarMount({
           recordingMode={scriptRecordingMode}
           onInvokeAction={invokeScriptAction}
           onToggleRecordingMode={() => setScriptRecordingMode((current) => !current)}
-          snapshot={scriptSnapshot}
+          selectedProjectId={selectedProjectId}
         />
       }
       runtimeContent={

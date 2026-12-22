@@ -372,6 +372,8 @@ export function buildWorkbenchActiveResultState(props: Record<string, any>) {
     activeFrameLikeModel,
     planeResult,
     electrostaticPlaneResult,
+    electrostaticPlaneTriangleResult,
+    electrostaticPlaneQuadResult,
     activePlaneInputModel,
     activeResultWindow,
     trussDiagnostics,

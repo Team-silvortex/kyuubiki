@@ -8,7 +8,7 @@ import { readLeseReport, routeLeselangBridge } from "./leselang-browser-bridge.s
 import { describeLeselang, leseWorker } from "./leselang-version.shared.mjs";
 
 // Run only the checked-in program in the real VM with the profile's scoped controls, not the page.
-export async function runPanelLese(page, root, program, boundary, profile = "refine", existingControls) {
+export async function runPanelLese(page, root, program, boundary, profile = "refine", existingControls, projectSource) {
   await describeLeselang(root);
   const dist = path.resolve(root, "packages/javascript/dist");
   const { createNodeAgentTransport } = await import(pathToFileURL(path.join(dist, "node/index.js")));
@@ -20,7 +20,8 @@ export async function runPanelLese(page, root, program, boundary, profile = "ref
       : window.__kyuubikiPanelLeseControls(profile), {boundary,profile});
   const {sdk,close}=await routeLeselangBridge(page,await controls.evaluate(() => location.href),dist);
   try {
-    const first=await execute(source,{});
+    if (projectSource !== undefined) assert.equal(projectSource, source, "only the checked-in script may run");
+    const first=await execute(projectSource ?? source,{});
     if (program!=="inspect-solid-meshes.lese") return first;
     const header=JSON.parse(first.value);
     if (header.format!=="kyuubiki.mesh-report.parts/v1") return first;

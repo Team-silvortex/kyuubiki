@@ -1,8 +1,8 @@
 import { editSelectionSets, findSet, resolveSelectionSet, selectionSets, targetByIds,
   type SelectionSet, type SetEdit, type SetKind, type SetMesh } from "@/lib/workbench/selection-sets";
 import type { useWorkbenchWorkspaceState } from "./workbench-workspace-state";
-import { isSpatialStudy } from "./workbench-admin-context";
-import type { ViewTarget } from "./model/workbench-model-inspection";
+import { isSpatialStudy } from "@/lib/workbench/study-flags";
+import type { ViewTarget } from "./model/hierarchy-selection";
 
 export type SelectionWorkspace = Pick<ReturnType<typeof useWorkbenchWorkspaceState>,
   "studyKind" | "selectedProjectId" | "selectedModelId" | "selectedVersionId" |

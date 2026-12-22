@@ -1,13 +1,7 @@
 "use client";
 
-export type WorkbenchAlertTone = "info" | "warning" | "error";
-
-export type WorkbenchAlertItem = {
-  id: string;
-  message: string;
-  tone?: WorkbenchAlertTone;
-  onDismiss?: () => void;
-};
+import type { WorkbenchAlertItem } from "./workbench-alert-state";
+export type { WorkbenchAlertItem, WorkbenchAlertTone } from "./workbench-alert-state";
 
 type WorkbenchAlertStripProps = {
   alerts: WorkbenchAlertItem[];

@@ -2,14 +2,14 @@
 
 import { useMemo, useState } from "react";
 import { WorkbenchHeadlessHandoffHistory } from "@/components/workbench/workbench-headless-handoff-history";
-import type { DraftStep, PayloadObject } from "@/components/workbench/workbench-headless-workflow-contract";
-import { formatPayload, parsePayloadText, updatePayloadField } from "@/components/workbench/workbench-headless-workflow-contract";
+import type { DraftStep, PayloadObject } from "@/lib/scripting/workbench-headless-workflow-contract";
+import { formatPayload, parsePayloadText, updatePayloadField } from "@/lib/scripting/workbench-headless-workflow-contract";
 import {
   buildHeadlessWorkflowExecutionBatch,
   buildHeadlessWorkflowExportDocument,
   buildHeadlessWorkflowExportHtml,
   parseHeadlessWorkflowImportDocument,
-} from "@/components/workbench/workbench-headless-workflow-export";
+} from "@/lib/scripting/workbench-headless-workflow-export";
 import {
   buildHeadlessWorkflowPanelCopy,
   readStoredWorkbenchAuth,

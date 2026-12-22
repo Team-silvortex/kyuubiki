@@ -8,8 +8,8 @@ import type {
   HeadlessInputPort,
   HeadlessReferenceToken,
   PayloadObject,
-} from "@/components/workbench/workbench-headless-workflow-contract";
-import { updatePayloadField } from "@/components/workbench/workbench-headless-workflow-contract";
+} from "@/lib/scripting/workbench-headless-workflow-contract";
+import { updatePayloadField } from "@/lib/scripting/workbench-headless-workflow-contract";
 import { WorkbenchHeadlessReferenceMapper } from "@/components/workbench/workbench-headless-reference-mapper";
 import { localizeWorkflowText } from "@/components/workbench/workbench-headless-workflow-registry";
 import type { WorkbenchScriptLanguage } from "@/lib/scripting/workbench-script-runtime";

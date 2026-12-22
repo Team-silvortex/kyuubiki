@@ -4,6 +4,11 @@ import type { ModelRecord, ModelVersionRecord, ProjectRecord } from "@/lib/api/p
 export type DatabaseExportPayload = {
   exported_at: string;
   projects: ProjectRecord[];
+  project_scripts?: Array<{
+    project_id: string;
+    revision: number;
+    lese: import("../projects/project-lese").ProjectLese;
+  }>;
   models: ModelRecord[];
   model_versions: ModelVersionRecord[];
   jobs: JobState[];

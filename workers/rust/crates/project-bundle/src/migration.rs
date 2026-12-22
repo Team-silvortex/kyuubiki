@@ -303,6 +303,7 @@ pub fn verify_project_migration(
     }
     let manifest =
         migration_input::read_json_entry(&mut archive, "project.json", limits.max_manifest_bytes)?;
+    let manifest = crate::lese_files::from_archive(&mut archive, manifest)?;
     if migration_validation::normalize_checked(manifest.clone())? != manifest
         || manifest["project_schema_version"] != TARGET_SCHEMA
     {

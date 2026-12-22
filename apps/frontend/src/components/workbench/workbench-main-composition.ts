@@ -1,610 +1,162 @@
 "use client";
 
 import { useRef } from "react";
-import type { BeamRestartIO } from "@/lib/scripting/leselang-beam-checkpoint";
-import { withWorkbenchFeedbackInvalidation } from "./workbench-feedback";
-import { workbenchAdminRecordSources } from "./workbench-admin-record-source";
+import { createWorkbenchAssistantActions, useWorkbenchAssistantSession } from "./workbench-assistant-execution";
+import { bindWorkbenchBeamEditor } from "./workbench-beam-editor";
 import type { ModelBatchDraftCache } from "./model/workbench-model-batch-draft";
 import { createMeshEdits } from "./workbench-mesh-edits";
-import { useWorkbenchEditControllers } from "@/components/workbench/workbench-edit-controllers";
+import { createWorkbenchEditControllers } from "@/components/workbench/workbench-edit-controllers";
 import { useWorkbenchFlowControllers } from "@/components/workbench/workbench-flow-controllers";
 import { buildWorkbenchFlowComposition } from "@/components/workbench/workbench-flow-composition";
-import { buildWorkbenchMainShellComposition } from "@/components/workbench/workbench-main-shell-composition";
+import { buildWorkbenchMainShellComposition, type WorkbenchDownloads } from "@/components/workbench/workbench-main-shell-composition";
 import { buildWorkbenchModelContent } from "@/components/workbench/workbench-model-content";
 import { buildWorkbenchModelContentComposition } from "@/components/workbench/workbench-model-content-composition";
 import { useWorkbenchInteractionControllers } from "@/components/workbench/workbench-interaction-controllers";
 import { buildWorkbenchSidebarComposition } from "@/components/workbench/workbench-sidebar-composition";
-import {
-  buildWorkbenchMainShellSummaryProps,
-  buildWorkbenchWorkflowLabels,
-} from "@/components/workbench/workbench-shell-copy-composition";
 import { applyStudyKindSelection } from "@/components/workbench/workbench-study-kind-controller";
 import { useWorkbenchStudyShellController } from "@/components/workbench/workbench-study-shell-controller";
-import type { WorkbenchSystemSidebarMountProps } from "@/components/workbench/workbench-system-sidebar-mount-types";
-import { ensureBeamModelMaterials, ensureFrameModelMaterials } from "@/lib/workbench/material-commands";
 
-type WorkbenchMainCompositionProps = Record<string, any> & {
-  deferredJobHistory: WorkbenchSystemSidebarMountProps["jobHistory"];
-  round: (value: number) => number;
-  resetActiveResult: () => void;
+import type { WorkbenchRootState } from "./workbench-root-state";
+import type { WorkbenchServices } from "./workbench-controller-services";
+import type { WorkbenchSession } from "./workbench-session-composition";
+import type { useWorkbenchStudyResultDerived } from "./workbench-study-result-derived";
+import type { useWorkbenchResultWindowController } from "./workbench-result-window-controller";
+import type { ModelToolsPage, StudyPanelTab } from "./workbench-types";
+import { round } from "./workbench-truss-helpers";
+import { localMaterialLabel } from "./workbench-result-helpers";
+
+type WorkbenchMainCompositionProps = {
+  root: WorkbenchRootState;
+  session: WorkbenchSession;
+  services: WorkbenchServices;
+  studyResultDerived: ReturnType<typeof useWorkbenchStudyResultDerived>;
+  handleCanvasStageScroll: ReturnType<typeof useWorkbenchResultWindowController>["handleCanvasStageScroll"];
+  resultWindowMaxTotal: number;
+  downloads: WorkbenchDownloads;
 };
 
-export function useWorkbenchMainComposition(props: WorkbenchMainCompositionProps) {
+export function useWorkbenchMainComposition({
+  root, session, services, studyResultDerived, handleCanvasStageScroll, resultWindowMaxTotal, downloads,
+}: WorkbenchMainCompositionProps) {
+  const { shellState: shell, workspaceState: workspace } = root;
+  const assistantSession = useWorkbenchAssistantSession(workspace, shell, session);
+  const { recordHistory } = root.editorHistory;
   const modelBatchDraftCache = useRef<ModelBatchDraftCache>(null);
-  const adminJobRecordSource = props.selectedAdminJob ? workbenchAdminRecordSources.sourceOf(props.jobHistory) : null;
-  const adminResultRecordSource = props.selectedAdminResult ? workbenchAdminRecordSources.sourceOf(props.workspaceState.resultRecords) : null;
-  const {
-    createProjectRecord,
-    deleteProjectRecord,
-    deleteSavedModelRecord,
-    deleteSelectedVersion,
-    downloadDatabaseSnapshot,
-    downloadProjectBundleJson,
-    downloadProjectBundleZip,
-    importProjectBundle,
-    openModelVersionById,
-    openSavedModel,
-    openSavedVersion,
-    renameSelectedVersion,
-    saveModelVersion,
-    updateProjectRecord,
-  } = props.projectStorageController;
+  const { openModelVersionById } = session.projectFlows.projectStorageController;
 
-  const editControllers = useWorkbenchEditControllers({
-    t: props.t,
-    language: props.language,
-    activeMaterial: props.activeMaterial,
-    setHiddenMaterials: props.setHiddenMaterials,
-    setMessage: props.setMessage,
-    studyKind: props.studyKind,
-    activeFrameLikeModel: props.activeFrameLikeModel,
-    isFrameLike: props.isFrameLike,
-    isHeatPlane: props.isHeatPlane,
-    isThermalFrame: props.isThermalFrame,
-    isThermalTruss2d: props.isThermalTruss2d,
-    isThermalTruss3d: props.isThermalTruss3d,
-    memberDraftNodes: props.memberDraftNodes,
-    parametric: props.parametric,
-    recordHistory,
-    resetResults: props.resetActiveResult,
-    round: props.round,
-    selectedElement: props.selectedElement,
-    selectedNode: props.selectedNode,
-    selectedTruss3dNodes: props.selectedTruss3dNodes,
-    setFrameModel: props.setFrameModel,
-    setHeatPlaneModel: props.setHeatPlaneModel,
-    setMemberDraftNodes: props.setMemberDraftNodes,
-    setPlaneModel: props.setPlaneModel,
-    setSelectedElement: props.setSelectedElement,
-    setSelectedNode: props.setSelectedNode,
-    setSelectedTruss3dNodes: props.setSelectedTruss3dNodes,
-    setSidebarSection: props.setSidebarSection,
-    setSpring3dModel: props.setSpring3dModel,
-    setStudyKind: props.setStudyKind,
-    setThermalFrameModel: props.setThermalFrameModel,
-    setThermalTruss3dModel: props.setThermalTruss3dModel,
-    setThermalTrussModel: props.setThermalTrussModel,
-    setTruss3dModel: props.setTruss3dModel,
-    setTrussModel: props.setTrussModel,
-    truss3dBatchLoadX: props.truss3dBatchLoadX,
-    truss3dBatchLoadY: props.truss3dBatchLoadY,
-    truss3dBatchLoadZ: props.truss3dBatchLoadZ,
-    truss3dModel: props.truss3dModel,
-    trussModel: props.trussModel,
-    isBeam: props.isBeam,
-    isTorsion: props.isTorsion,
-    isHeatBar: props.isHeatBar,
-    isThermal: props.isThermal,
-    isThermalBar: props.isThermalBar,
-    truss3dLinkMode: props.truss3dLinkMode,
-    trussBounds: props.trussBounds,
-    draggingNode: props.draggingNode,
-    dragHistoryCapturedRef: props.dragHistoryCapturedRef,
-    dragFrameRef: props.dragFrameRef,
-    pendingDragPointRef: props.pendingDragPointRef,
-    setTruss3dLinkMode: props.setTruss3dLinkMode,
-    setDraggingNode: props.setDraggingNode,
-    setActiveMaterial: props.setActiveMaterial,
-    setAxialForm: props.setAxialForm,
-    setParametric: props.setParametric,
-    setTorsionModel: props.setTorsionModel,
-    setHeatBarModel: props.setHeatBarModel,
-    updateActiveBeam: props.studyKind === "thermal_beam_1d" ? props.setThermalBeamModel : props.setBeamModel,
+  const editControllers = createWorkbenchEditControllers({
+    workspace, shell, gestures: root.runtimeGuards, derived: studyResultDerived, recordHistory,
   });
-
   const interactionControllers = useWorkbenchInteractionControllers({
-    projectContext: props.projectFlows.projectContext,
-    setSelectedModelId: props.setSelectedModelId,
-    setSelectedVersionId: props.setSelectedVersionId,
-    setModelVersions: props.setModelVersions,
-    securityEventWindowFilter: props.securityEventWindowFilter,
-    securityEventSourceFilter: props.securityEventSourceFilter,
-    securityEventRiskFilter: props.securityEventRiskFilter,
-    securityEventStatusFilter: props.securityEventStatusFilter,
-    securityEventActionFilter: props.securityEventActionFilter,
-    hasAnyResult: props.hasAnyResult,
-    message: props.message,
-    axialForm: props.axialForm,
-    frameModel: props.frameModel,
-    beamModel: props.beamModel,
-    parametric: props.parametric,
-    setFrameModel: props.setFrameModel,
-    setParametric: props.setParametric,
-    setPanelParametric: props.setPanelParametric,
-    setSelectedNode: props.setSelectedNode,
-    setSelectedElement: props.setSelectedElement,
-    setSelectedTruss3dNodes: props.setSelectedTruss3dNodes,
-    scriptRecordingMode: props.scriptRecordingMode,
-    directMeshEndpointsText: props.directMeshEndpointsText,
-    controlPlaneApiToken: props.controlPlaneApiToken,
-    clusterApiToken: props.clusterApiToken,
-    directMeshApiToken: props.directMeshApiToken,
-    activeLanguagePack: props.activeLanguagePack,
-    activeMaterial: props.activeMaterial,
-    adminFilterModelVersionId: props.adminFilterModelVersionId,
-    adminFilterProjectId: props.adminFilterProjectId,
-    frontendRuntimeMode: props.frontendRuntimeMode,
-    health: props.health,
-    heatBarModel: props.heatBarModel,
-    heatPlaneModel: props.heatPlaneModel,
-    immersiveHelpDrawerOpen: props.immersiveHelpDrawerOpen,
-    immersiveToolDrawerOpen: props.immersiveToolDrawerOpen,
-    immersiveToolTab: props.shellState.immersiveToolTab,
-    setImmersiveToolTab: props.shellState.setImmersiveToolTab,
-    immersiveViewport: props.immersiveViewport,
-    job: props.job,
-    jobHistory: props.deferredJobHistory,
-    language: props.language,
-    libraryTab: props.libraryTab,
-    loadedModelName: props.loadedModelName,
-    memberDraftNodes: props.memberDraftNodes,
-    modelTab: props.modelTab,
-    modelToolsPage: props.modelToolsPage,
-    panelParametric: props.panelParametric,
-    planeModel: props.planeModel,
-    projects: props.projects,
-    projectCatalogReadFailed: props.runtimeRecovery?.issues.some((issue: { channel: string }) => issue.channel === "projects") === true,
-    protocolAgents: props.protocolAgents,
-    redoStack: props.redoStack,
-    resultRecords: props.resultRecords,
-    selectedAdminJobId: props.selectedAdminJobId,
-    selectedAdminResultJobId: props.selectedAdminResultJobId,
-    selectedElement: props.selectedElement,
-    selectedModelId: props.selectedModelId,
-    selectedNode: props.selectedNode,
-    selectedProjectId: props.selectedProjectId,
-    selectedTruss3dNodes: props.selectedTruss3dNodes,
-    selectedVersionId: props.selectedVersionId,
-    setActiveMaterial: props.setActiveMaterial,
-    setAxialForm: props.setAxialForm,
-    setBeamModel: props.setBeamModel,
-    setHeatBarModel: props.setHeatBarModel,
-    setHeatPlaneModel: props.setHeatPlaneModel,
-    setLanguagePacks: props.setLanguagePacks,
-    setLoadedModelName: props.setLoadedModelName,
-    setMemberDraftNodes: props.setMemberDraftNodes,
-    setMessage: props.setMessage,
-    setPlaneModel: props.setPlaneModel,
-    setSidebarSection: props.setSidebarSection,
-    setSpring2dModel: props.setSpring2dModel,
-    setSpring3dModel: props.setSpring3dModel,
-    setSpringModel: props.setSpringModel,
-    setStudyKind: props.setStudyKind,
-    setStudyTab: props.setStudyTab,
-    setThermalBarModel: props.setThermalBarModel,
-    setThermalBeamModel: props.setThermalBeamModel,
-    setThermalFrameModel: props.setThermalFrameModel,
-    setThermalTrussModel: props.setThermalTrussModel,
-    setThermalTruss3dModel: props.setThermalTruss3dModel,
-    setTorsionModel: props.setTorsionModel,
-    setTruss3dModel: props.setTruss3dModel,
-    setTrussModel: props.setTrussModel,
-    sidebarSection: props.sidebarSection,
-    spring2dModel: props.spring2dModel,
-    spring3dModel: props.spring3dModel,
-    springModel: props.springModel,
-    studyKind: props.studyKind,
-    studyTab: props.studyTab,
-    systemDataTab: props.systemDataTab,
-    systemPanelTab: props.systemPanelTab,
-    t: props.t,
-    theme: props.theme,
-    thermalBarModel: props.thermalBarModel,
-    thermalBeamModel: props.thermalBeamModel,
-    thermalFrameModel: props.thermalFrameModel,
-    thermalTrussModel: props.thermalTrussModel,
-    thermalTruss3dModel: props.thermalTruss3dModel,
-    torsionModel: props.torsionModel,
-    truss3dBoxSelectMode: props.truss3dBoxSelectMode,
-    truss3dLinkMode: props.truss3dLinkMode,
-    truss3dModel: props.truss3dModel,
-    truss3dProjectionMode: props.truss3dProjectionMode,
-    truss3dViewPreset: props.truss3dViewPreset,
-    trussModel: props.trussModel,
-    undoStack: props.undoStack,
-    viewportPanelRef: props.viewportPanelRef,
-    workflowCatalog: props.workflowController.workflowCatalog,
-    workflowCatalogBusy: props.workflowController.workflowCatalogBusy,
-    workflowPanelTab: props.workflowController.workflowPanelTab,
-    setUndoStack: props.setUndoStack,
-    setRedoStack: props.setRedoStack,
-    setAssistantWindowOpen: props.setAssistantWindowOpen,
-    setTheme: props.setTheme,
-    setFrontendRuntimeMode: props.setFrontendRuntimeMode,
-    setDirectMeshEndpointsText: props.setDirectMeshEndpointsText,
-    setDirectMeshSelectionMode: props.setDirectMeshSelectionMode,
-    setLibraryTab: props.setLibraryTab,
-    setModelTab: props.setModelTab,
-    setModelToolsPage: props.setModelToolsPage,
-    setWorkflowPanelTab: props.workflowController.setWorkflowPanelTab,
-    setSystemPanelTab: props.setSystemPanelTab,
-    setSystemDataTab: props.setSystemDataTab,
-    setAdminFilterProjectId: props.setAdminFilterProjectId,
-    setAdminFilterModelVersionId: props.setAdminFilterModelVersionId,
-    setSelectedAdminJobId: withWorkbenchFeedbackInvalidation(props.feedback, props.setSelectedAdminJobId),
-    setSelectedAdminResultJobId: withWorkbenchFeedbackInvalidation(props.feedback, props.setSelectedAdminResultJobId),
-    setTruss3dViewPreset: props.setTruss3dViewPreset,
-    setTruss3dProjectionMode: props.setTruss3dProjectionMode,
-    setTruss3dBoxSelectMode: props.setTruss3dBoxSelectMode,
-    setTruss3dShowGrid: props.setTruss3dShowGrid,
-    setTruss3dShowLabels: props.setTruss3dShowLabels,
-    setTruss3dShowNodes: props.setTruss3dShowNodes,
-    setImmersiveToolDrawerOpen: props.setImmersiveToolDrawerOpen,
-    setImmersiveHelpDrawerOpen: props.setImmersiveHelpDrawerOpen,
-    setTruss3dFocusRequestVersion: props.setTruss3dFocusRequestVersion,
-    setTruss3dResetRequestVersion: props.setTruss3dResetRequestVersion,
-    refreshWorkflowCatalog: props.workflowController.refreshWorkflowCatalog,
+    workspace, shell, session, runtime: root,
+    editorHistory: root.editorHistory,
     toggleTruss3dLinkMode: editControllers.toggleTruss3dLinkMode,
-    resetActiveResult: props.resetActiveResult,
   });
-  const {
-    topLevelActions,
-    assistantAudit,
-    uiActionController,
-    toggleImmersiveViewport,
-  } = interactionControllers;
+  const { uiActionController } = interactionControllers;
 
-  function recordHistory(action: string) {
-    topLevelActions.recordHistory(action);
-  }
-
-  const selectStudyKind = (nextStudyKind: typeof props.studyKind) => {
-    recordHistory(props.t.changeStudyType);
+  const selectStudyKind = (nextStudyKind: typeof workspace.studyKind) => {
+    recordHistory(shell.t.changeStudyType);
     applyStudyKindSelection({
-      currentStudyKind: props.studyKind,
+      currentStudyKind: workspace.studyKind,
       nextStudyKind,
-      setStudyKind: props.setStudyKind,
-      resetActiveResult: props.resetActiveResult,
+      setStudyKind: workspace.setStudyKind,
+      resetActiveResult: workspace.resetActiveResult,
       resetHandlers: studyKindResetHandlers,
     });
   };
 
-  function openWorkspaceStudy(tab = "controls") {
-    props.setSidebarSection("model");
-    props.setModelTab("tools");
-    props.setModelToolsPage("study");
-    props.setStudyTab(tab);
+  function openWorkspaceStudy(tab: StudyPanelTab = "controls") {
+    workspace.setSidebarSection("model");
+    workspace.setModelTab("tools");
+    workspace.setModelToolsPage("study");
+    workspace.setStudyTab(tab);
   }
 
-  const {
-    canProjectElectrostaticToHeat,
-    canProjectHeatToThermo,
-    currentStudyFamilyHint,
-    currentStudyFamilyLabel,
-    handleLanguageChange,
-    projectElectrostaticToHeatStudy,
-    projectHeatToThermoStudy,
-    studyControlsRows,
-    studyDomainOptions,
-    studyKindOptionGroups,
-    studyKindResetHandlers,
-    studySummaryRows,
-    thermalBoundaryValue,
-    thermalIntentValue,
-    truss3dTreeRows,
-  } = useWorkbenchStudyShellController({
-    t: props.t,
-    shellState: props.shellState,
-    workspaceState: props.workspaceState,
-    studyResultDerived: props.studyResultDerived,
-    localMaterialLabel: props.localMaterialLabel,
-    fixed: props.fixed,
-    round: props.round,
-    recordHistory,
-    resetActiveResult: props.resetActiveResult,
-    projectContext: props.projectFlows.projectContext,
-    openWorkspaceStudy,
+  const study = useWorkbenchStudyShellController({
+    shellState: shell, workspaceState: workspace, studyResultDerived, recordHistory, openWorkspaceStudy,
   });
 
-  const handleModelToolsPageChange = (page: any) => {
-    uiActionController.handleModelToolsPageChange(page, props.modelTab);
+  const {
+    currentStudyFamilyHint, currentStudyFamilyLabel, studyControlsRows, studyDomainOptions,
+    studyKindOptionGroups, studyKindResetHandlers, truss3dTreeRows,
+  } = study;
+
+  const handleModelToolsPageChange = (page: ModelToolsPage) => {
+    uiActionController.handleModelToolsPageChange(page, workspace.modelTab);
   };
 
-  const meshEdits = createMeshEdits(props.workspaceState, (kind, metadataOnly) => {
-    recordHistory(kind === "node" ? props.t.editNodeAction : props.t.editMemberAction);
-    if (!metadataOnly) props.resetActiveResult();
+  const meshEdits = createMeshEdits(workspace, (kind, metadataOnly) => {
+    recordHistory(kind === "node" ? shell.t.editNodeAction : shell.t.editMemberAction);
+    if (!metadataOnly) workspace.resetActiveResult();
   });
   const flowControllers = useWorkbenchFlowControllers(
     buildWorkbenchFlowComposition({
+      workspaceState: workspace, shellState: shell, runtime: root, session, services,
+      interactionControllers, studyResultDerived, study, openWorkspaceStudy,
       selectionController: meshEdits?.sets,
-      t: props.t,
-      shellState: props.shellState,
-      workspaceState: props.workspaceState,
-      studyResultDerived: props.studyResultDerived,
-      interactionControllers,
-      projectFlows: props.projectFlows,
-      workflowController: props.workflowController,
-      recordHistory,
-      startTransition: props.startTransition,
-      adminDataBackendService: props.adminDataBackendService,
-      adminRecordMutations: props.adminRecordMutations,
-      cancelJob: props.cancelJob,
-      storeBackendService: props.storeBackendService,
-      resultRefreshSeqRef: props.resultRefreshSeqRef,
-      setRuntimeRecovery: props.setRuntimeRecovery,
-      setSelectedAdminResultJobId: props.setSelectedAdminResultJobId,
-      jobPollTokenRef: props.jobPollTokenRef,
-      refreshJobHistory: props.refreshJobHistory,
-      removeConfirmedJobRecord: props.removeConfirmedJobRecord,
-      downloadTextFile: props.downloadTextFile,
-      health: props.health,
-      jobIsActive: props.jobIsActive,
-      cancelCurrentJob: props.cancelCurrentJob,
-      refreshHealth: props.refreshHealth,
-      refreshResults: props.refreshResults,
-      refreshProjects: props.refreshProjects,
-      refreshSecurityEvents: props.refreshSecurityEvents,
-      refreshVersions: props.refreshVersions,
-      projectLibraryBackendService: props.projectLibraryBackendService,
-      resetActiveResult: props.resetActiveResult,
-      openWorkspaceStudy,
-      handleLanguageChange,
-      studyKindResetHandlers,
-      ensureFrameModelMaterials,
-      ensureBeamModelMaterials,
-      resolveTruss2dJobInput: props.resolveTruss2dJobInput,
-      resolveTruss3dJobInput: props.resolveTruss3dJobInput,
-      resolvePlaneQuad2dJobInput: props.resolvePlaneQuad2dJobInput,
-      resolvePlaneTriangle2dJobInput: props.resolvePlaneTriangle2dJobInput,
-      projectElectrostaticToHeatStudy,
-      projectHeatToThermoStudy,
-      setAdminFilterProjectId: props.setAdminFilterProjectId,
-      setAdminFilterModelVersionId: props.setAdminFilterModelVersionId,
-      setSelectedAdminJobId: props.setSelectedAdminJobId,
-      selectedAdminJobId: props.selectedAdminJobId,
-      adminJobRecordSource,
-      adminJobDraftSource: props.adminJobDraftSource,
-      adminResultRecordSource,
-      adminResultDraftSource: props.adminResultDraftSource,
-      adminJobMessage: props.adminJobMessage,
-      adminJobProjectId: props.adminJobProjectId,
-      adminJobModelVersionId: props.adminJobModelVersionId,
-      adminJobCaseId: props.adminJobCaseId,
-      selectedAdminResultJobId: props.selectedAdminResultJobId,
-      adminResultDraft: props.adminResultDraft,
-      downloadDatabaseSnapshot,
-      round: props.round,
       applyTrussSuggestion: editControllers.applyTrussSuggestion,
-      downloadResultCsv: props.downloadResultCsv,
+      downloadResultCsv: downloads.downloadResultCsv,
     }),
+    assistantSession,
   );
-  const { primaryActionsController, assistantController } = flowControllers;
+  const { primaryActionsController } = flowControllers;
 
-  const {
-    studyControlsContent,
-    modelStudyContent,
-    modelStudioContent,
-    modelMaterialsContent,
-    modelGenerateContent,
-    modelTreeContent,
-  } = buildWorkbenchModelContent(
+  const content = buildWorkbenchModelContent(
     buildWorkbenchModelContentComposition({
       batchModelController: flowControllers.batchModelController,
       modelBatchDraftCache,
-      t: props.t,
-      shellState: props.shellState,
-      workspaceState: props.workspaceState,
-      studyResultDerived: props.studyResultDerived,
+      t: shell.t,
+      shellState: shell,
+      workspaceState: workspace,
+      studyResultDerived,
       editControllers,
       primaryActionsController,
       studyDomainOptions,
       studyKindOptionGroups,
       selectStudyKind,
       studyControlsRows,
-      isPending: props.isPending,
+      isPending: root.isPending,
       currentStudyFamilyHint,
       currentStudyFamilyLabel,
       truss3dTreeRows,
-      handleUndo: topLevelActions.handleUndo,
-      handleRedo: topLevelActions.handleRedo,
-      round: props.round,
-      localMaterialLabel: props.localMaterialLabel,
+      handleUndo: root.editorHistory.handleUndo,
+      handleRedo: root.editorHistory.handleRedo,
+      round,
+      localMaterialLabel,
     }),
   );
 
   const sidebarMountProps = buildWorkbenchSidebarComposition({
-    t: props.t,
-    shellState: props.shellState,
-    workspaceState: props.workspaceState,
-    studyResultDerived: props.studyResultDerived,
-    interactionControllers,
-    flowControllers,
-    workflowController: props.workflowController,
-    storeBackendService: props.storeBackendService,
-    railItems: props.railItems,
-    studyDomainOptions,
-    studyKindOptionGroups,
-    selectStudyKind,
-    studySummaryRows,
-    studyControlsRows,
-    studyControlsContent,
-    isPending: props.isPending,
-    modelStudyContent: props.shellState.immersiveViewport ? null : modelStudyContent,
-    modelStudioContent,
-    modelMaterialsContent,
-    modelGenerateContent,
-    modelTreeContent,
-    handleLanguageChange,
-    handleModelToolsPageChange,
-    workflowLabels: { ...buildWorkbenchWorkflowLabels(props.t), language: props.language },
-    createProjectRecord,
-    updateProjectRecord,
-    deleteProjectRecord,
-    downloadProjectBundleJson,
-    downloadProjectBundleZip,
-    importProjectBundle,
-    selectedProjectModels: props.selectedProjectModels,
-    jobHistory: props.deferredJobHistory,
-    saveModelVersion,
-    deleteSavedModelRecord,
-    openSavedModel,
-    renameSelectedVersion,
-    deleteSelectedVersion,
-    openSavedVersion,
-    refreshHealth: props.refreshHealth,
-    refreshJobHistory: props.refreshJobHistory,
-    refreshProjects: props.refreshProjects,
-    retryRuntimeRecovery: props.retryRuntimeRecovery,
-    health: props.health,
-    protocolAgents: props.protocolAgents,
-    runtimeRecovery: props.runtimeRecovery,
-    securityEventRecords: props.securityEventRecords,
-    securityEventReadPending: props.securityEventReadPending,
-    securityEventWindowFilter: props.securityEventWindowFilter,
-    securityEventSourceFilter: props.securityEventSourceFilter,
-    securityEventRiskFilter: props.securityEventRiskFilter,
-    securityEventStatusFilter: props.securityEventStatusFilter,
-    securityEventActionFilter: props.securityEventActionFilter,
-    setSecurityEventWindowFilter: props.setSecurityEventWindowFilter,
-    setSecurityEventSourceFilter: props.setSecurityEventSourceFilter,
-    setSecurityEventRiskFilter: props.setSecurityEventRiskFilter,
-    setSecurityEventStatusFilter: props.setSecurityEventStatusFilter,
-    setSecurityEventActionFilter: props.setSecurityEventActionFilter,
-    refreshSecurityEvents: props.refreshSecurityEvents,
-    downloadDatabaseSnapshot,
-    scriptRecordingMode: props.scriptRecordingMode,
-    setScriptRecordingMode: props.setScriptRecordingMode,
-    selectedAdminJobId: props.selectedAdminJobId,
-    selectedAdminJob: props.selectedAdminJob,
-    selectedAdminResult: props.selectedAdminResult,
-    adminJobRecordSource,
-    adminResultRecordSource,
-    adminJobDraftSource: props.adminJobDraftSource,
-    adminResultDraftSource: props.adminResultDraftSource,
-    adminJobMessage: props.adminJobMessage,
-    setAdminJobMessage: props.setAdminJobMessage,
-    adminJobProjectId: props.adminJobProjectId,
-    setAdminJobProjectId: props.setAdminJobProjectId,
-    adminJobModelVersionId: props.adminJobModelVersionId,
-    setAdminJobModelVersionId: props.setAdminJobModelVersionId,
-    adminJobCaseId: props.adminJobCaseId,
-    setAdminJobCaseId: props.setAdminJobCaseId,
-    saveAdminJobRecord: primaryActionsController.saveAdminJobRecord,
-    pendingAdminRecordIds: props.pendingAdminRecordIds,
-    deleteAdminJobRecord: primaryActionsController.deleteAdminJobRecord,
-    selectedAdminResultJobId: props.selectedAdminResultJobId,
-    adminResultDraft: props.adminResultDraft,
-    setAdminResultDraft: props.setAdminResultDraft,
-    saveAdminResultRecord: primaryActionsController.saveAdminResultRecord,
-    applySelectedAdminResultContext: primaryActionsController.applySelectedAdminResultContext,
-    openSelectedAdminResultProject: primaryActionsController.openSelectedAdminResultProject,
-    openSelectedAdminResultVersion: primaryActionsController.openSelectedAdminResultVersion,
-    exportAdminResultRecord: primaryActionsController.exportAdminResultRecord,
-    deleteAdminResultRecord: primaryActionsController.deleteAdminResultRecord,
-    adminFilterProjectId: props.adminFilterProjectId,
-    adminFilterModelVersionId: props.adminFilterModelVersionId,
-    applySelectedAdminJobContext: primaryActionsController.applySelectedAdminJobContext,
-    openSelectedAdminJobProject: primaryActionsController.openSelectedAdminJobProject,
-    openSelectedAdminJobVersion: primaryActionsController.openSelectedAdminJobVersion,
-    cancelCurrentJob: props.cancelCurrentJob,
-    cancelSelectedAdminJob: primaryActionsController.cancelSelectedAdminJob,
-    setMessage: props.setMessage,
+    shellState: shell, workspaceState: workspace, runtime: root, session, study, content,
+    studyResultDerived, interactionControllers, flowControllers,
+    storeBackendService: services.storeBackendService,
+    selectStudyKind, handleModelToolsPageChange,
   });
 
   const mainShellMountProps = buildWorkbenchMainShellComposition({
-    beamRestart: {
-      fetchModel: id => props.projectLibraryBackendService.fetchModel(id),
-      fetchJob: id => props.adminDataBackendService.fetchJob(id),
-      openVersion: openModelVersionById,
-      showResult(job, result, modelName) {
-        ++props.jobPollTokenRef.current;
-        props.workspaceState.setLoadedModelName(modelName);
-        props.workspaceState.setJob(job);
-        props.workspaceState.setResult(result);
-      },
-    } satisfies BeamRestartIO,
-    immersiveModelStorage: {
-      projects: props.projects, selectedProjectId: props.selectedProjectId,
-      selectedModelId: props.selectedModelId, selectedVersionId: props.selectedVersionId,
-      loadedModelName: props.loadedModelName, invoke: flowControllers.invokeScriptAction,
-    },
-    modelBatchDraftCache,
-    immersiveStudyContent: modelStudyContent,
-    t: props.t,
-    runtimeRecovery: props.runtimeRecovery,
-    shellState: props.shellState,
-    workspaceState: props.workspaceState,
-    studyResultDerived: props.studyResultDerived,
-    editControllers,
-    interactionControllers,
-    flowControllers,
-    viewportPanelRef: props.viewportPanelRef,
-    canvasStageRef: props.canvasStageRef,
-    resultWindowMaxTotal: props.resultWindowMaxTotal,
-    handleCanvasStageScroll: props.handleCanvasStageScroll,
-    openSample: primaryActionsController.openSample,
-    openSavedModel,
-    openHistoryJob: primaryActionsController.openHistoryJob,
-    selectedProjectModels: props.selectedProjectModels,
-    currentStudyFamilyLabel,
-    currentStudyFamilyHint,
-    isPending: props.isPending,
-    canProjectHeatToThermo,
-    projectHeatToThermoStudy: () => {
-      try { projectHeatToThermoStudy(); }
-      catch (error) { props.setMessage(error instanceof Error ? error.message : String(error)); }
-    },
-    clampChunkOffset: props.clampChunkOffset,
-    recordHistory,
-    drag3dHistoryCapturedRef: props.drag3dHistoryCapturedRef,
-    jobIsActive: props.jobIsActive,
-    cancelCurrentJob: props.cancelCurrentJob,
-    downloadResultJson: props.downloadResultJson,
-    downloadResultCsv: props.downloadResultCsv,
-    downloadPlaneHotspotSummary: props.downloadPlaneHotspotSummary,
-    downloadFrameHotspotSummary: props.downloadFrameHotspotSummary,
-    downloadFrameForceSummary: props.downloadFrameForceSummary,
-    ...buildWorkbenchMainShellSummaryProps({
-      studyResultDerived: props.studyResultDerived,
-      workspaceState: props.workspaceState,
-    }),
+    shellState: shell, workspaceState: workspace, runtime: root, guards: root.runtimeGuards, session,
+    study, studyResultDerived, editControllers, interactionControllers, flowControllers,
+    modelBatchDraftCache, immersiveStudyContent: content.modelStudyContent,
+    downloads, handleCanvasStageScroll, resultWindowMaxTotal,
+    assistantActions: createWorkbenchAssistantActions(
+      assistantSession, root.editorHistory, flowControllers.invokeScriptAction, shell.language, workspace.setMessage,
+    ),
   });
 
   return {
+    onEditIntent: assistantSession.takeOver,
+    automation: {
+      ...bindWorkbenchBeamEditor(workspace, {
+        fetchModel: id => services.projectLibraryBackendService.fetchModel(id),
+        fetchJob: id => services.adminDataBackendService.fetchJob(id),
+        openVersion: openModelVersionById,
+      }),
+      projectId: workspace.selectedProjectId,
+      versionId: workspace.selectedVersionId,
+      read: flowControllers.readAutomationSnapshot,
+      invoke: flowControllers.invokeScriptAction,
+    },
     meshEdits: meshEdits ? { ...meshEdits, cases: flowControllers.cases } : null,
-    editControllers,
-    interactionControllers,
-    flowControllers,
-    primaryActionsController,
-    assistantController,
-    topLevelActions,
-    assistantAudit,
-    uiActionController,
-    toggleImmersiveViewport,
-    refreshResults: primaryActionsController.refreshResults,
-    recordHistory,
-    selectStudyKind,
-    handleLanguageChange,
-    studyKindResetHandlers,
-    projectElectrostaticToHeatStudy,
-    projectHeatToThermoStudy,
-    currentStudyFamilyHint,
-    currentStudyFamilyLabel,
-    canProjectElectrostaticToHeat,
-    canProjectHeatToThermo,
-    thermalBoundaryValue,
-    thermalIntentValue,
-    handleModelToolsPageChange,
     sidebarMountProps,
     mainShellMountProps,
   };

@@ -494,7 +494,11 @@ and retention needs are known. Stopping leftovers does not fix the harness leak.
 The [cleanup plan](../workers/rust/crates/dev-disk/src/lib.rs) alone chooses
 removable files. The [accounting module](../workers/rust/crates/dev-disk/src/usage.rs)
 does not choose or delete files. Its read-only inventory excludes planned paths
-and does not scan arbitrary project or runtime data. On Unix, a file's blocks
+and does not scan arbitrary project or runtime data. Its separate local Release
+library estimate is a **subset** of the retained total, not additional savings.
+It includes current builds and feature variants with matching project sources,
+dep-info, library files and Cargo fingerprints. A missing version may count in
+this estimate but never justifies removal by `--superseded`. On Unix, a file's blocks
 are reclaimable only if all links are in the plan; retained links count once
 across the listed profiles. Other platforms show logical sizes. Neither number
 promises a matching free-space delta: APFS clones, snapshots and concurrent
@@ -504,6 +508,11 @@ Never back up caches into the same repository before deleting them.
 Keep the existing build roots rather than inventing a target directory per test
 round: runtime work uses `workers/rust/target`, independent SDK examples use
 `sdks/rust/target`, and native packaging shares `target/desktop-cache/<platform>`.
+For a native shell test from the repository root, pass the same platform cache
+explicitly, for example `cargo test --locked --manifest-path apps/hub-gui/src-tauri/Cargo.toml --target-dir target/desktop-cache/macos`.
+Debug and release profiles stay separate. Do not use a global `CARGO_TARGET_DIR`
+that moves the binaries expected by the runtime and independent SDK.
+
 The runtime, Rust SDK and standalone operator template disable incremental test output. For one-off dev
 build/check campaigns under disk pressure, opt in to `CARGO_INCREMENTAL=0` for
 that command; do not silently change the team's normal edit/build tradeoff.
@@ -522,7 +531,16 @@ Repository cleanup does not uninstall desktop apps or manage installed runtime
 data. Use Installer lifecycle/storage operations for those separate locations.
 Container build contexts exclude temporary research outputs and local env files.
 
-### Latest Local Maintenance: December 21, 2026
+### Latest Local Maintenance: December 22, 2026
+
+On one macOS checkout, ordinary test cleanup, verified superseded-library
+cleanup and an explicit cold debug pass reduced `du -k -d 3 .` from 29.76 to
+15.21 GiB. The last pass kept the remaining Release caches warm: their file
+paths and SHA-256 digests matched across that pass. The 4.74 GiB of identified
+local release libraries was **retained**, not part of the 14.55 GiB reduction.
+The cold pass forces the next debug build to compile dependencies again.
+
+### Previous Local Maintenance: December 21, 2026
 
 On this macOS checkout, the same `du -kd 1 .` walk measured 29,805,664 KiB
 before maintenance, 19,332,160 KiB after ordinary cleanup and 17,302,396 KiB

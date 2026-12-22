@@ -4,11 +4,11 @@
   "language": "tr",
   "targetSurface": "workbench",
   "name": "Turkish Workbench Core",
-  "version": "3.10.1",
+  "version": "3.10.2",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.1",
+  "targetAppVersion": "3.10.2",
   "source": "downloaded",
-  "updatedAt": "2026-12-20T00:00:00.000Z",
+  "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Turkish UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -288,6 +288,8 @@
     "kinds": {
       "axial_bar_1d": "1D eksenel çubuk",
       "beam_1d": "1D kiriş",
+      "electrostatic_plane_quad_2d": "2B elektrostatik dörtgen",
+      "electrostatic_plane_triangle_2d": "2B elektrostatik üçgen",
       "frame_2d": "2D çerçeve",
       "heat_bar_1d": "1D ısı çubuğu",
       "heat_plane_quad_2d": "2D ısı düzlemi dörtgeni",

@@ -8,14 +8,14 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 pub(crate) const PROJECT_MANIFEST: &str = "project.json";
 
-fn zip_options() -> SimpleFileOptions {
+pub(super) fn zip_options() -> SimpleFileOptions {
     SimpleFileOptions::default().compression_method(CompressionMethod::Deflated)
 }
 
 pub(crate) fn write_json_entry(
     writer: &mut ZipWriter<File>,
     path: &str,
-    value: &Value,
+    value: &impl serde::Serialize,
 ) -> Result<(), String> {
     writer
         .start_file(path, zip_options())
@@ -87,7 +87,8 @@ pub(crate) fn create_archive(path: &Path, manifest: &Value) -> Result<(), String
             "project_schema_version": manifest.get("project_schema_version").unwrap_or(&Value::Null),
             "layout_version": file_manifest.get("layout_version").unwrap_or(&Value::Null),
         });
-        write_json_entry(&mut writer, PROJECT_MANIFEST, manifest)?;
+        crate::lese_files::write_manifest(&mut writer, manifest)?;
+        crate::lese_files::write_files(&mut writer, manifest)?;
         write_json_entry(&mut writer, &engine_manifest_path, &file_manifest)?;
         write_json_entry(&mut writer, "project/project.json", &project)?;
         write_json_entry(&mut writer, &project_record_path, &project)?;
@@ -148,7 +149,7 @@ pub(crate) fn create_archive(path: &Path, manifest: &Value) -> Result<(), String
             .map_err(|error| format!("failed to add README.txt: {error}"))?;
         writer
             .write_all(
-                b"Kyuubiki project bundle\n\nSchema: kyuubiki.project/v2\nLayout: kyuubiki.project-layout/v1\nManifest: project.json\n",
+                b"Kyuubiki project bundle\n\nSchema: kyuubiki.project/v2\nLayout: kyuubiki.project-layout/v1\nManifest: project.json\nOptional Lese assets: Assets/Scripts/*.lese and *.lese.meta. Keep each pair together. Bindings: project.json -> lese.bindings.\n",
             )
             .map_err(|error| format!("failed to write README.txt: {error}"))?;
         writer
@@ -212,7 +213,7 @@ fn catalog_entry<'a>(manifest: &'a Value, kind: &str, source_id: &str) -> Option
 pub(crate) fn read_input(value: &str, label: &str) -> Result<Value, String> {
     let path = existing_input(value, label)?;
     let raw = if path.is_dir() {
-        read_json_file(&path.join(PROJECT_MANIFEST))?
+        crate::lese_files::from_directory(&path, read_json_file(&path.join(PROJECT_MANIFEST))?)?
     } else if has_extension(&path, PROJECT_EXTENSION) {
         read_archive_manifest(&path)?
     } else {
@@ -239,7 +240,10 @@ fn read_archive_manifest(path: &Path) -> Result<Value, String> {
     entry
         .read_to_string(&mut text)
         .map_err(|error| format!("failed to read project.json: {error}"))?;
-    serde_json::from_str(&text).map_err(|error| format!("invalid project.json: {error}"))
+    drop(entry);
+    let raw =
+        serde_json::from_str(&text).map_err(|error| format!("invalid project.json: {error}"))?;
+    crate::lese_files::from_archive(&mut archive, raw)
 }
 
 pub(crate) fn write_normalized(input: &str, output: &Path) -> Result<(), String> {
@@ -264,7 +268,7 @@ pub(crate) fn write_normalized(input: &str, output: &Path) -> Result<(), String>
 
 pub(crate) fn pack_directory(input: &Path, output: &Path) -> Result<(), String> {
     let manifest = read_json_file(&input.join(PROJECT_MANIFEST))?;
-    normalize(manifest)?;
+    normalize(crate::lese_files::from_directory(input, manifest)?)?;
     let file = OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -310,6 +314,9 @@ fn archive_directory(
             .map_err(|error| format!("failed to resolve bundle entry {}: {error}", path.display()))?
             .to_string_lossy()
             .replace('\\', "/");
+        if relative == "Assets/Scripts/.DS_Store" {
+            continue;
+        }
         if file_type.is_dir() {
             writer
                 .add_directory(format!("{relative}/"), zip_options())
@@ -359,7 +366,7 @@ fn rewrite_archive(input: &Path, output: &Path, manifest: &Value) -> Result<(), 
                 continue;
             }
             if name == PROJECT_MANIFEST {
-                write_json_entry(&mut writer, &name, manifest)?;
+                crate::lese_files::write_manifest(&mut writer, manifest)?;
             } else {
                 writer
                     .start_file(&name, zip_options())

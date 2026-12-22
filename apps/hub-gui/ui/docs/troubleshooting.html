@@ -70,8 +70,11 @@
               dimension limits. A reply is not a solver result. Invalid plans never start a batch.</li>
           </ul>
           <p>Save the report before reviewing setup. Reviewing a connection does not retry; a new approval
-            starts a new study. Keys are session-only: changing the address or protocol, or quitting Hub,
-            requires entering the key again.</p>
+            starts a new study. Keys are session-only unless you choose <strong>Save on device</strong>
+            for an HTTPS endpoint. If a saved key is missing, select the same protocol and address,
+            unlock the device credential store and use <strong>Check saved key</strong>.
+            This check makes no provider request. A typed key temporarily overrides the saved
+            key; clear the field to use the saved one again. Delete removes the local key only.</p>
         </article>
 
         <article class="docs-card">

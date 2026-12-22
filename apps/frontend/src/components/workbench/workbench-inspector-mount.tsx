@@ -13,7 +13,7 @@ type LineElementInput = { material_id?: string };
 type TrussDiagnosticsLike = { suggestions: Array<{ id: string }> } | null;
 
 type InspectorMountProps = {
-  resultRequest?: number;
+  inspectorRequest?: WorkbenchInspectorProps["inspectorRequest"];
   t: WorkbenchInspectorProps["t"];
   reportScopeLabel?: string;
   reportScopeHint?: string;
@@ -246,7 +246,7 @@ export function WorkbenchInspectorMount(props: InspectorMountProps) {
   const spaceMember = selectedTruss3dElementData && (isThermalTruss3d ? thermalTruss3dModel : truss3dModel).elements[selectedTruss3dElementData.index];
   return (
     <WorkbenchInspector
-      resultRequest={props.resultRequest}
+      inspectorRequest={props.inspectorRequest}
       t={t}
       reportScopeLabel={reportScopeLabel}
       reportScopeHint={reportScopeHint}

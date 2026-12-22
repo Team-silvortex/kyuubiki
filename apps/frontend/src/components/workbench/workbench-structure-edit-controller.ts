@@ -89,7 +89,7 @@ type StructureControllerDeps = {
   setSelectedElement: Dispatch<SetStateAction<number | null>>;
   setSelectedNode: Dispatch<SetStateAction<number | null>>;
   setSelectedTruss3dNodes: Dispatch<SetStateAction<number[]>>;
-  setSidebarSection: Dispatch<SetStateAction<"study" | "model" | "workflow" | "library" | "system">>;
+  setSidebarSection: (value: "model") => void;
   setStudyKind: Dispatch<SetStateAction<StudyKind>>;
   setThermalFrameModel: Dispatch<SetStateAction<ThermalFrameStudyJobInput>>;
   setThermalTruss3dModel: Dispatch<SetStateAction<ThermalTruss3dStudyJobInput>>;

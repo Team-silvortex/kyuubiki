@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { routeLeselangBridge, runShellLese } from "./leselang-browser-bridge.shared.mjs";
+import { describeLeselang, leseWorker } from "./leselang-version.shared.mjs";
 
 const examples = new URL("../../apps/hub-gui/examples/leselang/", import.meta.url);
 const sample = name => readFile(new URL(name, examples), "utf8");
@@ -46,6 +49,25 @@ function verifyRead({ report, trace }, expectedClicks) {
 
 export function verifyStudyCandidate(result, expectedClicks) {
   return verifyRead(scriptRun(result), expectedClicks);
+}
+
+// Independent read from a fresh VM. No navigation or provider configuration.
+export async function observeStudyProgress(page) {
+  const root = process.env.KYUUBIKI_LESELANG_ROOT;
+  const { revision } = await describeLeselang(root);
+  const dist = path.resolve(root, "packages/javascript/dist");
+  const { createNodeAgentTransport } = await import(pathToFileURL(path.join(dist, "node/index.js")));
+  const endpoint = { window: "hub", epoch: randomUUID() };
+  const bridge = await routeLeselangBridge(page, page.url(), dist);
+  const carrier = createNodeAgentTransport({ executable: leseWorker(root), catalog: raw => raw });
+  try {
+    const result = await runShellLese({ page, carrier, endpoint, sdk: bridge.sdk,
+      program: await sample("observe-study.lese"), profile: "study-read" });
+    return { revision, snapshot: verifyStudyCandidate(result, 0) };
+  } finally {
+    await carrier.close(endpoint);
+    await bridge.close();
+  }
 }
 
 // Use different VM sessions, not a cached control or an old click counter.

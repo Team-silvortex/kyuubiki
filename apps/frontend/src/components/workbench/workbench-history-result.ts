@@ -7,7 +7,7 @@ import type { WorkbenchStudyResult } from "@/lib/workbench/study-run-backend-ser
 import type { WorkbenchStudyKind } from "@/lib/workbench/history";
 import { summarizeWorkflowResultArtifacts } from "@/components/workbench/workflow/workbench-workflow-summary-contract";
 import type { WorkflowRunRecord } from "@/components/workbench/workflow/workbench-workflow-types";
-import { resolveHistoryResultStudyKind } from "./workbench-history-result-kind";
+import { resolveHistoryResultStudyKind } from "@/lib/workbench/history-result-kind";
 
 type HistoryOpenEffects = {
   activeMaterial: string;

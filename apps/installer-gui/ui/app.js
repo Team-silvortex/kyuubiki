@@ -1,5 +1,5 @@
 import { installShellAutomation } from "./shared/gui-automation.js";
-import { createLeselangInstallerControls } from "./shared/leselang-gui-observation.js";
+import { createLeselangInstallerControls } from "./shared/leselang-installer.js";
 import { mountShellPalette } from "./shared/command-palette.js";
 import { mountShellActionMenus } from "./shared/action-menu.js";
 import { desktopSettings } from "./shared/desktop-preferences.js";

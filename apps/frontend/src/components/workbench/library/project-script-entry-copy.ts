@@ -1,0 +1,41 @@
+const labels: Record<string, readonly [string, string, string]> = {
+  "en": ["Lese scripts", "Cannot read the scripts. Check the project service and its version.", "Working…"],
+  "zh": ["Lese 脚本", "无法读取脚本，请检查项目服务及其版本。", "处理中…"],
+  "zh-tw": ["Lese 腳本", "無法讀取腳本，請檢查專案服務及版本。", "處理中…"],
+  "ja": ["Lese スクリプト", "読み取れません。サービスとバージョンを確認してください。", "処理中…"],
+  "ko": ["Lese 스크립트", "스크립트를 읽지 못했습니다. 프로젝트 서비스와 버전을 확인하세요.", "처리 중…"],
+  "es": ["Scripts Lese", "No se han podido leer los scripts. Comprueba el servicio del proyecto y su versión.", "Procesando…"],
+  "fr": ["Scripts Lese", "Lecture impossible. Vérifiez le service de projet et sa version.", "En cours…"],
+  "de": ["Lese-Skripte", "Skripte nicht lesbar. Projektdienst und Version prüfen.", "In Arbeit…"],
+  "it": ["Script Lese", "Lettura impossibile. Verifica il servizio progetti e la versione.", "Operazione in corso…"],
+  "pt-br": ["Scripts Lese", "Erro ao ler os scripts. Verifique o serviço de projetos e a versão.", "Processando…"],
+  "nl": ["Lese-scripts", "Scripts niet leesbaar. Controleer de projectservice en versie.", "Bezig…"],
+  "sv": ["Lese-skript", "Kan inte läsa skript. Kontrollera projekttjänsten och versionen.", "Arbetar…"],
+  "no": ["Lese-skript", "Kan ikke lese skript. Sjekk prosjekttjenesten og versjonen.", "Arbeider…"],
+  "da": ["Lese-scripts", "Kan ikke læse scripts. Tjek projekttjenesten og versionen.", "Arbejder…"],
+  "fi": ["Lese-skriptit", "Skriptejä ei voi lukea. Tarkista projektipalvelu ja versio.", "Käsitellään…"],
+  "cs": ["Skripty Lese", "Nelze načíst skripty. Ověřte službu projektů a její verzi.", "Pracuji…"],
+  "pl": ["Skrypty Lese", "Nie można wczytać skryptów. Sprawdź usługę projektów i jej wersję.", "Przetwarzanie…"],
+  "ro": ["Scripturi Lese", "Nu se pot citi scripturile. Verifică serviciul de proiecte și versiunea sa.", "Se lucrează…"],
+  "tr": ["Lese betikleri", "Betikler okunamıyor. Proje hizmetini ve sürümünü denetleyin.", "İşleniyor…"],
+  "el": ["Σενάρια Lese", "Αδυναμία ανάγνωσης. Ελέγξτε την υπηρεσία έργων και την έκδοσή της.", "Σε εξέλιξη…"],
+  "id": ["Skrip Lese", "Skrip tidak bisa dibaca. Periksa layanan proyek dan versinya.", "Memproses…"],
+  "ms": ["Skrip Lese", "Skrip tidak dapat dibaca. Semak perkhidmatan projek dan versinya.", "Memproses…"],
+  "ru": ["Скрипты Lese", "Не удалось прочитать скрипты. Проверьте службу проектов и её версию.", "Обработка…"],
+  "uk": ["Скрипти Lese", "Не вдалося прочитати скрипти. Перевірте службу проєктів та її версію.", "Обробка…"],
+  "ar": ["نصوص Lese", "تعذرت قراءة النصوص. تحقق من خدمة المشاريع وإصدارها.", "جارٍ العمل…"],
+  "he": ["סקריפטים של Lese", "לא ניתן לקרוא את הסקריפטים. יש לבדוק את שירות הפרויקטים ואת גרסתו.", "בתהליך…"],
+  "fa": ["اسکریپت‌های Lese", "خواندن اسکریپت ممکن نیست. سرویس پروژه و نسخه‌اش را بررسی کنید.", "در حال پردازش…"],
+  "ur": ["Lese اسکرپٹس", "اسکرپٹ نہیں پڑھے جا سکے۔ پروجیکٹ سروس اور نسخہ چیک کریں۔", "کام جاری ہے…"],
+  "vi": ["Tập lệnh Lese", "Không thể đọc tập lệnh. Kiểm tra dịch vụ dự án và phiên bản.", "Đang xử lý…"],
+  "sw": ["Hati za Lese", "Imeshindwa kusoma hati. Kagua huduma ya miradi na toleo lake.", "Inachakata…"],
+  "hi": ["Lese स्क्रिप्ट", "स्क्रिप्ट नहीं पढ़ सके। प्रोजेक्ट सेवा और उसका संस्करण जाँचें।", "काम जारी है…"],
+  "bn": ["Lese স্ক্রিপ্ট", "স্ক্রিপ্ট পড়া যায়নি। প্রকল্প পরিষেবা ও সংস্করণ পরীক্ষা করুন।", "কাজ চলছে…"],
+  "ta": ["Lese நிரல்கள்", "நிரல்களைப் படிக்க முடியவில்லை. திட்டச் சேவை மற்றும் பதிப்பைச் சரிபார்க்கவும்.", "செயல்படுகிறது…"],
+  "th": ["สคริปต์ Lese", "อ่านสคริปต์ไม่ได้ ตรวจสอบบริการโครงการและเวอร์ชัน", "กำลังทำงาน…"],
+};
+
+export function projectScriptEntryCopy(language: string) {
+  const [title, read, busy] = labels[language.toLowerCase()] ?? labels.en;
+  return { title, read, busy };
+}

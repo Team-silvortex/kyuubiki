@@ -1,6 +1,5 @@
 "use client";
 
-import type { WorkflowNodeTemplateSelection } from "@/components/workbench/workflow/workbench-workflow-node-templates";
 import { createBridgeConfigForOperator } from "@/lib/workbench/workflow-bridge-contract";
 import {
   DIAGNOSTICS_BUNDLE_GUARD_REPORT_TEMPLATE_CHAIN,
@@ -13,30 +12,15 @@ import { STATISTICS_TEMPLATE_CHAINS } from "@/components/workbench/workflow/work
 import {
   asWorkflowTemplateChainConnections,
   asWorkflowTemplateChainSelections,
+  type WorkflowTemplateChainConnection,
+  type WorkflowTemplateChainDefinition,
 } from "@/components/workbench/workflow/workbench-workflow-template-chain-contract";
 
 export const WORKFLOW_TEMPLATE_CHAIN_LIBRARY_KEY =
   "kyuubiki.workflow.templateChainLibrary.v1";
 export const WORKFLOW_TEMPLATE_CHAIN_LIBRARY_LIMIT = 40;
 
-export type WorkflowTemplateChainDefinition = {
-  id: string;
-  label: string;
-  templates: WorkflowNodeTemplateSelection[];
-  connections?: WorkflowTemplateChainConnection[];
-  summary?: string;
-  version?: string;
-  tags?: string[];
-  updatedAt?: string;
-  source: "built-in" | "imported";
-};
-
-export type WorkflowTemplateChainConnection = {
-  from: number;
-  to: number;
-  fromPort?: string;
-  toPort?: string;
-};
+export type { WorkflowTemplateChainDefinition, WorkflowTemplateChainConnection };
 
 function buildSummaryTemplateChain(params: {
   id: string;

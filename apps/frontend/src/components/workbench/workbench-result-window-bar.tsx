@@ -1,5 +1,6 @@
 "use client";
 
+import { clampChunkOffset, type ResultWindowState } from "@/lib/workbench/result-window";
 import type { WorkbenchCopy } from "./workbench-copy";
 import type { PlaneResultField } from "./workbench-defaults";
 import type { ViewportRenderStrategy } from "./workbench-render-diagnostics";
@@ -8,7 +9,6 @@ import {
   prioritizedFrameFields,
   prioritizedPlaneFields,
 } from "./workbench-result-field-priority";
-import type { ResultWindowState } from "./workbench-result-window-controller";
 import type { BeamResultField, FrameResultField, StudyKind } from "./workbench-types";
 
 type ResultWindowJump = {
@@ -47,7 +47,6 @@ type WorkbenchResultWindowBarProps = {
   setFrameResultField: (value: FrameResultField) => void;
   setBeamResultField: (value: BeamResultField) => void;
   setResultWindowOffset: (updater: number | ((current: number) => number)) => void;
-  clampChunkOffset: (offset: number, total: number, limit: number) => number;
 };
 
 const planeFieldLabels: Record<PlaneResultField, (t: WorkbenchCopy) => string> = {
@@ -123,7 +122,6 @@ export function WorkbenchResultWindowBar({
   setFrameResultField,
   setBeamResultField,
   setResultWindowOffset,
-  clampChunkOffset,
 }: WorkbenchResultWindowBarProps) {
   if (!activeResultWindow) return null;
 

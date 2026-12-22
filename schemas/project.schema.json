@@ -78,6 +78,48 @@
         "$ref": "#/$defs/automationPresetRecordV1"
       }
     },
+    "lese": { "$ref": "#/$defs/projectLeseV1" },
+    "snippet_presets": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["presetId", "projectId", "name", "snippetId", "parameters", "updatedAt"],
+        "properties": {
+          "presetId": { "type": "string", "minLength": 1 },
+          "projectId": { "type": "string", "minLength": 1 },
+          "snippetId": { "type": "string", "minLength": 1 },
+          "name": { "type": "string", "minLength": 1 },
+          "parameters": { "type": "object" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "store_manifest": {
+      "type": ["object", "null"], "additionalProperties": false,
+      "required": ["schema_version", "project_id", "updated_at", "entries"],
+      "properties": {
+        "schema_version": { "const": "kyuubiki.workspace-store-manifest/v1" },
+        "project_id": { "type": "string", "minLength": 1 },
+        "updated_at": { "type": "string", "format": "date-time" },
+        "entries": {
+          "type": "array", "maxItems": 128,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["id", "kind", "title", "source_id", "installed_at"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "kind": { "type": "string", "minLength": 1 },
+              "title": { "type": "string", "minLength": 1 },
+              "version": { "type": ["string", "null"] },
+              "source_id": { "type": "string", "minLength": 1 },
+              "package_ref": { "type": ["string", "null"] },
+              "target": { "type": ["string", "null"] },
+              "installed_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      }
+    },
     "asset_catalog": {
       "type": "array",
       "items": {
@@ -92,7 +134,67 @@
     }
   },
   "additionalProperties": false,
+  "if": {
+    "required": ["lese"],
+    "properties": {
+      "lese": { "properties": { "scripts": { "contains": { "not": { "required": ["source"] } } } } }
+    }
+  },
+  "then": { "required": ["project_file_manifest", "asset_catalog", "asset_references"] },
   "$defs": {
+    "leseGuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "projectLeseV1": {
+      "description": "Project-owned, inert Lese assets. Standalone JSON includes every source; in a .kyuubiki archive every source instead lives in Assets/Scripts/<name> next to <name>.meta. Readers also check UTF-8 byte limits (64 KiB per source, 256 KiB total), unique GUIDs, case-insensitive names, owner existence and sidecar identity.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "scripts", "bindings"],
+      "properties": {
+        "schema_version": { "const": "kyuubiki.project-lese/v1" },
+        "scripts": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["guid", "name"],
+            "properties": {
+              "guid": { "$ref": "#/$defs/leseGuid" },
+              "name": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}\\.lese$",
+                "not": { "pattern": "^([Cc][Oo][Nn]|[Pp][Rr][Nn]|[Aa][Uu][Xx]|[Nn][Uu][Ll]|[Cc][Oo][Mm][1-9]|[Ll][Pp][Tt][1-9])\\." }
+              },
+              "source": { "type": "string", "maxLength": 65536, "pattern": "\\S", "not": { "pattern": "\\u0000" } }
+            }
+          },
+          "anyOf": [
+            { "items": { "required": ["source"] } },
+            { "items": { "not": { "required": ["source"] } } }
+          ]
+        },
+        "bindings": {
+          "type": "array",
+          "maxItems": 256,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["script_guid", "model_id"],
+            "properties": {
+              "script_guid": { "$ref": "#/$defs/leseGuid" },
+              "model_id": {
+                "description": "null binds to the project itself. No link means detached; a model link names a model in this same project.",
+                "type": ["string", "null"], "pattern": "\\S"
+              }
+            }
+          }
+        }
+      }
+    },
     "projectFileManifestV1": {
       "type": "object",
       "required": [
@@ -118,6 +220,8 @@
         "workspace_settings_path": { "type": "string", "minLength": 1 },
         "workspace_snapshot_path": { "type": "string", "minLength": 1 },
         "automation_presets_path": { "type": "string", "minLength": 1 },
+        "snippet_presets_path": { "type": "string", "minLength": 1 },
+        "store_manifest_path": { "type": "string", "minLength": 1 },
         "asset_catalog_path": { "type": "string", "minLength": 1 },
         "asset_references_path": { "type": "string", "minLength": 1 },
         "model_directory": { "type": "string", "minLength": 1 },
@@ -134,6 +238,7 @@
         "project_id": { "type": "string", "minLength": 1 },
         "name": { "type": "string", "minLength": 1 },
         "description": { "type": ["string", "null"] },
+        "models": { "type": "array", "items": { "$ref": "#/$defs/modelRecordV1" } },
         "inserted_at": { "type": "string", "format": "date-time" },
         "updated_at": { "type": "string", "format": "date-time" }
       },
@@ -187,6 +292,9 @@
             "workspace_settings",
             "workspace_snapshot",
             "automation_preset",
+            "snippet_preset",
+            "store_manifest",
+            "lese_script",
             "model",
             "model_version",
             "job",
@@ -195,6 +303,9 @@
         },
         "path": { "type": "string", "minLength": 1 },
         "source_id": { "type": "string", "minLength": 1 },
+        "analysis_domain": { "enum": ["mechanical", "thermal", "thermo_mechanical"] },
+        "analysis_family": { "enum": ["axial_and_springs", "beams_and_frames", "trusses", "planes"] },
+        "thermal_intent": { "type": "array", "items": { "type": "string" } },
         "name": { "type": "string" },
         "updated_at": { "type": ["string", "null"], "format": "date-time" }
       },
@@ -214,6 +325,9 @@
             "workspace_snapshot_of",
             "workspace_settings_for",
             "automation_for",
+            "snippet_for",
+            "store_manifest_for",
+            "lese_binding",
             "version_of",
             "job_for_project",
             "job_for_version",
@@ -251,6 +365,7 @@
             { "$ref": "model.schema.json#/$defs/structuralPanelModelV1" }
           ]
         },
+        "versions": { "type": "array", "items": { "$ref": "#/$defs/modelVersionRecordV1" } },
         "latest_version_id": { "type": ["string", "null"] },
         "latest_version_number": { "type": ["integer", "null"] },
         "inserted_at": { "type": "string", "format": "date-time" },

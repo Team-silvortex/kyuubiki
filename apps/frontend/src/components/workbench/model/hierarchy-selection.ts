@@ -1,6 +1,7 @@
 export type ObjectKind = "node" | "member";
 export type HierarchyRow = { id: string; index: number };
-export type HierarchyRange = { kind: ObjectKind; indices: number[]; selected: ReadonlySet<number> };
+export type ViewTarget = { kind: ObjectKind; indices: number[] };
+export type HierarchyRange = ViewTarget & { selected: ReadonlySet<number> };
 
 export function filterObjects<T extends HierarchyRow>(rows: T[], query: string): T[] {
   const text = query.trim().toLowerCase();

@@ -132,6 +132,8 @@ export type WorkbenchLibrarySidebarProps = {
   onDeleteProject: () => void;
   onExportProjectJson: () => void;
   onExportProjectZip: () => void;
+  opening: import("@/lib/workbench/project-context").WorkbenchOpening | null;
+  openProjectScripts: () => import("@/lib/workbench/project-script-service").ProjectScriptSession;
   onImportProjectBundle: (file: File | undefined) => void | Promise<void>;
   selectedProjectModelCount: number;
   modelRows: ModelRow[];
@@ -155,5 +157,5 @@ export type WorkbenchLibrarySidebarProps = {
   onRefreshWorkflowCatalog: () => void;
   onRunWorkflowCatalog: (workflowId: string) => void;
   onRefresh: () => void;
-  onImportModel: (file: File | undefined) => void;
+  onImportModel: (file: File) => Promise<string | undefined>;
 };

@@ -89,12 +89,31 @@ function parseModelByKind(raw: Record<string, unknown>, kind: string): ImportedM
   }
 }
 
+// Reports also use .json, but must never fall through to the legacy untyped bar reader.
+const reportFormats = new Set([
+  "kyuubiki.beam-mission/v1", "kyuubiki.beam-editor/v1", "kyuubiki.load-case-report/v1",
+  "kyuubiki.beam-design-sweep/v1", "kyuubiki.beam-design-envelope/v1",
+]);
+
+export class ReportInsteadOfModel extends Error {
+  readonly hasNominalModel: boolean;
+
+  constructor(hasNominalModel: boolean) {
+    super("Expected a model JSON file, not a study report.");
+    this.hasNominalModel = hasNominalModel;
+  }
+}
+
 export function parsePlaygroundModel(text: string): ImportedModel {
   const parsed: unknown = JSON.parse(text);
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
     throw new Error("model payload must be an object");
   }
   const raw = parsed as Record<string, unknown>;
+  if (typeof raw.format === "string" && reportFormats.has(raw.format)) {
+    throw new ReportInsteadOfModel(raw.format === "kyuubiki.beam-mission/v1" &&
+      Array.isArray(raw.winners) && raw.winners.length > 0 && (raw.progress as { phase?: string } | null)?.phase === "done");
+  }
   assertSupportedVersion(raw);
 
   const hasExplicitKind = Object.prototype.hasOwnProperty.call(raw, "kind");

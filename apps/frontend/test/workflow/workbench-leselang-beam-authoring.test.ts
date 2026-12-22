@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createBeamAuthoring, type BeamEditor, type BeamStage } from "../../src/lib/scripting/leselang-beam-authoring.ts";
+import { guidedBeam } from "../../../desktop-shared/src/beam-mission.ts";
+import type { BeamEditor } from "../../src/lib/workbench/beam-editor.ts";
+import { createGuidedBeamAuthoring, type BeamStage } from "../../src/lib/scripting/beam-authoring-session.ts";
+import { createBeamAuthoring } from "../../src/lib/scripting/leselang-beam-authoring.ts";
+import { currentBeamReadout } from "../../src/lib/scripting/guided-beam-run.ts";
 import { beamMeasurements, beamScalar, matchesRectangularBeam, rectangularBeamInput } from "../../src/lib/models/beam-authoring.ts";
 
 const commit = { commit: (fn: () => void) => fn() };
@@ -33,6 +37,8 @@ function fixture() {
         return { ok: true };
       }
       if (id === "model/save") {
+        assert.equal((payload as { expected_version_id?: string }).expected_version_id,
+          state.selectedVersionId || undefined);
         state.selectedModelId = "m";
         state.selectedVersionId = "v" + ++version;
         return { ok: true, modelId: "m", versionId: state.selectedVersionId };
@@ -94,6 +100,73 @@ test("beam cards cannot take over a populated, unresolved or changed workspace",
   f.revoke();
   await assert.rejects(c.create_project.click(commit), /stale/);
   assert.deepEqual(f.calls, []);
+});
+
+test("guided beam may start beside saved projects but cannot adopt any selection or draft", async () => {
+  for (const changed of [{ projectCount: -1 }, { projectCount: 0.5 }, { selectedProjectId: "existing" },
+    { selectedModelId: "other" }, { selectedVersionId: "v1" }, { projectCatalogReadFailed: true }]) {
+    const f = fixture();
+    Object.assign(f.state, changed);
+    assert.throws(() => createGuidedBeamAuthoring(f.host, () => f.editor, () => true), /blank_workspace/);
+    assert.deepEqual(f.calls, []);
+  }
+  const f = fixture();
+  f.state.projectCount = 14;
+  f.editor.beam = rectangularBeamInput(beam);
+  assert.throws(() => createGuidedBeamAuthoring(f.host, () => f.editor, () => true), /blank_workspace/);
+  delete f.editor.beam;
+  const session = createGuidedBeamAuthoring(f.host, () => f.editor, () => true);
+  await session.commit("project", { project_name: "Independent" });
+  assert.equal(f.state.projectCount, 15);
+  assert.equal(f.state.selectedProjectId, "p");
+  await assert.rejects(session.commit("project", { project_name: "Duplicate" }), /stale_stage/);
+  assert.deepEqual(f.calls, ["project/create"]);
+  session.close();
+});
+
+test("guided authoring exposes no script handoff or preparable writes, and follows the Hub stages", async () => {
+  const f = fixture();
+  const session = createGuidedBeamAuthoring(f.host, () => f.editor, () => true);
+  assert.deepEqual(Object.keys(session).sort(), ["close", "commit", "isCurrent", "next"]);
+  const fields: Partial<Record<BeamStage, Record<string, string>>> = {
+    project: { project_name: "Independent" }, section: { width_mm: "12", depth_mm: "4" },
+    geometry: { span_mm: "200", modulus_gpa: "69" }, support: { end: "left", fix_y: "yes", fix_rz: "yes" },
+    load: { end: "right", force_n: "-3" }, resize: { depth_mm: "5.2" },
+  };
+  const jobs = [];
+  for (const step of guidedBeam.stages) {
+    if (step === "decision") {
+      assert.equal(session.next, "resize");
+      assert.equal(jobs.length, 1);
+      continue;
+    }
+    assert.equal(session.next, step);
+    const receipt = await session.commit(step, fields[step] ?? {});
+    if (step === "result") jobs.push(JSON.parse(receipt).jobId);
+  }
+  assert.deepEqual(jobs, ["job1", "job2"]);
+  assert.equal(session.next, null);
+  session.close();
+  assert.equal(session.isCurrent(), false);
+  await assert.rejects(session.commit("project", { project_name: "Duplicate" }), /stale_stage/);
+  assert.equal(f.calls.filter(id => id === "project/create").length, 1);
+});
+
+test("manual handback never labels an old result as the new load or a different project version", async () => {
+  const f = fixture(), s = f.open();
+  await prepare(s);
+  await step(s, "solve", "solve");
+  const state = { ...f.editor, projectId: "p", versionId: "v1" };
+  const original = currentBeamReadout("p", state);
+  assert.ok(original && "jobId" in original && original.jobId === "job1");
+  assert.equal(currentBeamReadout("other", state), undefined);
+  for (const changed of [{ versionId: "v2" }, { versionId: null }, { job: null }, { result: null },
+    { job: { ...state.job!, has_result: false } },
+    { beam: rectangularBeamInput({ ...beam, forceN: -5 }) }]) {
+    const current = currentBeamReadout("p", { ...state, ...changed });
+    assert.ok(current && !("jobId" in current));
+    assert.equal(current.forceN, "beam" in changed ? -5 : -3);
+  }
 });
 
 test("fields are local, single-use and bounded; no old grant or empty readback advances the session", async () => {

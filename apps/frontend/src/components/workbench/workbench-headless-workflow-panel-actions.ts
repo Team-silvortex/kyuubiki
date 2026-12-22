@@ -1,4 +1,4 @@
-import type { HeadlessWorkflowExecutionBatch } from "@/components/workbench/workbench-headless-workflow-export";
+import type { HeadlessWorkflowExecutionBatch } from "@/lib/scripting/workbench-headless-workflow-export";
 import { buildHeadlessAgentDispatchPlan } from "@/lib/scripting/workbench-headless-agent-dispatch";
 import {
   buildHeadlessOrchestraHandoffEnvelope,

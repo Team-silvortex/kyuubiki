@@ -4,7 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { test } from "node:test";
-import { PROJECT_ID, importProject, installProjectWorkbenchTestHooks, invoke, openProjectManager, openSavedModels,
+import { PROJECT_ID, exportProject, importProject, installProjectWorkbenchTestHooks, invoke, openProjectManager, openSavedModels,
   openWorkbench, runtime, usingWorkbench } from "./workbench-ui-project-fixture.shared.mjs";
 
 installProjectWorkbenchTestHooks();
@@ -90,6 +90,59 @@ test("export archived cases, close the session, reopen from file without backend
   await reopenArchive(cases, archive);
   if (output) await writeFile(output, archive, { flag: "wx" });
 });
+
+test("project Lese attachments survive import as references to renamed model IDs, not runnable startup actions",
+  { timeout: 90_000 }, async () => {
+    await usingWorkbench(async (page, library) => {
+      const records = new Map();
+      const solves = [];
+      page.on("request", req => {
+        if (req.method() === "POST" && req.url().includes("/jobs")) solves.push(req.url());
+      });
+      await page.route("**/api/v1/projects/*/lese", async route => {
+        const req = route.request();
+        if (!["PATCH", "GET"].includes(req.method())) return route.fallback();
+        const id = new URL(req.url()).pathname.split("/").at(-2);
+        if (req.method() === "PATCH") {
+          const { base_revision, lese } = req.postDataJSON();
+          assert.equal(base_revision, 0);
+          assert.ok(!records.has(id));
+          records.set(id, { project_id: id, revision: 1, lese });
+        }
+        return records.has(id) ? route.fulfill({ json: { script_set: records.get(id) } }) : route.fallback();
+      });
+      await openWorkbench(page);
+      const { modelId } = await invoke(page, "model/saveAs", { name: "Fixture frame" });
+      library.versions.find(v => v.model_id === modelId).name = "Initial version";
+      await openSavedModels(page);
+      const ui = action => page.locator('[data-project-lese="' + action + '"]');
+      await ui("open").click();
+      await ui("new").click();
+      await ui("name").fill("Selection.lese");
+      await ui("source").fill("fn main() = 0");
+      assert.equal(await page.locator('[data-lese-model="' + modelId + '"]').isChecked(), true);
+      await ui("save").click();
+      await page.locator('[data-project-lese="editor"][data-revision="1"]').waitFor();
+      await ui("close").click();
+
+      const archive = await exportProject(page);
+      const { guid } = archive.lese.scripts[0];
+      assert.deepEqual(archive.lese.bindings, [{ script_guid: guid, model_id: modelId }]);
+      await importProject(page, archive);
+      const copy = await invoke(page, "project/listScripts");
+      assert.notEqual(copy.projectId, PROJECT_ID);
+      assert.equal(records.size, 2);
+      const owner = library.models.find(m => m.project_id === copy.projectId);
+      assert.equal(owner?.name, "Fixture frame");
+      assert.notEqual(owner.model_id, modelId);
+      assert.equal(library.versions.find(v => v.model_id === owner.model_id).name, "Initial version");
+      assert.deepEqual(records.get(copy.projectId).lese.bindings, [{ script_guid: guid, model_id: owner.model_id }]);
+      assert.deepEqual(records.get(copy.projectId).lese.scripts, archive.lese.scripts);
+      assert.deepEqual(copy.scripts[0].model_ids, [owner.model_id]);
+      assert.equal(Object.hasOwn(copy.scripts[0], "source"), false);
+      assert.deepEqual(solves, []);
+    });
+  });
 
 const handoff = process.env.KYUUBIKI_PILOT_HANDOFF_ARCHIVE;
 test("change export source on Exchange without going back to Manage", {timeout: 90_000}, async () => {

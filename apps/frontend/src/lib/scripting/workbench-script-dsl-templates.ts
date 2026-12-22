@@ -1,9 +1,10 @@
 "use client";
 
 import {
+  DSL_VERSION,
   WORKBENCH_FRONTEND_DSL_REPORT_PREFIX,
   type WorkbenchFrontendDslDocument,
-} from "./workbench-script-dsl.ts";
+} from "./workbench-script-dsl-contract.ts";
 import {
   CLOSED_LOOP_TRUSS_RECIPE_ID,
   ELECTROSTATIC_HEAT_THERMO_QUAD_RECIPE_ID,
@@ -11,8 +12,6 @@ import {
   HEAT_TO_THERMO_QUAD_RECIPE_ID,
   HEAT_TO_THERMO_TRIANGLE_RECIPE_ID,
 } from "./workbench-script-runtime-recipes.ts";
-
-const DSL_VERSION = "kyuubiki.frontend-dsl/v1";
 
 export function buildDefaultWorkbenchFrontendDslDocument(): WorkbenchFrontendDslDocument {
   return {

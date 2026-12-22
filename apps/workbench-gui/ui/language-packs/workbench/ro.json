@@ -4,11 +4,11 @@
   "language": "ro",
   "targetSurface": "workbench",
   "name": "Romanian Workbench Core",
-  "version": "3.10.1",
+  "version": "3.10.2",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.1",
+  "targetAppVersion": "3.10.2",
   "source": "downloaded",
-  "updatedAt": "2026-12-20T00:00:00.000Z",
+  "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Romanian UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -288,6 +288,8 @@
     "kinds": {
       "axial_bar_1d": "Bară axială 1D",
       "beam_1d": "fascicul 1D",
+      "electrostatic_plane_quad_2d": "Patrulater electrostatic 2D",
+      "electrostatic_plane_triangle_2d": "Triunghi electrostatic 2D",
       "frame_2d": "cadru 2D",
       "heat_bar_1d": "Bară de căldură 1D",
       "heat_plane_quad_2d": "Quad avion termic 2D",

@@ -1,77 +1,26 @@
-import type {
-  Beam1dJobInput,
-  ElectrostaticPlaneQuad2dJobInput,
-  ElectrostaticPlaneTriangle2dJobInput,
-  Frame2dJobInput,
-  HeatBar1dJobInput,
-  HeatPlaneQuad2dJobInput,
-  HeatPlaneTriangle2dJobInput,
-  PlaneQuad2dJobInput,
-  PlaneTriangle2dJobInput,
-  Spring1dJobInput,
-  Spring2dJobInput,
-  Spring3dJobInput,
-  ThermalBar1dJobInput,
-  ThermalBeam1dJobInput,
-  ThermalFrame2dJobInput,
-  ThermalPlaneQuad2dJobInput,
-  ThermalPlaneTriangle2dJobInput,
-  ThermalTruss2dJobInput,
-  ThermalTruss3dJobInput,
-  Torsion1dJobInput,
-  Truss2dJobInput,
-  Truss3dJobInput,
-} from "@/lib/api";
 import type { WorkbenchLanguage } from "@/components/workbench/workbench-copy";
 import type { WorkflowSurfaceTab } from "@/components/workbench/workflow/workbench-workflow-types";
 
 export type Language = WorkbenchLanguage;
 export type Theme = "linen" | "marine" | "graphite";
-export type SidebarSection = "study" | "model" | "workflow" | "store" | "library" | "system";
-export type StudyKind =
-  | "axial_bar_1d"
-  | "heat_bar_1d"
-  | "electrostatic_plane_triangle_2d"
-  | "electrostatic_plane_quad_2d"
-  | "heat_plane_triangle_2d"
-  | "heat_plane_quad_2d"
-  | "thermal_bar_1d"
-  | "thermal_beam_1d"
-  | "thermal_frame_2d"
-  | "thermal_truss_2d"
-  | "thermal_truss_3d"
-  | "thermal_plane_triangle_2d"
-  | "thermal_plane_quad_2d"
-  | "spring_1d"
-  | "spring_2d"
-  | "spring_3d"
-  | "beam_1d"
-  | "torsion_1d"
-  | "truss_2d"
-  | "truss_3d"
-  | "plane_triangle_2d"
-  | "plane_quad_2d"
-  | "frame_2d";
+export type { WorkbenchSidebarSection as SidebarSection } from "@/lib/workbench/history";
 
-export type PlaneStudyJobInput =
-  | ElectrostaticPlaneTriangle2dJobInput
-  | ElectrostaticPlaneQuad2dJobInput
-  | PlaneTriangle2dJobInput
-  | PlaneQuad2dJobInput
-  | ThermalPlaneTriangle2dJobInput
-  | ThermalPlaneQuad2dJobInput;
-export type HeatPlaneStudyJobInput = HeatPlaneTriangle2dJobInput | HeatPlaneQuad2dJobInput;
-export type FrameStudyJobInput = Frame2dJobInput;
-export type ThermalFrameStudyJobInput = ThermalFrame2dJobInput;
-export type BeamStudyJobInput = Beam1dJobInput;
-export type ThermalBeamStudyJobInput = ThermalBeam1dJobInput;
-export type ThermalBarStudyJobInput = ThermalBar1dJobInput;
-export type HeatBarStudyJobInput = HeatBar1dJobInput;
-export type ThermalTruss2dStudyJobInput = ThermalTruss2dJobInput;
-export type ThermalTruss3dStudyJobInput = ThermalTruss3dJobInput;
-export type SpringStudyJobInput = Spring1dJobInput;
-export type Spring2dStudyJobInput = Spring2dJobInput;
-export type Spring3dStudyJobInput = Spring3dJobInput;
+export type {
+  StudyKind,
+  PlaneStudyJobInput,
+  HeatPlaneStudyJobInput,
+  FrameStudyJobInput,
+  ThermalFrameStudyJobInput,
+  BeamStudyJobInput,
+  ThermalBeamStudyJobInput,
+  ThermalBarStudyJobInput,
+  HeatBarStudyJobInput,
+  ThermalTruss2dStudyJobInput,
+  ThermalTruss3dStudyJobInput,
+  SpringStudyJobInput,
+  Spring2dStudyJobInput,
+  Spring3dStudyJobInput,
+} from "@/lib/models/modeler-types";
 
 export type LineResultField =
   | "axial_stress"
@@ -89,6 +38,7 @@ export type BeamResultField = Extract<
 >;
 export type StudyPanelTab = "summary" | "controls";
 export type ModelPanelTab = "tools" | "tree";
+export type ModelToolsPage = "overview" | "study" | "studio" | "materials" | "generate";
 export type LibraryPanelTab = "jobs" | "results" | "models" | "projects" | "samples";
 export type WorkflowPanelTab = WorkflowSurfaceTab;
 export const IMMERSIVE_TOOL_TABS = ["node", "props", "batch", "study", "save"] as const;

@@ -4,11 +4,11 @@
   "language": "th",
   "targetSurface": "workbench",
   "name": "Thai Workbench Core",
-  "version": "3.10.1",
+  "version": "3.10.2",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.1",
+  "targetAppVersion": "3.10.2",
   "source": "downloaded",
-  "updatedAt": "2026-12-20T00:00:00.000Z",
+  "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Thai UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -288,6 +288,8 @@
     "kinds": {
       "axial_bar_1d": "แท่งแกน 1D",
       "beam_1d": "ลำแสง 1D",
+      "electrostatic_plane_quad_2d": "องค์ประกอบสี่เหลี่ยมไฟฟ้าสถิต 2 มิติ",
+      "electrostatic_plane_triangle_2d": "องค์ประกอบสามเหลี่ยมไฟฟ้าสถิต 2 มิติ",
       "frame_2d": "กรอบ 2 มิติ",
       "heat_bar_1d": "แถบความร้อน 1D",
       "heat_plane_quad_2d": "ควอดระนาบความร้อน 2 มิติ",

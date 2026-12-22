@@ -129,6 +129,7 @@ defmodule KyuubikiWeb.AnalysisExports do
 
   defp read_database do
     with {:ok, projects} <- Library.list_projects(),
+         {:ok, scripts} <- Library.export_project_scripts(),
          %{"jobs" => jobs} <- AnalysisJobRecords.list_jobs(),
          %{"results" => results} <- AnalysisJobRecords.list_results(),
          %{"events" => events} <- list_security_events() do
@@ -138,6 +139,7 @@ defmodule KyuubikiWeb.AnalysisExports do
         %{
           "exported_at" => DateTime.utc_now(:second) |> DateTime.to_iso8601(),
           "projects" => projects,
+          "project_scripts" => scripts,
           "models" => models,
           "model_versions" => model_versions,
           "jobs" => jobs,

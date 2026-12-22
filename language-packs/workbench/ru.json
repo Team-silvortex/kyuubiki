@@ -4,11 +4,11 @@
   "language": "ru",
   "targetSurface": "workbench",
   "name": "Russian Workbench Core",
-  "version": "3.10.1",
+  "version": "3.10.2",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.1",
+  "targetAppVersion": "3.10.2",
   "source": "downloaded",
-  "updatedAt": "2026-12-20T00:00:00.000Z",
+  "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Russian UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -288,6 +288,8 @@
     "kinds": {
       "axial_bar_1d": "1D осевой стержень",
       "beam_1d": "1D луч",
+      "electrostatic_plane_quad_2d": "Электростатика 2D, четырёхугольник",
+      "electrostatic_plane_triangle_2d": "Электростатика 2D, треугольник",
       "frame_2d": "2D-кадр",
       "heat_bar_1d": "1D нагревательная планка",
       "heat_plane_quad_2d": "2D тепловая плоскость Quad",

@@ -1,30 +1,67 @@
 "use client";
 
-import { buildWorkbenchMainShellProps } from "@/components/workbench/workbench-main-shell-props";
-import type { WorkbenchRuntimeRecoveryState } from "./workbench-runtime-recovery";
-import { solidFaceControlsState } from "@/lib/workbench/solid-face-workspace";
+import type { WorkbenchAssistantActions } from "./workbench-assistant-execution";
+import type { ReactNode, RefObject } from "react";
+import type { ModelBatchDraftCache } from "./model/workbench-model-batch-draft";
+import type { WorkbenchRootState } from "./workbench-root-state";
+import type { WorkbenchSession } from "./workbench-session-composition";
+import type { createWorkbenchEditControllers } from "./workbench-edit-controllers";
+import type { useWorkbenchInteractionControllers } from "./workbench-interaction-controllers";
+import type { useWorkbenchFlowControllers } from "./workbench-flow-controllers";
+import type { useWorkbenchStudyShellController } from "./workbench-study-shell-controller";
+import type { useWorkbenchStudyResultDerived } from "./workbench-study-result-derived";
+import type { useWorkbenchResultWindowController } from "./workbench-result-window-controller";
+import { buildWorkbenchMainShellSummaryProps } from "./workbench-shell-copy-composition";
 
-type WorkbenchMainShellCompositionProps = Record<string, any> & {
-  runtimeRecovery: WorkbenchRuntimeRecoveryState;
+export type WorkbenchDownloads = {
+  downloadResultJson: () => Promise<void>;
+  downloadResultCsv: () => Promise<void>;
+  downloadPlaneHotspotSummary: () => Promise<void>;
+  downloadFrameHotspotSummary: () => Promise<void>;
+  downloadFrameForceSummary: () => Promise<void>;
+};
+
+type WorkbenchMainShellCompositionProps = {
+  workspaceState: WorkbenchRootState["workspaceState"];
+  shellState: WorkbenchRootState["shellState"];
+  runtime: Pick<WorkbenchRootState, "runtimeRecovery" | "viewportPanelRef" | "isPending" | "jobIsActive">;
+  guards: Pick<WorkbenchRootState["runtimeGuards"], "canvasStageRef" | "drag3dHistoryCapturedRef">;
+  session: Pick<WorkbenchSession, "selectedProjectModels" | "workflowController" | "projectFlows" | "jobHistoryController">;
+  studyResultDerived: ReturnType<typeof useWorkbenchStudyResultDerived>;
+  study: Pick<ReturnType<typeof useWorkbenchStudyShellController>,
+    "canProjectHeatToThermo" | "projectHeatToThermoStudy" | "currentStudyFamilyLabel" | "currentStudyFamilyHint"
+  >;
+  editControllers: ReturnType<typeof createWorkbenchEditControllers>;
+  interactionControllers: ReturnType<typeof useWorkbenchInteractionControllers>;
+  flowControllers: ReturnType<typeof useWorkbenchFlowControllers>;
+  assistantActions: WorkbenchAssistantActions;
+  downloads: WorkbenchDownloads;
+  modelBatchDraftCache: RefObject<ModelBatchDraftCache>;
+  immersiveStudyContent: ReactNode;
+  handleCanvasStageScroll: ReturnType<typeof useWorkbenchResultWindowController>["handleCanvasStageScroll"];
+  resultWindowMaxTotal: number;
 };
 
 export function buildWorkbenchMainShellComposition(props: WorkbenchMainShellCompositionProps) {
   const { shellState, workspaceState, studyResultDerived, editControllers, interactionControllers, flowControllers } =
     props;
-  const { assistantAudit, topLevelActions, uiActionController, toggleImmersiveViewport } = interactionControllers;
-  const { assistantController, invokeScriptAction } = flowControllers;
+  const { editorHistory, uiActionController, toggleImmersiveViewport } = interactionControllers;
+  const { assistantController, primaryActionsController } = flowControllers;
+  const { session, study, runtime } = props;
 
-  return buildWorkbenchMainShellProps({
+  return {
     batchModelController: flowControllers.batchModelController,
     modelBatchDraftCache: props.modelBatchDraftCache,
     immersiveStudyContent: props.immersiveStudyContent,
-    immersiveModelStorage: props.immersiveModelStorage,
-    t: props.t,
+    immersiveModelStorage: {
+      projects: workspaceState.projects, selectedProjectId: workspaceState.selectedProjectId,
+      selectedModelId: workspaceState.selectedModelId, selectedVersionId: workspaceState.selectedVersionId,
+      loadedModelName: workspaceState.loadedModelName, invoke: flowControllers.invokeScriptAction,
+    },
+    t: shellState.t,
     assistantWindowOpen: shellState.assistantWindowOpen,
     setAssistantWindowOpen: shellState.setAssistantWindowOpen,
     job: workspaceState.job,
-    beamEditor: { beam: workspaceState.studyKind === "beam_1d" ? workspaceState.beamModel : undefined,
-      history: workspaceState.undoStack, result: workspaceState.result, job: workspaceState.job, restart: props.beamRestart },
     runPreview: {
       modelName: workspaceState.loadedModelName, kind: workspaceState.studyKind,
       mode: shellState.frontendRuntimeMode, endpoints: shellState.directMeshEndpointsText,
@@ -40,31 +77,22 @@ export function buildWorkbenchMainShellComposition(props: WorkbenchMainShellComp
     assistantApiKey: shellState.assistantApiKey,
     assistantApiBaseUrl: shellState.assistantApiBaseUrl,
     assistantModel: shellState.assistantModel,
+    currentStudyLabel: assistantController.currentStudyLabel,
     assistantCards: assistantController.assistantCards,
     assistantMode: shellState.assistantMode,
     assistantPromptPresets: assistantController.assistantPromptPresets,
-    assistantTransactions: assistantAudit.assistantTransactions,
-    executeAssistantPlan: assistantAudit.executeAssistantPlan,
-    invokeScriptAction,
-    getScriptSnapshot: () => ({ ...assistantAudit.getScriptSnapshot(),
-      ...solidFaceControlsState(flowControllers.primaryActionsController.solidProject),
-      panelEdgeModelId: flowControllers.primaryActionsController.edgeBinding?.id ?? null,
-      selectionModelToken: flowControllers.selectionController?.token ?? null,
-      loadCaseBatch: flowControllers.cases?.series.summary() ?? null,
-      beamDesignBatch: flowControllers.cases?.design?.sweep.summary() ?? null,
-      panelConvergence: flowControllers.primaryActionsController.panelSession?.getSnapshot() ?? null }),
+    assistantActions: props.assistantActions,
     setAssistantApiKey: shellState.setAssistantApiKey,
     setAssistantApiBaseUrl: shellState.setAssistantApiBaseUrl,
     setAssistantModel: shellState.setAssistantModel,
     setAssistantMode: shellState.setAssistantMode,
     requestLlmAssistantPlan: assistantController.requestLlmAssistantPlan,
-    rollbackAssistantTransaction: assistantAudit.rollbackAssistantTransaction,
-    viewportPanelRef: props.viewportPanelRef,
-    canvasStageRef: props.canvasStageRef,
+    viewportPanelRef: runtime.viewportPanelRef,
+    canvasStageRef: props.guards.canvasStageRef,
     viewportPixelWidth: studyResultDerived.viewportPixelWidth,
     immersiveViewport: shellState.immersiveViewport,
     sidebarSection: workspaceState.sidebarSection,
-    workflowPanelTab: workspaceState.workflowPanelTab,
+    workflowPanelTab: session.workflowController.workflowPanelTab,
     modelTab: workspaceState.modelTab,
     modelToolsPage: workspaceState.modelToolsPage,
     isTruss3d: studyResultDerived.isTruss3d,
@@ -114,8 +142,8 @@ export function buildWorkbenchMainShellComposition(props: WorkbenchMainShellComp
     toggleTruss3dMemberFromDraft: editControllers.toggleTruss3dMemberFromDraft,
     deleteSelectedTruss3dElement: editControllers.deleteSelectedTruss3dElement,
     cloneSelectedTruss3dNodes: editControllers.cloneSelectedTruss3dNodes,
-    handleUndo: topLevelActions.handleUndo,
-    handleRedo: topLevelActions.handleRedo,
+    handleUndo: editorHistory.handleUndo,
+    handleRedo: editorHistory.handleRedo,
     updateSelectedTruss3dNode: editControllers.updateSelectedTruss3dNode,
     nudgeSelectedTruss3dNodes: editControllers.nudgeSelectedTruss3dNodes,
     setTruss3dNudgeStep: shellState.setTruss3dNudgeStep,
@@ -153,7 +181,6 @@ export function buildWorkbenchMainShellComposition(props: WorkbenchMainShellComp
     setBeamResultField: workspaceState.setBeamResultField,
     setRenderStrategy: workspaceState.setRenderStrategy,
     setResultWindowOffset: workspaceState.setResultWindowOffset,
-    clampChunkOffset: props.clampChunkOffset,
     shouldStretchSpaceViewport: studyResultDerived.shouldStretchSpaceViewport,
     handleCanvasStageScroll: props.handleCanvasStageScroll,
     isSpring2d: studyResultDerived.isSpring2d,
@@ -216,8 +243,8 @@ export function buildWorkbenchMainShellComposition(props: WorkbenchMainShellComp
     handleTruss3dNodePick: editControllers.handleTruss3dNodePick,
     setSelectedTruss3dNodes: workspaceState.setSelectedTruss3dNodes,
     updateTruss3dNodePosition: editControllers.updateTruss3dNodePosition,
-    recordHistory: props.recordHistory,
-    drag3dHistoryCapturedRef: props.drag3dHistoryCapturedRef,
+    recordHistory: editorHistory.recordHistory,
+    drag3dHistoryCapturedRef: props.guards.drag3dHistoryCapturedRef,
     truss3dFocusRequestVersion: shellState.truss3dFocusRequestVersion,
     truss3dResetRequestVersion: shellState.truss3dResetRequestVersion,
     handleTruss3dNodesBoxSelect: editControllers.handleTruss3dNodesBoxSelect,
@@ -227,14 +254,14 @@ export function buildWorkbenchMainShellComposition(props: WorkbenchMainShellComp
     librarySampleRows: studyResultDerived.librarySampleRows,
     libraryModelRows: studyResultDerived.libraryModelRows,
     libraryJobRows: studyResultDerived.libraryJobRows,
-    selectedProjectModels: props.selectedProjectModels,
-    openSample: props.openSample,
-    openSavedModel: props.openSavedModel,
-    openHistoryJob: props.openHistoryJob,
+    selectedProjectModels: session.selectedProjectModels,
+    openSample: primaryActionsController.openSample,
+    openSavedModel: session.projectFlows.projectStorageController.openSavedModel,
+    openHistoryJob: primaryActionsController.openHistoryJob,
     message: workspaceState.message,
     importNotice: workspaceState.importNotice,
     setImportNotice: workspaceState.setImportNotice,
-    runtimeRecovery: props.runtimeRecovery,
+    runtimeRecovery: runtime.runtimeRecovery,
     systemAlerts: workspaceState.systemAlerts,
     setSystemAlerts: workspaceState.setSystemAlerts,
     isAxial: studyResultDerived.isAxial,
@@ -246,10 +273,10 @@ export function buildWorkbenchMainShellComposition(props: WorkbenchMainShellComp
     selectedThermalNodeData: studyResultDerived.selectedThermalNodeData,
     spring3dModel: workspaceState.spring3dModel,
     axialElements: studyResultDerived.axialElements,
-    currentStudyFamilyLabel: props.currentStudyFamilyLabel,
-    currentStudyFamilyHint: props.currentStudyFamilyHint,
-    isPending: props.isPending,
-    canProjectHeatToThermo: props.canProjectHeatToThermo,
+    currentStudyFamilyLabel: study.currentStudyFamilyLabel,
+    currentStudyFamilyHint: study.currentStudyFamilyHint,
+    isPending: runtime.isPending,
+    canProjectHeatToThermo: study.canProjectHeatToThermo,
     selectedElementData: studyResultDerived.selectedElementData,
     selectedTruss3dElementData: studyResultDerived.selectedTruss3dElementData,
     selectedPlaneElementData: studyResultDerived.selectedPlaneElementData,
@@ -260,13 +287,9 @@ export function buildWorkbenchMainShellComposition(props: WorkbenchMainShellComp
     selectedSpringElementData: studyResultDerived.selectedSpringElementData,
     materialOptions: studyResultDerived.materialOptions,
     nodeCount: studyResultDerived.nodeCount,
-    tipDisplacement: props.tipDisplacement,
-    maxStressValue: props.maxStressValue,
+    ...buildWorkbenchMainShellSummaryProps({ studyResultDerived, workspaceState }),
     frameMaxAxialForce: studyResultDerived.frameMaxAxialForce,
     frameMaxShearForce: studyResultDerived.frameMaxShearForce,
-    reactionValue: props.reactionValue,
-    frameMaxRotationValue: props.frameMaxRotationValue,
-    thermalPlaneMaxTemperatureDelta: props.thermalPlaneMaxTemperatureDelta,
     thermalFrameMaxTemperatureDelta: studyResultDerived.thermalFrameMaxTemperatureDelta,
     thermalFrameMaxTemperatureGradient: studyResultDerived.thermalFrameMaxTemperatureGradient,
     thermalBeamMaxTemperatureGradient: studyResultDerived.thermalBeamMaxTemperatureGradient,
@@ -280,7 +303,7 @@ export function buildWorkbenchMainShellComposition(props: WorkbenchMainShellComp
     heartbeatStatusValue: studyResultDerived.heartbeatStatusValue,
     heartbeatToneValue: studyResultDerived.heartbeatToneValue,
     translatedFailureReason: studyResultDerived.translatedFailureReason,
-    jobIsActive: props.jobIsActive,
+    jobIsActive: runtime.jobIsActive,
     activePlaneInputModel: studyResultDerived.activePlaneInputModel,
     planeModel: workspaceState.planeModel,
     activeFrameLikeModel: studyResultDerived.activeFrameLikeModel,
@@ -288,6 +311,7 @@ export function buildWorkbenchMainShellComposition(props: WorkbenchMainShellComp
     trussModel: workspaceState.trussModel,
     thermalTrussModel: workspaceState.thermalTrussModel,
     thermalTruss3dModel: workspaceState.thermalTruss3dModel,
+    updateSelectedNode: editControllers.updateSelectedNode,
     updateSelectedElement: editControllers.updateSelectedElement,
     assignSelectedElementMaterial: editControllers.assignSelectedElementMaterial,
     updateSelectedTruss3dElement: editControllers.updateSelectedTruss3dElement,
@@ -299,15 +323,18 @@ export function buildWorkbenchMainShellComposition(props: WorkbenchMainShellComp
     updateSelectedFrameElement: editControllers.updateSelectedFrameElement,
     assignSelectedFrameElementMaterial: editControllers.assignSelectedFrameElementMaterial,
     applyTrussSuggestion: editControllers.applyTrussSuggestion,
-    cancelCurrentJob: props.cancelCurrentJob,
-    downloadResultJson: props.downloadResultJson,
-    downloadResultCsv: props.downloadResultCsv,
-    projectHeatToThermoStudy: props.projectHeatToThermoStudy,
-    downloadPlaneHotspotSummary: props.downloadPlaneHotspotSummary,
-    downloadFrameHotspotSummary: props.downloadFrameHotspotSummary,
-    downloadFrameForceSummary: props.downloadFrameForceSummary,
+    cancelCurrentJob: session.jobHistoryController.cancelCurrentJob,
+    downloadResultJson: props.downloads.downloadResultJson,
+    downloadResultCsv: props.downloads.downloadResultCsv,
+    projectHeatToThermoStudy: () => {
+      try { study.projectHeatToThermoStudy(); }
+      catch (error) { workspaceState.setMessage(error instanceof Error ? error.message : String(error)); }
+    },
+    downloadPlaneHotspotSummary: props.downloads.downloadPlaneHotspotSummary,
+    downloadFrameHotspotSummary: props.downloads.downloadFrameHotspotSummary,
+    downloadFrameForceSummary: props.downloads.downloadFrameForceSummary,
     setSidebarSection: workspaceState.setSidebarSection,
     setFocusedPlaneElement: workspaceState.setFocusedPlaneElement,
     setPlaneHotspotLimit: workspaceState.setPlaneHotspotLimit,
-  });
+  };
 }

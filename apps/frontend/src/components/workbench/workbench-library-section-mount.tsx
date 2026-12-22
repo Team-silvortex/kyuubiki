@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { WorkbenchLibrarySidebar } from "@/components/workbench/library/workbench-library-sidebar";
 import { CheckpointRecoveryPanel, type CheckpointRecoveryInvoker } from "./library/checkpoint-recovery-panel";
 import type {
@@ -33,6 +34,8 @@ type WorkbenchLibrarySectionMountProps = {
   deleteProjectRecord: () => void;
   downloadProjectBundleJson: () => Promise<WorkbenchDownloadResult>;
   downloadProjectBundleZip: () => Promise<WorkbenchDownloadResult>;
+  navigation: import("@/lib/workbench/project-context").WorkbenchProjectContext["navigation"];
+  openProjectScripts: () => import("@/lib/workbench/project-script-service").ProjectScriptSession;
   importProjectBundle: (file: File) => Promise<void>;
   selectedProjectModels: ModelRecord[];
   modelRows: ModelRow[];
@@ -57,7 +60,7 @@ type WorkbenchLibrarySectionMountProps = {
   runWorkflowCatalogEntry: (workflowId: string) => void;
   refreshJobHistory: () => Promise<void>;
   refreshProjects: () => Promise<void>;
-  importModel: (file: File) => Promise<void>;
+  importModel: (file: File) => Promise<string | undefined>;
 };
 
 export function WorkbenchLibrarySectionMount({
@@ -81,6 +84,8 @@ export function WorkbenchLibrarySectionMount({
   downloadProjectBundleJson,
   downloadProjectBundleZip,
   importProjectBundle,
+  navigation,
+  openProjectScripts,
   selectedProjectModels,
   modelRows,
   selectedModelId,
@@ -106,6 +111,7 @@ export function WorkbenchLibrarySectionMount({
   refreshProjects,
   importModel,
 }: WorkbenchLibrarySectionMountProps) {
+  const opening = useSyncExternalStore(navigation.subscribe, navigation.current, navigation.current);
   return (
     <>
     <CheckpointRecoveryPanel language={language} invoke={invokeScriptAction} />
@@ -131,6 +137,8 @@ export function WorkbenchLibrarySectionMount({
       onDeleteProject={deleteProjectRecord}
       onExportProjectJson={() => void downloadProjectBundleJson()}
       onExportProjectZip={() => void downloadProjectBundleZip()}
+      opening={opening}
+      openProjectScripts={openProjectScripts}
       onImportProjectBundle={(file) => {
         if (!file) return;
         void importProjectBundle(file);
@@ -166,10 +174,7 @@ export function WorkbenchLibrarySectionMount({
         void refreshJobHistory();
         void refreshProjects();
       }}
-      onImportModel={(file) => {
-        if (!file) return;
-        void importModel(file);
-      }}
+      onImportModel={importModel}
     />
     </>
   );

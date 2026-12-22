@@ -8,6 +8,11 @@ const copyEn = {
 
 export const copyJa = {
     ...copyEn,
+    kinds: {
+      ...copyEn.kinds,
+      electrostatic_plane_triangle_2d: "2D 静電場三角形要素",
+      electrostatic_plane_quad_2d: "2D 静電場四辺形要素",
+    },
     permittivity: "誘電率",
     roleLabel: "解析シェル",
     title: "構造解析ワークベンチ",

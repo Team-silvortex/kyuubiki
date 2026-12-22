@@ -1,26 +1,8 @@
-import type { HeadlessHandoffSnapshot } from "@/lib/api";
+import type {
+  HeadlessDispatchOverrideDocument, HeadlessDispatchOverrideReference, HeadlessHandoffSnapshot,
+} from "../api/headless-handoff-types";
 
-export type HeadlessDispatchOverrideDocument = {
-  schema_version: "kyuubiki.headless-dispatch-override/v1";
-  generated_at: string;
-  handoff_id: string;
-  workflow_id: string;
-  overrides: Array<{
-    step_key: string;
-    index: number;
-    action: string;
-    original_agent_id: string | null;
-    selected_agent_id: string;
-    reason: "local_preferred_candidate";
-  }>;
-};
-
-export type HeadlessDispatchOverrideReference = {
-  schema_version: "kyuubiki.headless-dispatch-override-ref/v1";
-  handoff_id: string;
-  workflow_id: string;
-  override_count: number;
-};
+export type { HeadlessDispatchOverrideDocument, HeadlessDispatchOverrideReference };
 
 export function buildHeadlessDispatchOverrideDocument(input: {
   localOverrides: Record<string, string>;

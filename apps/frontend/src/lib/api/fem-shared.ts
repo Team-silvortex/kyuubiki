@@ -1,3 +1,4 @@
+import type { DurableDirectRecoveryHandle } from "./study-types";
 import type { JobStatusDetail, WorkflowRunStatus } from "./job-status.ts";
 
 export type ModelMaterial = {
@@ -9,7 +10,7 @@ export type ModelMaterial = {
 
 export type JobState = {
   // Local direct-run observation only, never an Orchestra cancellation target.
-  direct_execution?: import("./durable-direct-client").DurableDirectRecoveryHandle;
+  direct_execution?: DurableDirectRecoveryHandle;
   job_id: string;
   status: WorkflowRunStatus;
   status_detail?: JobStatusDetail | null;

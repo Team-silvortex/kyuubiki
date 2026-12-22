@@ -1,7 +1,6 @@
-import type { MutableRefObject } from "react";
 import { observeWorkbenchDurableRun } from "./workbench-durable-run-observer";
 import { captureWorkbenchApiAuthority } from "@/lib/api/auth-context";
-import type { WorkbenchAlertItem } from "@/components/workbench/workbench-alert-strip";
+import type { WorkbenchAlertItem } from "@/components/workbench/workbench-alert-state";
 import { dismissWorkbenchAlert, upsertWorkbenchAlert } from "@/components/workbench/workbench-alert-state";
 import {
   isWorkflowRunFailureStatus,
@@ -72,8 +71,8 @@ type WorkbenchRunLabels = Pick<
   | "pollingDetached"
 >;
 
-type RunWorkbenchAnalysisArgs = {
-  isCurrent?: () => boolean;
+export type RunWorkbenchAnalysisArgs = {
+  isCurrent: () => boolean;
   axialForm: AxialFormState;
   beamModel: BeamStudyJobInput;
   directMeshEndpointsText: string;
@@ -82,7 +81,6 @@ type RunWorkbenchAnalysisArgs = {
   frameModel: FrameStudyJobInput;
   heatBarModel: HeatBarStudyJobInput;
   heatPlaneModel: HeatPlaneStudyJobInput;
-  jobPollTokenRef: MutableRefObject<number>;
   copy: WorkbenchCopy;
   labels: WorkbenchRunLabels;
   planeModel: PlaneStudyJobInput;
@@ -114,7 +112,6 @@ async function pollWorkbenchJob({
   isCurrent,
   admitted,
   kind,
-  jobPollTokenRef,
   refreshJobHistory,
   runBackendService,
   setJob,
@@ -126,7 +123,6 @@ async function pollWorkbenchJob({
   isCurrent: () => boolean;
   admitted: JobState;
   kind: StudyKind;
-  jobPollTokenRef: MutableRefObject<number>;
   refreshJobHistory: () => Promise<void>;
   runBackendService: WorkbenchStudyRunBackendService;
   setJob: (value: JobEnvelope["job"] | null) => void;
@@ -135,18 +131,17 @@ async function pollWorkbenchJob({
   copy: WorkbenchCopy;
   labels: Pick<WorkbenchCopy, "pollingDetached">;
 }): Promise<WorkbenchPollOutcome> {
-  const pollToken = jobPollTokenRef.current;
   const jobId = admitted.job_id;
   let lastJob = admitted;
   let consecutiveErrors = 0;
 
   for (let attempt = 0; attempt < 40; attempt += 1) {
-    if (!isCurrent() || pollToken !== jobPollTokenRef.current) return { state: "superseded" };
+    if (!isCurrent()) return { state: "superseded" };
 
     try {
       const payload = await runBackendService.fetchJob(jobId);
 
-      if (!isCurrent() || pollToken !== jobPollTokenRef.current) return { state: "superseded" };
+      if (!isCurrent()) return { state: "superseded" };
 
       if (payload.job?.job_id !== jobId) throw new Error("Polling response belongs to a different job.");
       consecutiveErrors = 0;
@@ -158,11 +153,11 @@ async function pollWorkbenchJob({
 
       if (isWorkflowRunTerminalStatus(payload.job.status)) {
         await refreshJobHistory();
-        if (pollToken !== jobPollTokenRef.current) return { state: "superseded" };
+        if (!isCurrent()) return { state: "superseded" };
         return { state: "terminal", hasResult: payload.result != null, job: payload.job };
       }
     } catch (error) {
-      if (pollToken !== jobPollTokenRef.current) return { state: "superseded" };
+      if (!isCurrent()) return { state: "superseded" };
 
       consecutiveErrors += 1;
       if (consecutiveErrors >= 3) {
@@ -176,16 +171,16 @@ async function pollWorkbenchJob({
     await new Promise((resolve) => window.setTimeout(resolve, 250));
   }
 
-  if (pollToken === jobPollTokenRef.current) {
+  if (isCurrent()) {
     setMessage(labels.pollingDetached);
     await refreshJobHistory();
   }
-  if (pollToken !== jobPollTokenRef.current) return { state: "superseded" };
+  if (!isCurrent()) return { state: "superseded" };
   return { state: "detached", job: lastJob };
 }
 
 export async function runWorkbenchAnalysis({
-  isCurrent = () => true,
+  isCurrent,
   axialForm,
   beamModel,
   directMeshEndpointsText,
@@ -194,7 +189,6 @@ export async function runWorkbenchAnalysis({
   frameModel,
   heatBarModel,
   heatPlaneModel,
-  jobPollTokenRef,
   copy,
   labels,
   planeModel,
@@ -222,11 +216,10 @@ export async function runWorkbenchAnalysis({
   trussModel,
 }: RunWorkbenchAnalysisArgs): Promise<WorkbenchRunOperationResult> {
   if (!isCurrent()) throw new Error("Run context changed before submission.");
-  const runToken = ++jobPollTokenRef.current;
   const ownsDirectAuthority = frontendRuntimeMode === "direct_mesh_gui"
     ? captureWorkbenchApiAuthority("/api/direct-mesh/tasks", "/api/direct-mesh/tasks/inspect") : () => true;
   const ownsDirectRun = () => {
-    try { return isCurrent() && runToken === jobPollTokenRef.current && ownsDirectAuthority(); } catch { return false; }
+    try { return isCurrent() && ownsDirectAuthority(); } catch { return false; }
   };
   const precheckErrors = trussDiagnostics?.blockingMessages ?? [];
   if (precheckErrors.length > 0) {
@@ -287,7 +280,7 @@ export async function runWorkbenchAnalysis({
     return observeWorkbenchDurableRun({ ...created, service: runBackendService.durableDirect,
       isCurrent: ownsDirectRun, setJob, setResult, setMessage });
   }
-  if (!isCurrent() || runToken !== jobPollTokenRef.current) throw new Error(`Job observation was superseded: ${created.envelope.job.job_id}`);
+  if (!isCurrent()) throw new Error(`Job observation was superseded: ${created.envelope.job.job_id}`);
   setJob(created.envelope.job);
 
   if (created.backend === "direct_mesh") {
@@ -318,12 +311,11 @@ export async function runWorkbenchAnalysis({
 
   setMessage(formatJobMessage(created.envelope.job, labels.dispatching, copy));
   await refreshJobHistory();
-  if (runToken !== jobPollTokenRef.current) throw new Error(`Job observation was superseded: ${created.envelope.job.job_id}`);
+  if (!isCurrent()) throw new Error(`Job observation was superseded: ${created.envelope.job.job_id}`);
   const outcome = await pollWorkbenchJob({
     isCurrent,
     admitted: created.envelope.job,
     kind: studyKind,
-    jobPollTokenRef,
     refreshJobHistory,
     runBackendService,
     setJob,

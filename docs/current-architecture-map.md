@@ -85,6 +85,40 @@ lifecycle logic and UI assets instead of merging their user-facing roles.
 Mobile/WebView clients use remote capabilities and do not imply local Agent or
 Orchestra deployment. See [app-runtime-boundaries.md](app-runtime-boundaries.md).
 
+### Approved study path
+
+Hub combines three independent operations in [the study panel](../apps/hub-gui/ui/hub-research.js).
+[Runtime preflight](../apps/hub-gui/ui/hub-study-runtime.js) checks that the grant is still current before and after reading service state.
+[The advisor](../apps/hub-gui/ui/hub-beam-advisor.js) requests a bounded proposal; it cannot start services or dispatch jobs.
+[The study channel](../apps/hub-gui/ui/hub-study-channel.js) transfers one port to the expected editor frame and owns heartbeat, stop and cleanup.
+Hub records `approvedAt` only when the user approves. The guided editor and
+batch sweep require that same timestamp, including for a single round. A
+missing, malformed, future or expired timestamp cannot start a session.
+Arrival at the frame, reload and retries never renew approval. The two paths
+decide separately what counts as a complete result.
+
+| Workbench path | Owns | Evidence required |
+| --- | --- | --- |
+| [Guided authoring](../apps/frontend/src/lib/scripting/beam-authoring-session.ts) | One complete editor step at a time, shared with the [Lese adapter](../apps/frontend/src/lib/scripting/leselang-beam-authoring.ts) | Confirmed project, model version and job. Only a script grant may hand off or restore a checkpoint. |
+| [Batch sweep](../apps/frontend/src/lib/workbench/beam-mission-run.ts) | Plan, admission, progress and settlement, independently of rendering | [Re-read the governing job](../apps/frontend/src/lib/workbench/beam-mission-receipt.ts) and match its saved input and result before offering a winner. |
+
+A model reply is not a solve receipt. An interrupted write is not permission to retry.
+The [desktop import check](../tests/integration/desktop-gui-call-chain-contract.test.mjs)
+and [Workbench layer check](../apps/frontend/test/workflow/workbench-layer-boundaries.test.mjs)
+keep transport, editor controls, model adapters and UI components from depending on each other in reverse.
+
+To check a refactor without starting any services, run from the repository root:
+
+```text
+make check-desktop-shared
+node --test tests/integration/desktop-gui-call-chain-contract.test.mjs apps/frontend/test/workflow/workbench-layer-boundaries.test.mjs
+```
+
+The first check compares compiled assets and per-shell mirrors. The second follows
+desktop entry points and resolves frontend imports using the project's TypeScript
+settings, including type-only references. These checks do not certify a running
+Agent, a model provider or an installed application.
+
 ### Workbench modeling path
 
 The GUI and its language adapters share project commands. For the 3D reference
@@ -380,6 +414,20 @@ Solver experiment results remain in their original reports and current-line
 index. Removing duplicate experiment narratives from this overview does not
 remove tests, failures, qualification requirements or numerical acceptance gates.
 
+## Retiring Lab Compatibility
+
+A retired caller does not justify silently converting old state into a new
+operation. Keep these distinctions when deleting compatibility branches:
+
+- A preference can survive restart. [Workbench settings](../apps/frontend/src/lib/workbench/helpers.ts)
+  never promote stored credentials into the active session, even when cleanup fails.
+- An editor draft is not an instruction to run. The [script panel](../apps/frontend/src/components/workbench/workbench-script-panel-storage.ts)
+  reads only the current tab's session drafts. It does not migrate or delete old
+  local drafts. Saved presets and explicit Lese checkpoints are separate.
+- A saved simulation must keep its declared loads, units, identities and results.
+  A changed interpretation needs an explicit conversion or a refusal, not a
+  fallback that changes the computed answer. Keep recovery and readback tests.
+
 ## Repository And Disk Ownership
 
 Source boundaries and cache directories solve different problems. Do not merge
@@ -404,5 +452,5 @@ Agent, Engine, SDK and desktop shells merely to reduce build artifacts.
 
 See [project-architecture-organization.md](project-architecture-organization.md)
 for the storage policy and [repository-structure.md](repository-structure.md)
-for paths. This pass does not change runtime behavior, merge packages or relabel
-existing evidence.
+for paths. Cache cleanup neither merges packages nor changes runtime data or
+evidence grades.

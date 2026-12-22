@@ -1,3 +1,4 @@
+import type { StudyKind } from "@/lib/models/modeler-types";
 import { buildStudyModelPayload } from "@/lib/models/modeler";
 import { KYUUBIKI_PRODUCT_VERSION } from "@/lib/product-version";
 import { trackWorkbenchApiConfigurationChange } from "@/lib/api/auth-context";
@@ -56,23 +57,7 @@ export {
   writeInMemoryWorkbenchSecrets,
 };
 
-export type StoredWorkbenchSettings = {
-  theme?: string;
-  language?: string;
-  showShortcutHints?: boolean;
-  immersiveGuardrails?: boolean;
-  frontendRuntimeMode?: FrontendRuntimeMode;
-  directMeshEndpointsText?: string;
-  directMeshSelectionMode?: string;
-  assistantMode?: string;
-  assistantApiBaseUrl?: string;
-  assistantModel?: string;
-  controlPlaneApiToken?: string;
-  clusterApiToken?: string;
-  directMeshApiToken?: string;
-  assistantApiKey?: string;
-  governanceConfig?: WorkbenchGovernanceConfig;
-};
+export type StoredWorkbenchSettings = PersistedWorkbenchSettings & StoredWorkbenchSecrets;
 
 export type WorkbenchLanguagePack = {
   schema_version: string;
@@ -134,11 +119,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-function parseStoredWorkbenchSettings(value: unknown): StoredWorkbenchSettings | null {
-  if (!isRecord(value)) return null;
-
-  const parsed: StoredWorkbenchSettings = {};
-  const copyString = (key: keyof StoredWorkbenchSettings) => {
+function parseStoredWorkbenchSettings(value: Record<string, unknown>): PersistedWorkbenchSettings {
+  const parsed: PersistedWorkbenchSettings = {};
+  const copyString = (key: keyof PersistedWorkbenchSettings) => {
     if (typeof value[key] === "string") parsed[key] = value[key] as never;
   };
 
@@ -147,10 +130,6 @@ function parseStoredWorkbenchSettings(value: unknown): StoredWorkbenchSettings |
   copyString("directMeshEndpointsText");
   copyString("assistantApiBaseUrl");
   copyString("assistantModel");
-  copyString("controlPlaneApiToken");
-  copyString("clusterApiToken");
-  copyString("directMeshApiToken");
-  copyString("assistantApiKey");
   if (typeof value.showShortcutHints === "boolean") {
     parsed.showShortcutHints = value.showShortcutHints;
   }
@@ -172,37 +151,9 @@ function parseStoredWorkbenchSettings(value: unknown): StoredWorkbenchSettings |
   return parsed;
 }
 
-function parseStoredWorkbenchSecrets(value: unknown): StoredWorkbenchSecrets {
-  if (!isRecord(value)) return {};
-  return {
-    ...(typeof value.controlPlaneApiToken === "string"
-      ? { controlPlaneApiToken: value.controlPlaneApiToken }
-      : {}),
-    ...(typeof value.clusterApiToken === "string" ? { clusterApiToken: value.clusterApiToken } : {}),
-    ...(typeof value.directMeshApiToken === "string"
-      ? { directMeshApiToken: value.directMeshApiToken }
-      : {}),
-    ...(typeof value.assistantApiKey === "string" ? { assistantApiKey: value.assistantApiKey } : {}),
-  };
-}
-
-function sanitizeStoredSettings(input: StoredWorkbenchSettings): PersistedWorkbenchSettings {
-  return {
-    theme: input.theme,
-    language: input.language,
-    showShortcutHints: input.showShortcutHints,
-    immersiveGuardrails: input.immersiveGuardrails,
-    frontendRuntimeMode: input.frontendRuntimeMode,
-    directMeshEndpointsText: input.directMeshEndpointsText,
-    directMeshSelectionMode: input.directMeshSelectionMode,
-    assistantMode: input.assistantMode,
-    assistantApiBaseUrl: input.assistantApiBaseUrl === undefined ? undefined : validateAssistantEndpoint(input.assistantApiBaseUrl).normalized ?? "",
-    assistantModel: input.assistantModel,
-    governanceConfig: input.governanceConfig,
-  };
-}
-
-type StudyKind = "axial_bar_1d" | "heat_bar_1d" | "electrostatic_plane_triangle_2d" | "electrostatic_plane_quad_2d" | "heat_plane_triangle_2d" | "heat_plane_quad_2d" | "thermal_bar_1d" | "thermal_beam_1d" | "thermal_frame_2d" | "thermal_truss_2d" | "thermal_truss_3d" | "thermal_plane_triangle_2d" | "thermal_plane_quad_2d" | "spring_1d" | "spring_2d" | "spring_3d" | "beam_1d" | "torsion_1d" | "truss_2d" | "truss_3d" | "plane_triangle_2d" | "plane_quad_2d" | "frame_2d";
+const retiredPreferenceKeys = [
+  "controlPlaneApiToken", "clusterApiToken", "directMeshApiToken", "assistantApiKey",
+] as const satisfies readonly (keyof StoredWorkbenchSecrets)[];
 
 type AxialFormLike = {
   length: number;
@@ -224,62 +175,46 @@ export function safeStorageGetResult(): WorkbenchSettingsReadResult {
     readable: false,
   });
 
-  let parsedSettings: StoredWorkbenchSettings;
+  // Only discard the former session slot. Loading preferences must never
+  // import credentials or replace those supplied by the active session.
   try {
-    const rawSettings = window.localStorage.getItem(WORKBENCH_SETTINGS_KEY);
-    const parsed = rawSettings === null ? {} : JSON.parse(rawSettings);
-    const normalized = parseStoredWorkbenchSettings(parsed);
-    if (!normalized) return unreadableResult();
-    parsedSettings = normalized;
+    scrubPersistedWorkbenchSecrets();
+  } catch {
+    // The browser can block session storage independently of local preferences.
+  }
+
+  let parsedSettings: PersistedWorkbenchSettings;
+  let needsCleanup: boolean;
+  try {
+    const raw = window.localStorage.getItem(WORKBENCH_SETTINGS_KEY);
+    const stored: unknown = raw === null ? {} : JSON.parse(raw);
+    if (!isRecord(stored)) return unreadableResult();
+    parsedSettings = parseStoredWorkbenchSettings(stored);
+    needsCleanup = retiredPreferenceKeys.some(key => Object.hasOwn(stored, key));
   } catch {
     return unreadableResult();
   }
 
-  let persistedSessionSecrets: StoredWorkbenchSecrets = {};
-  try {
-    const rawSecrets = window.sessionStorage.getItem(WORKBENCH_SECRETS_KEY);
-    persistedSessionSecrets = rawSecrets === null
-      ? {}
-      : parseStoredWorkbenchSecrets(JSON.parse(rawSecrets));
-  } catch {
-    persistedSessionSecrets = {};
+  const endpoint = parsedSettings.assistantApiBaseUrl;
+  if (endpoint !== undefined) {
+    const normalized = validateAssistantEndpoint(endpoint).normalized ?? "";
+    if (!normalized) {
+      // Do not rebind a model credential to a fallback/default endpoint.
+      writeInMemoryWorkbenchSecrets({ ...readInMemoryWorkbenchSecrets(), assistantApiKey: undefined });
+    }
+    parsedSettings.assistantApiBaseUrl = normalized;
+    needsCleanup ||= normalized !== endpoint;
   }
 
   let readable = true;
-  try {
-
-    const legacySecrets: StoredWorkbenchSecrets = {
-      ...(parsedSettings.controlPlaneApiToken ? { controlPlaneApiToken: parsedSettings.controlPlaneApiToken } : {}),
-      ...(parsedSettings.clusterApiToken ? { clusterApiToken: parsedSettings.clusterApiToken } : {}),
-      ...(parsedSettings.directMeshApiToken ? { directMeshApiToken: parsedSettings.directMeshApiToken } : {}),
-      ...(parsedSettings.assistantApiKey ? { assistantApiKey: parsedSettings.assistantApiKey } : {}),
-    };
-
-    if (Object.keys(persistedSessionSecrets).length > 0) {
-      writeInMemoryWorkbenchSecrets(persistedSessionSecrets);
-    }
-
-    if (Object.keys(legacySecrets).length > 0) {
-      writeInMemoryWorkbenchSecrets(legacySecrets);
-    }
-    const sanitizedSettings = sanitizeStoredSettings(parsedSettings);
-    if (parsedSettings.assistantApiBaseUrl !== undefined && !sanitizedSettings.assistantApiBaseUrl) {
-      // Never restore a legacy model key against a fallback/default endpoint.
-      writeInMemoryWorkbenchSecrets({ ...readInMemoryWorkbenchSecrets(), assistantApiKey: undefined });
-    }
-    if (Object.keys(legacySecrets).length > 0 || sanitizedSettings.assistantApiBaseUrl !== parsedSettings.assistantApiBaseUrl) {
+  if (needsCleanup) {
+    try {
       trackWorkbenchApiConfigurationChange(() => {
-        window.localStorage.setItem(WORKBENCH_SETTINGS_KEY, JSON.stringify(sanitizedSettings));
+        window.localStorage.setItem(WORKBENCH_SETTINGS_KEY, JSON.stringify(parsedSettings));
       });
+    } catch {
+      readable = false;
     }
-  } catch {
-    readable = false;
-  }
-
-  try {
-    scrubPersistedWorkbenchSecrets();
-  } catch {
-    // Settings remain usable when unavailable legacy session storage cannot be scrubbed.
   }
 
   const normalized = normalizeWorkbenchGovernanceRuntime({
@@ -289,17 +224,13 @@ export function safeStorageGetResult(): WorkbenchSettingsReadResult {
 
   return {
     settings: {
-      ...sanitizeStoredSettings(parsedSettings),
+      ...parsedSettings,
       frontendRuntimeMode: normalized.frontendRuntimeMode,
       directMeshEndpointsText: normalized.directMeshEndpointsText,
       ...readInMemoryWorkbenchSecrets(),
     },
     readable,
   };
-}
-
-export function safeStorageGet(): StoredWorkbenchSettings {
-  return safeStorageGetResult().settings;
 }
 
 export function sanitizeWorkbenchSettings(input: WorkbenchSettingsInput): PersistedWorkbenchSettings {

@@ -36,7 +36,7 @@ export function checkModuleInventory() {
     assert(reason.trim(), source);
     sources.add(source);
   }
-  const roots = ["apps/frontend/src", "apps/hub-gui/ui", "apps/installer-gui/ui", "apps/workbench-gui/ui"];
+  const roots = ["apps/frontend/src", "apps/desktop-shared/src", "apps/hub-gui/ui", "apps/installer-gui/ui", "apps/workbench-gui/ui"];
   for (const dir of roots) {
     const files = readdirSync(fileURLToPath(new URL(dir, root)), { recursive: true, encoding: "utf8" });
     for (const item of files) {

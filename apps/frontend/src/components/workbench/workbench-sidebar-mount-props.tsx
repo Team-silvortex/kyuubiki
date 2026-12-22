@@ -189,6 +189,8 @@ export function buildWorkbenchSidebarMountProps(props: WorkbenchSidebarMountSour
         downloadProjectBundleJson={props.downloadProjectBundleJson}
         downloadProjectBundleZip={props.downloadProjectBundleZip}
         importProjectBundle={props.importProjectBundle}
+        navigation={props.libraryNavigation}
+        openProjectScripts={props.openProjectScripts}
         selectedProjectModels={props.selectedProjectModels}
         modelRows={props.libraryModelRows}
         selectedModelId={props.selectedModelId}
@@ -293,7 +295,6 @@ export function buildWorkbenchSidebarMountProps(props: WorkbenchSidebarMountSour
         scriptRecordingMode={props.scriptRecordingMode}
         invokeScriptAction={props.invokeScriptAction}
         setScriptRecordingMode={props.setScriptRecordingMode}
-        scriptSnapshot={props.scriptSnapshot}
         systemDataTab={props.systemDataTab}
         handleSystemDataTabChange={props.handleSystemDataTabChange}
         adminJobRows={props.adminJobRows}

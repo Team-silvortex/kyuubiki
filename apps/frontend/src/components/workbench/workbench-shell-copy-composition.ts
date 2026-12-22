@@ -2,7 +2,10 @@
 
 import { scientific } from "@/lib/workbench/helpers";
 
-export function buildWorkbenchWorkflowLabels(t: Record<string, any>) {
+import type { WorkbenchRootState } from "./workbench-root-state";
+import type { useWorkbenchStudyResultDerived } from "./workbench-study-result-derived";
+
+export function buildWorkbenchWorkflowLabels(t: WorkbenchRootState["shellState"]["t"] & { workflowSubgraph?: unknown }) {
   const bridgeWorkflowLabels = {
     catalogFilterBridgeAlignedLabel: t.workflowCatalogFilterBridgeAlignedLabel,
     catalogFilterBridgeDriftLabel: t.workflowCatalogFilterBridgeDriftLabel,
@@ -301,7 +304,10 @@ export function buildWorkbenchWorkflowLabels(t: Record<string, any>) {
   };
 }
 
-export function buildWorkbenchMainShellSummaryProps(props: Record<string, any>) {
+export function buildWorkbenchMainShellSummaryProps(props: {
+  studyResultDerived: ReturnType<typeof useWorkbenchStudyResultDerived>;
+  workspaceState: Pick<WorkbenchRootState["workspaceState"], "studyKind">;
+}) {
   const { studyResultDerived, workspaceState } = props;
   return {
     tipDisplacement: studyResultDerived.isAxial

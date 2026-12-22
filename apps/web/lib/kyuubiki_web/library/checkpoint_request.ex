@@ -19,12 +19,22 @@ defmodule KyuubikiWeb.Library.CheckpointRequest do
   def identify(operation, attrs) do
     if id = attrs["request_id"] do
       parent = if operation == :model, do: attrs["project_id"], else: attrs["model_id"]
-      content = Map.take(attrs, ~w(name kind material model_schema_version payload))
+      # Unguarded requests omit the key, preserving existing receipt digests.
+      content =
+        Map.take(attrs, ~w(name kind material model_schema_version payload expected_version_id))
 
       %{
         request_key: lookup_key(operation, parent, id),
         request_digest: digest(content)
       }
+    end
+  end
+
+  def guard_version(attrs, latest) do
+    case Map.fetch(attrs, "expected_version_id") do
+      :error -> :ok
+      {:ok, ^latest} when is_binary(latest) -> :ok
+      _ -> {:error, :checkpoint_superseded}
     end
   end
 

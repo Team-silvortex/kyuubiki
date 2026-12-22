@@ -1,41 +1,17 @@
 "use client";
 
-import type { FrontendRuntimeMode, ProtocolAgentDescriptor } from "@/lib/api";
-import type { HeadlessWorkflowExecutionBatch } from "@/components/workbench/workbench-headless-workflow-export";
+import type { FrontendRuntimeMode, ProtocolAgentDescriptor } from "../api/runtime-types";
+import type {
+  HeadlessDispatchOverrideDocument, HeadlessOrchestraHandoffEnvelope, HeadlessWorkflowExecutionBatch,
+} from "../api/headless-handoff-types";
 import {
   buildWorkbenchGovernanceConfig,
   buildWorkbenchGovernanceRuntimeDiagnostics,
   resolveWorkbenchAuthorityMode,
 } from "@/lib/workbench/governance";
-import {
-  buildHeadlessAgentDispatchPlan,
-  type HeadlessAgentDispatchPlan,
-} from "@/lib/scripting/workbench-headless-agent-dispatch";
-import type {
-  HeadlessDispatchOverrideDocument,
-  HeadlessDispatchOverrideReference,
-} from "@/lib/scripting/workbench-headless-dispatch-override";
+import { buildHeadlessAgentDispatchPlan } from "./workbench-headless-agent-dispatch";
 
-export type HeadlessOrchestraHandoffEnvelope = {
-  schema_version: "kyuubiki.headless-orchestra-handoff/v1";
-  generated_at: string;
-  workflow_id: string;
-  execution_batch: HeadlessWorkflowExecutionBatch;
-  dispatch_plan: HeadlessAgentDispatchPlan;
-  governance: {
-    config: ReturnType<typeof buildWorkbenchGovernanceConfig>;
-    diagnostics: ReturnType<typeof buildWorkbenchGovernanceRuntimeDiagnostics>;
-  };
-  runtime_manifest: {
-    authority_mode: "single_orchestrator" | "offline_mesh";
-    source_of_truth: "central_orchestrator_library";
-    agent_library_replication: "forbidden";
-    target_clusters: string[];
-    target_runtime_modes: string[];
-  };
-  dispatch_override_ref?: HeadlessDispatchOverrideReference;
-  dispatch_overrides?: HeadlessDispatchOverrideDocument["overrides"];
-};
+export type { HeadlessOrchestraHandoffEnvelope };
 
 export function buildHeadlessOrchestraHandoffEnvelope(input: {
   batch: HeadlessWorkflowExecutionBatch;

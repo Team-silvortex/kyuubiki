@@ -45,20 +45,15 @@ fn check_project_and_headless_boundaries(
     ) {
         issues.push(format!("{PROJECT_LIBRARY_SERVICE}: project library service must use the project client instance instead of importing API functions directly"));
     }
-    let workbench_root = read_text(root, WORKBENCH_ROOT)?;
-    if imports_from_module(
-        &workbench_root,
-        "@/lib/api",
-        &[
-            "createProject",
-            "fetchProject",
-            "updateProject",
-            "deleteProject",
-            "createModel",
-            "fetchModel",
-        ],
-    ) {
-        issues.push(format!("{WORKBENCH_ROOT}: Workbench root must use project library backend service instead of importing project API functions directly"));
+    for file in [
+        WORKBENCH_ROOT,
+        CORE_COMPOSITION,
+        SESSION_COMPOSITION,
+        CONTROLLER_SERVICES,
+    ] {
+        if imports_project_api(&read_text(root, file)?) {
+            issues.push(format!("{file}: Workbench must use the project library backend service instead of importing project API functions directly"));
+        }
     }
     let headless_execution = read_text(root, HEADLESS_EXECUTION)?;
     if headless_execution.contains("from \"@/lib/api\"")
@@ -140,9 +135,24 @@ fn boundary_needles() -> Vec<(&'static str, Vec<&'static str>)> {
             ],
         ),
         (PROJECT_LIBRARY_SERVICE, vec!["defaultProjectApiClient"]),
+        (WORKBENCH_ROOT, vec!["useWorkbenchCoreComposition("]),
         (
-            WORKBENCH_ROOT,
-            vec!["workbenchProjectLibraryBackendService"],
+            CORE_COMPOSITION,
+            vec![
+                "services = defaultWorkbenchServices",
+                "useWorkbenchSessionComposition(root, services)",
+            ],
+        ),
+        (
+            SESSION_COMPOSITION,
+            vec!["projectLibraryBackendService: services.projectLibraryBackendService"],
+        ),
+        (
+            CONTROLLER_SERVICES,
+            vec![
+                "export const defaultWorkbenchServices",
+                "projectLibraryBackendService: workbenchProjectLibraryBackendService",
+            ],
         ),
         (
             HEADLESS_EXECUTION,
@@ -227,6 +237,12 @@ const HEADLESS_HANDOFF_CLIENT: &str = "apps/frontend/src/lib/api/headless-handof
 const BACKEND_SERVICE_COMPOSER: &str =
     "apps/frontend/src/lib/workbench/backend-service-composer.ts";
 const WORKBENCH_ROOT: &str = "apps/frontend/src/components/workbench/workbench.tsx";
+const CORE_COMPOSITION: &str =
+    "apps/frontend/src/components/workbench/workbench-core-composition.ts";
+const SESSION_COMPOSITION: &str =
+    "apps/frontend/src/components/workbench/workbench-session-composition.ts";
+const CONTROLLER_SERVICES: &str =
+    "apps/frontend/src/components/workbench/workbench-controller-services.ts";
 const PROJECT_LIBRARY_SERVICE: &str =
     "apps/frontend/src/lib/workbench/project-library-backend-service.ts";
 const HEADLESS_EXECUTION: &str = "apps/frontend/src/lib/scripting/workbench-headless-execution.ts";
@@ -253,6 +269,27 @@ const WORKBENCH_RUNTIME_SERVICE_FILES: &[&str] = &[
     "apps/frontend/src/lib/workbench/runtime-status-backend-service.ts",
     "apps/frontend/src/lib/workbench/workflow-backend-service.ts",
 ];
+
+fn imports_project_api(text: &str) -> bool {
+    ["@/lib/api", "@/lib/api/project-client"]
+        .iter()
+        .any(|module| {
+            imports_from_module(
+                text,
+                module,
+                &[
+                    "createProject",
+                    "fetchProject",
+                    "updateProject",
+                    "deleteProject",
+                    "createModel",
+                    "fetchModel",
+                    "updateModel",
+                    "deleteModel",
+                ],
+            )
+        })
+}
 
 fn imports_from_module(text: &str, module: &str, prefixes: &[&str]) -> bool {
     for chunk in text.split("import").skip(1) {
@@ -282,7 +319,20 @@ fn read_text(root: &Path, relative_path: &str) -> RunnerResult<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::imports_from_module;
+    use super::{imports_from_module, imports_project_api};
+
+    #[test]
+    fn composition_must_use_the_injected_project_service() {
+        assert!(!imports_project_api(
+            "import { cancelJob } from '@/lib/api';\nimport { workbenchProjectLibraryBackendService } from '@/lib/workbench/project-library-backend-service';"
+        ));
+        assert!(imports_project_api(
+            "import { fetchProjects as list } from '@/lib/api';"
+        ));
+        assert!(imports_project_api(
+            "import { updateModel } from '@/lib/api/project-client';"
+        ));
+    }
 
     #[test]
     fn import_scanner_finds_direct_api_imports() {

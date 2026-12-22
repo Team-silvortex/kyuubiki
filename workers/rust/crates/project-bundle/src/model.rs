@@ -66,6 +66,7 @@ pub(crate) fn normalize(mut bundle: Value) -> Result<Value, String> {
     {
         bundle["asset_references"] = Value::Array(build_asset_references(&bundle));
     }
+    crate::lese::index(&mut bundle)?;
     Ok(bundle)
 }
 
@@ -121,6 +122,9 @@ pub(crate) fn summary(bundle: &Value) -> Value {
         "job_count": array_len(bundle, "jobs"),
         "result_count": array_len(bundle, "results"),
         "automation_preset_count": array_len(bundle, "automation_presets"),
+        "lese_scripts": crate::lese::inventory(bundle),
+        "lese_script_count": array_len(&bundle["lese"], "scripts"),
+        "lese_binding_count": array_len(&bundle["lese"], "bindings"),
         "asset_count": array_len(bundle, "asset_catalog"),
         "asset_reference_count": array_len(bundle, "asset_references"),
         "active_model_id": bundle.get("active_model_id"),
@@ -675,6 +679,8 @@ pub(crate) fn diff(left: &Value, right: &Value) -> Value {
         "active_model_changed": left.get("active_model_id") != right.get("active_model_id"),
         "active_version_changed": left.get("active_version_id") != right.get("active_version_id"),
         "asset_kind_diff": asset_kind_diff,
+        "lese_changed_guids": crate::lese::changed(left, right),
+        "lese_bindings_changed": crate::lese::links(left) != crate::lese::links(right),
         "automation_preset_ids": set_diff(
             &string_set(left, "automation_presets", "presetId"),
             &string_set(right, "automation_presets", "presetId")

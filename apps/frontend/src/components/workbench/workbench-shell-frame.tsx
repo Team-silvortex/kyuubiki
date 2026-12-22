@@ -17,6 +17,7 @@ import type { WorkbenchResolutionAdaptation } from "@/components/workbench/workb
 import type { SidebarSection } from "@/components/workbench/workbench-types";
 
 type WorkbenchShellFrameProps = {
+  onEditIntent: () => void;
   assistantOverlay?: ReactNode;
   rail: ReactNode;
   sidebarSection: SidebarSection;
@@ -31,6 +32,7 @@ type WorkbenchShellFrameProps = {
 };
 
 export function WorkbenchShellFrame({
+  onEditIntent,
   assistantOverlay,
   rail,
   sidebarSection,
@@ -97,6 +99,7 @@ export function WorkbenchShellFrame({
       data-dock-grouped={isGrouped(layout)}
       data-tools-hidden={!resolution.shouldStackPanels && !docks.sidebar}
       data-properties-hidden={!resolution.shouldStackPanels && !docks.inspector}
+      onInputCapture={onEditIntent}
       onClickCapture={event => {
         if (event.target instanceof Element && event.target.closest("[data-workbench-layout-reset]")) onCommitDocks(arrange("split"));
       }}

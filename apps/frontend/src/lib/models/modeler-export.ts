@@ -150,6 +150,7 @@ export function buildStudyModelPayload(kind: StudyKind, payload: ExportStudyPayl
 }
 
 export function exportProjectBundle(payload: {
+  lese?: import("../projects/project-lese").ProjectLese;
   solidFaceCase?: import("./solid-face-case").SolidFaceCase | null;
   project: ProjectRecord;
   models: ModelRecord[];
@@ -170,8 +171,10 @@ export function exportProjectBundle(payload: {
       project_schema_version: PROJECT_SCHEMA_VERSION,
       exported_at: new Date().toISOString(),
       project_file_manifest: defaultProjectFileManifest(),
-      project: payload.project,
-      models: payload.models,
+      // Library responses also embed children. Only the top-level records own these snapshots.
+      project: { ...payload.project, models: undefined },
+      ...(payload.lese?.scripts.length ? { lese: payload.lese } : {}),
+      models: payload.models.map(model => ({ ...model, versions: undefined })),
       model_versions: payload.modelVersions,
       active_model_id: payload.activeModelId ?? null,
       active_version_id: payload.activeVersionId ?? null,

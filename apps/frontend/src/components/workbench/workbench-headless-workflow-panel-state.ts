@@ -1,4 +1,4 @@
-import type { PayloadObject } from "@/components/workbench/workbench-headless-workflow-contract";
+import type { PayloadObject } from "@/lib/scripting/workbench-headless-workflow-contract";
 import type { HeadlessHandoffReceipt, HeadlessHandoffSnapshot } from "@/lib/api/headless-handoff-client";
 import type { HeadlessExecutionRunResult } from "@/lib/scripting/workbench-headless-execution";
 import type { WorkbenchRecordedMacroDraft } from "@/lib/scripting/workbench-script-runtime";

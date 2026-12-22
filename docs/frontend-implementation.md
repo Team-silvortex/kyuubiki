@@ -181,6 +181,39 @@ Do not lift this state unless multiple siblings truly need it.
 
 Do not mix them in the same update path unless there is a strong reason.
 
+### Workbench ownership and takeover
+
+Start at [core composition](../apps/frontend/src/components/workbench/workbench-core-composition.ts).
+It connects the session and main controllers to the same workspace and
+service ports. Do not create another editor store for the assistant, or make a
+state hook call back through a mounted panel.
+
+| Concern | Owner | Lifetime |
+| --- | --- | --- |
+| Model inputs, project binding, current result | [Workspace](../apps/frontend/src/components/workbench/workbench-workspace-state.ts) and its input, project and result hooks | One Workbench, not one tab |
+| Request, preview and approval | [Plan review](../apps/frontend/src/components/workbench/workbench-plan-review.ts) | Current prompt, model configuration and workspace revision |
+| Issuing steps, stopping and restoring edits | [Assistant session](../apps/frontend/src/lib/workbench/assistant-session.ts) | One active run; only the last still-owned editor snapshot can be restored |
+| Displaying a solve | [Study observation](../apps/frontend/src/lib/workbench/study-observation.ts) | Current input, project binding and execution target, independently of plan ownership |
+| PWDT, Lese and Hub handoff | [Automation host](../apps/frontend/src/components/workbench/workbench-automation-host.ts) | One registration per mounted Workbench, reading the latest committed editor |
+
+For example, stop the assistant after submitting a 1 N solve. The solve may
+still finish and be displayed if the editor has not changed. Set the load
+to 2 N: the old response must neither appear as the 2 N result nor restore
+the old load. Selecting a different project and returning also invalidates
+the old observation. Cancelling the backend job is a separate operation.
+
+When adding a script command, classify its expected workspace changes in
+[assistant-script-step.ts](../apps/frontend/src/lib/workbench/assistant-script-step.ts).
+This classification does not authorize execution. A macro delegates to its
+individual steps. Only explicitly read-only commands may inspect a running
+plan without taking over. In particular, saving under a new name can change
+metadata but cannot claim a sidebar change: the operator leaving for Workflow
+while the save is pending must prevent the next automatic solve.
+
+Test the change with both a normal receipt and a delayed one after a manual
+edit. See the [session tests](../apps/frontend/test/workflow/workbench-assistant-session.test.ts)
+and [browser scenarios](../tests/integration/workbench-ui-research-actions.test.mjs).
+
 ## Component Splitting Rules
 
 Split a component when one or more of these become true:

@@ -7,7 +7,7 @@ import {
 import type {
   WorkflowTemplateChainConnection,
   WorkflowTemplateChainDefinition,
-} from "@/components/workbench/workflow/workbench-workflow-template-chain-library";
+} from "./workbench-workflow-template-chain-contract";
 
 function buildElectrostaticComparisonTemplateChain(): WorkflowTemplateChainDefinition {
   return {

@@ -5,7 +5,7 @@ import { WorkbenchAlertStrip, type WorkbenchAlertItem } from "@/components/workb
 import { VirtualList } from "@/components/ui/virtual-list";
 import { WorkbenchLayoutReset, WorkbenchPanelResizeHandle } from "./workbench-panel-resize-handle";
 
-type SidebarSection = "study" | "model" | "workflow" | "library" | "system";
+import type { SidebarSection } from "./workbench-types";
 
 export type WorkbenchConsoleElement = {
   index: number;

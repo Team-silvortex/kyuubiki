@@ -37,6 +37,15 @@
           }
         }
       },
+      "$comment": "Concrete allOf branches close their properties after declaring the model-specific fields."
+    },
+    "analysisMetadataV1": {
+      "type": "object",
+      "properties": {
+        "domain": { "enum": ["mechanical", "thermal", "thermo_mechanical"] },
+        "family": { "enum": ["axial_and_springs", "beams_and_frames", "trusses", "planes"] },
+        "thermal_intent": { "type": "array", "items": { "type": "string" } }
+      },
       "additionalProperties": false
     },
     "materialDefV1": {
@@ -66,6 +75,7 @@
             "youngs_modulus_gpa"
           ],
           "properties": {
+            "analysis_metadata": { "$ref": "#/$defs/analysisMetadataV1" },
             "model_schema_version": {
               "type": "string",
               "const": "kyuubiki.model/v1"
@@ -147,6 +157,7 @@
             "elements"
           ],
           "properties": {
+            "analysis_metadata": { "$ref": "#/$defs/analysisMetadataV1" },
             "model_schema_version": {
               "type": "string",
               "const": "kyuubiki.model/v1"
@@ -237,6 +248,7 @@
             "elements"
           ],
           "properties": {
+            "analysis_metadata": { "$ref": "#/$defs/analysisMetadataV1" },
             "model_schema_version": {
               "type": "string",
               "const": "kyuubiki.model/v1"

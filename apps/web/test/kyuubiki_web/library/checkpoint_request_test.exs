@@ -74,6 +74,69 @@ defmodule KyuubikiWeb.Library.CheckpointRequestTest do
     assert av["version_id"] != bv["version_id"]
   end
 
+  test "two editors appending to the same version cannot both advance it", %{project: project} do
+    {:ok, model} = Library.create_model(project["project_id"], attrs())
+    base = model["latest_version_id"]
+    parent = model["model_id"]
+
+    writes =
+      for i <- 1..8 do
+        input =
+          attrs("guarded-attempt-00#{i}")
+          |> Map.put("expected_version_id", base)
+          |> Map.put("payload", %{"force" => -i})
+
+        Task.async(fn -> {input, Library.create_version(parent, input)} end)
+      end
+      |> Enum.map(&Task.await(&1, 15_000))
+
+    assert [{input, {:ok, version}}] = Enum.filter(writes, &match?({_, {:ok, _}}, &1))
+    assert Enum.count(writes, &match?({_, {:error, :checkpoint_superseded}}, &1)) == 7
+    assert {:ok, [_, _]} = Library.list_versions(parent)
+    assert {:ok, latest} = Library.get_model(parent)
+    assert latest["latest_version_id"] == version["version_id"]
+    assert latest["payload"] == input["payload"]
+
+    assert {:ok, _} = Library.create_version(parent, attrs())
+    assert Library.create_version(parent, input) == {:ok, version}
+
+    for changed <- [
+          Map.delete(input, "expected_version_id"),
+          Map.put(input, "expected_version_id", version["version_id"])
+        ] do
+      assert Library.create_version(parent, changed) == {:error, :checkpoint_request_conflict}
+    end
+
+    assert {:ok, [_, _, _]} = Library.list_versions(parent)
+  end
+
+  test "conditional append returns 409 without creating a version or receipt", %{project: project} do
+    {:ok, model} = Library.create_model(project["project_id"], attrs())
+    parent = model["model_id"]
+    base = model["latest_version_id"]
+    path = "/api/v1/models/#{parent}/versions"
+    guarded = "#{path}/after/#{base}"
+    input = attrs("guarded-http-0001")
+
+    for invalid <- [nil, false, "", "  ", "a/b", String.duplicate("a", 161)] do
+      assert post_json(path, Map.put(input, "expected_version_id", invalid)).status == 422
+    end
+
+    assert post_json(guarded, Map.put(input, "expected_version_id", "other")).status == 422
+    first = post_json(guarded, input)
+    assert first.status == 201
+    assert post_json(guarded, input).resp_body == first.resp_body
+    assert post_json(path, input).status == 409
+    rejected = post_json(guarded, attrs("guarded-http-0002"))
+    assert rejected.status == 409
+    assert Jason.decode!(rejected.resp_body)["error"] == "checkpoint_superseded"
+
+    assert {:ok, %{"status" => "unknown"}} =
+             Library.get_checkpoint(:version, parent, "guarded-http-0002")
+
+    assert {:ok, [_, _]} = Library.list_versions(parent)
+  end
+
   test "deleted checkpoints and models cannot be resurrected by an old request", %{
     project: project
   } do

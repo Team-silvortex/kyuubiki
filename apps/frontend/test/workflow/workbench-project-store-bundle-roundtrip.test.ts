@@ -12,6 +12,7 @@ import {
   openPersistedWorkbenchModel,
   openPersistedWorkbenchVersionById,
 } from "../../src/components/workbench/workbench-persisted-model-controller.ts";
+import { emptyProjectLese, saveLeseAsset } from "../../src/lib/projects/project-lese.ts";
 import { exportProjectBundle } from "../../src/lib/models/modeler-export.ts";
 import {
   defaultProjectFileManifest,
@@ -163,6 +164,35 @@ test("project archives preserve Store manifest assets and references", async () 
     reference.to_guid === storeAsset.guid));
 });
 
+test("editing one project script keeps installed operators and saved automation independent", async () => {
+  const when = "2026-12-22T00:00:00.000Z";
+  const template = { projectId: "source-project", name: "Review", updatedAt: when };
+  const guid = "6cb320c5-7251-402d-bcea-081643386587";
+  const input = {
+    ...JSON.parse(projectBundleJson("compact")),
+    automation_presets: [{ ...template, presetId: "review-steps",
+      macro: { id: "inspect", steps: [{ action: "project/listScripts" }] } }],
+    snippet_presets: [{ ...template, presetId: "review-snippet", snippetId: "project", parameters: { limit: 3 } }],
+    lese: saveLeseAsset(emptyProjectLese(), { guid, name: "Review.lese", source: "fn main() = 0" }, [null], []),
+  };
+  const pack = async (body: unknown) => JSZip.loadAsync(await (await exportProjectBundleZip(JSON.stringify(body))).arrayBuffer());
+  const open = async (archive: JSZip) => parseProjectBundleFile(
+    new File([await archive.generateAsync({ type: "arraybuffer" })], "review.kyuubiki"));
+  const zip = await pack(input);
+  zip.file("Assets/Scripts/Review.lese", "fn main() = 1");
+  const first = await open(zip);
+  const next = await open(await pack(first));
+  assert.equal(next.lese?.scripts[0].source, "fn main() = 1");
+  assert.deepEqual(next.lese?.bindings, input.lese.bindings);
+  assert.deepEqual(next.store_manifest, input.store_manifest);
+  assert.deepEqual(next.automation_presets, input.automation_presets);
+  assert.deepEqual(next.snippet_presets, input.snippet_presets);
+  assert.deepEqual(first.asset_references, next.asset_references);
+  for (const kind of ["store_manifest", "automation_preset", "snippet_preset", "lese_script"]) {
+    assert.equal(next.asset_catalog?.filter(asset => asset.kind === kind).length, 1);
+  }
+});
+
 type ImportEffects = Parameters<typeof importWorkbenchProjectBundle>[1];
 
 function importEffects(state: { selectedProjectId: string | null; messages: string[]; alerts: Array<{ id: string; message: string }> }): ImportEffects {
@@ -171,6 +201,7 @@ function importEffects(state: { selectedProjectId: string | null; messages: stri
     activeMaterial: "steel",
     createModel: async () => { throw new Error("unexpected model import"); },
     createModelVersion: async () => { throw new Error("unexpected version import"); },
+    updateModel: async () => { throw new Error("unexpected rename"); },
     createProject: async () => ({ project: { project_id: "imported-project" } }),
     fetchModel: async () => { throw new Error("unused"); },
     fetchModelVersion: async () => { throw new Error("unused"); },
@@ -256,14 +287,73 @@ function modelImportFixture(boundary: (phase: string) => Promise<void>) {
   const file = new File([], "scoped-import.kyuubiki.json");
   file.text = async () => { await boundary("parse"); return JSON.stringify(bundle); };
   effects.createProject = async () => { await boundary("project"); return { project: { project_id: "imported-project" } }; };
+  const owner = { project_id: "imported-project", model_id: "imported-model" };
+  const version = { ...owner, version_id: "imported-version-1", name: "Initial version" };
   effects.createModel = async () => { await boundary("model"); return { model: {
-    model_id: "imported-model", latest_version_id: "imported-version-1", versions: [{ version_id: "imported-version-1" }],
+    ...owner, latest_version_id: version.version_id, versions: [version],
   } }; };
-  effects.updateModelVersion = async () => { await boundary("rename"); return { version: {} }; };
-  effects.createModelVersion = async () => { await boundary("version"); return { version: { version_id: "imported-version-2" } }; };
+  effects.updateModelVersion = async (_, input) => { await boundary("rename"); return { version: { ...version, ...input } }; };
+  effects.createModelVersion = async () => { await boundary("version"); return { version: { ...owner, version_id: "imported-version-2" } }; };
   effects.refreshProjects = async () => { await boundary("catalog"); };
   effects.refreshVersions = async () => { await boundary("history"); };
-  return { state, effects, file };
+  return { state, effects, file, bundle };
+}
+
+test("model names remain distinct from version names after importing multiple revisions", async () => {
+  const { state, effects, file, bundle } = modelImportFixture(async () => {});
+  const owner = "Assembly";
+  bundle.models[0].name = owner;
+  bundle.model_versions[0].name = "Sketch";
+  bundle.model_versions[1].name = "Recheck";
+  const writes: string[] = [];
+  const { createModel, updateModelVersion, createModelVersion } = effects;
+  effects.createModel = async (id, input) => { writes.push(input.name); return createModel(id, input); };
+  effects.updateModelVersion = async (id, input) => { writes.push(input.name); return updateModelVersion(id, input); };
+  effects.createModelVersion = async (id, input) => { writes.push(input.name); return createModelVersion(id, input); };
+  effects.updateModel = async (model_id, { name }) => {
+    writes.push(name);
+    return { model: { model_id, name, project_id: "imported-project" } };
+  };
+  await importWorkbenchProjectBundle(file, effects);
+  assert.equal(state.messages.at(-1), "project imported");
+  assert.deepEqual(writes, ["Assembly", "Sketch", "Recheck", "Assembly"]);
+});
+
+for (const problem of ["model owner", "model alias", "initial owner", "rename owner", "version owner", "version alias"]) {
+  test("ambiguous import receipts stop before attaching scripts: " + problem, async () => {
+    const { state, effects, file, bundle } = modelImportFixture(async () => {});
+    if (problem === "model alias") bundle.models.push({ ...bundle.models[0], model_id: "second" });
+    const ids = bundle.models.map((model: { model_id: string }) => model.model_id);
+    bundle.lese = saveLeseAsset(emptyProjectLese(), {
+      guid: "6cb320c5-7251-402d-bcea-081643386587", name: "Review.lese", source: "fn main() = 1",
+    }, ids, ids);
+    let checks = 0, opened = 0;
+    effects.scripts = { checkImport: async () => { checks++; },
+      open: () => { opened++; throw new Error("unexpected script write"); } };
+    const { createModel, updateModelVersion, createModelVersion } = effects;
+    effects.createModel = async (...args) => {
+      const response = await createModel(...args);
+      if (problem === "model owner") response.model.project_id = "another";
+      if (problem === "initial owner") response.model.versions[0].model_id = "another";
+      return response;
+    };
+    effects.updateModelVersion = async (...args) => {
+      const response = await updateModelVersion(...args);
+      if (problem === "rename owner") response.version.project_id = "another";
+      return response;
+    };
+    effects.createModelVersion = async (...args) => {
+      const response = await createModelVersion(...args);
+      if (problem === "version owner") response.version.project_id = "another";
+      if (problem === "version alias") response.version.version_id = "imported-version-1";
+      return response;
+    };
+    await importWorkbenchProjectBundle(file, effects);
+    assert.equal(checks, 1);
+    assert.equal(opened, 0);
+    assert.equal(state.selectedProjectId, "existing-project");
+    assert.match(state.messages.at(-1) ?? "", /invalid_import_receipt/);
+  });
 }
 
 for (const phase of ["parse", "project", "model", "rename", "version", "catalog", "history"]) {

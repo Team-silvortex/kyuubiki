@@ -28,7 +28,7 @@ function runArgs(overrides: Partial<RunArgs> = {}): RunArgs {
     directMeshEndpointsText: "agent:5001",
     directMeshSelectionMode: "healthiest",
     frontendRuntimeMode: "direct_mesh_gui",
-    jobPollTokenRef: { current: 0 },
+    isCurrent: () => true,
     labels: {
       precheckPrefix: "precheck failed",
       dispatching: "dispatching",
@@ -158,7 +158,7 @@ for (const backend of ["direct_mesh", "orchestrated"] as const) {
     const token = { current: 0 };
     const writes: unknown[] = [];
     const operation = runWorkbenchAnalysis(runArgs({
-      jobPollTokenRef: token,
+      isCurrent: () => token.current === 0,
       setJob: (value) => writes.push(value), setResult: (value) => writes.push(value), setMessage: (value) => writes.push(value),
       runBackendService: {
         fetchJob: async () => ({ job: job("completed"), result: {} } as never),
@@ -183,7 +183,7 @@ for (const phase of ["before-poll", "terminal-refresh"]) {
     const writes: unknown[] = [];
     let refreshes = 0;
     await assert.rejects(runWorkbenchAnalysis(runArgs({
-      jobPollTokenRef: token,
+      isCurrent: () => token.current === 0,
       setJob: (value) => writes.push(value), setResult: (value) => writes.push(value), setMessage: (value) => writes.push(value),
       refreshJobHistory: async () => {
         if (++refreshes === (phase === "before-poll" ? 1 : 2)) { token.current += 1; writes.length = 0; }

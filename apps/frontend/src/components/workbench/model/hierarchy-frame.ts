@@ -1,5 +1,5 @@
 import type { Bounds } from "../workbench-viewport-core";
-import type { ViewTarget } from "./workbench-model-inspection";
+import type { ViewTarget } from "./hierarchy-selection";
 
 type Connectivity = { node_i: number; node_j: number; node_k?: number; node_l?: number };
 type Point = { x: number; y: number };

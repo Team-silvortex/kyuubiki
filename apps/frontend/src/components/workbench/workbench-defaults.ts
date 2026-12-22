@@ -25,15 +25,9 @@ import type {
   Torsion1dJobInput,
 } from "@/lib/api";
 import type { ParametricPanelConfig, ParametricTrussConfig } from "@/lib/models";
+import type { AxialFormState } from "@/lib/models/modeler-types";
 
-export type AxialFormState = {
-  length: number;
-  area: number;
-  elements: number;
-  tipForce: number;
-  material: string;
-  youngsModulusGpa: number;
-};
+export type { AxialFormState };
 
 export type DisplayTrussNode = {
   index: number;

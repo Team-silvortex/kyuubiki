@@ -3,7 +3,7 @@ import { mountShellPalette } from "./shared/command-palette.js";
 import { mountShellActionMenus } from "./shared/action-menu.js";
 import { desktopSettings } from "./shared/desktop-preferences.js";
 import { bindLibraryTasks } from "./hub-library-tasks.js";
-import { createLeselangHubControls, createLeselangLibraryLookup, createLeselangStudyControls } from "./shared/leselang-gui-observation.js";
+import { createLeselangHubControls, createLeselangLibraryLookup, createLeselangStudyControls } from "./shared/leselang-hub.js";
 import { mountGuiCommandPanel } from "./shared/gui-command-panel.js";
 import {
   applyDesktopState,

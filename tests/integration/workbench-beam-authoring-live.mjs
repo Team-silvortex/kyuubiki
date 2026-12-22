@@ -218,7 +218,7 @@ async function run({ frontend, api }, page) {
   let stage, admission = false;
   const allowed = {
     project: /^\/api\/v1\/projects$/,
-    save: /^\/api\/v1\/(projects\/[^/]+\/models|models\/[^/]+\/versions)$/,
+    save: /^\/api\/v1\/(projects\/[\w-]+\/models|models\/[\w-]+\/versions\/after\/[\w-]+)$/,
     solve: /^\/api\/v1\/fem\/beam-1d\/jobs$/,
   };
   page.on("pageerror", e => errors.push(e.name + ": " + e.message.slice(0, 200)));

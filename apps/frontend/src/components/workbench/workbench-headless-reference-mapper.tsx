@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { HeadlessReferenceToken } from "@/components/workbench/workbench-headless-workflow-contract";
+import type { HeadlessReferenceToken } from "@/lib/scripting/workbench-headless-workflow-contract";
 
 type WorkbenchHeadlessReferenceMapperProps = {
   applyLabel: string;

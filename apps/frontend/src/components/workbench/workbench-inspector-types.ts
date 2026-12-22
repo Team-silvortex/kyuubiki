@@ -1,8 +1,8 @@
 "use client";
 
-import type { StudyKind } from "@/components/workbench/workbench-types";
+import type { SidebarSection, StudyKind } from "@/components/workbench/workbench-types";
 
-export type SidebarSection = "study" | "model" | "workflow" | "library" | "system";
+export type { SidebarSection } from "./workbench-types";
 export type { StudyKind };
 
 export type TrussSuggestion = {
@@ -311,7 +311,7 @@ export type InspectorLabels = {
 };
 
 export type WorkbenchInspectorProps = {
-  resultRequest?: number;
+  inspectorRequest?: { page: "result" | "properties" };
   t: InspectorLabels;
   reportScopeLabel?: string;
   reportScopeHint?: string;

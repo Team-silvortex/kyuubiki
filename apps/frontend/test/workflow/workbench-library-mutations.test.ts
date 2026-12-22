@@ -143,3 +143,25 @@ test("library conflict guidance covers all 34 supported locales without English 
     assert.equal(copy, getWorkbenchLibraryMutationPendingLabel(locale.toUpperCase()));
   }
 });
+
+for (const kind of ["model", "version"] as const) {
+  test("pending " + kind + " selection rejects writes to the prior selection before dispatch", async () => {
+    const owner = context(), registry = createWorkbenchLibraryMutations(owner, () => () => true);
+    const read = owner.beginOpen(kind, "next");
+    let dispatches = 0;
+    const write = async () => ++dispatches;
+    for (const action of ["model/deleteSelected", "model/save", "model/saveAs", "model/renameSelectedVersion",
+      "model/deleteSelectedVersion", "project/deleteSelected"]) {
+      const target = resolveWorkbenchLibraryMutationTarget(action, "p", "a");
+      assert.ok(target);
+      await assert.rejects(registry.run(target, write, label), /WORKBENCH_CONTEXT_CHANGED/);
+    }
+    assert.equal(dispatches, 0);
+    assert.equal(read.isCurrent(), true);
+    await registry.run({ kind: "model", projectId: "q", modelId: "a" }, write, label);
+    read.finish();
+    assert.equal(dispatches, 1);
+    await registry.run({ kind: "model", projectId: "p", modelId: "a" }, write, label);
+    assert.equal(dispatches, 2);
+  });
+}

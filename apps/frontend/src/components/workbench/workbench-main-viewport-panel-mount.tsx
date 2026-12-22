@@ -159,7 +159,6 @@ export function WorkbenchMainViewportPanelMount(props: WorkbenchMainViewportPane
           setFrameResultField={props.setFrameResultField}
           setBeamResultField={props.setBeamResultField}
           setResultWindowOffset={props.setResultWindowOffset}
-          clampChunkOffset={props.clampChunkOffset}
         />}
       </>}
       diagnosticsBar={

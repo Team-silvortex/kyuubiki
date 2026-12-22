@@ -60,3 +60,46 @@ export function defaultProjectFileManifest(): ProjectFileManifest {
     result_directory: PROJECT_FORMAT_PATHS.resultsDirectory,
   };
 }
+
+export type ProjectAssetMetaRecord = {
+  guid: string;
+  meta_version: "kyuubiki.asset-meta/v1";
+  kind:
+    | "project"
+    | "workspace_settings"
+    | "workspace_snapshot"
+    | "store_manifest"
+    | "automation_preset"
+    | "snippet_preset"
+    | "lese_script"
+    | "model"
+    | "model_version"
+    | "job"
+    | "result";
+  path: string;
+  source_id: string;
+  name?: string;
+  updated_at?: string | null;
+  analysis_domain?: "mechanical" | "thermal" | "thermo_mechanical";
+  analysis_family?: "axial_and_springs" | "beams_and_frames" | "trusses" | "planes";
+  thermal_intent?: string[];
+};
+
+export type ProjectAssetReferenceRecord = {
+  from_guid: string;
+  relation:
+    | "contains"
+    | "active_model"
+    | "active_version"
+    | "workspace_snapshot_of"
+    | "workspace_settings_for"
+    | "store_manifest_for"
+    | "automation_for"
+    | "snippet_for"
+    | "lese_binding"
+    | "version_of"
+    | "job_for_project"
+    | "job_for_version"
+    | "result_for_job";
+  to_guid: string;
+};

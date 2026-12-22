@@ -93,9 +93,11 @@ for (const kind of ["model", "version"]) {
     const fetch = async () => { if (++reads === 1) throw new Error("temporarily unavailable"); return { model: record, version: record }; };
     effects.fetchModel = fetch; effects.fetchModelVersion = fetch;
     assert.equal((await open(kind, effects)).ok, false);
+    assert.equal(effects.projectContext.navigation.current(), null);
     assert.equal(reads, 1); assert.deepEqual(calls, []);
     assert.equal(messages.at(-1), "temporarily unavailable");
     assert.equal((await open(kind, effects)).ok, true);
+    assert.equal(effects.projectContext.navigation.current(), null);
     assert.equal(reads, 2); assert.equal(alerts.length, 0);
     assert.equal(calls.filter((call) => call === "reset").length, 1);
     assert.equal(calls.filter((call) => call === "refresh").length, 1);
@@ -108,4 +110,25 @@ test("by-ID checkpoint loads cannot attach a different returned version without 
   const result = await openPersistedWorkbenchVersionById("version-a", effects);
   assert.equal(result.ok, false);
   assert.deepEqual(calls, []);
+});
+
+test("a superseded model read cannot unlock another record while its version still loads", async () => {
+  const { effects, calls } = fixture();
+  const { navigation } = effects.projectContext;
+  let releaseModel!: () => void, releaseVersion!: () => void;
+  const model = new Promise<void>(resolve => { releaseModel = resolve; });
+  const version = new Promise<void>(resolve => { releaseVersion = resolve; });
+  effects.fetchModel = async () => { await model; return { model: record }; };
+  effects.fetchModelVersion = async () => { await version; return { version: record }; };
+  const first = open("model", effects);
+  assert.deepEqual(navigation.current(), { kind: "model", id: record.model_id });
+  const second = open("version", effects);
+  releaseModel();
+  assert.equal((await first).ok, false);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(navigation.current(), { kind: "version", id: record.version_id });
+  releaseVersion();
+  assert.equal((await second).ok, true);
+  assert.equal(navigation.current(), null);
+  assert.equal(calls.filter(action => action === "history").length, 1);
 });

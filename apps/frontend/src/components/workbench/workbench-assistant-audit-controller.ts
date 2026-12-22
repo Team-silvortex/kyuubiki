@@ -2,20 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  createAssistantTransactionEntry,
-  type AssistantTransactionEntry,
-  type WorkbenchSnapshot,
-} from "@/lib/workbench/history";
-import {
   createSecurityAuditEntry,
   readSecurityAuditLog,
   writeSecurityAuditLog,
   type WorkbenchSecurityAuditEntry,
   type WorkbenchSecurityAuditRisk,
 } from "@/lib/workbench/security-audit";
-import type { WorkbenchScriptActionLogEntry, WorkbenchScriptSnapshot } from "@/lib/scripting/workbench-script-runtime";
-import type { WorkbenchScriptInvoker } from "./workbench-script-commit-boundary";
-import { WorkbenchRunSuperseded } from "@/lib/workbench/operation-result";
+import type { WorkbenchScriptActionLogEntry } from "@/lib/scripting/workbench-script-runtime";
 import { buildWorkbenchGovernanceRuntimeDiagnostics } from "@/lib/workbench/governance";
 import {
   workbenchSecurityEventBackendService,
@@ -24,12 +17,6 @@ import { getWorkbenchAssistantAuditCopy } from "@/components/workbench/workbench
 import type {
   WorkbenchSecurityEventBackendService,
 } from "@/lib/workbench/security-event-backend-service-core";
-
-type AssistantPlanAction = {
-  action: string;
-  payload?: Record<string, unknown>;
-  reason?: string;
-};
 
 type AssistantAuditControllerDeps = {
   language: string;
@@ -46,10 +33,6 @@ type AssistantAuditControllerDeps = {
   selectedModelId: string | null;
   selectedVersionId: string | null;
   immersiveViewport: boolean;
-  setMessage: (value: string) => void;
-  buildScriptSnapshot: () => WorkbenchScriptSnapshot;
-  buildWorkbenchSnapshot: () => WorkbenchSnapshot;
-  restoreWorkbenchSnapshot: (snapshot: WorkbenchSnapshot) => void;
 };
 
 export function useWorkbenchAssistantAuditController({
@@ -67,15 +50,9 @@ export function useWorkbenchAssistantAuditController({
   selectedModelId,
   selectedVersionId,
   immersiveViewport,
-  setMessage,
-  buildScriptSnapshot,
-  buildWorkbenchSnapshot,
-  restoreWorkbenchSnapshot,
 }: AssistantAuditControllerDeps) {
   const assistantAuditCopy = getWorkbenchAssistantAuditCopy(language);
   const [scriptActionLog, setScriptActionLog] = useState<WorkbenchScriptActionLogEntry[]>([]);
-  const [assistantTransactions, setAssistantTransactions] = useState<AssistantTransactionEntry[]>([]);
-  const assistantTransactionsRef = useRef<AssistantTransactionEntry[]>([]);
   const [securityAuditLog, setSecurityAuditLog] = useState<WorkbenchSecurityAuditEntry[]>([]);
   const governanceAuditSignatureRef = useRef<string | null>(null);
 
@@ -108,7 +85,6 @@ export function useWorkbenchAssistantAuditController({
     ],
   );
 
-  const getScriptSnapshot = (): WorkbenchScriptSnapshot => buildScriptSnapshot();
 
   const appendScriptActionLog = (entry: Omit<WorkbenchScriptActionLogEntry, "id" | "at">) => {
     setScriptActionLog((current) => [
@@ -198,82 +174,10 @@ export function useWorkbenchAssistantAuditController({
     });
   }, [governanceRuntime, language]);
 
-  const recordAssistantTransaction = (summary: string, executedActions: string[]) => {
-    const entry: AssistantTransactionEntry = createAssistantTransactionEntry(
-      summary,
-      executedActions,
-      buildWorkbenchSnapshot(),
-    );
-    const next = [entry, ...assistantTransactionsRef.current].slice(0, 12);
-    assistantTransactionsRef.current = next;
-    setAssistantTransactions(next);
-    return entry.id;
-  };
-
-  const rollbackAssistantTransaction = (transactionId: string) => {
-    const entry = assistantTransactionsRef.current.find((transaction) => transaction.id === transactionId);
-    if (!entry) return;
-    restoreWorkbenchSnapshot(entry.snapshot);
-    const next = assistantTransactionsRef.current.filter((transaction) => transaction.id !== transactionId);
-    assistantTransactionsRef.current = next;
-    setAssistantTransactions(next);
-    setMessage(assistantAuditCopy.transactionRolledBack);
-  };
-
-  const executeAssistantPlan = async (
-    actions: AssistantPlanAction[],
-    summary: string,
-    invokeScriptAction: WorkbenchScriptInvoker,
-    run: {
-      signal: AbortSignal;
-      beforeStep: (action: string, index: number) => Promise<void>;
-      stopped: string;
-    },
-  ) => {
-    const transactionId = recordAssistantTransaction(summary, []);
-    const completed: string[] = [];
-    const finish = () => {
-      const next = assistantTransactionsRef.current.flatMap(entry => entry.id !== transactionId
-        ? [entry] : completed.length ? [{ ...entry, executedActions: completed }] : []);
-      assistantTransactionsRef.current = next;
-      setAssistantTransactions(next);
-    };
-    try {
-      for (const [index, entry] of actions.entries()) {
-        if (run.signal.aborted) break;
-        await run.beforeStep(entry.action, index + 1);
-        if (run.signal.aborted) break;
-        const result = await invokeScriptAction(entry.action, entry.payload ?? {}, "assistant", entry.reason);
-        if (result.contextChanged === true) {
-          finish();
-          setMessage(run.stopped);
-          return;
-        }
-        if (result.ok === false) throw new Error("Assistant action failed.");
-        completed.push(entry.action);
-      }
-      finish();
-      setMessage(run.signal.aborted ? run.stopped : assistantAuditCopy.planExecuted);
-      return transactionId;
-    } catch (error) {
-      // A dispatched step can settle after handoff. Its snapshot no longer owns the editor.
-      if (run.signal.aborted || error instanceof WorkbenchRunSuperseded) {
-        finish();
-        return;
-      }
-      rollbackAssistantTransaction(transactionId);
-      throw error;
-    }
-  };
-
   return {
-    assistantTransactions,
     appendScriptActionLog,
-    executeAssistantPlan,
-    getScriptSnapshot,
     recordManualDslAction,
     recordSecurityAuditEvent,
-    rollbackAssistantTransaction,
     scriptActionLog,
     securityAuditLog,
     setSecurityAuditLog,

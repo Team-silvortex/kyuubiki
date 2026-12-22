@@ -19,6 +19,13 @@ export const WORKBENCH_SCRIPT_ACTIONS: WorkbenchScriptActionDefinition[] = [
     payloadExample: { section: "system" },
   },
   {
+    id: "project/listScripts", category: "project", risk: "normal",
+    summary: {
+      en: "List Lese assets and bindings on the selected project. No source is returned or executed.",
+      zh: "列出当前工程的 Lese 文件和挂载对象，不返回或执行源码。",
+    },
+  },
+  {
     id: "nav/setStudyKind",
     category: "navigation",
     risk: "normal",

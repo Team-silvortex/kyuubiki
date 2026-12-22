@@ -273,7 +273,7 @@
             <p>
               <code>kyuubiki-workbench-python-panel</code> 与
               <code>kyuubiki-workbench-dsl-panel</code> 现在只保留在会话级存储中。
-              旧的浏览器本地草稿会在读取时自动迁移并从 <code>localStorage</code> 删除。
+              编辑器不再读取、迁移或删除旧的 <code>localStorage</code> 草稿。会话存储不可用时，提示用户而不覆盖草稿。
             </p>
           </article>
           <article class="finding">
@@ -328,7 +328,7 @@
               <tr>
                 <td><code>kyuubiki-workbench-settings</code></td>
                 <td><span class="pill low">Low</span></td>
-                <td>已做 settings / secrets 分离，令牌类字段只进内存，不再长期落在 localStorage。</td>
+                <td>偏好设置与当前会话分离。读取时不启用旧凭证，存储可写时清理旧字段。</td>
               </tr>
               <tr>
                 <td><code>sessionStorage</code> 活动日志与安全审计</td>
@@ -338,7 +338,7 @@
               <tr>
                 <td><code>sessionStorage</code> 脚本编辑器草稿</td>
                 <td><span class="pill low">Low</span></td>
-                <td>Python / DSL 草稿仍可自动恢复，但不再跨浏览器重启长期残留。</td>
+                <td>只恢复当前会话的 Python / DSL 草稿，刷新后仍可继续编辑。</td>
               </tr>
               <tr>
                 <td>宏预设与 snippet 预设</td>

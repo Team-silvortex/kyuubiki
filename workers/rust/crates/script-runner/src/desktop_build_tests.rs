@@ -34,7 +34,7 @@ impl Fixture {
 
     fn assets() -> Self {
         let fixture = Self::new();
-        for name in SHARED_UI_FILES {
+        for &(name, _) in SHARED_UI_FILES {
             fixture.put(&format!("apps/desktop-shared/ui/{name}"), name.as_bytes());
         }
         fixture.put("assets/brand/brand.json", b"brand");
@@ -118,6 +118,50 @@ fn pin_mtime(path: &Path) -> SystemTime {
         )
         .unwrap();
     fs::metadata(path).unwrap().modified().unwrap()
+}
+
+#[test]
+fn shared_mirrors_only_ship_assets_owned_by_the_shell() {
+    let fixture = Fixture::assets();
+    let root = &fixture.0;
+    let generated = root.join("apps/desktop-shared/ui");
+    let mut stats = SyncStats::default();
+    sync_shared_assets(root, &mut stats).unwrap();
+    for (app, _) in DESKTOP_APPS {
+        let shared = root.join("apps").join(app).join("ui/shared");
+        assert!(shared.join("gui-automation.js").is_file());
+        for name in [
+            "beam-mission.js",
+            "beam-study-diagnostics.js",
+            "beam-guided-copy.js",
+            "truss-study.js",
+            "truss-study-copy.js",
+        ] {
+            assert_eq!(shared.join(name).exists(), app == "hub-gui", "{app}/{name}");
+        }
+        for name in [
+            "journal-session-client.js",
+            "store-download-bridge.js",
+            "editor-preferences.js",
+        ] {
+            assert_eq!(
+                shared.join(name).exists(),
+                app == "workbench-gui",
+                "{app}/{name}"
+            );
+        }
+        assert_eq!(shared.join("model-handoff.js").exists(), app != "hub-gui");
+    }
+
+    // Upgrades from the former all-shell mirror must remove the stale copy
+    // without touching the canonical source or the other applications.
+    fixture.put("apps/installer-gui/ui/shared/beam-mission.js", b"obsolete");
+    assert!(verify_shared_assets(root, &generated).is_err());
+    let mut cleanup = SyncStats::default();
+    sync_shared_assets(root, &mut cleanup).unwrap();
+    assert_eq!(cleanup.removed, 1);
+    assert_eq!(cleanup.written, 0);
+    verify_shared_assets(root, &generated).unwrap();
 }
 
 #[test]

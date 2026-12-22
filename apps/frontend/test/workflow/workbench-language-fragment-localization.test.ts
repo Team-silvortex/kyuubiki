@@ -24,7 +24,7 @@ const locales = {
   ro: ["Instrumente", "Proprietăți", "Noduri"],
   sw: ["Zana", "Sifa", "Nodi"],
 };
-const revision = "2026-12-20T00:00:00.000Z";
+const revision = "2026-12-22T09:18:00.000Z";
 const fragmentRevision = "2026-09-20T01:00:00.000Z";
 const scriptPatterns: Record<string, RegExp> = {
   ar: /\p{Script=Arabic}/u, fa: /\p{Script=Arabic}/u,
@@ -119,7 +119,10 @@ for (const [language, expected] of Object.entries({
     const entries = flatten(root.overrides);
     assert.equal(root.updatedAt, revision);
     const subgraph = Object.keys(entries).filter(key => key.startsWith("workflowSubgraph."));
-    assert.equal(Object.keys(entries).length - subgraph.length, 630);
+    assert.equal(Object.keys(entries).length - subgraph.length, 632);
+    assert.ok(entries["kinds.electrostatic_plane_quad_2d"]);
+    assert.ok(entries["kinds.electrostatic_plane_triangle_2d"]);
+    assert.notEqual(entries["kinds.electrostatic_plane_quad_2d"], entries["kinds.electrostatic_plane_triangle_2d"]);
     assert.equal(subgraph.length, 16);
     const payload = await loadWorkbenchTranslatedLanguagePackOverrides(language);
     assert.ok(payload);

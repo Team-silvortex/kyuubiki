@@ -47,7 +47,7 @@ async function confirmsAgent(port, id) {
   return false;
 }
 
-export async function withStudyServices(use, { library } = {}) {
+export async function withStudyServices(use, { library, prepareAssets } = {}) {
   // Only the opt-in beam restart trial can retain an isolated SQLite library.
   // Service homes, ports, worker journals and browser state are always fresh.
   if (library) {
@@ -55,6 +55,21 @@ export async function withStudyServices(use, { library } = {}) {
     assert.match(relative, /^outputs\/lese-beam-loop\.[a-zA-Z0-9]+\/session-[a-zA-Z0-9]{6}\/study-db$/);
     assert.equal(await realpath(library), path.resolve(await realpath(ROOT), relative));
   }
+  return serveStudy(use, { library, prepareAssets });
+}
+
+// Retain only this run's private test database across two disjoint service lifetimes.
+export async function withStudyRestart(before, after) {
+  const library = await mkdtemp(path.join(os.tmpdir(), "kyuubiki-study-library-"));
+  try {
+    const receipt = await serveStudy(before, { library });
+    return await serveStudy(suite => after(suite, receipt), { library });
+  } finally {
+    await rm(library, { recursive: true, force: true });
+  }
+}
+
+async function serveStudy(use, { library, prepareAssets }) {
   const assets = path.join(ROOT, "apps/frontend/out");
   await access(path.join(assets, "research/beam.html"));
   await access(binary("kyuubiki-cli"));
@@ -99,10 +114,11 @@ export async function withStudyServices(use, { library } = {}) {
     assert.ok(+apiPort > 1024 && ![3000, 4000, 5001, 5002].includes(+apiPort));
     const api = "http://" + host + ":" + apiPort;
     const port = String(await newPort());
-    await launch(binary("kyuubiki-runtime"), ["serve-frontend", "--host", host, "--port", port, "--root", assets,
-      "--orchestrator-url", api], root, {}, /native frontend listening/);
     const frontend = "http://" + host + ":" + port;
-    await use({ frontend, api });
+    const served = prepareAssets ? await prepareAssets(assets, frontend) : assets;
+    await launch(binary("kyuubiki-runtime"), ["serve-frontend", "--host", host, "--port", port, "--root", served,
+      "--orchestrator-url", api], root, {}, /native frontend listening/);
+    return await use({ frontend, api });
   } finally {
     for (const child of owned.reverse()) {
       if (!child.pid || child.exitCode !== null || child.signalCode !== null) continue;

@@ -1,0 +1,59 @@
+.root {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+  min-width: 0;
+  color: var(--dock-text, #e7ecf2);
+  background: var(--dock-base, #181a1f);
+  font: 13px/1.35 var(--dock-font, sans-serif);
+}
+.root .editor { min-height: 0; min-width: 0; overflow: auto; }
+.editor :global(.workbench-shell[data-workbench-window-mode]) { height: 100%; min-height: 0; }
+.bar {
+  --tone: var(--dock-blue, #86caff);
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  min-width: 0;
+  padding: 6px 12px 8px;
+  background: var(--dock-header, #252930);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.bar progress { position: absolute; bottom: 0; left: 0; width: 100%; height: 2px; border: 0; accent-color: var(--tone); }
+.bar progress::-webkit-progress-bar { background: var(--dock-rule, #363d47); }
+.bar progress::-webkit-progress-value { background: var(--tone); }
+.root[data-editor-mode=done] .bar { --tone: #7edbb4; }
+.root[data-editor-mode=manual] .bar, .bar[data-paused] { --tone: #fac47b; }
+.root[data-editor-mode=failed] .bar { --tone: #ff938c; }
+.current, .values, .buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: 4px 10px;
+}
+.current bdi, .current small { color: var(--tone); }
+.current bdi { letter-spacing: .08em; font-weight: 700; }
+.values { color: var(--dock-label, #c0c8d2); }
+.values bdi[data-passing=false] { color: #fbc98b; }
+.values bdi[data-passing=true] { color: #85dfbb; }
+.buttons { margin-inline-start: auto; gap: 6px; }
+.buttons button {
+  color: var(--dock-text, #ecf2fb);
+  font: inherit;
+  min-height: 31px;
+  padding: 4px 13px;
+  border: 1px solid var(--dock-rule, #404752);
+  background: var(--dock-raised, #343941);
+  border-radius: 3px;
+}
+.buttons button:last-child { border-color: var(--tone); }
+.buttons button:hover, .buttons button:focus-visible { box-shadow: inset 0 0 0 1px var(--tone); }
+@media (max-width: 940px) {
+  .bar { gap: 4px 8px; }
+  .values { order: 3; font-size: 12px; }
+  .values:empty { display: none; }
+}

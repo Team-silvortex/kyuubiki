@@ -1,14 +1,9 @@
-import type { Dispatch, SetStateAction } from "react";
 import type {
   Beam1dJobInput,
-  ElectrostaticPlaneQuad2dJobInput,
-  ElectrostaticPlaneTriangle2dJobInput,
   Frame2dJobInput,
   HeatBar1dJobInput,
   HeatPlaneQuad2dJobInput,
   HeatPlaneTriangle2dJobInput,
-  PlaneQuad2dJobInput,
-  PlaneTriangle2dJobInput,
   ThermalBeam1dJobInput,
   ThermalBar1dJobInput,
   ThermalFrame2dJobInput,
@@ -22,41 +17,10 @@ import type {
   Truss3dJobInput,
 } from "@/lib/api";
 import type { ParametricPanelConfig, ParametricTrussConfig } from "@/lib/models";
+import type { AxialFormState as WorkbenchAxialFormState, PlaneStudyJobInput, StudyKind as WorkbenchStudyKind } from "@/lib/models/modeler-types";
 
-export type WorkbenchStudyKind =
-  | "axial_bar_1d"
-  | "heat_bar_1d"
-  | "electrostatic_plane_triangle_2d"
-  | "electrostatic_plane_quad_2d"
-  | "heat_plane_triangle_2d"
-  | "heat_plane_quad_2d"
-  | "thermal_bar_1d"
-  | "thermal_beam_1d"
-  | "thermal_frame_2d"
-  | "thermal_truss_2d"
-  | "thermal_truss_3d"
-  | "thermal_plane_triangle_2d"
-  | "thermal_plane_quad_2d"
-  | "spring_1d"
-  | "spring_2d"
-  | "spring_3d"
-  | "beam_1d"
-  | "torsion_1d"
-  | "truss_2d"
-  | "truss_3d"
-  | "plane_triangle_2d"
-  | "plane_quad_2d"
-  | "frame_2d";
-export type WorkbenchSidebarSection = "study" | "model" | "workflow" | "library" | "system";
-
-export type WorkbenchAxialFormState = {
-  length: number;
-  area: number;
-  elements: number;
-  tipForce: number;
-  material: string;
-  youngsModulusGpa: number;
-};
+export type { WorkbenchAxialFormState, WorkbenchStudyKind };
+export type WorkbenchSidebarSection = "study" | "model" | "workflow" | "store" | "library" | "system";
 
 export type WorkbenchSnapshot = {
   savedModelContext?: { projectId: string | null; modelId: string | null };
@@ -71,7 +35,7 @@ export type WorkbenchSnapshot = {
   trussModel: Truss2dJobInput;
   thermalTruss3dModel: ThermalTruss3dJobInput;
   truss3dModel: Truss3dJobInput;
-  planeModel: PlaneTriangle2dJobInput | PlaneQuad2dJobInput | ElectrostaticPlaneTriangle2dJobInput | ElectrostaticPlaneQuad2dJobInput;
+  planeModel: PlaneStudyJobInput;
   frameModel: Frame2dJobInput;
   beamModel: Beam1dJobInput;
   torsionModel: Torsion1dJobInput;
@@ -104,34 +68,9 @@ export type AssistantTransactionEntry = {
 
 let assistantTransactionSequence = 0;
 
+type EditableSnapshot = Omit<WorkbenchSnapshot, "savedModelContext">;
 type SnapshotSetters = {
-  setStudyKind: Dispatch<SetStateAction<WorkbenchStudyKind>>;
-  setAxialForm: Dispatch<SetStateAction<WorkbenchAxialFormState>>;
-  setHeatBarModel: Dispatch<SetStateAction<HeatBar1dJobInput>>;
-  setHeatPlaneModel: Dispatch<SetStateAction<HeatPlaneTriangle2dJobInput | HeatPlaneQuad2dJobInput>>;
-  setThermalBarModel: Dispatch<SetStateAction<ThermalBar1dJobInput>>;
-  setThermalBeamModel: Dispatch<SetStateAction<ThermalBeam1dJobInput>>;
-  setThermalFrameModel: Dispatch<SetStateAction<ThermalFrame2dJobInput>>;
-  setThermalTrussModel: Dispatch<SetStateAction<ThermalTruss2dJobInput>>;
-  setTrussModel: Dispatch<SetStateAction<Truss2dJobInput>>;
-  setThermalTruss3dModel: Dispatch<SetStateAction<ThermalTruss3dJobInput>>;
-  setTruss3dModel: Dispatch<SetStateAction<Truss3dJobInput>>;
-  setPlaneModel: Dispatch<SetStateAction<PlaneTriangle2dJobInput | PlaneQuad2dJobInput | ElectrostaticPlaneTriangle2dJobInput | ElectrostaticPlaneQuad2dJobInput>>;
-  setFrameModel: Dispatch<SetStateAction<Frame2dJobInput>>;
-  setBeamModel: Dispatch<SetStateAction<Beam1dJobInput>>;
-  setTorsionModel: Dispatch<SetStateAction<Torsion1dJobInput>>;
-  setSpringModel: Dispatch<SetStateAction<Spring1dJobInput>>;
-  setSpring2dModel: Dispatch<SetStateAction<Spring2dJobInput>>;
-  setSpring3dModel: Dispatch<SetStateAction<Spring3dJobInput>>;
-  setParametric: Dispatch<SetStateAction<ParametricTrussConfig>>;
-  setPanelParametric: Dispatch<SetStateAction<ParametricPanelConfig>>;
-  setActiveMaterial: Dispatch<SetStateAction<string>>;
-  setLoadedModelName: Dispatch<SetStateAction<string>>;
-  setSidebarSection: Dispatch<SetStateAction<WorkbenchSidebarSection>>;
-  setSelectedNode: Dispatch<SetStateAction<number | null>>;
-  setSelectedElement: Dispatch<SetStateAction<number | null>>;
-  setSelectedTruss3dNodes?: Dispatch<SetStateAction<number[]>>;
-  setMemberDraftNodes: Dispatch<SetStateAction<number[]>>;
+  [K in keyof EditableSnapshot as `set${Capitalize<K>}`]: (value: Required<EditableSnapshot>[K]) => void;
 };
 
 export function buildWorkbenchSnapshot(snapshot: WorkbenchSnapshot): WorkbenchSnapshot {

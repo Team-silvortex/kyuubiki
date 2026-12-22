@@ -11,7 +11,31 @@ This directory is intentionally not used directly as a Tauri `frontendDist`.
 Instead, shared files are synchronized into each app's local `ui/` tree so
 packaging remains predictable and app-local.
 
-Current shared source files:
+## What ships in each shell
+
+[The native manifest](../../workers/rust/crates/script-runner/src/desktop_shared_sync.rs)
+lists consumers in `SHARED_UI_FILES`. Write TypeScript in `src/`, not in a
+generated JS mirror. Workbench's runtime-served editor imports sources directly;
+that does not make its imports dependencies of the Workbench desktop shell.
+
+| Feature | Desktop consumers |
+| --- | --- |
+| Action menu, command palette, preferences and runtime status | All three shells |
+| Study planning, model diagnostics and guided study copy | Hub |
+| Lese navigation and observation | Hub and Installer, with separate per-shell grants |
+| Model handoff | Installer and Workbench |
+| Execution journal, recovery, panel layout and Store bridges | Workbench |
+
+For a new shared module, import it from its actual consumers, list those shells
+in the manifest, then run `make sync-desktop-shared` and `make check-desktop-shared`.
+The [call-chain test](../../tests/integration/desktop-gui-call-chain-contract.test.mjs)
+starts from each shell's HTML and follows local imports, re-exports and literal
+dynamic imports. Missing files, unused JavaScript mirrors and import cycles
+fail the test. Multiple consumers of an acyclic dependency are allowed.
+Run it with `node --test tests/integration/desktop-gui-call-chain-contract.test.mjs`
+from the repository root, or use `make test-integration-desktop-gui` for the full suite.
+
+## Source and build guide
 
 - `src/platform.ts`
   TypeScript source for shared desktop platform normalization, labels, and

@@ -1,6 +1,6 @@
 "use client";
 
-import type { WorkflowTemplateChainDefinition } from "@/components/workbench/workflow/workbench-workflow-template-chain-library";
+import type { WorkflowTemplateChainDefinition } from "./workbench-workflow-template-chain-contract";
 
 export const MATERIAL_DECISION_TEMPLATE_CHAINS: WorkflowTemplateChainDefinition[] = [
   {

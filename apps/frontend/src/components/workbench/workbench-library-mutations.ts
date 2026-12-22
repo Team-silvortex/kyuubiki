@@ -25,7 +25,10 @@ export function createWorkbenchLibraryMutations(context: WorkbenchProjectContext
   const safe = (check: () => boolean) => { try { return check(); } catch { return false; } };
   return {
     run<T>(target: WorkbenchLibraryMutationTarget, action: () => Promise<T>, pendingLabel: string): Promise<T> {
-      if (!context.capture()()) return Promise.reject(workbenchProjectContextChangedError());
+      // Protect the previous selection before a GUI or scripted write calls
+      // begin(), which would otherwise invalidate the incoming model read.
+      if (!context.capture()() || ("projectId" in target && context.navigation.current() &&
+          target.projectId === context.current().projectId)) return Promise.reject(workbenchProjectContextChangedError());
       let bucket = buckets.find((entry) => safe(entry.isCurrent));
       if (!bucket) {
         try { bucket = { isCurrent: capture(), targets: new Set() }; }

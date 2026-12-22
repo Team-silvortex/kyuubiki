@@ -38,10 +38,17 @@ function valuesFrom(source, pattern) {
 
 function reachableUiSources(uiRoot, read = (file) => readFileSync(file, "utf8")) {
   const sources = new Map();
+  const stack = [];
   const visit = (file) => {
     assert.ok(file.startsWith(`${uiRoot}${path.sep}`) && file.endsWith(".js"), `untracked UI module: ${file}`);
+    const cycle = stack.indexOf(file);
+    if (cycle >= 0) {
+      const chain = [...stack.slice(cycle), file].map(entry => path.relative(uiRoot, entry));
+      assert.fail(`desktop UI import cycle: ${chain.join(" -> ")}`);
+    }
     if (sources.has(file)) return;
     const source = read(file);
+    stack.push(file);
     sources.set(file, source);
     const syntax = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
     assert.equal(syntax.parseDiagnostics.length, 0, `invalid UI module: ${file}`);
@@ -61,6 +68,7 @@ function reachableUiSources(uiRoot, read = (file) => readFileSync(file, "utf8"))
       ts.forEachChild(node, walk);
     };
     walk(syntax);
+    stack.pop();
   };
   const html = read(path.join(uiRoot, "index.html"));
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/giu)];
@@ -76,7 +84,7 @@ function reachableUiSources(uiRoot, read = (file) => readFileSync(file, "utf8"))
 function appSources(app) {
   const appRoot = path.join(ROOT, "apps", app.directory);
   const tauriRoot = path.join(appRoot, "src-tauri");
-  // Shared assets can be shipped but unused; only loaded modules own native calls.
+  // Only the modules actually loaded by this shell own its native calls.
   const uiSources = reachableUiSources(path.join(appRoot, "ui"));
   const rustFiles = walkFiles(path.join(tauriRoot, "src"), ".rs");
   const permissionFiles = walkFiles(path.join(tauriRoot, "permissions"), ".toml");
@@ -104,6 +112,25 @@ function registeredCommands(rust) {
 test("handler registration distinguishes module names from callable commands", () => {
   const names = registeredCommands("tauri::generate_handler![open, crate::study::run_study, study::stop_study]");
   assert.deepEqual([...names], ["open", "run_study", "stop_study"]);
+});
+
+test("Hub study sessions do not load provider or service adapters, even transitively", () => {
+  const root = path.join(ROOT, "apps", "hub-gui", "ui");
+  const dependencies = entry => [...reachableUiSources(root, file => file === path.join(root, "index.html")
+    ? `<script type="module" src="./${entry}"></script>` : readFileSync(file, "utf8")).keys()]
+    .map(file => path.basename(file)).filter(file => file !== entry);
+  const blocked = ["hub-model-protocol.js", "hub-beam-advisor.js", "hub-truss-advisor.js", "hub-study-runtime.js",
+    "hub-runtime-snapshot.js", "tauri-bridge.js"];
+  for (const session of ["hub-research-session.js", "hub-guided-beam.js", "hub-truss-session.js"]) {
+    assert.deepEqual(dependencies(session).filter(name => blocked.includes(name)), [], session);
+  }
+  assert.deepEqual(dependencies("hub-study-channel.js"), []);
+  assert.deepEqual(dependencies("hub-study-runtime.js"), ["hub-runtime-snapshot.js"]);
+  assert.deepEqual(dependencies("hub-model-protocol.js"), ["study-model-evidence.js"]);
+  for (const advisor of ["hub-beam-advisor.js", "hub-truss-advisor.js"]) {
+    assert.deepEqual(dependencies(advisor).filter(name =>
+      ["hub-study-channel.js", "hub-runtime-snapshot.js", "tauri-bridge.js"].includes(name)), [], advisor);
+  }
 });
 
 function commandPermissions(permissions) {
@@ -175,9 +202,9 @@ test("IPC reachability follows static, re-export and literal dynamic imports, no
   const root = path.join(ROOT, "virtual-ui"), files = {
     "index.html": '<script type="module" src="./app.js"></script><script src="./probe.js"></script>',
     "app.js": 'import "./shared.js"; export { value } from "./reexport.js"; import("./lazy.js"); const text = "import fake from unused.js";',
-    "shared.js": 'import "./app.js"; invoke("shared_command");',
+    "shared.js": 'invoke("shared_command");',
     "reexport.js": 'export const value = 1; invokeTauri("reexport_command");',
-    "lazy.js": 'invoke("lazy_command");',
+    "lazy.js": 'import "./shared.js"; invoke("lazy_command");',
     "probe.js": 'invoke("probe_command");',
     "unused.js": 'invoke("unused_command");',
   };
@@ -190,6 +217,18 @@ test("IPC reachability follows static, re-export and literal dynamic imports, no
   assert.ok(directInvocations([...reachableUiSources(root, read).values()].join("\n")).has("unused_command"));
 });
 
+test("desktop UI reports the import cycle, including lazy imports and re-exports", () => {
+  const root = path.join(ROOT, "virtual-ui");
+  const files = {
+    "index.html": '<script type="module" src="./app.js"></script>',
+    "app.js": 'import "./guide.js";',
+    "guide.js": 'import("./details.js");',
+    "details.js": 'export * from "./guide.js";',
+  };
+  assert.throws(() => reachableUiSources(root, file => files[path.relative(root, file)]),
+    /guide\.js -> details\.js -> guide\.js/u);
+});
+
 test("IPC reachability fails closed on unresolved or nonliteral modules", () => {
   const root = path.join(ROOT, "virtual-ui");
   for (const source of ['import(missing);', 'import "./missing.js";', 'import "../outside.js";', 'import "package";']) {
@@ -200,6 +239,19 @@ test("IPC reachability fails closed on unresolved or nonliteral modules", () => 
     }));
   }
 });
+
+for (const app of APPS) {
+  test(`${app.name} ships exactly the shared modules reachable from its own entry`, () => {
+    const root = path.join(ROOT, "apps", app.directory, "ui");
+    const shared = path.join(root, "shared");
+    const sources = reachableUiSources(root);
+    const loaded = [...sources.keys()].filter(file => path.dirname(file) === shared).map(file => path.basename(file));
+    const packaged = readdirSync(shared).filter(name => name.endsWith(".js"));
+    assert.deepEqual(packaged.sort(), loaded.sort());
+    assert.equal(loaded.includes("beam-mission.js"), app.router === "hub");
+    assert.equal(loaded.includes("store-download-bridge.js"), app.router === "workbench");
+  });
+}
 
 test("only Workbench loads the direct execution journal host", () => {
   for (const app of APPS) {

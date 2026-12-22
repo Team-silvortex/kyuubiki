@@ -497,9 +497,37 @@
           <button id="mission-hide" type="button"></button>
         </header>
         <section id="mission-brief">
+          <div id="mission-modes" role="group" aria-labelledby="mission-title">
+            <button type="button" id="mission-batch" aria-pressed="true"></button>
+            <button type="button" id="mission-follow" aria-pressed="false"></button>
+            <button type="button" id="mission-truss" aria-pressed="false"></button>
+          </div>
           <p id="mission-intro"></p>
+          <label id="mission-force-field" for="mission-force" hidden>
+            <span id="mission-force-label"></span>
+            <select id="mission-force" dir="ltr"></select>
+          </label>
           <label for="mission-goal" id="mission-goal-label"></label>
           <textarea id="mission-goal" rows="2" maxlength="1000"></textarea>
+          <div id="mission-truss-form" hidden>
+            <label><span id="mission-truss-span-label"></span>
+              <input id="mission-truss-span" dir="ltr" type="number" min="10" max="10000" value="600" step="any"/></label>
+            <label><span id="mission-truss-move-label"></span>
+              <input id="mission-truss-move" dir="ltr" type="number" min="0.00001" max="100" value="0.35" step="any"/></label>
+            <label><span id="mission-truss-stress-label"></span>
+              <input id="mission-truss-stress" dir="ltr" type="number" min="0.01" max="1000" value="35" step="any"/></label>
+            <label class="mission-truss-forces"><span id="mission-truss-forces-label"></span>
+              <textarea id="mission-truss-forces" dir="ltr" rows="3" maxlength="160">0, -150
+40, -110
+-40, -110</textarea></label>
+            <label><span id="mission-truss-calls-label"></span>
+              <select id="mission-truss-calls"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>8</option></select></label>
+            <label class="mission-truss-point"><span id="mission-truss-point-label"></span>
+              <textarea id="mission-truss-point" rows="2" dir="ltr" maxlength="360" aria-describedby="mission-truss-origin"></textarea></label>
+            <label><span id="mission-truss-modulus-label"></span>
+              <input id="mission-truss-modulus" dir="ltr" type="number" min="1" max="500" step="any"/></label>
+            <small id="mission-truss-origin"></small>
+          </div>
           <details id="mission-connection">
             <summary id="mission-provider"></summary>
             <div id="mission-presets" hidden>
@@ -518,6 +546,8 @@
             <div><label for="mission-rounds" id="mission-rounds-label"></label>
               <select id="mission-rounds"><option>1</option><option>2</option><option selected>3</option></select>
             </div>
+            <label id="mission-bands-field"><input id="mission-bands" type="checkbox"/> <span id="mission-bands-label"></span></label>
+            <label id="mission-compact-field"><input id="mission-compact" type="checkbox"/> <span id="mission-compact-label"></span></label>
             <label><input id="mission-start-local" type="checkbox" checked/> <span id="mission-start-label"></span></label>
           </details>
           <p id="mission-scope"></p>
@@ -525,6 +555,7 @@
         <div id="mission-stage" hidden></div>
         <footer>
           <output id="mission-status" role="status" aria-live="polite"></output>
+          <bdi id="mission-usage" hidden></bdi>
           <code id="mission-request-id" hidden></code>
           <span id="mission-clock" role="timer" hidden></span>
           <button id="mission-services" type="button" hidden></button>

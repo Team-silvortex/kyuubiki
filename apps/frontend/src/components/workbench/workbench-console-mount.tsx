@@ -1,5 +1,7 @@
 "use client";
 
+import type { SidebarSection } from "./workbench-types";
+
 import type { Dispatch, SetStateAction } from "react";
 import type { WorkbenchAlertItem } from "./workbench-alert-strip";
 import { buildWorkbenchConsoleSurfaceAlerts } from "./workbench-console-surface-alerts";
@@ -21,7 +23,7 @@ type NodeSelectionData = {
 
 type ConsoleMountProps = {
   language?: string;
-  sidebarSection: "study" | "model" | "workflow" | "library" | "system";
+  sidebarSection: SidebarSection;
   t: Pick<
     WorkbenchCopy,
     | "nodeTable"

@@ -4,11 +4,11 @@
   "language": "he",
   "targetSurface": "workbench",
   "name": "Hebrew Workbench Core",
-  "version": "3.10.1",
+  "version": "3.10.2",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.1",
+  "targetAppVersion": "3.10.2",
   "source": "downloaded",
-  "updatedAt": "2026-12-20T00:00:00.000Z",
+  "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Hebrew UI translations for Workbench navigation, workflow, store, and system surfaces.",
   "fragments": [
     {
@@ -288,6 +288,8 @@
     "kinds": {
       "axial_bar_1d": "1D ריצ לגרס",
       "beam_1d": "1D ןרק",
+      "electrostatic_plane_quad_2d": "אלמנט מרובע אלקטרוסטטי דו־ממדי",
+      "electrostatic_plane_triangle_2d": "אלמנט משולש אלקטרוסטטי דו־ממדי",
       "frame_2d": "תידממ-וד תרגסמ",
       "heat_bar_1d": "בר חום 1D",
       "heat_plane_quad_2d": "מטוס חום דו מימדי",

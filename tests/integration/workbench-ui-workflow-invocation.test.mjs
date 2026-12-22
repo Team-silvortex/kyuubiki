@@ -732,49 +732,45 @@ test("Workbench Pwdt preserves hydrated script and DSL sessions", async () => {
     name: "hydrated-pwdt-dsl",
     steps: [],
   }, null, 2);
-  await context.addInitScript(({ scriptKey, dslKey, scriptCode, dslCode }) => {
-    window.sessionStorage.setItem(scriptKey, JSON.stringify({ code: scriptCode }));
-    window.sessionStorage.setItem(dslKey, JSON.stringify({ code: dslCode }));
-  }, { scriptKey, dslKey, scriptCode, dslCode });
-
+  const old = JSON.stringify({ code: "previous-browser-session" });
+  await context.addInitScript(({ scriptKey, dslKey, old }) => {
+    for (const key of [scriptKey, dslKey]) {
+      if (!window.localStorage.getItem(key)) window.localStorage.setItem(key, old);
+    }
+  }, { scriptKey, dslKey, old });
+  const script = page.locator('[data-workbench-pwdt-content="script"] textarea.script-panel__editor');
+  const dsl = page.locator('[data-workbench-pwdt-content="dsl"] textarea.script-panel__editor');
+  async function openScripts() {
+    await click(page, '[aria-label="workbench-rail:system"]', "System rail");
+    await waitForVisibleOrPageError(page, page.locator('[data-workbench-sidebar-section="system"]'), "System sidebar");
+    await click(page, '[data-workbench-system-surface-tab="settings"]', "System settings");
+    await click(page, '[data-workbench-system-settings-page="scripts"]', "System scripts");
+    await script.waitFor({ state: "visible" });
+  }
   try {
     await page.goto(workbenchUrl(runtime), { waitUntil: "networkidle", timeout: 60_000 });
-    await click(page, '[aria-label="workbench-rail:system"]', "System rail");
-    await waitForVisibleOrPageError(
-      page,
-      page.locator('[data-workbench-sidebar-section="system"]'),
-      "System sidebar section",
-    );
-    await click(
-      page,
-      '[data-workbench-system-surface-tab="settings"]',
-      "System settings surface",
-    );
-    await click(
-      page,
-      '[data-workbench-system-settings-page="scripts"]',
-      "System scripts page",
-    );
-    await page.waitForFunction((source) =>
-      document.querySelector('[data-workbench-pwdt-content="script"] textarea')?.value === source, scriptCode);
+    await openScripts();
+    await page.waitForFunction(keys => keys.every(key => sessionStorage.getItem(key) !== null), [scriptKey, dslKey]);
+    assert.notEqual(await script.inputValue(), "previous-browser-session");
+    await script.fill(scriptCode);
     await click(page, '[data-workbench-pwdt-page="dsl"]', "PWDT DSL subpage");
-    await page.waitForFunction(
-      ({ scriptCode, dslCode }) => {
-        const values = [...document.querySelectorAll("textarea.script-panel__editor")]
-          .map((element) => element.value);
-        return values.includes(scriptCode) && values.includes(dslCode);
-      },
-      { scriptCode, dslCode },
-      { timeout: 30_000 },
-    );
-    await page.waitForTimeout(500);
+    assert.notEqual(await dsl.inputValue(), "previous-browser-session");
+    await dsl.fill(dslCode);
+    await page.waitForFunction(({ scriptKey, dslKey, scriptCode, dslCode }) =>
+      JSON.parse(sessionStorage.getItem(scriptKey))?.code === scriptCode &&
+      JSON.parse(sessionStorage.getItem(dslKey))?.code === dslCode, { scriptKey, dslKey, scriptCode, dslCode });
 
-    const persisted = await page.evaluate(({ scriptKey, dslKey }) => ({
-      script: JSON.parse(window.sessionStorage.getItem(scriptKey) || "{}")?.code,
-      dsl: JSON.parse(window.sessionStorage.getItem(dslKey) || "{}")?.code,
-    }), { scriptKey, dslKey });
-    assert.equal(persisted.script, scriptCode);
-    assert.equal(persisted.dsl, dslCode);
+    await page.reload({ waitUntil: "networkidle" });
+    await openScripts();
+    await page.waitForFunction(source =>
+      document.querySelector('[data-workbench-pwdt-content="script"] textarea')?.value === source, scriptCode);
+    await click(page, '[data-workbench-pwdt-page="dsl"]', "Reopened PWDT DSL subpage");
+    assert.equal(await script.inputValue(), scriptCode);
+    assert.equal(await dsl.inputValue(), dslCode);
+    const stored = await page.evaluate(keys => keys.map(key => [
+      JSON.parse(sessionStorage.getItem(key))?.code, localStorage.getItem(key),
+    ]), [scriptKey, dslKey]);
+    assert.deepEqual(stored, [[scriptCode, old], [dslCode, old]]);
   } finally {
     await context.close();
   }

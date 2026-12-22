@@ -2,7 +2,7 @@ import type { PlaneNodeInput, PlaneTriangleElementInput } from "../api/fem-2d-su
 import { legacyPanelCorners, panelRules, preparePanelEdge, replayPanelRules, type PanelModel } from "./panel-edge.ts";
 import { checkPanelSupports } from "./panel-support-check.ts";
 import { isDistributed } from "./panel-span-load.ts";
-import type { PanelKind } from "./panel-convergence";
+import type { PanelKind } from "./panel-boundary-types";
 
 type Face = PlaneTriangleElementInput & { node_l?: number };
 // Fine nodes are synthesized, not copied. Refuse fields without a transfer rule.

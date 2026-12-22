@@ -70,7 +70,7 @@ const WorkbenchScriptInspectPanel = lazy(() => import("./workbench-script-inspec
 const WorkbenchHeadlessWorkflowPanel = lazy(() => import("./workbench-headless-workflow-panel").then((module) => ({ default: module.WorkbenchHeadlessWorkflowPanel })));
 type WorkbenchScriptPanelProps = {
   language: WorkbenchScriptLanguage;
-  snapshot: WorkbenchScriptSnapshot;
+  selectedProjectId: string | null;
   getSnapshot: () => WorkbenchScriptSnapshot;
   actionLog: WorkbenchScriptActionLogEntry[];
   recordingMode: boolean;
@@ -82,7 +82,7 @@ const STORAGE_KEY = "kyuubiki-workbench-python-panel", DSL_STORAGE_KEY = "kyuubi
 function stringifyPayload(payload: Record<string, unknown> | undefined): string {
   return serializeWorkbenchPythonLiteral(payload ?? {});
 }
-export function WorkbenchScriptPanel({ language, snapshot, getSnapshot, actionLog, recordingMode, onToggleRecordingMode, onInvokeAction }: WorkbenchScriptPanelProps) {
+export function WorkbenchScriptPanel({ language, selectedProjectId, getSnapshot, actionLog, recordingMode, onToggleRecordingMode, onInvokeAction }: WorkbenchScriptPanelProps) {
   const t = getWorkbenchScriptPanelCopy(language);
   const [headlessFrontendMacroAssets, setHeadlessFrontendMacroAssets] = useState<FrontendMacroAssetRecord[]>([]);
   const [scriptCode, setScriptCode] = useState(DEFAULT_WORKBENCH_PYTHON);
@@ -130,9 +130,9 @@ export function WorkbenchScriptPanel({ language, snapshot, getSnapshot, actionLo
     }
   }, [dslCode, dslStorageStatus, t.sessionStorageFailed]);
   useEffect(() => {
-    setPresetRecords(listWorkbenchMacroPresets(snapshot.selectedProjectId));
-    setSnippetPresetRecords(listWorkbenchSnippetPresets(snapshot.selectedProjectId));
-  }, [snapshot.selectedProjectId]);
+    setPresetRecords(listWorkbenchMacroPresets(selectedProjectId));
+    setSnippetPresetRecords(listWorkbenchSnippetPresets(selectedProjectId));
+  }, [selectedProjectId]);
   const appendOutput = (line: string) => {
     setOutput((current) => [...current.slice(-199), line]);
   };
@@ -150,10 +150,10 @@ export function WorkbenchScriptPanel({ language, snapshot, getSnapshot, actionLo
     setRuntimeError(message);
   };
   const refreshPresetRecords = () => {
-    setPresetRecords(listWorkbenchMacroPresets(snapshot.selectedProjectId));
+    setPresetRecords(listWorkbenchMacroPresets(selectedProjectId));
   };
   const refreshSnippetPresetRecords = () => {
-    setSnippetPresetRecords(listWorkbenchSnippetPresets(snapshot.selectedProjectId));
+    setSnippetPresetRecords(listWorkbenchSnippetPresets(selectedProjectId));
   };
   const pushHeadlessFrontendMacroAsset = (draft: ReturnType<typeof parseWorkbenchRecordedMacroDraft>, source: FrontendMacroAssetRecord["source"]) => {
     const nextRecord: FrontendMacroAssetRecord = {
@@ -260,14 +260,14 @@ export function WorkbenchScriptPanel({ language, snapshot, getSnapshot, actionLo
     appendOutput(`[recipe] ${recipe.id}`);
   };
   const saveSnippetPreset = (snippet: WorkbenchScriptSnippetDefinition, parameters: WorkbenchScriptSnippetParameters) => {
-    if (!snapshot.selectedProjectId) {
+    if (!selectedProjectId) {
       appendOutput(`[preset] ${t.noProjectSelected}`);
       return;
     }
     try {
       const timestamp = new Date().toISOString().replace("T", " ").slice(0, 16);
       saveWorkbenchSnippetPreset({
-        projectId: snapshot.selectedProjectId,
+        projectId: selectedProjectId,
         snippetId: snippet.id,
         name: `${snippet.id.replace(/^snippet\//, "")} ${timestamp}`,
         parameters,
@@ -298,7 +298,7 @@ export function WorkbenchScriptPanel({ language, snapshot, getSnapshot, actionLo
   };
   const importSnippetPresetJson = async (snippet: WorkbenchScriptSnippetDefinition, file: File | undefined) => {
     if (!file) return;
-    if (!snapshot.selectedProjectId) {
+    if (!selectedProjectId) {
       appendOutput(`[preset] ${t.noProjectSelected}`);
       return;
     }
@@ -308,7 +308,7 @@ export function WorkbenchScriptPanel({ language, snapshot, getSnapshot, actionLo
         throw new Error(`Snippet preset targets ${parsed.snippetId}, not ${snippet.id}.`);
       }
       saveWorkbenchSnippetPreset({
-        projectId: snapshot.selectedProjectId,
+        projectId: selectedProjectId,
         snippetId: parsed.snippetId,
         name: parsed.name,
         parameters: parsed.parameters,
@@ -354,7 +354,7 @@ export function WorkbenchScriptPanel({ language, snapshot, getSnapshot, actionLo
     }
   };
   const saveCurrentPreset = () => {
-    if (!snapshot.selectedProjectId) {
+    if (!selectedProjectId) {
       appendOutput(`[preset] ${t.noProjectSelected}`);
       return;
     }
@@ -365,7 +365,7 @@ export function WorkbenchScriptPanel({ language, snapshot, getSnapshot, actionLo
     }
     try {
       const saved = saveWorkbenchMacroPreset({
-        projectId: snapshot.selectedProjectId,
+        projectId: selectedProjectId,
         name: presetName || draft.id.replace(/^macro\//, "").replaceAll("-", " "),
         macro: draft,
       });
@@ -459,7 +459,7 @@ export function WorkbenchScriptPanel({ language, snapshot, getSnapshot, actionLo
     appendOutput(`[macro] ${t.timelineMacroDraftInserted}`);
   };
   const saveTimelineMacroPreset = (entry: WorkbenchScriptActionLogEntry, includedEntryIds?: string[]) => {
-    if (!snapshot.selectedProjectId) {
+    if (!selectedProjectId) {
       appendOutput(`[preset] ${t.noProjectSelected}`);
       return;
     }
@@ -476,7 +476,7 @@ export function WorkbenchScriptPanel({ language, snapshot, getSnapshot, actionLo
     try {
       const nextPresetName = buildTimelinePresetName(entry);
       const saved = saveWorkbenchMacroPreset({
-        projectId: snapshot.selectedProjectId,
+        projectId: selectedProjectId,
         name: nextPresetName,
         macro: draft,
       });
@@ -560,7 +560,7 @@ export function WorkbenchScriptPanel({ language, snapshot, getSnapshot, actionLo
               continueTimelineFromEntry={continueTimelineFromEntry} copy={t} insertTimelineStep={insertTimelineStep}
               insertTimelineMacroDraft={insertTimelineMacroDraft} sendTimelineMacroToHeadless={sendTimelineMacroToHeadless}
               saveTimelineMacroPreset={saveTimelineMacroPreset} macroCatalogCount={WORKBENCH_SCRIPT_MACROS.length}
-              output={output} scriptCode={scriptCode} snapshot={snapshot} />
+              output={output} scriptCode={scriptCode} getSnapshot={getSnapshot} />
           </Suspense>
         ),
         catalog: (
@@ -571,7 +571,7 @@ export function WorkbenchScriptPanel({ language, snapshot, getSnapshot, actionLo
               insertPreset={insertPreset} insertSnippetPreset={insertSnippetPreset} insertSnippet={insertSnippet}
               language={language} loadRecipeDsl={loadRecipeDsl} macros={WORKBENCH_SCRIPT_MACROS}
               deleteSnippetPreset={deleteSnippetPreset} presetName={presetName} presetRecords={presetRecords}
-              saveSnippetPreset={saveSnippetPreset} saveCurrentPreset={saveCurrentPreset} selectedProjectId={snapshot.selectedProjectId}
+              saveSnippetPreset={saveSnippetPreset} saveCurrentPreset={saveCurrentPreset} selectedProjectId={selectedProjectId}
               setPresetName={setPresetName} recipes={WORKBENCH_SCRIPT_RECIPES} snippets={WORKBENCH_SCRIPT_SNIPPETS}
               snippetPresetRecords={snippetPresetRecords} />
           </Suspense>

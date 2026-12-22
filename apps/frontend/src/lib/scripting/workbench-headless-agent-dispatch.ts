@@ -1,42 +1,11 @@
 "use client";
 
-import type { ProtocolAgentDescriptor } from "@/lib/api";
-import type { HeadlessWorkflowExecutionBatch } from "@/components/workbench/workbench-headless-workflow-export";
+import type { ProtocolAgentDescriptor } from "../api/runtime-types";
+import type {
+  HeadlessWorkflowExecutionBatch, HeadlessAgentDispatchPlan, HeadlessAgentDispatchCandidate, DispatchLane, DispatchCapability,
+} from "../api/headless-handoff-types";
 
-type DispatchLane = "orchestrator_service" | "direct_mesh_solver" | "frontend_bridge";
-
-type DispatchCapability = "service_api" | "solver_rpc" | "stable_builtin_ui";
-
-type HeadlessAgentDispatchCandidate = {
-  agent_id: string;
-  endpoint: string;
-  cluster_id: string | null;
-  runtime_mode: string;
-  score: number;
-  score_breakdown: {
-    health: number;
-    headless_bonus: number;
-    runtime_match_bonus: number;
-    total: number;
-  };
-};
-
-export type HeadlessAgentDispatchPlan = {
-  schema_version: "kyuubiki.headless-agent-dispatch/v1";
-  generated_at: string;
-  workflow_id: string;
-  warnings: string[];
-  steps: Array<{
-    index: number;
-    action: string;
-    lane: DispatchLane;
-    required_capabilities: DispatchCapability[];
-    chosen_agent_id: string | null;
-    candidates: HeadlessAgentDispatchCandidate[];
-    note: string;
-    winner_reason_summary: string;
-  }>;
-};
+export type { HeadlessAgentDispatchPlan };
 
 function resolveDispatchLane(action: string): DispatchLane {
   if (action === "frontend_macro_bridge") return "frontend_bridge";

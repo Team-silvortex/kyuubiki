@@ -16,6 +16,7 @@ export function createWorkbenchScriptInvoker(options: Record<string, any> & Pick
     payload: Record<string, unknown> = {},
     source: "script" | "assistant" | "hub-assistant" | "" = "script",
     note?: string,
+    signal?: AbortSignal,
   ) =>
     invokeWorkbenchScriptAction({
       action,
@@ -26,7 +27,10 @@ export function createWorkbenchScriptInvoker(options: Record<string, any> & Pick
       uxGuardrailSummary: options.uxGuardrailSummary,
       recordSecurityAuditEvent: options.recordSecurityAuditEvent,
       appendScriptActionLog: options.appendScriptActionLog,
-      invokeNestedAction: options.invokeNestedAction,
+      invokeNestedAction: signal
+        ? (id: string, input: Record<string, unknown>, _source: string, reason?: string) =>
+          options.invokeNestedAction(id, input, source, reason, signal)
+        : options.invokeNestedAction,
       handleWorkbenchScriptNavAction,
       handleWorkbenchScriptProjectModelAction,
       handleWorkbenchScriptStoreAction,
@@ -64,6 +68,7 @@ export function createWorkbenchScriptInvoker(options: Record<string, any> & Pick
         refreshSecurityEvents: options.refreshSecurityEvents,
       } satisfies Parameters<typeof handleWorkbenchScriptNavAction>[0],
       projectModelArgs: {
+        signal,
         language: options.language,
         checkpointRecovery: workbenchCheckpointRecovery,
         openModelVersionById: options.openModelVersionById,

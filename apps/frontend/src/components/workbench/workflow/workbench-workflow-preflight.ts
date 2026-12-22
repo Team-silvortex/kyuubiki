@@ -4,11 +4,11 @@ import type {
   WorkflowCatalogEntry,
   WorkflowOperatorDescriptor,
 } from "@/lib/api";
-import type { HeadlessActionContract } from "@/components/workbench/workbench-headless-workflow-contract";
+import type { HeadlessActionContract } from "@/lib/scripting/workbench-headless-workflow-contract";
 import {
   buildHeadlessWorkflowExecutionBatch,
   type HeadlessWorkflowExecutionBatch,
-} from "@/components/workbench/workbench-headless-workflow-export";
+} from "@/lib/scripting/workbench-headless-workflow-export";
 import { validateWorkflowGraphDefinition } from "@/components/workbench/workflow/workbench-workflow-builder-validation";
 
 export type WorkbenchWorkflowPreflightReport = {

@@ -347,3 +347,46 @@ test("project export retains available results when another result fails", async
   assert.equal(JSON.parse(bundle).jobs.length, 2);
   assert.deepEqual(JSON.parse(bundle).results.map((entry: JobState) => entry.job_id), ["available"]);
 });
+
+for (const mismatch of ["model", "project", "latest", "version", "version project", "alias"]) {
+  test("project export rejects mismatched model and version reads: " + mismatch, async () => {
+    const service = projectLibraryService([]);
+    const { model } = await service.fetchModel("model-a");
+    const version = { ...model, version_id: "v1", version_number: 1 };
+    if (mismatch === "model") model.model_id = "other";
+    if (mismatch === "project") model.project_id = "another-project";
+    if (mismatch === "latest") model.latest_version_id = "newer-version";
+    if (mismatch === "version") version.model_id = "other";
+    if (mismatch === "version project") version.project_id = "another-project";
+    service.fetchModel = async () => ({ model });
+    service.fetchModelVersions = async () => ({ versions: mismatch === "alias" ? [version, version] : [version] });
+    const controller = baseController([], projectRecord, { projectLibraryBackendService: service });
+    await assert.rejects(controller.buildProjectBundleJson(), /Refresh the record source/);
+  });
+}
+
+test("a missing model is only a partial export when no project script requires it", async () => {
+  const service = projectLibraryService([]);
+  const { model } = await service.fetchModel("model-a");
+  const project = { ...projectRecord(), models: [model] };
+  service.fetchModel = async () => { throw new Error("offline"); };
+  const controller = baseController([], () => project, {
+    projectLibraryBackendService: service, getSelectedProjectModels: () => [model],
+  });
+  const out = await controller.buildProjectBundleJson();
+  assert.equal(out.partial, true);
+  const partial = JSON.parse(out.bundle);
+  assert.deepEqual(partial.models, []);
+  assert.equal(Object.hasOwn(partial.project, "models"), false);
+  const { emptyProjectLese, newLeseGuid, saveLeseAsset } = await import("../../src/lib/projects/project-lese.ts");
+  const lese = saveLeseAsset(emptyProjectLese(), { guid: newLeseGuid(), name: "Read.lese", source: "fn main() = 0" },
+    ["model-a"], ["model-a"]);
+  service.scripts = {
+    checkImport: async () => {},
+    open: project_id => ({
+      read: async () => ({ project_id, revision: 1, lese }),
+      save: async () => { throw new Error("unexpected write"); },
+    }),
+  };
+  await assert.rejects(controller.buildProjectBundleJson(), /Refresh the record source/);
+});

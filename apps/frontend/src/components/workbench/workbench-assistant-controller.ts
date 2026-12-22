@@ -3,15 +3,15 @@
 import { useMemo } from "react";
 import {
   requestWorkbenchAssistantPlan,
-  validateAssistantEndpoint,
+  type AssistantPlanProvider,
   type AssistantPlan,
-} from "@/lib/assistant/openai-compatible";
+} from "@/lib/assistant/workbench-plan";
 import { SAMPLE_LIBRARY } from "@/lib/models";
 import type { WorkbenchCopy, WorkbenchLanguage } from "@/components/workbench/workbench-copy";
 import type { TrussDiagnostics, TrussSuggestion } from "@/components/workbench/workbench-defaults";
 import type { WorkbenchScriptSnapshot } from "@/lib/scripting/workbench-script-runtime";
 import { classifyStudyKindDomain, classifyStudyKindFamily } from "@/lib/workbench/view-models";
-import { AssistantConnectionError, assistantTransport, assistantTrustedOrigins, setAssistantEndpointTrusted } from "@/lib/assistant/model-connection";
+import { AssistantConnectionError, validateAssistantEndpoint, assistantTransport, assistantTrustedOrigins, setAssistantEndpointTrusted } from "@/lib/assistant/model-connection";
 
 export type WorkbenchAssistantCard = {
   id: string;
@@ -55,6 +55,7 @@ type AssistantControllerDeps = {
   assistantApiBaseUrl: string;
   assistantApiKey: string;
   assistantModel: string;
+  assistantPlanProvider: AssistantPlanProvider;
   getScriptSnapshot: () => WorkbenchScriptSnapshot;
 };
 
@@ -88,6 +89,7 @@ export function useWorkbenchAssistantController({
   assistantApiBaseUrl,
   assistantApiKey,
   assistantModel,
+  assistantPlanProvider,
   getScriptSnapshot,
 }: AssistantControllerDeps) {
   const currentStudyDomain = classifyStudyKindDomain(studyKind);
@@ -321,10 +323,11 @@ export function useWorkbenchAssistantController({
       trustedOrigins,
       signal,
       transport: await assistantTransport(),
-    });
+    }, assistantPlanProvider);
   };
 
   return {
+    currentStudyLabel: studyKindLabel(t, studyKind),
     assistantCards,
     assistantPromptPresets,
     requestLlmAssistantPlan,

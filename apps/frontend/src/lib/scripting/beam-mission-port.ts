@@ -1,13 +1,16 @@
-import { beamMission, readStudyFailure, studyRequestId, validRounds } from "../../../../desktop-shared/src/beam-mission.ts";
-import { missionSample, runBeamMission, type BeamMissionRecord, type MissionProgress } from "../workbench/beam-mission-run.ts";
+import { beamApprovalActive, beamMission, validRounds } from "../../../../desktop-shared/src/beam-mission.ts";
+import {
+  confirmBeamRecommendation, missionSample, runBeamMission, settleBeamRecord,
+  type BeamJobReadback, type BeamMissionRecord, type MissionProgress,
+} from "../workbench/beam-mission-run.ts";
 import type { WithCaseSolver } from "../workbench/load-case-series.ts";
-
-const nativeOrigins = new Set(["tauri://localhost", "http://tauri.localhost", "https://tauri.localhost"]);
+import { listenForStudyGrant } from "./study-frame-grant.ts";
 
 export type MissionViewer = {
   language: string;
   rounds: number;
   progress?: MissionProgress;
+  checkingJob?: boolean;
   record?: BeamMissionRecord;
   error?: string;
 };
@@ -15,39 +18,12 @@ export type MissionViewer = {
 type Environment = {
   sample: unknown;
   check(signal: AbortSignal): Promise<void>;
+  readWinner(record: BeamMissionRecord, sample: unknown, signal: AbortSignal): Promise<BeamJobReadback>;
   solver(admit: () => boolean): WithCaseSolver;
   render(state: MissionViewer): void;
   studyReadout(record: BeamMissionRecord, language: string): object;
   exportWinner(record: BeamMissionRecord): string;
 };
-
-function readUsage(rows: unknown, limit: number) {
-  const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
-  if (!Array.isArray(rows) || rows.length > limit) return;
-  const visible: NonNullable<BeamMissionRecord["modelCalls"]> = [];
-  for (const [index, row] of rows.entries()) {
-    if (row?.round !== index + 1 || !count(row.ms)) return;
-    const { input, output } = row.tokens ?? {};
-    const status = count(row.status) && row.status >= 200 && row.status <= 599 ? row.status : undefined;
-    visible.push({ round: row.round, ms: row.ms, ...(status && { status, requestId: studyRequestId(row.requestId) }),
-      tokens: count(input) && count(output) ? { input, output } : undefined });
-  }
-  return visible;
-}
-
-export function settleBeamRecord(record: BeamMissionRecord, receipt: unknown, stopped: boolean): BeamMissionRecord {
-  const ack = receipt as { phase?: string; jobs?: number; usage?: unknown; failure?: unknown } | undefined;
-  const modelCalls = readUsage(ack?.usage, record.rounds);
-  const grant = ack?.jobs === record.progress.jobs && ack?.phase === record.progress.phase;
-  if (grant && (!stopped || record.progress.phase !== "done")) {
-    const issue = ack.phase === "failed" && record.progress.reason === "proposal" && readStudyFailure(ack.failure);
-    return { ...record, modelCalls, ...(issue && { modelFailure: issue }) };
-  }
-  const cancelled = ack?.phase === "stopped" && stopped && record.progress.phase !== "failed";
-  const progress: MissionProgress = { ...record.progress, phase: cancelled ? "stopped" : "failed",
-    reason: cancelled ? "stopped" : "unconfirmed" };
-  return { ...record, modelCalls, progress, winners: [] };
-}
 
 // A fresh, single-use port is the task identity. No commands on the general
 // project-selection channel, and no ambient access to the editor or its secrets.
@@ -57,33 +33,33 @@ export function mountBeamMission(host: Window, env: Environment) {
   let closed = false;
   const controller = new AbortController();
   const { signal } = controller;
+  let settle: ((value?: unknown) => void) | undefined;
   const leave = () => {
-    owned?.postMessage({ type: "leaving" });
+    if (closed) return;
     closed = true;
+    detachGrant();
+    settle?.();
+    owned?.postMessage({ type: "leaving" });
     controller.abort();
     owned?.close();
-    host.removeEventListener("message", receive);
     host.removeEventListener("pagehide", leave);
   };
-  function receive(event: MessageEvent) {
-    const d = event.data;
-    if (closed || owned || event.source !== host.parent || !nativeOrigins.has(event.origin) ||
-        d?.type !== beamMission.protocol) return;
-    if (d.operation === "probe") {
-      host.parent.postMessage({ type: beamMission.protocol, operation: "ready" }, event.origin);
-    } else if (d.operation === "begin" && event.ports.length === 1 && validRounds(d.rounds)) {
-      owned = event.ports[0];
-      const language = typeof d.language === "string" ? d.language.slice(0, 12) : "en";
-      void operate(owned, d.rounds, language);
-    }
-  }
-  async function operate(port: MessagePort, rounds: number, language: string) {
+  const detachGrant = listenForStudyGrant(host, beamMission.protocol, { verifyWinner: true, compactReview: true },
+    (port, grant) => {
+      owned = port;
+      const language = typeof grant.language === "string" ? grant.language.slice(0, 12) : "en";
+      const { approvedAt } = grant;
+      if (!validRounds(grant.rounds) || !beamApprovalActive(approvedAt)) return leave();
+      void operate(port, grant.rounds, language, grant.stratified === true, grant.compactReview === true, approvedAt);
+    });
+  async function operate(port: MessagePort, rounds: number, language: string, stratified: boolean, compactReview: boolean,
+    approvedAt: number) {
     const start = Date.now();
     let contact = start;
     let outage = false;
     const admit = () => {
       const now = Date.now();
-      if (!signal.aborted && (now - contact > 45_000 || now < start || now - start > beamMission.lifetimeMs)) {
+      if (!signal.aborted && (now - contact > 45_000 || now < start || !beamApprovalActive(approvedAt, now))) {
         outage = true;
         controller.abort();
       }
@@ -91,7 +67,6 @@ export function mountBeamMission(host: Window, env: Environment) {
     };
     const pulse = host.setInterval(admit, 5000);
     let waiting: { round: number; resolve(value: unknown): void } | undefined;
-    let settle: ((value?: unknown) => void) | undefined;
     let last: MissionProgress | undefined;
     const send = (message: object) => { if (!closed) port.postMessage(message); };
     const render = (fields: Partial<MissionViewer>) => {
@@ -117,8 +92,8 @@ export function mountBeamMission(host: Window, env: Environment) {
       render({});
       const model = missionSample(env.sample);
       await env.check(signal);
-      const computed = await runBeamMission({
-        model, rounds, signal, withSolver: env.solver(admit),
+      const sweep = await runBeamMission({
+        model, rounds, signal, stratified, compactReview, withSolver: env.solver(admit),
         decide(round, feedback) {
           return new Promise((resolve, reject) => {
             if (!admit()) { reject(Error("stopped")); return; }
@@ -147,6 +122,10 @@ export function mountBeamMission(host: Window, env: Environment) {
           }
         },
       });
+      const computed = await confirmBeamRecommendation(sweep, () => {
+        render({ checkingJob: true });
+        return env.readWinner(sweep, env.sample, signal);
+      }, admit);
       // Until Hub confirms this grant, there is no transferable recommendation.
       const readout = env.studyReadout(computed, language);
       const design = computed.winners.length ? env.exportWinner(computed) : undefined;
@@ -171,10 +150,11 @@ export function mountBeamMission(host: Window, env: Environment) {
       send({ type: "end", phase: signal.aborted ? "stopped" : "failed", reason, jobs: 0 });
     } finally {
       host.clearInterval(pulse);
+      host.removeEventListener("pagehide", leave);
+      owned = undefined;
       port.close();
     }
   }
-  host.addEventListener("message", receive);
   host.addEventListener("pagehide", leave);
   return leave;
 }

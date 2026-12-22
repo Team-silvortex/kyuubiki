@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction, type UIEvent as ReactUIEvent } from "react";
-import type { WorkbenchAlertItem } from "@/components/workbench/workbench-alert-strip";
+import type { WorkbenchAlertItem } from "./workbench-alert-state";
 import { dismissWorkbenchAlert, upsertWorkbenchAlert } from "@/components/workbench/workbench-alert-state";
 import { strategyResultWindowLimit, type ViewportRenderStrategy } from "@/components/workbench/workbench-render-diagnostics";
 import {
@@ -15,6 +15,7 @@ import {
   type WorkbenchResultBackendService,
 } from "@/lib/workbench/result-backend-service";
 import {
+  type ResultWindowState,
   clampChunkOffset,
   chunkCacheKey,
   computeResultWindowSize,
@@ -24,16 +25,6 @@ import {
   RESULT_WINDOW_THRESHOLD,
   writeChunkCache,
 } from "@/lib/workbench/result-window";
-
-export type ResultWindowState = {
-  jobId: string;
-  studyKind: Exclude<StudyKind, "axial_bar_1d">;
-  nodes: Record<string, unknown>[];
-  elements: Record<string, unknown>[];
-  totalNodes: number;
-  totalElements: number;
-  limit: number;
-};
 
 type UseWorkbenchResultWindowControllerArgs = {
   canvasStageRef: RefObject<HTMLDivElement | null>;

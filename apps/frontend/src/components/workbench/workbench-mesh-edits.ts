@@ -4,19 +4,9 @@ import { applyMaterialToModel, type MaterialModel } from "@/lib/workbench/materi
 import type { MemberFamily, SectionMesh } from "@/lib/workbench/section-profiles";
 import { editSection, type SectionEdit } from "@/lib/workbench/section-library";
 import type { SetMesh } from "@/lib/workbench/selection-sets";
+import { materialModelKey } from "./model/material-model-key";
 import { createSelectionController, type SelectionWorkspace } from "./workbench-selection-sets";
 import type { useWorkbenchWorkspaceState } from "./workbench-workspace-state";
-
-const materialModels = {
-  truss_2d: "trussModel", thermal_truss_2d: "thermalTrussModel",
-  truss_3d: "truss3dModel", thermal_truss_3d: "thermalTruss3dModel",
-  frame_2d: "frameModel", thermal_frame_2d: "thermalFrameModel",
-  plane_triangle_2d: "planeModel", plane_quad_2d: "planeModel",
-} as const;
-
-export function materialModelKey(study: string) {
-  return Object.hasOwn(materialModels, study) ? materialModels[study as keyof typeof materialModels] : null;
-}
 
 type Workspace = SelectionWorkspace & Pick<ReturnType<typeof useWorkbenchWorkspaceState>,
   | "trussModel" | "setTrussModel" | "thermalTrussModel" | "setThermalTrussModel"

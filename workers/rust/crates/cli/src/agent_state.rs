@@ -303,37 +303,35 @@ pub(crate) fn build_progress_frames(
     job_id: Option<&str>,
     node_count: usize,
 ) -> Vec<RpcProgress> {
+    // These compatibility milestones accompany the completed RPC result.
+    // A stage index is not a solver iteration, residual or memory sample.
     let steps = [
         (
             JobStatus::Preprocessing,
             0.1_f32,
-            Some("normalizing study inputs".to_string()),
+            Some("study inputs accepted".to_string()),
         ),
         (
             JobStatus::Partitioning,
             0.25_f32,
-            Some(format!("partitioning {model_name} topology")),
+            Some(format!("{model_name} topology processed")),
         ),
         (
             JobStatus::Solving,
             0.7_f32,
-            Some(format!("solving structural system with {node_count} nodes")),
+            Some(format!("solved {model_name} with {node_count} nodes")),
         ),
         (
             JobStatus::Postprocessing,
             0.92_f32,
-            Some("collecting nodal and elemental responses".to_string()),
+            Some("result prepared".to_string()),
         ),
     ];
 
     steps
         .into_iter()
-        .enumerate()
-        .map(|(index, (stage, progress, message))| {
+        .map(|(stage, progress, message)| {
             let mut event = ProgressEvent::new(job_id.unwrap_or(request_id), stage, progress);
-            event.iteration = Some((index + 1) as u64);
-            event.residual = Some(1.0 / ((index + 2) as f64));
-            event.peak_memory = Some(512 + (index as u64) * 128);
             event.message = message;
 
             RpcProgress::new(request_id.to_string(), event)
@@ -362,6 +360,18 @@ mod cancellation_tests {
                 assert_eq!(frame.id, request);
                 assert_eq!(frame.progress.job_id, job.unwrap_or(request));
             }
+        }
+    }
+
+    #[test]
+    fn stage_milestones_do_not_claim_solver_or_memory_measurements() {
+        let frames = build_progress_frames("beam", "rpc-1", Some("study"), 3);
+        assert_eq!(frames.len(), 4);
+        for frame in frames {
+            let event = frame.progress;
+            assert_eq!(event.iteration, None);
+            assert_eq!(event.residual, None);
+            assert_eq!(event.peak_memory, None);
         }
     }
 

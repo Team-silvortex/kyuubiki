@@ -159,6 +159,17 @@ export function createWorkbenchProjectStorageController({
       throw error;
     }
   };
+  const openProjectScripts = () => {
+    if (projectContext.navigation.current() || projectContext.current().modelId !== selectedModelId) throw new Error(sourceChangedLabel);
+    if (!selectedProjectId || !projectLibraryBackendService.scripts) throw new Error("Project scripts: unsupported");
+    const source = captureWriteSource("project");
+    const bound = projectContext.captureBinding();
+    const models = getSelectedProjectModels();
+    if (models.some(model => model.project_id !== selectedProjectId)) throw new Error(sourceChangedLabel);
+    return projectLibraryBackendService.scripts.open(selectedProjectId, models.map(model => model.model_id),
+      () => bound() && !projectContext.navigation.current() && source());
+  };
+
   const buildProjectBundleJson = async (format: "pretty" | "compact" = "pretty") => {
     const selectedProject = getSelectedProject();
     const selectedProjectModels = getSelectedProjectModels();
@@ -167,6 +178,10 @@ export function createWorkbenchProjectStorageController({
       throw new Error(t.projectRequired);
     }
 
+    if (selectedProject.project_id !== selectedProjectId || selectedProjectModels.some(model =>
+        model.project_id !== undefined && model.project_id !== selectedProjectId)) throw new Error(sourceChangedLabel);
+    const ownsBinding = projectContext.captureBinding();
+    const session = projectLibraryBackendService.scripts ? openProjectScripts() : null;
     const solidFaceCase = solidFaceSlot(projectContext, selectedProject.project_id).snapshot();
     const modelDetailsSettled = await Promise.allSettled(
       selectedProjectModels.map(async (model) => {
@@ -179,7 +194,22 @@ export function createWorkbenchProjectStorageController({
       }),
     );
 
-    const modelDetails = modelDetailsSettled.flatMap((entry) => (entry.status === "fulfilled" ? [entry.value] : []));
+    // Read failures can be reported as partial. Successful but mismatched reads are never portable.
+    const modelIds = new Set<string>(), versionIds = new Set<string>();
+    const modelDetails = modelDetailsSettled.flatMap((entry, index) => {
+      if (entry.status !== "fulfilled") return [];
+      const { model, versions } = entry.value;
+      if (!model || model.project_id !== selectedProjectId || model.model_id !== selectedProjectModels[index].model_id ||
+          modelIds.has(model.model_id) || !Array.isArray(versions)) throw new Error(sourceChangedLabel);
+      modelIds.add(model.model_id);
+      for (const version of versions) {
+        if (!version?.version_id || version.project_id !== selectedProjectId || version.model_id !== model.model_id ||
+            versionIds.has(version.version_id)) throw new Error(sourceChangedLabel);
+        versionIds.add(version.version_id);
+      }
+      if (model.latest_version_id && !versions.some(v => v.version_id === model.latest_version_id)) throw new Error(sourceChangedLabel);
+      return [entry.value];
+    });
 
     // Runtime history is global; a project bundle must never include another project's results.
     const projectJobs = jobHistory.filter((entry) => entry.project_id === selectedProject.project_id);
@@ -201,6 +231,11 @@ export function createWorkbenchProjectStorageController({
     const results = resultCandidatesSettled.flatMap((entry) =>
       entry.status === "fulfilled" && entry.value !== null ? [entry.value] : [],
     );
+    const assets = await session?.read();
+    if (!ownsBinding() || projectContext.navigation.current() || (assets && (assets.project_id !== selectedProjectId ||
+        assets.lese.bindings.some(link => link.model_id !== null && !modelIds.has(link.model_id))))) {
+      throw new Error(sourceChangedLabel);
+    }
     const partial =
       modelDetails.length !== selectedProjectModels.length ||
       results.length !== resultJobs.length;
@@ -208,6 +243,7 @@ export function createWorkbenchProjectStorageController({
     return {
       bundle: exportProjectBundle({
         project: selectedProject,
+        lese: assets?.lese,
         models: modelDetails.map((entry) => entry.model),
         modelVersions: modelDetails.flatMap((entry) => entry.versions),
         activeModelId: selectedModelId,
@@ -500,6 +536,8 @@ export function createWorkbenchProjectStorageController({
 
   return {
     buildProjectBundleJson,
+    navigation: projectContext.navigation,
+    openProjectScripts,
     createProjectRecord: () => runMutation("project/create", createProjectRecord),
     deleteProjectRecord: () => runMutation("project/deleteSelected", deleteProjectRecord),
     deleteSavedModelRecord: () => runMutation("model/deleteSelected", deleteSavedModelRecord),

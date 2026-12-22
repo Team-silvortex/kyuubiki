@@ -33,7 +33,7 @@ type TrussGestureControllerDeps = {
   dragHistoryCapturedRef: MutableRefObject<boolean>;
   dragFrameRef: MutableRefObject<number | null>;
   pendingDragPointRef: MutableRefObject<{ x: number; y: number } | null>;
-  setSidebarSection: (value: "study" | "model" | "workflow" | "library" | "system") => void;
+  setSidebarSection: (value: "model") => void;
   setSelectedNode: (value: number | null) => void;
   setSelectedTruss3dNodes: (value: number[]) => void;
   setSelectedElement: (value: number | null) => void;

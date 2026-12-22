@@ -138,6 +138,10 @@ function prepareReplacement(current: Graph, base: Graph, next: Graph, ref: Refer
 export type MigratedInstance = {
   id: string; name: string; from: number; values: MigrationValue[]; rules: MigrationRules;
 };
+export type MigrationPreview = {
+  label: string; before: Graph; after: Graph; instances: MigratedInstance[]; to: number;
+};
+
 type Migration = { plan: MigrationPlan; instances: MigratedInstance[] };
 
 function replaceInstance(graph: Graph, group: Group, asset: Asset, comparisons?: RevisionComparison[], migration?: Migration) {

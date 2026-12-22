@@ -3,6 +3,7 @@ import { AssistantConnectionError, type AssistantConnectionCode } from "@/lib/as
 const en = {
   stop:"Stop plan", stopping:"Stopping…", stopped:"Stopped. No further steps will run.",
   boundary:"The current action has already been dispatched. It may still finish. No further steps will start.",
+  expired:"Workspace changed. Generate a new plan before running.",
   planFailed:"Plan interrupted. Check the action log before retrying. External effects may remain.",
   connectionSection:"Connection", modelSection:"Model", presetLocal:"Local API", sessionOnly:"Key stays in memory",
   editConnection:"Edit connection", hideConnection:"Collapse connection",
@@ -23,6 +24,7 @@ const en = {
 const zh: typeof en = {
   stop:"停止计划", stopping:"正在停止…", stopped:"已停止，不再执行后续步骤。",
   boundary:"当前动作已经发出，仍可能完成。不会开始下一步。",
+  expired:"工作区已变化，执行前请重新生成计划。",
   planFailed:"计划中断。请在重试前检查操作日志；外部操作可能已经生效。",
   connectionSection:"连接服务", modelSection:"选择模型", presetLocal:"本地接口", sessionOnly:"密钥仅留在内存",
   editConnection:"编辑连接", hideConnection:"收起连接设置",
@@ -43,6 +45,7 @@ const zh: typeof en = {
 const ja: typeof en = {
   stop:"計画を停止", stopping:"停止中…", stopped:"停止しました。次の手順は実行しません。",
   boundary:"送信済みの操作は完了する場合があります。次の手順は開始しません。",
+  expired:"作業領域が変更されました。実行前に計画を再生成してください。",
   planFailed:"計画が中断されました。外部操作は反映済みの場合があります。再試行の前に操作ログを確認してください。",
   connectionSection:"サービス接続", modelSection:"モデル選択", presetLocal:"ローカル API", sessionOnly:"キーはメモリのみ",
   editConnection:"接続を編集", hideConnection:"接続設定を閉じる",
@@ -60,7 +63,46 @@ const ja: typeof en = {
   help:"プライバシーと互換性", scopeShort:"テストは一覧取得のみ。推論や研究データ送信はありません。",
   select:"モデルを選択", useModel:"このモデルで依頼を書く", changed:"アドレス変更により以前の API キーを消去しました。",
 };
-export function modelConnectionCopy(language: string) { return language.startsWith("zh") ? zh : language === "ja" ? ja : en; }
+const expiredByLocale: Record<string, string> = {
+  "ar": "تغيّرت مساحة العمل. أنشئ خطة جديدة قبل التنفيذ.",
+  "bn": "কর্মক্ষেত্র বদলে গেছে। চালানোর আগে নতুন পরিকল্পনা তৈরি করুন।",
+  "cs": "Pracovní prostor se změnil. Před spuštěním vygenerujte nový plán.",
+  "da": "Arbejdsområdet er ændret. Generér en ny plan før kørsel.",
+  "de": "Der Arbeitsbereich hat sich geändert. Vor der Ausführung einen neuen Plan erstellen.",
+  "el": "Ο χώρος εργασίας άλλαξε. Δημιουργήστε νέο σχέδιο πριν από την εκτέλεση.",
+  "es": "El espacio de trabajo ha cambiado. Genera un nuevo plan antes de ejecutar.",
+  "fa": "فضای کاری تغییر کرده است. پیش از اجرا طرح جدیدی ایجاد کنید.",
+  "fi": "Työtila on muuttunut. Luo uusi suunnitelma ennen suorittamista.",
+  "fr": "L’espace de travail a changé. Générez un nouveau plan avant l’exécution.",
+  "he": "סביבת העבודה השתנתה. יש ליצור תוכנית חדשה לפני ההפעלה.",
+  "hi": "कार्यक्षेत्र बदल गया है। चलाने से पहले नई योजना बनाएँ।",
+  "id": "Ruang kerja telah berubah. Buat rencana baru sebelum menjalankannya.",
+  "it": "L’area di lavoro è cambiata. Genera un nuovo piano prima dell’esecuzione.",
+  "ko": "작업 공간이 변경되었습니다. 실행하기 전에 계획을 다시 생성하세요.",
+  "ms": "Ruang kerja telah berubah. Jana pelan baharu sebelum menjalankannya.",
+  "nl": "De werkruimte is gewijzigd. Genereer een nieuw plan vóór het uitvoeren.",
+  "no": "Arbeidsområdet er endret. Generer en ny plan før du kjører.",
+  "pl": "Obszar roboczy uległ zmianie. Przed uruchomieniem wygeneruj nowy plan.",
+  "pt-br": "O espaço de trabalho mudou. Gere um novo plano antes de executar.",
+  "ro": "Spațiul de lucru s-a schimbat. Generați un plan nou înainte de execuție.",
+  "ru": "Рабочая область изменилась. Перед запуском создайте новый план.",
+  "sv": "Arbetsytan har ändrats. Skapa en ny plan innan du kör.",
+  "sw": "Eneo la kazi limebadilika. Tengeneza mpango mpya kabla ya kuutekeleza.",
+  "ta": "பணியிடம் மாறிவிட்டது. இயக்குவதற்கு முன் புதிய திட்டத்தை உருவாக்கவும்.",
+  "th": "พื้นที่ทำงานเปลี่ยนไปแล้ว โปรดสร้างแผนใหม่ก่อนเริ่มทำงาน",
+  "tr": "Çalışma alanı değişti. Çalıştırmadan önce yeni bir plan oluşturun.",
+  "uk": "Робоча область змінилася. Перед запуском створіть новий план.",
+  "ur": "کام کی جگہ تبدیل ہو گئی ہے۔ چلانے سے پہلے نیا منصوبہ بنائیں۔",
+  "vi": "Không gian làm việc đã thay đổi. Hãy tạo kế hoạch mới trước khi chạy.",
+  "zh-tw": "工作區已變更。執行前請重新產生計畫。",
+};
+
+export function modelConnectionCopy(language: string) {
+  const code = language.toLowerCase();
+  const base = code.startsWith("zh") ? zh : code === "ja" ? ja : en;
+  const expired = expiredByLocale[code];
+  return expired ? { ...base, expired } : base;
+}
 
 const errors: Record<"en" | "zh" | "ja", Record<AssistantConnectionCode, string>> = {
   en: {
