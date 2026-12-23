@@ -73,8 +73,10 @@ for (const target of ["job", "result"]) for (const mode of ["project", "version"
       await openData(page, target);
       if (target === "job") await button(page, target, mode).click();
       else assert.equal((await invoke(page, "data/openLinkedContext", { target, jobId: ID, mode })).ok, true);
+      // The inspector can still say "ready" from before the linked version request.
+      const destination = mode === "project" ? { sidebarSection: "library" } : { selectedVersionId: version.version_id };
+      await page.evaluate((expected) => window.__kyuubikiPwdt.waitForState(expected, { timeoutMs: 15_000 }), destination);
       await waitForGuiTransition(page);
-      await page.waitForLoadState("networkidle");
       const state = await page.evaluate(() => window.__kyuubikiPwdt.state());
       assert.equal(state.selectedProjectId, version.project_id);
       if (mode === "project") {
@@ -86,7 +88,10 @@ for (const target of ["job", "result"]) for (const mode of ["project", "version"
         assert.equal(state.selectedModelId, version.model_id);
         assert.equal(state.selectedVersionId, version.version_id);
         assert.equal(state.loadedModelName, "Research working");
-        if (mode === "apply") assert.equal(state.adminFilterProjectId, version.project_id);
+        if (mode === "apply") {
+          assert.equal(state.adminFilterProjectId, version.project_id);
+          assert.equal(state.adminFilterModelVersionId, version.version_id);
+        }
       }
       assert.equal(library.writes.length, 1);
     });
