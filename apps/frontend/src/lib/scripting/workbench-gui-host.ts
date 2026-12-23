@@ -3,7 +3,18 @@ import { WORKBENCH_SCRIPT_ACTIONS } from "./workbench-script-runtime-catalog.ts"
 import { createLeselangPanelControls } from "./leselang-panel-check.ts";
 import { createLeselangEdgeControls } from "./leselang-panel-edge.ts";
 import { createSelectionSetControls } from "./leselang-selection-set.ts";
+import type { CaseSeries } from "../workbench/load-case-series";
+import { loadSweepVisit, type SweepGrant } from "./leselang-load-sweep.ts";
+import type { caseReopenVisit, CaseWorkspace, ReopenGrant } from "./leselang-case-reopen";
+import type { caseApplyVisit, ApplyGrant } from "./leselang-case-apply";
 import { createLoadCaseControls, type LoadCaseGrant } from "./leselang-load-cases.ts";
+import { projectionVisits, type ProjectionWorkspace } from "./leselang-projection.ts";
+import { fieldEntries } from "./leselang-field-entry.ts";
+import { spatialVisit, type SpatialEditor, type SpatialGrant } from "./leselang-spatial.ts";
+import type { createLocalFieldVisit } from "./lese-field-visit";
+import type { FieldScope } from "./leselang-field-study";
+import type { StandBrief } from "../../../../desktop-shared/src/stand-mission";
+import type { StandEditor, standStudy } from "./leselang-stand";
 import type { PanelSide, PanelEdgeEdit } from "../models/panel-edge";
 import { createSolidFaceControls, type SolidEdit } from "./leselang-solid-face.ts";
 import type { SolidSide } from "../models/solid-face-case";
@@ -12,6 +23,14 @@ import type { BeamEditor } from "../workbench/beam-editor";
 import type { createBeamAuthoring, resumeBeamAuthoring } from "./leselang-beam-authoring";
 
 declare global {
+  interface Window { __kyuubikiBeginStandLese?: (grant:StandBrief)=>Promise<ReturnType<typeof standStudy>> }
+  interface Window { __kyuubikiLoadSweepLeseVisit?: (grant: SweepGrant) => ReturnType<typeof loadSweepVisit> }
+  interface Window { __kyuubikiReopenCasesLeseVisit?: (grant: ReopenGrant) => Promise<ReturnType<typeof caseReopenVisit>> }
+  interface Window { __kyuubikiApplyCaseLeseVisit?: (grant: ApplyGrant) => Promise<ReturnType<typeof caseApplyVisit>> }
+  interface Window { __kyuubikiSpatialLeseVisit?: (grant:SpatialGrant)=>ReturnType<typeof spatialVisit> }
+  interface Window { __kyuubikiBeginFieldLese?: (grant: FieldScope) => Promise<ReturnType<typeof createLocalFieldVisit>> }
+  interface Window { __kyuubikiFieldLeseEntry?: ReturnType<typeof fieldEntries> }
+  interface Window { __kyuubikiProjectionLeseVisit?: ReturnType<typeof projectionVisits> }
   interface Window { __kyuubikiBeginBeamLese?: () => Promise<ReturnType<typeof createBeamAuthoring>> }
   interface Window { __kyuubikiResumeBeamLese?: (source: string, approvedDigest: string) => ReturnType<typeof resumeBeamAuthoring> }
   interface Window { __kyuubikiLoadCaseLeseControls?: (grant: LoadCaseGrant) => ReturnType<typeof createLoadCaseControls> }
@@ -27,6 +46,11 @@ declare global {
 export function installWorkbenchGuiHost(input: {
   getSnapshot: () => unknown;
   getBeamEditor?: () => BeamEditor;
+  getProjectionWorkspace?: () => ProjectionWorkspace;
+  getCases?: () => CaseSeries | null;
+  getCaseWorkspace?: () => CaseWorkspace;
+  getSpatialEditor?: () => SpatialEditor;
+  getStandEditor?: () => StandEditor;
   invokeAction: (id: string, payload: Record<string, unknown>, source: "script", note: string) => Promise<unknown>;
 }) {
   const installation = installGuiAutomation({
@@ -41,9 +65,101 @@ export function installWorkbenchGuiHost(input: {
   window.__kyuubikiPanelEdgeLeseControls = edgeControls;
   const setControls = (name: string) => createSelectionSetControls(installation.host, name);
   window.__kyuubikiSelectionSetLeseControls = setControls;
-  const caseControls = (grant: LoadCaseGrant) => createLoadCaseControls(installation.host, grant);
-  window.__kyuubikiLoadCaseLeseControls = caseControls;
+  const projection = input.getProjectionWorkspace && projectionVisits(installation.host, input.getProjectionWorkspace);
+  const entry = input.getProjectionWorkspace && fieldEntries(installation.host, input.getProjectionWorkspace);
+  if (entry) window.__kyuubikiFieldLeseEntry = entry;
+  if (projection) window.__kyuubikiProjectionLeseVisit = projection;
   let active = true;
+  let foregroundController:AbortController|undefined;
+  function foreground() {
+    foregroundController?.abort();
+    const controller=new AbortController();
+    foregroundController=controller;
+    const {signal}=controller;
+    const stop=()=>controller.abort();
+    for (const type of ["pointerdown","wheel","keydown","beforeinput","click","pagehide"])
+      window.addEventListener(type,stop,{signal,capture:true});
+    document.addEventListener("visibilitychange",stop,{signal});
+    const timer=window.setTimeout(stop,180_000);
+    signal.addEventListener("abort",()=>window.clearTimeout(timer),{once:true});
+    return {stop,valid:()=>active && !signal.aborted && !document.hidden};
+  }
+  const caseControls = async (grant: LoadCaseGrant) => {
+    if (!active) throw Error("load_case:stale_model");
+    if (grant?.action!=="preview" && grant?.action!=="review") return createLoadCaseControls(installation.host,grant);
+    if (document.hidden) throw Error("load_case:stale_preview");
+    const {stop,valid}=foreground();
+    try { return await createLoadCaseControls(installation.host,grant,valid); }
+    catch (error) { stop(); throw error; }
+  };
+  window.__kyuubikiLoadCaseLeseControls = caseControls;
+  const sweep = (grant: SweepGrant) => {
+    if (!active || !input.getCases || document.hidden) throw Error("sweep:unavailable");
+    const { stop, valid } = foreground();
+    try {
+      const visit = loadSweepVisit(installation.host, input.getCases, grant, valid);
+      return { ...visit, close() { stop(); visit.close(); } };
+    } catch (error) { stop(); throw error; }
+  };
+  if (input.getCases) window.__kyuubikiLoadSweepLeseVisit = sweep;
+  const reopen = async (grant: ReopenGrant) => {
+    const editor = input.getCaseWorkspace;
+    if (!active || !editor || document.hidden) throw Error("reopen:unavailable");
+    const { stop, valid } = foreground();
+    try {
+      const [{ caseReopenVisit }, { captureWorkbenchApiAuthority }] = await Promise.all([
+        import("./leselang-case-reopen"), import("../api/auth-context"),
+      ]);
+      if (!valid()) throw Error("reopen:unavailable");
+      const owns = captureWorkbenchApiAuthority("/api/v1/projects", "/api/v1/models", "/api/v1/model-versions");
+      const visit = caseReopenVisit(installation.host, editor, grant, () => valid() && owns());
+      return { ...visit, close() { stop(); visit.close(); } };
+    } catch (error) { stop(); throw error; }
+  };
+  if (input.getCaseWorkspace) window.__kyuubikiReopenCasesLeseVisit = reopen;
+  const applyCase = async (grant: ApplyGrant) => {
+    const editor = input.getCaseWorkspace;
+    if (!active || !editor || document.hidden) throw Error("case_apply:unavailable");
+    const { stop, valid } = foreground();
+    try {
+      const { caseApplyVisit } = await import("./leselang-case-apply");
+      if (!valid()) throw Error("case_apply:unavailable");
+      const visit = caseApplyVisit(installation.host, editor, grant, valid);
+      return { ...visit, close() { stop(); visit.close(); } };
+    } catch (error) { stop(); throw error; }
+  };
+  if (input.getCaseWorkspace) window.__kyuubikiApplyCaseLeseVisit = applyCase;
+  const spatial=async(grant:SpatialGrant)=>{
+    if (!active || !input.getSpatialEditor || document.hidden) throw Error("spatial:unavailable");
+    const {stop,valid}=foreground();
+    try {
+      const visit=await spatialVisit(installation.host,input.getSpatialEditor,grant,valid);
+      return {...visit,close(){stop();visit.close();}};
+    } catch (error) {
+      stop();
+      throw error;
+    }
+  };
+  if (input.getSpatialEditor) window.__kyuubikiSpatialLeseVisit=spatial;
+  let fieldVisit: ReturnType<typeof createLocalFieldVisit> | undefined;
+  const beginField=async (grant:FieldScope)=>{
+    const {createLocalFieldVisit}=await import("./lese-field-visit");
+    if (!active || !input.getProjectionWorkspace || fieldVisit && !fieldVisit.status().closed)
+      throw Error("field:unavailable");
+    fieldVisit=createLocalFieldVisit(installation.host,input.getProjectionWorkspace,grant);
+    return fieldVisit;
+  };
+  if (input.getProjectionWorkspace) window.__kyuubikiBeginFieldLese=beginField;
+  let standVisit:ReturnType<typeof standStudy>|undefined;
+  const beginStand=async(grant:StandBrief)=>{
+    const [{localStudyVisit},{standStudy}]=await Promise.all([import("./lese-field-visit"),import("./leselang-stand")]);
+    const editor=input.getStandEditor;
+    if (!active || !editor || standVisit) throw Error("stand:unavailable");
+    standVisit=localStudyVisit("stand",(reads,valid)=>standStudy(installation.host,editor,reads,valid,grant));
+    return standVisit;
+  };
+  if (input.getStandEditor && window.top===window && new URLSearchParams(window.location?.search).get("study")==="stand-script")
+    window.__kyuubikiBeginStandLese=beginStand;
   const beamContext = async () => {
     const [scripting, { captureWorkbenchApiAuthority }] = await Promise.all([
       import("./leselang-beam-authoring"), import("../api/auth-context"),
@@ -80,6 +196,17 @@ export function installWorkbenchGuiHost(input: {
   window.__kyuubikiProjectLeseObservation = projectObservation;
   return { host: installation.host, dispose() {
     active = false;
+    foregroundController?.abort();
+    if (window.__kyuubikiLoadSweepLeseVisit === sweep) delete window.__kyuubikiLoadSweepLeseVisit;
+    if (window.__kyuubikiReopenCasesLeseVisit === reopen) delete window.__kyuubikiReopenCasesLeseVisit;
+    if (window.__kyuubikiApplyCaseLeseVisit === applyCase) delete window.__kyuubikiApplyCaseLeseVisit;
+    if (window.__kyuubikiSpatialLeseVisit===spatial) delete window.__kyuubikiSpatialLeseVisit;
+    fieldVisit?.close();
+    standVisit?.close();
+    if (window.__kyuubikiBeginStandLese===beginStand) delete window.__kyuubikiBeginStandLese;
+    if (window.__kyuubikiBeginFieldLese===beginField) delete window.__kyuubikiBeginFieldLese;
+    if (window.__kyuubikiFieldLeseEntry === entry) delete window.__kyuubikiFieldLeseEntry;
+    if (window.__kyuubikiProjectionLeseVisit === projection) delete window.__kyuubikiProjectionLeseVisit;
     if (window.__kyuubikiBeginBeamLese === beginBeam) delete window.__kyuubikiBeginBeamLese;
     if (window.__kyuubikiResumeBeamLese === resumeBeam) delete window.__kyuubikiResumeBeamLese;
     if (window.__kyuubikiLoadCaseLeseControls === caseControls) delete window.__kyuubikiLoadCaseLeseControls;

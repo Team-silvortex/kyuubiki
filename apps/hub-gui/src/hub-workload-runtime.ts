@@ -28,7 +28,7 @@ type HubWorkloadRuntimeContext = {
   downloadHubJson: (filename: string, payload: unknown) => void;
   elements: HubWorkloadElements;
   ensureDefaultWorkloadCatalogUrl: (persist?: boolean) => string;
-  ensureRemoteHostTrust: (url: string | undefined, action: "download" | "sync") => boolean;
+  ensureRemoteHostTrust: (url: string | undefined, action: "download" | "sync") => boolean | Promise<boolean>;
   inferDownloadFilename: (url: string | undefined) => string;
   invokeTauri: (command: string, args?: Record<string, unknown>) => Promise<string>;
   handoffMessage: (key: string, values?: Record<string, unknown>) => string;
@@ -104,7 +104,7 @@ export async function downloadRemoteWorkloadBundle(
   }
   const normalizedUrl = validation.normalized || "";
 
-  if (!context.ensureRemoteHostTrust(normalizedUrl, "download")) {
+  if ((await context.ensureRemoteHostTrust(normalizedUrl, "download")) !== true) {
     throw new HubCancelledAction(context.handoffMessage("workloadCancelled"));
   }
 
@@ -309,7 +309,7 @@ export async function syncRemoteWorkloadCatalog(
     context.elements.workloadCatalogUrl.value = normalizedUrl;
   }
 
-  if (!context.ensureRemoteHostTrust(normalizedUrl, "sync")) {
+  if ((await context.ensureRemoteHostTrust(normalizedUrl, "sync")) !== true) {
     throw new HubCancelledAction(context.handoffMessage("workloadCancelled"));
   }
 

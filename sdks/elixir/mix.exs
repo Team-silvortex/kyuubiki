@@ -4,7 +4,7 @@ defmodule KyuubikiSdk.MixProject do
   def project do
     [
       app: :kyuubiki_sdk,
-      version: "3.10.2",
+      version: "3.10.3",
       elixir: "~> 1.19",
       start_permanent: Mix.env() == :prod,
       deps: deps()

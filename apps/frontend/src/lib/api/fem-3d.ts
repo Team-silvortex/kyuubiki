@@ -1,6 +1,6 @@
 import { requestJson } from "./core.ts";
 import type { JobEnvelope, ModelMaterial } from "./fem-shared.ts";
-import { resolveMaterialLookup } from "./fem-shared.ts";
+import { resolveMaterialLookup, resolveMemberJobInput } from "./fem-shared.ts";
 
 export type Truss3dNodeInput = {
   id: string;
@@ -147,16 +147,7 @@ export type Spring3dResult = {
 };
 
 export function resolveTruss3dJobInput(input: Truss3dJobInput): Omit<Truss3dJobInput, "materials"> {
-  const materials = resolveMaterialLookup(input.materials);
-  return {
-    nodes: input.nodes,
-    elements: input.elements.map(({ material_id, ...element }) => ({
-      ...element,
-      youngs_modulus: material_id ? materials.get(material_id)?.youngs_modulus ?? element.youngs_modulus : element.youngs_modulus,
-    })),
-    ...(input.project_id ? { project_id: input.project_id } : {}),
-    ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
-  };
+  return resolveMemberJobInput(input);
 }
 
 export function resolveThermalTruss3dJobInput(

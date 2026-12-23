@@ -1,0 +1,38 @@
+{
+  "title": "Blank project | Instrument support | Workbench | Lese 0.5.1 | javascript.registered",
+  "mission": "Create a pin-jointed planar truss for a tabletop sensor from a blank workspace. The lab specifies mount locations, supports, material and forces but no bars or sections. Choose the connectivity and each section. Reduce material volume (sum of bar length times area) subject to both limits under ALL four independent static load vectors. Try four distinct designs; use the measured responses to guide the next design. Never change load or support data to pass.",
+  "brief": {
+    "spanMm": 900, "loadPointMm": [450,220], "modulusGPa": 69,
+    "otherJointsMm": [[150,120],[300,195],[600,195],[750,120]],
+    "forcesN": [[0,-180],[90,-110],[-65,-140],[45,-170]],
+    "displacementMm": 0.32, "stressMPa": 32, "calls": 4,
+    "sectionStockMm2": [4,6,8,10,12,16,20,25,30,32,40,50,60,80]
+  },
+  "perimeterOrder": [0,3,4,2,5,6,1],
+  "protocol": [
+    "Write only the complete raw Lese source for the current stage. Never Markdown, explanation, JSON responses, Python or JavaScript. Lese has NO let, var, assignment, return, statements, brackets outside strings, semicolons or infix operators. Each function body is ONE expression. Use only top-level fn declarations, including fn main() = EXPRESSION with no arguments.",
+    "Use bind(local: EXPRESSION, body: NEXT) to sequence actions. Each bind has one variable and one body. Functions take typed parameters and calls ALWAYS name arguments. Example: fn copy(s: string) = s and call copy(s: \"hello\"). Use a new binding name for each call.",
+    "Get a handle h with gui.find(name: key). Bind its snapshot s with gui.observe(target: h). Extract revision as field(value: s, name: \"revision\"). Use a fresh snapshot of the same handle for every action.",
+    "For fields, define ONE reusable helper fn put(key: string, v: string) returning gui.set_text(target: h, expected_revision: field(value: s, name: \"revision\"), text: v) with h and s bound inside. Call it once per field with two named string arguments. Encode numeric arrays as literal text in double quotes, no units or arithmetic.",
+    "For the button, bind its handle and snapshot, then gui.click(target: h, expected_revision: field(value: s, name: \"revision\")). gui.click and gui.set_text return bool. Use exactly ONE click on a write stage and none on read.",
+    "The final expression after any click MUST return the complete text of the freshly observed receipt. Use gui.find then gui.observe then field(value: s, name: \"value\"). Do not return a handle, a snapshot, a bool or a placeholder string. No other capabilities. At most 8 functions, 16 GUI call sites, 16 live bindings. No loops."
+  ],
+  "syntaxReference": [
+    "Unrelated syntax example: editing a chart. None of these helper functions are built in. Declare any you call. Replace chart controls and data with ONLY those of the current task. On a read-only stage omit all write helpers.",
+    "fn put(key: string, v: string) = bind(h: gui.find(name: key), body: bind(s: gui.observe(target: h), body: gui.set_text(target: h, expected_revision: field(value: s, name: \"revision\"), text: v)))",
+    "fn press(key: string) = bind(b: gui.find(name: key), body: bind(t: gui.observe(target: b), body: gui.click(target: b, expected_revision: field(value: t, name: \"revision\"))))",
+    "fn get(key: string) = bind(r: gui.find(name: key), body: bind(q: gui.observe(target: r), body: field(value: q, name: \"value\")))",
+    "fn submit(button: string, result: string) = bind(sent: press(key: button), body: get(key: result))",
+    "fn main() = bind(x: put(key: \"caption\", v: \"April\"), body: bind(y: put(key: \"ticks\", v: \"[1,3,6]\"), body: bind(z: put(key: \"style\", v: \"scatter\"), body: submit(button: \"draw\", result: \"legend\"))))"
+  ],
+  "oneFieldExample": "fn main() = bind(x: put(key: \"caption\", v: \"May\"), body: submit(button: \"draw\", result: \"legend\"))",
+  "stages": {
+    "build": "Write three fields: nodes_mm as given (keep indices); boundary as given (FLAT array, no extra brackets); members (11 triples [i,j,areaMm2], zero-based indices). The given polygon perimeter is mandatory. List all seven sides in order then add four noncrossing diagonals to triangulate. A simple fan uses the SAME first vertex for all four diagonals. You choose this topology and size ALL bars. Estimate an initial area in tens of square millimetres for this lightweight support, not hundreds or thousands. Click run_cases then return receipt. The host applies all approved forces in order.",
+    "fan": "The previous diagonals crossed. Use a polygon fan instead. Write three fields: nodes_mm exactly as given; boundary exactly as given (flat array); fan_mm2 as [pivot,rimArea,braceArea,cycle]. Choose pivot yourself from the vertex IDs in cycle. Choose two available areas in mm^2 for the rim and the diagonals. Cycle is the exact perimeterOrder array including each index ONCE. The editor connects consecutive nodes and closes the rim, then joins your pivot to all non-neighbors. Click run_cases, return receipt.",
+    "read": "Read only. No button or field edits. Return receipt text. The host verifies this read and will present numerical results for the next stage.",
+    "uniform": "Establish a feasible reference before trimming individual members. Write ONLY uniform_mm2 with one available area, as a plain number in a string with no brackets. This changes all bars to your chosen size. Click run_cases and read receipt. Prefer a conservative section with ample reserve until a design passes. If a uniform section failed try a larger one.",
+    "revise": "Only write areas_mm2, a flat numeric array in unchanged member order, one available size per bar. Click run_cases and return receipt. No other action. Try a NEW section vector. For a common area factor k, displacement and stress divide by k in this linear problem. Check the worst ratios. If over limits, increase sections enough; if feasible reduce volume. Low stress members may have spare capacity.",
+    "edit": "Branch from a passing round and reduce volume. Only set edits_mm2 (not areas_mm2). Format: [baseRound,[barIndex,newArea],[barIndex,newArea],...]. Round numbers start at 1, bar indices at 0. Specify just changed bars. Other bars retain their base areas. Click run_cases then read receipt.",
+    "select": "Write a complete Lese program. Select the lowest volumeCm3 among rows with pass=true in prior. Break ties by earliest round. In the program set the winner field to that row's round as a string, or use the string zero if no passing row exists. Click finish then read receipt."
+  }
+}

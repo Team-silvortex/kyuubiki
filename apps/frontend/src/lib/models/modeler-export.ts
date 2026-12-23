@@ -41,6 +41,7 @@ import type {
   ProjectAssetReferenceRecord,
 } from "@/lib/projects/project-format";
 import { buildAnalysisMetadata } from "@/lib/models/modeler-analysis";
+import { memberMaterialStamp } from "./member-material.ts";
 import { savedPanelEdges } from "./panel-edge.ts";
 import { savedSections } from "../workbench/section-library.ts";
 import { savedSelectionSets, type SetMesh } from "../workbench/selection-sets.ts";
@@ -83,6 +84,15 @@ function savedMemberData(mesh: SetMesh & Parameters<typeof savedSections>[0]) {
 }
 
 export function exportStudyModel(kind: StudyKind, payload: ExportStudyPayload): string {
+  const members = kind === "beam_1d" ? payload.beam : kind === "frame_2d" ? payload.frame :
+    kind === "truss_2d" ? payload.truss : kind === "truss_3d" ? payload.truss3d :
+    kind === "thermal_beam_1d" ? payload.thermalBeam : kind === "thermal_frame_2d" ? payload.thermalFrame :
+    kind === "thermal_truss_2d" ? payload.thermalTruss : kind === "thermal_truss_3d" ? payload.thermalTruss3d : null;
+  if (members) {
+    const stamp = memberMaterialStamp(payload.material, payload.youngsModulusGpa, members.elements,
+      members.materials ?? payload.materials);
+    payload = { ...payload, ...stamp };
+  }
   if (kind === "spring_1d" && payload.spring) {
     return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), nodes: payload.spring.nodes, elements: payload.spring.elements }, null, 2);
   }

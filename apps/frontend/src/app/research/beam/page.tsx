@@ -63,7 +63,10 @@ const EditorStudy = lazy(() => import("./guided"));
 
 export default function BeamMissionPage() {
   const [guided, setGuided] = useState<boolean>();
-  useEffect(() => setGuided(window.parent !== window && new URLSearchParams(location.search).get("study") === "beam-editor"), []);
+  useEffect(() => {
+    const study = new URLSearchParams(location.search).get("study");
+    setGuided(window.parent !== window && (study === "beam-editor" || study === "beam-script"));
+  }, []);
   if (guided == null) return null;
   return guided ? <Suspense fallback={null}><EditorStudy /></Suspense> : <BatchStudy />;
 }

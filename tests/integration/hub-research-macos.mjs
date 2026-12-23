@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { once } from "node:events";
-import { cp, lstat, mkdir, mkdtemp, readdir, readFile, writeFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
+import { bindEditorOrigin } from "./hub-isolated-origin.shared.mjs";
 import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -41,30 +42,6 @@ const host = path.join(temp, "study-host");
 const put = (file, text) => writeFile(path.join(temp, file), text, { flag: "wx" });
 const origin = "tauri://localhost";
 
-// Chromium's route adapter preserves :3000 as the document origin. WKWebView
-// uses a real random port. Rebind only the editor's exact self-origin literal
-// in a private asset copy; leave its parent, URL and capability checks intact.
-async function bindEditorOrigin(assets, frontend) {
-  const url = new URL(frontend);
-  assert.equal(frontend, "http://127.0.0.1:" + url.port);
-  assert.ok(+url.port > 1024 && ![3000, 4000, 5001, 5002].includes(+url.port));
-  const root = path.join(temp, "editor-copy");
-  await cp(assets, root, { recursive: true, filter: async file => {
-    return !(await lstat(file)).isSymbolicLink();
-  } });
-  const chunks = path.join(root, "_next/static/chunks");
-  let rebound = 0;
-  for (const rel of await readdir(chunks, { recursive: true })) {
-    if (!rel.endsWith(".js")) continue;
-    const file = path.join(chunks, rel);
-    const content = await read(file);
-    const next = content.replace(/"http:\/\/127\.0\.0\.1:3000"(?=!==[\w$]+\.location\.origin\|\|[^;]{1,155}"&desktopLanguage=")/g,
-      () => { rebound++; return JSON.stringify(frontend); });
-    if (next !== content) await writeFile(file, next);
-  }
-  assert.equal(rebound, 1, "Expected exactly one compiled beam editor origin check");
-  return root;
-}
 async function checkEditor({ state, documents, history, meter, elapsedMs }, api, out, save) {
   const name = "model-" + -local.forceN + "N";
   const read = async url => {
@@ -289,7 +266,7 @@ try {
     assert.equal(workers[0] + workers[1], 192);
     assert.ok(workers.every(n => n > 0));
     console.log(JSON.stringify({ origin, requests, ...receipt }));
-  }, { prepareAssets: editorMode ? bindEditorOrigin : undefined });
+  }, { prepareAssets: editorMode ? bindEditorOrigin.bind(null,temp) : undefined });
 } catch (error) {
   console.error(JSON.stringify({ requests, status: error.code, receipt: error.stdout?.slice(-800) }));
   throw error;

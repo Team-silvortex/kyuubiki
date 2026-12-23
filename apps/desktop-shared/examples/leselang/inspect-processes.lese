@@ -1,0 +1,9 @@
+// Hub: Runtimes / Local, or Installer: Services. Only a fresh process
+// snapshot. This never checks solver identity or starts any service.
+fn current() = bind(h: gui.find(name: "process_status"), body:
+  bind(v: gui.observe(target: h), body: field(value: v, name: "value")))
+fn main() = bind(b: gui.find(name: "refresh_status"), body:
+  bind(v: gui.observe(target: b), body:
+    choose(when: field(value: v, name: "enabled"),
+      then: bind(sent: gui.click(target: b, expected_revision: field(value: v, name: "revision")),
+        body: current()), otherwise: current())))

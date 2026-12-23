@@ -3,6 +3,8 @@
 import { useRef } from "react";
 import { createWorkbenchAssistantActions, useWorkbenchAssistantSession } from "./workbench-assistant-execution";
 import { bindWorkbenchBeamEditor } from "./workbench-beam-editor";
+import { defaultAxial, defaultElectrostaticPlaneQuad, defaultElectrostaticPlaneTriangle, defaultPlaneTriangle,
+  defaultHeatPlaneTriangle, defaultTruss3d } from "./workbench-defaults";
 import type { ModelBatchDraftCache } from "./model/workbench-model-batch-draft";
 import { createMeshEdits } from "./workbench-mesh-edits";
 import { createWorkbenchEditControllers } from "@/components/workbench/workbench-edit-controllers";
@@ -34,6 +36,8 @@ type WorkbenchMainCompositionProps = {
   resultWindowMaxTotal: number;
   downloads: WorkbenchDownloads;
 };
+
+const fieldChoices = {triangle:defaultElectrostaticPlaneTriangle, quad:defaultElectrostaticPlaneQuad};
 
 export function useWorkbenchMainComposition({
   root, session, services, studyResultDerived, handleCanvasStageScroll, resultWindowMaxTotal, downloads,
@@ -146,6 +150,19 @@ export function useWorkbenchMainComposition({
   return {
     onEditIntent: assistantSession.takeOver,
     automation: {
+      cases: flowControllers.cases?.series ?? null,
+      truss3d: workspace.truss3dModel,
+      pristineTruss3d: workspace.truss3dModel===defaultTruss3d,
+      projectionWorkspace: {
+        projectContext: workspace.projectContext, job: workspace.job, result: workspace.result,
+        planeModel: workspace.planeModel, heatPlaneModel: workspace.heatPlaneModel, activeMaterial: workspace.activeMaterial,
+        history: workspace.undoStack,
+        starter: {
+          pristine: workspace.axialForm===defaultAxial && workspace.planeModel===defaultPlaneTriangle &&
+            workspace.heatPlaneModel===defaultHeatPlaneTriangle && !workspace.undoStack.length && !workspace.redoStack.length,
+          choices: fieldChoices,
+        },
+      },
       ...bindWorkbenchBeamEditor(workspace, {
         fetchModel: id => services.projectLibraryBackendService.fetchModel(id),
         fetchJob: id => services.adminDataBackendService.fetchJob(id),

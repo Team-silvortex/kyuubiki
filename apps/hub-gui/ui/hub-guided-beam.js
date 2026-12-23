@@ -1,21 +1,20 @@
+import { studyUsage } from "./hub-study-usage.js";
 import { beamApprovalActive, beamMission, checkedBeamReading, checkedGuidedDepth, checkedGuidedProof,
-  guidedBeam, isGuidedLoad } from "./shared/beam-mission.js";
+  guidedBeam, leseBeam, isGuidedLoad } from "./shared/beam-mission.js";
 import { guidedCopy } from "./shared/beam-guided-copy.js";
 import { runStudyFrame } from "./hub-study-channel.js";
 
 // A snapshot of two confirmed versions, never a claim about later manual
 // edits. The host builds the document, not the provider or the iframe.
-function versionReport(language, forceN, versions, usage) {
+export function versionReport(language, forceN, versions, usage, script) {
   const t = guidedCopy(language);
   const { widthMm, spanMm, modulusGPa, clamp } = guidedBeam.input;
   const { tipLimit: tipMm, stressLimit: stressMPa } = guidedBeam;
   const [v1, v2] = versions;
-  const [{ round, ms, tokens, status }] = usage;
-  if (usage.length !== 1 || round !== 1 || !Number.isSafeInteger(ms) || ms < 0 ||
-      !Number.isInteger(status) || status < 200 || status >= 300) throw Error("beam:missing_call");
-  const counts = tokens && [tokens.input, tokens.output].every(v => Number.isSafeInteger(v) && v >= 0)
-    ? { input: tokens.input, output: tokens.output } : undefined;
-  const modelCalls = [{ round, ms, status, tokens: counts }];
+  if (script ? usage.length < leseBeam.programs.length || usage.length > leseBeam.modelLimit : usage.length !== 1)
+    throw Error("beam:missing_call");
+  const {modelCalls,ms,counts} = studyUsage(usage,script ?
+    ["clamp_end","load_end","changed_input","sizing","syntax","readback"] : undefined);
   const facts = versions.flatMap(({ version, depthMm, tipMm, peakStressMPa, strainEnergyJ, jobId }) => [
     ["V" + version + " · " + t.section, widthMm + " × " + depthMm + " mm"],
     ["V" + version + " · " + t.result, "Uy = " + tipMm.toFixed(6) + " mm · σ = " +
@@ -25,12 +24,15 @@ function versionReport(language, forceN, versions, usage) {
   const spec = "L = " + spanMm + " mm · E = " + modulusGPa + " GPa · Fy = " + forceN +
     " N · |Uy| ≤ " + tipMm + " mm · σ ≤ " + stressMPa + " MPa";
   return JSON.stringify({
-    format: guidedBeam.protocol, sample: "cantilever-editor", jobGroup: v1.projectId,
+    format: script ? leseBeam.protocol : guidedBeam.protocol, sample: "cantilever-editor", jobGroup: v1.projectId,
+    ...(script && {lese:script}),
     input: { spanMm, widthMm, modulusGPa, clamp, forceN }, limits: { tipMm, stressMPa },
     progress: { phase: "done", jobs: 2 }, versions, modelCalls,
     readout: {
       language, title: t.done, caption: t.follow, facts, spec, details: t.result, caution: t.archive,
-      notes: [t.decision + " · " + v1.depthMm + " → " + v2.depthMm + " mm · " + ms + " ms" +
+      notes: [...(script ? ["Lese "+script.version+" · "+script.model+" × "+modelCalls.length,
+        ...versions.map(v=>"V"+v.version+" · "+v.workerId)] : []),
+        t.decision + " · " + v1.depthMm + " → " + v2.depthMm + " mm · " + ms + " ms" +
         (counts ? " · ↑ " + counts.input + " ↓ " + counts.output + " tokens" : "")],
     },
   }, null, 2);

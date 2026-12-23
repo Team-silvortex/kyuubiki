@@ -1,0 +1,37 @@
+.desk {
+  grid-area: 2 / 1;
+  display: grid;
+  padding: clamp(10px, 3vw, 32px);
+  min-width: 0;
+  overflow: auto;
+  background: radial-gradient(ellipse at top, #263646, transparent 80%),
+    linear-gradient(#7db5e409 1px, transparent 1px) 0 0/24px 24px,
+    linear-gradient(90deg, #7db5e409 1px, transparent 1px) 0 0/24px 24px, #141a20;
+}
+.sheet {
+  margin: auto;
+  width: min(100%, 560px);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.path { color: #86caff; letter-spacing: .035em; }
+.sheet h2 { font: inherit; font-size: clamp(18px, 2vw, 23px); margin: 8px 0 20px; }
+.sheet p { color: var(--dock-label, #c0c8d2); line-height: 1.6; margin: 14px 0; }
+.sheet table { border-collapse: collapse; width: 100%; background: #1b222b; }
+.sheet th, .sheet td {
+  font: inherit;
+  padding: 9px clamp(4px, 1.5vw, 14px);
+  border-bottom: 1px solid #374350;
+  text-align: end;
+}
+.sheet th:first-child { text-align: start; }
+.sheet thead { color: #aec5da; background: #283440; }
+.sheet [data-shape] {
+  display: inline-block;
+  vertical-align: middle;
+  width: 14px;
+  height: 12px;
+  margin-inline-end: 9px;
+  background: #7bb9e6;
+}
+.sheet [data-shape=triangle] { clip-path: polygon(0 0, 100% 100%, 0 100%); }

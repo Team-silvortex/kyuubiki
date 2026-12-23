@@ -5,6 +5,35 @@ export const trussStudy = {
     path: "/research/truss?newProject=manual&study=truss-editor",
     maxCalls: 8, maxNodes: 12, maxBars: 32, maxLoads: 4,
 };
+export const trussLeseStudy = {
+    protocol: "kyuubiki.truss-lese/v1",
+    path: "/research/truss?newProject=manual&study=truss-script",
+    // One Hub inspection, a new design per round, one reusable read, one final
+    // selection, and at most three corrections before any corresponding write.
+    modelLimit: (rounds) => rounds + 6,
+};
+// Mounts, supports and admissible sections, never a pre-authored topology.
+export function instrumentRack(reverse = false) {
+    // Preserve the original four cases (and numbering) before their mirrors.
+    const cases = [[-140, 90, 90], [-140, 260, 260], [140, 90, 260], [140, 260, 90]];
+    if (reverse)
+        cases.push(...cases.map(([x, l, r]) => [-x, l, r]));
+    return parseTrussBrief({
+        spanMm: 1200, loadPointMm: [600, 260], modulusGPa: 69,
+        otherJointsMm: [[240, 0], [480, 0], [720, 0], [960, 0], [120, 220], [360, 250], [840, 250], [1080, 220]],
+        forcesN: cases.map(([x]) => [x, -140]),
+        additionalLoadsN: cases.map(([, l, r]) => [[8, 0, -l], [9, 0, -r]]),
+        clearanceMm: [555, 40, 645, 118], displacementMm: 0.5, stressMPa: 25, calls: 6,
+        sectionStockMm2: [10, 12, 16, 20, 25, 30, 32, 40, 50, 60, 80, 100, 120, 150, 180, 220],
+    }, cases.length);
+}
+export class TrussMemberError extends Error {
+    member;
+    constructor(issue, i, j) {
+        super(issue);
+        this.member = [i, j];
+    }
+}
 function object(raw, keys) {
     if (raw && typeof raw === "object" && !Array.isArray(raw) && Object.keys(raw).length === keys.length &&
         keys.every(key => Object.hasOwn(raw, key)))
@@ -21,13 +50,24 @@ function index(v, n) {
     return range(v, 0, n - 1) && Number.isInteger(v);
 }
 export function checkTrussBrief(raw) {
-    const optional = ["loadPointMm", "otherJointsMm", "modulusGPa"].filter(k => raw && typeof raw === "object" && Object.hasOwn(raw, k));
-    const { spanMm, displacementMm, stressMPa, forcesN, calls, loadPointMm, otherJointsMm, modulusGPa } = object(raw, ["spanMm", "displacementMm", "stressMPa", "forcesN", "calls", ...optional]);
+    return parseTrussBrief(raw, trussStudy.maxLoads);
+}
+export function checkLeseTrussBrief(raw) {
+    const brief = parseTrussBrief(raw, 8);
+    // Larger grants are valid only for the complete, ordered rack sweep.
+    if (brief.forcesN.length > trussStudy.maxLoads &&
+        JSON.stringify(brief) !== JSON.stringify(instrumentRack(true)))
+        throw Error("brief");
+    return brief;
+}
+function parseTrussBrief(raw, maxLoads) {
+    const optional = ["loadPointMm", "otherJointsMm", "modulusGPa", "sectionStockMm2", "additionalLoadsN", "clearanceMm"]
+        .filter(k => raw && typeof raw === "object" && Object.hasOwn(raw, k));
+    const { spanMm, displacementMm, stressMPa, forcesN, calls, loadPointMm, otherJointsMm, modulusGPa, sectionStockMm2, additionalLoadsN, clearanceMm } = object(raw, ["spanMm", "displacementMm", "stressMPa", "forcesN", "calls", ...optional]);
     if (!range(spanMm, 10, 10000) || !range(displacementMm, 0.00001, 100) ||
         !range(stressMPa, 0.01, 1000) || !range(calls, 1, trussStudy.maxCalls) || !Number.isInteger(calls) ||
-        !Array.isArray(forcesN) || !range(forcesN.length, 2, trussStudy.maxLoads) ||
-        !forcesN.every(p => pair(p, 10000) && Math.hypot(...p) >= 0.01) ||
-        new Set(forcesN.map(p => p.join(","))).size !== forcesN.length)
+        !Array.isArray(forcesN) || !range(forcesN.length, 2, maxLoads) ||
+        !forcesN.every(p => pair(p, 10000) && Math.hypot(...p) >= 0.01))
         throw Error("brief");
     const brief = { spanMm, displacementMm, stressMPa, forcesN, calls };
     if (optional.includes("loadPointMm")) {
@@ -54,7 +94,104 @@ export function checkTrussBrief(raw) {
             throw Error("stiffness");
         brief.modulusGPa = modulusGPa;
     }
+    if (optional.includes("sectionStockMm2")) {
+        if (!Array.isArray(sectionStockMm2) || !range(sectionStockMm2.length, 1, 256) ||
+            !sectionStockMm2.every(a => range(a, 1, 10000)) ||
+            new Set(sectionStockMm2).size !== sectionStockMm2.length)
+            throw Error("section_stock");
+        brief.sectionStockMm2 = [...sectionStockMm2];
+    }
+    if (optional.includes("additionalLoadsN")) {
+        // Indices are meaningful only with a locked nodal layout. Never allow
+        // support loads, overwriting the primary force, or last-write-wins loads.
+        const count = brief.otherJointsMm?.length;
+        if (!count || !Array.isArray(additionalLoadsN) || additionalLoadsN.length !== forcesN.length)
+            throw Error("joint_load");
+        brief.additionalLoadsN = Array.from(additionalLoadsN, loads => {
+            if (!Array.isArray(loads) || loads.length > count)
+                throw Error("joint_load");
+            const used = new Set();
+            return Array.from(loads, load => {
+                if (!Array.isArray(load) || load.length !== 3 || !index(load[0], count + 3) || load[0] < 3 ||
+                    used.has(load[0]) || !pair(load.slice(1), 10000) || Math.hypot(load[1], load[2]) < 0.01)
+                    throw Error("joint_load");
+                used.add(load[0]);
+                return [load[0], load[1], load[2]];
+            });
+        });
+    }
+    const cases = forcesN.map((p, i) => JSON.stringify([p, ...(brief.additionalLoadsN?.[i] ?? []).slice().sort((a, b) => a[0] - b[0])]));
+    if (new Set(cases).size !== forcesN.length)
+        throw Error("brief");
+    if (optional.includes("clearanceMm")) {
+        if (!Array.isArray(clearanceMm) || clearanceMm.length !== 4 ||
+            !Array.from(clearanceMm).every(v => range(v, -10000, 10000)) ||
+            clearanceMm[0] >= clearanceMm[2] || clearanceMm[1] >= clearanceMm[3])
+            throw Error("clearance");
+        brief.clearanceMm = [...clearanceMm];
+    }
     return brief;
+}
+export function caseLoads(brief, loadNode, caseIndex) {
+    if (!index(caseIndex, brief.forcesN.length))
+        throw Error("load_case");
+    return [[loadNode, ...brief.forcesN[caseIndex]], ...(brief.additionalLoadsN?.[caseIndex] ?? [])];
+}
+// Clip the segment parameter against both slabs of a closed service window.
+// Contact, even just at a corner, violates the declared centreline clearance.
+function intersectsWindow(a, b, window) {
+    let enter = 0, leave = 1;
+    for (const k of [0, 1]) {
+        const delta = b[k] - a[k];
+        if (!delta) {
+            if (a[k] < window[k] || a[k] > window[k + 2])
+                return false;
+        }
+        else {
+            const t = (window[k] - a[k]) / delta, u = (window[k + 2] - a[k]) / delta;
+            enter = Math.max(enter, Math.min(t, u));
+            leave = Math.min(leave, Math.max(t, u));
+        }
+    }
+    return enter <= leave;
+}
+export function skipsTrussJoint(nodes, i, j) {
+    const [x, y] = nodes[i], [u, v] = nodes[j];
+    return nodes.some(([a, b], k) => k !== i && k !== j && (u - x) * (b - y) === (v - y) * (a - x) &&
+        (a - x) * (a - u) <= 0 && (b - y) * (b - v) <= 0);
+}
+// Stable member indices for section edits. Include all pairs, even ones
+// through obstacles: deciding to omit a member belongs to the author.
+export function mountDistances(nodes) {
+    if (!Array.isArray(nodes) || !range(nodes.length, 3, trussStudy.maxNodes) ||
+        !nodes.every(p => pair(p, 10000)))
+        throw Error("nodes");
+    const distances = [];
+    for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+            const dx = nodes[i][0] - nodes[j][0], dy = nodes[i][1] - nodes[j][1];
+            distances.push([i, j, Math.sqrt(dx * dx + dy * dy)]);
+        }
+    }
+    return distances;
+}
+// Geometry facts only. The author still chooses all connections and sections.
+export function trussMountConstraints(nodes, window) {
+    const throughWindow = [], throughJoint = [];
+    const counts = new Map();
+    const ids = nodes.map((_, i) => i).sort((i, j) => nodes[i][0] - nodes[j][0]);
+    for (const [i, j, length] of mountDistances(nodes)) {
+        const mm = Math.ceil(length);
+        counts.set(mm, (counts.get(mm) ?? 0) + 1);
+        if (window && intersectsWindow(nodes[i], nodes[j], window))
+            throughWindow.push([i, j]);
+        if (skipsTrussJoint(nodes, i, j))
+            throughJoint.push([i, j]);
+    }
+    let total = 0;
+    const pairsWithinMm = [...counts].sort(([a], [b]) => a - b).map(([mm, count]) => [mm, total += count]);
+    return { baseByX: ids.filter(i => nodes[i][1] === 0), offBaseByX: ids.filter(i => nodes[i][1] !== 0),
+        throughWindow, throughJoint, pairsWithinMm };
 }
 // Reject mechanisms before creating a project. Columns are the free translations
 // and rows are unit extensions. This is a kinematic screen, not a second solver.
@@ -118,11 +255,15 @@ export function checkTrussDraft(raw, brief) {
         const [i, j, area] = bar;
         if (!index(i, n) || !index(j, n) || i === j)
             throw Error("indices");
+        if (brief.clearanceMm && intersectsWindow(nodes[i], nodes[j], brief.clearanceMm))
+            throw new TrussMemberError("clearance_member", i, j);
         if (!range(area, 1, 10000))
             throw Error("area");
+        if (brief.sectionStockMm2 && !brief.sectionStockMm2.includes(area))
+            throw Error("section_stock");
         const key = [Math.min(i, j), Math.max(i, j)].join(":");
         if (pairs.has(key))
-            throw Error("duplicate");
+            throw new TrussMemberError("duplicate", i, j);
         pairs.add(key);
         elements.push([i, j, area]);
     }
@@ -157,6 +298,16 @@ export function volumeCm3(design) {
     return design.bars.reduce((s, [i, j, area]) => s + area *
         Math.hypot(nodes[j][0] - nodes[i][0], nodes[j][1] - nodes[i][1]), 0) / 1000;
 }
+// A component-wise envelope need not occur in a single load case. Keep the
+// first governing saved version for each quantity independently, also on ties.
+export function trussEnvelopeLabel({ results }) {
+    if (!results.length)
+        throw Error("truss:missing_evidence");
+    const movement = results.reduce((a, b) => b.maxMm > a.maxMm ? b : a);
+    const stress = results.reduce((a, b) => b.peakMPa > a.peakMPa ? b : a);
+    return "|u| " + movement.maxMm.toFixed(5) + " mm (V" + movement.version + ") · |σ| " +
+        stress.peakMPa.toFixed(4) + " MPa (V" + stress.version + ")";
+}
 export function trussSummary(brief, trial) {
     const { design, results } = trial;
     const volume = volumeCm3(design);
@@ -168,6 +319,9 @@ export function trussSummary(brief, trial) {
 // IDs never go back to the planner. Require one ordered, distinct version and
 // one terminal job for every load. The editor independently checks the physics.
 export function checkTrussProof(raw, draft, prior) {
+    return checkAxialProof(raw, draft.bars.length, prior);
+}
+export function checkAxialProof(raw, members, prior) {
     const p = object(raw, ["projectId", "modelId", "versionId", "jobId", "workerId", "version",
         "maxMm", "peakMPa", "energyJ", "criticalBar", "stressesMPa"]);
     if (![p.projectId, p.modelId, p.versionId, p.jobId].every(x => typeof x === "string" && /^[a-zA-Z0-9_-]{1,160}$/.test(x)) ||
@@ -178,8 +332,8 @@ export function checkTrussProof(raw, draft, prior) {
         p.versionId === r.versionId || p.jobId === r.jobId) ||
         !range(p.maxMm, 0, 1e6) || !range(p.peakMPa, 0, 1e9) || !range(p.energyJ, 0, 1e12) ||
         !(p.maxMm > 0 && p.peakMPa > 0 && p.energyJ > 0) ||
-        !index(p.criticalBar, draft.bars.length) || !Array.isArray(p.stressesMPa) ||
-        p.stressesMPa.length !== draft.bars.length || !p.stressesMPa.every(s => range(s, -1e9, 1e9)) ||
+        !index(p.criticalBar, members) || !Array.isArray(p.stressesMPa) ||
+        p.stressesMPa.length !== members || !p.stressesMPa.every(s => range(s, -1e9, 1e9)) ||
         Math.abs(p.stressesMPa[p.criticalBar]) !== p.peakMPa ||
         p.peakMPa !== Math.max(...p.stressesMPa.map(Math.abs)))
         throw Error("proof");

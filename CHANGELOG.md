@@ -1,5 +1,13 @@
 # Changelog
 
+## daji 3.10.3
+
+- [Let a model write Lese from a blank project](docs/tutorial-pwdt-automation.html#hub-lese-mission). Choose a cantilever, instrument support, field transfer or 3D stand in Hub. Review the solve allowance and optionally keep accepted scripts in the project.
+- Inspect the saved case that governed a passing design, even if it was not the last solve. Check reversed side loads before accepting a support based on four load combinations.
+- [Preview and reopen load cases](docs/tutorial-pwdt-automation.html#load-case-batches) in Workbench. Reading, applying and restoring a case require separate grants. Manual edits invalidate a pending restore even when the user returns to the same values.
+- [Use Lese 0.5.1](docs/tutorial-pwdt-automation.html#leselang-compatibility) for scoped navigation and readback in Hub and Installer. Opening a page does not authorize a service change. Installer reports the inspected version rather than its own application version.
+- Use each member's resolved material stiffness in the submitted model and its saved input checks. Keep the selected project's scripts and results separate when opening a new study.
+
 ## daji 3.10.2
 
 - [Start a truss study from a blank project](docs/tutorial-pwdt-automation.html#blank-project-truss). Follow the model's proposals in Workbench, compare multiple loads, take over manually and reopen the report without contacting the model.

@@ -10,6 +10,88 @@ defmodule KyuubikiWeb.Api.ProjectScriptsTest do
     %{project: project, route: "/api/v1/projects/#{project}/lese"}
   end
 
+  test "a study may attach accepted scripts only at its selected model head", %{
+    project: p,
+    route: route
+  } do
+    assert call("/api/v1/project-asset-formats", 200)["lese_expected_head"] == true
+    id = model(p)
+    {:ok, %{"latest_version_id" => first}} = Library.get_model(id)
+    data = Map.put(update([nil, id]), "expected_head", %{"model_id" => id, "version_id" => first})
+    {:ok, %{"version_id" => second}} = Library.create_version(id, %{"payload" => %{"v" => 2}})
+    assert first != second
+    assert call(route, 409, data)["error"] == "project_script_head_changed"
+    assert call(route, 200)["script_set"]["revision"] == 0
+
+    for bad <- [
+          nil,
+          %{},
+          %{"model_id" => id, "version_id" => ""},
+          %{"model_id" => model(p), "version_id" => second},
+          %{"model_id" => id, "version_id" => second, "extra" => true}
+        ] do
+      assert call(route, 422, Map.put(data, "expected_head", bad))["error"] ==
+               "invalid_project_scripts"
+    end
+
+    current = put_in(data, ["expected_head", "version_id"], second)
+    assert call(route, 200, current)["script_set"]["revision"] == 1
+    assert call(route, 200, current)["script_set"]["revision"] == 1
+
+    assert call(route, 422, Map.put(current, "base_revision", 1))["error"] ==
+             "invalid_project_scripts"
+
+    {:ok, _} = Library.create_version(id, %{"payload" => %{"v" => 3}})
+    assert call(route, 409, current)["error"] == "project_script_head_changed"
+    assert call(route, 200)["script_set"]["lese"] == current["lese"]
+  end
+
+  test "project programs compare every participating head atomically, without binding the last model",
+       %{project: p, route: route} do
+    assert call("/api/v1/project-asset-formats", 200)["lese_expected_heads"] == true
+
+    head = fn id ->
+      {:ok, %{"latest_version_id" => version}} = Library.get_model(id)
+      %{"model_id" => id, "version_id" => version}
+    end
+
+    {:ok, %{"project_id" => other}} = Library.create_project(%{"name" => "Unrelated"})
+    outside = head.(model(other))
+    [a, b, c] = Enum.map(1..3, fn _ -> head.(model(p)) end)
+    put = fn heads -> Map.put(update([nil]), "expected_heads", heads) end
+    data = put.([c, b, a])
+
+    for bad <- [
+          put.([a]),
+          put.([a, b, b]),
+          put.([a, b, %{c | "version_id" => a["version_id"]}]),
+          put.([a, b, nil]),
+          put.([a, b, Map.put(c, "extra", 1)]),
+          Map.put(data, "base_revision", 1),
+          Map.put(data, "expected_head", a),
+          %{data | "lese" => update([])["lese"]},
+          %{data | "lese" => update([nil, a["model_id"]])["lese"]}
+        ] do
+      assert call(route, 422, bad)["error"] == "invalid_project_scripts"
+    end
+
+    for heads <- [[a, b], [a, b, outside], [a, b, %{c | "version_id" => outside["version_id"]}]] do
+      assert call(route, 409, put.(heads))["error"] == "project_script_head_changed"
+    end
+
+    {:ok, _} = Library.create_version(a["model_id"], %{"payload" => %{"v" => 2}})
+    assert call(route, 409, data)["error"] == "project_script_head_changed"
+    assert call(route, 200)["script_set"]["revision"] == 0
+    current = put.([head.(a["model_id"]), b, c])
+    saved = call(route, 200, current)
+    assert saved["script_set"]["revision"] == 1
+    assert saved["script_set"]["lese"] == update([nil])["lese"]
+    assert call(route, 200, current) == saved
+    model(p)
+    assert call(route, 409, current)["error"] == "project_script_head_changed"
+    assert call(route, 200) == saved
+  end
+
   test "one of multiple distinct edits from the same revision wins", %{project: p, route: route} do
     start = update([nil])
 

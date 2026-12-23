@@ -283,11 +283,12 @@ export function useWorkbenchDataRefreshController({
     // library must not create a project before the requested ID can be checked.
     const query = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
     const embeddedDesktop = query?.get("desktopLayout") === "1" && window.parent !== window;
-    // A standalone authoring session can request an empty start too. This only
-    // suppresses the implicit first project; it grants no actions or storage.
-    const manual = query?.get("newProject") === "manual";
-    if (manual && (query?.get("study") === "beam-editor" || query?.get("study") === "truss-editor")) {
-      // A fresh, opt-in editor must never attach the first project in the library.
+    // Manual suppresses implicit creation; blank also suppresses selecting
+    // a library entry. Neither query grants actions or storage.
+    const entry = query?.get("newProject");
+    const manual = entry === "manual";
+    const study = query?.get("study");
+    if (entry === "blank" || (manual && study && ["beam-editor","beam-script","truss-editor","truss-script","truss-lese"].includes(study))) {
       void refreshProjects(false, undefined, { preserveSelection: true });
     } else void refreshProjects(!embeddedDesktop && !manual);
   }, []);

@@ -8,6 +8,42 @@ import { readStudyFailure, studyRequestId } from "../ui/shared/study-model-evide
 import { studyFailureText } from "../ui/shared/beam-study-diagnostics.js";
 import { modelRequestUrl, modelRoutePreview, requestModelContent } from "../ui/hub-model-protocol.js";
 
+test("authoring requests raw Lese, never interpolated JSON, and leaves structured planners unchanged", async t => {
+  const source = 'fn main() = "ok"';
+  const sent = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    const body = JSON.parse(init.body);
+    assert.equal(init.redirect, "error");
+    sent.push(body);
+    const reply = url.pathname.endsWith("/responses") ?
+      {status:"completed",output:[{role:"assistant",type:"message",content:[{type:"output_text", text:source}]}]} :
+      url.pathname.endsWith("/api/chat") ? {done:true,message:{role:"assistant",content:source}} :
+      {choices:[{finish_reason:"stop",message:{role:"assistant",content:source}}]};
+    return Response.json(reply);
+  });
+  for (const protocol of ["ollama","chat","responses"]) {
+    const args = {protocol, baseUrl:"https://model.example", model:"author", messages:[{role:"user",content:"write"}]};
+    assert.equal(await requestModelContent({...args,output:"lese"}),source);
+    const plain = sent.at(-1);
+    assert.equal(plain.format ?? plain.response_format ?? plain.text,undefined);
+    assert.deepEqual(plain.input ?? plain.messages,args.messages);
+    if (protocol==="ollama") assert.deepEqual(plain.options,{temperature:0,num_predict:1536});
+    if (protocol==="responses") assert.equal(plain.store,false);
+    await assert.rejects(requestModelContent({...args,output:"lese",responseSchema:{}}),/mutually exclusive/);
+    await assert.rejects(requestModelContent({...args,output:"other"}),/Unsupported model output/);
+    await requestModelContent(args);
+    const structured = sent.at(-1);
+    assert.ok(structured.format ?? structured.response_format ?? structured.text?.format);
+  }
+  assert.equal(sent.length,6);
+  for (const model of ["gpt-oss:20b","org/gpt-oss:120b","not-gpt-oss:1b"]) {
+    await requestModelContent({protocol:"ollama",baseUrl:"https://model.example",model,messages:[],output:"lese"});
+    const reasoning=!model.startsWith("not-");
+    assert.equal(sent.at(-1).think,reasoning?"low":undefined);
+    assert.equal(sent.at(-1).options.num_predict,reasoning ? 2048 : 1536);
+  }
+});
+
 test("a provider endpoint pasted in full is never appended twice or used with a conflicting protocol", () => {
   for (const [protocol, base, suffix] of [
     ["responses", "https://model.example/team/v1", "/responses"],

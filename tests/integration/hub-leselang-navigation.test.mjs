@@ -4,11 +4,13 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
-import { assertNoPageErrors, chromium, createDesktopShellRegressionEnvironment } from "./desktop-shell-regression.shared.mjs";
+import { assertNoPageErrors, chromium, createDesktopShellRegressionEnvironment,
+  shellCommandsSince, traceShellPolling } from "./desktop-shell-regression.shared.mjs";
 import { launchIntegrationBrowser } from "./playwright-browser.shared.mjs";
 import { verifyLeselangProjectLookup } from "./hub-leselang-lookup.shared.mjs";
 import { checkStudyAuthoring } from "./hub-leselang-authoring.shared.mjs";
 import { routeLeselangBridge, runShellLese } from "./leselang-browser-bridge.shared.mjs";
+import { verifyProcessControls } from "./leselang-processes.shared.mjs";
 import { describeLeselang, leseWorker } from "./leselang-version.shared.mjs";
 
 const root = process.env.KYUUBIKI_LESELANG_ROOT;
@@ -26,12 +28,15 @@ test("Leselang VM navigates the real Hub and reads the visible destination", {
   const { createNodeAgentTransport } = await import(pathToFileURL(path.join(dist, "node/index.js")));
   const source = await readFile(sample, "utf8");
   const librarySource = await readFile(new URL("open-project-library.lese", sample), "utf8");
+  const homeSource = await readFile(new URL("open-home.lese", sample), "utf8");
+  const choose = await readFile(new URL("choose-library-task.lese", sample), "utf8");
   const lookupSource = await readFile(new URL("lookup-library-project.lese", sample), "utf8");
   const desktop = await createDesktopShellRegressionEnvironment();
   t.after(() => desktop.cleanup());
   const browser = await launchIntegrationBrowser(chromium);
   t.after(() => browser.close());
   const page = await browser.newPage();
+  await traceShellPolling(page);
   // Serve just the real SDK Bridge implementation, only on this test page.
   const {sdk}=await routeLeselangBridge(page,desktop.hubUrl,dist);
   await page.goto(desktop.hubUrl, { waitUntil: "networkidle" });
@@ -48,7 +53,7 @@ test("Leselang VM navigates the real Hub and reads the visible destination", {
   const carrier = makeCarrier();
   t.after(() => carrier.close(endpoint));
   function run(afterClick, profile = "tools", projectId) {
-    const program = { tools: source, library: librarySource, lookup: lookupSource }[profile];
+    const program = { tools:source, library:librarySource, home:homeSource, lookup:lookupSource, browse:choose, workflows:choose }[profile];
     return runShellLese({ page, carrier, endpoint, sdk, program, profile, projectId, afterClick });
   }
   await assertVisiblePage("projects", "tools");
@@ -100,6 +105,45 @@ test("Leselang VM navigates the real Hub and reads the visible destination", {
   assert.ok(locations(library.trace.slice(0, libraryClick)).includes("projects/start"));
   assert.ok(locations(library.trace.slice(libraryClick + 1)).includes("projects/library"));
   await assertLibrary();
+  await t.test("a library task is a scoped destination, not an import, refresh or launch",async()=>{
+    const selected=async name=>{
+      await page.locator("#library-task-"+name).waitFor({state:"visible",timeout:3000});
+      assert.equal(await page.locator("#library-tasks [aria-pressed=true]").getAttribute("aria-controls"),"library-task-"+name);
+    };
+    const actions=async()=>page.evaluate(()=>window.__mockInvocations
+      .filter(c=>/catalog|workload|import|launch|install/.test(c.command)).map(c=>c.command));
+    await selected("browse");
+    const before=await actions();
+    const opened=await run(undefined,"workflows");
+    assert.deepEqual(opened.report.result,{type:"string",value:"workflows"});
+    const clicks=trace=>trace.filter(row=>row.op==="gui.click").map(row=>row.target);
+    assert.deepEqual(clicks(opened.trace),["open_task"]);
+    assert.equal(opened.trace.filter(row=>row.op==="gui.observe" && row.target==="library_task").at(-1).value.value,"workflows");
+    await selected("workflows");
+    const repeated=await run(undefined,"workflows");
+    assert.equal(repeated.report.result.value,"workflows");
+    assert.deepEqual(clicks(repeated.trace),[]);
+    assert.equal((await run(undefined,"browse")).report.result.value,"browse");
+    await selected("browse");
+    const stale=await run(async()=>{
+      await selected("workflows");
+      await page.locator("#library-managed-workloads-label").click();
+      await page.locator("#workflow-catalog-label").click();
+    },"workflows");
+    assert.equal(stale.report.result.value,"expired");
+    await selected("workflows");
+    await page.locator("#library-intro-label").click();
+    const unavailable=await run(undefined,"browse");
+    assert.equal(unavailable.report.result.value,"unavailable");
+    assert.deepEqual(clicks(unavailable.trace),[]);
+    await selected("intake");
+    const blocked=await run(undefined,"home");
+    assert.equal(blocked.report.result.value,"unavailable");
+    assert.deepEqual(clicks(blocked.trace),[]);
+    await selected("intake");
+    await page.locator("#library-managed-workloads-label").click();
+    assert.deepEqual(await actions(),before);
+  });
   const pilot = process.env.KYUUBIKI_PILOT_PROJECT_JSON;
   await t.test(pilot ? "sealed six-case pilot lookup during sync, failure and retry" : "fixture project lookup during sync, failure and retry",
     () => verifyLeselangProjectLookup(page, id => run(undefined, "lookup", id), pilot));
@@ -171,5 +215,54 @@ test("Leselang VM navigates the real Hub and reads the visible destination", {
   assert.deepEqual(interrupted.trace.filter(row => row.op === "gui.click"), clicks);
   assert.equal(reads(interrupted.trace).at(-1), "projects");
   await assertVisiblePage("projects", "tools");
+  await t.test("navigation does not outlive an operator taking over the same page",async()=>{
+    const beforeClick=async()=>{
+      await page.evaluate(async()=>{
+        await window.__kyuubikiGui.invoke("nav/open",{page:"tools"});
+        await window.__kyuubikiGui.invoke("nav/open",{page:"projects"});
+      });
+    };
+    await assert.rejects(runShellLese({page,carrier,endpoint,sdk,program:librarySource,profile:"library",beforeClick}),
+      /stale_revision|stale revision|control is disabled/);
+    await assertVisiblePage("projects","tools");
+    await page.locator("[data-projects-pane=start]").waitFor({state:"visible"});
+    const expired=await run(async()=>{
+      await back();
+      await page.locator(".hub-nav__item[data-target=tools]").click();
+    });
+    assert.deepEqual(expired.report.result,{type:"boolean",value:false});
+    assert.equal(reads(expired.trace).at(-1),"expired");
+    await assertVisiblePage("tools","projects");
+    await back();
+  });
+  await t.test("Separate runtime page and process grants cannot stand in for solver readiness", () =>
+    verifyProcessControls({ page, carrier, endpoint, sdk }));
+  await t.test("a fresh return grant connects runtime and library without extra commands",async()=>{
+    async function returnHome() {
+      const index=await page.evaluate(()=>window.__mockInvocations.length);
+      const home=await run(undefined,"home");
+      assert.deepEqual(home.trace[0].value.slice().sort(),["current_location","open_home"]);
+      assert.deepEqual(home.trace.filter(e=>e.op==="gui.click").map(e=>e.target),["open_home"]);
+      assert.equal(home.report.result.value,"projects/start");
+      await assertVisiblePage("projects","runtimes");
+      assert.equal(await page.locator("[data-projects-pane=start]").isVisible(),true);
+      assert.deepEqual(await shellCommandsSince(page,index),[]);
+    }
+    await returnHome();
+    assert.equal((await run(undefined,"library")).report.result.value,true);
+    await assertLibrary();
+    await returnHome();
+    assert.equal((await run(undefined,"home")).report.result.value,"unavailable");
+  });
+  await t.test("a direct preference read cannot hide behind the background poll",async()=>{
+    const start=await page.evaluate(async()=>{
+      const start=window.__mockInvocations.length;
+      await window.__TAURI__.core.invoke("get_global_language_preference",{});
+      return start;
+    });
+    await page.waitForFunction(i=>window.__mockInvocations.slice(i).some(c=>window.__mockPreferencePolls.has(c)),
+      start,{timeout:6000});
+    assert.deepEqual(await shellCommandsSince(page,start),["get_global_language_preference"]);
+  });
   await assertNoPageErrors(page);
 });

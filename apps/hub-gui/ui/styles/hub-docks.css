@@ -292,3 +292,31 @@
   .hub-shell .hub-nav button.hub-nav__item { padding: 6px 8px; border: none; }
   .hub-shell .hub-nav { gap: 2px; padding: 0; }
 }
+#hub-confirmation {
+  width: min(420px, 92vw);
+  max-height: 88dvh;
+  margin: auto;
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid #535b66;
+  color: var(--dock-text);
+  background: var(--dock-body);
+  box-shadow: 0 16px 60px #0008;
+  font: 14px/1.5 var(--dock-font);
+}
+#hub-confirmation::backdrop { background: #090c10ad; }
+#mission-room #hub-confirmation {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  width: min(420px, 86vw);
+  height: fit-content;
+  overflow: auto;
+  box-shadow: 0 0 0 100vmax #090c10ad, 0 16px 60px #0008;
+}
+#mission-room #hub-confirmation #hub-confirm-accept { color: white; background: var(--dock-action); }
+#hub-confirmation p { margin: 0; padding: 18px; white-space: pre-line; overflow-wrap: anywhere; }
+#hub-confirmation > div { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px; background: var(--dock-header); }
+#hub-confirmation button { min-width: min(88px, 32vw); min-height: 32px; }
+#hub-confirm-accept { color: white; background: var(--dock-action); }
+#hub-confirmation button:focus-visible { outline: 2px solid #73b9ee; outline-offset: 1px; }

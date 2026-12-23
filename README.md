@@ -8,7 +8,24 @@ Automate studies from Rust, Python or Elixir without opening the editor.
 
 [Quick start](#quick-start) · [Workbench tour](#inside-workbench) · [SDKs](docs/headless-sdks.md) · [What's new](CHANGELOG.md) · [简体中文](docs/README.zh-CN.md)
 
-## From a blank project to 28 checked load cases
+## Three stands. Nine solves. One design passed.
+
+**daji 3.10.3** · Start in **Hub → AI study → Lese**. Give the model the
+mounting points, loads and limits. It writes Lese for a blank project.
+Workbench shows each design as Rust Agents on a Mac and Ubuntu solve it.
+
+[![The instrument stand in Workbench: design 1, load V2, axial stress, with three designs ranked below](docs/assets/screenshots/hub-lese-stand-review.png)](docs/tutorial-pwdt-automation.html#hub-lese-mission)
+
+**The last solve was V9. The one worth inspecting was V2.** Only design 1
+passed all three loads. Workbench returned to the saved case that governed
+the result: **0.03364 mm** displacement and **8.438 MPa** axial stress.
+The screenshot shows a pre-release 3.10.2 development build with a self-hosted
+model. This linear truss study does not check buckling or joints.
+
+[Run the study](docs/tutorial-pwdt-automation.html#hub-lese-mission) · [Compare saved cases](docs/tutorial-pwdt-automation.html#load-case-batches) · [See the eight-case check](releases/snapshots/3.10.3.json)
+
+<details>
+<summary><strong>From a blank project to 28 checked load cases</strong></summary>
 
 **daji 3.10.2** · Start with a span, supports and four loads. A local model proposes
 a truss. Workbench draws each design, sends the cases to two Rust Agents and
@@ -21,6 +38,8 @@ The screenshot is from a pre-bump browser run with Qwen2.5 3B, not a cloud bench
 The drawing shows one load. The ranking uses all four.
 
 [Run the truss study](docs/tutorial-pwdt-automation.html#blank-project-truss) · [Compare a cantilever](docs/tutorial-pwdt-automation.html#automatic-study) · [Inspect the saved job](docs/assets/screenshots/hub-study-saved-job.png)
+
+</details>
 
 <details>
 <summary><strong>Take the automation with the project</strong></summary>
@@ -111,7 +130,7 @@ This builds the request; it does not submit a solve.
 | :--- | :--- |
 | Model a structure | [First study](docs/tutorial-first-research.html) · [Compare load cases](docs/tutorial-first-research.html#load-cases) |
 | Build a pipeline | [Connect operators](docs/tutorial-composite-workflow.html) · [Create a reusable subgraph](docs/tutorial-composite-workflow.html#subgraphs) |
-| Drive the GUI | [Lese 0.5.0 for Hub, Workbench and Installer](docs/tutorial-pwdt-automation.html#leselang-compatibility) · [PWDT](docs/tutorial-pwdt-automation.html) |
+| Drive the GUI | [Lese 0.5.1 for Hub, Workbench and Installer](docs/tutorial-pwdt-automation.html#leselang-compatibility) · [PWDT](docs/tutorial-pwdt-automation.html) |
 | Run without a GUI | [Headless SDKs](docs/headless-sdks.md) · [Research agent guide](llms.txt) |
 | Run locally | [Runtime modes](docs/book-ch04-runtime-modes.html) · `make help` then `make hot-local` with prerequisites installed |
 
@@ -219,7 +238,7 @@ and keep the earlier observations without assuming the clamp behaves identically
 
 ## Project Status
 
-Current development and packaging version: **daji 3.10.2**. See the [release snapshot](releases/snapshots/3.10.2.json) and [version and evidence ledger](docs/current-line.md#version-and-evidence-ledger).
+Current development and packaging version: **daji 3.10.3**. See the [release snapshot](releases/snapshots/3.10.3.json) and [version and evidence ledger](docs/current-line.md#version-and-evidence-ledger).
 
 **Would the lightest beam still pass in 3D?** [Compare designs in Workbench](docs/tutorial-first-research.html#beam-design-sweep) or [replay the stepped-beam study](docs/tutorial-headless-rust.html#coupled-step). Of 26 shortlisted designs, 11 exceeded the 1 mm limit in at least one of the sampled 3D checks. The remaining 15 are candidates for further testing, not qualified parts.
 

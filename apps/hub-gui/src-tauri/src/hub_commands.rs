@@ -162,19 +162,47 @@ async fn launch_workbench_gui(
     }
 }
 
+fn open_installer() -> Result<String, String> {
+    launch_desktop_app_with_fallback(
+        "installer-gui",
+        "installer-gui",
+        "Kyuubiki Installer",
+        "kyuubiki-installer-gui",
+    )
+}
+
+use kyuubiki_desktop_runtime::project_handoff::study_pool;
+
+#[tauri::command]
+async fn check_study_pool(kind: study_pool::Study) -> Result<study_pool::Pool, String> {
+    tauri::async_runtime::spawn_blocking(move || study_pool::read_pool(kind))
+        .await
+        .map_err(|_| "study:unreachable".to_string())?
+}
+
+#[tauri::command]
+async fn inspect_study_pool(
+    window: tauri::WebviewWindow,
+    offer: String,
+    kind: study_pool::Study,
+) -> Result<study_pool::Pool, String> {
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        study_pool::launch(kind, &offer, open_installer)
+    })
+    .await
+    .map_err(|_| "handoff:unavailable".to_string())?;
+    if window.is_visible().unwrap_or(false) {
+        let _ = window.set_focus();
+    }
+    result
+}
+
 #[tauri::command]
 async fn launch_installer_gui(
     view: Option<String>,
     model_step: Option<[u8; 2]>,
 ) -> Result<String, String> {
-    let launch = || {
-        launch_desktop_app_with_fallback(
-            "installer-gui",
-            "installer-gui",
-            "Kyuubiki Installer",
-            "kyuubiki-installer-gui",
-        )
-    };
+    let launch = open_installer;
     match view.as_deref() {
         None => launch(),
         Some("services") => tauri::async_runtime::spawn_blocking(move || {
@@ -291,10 +319,14 @@ fn main() {
             save_study_document,
             model_credential::model_credential,
             model_credential::model_completion,
+            lese::lese_execute,
+            lese::lese_reply,
             project_bundle_validate,
             project_bundle_diff,
             launch_workbench_gui,
             launch_installer_gui,
+            inspect_study_pool,
+            check_study_pool,
             get_global_language_preference,
             set_global_language_preference,
             open_docs_index,

@@ -1,0 +1,71 @@
+import { Bridge, guardBindings, type Adapter, type Request, type Reply, type Scope } from "./lese-bridge.ts";
+
+export type Exchange = (request:Request) => Promise<Reply>;
+type Invoke = (command:string, payload:object) => Promise<unknown>;
+type Channel = new() => { onmessage: (request:Request) => void };
+
+// Only desktop shells own a carrier. Workbench uses an already paired private port.
+export async function runNativeLese(invoke: Invoke, scope: Scope, source: string, exchange: Exchange,
+  signal: AbortSignal, args: Record<string,string> = {}) {
+  const Channel = (window as unknown as { __TAURI__?: {core?:{Channel?: Channel}} }).__TAURI__?.core?.Channel;
+  if (!Channel || signal.aborted) throw Error("lese:unavailable");
+  const effects = new Channel();
+  let closed = false, failure = false;
+  const reply = (reply: Reply | null) => invoke("lese_reply", {session:scope.session,reply});
+  const cancel = () => { closed = true; void reply(null).catch(() => {}); };
+  signal.addEventListener("abort",cancel,{once:true});
+  effects.onmessage = async request => {
+    try {
+      if (closed || request.window!==scope.window || request.epoch!==scope.epoch ||
+          request.session!==scope.session) throw Error("lese:scope");
+      const response = await exchange(request);
+      if (!closed) await reply(response);
+    } catch { failure = true; cancel(); }
+  };
+  try {
+    const raw = await invoke("lese_execute",{scope,source,arguments:args,effects});
+    if (closed || failure || typeof raw!=="string") throw Error("lese:transport");
+    return JSON.parse(raw);
+  } finally {
+    signal.removeEventListener("abort",cancel);
+    closed = true;
+  }
+}
+
+export function registeredVisit(scope:Scope, controls:Record<string,Adapter>, requireLive:()=>void) {
+  requireLive();
+  const live = new Bridge(scope);
+  guardBindings(live,requireLive);
+  const count = Object.keys(controls).length;
+  for (const [name, adapter] of Object.entries(controls)) live.register(name, adapter);
+  const trace: { op:string; name?:string; read?:string }[] = [];
+  const handle = async (request: Request) => {
+    requireLive();
+    if (trace.length >= 256) throw Error("lese:limit");
+    const response = await live.handle(request);
+    requireLive();
+    const name = (request.arguments.target as {name?:string})?.name;
+    const read = request.operation === "gui.observe" && response.status==="ok"
+      ? (response.value as {value?:string})?.value : undefined;
+    trace.push({op: request.operation, name, read});
+    return response;
+  };
+  // Neither the VM's automatic inventories nor a guessed return value count
+  // as an observation made by the authored script after its own last action.
+  function verify(value: unknown, result: string, click?: string) {
+    requireLive();
+    const body = trace.slice(1+2*count, -count);
+    const actions = body.filter(t => t.op==="gui.click" || t.op==="gui.set_text");
+    const clicks = actions.filter(t => t.op==="gui.click");
+    const last = actions.at(-1);
+    const observations = body.slice(last ? body.indexOf(last)+1 : 0)
+      .filter(t => t.op==="gui.observe" && t.name===result);
+    if (!count || trace[0]?.op!=="gui.list" || typeof value!=="string" || !observations.length ||
+        (click ? clicks.length!==1 || clicks[0].name!==click || clicks[0]!==last : actions.length!==0) ||
+        observations.at(-1)?.read!==value || controls[result].read().value!==value) {
+      throw Error("lese:readback");
+    }
+    return body.map(t => [t.op,t.name]);
+  }
+  return { handle, verify, close:()=>live.close() };
+}

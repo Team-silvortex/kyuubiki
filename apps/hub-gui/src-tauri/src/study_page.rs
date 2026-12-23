@@ -2,6 +2,7 @@ use serde::Deserialize;
 
 #[derive(Deserialize)]
 struct Report {
+    format: Option<String>,
     readout: Readout,
     #[serde(rename = "jobGroup")]
     group: String,
@@ -29,9 +30,17 @@ fn text(s: &str) -> String {
 // The renderer owns all markup. No script, active content, local resource
 // references, or filenames from the model or the embedded Workbench.
 pub(super) fn render(json: &str) -> Result<String, String> {
-    let Report { readout: r, group } =
-        serde_json::from_str(json).map_err(|_| "study_document:readout")?;
-    if r.facts.is_empty() || r.facts.len() > 10 || r.notes.len() > 10 {
+    let Report {
+        format,
+        readout: r,
+        group,
+    } = serde_json::from_str(json).map_err(|_| "study_document:readout")?;
+    let valid_rows = match format.as_deref() {
+        // One summary per design followed by three loads per design.
+        Some("kyuubiki.stand-lese/v1") => r.facts.len() == 3 + 3 * 3,
+        _ => (1..=10).contains(&r.facts.len()),
+    };
+    if !valid_rows || r.notes.len() > 10 {
         return Err("study_document:readout".into());
     }
     let facts = r
@@ -92,6 +101,20 @@ summary{{cursor:pointer;color:#0b6666;padding:16px 0}}pre{{font-size:13px;white-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stand_page_needs_all_three_summaries_and_nine_jobs_only() {
+        for count in [0, 10, 11, 12, 13] {
+            let mut raw = serde_json::json!({
+                "format":"kyuubiki.stand-lese/v1", "jobGroup":"stand",
+                "readout":{"language":"en","caption":"Study","title":"Stand","details":"Data",
+                    "notes":[],"spec":"N","facts":vec![["Label","Value"];count]}
+            });
+            assert_eq!(render(&raw.to_string()).is_ok(), count == 12);
+            raw["format"] = serde_json::json!("kyuubiki.beam-lese/v1");
+            assert_eq!(render(&raw.to_string()).is_ok(), count == 10);
+        }
+    }
 
     #[test]
     fn offline_report_only_renders_text_and_keeps_the_original_record() {

@@ -4,31 +4,13 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import type { StudyKind } from "@/lib/api/study-types";
 import type { ViewportRenderDiagnostics, ViewportRenderStrategy } from "./workbench-render-diagnostics";
 
+import type { CameraState, ProjectionMode, ViewPreset } from "@/lib/workbench/spatial-observation";
+export type { CameraState, ProjectionMode, ViewPreset } from "@/lib/workbench/spatial-observation";
 import type { SidebarSection } from "./workbench-types";
 export type { StudyKind };
 
-export type PlaneResultField =
-  | "von_mises"
-  | "principal_stress_1"
-  | "max_in_plane_shear"
-  | "average_potential"
-  | "potential_gradient_x"
-  | "potential_gradient_y"
-  | "electric_field_x"
-  | "electric_field_y"
-  | "electric_field_magnitude"
-  | "electric_flux_density_x"
-  | "electric_flux_density_y"
-  | "electric_flux_density_magnitude"
-  | "average_temperature"
-  | "average_temperature_delta"
-  | "temperature_gradient_x"
-  | "temperature_gradient_y"
-  | "heat_flux_x"
-  | "heat_flux_y"
-  | "heat_flux_magnitude"
-  | "thermal_strain"
-  | "mechanical_strain";
+import type { PlaneResultField } from "./workbench-defaults";
+export type { PlaneResultField };
 
 export type LineResultField =
   | "axial_stress"
@@ -115,6 +97,10 @@ export type PlaneNode = {
   potential?: number;
   charge_density?: number;
   fix_potential?: boolean;
+  temperature?: number;
+  fix_temperature?: boolean;
+  heat_load?: number;
+  temperature_delta?: number;
   fix_x: boolean;
   fix_y: boolean;
   load_x: number;
@@ -163,17 +149,6 @@ export type Bounds = {
   width: number;
   height: number;
 };
-
-export type CameraState = {
-  yaw: number;
-  pitch: number;
-  zoom: number;
-  panX: number;
-  panY: number;
-};
-
-export type ViewPreset = "iso" | "front" | "right" | "top";
-export type ProjectionMode = "ortho" | "persp";
 
 export type WorkbenchViewportProps = {
   /** Undefined for ordinary studies; zero shows the undeformed stress field. */
@@ -424,7 +399,7 @@ export function truss3dDragDelta(node: { x: number; y: number; z: number }, boun
 }
 
 export function planeStressFill(value: number, maxValue: number): string {
-  if (!Number.isFinite(value) || !Number.isFinite(maxValue) || maxValue <= 1.0e-9) return "hsl(206 20% 84%)";
+  if (!Number.isFinite(value) || !Number.isFinite(maxValue) || maxValue <= 0) return "hsl(206 20% 84%)";
   const ratio = Math.min(1, Math.max(0, Math.abs(value) / maxValue));
   const hue = 205 - ratio * 175;
   const lightness = 84 - ratio * 28;

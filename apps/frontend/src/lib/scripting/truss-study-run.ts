@@ -2,8 +2,9 @@ import type { Truss2dJobInput } from "../api/fem-2d-line";
 import type { JobState } from "../api/fem-shared";
 import type { StudyControls } from "./editor-study-port";
 import { sameTrussInput, trussInput, trussProof } from "../models/truss-study-proof.ts";
+import { packReviewFrame, type ReviewFrame } from "../models/study-review.ts";
 import { checkTrussProof, trussChoice, trussSummary, type TrussBrief, type TrussStep,
-  type TrussDraft, type TrussTrial, type TrussProof } from "../../../../desktop-shared/src/truss-study.ts";
+  type TrussDraft, type TrussTrial, type TrussProof, type TrussFeedback } from "../../../../desktop-shared/src/truss-study.ts";
 
 export type TrussEditor = {
   truss?: Truss2dJobInput; history: readonly unknown[]; job: JobState | null; result: unknown;
@@ -12,6 +13,8 @@ export type TrussProgress = {
   step: TrussStep | "decision"; modelCall: number; phase: "working" | "confirmed";
   caseIndex: number; draft?: TrussDraft; trials: TrussTrial[]; results: TrussProof[];
   brief: TrussBrief;
+  frames?: ReadonlyMap<string, ReviewFrame>;
+  script?: { stage: "build" | "read" | "revise" | "select"; rejection?: TrussFeedback };
 };
 
 function identity(raw: unknown) {
@@ -19,7 +22,12 @@ function identity(raw: unknown) {
   return raw;
 }
 
-export async function driveTrussStudy(brief: TrussBrief, r: StudyControls<TrussProgress,TrussEditor>) {
+type Controls = StudyControls<TrussProgress,TrussEditor>;
+
+// The Hub and a scoped Lese session use the same version fences and result checks.
+export function createTrussSeries(brief: TrussBrief, r: Omit<Controls,"decide"> & {
+  verifyWorker?(workerId: string): void;
+}) {
   const capture = () => {
     const s = r.snapshot(), e = r.editor();
     return { project:s.selectedProjectId, model:s.selectedModelId, version:s.selectedVersionId,
@@ -33,6 +41,7 @@ export async function driveTrussStudy(brief: TrussBrief, r: StudyControls<TrussP
       prior.version || prior.truss || prior.job || prior.result || prior.history.length) throw Error("truss:blank_required");
   const name = "Truss " + crypto.randomUUID().slice(0,8);
   const proofs: TrussProof[] = [], trials: TrussTrial[] = [];
+  const frames = new Map<string, ReviewFrame>();
   let results: TrussProof[] = [], draft: TrussDraft | undefined, expected: Truss2dJobInput | undefined;
   let modelCall = 0, caseIndex = 0;
 
@@ -110,7 +119,7 @@ export async function driveTrussStudy(brief: TrussBrief, r: StudyControls<TrussP
   }
 
   async function solve(design: TrussDraft) {
-    const input = trussInput(design,brief.forcesN[caseIndex]);
+    const input = trussInput(design,brief.forcesN[caseIndex],brief.additionalLoadsN?.[caseIndex]);
     await step("geometry",async () => {
       await invoke("state/replaceTruss2dModel", input);
       await published(s => s.study === "truss_2d" && s.model === prior.model && s.version === prior.version &&
@@ -143,35 +152,59 @@ export async function driveTrussStudy(brief: TrussBrief, r: StudyControls<TrussP
       const proof = checkTrussProof(trussProof(ids,input,stored),design,proofs);
       if (JSON.stringify(trussProof(ids,input,{job,result})) !== JSON.stringify(proof))
         throw Error("truss:readback_mismatch");
+      // A final summary is rendered without a current result. Fence every
+      // actual job here, before acceptance, not in the presentation callback.
+      r.verifyWorker?.(proof.workerId);
+      const frame = packReviewFrame({kind:"truss_2d",model:input},proof,stored.result);
+      if (frame) frames.set(proof.jobId,frame);
       proofs.push(proof);
       results.push(proof);
       return proof;
     });
   }
 
-  while (modelCall < brief.calls) {
+  async function advance(decide: Controls["decide"]) {
+    if (modelCall >= brief.calls) return;
     await r.beforeDispatch(head);
     guard();
     caseIndex = 0;
     results = [];
     announce("decision","working");
-    const next = await r.decide() as { call?:number; proposal?:unknown } | undefined;
+    const next = await decide() as { call?:number; proposal?:unknown } | undefined;
     await r.beforeDispatch(head);
     guard();
     if (!Number.isSafeInteger(next?.call) || !next?.call || next.call <= modelCall || next.call > brief.calls)
       throw Error("truss:call");
     modelCall = next.call;
     const design = trussChoice(next.proposal,brief,trials);
-    if (!design) break;
+    if (!design) return;
     draft = design;
     if (!trials.length) await create();
     for (caseIndex=0; caseIndex < brief.forcesN.length; caseIndex++) await solve(design);
-    trials.push({design,results});
-    r.send({type:"trial", ...trussSummary(brief,trials[trials.length - 1])});
+    const trial = {design,results};
+    trials.push(trial);
+    r.send({type:"trial", ...trussSummary(brief,trial)});
+    return trial;
   }
-  await r.beforeDispatch(head);
-  guard();
-  if (!proofs.length) throw Error("truss:no_results");
-  r.show({ step:"readback", phase:"confirmed", modelCall, caseIndex:brief.forcesN.length-1,
-    draft, trials, results:[], brief });
+  async function finish() {
+    await r.beforeDispatch(head);
+    guard();
+    if (!proofs.length) throw Error("truss:no_results");
+    r.show({ step:"readback", phase:"confirmed", modelCall, caseIndex:brief.forcesN.length-1,
+      draft, trials, results:[], brief, frames });
+  }
+  function planning(script: NonNullable<TrussProgress["script"]>) {
+    guard();
+    r.show({step:"decision",phase:"working",modelCall,caseIndex:0,brief,script,
+      trials:[...trials],results:[]});
+  }
+  return { advance, finish, planning, checkHead:head };
+}
+
+export async function driveTrussStudy(brief: TrussBrief, r: Controls) {
+  const series = createTrussSeries(brief,r);
+  while (await series.advance(() => r.decide())) {
+    // Only a complete, verified trial unlocks the next decision.
+  }
+  await series.finish();
 }

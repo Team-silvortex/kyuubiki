@@ -31,6 +31,7 @@ export function showModelHandoff(ticket) {
     };
     return {
         signal: controller.signal,
+        detail(text) { status.textContent = `${label} · ${index}/${total} · ${text}`; },
         async beforeReceipt() {
             pending = false;
             if (index === total || controller.signal.aborted)

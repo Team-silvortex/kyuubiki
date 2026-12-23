@@ -36,11 +36,12 @@ export function onDemandReport({ load, render, reset }) {
 }
 
 export function bindReportViews(navigation, integrity, preview, refreshPlan) {
+  let deferredIntegrity;
   const updates = document.getElementById("update-panel-root");
   const channel = document.getElementById("update-channel-select");
   const loadVisible = () => {
     const page = navigation.page();
-    if (page === "integrity") integrity.enter();
+    if (page === "integrity" && deferredIntegrity !== navigation.revision()) integrity.enter();
     if (page === "updates" && updates.dataset.activeInstallerSection === "staging") preview.enter();
   };
 
@@ -55,4 +56,10 @@ export function bindReportViews(navigation, integrity, preview, refreshPlan) {
     loadVisible();
   });
   loadVisible();
+  // The observer runs after synchronous navigation. A view-only grant may
+  // display the panel but must not perform its usual first native read.
+  return openPage => page => {
+    openPage(page);
+    if (page === "integrity") deferredIntegrity = navigation.revision();
+  };
 }

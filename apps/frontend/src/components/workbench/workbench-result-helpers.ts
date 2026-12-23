@@ -32,29 +32,6 @@ import {
 } from "@/components/workbench/workbench-copy";
 import { getWorkbenchMaterialCopy } from "@/components/workbench/workbench-extended-language-copy";
 
-type PlaneResultField =
-  | "von_mises"
-  | "principal_stress_1"
-  | "max_in_plane_shear"
-  | "average_potential"
-  | "potential_gradient_x"
-  | "potential_gradient_y"
-  | "electric_field_x"
-  | "electric_field_y"
-  | "electric_field_magnitude"
-  | "electric_flux_density_x"
-  | "electric_flux_density_y"
-  | "electric_flux_density_magnitude"
-  | "average_temperature"
-  | "average_temperature_delta"
-  | "temperature_gradient_x"
-  | "temperature_gradient_y"
-  | "heat_flux_x"
-  | "heat_flux_y"
-  | "heat_flux_magnitude"
-  | "thermal_strain"
-  | "mechanical_strain";
-
 type LineResultField =
   | "axial_stress"
   | "max_bending_stress"
@@ -370,72 +347,7 @@ export function planeStressFill(value: number, maxValue: number): string {
   return `hsla(${hue}, 72%, ${lightness}%, 0.72)`;
 }
 
-export function planeResultFieldValue(
-  element: {
-    von_mises?: number;
-    principal_stress_1?: number;
-    max_in_plane_shear?: number;
-    average_temperature?: number;
-    average_potential?: number;
-    average_temperature_delta?: number;
-    potential_gradient_x?: number;
-    potential_gradient_y?: number;
-    temperature_gradient_x?: number;
-    temperature_gradient_y?: number;
-    electric_field_x?: number;
-    electric_field_y?: number;
-    electric_field_magnitude?: number;
-    electric_flux_density_x?: number;
-    electric_flux_density_y?: number;
-    electric_flux_density_magnitude?: number;
-    heat_flux_x?: number;
-    heat_flux_y?: number;
-    heat_flux_magnitude?: number;
-    thermal_strain?: number;
-    mechanical_strain_x?: number;
-    mechanical_strain_y?: number;
-  },
-  field: PlaneResultField,
-) {
-  if (field === "average_potential") return Math.abs(element.average_potential ?? 0);
-  if (field === "potential_gradient_x") return Math.abs(element.potential_gradient_x ?? 0);
-  if (field === "potential_gradient_y") return Math.abs(element.potential_gradient_y ?? 0);
-  if (field === "electric_field_x") return Math.abs(element.electric_field_x ?? 0);
-  if (field === "electric_field_y") return Math.abs(element.electric_field_y ?? 0);
-  if (field === "electric_field_magnitude") return Math.abs(element.electric_field_magnitude ?? 0);
-  if (field === "electric_flux_density_x") return Math.abs(element.electric_flux_density_x ?? 0);
-  if (field === "electric_flux_density_y") return Math.abs(element.electric_flux_density_y ?? 0);
-  if (field === "electric_flux_density_magnitude") return Math.abs(element.electric_flux_density_magnitude ?? 0);
-  if (field === "average_temperature") return Math.abs(element.average_temperature ?? 0);
-  if (field === "average_temperature_delta") {
-    return Math.abs(element.average_temperature_delta ?? 0);
-  }
-  if (field === "temperature_gradient_x") {
-    return Math.abs(element.temperature_gradient_x ?? 0);
-  }
-  if (field === "temperature_gradient_y") {
-    return Math.abs(element.temperature_gradient_y ?? 0);
-  }
-  if (field === "heat_flux_x") return Math.abs(element.heat_flux_x ?? 0);
-  if (field === "heat_flux_y") return Math.abs(element.heat_flux_y ?? 0);
-  if (field === "heat_flux_magnitude") {
-    return Math.abs(element.heat_flux_magnitude ?? 0);
-  }
-  if (field === "thermal_strain") return Math.abs(element.thermal_strain ?? 0);
-  if (field === "mechanical_strain") {
-    return Math.max(
-      Math.abs(element.mechanical_strain_x ?? 0),
-      Math.abs(element.mechanical_strain_y ?? 0),
-    );
-  }
-  if (field === "principal_stress_1") {
-    return Math.abs(element.principal_stress_1 ?? 0);
-  }
-  if (field === "max_in_plane_shear") {
-    return Math.abs(element.max_in_plane_shear ?? 0);
-  }
-  return Math.abs(element.von_mises ?? 0);
-}
+export { planeResultFieldValue } from "./workbench-plane-field";
 
 export function lineResultFieldValue(
   element: {

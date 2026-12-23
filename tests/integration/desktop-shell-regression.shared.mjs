@@ -20,6 +20,34 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 
 export const { chromium } = createRequire(`${ROOT}/apps/frontend/package.json`)("playwright");
 
+// Keep the complete mock IPC ledger. Only mark a preference read made
+// synchronously by the recurring language timer, never a same-name GUI call.
+export async function traceShellPolling(page) {
+  await page.addInitScript(() => {
+    const schedule = window.setInterval.bind(window);
+    const polls = window.__mockPreferencePolls = new WeakSet();
+    window.setInterval = (cb, ms, ...args) => {
+      if (ms !== 2000 || typeof cb !== "function") return schedule(cb, ms, ...args);
+      return schedule(function (...values) {
+        const calls = window.__mockInvocations;
+        const from = calls?.length;
+        try { return cb.apply(this, values); }
+        finally {
+          for (const call of calls?.slice(from) ?? []) {
+            if (call.command === "get_global_language_preference" &&
+                call.payload && !Object.keys(call.payload).length) polls.add(call);
+          }
+        }
+      }, ms, ...args);
+    };
+  });
+}
+
+export function shellCommandsSince(page, start) {
+  return page.evaluate(i => window.__mockInvocations.slice(i)
+    .filter(call => !window.__mockPreferencePolls.has(call)).map(call => call.command), start);
+}
+
 const MIME_TYPES = {
   ".css": "text/css; charset=utf-8",
   ".html": "text/html; charset=utf-8",

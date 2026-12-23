@@ -67,7 +67,7 @@ defmodule KyuubikiWeb.Library.MemoryBackend do
     end)
   end
 
-  def save_project_scripts(id, base, assets) do
+  def save_project_scripts(id, base, assets, head) do
     MemorySnapshot.get_and_update(__MODULE__, fn state ->
       if Map.has_key?(state.projects, id) do
         owners =
@@ -75,8 +75,14 @@ defmodule KyuubikiWeb.Library.MemoryBackend do
 
         current = state.scripts[id] || ProjectScripts.empty(id)
 
-        case ProjectScripts.change(current, base, assets, owners) do
-          {:ok, next} -> {{:ok, next}, put_in(state, [:scripts, id], next)}
+        latest = fn key ->
+          if MapSet.member?(owners, key), do: state.models[key]["latest_version_id"]
+        end
+
+        with :ok <- ProjectScripts.check_head(head, latest, owners),
+             {:ok, next} <- ProjectScripts.change(current, base, assets, owners) do
+          {{:ok, next}, put_in(state, [:scripts, id], next)}
+        else
           error -> {error, state}
         end
       else

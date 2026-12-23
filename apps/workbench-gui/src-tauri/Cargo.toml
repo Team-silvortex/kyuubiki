@@ -1,6 +1,6 @@
 [package]
 name = "kyuubiki-workbench-gui"
-version = "3.10.2"
+version = "3.10.3"
 edition = "2024"
 license = "MIT"
 build = "build.rs"

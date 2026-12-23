@@ -6,9 +6,11 @@ import {
   type RectangularBeam,
 } from "../models/beam-authoring.ts";
 import { beamResultReceipt, type BeamEditor } from "../workbench/beam-editor.ts";
+import { leseBeam } from "../../../../desktop-shared/src/beam-mission.ts";
 
 type SessionGrant =
   | { kind: "guided" }
+  | { kind: "study" }
   | {
       kind: "script";
       archive(mission: string, chain: string, receipt: string): string;
@@ -23,10 +25,7 @@ const fields = {
   support: ["end", "fix_y", "fix_rz"], load: ["end", "force_n"],
   save: [], solve: [], result: [], resize: ["depth_mm"],
 };
-const buttons = {
-  project: "create_project", section: "define_section", geometry: "build_beam", support: "apply_support",
-  load: "apply_load", save: "save_version", solve: "solve", resize: "change_depth",
-};
+const buttons = leseBeam.buttons;
 const stages = ["project", "section", "geometry", "support", "load", "save", "solve", "result",
   "resize", "save", "solve", "result"] as const;
 export type BeamStage = typeof stages[number];
@@ -72,6 +71,17 @@ export function createGuidedBeamAuthoring(host: BeamAuthoringHost, editor: () =>
 
 // The two drivers share one write lease and the same checks on every editor
 // transition. Only a script grant can freeze and archive the confirmed result.
+export function requireBlankBeam(host: BeamAuthoringHost, editor: () => BeamEditor, ownsTarget: () => boolean,
+  standalone = false) {
+  const initial = host.state() as WorkbenchScriptSnapshot;
+  if (host.surface !== "workbench" || initial.frontendRuntimeMode !== "orchestrated_gui" ||
+      !initial.projectCatalogLoaded || initial.projectCatalogReadFailed ||
+      (standalone ? initial.projectCount !== 0 :
+        editor().beam || !Number.isSafeInteger(initial.projectCount) || initial.projectCount < 0) ||
+      initial.selectedProjectId || initial.selectedModelId || initial.selectedVersionId ||
+      editor().history.length || editor().job || editor().result || !ownsTarget()) throw Error("beam:blank_workspace_required");
+}
+
 export function createBeamSession(host: BeamAuthoringHost, editor: () => BeamEditor, ownsTarget: () => boolean,
   grant: SessionGrant) {
   const restored = grant.kind === "script" ? grant.restored : undefined;
@@ -82,12 +92,7 @@ export function createBeamSession(host: BeamAuthoringHost, editor: () => BeamEdi
     return { project: s.selectedProjectId, model: s.selectedModelId, version: s.selectedVersionId,
       mode: s.frontendRuntimeMode, study: s.studyKind, name: s.loadedModelName, beam, history, result, jobId: job?.job_id };
   }
-  const initial = snapshot();
-  if (!restored && (host.surface !== "workbench" || initial.frontendRuntimeMode !== "orchestrated_gui" ||
-      !initial.projectCatalogLoaded || initial.projectCatalogReadFailed ||
-      (grant.kind === "guided" ? editor().beam || !Number.isSafeInteger(initial.projectCount) || initial.projectCount < 0 : initial.projectCount !== 0) ||
-      initial.selectedProjectId || initial.selectedModelId || initial.selectedVersionId ||
-      editor().history.length || editor().job || editor().result || !ownsTarget())) throw Error("beam:blank_workspace_required");
+  if (!restored) requireBlankBeam(host,editor,ownsTarget,grant.kind==="script");
 
   let prior = capture();
   let name = restored?.name ?? "";
@@ -229,17 +234,17 @@ export function createBeamSession(host: BeamAuthoringHost, editor: () => BeamEdi
           } else if (step === "section") sectionOf(values);
           else if (step !== "save" && step !== "solve") edit(step, values, beam, section);
           used = true;
-          if (restored) {
-            // A cold author might return the click boolean instead of reading
-            // the receipt. No editor or backend mutation until the host verifies it.
-            const estimate = step === "resize" && beam ?
-              beamDepthEstimate(beam, editor().result, beamScalar(values.depth_mm)) : undefined;
-            receipt = JSON.stringify({ step, status: "prepared", nonce: crypto.randomUUID(), estimate });
+          if (grant.kind !== "guided") {
+            // A script can click and still return a stale observation, or fail
+            // before reading the receipt. The click alone never commits a write.
+            const detail = grant.kind === "study" ? { values } :
+              step === "resize" && beam ? { estimate: beamDepthEstimate(beam, editor().result, beamScalar(values.depth_mm)) } : {};
+            receipt = JSON.stringify({ step, status: "prepared", nonce: crypto.randomUUID(), ...detail });
             prepared = { step, values: { ...values }, token, proof: receipt };
           } else dispatch(step, values);
         });
         // A remote solve can outlast an individual GUI action. Await it at the host boundary.
-        if (!restored && step !== "solve") {
+        if (grant.kind === "guided" && step !== "solve") {
           await pending;
           if (failure) throw failure;
         }

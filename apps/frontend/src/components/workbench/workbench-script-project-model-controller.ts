@@ -335,10 +335,12 @@ async function executeWorkbenchScriptProjectModelAction({
       if (base !== undefined && (action !== "model/save" || !selectedModelId || !selectedVersionId ||
           base !== selectedVersionId)) throw Error("model:invalid_expected_version_id");
       const name = typeof payload.name === "string" ? payload.name.trim() : loadedModelName;
-      const material = typeof payload.material === "string" ? payload.material.trim() : activeMaterial;
+      const serialized = serializeCurrentModel();
+      const material = typeof payload.material === "string" ? payload.material.trim() :
+        typeof serialized.material === "string" ? serialized.material : activeMaterial;
       const ownsSource = captureWriteSource(!selectedModelId || action === "model/saveAs" ? "project" : "model");
       let isCurrent = whileOwned(projectContext.begin());
-      const payloadModel: Record<string, unknown> = { ...serializeCurrentModel(), name, material };
+      const payloadModel: Record<string, unknown> = { ...serialized, name, material };
       const modelPayload: WorkbenchModelCreateInput = {
         ...(typeof payload.request_id === "string" ? { request_id: payload.request_id } : {}),
         name,

@@ -1,10 +1,18 @@
 {
   "line": "daji 3.x",
-  "current_version": "3.10.2",
+  "current_version": "3.10.3",
   "snapshots": [
     {
-      "version": "3.10.2",
+      "version": "3.10.3",
       "status": "current",
+      "date": "2026-12-23",
+      "codename": "daji",
+      "line": "3.x",
+      "snapshot_path": "snapshots/3.10.3.json"
+    },
+    {
+      "version": "3.10.2",
+      "status": "archived",
       "date": "2026-12-22",
       "codename": "daji",
       "line": "3.x",

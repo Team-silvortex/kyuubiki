@@ -1,5 +1,6 @@
 "use client";
 
+import { planeFieldLabel } from "./workbench-plane-field";
 import { clampChunkOffset, type ResultWindowState } from "@/lib/workbench/result-window";
 import type { WorkbenchCopy } from "./workbench-copy";
 import type { PlaneResultField } from "./workbench-defaults";
@@ -47,30 +48,6 @@ type WorkbenchResultWindowBarProps = {
   setFrameResultField: (value: FrameResultField) => void;
   setBeamResultField: (value: BeamResultField) => void;
   setResultWindowOffset: (updater: number | ((current: number) => number)) => void;
-};
-
-const planeFieldLabels: Record<PlaneResultField, (t: WorkbenchCopy) => string> = {
-  von_mises: (t) => t.planeViewVonMises,
-  principal_stress_1: (t) => t.planeViewPrincipal1,
-  max_in_plane_shear: (t) => t.planeViewMaxShear,
-  average_potential: (t) => t.averagePotential,
-  potential_gradient_x: (t) => `${t.potentialGradient} X`,
-  potential_gradient_y: (t) => `${t.potentialGradient} Y`,
-  electric_field_x: (t) => `${t.electricField} X`,
-  electric_field_y: (t) => `${t.electricField} Y`,
-  electric_field_magnitude: (t) => t.electricFieldMagnitude,
-  electric_flux_density_x: (t) => `${t.electricFluxDensity} X`,
-  electric_flux_density_y: (t) => `${t.electricFluxDensity} Y`,
-  electric_flux_density_magnitude: (t) => t.electricFluxDensityMagnitude,
-  average_temperature: (t) => t.maxTemperature,
-  average_temperature_delta: (t) => t.temperatureDelta,
-  temperature_gradient_x: (t) => t.temperatureGradientX,
-  temperature_gradient_y: (t) => t.temperatureGradientY,
-  heat_flux_x: (t) => t.heatFluxX,
-  heat_flux_y: (t) => t.heatFluxY,
-  heat_flux_magnitude: (t) => t.maxHeatFlux,
-  thermal_strain: (t) => t.thermalStrain,
-  mechanical_strain: (t) => t.mechanicalStrain,
 };
 
 const frameFieldLabels: Record<FrameResultField, (t: WorkbenchCopy) => string> = {
@@ -158,7 +135,7 @@ export function WorkbenchResultWindowBar({
                 onClick={() => setPlaneResultField(field)}
                 type="button"
               >
-                {planeFieldLabels[field](t)}
+                {planeFieldLabel(t,field)}
               </button>
             ))}
           </>

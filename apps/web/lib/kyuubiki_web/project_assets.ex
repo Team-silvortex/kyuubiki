@@ -30,6 +30,9 @@ defmodule KyuubikiWeb.ProjectAssets do
       {:error, :project_scripts_conflict} ->
         respond_json(conn, 409, %{"error" => "project_scripts_conflict"})
 
+      {:error, :project_script_head_changed} ->
+        respond_json(conn, 409, %{"error" => "project_script_head_changed"})
+
       {:error, :project_script_model_missing} ->
         respond_json(conn, 422, %{"error" => "project_script_model_missing"})
 

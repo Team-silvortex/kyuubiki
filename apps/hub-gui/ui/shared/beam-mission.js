@@ -287,8 +287,75 @@ export const guidedBeam = {
     forcesN: [-2, -3, -5], defaultForceN: -3,
     tipLimit: 1, stressLimit: 15,
 };
+// A different grant from the single numeric proposal of beam-editor. A program
+// can be reused on V2, but its visit, observed receipt and dispatch cannot.
+export const leseBeam = {
+    protocol: "kyuubiki.beam-lese/v1",
+    path: "/research/beam?newProject=manual&study=beam-script",
+    programs: ["inspect", "project", "section", "geometry", "support", "load", "save", "solve", "result", "resize"],
+    reuse: ["save", "solve", "result"],
+    buttons: {
+        project: "create_project", section: "define_section", geometry: "build_beam", support: "apply_support",
+        load: "apply_load", save: "save_version", solve: "solve", resize: "change_depth",
+    },
+    modelLimit: 13,
+};
+export function beamFields(step, name, depthMm, forceN) {
+    const base = guidedBeam.input;
+    switch (step) {
+        case "project": return { project_name: name };
+        case "geometry": return { span_mm: String(base.spanMm), modulus_gpa: String(base.modulusGPa) };
+        case "section": return { width_mm: String(base.widthMm), depth_mm: String(base.depthMm) };
+        case "support": return { end: base.clamp, fix_y: "yes", fix_rz: "yes" };
+        case "load": return { end: "right", force_n: String(forceN) };
+        case "resize": return { depth_mm: String(depthMm) };
+        default: return {};
+    }
+}
+export function checkedBeamIntent(step, receipt, forceN, first) {
+    exact(receipt, ["step", "status", "nonce", "values"]);
+    if (!isGuidedLoad(forceN) || !Object.hasOwn(leseBeam.buttons, step) ||
+        receipt.step !== step || receipt.status !== "prepared" || typeof receipt.nonce !== "string" ||
+        !/^[0-9a-f-]{36}$/.test(receipt.nonce))
+        throw Error("beam:invalid_intent");
+    const values = receipt.values;
+    exact(values, Object.keys(beamFields(step, "", 0, forceN)));
+    const name = values.project_name;
+    if (step === "project" && (typeof name !== "string" || !/^[A-Za-z0-9][A-Za-z0-9 -]{0,47}$/.test(name) ||
+        name.trim() !== name))
+        throw Error("beam:project_name");
+    const depthMm = step === "resize"
+        ? checkedGuidedDepth({ depth_mm: typeof values.depth_mm === "string" ? Number(values.depth_mm) : NaN }, first, forceN)
+        : guidedBeam.input.depthMm;
+    const expected = beamFields(step, typeof name === "string" ? name : "", depthMm, forceN);
+    for (const [key, text] of Object.entries(expected)) {
+        const actual = values[key];
+        if (typeof actual !== "string" || (actual !== text && !(key !== "project_name" &&
+            /^-?(?:0|[1-9]\d{0,6})(?:\.\d{1,9})?$/.test(actual) && Number(actual) === Number(text)))) {
+            throw Error("beam:changed_input");
+        }
+    }
+    return depthMm;
+}
 export function isGuidedLoad(value) {
     return guidedBeam.forcesN.some(n => n === value);
+}
+// A repair may describe the rejected field, never echo the proposed value or
+// treat a missing receipt as proof that it is safe to try a write again.
+export function inspectBeamIntent(step, intent, forceN, first) {
+    try {
+        return { depthMm: checkedBeamIntent(step, intent, forceN, first) };
+    }
+    catch {
+        if (step === "resize")
+            return { issue: "sizing" };
+        const end = intent?.values?.end;
+        if (step === "support" && end === "right")
+            return { issue: "clamp_end" };
+        if (step === "load" && end === "left")
+            return { issue: "load_end" };
+        return { issue: "changed_input" };
+    }
 }
 export function checkedBeamReading(input, depthMm, f) {
     if (!isGuidedLoad(f))

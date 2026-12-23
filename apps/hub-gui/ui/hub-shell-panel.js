@@ -53,12 +53,6 @@ export function createHubShellPanel(context) {
     context.renderHubAssistantLocalCards();
     context.syncHotRuntimeLogPolling();
     context.syncObserveRuntimeLogPolling();
-    if (section === "runtimes") {
-      void context.refreshHotRuntimeLog({ silent: true });
-    }
-    if (section === "observe") {
-      void context.refreshObserveRuntimeLog({ silent: true });
-    }
   }
 
   function enhanceHubAccessibility() {
@@ -181,10 +175,15 @@ export function createHubShellPanel(context) {
     if (!(group in context.state.panelPages)) {
       return;
     }
-    context.state.panelPages[group] = page || context.state.panelPages[group];
+    if (page && context.state.panelPages[group] !== page) {
+      context.state.panelPages[group] = page;
+      context.state.projectRouteRevision++;
+    }
     renderPanelPages(group);
     if (context.state.activeSection === group) {
       activateStreamChunk(`section:${group}`, `panel:${group}:${context.state.panelPages[group]}`);
+      if (group === "runtimes") context.syncHotRuntimeLogPolling();
+      if (group === "observe") context.syncObserveRuntimeLogPolling();
     }
   }
 

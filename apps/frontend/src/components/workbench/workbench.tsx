@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { SpatialObserver, type SpatialObservation } from "./workbench-spatial-observation";
 import { useWorkbenchAutomationHost, type WorkbenchFollowProps } from "./workbench-automation-host";
 import { arrange, DOCK_LAYOUT_KEY, presetState, readArrangement, reveal, type DockPreset, type DockState } from "./workbench-dock-layout";
 
@@ -43,8 +44,10 @@ export function Workbench(follow: WorkbenchFollowProps = {}) {
   // Scripted navigation must reveal the requested tool just like a tab click.
   useLayoutEffect(revealTools, [sidebarMountProps.sidebarSection, mainShellMountProps.modelTab, mainShellMountProps.modelToolsPage]);
 
+  const spatial=useRef<SpatialObservation|null>(null);
   useWorkbenchAutomationHost({
     ...automation,
+    spatial,
     revealTools,
     revealInspector(result) {
       setDocks(current => reveal(current, "inspector"));
@@ -115,13 +118,13 @@ export function Workbench(follow: WorkbenchFollowProps = {}) {
           systemSection={sidebarMountProps.systemSection}
         />
       }
-      workspace={<WorkbenchMainShellMount {...mainShellMountProps}
+      workspace={<SpatialObserver.Provider value={spatial}><WorkbenchMainShellMount {...mainShellMountProps}
         inspectorRequest={inspectorRequest}
         onRevealTools={revealTools}
         onRevealInspector={() => {
           setDocks(current => reveal(current, "inspector"));
           setInspectorRequest({ page: "result" });
-        }} />}
+        }} /></SpatialObserver.Provider>}
     />
     </ModelInspectionProvider>
     </BeamPilotProvider>

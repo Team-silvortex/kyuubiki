@@ -9,19 +9,23 @@ import { chromium, ROOT } from "./desktop-shell-regression.shared.mjs";
 import { launchIntegrationBrowser } from "./playwright-browser.shared.mjs";
 import { withStudyServices } from "./hub-research-live.shared.mjs";
 import { describeLeselang, leseWorker } from "./leselang-version.shared.mjs";
-import { routeLeselangBridge, runGrantedLese } from "./leselang-browser-bridge.shared.mjs";
+import { checkLeseReceipt, routeLeselangBridge, runGrantedLese } from "./leselang-browser-bridge.shared.mjs";
 import { verifyBeamStudy } from "./workbench-beam-authoring-check.shared.mjs";
 import { beamCheckpoint, beamDraftWindow, beamInventory, digest } from "./workbench-beam-handoff.shared.mjs";
+import { localAuthor } from "./lese-local-author.shared.mjs";
 
 const root = process.env.KYUUBIKI_LESELANG_ROOT;
-const [trial, mode, contrast] = process.argv.slice(2);
+const [trial, mode, parameter, port, agentPort, sha256] = process.argv.slice(2);
+const automatic = mode === "--local-author";
+const contrast = automatic ? undefined : parameter;
+const peer = automatic && agentPort ? {port:Number(agentPort), sha256} : undefined;
 const transfer = mode === "--handoff";
 const suspend = mode === "--suspend";
 const spent = mode === "--check-spent";
 const screened = mode === "--resume-screened";
 const restart = mode === "--resume" || screened || spent;
 assert.ok(root && /^lese-beam-loop\.[a-zA-Z0-9]+$/.test(trial));
-assert.equal(process.argv.length, restart || (transfer && contrast) ? 5 : transfer || suspend ? 4 : 3);
+assert.equal(process.argv.length, automatic ? (peer ? 8 : 6) : restart || (transfer && contrast) ? 5 : transfer || suspend ? 4 : 3);
 if (contrast) assert.match(contrast, /^session-[a-zA-Z0-9]{6}$/);
 const dir = path.join(ROOT, "outputs", trial);
 assert.ok((await lstat(dir)).isDirectory());
@@ -40,6 +44,7 @@ const save = (name, value) => writeFile(path.join(out, name + ".json"), JSON.str
   { flag: "wx", mode: 0o600 });
 const timeline = [], writes = [], errors = [];
 const cards = JSON.parse(await readFile(path.join(ROOT, "apps/frontend/examples/leselang/beam-authoring-cards.json"), "utf8"));
+const author = automatic && await localAuthor({model:parameter,port,out,protocol:cards.protocol,limit:18});
 const started = performance.now();
 const version = await describeLeselang(root);
 const dist = path.join(root, "packages/javascript/dist");
@@ -62,24 +67,7 @@ async function readProgram() {
   return { file: value, program, sha256: createHash("sha256").update(program).digest("hex") };
 }
 
-function checkTrace(stage, { report, trace }) {
-  assert.equal(trace[0].op, "gui.list");
-  const count = trace[0].value.length;
-  // Exclude the pinned worker's initial and final inventory. Require an authored read.
-  assert.deepEqual(trace.slice(1, 1 + 2 * count).map(t => t.op),
-    trace[0].value.flatMap(() => ["gui.find", "gui.observe"]));
-  assert.ok(trace.slice(-count).every(t => t.op === "gui.observe"));
-  const body = trace.slice(1 + 2 * count, -count);
-  const actions = body.filter(t => t.op === "gui.click" || t.op === "gui.set_text");
-  const clicks = body.filter(t => t.op === "gui.click");
-  assert.equal(clicks.length, stage === "result" ? 0 : 1, "Incorrect number of committed buttons");
-  if (stage === "result") assert.equal(actions.length, 0);
-  const final = body.slice(body.lastIndexOf(actions.at(-1)) + 1)
-    .findLast(t => t.op === "gui.observe" && t.target === "receipt");
-  assert.ok(final && report.result.type === "string" && report.result.value === final.value.value,
-    "Return the actual receipt string after the last action");
-  return { receipt: JSON.parse(report.result.value), ops: body.map(t => [t.op, t.target]) };
-}
+const checkTrace = (stage, executed) => checkLeseReceipt(executed, stage === "result");
 
 // Optional negative control for a replay in a second, blank library. Only
 // execute a regenerated predicate identical to the previous run's archive.
@@ -246,7 +234,8 @@ async function run({ frontend, api }, page) {
   await editor.waitForFunction(() => window.__kyuubikiBeginBeamLese &&
     window.__kyuubikiGui?.state().projectCatalogLoaded, null, { timeout: 20000 });
   let session, before;
-  const screen = screened ? beamDraftWindow(cards.depthScreen) : null;
+  const screen = screened || automatic ? beamDraftWindow(cards.depthScreen) : null;
+  let feedback, observation, failures=0;
   const capture = name => page.screenshot({ path: path.join(out, name + ".png") });
   try {
     await capture(restart ? "00-cold" : "00-blank");
@@ -290,10 +279,12 @@ async function run({ frontend, api }, page) {
       const card = { stage, attempt, task, available };
       mark("card", card);
       publish("ready", card);
-      const { file, program, sha256 } = await readProgram();
+      const { file, program, sha256 } = author ? await author.write({
+        stage, task, available, mission:cards.mission, feedback, observation,
+      }) : await readProgram();
       const prior = writes.length;
-      const staged = restart && stage !== "result";
-      admission = !staged;
+      const staged = stage !== "result";
+      admission = false;
       let verified;
       try {
         const executed = await runGrantedLese({ controls, carrier, endpoint, sdk: bridge.sdk, program });
@@ -336,6 +327,10 @@ async function run({ frontend, api }, page) {
         const hint = reason.endsWith("catalog expression control source rejected")
           ? " Check choose: use the observed enabled boolean directly, not a text comparison. Both branches must return the same type."
           : "";
+        if (author) {
+          assert.ok(++failures<=2,"stage repair budget exhausted");
+          feedback = (localIssue || reason) + hint;
+        }
         publish("rejected", { stage, reason: reason + hint, available });
         continue;
       } finally {
@@ -343,6 +338,12 @@ async function run({ frontend, api }, page) {
         await controls.dispose();
       }
       mark("accepted", { file, sha256, stage, ...verified });
+      feedback = undefined;
+      failures = 0;
+      if (stage==="result") {
+        const {jobId,modelId,projectId,versionId,workerId,...physical}=verified.receipt;
+        observation=physical;
+      }
       await capture(String(attempt).padStart(2, "0") + "-" + stage);
       publish("accepted", { stage, receipt: verified.receipt });
       if ((transfer || suspend) && !before && stage === "result") {
@@ -386,6 +387,7 @@ const timeout = setTimeout(() => input.close(), 15 * 60_000);
 let browserPid;
 try {
   await withStudyServices(async suite => {
+    if (author) await save("builds",suite.builds);
     const browser = await launchIntegrationBrowser(chromium);
     try {
       if (library) {
@@ -409,13 +411,14 @@ try {
         throw e;
       }
     } finally { await browser.close(); }
-  }, { library });
+  }, { library, peer });
 } finally {
   clearTimeout(timeout);
   input.close();
   await carrier.close(endpoint);
   await save("timeline", timeline);
   await save("writes", writes);
+  if (author) await save("model",author.summary());
 }
 if (library) {
   const closed = { pid: process.pid, browserPid, at: new Date().toISOString() };

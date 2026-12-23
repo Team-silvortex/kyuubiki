@@ -1,3 +1,25 @@
+.working {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  min-width: 0;
+  padding: 4px 8px;
+  border-inline-start: 2px solid var(--accent-cool);
+  background: var(--panel);
+  font-size: 12px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.working > * {
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.working > span { color: var(--muted); }
+.working bdi:first-of-type { color: var(--dock-blue); font-weight: 650; max-width: min(100%, 27ch); }
 .bar, .picker, .switches, .readout, .ramp {
   display: flex;
   align-items: center;

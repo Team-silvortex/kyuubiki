@@ -168,9 +168,34 @@
           the 15-minute approval. <strong>Take over</strong> or edit the model to end automatic control.
           If a save or solve was in flight, inspect the project library or job history before retrying.
           If someone saved a newer version, open that version instead of running this study again.</p>
+        <details id="hub-lese-mission">
+          <summary>Hub → Installer → Workbench: let the model write Lese from a blank project</summary>
+          <p>Choose <b>Hub → AI study → Lese</b> in a desktop build with the pinned worker. Match the model and API protocol in Hub.
+            Use approved synthetic data only. Start solvers first; inspection cannot install, start or repair them.</p>
+          <ul>
+            <li><b>Cantilever:</b> choose the force. The model builds, clamps and loads the first version,
+              reads the solve, then chooses a new depth. Compare the saved inputs and the two responses.</li>
+            <li><b>Instrument support:</b> start with mounts, no bars. Draw paths (<code>chains_mm2</code>) or join pairs within a radius
+              (<code>nearby</code>: [mm, mm²], inclusive, ordered by endpoint IDs). Neither skips a blocked connection.
+              Six designs × four load cases. Enable reversed side loads for all eight combinations; a passing subset does not cover other directions.</li>
+            <li><b>Field transfer:</b> follow a synthetic electric field through heat to thermal stress. This is not Joule heating.
+              Prescribe all potentials for a control where all temperatures are fixed: expect two solves and a held transfer, not a third solve.</li>
+            <li><b>3D stand:</b> the model chooses three or four legs and their stock areas. Three designs use the same three loads, mounts and limits.
+              Read the worst displacement and stress per design. Only passing designs compete by volume. This linear truss excludes buckling and joints.</li>
+          </ul>
+          <p>Review the solve allowance before approval. Enable <b>Keep accepted Lese scripts</b> to retain source in <b>Assets/Scripts</b>.
+            Reopening does not execute it. For uncertain saves or solves, check project history before retrying. Progress is not proof of a write.</p>
+          <figure><img loading="lazy" src="./assets/screenshots/hub-lese-stand-review.png" width="725" alt="Workbench showing the recommended stand, trial 1, saved load V2, with the verified axial stress field">
+            <figcaption>Native candidate, self-hosted model. Only #1 passed (14 cm³). The viewport shows its controlling load V2, not the last solve V9.
+              For this run [65, −30, −150] N gives 0.03364 mm and 8.438 MPa. Selecting another verified design changes the view, not the saved version.</figcaption></figure>
+          <figure><img loading="lazy" src="./assets/screenshots/hub-lese-beam-review.png" width="750"
+            alt="Two verified beam versions in a trial Hub, with the deformed shape and 10 verified scripts">
+            <figcaption>Native candidate, self-hosted model: 4.0 to 4.9 mm, −3 N. This is one run,
+            not a prescribed design or an installed-version acceptance test.</figcaption></figure>
+        </details>
         <details id="study-model-card">
           <summary>New model quick start: which side of the screen are you on?</summary>
-          <p><strong>Model chosen in Hub.</strong> You are the planner for this one beam, not the GUI driver.
+          <p><strong>JSON planner only, not <a href="#hub-lese-mission">Lese mode</a>.</strong> You are the planner for this one beam, not the GUI driver.
             No Lese installation is required. Hub sends the task, units and output rules on every call.
             For the first trial, select the provider's matching protocol and one round. Human approval
             applies to this study only. A valid answer proposes four distinct pairs of integer micrometres.
@@ -272,7 +297,7 @@
             Saved source is a procedure, not proof of a previous action or permission to repeat it.</p>
         </details>
         <details id="beam-lese-authoring">
-          <summary>From a blank Workbench to two solved beam versions with Lese 0.5.0</summary>
+          <summary>From a blank Workbench to two solved beam versions with Lese 0.5.1</summary>
           <p>This local developer trial uses a <strong>real web editor, Orchestra and two local Rust Agents</strong>.
             It does not drive an installed desktop app, request an API key or include a model. The author writes
             separate Lese programs; the host issues one grant at a time. Do not give the author the worked results
@@ -283,7 +308,8 @@
               <code>outputs/lese-beam-loop.local1</code>. Launch the runner from the repository root:
               <pre><code>node tests/integration/workbench-beam-authoring-live.mjs lese-beam-loop.local1</code></pre>
               The runner uses a temporary database and <code>?newProject=manual</code> to suppress creating an
-              example. The authoring grant requires an empty catalog. The query does not grant write access.</li>
+              example. The authoring grant requires an empty catalog. For a separate blank workspace with an
+              existing library use <code>?newProject=blank</code>. Neither query grants write access.</li>
             <li>Give the author only the title, mission and protocol from the
               <a href="../apps/frontend/examples/leselang/beam-authoring-cards.json">card deck</a>, then the current
               <code>ready.task</code> and <code>ready.available</code>. Request raw source only. Place the returned
@@ -523,6 +549,80 @@ node tests/integration/hub-truss-study-live.mjs --fixture</code></pre>
             review the results. Import a copy to inspect or edit <code>Review.lese</code> and its
             model binding. This is not a test of an installed app or cloud provider.</p>
         </details>
+        <details id="truss-lese-authoring">
+          <summary>Run a local model from an empty project through four truss designs</summary>
+          <p>Use a development checkout with a current Workbench static build, Playwright, the
+            two release binaries <code>kyuubiki-cli</code> and <code>kyuubiki-runtime</code>,
+            the test build of Orchestra, the debug project tool and the pinned Lese 0.5.1 checkout
+            in <code>KYUUBIKI_LESELANG_ROOT</code>. Start a local Ollama server with a resident
+            model on a dedicated loopback port. Substitute the actual model tag and port below.
+            The runner neither downloads weights nor reads Hub credentials.</p>
+          <pre><code>node tests/integration/workbench-truss-authoring-live.mjs --local-model qwen2.5-coder:7b 11434</code></pre>
+          <p>For a second, independent study, append <code>--load-factor 2.5</code> to that
+            command. This scales both force components, not the material, tolerances, stock list,
+            trial budget or model instructions. The factor must be between 0.1 and 10. Each run
+            starts with a new empty library. Inspect <code>mission.json</code> and the first
+            <code>call-01.json</code> to check the actual task seen by the model. Do not compare
+            volumes across different load envelopes as if they solved the same problem.</p>
+          <p>The brief in <code>apps/frontend/examples/leselang/truss-authoring-cards.json</code>
+            supplies seven mount positions, the rim, supports, stiffness, four force vectors, limits
+            and a synthetic list of 14 available areas in mm², not a saved model. Omit the optional
+            <code>sectionStockMm2</code> for continuous sizes. Each listed size must be unique and
+            the editor rejects out-of-stock proposals rather than rounding them. The author
+            supplies Lese source for the internal bracing, cross sections,
+            solve request, result read, three revisions and final selection. Its read-only program
+            runs against a new receipt each time. Workbench checks each proposal, saves one version
+            per load, calls real local Agents and verifies the stored results before proceeding.
+            A chart example teaches syntax. After a geometry error the card can show groups of
+            non-crossing diagonals; it does not choose a group. For an intersection it reports the
+            two offending node pairs in submission order. The next build attempt replaces
+            <code>members</code> with a polygon sketch, <code>fan_mm2</code>:
+            <code>[pivot,rimArea,braceArea,cycle]</code>. The author supplies a node index,
+            two areas in mm² and the perimeter indices without a repeated closing node.
+            Workbench closes the rim in order and adds diagonals from the pivot to its
+            non-neighbors in cyclic order. The same stability, intersection and section checks
+            apply. Later edits address the expanded bars, rim first. Feedback identifies the governing
+            response ratio and nearly unloaded bars. The model still writes the complete program,
+            including the proposed areas. No host-side code repairs are applied.</p>
+          <p>For a revision, use exactly one of these Lese text fields:</p>
+          <ul>
+            <li><code>areas_mm2</code>: the entire numeric area vector in the original bar order.</li>
+            <li><code>uniform_mm2</code>: a single area for all bars. This control is available
+              only until a candidate passes. The author chooses a reference size from the stock,
+              without seeing the independently computed post-study comparison. A failed uniform
+              trial is not an accepted design. If all larger sizes are exhausted, a nonuniform
+              proposal may still be submitted.</li>
+            <li><code>edits_mm2</code>: <code>[round, bar, area]</code> for a single edit or
+              a base round followed by bar and area pairs. For example,
+              <code>[2,[0,12],[3,16]]</code> changes B0 and B3 on round 2 to 12 and 16 mm².
+              Rounds start at 1, bars at 0. The other areas come from round 2, not the latest trial.
+              Repeated bar indices and duplicate designs are rejected.</li>
+          </ul>
+          <p>Use <code>run_cases</code> and return the new <code>receipt</code>. The host expands
+            edits into a new design and never mutates the base trial. Below 80% utilization of both
+            limits the card suggests a broad resize; this is a hint, not a different acceptance
+            threshold. The runner independently rebuilds the submitted sections from the recorded
+            fields and compares the saved inputs and numerical results for each load.</p>
+          <p>Invalid proposals can be corrected before writing. The limits are 18 API calls,
+            five rejected attempts at one stage and a 15-minute editor grant. Three consecutive
+            identical invalid responses stop earlier. The runner does not send identical prompts
+            again to the deterministic local model. Do not resubmit a
+            write with unknown outcome. Taking over prevents later dispatches, not a server-side
+            rollback. To test that boundary without a model, use
+            <code>node tests/integration/workbench-truss-takeover-live.mjs</code>.</p>
+          <p>For a complete run, open <code>Study.html</code> in the printed output directory.
+            Match the recommended candidate, not necessarily the last one, to the four saved versions
+            and jobs in <code>Study.kyuubiki</code>. A completed run can have no passing candidate.
+            Compare material use against the first passing design and the independently calculated
+            constant-area control for the same topology. The control is not a solver job or a
+            global optimum. It is not a buckling or manufacturing qualification.
+            Check <code>events.json</code> for rejected submissions and independent numerical errors,
+            <code>call-*.json</code> for the model's inputs and replies, and <code>study-transfer.json</code>
+            for the 16 jobs after restart. Setting <code>KYUUBIKI_STUDY_RECORD_LOCAL=1</code>
+            records the isolated Workbench page. Keep the evidence local. This checks a development
+            browser and linear pin-jointed behavior, not a cloud account, a packaged app,
+            global optimality or a fabrication-ready design.</p>
+        </details>
       </section>
 
       <section class="docs-card docs-section" id="model-control">
@@ -573,7 +673,7 @@ node tests/integration/hub-truss-study-live.mjs --fixture</code></pre>
             with <code>{"task":"intake"}</code> to show library management, or choose <code>browse</code>
             or <code>workflows</code>. This only switches the visible controls; it does not sync a catalog,
             delete a project or execute a workflow. A task request on another page is rejected.</li>
-          <li><b>installer:</b> all eight tabs, doctor, integrity inspection and runtime status refresh.
+          <li><b>installer:</b> nine GUI tabs, doctor, integrity inspection and runtime status refresh. Lese registers only the individually granted checks and routes below.
             The catalog does not expose installation, repair, certificates, environment values or arbitrary native commands.</li>
           <li><b>workbench-shell:</b> the desktop wrapper controls its two pages, not another frame.</li>
           <li><b>workbench:</b> the analysis WebView exposes its existing registered actions and confirmation rules.
@@ -584,7 +684,7 @@ node tests/integration/hub-truss-study-live.mjs --fixture</code></pre>
           <code>open_tools</code> (one navigation button). The example
           <code>apps/hub-gui/examples/leselang/open-tools.lese</code> starts on Projects, submits one click
           at the observed button revision, then reads the page again. It returns true only if that read says
-          <code>tools</code>. Starting elsewhere, or switching away before the final read, returns false without retrying.</p>
+          <code>tools</code>. A new keyboard or pointer event, a hidden document or a different visit invalidates a pending navigation, even if the same page is visible again. Stop on a stale revision, disabled button, false or <code>expired</code>; do not replay the command.</p>
         <p>For the project library, register <code>createHubLeselangSessionControls("library")</code> instead.
           This profile exposes only <code>current_location</code> and <code>open_library</code>.
           Run <code>apps/hub-gui/examples/leselang/open-project-library.lese</code> from Projects / Start.
@@ -602,20 +702,26 @@ node tests/integration/hub-truss-study-live.mjs --fixture</code></pre>
           <code>KYUUBIKI_PILOT_PROJECT_JSON</code> to the RC1 app's <code>Contents/Resources/pilot/project.json</code>.
           The integration checks the pinned digest, six case IDs and matching result IDs, then serves its metadata via
           a controlled catalog. It does not seed the installed Hub or assert the project was already registered there.</p>
-        <p><b>Leselang / Installer:</b> a trusted host can register only <code>current_page</code> and
-          <code>open_services</code> with <code>createInstallerLeselangSessionControls()</code>.
-          Run <code>apps/installer-gui/examples/leselang/open-services.lese</code> from Overview.
-          One click per grant is allowed; readback must still show Services. A repeated run from Services
-          or a human navigating away before readback returns false. This is a navigation test, not
-          permission to refresh, start or install a service.</p>
+        <p><b>Leselang / Installer:</b> <code>createInstallerLeselangSessionControls()</code> grants only <code>current_page</code> and <code>open_services</code>.
+          From Overview, use <a href="../apps/installer-gui/examples/leselang/open-services.lese">open-services.lese</a>, or grant <code>setup-page</code> for <a href="../apps/installer-gui/examples/leselang/open-setup.lese">Setup</a> or <code>integrity-page</code> for <a href="../apps/installer-gui/examples/leselang/open-integrity.lese">Integrity</a>. These last two return the exact page name, not a check result.
+          A separate <code>overview</code> visit can <a href="../apps/installer-gui/examples/leselang/open-overview.lese">return to Overview</a> from one of those three panels only. Navigation cannot start services, read an integrity report or abandon a deployment wizard.</p>
+        <p>On Setup grant <code>"doctor"</code>; on Integrity grant <code>"integrity"</code> instead. Run
+          <a href="../apps/installer-gui/examples/leselang/inspect-report.lese">inspect-report.lese</a> to refresh and read counts only.
+          An expired visit or unavailable report is not a clean bill of health. No raw paths, repair controls or deployment permission are returned.</p>
+        <p>For Hub local processes use the <code>runtime</code> navigation profile with
+          <code>open-runtime.lese</code>. Request a separate <code>processes</code> observation on Hub's local
+          runtime tab or Installer Services; run <code>inspect-processes.lese</code>. A new refresh or navigation
+          invalidates the previous observation. A running process count is not a solver identity check. With a fresh <code>home</code> grant on Hub, <a href="../apps/hub-gui/examples/leselang/open-home.lese">open-home.lese</a> returns <code>projects/start</code> from Local runtime or Library / Browse or Workflows, never from intake.</p>
+        <p>For a settled Workbench batch use <code>observe-load-cases.lese</code> with
+          <code>action: "evidence"</code>, the exact run ID and case name. For design results also specify
+          <code>scope: "design"</code>, the design ID and, for an envelope, the nominal or adverse scenario.
+          Read the single result with its units and source run ID; do not infer other cases from it.</p>
         <h3 id="leselang-compatibility">Reproduce the optional Leselang tests</h3>
-        <p>Hub, Workbench and Installer share <code>config/leselang-test-lock.json</code>.
-          It pins the LeseLang 0.5.0 bridge, VM and registered host at upstream main commit
-          <code>fac5db2d1c6ef7abfadb45a820cb6d33e9e46808</code>, not a moving branch or a presumed tag.
-          Do not substitute the project metadata's source revision for the Git commit.
-          Use a new, trusted checkout. Example from the Kyuubiki root:</p>
+        <p>Hub, Workbench and Installer tests share <code>config/leselang-test-lock.json</code>.
+          Use the pinned LeseLang 0.5.1 Git commit below, not the metadata source revision, a branch or a tag.
+          From the Kyuubiki root, after browser test setup (use <code>.exe</code> on Windows):</p>
         <pre><code>git clone --no-checkout https://github.com/Team-silvortex/leselang.git ../lese-test
-git -C ../lese-test switch --detach fac5db2d1c6ef7abfadb45a820cb6d33e9e46808
+git -C ../lese-test switch --detach ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637
 npm --prefix ../lese-test/packages/javascript ci --ignore-scripts
 npm --prefix ../lese-test/packages/javascript run build
 (cd ../lese-test &amp;&amp; cargo build --locked --manifest-path hosts/tauri/Cargo.toml --no-default-features --profile lean --example agent_worker --target-dir target)
@@ -623,24 +729,17 @@ cargo build --locked --manifest-path workers/rust/Cargo.toml -p kyuubiki-solver 
 export KYUUBIKI_LESELANG_ROOT="$PWD/../lese-test"
 export KYUUBIKI_LOAD_CASE_SOLVER="$PWD/workers/rust/target/debug/examples/workbench_load_case"
 make test-integration-leselang</code></pre>
-        <p>For the complete run, install the Web test dependencies and use
-          <code>NODE_DEBUG=kyuubiki-lese make test-integration-leselang-live</code> instead.
-          Leave the test port overrides unset. After the browser suite, the live checks start isolated
-          Orchestra and Rust Agent processes on loopback. They verify the <a href="./tutorial-composite-workflow.html#portable-gate">migration gate</a>
-          and require a five-grid solid report large enough to exercise the multipart reader.
-          Match each completed surface and SHA-256 against the local <code>apps/*/examples/leselang/*.lese</code>
-          files. The trace omits control values. A VM return is not an assertion that navigation succeeded:
-          also check the test verdicts, including the interruption and rejection cases.</p>
-        <p>Run after the usual browser test setup. On Windows use the corresponding <code>.exe</code>.
-          The dedicated target requires both inputs; it never silently falls back to the ordinary preview.
-          The host checks the exact clean revision, project metadata, the native VM and host versions
-          in the resolved worker lock, and the compiled JavaScript tree before importing the bridge.
-          It checks the real worker's <code>javascript.registered</code> catalog and records the binary hash,
-          which varies across platforms. If <code>KYUUBIKI_LESELANG_BRIDGE_ENTRY</code> is set, point it at the
-          same checkout's <code>packages/javascript/dist/bridge.js</code>. Rebuild both parts before upgrading.
-          A matching version string alone is not enough. Without the checkout the optional VM tests skip;
-          ordinary GUI controls still work. Chromium runs the shell UI with simulated native commands.
-          This does not install a VM in the apps or introduce a Node runtime into the desktop products.</p>
+        <p>For live checks, install Web test dependencies, leave test ports unset and run
+          <code>NODE_DEBUG=kyuubiki-lese make test-integration-leselang-live</code>. After the browser suite,
+          isolated Orchestra and Rust Agents verify the <a href="./tutorial-composite-workflow.html#portable-gate">migration gate</a>
+          and a five-grid solid report through the multipart reader. Check navigation, rejection and interruption verdicts,
+          not just VM returns. Match the trace hashes to <code>apps/*/examples/leselang/*.lese</code>; values are omitted.</p>
+        <p>The dedicated targets require both inputs above. They check the clean revision, metadata, worker lock,
+          compiled bridge and <code>javascript.registered</code> catalog, and report the platform-specific worker hash.
+          If set, <code>KYUUBIKI_LESELANG_BRIDGE_ENTRY</code> must point to that checkout's <code>packages/javascript/dist/bridge.js</code>.
+          Rebuild the worker and bridge together. Ordinary preview tests may skip VM checks without a checkout.</p>
+        <p>Chromium tests simulate native commands. Hub and Installer link the registered Rust host directly;
+          the browser test bridge is not a Node runtime dependency of the desktop apps.</p>
       </section>
       <section class="docs-card docs-section">
         <h2 id="load-case-batches">Run a load sweep without changing the working loads</h2>
@@ -667,28 +766,39 @@ for item in data["report"]["cases"]:
           <code>completed</code>, <code>stopped</code> or <code>failed</code>. Only <code>stopped</code> permits
           <code>state/resumeLoadCases</code> with that run ID. Keep the new run ID; the old one cannot stop the new run.
           <code>maxParallel</code> accepts 1 to 4, default 1. This is an admission limit, not worker affinity.</p>
-        <p>Leselang: the host awaits <code>window.__kyuubikiLoadCaseLeseControls(grant)</code> and registers only the
-          returned controls with the Bridge. The program gets no raw page handle or general solver command.
-          Read the JSON string from <code>case_report</code>. A disabled button returns <code>not_available</code>.</p>
+        <details><summary>Inspect loads and supports in a 3D truss</summary>
+          <p>With the main 3D viewport open, the host grants <code>__kyuubikiSpatialLeseVisit({target:"loads",view:"front"})</code> for XZ or <code>{target:"supports",view:"top"}</code> for XY. A separate <code>{target:"overview"}</code> resets the camera, not the selection.</p>
+          <p>For each step, use the host card and current controls only. A proposal is not a camera change. The host confirms the exact receipt, then independently observes the selection, projection and framing. Stop on manual takeover or an unconfirmed change. This cannot save or solve. <a href="../tests/integration/workbench-leselang-spatial-live.mjs">Live test</a>.</p></details>
+        <details><summary>Transfer a solved field without granting general editor access</summary>
+          <p>For the 2D triangle or quadrilateral, grant the current project, version, job and exact source and
+            target studies. Use <a href="../apps/frontend/examples/leselang/prepare-projection.lese">prepare</a>,
+            confirm in the host, then <a href="../apps/frontend/examples/leselang/observe-projection.lese">read the receipt</a>.
+            A draft is not a saved version or a solve. Reconcile an unknown write instead of submitting it again.</p>
+          <p>The demonstration scales mean incident electric field magnitude by 50 to make heat loads; this is
+            not Joule heating. For <code>free_temperature_response</code>, hold the thermal transfer if every
+            temperature is prescribed. This does not prohibit other studies of prescribed temperatures.</p></details>
+        <p>For comparison, await <code>window.__kyuubikiLoadCaseLeseControls(grant)</code> and register only its controls. Read <code>case_report</code>; a disabled button returns <code>not_available</code>.</p>
         <table><thead><tr><th>Scoped program</th><th>Host grant</th></tr></thead><tbody>
-          <tr><td><a href="../apps/frontend/examples/leselang/compare-load-cases.lese">Start</a></td>
-            <td><code>{action: "compare", maxParallel: 2}</code></td></tr>
-          <tr><td><a href="../apps/frontend/examples/leselang/observe-load-cases.lese">Read a confirmed row</a></td>
-            <td><code>{action: "observe", runId, name: "F ×2"}</code>. Omit name for progress only.</td></tr>
-          <tr><td><a href="../apps/frontend/examples/leselang/stop-load-cases.lese">Stop dispatch</a></td>
-            <td><code>{action: "stop", runId}</code>. Existing jobs finish normally.</td></tr>
-          <tr><td><a href="../apps/frontend/examples/leselang/resume-load-cases.lese">Solve remaining</a></td>
-            <td><code>{action: "resume", runId, maxParallel: 2}</code>. Only after draining.</td></tr>
+          <tr><td><a href="../apps/frontend/examples/leselang/compare-load-cases.lese">Start</a></td><td><code>{action: "compare", maxParallel: 2}</code></td></tr>
+          <tr><td><a href="../apps/frontend/examples/leselang/observe-load-cases.lese">Read a confirmed row</a></td><td><code>{action: "observe", runId, name: "F ×2"}</code>. Omit name for progress only.</td></tr>
+          <tr><td><a href="../apps/frontend/examples/leselang/stop-load-cases.lese">Stop dispatch</a></td><td><code>{action: "stop", runId}</code>. Existing jobs finish normally.</td></tr>
+          <tr><td><a href="../apps/frontend/examples/leselang/resume-load-cases.lese">Solve remaining</a></td><td><code>{action: "resume", runId, maxParallel: 2}</code>. Only after draining.</td></tr>
+          <tr><td><a href="../apps/frontend/examples/leselang/preview-load-cases.lese">Preview</a></td><td><code>{action:"preview",contextId,runId,previewRevision,name,jobId,field}</code>. Choose stress or deformation.</td></tr>
+          <tr><td><a href="../tests/integration/workbench-leselang-case-review-live.mjs">Choose one view</a></td><td><code>{action:"review",contextId,runId,previewRevision,views}</code>. Offer at most six verified views from one run. Read <code>receipt</code> again.</td></tr>
         </tbody></table>
-        <p>The <code>kyuubiki.load-case-report/v1</code> summary records each confirmed job and its originating run.
-          <code>editor.selectedVersionId</code> identifies the editing context, not a claim that derived loads
-          were solved unchanged from that version. Worker IDs can be absent. Missing rows are marked
-          <code>not_dispatched</code> after a clean stop or <code>unconfirmed</code> after a failure, never zero-filled.
-          The report contains neither a field cache nor enough input to restart a solve.</p>
+        <details><summary>Frame: compare two cases</summary><figure><img src="./assets/screenshots/lese-frame-case-difference.png" width="750" loading="lazy" alt="Workbench shows the largest stress difference on member e0">
+          <figcaption>Self-hosted model in a browser. R minus K: +1.775 MPa on e0. Case M controls displacement; R controls stress. Changing the view dispatches no jobs.</figcaption></figure></details>
+        <p>Separate host visits: <a href="../tests/integration/workbench-leselang-sweep-live.mjs">bound the factors</a> and run <a href="../apps/frontend/examples/leselang/propose-load-sweep.lese">propose-load-sweep.lese</a>. Confirm the exact proposal, then reread the cases. Saving and solving require separate grants.</p>
+        <p>In a pristine editor, grant only the <a href="../tests/integration/workbench-leselang-case-reopen.shared.mjs">expected project, model, current version, study and count</a>. Run <a href="../apps/frontend/examples/leselang/open-saved-cases.lese">open-saved-cases.lese</a>, confirm once and independently read the receipt. This restores inputs, not jobs. Inspect an uncertain result before retrying.</p>
+        <p>After reopening, grant <code>__kyuubikiApplyCaseLeseVisit</code> one to six names, the exact project, model, version and live case context. The program proposes one <code>load_N</code> from the supplied choices.</p>
+        <p>Confirm only after checking the goal and fetching the selected job’s input independently. A mismatch must stop before editing. Read the receipt again. The working model strip identifies a single matching load, not a result: the first loaded node and member are shown with signed components, not totals. No implicit save or solve.</p>
+        <p>A separate <code>grantRestore</code> grants <code>restore_load</code> only for the last verified load change. A takeover revokes it. <code>case_undo:edit_changed</code> means no undo was issued: preserve the newer edits, even if the displayed values match. <code>case_undo:unconfirmed_check_editor</code> means the outcome needs inspection. Never replay either proposal.</p>
+        <p>The <code>kyuubiki.load-case-report/v1</code> summary lists confirmed jobs and source runs. <code>editor.selectedVersionId</code> identifies the editing context, not proof of unchanged solver inputs. Worker IDs may be missing.
+          Missing rows are <code>not_dispatched</code> after a clean stop or <code>unconfirmed</code> after failure, never zero-filled. A report contains neither a field cache nor enough input to restart a solve.</p>
         <p>Developer check: in a disposable Orchestra test library with two real Agents, set
           <code>KYUUBIKI_LOAD_CASE_LIVE=1</code> and <code>KYUUBIKI_TRIAL_LIVE_PORT</code> to its loopback port.
           From the repository root run <code>node --test --test-name-pattern="Live load cases" tests/integration/workbench-ui-load-cases.test.mjs</code>.
-          This creates a project and submits 6 beam jobs plus 24 design jobs. Do not select a daily or production runtime.</p>
+          This creates a project and submits 6 beam jobs, 24 nominal and 24 uncertainty-aware design jobs. Do not select a daily or production runtime.</p>
       </section>
       <section class="docs-card docs-section" id="beam-design">
         <h2>Scan materials and rectangular beam sections</h2>

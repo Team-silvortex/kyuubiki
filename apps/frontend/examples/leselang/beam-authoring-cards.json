@@ -1,5 +1,5 @@
 {
-  "title": "Build and revise a cantilever | Workbench | Lese 0.5.0 | javascript.registered",
+  "title": "Build and revise a cantilever | Workbench | Lese 0.5.1 | javascript.registered",
   "mission": "Start a new project without a sample. Rectangular uniform cantilever, length 200 mm, width 12 mm, first depth 4 mm, E 69 GPa, density 2700 kg/m^3. Clamp the left end, free end carries 3 N down. Save, solve and read. Based on that measured result, use your one redesign to choose the lightest depth (4.0 to 7.0 mm, increments of 0.1 mm) meeting |tip deflection| <= 1.0 mm and peak bending stress <= 15 MPa. No other changes. Save, solve and read again.",
   "protocol": [
     "Write only the program for this stage. No Markdown. One fn main() with no arguments. Helper functions may take named typed parameters, for example fn label(s: string) = s. No infix syntax.",
@@ -7,7 +7,7 @@
     "Every control is found by gui.find(name: \"NAME\"). For target t bind a fresh s to gui.observe(target: t). field(value: s, name: \"value\") is its text. For all actions use field(value: s, name: \"revision\") from that same target.",
     "Types: gui.find returns an object handle. gui.observe returns a snapshot record, never a target. gui.set_text and gui.click return bool. Use a DISTINCT variable name for each bind to avoid shadowing handles. Snapshot fields: enabled: bool (not text), revision: integer, value: string. Every bind has a literal body: label.",
     "Write each listed field once using gui.set_text(target: t, expected_revision: REV, text: \"TEXT\"). Decimal numbers use ASCII dot and no units. Then find and observe the listed button. For its handle t and snapshot s use bind(ok: choose(when: field(value: s, name: \"enabled\"), then: gui.click(target: t, expected_revision: field(value: s, name: \"revision\")), otherwise: false), body: NEXT). Do not compare enabled with text. No polling or retries.",
-    "Finally find and observe read-only receipt AFTER the decision. Return its complete value string unchanged as the final expression, not the boolean returned by a button. A restored editor only prepares a change until the host verifies this readback. On a read-only stage there is only receipt. No control outside this card exists. Old handles and grants expire.",
+    "Finally find and observe read-only receipt AFTER the decision. Return its complete value string unchanged as the final expression, not the boolean returned by a button. A script only prepares a change until the host verifies this readback. On a read-only stage there is only receipt. No control outside this card exists. Old handles and grants expire.",
     "Registered host: at most 8 functions including main, 16 GUI call sites including both branches, 16 live bindings. Keep nesting shallow. A small leaf helper may accept an object handle (type object) or text (type string). Keep branching in main. Prefer simple, distinct binding names."
   ],
   "depthScreen": {

@@ -1,10 +1,12 @@
 # daji 3.x
 
 This is the active-status entrypoint, not an accumulated release diary.
-The current development point in this line is `daji 3.10.2`.
+The current development point in this line is `daji 3.10.3`.
 Read the [HTML chapter](book-ch02-version-line.html) for a WebView-friendly
 summary, or choose a task in the [documentation map](README.md).
 
+[Start a Lese study in Hub](tutorial-pwdt-automation.html#hub-lese-mission), inspect the saved case behind a recommendation and [compare load cases in Workbench](tutorial-pwdt-automation.html#load-case-batches).
+The [instrument support trials](../releases/snapshots/3.10.3.json) show why a design that passes four loads can fail under reversed side loads.
 [Build a truss from a blank project](tutorial-pwdt-automation.html#blank-project-truss) and [bind Lese scripts to saved models](tutorial-pwdt-automation.html#project-scripts).
 Existing revision-3 research libraries require a [copy upgrade to revision 4](data-lifecycle.html#sqlite-maintenance); opening a project does not run its scripts.
 Start a [bounded study from Hub](tutorial-pwdt-automation.html#automatic-study) and inspect the saved solver job.
@@ -21,18 +23,18 @@ they are not a claim that every screen has been translated.
 
 ## Version And Evidence Ledger
 
-Reviewed December 22, 2026. Distinguish these identities before reproducing a run:
+Reviewed December 23, 2026. Distinguish these identities before reproducing a run:
 
 | Identity | Recorded state | Authority |
 | --- | --- | --- |
 | Active product line | `daji 3.x`, hardening profile `daji-3-7-hardening` | [Version policy](../config/version-line-policy.json), [brand](../assets/brand/brand.json) |
-| Development checkpoint | `3.10.2`, based on `81b6d531` | [Book manifest](book-manifest.json); not an immutable release tag |
-| Packaging and shipping baseline | `3.10.2` | [Release snapshot](../releases/snapshots/3.10.2.json) |
+| Development checkpoint | `3.10.3`, based on `e8cbdcf8` | [Book manifest](book-manifest.json); not an immutable release tag |
+| Packaging and shipping baseline | `3.10.3` | [Release snapshot](../releases/snapshots/3.10.3.json) |
 | Sealed lab candidate | `3.8.4`, RC1 build 3080401; new build configuration 3080501 has no installation evidence | [Operator card for the sealed build](lab-workbench-rc1-card.html) |
 | Last recorded macOS installation | `3.10.2`, three arm64 apps and matching runtime, verified December 22 | [Installation snapshot](../releases/snapshots/3.10.2.json), [installed startup receipts](../releases/usability-evidence/3.10.2/macos-installed-desktop-smoke.json) |
-| Previous installation | Local rollback target `3.9.3`; earlier research data retained separately | [Previous recorded installation](../releases/snapshots/3.8.8.json), December 7 |
-| GUI automation | [Lese 0.5.0](tutorial-pwdt-automation.html#leselang-compatibility), pinned optional host | All 26 example programs returned in the combined suite. Not a count of all GUI actions. |
-| Candidate provenance | `0e2ff1e4` plus lab version-alignment changes | Working-tree build, not a clean release commit |
+| Previous runtime | `3.10.0` with the original revision-3 library retained for rollback | [Runtime switch record](../releases/snapshots/3.10.2.json) |
+| GUI automation | [Lese 0.5.1](tutorial-pwdt-automation.html#leselang-compatibility), development checkout | The installed 3.10.2 evidence still describes Lese 0.5.0. Neither counts example programs as proof of GUI action coverage. |
+| Sealed 3.8.4 candidate provenance | `0e2ff1e4` plus lab version-alignment changes | Working-tree build, not a clean release commit |
 | Desktop evidence | Browser checks cover panel layouts, project handoffs, object selection and a 100,000-node WebGL round trip | These checks do not qualify a new native installation |
 
 A commit subject does not update package metadata or installed files. The last
@@ -58,7 +60,7 @@ execution/publication in Engine and Agent; the GUI is not runtime authority.
 | PWDT package identity | Match recipe/runtime source and version exactly before using a stored script | Reject mismatched provenance rather than falling back to another catalog; PWDT remains GUI automation, not the Headless SDK |
 | Model API connection | Model discovery/manual selection, native same-origin gateway, cancellation, endpoint-change fencing and memory-only keys | Workbench browser/native tests plus one bounded real OpenAI plan request on November 4; no automatic action execution, no scientific qualification. [Guide](book-ch07-trust-and-safety.html#model-api-connection) |
 | Model configuration and bounded research | Grouped service/model controls, collapsed details, searchable catalog, stale-response and locale-notice fixes; Rust SDK boundary-case identities and numerical-band classification | Production export checked at desktop/mobile widths; a separate 26-workflow synthetic research round passed deterministic gates and advisory review. Not general material qualification. [Research evidence](../reports/model-research-boundary-and-connection-20261104.md) |
-| Distribution alignment | Development documentation, package manifests, SDKs and language packs target 3.10.2 | No public binary publication is implied. The sealed RC1 is a fixed artifact. |
+| Distribution alignment | Development documentation, package manifests, SDKs and language packs target 3.10.3 | No public binary publication is implied. The sealed RC1 is a fixed artifact. |
 | Solid mesh refinement | Live, quiet, SDK export and the three-grid background study support Tet4 (default) or Tet10. [Reopen by study ID](tutorial-pwdt-automation.html#solid-background-order) to read the archived case and results. Tet10 can [resume completed grids on a matching Agent build](tutorial-pwdt-automation.html#solid-study-build-mismatch). It checks edge nodes, equilibrium and energy against external work; two width grids also have an [independent reference](tutorial-pwdt-automation.html#solid-pressure-width-reference). | The directional cantilever, support comparisons and analytical reference studies still use P1. Mesh stability is not a stress accuracy or laboratory validation claim. |
 | Editor mesh convergence | PWDT and Leselang reapply declared edges on rectangular plate meshes and read back the resultants at each level | [Three-grid local Agent run](lab-first-pilot.html#edited-panel): same coarse peak as ordinary solve, but the displacement was not stable. |
 | Harmonic assembly and arithmetic | Preserve coefficient/product tails, original-equation checks and checked complex ranges | Selected source kernels and manufactured/physical fixtures, not general physical qualification |

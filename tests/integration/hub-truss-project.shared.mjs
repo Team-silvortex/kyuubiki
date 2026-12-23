@@ -4,8 +4,24 @@ import {
   cli, cmd, exportProject, get, importCopy, locate, manager, owner, projectHarness, revision, vmSource,
 } from "./workbench-project-lese.shared.mjs";
 
-// Follow the actual study out of the embedded editor; no jobs or versions are seeded here.
-export async function checkStudyProject(browser, { frontend, api }, out, doc, solves) {
+const review = [{ name:"Review.lese", source:vmSource }];
+function checkSources(lese, assets, scripts, modelId) {
+  assert.equal(lese.scripts.length, assets.length);
+  assert.equal(lese.bindings.length, assets.length);
+  assert.equal(scripts.length, assets.length);
+  for (const {name,source} of assets) {
+    const file = lese.scripts.find(s => s.name === name);
+    const entry = scripts.find(s => s.path === "Assets/Scripts/" + name);
+    assert.ok(file && entry && file.guid === entry.guid);
+    assert.equal(entry.bytes, Buffer.byteLength(source));
+    assert.equal(file.source, source);
+    assert.deepEqual(lese.bindings.filter(b => b.script_guid === file.guid),
+      [{script_guid:file.guid, model_id:modelId}]);
+  }
+}
+
+// Follow the actual study out of the editor; no jobs or versions are seeded here.
+export async function checkStudyProject(browser, { frontend, api }, out, doc, solves, assets = review) {
   const { open, errors, jobs, writes, audits } = projectHarness(browser);
   const id = doc.jobGroup, original = doc.designs[0].results[0].modelId;
   const file = path.join(out, "Study.kyuubiki");
@@ -23,12 +39,16 @@ export async function checkStudyProject(browser, { frontend, api }, out, doc, so
     await page.locator('.sidebar-card:has([data-workbench-library-model-page="saved"]) button.history-item').click();
     await locate(page, "open").click();
     await revision(page, 0);
-    await locate(page, "file").setInputFiles({ name:"Review.lese", mimeType:"text/plain", buffer:Buffer.from(vmSource) });
-    await locate(page, "source").waitFor();
-    assert.ok(await owner(page, original).isChecked());
-    assert.equal(await locate(page, "project").isChecked(), false);
-    await locate(page, "save").click();
-    await revision(page, 1);
+    assert.ok(assets.length && new Set(assets.map(a => a.name)).size === assets.length);
+    for (const [i,{ name, source }] of assets.entries()) {
+      await locate(page, "file").setInputFiles({ name, mimeType:"text/plain", buffer:Buffer.from(source) });
+      await page.waitForFunction(expected => document.querySelector('[data-project-lese="name"]')?.value === expected, name);
+      assert.equal(await locate(page, "source").inputValue(),source.replace(/\r\n?/g, "\n"));
+      assert.ok(await owner(page, original).isChecked());
+      assert.equal(await locate(page, "project").isChecked(), false);
+      await locate(page, "save").click();
+      await revision(page, i+1);
+    }
     await locate(page, "close").click();
     const inventory = await cmd(page, "project/listScripts", {});
     const info = await exportProject(page, file);
@@ -38,9 +58,10 @@ export async function checkStudyProject(browser, { frontend, api }, out, doc, so
     assert.equal(info.version_count, solves.length);
     assert.equal(info.job_count, solves.length);
     assert.equal(info.result_count, solves.length);
-    assert.equal(info.lese_binding_count, 1);
+    assert.equal(info.lese_binding_count, assets.length);
     assert.deepEqual(info.lese_scripts, inventory.scripts);
-    assert.deepEqual(info.lese_scripts[0].model_ids, [original]);
+    for (const script of info.lese_scripts) assert.deepEqual(script.model_ids, [original]);
+    checkSources((await bundle(id)).lese, assets, inventory.scripts, original);
     assert.equal(JSON.parse(await cli("validate", file, "--json")).ok, true);
     await page.context().close();
 
@@ -82,10 +103,9 @@ export async function checkStudyProject(browser, { frontend, api }, out, doc, so
     assert.equal(after.models[0].latest_version_id, versions(after).at(-1).version_id);
     assert.equal(after.model_versions.some(v => solves.some(row => v.version_id === row.versionId)), false);
     assert.ok(after.model_versions.every(v => v.project_id === copy && v.model_id === newId));
-    assert.deepEqual(after.lese.bindings, [{script_guid:inventory.scripts[0].guid, model_id:newId}]);
-    assert.equal(after.lese.scripts[0].source, vmSource);
+    checkSources(after.lese, assets, inventory.scripts, newId);
     assert.deepEqual((await cmd(page, "project/listScripts", {})).scripts,
-      [{...inventory.scripts[0], model_ids:[newId]}]);
+      inventory.scripts.map(script => ({ ...script, model_ids:[newId] })));
     assert.deepEqual(jobs, []);
     assert.deepEqual(errors, []);
     return { project:id, copy, scripts:info.lese_scripts, newId, readOnlyWrites, reviewAudits, reviewed:solves.length,
@@ -98,7 +118,7 @@ export async function checkStudyProject(browser, { frontend, api }, out, doc, so
   }
 }
 
-export async function checkStudyRestart(browser, { frontend, api }, transfer, solves) {
+export async function checkStudyRestart(browser, { frontend, api }, transfer, solves, assets = review) {
   const { open, errors, jobs, writes, audits } = projectHarness(browser);
   const page = await open(frontend, "en");
   try {
@@ -110,9 +130,9 @@ export async function checkStudyRestart(browser, { frontend, api }, transfer, so
       await cmd(page, "project/select", { projectId });
       const listed = await cmd(page, "project/listScripts", {});
       assert.equal(listed.projectId, projectId);
-      assert.deepEqual(listed.scripts, [{ ...original, model_ids:[modelId] }]);
+      assert.deepEqual(listed.scripts, transfer.scripts.map(script => ({ ...script, model_ids:[modelId] })));
       const saved = await get(api + "/api/v1/projects/" + projectId + "/bundle");
-      assert.equal(saved.lese.scripts[0].source, vmSource);
+      checkSources(saved.lese, assets, transfer.scripts, modelId);
       assert.equal(saved.model_versions.length, transfer.versions);
       assert.equal(saved.jobs.length, expected);
       assert.equal(saved.results.length, expected);

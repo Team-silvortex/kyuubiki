@@ -1,5 +1,6 @@
 import { controlPlaneMetrics, localServices } from "./hub-runtime-snapshot.js";
 import { runtimeCardPresenter } from "./hub-runtime-cards.js";
+import { createRuntimeObservations } from "./shared/leselang-runtime.js";
 import { renderRuntimeStatusPlane } from "./shared/runtime-status-summary.js";
 import {
   copySanitizedRuntimeLogToClipboard,
@@ -67,6 +68,7 @@ export function createHubRuntimePanel(context) {
     }
   }
 
+  const processes = createRuntimeObservations();
   let statusRevision = 0;
   let hotRevision = 0;
   let latestHealth = null;
@@ -82,7 +84,7 @@ export function createHubRuntimePanel(context) {
   }
 
   async function refreshRuntimeStatus() {
-    const revision = ++statusRevision;
+    const revision = statusRevision = processes.begin();
     const refreshed = await refreshRuntimeStatusPanel({
       invokeTauri: context.invokeTauri,
       orchestratorBaseUrl: context.currentOrchestratorBaseUrl(),
@@ -94,6 +96,7 @@ export function createHubRuntimePanel(context) {
         context.state.controlPlaneMetrics = controlPlaneMetrics(health);
         context.renderRuntimeMetrics();
         renderRuntimePlane();
+        processes.presented(revision, report.summary);
       },
     });
     context.renderAssistantContext();
@@ -159,6 +162,7 @@ export function createHubRuntimePanel(context) {
   }
 
   return {
+    processControls: processes.controls,
     renderRuntimePlane,
     copyObserveRuntimeLogView,
     loadDirectMeshRegressionSnapshot,

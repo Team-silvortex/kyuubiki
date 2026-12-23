@@ -19,11 +19,18 @@ fn is_editor_report(data: &serde_json::Value) -> bool {
     let Some([first, last]) = data["versions"].as_array().map(Vec::as_slice) else {
         return false;
     };
-    data["format"] == "kyuubiki.beam-editor/v1"
+    let verified = match data["format"].as_str() {
+        Some("kyuubiki.beam-editor/v1") => {
+            data.get("lese").is_none()
+                && data["modelCalls"].as_array().is_some_and(|v| v.len() == 1)
+        }
+        Some("kyuubiki.beam-lese/v1") => beam_lese_report::valid(data),
+        _ => false,
+    };
+    verified
         && data["sample"] == "cantilever-editor"
         && data["progress"]["phase"] == "done"
         && data["progress"]["jobs"] == 2
-        && data["modelCalls"].as_array().is_some_and(|v| v.len() == 1)
         && first["version"] == 1
         && last["version"] == 2
         && first["projectId"] == data["jobGroup"]
@@ -59,7 +66,27 @@ impl StudyDocument {
         let data: serde_json::Value =
             serde_json::from_str(&self.content).map_err(|_| "study_document:invalid")?;
         match self.kind {
-            StudyDocumentKind::Report | StudyDocumentKind::Page if truss_report::complete(&data) => {
+            StudyDocumentKind::Report | StudyDocumentKind::Page
+                if stand_lese_report::valid(&data) =>
+            {
+                Ok(if matches!(self.kind, StudyDocumentKind::Page) {
+                    "stand-study.html"
+                } else {
+                    "stand-study.json"
+                })
+            }
+            StudyDocumentKind::Report | StudyDocumentKind::Page
+                if field_lese_report::valid(&data) =>
+            {
+                Ok(if matches!(self.kind, StudyDocumentKind::Page) {
+                    "field-transfer.html"
+                } else {
+                    "field-transfer.json"
+                })
+            }
+            StudyDocumentKind::Report | StudyDocumentKind::Page
+                if truss_report::complete(&data) =>
+            {
                 Ok(if matches!(self.kind, StudyDocumentKind::Page) {
                     "truss-study.html"
                 } else {
@@ -112,7 +139,20 @@ impl StudyDocument {
         }
     }
 
+    fn contents(&self) -> Result<std::borrow::Cow<'_, str>, String> {
+        if matches!(self.kind, StudyDocumentKind::Page) {
+            study_page::render(&self.content).map(std::borrow::Cow::Owned)
+        } else {
+            Ok(std::borrow::Cow::Borrowed(&self.content))
+        }
+    }
+
+    #[cfg(test)]
     fn save_new(&self, path: &Path) -> Result<(), String> {
+        self.write_new(path, &self.contents()?)
+    }
+
+    fn write_new(&self, path: &Path, content: &str) -> Result<(), String> {
         use std::io::Write;
         if !path.is_absolute()
             || !path
@@ -121,13 +161,6 @@ impl StudyDocument {
         {
             return Err("study_document:extension".into());
         }
-        let page;
-        let content = if matches!(self.kind, StudyDocumentKind::Page) {
-            page = study_page::render(&self.content)?;
-            &page
-        } else {
-            &self.content
-        };
         // The native chooser supplies the entire destination. Never truncate an
         // existing file, even if its name became occupied after the dialog closed.
         let mut options = fs::OpenOptions::new();
@@ -168,6 +201,7 @@ async fn save_study_document(
             &[payload.extension()],
         );
     tauri::async_runtime::spawn_blocking(move || {
+        let content = payload.contents()?;
         let Some(file) = picker.blocking_save_file() else {
             return Ok(false);
         };
@@ -175,7 +209,7 @@ async fn save_study_document(
         if path.extension().is_none() {
             path.set_extension(payload.extension());
         }
-        payload.save_new(&path)?;
+        payload.write_new(&path, &content)?;
         Ok(true)
     })
     .await
@@ -211,10 +245,12 @@ mod study_document_tests {
         assert_eq!(doc.suggested_name().unwrap(), "beam-design.json");
         doc.content.push_str(&" ".repeat(65536));
         assert!(doc.suggested_name().is_err());
-        assert!(serde_json::from_value::<StudyDocument>(json!({
-            "kind":"report", "content":report().content, "path":"other.json"
-        }))
-        .is_err());
+        assert!(
+            serde_json::from_value::<StudyDocument>(json!({
+                "kind":"report", "content":report().content, "path":"other.json"
+            }))
+            .is_err()
+        );
     }
 
     #[test]

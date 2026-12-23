@@ -5,7 +5,8 @@ import {
   buildWorkbenchSecurityUi,
   buildWorkbenchSelectionData,
 } from "@/components/workbench/workbench-inspector-derived";
-import { lineResultFieldValue, planeResultFieldValue } from "@/components/workbench/workbench-result-helpers";
+import { planeFieldLabel, planeFieldLegend, planeFieldMax } from "./workbench-plane-field";
+import { lineResultFieldValue } from "@/components/workbench/workbench-result-helpers";
 
 export function buildWorkbenchResultDerivedData(props: Record<string, any>) {
   const {
@@ -51,101 +52,15 @@ export function buildWorkbenchResultDerivedData(props: Record<string, any>) {
     language,
   } = props;
 
-  const planeResultFieldMax = Math.max(
-    ...planeElements.map((element: any) => planeResultFieldValue(element, planeResultField)),
-    0,
-  );
+  const planeResultFieldMax = planeFieldMax(planeElements, planeResultField);
 
   const frameResultFieldMax = Math.max(
     ...displayTrussElements.map((element: any) => lineResultFieldValue(element, activeLineResultField)),
     0,
   );
 
-  const planeResultFieldLabel =
-    planeResultField === "average_potential"
-      ? t.averagePotential
-      : planeResultField === "potential_gradient_x"
-        ? `${t.potentialGradient} X`
-        : planeResultField === "potential_gradient_y"
-          ? `${t.potentialGradient} Y`
-          : planeResultField === "electric_field_x"
-            ? `${t.electricField} X`
-            : planeResultField === "electric_field_y"
-              ? `${t.electricField} Y`
-              : planeResultField === "electric_field_magnitude"
-                ? t.electricFieldMagnitude
-                : planeResultField === "electric_flux_density_x"
-                  ? `${t.electricFluxDensity} X`
-                  : planeResultField === "electric_flux_density_y"
-                    ? `${t.electricFluxDensity} Y`
-                    : planeResultField === "electric_flux_density_magnitude"
-                      ? t.electricFluxDensityMagnitude
-      : planeResultField === "average_temperature"
-      ? t.maxTemperature
-      : planeResultField === "average_temperature_delta"
-        ? t.temperatureDelta
-        : planeResultField === "temperature_gradient_x"
-          ? t.temperatureGradientX
-          : planeResultField === "temperature_gradient_y"
-            ? t.temperatureGradientY
-            : planeResultField === "heat_flux_x"
-              ? t.heatFluxX
-              : planeResultField === "heat_flux_y"
-                ? t.heatFluxY
-                : planeResultField === "heat_flux_magnitude"
-                  ? t.maxHeatFlux
-                  : planeResultField === "thermal_strain"
-                    ? t.thermalStrain
-                    : planeResultField === "mechanical_strain"
-                      ? t.mechanicalStrain
-                      : planeResultField === "principal_stress_1"
-                        ? t.planeViewPrincipal1
-                        : planeResultField === "max_in_plane_shear"
-                          ? t.planeViewMaxShear
-                          : t.planeViewVonMises;
-
-  const planeLegendText =
-    planeResultField === "average_potential"
-      ? `${t.averagePotential} · ${t.planeResultLegend}`
-      : planeResultField === "potential_gradient_x"
-        ? `${t.potentialGradient} X · ${t.planeResultLegend}`
-        : planeResultField === "potential_gradient_y"
-          ? `${t.potentialGradient} Y · ${t.planeResultLegend}`
-          : planeResultField === "electric_field_x"
-            ? `${t.electricField} X · ${t.planeResultLegend}`
-            : planeResultField === "electric_field_y"
-              ? `${t.electricField} Y · ${t.planeResultLegend}`
-              : planeResultField === "electric_field_magnitude"
-                ? `${t.electricFieldMagnitude} · ${t.planeResultLegend}`
-                : planeResultField === "electric_flux_density_x"
-                  ? `${t.electricFluxDensity} X · ${t.planeResultLegend}`
-                  : planeResultField === "electric_flux_density_y"
-                    ? `${t.electricFluxDensity} Y · ${t.planeResultLegend}`
-                    : planeResultField === "electric_flux_density_magnitude"
-                      ? `${t.electricFluxDensityMagnitude} · ${t.planeResultLegend}`
-      : planeResultField === "average_temperature"
-      ? `${t.maxTemperature} · ${t.planeResultLegend}`
-      : planeResultField === "average_temperature_delta"
-        ? `${t.temperatureDelta} · ${t.planeResultLegend}`
-        : planeResultField === "temperature_gradient_x"
-          ? `${t.temperatureGradientX} · ${t.planeResultLegend}`
-          : planeResultField === "temperature_gradient_y"
-            ? `${t.temperatureGradientY} · ${t.planeResultLegend}`
-            : planeResultField === "heat_flux_x"
-              ? `${t.heatFluxX} · ${t.planeResultLegend}`
-              : planeResultField === "heat_flux_y"
-                ? `${t.heatFluxY} · ${t.planeResultLegend}`
-                : planeResultField === "heat_flux_magnitude"
-                  ? `${t.maxHeatFlux} · ${t.planeResultLegend}`
-                  : planeResultField === "thermal_strain"
-                    ? `${t.thermalStrain} · ${t.planeResultLegend}`
-                    : planeResultField === "mechanical_strain"
-                      ? `${t.mechanicalStrain} · ${t.planeResultLegend}`
-                      : planeResultField === "principal_stress_1"
-                        ? `${t.planeViewPrincipal1} · ${t.planeResultLegend}`
-                        : planeResultField === "max_in_plane_shear"
-                          ? `${t.planeViewMaxShear} · ${t.planeResultLegend}`
-                          : `${t.planeViewVonMises} · ${t.planeResultLegend}`;
+  const planeResultFieldLabel = planeFieldLabel(t, planeResultField);
+  const planeLegendText = planeFieldLegend(t, planeResultField);
 
   const frameResultFieldLabel =
     activeLineResultField === "average_temperature_delta"

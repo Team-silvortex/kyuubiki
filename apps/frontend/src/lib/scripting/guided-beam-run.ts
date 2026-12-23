@@ -1,12 +1,13 @@
 import {
-  checkedBeamReading, checkedGuidedDepth, checkedGuidedProof, guidedBeam, isGuidedLoad,
+  beamFields, checkedBeamReading, checkedGuidedDepth, checkedGuidedProof, guidedBeam, isGuidedLoad,
   type BeamReading, type GuidedLoad, type GuidedProof,
 } from "../../../../desktop-shared/src/beam-mission.ts";
 import type { JobEnvelope } from "../api/fem-shared";
 import type { ModelEnvelope, ModelVersionEnvelope } from "../api/project-types";
 import { beamMeasurements, matchesRectangularBeam } from "../models/beam-authoring.ts";
 import type { Beam1dJobInput } from "../api/fem-1d";
-import { createGuidedBeamAuthoring, type BeamStage } from "./beam-authoring-session.ts";
+import { createGuidedBeamAuthoring } from "./beam-authoring-session.ts";
+import type { createLeseBeamAuthor } from "./lese-beam-author.ts";
 import { beamResultReceipt, type BeamEditor } from "../workbench/beam-editor.ts";
 import type { WorkbenchScriptSnapshot } from "./workbench-script-runtime-types";
 
@@ -33,6 +34,10 @@ type Runner = {
   checkpoint(): Promise<void>;
   beforeDispatch(readOnlyCheck?: () => Promise<void>): Promise<void>;
   decide(reading: BeamReading): Promise<unknown>;
+  author?: ReturnType<typeof createLeseBeamAuthor>;
+  verifyWorker?(id: string): void;
+  recheck?(): Promise<void>;
+  archive?(head: VerifiedReading, check: () => Promise<void>): Promise<void>;
   pending(write: "project" | "save" | "solve" | null): void;
 };
 
@@ -58,18 +63,6 @@ export function currentBeamReadout(projectId: string, state: Pick<BeamEditor, "b
   } catch { return draft; }
 }
 
-function fields(step: BeamStage, name: string, depthMm: number, forceN: GuidedLoad): Record<string, string> {
-  switch (step) {
-    case "project": return { project_name: name };
-    case "geometry": return { span_mm: String(base.spanMm), modulus_gpa: String(base.modulusGPa) };
-    case "section": return { width_mm: String(base.widthMm), depth_mm: String(base.depthMm) };
-    case "support": return { end: base.clamp, fix_y: "yes", fix_rz: "yes" };
-    case "load": return { end: "right", force_n: String(forceN) };
-    case "resize": return { depth_mm: String(depthMm) };
-    default: return {};
-  }
-}
-
 function id(raw: unknown): string {
   if (typeof raw !== "string" || !/^[a-zA-Z0-9_-]{1,160}$/.test(raw)) throw Error("beam:id_missing");
   return raw;
@@ -80,7 +73,7 @@ function id(raw: unknown): string {
 export async function driveBeamEditor(r: Runner) {
   const { forceN } = r;
   if (!isGuidedLoad(forceN)) throw Error("beam:invalid_load");
-  const session = createGuidedBeamAuthoring(r.host, r.editor, r.valid);
+  const session = r.author ?? createGuidedBeamAuthoring(r.host, r.editor, r.valid);
   const name = "Cantilever " + crypto.randomUUID().slice(0, 8);
   const snapshot = () => r.host.state() as WorkbenchScriptSnapshot;
   const guard = () => { if (!session.isCurrent()) throw Error("beam:context_changed"); };
@@ -127,6 +120,7 @@ export async function driveBeamEditor(r: Runner) {
     }
     const proof = checkedGuidedProof({ projectId, modelId, versionId, jobId, depthMm, strainEnergyJ },
       reading, depthMm, forceN, readings[0]);
+    r.verifyWorker?.(stored.job.worker_id!);
     return { ...reading, ...proof, workerId: stored.job.worker_id! };
   }
 
@@ -140,10 +134,13 @@ export async function driveBeamEditor(r: Runner) {
       if (step === "decision") {
         const { tipMm, peakStressMPa } = readings[0];
         const reading = { tipMm, peakStressMPa };
-        const proposal = await r.decide(reading);
+        const proposal = r.author ? {depth_mm:await r.author.prepare("resize",reading)} : await r.decide(reading);
         guard();
         depthMm = checkedGuidedDepth(proposal, reading, forceN);
       } else {
+        if (r.author && step!=="resize") await r.author.prepare(step);
+        const write = step === "project" || step === "save" || step === "solve";
+        if (r.author) await r.beforeDispatch(write ? r.recheck : undefined);
         // Only the preflight reads can be repeated. The actual card below is
         // single-use even when a pause or takeover races its acknowledgement.
         if (step === "resize" || (step === "save" && versionId)) {
@@ -152,11 +149,10 @@ export async function driveBeamEditor(r: Runner) {
           await r.beforeDispatch(() => checkSaved(depthMm, readings.length + 1));
         }
         guard();
-        const write = step === "project" || step === "save" || step === "solve";
         if (write) r.pending(step);
         // A rejected or lost receipt cannot prove that a dispatched write
         // didn't land. Leave the warning in place until a card is confirmed.
-        const receipt = await session.commit(step, fields(step, name, depthMm, forceN)).catch(error => {
+        const receipt = await session.commit(step, beamFields(step, name, depthMm, forceN)).catch(error => {
           // Only an explicit precondition rejection confirms that this write
           // did not append anything. A lost response is still uncertain.
           if (step === "save" && versionId && error?.statusCode === 409 &&
@@ -191,6 +187,10 @@ export async function driveBeamEditor(r: Runner) {
     }
     guard();
     if (readings.length !== 2 || session.next) throw Error("beam:incomplete");
+    if (r.author && r.archive) {
+      await r.archive(readings[1], () => checkSaved(depthMm,2));
+      guard();
+    }
     return readings;
   } finally { session.close(); }
 }

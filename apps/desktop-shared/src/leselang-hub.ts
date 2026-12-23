@@ -1,5 +1,6 @@
 import type { installGuiAutomation, installShellAutomation } from "./gui-automation.ts";
-import { createLeselangPageObservation, navigation, observation } from "./leselang-gui-observation.ts";
+import { createLeselangPageObservation, fixedTransition, navigation, observation,
+  type ShellVisit } from "./leselang-gui-observation.ts";
 import { readStudyFailure } from "./study-model-evidence.ts";
 
 // The embedder binds one project ID; the VM cannot list paths, change the query or sync a catalog.
@@ -39,19 +40,60 @@ export function createLeselangStudyControls(host: ReturnType<typeof installGuiAu
   };
 }
 
-export function createLeselangHubControls(shell: ReturnType<typeof installShellAutomation>, profile: "tools" | "library" = "tools") {
+// One host-selected transition in a single visit. A user leaving and
+// returning to the same tab must not revive an old model instruction.
+export function createLeselangLibraryTask(shell:ReturnType<typeof installShellAutomation>,
+  destination:"browse"|"workflows", route:()=>number | undefined) {
+  if (shell.host.surface!=="hub" || (destination!=="browse" && destination!=="workflows"))
+    throw Error("Invalid library task");
+  const start=route();
+  let expected=start;
+  const other=destination==="browse" ? "workflows":"browse";
+  const task=observation("Current library task",()=>{
+    const {page,tab,task,tasks}=shell.host.state() as {page:string;tab:string;task?:string;tasks?:string[]};
+    if (!Number.isSafeInteger(expected) || route()!==expected) return "expired";
+    if (page!=="projects" || tab!=="library" || !tasks?.includes(destination)) return "unavailable";
+    return task===destination || task===other ? task:"unavailable";
+  });
+  const initial=task.read().value;
+  return {library_task:task,open_task:navigation("Library: "+destination,task,
+    (value,n)=>initial===other && value===other && n===0,
+    ()=>{
+      shell.chooseTask(destination);
+      expected=start!+1;
+      if (task.read().value!==destination) throw Error("GUI task did not settle");
+    })};
+}
+
+export function createLeselangHubControls(shell: ReturnType<typeof installShellAutomation>,
+  profile: "tools" | "library" | "runtime" | "home", visit: ShellVisit) {
   if (shell.host.surface !== "hub") throw new Error("Expected Hub GUI");
-  if (profile === "library") {
+  if (profile === "library" || profile === "runtime" || profile === "home") {
     const location = observation("Hub location", () => {
       const { page, tab } = shell.host.state() as { page?: string; tab?: string };
       if (!page || !tab) throw new Error("GUI location unavailable");
       return page + "/" + tab;
     });
-    return { current_location: location, open_library: navigation("Open Library", location,
-      value => value === "projects/start", () => shell.openTab("projects", "library")) };
+    if (profile === "home") {
+      const mayReturn = (where: string) => {
+        if (where === "runtimes/local") return true;
+        if (where !== "projects/library") return false;
+        const {task} = shell.host.state() as {task?:string};
+        return task === "browse" || task === "workflows";
+      };
+      const move = fixedTransition(location, visit, "Return home", "projects/start",
+        mayReturn, () => shell.openTab("projects", "start"));
+      return { current_location:move.location, open_home:move.button };
+    }
+    const runtime = profile === "runtime";
+    const move = fixedTransition(location, visit, runtime ? "Open local runtime" : "Open Library",
+      runtime ? "runtimes/local" : "projects/library", page => page === "projects/start",
+      () => runtime ? shell.openTab("runtimes", "local") : shell.openTab("projects", "library"));
+    return runtime ? { current_location:move.location, open_runtime:move.button }
+      : { current_location:move.location, open_library:move.button };
   }
   if (profile !== "tools") throw new Error("Unknown Hub navigation profile");
-  const current = createLeselangPageObservation(shell.host);
-  return { current_page: current, open_tools: navigation("Open Tools", current,
-    page => page !== "tools", () => shell.openPage("tools")) };
+  const move = fixedTransition(createLeselangPageObservation(shell.host), visit,
+    "Open Tools", "tools", page => page !== "tools", () => shell.openPage("tools"));
+  return { current_page:move.location, open_tools:move.button };
 }

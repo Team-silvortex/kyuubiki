@@ -1,6 +1,7 @@
 "use client";
 
-import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { SavedCasePreview } from "./model/workbench-case-viewport";
 import { caseViewCopy } from "./model/load-case-view-copy";
 import { HierarchyFocusActions } from "./model/workbench-hierarchy";
 import { useModelInspection } from "./model/workbench-model-inspection";
@@ -145,8 +146,9 @@ function WorkbenchInspectorInner({
   const panelRef = useRef<HTMLElement>(null);
   const inspection = useModelInspection();
   const series = inspection.cases?.series;
+  const saved=useContext(SavedCasePreview);
   const previewing = useSyncExternalStore(series?.subscribe ?? noCases,
-    () => !!series?.getSnapshot().preview, () => false);
+    () => !!series?.getSnapshot().preview, () => false) || !!saved;
   useLayoutEffect(() => {
     if (!inspection.request) return;
     if (sidebarSection !== "model") return inspection.finish();

@@ -270,21 +270,7 @@ export function WorkbenchViewportMount({
           : undefined
       }
       truss3dTitle={t.kinds[isSpring3d ? "spring_3d" : isThermalTruss3d ? "thermal_truss_3d" : "truss_3d"]}
-      planeTitle={
-        t.kinds[
-          studyKind === "heat_plane_quad_2d"
-            ? "heat_plane_quad_2d"
-            : studyKind === "heat_plane_triangle_2d"
-              ? "heat_plane_triangle_2d"
-              : studyKind === "thermal_plane_quad_2d"
-                ? "thermal_plane_quad_2d"
-                : studyKind === "plane_quad_2d"
-                  ? "plane_quad_2d"
-                  : studyKind === "thermal_plane_triangle_2d"
-                    ? "thermal_plane_triangle_2d"
-                    : "plane_triangle_2d"
-        ]
-      }
+      planeTitle={t.kinds[studyKind as keyof typeof t.kinds] ?? studyKind}
       planeLegend={planeLegendText}
       axialNodes={axialNodes}
       axialLength={axialLength}

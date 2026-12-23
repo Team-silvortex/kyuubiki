@@ -1,3 +1,4 @@
+import { explicitApproval } from "./hub-confirmation.js";
 import { requestModelContent } from "./hub-model-protocol.js";
 
 export function assistantTrustHostOrigin(baseUrl) {
@@ -20,7 +21,7 @@ export function assistantHostRequiresTrust(baseUrl) {
   }
 }
 
-export function ensureAssistantHostTrust(baseUrl, apiKey, options) {
+export async function ensureAssistantHostTrust(baseUrl, apiKey, options) {
   if (!assistantHostRequiresTrust(baseUrl)) {
     return true;
   }
@@ -33,10 +34,10 @@ export function ensureAssistantHostTrust(baseUrl, apiKey, options) {
     return true;
   }
 
-  const approved = options.confirm(
+  const approved = await explicitApproval(options.confirm,
     `This assistant request will send${apiKey ? " your API key and" : ""} the prompt directly to ${origin}.\n\nOnly continue if you trust this host.`,
   );
-  if (!approved) {
+  if (!approved || options.signal?.aborted) {
     return false;
   }
 
@@ -45,7 +46,7 @@ export function ensureAssistantHostTrust(baseUrl, apiKey, options) {
   return true;
 }
 
-export function ensureRemoteHostTrust(baseUrl, label, options) {
+export async function ensureRemoteHostTrust(baseUrl, label, options) {
   if (!assistantHostRequiresTrust(baseUrl)) {
     return true;
   }
@@ -58,12 +59,12 @@ export function ensureRemoteHostTrust(baseUrl, label, options) {
     return true;
   }
 
-  const approved = options.confirm(
+  const approved = await explicitApproval(options.confirm,
     options.trustNotice
       ? `${label}\n${origin}\n\n${options.trustNotice}`
       : `${label} will contact ${origin} directly.\n\nOnly continue if you trust this remote host.`,
   );
-  if (!approved) {
+  if (!approved || options.signal?.aborted) {
     return false;
   }
 
@@ -84,14 +85,21 @@ export async function requestHubAssistantPlan(options) {
   }
   if (!prompt) throw new Error("Describe a task before requesting a plan.");
 
-  if (!ensureAssistantHostTrust(baseUrlValidation.normalized, apiKey || options.savedRevision, {
+  if (!await ensureAssistantHostTrust(baseUrlValidation.normalized, apiKey || options.savedRevision, {
     trustedHosts: options.assistantTrustedHosts,
     persistTrustedHosts: options.persistAssistantTrustedHosts,
-    confirm: options.confirm,
+    confirm: options.confirm, signal: options.signal,
   })) {
     throw new Error("assistant request cancelled before contacting the configured host");
   }
 
+  if (options.signal?.aborted || baseUrl !== (options.assistantBaseUrl?.value?.trim() || "") ||
+      model !== (options.assistantModelName?.value?.trim() || "") ||
+      prompt !== (options.assistantPrompt?.value?.trim() || "") ||
+      apiKey !== (options.assistantApiKey?.value?.trim() || "") ||
+      (options.getProtocol && options.getProtocol() !== options.protocol)) {
+    throw new Error("assistant request cancelled after connection or task changed");
+  }
   const snapshot = options.currentAssistantSnapshot();
   const content = await requestModelContent({
       baseUrl: baseUrlValidation.normalized, protocol: options.protocol, model, apiKey,
@@ -216,7 +224,7 @@ export function renderHubAssistantPlan(options) {
   });
 }
 
-export function confirmHubAssistantAction(action, source = "assistant", options) {
+export async function confirmHubAssistantAction(action, source = "assistant", options) {
   const risk = options.assistantRiskLevel(action);
   if (risk === "low") {
     return true;
@@ -228,7 +236,7 @@ export function confirmHubAssistantAction(action, source = "assistant", options)
     risk === "high"
       ? `High-risk ${note}: ${action}\n\nThis may launch builds or rewrite bundle outputs.\n\nContinue?`
       : `Sensitive ${note}: ${action}\n\nPlease confirm before the Hub continues.\n\nContinue?`;
-  const approved = options.confirm(options.targetLabel ? message + "\n\n" + options.targetLabel : message);
+  const approved = await explicitApproval(options.confirm, options.targetLabel ? message + "\n\n" + options.targetLabel : message);
   options.rememberHubAssistantAudit({
     action,
     risk,
@@ -311,8 +319,9 @@ async function executeHubAssistantDesktopRoute(action, payload, source, risk, ro
 export async function executeHubAssistantAction(action, payload = {}, source = "assistant", options) {
   if (!validActionPayload(action, payload)) return { action, status: "failed" };
   const risk = options.assistantRiskLevel(action);
-  if (!confirmHubAssistantAction(action, source, action === "workbench/selectProject"
-    ? { ...options, targetLabel: `Workbench · ${payload.projectId}` } : options)) {
+  payload = { ...payload };
+  if (options.signal?.aborted || !await confirmHubAssistantAction(action, source, action === "workbench/selectProject"
+    ? { ...options, targetLabel: `Workbench · ${payload.projectId}` } : options) || options.signal?.aborted) {
     options.setAssistantOutput(options.hubDynamic("assistantCancelled", { action }));
     return { action, status: "cancelled" };
   }
@@ -377,7 +386,7 @@ export async function executeHubAssistantPlan(options) {
     if (options.signal?.aborted) return;
     let outcome;
     try {
-      outcome = await options.executeHubAssistantAction(entry.action, entry.payload || {}, "plan", [index + 1, steps.length]);
+      outcome = await options.executeHubAssistantAction(entry.action, entry.payload || {}, "plan", [index + 1, steps.length], options.signal);
     } catch (error) {
       options.rememberHubAssistantAudit({
         action: entry.action,

@@ -1,5 +1,7 @@
 import { installShellAutomation } from "./shared/gui-automation.js";
-import { createLeselangInstallerControls } from "./shared/leselang-installer.js";
+import { bindShellVisits } from "./shared/leselang-gui-observation.js";
+import { createInstallerReadouts, createLeselangInstallerControls } from "./shared/leselang-installer.js";
+import { createRuntimeObservations } from "./shared/leselang-runtime.js";
 import { mountShellPalette } from "./shared/command-palette.js";
 import { mountShellActionMenus } from "./shared/action-menu.js";
 import { desktopSettings } from "./shared/desktop-preferences.js";
@@ -239,6 +241,8 @@ const guiShell = (function () {
       },
     });
 
+  const processes = createRuntimeObservations();
+  let processRevision = 0;
   const renderServiceStatus = (report) => {
     wizard.renderServices(report?.summary ?? null);
     renderRuntimeStatusPlane(ui.serviceStatusPlane, report?.summary);
@@ -247,6 +251,7 @@ const guiShell = (function () {
       rendered: report?.rendered,
       summary: report?.summary,
     });
+    processes.presented(processRevision, report?.summary);
   };
 
   const renderRuntimeLog = (rendered) => {
@@ -276,9 +281,15 @@ const guiShell = (function () {
   let releaseTargetEdited = false;
   ui.releasePlatformSelect?.addEventListener("change", () => { releaseTargetEdited = true; });
   ui.releaseTargetInput?.addEventListener("input", () => { releaseTargetEdited = true; });
-  const refreshDoctor = panelReader(() => invoke("doctor_report"), (report) => {
+  const readouts = createInstallerReadouts();
+  let doctorRevision, integrityRevision;
+  const refreshDoctor = panelReader(() => {
+    doctorRevision = readouts.doctor.begin();
+    return invoke("doctor_report");
+  }, (report) => {
     if (report) {
       renderDoctor(report, ui.platformLabel, ui.workspaceLabel, ui.doctorGrid);
+      readouts.doctor.presented(doctorRevision, report);
       if (!releaseTargetEdited && ui.releasePlatformSelect) {
         ui.releasePlatformSelect.value = normalizeDesktopPlatform(report.platform);
         syncReleaseTarget();
@@ -292,8 +303,14 @@ const guiShell = (function () {
   }, { clearOnError: true });
   const integrity = onDemandReport({
     load: () => invoke("installation_integrity_report"),
-    render: report => renderIntegrityReport(report, brandConfig),
-    reset: state => resetIntegrityReport(state, installerOverviewCopy(currentLanguage)),
+    render: report => {
+      renderIntegrityReport(report);
+      readouts.integrity.presented(integrityRevision, report);
+    },
+    reset: state => {
+      if (state !== "unavailable") integrityRevision = readouts.integrity.begin();
+      resetIntegrityReport(state, installerOverviewCopy(currentLanguage));
+    },
   });
   const refreshIntegrityReport = integrity.refresh;
   const refreshUpdatePlan = inventoryReader(
@@ -310,7 +327,7 @@ const guiShell = (function () {
     reset: state => resetUpdatePreview(state, installerOverviewCopy(currentLanguage)),
   });
   const refreshUpdatePreview = preview.refresh;
-  bindReportViews(navigation, integrity, preview, refreshUpdatePlan);
+  const viewOnly = bindReportViews(navigation, integrity, preview, refreshUpdatePlan);
   const refreshLatestStagedUpdate = panelReader(
     () => invoke("latest_staged_update_record").catch(() => null), renderLatestStagedUpdate,
     { describe: record => record?.rendered || "no staged update record" },
@@ -348,7 +365,10 @@ const guiShell = (function () {
     return values.filter(Boolean).join("\n\n");
   };
   const refreshServiceStatus = panelReader(
-    () => invoke("service_status"), renderServiceStatus, { clearOnError: true },
+    () => {
+      processRevision = processes.begin();
+      return invoke("service_status");
+    }, renderServiceStatus, { clearOnError: true },
   );
   const refreshRemotePolicy = panelReader(
     () => invoke("remote_deploy_policy"), hydrateRemotePolicy,
@@ -687,9 +707,15 @@ const guiShell = (function () {
     showCompletion: (message, severity) => showCompletion(message, severity, "startup"),
     brandConfigName: () => brandConfig?.installerName || "Installer GUI",
   });
-  return shell;
+  const visit = bindShellVisits(navigation.revision, () => window.__kyuubikiInstallerActiveAction);
+  const panels = { host, openPage:viewOnly(shell.openPage) };
+  return { ...shell, processControls: () => processes.controls(shell.host, visit()),
+    navigationControls: profile => createLeselangInstallerControls(panels, profile, visit()),
+    reportControls: profile => readouts.controls(shell.host, profile, visit()) };
 })();
 
-export function createInstallerLeselangSessionControls() {
-  return createLeselangInstallerControls(guiShell);
+export function createInstallerLeselangSessionControls(profile = "services") {
+  if (profile === "processes") return guiShell.processControls();
+  if (profile === "doctor" || profile === "integrity") return guiShell.reportControls(profile);
+  return guiShell.navigationControls(profile);
 }

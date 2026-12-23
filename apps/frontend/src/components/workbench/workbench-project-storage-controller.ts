@@ -395,7 +395,7 @@ export function createWorkbenchProjectStorageController({
         const modelPayload = {
           name: loadedModelName,
           kind: studyKind,
-          material: activeMaterial,
+          material: typeof payload.material === "string" ? payload.material : activeMaterial,
           model_schema_version: String(payload.model_schema_version ?? "kyuubiki.model/v1"),
           payload,
         };

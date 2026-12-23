@@ -1,0 +1,9 @@
+// Separate permission to return from runtime checks or the browsing library.
+fn location() = bind(h: gui.find(name: "current_location"), body:
+  bind(v: gui.observe(target: h), body: field(value: v, name: "value")))
+fn main() = bind(b: gui.find(name: "open_home"), body:
+  bind(v: gui.observe(target: b), body:
+    choose(when: field(value: v, name: "enabled"),
+      then: bind(sent: gui.click(target: b, expected_revision: field(value: v, name: "revision")),
+        body: choose(when: sent, then: location(), otherwise: "refused")),
+      otherwise: "unavailable")))

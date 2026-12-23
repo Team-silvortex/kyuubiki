@@ -2,6 +2,9 @@ import type { installGuiAutomation } from "../../../../desktop-shared/src/gui-au
 import { checkedParallelism, type CaseProgress } from "../workbench/load-case-series.ts";
 import type { BeamDesignPlan } from "../workbench/beam-design-plan.ts";
 import type { WorkbenchScriptSnapshot } from "./workbench-script-runtime-types";
+import { caseEvidence, type EvidenceGrant } from "./leselang-case-evidence.ts";
+import { casePreviewControls, type PreviewGrant } from "./leselang-case-preview.ts";
+import { caseReviewControls, type ReviewGrant } from "./leselang-case-review.ts";
 
 type Host = Pick<ReturnType<typeof installGuiAutomation>["host"], "surface" | "state" | "invoke">;
 type Grant =
@@ -11,12 +14,17 @@ type Grant =
   | { action: "observe"; runId: string; name?: string };
 
 export type LoadCaseGrant =
+  | EvidenceGrant
+  | PreviewGrant
+  | ReviewGrant
   | (Grant & { scope?: "cases" })
   | { scope: "design"; action: "compare"; maxParallel: number; plan: BeamDesignPlan }
   | ({ scope: "design" } & Exclude<Grant, { action: "compare" }>);
 
-export async function createLoadCaseControls(host: Host, grant: LoadCaseGrant) {
+export async function createLoadCaseControls(host: Host, grant: LoadCaseGrant, valid=()=>true) {
   if (!grant || typeof grant !== "object") throw new Error("load_case:invalid_grant");
+  if (grant.action === "preview") return casePreviewControls(host, grant, valid);
+  if (grant.action === "review") return caseReviewControls(host, grant, valid);
   const design = grant.scope === "design";
   if ((!design && grant.scope !== undefined && grant.scope !== "cases") ||
       ("plan" in grant && (!design || grant.action !== "compare"))) {
@@ -26,7 +34,8 @@ export async function createLoadCaseControls(host: Host, grant: LoadCaseGrant) {
   const captured = read();
   if (host.surface !== "workbench" || !captured) throw new Error("load_case:unsupported_study");
   const action = grant.action;
-  if (action !== "compare" && action !== "observe" && action !== "stop" && action !== "resume") throw new Error("load_case:invalid_grant");
+  if (action !== "compare" && action !== "observe" && action !== "stop" && action !== "resume" && action !== "evidence")
+    throw new Error("load_case:invalid_grant");
   const startsRun = action === "compare" || action === "resume";
   const maxParallel = startsRun ? checkedParallelism(grant.maxParallel) : undefined;
   const { contextId } = captured;
@@ -38,6 +47,29 @@ export async function createLoadCaseControls(host: Host, grant: LoadCaseGrant) {
     if (now?.contextId !== contextId) throw new Error("load_case:stale_model");
     if (now.runId !== runId) throw new Error("load_case:stale_run");
     return now;
+  }
+  if (action === "evidence") {
+    const requested = { ...grant };
+    if (typeof requested.name !== "string" || !requested.name.trim() ||
+        (requested.scope === "design" ? typeof requested.designId !== "string" || !requested.designId.trim() ||
+          !["nominal","adverse"].includes(requested.scenario) : "designId" in requested || "scenario" in requested))
+      throw Error("load_case:invalid_grant");
+    const total = captured.total;
+    function settled() {
+      const snapshot = current();
+      if (snapshot.status !== "completed" || snapshot.active || snapshot.completed !== total ||
+          snapshot.total !== total) throw Error("load_case:report_not_ready");
+      return snapshot.total;
+    }
+    settled();
+    const result = await host.invoke(design ? "state/beamDesignReport" : "state/loadCaseReport", { contextId, runId }) as
+      { report: Parameters<typeof caseEvidence>[1] };
+    const value = JSON.stringify(caseEvidence(requested, result.report, settled()));
+    if (new TextEncoder().encode(value).length > 4096) throw Error("load_case:report_too_large");
+    return { case_report: { read() {
+      settled();
+      return { role: "text_field", title: "Verified case result", value, enabled: true, editable: false, clicks: 0 };
+    } } };
   }
   let plan: BeamDesignPlan | undefined;
   let preflight: object | undefined;

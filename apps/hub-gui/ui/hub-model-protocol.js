@@ -35,7 +35,19 @@ export function modelRequestUrl(protocol, baseUrl) {
   return url;
 }
 
-function requestBody(protocol, model, messages, responseSchema) {
+function requestBody(protocol, model, messages, responseSchema, output) {
+  if (output === "lese") {
+    if (responseSchema) throw new Error("Source and JSON schema are mutually exclusive");
+    if (protocol === "ollama") {
+      // Reasoning tokens and source share the output budget on GPT-OSS.
+      const reasoning=/^(?:[^/]+\/)*gpt-oss(?::|$)/i.test(model);
+      return {model,messages,stream:false,...(reasoning && {think:"low"}),
+        options:{temperature:0,num_predict:reasoning ? 2048 : 1536}};
+    }
+    if (protocol === "responses") return { model, input:messages, store:false, max_output_tokens:8192 };
+    return { model, messages };
+  }
+  if (output !== "json") throw new Error("Unsupported model output");
   if (protocol === "ollama") return {
     model, messages, stream: false, format: responseSchema ?? "json",
     ...(responseSchema && { options: { temperature: 0 } }),
@@ -108,11 +120,12 @@ async function savedCompletion({ completeSaved, protocol, endpoint, revision, bo
   }
 }
 
-export async function requestModelContent({ protocol, baseUrl, model, apiKey, savedRevision, completeSaved, messages, signal, onUsage, onResponse, responseSchema }) {
+export async function requestModelContent({ protocol, baseUrl, model, apiKey, savedRevision, completeSaved,
+  messages, signal, onUsage, onResponse, responseSchema, output:outputKind = "json" }) {
   const endpoint = modelRequestUrl(protocol, baseUrl);
   if (apiKey && /[^\x21-\x7e]/u.test(apiKey)) throw new ModelRequestError("key_format", "Invalid API key format");
   if (savedRevision && (typeof completeSaved !== "function" || apiKey || endpoint.protocol !== "https:")) throw new ModelRequestError("credential");
-  const body = JSON.stringify(requestBody(protocol, model, messages, responseSchema));
+  const body = JSON.stringify(requestBody(protocol, model, messages, responseSchema, outputKind));
   const result = savedRevision
     ? await savedCompletion({ completeSaved, protocol, endpoint, revision: savedRevision, body, signal, onResponse })
     : await fetchCompletion({ apiKey, endpoint, body, signal, onResponse });

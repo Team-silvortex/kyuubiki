@@ -4,6 +4,16 @@ description = "Claim and acknowledge a read-only request to show the Services pa
 commands.allow = ["claim_services_view", "finish_services_view"]
 
 [[permission]]
+identifier = "allow-lese-visit"
+description = "Run a bounded registered-object visit and reply on its private channel."
+commands.allow = ["lese_execute", "lese_reply"]
+
+[[permission]]
+identifier = "allow-inspect-claimed-study"
+description = "Only confirm configured solvers on a live, already claimed study ticket."
+commands.allow = ["inspect_claimed_study"]
+
+[[permission]]
 identifier = "allow-doctor-report"
 description = "Enables the doctor_report command."
 commands.allow = ["doctor_report"]

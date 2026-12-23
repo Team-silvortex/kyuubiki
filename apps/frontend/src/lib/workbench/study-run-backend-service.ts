@@ -36,22 +36,7 @@ import {
   createPlaneTriangle2dJob,
   createThermalPlaneQuad2dJob,
   createThermalPlaneTriangle2dJob,
-  resolveElectrostaticPlaneQuad2dJobInput,
-  resolveElectrostaticPlaneTriangle2dJobInput,
-  resolveHeatPlaneQuad2dJobInput,
-  resolveHeatPlaneTriangle2dJobInput,
-  resolvePlaneQuad2dJobInput,
-  resolvePlaneTriangle2dJobInput,
-  resolveThermalPlaneQuad2dJobInput,
-  resolveThermalPlaneTriangle2dJobInput,
-  type ElectrostaticPlaneQuad2dJobInput,
-  type ElectrostaticPlaneTriangle2dJobInput,
-  type HeatPlaneQuad2dJobInput,
-  type HeatPlaneTriangle2dJobInput,
-  type PlaneQuad2dJobInput,
-  type PlaneTriangle2dJobInput,
-  type ThermalPlaneQuad2dJobInput,
-  type ThermalPlaneTriangle2dJobInput,
+  resolveSurfaceInput,
 } from "@/lib/api/fem-2d-surface";
 import {
   createSpring3dJob,
@@ -145,22 +130,9 @@ function resolveStudyPayload(input: WorkbenchStudyRunInput): Record<string, unkn
       return toAxialInput(input.axialForm);
     case "heat_bar_1d":
       return resolveHeatBar1dJobInput(input.heatBarModel) as unknown as Record<string, unknown>;
-    case "electrostatic_plane_quad_2d":
-      return resolveElectrostaticPlaneQuad2dJobInput(
-        input.planeModel as ElectrostaticPlaneQuad2dJobInput,
-      ) as unknown as Record<string, unknown>;
-    case "electrostatic_plane_triangle_2d":
-      return resolveElectrostaticPlaneTriangle2dJobInput(
-        input.planeModel as ElectrostaticPlaneTriangle2dJobInput,
-      ) as unknown as Record<string, unknown>;
     case "heat_plane_quad_2d":
-      return resolveHeatPlaneQuad2dJobInput(
-        input.heatPlaneModel as HeatPlaneQuad2dJobInput,
-      ) as unknown as Record<string, unknown>;
     case "heat_plane_triangle_2d":
-      return resolveHeatPlaneTriangle2dJobInput(
-        input.heatPlaneModel as HeatPlaneTriangle2dJobInput,
-      ) as unknown as Record<string, unknown>;
+      return resolveSurfaceInput(input.studyKind, input.heatPlaneModel);
     case "thermal_bar_1d":
       return resolveThermalBar1dJobInput(input.thermalBarModel) as unknown as Record<string, unknown>;
     case "thermal_beam_1d":
@@ -187,19 +159,12 @@ function resolveStudyPayload(input: WorkbenchStudyRunInput): Record<string, unkn
       return resolveTruss3dJobInput(input.truss3dModel) as unknown as Record<string, unknown>;
     case "frame_2d":
       return resolveFrame2dJobInput(input.frameModel) as unknown as Record<string, unknown>;
+    case "electrostatic_plane_quad_2d":
+    case "electrostatic_plane_triangle_2d":
     case "thermal_plane_quad_2d":
-      return resolveThermalPlaneQuad2dJobInput(
-        input.planeModel as ThermalPlaneQuad2dJobInput,
-      ) as unknown as Record<string, unknown>;
-    case "plane_quad_2d":
-      return resolvePlaneQuad2dJobInput(input.planeModel as PlaneQuad2dJobInput) as unknown as Record<string, unknown>;
     case "thermal_plane_triangle_2d":
-      return resolveThermalPlaneTriangle2dJobInput(
-        input.planeModel as ThermalPlaneTriangle2dJobInput,
-      ) as unknown as Record<string, unknown>;
+    case "plane_quad_2d":
     case "plane_triangle_2d":
-      return resolvePlaneTriangle2dJobInput(
-        input.planeModel as PlaneTriangle2dJobInput,
-      ) as unknown as Record<string, unknown>;
+      return resolveSurfaceInput(input.studyKind, input.planeModel);
   }
 }

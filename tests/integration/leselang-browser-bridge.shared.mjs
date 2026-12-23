@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -43,7 +44,7 @@ export async function runShellLese({ page, carrier, endpoint, sdk, program, prof
     const { Bridge } = await import(sdk);
     const app = await import("./app.js");
     const live = new Bridge(scope);
-    const controls = scope.window === "installer" ? app.createInstallerLeselangSessionControls()
+    const controls = scope.window === "installer" ? app.createInstallerLeselangSessionControls(profile)
       : profile === "lookup" ? app.createHubLeselangProjectLookup(projectId)
       : app.createHubLeselangSessionControls(profile, modelProfile);
     for (const [name, control] of Object.entries(controls)) live.register(name, control);
@@ -61,6 +62,25 @@ export async function runGrantedLese({ controls, carrier, endpoint, sdk, program
     return live;
   }, { sdk, scope });
   return executeBridge({ bridge, carrier, scope, program });
+}
+
+export function checkLeseReceipt({ report, trace }, readOnly) {
+  assert.equal(trace[0].op, "gui.list");
+  const count = trace[0].value.length;
+  // Exclude the pinned worker's initial and final inventory. Require an authored read.
+  assert.deepEqual(trace.slice(1, 1 + 2 * count).map(t => t.op),
+    trace[0].value.flatMap(() => ["gui.find", "gui.observe"]));
+  assert.ok(trace.slice(-count).every(t => t.op === "gui.observe"));
+  const body = trace.slice(1 + 2 * count, -count);
+  const actions = body.filter(t => t.op === "gui.click" || t.op === "gui.set_text");
+  const clicks = body.filter(t => t.op === "gui.click");
+  assert.equal(clicks.length, readOnly ? 0 : 1, "Incorrect number of committed buttons");
+  if (readOnly) assert.equal(actions.length, 0);
+  const final = body.slice(body.lastIndexOf(actions.at(-1)) + 1)
+    .findLast(t => t.op === "gui.observe" && t.target === "receipt");
+  assert.ok(final && report.result.type === "string" && report.result.value === final.value.value,
+    "Return the actual receipt string after the last action");
+  return { receipt: JSON.parse(report.result.value), ops: body.map(t => [t.op, t.target]) };
 }
 
 async function executeBridge({ bridge, carrier, scope, program, beforeClick, afterClick }) {

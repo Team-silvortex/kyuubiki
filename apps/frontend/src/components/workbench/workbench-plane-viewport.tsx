@@ -16,34 +16,7 @@ import { buildPlaneNodeIndex, findPlaneItemByIndex, resolvePlaneElementNodes } f
 
 import { renderLoadGlyph, renderSupportGlyph, Viewport2dClip } from "./workbench-viewport-glyphs";
 
-function planeFieldValue(element: PlaneElement, field: PlaneResultField) {
-  switch (field) {
-    case "average_temperature":
-      return Math.abs(element.average_temperature ?? 0);
-    case "average_temperature_delta":
-      return Math.abs(element.average_temperature_delta ?? 0);
-    case "temperature_gradient_x":
-      return Math.abs(element.temperature_gradient_x ?? 0);
-    case "temperature_gradient_y":
-      return Math.abs(element.temperature_gradient_y ?? 0);
-    case "heat_flux_x":
-      return Math.abs(element.heat_flux_x ?? 0);
-    case "heat_flux_y":
-      return Math.abs(element.heat_flux_y ?? 0);
-    case "heat_flux_magnitude":
-      return Math.abs(element.heat_flux_magnitude ?? 0);
-    case "thermal_strain":
-      return Math.abs(element.thermal_strain ?? 0);
-    case "mechanical_strain":
-      return Math.max(Math.abs(element.mechanical_strain_x ?? 0), Math.abs(element.mechanical_strain_y ?? 0));
-    case "principal_stress_1":
-      return Math.abs(element.principal_stress_1 ?? 0);
-    case "max_in_plane_shear":
-      return Math.abs(element.max_in_plane_shear ?? 0);
-    default:
-      return Math.abs(element.von_mises ?? 0);
-  }
-}
+import { planeResultFieldValue } from "./workbench-plane-field";
 
 type WorkbenchPlaneViewportProps = {
   focusedPlaneElement: number | null;
@@ -91,13 +64,15 @@ export function WorkbenchPlaneViewport(props: WorkbenchPlaneViewportProps) {
       viewBox="0 0 980 460"
       className="viewport-svg"
       style={props.svgStyle}
-      aria-label="2d plane triangle response"
+      aria-label={props.planeTitle}
+      data-plane-field={props.planeResult ? props.planeResultField : undefined}
+      data-plane-maximum={props.planeResult ? props.planeResultFieldMax : undefined}
       onPointerLeave={() => setHoverReadout(null)}
     >
       <defs><Viewport2dClip id="viewportClipPlane" /></defs>
       <rect x="16" y="16" width="948" height="428" rx="26" className="viewport-frame" />
       <text x="48" y="38" className="svg-title">{props.planeTitle}</text>
-      {props.planeResult ? <text x="760" y="38" className="svg-copy svg-copy--muted">{props.planeLegend}</text> : null}
+      {props.planeResult ? <text x="936" y="38" textAnchor="end" className="svg-copy svg-copy--muted">{props.planeLegend}</text> : null}
       <g clipPath="url(#viewportClipPlane)">
         {props.visiblePlaneElements.map((element) => {
           if (element.material_id && props.hiddenPlaneMaterialIds.includes(element.material_id)) return null;
@@ -110,7 +85,7 @@ export function WorkbenchPlaneViewport(props: WorkbenchPlaneViewportProps) {
               key={`plane-${element.id}`}
               points={points.map((point) => `${point.x},${point.y}`).join(" ")}
               className={`plane-triangle${props.selectedElement === element.index || props.selectedMemberSet?.has(element.index) ? " plane-triangle--active" : ""}${props.focusedPlaneElement === element.index ? " plane-triangle--focused" : ""}`}
-              style={{ fill: props.planeResult ? planeStressFill(planeFieldValue(element, props.planeResultField), props.planeResultFieldMax) : props.planeElementColors[element.index] }}
+              style={{ fill: props.planeResult ? planeStressFill(planeResultFieldValue(element, props.planeResultField), props.planeResultFieldMax) : props.planeElementColors[element.index] }}
               onPointerDown={() => {
                 if (props.isModelMode) props.onSelectPlaneElement(element.index);
               }}
@@ -119,7 +94,7 @@ export function WorkbenchPlaneViewport(props: WorkbenchPlaneViewportProps) {
             />
           );
         })}
-        {props.planeResult
+        {props.planeResult && !props.studyKind.startsWith("heat_plane_") && !props.studyKind.startsWith("electrostatic_plane_")
           ? props.visiblePlaneElements.flatMap((element, index) => {
               if (element.material_id && props.hiddenPlaneMaterialIds.includes(element.material_id)) return [];
               if (index % props.planeDeformedStep !== 0) return [];
@@ -161,7 +136,7 @@ export function WorkbenchPlaneViewport(props: WorkbenchPlaneViewportProps) {
         })}
         {activeReadout ? (
           <g transform="translate(734 308)">
-            <rect width="222" height={20 + activeReadout.lines.length * 14} rx="12" fill={persistentReadout ? "rgba(8, 20, 30, 0.94)" : "rgba(11, 16, 24, 0.88)"} stroke={persistentReadout ? "rgba(93, 217, 255, 0.34)" : "rgba(148, 163, 184, 0.24)"} />
+            <rect width="222" height={28 + activeReadout.lines.length * 14} rx="12" fill={persistentReadout ? "rgba(8, 20, 30, 0.94)" : "rgba(11, 16, 24, 0.88)"} stroke={persistentReadout ? "rgba(93, 217, 255, 0.34)" : "rgba(148, 163, 184, 0.24)"} />
             <text x="12" y="18" className="svg-copy">{activeReadout.title}</text>
             {activeReadout.lines.map((line, index) => (
               <text key={`${activeReadout.title}-${index}`} x="12" y={34 + index * 14} className="svg-copy svg-copy--muted">{line}</text>

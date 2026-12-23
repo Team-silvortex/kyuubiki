@@ -1,12 +1,12 @@
 {
   "repository": "https://github.com/Team-silvortex/leselang.git",
   "ref": "refs/heads/main",
-  "revision": "fac5db2d1c6ef7abfadb45a820cb6d33e9e46808",
+  "revision": "ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637",
   "stage": "mainline",
-  "projectVersion": "0.5.0",
-  "sourceRevision": "dea5b4e52addb7aa17a43eb6b439f91d85c13aae",
+  "projectVersion": "0.5.1",
+  "sourceRevision": "8452f423459db66140f47a055ff5073d23055693",
   "bridgePackage": "@leselang/bridge",
-  "bridgeVersion": "0.5.0",
+  "bridgeVersion": "0.5.1",
   "javascriptSha256": "132c78347e73ef0f2dd923498fa12d7d3572ca259b4528eb5f72b30f3322a3a5",
   "registered": {
     "profile": "javascript.registered",

@@ -1,7 +1,7 @@
 {
   "schema_version": "kyuubiki.update-catalog/v1",
-  "generated_at": "2026-12-22T09:20:30Z",
-  "shipping_version": "3.10.2",
+  "generated_at": "2026-12-23T00:47:54Z",
+  "shipping_version": "3.10.3",
   "default_channel": "stable",
   "line": "daji 3.x",
   "source": {
@@ -17,13 +17,13 @@
         "daji:latest",
         "daji:3",
         "daji:3.10",
-        "daji:3.10.2"
+        "daji:3.10.3"
       ],
       "line": "3.x",
       "status": "current",
-      "version": "3.10.2",
-      "summary": "Design and compare trusses from a blank Workbench project, keep Lese scripts and their model bindings in the project, and manage reusable model credentials separately in Hub.",
-      "date": "2026-12-22",
+      "version": "3.10.3",
+      "summary": "Start a model-authored Lese study in Hub. Compare load cases across Rust Agents, inspect the controlling case in Workbench and keep approved scripts with the project.",
+      "date": "2026-12-23",
       "notes": [
         "Primary operator-facing update track for the current daji 3.x line.",
         "Targets standard installs that follow the visible installation contract."
@@ -65,13 +65,13 @@
         "managed_path_policy": "workspace_relative",
         "rollback": "same-channel reinstall"
       },
-      "snapshot_path": "releases/snapshots/3.10.2.json",
+      "snapshot_path": "releases/snapshots/3.10.3.json",
       "docs": {
         "current_line": "docs/current-line.md",
         "version_line": "docs/version-line.md",
         "language_packs": "docs/language-packs.md",
-        "tutorial": "docs/tutorial-pwdt-automation.html#project-scripts",
-        "truss_study": "docs/tutorial-pwdt-automation.html#blank-project-truss",
+        "tutorial": "docs/tutorial-pwdt-automation.html#hub-lese-mission",
+        "load_cases": "docs/tutorial-pwdt-automation.html#load-case-batches",
         "storage": "docs/data-lifecycle.html#project-scripts-v4"
       },
       "product_surfaces": {},
@@ -80,12 +80,12 @@
   ],
   "versions": [
     {
-      "version": "3.10.2",
+      "version": "3.10.3",
       "line": "3.x",
       "status": "current",
-      "date": "2026-12-22",
-      "summary": "Design and compare trusses from a blank Workbench project, keep Lese scripts and their model bindings in the project, and manage reusable model credentials separately in Hub.",
-      "snapshot_path": "releases/snapshots/3.10.2.json",
+      "date": "2026-12-23",
+      "summary": "Start a model-authored Lese study in Hub. Compare load cases across Rust Agents, inspect the controlling case in Workbench and keep approved scripts with the project.",
+      "snapshot_path": "releases/snapshots/3.10.3.json",
       "channels": [
         "stable"
       ],
@@ -94,8 +94,20 @@
         "daji:latest",
         "daji:3",
         "daji:3.10",
-        "daji:3.10.2"
+        "daji:3.10.3"
       ],
+      "product_surfaces": {},
+      "desktop_artifacts": []
+    },
+    {
+      "version": "3.10.2",
+      "line": "3.x",
+      "status": "archived",
+      "date": "2026-12-22",
+      "summary": "Design and compare trusses from a blank Workbench project, keep Lese scripts and their model bindings in the project, and manage reusable model credentials separately in Hub.",
+      "snapshot_path": "releases/snapshots/3.10.2.json",
+      "channels": [],
+      "tags": [],
       "product_surfaces": {},
       "desktop_artifacts": []
     },

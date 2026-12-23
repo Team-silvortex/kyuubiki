@@ -46,3 +46,20 @@ export type JobHistoryPayload = {
 export function resolveMaterialLookup(materials: ModelMaterial[] | undefined) {
   return new Map((materials ?? []).map((material) => [material.id, material]));
 }
+
+// Solver requests and post-restart comparisons must resolve linked materials
+// identically. An unreferenced palette entry is not part of the physical input.
+export function resolveMemberJobInput<N extends object[], E extends { material_id?: string; youngs_modulus: number }>(
+  input: { nodes: N; elements: E[]; materials?: ModelMaterial[]; project_id?: string; model_version_id?: string },
+) {
+  const materials = resolveMaterialLookup(input.materials);
+  return {
+    nodes: input.nodes,
+    elements: input.elements.map(({ material_id, ...element }) => ({
+      ...element,
+      youngs_modulus: material_id ? materials.get(material_id)?.youngs_modulus ?? element.youngs_modulus : element.youngs_modulus,
+    })),
+    ...(input.project_id ? { project_id: input.project_id } : {}),
+    ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
+  };
+}

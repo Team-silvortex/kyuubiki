@@ -666,6 +666,17 @@ fn agent_endpoints(env: &HashMap<String, String>) -> String {
         .unwrap_or_else(|| DEFAULT_AGENT_ENDPOINTS.to_string())
 }
 
+pub(super) fn local_study_endpoints() -> Result<String, String> {
+    let env = runtime_env(&runtime_paths()?.root);
+    if env
+        .get("KYUUBIKI_AGENT_DISCOVERY")
+        .is_some_and(|s| s == "manifest")
+    {
+        return Err("study:configuration".into());
+    }
+    Ok(agent_endpoints(&env))
+}
+
 fn agent_ports(root: &Path, env: &HashMap<String, String>) -> Vec<u16> {
     if env.get("KYUUBIKI_AGENT_DISCOVERY").map(String::as_str) == Some("manifest") {
         return manifest_agent_ports(root, env);

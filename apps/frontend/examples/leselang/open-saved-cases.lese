@@ -1,0 +1,6 @@
+fn main() =
+  bind(button: gui.find(name: "open_saved_cases"), body:
+    bind(prev: gui.observe(target: button), body:
+      bind(done: gui.click(target: button, expected_revision: field(value: prev, name: "revision")), body:
+        bind(r: gui.find(name: "receipt"), body:
+          bind(q: gui.observe(target: r), body: field(value: q, name: "value"))))))

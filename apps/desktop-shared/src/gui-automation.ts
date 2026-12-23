@@ -86,10 +86,21 @@ export function installShellAutomation(options: {
   function openTab(page: string, tab: string) {
     assertCurrent();
     if (!tabs || !pages.has(page) || !tabs.list(page).includes(tab)) throw new Error("Invalid GUI tab");
-    if (options.page() !== page) openPage(page);
+    // Select the destination before hydrating the page. Reopening its old
+    // tab first would e.g. fetch logs on the way to a process-count check.
     tabs.open(page, tab);
     assertCurrent();
+    if (options.page() !== page) openPage(page);
     if (options.page() !== page || tabs.current(page) !== tab) throw new Error("GUI tab did not settle");
+  }
+  function chooseTask(task: string) {
+    assertCurrent();
+    const menu = options.taskMenu?.();
+    if (!menu || typeof task !== "string" || !menu.list().includes(task))
+      throw new Error("Invalid task for this GUI page");
+    menu.open(task);
+    assertCurrent();
+    if (options.taskMenu?.()?.current() !== task) throw new Error("GUI task did not settle");
   }
   const installation = installGuiAutomation({
     surface: options.surface,
@@ -120,12 +131,10 @@ export function installShellAutomation(options: {
         openTab(page, tab);
         return { page, tab };
       } else if (id === "nav/chooseTask") {
-        const menu = options.taskMenu?.();
         const { task } = payload;
-        if (!menu || typeof task !== "string" || Object.keys(payload).length !== 1 || !menu.list().includes(task))
+        if (typeof task !== "string" || Object.keys(payload).length !== 1)
           throw new Error("Invalid task for this GUI page");
-        menu.open(task);
-        if (menu.current() !== task) throw new Error("GUI task did not settle");
+        chooseTask(task);
         return { page: options.page(), tab: tabs?.current(options.page()), task };
       } else {
         if (Object.keys(payload).length) throw new Error("Unexpected GUI payload");
@@ -134,5 +143,5 @@ export function installShellAutomation(options: {
       return { page: options.page() };
     },
   });
-  return { ...installation, openPage, openTab };
+  return { ...installation, openPage, openTab, chooseTask };
 }

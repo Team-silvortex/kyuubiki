@@ -3,10 +3,10 @@ import type { WorkbenchScriptSnapshot } from "./workbench-script-runtime-types";
 import type { installGuiAutomation } from "../../../../desktop-shared/src/gui-automation";
 import { resolveWorkbenchApiUrl } from "../api/backend-target";
 import { captureWorkbenchApiAuthority, readFrontendRuntimeModeFromWindow } from "../api/auth-context";
-import { checkMissionRuntime, guidedReads } from "../api/beam-mission-client";
+import { checkMissionRuntime, guidedReads, readStudyPool } from "../api/beam-mission-client";
 import { listenForStudyGrant } from "./study-frame-grant.ts";
 
-type Write = "project" | "save" | "solve" | null;
+type Write = "project" | "save" | "solve" | "scripts" | null;
 export type EditorStudyState<P> = {
   language: string; progress?: P; paused?: boolean; pending?: Write; superseded?: boolean;
   mode: "checking" | "live" | "manual" | "done" | "failed"; expired?: boolean;
@@ -29,13 +29,15 @@ export type StudyControls<P,E> = ReturnType<typeof guidedReads> & {
   pending(write: Write): void;
   show(progress: P): void;
   send(message: object): void;
-  decide(): Promise<unknown>;
+  decide(request?: object): Promise<unknown>;
+  studyPool?(): Promise<unknown[]>;
   checkpoint(ms: number): Promise<void>;
   superseded(): void;
 };
 type Study<P,E,I> = {
   path: string;
   protocol: string;
+  scriptBindings?: boolean;
   parse(grant: Record<string, unknown>): I;
   drive(input: I, controls: StudyControls<P,E>): Promise<void>;
 };
@@ -44,6 +46,20 @@ export function isEditorStudy(host: Window, path: string) {
   return host.parent !== host && host.location.origin === "http://127.0.0.1:3000" &&
     host.location.pathname + host.location.search === path + "&desktopLanguage=" +
       encodeURIComponent(new URLSearchParams(host.location.search).get("desktopLanguage") ?? "");
+}
+
+export function listenForStudyTakeover(host: Window, signal: AbortSignal, take: () => void) {
+  function manual(event: Event) {
+    if (event.target instanceof Element && event.target.closest("[data-beam-follow],[data-truss-follow],[data-field-follow],[data-stand-follow]")) {
+      if ((event as KeyboardEvent).key !== "Escape") return;
+    }
+    if (event.type === "keydown" && ["Shift", "Alt", "Meta", "Control", "Tab"].includes((event as KeyboardEvent).key)) return;
+    // Do not consume the triggering event: this very edit belongs to the user.
+    take();
+  }
+  for (const type of ["pointerdown", "keydown", "beforeinput", "click"]) {
+    host.addEventListener(type, manual, { capture:true, signal });
+  }
 }
 
 // The URL is not a capability. The native parent must send an explicit fresh
@@ -78,10 +94,6 @@ export function mountEditorStudy<P,E,I>(host: Window, view: EditorStudyView<P,E>
     detachGrant();
     host.removeEventListener("pagehide", leave);
     host.document.removeEventListener("visibilitychange", markPause);
-    host.removeEventListener("pointerdown", manual, true);
-    host.removeEventListener("keydown", manual, true);
-    host.removeEventListener("beforeinput", manual, true);
-    host.removeEventListener("click", manual, true);
     port?.close();
   }
   function finish(mode: "done" | "manual" | "failed", parentExpired = false) {
@@ -94,14 +106,6 @@ export function mountEditorStudy<P,E,I>(host: Window, view: EditorStudyView<P,E>
     if (!port || signal.aborted) return;
     send({ type: "manual" });
     finish("manual");
-  }
-  function manual(event: Event) {
-    if (event.target instanceof Element && event.target.closest("[data-beam-follow],[data-truss-follow]")) {
-      if ((event as KeyboardEvent).key !== "Escape") return;
-    }
-    if (event.type === "keydown" && ["Shift", "Alt", "Meta", "Control", "Tab"].includes((event as KeyboardEvent).key)) return;
-    // Do not consume the triggering event: this very edit belongs to the user.
-    take();
   }
   function markPause() {
     pauseRevision++;
@@ -171,6 +175,7 @@ export function mountEditorStudy<P,E,I>(host: Window, view: EditorStudyView<P,E>
     await study.drive(input, {
       host: gui, editor: view.editor, snapshot, valid, requireActive, beforeDispatch,
       ...guidedReads(signal),
+      studyPool: () => readStudyPool(signal),
       pending(value) { pending = value; },
       send,
       show(progress) { requireActive(); refresh({ progress, mode: "live" }); },
@@ -187,11 +192,12 @@ export function mountEditorStudy<P,E,I>(host: Window, view: EditorStudyView<P,E>
           await wait(60);
         }
       },
-      decide() {
+      decide(request) {
         return new Promise(resolve => {
           requireActive();
+          if (waiting) throw Error("study:decision_pending");
           waiting = resolve;
-          send({ type: "decide" });
+          send(request ?? { type: "decide" });
         });
       },
     });
@@ -214,7 +220,9 @@ export function mountEditorStudy<P,E,I>(host: Window, view: EditorStudyView<P,E>
     } else finish("failed");
   }
 
-  const detachGrant = listenForStudyGrant(host, study.protocol, { verifiedVersions: true }, (peer, grant) => {
+  const detachGrant = listenForStudyGrant(host, study.protocol, {
+    verifiedVersions: true, ...(study.scriptBindings && {scriptBindings:true}),
+  }, (peer, grant) => {
     port = peer;
     reportPause = grant.observePause === true;
     port.onmessage = receive;
@@ -242,9 +250,6 @@ export function mountEditorStudy<P,E,I>(host: Window, view: EditorStudyView<P,E>
   });
   host.addEventListener("pagehide", leave);
   host.document.addEventListener("visibilitychange", markPause);
-  host.addEventListener("pointerdown", manual, true);
-  host.addEventListener("keydown", manual, true);
-  host.addEventListener("beforeinput", manual, true);
-  host.addEventListener("click", manual, true);
+  listenForStudyTakeover(host, signal, take);
   return { dispose: leave, take, pause };
 }

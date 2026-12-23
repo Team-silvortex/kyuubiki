@@ -1,3 +1,4 @@
+import { confirmHub } from "./hub-confirmation.js";
 import { HubCancelledAction } from "./hub-operator-errors.js";
 import { runHubDesktopAction } from "./hub-desktop-actions.js";
 import { runHubProjectAction } from "./hub-project-actions.js";
@@ -106,24 +107,24 @@ export function createHubActionRunner(context: HubActionRunnerContext) {
     return runActionWithOptions(action, {});
   }
 
-  function confirmHubDesktopAction(action: string, options: HubActionRunnerOptions): boolean {
+  function confirmHubDesktopAction(action: string, options: HubActionRunnerOptions): true | Promise<boolean> {
     const risk = context.directActionRisk[action] || "low";
     if (risk === "low") {
       return true;
     }
 
     if (risk === "sensitive" && action === "workload-clear-library") {
-      return window.confirm(`Hub · ${action}\n\n${context.hubDynamic("workloadConfirmClear")}`);
+      return confirmHub(`Hub · ${action}\n\n${context.hubDynamic("workloadConfirmClear")}`);
     }
     if (risk === "sensitive" && action === "open-installer" && options.installerView === "services") {
-      return window.confirm(`Hub → Installer · ${action}\n\n${context.hubDynamic("handoffConfirmServices")}`);
+      return confirmHub(`Hub → Installer · ${action}\n\n${context.hubDynamic("handoffConfirmServices")}`);
     }
 
     const message =
       risk === "high"
         ? `High-risk desktop action: ${action}\n\nThis can build packages or rewrite bundle outputs.\n\nContinue?`
         : `Sensitive desktop action: ${action}\n\nPlease confirm before the Hub continues.\n\nContinue?`;
-    return window.confirm(message);
+    return confirmHub(message);
   }
 
   async function runActionWithOptions(
@@ -141,7 +142,8 @@ export function createHubActionRunner(context: HubActionRunnerContext) {
       return { action, status: "blocked" };
     }
 
-    if (!options.skipConfirmation && !confirmHubDesktopAction(action, options)) {
+    const approval = options.skipConfirmation || confirmHubDesktopAction(action, options);
+    if (approval !== true && ((await approval) !== true || context.state.isBusy)) {
       window.__kyuubikiHubLastAction = action;
       window.__kyuubikiHubActionStatus = "cancelled";
       context.setOperationOutput(context.actionMessage?.(action, "cancelled") ?? `cancelled desktop action: ${action}`);

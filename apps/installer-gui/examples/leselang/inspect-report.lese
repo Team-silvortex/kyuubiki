@@ -1,0 +1,9 @@
+// One host-approved check in Installer / Setup or Integrity. Counts only.
+// Never supplies credentials, reads raw logs, repairs files or runs updates.
+fn current() = bind(h: gui.find(name: "report_counts"), body:
+  bind(v: gui.observe(target: h), body: field(value: v, name: "value")))
+fn main() = bind(b: gui.find(name: "refresh_report"), body:
+  bind(v: gui.observe(target: b), body:
+    choose(when: field(value: v, name: "enabled"),
+      then: bind(sent: gui.click(target: b, expected_revision: field(value: v, name: "revision")),
+        body: current()), otherwise: current())))

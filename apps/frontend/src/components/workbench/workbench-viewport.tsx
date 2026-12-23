@@ -31,6 +31,7 @@ import { buildTruss3dLodIndex, queryTruss3dLod, truss3dLodBudget } from "./workb
 import { focusTruss3d, zoomTruss3dAt } from "./workbench-truss3d-camera";
 
 import { isSpatialStudy } from "@/lib/workbench/study-flags";
+import { useSpatialObservation } from "./workbench-spatial-observation";
 import { findPlaneItemByIndex } from "./workbench-plane-topology";
 import { useHierarchyRange, useFrameCommand, type ViewTarget } from "./model/workbench-model-inspection";
 import { frameBounds, targetNodes } from "./model/hierarchy-frame";
@@ -165,6 +166,10 @@ function WorkbenchViewportInner(props: WorkbenchViewportProps & CameraControl) {
   const selectedNodeSet = range?.kind === "node" ? range.selected : undefined;
   const selectedMemberSet = range?.kind === "member" ? range.selected : undefined;
   const memberIndices = range?.kind === "member" ? range.indices : undefined;
+  useSpatialObservation(studyKind==="truss_3d" && !peer && !caseSplit && !preview && !range ? {
+    camera,projection:projectionMode,bounds:projected3d,nodeAt:lodIndex.nodeAt,
+    selected:selectedTruss3dNodeIndices,focusRevision:focusRequestVersion,resetRevision:resetRequestVersion,
+  } : null);
   const lod = useMemo(() => queryTruss3dLod(lodIndex, { camera, projected3d, projectionMode }, lodBudget, {
     node: selectedTruss3dNode, element: selectedTruss3dElement, nodes: selectedTruss3dNodeIndices, elements: memberIndices, draft: memberDraftNodes,
   }), [lodIndex, camera, projected3d, projectionMode, lodBudget, selectedTruss3dNode, selectedTruss3dElement, selectedTruss3dNodeIndices, memberIndices, memberDraftNodes]);

@@ -2,13 +2,19 @@
 
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import type { Truss2dJobInput } from "@/lib/api/fem-2d-line";
+import type { Truss3dJobInput } from "@/lib/api/fem-3d";
+import type { SpatialObservation } from "./workbench-spatial-observation";
 import type { BeamEditor } from "@/lib/workbench/beam-editor";
+import type { ProjectionWorkspace } from "@/lib/scripting/leselang-projection";
+import type { StandEditor } from "@/lib/scripting/leselang-stand";
 import { installWorkbenchPwdtBrowserBridge, type WorkbenchScriptSnapshot } from "@/lib/scripting/workbench-script-runtime";
 import { installWorkbenchGuiHost } from "@/lib/scripting/workbench-gui-host";
 import { listenForProjectHandoff } from "@/lib/scripting/workbench-project-handoff";
 import type { WorkbenchScriptInvoker } from "./workbench-script-commit-boundary";
 
 export type EditorFollowHandle = {
+  stand: StandEditor;
+  projectionWorkspace: ProjectionWorkspace;
   editor: BeamEditor & { truss?: Truss2dJobInput };
   revealInspector(result: boolean): void;
   invalidateSelection(reason: "uncertain" | "superseded"): void;
@@ -24,7 +30,11 @@ export type WorkbenchFollowProps = {
   observe?: (state: EditorObservation) => void;
 };
 
-type AutomationPorts = EditorFollowHandle & {
+type AutomationPorts = Omit<EditorFollowHandle,"stand"> & {
+  cases: import("@/lib/workbench/load-case-series").CaseSeries | null;
+  truss3d: Truss3dJobInput;
+  pristineTruss3d: boolean;
+  spatial: RefObject<SpatialObservation|null>;
   projectId: string | null;
   versionId: string | null;
   read(): WorkbenchScriptSnapshot;
@@ -37,6 +47,11 @@ type AutomationPorts = EditorFollowHandle & {
 export function useWorkbenchAutomationHost(ports: AutomationPorts, { follow, observe }: WorkbenchFollowProps) {
   const latest = useRef(ports);
   useLayoutEffect(() => { latest.current = ports; });
+  function standEditor():StandEditor {
+    const {projectionWorkspace:p,truss3d,pristineTruss3d}=latest.current;
+    return {context:p.projectContext,pristine:!!p.starter?.pristine && pristineTruss3d,
+      history:p.history!,model:truss3d,job:p.job,result:p.result};
+  }
 
   const { projectId, versionId, editor: { beam, job, result } } = ports;
   useLayoutEffect(() => {
@@ -46,7 +61,9 @@ export function useWorkbenchAutomationHost(ports: AutomationPorts, { follow, obs
   useLayoutEffect(() => {
     if (!follow) return;
     const handle = {
+      get stand() { return standEditor(); },
       get editor() { return latest.current.editor; },
+      get projectionWorkspace() { return latest.current.projectionWorkspace; },
       invalidateSelection(reason) { latest.current.invalidateSelection(reason); },
       revealInspector(result) { latest.current.revealInspector(result); },
     } satisfies EditorFollowHandle;
@@ -56,8 +73,22 @@ export function useWorkbenchAutomationHost(ports: AutomationPorts, { follow, obs
 
   useEffect(() => {
     const { host, dispose } = installWorkbenchGuiHost({
+      getCases: () => latest.current.cases,
+      getCaseWorkspace: () => {
+        const { projectionWorkspace: p, editor, cases } = latest.current;
+        return {
+          projectContext: p.projectContext, history: p.history, library: editor.restart,
+          pristine: !!p.starter?.pristine && !p.job && !p.result, series: cases,
+        };
+      },
       getSnapshot: () => latest.current.read(),
       getBeamEditor: () => latest.current.editor,
+      getStandEditor: standEditor,
+      getSpatialEditor: () => ({
+        model:latest.current.truss3d, scene:latest.current.spatial.current,
+        context:latest.current.projectionWorkspace.projectContext,
+      }),
+      getProjectionWorkspace: () => latest.current.projectionWorkspace,
       invokeAction: async (action, payload, source, note) => {
         const response = await latest.current.invoke(action, payload, source, note);
         // Re-selecting a hidden tool may not trigger a section-change effect.

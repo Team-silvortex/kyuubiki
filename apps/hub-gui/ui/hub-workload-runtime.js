@@ -37,7 +37,7 @@ export async function downloadRemoteWorkloadBundle(context, entry) {
         throw new Error(validation.reason);
     }
     const normalizedUrl = validation.normalized || "";
-    if (!context.ensureRemoteHostTrust(normalizedUrl, "download")) {
+    if ((await context.ensureRemoteHostTrust(normalizedUrl, "download")) !== true) {
         throw new HubCancelledAction(context.handoffMessage("workloadCancelled"));
     }
     const response = await fetch(normalizedUrl);
@@ -204,7 +204,7 @@ export async function syncRemoteWorkloadCatalog(context, urlOverride = "") {
     if (context.elements.workloadCatalogUrl) {
         context.elements.workloadCatalogUrl.value = normalizedUrl;
     }
-    if (!context.ensureRemoteHostTrust(normalizedUrl, "sync")) {
+    if ((await context.ensureRemoteHostTrust(normalizedUrl, "sync")) !== true) {
         throw new HubCancelledAction(context.handoffMessage("workloadCancelled"));
     }
     const response = await fetch(normalizedUrl);

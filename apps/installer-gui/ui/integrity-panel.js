@@ -1,3 +1,4 @@
+import { integrityCounts } from "./shared/installer-report-counts.js";
 import { applyDesktopState } from "./shared/tauri-bridge.js";
 
 export function mountIntegrityPanel() {
@@ -246,8 +247,8 @@ export function resetIntegrityReport(state, copy) {
   }
 }
 
-export function renderIntegrityReport(report, brandConfig = null) {
-  if (!["layout", "version_checks", "residues", "issues"].every(key => Array.isArray(report?.[key]))) {
+export function renderIntegrityReport(report) {
+  if (!integrityCounts(report)) {
     throw new Error("Invalid installation integrity report");
   }
   const issues = Array.isArray(report?.issues) ? report.issues : [];
@@ -259,19 +260,16 @@ export function renderIntegrityReport(report, brandConfig = null) {
   const removableResidues = residues.filter((item) => item.removable);
   const missingPaths = layout.filter((entry) => entry.required && !entry.present).length;
   const versionMismatches = versionChecks.filter((check) => !check.ok).length;
-  const releaseVersion = String(brandConfig?.releaseVersion || report?.current_version || "--").replace(
-    /^v/u,
-    "",
-  );
+  const targetVersion = report.current_version.trim();
 
   const headline =
     issues.length === 0
-      ? `Standard install contract is healthy for daji ${releaseVersion}.`
-      : `${issues.length} integrity issue${issues.length === 1 ? "" : "s"} need attention.`;
+      ? `Standard install contract is healthy for ${targetVersion}.`
+      : `${issues.length} integrity ${issues.length === 1 ? "issue needs" : "issues need"} attention.`;
 
   const policyText =
     removableResidues.length === 0
-      ? "No removable residue detected. Current installation follows the standard workspace contract."
+      ? "No removable residue detected."
       : `Repair can safely clean ${removableResidues.length} known residue item${
           removableResidues.length === 1 ? "" : "s"
         } without touching model data or env configuration.`;
@@ -301,7 +299,7 @@ export function renderIntegrityReport(report, brandConfig = null) {
   document.getElementById("integrity-safe-scope").textContent = safeScope;
   document.getElementById("integrity-schema-version").textContent = schemaVersion;
   document.getElementById("integrity-platform-value").textContent = report?.platform || "unknown";
-  document.getElementById("integrity-version-value").textContent = report?.current_version || releaseVersion;
+  document.getElementById("integrity-version-value").textContent = targetVersion;
   document.getElementById("integrity-report-output").textContent = reportText;
 
   renderSummaryCard("integrity-status-pill", issues.length === 0 ? "healthy" : "attention", "health");

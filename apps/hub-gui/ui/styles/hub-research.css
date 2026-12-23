@@ -52,9 +52,17 @@
   display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block: 10px;
 }
 #mission-room #mission-force { width: 9em; flex: none; }
-#mission-modes { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; margin-bottom: 12px; }
-#mission-room #mission-modes button { white-space: normal; overflow-wrap: anywhere; padding: 5px; }
-#mission-room #mission-modes [aria-pressed="true"] { background: var(--dock-header); border-color: var(--dock-blue); color: var(--dock-blue); }
+#mission-room :is(#mission-reverse-field,#mission-bind-field,#mission-fixed-field):not([hidden]) {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 12px; cursor: pointer;
+}
+#mission-room :is(#mission-reverse,#mission-bind,#mission-fixed) { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--dock-blue); }
+#mission-modes, #mission-lese-kinds:not([hidden]) { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; margin-bottom: 12px; }
+@media (max-width: 760px) {
+  #mission-modes, #mission-lese-kinds:not([hidden]) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+#mission-lese-kinds:not([hidden]) { margin-top: -4px; }
+#mission-room :is(#mission-modes,#mission-lese-kinds) button { white-space: normal; overflow-wrap: anywhere; padding: 5px; }
+#mission-room :is(#mission-modes,#mission-lese-kinds) [aria-pressed="true"] { background: var(--dock-header); border-color: var(--dock-blue); color: var(--dock-blue); }
 #mission-room[data-editor][data-running] { width: 99vw; max-width: 99vw; height: 98dvh; max-height: 98dvh; }
 #mission-room[data-editor][data-running] :is(header,footer) { padding: 6px 12px; }
 #mission-room[data-editor][data-running] :is(.mission-kicker, h2) { display: inline; font-size: 13px; margin-inline-end: 10px; }
@@ -123,7 +131,7 @@
 #model-credential-delete { margin-inline-start: auto; color: #ffac9a; }
 
 #mission-truss-form:not([hidden]) {
-  display: grid; grid-template-columns: repeat(3,minmax(0,1fr));
+  margin-top: -4px;
   gap: 9px 12px; margin: 0 0 12px; align-items: start;
 }
 #mission-truss-form label { display: grid; min-width: 0; gap: 3px; font-size: 13px; }

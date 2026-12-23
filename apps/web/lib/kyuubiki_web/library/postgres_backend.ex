@@ -61,7 +61,7 @@ defmodule KyuubikiWeb.Library.PostgresBackend do
     if repo_get(ProjectRecord, id), do: {:ok, scripts(id)}, else: :error
   end
 
-  def save_project_scripts(id, base, assets) do
+  def save_project_scripts(id, base, assets, head) do
     transaction(fn ->
       if lock_project(id) do
         current = scripts(id)
@@ -71,7 +71,19 @@ defmodule KyuubikiWeb.Library.PostgresBackend do
           |> repo_all()
           |> MapSet.new()
 
-        with {:ok, next} <- ProjectScripts.change(current, base, assets, owners) do
+        # Same project -> model lock order as deletion. A version cannot
+        # advance between this comparison and the script commit.
+        latest = fn key ->
+          if MapSet.member?(owners, key) do
+            case lock_model(key) do
+              %ModelRecord{project_id: ^id} = row -> row.latest_version_id
+              _ -> nil
+            end
+          end
+        end
+
+        with :ok <- ProjectScripts.check_head(head, latest, owners),
+             {:ok, next} <- ProjectScripts.change(current, base, assets, owners) do
           persist_scripts(current, next)
           {:ok, next}
         end

@@ -6,6 +6,56 @@ import { installShellAutomation } from "../ui/gui-automation.js";
 import { createLeselangPageObservation } from "../ui/leselang-gui-observation.js";
 import { createLeselangHubControls } from "../ui/leselang-hub.js";
 import { createLeselangInstallerControls } from "../ui/leselang-installer.js";
+import { createRuntimeObservations } from "../ui/leselang-runtime.js";
+
+test("Lese process grant is single-use, visit-bound and never a solver grant", async () => {
+  const panel = createRuntimeObservations();
+  let route = 1, calls = 0;
+  const summary = { frontend_status:"running", orchestrator_status:"running", active_agent_count:1,
+    agent_count:2, agents:[{ label:"private-name", status:"running" },{ status:"blocked" }], rendered:"private log" };
+  const host = { surface:"installer", state:()=>({page:"services"}), async invoke(name) {
+    assert.equal(name,"runtime/refreshStatus"); calls++;
+    panel.presented(panel.begin(),summary);
+  } };
+  const grant=()=>panel.controls(host,()=>route);
+  const live={commit:fn=>fn()};
+  const first=grant(), old=grant();
+  assert.deepEqual(Object.keys(first).sort(),["process_status","refresh_status"]);
+  assert.equal(first.process_status.read().value,"unchecked");
+  await assert.rejects(first.refresh_status.click({commit(){}}),/uncommitted/);
+  assert.equal(calls,0);
+  await first.refresh_status.click(live);
+  assert.equal(old.process_status.read().value,"expired");
+  assert.deepEqual(JSON.parse(first.process_status.read().value),{
+    scope:"local_processes",frontend:"running",orchestrator:"running",running:1,total:2,
+  });
+  await assert.rejects(first.refresh_status.click(live),/expired/);
+  assert.equal(calls,1);
+  route++;
+  assert.equal(first.process_status.read().value,"expired");
+  const cancelled=grant();
+  await assert.rejects(cancelled.refresh_status.click({commit(fn){route++;fn();}}),/expired/);
+  assert.equal(calls,1);
+  for (const bad of [null,{...summary,agent_count:3},{...summary,active_agent_count:2},
+      {...summary,frontend_status:"private"}, {...summary,agents:[null]}, {...summary,agents:undefined}]) {
+    host.invoke=async()=>panel.presented(panel.begin(),bad);
+    const c=grant();
+    await c.refresh_status.click(live);
+    assert.equal(c.process_status.read().value,"unavailable");
+  }
+  host.invoke=async()=>{
+    const old=panel.begin();
+    panel.presented(panel.begin(),summary);
+    panel.presented(old,summary);
+  };
+  const raced=grant();
+  await raced.refresh_status.click(live);
+  assert.equal(raced.process_status.read().value,"expired");
+  host.invoke=async()=>{panel.begin();throw Error("private address");};
+  const failed=grant();
+  await failed.refresh_status.click(live);
+  assert.equal(failed.process_status.read().value,"unavailable");
+});
 
 function fixture(t) {
   const previous = globalThis.window;
@@ -17,9 +67,12 @@ function fixture(t) {
   let page = "projects";
   const tabs = { projects: ["start", "library", "bundles"], tools: ["console"] };
   const current = { projects: "start", tools: "console" };
-  return installShellAutomation({ surface: "hub", pages: ["projects", "tools"],
-    tabs: { list: section => tabs[section], current: section => current[section], open: (section, tab) => { current[section] = tab; } },
-    page: () => page, navigate: next => { page = next; } });
+  let revision = 0;
+  const shell = installShellAutomation({ surface: "hub", pages: ["projects", "tools"],
+    tabs: { list: section => tabs[section], current: section => current[section],
+      open: (section, tab) => { current[section] = tab; revision++; } },
+    page: () => page, navigate: next => { page = next; revision++; } });
+  return { ...shell, visit: () => revision };
 }
 
 test("Leselang observation reads the current page, grants no actions, and expires with its host", async t => {
@@ -35,7 +88,7 @@ test("Leselang observation reads the current page, grants no actions, and expire
 
 test("Library grants a fixed shortcut only on Projects / Start; stale controls cannot redirect a new session", t => {
   const shell = fixture(t);
-  const controls = createLeselangHubControls(shell, "library");
+  const controls = createLeselangHubControls(shell, "library", shell.visit);
   assert.deepEqual(Object.keys(controls).sort(), ["current_location", "open_library"]);
   assert.throws(() => createLeselangHubControls(shell, "unknown"), /Unknown Hub navigation profile/);
   const { current_location: location, open_library: button } = controls;
@@ -48,10 +101,16 @@ test("Library grants a fixed shortcut only on Projects / Start; stale controls c
   assert.equal(location.read().value, "tools/console");
   assert.equal(button.read().clicks, 0);
   shell.openPage("projects");
-  button.click(commit);
-  assert.equal(location.read().value, "projects/library");
-  assert.equal(button.read().clicks, 1);
+  assert.throws(() => button.click(commit), /not available/);
+  const fresh = createLeselangHubControls(shell, "library", shell.visit);
+  fresh.open_library.click(commit);
+  assert.equal(fresh.current_location.read().value, "projects/library");
+  assert.equal(fresh.open_library.read().clicks, 1);
   assert.equal(button.read().enabled, false);
+  assert.equal(location.read().value, "expired");
+  shell.openTab("projects", "start");
+  shell.openTab("projects", "library");
+  assert.equal(fresh.current_location.read().value, "expired");
   shell.dispose();
   assert.throws(() => button.click(commit), /GUI_CONTEXT_CHANGED/);
 });
@@ -61,13 +120,13 @@ const entry = process.env.KYUUBIKI_LESELANG_BRIDGE_ENTRY || (root && path.resolv
 test("Installer grants a single Overview to Services navigation and no service command", t => {
   const hub = fixture(t);
   assert.throws(() => createLeselangInstallerControls(hub), /Installer/);
-  let page = "overview";
+  let page = "overview", revision = 0;
   const shell = installShellAutomation({
     surface: "installer", pages: ["overview", "services", "setup"], page: () => page,
-    navigate: next => { page = next; },
+    navigate: next => { page = next; revision++; },
     commands: { "runtime/refreshStatus": () => assert.fail("unexpected service command") },
   });
-  const grant = createLeselangInstallerControls(shell);
+  const grant = createLeselangInstallerControls(shell, "services", () => revision);
   assert.deepEqual(Object.keys(grant).sort(), ["current_page", "open_services"]);
   const button = grant.open_services;
   assert.equal(button.read().enabled, true);
@@ -78,19 +137,24 @@ test("Installer grants a single Overview to Services navigation and no service c
   assert.throws(() => button.click(live), /not available/);
   assert.equal(page, "setup");
   shell.openPage("overview");
-  button.click(live);
-  assert.equal(grant.current_page.read().value, "services");
-  assert.equal(button.read().clicks, 1);
+  assert.throws(() => button.click(live), /not available/);
+  const fresh = createLeselangInstallerControls(shell, "services", () => revision);
+  fresh.open_services.click(live);
+  assert.equal(fresh.current_page.read().value, "services");
+  assert.equal(fresh.open_services.read().clicks, 1);
   shell.openPage("overview");
   assert.equal(button.read().enabled, false);
-  assert.throws(() => button.click(live), /not available/);
+  assert.throws(() => fresh.open_services.click(live), /not available/);
+  for (const profile of ["repair", "updates", "__proto__", "remote", "doctor"]) {
+    assert.throws(() => createLeselangInstallerControls(shell, profile, () => revision), /Unknown Installer profile/);
+  }
   shell.dispose();
   assert.throws(() => grant.current_page.read(), /GUI_CONTEXT_CHANGED/);
 });
 
 test("Hub exposes only a fenced Tools navigation button and a read-only page", t => {
   const shell = fixture(t);
-  const { current_page, open_tools, ...other } = createLeselangHubControls(shell);
+  const { current_page, open_tools, ...other } = createLeselangHubControls(shell, "tools", shell.visit);
   assert.deepEqual(other, {});
   assert.equal(current_page.read().role, "text_field");
   assert.equal(current_page.read().editable, false);

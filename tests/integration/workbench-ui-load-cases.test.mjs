@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
-import { runPanelLese } from "./workbench-panel-leselang.shared.mjs";
+import { batchControl, verifyCaseEvidence, verifyDesignEvidence } from "./workbench-case-evidence.shared.mjs";
 import { runPython } from "./workbench-pwdt-script.shared.mjs";
 import { verifyLiveBeamDesign, verifyEnvelopeControls } from "./workbench-beam-design-live.shared.mjs";
 import { installProjectWorkbenchTestHooks, invoke, openSavedModels, openWorkbench, runtime, usingWorkbench }
@@ -440,22 +440,6 @@ test("Load cases: one undo for a beam sweep, reopen, dispatch two at a time and 
     assert.equal(inputs.length, 3);
   }));
 
-async function batchControl(page, grant) {
-  const controls = await page.evaluateHandle(spec => window.__kyuubikiLoadCaseLeseControls(spec), grant);
-  try {
-    const root = process.env.KYUUBIKI_LESELANG_ROOT;
-    if (root) {
-      const result = await runPanelLese(page, root, grant.action + "-load-cases.lese", null, undefined, controls);
-      return JSON.parse(result.value);
-    }
-    return await controls.evaluate(async ({ compare_cases, stop_cases, resume_cases, case_report }) => {
-      const button = compare_cases ?? resume_cases ?? stop_cases;
-      if (button) await button.click({ commit: fn => fn() });
-      return JSON.parse(case_report.read().value);
-    });
-  } finally { await controls.dispose(); }
-}
-
 test("Load cases: scoped automation starts a beam batch, stops only new dispatches and rejects an old run ID",
   { timeout: 150000 }, async () => usingWorkbench(async page => {
     let release;
@@ -489,6 +473,7 @@ test("Load cases: scoped automation starts a beam batch, stops only new dispatch
     assert.deepEqual(inspected.row, stopped.rows[1]);
     const partial = (await invoke(page, "state/loadCaseReport", { runId })).report;
     assert.deepEqual(partial.cases.map(item => item.status), ["completed", "completed", "not_dispatched"]);
+    await assert.rejects(batchControl(page, { action:"evidence", runId, name:caseNames[1] }), /report_not_ready/);
     await assert.rejects(invoke(page, "state/resumeLoadCases", {}), /stale_run/);
     const resumed = await batchControl(page, { action: "resume", runId, maxParallel: 2 });
     assert.equal(resumed.resumedFrom, runId);
@@ -499,10 +484,13 @@ test("Load cases: scoped automation starts a beam batch, stops only new dispatch
     const report = (await invoke(page, "state/loadCaseReport", { runId: resumed.runId })).report;
     assert.deepEqual(report.cases.slice(0, 2), partial.cases.slice(0, 2));
     assert.equal(report.cases[2].sourceRunId, resumed.runId);
+    const grant = await verifyCaseEvidence(page, report);
     await assert.rejects(invoke(page, "state/loadCaseReport", { runId }), /stale_run/);
     await assert.rejects(invoke(page, "state/resumeLoadCases", { runId: resumed.runId }), /not_resumable/);
     const next = await invoke(page, "state/compareLoadCases", { maxParallel: 2, wait: false });
     assert.notEqual(next.progress.runId, runId);
+    await assert.rejects(grant.evaluate(g => g.case_report.read()), /stale_run/);
+    await grant.dispose();
     await assert.rejects(invoke(page, "state/stopLoadCases", { runId }), /stale_run/);
     await assert.rejects(batchControl(page, { action: "stop", runId }), /stale_run/);
     const completed = await waitForBatch(page);
@@ -617,6 +605,8 @@ if (process.env.KYUUBIKI_LOAD_CASE_LIVE === "1") {
       assert.equal(report.editor.projectId, projectId);
       assert.equal(report.editor.selectedVersionId, model.version);
       assert.deepEqual(report.cases.map(c => c.name), caseNames);
+      const caseGrant = await verifyCaseEvidence(page, report);
+      await caseGrant.dispose();
       for (const [index, row] of report.cases.entries()) {
         const reply = await page.request.get(server + "/api/v1/jobs/" + encodeURIComponent(row.jobId), { maxRedirects: 0 });
         assert.equal(reply.status(), 200);
@@ -762,6 +752,7 @@ test("Beam designs: scoped Leselang preflight, stop, resume and read the winner"
     assert.equal(observed.selection.first.massG, 32.4);
     assert.equal(inputs.length, 12);
     const settled = (await invoke(page, "state/beamDesignReport", { runId: next.runId })).report;
+    await verifyDesignEvidence(page, settled);
     assert.deepEqual(observed.selection.first.margins, settled.designs[1].margins);
     assert.deepEqual(settled.designs[0].results.slice(0, 2), partial.designs[0].results.slice(0, 2));
   }));

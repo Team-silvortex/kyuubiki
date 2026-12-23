@@ -342,3 +342,30 @@ test("load cases: a local modulus survives presets, export and import beside a l
   assert.notEqual(library.materials![0].id, "mat-1");
   assert.equal(resolveBeam1dJobInput(library).elements[1].youngs_modulus, 69e9);
 });
+
+test("Member metadata describes effective stiffness without changing bindings or inferring an alloy", () => {
+  const unlinked = ensureBeamModelMaterials(beam(), "210");
+  const saved = (model: typeof unlinked, material: string) =>
+    buildStudyModelPayload("beam_1d", {name: "Sensing arm", material, youngsModulusGpa: 210, beam: model});
+  const payload = saved(unlinked, "210");
+  assert.equal(payload.material, "custom");
+  assert.equal(payload.youngs_modulus_gpa, 69);
+  assert.equal(unlinked.materials![0].youngs_modulus, 210e9);
+  const old = { ...payload, material: "210", youngs_modulus_gpa: 210 };
+  const restored = parsePlaygroundModel(JSON.stringify(old));
+  assert.ok(restored.kind === "beam_1d");
+  assert.equal(restored.material, "custom");
+  assert.equal(restored.youngsModulusGpa, 69);
+  assert.deepEqual(resolveBeam1dJobInput(restored.model).elements.map(e => e.youngs_modulus), [69e9,69e9]);
+
+  const linked = { ...unlinked, elements: unlinked.elements.map(e => ({...e, material_id: unlinked.materials![0].id})) };
+  assert.equal(saved(linked, "210").material, "210");
+  assert.equal(saved(linked, "210").youngs_modulus_gpa, 210);
+  assert.equal(saved(linked, "custom").material, "custom");
+  const mixed = { ...linked, elements: [linked.elements[0],unlinked.elements[1]] };
+  assert.equal(saved(mixed, "210").material, "custom");
+  assert.equal(saved(mixed, "210").youngs_modulus_gpa, 210);
+  const read = parsePlaygroundModel(JSON.stringify(saved(mixed, "210")));
+  assert.ok(read.kind === "beam_1d");
+  assert.deepEqual(resolveBeam1dJobInput(read.model).elements.map(e => e.youngs_modulus), [210e9,69e9]);
+});

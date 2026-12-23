@@ -8,6 +8,8 @@
     "allow-doctor-report",
     "allow-packaged-boot-ready",
     "allow-services-view-handoff",
+    "allow-lese-visit",
+    "allow-inspect-claimed-study",
     "allow-installation-integrity-report",
     "allow-regression-gate-report",
     "allow-latest-applied-update-record",

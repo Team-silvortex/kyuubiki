@@ -172,6 +172,11 @@ fn finish_at(
                 "model_stopped"
             }
             (Some(project), None) if project == r.ticket.project_id => "selected",
+            (Some("services"), None)
+                if study_pool::is_inspection(&r.ticket.project_id) && r.study_agent.is_some() =>
+            {
+                "selected"
+            }
             (None, Some(FailureReason::CatalogUnavailable)) => "catalog_unavailable",
             (None, Some(FailureReason::ProjectNotFound)) => "project_not_found",
             _ => "unconfirmed",
@@ -307,12 +312,13 @@ pub fn launch_with_step(
 
 /// The existing project catalog is not a prerequisite for the guided study.
 pub mod first_research;
+pub mod study_pool;
 
 /// Separate mailbox and fixed destination: Installer never receives a research project or a service action.
 pub mod installer_services {
     use super::*;
 
-    fn mailbox() -> Result<PathBuf, String> {
+    pub(super) fn mailbox() -> Result<PathBuf, String> {
         Ok(super::super::desktop_preferences_dir()?.join("desktop-services-handoff-v1.json"))
     }
 
@@ -331,14 +337,17 @@ pub mod installer_services {
     pub struct Visit {
         id: String,
         expires: u64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        inspection: Option<String>,
         #[serde(rename = "modelStep", skip_serializing_if = "Option::is_none")]
         model_step: Option<[u8; 2]>,
     }
 
     pub fn claim() -> Result<Option<Visit>, String> {
         Ok(claim_at(&mailbox()?)?
-            .filter(|t| t.project_id == "services")
+            .filter(|t| t.project_id == "services" || study_pool::is_inspection(&t.project_id))
             .map(|t| Visit {
+                inspection: study_pool::is_inspection(&t.project_id).then_some(t.project_id),
                 id: t.id,
                 expires: t.expires,
                 model_step: t.model_step,

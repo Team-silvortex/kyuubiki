@@ -532,3 +532,55 @@ export function trussCopy(language: string) {
   const row = Object.hasOwn(labels, locale) ? labels[locale] : locale.startsWith("zh") ? labels.zh : labels.en;
   return Object.fromEntries(keys.map((key, index) => [key, row[index]])) as Record<typeof keys[number], string>;
 }
+
+// Only local error categories and validated joint indices can reach a label.
+// A model response, arbitrary exception or native IPC message is not UI copy.
+const rejections = {
+  syntax: ["Lese program not admitted", "Lese 脚本未通过检查"],
+  readback: ["No matching receipt after the last action", "最后一次操作未读回匹配的回执"],
+  numeric_array: ["Expected a numeric array", "需要数值数组"],
+  nodes: ["Check the joint coordinates", "请检查节点坐标"],
+  indices: ["Check the member endpoints", "请检查杆件两端的节点编号"],
+  loadPoint: ["Keep the mounting points in their original order", "请保留安装点及其原有顺序"],
+  boundary: ["Check the supports and material", "请检查支座和材料"],
+  supports: ["Check the pinned and sliding supports", "请检查铰支座和滚动支座"],
+  bars: ["Check the expanded member count and format", "请检查展开后的杆件数量与格式"],
+  chain: ["A path needs an area and at least two joint IDs", "每段路径需要截面积和至少两个节点编号"],
+  nearby: ["Enter a positive reach in mm and one stock area in mm²", "请指定正的连接半径（毫米）和一档截面积（平方毫米）"],
+  duplicate: ["A member is repeated", "杆件重复"],
+  area: ["Invalid section area", "截面面积无效"],
+  section_stock: ["Select a listed stock size", "请选用清单内的截面尺寸"],
+  clearance_member: ["A member touches the clearance window", "杆件侵入或接触预留窗口"],
+  mechanism: ["The truss is not rigid", "桁架存在未受约束的运动"],
+  crossing_members: ["Members cross without a joint", "杆件在非节点处交叉"],
+  joint_inside_member: ["Split the member at the intermediate joint", "请在中间节点处拆分杆件"],
+  repeat: ["This section set was already solved", "这组截面已经求解过"],
+  edit_base: ["Choose an existing design number", "请选择已求解的方案编号"],
+  edit_wrapper: ["Remove the extra brackets around the change list", "请移除修改列表最外面多余的一层方括号"],
+  edit_count: ["Choose one or more members to change", "请选取待更改的杆件"],
+  edit_pair: ["Each change needs a member and an area", "每组修改需指定杆件和截面积"],
+  edit_index: ["Unknown member index", "杆件编号无效"],
+  edit_duplicate: ["Change each member only once", "同一根杆件只能修改一次"],
+  resize: ["Use one area per member", "每根杆件需要一个面积"],
+  select_round: ["Use a valid design number", "请填写有效的方案编号"],
+  select_feasible: ["Select a design that meets both limits", "请选择同时满足两项限值的方案"],
+  select_lighter: ["A lower-volume design passed", "另有体积更小的合格方案"],
+  select_first: ["Use the first equally light design", "相同体积请选较早的合格方案"],
+  invalid: ["Invalid proposal", "提案无效"],
+};
+
+export function trussRejection(language: string, issue: unknown, crossing?: unknown, member?: unknown, segments?: unknown) {
+  const code = typeof issue === "string" && Object.hasOwn(rejections,issue)
+    ? issue as keyof typeof rejections : "invalid";
+  const edges = code === "crossing_members" && Array.isArray(crossing) && crossing.length === 2 ? crossing :
+    ["clearance_member","joint_inside_member","duplicate"].includes(code) ? [member] : [];
+  const pairs = edges.every(pair => Array.isArray(pair) && pair.length === 2 && pair[0] !== pair[1] &&
+      pair.every(n => Number.isInteger(n) && n >= 0 && n < 12))
+    ? edges.map(([a,b]) => "N" + a + "-N" + b).join(" / ") : "";
+  const zh = language.toLowerCase().startsWith("zh");
+  const counts = code === "bars" && Array.isArray(segments) && segments.length === 2 &&
+    segments.every(n => Number.isSafeInteger(n) && n >= 0 && n <= 2048) && segments[0] >= segments[1]
+      ? zh ? `共 ${segments[0]} 段，去重后 ${segments[1]} 条杆` : `${segments[0]} segments, ${segments[1]} distinct members` : "";
+  return { code, label: [rejections[code][zh ? 1 : 0],pairs,counts]
+    .filter(Boolean).join(" · ") };
+}

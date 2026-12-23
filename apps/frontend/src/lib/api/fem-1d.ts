@@ -1,6 +1,6 @@
 import { requestJson } from "./core.ts";
 import type { JobEnvelope, ModelMaterial } from "./fem-shared.ts";
-import { resolveMaterialLookup } from "./fem-shared.ts";
+import { resolveMaterialLookup, resolveMemberJobInput } from "./fem-shared.ts";
 
 export type AxialBarJobInput = {
   length: number;
@@ -385,16 +385,7 @@ export function resolveElectrostaticBar1dJobInput(
 }
 
 export function resolveBeam1dJobInput(input: Beam1dJobInput): Omit<Beam1dJobInput, "materials"> {
-  const materials = resolveMaterialLookup(input.materials);
-  return {
-    nodes: input.nodes,
-    elements: input.elements.map(({ material_id, ...element }) => ({
-      ...element,
-      youngs_modulus: material_id ? materials.get(material_id)?.youngs_modulus ?? element.youngs_modulus : element.youngs_modulus,
-    })),
-    ...(input.project_id ? { project_id: input.project_id } : {}),
-    ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
-  };
+  return resolveMemberJobInput(input);
 }
 
 export function resolveThermalBeam1dJobInput(

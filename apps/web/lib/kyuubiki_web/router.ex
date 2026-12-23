@@ -43,7 +43,11 @@ defmodule KyuubikiWeb.Router do
 
   get "/api/v1/project-asset-formats" do
     with_auth(conn, :read, fn conn ->
-      respond_json(conn, 200, %{"lese" => Library.ProjectScripts.schema()})
+      respond_json(conn, 200, %{
+        "lese" => Library.ProjectScripts.schema(),
+        "lese_expected_head" => true,
+        "lese_expected_heads" => true
+      })
     end)
   end
 

@@ -18,7 +18,7 @@ fn valid_id(value: &str) -> bool {
         && !value.chars().any(char::is_control)
 }
 
-fn check_descriptor(desc: &Value) -> Result<String, String> {
+pub(super) fn check_solver(desc: &Value, method: &str) -> Result<String, String> {
     let deployment = &desc["deployment_readiness"];
     let agent = deployment["agent_id"]
         .as_str()
@@ -29,7 +29,7 @@ fn check_descriptor(desc: &Value) -> Result<String, String> {
         || desc["protocol"]["rpc_version"] != kyuubiki_protocol::RPC_VERSION
         || !desc["protocol"]["methods"]
             .as_array()
-            .is_some_and(|methods| methods.iter().any(|m| m == "solve_beam_1d"))
+            .is_some_and(|methods| methods.iter().any(|m| m == method))
     {
         return Err("study:capability".into());
     }
@@ -44,6 +44,10 @@ fn check_descriptor(desc: &Value) -> Result<String, String> {
         return Err("study:busy".into());
     }
     Ok(agent.to_owned())
+}
+
+fn check_descriptor(desc: &Value) -> Result<String, String> {
+    check_solver(desc, "solve_beam_1d")
 }
 
 fn probe(addr: SocketAddr) -> Result<String, String> {
@@ -216,13 +220,18 @@ mod tests {
             .map(|s| s.parse::<SocketAddr>().unwrap())
             .collect::<Vec<_>>();
         assert_eq!(addresses.len(), 2);
-        for addr in addresses {
+        let expected = std::env::var("KYUUBIKI_STUDY_TEST_AGENT_IDS").unwrap_or(endpoints);
+        let ids = expected.split(',').collect::<Vec<_>>();
+        assert_eq!(ids.len(), addresses.len());
+        assert!(ids.iter().all(|id| valid_id(id)));
+        assert_ne!(ids[0], ids[1]);
+        for (addr, expected_id) in addresses.into_iter().zip(ids) {
             assert!(
                 addr.ip().is_loopback()
                     && addr.port() > 1024
                     && ![3000, 4000, 5001, 5002].contains(&addr.port())
             );
-            assert_eq!(probe(addr).unwrap(), addr.to_string());
+            assert_eq!(probe(addr).unwrap(), expected_id);
         }
     }
 }

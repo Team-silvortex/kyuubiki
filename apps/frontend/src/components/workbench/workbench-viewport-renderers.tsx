@@ -176,6 +176,7 @@ export function renderLineViewport({
       className="viewport-svg"
       style={svgStyle}
       aria-label="2d line response"
+      data-line-scale={trussResult ? scale : undefined}
       onPointerLeave={onStopDraggingNode}
       onPointerMove={onTrussPointerMove}
       onPointerUp={onStopDraggingNode}

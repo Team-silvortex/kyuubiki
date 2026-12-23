@@ -1,3 +1,4 @@
+import { memberMaterialStamp } from "./member-material.ts";
 import {
   parseAxialBarV1,
   parseBeam1dV1,
@@ -127,6 +128,13 @@ export function parsePlaygroundModel(text: string): ImportedModel {
       : "axial_bar_1d";
 
   const imported = assertImportedModelIntegrity(parseModelByKind(raw, kind));
+  if (imported.kind === "beam_1d" || imported.kind === "frame_2d" || imported.kind === "truss_2d" ||
+      imported.kind === "truss_3d" || imported.kind === "thermal_beam_1d" || imported.kind === "thermal_frame_2d" ||
+      imported.kind === "thermal_truss_2d" || imported.kind === "thermal_truss_3d") {
+    const stamp = memberMaterialStamp(imported.material, imported.youngsModulusGpa, imported.model.elements, imported.model.materials);
+    imported.material = stamp.material;
+    imported.youngsModulusGpa = stamp.youngsModulusGpa;
+  }
   if (raw.load_cases !== undefined) {
     if (imported.kind !== "truss_2d" && imported.kind !== "truss_3d" && imported.kind !== "frame_2d" &&
         imported.kind !== "beam_1d") {

@@ -1,0 +1,8 @@
+// Navigation only. A separate grant is needed for status refresh.
+fn location() = bind(h: gui.find(name: "current_location"), body:
+  bind(v: gui.observe(target: h), body: field(value: v, name: "value")))
+fn main() = bind(b: gui.find(name: "open_runtime"), body:
+  bind(v: gui.observe(target: b), body:
+    choose(when: field(value: v, name: "enabled"),
+      then: bind(sent: gui.click(target: b, expected_revision: field(value: v, name: "revision")),
+        body: location()), otherwise: location())))

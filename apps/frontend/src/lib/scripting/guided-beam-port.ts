@@ -1,4 +1,5 @@
-import { guidedBeam, isGuidedLoad } from "../../../../desktop-shared/src/beam-mission.ts";
+import { guidedBeam, leseBeam, isGuidedLoad, type GuidedLoad } from "../../../../desktop-shared/src/beam-mission.ts";
+import { requireBlankBeam } from "./beam-authoring-session.ts";
 import type { BeamEditor } from "../workbench/beam-editor";
 import { driveBeamEditor, SupersededBeamVersion, type FollowProgress, type FollowStep } from "./guided-beam-run.ts";
 import { isEditorStudy, mountEditorStudy, type EditorStudyState, type EditorStudyView } from "./editor-study-port.ts";
@@ -6,17 +7,23 @@ import { isEditorStudy, mountEditorStudy, type EditorStudyState, type EditorStud
 export type FollowState = EditorStudyState<FollowProgress>;
 
 export function isBeamEditor(host: Window) {
-  return isEditorStudy(host, guidedBeam.path);
+  return isEditorStudy(host, guidedBeam.path) || isEditorStudy(host, leseBeam.path);
 }
 
-export function mountGuidedBeam(host: Window, view: EditorStudyView<FollowProgress,BeamEditor>) {
+export function mountGuidedBeam(host: Window, view: EditorStudyView<FollowProgress,BeamEditor> & {
+  preview?(force: GuidedLoad | undefined): void;
+}) {
+  const scripted = isEditorStudy(host, leseBeam.path);
   return mountEditorStudy(host, view, {
-    ...guidedBeam,
+    ...(scripted ? leseBeam : guidedBeam),
+    scriptBindings: scripted,
     parse(grant) {
       if (!isGuidedLoad(grant.forceN)) throw Error("beam:invalid_load");
-      return grant.forceN;
+      if (grant.bindScripts !== undefined && (!scripted || grant.bindScripts !== true)) throw Error("beam:binding");
+      if (scripted) view.preview?.(grant.forceN);
+      return { forceN: grant.forceN, bind: grant.bindScripts === true };
     },
-    async drive(forceN, controls) {
+    async drive({forceN,bind}, controls) {
       const { host: gui, requireActive, snapshot, send, valid } = controls;
       let progress: FollowProgress | undefined;
       async function focus(step: FollowStep) {
@@ -44,24 +51,30 @@ export function mountGuidedBeam(host: Window, view: EditorStudyView<FollowProgre
           view.revealInspector(true);
         }
       }
-      await driveBeamEditor({
-        ...controls, forceN, focus,
+      if (scripted) requireBlankBeam(gui,controls.editor,valid);
+      const visit = scripted ? await (await import("./beam-study-visit.ts")).openBeamVisit(controls,forceN,bind) : undefined;
+      try {
+        await driveBeamEditor({
+        ...controls, forceN, focus, ...visit,
         show(next) {
           progress = next;
+          if (next.step === "geometry" && next.phase === "confirmed") view.preview?.(undefined);
           controls.show(next);
           const row = next.readings.at(-1);
           const reading = next.step === "result" && next.phase === "confirmed" && row
             ? { tipMm: row.tipMm, peakStressMPa: row.peakStressMPa } : undefined;
           const proof = reading && row ? { projectId: row.projectId, modelId: row.modelId, versionId: row.versionId,
             jobId: row.jobId, depthMm: row.depthMm, strainEnergyJ: row.strainEnergyJ } : undefined;
-          send({ type: "step", index: next.index, phase: next.phase, reading, proof });
+          send({ type: "step", index: next.index, phase: next.phase, reading, proof,
+            ...(scripted && proof ? { workerId:row?.workerId } : {}) });
         },
         checkpoint: () => controls.checkpoint(progress?.step === "result" ? 1650 : 950),
-      }).catch(error => {
+        });
+      } catch (error) {
         if (error instanceof SupersededBeamVersion && valid() && progress?.projectId &&
             progress.projectId === snapshot().selectedProjectId) controls.superseded();
         throw error;
-      });
+      } finally { visit?.close(); }
     },
   });
 }

@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useMemo, useState, useSyncExternalStore, type ReactElement } from "react";
 import type { CaseField } from "@/lib/workbench/load-case-fields";
 import type { CaseComparison } from "@/lib/workbench/load-case-series";
+import { workingLoad } from "@/lib/workbench/working-load";
 import { useModelInspection } from "./workbench-model-inspection";
 import { buildCaseView, stressRamp } from "./load-case-view";
 import { caseViewCopy } from "./load-case-view-copy";
@@ -10,17 +11,36 @@ import styles from "./workbench-case-viewport.module.css";
 
 const empty = () => null;
 const inactive = () => () => {};
+export const SavedCasePreview = createContext<{
+  bar:ReactElement;
+  overrides:NonNullable<ReturnType<typeof buildCaseView>>["overrides"];
+} | null>(null);
 const metric = (value: number) => value === 0 ? "0" : value.toExponential(3);
 
 export function useCaseViewport() {
+  const saved=useContext(SavedCasePreview);
   const { cases, language } = useModelInspection();
   const series = cases?.series;
   const read = series?.getSnapshot ?? empty;
   const state = useSyncExternalStore(series?.subscribe ?? inactive, read, read);
   const [rangeError, setRangeError] = useState<typeof state>(null);
   const view = useMemo(() => series && state?.preview ? buildCaseView(series, state) : null, [series, state]);
-  if (!series || !state || series.busy() || !state.rows.length) return null;
+  const idle = !saved && state?.status === "idle" && !state.rows.length;
+  const working = useMemo(() => idle && series
+    ? workingLoad(series.model, series.entries) : null, [idle, series]);
+  if (saved) return saved;
+  if (!series || !state || series.busy()) return null;
   const c = caseViewCopy(language);
+  if (!state.rows.length) {
+    if (!working || state.status !== "idle") return null;
+    const bar = <output className={styles.working} data-working-case={working.name}
+      aria-live="polite" aria-atomic="true">
+      <span>{c.model}</span>
+      <bdi title={working.name}>{working.name}</bdi>
+      <bdi dir="ltr" title={working.details}>{working.details}</bdi>
+    </output>;
+    return {bar, overrides:undefined};
+  }
   const { preview, rows } = state;
   const valid = rows.filter(row => row.previewable);
   if (!valid.length) return null;

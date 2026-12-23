@@ -28,7 +28,13 @@ include!("hub_desktop_launch.rs");
 include!("hub_reports_projects.rs");
 include!("hub_project_bundles.rs");
 include!("hub_path_picker.rs");
+mod beam_lese_report;
+mod field_lese_report;
+#[path = "../../../desktop-shared/native/lese.rs"]
+mod lese;
+mod lese_evidence;
 mod model_credential;
+mod stand_lese_report;
 mod study_page;
 mod truss_report;
 include!("hub_study_export.rs");

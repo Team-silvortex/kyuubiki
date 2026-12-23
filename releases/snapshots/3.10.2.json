@@ -2,7 +2,7 @@
   "version": "3.10.2",
   "codename": "daji",
   "line": "3.x",
-  "status": "current",
+  "status": "archived",
   "date": "2026-12-22",
   "git_commit": "81b6d531",
   "summary": "Design and compare trusses from a blank Workbench project, keep Lese scripts and their model bindings in the project, and manage reusable model credentials separately in Hub.",

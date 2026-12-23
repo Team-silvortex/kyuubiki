@@ -66,10 +66,12 @@ export function bindInstallerActionHandlers(actionHandlers) {
 export function bindInstallerSidebarTabs() {
   const tabs = [...document.querySelectorAll(".sidebar-tab")];
   const panels = [...document.querySelectorAll(".panel[data-panel]")];
+  let revision = 0;
   function navigate(page) {
     const tab = tabs.find(item => item.dataset.tab === page);
     const panel = panels.find(item => item.dataset.panel === page);
     if (!tab || !panel || tab.disabled) throw new Error("Installer page unavailable");
+    revision++;
     tabs.forEach(item => {
       item.classList.toggle("active", item === tab);
       if (item === tab) item.setAttribute("aria-current", "page");
@@ -78,7 +80,7 @@ export function bindInstallerSidebarTabs() {
     panels.forEach(item => item.classList.toggle("panel-visible", item === panel));
   }
   tabs.forEach(tab => tab.addEventListener("click", () => navigate(tab.dataset.tab)));
-  return { pages: tabs.map(tab => tab.dataset.tab), navigate,
+  return { pages: tabs.map(tab => tab.dataset.tab), navigate, revision: () => revision,
     page: () => tabs.find(item => item.classList.contains("active"))?.dataset.tab };
 }
 

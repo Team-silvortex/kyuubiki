@@ -1,4 +1,4 @@
-// Navigation only. Service inspection and lifecycle commands remain under the user's control.
+// A separate read-only study visit never authorizes a service lifecycle command.
 export function bindServicesViewHandoff(invoke, navigation) {
   let checking = false;
   const available = () => document.visibilityState === "visible" && document.hasFocus() &&
@@ -6,6 +6,7 @@ export function bindServicesViewHandoff(invoke, navigation) {
   async function check() {
     if (checking || !available()) return;
     checking = true;
+    const revision = navigation.revision();
     try {
       const visit = await invoke("claim_services_view");
       if (typeof visit?.id !== "string" || !Number.isFinite(visit.expires)) return;
@@ -14,9 +15,15 @@ export function bindServicesViewHandoff(invoke, navigation) {
       try {
         if (visit.modelStep) control = (await import("./shared/model-handoff.js")).showModelHandoff(visit);
         if (available() && Date.now() < visit.expires) {
-          navigation.navigate("services");
+          if (visit.inspection) {
+            if (!control) return;
+            const { inspectServices } = await import("./lese-inspection.js");
+            const {count,solver,solvers} = await inspectServices(invoke, navigation, visit, control.signal, available, revision);
+            control.detail("Lese · " + count + " × " + (solver ?? solvers.length + " (E → T → σ)"));
+          } else navigation.navigate("services");
           if (control) await control.beforeReceipt();
-          visible = navigation.page() === "services" &&
+          visible = (!visit.inspection || (available() && navigation.revision() === revision + 1 &&
+            !control.signal.aborted && Date.now() < visit.expires)) && navigation.page() === "services" &&
             !!document.querySelector('[data-panel="services"].panel-visible');
         }
       } finally {

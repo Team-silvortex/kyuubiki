@@ -21,8 +21,8 @@ defmodule KyuubikiWeb.Library do
   end
 
   def save_project_scripts(id, attrs) when is_binary(id) do
-    with {:ok, base, assets} <- KyuubikiWeb.Library.ProjectScripts.validate(attrs) do
-      FailureBoundary.run(fn -> backend().save_project_scripts(id, base, assets) end)
+    with {:ok, base, assets, head} <- KyuubikiWeb.Library.ProjectScripts.validate(attrs) do
+      FailureBoundary.run(fn -> backend().save_project_scripts(id, base, assets, head) end)
     end
   end
 

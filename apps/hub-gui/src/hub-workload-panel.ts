@@ -37,7 +37,7 @@ type HubWorkloadPanelContext = {
   downloadHubJson: (filename: string, payload: unknown) => void;
   elements: HubWorkloadPanelElements;
   ensureDefaultWorkloadCatalogUrl: (persist?: boolean) => string;
-  ensureRemoteHostTrust: (url: string | undefined, actionLabel: string) => boolean;
+  ensureRemoteHostTrust: (url: string | undefined, actionLabel: string) => boolean | Promise<boolean>;
   formatHubOperatorError: (error: unknown, options?: Record<string, unknown>) => string;
   formatProjectActionTime: (value: string) => string;
   hubCopy: () => Record<string, any>;

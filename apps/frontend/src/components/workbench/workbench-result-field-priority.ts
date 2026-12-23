@@ -15,6 +15,13 @@ function planeFamilyForStudyKind(studyKind: StudyKind): PlaneFamily | null {
   return null;
 }
 
+// History, imported models and projections can switch physics without using
+// the study picker. Do not display the previous field against unrelated data.
+export function compatiblePlaneField(kind: StudyKind, requested: PlaneResultField) {
+  const fields = prioritizedPlaneFields(kind, "full");
+  return fields.length && !fields.includes(requested) ? fields[0] : requested;
+}
+
 function lineFamilyForStudyKind(studyKind: StudyKind): LineFamily | null {
   if (studyKind === "frame_2d") return "frame";
   if (studyKind === "thermal_frame_2d") return "thermal_frame";
@@ -71,7 +78,8 @@ export function prioritizedPlaneFields(studyKind: StudyKind, strategy: ViewportR
   if (family === "electrostatic_plane") {
     if (strategy === "focus") return ["electric_field_magnitude", "average_potential"];
     if (strategy === "progressive") return ["electric_field_magnitude", "average_potential", "electric_flux_density_magnitude", "potential_gradient_x"];
-    return ["electric_field_magnitude", "average_potential", "electric_flux_density_magnitude", "potential_gradient_x", "potential_gradient_y", "electric_field_x", "electric_field_y"];
+    return ["electric_field_magnitude", "average_potential", "electric_flux_density_magnitude", "potential_gradient_x", "potential_gradient_y", "electric_field_x", "electric_field_y",
+      "electric_flux_density_x", "electric_flux_density_y"];
   }
 
   if (strategy === "focus") return ["von_mises"];

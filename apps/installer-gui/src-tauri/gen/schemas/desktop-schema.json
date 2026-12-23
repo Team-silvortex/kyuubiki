@@ -207,6 +207,12 @@
           "markdownDescription": "Enables the guarded_mutation_action command."
         },
         {
+          "description": "Only confirm configured solvers on a live, already claimed study ticket.",
+          "type": "string",
+          "const": "allow-inspect-claimed-study",
+          "markdownDescription": "Only confirm configured solvers on a live, already claimed study ticket."
+        },
+        {
           "description": "Enables the installation_integrity_report command.",
           "type": "string",
           "const": "allow-installation-integrity-report",
@@ -235,6 +241,12 @@
           "type": "string",
           "const": "allow-latest-staged-update-record",
           "markdownDescription": "Enables the latest_staged_update_record command."
+        },
+        {
+          "description": "Run a bounded registered-object visit and reply on its private channel.",
+          "type": "string",
+          "const": "allow-lese-visit",
+          "markdownDescription": "Run a bounded registered-object visit and reply on its private channel."
         },
         {
           "description": "Enables the packaged_boot_ready command.",

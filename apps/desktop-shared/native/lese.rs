@@ -1,0 +1,230 @@
+//! A single bounded VM per desktop process. The application owns the registered
+//! objects; the VM has no access to desktop commands, the network, or storage.
+use leselang_registered_host::{Transport, run_registered_v3};
+use serde_json::{Value, json};
+use std::{
+    sync::{
+        Mutex,
+        mpsc::{Receiver, SyncSender, sync_channel},
+    },
+    time::{Duration, Instant},
+};
+use tauri::{WebviewWindow, ipc::Channel};
+
+const CLOSED: &str = "lese:closed";
+const LIMIT: usize = 32 * 1024;
+const TIME: Duration = Duration::from_secs(15);
+static ACTIVE: Mutex<Option<Pending>> = Mutex::new(None);
+
+struct Pending {
+    session: String,
+    request: Option<u64>,
+    sender: SyncSender<Option<Value>>,
+    cancelled: bool,
+}
+
+struct Visit {
+    session: String,
+    until: Instant,
+    receiver: Receiver<Option<Value>>,
+}
+
+impl Visit {
+    fn open(session: &str) -> Result<Self, &'static str> {
+        let mut owner = ACTIVE.lock().map_err(|_| CLOSED)?;
+        if owner.is_some() {
+            return Err("lese:busy");
+        }
+        let (sender, receiver) = sync_channel(1);
+        *owner = Some(Pending {
+            session: session.into(),
+            request: None,
+            sender,
+            cancelled: false,
+        });
+        Ok(Self {
+            session: session.into(),
+            until: Instant::now() + TIME,
+            receiver,
+        })
+    }
+
+    fn pending(&self, request_id: u64) -> Result<(), String> {
+        let mut owner = ACTIVE.lock().map_err(|_| CLOSED)?;
+        let live = owner
+            .as_mut()
+            .filter(|run| !run.cancelled && run.session == self.session)
+            .ok_or(CLOSED)?;
+        live.request = Some(request_id);
+        Ok(())
+    }
+
+    fn live(&self) -> bool {
+        Instant::now() < self.until
+            && ACTIVE.lock().is_ok_and(|owner| {
+                owner
+                    .as_ref()
+                    .is_some_and(|run| !run.cancelled && run.session == self.session)
+            })
+    }
+}
+
+impl Drop for Visit {
+    fn drop(&mut self) {
+        if let Ok(mut owner) = ACTIVE.lock() {
+            *owner = None;
+        }
+    }
+}
+
+struct Wire<F> {
+    visit: Visit,
+    dispatch: F,
+}
+
+impl<F: Fn(&Value) -> Result<(), String>> Transport for Wire<F> {
+    fn is_live(&self) -> bool {
+        self.visit.live()
+    }
+
+    fn exchange(&mut self, request: Value) -> Result<Value, String> {
+        if !self.is_live() || request["session"] != self.visit.session {
+            return Err(CLOSED.into());
+        }
+        let id = request["request_id"].as_u64().ok_or(CLOSED)?;
+        let budget = Duration::from_millis(request["budget_ms"].as_u64().ok_or(CLOSED)?.min(5000));
+        let until = self.visit.until.min(Instant::now() + budget);
+        self.visit.pending(id)?;
+        (self.dispatch)(&request)?;
+        let reply = self
+            .visit
+            .receiver
+            .recv_timeout(until.saturating_duration_since(Instant::now()))
+            .ok()
+            .flatten()
+            .ok_or(CLOSED)?;
+        if !self.is_live() || Instant::now() >= until {
+            return Err(CLOSED.into());
+        }
+        // The registered host also checks scope, sequence, operation and typed reply.
+        Ok(reply)
+    }
+}
+
+fn deliver(session: &str, reply: Option<Value>) -> Result<(), &'static str> {
+    let mut owner = ACTIVE.lock().map_err(|_| CLOSED)?;
+    let run = owner
+        .as_mut()
+        .filter(|r| !r.cancelled && r.session == session)
+        .ok_or(CLOSED)?;
+    if let Some(value) = reply.as_ref() {
+        if value["session"] != session
+            || run.request.is_none()
+            || value["request_id"].as_u64() != run.request
+            || value.to_string().len() > LIMIT
+        {
+            return Err("lese:stale");
+        }
+    } else {
+        run.cancelled = true;
+    }
+    run.request = None;
+    run.sender.try_send(reply).map_err(|_| CLOSED)
+}
+
+fn execute(
+    scope: Value,
+    source: String,
+    arguments: Value,
+    dispatch: impl Fn(&Value) -> Result<(), String>,
+) -> Result<String, &'static str> {
+    if !matches!(
+        scope["window"].as_str(),
+        Some("hub" | "installer" | "workbench")
+    ) || scope.to_string().len() > 512
+        || source.len() > 8192
+        || arguments.to_string().len() > 8192
+    {
+        return Err("lese:input");
+    }
+    let visit = Visit::open(scope["session"].as_str().ok_or("lese:scope")?)?;
+    let start = json!({"agent_worker_version":3,"kind":"start","input_mode":"single_string",
+        "scope":scope,"source":source,"arguments":arguments})
+    .to_string();
+    let mut wire = Wire { visit, dispatch };
+    let result = run_registered_v3(&mut wire, start.as_bytes());
+    if !wire.is_live() {
+        return Err(CLOSED);
+    }
+    // A compiler diagnostic may contain untrusted source. Never echo it to a log.
+    result.map_err(|_| "lese:admission")
+}
+
+#[tauri::command]
+pub(crate) async fn lese_execute(
+    window: WebviewWindow,
+    scope: Value,
+    source: String,
+    arguments: Value,
+    effects: Channel<Value>,
+) -> Result<String, &'static str> {
+    if window.label() != "main" {
+        return Err(CLOSED);
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        execute(scope, source, arguments, |request| {
+            effects.send(request.clone()).map_err(|_| CLOSED.into())
+        })
+    })
+    .await
+    .map_err(|_| CLOSED)?
+}
+
+#[tauri::command]
+pub(crate) fn lese_reply(
+    window: WebviewWindow,
+    session: String,
+    reply: Option<Value>,
+) -> Result<(), &'static str> {
+    if window.label() != "main" {
+        return Err(CLOSED);
+    }
+    deliver(&session, reply)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn isolated_vm_rejects_stale_duplicate_and_late_replies() {
+        let scope = json!({"window":"hub","epoch":"epoch","session":"visit_1"});
+        let result = execute(scope.clone(), "fn main() = true".into(), json!({}), |req| {
+            assert_eq!(req["operation"], "gui.list");
+            assert!(matches!(Visit::open("other"), Err("lese:busy")));
+            assert!(deliver("other", None).is_err());
+            let mut reply = json!({"transport_version":1,"window":"hub","epoch":"epoch",
+                "session":"visit_1","request_id":999,"status":"ok","value":[],"error":null});
+            assert!(deliver("visit_1", Some(reply.clone())).is_err());
+            reply["request_id"] = req["request_id"].clone();
+            deliver("visit_1", Some(reply.clone())).unwrap();
+            assert!(deliver("visit_1", Some(reply)).is_err());
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(
+            serde_json::from_str::<Value>(&result).unwrap()["result"]["value"],
+            true
+        );
+        assert!(deliver("visit_1", None).is_err());
+        assert!(
+            execute(scope.clone(), "fn main() = true".into(), json!({}), |_| {
+                deliver("visit_1", None).unwrap();
+                Ok(())
+            })
+            .is_err()
+        );
+        assert!(execute(scope, "not a program".into(), json!({}), |_| panic!()).is_err());
+        assert!(Visit::open("after").is_ok());
+    }
+}

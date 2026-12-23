@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject, type UIEvent as ReactUIEvent } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject, type UIEvent as ReactUIEvent } from "react";
 import { observeWorkbenchViewportFit } from "./workbench-viewport-fit";
 import { installImmersiveDockResize } from "./workbench-immersive-dock-resize";
 import type { ImmersiveDockPreferences } from "./workbench-immersive-dock-layout";
 import { getWorkbenchPanelLayoutCopy } from "./workbench-panel-layout-copy";
+
+// A blank study can present its actual input before the first editor mutation.
+// Keep the host mounted; do not load the default example into the project.
+export const PendingViewport = createContext<{title:string; content:ReactNode} | null>(null);
 
 type WorkbenchViewportPanelProps = {
   viewportPanelRef: RefObject<HTMLElement | null>;
@@ -45,7 +49,8 @@ export function WorkbenchViewportPanel({
   viewportContent,
   immersiveDrawer,
 }: WorkbenchViewportPanelProps) {
-  const hasChrome = Boolean(resultWindowBar || diagnosticsBar);
+  const pending=useContext(PendingViewport);
+  const hasChrome = !pending && Boolean(resultWindowBar || diagnosticsBar);
   const layoutRef = useRef<HTMLDivElement>(null), resizeRef = useRef<HTMLDivElement>(null);
   const dockPreferences = useRef<ImmersiveDockPreferences>({});
   const resizable = immersiveViewport && hasViewportDock;
@@ -67,8 +72,8 @@ export function WorkbenchViewportPanel({
       data-workbench-surface="built-in"
     >
       <div className="panel-head">
-        <h2>{title}</h2>
-        <div className="panel-head__actions">{headActions}</div>
+        <h2>{pending?.title ?? title}</h2>
+        {!pending && <div className="panel-head__actions">{headActions}</div>}
       </div>
       <div ref={layoutRef} className={`canvas-layout${hasViewportDock ? " canvas-layout--split" : ""}`} data-immersive-resizable={resizable || undefined}>
         {hasViewportDock ? (
@@ -80,7 +85,7 @@ export function WorkbenchViewportPanel({
           role="separator" tabIndex={0} aria-label="workbench-immersive-resize" aria-orientation="vertical"
           title={getWorkbenchPanelLayoutCopy(language).resize} /> : null}
         <div className="canvas-layout__main">
-          {researchActions}
+          {!pending && researchActions}
           {hasChrome ? (
             <div className="canvas-layout__chrome">
               {resultWindowBar}
@@ -95,7 +100,7 @@ export function WorkbenchViewportPanel({
               data-workbench-viewport="stage"
               data-workbench-viewport-sizing={windowedViewport ? "windowed" : "fit"}
             >
-              {viewportContent}
+              {pending ? pending.content : viewportContent}
             </div>
           </div>
         </div>

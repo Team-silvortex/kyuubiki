@@ -4,6 +4,8 @@ export function beamMissionCopy(language: string) {
   const tr = (en: string, zh: string, ja: string, es: string) =>
     language.startsWith("zh") ? zh : language === "ja" ? ja : language === "es" ? es : en;
   return {
+    brief: tr("Approved input · not a result", "已批准的输入示意 · 非求解结果",
+      "承認済み入力の概要（解析結果ではありません）", "Entrada aprobada · no es un resultado"),
     notTested: tr("The model stopped with a potentially lighter grid untested. Estimates do not count as results.",
       "模型已停止，仍有预计更轻的候选未试算。推荐只依据已验算的结果。",
       "モデルは停止しました。軽くなる可能性がある未計算の候補があります。推定値は結果に含みません。",
@@ -152,8 +154,10 @@ export function beamMissionCopy(language: string) {
   };
 }
 
-const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "reading" | "verified" | "readFailed" | "adverseInput" | "jobId" | "reserveTested" | "reserveFiltered" | "utilizationTarget" | "seeds" | "notTested", string>>> = {
+const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "reading" | "verified" | "readFailed" | "adverseInput" | "jobId" | "reserveTested" | "reserveFiltered" | "utilizationTarget" | "seeds" | "notTested" | "brief" | "drawing", string>>> = {
   "ar": {
+    brief: "المُدخلات المعتمدة · ليست نتيجة",
+    drawing: "عارضة كابولية بحمل عند طرفها الحر",
     reserveTested: "اختُبرت شبكة الهامش",
     reserveFiltered: "التجارب المتاحة فقط",
     utilizationTarget: "نسبة الاستفادة المستهدفة",
@@ -168,6 +172,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "معرّف المهمة",
   },
   "bn": {
+    brief: "অনুমোদিত ইনপুট · ফলাফল নয়",
+    drawing: "মুক্ত প্রান্তে ভারযুক্ত ক্যান্টিলিভার",
     reserveTested: "নিরাপদ ব্যবধানের জন্য আলাদা হিসাব করা হয়েছে",
     reserveFiltered: "কেবল বিদ্যমান ফলাফল",
     utilizationTarget: "লক্ষ্য ব্যবহার অনুপাত",
@@ -182,6 +188,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "কাজের আইডি",
   },
   "cs": {
+    brief: "Schválené zadání · nejde o výsledek",
+    drawing: "Konzola zatížená na volném konci",
     reserveTested: "mřížka s rezervou ověřena",
     reserveFiltered: "pouze dosavadní výpočty",
     utilizationTarget: "Cílové využití",
@@ -196,6 +204,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "ID úlohy",
   },
   "da": {
+    brief: "Godkendte input · ikke et resultat",
+    drawing: "Udkraget bjælke med endelast",
     reserveTested: "gitter med margin afprøvet",
     reserveFiltered: "kun eksisterende beregninger",
     utilizationTarget: "Ønsket udnyttelse",
@@ -210,6 +220,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "Opgave-id",
   },
   "de": {
+    brief: "Freigegebene Eingaben · kein Ergebnis",
+    drawing: "Kragträger mit Endlast",
     reserveTested: "Raster mit Reserve geprüft",
     reserveFiltered: "nur bisherige Berechnungen",
     utilizationTarget: "Zielauslastung",
@@ -224,6 +236,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "Auftrags-ID",
   },
   "el": {
+    brief: "Εγκεκριμένα δεδομένα εισόδου · όχι αποτέλεσμα",
+    drawing: "Πρόβολος με φορτίο στο ελεύθερο άκρο",
     reserveTested: "ελέγχθηκε πλέγμα με περιθώριο",
     reserveFiltered: "μόνο υπάρχουσες δοκιμές",
     utilizationTarget: "Στόχος αξιοποίησης",
@@ -238,6 +252,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "Αναγνωριστικό εργασίας",
   },
   "fa": {
+    brief: "ورودی تأییدشده · نه نتیجهٔ حل",
+    drawing: "تیر یک‌سرگیردار با بار در انتهای آزاد",
     reserveTested: "شبکه با حاشیه بررسی شد",
     reserveFiltered: "فقط محاسبات موجود",
     utilizationTarget: "نسبت بهره‌برداری هدف",
@@ -252,6 +268,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "شناسهٔ کار",
   },
   "fi": {
+    brief: "Hyväksytyt lähtötiedot · ei laskentatulos",
+    drawing: "Päästä kuormitettu ulokepalkki",
     reserveTested: "vararuudukko testattu",
     reserveFiltered: "vain aiemmat laskelmat",
     utilizationTarget: "Käyttöasteen tavoite",
@@ -266,6 +284,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "Työn tunnus",
   },
   "fr": {
+    brief: "Données approuvées · pas un résultat",
+    drawing: "Poutre en porte-à-faux chargée en bout",
     reserveTested: "grille avec marge testée",
     reserveFiltered: "essais existants uniquement",
     utilizationTarget: "Taux d’utilisation visé",
@@ -280,6 +300,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "Identifiant du calcul",
   },
   "he": {
+    brief: "נתוני קלט מאושרים · לא תוצאת החישוב",
+    drawing: "קורה זיזית עם עומס בקצה החופשי",
     reserveTested: "נבדקה רשת עם מרווח",
     reserveFiltered: "רק ניסויים קיימים",
     utilizationTarget: "יעד ניצול",
@@ -294,6 +316,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "מזהה משימה",
   },
   "hi": {
+    brief: "स्वीकृत इनपुट · परिणाम नहीं",
+    drawing: "मुक्त सिरे पर भार वाली कैंटिलीवर बीम",
     reserveTested: "अतिरिक्त मार्जिन वाला ग्रिड जाँचा गया",
     reserveFiltered: "केवल मौजूदा परीक्षण",
     utilizationTarget: "लक्षित उपयोग अनुपात",
@@ -308,6 +332,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "कार्य आईडी",
   },
   "id": {
+    brief: "Input disetujui · bukan hasil",
+    drawing: "Balok kantilever dengan beban di ujung bebas",
     reserveTested: "kisi dengan margin telah diuji",
     reserveFiltered: "hanya hasil yang ada",
     utilizationTarget: "Target pemanfaatan",
@@ -322,6 +348,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "ID tugas",
   },
   "it": {
+    brief: "Dati approvati · non è un risultato",
+    drawing: "Mensola con carico in punta",
     reserveTested: "griglia con margine verificata",
     reserveFiltered: "solo prove esistenti",
     utilizationTarget: "Utilizzo obiettivo",
@@ -336,6 +364,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "ID calcolo",
   },
   "ko": {
+    brief: "승인된 입력값 · 해석 결과 아님",
+    drawing: "자유단에 하중이 작용하는 외팔보",
     reserveTested: "여유율 조건 추가 계산 완료",
     reserveFiltered: "기존 계산 결과만 사용",
     utilizationTarget: "목표 한계 사용률",
@@ -350,6 +380,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "작업 ID",
   },
   "ms": {
+    brief: "Input diluluskan · bukan hasil",
+    drawing: "Rasuk julur dengan beban di hujung bebas",
     reserveTested: "grid dengan margin diuji",
     reserveFiltered: "ujian sedia ada sahaja",
     utilizationTarget: "Sasaran penggunaan",
@@ -364,6 +396,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "ID tugas",
   },
   "nl": {
+    brief: "Goedgekeurde invoer · geen resultaat",
+    drawing: "Uitkragende ligger met eindlast",
     reserveTested: "raster met marge getest",
     reserveFiltered: "alleen bestaande berekeningen",
     utilizationTarget: "Beoogde benutting",
@@ -378,6 +412,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "Taak-ID",
   },
   "no": {
+    brief: "Godkjente inndata · ikke et resultat",
+    drawing: "Utkraget bjelke med endelast",
     reserveTested: "rutenett med margin testet",
     reserveFiltered: "kun eksisterende beregninger",
     utilizationTarget: "Ønsket utnyttelse",
@@ -392,6 +428,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "Oppgave-ID",
   },
   "pl": {
+    brief: "Zatwierdzone dane wejściowe · nie wynik",
+    drawing: "Wspornik obciążony na swobodnym końcu",
     reserveTested: "sprawdzono siatkę z zapasem",
     reserveFiltered: "tylko dotychczasowe próby",
     utilizationTarget: "Docelowe wykorzystanie",
@@ -406,6 +444,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "Identyfikator zadania",
   },
   "pt-BR": {
+    brief: "Dados aprovados · não é um resultado",
+    drawing: "Viga em balanço com carga na ponta",
     reserveTested: "grade com margem testada",
     reserveFiltered: "somente ensaios existentes",
     utilizationTarget: "Utilização desejada",
@@ -420,6 +460,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "ID da tarefa",
   },
   "ro": {
+    brief: "Date de intrare aprobate · nu este un rezultat",
+    drawing: "Grindă în consolă încărcată la capătul liber",
     reserveTested: "grilă cu marjă verificată",
     reserveFiltered: "doar testele existente",
     utilizationTarget: "Grad de utilizare vizat",
@@ -434,6 +476,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "ID sarcină",
   },
   "ru": {
+    brief: "Утверждённые исходные данные · не результат",
+    drawing: "Консольная балка с нагрузкой на свободном конце",
     reserveTested: "проверена сетка с запасом",
     reserveFiltered: "только имеющиеся расчёты",
     utilizationTarget: "Целевая доля предела",
@@ -448,6 +492,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "Код задания",
   },
   "sv": {
+    brief: "Godkända indata · inte ett resultat",
+    drawing: "Konsolbalk med ändlast",
     reserveTested: "rutnät med marginal testat",
     reserveFiltered: "endast befintliga beräkningar",
     utilizationTarget: "Önskad nyttjandegrad",
@@ -462,6 +508,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "Jobb-id",
   },
   "sw": {
+    brief: "Ingizo lililoidhinishwa · si matokeo",
+    drawing: "Boriti iliyoshikiliwa upande mmoja yenye mzigo kwenye ncha huru",
     reserveTested: "gridi yenye nafasi ya ziada imejaribiwa",
     reserveFiltered: "majaribio yaliyopo pekee",
     utilizationTarget: "Lengo la matumizi",
@@ -476,6 +524,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "Kitambulisho cha kazi",
   },
   "ta": {
+    brief: "அங்கீகரிக்கப்பட்ட உள்ளீடு · கணக்கீட்டு முடிவு அல்ல",
+    drawing: "கட்டற்ற முனையில் சுமையுள்ள ஒற்றைத் தாங்கு உத்திரம்",
     reserveTested: "கூடுதல் இடைவெளிக்கான கட்டம் சோதிக்கப்பட்டது",
     reserveFiltered: "ஏற்கெனவே உள்ள சோதனைகள் மட்டும்",
     utilizationTarget: "இலக்குப் பயன்பாட்டு விகிதம்",
@@ -490,6 +540,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "பணி அடையாளம்",
   },
   "th": {
+    brief: "ข้อมูลนำเข้าที่อนุมัติแล้ว · ไม่ใช่ผลคำนวณ",
+    drawing: "คานยื่นรับแรงที่ปลายอิสระ",
     reserveTested: "ทดสอบชุดค่าที่เผื่อระยะแล้ว",
     reserveFiltered: "ใช้เฉพาะผลเดิม",
     utilizationTarget: "เป้าหมายการใช้ขีดจำกัด",
@@ -504,6 +556,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "รหัสงาน",
   },
   "tr": {
+    brief: "Onaylı girdiler · sonuç değildir",
+    drawing: "Serbest ucundan yüklenen ankastre kiriş",
     reserveTested: "paylı ızgara denendi",
     reserveFiltered: "yalnızca mevcut denemeler",
     utilizationTarget: "Hedef kullanım oranı",
@@ -518,6 +572,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "İş kimliği",
   },
   "uk": {
+    brief: "Затверджені вхідні дані · не результат",
+    drawing: "Консольна балка з навантаженням на вільному кінці",
     reserveTested: "перевірено сітку із запасом",
     reserveFiltered: "лише наявні розрахунки",
     utilizationTarget: "Цільова частка межі",
@@ -532,6 +588,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "Ідентифікатор завдання",
   },
   "ur": {
+    brief: "منظور شدہ معلومات · نتیجہ نہیں",
+    drawing: "آزاد سرے پر بوجھ والی یک طرفہ جکڑی ہوئی شہتیر",
     reserveTested: "گنجائش والے گرڈ کی جانچ ہو گئی",
     reserveFiltered: "صرف موجودہ آزمائشیں",
     utilizationTarget: "استعمال کا مطلوبہ تناسب",
@@ -546,6 +604,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "کام کی شناخت",
   },
   "vi": {
+    brief: "Đầu vào đã duyệt · không phải kết quả",
+    drawing: "Dầm công xôn chịu tải ở đầu tự do",
     reserveTested: "đã thử lưới có dự phòng",
     reserveFiltered: "chỉ dùng kết quả hiện có",
     utilizationTarget: "Mức sử dụng mục tiêu",
@@ -560,6 +620,8 @@ const savedJobCopy: Partial<Record<string, Record<"verifyJob" | "readOnly" | "re
     jobId: "Mã tác vụ",
   },
   "zh-TW": {
+    brief: "已核准的輸入示意 · 並非求解結果",
+    drawing: "自由端受力的懸臂梁",
     reserveTested: "已針對此目標補算",
     reserveFiltered: "僅篩選既有結果，未針對此目標補算",
     utilizationTarget: "限制利用率目標",

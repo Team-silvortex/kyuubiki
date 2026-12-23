@@ -1,6 +1,7 @@
 "use client";
 
 import type { WorkbenchStudyKind } from "@/lib/workbench/history";
+import { claimCaseUndo } from "@/lib/workbench/case-undo-guard";
 import type { WorkbenchCancellationResult } from "@/components/workbench/workbench-job-history-controller";
 import type { WorkbenchRunOperationResult } from "@/components/workbench/workbench-run-controller";
 import type { WorkbenchModelBatchController } from "./workbench-model-batch-controller";
@@ -267,6 +268,7 @@ export async function handleWorkbenchScriptStateAction({
       return { ...result, action };
     }
     case "history/undo": {
+      if ("caseUndoId" in payload) claimCaseUndo(cases?.series, payload.caseUndoId);
       handleUndo();
       return { ok: true, action };
     }
@@ -292,6 +294,7 @@ export async function handleWorkbenchScriptStateAction({
       return { ok: true, action };
     }
     case "viewport/reset3d": {
+      setTruss3dViewPreset("iso");
       setTruss3dResetRequestVersion((current) => current + 1);
       return { ok: true, action };
     }

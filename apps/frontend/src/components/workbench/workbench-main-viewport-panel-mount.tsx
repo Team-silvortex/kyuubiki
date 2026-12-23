@@ -147,7 +147,7 @@ export function WorkbenchMainViewportPanelMount(props: WorkbenchMainViewportPane
           isBeam={props.isBeam}
           isTorsion={props.isTorsion}
           studyKind={props.studyKind}
-          planeResult={props.planeResult}
+          planeResult={props.isHeatPlane ? props.heatPlaneTriangleResult ?? props.heatPlaneQuadResult : props.planeResult}
           activeFrameLikeResult={props.activeFrameLikeResult}
           activeBeamLikeResult={props.activeBeamLikeResult}
           torsionResult={props.torsionResult}

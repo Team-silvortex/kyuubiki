@@ -501,8 +501,27 @@
             <button type="button" id="mission-batch" aria-pressed="true"></button>
             <button type="button" id="mission-follow" aria-pressed="false"></button>
             <button type="button" id="mission-truss" aria-pressed="false"></button>
+            <button type="button" id="mission-lese" aria-pressed="false"></button>
+          </div>
+          <div id="mission-lese-kinds" role="group" aria-labelledby="mission-lese" hidden>
+            <button type="button" id="mission-lese-rack" aria-pressed="false"></button>
+            <button type="button" id="mission-lese-beam" aria-pressed="false"></button>
+            <button type="button" id="mission-lese-field" aria-pressed="false"></button>
+            <button type="button" id="mission-lese-stand" aria-pressed="false"></button>
           </div>
           <p id="mission-intro"></p>
+          <label id="mission-fixed-field" for="mission-fixed" hidden>
+            <input id="mission-fixed" type="checkbox" />
+            <span id="mission-fixed-label"></span>
+          </label>
+          <label id="mission-reverse-field" for="mission-reverse" hidden>
+            <input id="mission-reverse" type="checkbox" />
+            <span id="mission-reverse-label"></span>
+          </label>
+          <label id="mission-bind-field" for="mission-bind" hidden>
+            <input id="mission-bind" type="checkbox" />
+            <span id="mission-bind-label"></span>
+          </label>
           <label id="mission-force-field" for="mission-force" hidden>
             <span id="mission-force-label"></span>
             <select id="mission-force" dir="ltr"></select>

@@ -22,7 +22,7 @@ async function newPort() {
   return port;
 }
 
-async function confirmsAgent(port, id) {
+async function confirmsAgent(port, id, pinned) {
   const socket = net.connect(Number(port), host);
   try {
     socket.setTimeout(1500, () => socket.destroy());
@@ -38,7 +38,15 @@ async function confirmsAgent(port, id) {
         const { ok, result } = JSON.parse(data.subarray(4, 4 + data.readUInt32BE()).toString());
         assert.ok(ok && result.solver_control);
         assert.equal(result.runtime.cluster_id, id);
-        return true;
+        const { os, arch, executable_sha256 } = result.solver_build ?? {};
+        if (pinned) {
+          assert.equal(result.deployment_readiness.agent_id, id);
+          assert.equal(result.deployment_readiness.ready, true);
+          assert.ok(result.protocol.methods.includes("solve_truss_2d"));
+          assert.equal(os, "linux");
+          assert.equal(executable_sha256, pinned);
+        }
+        return { id, os, arch, executable_sha256 };
       }
     }
   } catch (error) {
@@ -47,7 +55,7 @@ async function confirmsAgent(port, id) {
   return false;
 }
 
-export async function withStudyServices(use, { library, prepareAssets } = {}) {
+export async function withStudyServices(use, { library, prepareAssets, peer } = {}) {
   // Only the opt-in beam restart trial can retain an isolated SQLite library.
   // Service homes, ports, worker journals and browser state are always fresh.
   if (library) {
@@ -55,21 +63,21 @@ export async function withStudyServices(use, { library, prepareAssets } = {}) {
     assert.match(relative, /^outputs\/lese-beam-loop\.[a-zA-Z0-9]+\/session-[a-zA-Z0-9]{6}\/study-db$/);
     assert.equal(await realpath(library), path.resolve(await realpath(ROOT), relative));
   }
-  return serveStudy(use, { library, prepareAssets });
+  return serveStudy(use, { library, prepareAssets, peer });
 }
 
 // Retain only this run's private test database across two disjoint service lifetimes.
-export async function withStudyRestart(before, after) {
+export async function withStudyRestart(before, after, { peer, prepareAssets } = {}) {
   const library = await mkdtemp(path.join(os.tmpdir(), "kyuubiki-study-library-"));
   try {
-    const receipt = await serveStudy(before, { library });
-    return await serveStudy(suite => after(suite, receipt), { library });
+    const receipt = await serveStudy(before, { library, peer, prepareAssets });
+    return await serveStudy(suite => after(suite, receipt), { library, peer, prepareAssets });
   } finally {
     await rm(library, { recursive: true, force: true });
   }
 }
 
-async function serveStudy(use, { library, prepareAssets }) {
+async function serveStudy(use, { library, prepareAssets, peer }) {
   const assets = path.join(ROOT, "apps/frontend/out");
   await access(path.join(assets, "research/beam.html"));
   await access(binary("kyuubiki-cli"));
@@ -93,15 +101,28 @@ async function serveStudy(use, { library, prepareAssets }) {
     throw err ?? Error(path.basename(cmd) + " not ready: " + tail);
   }
   try {
-    const ports = [];
+    const ports = [], builds = [];
     for (const id of ["owned-live-agent", "owned-live-peer"]) {
+      // An explicit peer is an already isolated, forwarded test worker. Never
+      // start, replace, terminate, or silently substitute it on failure.
+      if (peer && id === "owned-live-peer") {
+        assert.ok(Number.isSafeInteger(peer.port) && peer.port > 1024 && peer.port <= 65535 &&
+          ![3000,4000,5001,5002].includes(peer.port) && !ports.includes(String(peer.port)));
+        assert.match(peer.sha256, /^[0-9a-f]{64}$/);
+        const build = await confirmsAgent(peer.port, id, peer.sha256);
+        assert.ok(build, "pinned peer not ready");
+        ports.push(String(peer.port));
+        builds.push(build);
+        continue;
+      }
       const dir = path.join(root, id);
       await mkdir(dir);
       const port = String(await newPort());
-      await launch(binary("kyuubiki-cli"), ["agent", "--host", host, "--port", port, "--agent-id", id, "--cluster-id", id], dir,
+      const build = await launch(binary("kyuubiki-cli"), ["agent", "--host", host, "--port", port, "--agent-id", id, "--cluster-id", id], dir,
         { HOME: dir, XDG_DATA_HOME: dir, XDG_STATE_HOME: dir, XDG_CACHE_HOME: dir,
           KYUUBIKI_AGENT_EXECUTION_STORE: path.join(dir, "journal") }, () => confirmsAgent(port, id));
       ports.push(port);
+      builds.push(build);
     }
     const [, apiPort] = await launch("mix", ["run", "--no-compile", "--no-deps-check", "--no-start",
       "test/support/headless_live_server.exs"], path.join(ROOT, "apps/web"), {
@@ -118,7 +139,7 @@ async function serveStudy(use, { library, prepareAssets }) {
     const served = prepareAssets ? await prepareAssets(assets, frontend) : assets;
     await launch(binary("kyuubiki-runtime"), ["serve-frontend", "--host", host, "--port", port, "--root", served,
       "--orchestrator-url", api], root, {}, /native frontend listening/);
-    return await use({ frontend, api });
+    return await use({ frontend, api, ports, builds });
   } finally {
     for (const child of owned.reverse()) {
       if (!child.pid || child.exitCode !== null || child.signalCode !== null) continue;

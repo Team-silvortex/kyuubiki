@@ -1,0 +1,9 @@
+// The host grants only browse or workflows. Return the actual current task,
+// including expired or unavailable. This never imports or runs a workflow.
+fn current() = bind(h: gui.find(name: "library_task"), body:
+  bind(v: gui.observe(target: h), body: field(value: v, name: "value")))
+fn main() = bind(b: gui.find(name: "open_task"), body:
+  bind(v: gui.observe(target: b), body:
+    choose(when: field(value: v, name: "enabled"),
+      then: bind(sent: gui.click(target: b, expected_revision: field(value: v, name: "revision")),
+        body: current()), otherwise: current())))

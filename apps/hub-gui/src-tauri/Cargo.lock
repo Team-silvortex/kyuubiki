@@ -2084,7 +2084,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-agent-transport"
-version = "3.10.2"
+version = "3.10.3"
 dependencies = [
  "rustls",
  "serde",
@@ -2096,7 +2096,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-desktop-runtime"
-version = "3.10.2"
+version = "3.10.3"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -2116,7 +2116,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-engine"
-version = "3.10.2"
+version = "3.10.3"
 dependencies = [
  "kyuubiki-operator-sdk",
  "kyuubiki-protocol",
@@ -2129,12 +2129,13 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-hub-gui"
-version = "3.10.2"
+version = "3.10.3"
 dependencies = [
  "keyring",
  "kyuubiki-desktop-runtime",
  "kyuubiki-installer",
  "kyuubiki-project-bundle",
+ "leselang-registered-host",
  "serde",
  "serde_json",
  "sha2",
@@ -2149,7 +2150,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-installer"
-version = "3.10.2"
+version = "3.10.3"
 dependencies = [
  "fs2",
  "kyuubiki-engine",
@@ -2164,7 +2165,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-operator-sdk"
-version = "3.10.2"
+version = "3.10.3"
 dependencies = [
  "kyuubiki-platform",
  "kyuubiki-protocol",
@@ -2175,7 +2176,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-platform"
-version = "3.10.2"
+version = "3.10.3"
 dependencies = [
  "libc",
  "windows-sys 0.52.0",
@@ -2183,7 +2184,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-project-bundle"
-version = "3.10.2"
+version = "3.10.3"
 dependencies = [
  "chrono",
  "serde",
@@ -2195,7 +2196,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-protocol"
-version = "3.10.2"
+version = "3.10.3"
 dependencies = [
  "serde",
  "serde_json",
@@ -2204,14 +2205,14 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-resource-contract"
-version = "3.10.2"
+version = "3.10.3"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "kyuubiki-solver"
-version = "3.10.2"
+version = "3.10.3"
 dependencies = [
  "kyuubiki-protocol",
  "libc",
@@ -2222,6 +2223,64 @@ name = "leb128fmt"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "09edd9e8b54e49e587e4f6295a7d29c3ea94d469cb40ab8ca70b288248a81db2"
+
+[[package]]
+name = "leselang-hir"
+version = "0.5.1"
+source = "git+https://github.com/Team-silvortex/leselang.git?rev=ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637#ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637"
+dependencies = [
+ "leselang-hir-core",
+ "leselang-runtime-core",
+ "leselang-syntax",
+ "serde",
+]
+
+[[package]]
+name = "leselang-hir-core"
+version = "0.5.1"
+source = "git+https://github.com/Team-silvortex/leselang.git?rev=ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637#ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637"
+dependencies = [
+ "leselang-runtime-core",
+ "leselang-syntax",
+ "serde",
+]
+
+[[package]]
+name = "leselang-registered-host"
+version = "0.5.1"
+source = "git+https://github.com/Team-silvortex/leselang.git?rev=ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637#ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637"
+dependencies = [
+ "leselang-vm",
+ "libc",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "leselang-runtime-core"
+version = "0.5.1"
+source = "git+https://github.com/Team-silvortex/leselang.git?rev=ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637#ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "leselang-syntax"
+version = "0.5.1"
+source = "git+https://github.com/Team-silvortex/leselang.git?rev=ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637#ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "leselang-vm"
+version = "0.5.1"
+source = "git+https://github.com/Team-silvortex/leselang.git?rev=ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637#ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637"
+dependencies = [
+ "leselang-hir",
+ "leselang-runtime-core",
+ "leselang-syntax",
+]
 
 [[package]]
 name = "libappindicator"
@@ -3764,11 +3823,10 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.157"
+version = "1.0.150"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
+checksum = "e8014e44b4736ed0538adeecded0fce2a272f22dc9578a7eb6b2d9993c74cfb9"
 dependencies = [
- "foldhash 0.2.0",
  "indexmap 2.13.1",
  "itoa",
  "memchr",

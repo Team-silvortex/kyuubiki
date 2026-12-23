@@ -177,6 +177,12 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Confirm the configured local solver identities and builds without launching services.",
+          "type": "string",
+          "const": "allow-check-study-pool",
+          "markdownDescription": "Confirm the configured local solver identities and builds without launching services."
+        },
+        {
           "description": "Enables the desktop_status command.",
           "type": "string",
           "const": "allow-desktop-status",
@@ -225,6 +231,12 @@
           "markdownDescription": "Enables the hub_regression_gate_report command."
         },
         {
+          "description": "Request one read-only Installer inspection for a reserved study.",
+          "type": "string",
+          "const": "allow-inspect-study-pool",
+          "markdownDescription": "Request one read-only Installer inspection for a reserved study."
+        },
+        {
           "description": "Enables the launch_installer_gui command.",
           "type": "string",
           "const": "allow-launch-installer-gui",
@@ -235,6 +247,12 @@
           "type": "string",
           "const": "allow-launch-workbench-gui",
           "markdownDescription": "Enables the launch_workbench_gui command."
+        },
+        {
+          "description": "Run a bounded registered-object visit and reply on its private channel.",
+          "type": "string",
+          "const": "allow-lese-visit",
+          "markdownDescription": "Run a bounded registered-object visit and reply on its private channel."
         },
         {
           "description": "Request one HTTPS completion using the selected saved Hub credential.",

@@ -1,4 +1,4 @@
-import { applyLoadCase } from "@/lib/workbench/load-cases";
+import { applyLoadCase, type LoadCaseModel, type LoadStudy } from "@/lib/workbench/load-cases";
 import type { CaseSeries } from "@/lib/workbench/load-case-series";
 import type { CaseDifference, CaseFields } from "@/lib/workbench/load-case-fields";
 import { equalAxisBounds, lineDeformationScale, type WorkbenchViewportProps } from "../workbench-viewport-core";
@@ -46,11 +46,18 @@ export function buildCaseView(series: CaseSeries, snapshot: Snapshot) {
 
 function buildLayer(series: CaseSeries, name: string, data: CaseFields, stress: boolean,
   peakU: number, peakStress: number, comparison?: { base: CaseFields; delta: CaseDifference }) {
-  const base = comparison?.base;
-  const spatial = series.kind === "truss_3d";
-  const stride = spatial ? 3 : 2;
-  const model = base ? series.model : applyLoadCase(series.kind, series.model,
+  const model = comparison ? series.model : applyLoadCase(series.kind, series.model,
     series.entries.find(item => item.name === name)!);
+  return buildCaseLayer(series.kind,model,data,stress,peakU,peakStress,comparison);
+}
+
+// A saved study can have a different topology per design. Its verified input
+// belongs to this layer only and must never replace the editable model.
+export function buildCaseLayer(kind:LoadStudy, model:LoadCaseModel, data:CaseFields, stress:boolean,
+  peakU:number, peakStress:number, comparison?: { base:CaseFields; delta:CaseDifference }) {
+  const base = comparison?.base;
+  const spatial = kind === "truss_3d";
+  const stride = spatial ? 3 : 2;
   const component = (index: number) => data.displacement[index] - (base?.displacement[index] ?? 0);
   let xmin = Infinity, ymin = Infinity, zmin = Infinity;
   let xmax = -Infinity, ymax = -Infinity, zmax = -Infinity;

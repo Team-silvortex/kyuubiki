@@ -228,6 +228,20 @@ async fn service_status() -> Result<ServiceStatusPayload, String> {
     })
 }
 
+#[path = "../../../desktop-shared/native/lese.rs"]
+mod lese;
+
+#[tauri::command]
+async fn inspect_claimed_study(
+    id: String,
+) -> Result<kyuubiki_desktop_runtime::project_handoff::study_pool::Inspection, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        kyuubiki_desktop_runtime::project_handoff::study_pool::inspect(&id)
+    })
+    .await
+    .map_err(|_| "study:unavailable".to_string())?
+}
+
 #[tauri::command]
 fn claim_services_view() -> Result<Option<installer_services::Visit>, String> {
     installer_services::claim()
@@ -469,6 +483,9 @@ fn main() {
             service_status,
             packaged_boot_ready,
             claim_services_view,
+            inspect_claimed_study,
+            lese::lese_execute,
+            lese::lese_reply,
             finish_services_view,
             runtime_payload_status,
             installer_provenance_status,

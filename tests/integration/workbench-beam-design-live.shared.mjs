@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { invoke } from "./workbench-ui-project-fixture.shared.mjs";
 import { runPython } from "./workbench-pwdt-script.shared.mjs";
+import { verifyDesignEvidence } from "./workbench-case-evidence.shared.mjs";
 
 export async function verifyReceipts(page, server, projectId, report, seen, robust, record) {
   const workers = new Set();
@@ -69,6 +70,7 @@ export async function verifyLiveBeamDesign(page, server, projectId, batchControl
   assert.equal(report.status, "completed");
   assert.deepEqual(report.plan, plan);
   assert.equal(report.editor.projectId, projectId);
+  await verifyDesignEvidence(page, report);
   const seen = new Set();
   await verifyReceipts(page, server, projectId, report, seen, false);
   assert.equal(seen.size, 24);
@@ -89,6 +91,7 @@ export async function verifyLiveBeamDesign(page, server, projectId, batchControl
     return state.runId === id && state.status === "completed";
   }, next.runId, { timeout: 45000 });
   const { report: robust } = await invoke(page, "state/beamDesignReport", { runId: next.runId });
+  await verifyDesignEvidence(page, robust);
   assert.deepEqual(robust.plan, robustPlan);
   assert.deepEqual(robust.lightestIds, ["D2"]);
   assert.equal(robust.completed, 24);
@@ -120,6 +123,7 @@ export async function verifyEnvelopeControls(page, batchControl, download) {
   assert.equal(await page.locator("[data-design-case] [data-over=true]").count(), 1);
   await field("select").selectOption("D2");
   const report = await download(page, "report");
+  await verifyDesignEvidence(page, report);
   assert.equal(report.nominalFeasibleCount, 4);
   assert.equal(report.feasibleCount, 3);
   assert.equal(report.objective, "min_upper_mass");

@@ -1,4 +1,6 @@
 import { requestJsonWithContext } from "./core";
+import { captureWorkbenchApiAuthority } from "./auth-context";
+import { createProjectScriptService } from "../workbench/project-script-service";
 import type { JobEnvelope } from "./fem-shared";
 import type { Beam1dResult } from "./fem-1d";
 import type { ModelEnvelope, ModelVersionEnvelope } from "./project-types";
@@ -20,13 +22,22 @@ export function guidedReads(signal: AbortSignal) {
   };
 }
 
+export function localStudyScripts() {
+  return createProjectScriptService(request, captureWorkbenchApiAuthority);
+}
+
 export async function checkMissionRuntime(signal: AbortSignal) {
+  await readStudyPool(signal);
+}
+
+export async function readStudyPool(signal: AbortSignal) {
   const health = await request<{ service: string; status: string; transport?: { solver_agents?: unknown[] } }>(
     "/api/health", { signal });
   if (health.service !== "kyuubiki-orchestrator" || health.status !== "ok" ||
       !Array.isArray(health.transport?.solver_agents) || !health.transport.solver_agents.length) {
     throw Error("beam_mission:runtime");
   }
+  return health.transport.solver_agents;
 }
 
 export function readMissionJob(id: string, signal?: AbortSignal) {

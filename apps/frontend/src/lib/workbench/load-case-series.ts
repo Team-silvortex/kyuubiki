@@ -39,6 +39,7 @@ export function createCaseSeries(kind: LoadStudy, model: LoadCaseModel, projecti
   const missing = entries.filter(entry => entry.missing).length;
   const contextId = "cases-" + Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16).padStart(8, "0")).join("");
   let attempt = 0;
+  let previewRevision = 0;
   const listeners = new Set<() => void>();
   // Keep field buffers out of snapshots, script responses, history and project files.
   const fields = new Map<string, CaseFields>();
@@ -50,6 +51,9 @@ export function createCaseSeries(kind: LoadStudy, model: LoadCaseModel, projecti
   let generation = 0;
   const busy = () => snapshot.status === "running" || snapshot.status === "stopping";
   function publish(change: Partial<CaseProgress>) {
+    // Revisiting the same case after a manual switch must invalidate an
+    // outstanding viewport grant, even if the job and field match again.
+    if ("preview" in change) previewRevision++;
     snapshot = { ...snapshot, ...change };
     listeners.forEach(fn => fn());
   }
@@ -132,14 +136,17 @@ export function createCaseSeries(kind: LoadStudy, model: LoadCaseModel, projecti
     // Small enough to read on each GUI observation; numerical rows stay opt-in.
     summary() {
       const { runId, resumedFrom, status, active, maxParallel, rows } = snapshot;
-      return { contextId, runId, resumedFrom, status, maxParallel, total: entries.length, missing,
+      return { contextId, runId, resumedFrom, status, maxParallel, total: entries.length, missing, previewRevision,
         active: active.length, completed: rows.length };
     },
-    assertScope(scope: { contextId?: unknown; runId?: unknown }) {
+    assertScope(scope: { contextId?: unknown; runId?: unknown; previewRevision?: unknown }) {
       if (!attached || (scope.contextId !== undefined && scope.contextId !== contextId)) {
         throw new Error("load_case:stale_model");
       }
       if (scope.runId !== undefined && scope.runId !== snapshot.runId) throw new Error("load_case:stale_run");
+      if (scope.previewRevision !== undefined && scope.previewRevision !== previewRevision) {
+        throw new Error("load_case:stale_preview");
+      }
     },
     fieldsFor: (jobId: string) => fields.get(jobId),
     preview(name: string | null, field: CaseField = snapshot.preview?.field ?? "deformation", pair?: CaseComparison) {

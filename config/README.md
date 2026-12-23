@@ -114,7 +114,7 @@ Run `make audit-dependencies` after changing dependency-audit lanes.
 ## Toolchains
 
 - `leselang-test-lock.json`
-  LeseLang 0.5.0: the exact upstream main commit, JavaScript output and
+  LeseLang 0.5.1: the exact upstream main commit, JavaScript output and
   registered-worker protocol shared by Hub, Workbench and Installer. Use
   `revision`, not the moving ref or the source metadata revision, to build the
   optional test host. This is not a new runtime dependency. See the

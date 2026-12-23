@@ -147,3 +147,18 @@ commands.allow = ["model_credential"]
 identifier = "allow-model-completion"
 description = "Request one HTTPS completion using the selected saved Hub credential."
 commands.allow = ["model_completion"]
+
+[[permission]]
+identifier = "allow-lese-visit"
+description = "Run a bounded registered-object visit and reply on its private channel."
+commands.allow = ["lese_execute", "lese_reply"]
+
+[[permission]]
+identifier = "allow-check-study-pool"
+description = "Confirm the configured local solver identities and builds without launching services."
+commands.allow = ["check_study_pool"]
+
+[[permission]]
+identifier = "allow-inspect-study-pool"
+description = "Request one read-only Installer inspection for a reserved study."
+commands.allow = ["inspect_study_pool"]

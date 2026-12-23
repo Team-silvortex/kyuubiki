@@ -72,6 +72,8 @@ async function step(s: Session, stage: BeamStage, button: string, fields?: Recor
   const c = fill(s, stage, fields);
   assert.ok(c[button].read().enabled);
   await c[button].click(commit);
+  assert.equal(s.committed, false);
+  await s.commitPrepared(c.receipt.read().value);
   await s.confirm(c.receipt.read().value);
 }
 async function build(s: Session) {
@@ -179,8 +181,10 @@ test("fields are local, single-use and bounded; no old grant or empty readback a
   await assert.rejects(c.create_project.click(commit), /stale/);
   const before = current.receipt.read().value;
   await current.create_project.click(commit);
+  assert.deepEqual(f.calls, []);
   await assert.rejects(s.confirm(before), /missing_receipt/);
   await assert.rejects(current.create_project.click(commit), /stale/);
+  await s.commitPrepared(current.receipt.read().value);
   await s.confirm(current.receipt.read().value);
   assert.throws(() => current.receipt.read(), /stale/);
   const invalid = fill(s, "section", { width_mm: "12", depth_mm: "4mm" });
@@ -189,6 +193,38 @@ test("fields are local, single-use and bounded; no old grant or empty readback a
   await step(s, "section", "define_section", { width_mm: "12", depth_mm: "4" });
   assert.equal(f.editor.beam, undefined);
   assert.deepEqual(f.calls, ["project/create"]);
+});
+
+test("new projects stay uncommitted until the host accepts this exact script receipt", async () => {
+  const f = fixture(), s = f.open();
+  const first = fill(s, "project", { project_name: "Ignored" });
+  await first.create_project.click(commit);
+  const stale = first.receipt.read().value;
+  assert.equal(JSON.parse(stale).status, "prepared");
+  await assert.rejects(s.confirm(stale), /missing_receipt/);
+  const second = fill(s, "project", { project_name: "Authorized" });
+  await second.create_project.click(commit);
+  const proof = second.receipt.read().value;
+  await assert.rejects(s.commitPrepared(stale), /stale_plan/);
+  await assert.rejects(s.commitPrepared("true"), /stale_plan/);
+  assert.deepEqual(f.calls, []);
+  const started = s.commitPrepared(proof);
+  await assert.rejects(s.commitPrepared(proof), /stale_plan/);
+  await started;
+  await s.confirm(second.receipt.read().value);
+  assert.deepEqual(f.calls, ["project/create"]);
+});
+
+test("takeover after a script prepares a solve invalidates the receipt without dispatching", async () => {
+  const f = fixture(), s = f.open();
+  await prepare(s);
+  const submit = fill(s, "solve");
+  await submit.solve.click(commit);
+  const proof = submit.receipt.read().value;
+  f.revoke();
+  await assert.rejects(s.commitPrepared(proof), /stale_plan/);
+  assert.equal(s.committed, false);
+  assert.equal(f.calls.includes("job/run"), false);
 });
 
 test("manual edits and a lost write acknowledgement stop progress without replay or rollback", async () => {
@@ -206,6 +242,8 @@ test("manual edits and a lost write acknowledgement stop progress without replay
   fresh.host.invoke = async () => { submitted++; throw null; };
   const submit = fill(t, "solve");
   await submit.solve.click(commit);
+  assert.equal(submitted, 0);
+  await t.commitPrepared(submit.receipt.read().value);
   await assert.rejects(t.confirm(submit.receipt.read().value), /unconfirmed/);
   assert.equal(t.committed, true);
   assert.throws(() => t.controls("solve"), /stale/);
@@ -316,6 +354,7 @@ test("a pending solve, unread result, or started edit cannot be transferred", as
   assert.throws(() => s.handoff(), /not_ready/);
   const submit = fill(s, "solve");
   await submit.solve.click(commit);
+  await s.commitPrepared(submit.receipt.read().value);
   assert.throws(() => s.handoff(), /not_ready/);
   await s.confirm(submit.receipt.read().value);
   const c = fill(s, "result");

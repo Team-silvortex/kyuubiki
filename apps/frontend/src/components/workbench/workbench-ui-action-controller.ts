@@ -234,6 +234,7 @@ export function createWorkbenchUiActionController({
   };
 
   const handleTruss3dResetViewport = () => {
+    setTruss3dViewPreset("iso");
     setTruss3dResetRequestVersion((current) => current + 1);
     recordManualDslAction("viewport/reset3d", {});
   };

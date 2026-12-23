@@ -42,13 +42,13 @@ export function createHubRuntimeLogController({
   }
 
   function shouldPollHotRuntimeLog() {
-    return state.activeSection === "runtimes"
+    return state.activeSection === "runtimes" && state.panelPages.runtimes === "hot"
       && currentHotRuntimeStatus() === "running"
       && currentHotRuntimeLogAutoRefresh();
   }
 
   function shouldPollObserveRuntimeLog() {
-    return state.activeSection === "observe" && currentObserveRuntimeLogAutoRefresh();
+    return state.activeSection === "observe" && state.panelPages.observe === "stack" && currentObserveRuntimeLogAutoRefresh();
   }
 
   function renderHotRuntimeLogFollowState() {

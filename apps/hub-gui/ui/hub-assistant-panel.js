@@ -1,3 +1,4 @@
+import { confirmHub } from "./hub-confirmation.js";
 import {
   applyAssistantBundlePayload as applyAssistantBundlePayloadEngine,
   assistantHostRequiresTrust as assistantHostRequiresTrustEngine,
@@ -197,7 +198,7 @@ export function createHubAssistantPanel(context) {
     return ensureAssistantHostTrustEngine(baseUrl, apiKey, {
       trustedHosts: context.state.assistantTrustedHosts,
       persistTrustedHosts: context.persistHubAssistantTrustedHosts,
-      confirm: message => window.confirm(notice ?? message),
+      confirm: message => confirmHub(notice ?? message),
     });
   }
 
@@ -206,13 +207,14 @@ export function createHubAssistantPanel(context) {
       trustedHosts: context.state.remoteTrustedHosts,
       trustNotice: context.hubDynamic("workloadTrust"),
       persistTrustedHosts: (trustedHosts) => context.persistHubTrustedHosts(context.remoteTrustedHostsKey, trustedHosts),
-      confirm: window.confirm.bind(window),
+      confirm: confirmHub,
     });
   }
 
   async function requestHubAssistantPlan(signal, { savedRevision, completeSaved } = {}) {
     return requestHubAssistantPlanEngine({
       signal, savedRevision, completeSaved, protocol: context.elements.assistantModelPreset.value,
+      getProtocol: () => context.elements.assistantModelPreset.value,
       assistantBaseUrl: context.elements.assistantBaseUrl,
       assistantModelName: context.elements.assistantModelName,
       assistantPrompt: context.elements.assistantPrompt,
@@ -220,7 +222,7 @@ export function createHubAssistantPanel(context) {
       validateAssistantBaseUrl,
       assistantTrustedHosts: context.state.assistantTrustedHosts,
       persistAssistantTrustedHosts: context.persistHubAssistantTrustedHosts,
-      confirm: window.confirm.bind(window),
+      confirm: confirmHub,
       currentAssistantSnapshot,
       assistantActions: context.assistantActions,
       buildHubAssistantLocalCards,
@@ -245,7 +247,7 @@ export function createHubAssistantPanel(context) {
     return confirmHubAssistantActionEngine(action, source, {
       assistantRiskLevel: context.assistantRiskLevel,
       rememberHubAssistantAudit: context.rememberHubAssistantAudit,
-      confirm: window.confirm.bind(window),
+      confirm: confirmHub,
     });
   }
 
@@ -257,9 +259,9 @@ export function createHubAssistantPanel(context) {
     });
   }
 
-  async function executeHubAssistantAction(action, payload = {}, source = "assistant", modelStep) {
+  async function executeHubAssistantAction(action, payload = {}, source = "assistant", modelStep, signal) {
     return executeHubAssistantActionEngine(action, payload, source, {
-      modelStep,
+      modelStep, signal,
       assistantRiskLevel: context.assistantRiskLevel,
       setAssistantOutput: context.setAssistantOutput,
       hubDynamic: context.hubDynamic,
@@ -271,7 +273,7 @@ export function createHubAssistantPanel(context) {
       projectBundlePath: context.elements.projectBundlePath,
       projectBundleComparePath: context.elements.projectBundleComparePath,
       projectBundleOutPath: context.elements.projectBundleOutPath,
-      confirm: window.confirm.bind(window),
+      confirm: confirmHub,
     });
   }
 

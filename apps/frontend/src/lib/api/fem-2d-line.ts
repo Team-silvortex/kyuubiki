@@ -1,6 +1,6 @@
 import { requestJson } from "./core.ts";
 import type { JobEnvelope, ModelMaterial } from "./fem-shared.ts";
-import { resolveMaterialLookup } from "./fem-shared.ts";
+import { resolveMaterialLookup, resolveMemberJobInput } from "./fem-shared.ts";
 
 export type ThermalTruss2dNodeInput = {
   id: string;
@@ -278,29 +278,11 @@ export function resolveThermalTruss2dJobInput(
 }
 
 export function resolveTruss2dJobInput(input: Truss2dJobInput): Omit<Truss2dJobInput, "materials"> {
-  const materials = resolveMaterialLookup(input.materials);
-  return {
-    nodes: input.nodes,
-    elements: input.elements.map(({ material_id, ...element }) => ({
-      ...element,
-      youngs_modulus: material_id ? materials.get(material_id)?.youngs_modulus ?? element.youngs_modulus : element.youngs_modulus,
-    })),
-    ...(input.project_id ? { project_id: input.project_id } : {}),
-    ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
-  };
+  return resolveMemberJobInput(input);
 }
 
 export function resolveFrame2dJobInput(input: Frame2dJobInput): Omit<Frame2dJobInput, "materials"> {
-  const materials = resolveMaterialLookup(input.materials);
-  return {
-    nodes: input.nodes,
-    elements: input.elements.map(({ material_id, ...element }) => ({
-      ...element,
-      youngs_modulus: material_id ? materials.get(material_id)?.youngs_modulus ?? element.youngs_modulus : element.youngs_modulus,
-    })),
-    ...(input.project_id ? { project_id: input.project_id } : {}),
-    ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
-  };
+  return resolveMemberJobInput(input);
 }
 
 export function resolveThermalFrame2dJobInput(

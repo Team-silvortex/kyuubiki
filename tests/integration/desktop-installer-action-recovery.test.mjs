@@ -185,7 +185,8 @@ test("Installer wizard stays usable without waiting for diagnostics, service pro
             return { ...report, overall_status: "blocked", blocking_issues: 1 };
           }
           if (command === "installation_integrity_report") {
-            report.layout = [{ relative_path: ".", size_bytes: 100 }, { relative_path: "tmp", size_bytes: 30 }];
+            report.layout = [{ label: "Root", relative_path: ".", required: true, present: true, size_bytes: 100 },
+              { label: "Temp", relative_path: "tmp", required: false, present: true, size_bytes: 30 }];
           }
           return report;
         };

@@ -1,9 +1,11 @@
 import { installShellAutomation } from "./shared/gui-automation.js";
+import { bindShellVisits } from "./shared/leselang-gui-observation.js";
 import { mountShellPalette } from "./shared/command-palette.js";
 import { mountShellActionMenus } from "./shared/action-menu.js";
 import { desktopSettings } from "./shared/desktop-preferences.js";
 import { bindLibraryTasks } from "./hub-library-tasks.js";
-import { createLeselangHubControls, createLeselangLibraryLookup, createLeselangStudyControls } from "./shared/leselang-hub.js";
+import { createLeselangHubControls, createLeselangLibraryLookup, createLeselangStudyControls,
+  createLeselangLibraryTask } from "./shared/leselang-hub.js";
 import { mountGuiCommandPanel } from "./shared/gui-command-panel.js";
 import {
   applyDesktopState,
@@ -276,8 +278,6 @@ const {
   hubCopy,
   loadRegressionGateReport,
   persistHubDensitySettings,
-  refreshHotRuntimeLog: (...args) => refreshHotRuntimeLog(...args),
-  refreshObserveRuntimeLog: (...args) => refreshObserveRuntimeLog(...args),
   renderAssistantContext: (...args) => renderAssistantContext(...args),
   renderHubAssistantLocalCards: (...args) => renderHubAssistantLocalCards(...args),
   state,
@@ -463,6 +463,7 @@ const {
   refreshHotRuntimeLog,
   refreshHotRuntimeStatus,
   refreshObserveRuntimeLog,
+  processControls,
   refreshRuntimeStatus,
 } = createHubRuntimePanel({
   renderRuntimeMetrics: updateRuntimeMetrics,
@@ -711,7 +712,16 @@ mountShellPalette(guiShell.host, [
   { button: document.getElementById("model-control-open"), keywords: "model control assistant ai api llm", show: openModelControl },
   { button: document.getElementById("hub-mission-open"), keywords: "study research ai beam cantilever 自动研究 悬臂梁", show: study.open },
 ]);
+const shellVisit = bindShellVisits(() => state.projectRouteRevision, () => state.isBusy);
 export function createHubLeselangSessionControls(profile = "tools", modelProfile) {
+  if (profile === "processes") {
+    if (modelProfile !== undefined) throw Error("Process checks cannot configure a model");
+    return processControls(guiShell.host, shellVisit());
+  }
+  if (profile === "workflows" || profile === "browse") {
+    if (modelProfile !== undefined) throw Error("Library navigation cannot configure a model");
+    return createLeselangLibraryTask(guiShell, profile, shellVisit());
+  }
   if (profile === "study-read") {
     if (modelProfile !== undefined) throw Error("Study observation cannot configure a model");
     const { study_view, study_progress, open_study } = createLeselangStudyControls(guiShell.host, study.controls());
@@ -719,7 +729,8 @@ export function createHubLeselangSessionControls(profile = "tools", modelProfile
     return { study_view, study_progress, open_study: { read: () => ({ ...open_study.read(), enabled: false }) } };
   }
   if (profile === "study") return createLeselangStudyControls(guiShell.host, study.controls(modelProfile));
-  return createLeselangHubControls(guiShell, profile);
+  if (modelProfile !== undefined) throw Error("Navigation cannot configure a model");
+  return createLeselangHubControls(guiShell, profile, shellVisit());
 }
 export function createHubLeselangProjectLookup(projectId) {
   return createLeselangLibraryLookup(guiShell.host, projectId, lookupLibraryProject);

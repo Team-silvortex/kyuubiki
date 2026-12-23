@@ -1,30 +1,33 @@
 import { beamApprovalActive, beamMission } from "./shared/beam-mission.js";
-import { checkTrussBrief, checkTrussProof, trussStudy, trussSummary } from "./shared/truss-study.js";
+import { caseLoads, checkTrussBrief, checkTrussProof, trussEnvelopeLabel, trussLeseStudy, trussStudy, trussSummary } from "./shared/truss-study.js";
 import { trussCopy } from "./shared/truss-study-copy.js";
 import { runStudyFrame } from "./hub-study-channel.js";
 
-export function trussReport({ language, brief, trials, usage, model, protocol }) {
+export function trussReport({ language, brief, trials, usage, model, protocol, lese }) {
   const t = trussCopy(language);
   const versions = trials.flatMap(trial => trial.results);
   if (!versions.length || trials.some(trial => trial.results.length !== brief.forcesN.length) ||
-      usage.length < trials.length || usage.length > brief.calls ||
+      usage.length < trials.length || usage.length > (lese ? trussLeseStudy.modelLimit(brief.calls) : brief.calls) ||
       usage.some((u,i) => u.round !== i+1 || !Number.isInteger(u.status) || u.status < 200 || u.status >= 300 ||
         !Number.isSafeInteger(u.ms) || u.ms < 0)) throw Error("truss:missing_evidence");
   const duplicate = usage.at(-1).rejected === "repeat";
   const designs = trials.map((trial,i) => ({ ...trial, number:i+1, ...trussSummary(brief,trial) }));
   const best = designs.filter(d => d.pass).sort((a,b) => a.volumeCm3 - b.volumeCm3)[0];
-  const metrics = d => d.volumeCm3.toFixed(3) + " cm³ · |u| " + d.maxMm.toFixed(5) + " mm · |σ| " +
-    d.peakMPa.toFixed(4) + " MPa";
+  const metrics = d => d.volumeCm3.toFixed(3) + " cm³ · " + trussEnvelopeLabel(d);
   return {
-    format:trussStudy.protocol, jobGroup:versions[0].projectId, brief, designs, best:best?.number ?? null,
+    format:lese ? trussLeseStudy.protocol : trussStudy.protocol,
+    ...(lese && {lese}), jobGroup:versions[0].projectId, brief, designs, best:best?.number ?? null,
     progress:{phase:"done",jobs:versions.length,duplicateSkipped:duplicate},
-    modelCalls:usage.map(({round,ms,status,tokens,rejected}) => ({round,ms,status,tokens,rejected})),
+    modelCalls:usage.map(({round,ms,status,tokens,rejected,stage}) =>
+      ({round,ms,status,tokens,rejected,...(lese && {stage})})),
     planner:{ model,protocol },
     readout:{ language, title:t.title, caption:duplicate ? t.unchanged : t.complete, details:t.detail, caution:t.caution,
       spec:"L = " + brief.spanMm + " mm · |u| ≤ " + brief.displacementMm + " mm · |σ| ≤ " + brief.stressMPa +
         " MPa" + (brief.loadPointMm ? " · P = (" + brief.loadPointMm.join(", ") + ") mm" : "") +
         (brief.modulusGPa ? " · E = " + brief.modulusGPa + " GPa" : "") +
-        " · F (N): " + brief.forcesN.map(v => "(" + v.join(", ") + ")").join(" / "),
+        " · F (N): " + brief.forcesN.map((v,i) => brief.additionalLoadsN
+          ? caseLoads(brief,designs[0].design.loadNode,i).map(([j,x,y])=>"N"+j+" ("+x+", "+y+")").join(" + ")
+          : "(" + v.join(", ") + ")").join(" / "),
       facts:[[t.best,best ? "#" + best.number + " · " + metrics(best) : t.noPass],
         [t.calls,model + " × " + usage.length], [t.jobs,String(versions.length)]],
       notes:designs.map(d => "#" + d.number + " · " + (d.pass ? t.pass : t.fail) + " · " + metrics(d) +

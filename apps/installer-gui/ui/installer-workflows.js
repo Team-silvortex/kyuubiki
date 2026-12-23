@@ -1,4 +1,5 @@
 import { applyDesktopState } from "./shared/tauri-bridge.js";
+import { doctorCounts } from "./shared/installer-report-counts.js";
 import { desktopPlatformLabel } from "./shared/platform.js";
 
 export function applyPreset(mode, defaults) {
@@ -147,6 +148,7 @@ export function withRemoteNodeStatus(node, patch) {
 }
 
 export function renderDoctor(report, platformLabel, workspaceLabel, doctorGrid) {
+  if (!doctorCounts(report)) throw new Error("Invalid environment checks");
   platformLabel.textContent = desktopPlatformLabel(report.platform);
   workspaceLabel.textContent = report.workspace;
   doctorGrid.innerHTML = "";

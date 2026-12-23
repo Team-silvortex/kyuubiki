@@ -21,7 +21,7 @@ export const owner = (p, id) => p.locator('[data-lese-model="' + id + '"]');
 
 // Fresh service ports can cause an audit write on startup. Count only that exact
 // event separately; any other API mutation still fails a read-only rehearsal.
-function isDriftAudit(req, url) {
+export function isDriftAudit(req, url) {
   if (req.method() !== "POST" || url.pathname !== "/api/v1/security-events") return false;
   try {
     const event = req.postDataJSON();

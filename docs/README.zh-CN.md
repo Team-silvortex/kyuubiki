@@ -6,7 +6,18 @@
 
 [快速开始](#快速开始) · [看算例](#走进工作台) · [无头 SDK](headless-sdks.md) · [更新记录](../CHANGELOG.md) · [English](../README.md)
 
-## 从空白工程到 28 次求解
+## 三套支架，九次求解，只有一套达标
+
+**daji 3.10.3** · 从 **Hub → AI study → Lese** 开始。给出安装点、载荷和限值，模型从空白工程写出 Lese 脚本。Workbench 逐个展示方案，Mac 和 Ubuntu 上的 Rust Agent 分担求解。
+
+[![Workbench 显示第 1 套仪器支架在 V2 工况下的轴向应力，下方是三套方案的对照](assets/screenshots/hub-lese-stand-review.png)](tutorial-pwdt-automation.html#hub-lese-mission)
+
+**最后算完的是 V9，值得打开看的却是 V2。** 只有第 1 套方案通过了全部三组载荷。Workbench 回到决定结果的已保存工况，位移 **0.03364 mm**，轴向应力 **8.438 MPa**。截图来自升级前的 3.10.2 开发构建，使用自托管模型。这是线性桁架算例，未校核屈曲和接头。
+
+[试跑这项研究](tutorial-pwdt-automation.html#hub-lese-mission) · [比较已保存的工况](tutorial-pwdt-automation.html#load-case-batches) · [查看八工况复核](../releases/snapshots/3.10.3.json)
+
+<details>
+<summary><strong>从空白工程到 28 次求解</strong></summary>
 
 **daji 3.10.2** · 给出跨度、支承条件和四组载荷。模型提出桁架方案，Workbench 逐个画出来，交给两台本地 Rust Agent 求解，再从保存的任务里核对结果。需要改设计时，可以随时接回工作台。
 
@@ -15,6 +26,8 @@
 **7 个方案，6 个达标。** 材料相同时，达标方案中最轻的一个用料为 **1,771.56 cm³**。截图来自升级版本号前的浏览器实测，使用本地 Qwen2.5 3B，不是云模型测试。视口只展示一组载荷，排名依据全部四组。
 
 [试跑桁架研究](tutorial-pwdt-automation.html#blank-project-truss) · [对比悬臂梁](tutorial-pwdt-automation.html#automatic-study) · [核对任务回执](assets/screenshots/hub-study-saved-job.png)
+
+</details>
 
 <details>
 <summary><strong>把研究脚本和工程一起交接</strong></summary>
@@ -83,7 +96,7 @@ cargo run --locked --manifest-path sdks/rust/Cargo.toml --example workflow_itera
 | :--- | :--- |
 | 自己建模 | [第一次研究](tutorial-first-research.html) · [对比多个工况](tutorial-first-research.html#load-cases) |
 | 组合算子 | [连接算子](tutorial-composite-workflow.html) · [封装可复用的子图](tutorial-composite-workflow.html#subgraphs) |
-| 驱动图形界面 | [用 Lese 0.5.0 操作 Hub、Workbench 和 Installer](tutorial-pwdt-automation.html#leselang-compatibility) · [PWDT](tutorial-pwdt-automation.html) |
+| 驱动图形界面 | [用 Lese 0.5.1 操作 Hub、Workbench 和 Installer](tutorial-pwdt-automation.html#leselang-compatibility) · [PWDT](tutorial-pwdt-automation.html) |
 | 不开界面做研究 | [无头 SDK](headless-sdks.md) · [模型接入指南](../llms.txt) |
 | 本机运行 | [运行模式与依赖](book-ch04-runtime-modes.html) · 先看 `make help`，备好依赖后再执行 `make hot-local` |
 

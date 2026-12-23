@@ -9,6 +9,40 @@
 }
 .root .editor { min-height: 0; min-width: 0; overflow: auto; }
 .editor :global(.workbench-shell[data-workbench-window-mode]) { height: 100%; min-height: 0; }
+.brief {
+  display: grid;
+  grid-template-rows: auto minmax(150px, 1fr) auto;
+  overflow: auto;
+  min-width: 0;
+  background: linear-gradient(#7db5e40c 1px,transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg,#7db5e40c 1px,transparent 1px) 0 0 / 28px 28px, #161c23;
+}
+.brief svg {
+  place-self: center;
+  width: min(100%,1080px);
+  height: 100%;
+  max-height: 440px;
+  color: #c5d5e7;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+.brief header, .brief footer, .brief ol {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 20px;
+  flex-wrap: wrap;
+}
+.brief header, .brief footer {
+  padding: 10px 16px;
+  color: var(--dock-label, #c0c8d2);
+  background: var(--dock-header, #252930);
+  border-block-start: 1px solid var(--dock-rule, #363d47);
+}
+.brief strong { font-size: 15px; color: var(--dock-text, #ecf2fb); }
+.brief header span { color: #f7bf7a; }
+.brief ol { padding: 0; margin: 0; list-style: none; }
+.brief li[data-complete=true] { color: #7edbb4; }
 .bar {
   --tone: var(--dock-blue, #86caff);
   position: relative;

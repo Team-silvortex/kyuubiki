@@ -1,0 +1,9 @@
+// A separate visit may leave a check page. No way out of an active wizard.
+fn current() = bind(h: gui.find(name: "current_page"), body:
+  bind(v: gui.observe(target: h), body: field(value: v, name: "value")))
+fn main() = bind(b: gui.find(name: "open_overview"), body:
+  bind(v: gui.observe(target: b), body:
+    choose(when: field(value: v, name: "enabled"),
+      then: bind(sent: gui.click(target: b, expected_revision: field(value: v, name: "revision")),
+        body: choose(when: sent, then: current(), otherwise: "refused")),
+      otherwise: "unavailable")))

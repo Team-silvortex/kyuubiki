@@ -1,5 +1,6 @@
 "use client";
 
+import { compatiblePlaneField } from "./workbench-result-field-priority";
 import { rangeAfterMeshEdit, type HierarchyRange } from "./model/hierarchy-selection";
 import { materialModelKey } from "./model/material-model-key";
 import { useEffect, useLayoutEffect, useRef, useState, type SetStateAction } from "react";
@@ -84,7 +85,8 @@ export function useWorkbenchWorkspaceState(params: {
   const project = useWorkbenchProjectState(feedback, params);
   const results = useWorkbenchResultState();
   const selection = useWorkspaceSelection(inputs, project);
-  const [planeResultField, setPlaneResultField] = useState<PlaneResultField>("von_mises");
+  const [requestedPlaneField, setPlaneResultField] = useState<PlaneResultField>("von_mises");
+  const planeResultField = compatiblePlaneField(inputs.studyKind, requestedPlaneField);
   const [frameResultField, setFrameResultField] = useState<FrameResultField>("max_combined_stress");
   const [beamResultField, setBeamResultField] = useState<BeamResultField>("max_bending_stress");
   const [planeHotspotLimit, setPlaneHotspotLimit] = useState(5);

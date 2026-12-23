@@ -76,6 +76,177 @@
     ],
     "validation": [
       {
+        "id": "leselang-mission-grants-and-archive",
+        "modules": ["hub-shell", "workbench-shell", "installer-shell"],
+        "files": [
+          "apps/hub-gui/ui/hub-lese-turn.js",
+          "apps/installer-gui/ui/lese-inspection.js",
+          "apps/frontend/src/lib/scripting/truss-lese-run.ts",
+          "apps/frontend/src/lib/scripting/lese-beam-author.ts",
+          "apps/frontend/src/lib/scripting/study-script-archive.ts",
+          "apps/hub-gui/test/hub-lese-routing.test.mjs",
+          "apps/frontend/test/workflow/workbench-lese-truss-authoring.test.ts",
+          "tests/integration/hub-lese-macos.mjs"
+        ],
+        "required_text": ["verifyStudyArchive", "inspect_claimed_study", "driveTrussLese", "createLeseBeamAuthor", "archiveStudyScripts", "matchesRejection", "nearby"]
+      },
+      {
+        "id": "leselang-process-observation-grants",
+        "modules": ["hub-shell", "installer-shell"],
+        "files": [
+          "apps/desktop-shared/src/leselang-runtime.ts",
+          "apps/desktop-shared/examples/leselang/inspect-processes.lese",
+          "tests/integration/leselang-processes.shared.mjs"
+        ],
+        "required_text": ["createRuntimeObservations", "local_processes", "runtime:expired", "verifyProcessControls"]
+      },
+      {
+        "id": "leselang-single-visit-navigation",
+        "modules": ["hub-shell", "installer-shell"],
+        "files": [
+          "apps/desktop-shared/src/leselang-gui-observation.ts",
+          "apps/desktop-shared/src/leselang-hub.ts",
+          "apps/desktop-shared/src/leselang-installer.ts",
+          "apps/hub-gui/examples/leselang/open-home.lese",
+          "apps/installer-gui/examples/leselang/open-overview.lese",
+          "apps/installer-gui/examples/leselang/open-setup.lese",
+          "apps/installer-gui/examples/leselang/open-integrity.lese",
+          "apps/installer-gui/ui/installer-reports.js",
+          "tests/integration/hub-leselang-navigation.test.mjs",
+          "tests/integration/leselang-installer-readouts.shared.mjs"
+        ],
+        "required_text": ["fixedTransition", "bindShellVisits", "open_home", "open_setup", "open_integrity", "open_overview", "deferredIntegrity", "navigation must not fetch a report", "returnHome"]
+      },
+      {
+        "id": "installer-leselang-scoped-report-counts",
+        "modules": ["installer-shell"],
+        "files": [
+          "apps/desktop-shared/src/installer-report-counts.ts",
+          "apps/desktop-shared/src/leselang-installer.ts",
+          "apps/installer-gui/examples/leselang/inspect-report.lese",
+          "tests/integration/leselang-installer-readouts.shared.mjs"
+        ],
+        "required_text": ["createInstallerReadouts", "diagnostics/doctor", "integrity/inspect", "refresh_report", "report_counts", "verifyInstallerReadouts"]
+      },
+      {
+        "id": "workbench-leselang-scoped-case-evidence",
+        "modules": ["workbench-shell"],
+        "files": [
+          "apps/frontend/examples/leselang/observe-load-cases.lese",
+          "apps/frontend/src/lib/scripting/leselang-case-evidence.ts",
+          "apps/frontend/test/workflow/workbench-lese-scope.test.ts",
+          "tests/integration/workbench-case-evidence.shared.mjs"
+        ],
+        "required_text": ["case_report", "caseEvidence", "sourceRunId", "verifyDesignEvidence", "verifyCaseEvidence", "WORKBENCH_SCRIPT_ACTIONS"]
+      },
+      {
+        "id": "workbench-leselang-load-case-review",
+        "modules": ["workbench-shell"],
+        "files": [
+          "apps/frontend/examples/leselang/preview-load-cases.lese",
+          "apps/frontend/src/lib/scripting/leselang-case-preview.ts",
+          "apps/frontend/src/lib/scripting/leselang-case-review.ts",
+          "apps/frontend/test/workflow/workbench-lese-case-preview.test.ts",
+          "tests/integration/workbench-leselang-case-review-live.mjs"
+        ],
+        "required_text": ["casePreviewControls", "caseReviewControls", "previewRevision", "state/previewLoadCase", "caseDifferenceRule", "data-case-hotspot"]
+      },
+      {
+        "id": "workbench-leselang-sweep-and-reopen",
+        "modules": ["workbench-shell"],
+        "files": [
+          "apps/frontend/examples/leselang/propose-load-sweep.lese",
+          "apps/frontend/examples/leselang/open-saved-cases.lese",
+          "apps/frontend/src/lib/scripting/leselang-load-sweep.ts",
+          "apps/frontend/src/lib/scripting/leselang-case-readback.ts",
+          "apps/frontend/src/lib/scripting/leselang-case-reopen.ts",
+          "apps/frontend/test/workflow/workbench-lese-sweep.test.ts",
+          "apps/frontend/test/workflow/workbench-lese-reopen.test.ts",
+          "tests/integration/workbench-leselang-sweep-live.mjs",
+          "tests/integration/workbench-leselang-case-reopen.shared.mjs"
+        ],
+        "required_text": ["loadSweepVisit", "state/createLoadSweep", "confirmsIdleCases", "caseReopenVisit", "open_saved_cases", "reopen:unconfirmed_check_editor", "verifyEditorReopen", "withStudyRestart"]
+      },
+      {
+        "id": "workbench-leselang-verified-working-load",
+        "modules": ["workbench-shell"],
+        "files": [
+          "apps/frontend/src/lib/scripting/leselang-case-apply.ts",
+          "apps/frontend/src/lib/scripting/leselang-case-undo.ts",
+          "apps/frontend/src/lib/workbench/case-undo-guard.ts",
+          "apps/frontend/src/lib/workbench/working-load.ts",
+          "apps/frontend/src/components/workbench/model/workbench-case-viewport.tsx",
+          "apps/frontend/src/components/workbench/workbench-script-state-controller.ts",
+          "apps/frontend/src/lib/api/fem-shared.ts",
+          "apps/frontend/test/workflow/workbench-lese-case-apply.test.ts",
+          "tests/integration/workbench-leselang-case-reopen.shared.mjs"
+        ],
+        "required_text": ["caseApplyVisit", "resolveMemberJobInput", "state/applyLoadCase", "grantRestore", "restore_load", "reserveCaseUndo", "claimCaseUndo", "history/undo", "chooseWorkingCase", "workingLoad", "data-working-case", "checkWorkingInput"]
+      },
+      {
+        "id": "workbench-leselang-spatial-inspection",
+        "modules": ["workbench-shell"],
+        "files": [
+          "apps/frontend/src/lib/scripting/leselang-spatial.ts",
+          "apps/frontend/src/lib/workbench/spatial-observation.ts",
+          "apps/frontend/src/components/workbench/workbench-spatial-observation.ts",
+          "apps/frontend/test/workflow/workbench-lese-spatial.test.ts",
+          "tests/integration/workbench-leselang-spatial-live.mjs"
+        ],
+        "required_text": ["spatialVisit", "spatialCard", "state/inspectModelBatch", "selection/query3d", "viewport/set3dView", "viewport/focus3d", "viewport/reset3d", "scene.centered", "spatial:unconfirmed", "checkLeseReceipt"]
+      },
+      {
+        "id": "workbench-leselang-granted-field-transfer",
+        "modules": ["workbench-shell"],
+        "files": [
+          "apps/frontend/examples/leselang/prepare-projection.lese",
+          "apps/frontend/examples/leselang/observe-projection.lese",
+          "apps/frontend/src/lib/scripting/leselang-projection.ts",
+          "apps/frontend/src/lib/scripting/leselang-field-study.ts",
+          "apps/frontend/src/lib/scripting/field-study-proof.ts",
+          "apps/frontend/test/workflow/workbench-lese-field-study.test.ts",
+          "tests/integration/workbench-ui-leselang-projection.test.mjs",
+          "tests/integration/workbench-leselang-projection-live.mjs"
+        ],
+        "required_text": ["projectionVisits", "prepare_projection", "projection_report", "fieldStudy", "verifyFieldVersion", "verifyFieldResult", "free_temperature_response"]
+      },
+      {
+        "id": "leselang-mission-spatial-stand",
+        "modules": ["hub-shell", "workbench-shell", "installer-shell"],
+        "files": [
+          "apps/desktop-shared/src/stand-mission.ts",
+          "apps/installer-gui/ui/lese-inspection.js",
+          "apps/hub-gui/ui/hub-lese-stand-ledger.js",
+          "apps/hub-gui/ui/hub-lese-stand.js",
+          "apps/hub-gui/src-tauri/src/stand_lese_report.rs",
+          "apps/hub-gui/test/hub-lese-stand.test.mjs",
+          "apps/frontend/src/lib/scripting/leselang-stand.ts",
+          "apps/frontend/src/lib/scripting/lese-stand-run.ts",
+          "apps/frontend/src/lib/models/study-review.ts",
+          "apps/frontend/test/workflow/workbench-study-review.test.ts",
+          "apps/frontend/test/workflow/workbench-lese-stand.test.ts",
+          "tests/integration/workbench-leselang-stand-live.mjs",
+          "tests/integration/hub-lese-stand-receipts.shared.mjs",
+          "tests/integration/workbench-stand-check.shared.mjs"
+        ],
+        "required_text": ["solve_truss_3d", "mountLeseStand", "state/replaceTruss3dModel", "leg_edits_mm2", "standLedger", "verifySaved", "archive_matches", "standReceipts", "verifyStand", "enumerateStands", "reviewTarget", "reviewFrame"]
+      },
+      {
+        "id": "leselang-mission-field-ledger",
+        "modules": ["hub-shell", "workbench-shell", "installer-shell"],
+        "files": [
+          "apps/desktop-shared/src/field-mission.ts",
+          "apps/installer-gui/ui/lese-inspection.js",
+          "apps/hub-gui/ui/hub-lese-bound-study.js",
+          "apps/hub-gui/ui/hub-lese-field-ledger.js",
+          "apps/hub-gui/test/hub-lese-field.test.mjs",
+          "apps/hub-gui/src-tauri/src/field_lese_report.rs",
+          "apps/frontend/src/lib/scripting/lese-field-run.ts",
+          "tests/integration/hub-lese-field-receipts.shared.mjs"
+        ],
+        "required_text": ["driveLeseField", "checkedInspection", "fieldLedger", "verifyStudyArchive", "prescribed_potentials", "archive_matches", "verifyCellSolution"]
+      },
+      {
         "id": "leselang-host-compatibility",
         "modules": ["hub-shell", "workbench-shell", "installer-shell"],
         "files": [

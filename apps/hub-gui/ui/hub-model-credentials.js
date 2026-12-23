@@ -1,4 +1,5 @@
 import { modelRequestUrl } from "./hub-model-protocol.js";
+import { confirmHub } from "./hub-confirmation.js";
 import { credentialCopy } from "./hub-credential-copy.js";
 
 const INDEX = "kyuubiki.hub.model-connections.v1";
@@ -97,8 +98,12 @@ export function bindModelCredentials({ e, state, invokeTauri, active, invalidate
       return render();
     }
     if (action === "delete" && !revision) return;
-    if ((action === "delete" || (action === "save" && revision)) &&
-        !window.confirm((action === "delete" ? text().confirmDelete : text().confirmReplace) + "\n" + title(binding))) return;
+    if (action === "delete" || (action === "save" && revision)) {
+      const before = epoch, expected = revision;
+      const message = (action === "delete" ? text().confirmDelete : text().confirmReplace) + "\n" + title(binding);
+      if (!await confirmHub(message) || before !== epoch || expected !== revision || active() || pending ||
+          !same(binding, current()) || key.value.trim() !== token) return;
+    }
     const input = action === "status" ? { action } :
       action === "delete" ? { action, expected: revision } : { action, expected: revision ?? null, token };
     const ticket = ++epoch;

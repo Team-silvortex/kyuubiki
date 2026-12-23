@@ -1,0 +1,5 @@
+fn put(key: string, v: string) = bind(h: gui.find(name: key), body: bind(s: gui.observe(target: h), body: gui.set_text(target: h, expected_revision: field(value: s, name: "revision"), text: v)))
+fn press(key: string) = bind(b: gui.find(name: key), body: bind(t: gui.observe(target: b), body: gui.click(target: b, expected_revision: field(value: t, name: "revision"))))
+fn get(key: string) = bind(r: gui.find(name: key), body: bind(q: gui.observe(target: r), body: field(value: q, name: "value")))
+fn submit(button: string, result: string) = bind(sent: press(key: button), body: get(key: result))
+fn main() = bind(x: put(key: "factors", v: "[-1,0,1,1.5,2]"), body: submit(button: "propose_sweep", result: "receipt"))
