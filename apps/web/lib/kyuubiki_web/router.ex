@@ -20,7 +20,7 @@ defmodule KyuubikiWeb.Router do
   plug(KyuubikiWeb.ContentArtifactStore)
 
   plug(Plug.Parsers,
-    parsers: [:json],
+    parsers: [KyuubikiWeb.InlineJsonParser],
     pass: [
       "application/json",
       KyuubikiWeb.ModelArtifactStore.media_type(),

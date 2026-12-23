@@ -2227,7 +2227,7 @@ checksum = "09edd9e8b54e49e587e4f6295a7d29c3ea94d469cb40ab8ca70b288248a81db2"
 [[package]]
 name = "leselang-hir"
 version = "0.5.1"
-source = "git+https://github.com/Team-silvortex/leselang.git?rev=ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637#ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637"
+source = "git+https://github.com/Team-silvortex/leselang.git?rev=4b6811bfbfe26633be40aa3574d4f8f59c853f05#4b6811bfbfe26633be40aa3574d4f8f59c853f05"
 dependencies = [
  "leselang-hir-core",
  "leselang-runtime-core",
@@ -2238,7 +2238,7 @@ dependencies = [
 [[package]]
 name = "leselang-hir-core"
 version = "0.5.1"
-source = "git+https://github.com/Team-silvortex/leselang.git?rev=ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637#ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637"
+source = "git+https://github.com/Team-silvortex/leselang.git?rev=4b6811bfbfe26633be40aa3574d4f8f59c853f05#4b6811bfbfe26633be40aa3574d4f8f59c853f05"
 dependencies = [
  "leselang-runtime-core",
  "leselang-syntax",
@@ -2248,7 +2248,7 @@ dependencies = [
 [[package]]
 name = "leselang-registered-host"
 version = "0.5.1"
-source = "git+https://github.com/Team-silvortex/leselang.git?rev=ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637#ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637"
+source = "git+https://github.com/Team-silvortex/leselang.git?rev=4b6811bfbfe26633be40aa3574d4f8f59c853f05#4b6811bfbfe26633be40aa3574d4f8f59c853f05"
 dependencies = [
  "leselang-vm",
  "libc",
@@ -2259,7 +2259,7 @@ dependencies = [
 [[package]]
 name = "leselang-runtime-core"
 version = "0.5.1"
-source = "git+https://github.com/Team-silvortex/leselang.git?rev=ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637#ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637"
+source = "git+https://github.com/Team-silvortex/leselang.git?rev=4b6811bfbfe26633be40aa3574d4f8f59c853f05#4b6811bfbfe26633be40aa3574d4f8f59c853f05"
 dependencies = [
  "serde",
 ]
@@ -2267,7 +2267,7 @@ dependencies = [
 [[package]]
 name = "leselang-syntax"
 version = "0.5.1"
-source = "git+https://github.com/Team-silvortex/leselang.git?rev=ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637#ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637"
+source = "git+https://github.com/Team-silvortex/leselang.git?rev=4b6811bfbfe26633be40aa3574d4f8f59c853f05#4b6811bfbfe26633be40aa3574d4f8f59c853f05"
 dependencies = [
  "serde",
 ]
@@ -2275,7 +2275,7 @@ dependencies = [
 [[package]]
 name = "leselang-vm"
 version = "0.5.1"
-source = "git+https://github.com/Team-silvortex/leselang.git?rev=ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637#ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637"
+source = "git+https://github.com/Team-silvortex/leselang.git?rev=4b6811bfbfe26633be40aa3574d4f8f59c853f05#4b6811bfbfe26633be40aa3574d4f8f59c853f05"
 dependencies = [
  "leselang-hir",
  "leselang-runtime-core",
@@ -3823,10 +3823,11 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.150"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e8014e44b4736ed0538adeecded0fce2a272f22dc9578a7eb6b2d9993c74cfb9"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
+ "foldhash 0.2.0",
  "indexmap 2.13.1",
  "itoa",
  "memchr",

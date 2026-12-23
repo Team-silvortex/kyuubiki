@@ -721,7 +721,7 @@ node tests/integration/hub-truss-study-live.mjs --fixture</code></pre>
           Use the pinned LeseLang 0.5.1 Git commit below, not the metadata source revision, a branch or a tag.
           From the Kyuubiki root, after browser test setup (use <code>.exe</code> on Windows):</p>
         <pre><code>git clone --no-checkout https://github.com/Team-silvortex/leselang.git ../lese-test
-git -C ../lese-test switch --detach ce3f80fa93a06f8b1d5de553d226e1e4b6eb7637
+git -C ../lese-test switch --detach 4b6811bfbfe26633be40aa3574d4f8f59c853f05
 npm --prefix ../lese-test/packages/javascript ci --ignore-scripts
 npm --prefix ../lese-test/packages/javascript run build
 (cd ../lese-test &amp;&amp; cargo build --locked --manifest-path hosts/tauri/Cargo.toml --no-default-features --profile lean --example agent_worker --target-dir target)
