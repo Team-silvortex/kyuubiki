@@ -380,18 +380,6 @@ defmodule KyuubikiWeb.Playground.AgentRegistryTest do
   end
 
   test "fences late lifecycle messages after a stale agent session is replaced" do
-    original_config = Application.get_env(:kyuubiki_web, AgentRegistry, [])
-
-    Application.put_env(
-      :kyuubiki_web,
-      AgentRegistry,
-      Keyword.merge(original_config, stale_after_ms: 1)
-    )
-
-    on_exit(fn ->
-      Application.put_env(:kyuubiki_web, AgentRegistry, original_config)
-    end)
-
     attrs = %{
       "id" => "solver-session-fence",
       "host" => "10.20.0.32",
@@ -410,12 +398,16 @@ defmodule KyuubikiWeb.Playground.AgentRegistryTest do
                "agent_session_id" => "agent-session-a"
              })
 
-    Process.sleep(5)
+    next_session = Map.put(attrs, "agent_session_id", "agent-session-b")
 
-    assert {:ok, replacement} =
-             AgentRegistry.register(Map.put(attrs, "agent_session_id", "agent-session-b"))
+    assert {:error, {:agent_session_conflict, _}} = AgentRegistry.register(next_session)
+    assert AgentRegistry.status_snapshot().active_execution_lease_count == 1
+
+    expire_heartbeat(attrs["id"])
+    assert {:ok, replacement} = AgentRegistry.register(next_session)
 
     assert replacement.agent_session_id == "agent-session-b"
+    assert AgentRegistry.status_snapshot().active_agents == 1
     assert AgentRegistry.status_snapshot().active_execution_lease_count == 0
 
     assert {:error, {:agent_session_conflict, heartbeat_conflict}} =
@@ -439,18 +431,6 @@ defmodule KyuubikiWeb.Playground.AgentRegistryTest do
   end
 
   test "does not dispatch a new lease to a stale registered agent" do
-    original_config = Application.get_env(:kyuubiki_web, AgentRegistry, [])
-
-    Application.put_env(
-      :kyuubiki_web,
-      AgentRegistry,
-      Keyword.merge(original_config, stale_after_ms: 1)
-    )
-
-    on_exit(fn ->
-      Application.put_env(:kyuubiki_web, AgentRegistry, original_config)
-    end)
-
     assert {:ok, _agent} =
              AgentRegistry.register(%{
                "id" => "solver-stale-claim",
@@ -459,12 +439,24 @@ defmodule KyuubikiWeb.Playground.AgentRegistryTest do
                "orch_id" => "orch-alpha"
              })
 
-    Process.sleep(5)
+    expire_heartbeat("solver-stale-claim")
 
     assert {:error, {:agent_stale, "solver-stale-claim"}} =
              AgentRegistry.claim_execution("solver-stale-claim", %{
                "lease_id" => "lease-stale-claim"
              })
+  end
+
+  # Age just this heartbeat after setup, without racing the scheduler or
+  # changing the registry's timeout for other agents and their replacements.
+  defp expire_heartbeat(id) do
+    elapsed_ms = AgentRegistry.status_snapshot().stale_after_ms + 1
+
+    :sys.replace_state(AgentRegistry, fn state ->
+      update_in(state.agents[id].last_seen_at, &DateTime.add(&1, -elapsed_ms, :millisecond))
+    end)
+
+    assert AgentRegistry.status_snapshot().stale_agents == 1
   end
 
   test "marks old execution leases as stale in public views" do
