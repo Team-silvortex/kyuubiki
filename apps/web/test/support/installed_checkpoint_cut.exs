@@ -43,7 +43,9 @@ defmodule KyuubikiWeb.TestSupport.InstalledCheckpointCut do
                  (SELECT count(*) FROM kyuubiki_model_versions),
                  (SELECT count(*) FROM kyuubiki_checkpoint_requests)
           """,
-          [], telemetry_event: nil).rows
+          [],
+          telemetry_event: nil
+        ).rows
 
       data = %{
         pid: System.pid(),
