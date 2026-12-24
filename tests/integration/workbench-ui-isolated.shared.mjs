@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
@@ -6,7 +6,8 @@ import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { closeHttpPreview } from "./http-preview-lifecycle.shared.mjs";
+import { promisify } from "node:util";
+import { closeHttpPreview, serveDirectory } from "./http-preview-lifecycle.shared.mjs";
 import { clickIntegrationControl as click } from "./playwright-browser.shared.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -415,7 +416,8 @@ function createIsolatedFrontendWorkspace() {
         const relative = path.relative(FRONTEND_ROOT, source);
         if (!relative) return true;
         const topLevel = relative.split(path.sep)[0];
-        return topLevel !== "node_modules" && topLevel !== ".next" && !topLevel.startsWith(".next-qualification-");
+        return !["node_modules", ".next", "out", "out-lab-rc1"].includes(topLevel)
+          && !topLevel.startsWith(".next-qualification-");
       },
     });
     cpSync(path.join(ROOT, "assets"), path.join(repoRoot, "assets"), { recursive: true });
@@ -442,20 +444,30 @@ function createIsolatedFrontendWorkspace() {
   }
 }
 
-export async function startIsolatedWorkbenchUiRuntime({ frontendOnly = false } = {}) {
+export async function startIsolatedWorkbenchUiRuntime({ frontendOnly = false, staticExport = false } = {}) {
   const { workspaceBase, workspaceRoot } = createIsolatedFrontendWorkspace();
   let backend;
   let child;
+  let preview;
   let stopped = false;
   async function cleanup() {
     if (stopped) return;
     stopped = true;
     if (child) await stopChild(child);
+    if (preview) await preview.close();
     if (backend) await backend.stop().catch(() => undefined);
     rmSync(workspaceBase, { force: true, recursive: true });
   }
   try {
     if (!frontendOnly) backend = await startMockBackend();
+    if (staticExport) {
+      // Build from this test's snapshot, never from a potentially stale local out/.
+      await promisify(execFile)(process.execPath, [nextBin, "build"], {
+        cwd: workspaceRoot, env: { ...process.env, NODE_ENV: "production" }, timeout: 150_000,
+      });
+      preview = await serveDirectory(path.join(workspaceRoot, "out"));
+      return { backendUrl: backend?.url, frontendUrl: new URL(preview.url).origin, state: backend?.state, stop: cleanup };
+    }
     const port = await reservePort();
     child = spawn(process.execPath, [nextBin, "dev", "-H", "127.0.0.1", "-p", String(port)], {
       cwd: workspaceRoot,

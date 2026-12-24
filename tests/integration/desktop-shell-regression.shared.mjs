@@ -1,20 +1,17 @@
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import {
   cpSync,
-  existsSync,
   mkdtempSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { hubMockSource, installerMockSource } from "./desktop-shell-regression-fixtures.mjs";
-import { closeHttpPreview } from "./http-preview-lifecycle.shared.mjs";
+import { serveDirectory } from "./http-preview-lifecycle.shared.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -48,16 +45,6 @@ export function shellCommandsSince(page, start) {
     .filter(call => !window.__mockPreferencePolls.has(call)).map(call => call.command), start);
 }
 
-const MIME_TYPES = {
-  ".css": "text/css; charset=utf-8",
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
-  ".png": "image/png",
-  ".svg": "image/svg+xml; charset=utf-8",
-};
-
 function injectMockScript(indexHtml) {
   return indexHtml.replace(
     '<script type="module" src="./app.js"></script>',
@@ -80,41 +67,6 @@ function writePreviewMock(destination, mockSource) {
   const indexPath = path.join(destination, "index.html");
   writeFileSync(indexPath, injectMockScript(readFileSync(indexPath, "utf8")));
   writeFileSync(path.join(destination, "mock-tauri.js"), mockSource);
-}
-
-async function serveDirectory(rootDir) {
-  const server = createServer(async (request, response) => {
-    try {
-      const requestUrl = new URL(request.url || "/", "http://127.0.0.1");
-      let relativePath = decodeURIComponent(requestUrl.pathname);
-      if (relativePath === "/") relativePath = "/index.html";
-      const filePath = path.join(rootDir, relativePath);
-      if (!filePath.startsWith(rootDir)) {
-        response.writeHead(403);
-        response.end("forbidden");
-        return;
-      }
-      const resolvedPath = existsSync(filePath) ? filePath : `${filePath}/index.html`;
-      const data = await fs.readFile(resolvedPath);
-      response.writeHead(200, {
-        "content-type": MIME_TYPES[path.extname(resolvedPath)] || "application/octet-stream",
-      });
-      response.end(data);
-    } catch (_error) {
-      response.writeHead(404);
-      response.end("not found");
-    }
-  });
-
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = server.address();
-  assert.ok(address && typeof address === "object" && "port" in address);
-  return {
-    url: `http://127.0.0.1:${address.port}/`,
-    async close() {
-      await closeHttpPreview(server);
-    },
-  };
 }
 
 export async function visibleRects(page, selectors) {

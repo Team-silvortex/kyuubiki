@@ -8,10 +8,40 @@ import { chromium, startIsolatedWorkbenchUiRuntime, workbenchUrl } from "./workb
 let browser;
 let runtime;
 before(async () => {
-  runtime = await startIsolatedWorkbenchUiRuntime();
+  // Test the packaged layout: Next's development issue badge can cover the
+  // bottom-left controls even when the ordinary dev indicator is disabled.
+  runtime = await startIsolatedWorkbenchUiRuntime({ staticExport: true });
   browser = await launchIntegrationBrowser(chromium);
 }, { timeout: 180_000 });
 after(async () => { await browser?.close(); await runtime?.stop(); }, { timeout: 90_000 });
+
+function watchStoreErrors(page) {
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("console", message => {
+    // JS console.error has arguments. Browser diagnostics for the deliberate
+    // HTTP failures in these fixtures have none.
+    if (message.type() === "error" && message.args().length) {
+      const { url, lineNumber } = message.location();
+      errors.push(`console.error in ${url.split("?")[0].split("/").at(-1)}:${lineNumber}`);
+    }
+  });
+  return errors;
+}
+
+async function clickUnobscured(button, label) {
+  await button.scrollIntoViewIfNeeded();
+  // Font metrics can leave the centre clickable while an overlay covers the label.
+  const blocked = await button.evaluate(control => {
+    const { left, top, width, height } = control.getBoundingClientRect();
+    return [0.25, 0.5, 0.75].flatMap(fraction => {
+      const hit = document.elementFromPoint(left + width * fraction, top + height / 2);
+      return control.contains(hit) ? [] : [{ fraction, hit: hit?.tagName ?? "outside viewport" }];
+    });
+  });
+  assert.deepEqual(blocked, [], `${label} must not be obscured`);
+  await button.click();
+}
 
 const entries = Array.from({ length: 18 }, (_, index) => ({
   id: `store-operator-${index}`, kind: "operator", title: `Mechanical research operator ${index}`,
@@ -31,8 +61,7 @@ for (const width of [1440, 390]) {
     // Chromium needs permission for the mock shell's loopback iframe; Tauri is tested separately.
     await context.grantPermissions(["local-network-access"]);
     const page = await context.newPage();
-    const errors = [];
-    page.on("pageerror", error => errors.push(error.message));
+    const errors = watchStoreErrors(page);
     const loadErrors = [];
     page.on("requestfailed", request => loadErrors.push(`${request.url()}: ${request.failure()?.errorText}`));
     page.on("console", message => { if (message.type() === "error") loadErrors.push(message.text()); });
@@ -361,8 +390,7 @@ for (const width of [1440, 390]) {
   test(`Store account registration stays explicit and separate from local research at ${width}px`, async () => {
     const context = await browser.newContext({ viewport: { width, height: 900 } });
     const page = await context.newPage();
-    const errors = [];
-    page.on("pageerror", error => errors.push(error.message));
+    const errors = watchStoreErrors(page);
     try {
       await context.route("https://account.example.test/**", route => route.fulfill({
         contentType: "text/html", body: "<h1>Test shared account portal</h1>",
@@ -416,7 +444,7 @@ for (const width of [1440, 390]) {
       await panel.locator('[data-store-account-clear]').click();
       assert.equal(await open.count(), 0);
       assert.equal(await page.evaluate(() => localStorage.getItem("kyuubiki-store-account-origin")), null);
-      await panel.locator('[data-store-account-back]').click();
+      await clickUnobscured(panel.locator('[data-store-account-back]'), "Back to catalog");
       assert.equal(await page.locator('[data-workbench-store-panel]').getAttribute("data-workbench-store-view"), "catalog");
       assert.deepEqual(errors, []);
     } finally { await context.close(); }
@@ -426,6 +454,7 @@ for (const width of [1440, 390]) {
 test("Store account preference failure is visible and can recover without creating a session", async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
+  const errors = watchStoreErrors(page);
   try {
     await page.goto(workbenchUrl(runtime), { waitUntil: "networkidle", timeout: 60_000 });
     await page.waitForFunction(() => Boolean(window.__kyuubikiPwdt));
@@ -450,13 +479,14 @@ test("Store account preference failure is visible and can recover without creati
     await panel.locator('[data-store-account-save]').click();
     await panel.locator('[data-store-account-open]').waitFor();
     assert.equal(await panel.locator('[data-store-identity]').getAttribute("data-store-identity-status"), "signed_out");
+    assert.deepEqual(errors, []);
   } finally { await context.close(); }
 }, { timeout: 90_000 });
 
 test("Store PWDT selects an exact source/version and agrees with the GUI reference", async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
-  const errors = [];
+  const errors = watchStoreErrors(page);
   let legacyCalls = 0;
   const candidates = [
     { ...entries[0], id: "shared.operator", title: "Shared operator" },
@@ -464,7 +494,6 @@ test("Store PWDT selects an exact source/version and agrees with the GUI referen
     { ...entries[0], id: "shared.operator", title: "Shared operator", source_id: "lab", version: "2.0.0",
       package_ref: "operator://shared/2", install: { mode: "source_reference", requires_download: true, target: "macos-aarch64" } },
   ];
-  page.on("pageerror", (error) => errors.push(error.message));
   const stage = (selection = {}) => page.evaluate((selection) =>
     window.__kyuubikiPwdt.stageStoreEntry("operator", "shared.operator", selection), selection);
   const manifestEntries = () => page.evaluate(() => JSON.parse(
@@ -510,18 +539,7 @@ test("Store PWDT selects an exact source/version and agrees with the GUI referen
     await page.evaluate(() => window.__kyuubikiPwdt.waitForState({ storeManifestEntryCount: 0 }));
     const chosenCard = page.locator('[data-workbench-store-entry-id="shared.operator"]').nth(2);
     await chosenCard.locator('[data-workbench-store-entry-action="details"]').click();
-    const add = page.locator('[data-workbench-store-detail-action="stage"]');
-    await add.scrollIntoViewIfNeeded();
-    // Font metrics can leave the centre clickable while an overlay covers the left of the label.
-    const blocked = await add.evaluate(button => {
-      const { left, top, width, height } = button.getBoundingClientRect();
-      return [0.25, 0.5, 0.75].flatMap(fraction => {
-        const hit = document.elementFromPoint(left + width * fraction, top + height / 2);
-        return button.contains(hit) ? [] : [{ fraction, hit: hit?.tagName ?? "outside viewport" }];
-      });
-    });
-    assert.deepEqual(blocked, [], "Add to project must not be obscured");
-    await add.click();
+    await clickUnobscured(page.locator('[data-workbench-store-detail-action="stage"]'), "Add to project");
     await page.evaluate(() => window.__kyuubikiPwdt.waitForState({ storeManifestEntryCount: 1 }));
     const fromGui = await manifestEntries();
     assert.deepEqual({ ...fromGui[0], installed_at: null }, { ...staged[0], installed_at: null });
@@ -534,9 +552,8 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
   test(`Store workspace browse, filter, detail and manifest loop at ${viewport.width}px`, async () => {
     const context = await browser.newContext({ viewport });
     const page = await context.newPage();
-    const errors = [];
+    const errors = watchStoreErrors(page);
     let failNext = false;
-    page.on("pageerror", (error) => errors.push(error.message));
     try {
       await page.route("**/api/v1/store**", async (route) => {
         if (failNext) {
