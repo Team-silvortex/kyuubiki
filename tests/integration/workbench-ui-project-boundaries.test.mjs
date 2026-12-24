@@ -478,10 +478,23 @@ test("Workbench project import preserves model, active version, and workspace na
       assert.equal((await exportProject(page)).active_version_id, active);
       assert.deepEqual((await invoke(page, "model/listPendingSaves")).pending, []);
       await openSavedModels(page);
-      await page.locator("button.history-item").filter({ hasText: "Roundtrip workspace" }).click();
+      // Selecting the head precedes the version-list refresh. PWDT must respect
+      // the same write lock as the visible Save button throughout that read.
+      const row = page.locator(`[data-workbench-saved-model="${imported.active_model_id}"]`);
+      const refresh = await holdRequest(page, `/api/v1/models/${imported.active_model_id}/versions`);
+      try {
+        await row.filter({ hasText: "Roundtrip workspace" }).click();
+        await refresh.received;
+        await row.and(page.locator('[aria-busy="true"]')).waitFor({ timeout: 8000 });
+        await assert.rejects(save, /WORKBENCH_CONTEXT_CHANGED/);
+        assert.equal(library.requests.length, posts + 1, "no writes during navigation");
+      } finally { refresh.release(); }
+      await row.and(page.locator('[aria-current="true"][aria-busy="false"]')).waitFor({ timeout: 8000 });
       await page.waitForFunction(id => window.__kyuubikiPwdt.state().selectedVersionId === id, latest, {timeout:8000});
     }
+    const beforeAppend = library.requests.length;
     await save();
+    assert.equal(library.requests.length, beforeAppend + 1, "exactly one guarded append after selection settles");
     assert.equal(library.requests.at(-1).pathname, guardedAppendPath(imported.active_model_id, latest));
     assert.deepEqual(library.versions.slice(0,4), previous);
     assert.equal(library.models.length, 2, "saving an imported model must append a version rather than create another model");
