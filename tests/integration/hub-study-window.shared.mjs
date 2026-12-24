@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ROOT } from "./desktop-shell-regression.shared.mjs";
+import { pendingStep } from "./playwright-browser.shared.mjs";
 
 // Only replace native process launch and Tauri channels. The second page loads
 // the same shell, grant checks, VM adapter and editor as the desktop program.
@@ -28,8 +29,8 @@ export const pipeScript = "\n(" + mockPipe.toString() + ")();";
 
 export async function studyWindows(page, errors) {
   const workbench = await page.context().newPage();
-  const state = { opened: 0, beforeOpen: undefined };
-  let owner, attached = false;
+  const state = { opened: 0, beforeOpen: undefined, beforeAttach: undefined };
+  let owner, attachment;
   const config = JSON.parse(await readFile(path.join(root, "../src-tauri/tauri.conf.json"), "utf8"));
   workbench.setDefaultTimeout(16_000);
   workbench.on("pageerror", error => errors.push("Workbench: " + error.message.slice(0, 160)));
@@ -51,9 +52,13 @@ export async function studyWindows(page, errors) {
     assert.equal(frame, workbench.mainFrame());
     assert.ok(owner);
     if (name === "attach_study_visit") {
-      assert.ok(!attached);
-      attached = true;
-      return owner;
+      const visit = owner, ready = attachment;
+      assert.ok(ready, "expected one attachment for the current study");
+      attachment = undefined;
+      if (state.beforeAttach) await state.beforeAttach(workbench);
+      assert.equal(owner, visit);
+      ready.resolve(visit);
+      return visit;
     }
     if (name === "focus_study_visit") return workbench.bringToFront();
     assert.equal(name, "write_study_visit");
@@ -66,10 +71,12 @@ export async function studyWindows(page, errors) {
     if (name === "open_study_window") {
       assert.ok(!owner);
       owner = id;
-      attached = false;
+      const ready = pendingStep();
+      attachment = ready;
       await state.beforeOpen?.(workbench);
       await workbench.goto(origin + "/study.html");
-      assert.ok(attached);
+      // Navigation can finish before the shell's asynchronous IPC attachment.
+      assert.equal(await ready.wait("Workbench study attachment"), id);
       return ++state.opened;
     }
     assert.equal(id, owner);

@@ -4,7 +4,19 @@ import assert from "node:assert/strict";
 export function pendingStep() {
   let resolve;
   const promise = new Promise(done => { resolve = done; });
-  return { promise, resolve };
+  // A held reply is released by the test. Waiting for an event to arrive,
+  // however, must fail locally instead of exhausting the entire parent suite.
+  async function wait(label, timeoutMs = 16_000) {
+    let timer;
+    try {
+      return await Promise.race([promise, new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`Timed out waiting for ${label}`)), timeoutMs);
+      })]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return { promise, resolve, wait };
 }
 
 function isMissingBundledBrowser(error) {

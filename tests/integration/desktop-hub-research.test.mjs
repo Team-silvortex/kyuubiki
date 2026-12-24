@@ -418,7 +418,7 @@ test("Hub study: visible consent, isolated Workbench, grants, supervision and st
     await run.page.locator("#mission-rounds").selectOption("1");
     await run.start();
     await run.frame.locator("h1").filter({ hasText: "Reading saved job" }).waitFor();
-    await read.promise;
+    await read.wait("saved job read");
     assert.ok(await run.page.locator("#mission-design").isHidden());
     await run.page.locator("#mission-stop").click();
     gate.resolve();
@@ -465,7 +465,7 @@ test("Hub study: visible consent, isolated Workbench, grants, supervision and st
     await run.configure("responses");
     await run.start();
     await run.frame.locator('[data-mission-phase="solving"]').waitFor();
-    await admitted.promise;
+    await admitted.wait("four admitted jobs");
     await run.page.locator("#mission-stop").click();
     await run.frame.locator('[data-mission-phase="draining"]').waitFor();
     gate.resolve();
@@ -525,9 +525,14 @@ test("Hub study: visible consent, isolated Workbench, grants, supervision and st
     const reply = pendingStep(), sent = pendingStep();
     ctx.after(() => reply.resolve());
     const run = await setup(ctx, { advise: async () => { sent.resolve(); await reply.promise; return { finish: true }; } });
+    // Exercise a late IPC attachment without relying on a scheduling delay.
+    run.windows.beforeAttach = async editor => {
+      await editor.waitForLoadState("load");
+      assert.equal(await editor.evaluate(() => document.readyState), "complete");
+    };
     await run.configure();
     await run.start();
-    await sent.promise;
+    await sent.wait("first model request");
     assert.equal(run.windows.opened, 1);
     // Reassigning a URL with #desktopCheckpoint can stay in the same document.
     const editor = await (await run.workbench.locator("#workbench-frame").elementHandle()).contentFrame();
