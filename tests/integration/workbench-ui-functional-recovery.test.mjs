@@ -4,6 +4,7 @@ import { after, before, test } from "node:test";
 
 import { launchIntegrationBrowser } from "./playwright-browser.shared.mjs";
 import { chromium, startIsolatedWorkbenchUiRuntime, workbenchUrl } from "./workbench-ui-isolated.shared.mjs";
+import { guardedAppendPath } from "./workbench-ui-project-fixture.shared.mjs";
 
 const PROJECT_ID = "qualification-project";
 let browser;
@@ -226,6 +227,7 @@ test("Workbench Pwdt saves a model then appends a version without duplicating th
   await usingWorkbench(async (page) => {
     const versions = [];
     const writes = [];
+    const createPath = `/api/v1/projects/${PROJECT_ID}/models`;
     let model;
     function addVersion(body) {
       const { request_id: _requestId, ...checkpoint } = body;
@@ -245,8 +247,8 @@ test("Workbench Pwdt saves a model then appends a version without duplicating th
       const request = route.request();
       const pathname = new URL(request.url()).pathname;
       const method = request.method();
-      if (method === "POST" && pathname === `/api/v1/projects/${PROJECT_ID}/models`) {
-        writes.push("create-model");
+      if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) writes.push([method, pathname]);
+      if (method === "POST" && pathname === createPath) {
         model = {
           ...request.postDataJSON(), model_id: "recovery-model", project_id: PROJECT_ID,
           inserted_at: initialProject.inserted_at, updated_at: initialProject.updated_at,
@@ -254,30 +256,32 @@ test("Workbench Pwdt saves a model then appends a version without duplicating th
         addVersion(request.postDataJSON());
         runtime.state.projects[0].models.push(model);
         await route.fulfill({ status: 201, json: { model } });
-      } else if (pathname === "/api/v1/models/recovery-model") {
-        if (method === "PATCH") {
-          writes.push("update-model");
-          Object.assign(model, request.postDataJSON());
-        }
+      } else if (method === "GET" && pathname === "/api/v1/models/recovery-model") {
         await route.fulfill({ json: { model } });
-      } else if (pathname === "/api/v1/models/recovery-model/versions") {
-        if (method === "POST") {
-          writes.push("create-version");
-          await route.fulfill({ status: 201, json: { version: addVersion(request.postDataJSON()) } });
-        } else await route.fulfill({ json: { versions } });
+      } else if (method === "GET" && pathname === "/api/v1/models/recovery-model/versions") {
+        await route.fulfill({ json: { versions } });
+      } else if (method === "POST" && model && pathname === guardedAppendPath(model.model_id, model.latest_version_id)) {
+        await route.fulfill({ status: 201, json: { version: addVersion(request.postDataJSON()) } });
       } else await route.continue();
     });
     await openWorkbench(page);
     await page.evaluate(() => window.__kyuubikiPwdt.buildParametricTruss2d({ bays: 3, span: 9, height: 2 }));
     const created = await page.evaluate(() => window.__kyuubikiPwdt.saveModel({ name: "saved-v1", saveAs: true }));
     assert.equal(created.modelId, "recovery-model");
-    assert.equal(await page.evaluate(() => window.__kyuubikiPwdt.state().selectedModelId), created.modelId);
+    const base = "recovery-version-1";
+    await page.evaluate((expected) => window.__kyuubikiPwdt.waitForState(expected),
+      { selectedModelId: created.modelId, selectedVersionId: base });
     await invoke(page, "state/applyModelBatch", {
       query: { kind: "all" }, operation: { kind: "translate", offset: { x: 1, y: 0 } },
     });
     const saved = await page.evaluate(() => window.__kyuubikiPwdt.saveModel({ name: "saved-v2" }));
     assert.equal(saved.versionId, "recovery-version-2");
-    assert.deepEqual(writes, ["create-model", "create-version"]);
+    assert.deepEqual(writes, [
+      ["POST", createPath],
+      ["POST", guardedAppendPath(created.modelId, base)],
+    ]);
+    await page.evaluate((expected) => window.__kyuubikiPwdt.waitForState(expected),
+      { selectedModelId: created.modelId, selectedVersionId: saved.versionId });
     const { bundle, outcome } = await exportProject(page);
     assert.equal(outcome.partial, false);
     assert.equal(bundle.models.length, 1);
