@@ -100,15 +100,44 @@ pub(super) fn validate_contract(
         .iter()
         .map(|item| (item.profile.as_str(), item.expected_case_count))
         .collect::<BTreeMap<_, _>>();
+    let expected = expected_one_million_cases(manifest)?;
+    let case_count = expected.values().map(Vec::len).sum::<usize>();
+    if expected.len() != 6 || case_count < 40 {
+        return Err(
+            "one-million benchmark manifest must define at least 40 cases in 6 matrices".into(),
+        );
+    }
     if requirements.get("five_hundred_k") != Some(&19)
-        || requirements.get("one_million") != Some(&39)
+        || requirements.get("one_million") != Some(&case_count)
+        || !contract
+            .profile_requirements
+            .iter()
+            .any(|item| item.profile == "one_million" && item.require_scale_qualified)
         || requirements.len() != contract.profile_requirements.len()
     {
         return Err("benchmark profile requirements drifted".into());
     }
-    let expected = expected_one_million_cases(manifest)?;
-    if expected.len() != 6 || expected.values().map(Vec::len).sum::<usize>() != 39 {
-        return Err("one-million benchmark manifest must define 39 cases in 6 matrices".into());
+    for (pointer, count) in [
+        (
+            "/$defs/summary/properties/module_count/const",
+            modules.len(),
+        ),
+        (
+            "/$defs/summary/properties/one_million_case_count/const",
+            case_count,
+        ),
+        (
+            "/$defs/summary/properties/one_million_matrix_count/const",
+            expected.len(),
+        ),
+        (
+            "/$defs/scaleArchive/properties/one_million_cases/minItems",
+            case_count,
+        ),
+    ] {
+        if schema.pointer(pointer).and_then(Value::as_u64) != Some(count as u64) {
+            return Err(format!("benchmark report schema {pointer} must be {count}"));
+        }
     }
     Ok(())
 }
@@ -134,6 +163,7 @@ pub(super) fn validate_report(
     if report.platform.os.is_empty() || report.platform.arch.is_empty() {
         return Err("benchmark qualification report platform is incomplete".into());
     }
+    validate_scale_archive(root, contract, manifest, &report.scale_archive)?;
     let current_source_digest =
         source_tree_digest(root, &contract.source_files, &contract.source_roots)?;
     if report.source_tree_sha256 != current_source_digest {
@@ -146,7 +176,6 @@ pub(super) fn validate_report(
         return Err("benchmark qualification report limitations drifted".into());
     }
     validate_current_runs(contract, &report.current_runs)?;
-    validate_scale_archive(root, contract, manifest, &report.scale_archive)?;
     validate_direct_mesh(root, contract, &report.direct_mesh)?;
     let expected = build_summary(
         contract,
@@ -236,6 +265,28 @@ pub(super) fn validate_scale_archive(
     {
         return Err("benchmark scale archive header drifted".into());
     }
+    let expected = expected_one_million_cases(manifest)?
+        .into_iter()
+        .flat_map(|(matrix, cases)| cases.into_iter().map(move |case| (matrix.clone(), case)))
+        .collect::<BTreeSet<_>>();
+    let mut actual = BTreeSet::new();
+    for item in &archive.one_million_cases {
+        if !actual.insert((item.matrix.clone(), item.case_id.clone())) {
+            return Err(format!(
+                "duplicate 1M benchmark case {}/{}",
+                item.matrix, item.case_id
+            ));
+        }
+    }
+    if actual != expected {
+        let missing = expected.difference(&actual).collect::<Vec<_>>();
+        let unexpected = actual.difference(&expected).collect::<Vec<_>>();
+        return Err(format!(
+            "1M benchmark evidence covers {}/{} cases; missing: {missing:?}; unexpected: {unexpected:?}",
+            expected.len() - missing.len(),
+            expected.len()
+        ));
+    }
     for requirement in &contract.profile_requirements {
         let profile = archive
             .profiles
@@ -252,20 +303,10 @@ pub(super) fn validate_scale_archive(
             return Err(format!("benchmark profile {} drifted", requirement.profile));
         }
     }
-    let expected = expected_one_million_cases(manifest)?
-        .into_iter()
-        .flat_map(|(matrix, cases)| cases.into_iter().map(move |case| (matrix.clone(), case)))
-        .collect::<BTreeSet<_>>();
-    let actual = archive
-        .one_million_cases
-        .iter()
-        .map(|item| (item.matrix.clone(), item.case_id.clone()))
-        .collect::<BTreeSet<_>>();
-    if actual != expected || actual.len() != archive.one_million_cases.len() {
-        return Err("one-million benchmark case set drifted".into());
-    }
     for case in &archive.one_million_cases {
         if case.node_count < contract.one_million_node_threshold
+            || case.element_count == 0
+            || case.dof_count == 0
             || case.source_slug.is_empty()
             || case.source_slug.contains('/')
             || case.run_case_count == 0

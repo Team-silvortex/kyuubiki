@@ -212,14 +212,14 @@ qualify-headless-sdk-validation:
 	@$(ENTRYPOINT) check-headless-sdk-validation-qualification --out $${OUTPUT:-tmp/headless-sdk-validation-qualification-report.json}
 
 qualify-runtime-api-verification:
-	@$(ENTRYPOINT) check-protocol-validation-qualification --out $${PROTOCOL_OUTPUT:-releases/usability-evidence/2.15.0/protocol-runtime-api-verification.json}
-	@$(ENTRYPOINT) check-headless-sdk-validation-qualification --out $${HEADLESS_OUTPUT:-releases/usability-evidence/2.15.0/headless-runtime-api-verification.json}
+	@$(ENTRYPOINT) check-protocol-validation-qualification --out $${PROTOCOL_OUTPUT:-releases/usability-evidence/current/protocol-runtime-api-verification.json}
+	@$(ENTRYPOINT) check-headless-sdk-validation-qualification --out $${HEADLESS_OUTPUT:-releases/usability-evidence/current/headless-runtime-api-verification.json}
 
 qualify-benchmark:
-	@$(ENTRYPOINT) check-benchmark-qualification --out $${OUTPUT:-releases/usability-evidence/2.15.0/benchmark-qualification.json}
+	@$(ENTRYPOINT) check-benchmark-qualification --out $${OUTPUT:-releases/usability-evidence/current/benchmark-qualification.json}
 
 qualify-orchestra-benchmark:
-	@$(ENTRYPOINT) check-orchestra-benchmark-qualification --out $${OUTPUT:-releases/usability-evidence/2.15.0/orchestra-benchmark-qualification.json}
+	@$(ENTRYPOINT) check-orchestra-benchmark-qualification --out $${OUTPUT:-releases/usability-evidence/current/orchestra-benchmark-qualification.json}
 
 qualify-headless-sdk-operational-remote:
 	@$(ENTRYPOINT) qualify-headless-sdk-operational-remote --host $${REMOTE:-kyuubiki-lab} --out $${OUTPUT:-releases/usability-evidence/2.14.1/headless-sdk-operational-qualification.json}

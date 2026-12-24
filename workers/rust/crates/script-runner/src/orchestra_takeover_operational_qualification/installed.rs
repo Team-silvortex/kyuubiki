@@ -1,8 +1,7 @@
 use super::{installed_report, installed_runtime};
+use crate::installed_runtime_operational_qualification::remote as installed_remote;
 use crate::native_time::utc_timestamp_slug;
-use crate::remote_host::{
-    remote_shell_path, rsync_to, scp_from, shell_escape, ssh_status, valid_ssh_alias,
-};
+use crate::remote_host::{remote_shell_path, scp_from, shell_escape, ssh_status, valid_ssh_alias};
 use serde_json::Value;
 use std::env;
 use std::ffi::OsString;
@@ -21,7 +20,7 @@ pub(crate) fn run_qualify_remote(root: &Path, args: Vec<OsString>) -> RunnerResu
         return Ok(0);
     }
     installed_report::validate_contract(root, false)?;
-    prepare_remote_run(root, &options)?;
+    installed_remote::prepare_run_root(root, &options.host, &options.remote_run_root)?;
     let capture = capture_remote_report(root, &options);
     let cleanup = cleanup_remote_run(root, &options);
     match (capture, cleanup) {
@@ -243,71 +242,11 @@ impl CheckOptions {
     }
 }
 
-fn prepare_remote_run(root: &Path, options: &RemoteOptions) -> RunnerResult<()> {
-    let run_root = remote_shell_path(&options.remote_run_root);
-    let status = ssh_status(
-        root,
-        &options.host,
-        format!(
-            "set -eu; umask 077; case {run_root} in \"$HOME/.kyuubiki/lab-runs/\"*) ;; *) exit 2 ;; esac; mkdir -p {run_root}/source/workers/rust {run_root}/source/apps/web {run_root}/source/config"
-        ),
-    )?;
-    if status == 0 {
-        Ok(())
-    } else {
-        Err(format!(
-            "failed to prepare managed remote run root: {status}"
-        ))
-    }
-}
-
 fn capture_remote_report(root: &Path, options: &RemoteOptions) -> RunnerResult<u8> {
-    for (sources, destination) in [
-        (
-            vec![root.join("workers/rust/")],
-            format!(
-                "{}:{}/source/workers/rust/",
-                options.host, options.remote_run_root
-            ),
-        ),
-        (
-            ["mix.exs", "mix.lock", "config", "lib"]
-                .into_iter()
-                .map(|path| root.join("apps/web").join(path))
-                .collect(),
-            format!(
-                "{}:{}/source/apps/web/",
-                options.host, options.remote_run_root
-            ),
-        ),
-        (
-            vec![root.join(".env.example")],
-            format!("{}:{}/source/", options.host, options.remote_run_root),
-        ),
-        (
-            vec![root.join("config/toolchains.json")],
-            format!(
-                "{}:{}/source/config/",
-                options.host, options.remote_run_root
-            ),
-        ),
-    ] {
-        let status = rsync_to(
-            root,
-            &[
-                "target/",
-                "deps/",
-                "_build/",
-                "tmp/",
-                "erl_crash.dump",
-                ".DS_Store",
-            ],
-            &sources,
-            &destination,
-        )?;
-        if status != 0 {
-            return Ok(status);
-        }
+    let status =
+        installed_remote::sync_sources_status(root, &options.host, &options.remote_run_root)?;
+    if status != 0 {
+        return Ok(status);
     }
     let status = ssh_status(root, &options.host, remote_capture_command(options))?;
     if status != 0 {

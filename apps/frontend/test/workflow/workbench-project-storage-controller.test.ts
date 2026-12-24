@@ -235,6 +235,8 @@ for (const fails of [false, true]) {
     let completed: Promise<void> = Promise.resolve();
     service.updateModel = async () => assert.fail("save must not update the model before checkpointing");
     service.createModelVersion = async (modelId, input) => {
+      assert.equal(input.expected_version_id, "version-a");
+      assert.ok(!("expected_version_id" in input.payload));
       calls.push(`checkpoint:${modelId}:${input.name}`);
       if (fails) throw new Error("checkpoint rejected");
       return { version: { ...input, version_id: "version-new", model_id: modelId, project_id: "project-a",
@@ -242,7 +244,8 @@ for (const fails of [false, true]) {
         inserted_at: "2026-09-13T00:00:00Z", updated_at: "2026-09-13T00:00:00Z" } };
     };
     const controller = baseController(calls, projectRecord, {
-      projectLibraryBackendService: service,
+      projectContext: createWorkbenchProjectContext({ projectId: "project-a", modelId: "model-a", versionId: "version-a" }),
+      selectedVersionId: "version-a", projectLibraryBackendService: service,
       startTransition: (callback) => { completed = Promise.resolve(callback()); },
       setSelectedVersionId: (id) => { calls.push(`selected:${id}`); },
       setMessage: (message) => { calls.push(`message:${message}`); },

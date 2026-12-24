@@ -67,6 +67,53 @@ defmodule KyuubikiSdk.ControlPlaneClient do
   def health(client), do: request(client, :get, "/api/health")
   def protocol(client), do: request(client, :get, "/api/v1/protocol")
   def agents(client), do: request(client, :get, "/api/v1/protocol/agents")
+  def list_projects(client), do: request(client, :get, "/api/v1/projects")
+
+  @doc "Create a project using a request_id supplied before the initial write."
+  def create_project(client, payload) do
+    with :ok <- check_write(payload), do: request(client, :post, "/api/v1/projects", payload)
+  end
+
+  def create_model(client, project_id, payload) do
+    with :ok <- check_id(project_id),
+         :ok <- check_write(payload) do
+      request(client, :post, "/api/v1/projects/#{project_id}/models", payload)
+    end
+  end
+
+  @doc "Only append to the given revision. No unguarded fallback or automatic retry."
+  def create_model_version(client, model_id, base, payload) do
+    with :ok <- check_id(model_id),
+         :ok <- check_id(base),
+         :ok <- check_write(payload),
+         :ok <- check_base(payload, base) do
+      request(client, :post, "/api/v1/models/#{model_id}/versions/after/#{base}", payload)
+    end
+  end
+
+  @doc "Read the original write receipt. Unknown does not authorize resubmission."
+  def fetch_checkpoint(client, operation, parent_id, request_id)
+      when operation in ["model", "version", :model, :version] do
+    with :ok <- check_id(parent_id),
+         :ok <- check_request_id(request_id) do
+      request(client, :get, "/api/v1/checkpoints/#{operation}/#{parent_id}/#{request_id}")
+    end
+  end
+
+  def fetch_checkpoint(_, _, _, _), do: invalid_library("expected model or version checkpoint")
+
+  def fetch_model_version(client, version_id) do
+    with :ok <- check_id(version_id) do
+      request(client, :get, "/api/v1/model-versions/#{version_id}")
+    end
+  end
+
+  def fetch_project_bundle(client, project_id) do
+    with :ok <- check_id(project_id) do
+      request(client, :get, "/api/v1/projects/#{project_id}/bundle")
+    end
+  end
+
   def list_workflow_catalog(client), do: request(client, :get, "/api/v1/workflows/catalog")
 
   def fetch_workflow_catalog_workflow(client, workflow_id),
@@ -240,6 +287,37 @@ defmodule KyuubikiSdk.ControlPlaneClient do
       end
     end
   end
+
+  defp check_id(value) do
+    if is_binary(value) and Regex.match?(~r/\A[A-Za-z0-9_-]{1,160}\z/, value),
+      do: :ok,
+      else: invalid_library("invalid library id")
+  end
+
+  defp check_request_id(value) do
+    if is_binary(value) and Regex.match?(~r/\A[A-Za-z0-9_-]{16,128}\z/, value),
+      do: :ok,
+      else: invalid_library("invalid request_id")
+  end
+
+  defp check_write(payload) when is_map(payload) do
+    case Map.values(Map.take(payload, ["request_id", :request_id])) do
+      [id] -> check_request_id(id)
+      _ -> invalid_library("one request_id required")
+    end
+  end
+
+  defp check_write(_), do: invalid_library("expected a library record")
+
+  defp check_base(payload, base) do
+    case Map.values(Map.take(payload, ["expected_version_id", :expected_version_id])) do
+      [] -> :ok
+      [^base] -> :ok
+      _ -> invalid_library("conflicting expected_version_id")
+    end
+  end
+
+  defp invalid_library(message), do: {:error, %Error{type: :validation, message: message}}
 
   defp validate_auth(auth) do
     case Auth.validate(auth) do

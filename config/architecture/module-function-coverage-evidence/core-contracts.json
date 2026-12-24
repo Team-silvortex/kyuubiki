@@ -78,7 +78,6 @@
           "schemas/operator-qualification-review-decision.schema.json",
           "schemas/examples.operator-qualification-review-decision.json",
           "make/checks.mk",
-          "workers/rust/crates/script-runner/src/operator_qualification_release_records/review_decision.rs",
           "scripts/operator-reliability-rules.mjs",
           "workers/rust/crates/script-runner/src/operator_qualification_release_records.rs",
           "workers/rust/crates/script-runner/src/operator_qualification_release_records/review_decision.rs"

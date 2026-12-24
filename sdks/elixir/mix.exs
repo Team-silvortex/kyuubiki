@@ -4,7 +4,12 @@ defmodule KyuubikiSdk.MixProject do
   def project do
     [
       app: :kyuubiki_sdk,
-      version: "3.10.3",
+      version: "3.10.4",
+      description: "Headless study, workflow and control-plane client for Kyuubiki",
+      package: [
+        licenses: ["MIT"],
+        links: %{"Source" => "https://github.com/Team-silvortex/kyuubiki"}
+      ],
       elixir: "~> 1.19",
       start_permanent: Mix.env() == :prod,
       deps: deps()

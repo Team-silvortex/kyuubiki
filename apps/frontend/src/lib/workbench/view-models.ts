@@ -110,12 +110,18 @@ export function buildLibraryModelRows({
   kindLabel: (kind: string) => string;
   updatedAtLabel: (value: string) => string;
 }) {
+  const names = new Set<string>();
+  const repeated = new Set<string>();
+  for (const model of models) {
+    if (names.has(model.name)) repeated.add(model.name);
+    names.add(model.name);
+  }
   return models.map((model) => ({
     id: model.model_id,
     name: model.name,
     kindLabel: kindLabel(model.kind),
     updatedAt: updatedAtLabel(model.updated_at),
-    versionLabel: `v${model.latest_version_number ?? 1}`,
+    versionLabel: `v${model.latest_version_number ?? 1}` + (repeated.has(model.name) ? ` · ${model.model_id.slice(-8)}` : ""),
   }));
 }
 

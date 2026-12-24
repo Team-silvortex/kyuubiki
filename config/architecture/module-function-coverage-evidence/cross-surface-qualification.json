@@ -1,0 +1,259 @@
+{
+  "$schema": "../../../schemas/module-function-coverage-evidence.schema.json",
+  "schema_version": "kyuubiki.module-function-coverage-evidence/v2",
+  "summary": "Bounded evidence for provider binding in Hub, packaged solver protocol admission and Workbench parity with the Rust headless SDK. Current SDK and benchmark scopes require distinct evidence; historical grades do not transfer.",
+  "evidence_claims": [
+    {
+      "id": "headless-runtime-api-live-3103",
+      "status": "proven",
+      "grade": "verified",
+      "modules": [
+        "sdk-headless"
+      ],
+      "paradigms": [
+        "runtime_api"
+      ],
+      "dimensions": [
+        "execution"
+      ],
+      "files": [
+        "releases/usability-evidence/current/headless-runtime-api-verification.json",
+        "releases/usability-evidence/current/headless-thermal-ledger-3.10.3.json",
+        "workers/rust/crates/script-runner/src/headless_sdk_validation.rs",
+        "sdks/rust/examples/model_driven_thermal_reference.rs",
+        "config/architecture/headless-sdk-validation-qualification.json"
+      ],
+      "required_text": [
+        "\"total_passed\": 726",
+        "\"passed\": 103",
+        "\"passed\": 93",
+        "\"passed\": 530",
+        "\"skipped\": 0",
+        "\"failed\": 0",
+        "\"--include-ignored\"",
+        "\"test_execute_operator_task_batch\"",
+        "\"control plane client executes operator task batch\"",
+        "\"control_plane_executes_operator_task_batch\"",
+        "\"bending-bilayer_shift-r8-v1\"",
+        "--prepare-sdk-replay",
+        "KYUUBIKI_SDK_INCLUDE_IGNORED"
+      ]
+    },
+    {
+      "id": "protocol-worker-route-admission",
+      "status": "proven",
+      "grade": "verified",
+      "modules": [
+        "runtime-protocol"
+      ],
+      "paradigms": [
+        "sdk_operator"
+      ],
+      "dimensions": [
+        "security"
+      ],
+      "files": [
+        "workers/rust/crates/protocol/src/project_operator.rs",
+        "workers/rust/crates/protocol/src/operator_task_admission.rs",
+        "workers/rust/crates/protocol/src/tests/operator_task_ir.rs",
+        "reports/tensor-recalibration-20261223.md"
+      ],
+      "required_text": [
+        "pub fn build_project_operator_task",
+        "pub fn check_operator_task_admission",
+        "validate_package_authority(summary, &mut violations)",
+        "packaged_solver_uses_operator_abi_without_shadowing_builtin_rpc",
+        "operator_task_admission_accepts_coherent_central_and_offline_routes",
+        "operator_task_admission_rejects_digest_valid_authority_downgrades",
+        "operator_task_admission_rejects_coherent_but_wrong_central_package_identity",
+        "passed 23/23"
+      ]
+    },
+    {
+      "id": "workbench-rust-portable-gate-parity",
+      "status": "proven",
+      "grade": "verified",
+      "modules": [
+        "workbench-shell"
+      ],
+      "paradigms": [
+        "sdk_headless"
+      ],
+      "dimensions": [
+        "execution",
+        "contract",
+        "sdk_parity"
+      ],
+      "files": [
+        "workers/rust/crates/cli/tests/support/headless_parallel_solves.rs",
+        "apps/frontend/test/workflow/workbench-workflow-subgraph-trial.test.ts",
+        "sdks/rust/examples/workflow_gate.rs",
+        ".github/workflows/ci.yml",
+        "reports/tensor-recalibration-20261223.md"
+      ],
+      "required_text": [
+        "fn workbench_rust_gate_parity()",
+        "assert!(count(&owner)? > 0 && count(&peer)? > 0)",
+        "portable regression live: Workbench and public Rust SDK compare every outcome on two Agents",
+        "assert.deepEqual(normalize(native), normalize(report))",
+        "assert.equal(jobs.size, 36)",
+        "run_workflow_regression(&suite)?",
+        "parallel_solves::workbench_rust_gate_parity -- --exact --ignored",
+        "36 distinct receipts",
+        "[\"passed\", \"passed\", \"blocked\", \"blocked\", \"blocked\", \"blocked\"]"
+      ]
+    },
+    {
+      "id": "hub-provider-bound-credential-reference",
+      "status": "proven",
+      "grade": "verified",
+      "modules": [
+        "hub-shell"
+      ],
+      "paradigms": [
+        "security"
+      ],
+      "dimensions": [
+        "security"
+      ],
+      "files": [
+        "apps/desktop-shared/src/model-providers.ts",
+        "apps/hub-gui/src-tauri/src/model_credential.rs",
+        "apps/hub-gui/src-tauri/src/model_credential/tests.rs",
+        "tests/integration/hub-model-credentials.mjs"
+      ],
+      "required_text": [
+        "export function providerDirectory",
+        "fn selected(store: &dyn Store, revision: &str)",
+        "saved_reference_survives_reopen_but_not_rotation_or_removal",
+        "binds_to_exact_https_path_host_port_and_protocol",
+        "ipc_rejects_other_fields_and_never_offers_token_readback",
+        "assert.ok(!stored.includes(value))",
+        "assert.ok(!body.includes(record.token))"
+      ]
+    }
+  ],
+  "qualification_requirements": [
+    {
+      "id": "headless-runtime-api-current-suites",
+      "module_id": "sdk-headless",
+      "paradigm": "runtime_api",
+      "dimension": "execution",
+      "target": "verified",
+      "scope": "current/python-elixir-rust/zero-skips-and-parity",
+      "claims": ["headless-runtime-api-live-3103"],
+      "basis": [
+        "releases/usability-evidence/current/headless-runtime-api-verification.json",
+        "releases/usability-evidence/current/headless-thermal-ledger-3.10.3.json",
+        "config/architecture/headless-sdk-validation-qualification.json",
+        "reports/tensor-recalibration-20261223.md"
+      ],
+      "acceptance": "Run all three language suites against the current tree, retain the required runtime API checks with zero failures and skips, and verify all parity cases. The retained 2.15.0 report and a fresh partial run are not current qualification."
+    },
+    {
+      "id": "benchmark-current-one-million-catalog",
+      "module_id": "verification-evidence",
+      "paradigm": "benchmark",
+      "dimension": "benchmark",
+      "target": "qualified",
+      "scope": "current/one-million/full-manifest-and-source",
+      "claims": [],
+      "basis": [
+        "config/architecture/benchmark-qualification.json",
+        "config/benchmark-profile-coverage.json",
+        "reports/tensor-recalibration-20261223.md"
+      ],
+      "acceptance": "Rebuild the source-bound benchmark report. Match every current matrix and case pair exactly once at or above one million nodes, including electric-conduction-plane-quad-1m. A historical 39-case archive, a lower scale or a manifest alone cannot close this scope."
+    },
+    {
+      "id": "protocol-worker-package-admission",
+      "module_id": "runtime-protocol",
+      "paradigm": "sdk_operator",
+      "dimension": "security",
+      "target": "verified",
+      "scope": "task-ir/packaged-abi/central-and-offline-authority",
+      "claims": [
+        "protocol-worker-route-admission"
+      ],
+      "basis": [
+        "docs/module-architecture.md",
+        "reports/tensor-recalibration-20261223.md"
+      ],
+      "acceptance": "Check the packaged solver ABI and reject inconsistent authority and package identity at Task IR admission, including a valid digest with wrong authority. This does not qualify the native loader."
+    },
+    {
+      "id": "protocol-worker-package-end-to-end",
+      "module_id": "runtime-protocol",
+      "paradigm": "sdk_operator",
+      "dimension": "security",
+      "target": "qualified",
+      "scope": "worker-sdk/package-to-native-entry/central-and-offline",
+      "claims": [],
+      "basis": [
+        "docs/module-architecture.md",
+        "reports/tensor-recalibration-20261223.md"
+      ],
+      "acceptance": "Exercise an SDK-built package through each authorized route. Bind its identity, version and digest to the executable task and demonstrate that a mismatched artifact cannot reach native entry."
+    },
+    {
+      "id": "workbench-headless-portable-rust",
+      "module_id": "workbench-shell",
+      "paradigm": "sdk_headless",
+      "dimension": "execution",
+      "target": "verified",
+      "scope": "workbench-and-rust/portable-regression/two-agents",
+      "claims": [
+        "workbench-rust-portable-gate-parity"
+      ],
+      "basis": [
+        "docs/module-architecture.md",
+        "reports/tensor-recalibration-20261223.md"
+      ],
+      "acceptance": "Run the same suite independently through Workbench and the public Rust example. Require distinct job receipts on both Agents and compare all outcomes after normalizing only run-specific identifiers, including blocked cases."
+    },
+    {
+      "id": "workbench-headless-cross-language",
+      "module_id": "workbench-shell",
+      "paradigm": "sdk_headless",
+      "dimension": "sdk_parity",
+      "target": "qualified",
+      "scope": "workbench-and-official-sdks/portable-regression/shared-suite",
+      "claims": [],
+      "basis": [
+        "docs/module-architecture.md",
+        "reports/tensor-recalibration-20261223.md"
+      ],
+      "acceptance": "Run the same portable regression policy and cases through Workbench, Rust, Python and Elixir. Match physical values, branch outcomes and indeterminate versus blocked decisions with separate receipts. General SDK parity is insufficient."
+    },
+    {
+      "id": "hub-credential-binding-isolated",
+      "module_id": "hub-shell",
+      "paradigm": "security",
+      "dimension": "security",
+      "target": "verified",
+      "scope": "provider/protocol-endpoint-revision/isolated-store",
+      "claims": [
+        "hub-provider-bound-credential-reference"
+      ],
+      "basis": [
+        "docs/module-architecture.md",
+        "reports/tensor-recalibration-20261223.md"
+      ],
+      "acceptance": "Check exact provider endpoint and revision, rotation and removal with isolated credentials. The bridge must not return key material. A simulated store is not a native relaunch."
+    },
+    {
+      "id": "hub-credential-installed-relaunch",
+      "module_id": "hub-shell",
+      "paradigm": "security",
+      "dimension": "security",
+      "target": "qualified",
+      "scope": "installed/macos/keychain/relaunch-rotate-delete",
+      "claims": [],
+      "basis": [
+        "docs/module-architecture.md",
+        "reports/tensor-recalibration-20261223.md"
+      ],
+      "acceptance": "In an isolated installed Mac profile use a disposable test credential through normal Hub controls. Relaunch, verify exact binding, require refusal after endpoint change or stale revision, then rotate, delete and reopen. Record outcomes only; no secrets in artifacts."
+    }
+  ]
+}

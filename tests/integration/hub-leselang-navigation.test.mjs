@@ -11,6 +11,7 @@ import { verifyLeselangProjectLookup } from "./hub-leselang-lookup.shared.mjs";
 import { checkStudyAuthoring } from "./hub-leselang-authoring.shared.mjs";
 import { routeLeselangBridge, runShellLese } from "./leselang-browser-bridge.shared.mjs";
 import { verifyProcessControls } from "./leselang-processes.shared.mjs";
+import { attach } from "./hub-lese-carrier.shared.mjs";
 import { describeLeselang, leseWorker } from "./leselang-version.shared.mjs";
 
 const root = process.env.KYUUBIKI_LESELANG_ROOT;
@@ -57,6 +58,57 @@ test("Leselang VM navigates the real Hub and reads the visible destination", {
     return runShellLese({ page, carrier, endpoint, sdk, program, profile, projectId, afterClick });
   }
   await assertVisiblePage("projects", "tools");
+  await t.test("each public model action owns one Lese control and a fresh read-only receipt (dispatch isolated)",async ctx=>{
+    const host=await browser.newPage();
+    ctx.after(()=>host.close());
+    await host.goto(desktop.hubUrl,{waitUntil:"networkidle"});
+    const trace=[];
+    const close=await attach(host,root,["hub"],[],null,trace);
+    try {
+      const result=await host.evaluate(async()=>{
+        const {runApprovedStep}=await import("./hub-lese-route.js");
+        const {HUB_ASSISTANT_ACTIONS:catalog,hubActionBinding}=await import("./hub-app-config.js");
+        const {invoke}=window.__TAURI__.core, signal=new AbortController().signal;
+        const controls=[],sessions=new Set(),epochs=new Set();
+        async function record(command,data) {
+          if (command==="lese_execute") {
+            const {source,scope}=data;
+            sessions.add(scope.session);
+            epochs.add(scope.epoch);
+            if (source.includes("gui.click")) controls.push(source.match(/gui\.find\(name: "([a-z_]+)"\)/)[1]);
+            else if (source.includes("gui.set_text")) throw Error("Receipt may not mutate");
+          }
+          return invoke(command,data);
+        }
+        const completed=[];
+        for (const {id:action} of catalog) {
+          const step=await runApprovedStep({action,invoke:record,current:()=>true,signal,
+            dispatch(commit){
+              commit();
+              return {action,status:"completed"};
+            }});
+          if (step.status==="completed") completed.push(hubActionBinding(step.action).control);
+        }
+        let sent=0,approved=true;
+        const revoked=await runApprovedStep({action:catalog[0].id,invoke:record,signal,current:()=>approved,
+          dispatch(commit){
+            approved=false; // operator takes over while the separate confirmation is open
+            commit();
+            sent++;
+          }}).catch(e=>e.message);
+        return {controls,completed,revoked,sent,sessions:sessions.size,epochs:epochs.size,count:catalog.length};
+      });
+      assert.equal(result.epochs,1);
+      assert.equal(result.sessions,2*result.count+1);
+      assert.equal(result.sessions,trace.length);
+      assert.ok(trace.every(v=>v.effects>0 && !v.error));
+      assert.equal(new Set(result.completed).size,result.count);
+      assert.deepEqual(result.controls,[...result.completed,result.completed[0]]);
+      assert.equal(result.revoked,"lese:not-started");
+      assert.equal(result.sent,0);
+      ctx.diagnostic(result.count+" registered controls, "+result.sessions+" separate visits");
+    } finally { await close(); }
+  });
   await t.test("Study source: prewritten and authored programs use the same bounded Hub controls",
     async ctx => checkStudyAuthoring(ctx, { browser, carrier: makeCarrier(), dist, hubUrl: desktop.hubUrl }));
   const assertLibrary = async () => {
@@ -80,7 +132,14 @@ test("Leselang VM navigates the real Hub and reads the visible destination", {
       { ...model, baseUrl: "http://model.example" }, { ...model, baseUrl: "https://test.invalid?key=test" }]) {
       await assert.rejects(study(open, invalid), /Invalid non-secret model profile/);
     }
-    const result = await study(open, model);
+    const preset = { provider: "ollama", model: model.model };
+    for (const invalid of [{ ...preset, baseUrl: model.baseUrl }, { ...preset, provider: "unknown" },
+      { ...preset, protocol: "chat" }, { ...preset, apiKey: "never" }, { ...preset, approve: true }])
+      await assert.rejects(study(open, invalid), /Invalid non-secret model profile/);
+    const result = await study(open, preset);
+    assert.equal(await page.locator("#assistant-provider").inputValue(), preset.provider);
+    assert.equal(await page.locator("#assistant-model-picker").inputValue(), model.model);
+    assert.equal(await page.locator("#assistant-api-key").inputValue(), "");
     assert.deepEqual(result.report.result, { type: "boolean", value: true });
     assert.ok(!JSON.stringify(result.trace).includes(model.model));
     assert.equal(await page.locator("#mission-room[open]").count(), 1);

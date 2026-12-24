@@ -13,7 +13,7 @@
 #model-run-strip button { flex: none; }
 #model-control-open { color: var(--accent); border-color: currentColor; }
 #assistant-llm-panel .hub-field :is(input, select) { height: 2.8rem; border-radius: 10px; }
-#assistant-llm-panel .hub-field { justify-content: end; gap: .4rem; }
+#assistant-llm-panel .hub-field { gap: .4rem; }
 #assistant-llm-panel .hub-assistant-form { padding: .35rem; gap: .8rem; }
 .hub-assistant-sheet:has(#assistant-llm-panel:not(.hidden)) :is(.hub-assistant-context, #assistant-intro-copy) { display: none; }
 .hub-assistant-sheet [data-model-stop]:not([hidden]) { border-color: #efab73; }

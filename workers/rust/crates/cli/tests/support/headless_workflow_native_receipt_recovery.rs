@@ -38,7 +38,7 @@ fn records(root: &Path, job: &str) -> Result<Vec<Value>> {
     Ok(result)
 }
 
-fn wait_gate(server: &LiveServer, root: &Path, job: &str, domain: Domain) -> Result<Value> {
+fn wait_gate(server: &LiveServer, root: &Path, job: &str, expected: &str) -> Result<Value> {
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
         if let Ok(bytes) = fs::read(root.join("native-recovery-held.json")) {
@@ -49,12 +49,12 @@ fn wait_gate(server: &LiveServer, root: &Path, job: &str, domain: Domain) -> Res
                 )
             })?;
             assert_eq!(held["job_id"], job);
-            assert_eq!(held["task_id"], format!("{job}:quality:{}", domain.quality));
+            assert_eq!(held["task_id"], format!("{job}:{expected}"));
             return Ok(held);
         }
         if Instant::now() >= deadline {
             return Err(format!(
-                "next node never reached admission boundary: {}",
+                "workflow did not reach the boundary for {expected}: {}",
                 server.logs()
             )
             .into());
@@ -109,14 +109,49 @@ fn insert_branch(req: &mut Value, chosen: bool) {
     ]);
 }
 
+#[derive(Clone, Copy)]
+enum Window {
+    JournalOnly,
+    Committed,
+}
+
+fn check_blocked(response: &Value) {
+    assert_eq!(response["job"]["status"], "failed", "{response}");
+    let result = &response["result"];
+    let recovery = &result["recovery"];
+    assert_eq!(recovery["state"], "recovery_blocked");
+    assert_eq!(recovery["envelope_retained"], true);
+    assert_eq!(recovery["native_result_checkpoint_count"], 0);
+    let last = recovery["history"].as_array().unwrap().last().unwrap();
+    assert_eq!(
+        last["reason"],
+        "native_workflow_recovery_receipt_unavailable"
+    );
+    assert_eq!(
+        last["next_action"],
+        "restore_original_native_receipt_or_explicit_resubmit"
+    );
+    for key in [
+        "diagnose.summary",
+        "quality.summary",
+        "objective.summary",
+        "decision.summary",
+    ] {
+        assert!(result["artifacts"].get(key).is_none(), "{key}");
+    }
+}
+
 fn run_round(
     domain: Domain,
+    window: Window,
     lose_receipt: bool,
     solve: bool,
     branch: Option<bool>,
     typed: bool,
     postgres_url: Option<&str>,
 ) -> Result<()> {
+    let began = Instant::now();
+    let pending = matches!(window, Window::JournalOnly);
     let mut owner = LiveAgent::start()?;
     let peer = LiveAgent::start()?;
     let data = Scratch::new()?;
@@ -124,7 +159,10 @@ fn run_round(
     let database = data.0.join("receipt-recovery.sqlite3");
     fs::write(
         data.0.join("native-recovery-gate"),
-        "pause-before-next-native-admission",
+        match window {
+            Window::JournalOnly => "hold-before-native-retain",
+            Window::Committed => "pause-before-next-native-admission",
+        },
     )?;
     let start_server = |agent_port, peer_port, root: &Path, database: &Path| {
         if let Some(url) = postgres_url {
@@ -171,22 +209,28 @@ fn run_round(
         .as_str()
         .ok_or("missing job")?
         .to_owned();
-    let held = wait_gate(&server, &data.0, &job, domain)?;
+    let expected = match window {
+        Window::JournalOnly => format!("diagnose:{}", domain.diagnostic),
+        Window::Committed => format!("quality:{}", domain.quality),
+    };
+    let held = wait_gate(&server, &data.0, &job, &expected)?;
     if typed {
         assert_eq!(
             held["task_ir"]["integrity"]["task_digest_encoding"],
             TASK_DIGEST_TYPED_V2
         );
-        assert_eq!(held["task_ir"]["config"]["precision_witness"], witness);
         assert_eq!(
             held["task_digest"],
             compute_operator_task_digest(&held["task_ir"])?
         );
-        let values = held["task_ir"]["config"]["precision_witness"]
-            .as_array()
-            .unwrap();
-        assert!(values[0].is_i64() && values[1].is_f64());
-        assert_eq!(values[2].as_f64().unwrap().to_bits(), (-0.0f64).to_bits());
+        if !pending {
+            assert_eq!(held["task_ir"]["config"]["precision_witness"], witness);
+            let values = held["task_ir"]["config"]["precision_witness"]
+                .as_array()
+                .unwrap();
+            assert!(values[0].is_i64() && values[1].is_f64());
+            assert_eq!(values[2].as_f64().unwrap().to_bits(), (-0.0f64).to_bits());
+        }
         let diagnostic: Value =
             serde_json::from_slice(&fs::read(data.0.join("native-recovery-diagnostic.json"))?)?;
         assert_eq!(
@@ -209,8 +253,9 @@ fn run_round(
     assert_eq!(original["job"]["status"], "solving");
     assert_eq!(original["result"]["recovery"]["generation"], 1);
     assert_eq!(
-        original["result"]["recovery"]["native_result_checkpoint_count"], 1,
-        "the completed diagnosis is durable before the next admission"
+        original["result"]["recovery"]["native_result_checkpoint_count"],
+        usize::from(!pending),
+        "journal completion and checkpoint commit are distinct boundaries"
     );
     assert_eq!(
         original["result"]["recovery"]["solve_checkpoint_count"],
@@ -238,7 +283,12 @@ fn run_round(
         .join("operator-task-dispatches")
         .join(format!("{}.json", record["attempt_id"].as_str().unwrap()));
     let bytes = fs::read(&path)?;
-    assert_eq!(count(&owner)?, if solve { 2 } else { 1 });
+    if pending {
+        assert_eq!(record["task_digest"], held["task_digest"]);
+        assert_eq!(record["task_id"], held["task_id"]);
+    }
+    let started = count(&owner)?;
+    assert_eq!(started, if solve { 2 } else { 1 });
     assert_eq!(count(&peer)?, 0);
     // Lose the real BEAM after successful diagnosis, with scoring not yet admitted.
     drop(server);
@@ -247,6 +297,8 @@ fn run_round(
         owner.stop_process()?;
         owner.start_process()?;
     }
+    let baseline = count(&owner)? + count(&peer)?;
+    assert_eq!(baseline, if lose_receipt { 0 } else { started });
     let restarted = start_server(owner.port(), peer.port(), &data.0, &database)?;
     let ended = wait_terminal(&restarted, &job)?;
     let recovery = &ended["result"]["recovery"];
@@ -267,9 +319,14 @@ fn run_round(
         bytes,
         "receipt retrieval must not rewrite dispatch evidence"
     );
-    let mut sdk = ServiceHeadlessExecutor::try_new(&format!("http://127.0.0.1:{}", restarted.port))
-        .map_err(|error| error.message)?;
-    {
+    if pending && lose_receipt {
+        check_blocked(&ended);
+        assert_eq!(records(&data.0, &job)?, retained);
+        assert_eq!(count(&owner)? + count(&peer)?, 0);
+    } else {
+        let mut sdk =
+            ServiceHeadlessExecutor::try_new(&format!("http://127.0.0.1:{}", restarted.port))
+                .map_err(|error| error.message)?;
         // Losing the Agent's volatile receipt is recoverable from the verified durable
         // Orchestra checkpoint. Neither that receipt nor completed solves may be replayed.
         assert_eq!(ended["job"]["status"], "completed", "{ended}");
@@ -340,7 +397,7 @@ fn run_round(
             );
         }
         assert_dispatches(&sdk, &data.0, &job, domain, false)?;
-        if typed {
+        if typed && !pending {
             let scoring = records(&data.0, &job)?
                 .into_iter()
                 .find(|record| record["operator_id"] == domain.quality)
@@ -370,9 +427,35 @@ fn run_round(
             .map_err(|error| error.message)?;
         assert_eq!(waited.result["status"], "completed");
     }
+    let added = count(&owner)? + count(&peer)? - baseline;
     drop(restarted);
+    if pending && lose_receipt {
+        let reopened = start_server(owner.port(), peer.port(), &data.0, &database)?;
+        let checked = wait_terminal(&reopened, &job)?;
+        check_blocked(&checked);
+        assert_eq!(checked["result"]["recovery"], *recovery);
+        assert_eq!(fs::read(&path)?, bytes);
+        assert_eq!(records(&data.0, &job)?, retained);
+        assert_eq!(count(&owner)? + count(&peer)?, 0);
+    }
     if let Some(scope) = postgres_scope.as_mut() {
         scope.cleanup()?;
+        let before = &original["result"]["recovery"];
+        let evidence = json!({
+            "domain": domain.name, "job": job, "branch": branch,
+            "elapsed_ms": began.elapsed().as_millis(),
+            "owner_restarted": lose_receipt,
+            "checkpoint_counts": [before["solve_checkpoint_count"], before["branch_checkpoint_count"], before["native_result_checkpoint_count"]],
+            "started_before": started, "added_after": added,
+            "diagnostic_digest": record["task_digest"],
+            "encoding": recovery["native_task_digest_encoding"],
+            "envelope_sha256": recovery["envelope_sha256"],
+            "generation": recovery["generation"],
+            "status": ended["job"]["status"], "recovery": recovery["state"],
+            "retained": recovery["envelope_retained"],
+            "blocked_rechecked": pending && lose_receipt
+        });
+        eprintln!("TYPED_POSTGRES_EVIDENCE {evidence}");
     }
     Ok(())
 }
@@ -381,7 +464,7 @@ fn run_round(
 fn real_native_workflow_restart_reuses_original_success_receipt_without_duplicate_execution()
 -> Result<()> {
     for domain in DOMAINS {
-        run_round(domain, false, false, None, false, None)?;
+        run_round(domain, Window::Committed, false, false, None, false, None)?;
     }
     Ok(())
 }
@@ -389,14 +472,22 @@ fn real_native_workflow_restart_reuses_original_success_receipt_without_duplicat
 #[test]
 fn real_native_workflow_restart_with_lost_agent_receipt_uses_checkpoint_without_replay()
 -> Result<()> {
-    run_round(DOMAINS[0], true, false, None, false, None)
+    run_round(
+        DOMAINS[0],
+        Window::Committed,
+        true,
+        false,
+        None,
+        false,
+        None,
+    )
 }
 
 #[test]
 fn real_solved_workflow_restart_reuses_durable_artifacts_before_native_receipt_recovery()
 -> Result<()> {
     for domain in DOMAINS {
-        run_round(domain, false, true, None, false, None)?;
+        run_round(domain, Window::Committed, false, true, None, false, None)?;
     }
     Ok(())
 }
@@ -404,7 +495,15 @@ fn real_solved_workflow_restart_reuses_durable_artifacts_before_native_receipt_r
 #[test]
 fn real_branch_workflow_restart_retains_route_before_native_receipt_recovery() -> Result<()> {
     for (domain, chosen) in [(DOMAINS[0], true), (DOMAINS[1], false)] {
-        run_round(domain, false, true, Some(chosen), false, None)?;
+        run_round(
+            domain,
+            Window::Committed,
+            false,
+            true,
+            Some(chosen),
+            false,
+            None,
+        )?;
     }
     Ok(())
 }
@@ -413,19 +512,43 @@ fn real_branch_workflow_restart_retains_route_before_native_receipt_recovery() -
 fn real_typed_solved_branch_workflow_restart_preserves_numeric_identity_without_reexecution()
 -> Result<()> {
     for (index, domain) in DOMAINS.into_iter().enumerate() {
-        run_round(domain, false, true, Some(index % 2 == 0), true, None)?;
+        run_round(
+            domain,
+            Window::Committed,
+            false,
+            true,
+            Some(index % 2 == 0),
+            true,
+            None,
+        )?;
     }
     Ok(())
 }
 
 #[test]
 fn real_typed_workflow_lost_agent_receipt_recovers_after_solve_and_branch_restore() -> Result<()> {
-    run_round(DOMAINS[0], true, true, Some(true), true, None)
+    run_round(
+        DOMAINS[0],
+        Window::Committed,
+        true,
+        true,
+        Some(true),
+        true,
+        None,
+    )
 }
 
 #[test]
 fn real_typed_raw_workflow_restart_preserves_input_numeric_identity() -> Result<()> {
-    run_round(DOMAINS[0], false, false, None, true, None)
+    run_round(
+        DOMAINS[0],
+        Window::Committed,
+        false,
+        false,
+        None,
+        true,
+        None,
+    )
 }
 
 #[test]
@@ -434,7 +557,15 @@ fn real_typed_postgres_solved_branch_restart_preserves_identity_without_reexecut
 {
     let url = std::env::var("KYUUBIKI_HEADLESS_LIVE_TEST_POSTGRES_URL")?;
     for (index, domain) in DOMAINS.into_iter().enumerate() {
-        run_round(domain, false, true, Some(index % 2 == 0), true, Some(&url))?;
+        run_round(
+            domain,
+            Window::Committed,
+            false,
+            true,
+            Some(index % 2 == 0),
+            true,
+            Some(&url),
+        )?;
     }
     Ok(())
 }
@@ -443,12 +574,63 @@ fn real_typed_postgres_solved_branch_restart_preserves_identity_without_reexecut
 #[ignore = "requires an explicitly provisioned disposable PostgreSQL test database"]
 fn real_typed_postgres_lost_agent_receipt_recovers_after_checkpoint_restore() -> Result<()> {
     let url = std::env::var("KYUUBIKI_HEADLESS_LIVE_TEST_POSTGRES_URL")?;
-    run_round(DOMAINS[0], true, true, Some(true), true, Some(&url))
+    run_round(
+        DOMAINS[0],
+        Window::Committed,
+        true,
+        true,
+        Some(true),
+        true,
+        Some(&url),
+    )
 }
 
 #[test]
 #[ignore = "requires an explicitly provisioned disposable PostgreSQL test database"]
 fn real_typed_postgres_raw_restart_preserves_input_numeric_identity() -> Result<()> {
     let url = std::env::var("KYUUBIKI_HEADLESS_LIVE_TEST_POSTGRES_URL")?;
-    run_round(DOMAINS[0], false, false, None, true, Some(&url))
+    run_round(
+        DOMAINS[0],
+        Window::Committed,
+        false,
+        false,
+        None,
+        true,
+        Some(&url),
+    )
+}
+
+#[test]
+fn real_typed_restart_between_native_reply_and_checkpoint_recovers_or_blocks() -> Result<()> {
+    for lost in [false, true] {
+        run_round(
+            DOMAINS[0],
+            Window::JournalOnly,
+            lost,
+            true,
+            None,
+            true,
+            None,
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires an explicitly provisioned disposable PostgreSQL test database"]
+fn real_typed_postgres_restart_between_native_reply_and_checkpoint_recovers_or_blocks() -> Result<()>
+{
+    let url = std::env::var("KYUUBIKI_HEADLESS_LIVE_TEST_POSTGRES_URL")?;
+    for lost in [false, true] {
+        run_round(
+            DOMAINS[0],
+            Window::JournalOnly,
+            lost,
+            true,
+            None,
+            true,
+            Some(&url),
+        )?;
+    }
+    Ok(())
 }

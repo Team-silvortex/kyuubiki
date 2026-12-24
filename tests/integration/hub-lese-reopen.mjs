@@ -7,7 +7,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium, ROOT } from "./desktop-shell-regression.shared.mjs";
 import { rackReceipts } from "./hub-lese-receipts.shared.mjs";
-import { standReceipts } from "./hub-lese-stand-receipts.shared.mjs";
+import { standReceipts, standExample } from "./hub-lese-stand-receipts.shared.mjs";
 import { fieldReceipts } from "./hub-lese-field-receipts.shared.mjs";
 import { beamReceipts } from "./hub-lese-beam-receipts.shared.mjs";
 
@@ -23,6 +23,10 @@ const trial = JSON.parse(await readFile(path.join(session,"trial.json"),"utf8"))
 const full = trial.mode.includes("-full");
 const beam = trial.mode.includes("-beam");
 const stand=trial.mode.includes("-stand");
+const fourth=trial.mode.includes("-stand-four");
+const tight=trial.mode.includes("-stand-tight");
+const single=trial.mode.includes("-stand-single");
+const envelope=stand && standExample(fourth?"fourth":tight?"tight":single?"single":"control");
 assert.ok(!stand || !previous);
 const held=trial.mode.includes("-held");
 const field=held || trial.mode.includes("-field");
@@ -41,7 +45,7 @@ try {
   assert.equal(await page.locator("script,iframe,object,embed").count(),0);
   const doc = JSON.parse(await page.locator("details pre").textContent());
   assert.equal(doc.format,stand ? "kyuubiki.stand-lese/v1" : field ? "kyuubiki.field-lese/v1" : beam ? "kyuubiki.beam-lese/v1" : "kyuubiki.truss-lese/v1");
-  assert.equal(doc.progress.jobs,stand ? 9 : field ? (held ? 2 : 3) : beam ? 2 : full ? 48 : 24);
+  assert.equal(doc.progress.jobs,stand ? envelope.loadsN.length*3 : field ? (held ? 2 : 3) : beam ? 2 : full ? 48 : 24);
   assert.equal(doc.progress.phase,"done");
   assert.equal(doc.lese.version,"0.5.1");
   const stages = stand ? ["inspect","read","design","project","geometry","save","solve","design","design"] :
@@ -63,12 +67,18 @@ try {
     assert.ok(visible.includes(label) && visible.includes(value));
   }
   const bind = trial.mode.endsWith("-bind");
-  const proof = stand ? await standReceipts(api,doc,bind) :
+  const proof = stand ? await standReceipts(api,doc,bind,fourth||tight||single?envelope:undefined) :
     field ? await fieldReceipts(api,doc,bind,held) : beam ? await beamReceipts(api,doc,bind) : await rackReceipts(api,doc,baseline,full,bind);
   if (stand && trial.mode.startsWith("--fixture")) {
     assert.equal(doc.modelCalls.length,10);
     assert.equal(doc.modelCalls[8].repair,"sections");
-    assert.equal(doc.best,1);
+    assert.equal(doc.best,tight?null:fourth?3:1);
+    assert.deepEqual(doc.designs.map(d=>d.passes),[!tight && !fourth,single,!tight]);
+    if (tight) assert.equal(proof.oracle.feasible,0);
+    if (single) {
+      assert.deepEqual(doc.designs.map(d=>d.volumeCm3),[6,6,6]);
+      assert.equal(proof.overheadPercent,0);
+    }
   } else if (field && trial.mode.startsWith("--fixture")) {
     assert.equal(doc.modelCalls.length,9);
     assert.equal(doc.modelCalls[3].repair,"boundary_mismatch");

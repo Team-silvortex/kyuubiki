@@ -129,13 +129,32 @@ fn shared_mirrors_only_ship_assets_owned_by_the_shell() {
     sync_shared_assets(root, &mut stats).unwrap();
     for (app, _) in DESKTOP_APPS {
         let shared = root.join("apps").join(app).join("ui/shared");
-        assert!(shared.join("gui-automation.js").is_file());
+        for name in [
+            "gui-automation.js",
+            "lese-visit.js",
+            "lese-bridge.js",
+            "lese-native-promise.js",
+        ] {
+            assert!(shared.join(name).is_file(), "{app}/{name}");
+        }
+        // Workbench executes the study; Installer only observes solver readiness.
         for name in [
             "beam-mission.js",
+            "field-mission.js",
+            "stand-mission.js",
+            "truss-study.js",
+        ] {
+            assert_eq!(
+                shared.join(name).exists(),
+                matches!(app, "hub-gui" | "workbench-gui"),
+                "{app}/{name}"
+            );
+        }
+        for name in [
             "beam-study-diagnostics.js",
             "beam-guided-copy.js",
-            "truss-study.js",
             "truss-study-copy.js",
+            "model-providers.js",
         ] {
             assert_eq!(shared.join(name).exists(), app == "hub-gui", "{app}/{name}");
         }

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { cp, lstat, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -25,5 +26,27 @@ export async function bindEditorOrigin(temp, assets, frontend) {
   }
   // The same isEditorStudy guard may be inlined into multiple route chunks.
   assert.ok(rebound > 0, "Missing the exact compiled study editor origin guard");
+  return root;
+}
+
+async function editorFingerprint(root) {
+  const hash = createHash("sha256");
+  const files = (await readdir(root, { recursive: true, withFileTypes: true }))
+    .filter(entry => entry.isFile() && /\.(?:html|css|js)$/.test(entry.name))
+    .map(entry => path.relative(root, path.join(entry.parentPath, entry.name)))
+    .sort();
+  assert.ok(files.includes("index.html") && files.includes("research/beam.html"));
+  for (const rel of files) {
+    const data = await readFile(path.join(root, rel));
+    hash.update(JSON.stringify([rel, data.length]) + "\n").update(data);
+  }
+  return { files: files.length, sha256: hash.digest("hex") };
+}
+
+export async function isolatedEditor(home, assets, frontend, proof) {
+  const root = await bindEditorOrigin(home, assets, frontend);
+  proof.editor = { origin: frontend, original: await editorFingerprint(assets), served: await editorFingerprint(root) };
+  assert.equal(proof.editor.original.files, proof.editor.served.files);
+  assert.notEqual(proof.editor.original.sha256, proof.editor.served.sha256);
   return root;
 }

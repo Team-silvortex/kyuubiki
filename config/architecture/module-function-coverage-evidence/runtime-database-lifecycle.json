@@ -1,8 +1,34 @@
 {
   "$schema": "../../../schemas/module-function-coverage-evidence.schema.json",
   "schema_version": "kyuubiki.module-function-coverage-evidence/v2",
-  "summary": "Scoped baseline ledger/startup gate, SQLite copy lifecycle and revision-2 model receipts, plus opt-in revision-3 project creation receipts qualified on SQLite and volatile memory. The thermal catalog follow-up corrects three diagnostic fixtures and native metric/decision gaps; the expanded selection passes 550 tests with 47 skips. Concurrent project-receipt controls use runtime WAL with initialization before pool startup, not offline DELETE mode. Revision 4 adds project-owned Lese assets, SQLite copy upgrade and rollback, and disposable backend checks. Earlier installed-macOS proof applies to revision 2 only. Revision-3 GUI identity allocation, PostgreSQL execution, installed activation, whole-system restore and power-loss qualification remain open.",
+  "summary": "Scoped baseline ledger/startup gate, SQLite copy lifecycle and revision-2 model receipts, plus opt-in revision-3 project creation receipts qualified on SQLite and volatile memory. The thermal catalog follow-up corrects three diagnostic fixtures and native metric/decision gaps; the expanded selection passes 550 tests with 47 skips. Concurrent project-receipt controls use runtime WAL with initialization before pool startup, not offline DELETE mode. Revision 4 adds project-owned Lese assets, SQLite copy upgrade and rollback, and disposable backend checks. Earlier installed-macOS proof applies to revision 2 only. The 3.10.3 Linux CLI qualifies a reviewed offline SQLite switch only. PostgreSQL 16.14 verified revision-2 checkpoint concurrency, rollback and restart on a restored Linux candidate at data version 4. Revision-3 GUI identity allocation, installed GUI activation, whole-system restore and power-loss qualification remain open.",
   "evidence_claims": [
+    {
+      "id": "postgres-checkpoint-adoption-replay-3103",
+      "status": "proven",
+      "grade": "qualified",
+      "modules": ["orchestra-control-plane"],
+      "paradigms": ["persistence_provenance"],
+      "dimensions": ["recovery"],
+      "files": [
+        "releases/usability-evidence/current/postgres-checkpoint-3.10.3.json",
+        "tests/integration/postgres-checkpoint-lifecycle.exs",
+        "apps/web/test/kyuubiki_web/library/checkpoint_receipt_transaction_test.exs",
+        "apps/web/test/kyuubiki_web/storage/database_postgres_test.exs",
+        "apps/web/lib/kyuubiki_web/storage/database_migrations.ex",
+        "reports/coverage-p0-3103-20261223.md",
+        "docs/data-lifecycle.html"
+      ],
+      "required_text": [
+        "postgres-checkpoint-migration-replay",
+        "CHECKPOINT_EVIDENCE",
+        "receipt insertion failure rolls back the model/version and a clean retry commits once",
+        "Repo.rollback(:test_rollback)",
+        "conflict",
+        "1ebcc230985cd5c055eab32bf0eef9436a0bc2e5881a8ac9f15968422631a1a5",
+        "PostgreSQL 16.14: checkpoint recovery"
+      ]
+    },
     {
       "id": "project-lese-asset-revision-and-reopen",
       "status": "proven",
@@ -150,6 +176,43 @@
         "NATIVE_RETRY_RELOAD_PASS",
         "one new model, two versions, two durable",
         "Automatic retry keys were WebView-session-local in this round"
+      ]
+    },
+    {
+      "id": "installer-sqlite-reviewed-linux-3103",
+      "status": "proven",
+      "grade": "qualified",
+      "modules": [
+        "runtime-installer"
+      ],
+      "paradigms": [
+        "deployment_update"
+      ],
+      "dimensions": [
+        "recovery"
+      ],
+      "files": [
+        "releases/usability-evidence/current/installer-sqlite-reviewed-3.10.3.json",
+        "releases/usability-evidence/current/installer-sqlite-activation-3.10.3.json",
+        "tests/integration/installer-sqlite-candidates.exs",
+        "workers/rust/crates/installer/src/runtime_payload/data.rs",
+        "workers/rust/crates/installer/src/tests/runtime_payload/database.rs",
+        "reports/coverage-p0-3103-20261223.md"
+      ],
+      "required_text": [
+        "\"verdict\": \"pass\"",
+        "\"scope\": \"managed-runtime/update/data-compatibility-preflight\"",
+        "\"verdict\": \"failed\"",
+        "\"incompatible_apply\": \"SQLite verification is incompatible with the sealed runtime reader\"",
+        "\"swapped_snapshot\": \"SQLite candidate differs from the verified snapshot\"",
+        "\"old_data_unchanged\": true",
+        "\"wrong_approval\": \"runtime data review changed; review the candidate again\"",
+        "\"candidate_sha256\": \"51fd917ecb70dd90462d62ac8adc9067a9dbf66130524090c3a001db55774304\"",
+        "\"restart_read\": {",
+        "\"manual_rollback\": {",
+        "SqliteLifecycle.upgrade!",
+        "kyuubiki.runtime-data-review/v1",
+        "reviewed_generation_does_not_authorize_changed_payload_data_or_verification"
       ]
     }
   ]

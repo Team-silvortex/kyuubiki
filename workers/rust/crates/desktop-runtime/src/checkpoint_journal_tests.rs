@@ -32,6 +32,121 @@ fn intent(index: usize) -> CheckpointIntent {
 }
 
 #[test]
+fn study_can_only_reconcile_its_own_new_writes_but_main_can_reopen_all() {
+    use StudyCheckpointRequest::{List, Remove, Reserve};
+    let f = Fixture::new();
+    let foreign = intent(1);
+    let own = intent(2);
+    f.store().reserve(foreign.clone()).unwrap();
+    let visit = StudyCheckpoints::default();
+    let call = |request| visit.apply(request, &f.store());
+    assert_eq!(call(List {}).unwrap(), serde_json::json!([]));
+    for payload in [
+        foreign.clone(),
+        CheckpointIntent {
+            request_id: own.request_id.clone(),
+            ..foreign.clone()
+        },
+    ] {
+        assert_eq!(
+            call(Reserve { payload }).unwrap_err(),
+            "checkpoint:journal_busy"
+        );
+    }
+    assert_eq!(
+        call(Reserve {
+            payload: own.clone()
+        })
+        .unwrap()["isNew"],
+        true
+    );
+    assert_eq!(
+        call(Reserve {
+            payload: own.clone()
+        })
+        .unwrap()["isNew"],
+        false
+    );
+    assert_eq!(call(List {}).unwrap(), serde_json::json!([own]));
+    let remove = |item: &CheckpointIntent| Remove {
+        key: item.key.clone(),
+        request_id: item.request_id.clone(),
+    };
+    assert!(call(remove(&foreign)).is_err());
+    assert!(
+        call(Remove {
+            key: own.key.clone(),
+            request_id: foreign.request_id.clone()
+        })
+        .is_err()
+    );
+    let next = StudyCheckpoints::default();
+    assert_eq!(
+        next.apply(List {}, &f.store()).unwrap(),
+        serde_json::json!([])
+    );
+    assert!(next.apply(remove(&own), &f.store()).is_err());
+    assert_eq!(f.store().read().unwrap(), [foreign.clone(), own.clone()]);
+    assert!(call(remove(&own)).unwrap().is_null());
+    assert_eq!(f.store().read().unwrap(), [foreign]);
+}
+
+#[test]
+fn study_retires_stale_ownership_when_main_reconciles_and_replaces_a_write() {
+    use StudyCheckpointRequest::{List, Remove, Reserve};
+    let f = Fixture::new();
+    let visit = StudyCheckpoints::default();
+    let own = intent(3);
+    visit
+        .apply(
+            Reserve {
+                payload: own.clone(),
+            },
+            &f.store(),
+        )
+        .unwrap();
+    f.store().remove(&own.key, &own.request_id).unwrap();
+    let replacement = CheckpointIntent {
+        request_id: intent(4).request_id,
+        ..own.clone()
+    };
+    f.store().reserve(replacement.clone()).unwrap();
+    assert_eq!(
+        visit.apply(List {}, &f.store()).unwrap(),
+        serde_json::json!([])
+    );
+    for request_id in [own.request_id, replacement.request_id.clone()] {
+        assert!(
+            visit
+                .apply(
+                    Remove {
+                        key: own.key.clone(),
+                        request_id
+                    },
+                    &f.store()
+                )
+                .is_err()
+        );
+    }
+    assert_eq!(f.store().read().unwrap(), [replacement]);
+}
+
+#[test]
+fn study_checkpoint_accepts_only_strict_metadata_calls() {
+    let item = intent(5);
+    let call = serde_json::json!({"action":"reserve_checkpoint_intent","payload":item});
+    assert!(serde_json::from_value::<StudyCheckpointRequest>(call).is_ok());
+    for invalid in [
+        serde_json::json!({"action":"list_checkpoint_intents","scope":"all"}),
+        serde_json::json!({"action":"remove_checkpoint_intent","key":item.key}),
+        serde_json::json!({"action":"reserve_checkpoint_intent","payload":{"data":[]}}),
+        serde_json::json!({"action":"service_start"}),
+    ] {
+        assert!(serde_json::from_value::<StudyCheckpointRequest>(invalid).is_err());
+    }
+}
+
+#[test]
 fn identity_survives_store_reopen_and_cleanup_requires_exact_request() {
     let f = Fixture::new();
     let original = f.store().reserve(intent(1)).unwrap();

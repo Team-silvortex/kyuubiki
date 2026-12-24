@@ -24,14 +24,16 @@
       </section>
 
       <section class="docs-card docs-section" id="current-checkpoint">
-        <h2>Daji 3.10.3 checkpoint</h2>
+        <h2>Daji 3.10.4 checkpoint</h2>
         <p class="docs-copy">
-          Reviewed December 23, 2026. Version labels describe different things;
+          Reviewed December 24, 2026. Version labels describe different things;
           verify the relevant source before reproducing a result.
           The sealed Workbench lab candidate remains <code>daji 3.8.4</code>, build 3080401.
         </p>
         <ul class="docs-list">
-          <li><strong>Development and packaging:</strong> the book, desktop shells, runtime and SDK package manifests target 3.10.3.</li>
+          <li><strong>Development and packaging:</strong> the book, desktop shells, runtime and SDK package manifests target 3.10.4.</li>
+          <li><strong>Interrupted work:</strong> <a href="./tutorial-pwdt-automation.html#checkpoint-retries">check a pending save</a>
+            before repeating it. A saved version and a newer local draft can both exist.</li>
           <li><strong>Lese 0.5.1:</strong> <a href="./tutorial-pwdt-automation.html#hub-lese-mission">choose a study in Hub</a>,
             review its permissions, then <a href="./tutorial-pwdt-automation.html#load-case-batches">inspect the saved cases</a>.
             The last solve is not necessarily the case governing the recommendation.</li>
@@ -44,10 +46,10 @@
           <li><strong>Design checks:</strong> <a href="./tutorial-first-research.html#beam-design-sweep">compare beam designs in Workbench</a>, declare a <a href="./tutorial-headless-rust.html#robust-workflow">bounded study in Rust</a> or <a href="./tutorial-headless-rust.html#coupled-step">review 3D checks</a> on synthetic stepped beams.</li>
           <li><strong>Hub:</strong> change languages or refresh while inspecting the same Agent. Missing remote counts are unknown, not zero. The <a href="./language-packs.md#ui-module-contract">translation checks</a> distinguish inherited text from explicit translations.</li>
           <li><strong>Workflow upgrades:</strong> <a href="./tutorial-composite-workflow.html#portable-gate">compare the original and proposed graphs</a> using the same cases, numerical tolerances and branch rules across Workbench, Leselang and Rust.</li>
-          <li><strong>Local macOS installation:</strong> all three 3.10.2 arm64 applications passed interactive startup.
+          <li><strong>Local macOS installation:</strong> all three 3.10.4 arm64 applications passed interactive startup.
             The installed editor ran with two ready Agents. In a separate browser check,
-            <a href="./tutorial-pwdt-automation.html#leselang-compatibility">Lese 0.5.0</a> and PWDT agreed on the empty project catalog.
-            The 3.10.0 runtime and original revision-3 library remain available for rollback. Saved jobs and results matched the revision-4 copy after restart.</li>
+            <a href="./tutorial-pwdt-automation.html#leselang-compatibility">Lese 0.5.1</a> and PWDT agreed on the empty project catalog.
+            The 3.10.2 runtime and original revision-4 library remain available for rollback. All 192 saved jobs and 192 results matched the copy after restart.</li>
           <li><strong>Workbench:</strong> <a href="./lab-first-pilot.html#sweep">run a cantilever thickness sweep</a>,
             compare <a href="./lab-first-pilot.html#manufacturing">manufacturing limits</a>,
             <a href="./lab-first-pilot.html#plan-joint">plan a multi-span experiment</a>,
@@ -63,8 +65,8 @@
         </p>
         <div class="docs-links">
           <a class="docs-link" href="./current-line.md#version-and-evidence-ledger">Version and evidence ledger</a>
-          <a class="docs-link" href="../releases/snapshots/3.10.3.json">3.10.3 release snapshot</a>
-          <a class="docs-link" href="../releases/usability-evidence/3.10.2/macos-installed-desktop-smoke.json">Installed startup receipts</a>
+          <a class="docs-link" href="../releases/snapshots/3.10.4.json">3.10.4 release snapshot</a>
+          <a class="docs-link" href="../releases/usability-evidence/3.10.4/macos-installed-desktop-smoke.json">Installed startup receipts</a>
           <a class="docs-link" href="./version-line.md">Version policy</a>
         </div>
       </section>
@@ -75,7 +77,7 @@
           <li><strong>Workbench modeling:</strong> PWDT and Leselang can refine the current editor mesh using declared edge conditions. The <a href="./lab-first-pilot.html#edited-panel">local Agent run</a> preserved the edge force; its displacement did not converge. This is source evidence, not an RC1 acceptance result.</li>
           <li><strong>Agent access:</strong> native TLS/token transport, Rust SDK configuration and endpoint-bound Workbench controls; authenticated multi-host Mesh acceptance is still open.</li>
           <li><strong>Workspace store and PWDT:</strong> grouped catalog browsing and exact recipe source/version matching. Production account, subscription and publishing integration remains separate backend work.</li>
-          <li><strong>Model API:</strong> model discovery, manual selection, cancellation, memory-only credentials and a bounded native gateway. A real OpenAI smoke check verified a reviewed-plan contract, not autonomous research; new UI copy is EN/ZH/JA with fallback in other locales.</li>
+          <li><strong>Model API:</strong> choose a provider and model, review a grant, and stop automation separately from a solve. Native Hub supports optional saved credentials. The earlier plan-only smoke test did not verify installed credential recovery or autonomous execution.</li>
           <li><strong>Workflow recovery:</strong> paired job/runtime commits fence stale evidence; durable finalization prevents graph replay after retained handoff loss. Process-kill tests do not establish physical power-loss safety.</li>
           <li><strong>Numerical admission:</strong> selected harmonic assembly and complex-arithmetic paths preserve small terms, recheck original equations and reject unrepresentable final values.</li>
           <li><strong>Payload ownership:</strong> compact and transient paths move owned values while preserving independent retained outputs.</li>
@@ -122,10 +124,13 @@
       <section class="docs-card docs-section" id="readiness">
         <h2>What remains open</h2>
         <p class="docs-copy">
-          The <a href="../reports/tensor-recalibration-20261127.md">November 27 pilot calibration</a> recorded 13 modules, 11 paradigms,
-          zero structural gaps and 30 coordinates below target, including
-          24 P0 gaps. Daji remains blocked. Structural success is not numerical,
-          installed-platform or release qualification.
+          The <a href="../reports/tensor-recalibration-20261223.md">December 23 calibration</a>
+          covers 13 modules and 12 paradigms, including
+          <a href="./book-ch03-architecture-boundaries.html#tensor-calibration">programmable GUI control</a>.
+          With the <a href="../reports/coverage-p0-3103-20261223.md">follow-up trials</a>,
+          49 of 81 required coordinates and 57 of 100 named scenarios meet their targets.
+          Of the 32 coordinate gaps, 25 are P0. One external usability decision remains open.
+          Release readiness is blocked despite zero structural and missing-dimension gaps.
         </p>
         <ul class="docs-list">
           <li>Independent numerical correlation and production acceptance for the required physical scenarios.</li>

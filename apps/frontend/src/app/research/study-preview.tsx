@@ -35,7 +35,7 @@ export function studyPreview({language,scope,rows,frames,best,target,pick,loadLa
     role="group" aria-label={c.title}>
     <label className={styles.picker}>
       <span>{c.title}</span>
-      <select value={design} onChange={e=>pick({design:Number(e.currentTarget.value)})} style={{width:"7ch"}}>
+      <select value={design} onChange={e=>pick({design:Number(e.currentTarget.value)})} style={{width:"10ch"}}>
         {Array.from({length:scope.designs},(_,i)=><option key={i} value={i+1}>#{i+1}{best===i+1?" *":""}</option>)}
       </select>
     </label>

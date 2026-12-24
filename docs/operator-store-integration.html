@@ -494,9 +494,14 @@ cargo test --locked --offline --manifest-path workers/rust/Cargo.toml -p kyuubik
 KYUUBIKI_CROSS_HOST_PHASE=deploy cargo test --locked --offline --manifest-path workers/rust/Cargo.toml -p kyuubiki-cli --test operator_deployment_cross_host staged_linux_variant_crosses_hosts_without_store_or_engine_coupling -- --ignored --nocapture
 # After explicit rotation and the token-file change:
 KYUUBIKI_CROSS_HOST_PHASE=verify cargo test --locked --offline --manifest-path workers/rust/Cargo.toml -p kyuubiki-cli --test operator_deployment_cross_host staged_linux_variant_crosses_hosts_without_store_or_engine_coupling -- --ignored --nocapture</code></pre>
-        <p class="docs-copy">本轮 deploy、verify 和自有宿主验收各通过一次，临时安装、凭证、测试进程已清除，日常服务保持原进程。
-          张量为 <code>agent-linux-variant-native-tls</code> 登记独立 <code>verified</code> 证据，<code>qualified</code> 目标仍开放：
-          真实网络中断、多轮重复及部署信任链生命周期还需补测。此结果不替代真实商店账号 / 签名下载、安装版 GUI/PWDT、
+        <p class="docs-copy">11 月的 deploy、verify 和自有宿主验收各通过一次，保留为 <code>verified</code>，不复用为新版实测。</p>
+        <h4>3.10.3 复测：2026-12-23 UTC</h4>
+        <p class="docs-copy">Mac ARM64 到 Linux x86_64 在两个全新安装目录各跑一轮，使用不同的临时证书和进程。
+          每次读 83 块、成功提交一次；丢弃成功回执后只查询，重启前零执行，显式重启并轮换凭据后只执行一次。
+          两次结果均为 14，安装文件及执行回执摘要一致。验收入口输出 <code>native-tls-evidence:</code> 脱敏记录，
+          见 <code>releases/usability-evidence/current/native-tls-deployment-3.10.3.json</code>。
+          只有 <code>agent-linux-variant-native-tls</code> 这一场景达到 <code>qualified</code>。
+          丢弃成功回执不等于实际网络中断，也不证明长期部署的证书续期。此结果不替代真实商店账号 / 签名下载、安装版 GUI/PWDT、
           Linux ARM64、Windows、安装后故障隔离或整次调用性能验收；不证明恶意代码沙箱和断电安全。</p>
         <h3 id="activation-recovery">加载失败诊断与显式恢复：2026-11-13</h3>
         <p class="docs-copy">新增的 <code>activation_failed</code> 是宿主级故障，不是上传未完成，也不说明只有当前包有问题。

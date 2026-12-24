@@ -1,0 +1,274 @@
+{
+  "schema_version": "kyuubiki.installer-sqlite-observation/v1",
+  "date": "2026-12-23",
+  "version": "3.10.3",
+  "base": "81b0a62202601bbcfee9315273c70d69b6b2cc9a",
+  "platform": "linux-x86_64",
+  "verdict": "pass",
+  "scope": "managed-runtime/update/data-compatibility-preflight",
+  "boundary": "Isolated offline Ubuntu container. CLI switch of the default, stopped SQLite database between two version directories with synthetic data; candidate version is a test label. Not a GUI, physical power loss, or whole-generation restore.",
+  "source": "installer-sqlite-activation-3.10.3.json",
+  "reference_studies": "installed-sdk-study-3.10.3.json",
+  "binary_sha256": {
+    "prior_installer": "372d920b4f7464722f43871f15f021d8638964b1a19a70543faef159aa36c03b",
+    "reviewed_installer": "7d625176a622fb7e6e1f846ee757d1418ede71eb30d76adab9adc56ebaa28530",
+    "reader_release_archive": "7022a0c90eb021a07e9e2e0fd2437b5193e292730cee6216f7450c69988417e0",
+    "sealed_plan": "7f9393a7e48e2d5bc027ee0fdb1a88962dd5490c4912e48f205b2230481deec5"
+  },
+  "reader": {
+    "activation": "explicit_service_switch",
+    "backend": "sqlite",
+    "data_version": 4,
+    "destructive_changes_allowed": false,
+    "managed_table_count": 16,
+    "migration_id": "runtime-project-scripts-0004",
+    "migration_sha256": "f045f120caabc21734beff42f4b64e618cb4d6182ec0766e3d370813ce4ad1c5",
+    "minimum_reader_version": 4,
+    "pending_columns": [],
+    "schema_version": "kyuubiki.database-migration-plan/v1",
+    "status": "current",
+    "target_data_version": 4
+  },
+  "old_verification": {
+    "database": {
+      "activation": "explicit_service_switch",
+      "backend": "sqlite",
+      "data_version": 3,
+      "destructive_changes_allowed": false,
+      "managed_table_count": 15,
+      "migration_id": "runtime-project-scripts-0004",
+      "migration_sha256": "f045f120caabc21734beff42f4b64e618cb4d6182ec0766e3d370813ce4ad1c5",
+      "minimum_reader_version": 4,
+      "pending_columns": [],
+      "schema_version": "kyuubiki.database-migration-plan/v1",
+      "status": "upgrade_required",
+      "target_data_version": 4
+    },
+    "output_sha256": "87fa43e112f387e09b116a0f57ce9412a8a747e1947e25c355e4df39f1ba463f",
+    "schema_version": "kyuubiki.database-verification/v1",
+    "status": "verified"
+  },
+  "new_verification": {
+    "database": {
+      "activation": "explicit_service_switch",
+      "backend": "sqlite",
+      "data_version": 4,
+      "destructive_changes_allowed": false,
+      "managed_table_count": 16,
+      "migration_id": "runtime-project-scripts-0004",
+      "migration_sha256": "f045f120caabc21734beff42f4b64e618cb4d6182ec0766e3d370813ce4ad1c5",
+      "minimum_reader_version": 4,
+      "pending_columns": [],
+      "schema_version": "kyuubiki.database-migration-plan/v1",
+      "status": "current",
+      "target_data_version": 4
+    },
+    "output_sha256": "a05ceb2b94eb62a713fbaf1e80dd382349eb33f77851979fb6f8fd5a0c75ee66",
+    "schema_version": "kyuubiki.database-verification/v1",
+    "status": "verified"
+  },
+  "review": {
+    "schema_version": "kyuubiki.runtime-data-review/v1",
+    "platform": "linux",
+    "version": "3.10.3-p0-guard",
+    "previous_version": "3.10.3",
+    "previous_generation": 5,
+    "payload_sha256": "c6e66ea5ee569545422a6bd65c99b919f5ffda1462cb96d7eafec6b47cad88d8",
+    "verification_sha256": "3c3754816f054886324c493f73c02feb637835027f3ef26224f726078dc3cc70",
+    "database_sha256": "a05ceb2b94eb62a713fbaf1e80dd382349eb33f77851979fb6f8fd5a0c75ee66",
+    "database_bytes": 151552,
+    "data_version": 4,
+    "migration_id": "runtime-project-scripts-0004",
+    "migration_sha256": "f045f120caabc21734beff42f4b64e618cb4d6182ec0766e3d370813ce4ad1c5",
+    "candidate_sha256": "51fd917ecb70dd90462d62ac8adc9067a9dbf66130524090c3a001db55774304"
+  },
+  "pre_activation": {
+    "without_review": "existing SQLite data at target; stop writers, verify the snapshot and run plan-runtime-data before installing",
+    "incompatible_plan": "SQLite verification is incompatible with the sealed runtime reader",
+    "incompatible_apply": "SQLite verification is incompatible with the sealed runtime reader",
+    "old_data_unchanged": true,
+    "after_legacy": {
+      "active": "3.10.3",
+      "generation": 5,
+      "installed": [
+        "3.10.3",
+        "3.10.3-p0-check",
+        "3.10.3-p0-sqlite"
+      ],
+      "stage_entries": [],
+      "target_sha256": "87fa43e112f387e09b116a0f57ce9412a8a747e1947e25c355e4df39f1ba463f",
+      "previous_sha256": "e5eed6e8e3c17a37e8ae3c22b4b98ddbad4c98fb7b21b21814849536ff26e542",
+      "manifest_sha256": "c6e66ea5ee569545422a6bd65c99b919f5ffda1462cb96d7eafec6b47cad88d8"
+    },
+    "swapped_snapshot": "SQLite candidate differs from the verified snapshot",
+    "after_swap": {
+      "active": "3.10.3",
+      "generation": 5,
+      "installed": [
+        "3.10.3",
+        "3.10.3-p0-check",
+        "3.10.3-p0-sqlite"
+      ],
+      "stage_entries": [],
+      "target_sha256": "87fa43e112f387e09b116a0f57ce9412a8a747e1947e25c355e4df39f1ba463f",
+      "previous_sha256": "e5eed6e8e3c17a37e8ae3c22b4b98ddbad4c98fb7b21b21814849536ff26e542",
+      "manifest_sha256": "c6e66ea5ee569545422a6bd65c99b919f5ffda1462cb96d7eafec6b47cad88d8"
+    },
+    "wrong_approval": "runtime data review changed; review the candidate again",
+    "after_wrong_approval": {
+      "active": "3.10.3",
+      "generation": 5,
+      "installed": [
+        "3.10.3",
+        "3.10.3-p0-check",
+        "3.10.3-p0-sqlite"
+      ],
+      "stage_entries": [],
+      "target_sha256": "a05ceb2b94eb62a713fbaf1e80dd382349eb33f77851979fb6f8fd5a0c75ee66",
+      "previous_sha256": "e5eed6e8e3c17a37e8ae3c22b4b98ddbad4c98fb7b21b21814849536ff26e542",
+      "manifest_sha256": "c6e66ea5ee569545422a6bd65c99b919f5ffda1462cb96d7eafec6b47cad88d8"
+    },
+    "old_reopened": [
+      {
+        "owner": "elixir",
+        "reader": "python",
+        "revision": "f98d826a1c3dde5d",
+        "job": "8e8b078a8fffffb9",
+        "max_displacement_m": 0.0000020000000000000003
+      },
+      {
+        "owner": "python",
+        "reader": "elixir",
+        "revision": "24fd808a16a5235a",
+        "job": "0a871781be412f20",
+        "max_displacement_m": 0.000001
+      }
+    ],
+    "old_after_stop_sha256": "5c4b4078534125b36984c26261b14009dfbae1b5f8bc628f9353d2b9c0db340b"
+  },
+  "activation": {
+    "generation": 6,
+    "version": "3.10.3-p0-guard",
+    "previous": "3.10.3",
+    "stage_entries": [],
+    "before_boot_sha256": {
+      "target": "a05ceb2b94eb62a713fbaf1e80dd382349eb33f77851979fb6f8fd5a0c75ee66",
+      "previous": "5c4b4078534125b36984c26261b14009dfbae1b5f8bc628f9353d2b9c0db340b",
+      "manifest": "c6e66ea5ee569545422a6bd65c99b919f5ffda1462cb96d7eafec6b47cad88d8"
+    },
+    "service_pids": [
+      [
+        1917,
+        1905,
+        1911
+      ],
+      [
+        2109,
+        2097,
+        2103
+      ]
+    ],
+    "migrated_fixture": {
+      "job_id": "job-1",
+      "result": {
+        "temperature": [
+          273.15,
+          320.5
+        ],
+        "winner": "copper"
+      }
+    },
+    "new_study": {
+      "project": "af3e9d5d4662e12c",
+      "model": "26b162eca1dabf5f",
+      "base": "4405b0f361d12953",
+      "revision": "f785ba0cdefe6426",
+      "job": "488b32654f470c82",
+      "worker": "rust-agent-rpc@127.0.0.1:59405",
+      "status": "completed",
+      "initial_force_N": 1000,
+      "job_count": 1,
+      "version_count": 2,
+      "input_si": {
+        "area": 0.01,
+        "elements": 8,
+        "length": 1,
+        "tip_force": 2000,
+        "youngs_modulus": 200000000000
+      },
+      "max_displacement_m": 0.000001,
+      "max_stress_Pa": 200000.00000000012,
+      "energy_J": 0.0009999999999999998,
+      "reaction_N": -2000,
+      "readers": {
+        "python": {
+          "sha256": "75a3cc324da3a37b205c1c261bd7eecef58a7eacc2007f8ae4cd10fed81869fa",
+          "exported_at": "2026-12-23T13:45:44Z"
+        },
+        "elixir": {
+          "sha256": "832a4b35204f3bfb7115715e10053af1aa668626eab9af04bbe66354af1757f4",
+          "exported_at": "2026-12-23T13:45:49Z"
+        }
+      },
+      "bundle_except_export_time_sha256": "23b1ed0bbe27ce0ae65c8b68533061166afafd975ee298fa22bb8e67c592b0a2",
+      "solver_result_sha256": "50c9ab48a3a3f7c7741ed21f966e877b44904163b98332d27ddab4954c79454d",
+      "restart_read": {
+        "reader": "elixir",
+        "sha256": "a14c93c889892142d0ff5704cca5baab3c7f7c045829a13cab55075a9b15025e",
+        "exported_at": "2026-12-23T13:46:43Z",
+        "bundle_except_export_time_sha256": "23b1ed0bbe27ce0ae65c8b68533061166afafd975ee298fa22bb8e67c592b0a2"
+      }
+    },
+    "before_rollback_sha256": {
+      "target": "7708e6d4f699f73122407a3eb0620699d012c5fef6478c7a83ea58c49604f569",
+      "previous": "5c4b4078534125b36984c26261b14009dfbae1b5f8bc628f9353d2b9c0db340b"
+    }
+  },
+  "manual_rollback": {
+    "record": {
+      "schema_version": "kyuubiki.runtime-activation/v1",
+      "generation": 7,
+      "version": "3.10.3",
+      "previous_version": "3.10.3-p0-guard",
+      "relative_path": "versions/3.10.3",
+      "platform": "linux"
+    },
+    "pids": [
+      2278,
+      2266,
+      2272
+    ],
+    "old_reopened": [
+      {
+        "owner": "elixir",
+        "reader": "python",
+        "revision": "f98d826a1c3dde5d",
+        "job": "8e8b078a8fffffb9",
+        "max_displacement_m": 0.0000020000000000000003
+      },
+      {
+        "owner": "python",
+        "reader": "elixir",
+        "revision": "24fd808a16a5235a",
+        "job": "0a871781be412f20",
+        "max_displacement_m": 0.000001
+      }
+    ],
+    "old_after_stop_sha256": "9344ad7c57b29e47ebacdb42eda054c5c5d61e76a3f5f5aa6d84f7c97839670f",
+    "reused_review": "SQLite candidate differs from the verified snapshot",
+    "after_reuse": {
+      "active": "3.10.3",
+      "generation": 7,
+      "installed": [
+        "3.10.3",
+        "3.10.3-p0-check",
+        "3.10.3-p0-guard",
+        "3.10.3-p0-sqlite"
+      ],
+      "stage_entries": [],
+      "target_sha256": "7708e6d4f699f73122407a3eb0620699d012c5fef6478c7a83ea58c49604f569",
+      "previous_sha256": "9344ad7c57b29e47ebacdb42eda054c5c5d61e76a3f5f5aa6d84f7c97839670f",
+      "manifest_sha256": "c6e66ea5ee569545422a6bd65c99b919f5ffda1462cb96d7eafec6b47cad88d8"
+    }
+  }
+}

@@ -41,17 +41,16 @@
         <p><strong>Choose the outcome first.</strong> In Hub → <strong>AI study</strong>, use
           <strong>Scan designs</strong> to compare sections without creating a project, or
           <a href="#follow-a-beam">Follow in Workbench</a> to watch one editable model change.
-          Neither path requires you to write code or select an Agent. The mode selector, four thickness
-          bands and compact review require matching development builds of Hub and the Workbench editor.
-          An older Hub may offer only the scan, or no AI study at all.</p>
+          Use matching desktop builds. Hub opens a separate Workbench window; it does not embed an editor.
+          Use the same toolbar button, now <strong>View study</strong>, to return to a run without starting another one.</p>
         <p>The scan compares two illustrative materials for a 200 mm cantilever with a rectangular
           cross section. Each section and material runs under three tip loads, each at nominal and
           adverse conditions. Four starting points seed combinations of widths and depths, not just
           four jobs. The number of distinct combinations can change between runs.</p>
         <ol>
-          <li>Open <strong>AI study</strong> in Hub. Choose a model connection. Use the exact model ID
-            and a trusted HTTPS address or a loopback model. Responses, Chat Completions and Ollama
-            are distinct protocols. A matching full endpoint works as well as a base URL. The model needs
+          <li>Open <strong>AI study</strong> in Hub. Pick a provider, then a model your account can use.
+            The list is offline, not proof of access. Choose <strong>Custom…</strong> for other models or endpoints.
+            Use a trusted HTTPS or loopback address. Responses, Chat Completions and Ollama are distinct protocols. The model needs
             to return structured JSON. For session keys, its server must accept WebView requests.
             HTTP 200 means a reply arrived, not that Workbench accepted a plan. If the plan is
             rejected, check the reason, recorded usage and number of checked jobs before considering
@@ -62,7 +61,7 @@
           <li>Keys are session-only by default. For HTTPS, choose <strong>Save on device</strong>
             to reuse a key from the desktop credential store. Changing models at this same endpoint
             keeps it selected. Changing protocol or endpoint requires its own key. Use
-            <strong>Saved connections</strong> to switch back. If preferences were cleared, re-enter
+            the provider list to switch back to a saved connection. If preferences were cleared, re-enter
             the same endpoint and choose <strong>Check saved key</strong>. This checks local storage,
             not provider permissions or billing. Type a replacement for one session or choose
             <strong>Replace saved key</strong> to rotate. Delete removes only the local copy.</li>
@@ -85,7 +84,7 @@
         </ol>
         <figure><img loading="lazy" width="1440" height="900" src="./assets/screenshots/hub-automatic-study.png"
           alt="Hub displays the selected cross section, deflection, stress, a lighter failed alternative and the report actions."/>
-          <figcaption>Real local solver jobs, replaying two previously recorded model decisions.
+          <figcaption>Earlier layout: real local solver jobs, replaying two previously recorded model decisions.
             This is an integration fixture with two Rust Agents, not an installed-app user study.</figcaption></figure>
         <p><strong>Read the margin.</strong> Of 32 tested designs, 16 passed. A 12.839 × 5 mm section in
           material A had an upper mass of 34.906464 g. A tested section 25 µm thinner exceeded the 1 mm
@@ -170,8 +169,11 @@
           If someone saved a newer version, open that version instead of running this study again.</p>
         <details id="hub-lese-mission">
           <summary>Hub → Installer → Workbench: let the model write Lese from a blank project</summary>
-          <p>Choose <b>Hub → AI study → Lese</b> in a desktop build with the pinned worker. Match the model and API protocol in Hub.
-            Use approved synthetic data only. Start solvers first; inspection cannot install, start or repair them.</p>
+          <p>Start solvers first. Choose <b>Hub → AI study → Lese</b>, select the model and review the limits in Hub.
+            Use approved synthetic data only. The key stays in Hub. Neither of the other windows needs a second model connection.</p>
+          <p><b>Who does what?</b> Workbench opens a blank editor. Installer checks the running solvers in its own window;
+            it cannot install, start or repair them during this check. Only after a matching receipt can Workbench execute the
+            approved Lese steps, save and solve. Workbench confirms the result before Hub offers a successful report.</p>
           <ul>
             <li><b>Cantilever:</b> choose the force. The model builds, clamps and loads the first version,
               reads the solve, then chooses a new depth. Compare the saved inputs and the two responses.</li>
@@ -180,17 +182,22 @@
               Six designs × four load cases. Enable reversed side loads for all eight combinations; a passing subset does not cover other directions.</li>
             <li><b>Field transfer:</b> follow a synthetic electric field through heat to thermal stress. This is not Joule heating.
               Prescribe all potentials for a control where all temperatures are fixed: expect two solves and a held transfer, not a third solve.</li>
-            <li><b>3D stand:</b> the model chooses three or four legs and their stock areas. Three designs use the same three loads, mounts and limits.
+            <li><b>3D stand:</b> choose one to four distinct load vectors in N. Three designs use the same loads, mounts and limits.
               Read the worst displacement and stress per design. Only passing designs compete by volume. This linear truss excludes buckling and joints.</li>
           </ul>
           <p>Review the solve allowance before approval. Enable <b>Keep accepted Lese scripts</b> to retain source in <b>Assets/Scripts</b>.
-            Reopening does not execute it. For uncertain saves or solves, check project history before retrying. Progress is not proof of a write.</p>
+            Reopening does not run them. <b>Take over</b> ends automatic control, not necessarily an in-flight solve.
+            If a receipt is missing, check history in Workbench before retrying. Never assume a lost connection cancelled a write.</p>
+          <figure><img loading="lazy" src="./assets/screenshots/lese-workbench-stand-four.png" width="1050"
+            alt="Separate Workbench window showing 12 verified jobs, two rejected stands and the third stand at load case four."/>
+            <figcaption>macOS trial: synthetic model replies, real Lese and two local Rust Agents. Add [90, 75, −180] N to the three default loads.
+              Trial #1 passes the 0.045 mm displacement limit but exceeds 9 MPa (9.701 MPa). Only #3 passes all four (32 cm³).</figcaption></figure>
           <figure><img loading="lazy" src="./assets/screenshots/hub-lese-stand-review.png" width="725" alt="Workbench showing the recommended stand, trial 1, saved load V2, with the verified axial stress field">
-            <figcaption>Native candidate, self-hosted model. Only #1 passed (14 cm³). The viewport shows its controlling load V2, not the last solve V9.
+            <figcaption>Earlier three-load run, self-hosted model. Only #1 passed (14 cm³). The viewport shows its controlling load V2, not the last solve V9.
               For this run [65, −30, −150] N gives 0.03364 mm and 8.438 MPa. Selecting another verified design changes the view, not the saved version.</figcaption></figure>
           <figure><img loading="lazy" src="./assets/screenshots/hub-lese-beam-review.png" width="750"
             alt="Two verified beam versions in a trial Hub, with the deformed shape and 10 verified scripts">
-            <figcaption>Native candidate, self-hosted model: 4.0 to 4.9 mm, −3 N. This is one run,
+            <figcaption>Earlier layout, self-hosted model: 4.0 to 4.9 mm, −3 N. This is one run,
             not a prescribed design or an installed-version acceptance test.</figcaption></figure>
         </details>
         <details id="study-model-card">
@@ -215,7 +222,8 @@
             These planners do not author or execute Lese source. Never paste a key into a goal or script.</p>
           <p><strong>Assistant operating Hub.</strong> A trusted host starts with
             <code>createHubLeselangSessionControls("study-read")</code>. Use <code>study</code>
-            only for a newly requested opening, never as the default on resume.
+            only for a newly requested opening. To prepare a blank form, a trusted host may pass a preset, e.g.
+            <code>createHubLeselangSessionControls("study", {provider: "ollama", model: "qwen2.5:7b"})</code>. This grants no approval.
             Do not infer a Lese session from the installed app or from a model connection. For the
             <a href="./model-research-onboarding.html">Headless SDK path</a>, follow its own preflight instead.</p>
           <ol>
@@ -627,30 +635,28 @@ node tests/integration/hub-truss-study-live.mjs --fixture</code></pre>
 
       <section class="docs-card docs-section" id="model-control">
         <h2>Follow a reviewed plan across three windows</h2>
-        <p>In Hub, choose <strong>Model control</strong> in the header. Choose the API protocol, enter
-          the exact model ID and the service base URL. Use a trusted HTTPS endpoint such as
-          <code>https://model.example/v1</code> for Chat Completions, or a local Ollama server such as
-          <code>http://127.0.0.1:11434</code>. Do not append <code>/chat/completions</code> or
-          <code>/api/chat</code>. Session-key requests need the provider to allow the desktop WebView origin.
-          Saved-key requests use the desktop credential service. Use a model key only if required, not an Agent token.</p>
+        <p>Open <strong>Model control</strong> in Hub. Select a provider or saved connection, then a model your account can use.
+          Presets do not check access. Only custom endpoints need a base URL, e.g. <code>https://model.example/v1</code> without
+          <code>/chat/completions</code> or <code>/api/chat</code>. Use a model key, not an Agent token. Session requests need
+          permission for the desktop WebView origin; saved keys use the desktop credential service.</p>
         <figure><img loading="lazy" width="481" src="./assets/screenshots/hub-model-control.png"
-          alt="Hub model control: API protocol and model ID, service base URL, optional key and a task request."/>
-          <figcaption>The model and address are remembered. Keys are session-only unless saved on this device. They are not passed to other windows.</figcaption></figure>
+          alt="Hub model control before choosing a provider: two selectors and a task request."/>
+          <figcaption>Keys stay in Hub for this session unless saved on this device. Other windows do not receive them.</figcaption></figure>
         <p>Try: <q>Show Observe in Hub, show Services in Installer without starting anything, then open project
           beam-1 in Workbench.</q> Substitute an existing local project ID. Generate a plan and check the actual
           actions and targets, not just the summary. The request includes the prompt, active Hub section,
           runtime readiness and action catalog. Do not paste secrets into the prompt.</p>
         <ul class="docs-list">
-          <li>Review before executing a single step or the plan. Sensitive actions still ask for confirmation.
-            Editing the request or model settings invalidates the review.</li>
+          <li>Review all steps or run one. Sensitive actions need confirmation. Changing the prompt or connection resets approval.</li>
+          <li>Hub binds one approved action per Lese visit. A second, read-only visit checks its receipt.
+            If sent but unconfirmed, inspect the destination before retrying. No automatic replay.</li>
           <li><code>installer/showServices</code> confirms the displayed page, not service health.
             <code>workbench/selectProject</code> checks the existing ID in the local orchestrated editor.
             Launch-only actions do not verify the destination. A failed handoff stops the plan.</li>
           <li>Stop in Hub, or use <strong>Stop plan</strong> during a controlled handoff in the receiving window.
             If more steps follow, that window offers a two-second stop interval. Stop prevents later steps;
             it does not undo a project selection, kill a solver, or retract a request already sent.</li>
-          <li>Inside Workbench, <strong>Assistant → Model API connection</strong> configures a separate
-            Chat Completions assistant for editor actions. Its plan is not a continuation of a Hub plan.</li>
+          <li>Hub handles the model connection for its visits. The standalone Workbench assistant is separate.</li>
         </ul>
       </section>
 
@@ -1869,12 +1875,9 @@ ky.log(receipt["projectId"], receipt["sourceId"], receipt["version"])</pre>
 
       <section class="docs-card docs-section" id="checkpoint-retries">
         <h2>Recovering an uncertain checkpoint write</h2>
-        <p>The <a href="./acceptance-immersive-modeling.html">installed acceptance report</a>
-          records a revision-1-to-2 local database migration and actual PWDT replay after both
-          Orchestra and the WebView restarted. The
-          <a href="../tests/manual/pwdt-checkpoint-retry-acceptance.py">repeatable native script</a>
-          creates a small isolated model with two versions and checks explicit-key reuse and
-          conflict rejection. Its scope and independent numerical/storage checks are in the report.</p>
+        <p>Start with <strong>Library → Models → Unconfirmed saves → Check receipt</strong>.
+          This reads the original request without saving again. See the
+          <a href="../reports/coverage-p0-3103-20261223.md#installed-workbench-kill-and-handback-at-the-write-boundary">installed handoff trials</a>.</p>
         <p>GUI Save/Save As and PWDT share the checkpoint retry service. During the current WebView
           session, retrying unchanged content after a lost response reuses the request ID. Concurrent
           identical submissions share one in-flight write. A valid success receipt completes that
@@ -1888,11 +1891,13 @@ ky.log(receipt["projectId"], receipt["sourceId"], receipt["version"])</pre>
           Reservation must finish before the write is sent. There is no background write retry
           or persistent draft archive. A missing or incompatible desktop bridge blocks the save
           instead of falling back to potentially ephemeral browser storage.</p>
-        <p>After reopening, select the same backend and authentication context. Library's Models
-          page exposes <em>Unconfirmed saves</em>. Check receipt is read-only. Open saved version
+        <p>After reopening, select the same backend and authentication context. Open saved version
           appears only after a confirmed commit and replaces the working draft through undoable
           history. Clear confirmed receipt removes only the recovery entry, not the saved model.
           Both actions recheck the receipt; unknown, offline and malformed outcomes stay pending.</p>
+        <p>Use the full opaque <code>key</code> from <code>model/listPendingSaves</code>, not the short label.
+          It survives restart for that reservation only. After <code>checkpoint:pending_not_found</code>,
+          list again and explicitly review the new receipt, even for an identical Save As. Never retry by row number.</p>
         <pre class="docs-code">pending = (await ky.invoke("model/listPendingSaves"))["pending"]
 for entry in pending:
     key = {"key": entry["key"]}
@@ -1921,13 +1926,11 @@ if saved.get("contextChanged"):
           <code>checkpoint_request_conflict</code>. Deleting the saved result leaves a tombstone
           receipt until project deletion; an old retry returns <code>checkpoint_result_deleted</code>
           instead of recreating it. Replay never rewinds a newer latest-version pointer.</p>
-        <p>This requires the matching checkpoint-capable backend, receipt-lookup endpoint and
-          database data revision 2; older services may ignore the optional field. Installed macOS
-          post-commit recovery after full App exit is
-          <a href="./acceptance-immersive-modeling.html#macos-checkpoint-reopen">verified separately</a>.
-          An explicitly retained key remains useful to external callers, but the GUI no longer
-          requires users to copy its automatically allocated ID. This is bounded retry idempotency,
-          not exactly-once distributed workflow, hard-power-loss or cross-platform qualification.</p>
+        <p>Use a checkpoint-capable backend with receipt lookup. The
+          <a href="./acceptance-immersive-modeling.html#macos-checkpoint-reopen">macOS acceptance report</a>
+          covers the revision 1 to 2 migration and PWDT replay after restarting Orchestra and the WebView.
+          The <a href="../tests/manual/pwdt-checkpoint-retry-acceptance.py">native test</a> checks key reuse and conflicts.
+          This proves bounded retry idempotency, not exactly-once execution or power-loss safety.</p>
       </section>
 
       <section class="docs-card docs-section">

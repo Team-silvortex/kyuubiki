@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 import shutil
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -106,6 +107,88 @@ class InterruptionRecovery(unittest.TestCase):
         self.edit("interruptions.json", lambda r: r["restarted_image"].update(pid=r["original_pid"]))
         with self.assertRaisesRegex(ValueError, "replacement Agent"):
             self.verify()
+
+
+class InstalledPair(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.report = json.loads((ROOT / "releases/usability-evidence/current/cold-cantilever-3.10.3.json").read_bytes())
+        archive = ROOT / "evidence/lab-cantilever/cold-pair-3.10.3-20261223.tar.gz"
+        self.assertEqual(cold.sha(archive), self.report["raw"]["sha256"])
+        with tarfile.open(archive, "r:gz") as bundle:
+            for member in bundle:
+                if member.isdir():
+                    continue
+                self.assertTrue(member.isfile())
+                self.assertLess(member.size, 1024 * 1024)
+                target = self.root / member.name
+                self.assertTrue(target.resolve().is_relative_to(self.root.resolve()))
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with target.open("xb") as output:
+                    output.write(bundle.extractfile(member).read())
+        self.mac = self.root / "pilot-macos-3103"
+        self.linux = self.root / "pilot-linux-3103"
+
+    def test_installed_pair_uses_the_same_definition_and_separate_jobs(self):
+        runs = set()
+        for host, folder in (("mac", self.mac), ("linux", self.linux)):
+            observation = self.report[host]
+            baseline = cold.verify_capture(folder)
+            drill.verify_drills(folder, baseline)
+            self.assertEqual(baseline["sdk_definition_sha256"], self.report["sdk_definition_sha256"])
+            for key in ("platform", "agent_id", "run_id", "manifest_sha256", "predictions_sha256", "sdk_example_sha256"):
+                self.assertEqual(baseline[key], observation[key])
+            self.assertEqual(baseline["cold_activation"], observation["activation"])
+            self.assertEqual(baseline["process_before"], observation["image"])
+            self.assertEqual(baseline["verified_executables"]["bin/kyuubiki-installer"], observation["installer_sha256"])
+            self.assertEqual(cold.sha(folder / "run/cantilever-review.kyuubiki.json"), observation["sdk_review_sha256"])
+            summary = json.loads((folder / "interruptions.json").read_bytes())
+            self.assertEqual(summary["restarted_image"], observation["restart"])
+            runs.update([baseline["run_id"], *summary["run_ids"]])
+            self.assertEqual(len(observation["drills"]), 3)
+            self.assertEqual([d["run_id"] for d in observation["drills"]], summary["run_ids"])
+            for d in observation["drills"]:
+                r = json.loads((folder / d["scenario"] / "drill.json").read_bytes())
+                self.assertEqual(r["inspection"]["run_id"], d["run_id"])
+                self.assertEqual(r["forwarded_jobs"], d["forwarded_jobs"])
+                self.assertEqual(r["second_case_last_frame_at_fixture"], d["at"])
+                self.assertEqual(r["client_exit"], d["client_exit"])
+                self.assertEqual([c["state"] for c in r["inspection"]["cases"]], d["observed"])
+        self.assertEqual(len(runs), 8)
+        spec = importlib.util.spec_from_file_location("compare", ROOT / "scripts/compare-cantilever-pilot.py")
+        audit = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(audit)
+        comparison = audit.compare(self.mac / "run", self.linux / "run")
+        self.assertTrue(comparison["passed"])
+        self.assertEqual(comparison, json.loads((self.root / "beam-cold-comparison.json").read_bytes()))
+        reported = self.report["comparison"]
+        self.assertEqual(reported["max_abs_error_m"], comparison["max_abs_error_m"])
+        self.assertEqual(reported["tip_displacements_mm"],
+                         [[row["case"], row["local_m"] * 1000] for row in comparison["rows"] if row["node"] == "tip"])
+
+    def test_same_version_different_sdk_binary_is_rejected(self):
+        record = self.linux / "cold-install.json"
+        data = json.loads(record.read_bytes())
+        data["sdk_example_sha256"] = self.report["mac"]["sdk_example_sha256"]
+        record.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "wrong reviewed sdk_example_sha256"):
+            cold.verify_capture(self.linux)
+
+    def test_nominal_receipt_from_another_host_is_rejected(self):
+        file = "run/T3-F1-receipt.json"
+        shutil.copyfile(self.mac / file, self.linux / file)
+        with self.assertRaisesRegex(ValueError, "foreign nominal receipt"):
+            cold.verify_capture(self.linux)
+
+    def test_private_candidate_cannot_be_relabeled_as_published(self):
+        record = self.mac / "cold-install.json"
+        data = json.loads(record.read_bytes())
+        data["scope"] = "published"
+        record.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "distribution scope"):
+            cold.verify_capture(self.mac)
 
 
 if __name__ == "__main__":

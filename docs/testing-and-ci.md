@@ -963,14 +963,21 @@ Current behavior notes:
 - `thermal-truss-2d-1m` completes in about `152.65 s` at roughly `4.20 GiB`
   peak RSS. Its profile path reports `ic0` with
   `auto-large-thermal-truss-ic0`, so the large-scale strategy is auditable.
-- the 1M benchmark catalog has retained successful evidence for all `39/39`
-  case IDs. The profile index separately reports a strict node-scale result:
-  all `39/39` cases have at least 1,000,000 nodes with no remaining below-threshold cases.
-  threshold. The frame and thermal-frame 2D/3D cases have independently
-  completed at the full scale with IC(0) selected automatically. The nonlinear
-  spring and contact-gap chains use the tridiagonal direct path at full scale.
-  Spring-grid/cage, modal, and solid-tetra cases remain intentionally small
-  until scalable generators are added.
+- The retained 2.15.0 report covers `39/39` of its historical 1M cases at or
+  above 1,000,000 nodes. That is `39/40` against the current catalog; it lacks
+  `electric-conduction-plane-quad-1m`. Do not combine old rows with new attempts.
+- The [3.10.4 Linux diagnostic](../releases/usability-evidence/3.10.4/benchmark-1m-diagnostic.json)
+  completed 35 of 40 current cases, including electrical conduction, spring grid,
+  spring cage and solid tetrahedra. The mechanical beam timed out at 630 s. The
+  nonlinear spring stopped on its first load step and the two axial frame
+  modes failed the relative residual check. The thermal beam was not run.
+  The full-catalog benchmark gate remains open. Completion here means one
+  solver run returned successfully, not validation of physical accuracy or speed.
+  Reproduce from this version with `cargo build --release --locked --manifest-path workers/rust/Cargo.toml -p kyuubiki-benchmark`,
+  then `timeout 630 workers/rust/target/release/kyuubiki-benchmark --profile 1m --matrix MATRIX --case-exact ID --repeat 1 --format json`
+  for a single matrix and ID from the diagnostic. To inspect a numerical
+  rejection, add `--case-isolation in-process --progress`. Diagnostic runs
+  are not substitutes for isolated timing and peak memory measurements.
 - current 500k compound evidence matches the mechanical profile: the compound
   surface panel passes in about `67.7 s` at roughly `2.0 GiB` peak RSS, while
   the compound heat-plane quad passes in about `8.2 s`.

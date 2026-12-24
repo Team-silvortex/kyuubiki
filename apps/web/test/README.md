@@ -225,11 +225,16 @@ tests; each creates and removes its own random schema. These tests cover numeric
 identity, result compare-and-swap, checkpoint rollback and current repository
 lease fencing. Ordinary support loading does not seed the opt-in live fixtures.
 
-The Rust `headless_live` test target has three ignored `real_typed_postgres`
+The Rust `headless_live` test target has four ignored `real_typed_postgres`
 tests. Explicitly provide `KYUUBIKI_HEADLESS_LIVE_TEST_POSTGRES_URL` and run this
 filter with `--ignored --test-threads=1`. Each owned workflow round uses a separate
 schema, reused only across its Orchestra restart and removed afterwards. Capture
 files are atomically published; they do not fabricate solver results or receipts.
+A pair of early stops pauses after the real diagnostic RPC has been observed
+but before the native checkpoint. With the Agent intact, recover the original
+receipt. Without either copy, retain the blocked job across another restart.
+The other tests stop after checkpointing. Add `--nocapture` for one redacted
+`TYPED_POSTGRES_EVIDENCE` line per verified round.
 The remote fixture allows bounded connection-pool warm-up without changing
 production lease/query timeouts. Provisioning and retiring the disposable
 database and any SSH tunnel remain the test operator's responsibility.

@@ -4,9 +4,9 @@
   "language": "fr",
   "targetSurface": "hub",
   "name": "French Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "French UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "Exemple de pont ou note de version"
     },
     "dynamic": {
+      "modelNotStarted": "Lese n’a pas pu vérifier cette étape. Elle n’a pas été envoyée. Vérifiez le plan et réessayez.",
+      "modelUnconfirmed": "Étape envoyée, mais non confirmée. Vérifiez la fenêtre de destination avant de réessayer.",
       "workloadConfirmClear": "Vider la bibliothèque de Hub ? Les paquets d’origine ne seront pas supprimés.",
       "workloadTrust": "Se connecter directement à ce serveur et le mémoriser comme fiable ? Ne continuez que si vous lui faites confiance.",
       "workloadInvalidJson": "Le fichier de bibliothèque n’est pas un JSON valide. Vérifiez-le et réessayez.",

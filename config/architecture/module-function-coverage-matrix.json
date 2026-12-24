@@ -4,6 +4,7 @@
   "topology": "config/architecture/module-topology.json",
   "paradigms": {
     "product_surface": "User-facing shell, navigation, UX, and stable UI automation anchors.",
+    "gui_automation": "Authorized, observable GUI programs across real shell boundaries, with scoped effects, receipts, readback and human takeover. Not headless execution.",
     "runtime_api": "Backend service, protocol, or adapter API used by GUI or SDK clients.",
     "solver_execution": "Numerical execution, TaskIR execution, agent execution, or solver kernel behavior.",
     "workflow_composition": "Workflow graph, operator chains, templates, package flows, or task lowering.",
@@ -24,17 +25,20 @@
     ],
     "hub-shell": [
       "product_surface",
+      "gui_automation",
       "runtime_api",
       "security",
       "deployment_update"
     ],
     "desktop-shared-ui": [
       "product_surface",
+      "gui_automation",
       "validation",
       "security"
     ],
     "workbench-shell": [
       "product_surface",
+      "gui_automation",
       "runtime_api",
       "workflow_composition",
       "validation",
@@ -44,6 +48,7 @@
     ],
     "installer-shell": [
       "product_surface",
+      "gui_automation",
       "runtime_api",
       "validation",
       "deployment_update",
@@ -133,6 +138,7 @@
     },
     "hub-shell": {
       "product_surface": "covered",
+      "gui_automation": "covered",
       "runtime_api": "covered",
       "security": "covered",
       "persistence_provenance": "covered",
@@ -140,11 +146,13 @@
     },
     "desktop-shared-ui": {
       "product_surface": "covered",
+      "gui_automation": "covered",
       "validation": "covered",
       "security": "covered"
     },
     "workbench-shell": {
       "product_surface": "covered",
+      "gui_automation": "covered",
       "runtime_api": "covered",
       "workflow_composition": "covered",
       "validation": "covered",
@@ -155,6 +163,7 @@
     },
     "installer-shell": {
       "product_surface": "covered",
+      "gui_automation": "covered",
       "runtime_api": "covered",
       "validation": "covered",
       "security": "covered",
@@ -237,6 +246,7 @@
       "sdk_headless": "covered"
     },
     "verification-evidence": {
+      "gui_automation": "covered",
       "runtime_api": "covered",
       "solver_execution": "covered",
       "workflow_composition": "covered",

@@ -172,7 +172,13 @@ fn bending_live_unseeded_temperature_probe() {
     use sha2::{Digest, Sha256};
     assert_eq!(std::env::var("KYUUBIKI_LIVE_RESEARCH").as_deref(), Ok("1"));
     let dir = std::env::var("KYUUBIKI_BENDING_PROBE_DIR").expect("set a new probe directory");
-    let root = std::path::Path::new(&dir);
+    let mut directory = std::path::PathBuf::from(dir);
+    let test_port = std::env::var_os("KYUUBIKI_SDK_TEST_PORT");
+    if test_port.is_some() {
+        // This test is compiled into both thermal binaries. Never share probe writes.
+        directory.push(env!("CARGO_CRATE_NAME"));
+    }
+    let root = directory.as_path();
     std::fs::create_dir(root).unwrap();
     let definition = concat!(
         include_str!("bending_model.rs"),
@@ -191,7 +197,11 @@ fn bending_live_unseeded_temperature_probe() {
         "definition_sha256":format!("{:x}",Sha256::digest(definition.as_bytes()))}),
     )
     .unwrap();
-    let mut study = super::super::study::Study::new(root).unwrap();
+    let mut study = match test_port {
+        Some(port) => super::super::study::Study::isolated(root, port.to_str().unwrap()),
+        None => super::super::study::Study::new(root),
+    }
+    .unwrap();
     for name in [
         "gradient_free",
         "bilayer_gradient",

@@ -1,0 +1,143 @@
+{
+  "kind": "installed-cantilever-cold-pair",
+  "date_utc": "2026-12-23",
+  "base": "81b0a62202601bbcfee9315273c70d69b6b2cc9a",
+  "version": "3.10.3",
+  "distribution": "locally frozen sealed runtime payload, not a published download",
+  "raw": {
+    "file": "evidence/lab-cantilever/cold-pair-3.10.3-20261223.tar.gz",
+    "sha256": "800c2702da8fb47756c3ef3c77dea6e6e6f0c72fae8ee5e769a29d628b0d8bef"
+  },
+  "sdk_definition_sha256": "86495006d8762f70bca70b3c2d6baa5a86edee14d5092c808d9bb6b8ba2d7f7e",
+  "mac": {
+    "platform": "macos-arm64",
+    "run_id": "beam-1798041885996351000",
+    "agent_id": "lab-cold-4c9c798d80b047639cffebae841055a2",
+    "predictions_sha256": "dee0ea2564d7fa7375210260126634f87a4ab7e169e786ca243304731ee9ce0c",
+    "sdk_review_sha256": "65a8792dfea0d27aef44177c77ab2280aec6b5ed89ae646b23a5a61ad4bd48b2",
+    "manifest_sha256": "1bb61e4b28c6d50c01070c8bc5dfaed85c779a9cadf9876349f71573c54f5d37",
+    "sdk_example_sha256": "72861ccb3cbaa19156e99cd18976f86b2e48f965719b9759abb08e38ebc74298",
+    "activation": {
+      "schema_version": "kyuubiki.runtime-activation/v1",
+      "generation": 1,
+      "version": "3.10.3",
+      "previous_version": null,
+      "relative_path": "versions/3.10.3",
+      "platform": "macos"
+    },
+    "installer_sha256": "0545ebb8784a642cdb5ac1770127908653e5cae4391ae085212fdb2287171f27",
+    "image": {
+      "pid": 2484,
+      "image_in_runtime": "bin/kyuubiki-cli",
+      "sha256": "40b768e76e3b043cd48484ebfacc3a57d85b1115f6fa742f293ef8cda3870659",
+      "source": "proc_pidpath"
+    },
+    "restart": {
+      "pid": 2495,
+      "image_in_runtime": "bin/kyuubiki-cli",
+      "sha256": "40b768e76e3b043cd48484ebfacc3a57d85b1115f6fa742f293ef8cda3870659",
+      "source": "proc_pidpath"
+    },
+    "drills": [
+      {
+        "scenario": "lost_reply",
+        "run_id": "beam-1798041886254639000",
+        "at": "terminal_result",
+        "client_exit": 1,
+        "forwarded_jobs": ["beam-1798041886254639000-T3-F1","beam-1798041886254639000-T3-F2"],
+        "observed": ["verified","outcome_unknown","not_started","not_started","not_started","not_started"]
+      },
+      {
+        "scenario": "client_disconnect",
+        "run_id": "beam-1798041886305325000",
+        "at": "heartbeat",
+        "client_exit": -9,
+        "forwarded_jobs": ["beam-1798041886305325000-T3-F1","beam-1798041886305325000-T3-F2"],
+        "observed": ["verified","outcome_unknown","not_started","not_started","not_started","not_started"]
+      },
+      {
+        "scenario": "agent_stop",
+        "run_id": "beam-1798041887391267000",
+        "at": "heartbeat",
+        "client_exit": 1,
+        "forwarded_jobs": ["beam-1798041887391267000-T3-F1","beam-1798041887391267000-T3-F2"],
+        "observed": ["verified","outcome_unknown","not_started","not_started","not_started","not_started"]
+      }
+    ]
+  },
+  "linux": {
+    "platform": "linux-x86_64",
+    "run_id": "beam-1798041902010259435",
+    "agent_id": "lab-cold-7dc484c295784114a43e6486a4264cb5",
+    "predictions_sha256": "647a49e538d4e7c5eeab66307987431d404dfcf4169934525878ad03e99bb4ad",
+    "sdk_review_sha256": "f0e4e575d899b50fb769f095a59c573ee1f4884893579c34d43d0d19bf89ce2c",
+    "manifest_sha256": "12ff8bf5d24fe3989747f6c5c26d3896b307660fe060042c8da747c59b35b85b",
+    "sdk_example_sha256": "d6e7fb09609fcbff6f4a22719fed3ba080b33c8cb733fcd59699a2a36ea85911",
+    "activation": {
+      "schema_version": "kyuubiki.runtime-activation/v1",
+      "generation": 1,
+      "version": "3.10.3",
+      "previous_version": null,
+      "relative_path": "versions/3.10.3",
+      "platform": "linux"
+    },
+    "installer_sha256": "7d625176a622fb7e6e1f846ee757d1418ede71eb30d76adab9adc56ebaa28530",
+    "image": {
+      "pid": 3462787,
+      "image_in_runtime": "bin/kyuubiki-cli",
+      "sha256": "aeb28c58415b5cbc7daa080ecdfb48520a390cbeef163a27aab74df18c8fcb0a",
+      "source": "proc_pid_exe"
+    },
+    "restart": {
+      "pid": 3462840,
+      "image_in_runtime": "bin/kyuubiki-cli",
+      "sha256": "aeb28c58415b5cbc7daa080ecdfb48520a390cbeef163a27aab74df18c8fcb0a",
+      "source": "proc_pid_exe"
+    },
+    "drills": [
+      {
+        "scenario": "lost_reply",
+        "run_id": "beam-1798041902066521068",
+        "at": "terminal_result",
+        "client_exit": 1,
+        "forwarded_jobs": ["beam-1798041902066521068-T3-F1","beam-1798041902066521068-T3-F2"],
+        "observed": ["verified","outcome_unknown","not_started","not_started","not_started","not_started"]
+      },
+      {
+        "scenario": "client_disconnect",
+        "run_id": "beam-1798041902085518327",
+        "at": "heartbeat",
+        "client_exit": -9,
+        "forwarded_jobs": ["beam-1798041902085518327-T3-F1","beam-1798041902085518327-T3-F2"],
+        "observed": ["verified","outcome_unknown","not_started","not_started","not_started","not_started"]
+      },
+      {
+        "scenario": "agent_stop",
+        "run_id": "beam-1798041903113532020",
+        "at": "heartbeat",
+        "client_exit": 1,
+        "forwarded_jobs": ["beam-1798041903113532020-T3-F1","beam-1798041903113532020-T3-F2"],
+        "observed": ["verified","outcome_unknown","not_started","not_started","not_started","not_started"]
+      }
+    ]
+  },
+  "comparison": {
+    "positions": 18,
+    "mechanical_values": 18,
+    "max_abs_error_m": {"mac_vs_linux":0,"mac_vs_analytic":1.5178830414797062e-18,"linux_vs_analytic":1.5178830414797062e-18},
+    "passed": true,
+    "tip_displacements_mm": [
+      ["T3-F1",-0.42941492216854493],
+      ["T3-F2",-0.8588298443370899],
+      ["T3-F3",-1.7176596886741797],
+      ["T4-F1",-0.18115942028985524],
+      ["T4-F2",-0.3623188405797105],
+      ["T4-F3",-0.724637681159421]
+    ]
+  },
+  "limits": [
+    "One isolated local-profile installation on each OS, not public distribution or a daily service.",
+    "Independent runs on two hosts, not a cross-host dispatch of one job.",
+    "All six interruptions left the second job unresolved without resubmission. No physical specimen or independent user verification."
+  ]
+}

@@ -33,12 +33,12 @@ console.log(path.relative(ROOT, out));
 const save = (file, data) => writeFile(path.join(out,file), JSON.stringify(data,null,2)+"\n",{mode:0o600,flag:"wx"});
 
 async function run(browser,{frontend,api}) {
-  const {page,context,frame,open,configure,start,errors,confirmations} = await missionBrowser(browser,{
+  const {page,workbench,context,frame,open,configure,start,errors,confirmations} = await missionBrowser(browser,{
     frontend,width:1512,height:940,language:"en",
   });
   const origin = live ? "http://127.0.0.1:"+port : "https://model.example";
   const endpoint = origin + (live ? "/api/chat" : "/v1/chat/completions");
-  const snap = name => page.screenshot({path:path.join(out,name+".png")});
+  const snap = name => (workbench.url() === "about:blank" ? page : workbench).screenshot({path:path.join(out,name+".png")});
   const calls = [], writes = [], reads = [], events = [];
   let hold;
   const waiting = new Promise(resolve => { hold = resolve; });
@@ -90,7 +90,7 @@ async function run(browser,{frontend,api}) {
       await route.abort().catch(()=>{});
     }
   });
-  await page.route("http://127.0.0.1:3000/**", async route => {
+  await workbench.route("http://127.0.0.1:3000/**", async route => {
     const req = route.request(), url = new URL(req.url());
     try {
       assert.ok(!req.headers().authorization && !req.postData()?.includes("test-session-only"));
@@ -132,6 +132,7 @@ async function run(browser,{frontend,api}) {
       await page.locator("#mission-truss-"+field).fill(String(value));
     await page.locator("#mission-truss-calls").selectOption(String(limit));
     if (live) {
+      await page.locator("#assistant-provider").selectOption("custom");
       await page.locator("#assistant-model-preset").selectOption("ollama");
       await page.locator("#assistant-base-url").fill(origin);
       await page.locator("#assistant-model-name").fill(model);

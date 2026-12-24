@@ -10,6 +10,7 @@ const MATRIX_PATH: &str = "config/architecture/module-function-coverage-matrix.j
 const SCHEMA_VERSION: &str = "kyuubiki.verification-evidence-surface/v1";
 const MODULE_ID: &str = "verification-evidence";
 const COVERED_PARADIGMS: &[&str] = &[
+    "gui_automation",
     "runtime_api",
     "solver_execution",
     "workflow_composition",
@@ -286,6 +287,17 @@ fn assert_matrix_alignment(root: &Path, surface: &Value) -> RunnerResult<()> {
     let Some(row) = matrix.pointer(&format!("/cells/{MODULE_ID}")) else {
         return Err(format!("missing matrix row for {MODULE_ID}"));
     };
+    assert_covered_paradigms(row)
+}
+
+fn assert_covered_paradigms(row: &Value) -> RunnerResult<()> {
+    for (name, status) in row.as_object().into_iter().flatten() {
+        if status == "covered" && !COVERED_PARADIGMS.contains(&name.as_str()) {
+            return Err(format!(
+                "missing evidence surface registration for {MODULE_ID}/{name}"
+            ));
+        }
+    }
     for paradigm in COVERED_PARADIGMS {
         if string_field(row, paradigm) != Some("covered") {
             return Err(format!("{MODULE_ID}/{paradigm} must be covered"));
@@ -363,6 +375,28 @@ fn wants_help(args: &[OsString]) -> bool {
 mod tests {
     use super::{assert_includes, repo_path};
     use std::path::Path;
+
+    #[test]
+    fn verification_registration_and_optional_matrix_row_must_agree() {
+        let mut row = serde_json::json!({});
+        for name in super::COVERED_PARADIGMS {
+            row[*name] = "covered".into();
+        }
+        super::assert_covered_paradigms(&row).unwrap();
+        row["future"] = "covered".into();
+        assert!(
+            super::assert_covered_paradigms(&row)
+                .unwrap_err()
+                .contains("future")
+        );
+        row["future"] = "planned".into();
+        row["gui_automation"] = "partial".into();
+        assert!(
+            super::assert_covered_paradigms(&row)
+                .unwrap_err()
+                .contains("gui_automation")
+        );
+    }
 
     #[test]
     fn repo_path_rejects_escape() {

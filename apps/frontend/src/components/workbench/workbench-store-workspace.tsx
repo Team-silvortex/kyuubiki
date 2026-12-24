@@ -30,7 +30,9 @@ export function StoreWorkspace({ expanded, onClose, title, closeLabel, returnFoc
   if (!expanded) return <>{children}</>;
   return (
     <dialog ref={dialog} className="store-marketplace-dialog" aria-label={title}
-      data-workbench-store-workspace="expanded" onCancel={onClose} onClose={onClose}>
+      data-workbench-store-workspace="expanded"
+      onCancel={event => { if (event.target === event.currentTarget) onClose(); }}
+      onClose={event => { if (event.target === event.currentTarget) onClose(); }}>
       <header className="store-workspace-header">
         <strong>{title}</strong>
         <button type="button" className="ghost-button ghost-button--compact"

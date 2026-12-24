@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/module-function-coverage-evidence.schema.json",
   "schema_version": "kyuubiki.module-function-coverage-evidence/v2",
-  "summary": "November 13, 2026 review of retained Store-to-Agent and native isolation evidence, followed by bounded native TLS deployment, Linux whole-call performance and installed short-soak/fault recovery runs based on 43020db6 (commit label 3.8.0; compiled package metadata 3.7.8). Narrow verified source, SSH, native TLS, performance and Linux installed-recovery evidence coexists with the original partial integration claims. Qualification remains open beyond the trusted-template and test-fault campaigns. Production accounts, matching GUI/SDK installed journeys, other platform variants, publication and replacement require their own named proof; historical in-process ABI or 1M solver evidence cannot substitute.",
+  "summary": "November 13, 2026 review of retained Store-to-Agent and native isolation evidence, followed by bounded native TLS deployment, Linux whole-call performance and installed short-soak/fault recovery runs based on 43020db6 (commit label 3.8.0; compiled package metadata 3.7.8). Narrow verified source, SSH, native TLS, performance and Linux installed-recovery evidence coexists with the original partial integration claims. December 23, 2026: matching macOS arm64 and Linux x86_64 Installer activations, per-call fault and SDK recovery, and Workbench cross-host reconciliation qualify the current Unix isolated-task scope only. Two independent 3.10.3 native TLS runs qualify only the named macOS arm64 to Linux x86_64 deployment, response-loss, restart and execution path. SSH forwarding is not native TLS. Trusted template staging does not prove catalog, PWDT, historical ABI, platform or account journeys.",
   "cell_requirements": [
     { "module_id": "runtime-agent-cli", "paradigm": "validation", "dimensions": ["recovery"] }
   ],
@@ -92,6 +92,29 @@
       ]
     },
     {
+      "id": "mac-linux-installed-native-tls-3103",
+      "status": "proven", "grade": "qualified",
+      "modules": ["runtime-agent-cli"],
+      "paradigms": ["deployment_update"],
+      "dimensions": ["execution"],
+      "files": [
+        "releases/usability-evidence/current/native-tls-deployment-3.10.3.json",
+        "workers/rust/crates/cli/tests/operator_deployment_cross_host.rs",
+        "workers/rust/crates/cli/tests/operator_deployment_tls_host.rs",
+        "workers/rust/crates/cli/tests/support/operator_cross_host_transport.rs",
+        "workers/rust/crates/script-runner/src/module_function_tensor/store_recalibration_tests.rs",
+        "reports/coverage-p0-3103-20261223.md"
+      ],
+      "required_text": [
+        "kyuubiki.native-tls-deployment/v1",
+        "serve_owned_installer_managed_tls_deployment_fixture",
+        "plaintext_refusal_requires_eof_or_the_exact_fatal_alert",
+        "native-tls-evidence:",
+        "both_native_tls_runs_reconcile_before_activating_the_exact_installed_library",
+        "Native TLS deployment on two hosts"
+      ]
+    },
+    {
       "id": "linux-native-isolation-whole-call-benchmark",
       "status": "proven", "grade": "verified",
       "modules": ["runtime-agent-cli"],
@@ -102,6 +125,10 @@
         "workers/rust/crates/cli/tests/support/operator_benchmark_fixture.rs",
         "workers/rust/crates/cli/tests/support/operator_benchmark_metrics.rs",
         "workers/rust/crates/cli/tests/support/operator_benchmark_resources.rs",
+        "workers/rust/crates/cli/tests/support/operator_isolation_soak.rs",
+        "releases/usability-evidence/current/linux-isolation-timing-3.10.3.json",
+        "workers/rust/crates/script-runner/src/module_function_tensor/installed_operator_recalibration_tests.rs",
+        "reports/coverage-p0-3103-20261223.md",
         "workers/rust/crates/cli/src/operator_package_process.rs",
         "reports/native-operator-isolation-benchmark-20261113.md",
         "docs/operator-store-integration.html"
@@ -112,6 +139,9 @@
         "percentiles_use_nearest_rank_and_throughput_uses_parallel_wall_time",
         "directory_iterator_errors_are_not_counted_as_file_descriptors",
         "short_ipc_waits_are_responsive_without_spinning_on_long_stalls",
+        "installed_timings_recompute_each_percentile_and_reconcile_fault_counters",
+        "kyuubiki.linux-installed-native-timing/v1",
+        "Linux isolated call measurements",
         "native-isolation-whole-call-benchmark"
       ]
     },
@@ -548,6 +578,74 @@
         "notifications_do_not_extend_the_capacity_handoff_deadline",
         "competing_handoff_waiters_cannot_overcommit_one_released_slot",
         "native-isolation-continuous-recovery"
+      ]
+    },
+    {
+      "id": "unix-installer-native-recovery-3103",
+      "status": "proven", "grade": "qualified",
+      "modules": ["runtime-agent-cli"],
+      "paradigms": ["sdk_operator"],
+      "dimensions": ["recovery"],
+      "files": [
+        "releases/usability-evidence/current/installed-operator-recovery-3.10.3.json",
+        "releases/usability-evidence/current/installed-operator-gui-3.10.3.json",
+        "workers/rust/crates/cli/tests/support/operator_installed_recovery.rs",
+        "workers/rust/crates/cli/tests/operator_process_isolation.rs",
+        "workers/rust/crates/cli/tests/support/operator_package.rs",
+        "workers/rust/crates/script-runner/src/module_function_tensor/installed_operator_recalibration_tests.rs",
+        "tests/integration/workbench-installed-operator-macos.mjs",
+        "tests/integration/workbench-managed-operator.shared.mjs",
+        "reports/coverage-p0-3103-20261223.md"
+      ],
+      "required_text": [
+        "managed_agent_reconciles_native_failures_before_allowing_next_work",
+        "installed_operator_fault_matrix_fences_each_receipt_and_recovery",
+        "installed_operator_restart_recovers_the_original_store_without_resubmitting",
+        "operator-installed-HSQYco",
+        "Mac Workbench to installed Ubuntu operator"
+      ]
+    },
+    {
+      "id": "workbench-installed-template-recovery-3103",
+      "status": "proven", "grade": "verified",
+      "modules": ["workbench-shell"],
+      "paradigms": ["validation"],
+      "dimensions": ["execution"],
+      "files": [
+        "releases/usability-evidence/current/installed-operator-gui-3.10.3.json",
+        "tests/integration/workbench-installed-operator-macos.mjs",
+        "tests/integration/workbench-managed-operator.shared.mjs",
+        "apps/frontend/src/components/workbench/workbench-store-workspace.tsx",
+        "workers/rust/crates/script-runner/src/module_function_tensor/installed_operator_recalibration_tests.rs",
+        "reports/coverage-p0-3103-20261223.md"
+      ],
+      "required_text": [
+        "operator-installed-HSQYco",
+        "stageForEditor",
+        "proof.rechecked=observed",
+        "check_linux_activation",
+        "Project binding removed"
+      ]
+    },
+    {
+      "id": "sdk-isolated-trusted-host-pair-3103",
+      "status": "proven", "grade": "verified",
+      "modules": ["sdk-operator"],
+      "paradigms": ["sdk_operator"],
+      "dimensions": ["abi_compatibility"],
+      "files": [
+        "releases/usability-evidence/current/installed-operator-recovery-3.10.3.json",
+        "workers/rust/crates/cli/tests/support/operator_installed_recovery.rs",
+        "workers/rust/crates/cli/tests/operator_process_isolation.rs",
+        "workers/rust/crates/cli/tests/support/operator_package.rs",
+        "workers/rust/crates/script-runner/src/module_function_tensor/installed_operator_recalibration_tests.rs",
+        "reports/coverage-p0-3103-20261223.md"
+      ],
+      "required_text": [
+        "managed_agent_reconciles_native_failures_before_allowing_next_work",
+        "prepare_operator_task_payload",
+        "installed_operator_fault_matrix_fences_each_receipt_and_recovery",
+        "Installed native operators: isolation and original-task recovery"
       ]
     }
   ]

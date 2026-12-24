@@ -56,13 +56,14 @@ export function optionalString(value: unknown): string | undefined {
   return typeof value === "string" && value.trim().length > 0 ? value : undefined;
 }
 
-// With a library, an absent binding means that the member owns its modulus.
+// Current snapshots own each unbound modulus, with or without a palette.
+// Only legacy files without a schema or palette infer the old default link.
 export function bindLegacyTrussMaterial(
   raw: Record<string, unknown>,
   elements: Array<{ material_id?: string; youngs_modulus: number }>,
   fallback?: { id: string; youngs_modulus: number },
 ) {
-  if ((Array.isArray(raw.materials) && raw.materials.length) || !fallback) return;
+  if (raw.model_schema_version !== undefined || (Array.isArray(raw.materials) && raw.materials.length) || !fallback) return;
   for (const element of elements) {
     if (!element.material_id && element.youngs_modulus === fallback.youngs_modulus) element.material_id = fallback.id;
   }

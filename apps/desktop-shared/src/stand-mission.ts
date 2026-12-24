@@ -1,7 +1,7 @@
 // A bounded family of pin-jointed instrument stands. Geometry and loads
 // belong to the approved brief. Only the presence and area of each leg
 // belong to a proposed design. SI conversion happens in Workbench.
-import type { TrussProof } from "./truss-study";
+import { axialDemand, type TrussProof } from "./truss-study.ts";
 
 export type Force3 = [number,number,number];
 export type StandBrief = {
@@ -48,22 +48,74 @@ export function instrumentStand():StandBrief {
     stockMm2:[8,12,16,20,24,32,40],loadsN:[[0,0,-180],[65,-30,-150],[-45,50,-160]],
     limitMm:0.045,limitMPa:9,designs:3};
 }
+export const standBounds={
+  widthMm:[50,1000],depthMm:[50,1000],heightMm:[50,1000],
+  modulusGPa:[1,500],limitMm:[0.0001,10],limitMPa:[0.01,500],
+} as const;
+export const standLimit={cases:4,component:5000,stock:12,area:1000} as const;
+
+// Components are bounded. Use the same comparison as the native report
+// validator, including for loads right on the 1 N threshold.
+export function standForceMinimum([x,y,z]:readonly number[]) {
+  return x*x+y*y+z*z>=1;
+}
+
 const inRange=(v:number,l:number,h:number)=>Number.isFinite(v) && v>=l && v<=h;
 function dense(values:unknown[],min:number,max:number) {
   return Array.isArray(values) && values.length>=min && values.length<=max &&
     Array.from({length:values.length},(_,i)=>i).every(i=>Object.hasOwn(values,i));
 }
 
-export function checkStandBrief(b:StandBrief):StandBrief {
-  if (!b || Object.keys(b).length!==9 || !Object.keys(instrumentStand()).every(k=>Object.hasOwn(b,k)) ||
-    ![b.widthMm,b.depthMm,b.heightMm].every(x=>inRange(x,50,1000)) ||
-    !inRange(b.modulusGPa,1,500) || !inRange(b.limitMm,0.0001,10) || !inRange(b.limitMPa,0.01,500) ||
+export function checkStandBrief(value:unknown):StandBrief {
+  const b=value as StandBrief;
+  if (!b || typeof b!=="object" || Array.isArray(b) || Object.keys(b).length!==9 ||
+    !Object.keys(instrumentStand()).every(k=>Object.hasOwn(b,k)) ||
+    !Object.entries(standBounds).every(([k,[lo,hi]])=>inRange(b[k as keyof typeof standBounds],lo,hi)) ||
     !Number.isInteger(b.designs) || !inRange(b.designs,2,5) ||
-    !dense(b.stockMm2,2,12) || !b.stockMm2.every((x,i)=>Number.isInteger(x) && inRange(x,1,1000) && (!i || b.stockMm2[i-1]<x)) ||
-    !dense(b.loadsN,1,4) || new Set(b.loadsN.map(v=>JSON.stringify(v))).size!==b.loadsN.length ||
-    !b.loadsN.every(load=>dense(load,3,3) && load.every(n=>inRange(n,-5000,5000)) && Math.hypot(...load)>=1))
+    !dense(b.stockMm2,2,standLimit.stock) ||
+    !b.stockMm2.every((x,i)=>Number.isInteger(x) && inRange(x,1,standLimit.area) && (!i || b.stockMm2[i-1]<x)) ||
+    !dense(b.loadsN,1,standLimit.cases) ||
+    !b.loadsN.every(load=>dense(load,3,3) && load.every(n=>inRange(n,-standLimit.component,standLimit.component)) && standForceMinimum(load)) ||
+    new Set(b.loadsN.map(v=>JSON.stringify(v))).size!==b.loadsN.length)
     throw Error("stand:grant");
   return structuredClone(b);
+}
+
+// Keep the original shorthand exclusive to the original envelope. A custom
+// grant carries its own inputs; an older editor must reject it, not run defaults.
+export type StandGoal="minimum_volume"|{objective:"minimum_volume";brief:StandBrief};
+export function checkStandGoal(goal:unknown):StandBrief {
+  if (goal==="minimum_volume") return instrumentStand();
+  if (!goal || typeof goal!=="object" || Array.isArray(goal) || Object.keys(goal).length!==2 ||
+      !Object.hasOwn(goal,"objective") || !Object.hasOwn(goal,"brief") ||
+      !("objective" in goal) || goal.objective!=="minimum_volume" || !("brief" in goal))
+    throw Error("stand:scope");
+  const b=checkStandBrief(goal.brief);
+  // The desktop program has exactly one proposal and two revision cards.
+  if (b.designs!==instrumentStand().designs) throw Error("stand:scope");
+  return b;
+}
+
+export function standGoal(brief:StandBrief):StandGoal {
+  const b=checkStandGoal({objective:"minimum_volume",brief}),original=instrumentStand();
+  const same=Object.keys(original).every(key=>{
+    const k=key as keyof StandBrief;
+    return JSON.stringify(b[k])===JSON.stringify(original[k]);
+  });
+  return same?"minimum_volume":{objective:"minimum_volume",brief:b};
+}
+
+export function standSpec(b:StandBrief) {
+  return [b.widthMm+" × "+b.depthMm+" × "+b.heightMm+" mm","E = "+b.modulusGPa+" GPa",
+    "|u| ≤ "+b.limitMm+" mm","|σ| ≤ "+b.limitMPa+" MPa"].join(" · ");
+}
+
+export function standDemandLabel(b:StandBrief,cases:readonly Pick<TrussProof,"maxMm"|"peakMPa">[],zh:boolean) {
+  const {load,field,utilization}=axialDemand(b,cases);
+  const metric=field==="stress"?(zh?"应力":"Stress"):(zh?"位移":"Movement");
+  const rounded=(utilization*100).toFixed(1);
+  const usage=rounded==="100.0" && utilization!==1 ? (utilization>1?">100":"<100") : rounded;
+  return (zh?"工况 ":"Case ")+load+" · "+metric+(zh?"占限值 ":" / limit ")+usage+"%";
 }
 
 export function checkLegs(text:string,b:StandBrief,prior:readonly StandTrial[]):{areas:Legs}|{issue:string} {
@@ -155,18 +207,22 @@ export function standDesignCard(b:StandBrief,trials:readonly StandTrial[]) {
   const completed=trials.map(t=>standSummary(b,t));
   const best=completed[base-1]?.passes ? completed[base-1] : null;
   const sum=(areas:number[])=>areas.reduce((a,v)=>a+v,0);
+  const minimumTotalMm2=3*b.stockMm2[0];
+  const revision=!best ? "No design passed yet. Use the worst measurements to address failed constraints." :
+    sum(best.areas)===minimumTotalMm2 ?
+      "This passing design already uses the minimum possible total area. Compare an untested arrangement at the same volume: move the missing leg to a different socket using two edits. Equal volume retains the earlier passing design." :
+      "The best already passes; lower stress is not rewarded. All legs have equal length. Reduce the SUM of areas below "+sum(best.areas)+" mm2. Look for a lightly stressed leg to reduce.";
   return {
     mission:"Minimize total leg volume of a linear 3D instrument stand. Every load must meet both the tip displacement and absolute axial stress limits.",
     task:"Encode the array directly in one Lese string literal: no backslashes, no inner quotes. "+(last?
       "Edit base design #"+base+" only, using the current socket table. Set leg_edits_mm2 to a JSON list of [socket ID, new area] pairs. Even one edit must use double brackets: [[socket,newArea]], NOT [socket,newArea]. Replace both names by integers. Omit unchanged sockets. Do not repeat any previous design. "+
-      (best ? "The best already passes; lower stress is not rewarded. All legs have equal length. Reduce the SUM of areas below "+sum(best.areas)+" mm2. Look for a lightly stressed leg to reduce." :
-       "No design passed yet. Use the worst measurements to address failed constraints.") :
+      revision :
       "Set sections_mm2 to one JSON array of four integer areas in socket order.")+
       " A zero omits that leg. Use three or four legs. Press propose_stand and read receipt.",
     sockets:"Fixed feet at (-X,-Y),(+X,-Y),(+X,+Y),(-X,+Y); half width X, half depth Y. Each leg ends at the common free centre joint at height Z. Loads there are [Fx,Fy,Fz].",
-    brief:structuredClone(b),remaining:b.designs-trials.length,
-    ...(last && {base,completed:completed.map(({areas,volumeCm3,passes,maxMm,peakMPa},i)=>
-      ({design:i+1,areas,totalMm2:sum(areas),volumeCm3,passes,maxMm,peakMPa})),
+    brief:structuredClone(b),minimumTotalMm2,remaining:b.designs-trials.length,
+    ...(last && {base,completed:completed.map(({areas,volumeCm3,passes,maxMm,peakMPa,cases},i)=>
+      ({design:i+1,areas,totalMm2:sum(areas),volumeCm3,passes,maxMm,peakMPa,governing:axialDemand(b,cases)})),
       current:last.areas.map((area,socket)=>{
         const stress=area?Math.max(...completed[base-1].cases.map(c=>Math.abs(c.stressBySocketMPa[socket]!))):null;
         return {socket,area,worstAbsMPa:stress,utilization:stress===null?null:stress/b.limitMPa,

@@ -1,7 +1,7 @@
 {
   "schema_version": "kyuubiki.usability-release-gate/v1",
-  "baseline_release": "daji 3.7.x",
-  "target_release": "daji 3.7.x",
+  "baseline_release": "daji 3.10.x",
+  "target_release": "daji 3.10.x",
   "policy": {
     "all_blocking_journeys_must_pass": true,
     "planned_or_static_only_is_not_release_evidence": true,

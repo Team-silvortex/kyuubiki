@@ -190,6 +190,11 @@ test("scripted version precondition is bound to the active model and only used f
   };
   assert.equal((await handleWorkbenchScriptProjectModelAction(guarded))?.ok, true);
   assert.equal(calls[0], "append");
+  const auto = { ...guarded, ...baseArgs(calls), action: "model/save", payload: {},
+    selectedProjectId: "project-a", selectedModelId: "model-a", selectedVersionId: "version-a" };
+  auto.projectLibraryBackendService.createModelVersion = args.projectLibraryBackendService.createModelVersion;
+  assert.equal((await handleWorkbenchScriptProjectModelAction(auto))?.ok, true);
+  assert.equal(calls.filter(c => c === "append").length, 2);
 });
 
 test("PWDT invoker preserves the canonical version history for real version write admission", async () => {

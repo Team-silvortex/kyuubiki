@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { credentialBinding, savedModelTransport } from "../ui/hub-model-credentials.js";
-import { requestModelContent } from "../ui/hub-model-protocol.js";
+import { connectionPreference, credentialBinding, savedModelTransport } from "../ui/hub-model-credentials.js";
+import { requestModelContent, providers, studyConnection, modelProvider } from "../ui/hub-model-protocol.js";
 import { readStudyFailure } from "../ui/shared/study-model-evidence.js";
 import { studyFailureText } from "../ui/shared/beam-study-diagnostics.js";
 
@@ -22,6 +22,28 @@ function native(t, invoke) {
   return { ...settings, completeSaved: savedModelTransport(invoke) };
 }
 
+test("Lese and the form resolve every provider and protocol to the same endpoint without a key", () => {
+  const validate = () => ({ok:true});
+  assert.equal(new Set(providers.map(p => p.id)).size, providers.length);
+  for (const provider of providers) {
+    const profile = { provider:provider.id, model:provider.models[0] ?? "test" };
+    assert.equal(studyConnection(profile, validate).protocol, provider.protocols[0]);
+    for (const protocol of provider.protocols) {
+      const draft = studyConnection({ ...profile, protocol }, validate);
+      assert.deepEqual(draft, { baseUrl:provider.base, protocol, model:profile.model });
+      assert.equal(modelProvider(protocol,draft.baseUrl), provider);
+      if (draft.baseUrl.startsWith("https:"))
+        assert.equal(modelProvider(protocol,credentialBinding(protocol,draft.baseUrl).endpoint), provider);
+    }
+    for (const extra of [{ token:"never" }, { baseUrl:target }, { protocol:"unknown" },
+      { trusted:true }, { model:"sk-synthetic" }, { savedRevision:"untrusted" }])
+      assert.throws(() => studyConnection({ ...profile, ...extra }, validate), /Invalid non-secret/);
+  }
+  const custom = {protocol:"chat", baseUrl:target, model:"custom"};
+  assert.deepEqual(studyConnection(custom, validate),custom);
+  assert.throws(() => studyConnection({ ...custom,baseUrl:target + "/responses" },validate));
+});
+
 test("saved bindings use the exact canonical endpoint, not just the origin", () => {
   const binding = credentialBinding("chat", target);
   assert.deepEqual(binding, {protocol:"chat", endpoint:target + "/chat/completions"});
@@ -31,6 +53,33 @@ test("saved bindings use the exact canonical endpoint, not just the origin", () 
   assert.equal(credentialBinding("responses", binding.endpoint), undefined);
   for (const url of ["http://localhost", "file:///tmp/no", target + "#", target + "?a=b", "https://user@example.test/v1"])
     assert.equal(credentialBinding("chat", url), undefined);
+});
+
+test("picker stores a bounded public model and time, never credentials or an authority", () => {
+  const binding = credentialBinding("chat",target), repliedAt = Date.now();
+  const extra = { token:"private", revision:"1".repeat(32), body:"private", grant:true };
+  assert.deepEqual(connectionPreference({ ...binding,...extra,model:"model/x:1",repliedAt }),
+    { ...binding,model:"model/x:1",repliedAt });
+  for (const model of ["sk-test-secret","bearer","a".repeat(32),"x".repeat(129),{},null,"a b"])
+    assert.deepEqual(connectionPreference({...binding,...extra,model,repliedAt}),binding);
+  assert.equal(connectionPreference({...binding,endpoint:target+"?a=b"}),undefined);
+  assert.deepEqual(connectionPreference({...binding,model:"ok",repliedAt:Date.now()+60000}),{...binding,model:"ok"});
+});
+
+test("only a decoded non-empty reply updates optional history, never retries a completed call", async t => {
+  let content = " ", calls = 0;
+  const saved = native(t, async () => {
+    calls++;
+    return {status:200,body:{choices:[{message:{content}}]}};
+  });
+  const updates = [];
+  saved.completeSaved.recordReply = (...meta) => { updates.push(meta); throw Error("storage full"); };
+  await assert.rejects(requestModelContent(saved),e => e.code==="empty");
+  assert.deepEqual(updates,[]);
+  content = "model response";
+  assert.equal(await requestModelContent(saved),content);
+  assert.equal(calls,2);
+  assert.deepEqual(updates,[[credentialBinding("chat",target),settings.savedRevision,settings.model]]);
 });
 
 test("native request is endpoint-bound, carries a revision not bearer, and uses normal receipts", async t => {
@@ -60,7 +109,8 @@ test("saved-key failures never fall back, echo native errors or alias an HTTP re
     if (failure) throw failure;
     return {status:404,body:{error:{code:"model_not_found"}}};
   });
-  for (failure of ["credential_changed","credential_unavailable","credential_invalid"]) {
+  for (failure of ["credential_changed","credential_unavailable","credential_invalid","credential_denied",
+    "credential_interaction","credential_inaccessible","credential_record","credential_no_store"]) {
     await assert.rejects(requestModelContent(args),{code:"credential"});
     const issue = readStudyFailure({protocol:"chat",code:"credential"});
     assert.equal(studyFailureText(issue,"zh").field, "key");

@@ -4,9 +4,9 @@
   "language": "th",
   "targetSurface": "hub",
   "name": "Thai Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Thai UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "แพ็กเกจตัวอย่างสะพานหรือบันทึกประจำรุ่น"
     },
     "dynamic": {
+      "modelNotStarted": "Lese ตรวจสอบขั้นตอนนี้ไม่ได้ จึงยังไม่ได้ส่ง โปรดตรวจสอบแผนแล้วลองอีกครั้ง",
+      "modelUnconfirmed": "ส่งขั้นตอนแล้ว แต่ยังไม่ได้รับการยืนยัน โปรดตรวจสอบหน้าต่างปลายทางก่อนลองอีกครั้ง",
       "workloadConfirmClear": "ล้างคลัง Hub หรือไม่ ระบบจะไม่ลบแพ็กเกจต้นฉบับ",
       "workloadTrust": "เชื่อมต่อกับเซิร์ฟเวอร์นี้โดยตรงและบันทึกเป็นเซิร์ฟเวอร์ที่เชื่อถือหรือไม่ ดำเนินการต่อเมื่อเชื่อถือเท่านั้น",
       "workloadInvalidJson": "ไฟล์คลังมีรูปแบบ JSON ไม่ถูกต้อง ตรวจสอบไฟล์แล้วลองอีกครั้ง",

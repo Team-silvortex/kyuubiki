@@ -4,9 +4,9 @@
   "language": "no",
   "targetSurface": "hub",
   "name": "Norwegian Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Norwegian UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "Bropakke eller versjonsmerknad"
     },
     "dynamic": {
+      "modelNotStarted": "Lese kunne ikke bekrefte dette trinnet. Det ble ikke sendt. Se gjennom planen og prøv igjen.",
+      "modelUnconfirmed": "Trinnet er sendt, men ikke bekreftet. Sjekk målvinduet før du prøver igjen.",
       "workloadConfirmClear": "Tømme Hub-biblioteket? De opprinnelige pakkene slettes ikke.",
       "workloadTrust": "Koble til serveren direkte og lagre den som klarert? Fortsett bare hvis du stoler på den.",
       "workloadInvalidJson": "Biblioteksfilen inneholder ikke gyldig JSON. Kontroller filen og prøv igjen.",

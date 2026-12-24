@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
 import { test } from "node:test";
 import { usingWorkbench, invoke, openWorkbench, installProjectWorkbenchTestHooks } from "./workbench-ui-project-fixture.shared.mjs";
 
@@ -566,7 +567,7 @@ test("worker panic after detached observation survives reload without publishing
   });
 });
 
-async function setup(page) {
+async function setup(page, embedded = false) {
   page.setDefaultTimeout(10_000);
   const calls = [], state = { status: "running", failCancel: false };
   await page.route("**/api/direct-mesh/tasks/**", async route => {
@@ -597,13 +598,80 @@ async function setup(page) {
     } } });
   });
   await openWorkbench(page);
+  if (embedded) {
+    const editor = page.url();
+    // A synthetic route.fulfill document has no loopback network provenance in Chromium.
+    const shell = createServer((_, res) => {
+      res.writeHead(200, { "Content-Type": "text/html" });
+      res.end(`<style>body{margin:0}</style><iframe style="border:0;width:100%;height:100vh" src="${editor}"></iframe>`);
+    });
+    await new Promise((resolve, reject) => shell.once("error", reject).listen(0, "127.0.0.1", resolve));
+    try {
+      await page.goto(`http://127.0.0.1:${shell.address().port}/`, { waitUntil: "networkidle" });
+    } finally {
+      shell.close();
+    }
+    const frames = page.frames().filter(frame => frame.parentFrame() === page.mainFrame());
+    assert.deepEqual(frames.map(frame => new URL(frame.url()).origin), [new URL(editor).origin]);
+    page = frames[0];
+    await page.waitForFunction(() => Boolean(window.__kyuubikiPwdt));
+  }
   await invoke(page, "settings/patch", { language: "en", frontendRuntimeMode: "direct_mesh_gui", directMeshEndpointsText: endpoint });
   await page.evaluate(() => window.__kyuubikiPwdt.openSidebar("system"));
   await page.evaluate(() => window.__kyuubikiPwdt.openTabs({ systemPanelTab: "runtime" }));
   const panel = page.locator("[data-durable-direct-recovery]");
   await panel.locator("summary").click();
-  return { panel, calls, state };
+  return { panel, calls, state, frame: page };
 }
+
+test("embedded editor requires an explicit cancellation after inspecting the original receipt", { timeout: 120_000 }, async () => {
+  await usingWorkbench(async page => {
+    const { panel, calls, state, frame } = await setup(page, true);
+    await panel.getByRole("button", { name: "Read First Page" }).click();
+    await panel.getByLabel("Select Execution").selectOption(entry.execution_id);
+    await panel.getByLabel("Execution ID", { exact: true }).fill(entry.execution_id);
+    const dialog = frame.locator("[data-direct-cancel-approval]");
+    const send = dialog.locator("[data-direct-cancel-send]");
+    const open = async () => {
+      await panel.getByRole("button", { name: "Inspect Receipt" }).click();
+      await panel.getByRole("status").filter({ hasText: /^Running$/ }).waitFor();
+      await panel.getByRole("button", { name: "Request Cancellation" }).click();
+      await dialog.waitFor();
+      assert.equal(await dialog.locator("code").textContent(), [endpoint, entry.execution_id, storeId].join("\n"));
+      assert.equal(await dialog.locator("button:focus").textContent(), "Do not send");
+    };
+    const count = () => calls.filter(call => call.path.endsWith("/cancel")).length;
+    await open();
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth &&
+      el.getBoundingClientRect().left >= 0 && el.getBoundingClientRect().right <= window.innerWidth));
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    assert.equal(count(), 0);
+    if (size) await page.setViewportSize(size);
+    await open();
+    await send.evaluate(button => button.click());
+    await dialog.waitFor({ state: "detached" });
+    assert.equal(count(), 0);
+    await open();
+    // Both settings changes commit. Restoring the same address must not revive a stale prompt.
+    for (const address of ["127.0.0.1:59273", endpoint]) {
+      await invoke(frame, "settings/patch", { directMeshEndpointsText: address });
+    }
+    assert.equal(await dialog.count(), 0, "a changed route must dismiss the old approval");
+    assert.equal(count(), 0);
+    await panel.getByRole("button", { name: "Read First Page" }).click();
+    await panel.getByLabel("Select Execution").selectOption(entry.execution_id);
+    await panel.getByLabel("Execution ID", { exact: true }).fill(entry.execution_id);
+    state.failCancel = true;
+    await open();
+    await send.click();
+    await panel.getByRole("status").filter({ hasText: /Cancellation unconfirmed.*Do not resend/ }).waitFor();
+    assert.equal(count(), 1);
+    assert.equal(await panel.getByRole("button", { name: "Request Cancellation" }).isDisabled(), true);
+  });
+});
 
 test("GUI durable recovery lists, inspects and cancels through PWDT without replacing the model", { timeout: 120_000 }, async () => {
   await usingWorkbench(async page => {
@@ -619,9 +687,14 @@ test("GUI durable recovery lists, inspects and cancels through PWDT without repl
     await page.waitForFunction(() => !document.querySelector("[data-durable-direct-recovery] input")?.disabled);
     assert.equal(await panel.getByRole("status").textContent(), "Running", `${await panel.innerText()} calls=${JSON.stringify(calls)}`);
     await panel.getByRole("status").filter({ hasText: /^Running$/ }).waitFor();
-    page.once("dialog", dialog => dialog.accept());
+    let confirmedTarget = "";
+    page.once("dialog", dialog => {
+      confirmedTarget = dialog.message();
+      return dialog.accept();
+    });
     await panel.getByRole("button", { name: "Request Cancellation" }).click();
     await panel.getByRole("status").filter({ hasText: /Cancellation registered/ }).waitFor();
+    assert.ok(confirmedTarget.includes([endpoint, entry.execution_id, storeId].join("\n")));
     assert.equal(await panel.getByRole("button", { name: "Request Cancellation" }).isDisabled(), true);
     state.status = "failed";
     await panel.getByRole("button", { name: "Inspect Receipt" }).click();
@@ -647,6 +720,7 @@ test("uncertain cancellation is not retried, and unknown receipts never enable c
     page.once("dialog", dialog => dialog.accept());
     await panel.getByRole("button", { name: "Request Cancellation" }).click();
     await page.waitForFunction(() => !document.querySelector("[data-durable-direct-recovery] input")?.disabled);
+    await panel.getByRole("status").filter({hasText:/Cancellation unconfirmed.*Do not resend/}).waitFor();
     assert.equal(calls.filter(call => call.path.endsWith("/cancel")).length, 1);
     assert.equal(await panel.getByRole("button", { name: "Request Cancellation" }).isDisabled(), true);
     state.status = "outcome_unknown";

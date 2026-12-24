@@ -10,11 +10,11 @@
     <main class="docs-shell docs-stack">
       <section class="docs-hero">
         <div class="docs-kicker">Mirror · Chapter 2</div>
-        <h1>daji 3.10.3</h1>
+        <h1>daji 3.10.4</h1>
         <p class="docs-copy">
-          The current development point is <code>daji 3.10.3</code>.
+          The current development point is <code>daji 3.10.4</code>.
           The source package baseline matches development. Updating it does not replace
-          the installed Hub, Installer or runtime. Reviewed December 23, 2026.
+          the installed Hub, Installer or runtime. Reviewed December 24, 2026.
         </p>
         <div class="docs-links">
           <a class="docs-link" href="../../../../docs/book-ch02-version-line.html">Open central chapter</a>
@@ -25,18 +25,20 @@
       <section class="docs-card docs-section">
         <h2>Version and installation</h2>
         <ul class="docs-list">
-          <li>Source package metadata targets <code>3.10.3</code>.</li>
+          <li>Source package metadata targets <code>3.10.4</code>.</li>
           <li><strong>Installation:</strong> check the installed apps and active runtime in Installer.
-            The last recorded macOS installation was 3.10.2. Updating the apps alone does not switch the runtime.</li>
-          <li><strong>Hub → AI study → Lese:</strong> inspect the solve allowance, approve the study and
-            check the saved inputs behind the selected result in Workbench.</li>
+            Updating the apps alone does not switch the runtime. Check both versions before a study.</li>
+          <li><strong>Hub → AI study → Lese:</strong> choose a provider and model, confirm the Agent pool
+            and solve allowance, then follow the study in Installer and Workbench.</li>
+          <li><strong>Interrupted save:</strong> in Workbench, open Library → Unconfirmed saves →
+            Check receipt. Open the saved version if confirmed. Do not save again while the outcome is unknown.</li>
           <li><strong>Lab candidate:</strong> the sealed 3.8.4 RC1 (build 3080401) uses checkpoint 0e2ff1e4 plus local changes. Build 3080501 is reserved for the new configuration, not a verified installation.</li>
           <li><strong>Project scripts:</strong> attach one Lese file to several models in Workbench.
             The project library requires revision 4. Upgrade a copy before switching runtimes.</li>
           <li><strong>Evidence:</strong> source regressions, installed startup, remote CI and public distribution are separate claims.</li>
         </ul>
         <div class="docs-links">
-          <a class="docs-link" href="../../../../releases/snapshots/3.10.3.json">Current release record</a>
+          <a class="docs-link" href="../../../../releases/snapshots/3.10.4.json">Current release record</a>
           <a class="docs-link" href="../../../../docs/lab-workbench-rc1-card.html">Workbench lab candidate operator card</a>
           <a class="docs-link" href="../../../../docs/current-line.md#version-and-evidence-ledger">Complete version ledger</a>
         </div>
@@ -52,10 +54,11 @@
           <li>Fence stale workflow recovery and retain the durable finalization boundary.</li>
           <li>Configure native Agent TLS/tokens without mixing model-provider credentials.</li>
           <li>Browse workspace-scoped store packages and match PWDT recipe sources/versions exactly.</li>
-          <li>Discover model IDs, retain keys only in memory and review generated plans before execution.</li>
+          <li>Select a provider and model, choose session or saved credentials in native Hub, and review the grant.</li>
         </ul>
         <p class="docs-copy">
-          The <a href="../../../../reports/tensor-recalibration-20261127.md">November 27 pilot calibration</a> recorded 24 P0 gaps and blocked readiness.
+          The <a href="../../../../reports/tensor-recalibration-20261223.md">December 23 calibration</a> records
+          44/81 targets met and 30 open P0 coordinates. Release readiness is blocked.
           Trace correctness and passing source tests do not qualify every physical
           model, installed platform or distributed recovery scenario.
         </p>

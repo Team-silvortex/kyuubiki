@@ -1,7 +1,7 @@
 # daji 3.x
 
 This is the active-status entrypoint, not an accumulated release diary.
-The current development point in this line is `daji 3.10.3`.
+The current development point in this line is `daji 3.10.4`.
 Read the [HTML chapter](book-ch02-version-line.html) for a WebView-friendly
 summary, or choose a task in the [documentation map](README.md).
 
@@ -23,17 +23,17 @@ they are not a claim that every screen has been translated.
 
 ## Version And Evidence Ledger
 
-Reviewed December 23, 2026. Distinguish these identities before reproducing a run:
+Reviewed December 24, 2026. Distinguish these identities before reproducing a run:
 
 | Identity | Recorded state | Authority |
 | --- | --- | --- |
-| Active product line | `daji 3.x`, hardening profile `daji-3-7-hardening` | [Version policy](../config/version-line-policy.json), [brand](../assets/brand/brand.json) |
-| Development checkpoint | `3.10.3`, based on `e8cbdcf8` | [Book manifest](book-manifest.json); not an immutable release tag |
-| Packaging and shipping baseline | `3.10.3` | [Release snapshot](../releases/snapshots/3.10.3.json) |
+| Active product line | `daji 3.x`, calibration profile `daji-3-10-automation` | [Version policy](../config/version-line-policy.json), [brand](../assets/brand/brand.json) |
+| Development checkpoint | `3.10.4`, based on `81b0a622` | [Book manifest](book-manifest.json); not an immutable release tag |
+| Packaging and shipping baseline | `3.10.4` | [Release snapshot](../releases/snapshots/3.10.4.json) |
 | Sealed lab candidate | `3.8.4`, RC1 build 3080401; new build configuration 3080501 has no installation evidence | [Operator card for the sealed build](lab-workbench-rc1-card.html) |
-| Last recorded macOS installation | `3.10.2`, three arm64 apps and matching runtime, verified December 22 | [Installation snapshot](../releases/snapshots/3.10.2.json), [installed startup receipts](../releases/usability-evidence/3.10.2/macos-installed-desktop-smoke.json) |
-| Previous runtime | `3.10.0` with the original revision-3 library retained for rollback | [Runtime switch record](../releases/snapshots/3.10.2.json) |
-| GUI automation | [Lese 0.5.1](tutorial-pwdt-automation.html#leselang-compatibility), development checkout | The installed 3.10.2 evidence still describes Lese 0.5.0. Neither counts example programs as proof of GUI action coverage. |
+| Last recorded macOS installation | `3.10.4`, three arm64 apps and matching runtime, verified December 24 | [Installation snapshot](../releases/snapshots/3.10.4.json), [installed startup receipts](../releases/usability-evidence/3.10.4/macos-installed-desktop-smoke.json) |
+| Previous runtime | `3.10.2` with its original revision-4 library retained for rollback | [Runtime switch record](../releases/snapshots/3.10.4.json); 192 completed jobs and 192 results matched in both directions |
+| GUI automation | [Lese 0.5.1](tutorial-pwdt-automation.html#leselang-compatibility), installed editor in Chromium | Lese, PWDT and GUI agreed on the empty catalog in manual and embedded modes. This did not exercise an entire native study. |
 | Sealed 3.8.4 candidate provenance | `0e2ff1e4` plus lab version-alignment changes | Working-tree build, not a clean release commit |
 | Desktop evidence | Browser checks cover panel layouts, project handoffs, object selection and a 100,000-node WebGL round trip | These checks do not qualify a new native installation |
 
@@ -58,9 +58,9 @@ execution/publication in Engine and Agent; the GUI is not runtime authority.
 | Agent API security | Native TLS/token transport, Rust SDK configuration, endpoint-bound Workbench credentials and default LAN admission protection | Local contract/transport evidence; authenticated multi-host Mesh and Python/Elixir parity remain separate acceptance work |
 | Workspace store | Project-scoped browsing, filtering and package details with backend integration contracts | Self-host source support; production account/subscription/publishing integration is not claimed complete. [Contract](operator-store-integration.html) |
 | PWDT package identity | Match recipe/runtime source and version exactly before using a stored script | Reject mismatched provenance rather than falling back to another catalog; PWDT remains GUI automation, not the Headless SDK |
-| Model API connection | Model discovery/manual selection, native same-origin gateway, cancellation, endpoint-change fencing and memory-only keys | Workbench browser/native tests plus one bounded real OpenAI plan request on November 4; no automatic action execution, no scientific qualification. [Guide](book-ch07-trust-and-safety.html#model-api-connection) |
+| Model API connection | Choose a provider and model. Use session credentials or explicitly save a protocol/endpoint-bound reference in supported native Hub builds. | Isolated storage and UI binding tests are not an installed Keychain relaunch. The earlier November 4 plan-only request does not qualify the [Lese journey](tutorial-pwdt-automation.html#hub-lese-mission). |
 | Model configuration and bounded research | Grouped service/model controls, collapsed details, searchable catalog, stale-response and locale-notice fixes; Rust SDK boundary-case identities and numerical-band classification | Production export checked at desktop/mobile widths; a separate 26-workflow synthetic research round passed deterministic gates and advisory review. Not general material qualification. [Research evidence](../reports/model-research-boundary-and-connection-20261104.md) |
-| Distribution alignment | Development documentation, package manifests, SDKs and language packs target 3.10.3 | No public binary publication is implied. The sealed RC1 is a fixed artifact. |
+| Distribution alignment | Development documentation, package manifests, SDKs and language packs target 3.10.4 | No public binary publication is implied. The sealed RC1 is a fixed artifact. |
 | Solid mesh refinement | Live, quiet, SDK export and the three-grid background study support Tet4 (default) or Tet10. [Reopen by study ID](tutorial-pwdt-automation.html#solid-background-order) to read the archived case and results. Tet10 can [resume completed grids on a matching Agent build](tutorial-pwdt-automation.html#solid-study-build-mismatch). It checks edge nodes, equilibrium and energy against external work; two width grids also have an [independent reference](tutorial-pwdt-automation.html#solid-pressure-width-reference). | The directional cantilever, support comparisons and analytical reference studies still use P1. Mesh stability is not a stress accuracy or laboratory validation claim. |
 | Editor mesh convergence | PWDT and Leselang reapply declared edges on rectangular plate meshes and read back the resultants at each level | [Three-grid local Agent run](lab-first-pilot.html#edited-panel): same coarse peak as ordinary solve, but the displacement was not stable. |
 | Harmonic assembly and arithmetic | Preserve coefficient/product tails, original-equation checks and checked complex ranges | Selected source kernels and manufactured/physical fixtures, not general physical qualification |
@@ -245,21 +245,27 @@ earlier report counts must not be added.
 
 ## Current Acceptance Queue
 
-The [November 27 recalibration](../reports/tensor-recalibration-20261127.md)
-covers 13 modules, 11 paradigms and 77 required coordinates: zero structural
-gaps, two maturity gaps, 30 evidence-grade gaps and 24 P0 coordinate gaps.
-47/77 coordinates and 34/82 named scenarios meet their targets. The nominal
-Mac-to-Linux cantilever run is verified, but installed artifact identity,
-project reopen, interruption recovery and blind measurement need their own proof.
-This is not code coverage or a product regression. Daji readiness remains
-`blocked`; passing the structural checker is not release qualification.
-Generate the current queue instead of treating this dated summary as permanent:
+The [December 23 calibration](../reports/tensor-recalibration-20261223.md)
+covers 13 modules, 12 paradigms and 81 required coordinates. There are no
+structural or missing-dimension gaps. With the [follow-up evidence](../reports/coverage-p0-3103-20261223.md),
+49/81 coordinates and 57/100 named scenarios meet their targets. Of the 32
+coordinate gaps, 25 are P0.
+A further P0 usability decision is external to those coordinates. Readiness
+remains `blocked`. These are not code coverage percentages.
+
+The [programmable GUI](book-ch03-architecture-boundaries.html#tensor-calibration)
+has four verified owners, none yet qualified. Nine of ten named scenarios
+are met, including takeover and a changed Agent pool. An installed cloud study
+still needs its own evidence. The [November 27 beam run](../reports/tensor-recalibration-20261127.md)
+does not qualify an installed Lese journey. Generate the current queue:
 
 ```sh
 make check-module-function-coverage-tensor
 make check-test-coverage-posture
 ```
 
+Open `tmp/module-function-coverage-tensor.html` for the offline map. Select a
+cell to see why the current evidence does or does not meet its target.
 Read [the weakness roadmap](weakness-roadmap.md) for priorities and
 [testing and CI](testing-and-ci.md) for commands and evidence interpretation.
 Open acceptance includes deployed Store account/download and installed GUI/PWDT

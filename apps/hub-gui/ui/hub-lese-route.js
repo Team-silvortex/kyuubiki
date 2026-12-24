@@ -1,13 +1,77 @@
+import { hubActionBinding } from "./hub-app-config.js";
 import { observation, navigation } from "./shared/leselang-gui-observation.js";
 import { readHandoff, readObjectReference } from "./shared/lese-handoff.js";
-import { registeredVisit, runNativeLese } from "./shared/lese-visit.js";
+import { runObservedLese, visitProgram } from "./shared/lese-visit.js";
 
 const uuid=()=>crypto.randomUUID().replaceAll("-","");
+// The carrier is bound to one window incarnation. Visits, unlike this
+// endpoint, must never share a session or an action receipt.
+let windowId;
+const hubInstance=()=>windowId??=uuid();
 const validId=id=>typeof id==="string" && /^[a-f0-9]{32}$/.test(id);
+
+// A click only prepares this visit. No long-running native work or modal
+// confirmation is allowed inside the VM's short effect deadline.
+async function claim({invoke,signal,check,epoch,action,title,source}) {
+  let receipt="ready";
+  const read=observation("Action request",()=>receipt);
+  const controls={
+    receipt:read,
+    [action]:navigation(title,read,(p,n)=>p==="ready" && n===0,()=>{receipt=uuid();}),
+  };
+  const value=await runObservedLese({invoke,signal,check,scope:{window:"hub",epoch,session:uuid()},
+    controls,source,output:"receipt",action});
+  if (!validId(receipt) || value!==receipt) throw Error("lese:readback");
+  return receipt;
+}
+
+const readStep=visitProgram("receipt");
+
+// A reviewed plan binds exactly one action at a time. The script sees neither
+// its private parameters nor a general-purpose command executor.
+export async function runApprovedStep({action,invoke,signal,current,dispatch}) {
+  const epoch=hubInstance();
+  const check=()=>{
+    if (signal.aborted || !current()) throw Error("lese:revoked");
+  };
+  let dispatched=false;
+  try {
+    const binding=hubActionBinding(action);
+    if (!binding) throw Error("lese:control");
+    const ticket=await claim({invoke,signal,check,epoch,action:binding.control,
+      title:binding.summary,source:visitProgram("receipt",binding.control)});
+    check();
+    const outcome=await dispatch(()=>{
+      check();
+      if (dispatched) throw Error("lese:spent");
+      dispatched=true;
+    });
+    if (outcome?.action!==action) throw Error("lese:changed");
+    if (outcome.status!=="completed") return outcome;
+    check();
+    if (!dispatched) throw Error("lese:unclaimed");
+    const receipt=JSON.stringify({ticket,action,status:outcome.status});
+    await runObservedLese({invoke,signal,check,scope:{window:"hub",epoch,session:uuid()},
+      source:readStep,controls:{receipt:observation("Action result",()=>receipt)},output:"receipt"});
+    check();
+    return outcome;
+  } catch {
+    if (signal.aborted) return {action,status:"cancelled"};
+    // Never replay a command after losing its acknowledgement.
+    throw Error(dispatched ? "lese:unconfirmed" : "lese:not-started");
+  }
+}
+
+// Only classify a denial during the read-only Installer visit. An unknown
+// reply to a later Workbench mutation must still go through reconciliation.
+export function inspectionIssue(error) {
+  const code=typeof error==="string" ? error : error?.message;
+  return ["study:unverified","study:changed","lese:changed"].includes(code) ? "poolMismatch" : "ticket";
+}
 
 // The user approves a read-only inspection. A Hub script can request that
 // specific operation; it cannot pick the executable, path, agent, or command.
-export async function inspectRoute({kind="truss",offer,pool,peers,author,invoke,check,signal,status,execute=runNativeLese}) {
+export async function inspectRoute({kind="truss",offer,pool,peers,author,invoke,check,signal,status}) {
   const target=readObjectReference(offer?.target);
   if (!["truss","stand","beam","field"].includes(kind) || target.host!=="workbench" ||
       target.object!=="blank_"+kind || target.revision!=="0" ||
@@ -25,26 +89,16 @@ export async function inspectRoute({kind="truss",offer,pool,peers,author,invoke,
         data.members[i]?.id===id && data.members[i]?.address===address && data.members[i]?.build===build))
       throw Error("lese:changed");
   };
-  const instance=uuid();
+  const instance=hubInstance();
   let repair;
   for (;;) {
     check();
     const program=await author.write("inspect",[],repair);
     check();
-    const scope={window:"hub",epoch:instance,session:uuid()};
-    let receipt="ready";
-    const read=observation("Inspection request",()=>receipt);
-    const controls={
-      receipt:read,
-      inspect_services:navigation("Inspect running solvers",read,(p,n)=>p==="ready" && n===0,
-        ()=>{receipt=uuid();}),
-    };
-    const visit=registeredVisit(scope,controls,check);
     try {
-      const result=await execute(invoke,scope,program.source,visit.handle,signal);
+      await claim({invoke,signal,check,epoch:instance,action:"inspect_services",
+        title:"Inspect running solvers",source:program.source});
       check();
-      visit.verify(result?.result?.value,"receipt","inspect_services");
-      if (!validId(receipt)) throw Error("lese:readback");
       author.accept(program);
       break;
     } catch (e) {
@@ -52,7 +106,7 @@ export async function inspectRoute({kind="truss",offer,pool,peers,author,invoke,
       const reason=String(e?.message??e);
       if (!["lese:admission","lese:readback"].includes(reason)) throw e;
       repair={issue:reason==="lese:admission" ? "syntax" : "readback"};
-    } finally {visit.close();}
+    }
   }
   check();
   status("installer");
@@ -73,42 +127,4 @@ export async function inspectRoute({kind="truss",offer,pool,peers,author,invoke,
     if (id!==offer.id) throw Error("lese:claim");
     return envelope;
   }};
-}
-
-// Scope and session come from the editor. Only one registered-object effect
-// can be awaiting a reply; deadlines are bounded independently in the VM.
-export function editorCarrier({send,invoke,signal,check,execute=runNativeLese}) {
-  let pending, active;
-  function close() {
-    active=undefined;
-    pending?.reject(Error("lese:closed"));
-    pending=undefined;
-  }
-  function reply(value) {
-    const debt=pending;
-    if (!debt || !active || value?.session!==active.session || value.epoch!==active.epoch ||
-        value.window!=="workbench" || value.request_id!==debt.id) throw Error("lese:stale");
-    pending=undefined;
-    debt.resolve(value);
-  }
-  async function run(scope,source) {
-    check();
-    if (active || scope?.window!=="workbench" || !validId(scope.session)) throw Error("lese:scope");
-    active=scope;
-    try {
-      const report=await execute(invoke,scope,source,request=>new Promise((resolve,reject)=>{
-        check();
-        if (pending || active!==scope) throw Error("lese:busy");
-        pending={id:request.request_id,resolve,reject};
-        send({op:"effect",request});
-      }),signal);
-      check();
-      if (report?.result?.type==="string") return report.result.value;
-      return null;
-    } catch (e) {
-      if (String(e?.message??e)==="lese:admission") return null;
-      throw e;
-    } finally {close();}
-  }
-  return {run,reply,close};
 }

@@ -4,6 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { test } from "node:test";
+import { gunzipSync } from "node:zlib";
 import { PROJECT_ID, exportProject, importProject, installProjectWorkbenchTestHooks, invoke, openProjectManager, openSavedModels,
   openWorkbench, runtime, usingWorkbench } from "./workbench-ui-project-fixture.shared.mjs";
 
@@ -12,22 +13,77 @@ const pilot = process.env.KYUUBIKI_PILOT_LINUX_RUN;
 const output = process.env.KYUUBIKI_PILOT_REOPEN_ARCHIVE;
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const units = { x: "m", uy: "m", load_y: "N", youngs_modulus: "Pa", moment_of_inertia: "m^4" };
+const cohort = new URL("../../evidence/lab-cantilever/cantilever-cross-host-20261127/", import.meta.url);
+const currentRun = JSON.parse(await readFile(new URL(
+  "../../releases/usability-evidence/current/cold-cantilever-3.10.3.json", import.meta.url), "utf8"));
+const novemberManifest = "46a3c680f9a4e9d9b7f97f22b22352e0035896139edcf541cb49eef7abb52782";
 
-async function casesForRehearsal() {
-  if (!pilot) {
+async function sealedReview() {
+  const archive = await readFile(new URL("cantilever-linux-review.kyuubiki", cohort));
+  assert.equal(sha(archive), "97c0d229bc960e27a77b8521f0a4b3af5a35113a223b31e35182fd0324eb414a");
+  return archive;
+}
+
+// The reference is the pinned solver run, never the project being inspected.
+// Only read its known regular members in memory, without extracting a working tree.
+async function sealedLinuxReader() {
+  const bundle = await readFile(new URL("beam-cross-host-evidence.tar.gz", cohort));
+  assert.equal(sha(bundle), "ac980743b633e8a82dbbc0fcc57dbe8d4d54d3e8bc06d485a8408a42b072a420");
+  return retainedFiles(bundle, "tmp/cantilever-linux-week2-20261127/");
+}
+
+async function currentSdkReview() {
+  const bundle = await readFile(new URL("../../evidence/lab-cantilever/cold-pair-3.10.3-20261223.tar.gz", import.meta.url));
+  assert.equal(sha(bundle), currentRun.raw.sha256);
+  const bytes = retainedFiles(bundle, "pilot-linux-3103/run/")("cantilever-review.kyuubiki.json");
+  assert.equal(sha(bytes), currentRun.linux.sdk_review_sha256);
+  const project = JSON.parse(bytes);
+  assert.equal(project.jobs.length, 6);
+  for (const job of project.jobs) {
+    assert.equal(job.worker_id, currentRun.linux.agent_id);
+    assert.equal(job.run_id, currentRun.linux.run_id);
+    assert.equal(job.definition_sha256, currentRun.sdk_definition_sha256);
+  }
+  return bytes;
+}
+
+function retainedFiles(bundle, prefix) {
+  const tar = gunzipSync(bundle, { maxOutputLength: 1024 * 1024 });
+  return name => {
+    const member = prefix + name;
+    const header = tar.indexOf(member + "\0");
+    assert.ok(header >= 0 && header % 512 === 0, `missing sealed member: ${name}`);
+    assert.equal(tar[header + 156], 0x30, "expected a regular file");
+    const size = Number.parseInt(tar.toString("ascii", header + 124, header + 136), 8);
+    const start = header + 512;
+    assert.ok(size > 0 && start + size <= tar.length);
+    return tar.subarray(start, start + size);
+  };
+}
+
+async function casesForRehearsal({ requireLinux = false } = {}) {
+  if (!pilot && !requireLinux) {
     assert.ok(!output, "do not publish a synthetic fixture as a pilot archive");
     const { nodes, elements } = JSON.parse(await readFile(new URL(
       "../../apps/frontend/public/models/cantilever-beam-1d.json", import.meta.url)));
     const input = { nodes, elements, job_id: "archive-fixture-job" };
     return [{ id: "fixture-only", worker: "fixture-agent", input, result: { input: { nodes, elements }, marker: 42 } }];
   }
-  const bytes = await readFile(path.join(pilot, "predictions.json"));
-  assert.equal(sha(bytes), "46a3c680f9a4e9d9b7f97f22b22352e0035896139edcf541cb49eef7abb52782");
+  const read = pilot ? name => readFile(path.join(pilot, name)) : await sealedLinuxReader();
+  const bytes = await read("predictions.json");
   const manifest = JSON.parse(bytes);
+  if (pilot && sha(bytes) === currentRun.linux.predictions_sha256) {
+    assert.equal(manifest.run_id, currentRun.linux.run_id);
+    assert.equal(manifest.agent_id, currentRun.linux.agent_id);
+    assert.equal(manifest.sdk_version, currentRun.version);
+    assert.equal(manifest.definition_sha256, currentRun.sdk_definition_sha256);
+  } else {
+    assert.equal(sha(bytes), novemberManifest, "expected a reviewed Linux run");
+  }
   assert.equal(manifest.rows.length, 6);
   return Promise.all(manifest.rows.map(async (row) => {
     const retained = async (kind) => {
-      const bytes = await readFile(path.join(pilot, row.case + "-" + kind + ".json"));
+      const bytes = await read(row.case + "-" + kind + ".json");
       assert.equal(sha(bytes), row[kind + "_sha256"]);
       return JSON.parse(bytes);
     };
@@ -161,11 +217,11 @@ test("change export source on Exchange without going back to Manage", {timeout: 
 });
 
 test("read the existing Hub handoff archive against the six retained Linux cases", {
-  skip: !handoff && "set KYUUBIKI_PILOT_HANDOFF_ARCHIVE to the pilot export",
   timeout: 150_000,
 }, async () => {
-  assert.ok(pilot, "handoff acceptance requires KYUUBIKI_PILOT_LINUX_RUN, not synthetic cases");
-  await reopenArchive(await casesForRehearsal(), await readFile(handoff));
+  if (handoff) assert.ok(pilot, "a custom handoff requires KYUUBIKI_PILOT_LINUX_RUN, not synthetic cases");
+  const cases = await casesForRehearsal({ requireLinux: true });
+  await reopenArchive(cases, handoff ? await readFile(handoff) : await sealedReview());
 });
 
 async function reopenArchive(cases, archive) {
@@ -192,7 +248,7 @@ async function reopenArchive(cases, archive) {
     assert.equal(await select.locator("option").count(), cases.length);
     for (const { id, input, result, metadata, worker } of cases) {
       await select.selectOption(input.job_id);
-      if (pilot) {
+      if (metadata) {
         const table = panel.locator('[data-workbench-archive="displacements"]');
         assert.equal(await table.locator("thead th").last().innerText(), "uy (m)");
         assert.deepEqual(await table.locator("tbody tr").evaluateAll((rows) =>
@@ -247,9 +303,7 @@ async function reopenArchive(cases, archive) {
 }
 
 test("review the six nominal predictions by load without importing or re-dispatching", { timeout: 150_000 }, async () => {
-  const linux = await readFile(new URL(
-    "../../evidence/lab-cantilever/cantilever-cross-host-20261127/cantilever-linux-review.kyuubiki", import.meta.url));
-  assert.equal(sha(linux), "97c0d229bc960e27a77b8521f0a4b3af5a35113a223b31e35182fd0324eb414a");
+  const linux = await sealedReview();
   const zip = createRequire(new URL("../../apps/frontend/package.json", import.meta.url))("jszip");
   const source = JSON.parse(await (await zip.loadAsync(linux)).file("project.json").async("string"));
   const sdk = process.env.KYUUBIKI_PILOT_SDK_REVIEW;
@@ -319,7 +373,13 @@ test("review the six nominal predictions by load without importing or re-dispatc
       assert.equal(await grid.count(), 0);
     };
     await compare(linux, false);
-    if (sdk) await compare(await readFile(sdk), true, true);
+    const installed = await currentSdkReview();
+    const bytes = sdk ? await readFile(sdk) : installed;
+    if (sdk && pilot && sha(await readFile(path.join(pilot, "predictions.json"))) === currentRun.linux.predictions_sha256) {
+      assert.equal(sha(bytes), currentRun.linux.sdk_review_sha256);
+    }
+    if (!installed.equals(bytes)) await compare(installed, true);
+    await compare(bytes, true, true);
     const copy = { ...source, models: [], model_versions: [], workspace_snapshot: null,
       store_manifest: null, jobs: source.jobs.toReversed(), results: source.results.toReversed() };
     await compare(Buffer.from(JSON.stringify(copy)), true);

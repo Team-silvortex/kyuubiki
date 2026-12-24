@@ -8,7 +8,23 @@ Automate studies from Rust, Python or Elixir without opening the editor.
 
 [Quick start](#quick-start) · [Workbench tour](#inside-workbench) · [SDKs](docs/headless-sdks.md) · [What's new](CHANGELOG.md) · [简体中文](docs/README.zh-CN.md)
 
-## Three stands. Nine solves. One design passed.
+## Take the controls while a study is running
+
+**daji 3.10.4** · Start in **Hub → AI study → Lese**. Installer checks which Agents
+will run the study. Workbench shows the model as it changes. Take over there to
+correct a load, even if the last save hasn't been acknowledged yet.
+
+[![Workbench in manual control: the load at N2 is now −175 N after a delayed save reply](docs/assets/screenshots/lese-installed-recovery-3103.png)](docs/tutorial-pwdt-automation.html#checkpoint-retries)
+
+**The old save said −140 N. The operator changed it to −175 N.** The late reply
+didn't overwrite the draft. A separate restart test recovered the original save
+without submitting it twice. The screenshot shows the isolated 3.10.3 Mac
+candidate before solving, not a cloud run.
+
+[Try the handoff](docs/tutorial-pwdt-automation.html#hub-lese-mission) · [Check an uncertain save](docs/tutorial-pwdt-automation.html#checkpoint-retries) · [Inspect 24 solves on Mac and Ubuntu](reports/coverage-p0-3103-20261223.md#installer-inspected-target-to-dispatched-job)
+
+<details>
+<summary><strong>Three stands. Nine solves. One design passed.</strong></summary>
 
 **daji 3.10.3** · Start in **Hub → AI study → Lese**. Give the model the
 mounting points, loads and limits. It writes Lese for a blank project.
@@ -23,6 +39,8 @@ The screenshot shows a pre-release 3.10.2 development build with a self-hosted
 model. This linear truss study does not check buckling or joints.
 
 [Run the study](docs/tutorial-pwdt-automation.html#hub-lese-mission) · [Compare saved cases](docs/tutorial-pwdt-automation.html#load-case-batches) · [See the eight-case check](releases/snapshots/3.10.3.json)
+
+</details>
 
 <details>
 <summary><strong>From a blank project to 28 checked load cases</strong></summary>
@@ -238,7 +256,7 @@ and keep the earlier observations without assuming the clamp behaves identically
 
 ## Project Status
 
-Current development and packaging version: **daji 3.10.3**. See the [release snapshot](releases/snapshots/3.10.3.json) and [version and evidence ledger](docs/current-line.md#version-and-evidence-ledger).
+Current development and packaging version: **daji 3.10.4**. See the [release snapshot](releases/snapshots/3.10.4.json) and [version and evidence ledger](docs/current-line.md#version-and-evidence-ledger).
 
 **Would the lightest beam still pass in 3D?** [Compare designs in Workbench](docs/tutorial-first-research.html#beam-design-sweep) or [replay the stepped-beam study](docs/tutorial-headless-rust.html#coupled-step). Of 26 shortlisted designs, 11 exceeded the 1 mm limit in at least one of the sampled 3D checks. The remaining 15 are candidates for further testing, not qualified parts.
 
@@ -256,12 +274,13 @@ industrial certification, a public binary release or publication of the SDKs.
 <details>
 <summary>Installed builds, test coverage and open qualification work</summary>
 
-On December 22, 2026, all three **daji 3.10.2** macOS arm64 apps passed
-[installed startup checks](releases/usability-evidence/3.10.2/macos-installed-desktop-smoke.json).
-We [upgraded a copy of the research library](docs/data-lifecycle.html#sqlite-maintenance)
-from revision 3 to 4 and compared saved jobs and results in both directions.
-Separately, Chromium opened eight samples in the installed editor. Lese 0.5.0
-and PWDT agreed on the project selection. This is a local installation, not a public binary release.
+On December 24, 2026, all three **daji 3.10.4** macOS arm64 apps passed
+[installed startup checks](releases/usability-evidence/3.10.4/macos-installed-desktop-smoke.json).
+After restarting the runtime, we [verified the library copy](docs/data-lifecycle.html#sqlite-maintenance)
+against 3.10.2. All 192 saved jobs and 192 results matched in both directions.
+In Chromium, eight samples opened in the installed editor. Lese 0.5.1, PWDT
+and the GUI agreed on the empty project catalog. This is a local installation,
+not a public binary release. [Million-node qualification is still open](releases/usability-evidence/3.10.4/benchmark-1m-diagnostic.json).
 The sealed [Workbench lab RC1](docs/lab-workbench-rc1-card.html) is **3.8.4**
 (build 3080401). Its lab qualification does not transfer to later builds. The development
 [edited-panel mesh check](docs/lab-first-pilot.html#edited-panel) is a local

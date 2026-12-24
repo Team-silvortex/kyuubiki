@@ -582,33 +582,42 @@
           <section class="hidden" id="assistant-llm-panel">
             <p class="desktop-shell-note" id="assistant-llm-intro-copy">Connect your model and review the plan before handing over control.</p>
             <div class="hub-assistant-form">
-              <label class="hub-field hub-field--stacked">
-                <span id="assistant-preset-label">API protocol</span>
-                <select id="assistant-model-preset">
-                  <option value="chat">Chat Completions</option>
-                  <option value="responses">Responses</option>
-                  <option value="ollama">Ollama · /api/chat</option>
-                </select>
-              </label>
-              <label class="hub-field hub-field--stacked">
-                <span id="assistant-model-label">Model</span>
-                <input id="assistant-model-name" type="text" autocomplete="off" spellcheck="false" maxlength="256" />
-              </label>
-              <label class="hub-field hub-field--stacked">
-                <span id="assistant-base-url-label">Base URL</span>
-                <input id="assistant-base-url" placeholder="https://model.example/v1" type="url" spellcheck="false" autocomplete="off" />
-              </label>
-              <label class="hub-field hub-field--stacked">
-                <span id="assistant-api-key-label">API key</span>
-                <input id="assistant-api-key" type="password" autocomplete="off" spellcheck="false" maxlength="8192" />
-              </label>
-              <div id="model-credentials" hidden>
-                <div id="model-credential-note" role="status" aria-live="polite"></div>
-                <div class="model-credential-actions">
-                  <select id="model-credential-list" hidden></select>
-                  <button type="button" id="model-credential-check"></button>
-                  <button type="button" id="model-credential-save"></button>
-                  <button type="button" id="model-credential-delete"></button>
+              <div id="assistant-connection">
+                <label class="hub-field hub-field--stacked">
+                  <span id="assistant-provider-label">Provider</span>
+                  <select id="assistant-provider"></select>
+                </label>
+                <label class="hub-field hub-field--stacked">
+                  <span id="assistant-model-label">Model</span>
+                  <select id="assistant-model-picker" disabled></select>
+                </label>
+                <label class="hub-field hub-field--stacked" hidden>
+                  <span id="assistant-preset-label">API protocol</span>
+                  <select id="assistant-model-preset">
+                    <option value="chat">Chat Completions</option>
+                    <option value="responses">Responses</option>
+                    <option value="ollama">Ollama · /api/chat</option>
+                  </select>
+                </label>
+                <label class="hub-field hub-field--stacked" hidden>
+                  <span id="assistant-base-url-label">Base URL</span>
+                  <input id="assistant-base-url" placeholder="https://model.example/v1" type="url" spellcheck="false" autocomplete="off" />
+                </label>
+                <label class="hub-field hub-field--stacked" hidden>
+                  <span id="assistant-id-label">Model ID</span>
+                  <input id="assistant-model-name" type="text" autocomplete="off" spellcheck="false" maxlength="256" />
+                </label>
+                <label class="hub-field hub-field--stacked" hidden>
+                  <span id="assistant-api-key-label">API key</span>
+                  <input id="assistant-api-key" type="password" autocomplete="off" spellcheck="false" maxlength="8192" />
+                </label>
+                <div id="model-credentials" hidden>
+                  <div id="model-credential-note" role="status" aria-live="polite"></div>
+                  <div class="model-credential-actions">
+                    <button type="button" id="model-credential-check"></button>
+                    <button type="button" id="model-credential-save"></button>
+                    <button type="button" id="model-credential-delete"></button>
+                  </div>
                 </div>
               </div>
               <label class="hub-field hub-field--stacked">

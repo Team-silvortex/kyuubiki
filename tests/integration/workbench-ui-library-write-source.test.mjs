@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PROJECT_ID, runtime, usingWorkbench, openWorkbench, invoke, openSavedModels, openProjectManager,
-  holdRequest, installProjectWorkbenchTestHooks } from "./workbench-ui-project-fixture.shared.mjs";
+  holdRequest, guardedAppendPath, installProjectWorkbenchTestHooks } from "./workbench-ui-project-fixture.shared.mjs";
 
 installProjectWorkbenchTestHooks();
 const cases = [
   { action: "project/updateSelected", kind: "project", method: "PATCH", gui: "update", path: () => `/api/v1/projects/${PROJECT_ID}` },
   { action: "project/deleteSelected", kind: "project", method: "DELETE", gui: "delete", path: () => `/api/v1/projects/${PROJECT_ID}` },
-  { action: "model/save", kind: "model", method: "POST", gui: "Save", path: (library) => `/api/v1/models/${library.models[0].model_id}/versions` },
+  { action: "model/save", kind: "model", method: "POST", gui: "Save", path: (library) => guardedAppendPath(library.models[0].model_id, library.models[0].latest_version_id) },
   { action: "model/saveAs", kind: "model", method: "POST", gui: "Save As", path: () => `/api/v1/projects/${PROJECT_ID}/models` },
   { action: "model/deleteSelected", kind: "model", method: "DELETE", gui: "Delete model", path: (library) => `/api/v1/models/${library.models[0].model_id}` },
   { action: "model/renameSelectedVersion", kind: "version", method: "PATCH", gui: "Rename version", path: (library) => `/api/v1/model-versions/${library.versions[0].version_id}` },

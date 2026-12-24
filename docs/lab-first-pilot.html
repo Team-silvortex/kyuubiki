@@ -1581,7 +1581,26 @@ Installer  3d2f75fb735beac5a8a901919ab7a104e5f02a26cc2cca005c438c6aae1db95f</cod
       </section>
 
       <section class="docs-card docs-section" id="preflight">
-        <h2>12 月 3 日进度：六工况跑对了，才谈安装态复现</h2>
+        <h2>安装态复现：先确认运行身份，再核对计算与中断</h2>
+        <h3 id="cold-pair-3103">3.10.3：Mac 和 Ubuntu 独立冷装</h3>
+        <p>在两台机器上先固定各自的运行时清单、SDK 示例二进制，以及相同的算例定义摘要。
+          在各自空白的临时用户目录中，用该候选的 Installer 安装，再由内核确认实际 Agent 映像。
+          两台机器独立运行六工况。这不是同一作业跨机分片，也不是公开下载包的签收。</p>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/beam-cold-pair-3103.png" width="470" style="max-width:100%;height:auto"
+            alt="Workbench 回读 Linux 求解的六工况：2 N 时，3 mm 梁超过 1 mm，4 mm 梁低于限值">
+          <figcaption>真实 Linux 结果在浏览器 Workbench 中的只读对照。2 N 时自由端位移分别为
+            −1.717660 mm 和 −0.724638 mm。计算正确不等于设计满足位移限值。</figcaption>
+        </figure>
+        <p>两个平台的 18 个受检位移和 18 个力学量均通过独立解析复核。图中 SDK 用浮点数逐步计算解析值；
+          独立脚本先以分数计算、最后转为浮点数，两者末位误差可能不同。未包含夹具、材料实测或测量误差。</p>
+        <p>每台分别做三次：客户端中断、Agent 强停、丢失已完成的回包。均仅发出前两项。
+          重启后第一项已核实，第二项 <code>outcome_unknown</code>，其余四项未开始。检查不会为补齐结果而重发。
+          详见<a href="../releases/usability-evidence/current/cold-cantilever-3.10.3.json">逐次回执</a>和<a href="../evidence/lab-cantilever/cold-pair-3.10.3-20261223.tar.gz">原始合成记录</a>。</p>
+        <pre><code>python3 -B tests/integration/test_cantilever_cold_install.py</code></pre>
+        <p>离线测试先核对归档摘要，再检查新旧安装的回执和解析对照。重新实跑必须先独立复核新的候选摘要；
+          <code>replay_only</code> 里的历史版本只能离线复核，不作为安装来源。</p>
+        <h3>12 月 3 日的历史基线</h3>
         <p><b>本次补齐：</b>对 11 月 27 日封存的 Mac、Linux 原始输入和回包做离线复核。现在按名义工况逐项检查
           SI 坐标、夹持自由度、端载荷、单元连接、弹性模量、截面惯性矩和截面模量；位移还必须对应正确测点。
           两台机器犯同一个输入错误，不再算作通过。此工具只适用于本页六个名义工况，不用于批准任意实测几何。</p>
@@ -1594,10 +1613,10 @@ Installer  3d2f75fb735beac5a8a901919ab7a104e5f02a26cc2cca005c438c6aae1db95f</cod
           另用开发版 SDK 3.8.5 在一次性本机 Agent 运行六工况（<code>beam-1796295882449914000</code>），
           18 项力学量检查通过。这是本机实跑，不是 Linux 新版本部署或现场验收。</p>
         <ol class="docs-list">
-          <li><b>冷安装：</b>macOS arm64 的本地封存载荷已通过下方验收；还缺有独立来源摘要的 Linux x86_64
-            安装载荷和发布包交付证据。保留 3.8.4 RC1 的独立操作卡；若更换候选，应重新冻结并验证，不沿用旧签收。</li>
-          <li><b>中断演练：</b>macOS 固定安装版的三种中断已实测，见<a href="#interruptions">原作业恢复记录</a>；
-            Linux 候选仍待独立执行，不能从 Mac 的结果推定通过。</li>
+          <li><b>冷安装：</b>本轮只验收 macOS arm64 的本地封存载荷。保留 3.8.4 RC1 的独立操作卡，
+            后续候选不沿用旧签收。</li>
+          <li><b>中断演练：</b>见<a href="#interruptions">原作业恢复记录</a>。
+            两平台的新实测见<a href="#cold-pair-3103">3.10.3 记录</a>，发布包交付证据仍缺。</li>
           <li><b>仍需现场配合：</b>未参与开发的人独立导出重开；实验负责人确认夹具、量具、试件尺寸、
             材料来源和不确定度规则。未取得这些证据，不签发进场放行，也不宣称厚度已经过实验验证。</li>
         </ol>
@@ -1610,11 +1629,11 @@ Installer  3d2f75fb735beac5a8a901919ab7a104e5f02a26cc2cca005c438c6aae1db95f</cod
           <code>beam-1796296528860689000</code>，六工况均通过。仅保留载荷清单、六份输入、六份结果及摘要，
           临时安装树已回收。这里固定的是本地封存的运行时目录，不是网络下载包的摘要、发布签名或公证证明。
           也不是 3.8.4 离线 Workbench RC1 的安装验收。</p>
-        <p>复核现有证据不需要联网、安装程序或启动 Agent。若要实际复跑，在 Mac 准备上述同一封存载荷
-          和当前官方 SDK 示例，输出到<b>不存在</b>的目录。缺少已复核的候选摘要时会拒绝运行，而不是就地生成摘要充作依据。</p>
+        <p>复核现有证据不需要联网、安装程序或启动 Agent。首行仅复核历史记录；
+          后两行针对当前重新审核过的候选和匹配的 SDK，输出目录必须不存在。摘要不一致时会拒绝运行。</p>
         <pre><code>python3 -B scripts/check-cantilever-cold-install.py verify evidence/lab-cantilever/cold-macos-arm64-3.8.5-20261203
-cargo build --locked --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot
-python3 -B scripts/check-cantilever-cold-install.py run dist/macos sdks/rust/target/debug/examples/cantilever_lab_pilot tmp/new-mac-cold-run</code></pre>
+cargo build --locked --release --manifest-path sdks/rust/Cargo.toml --example cantilever_lab_pilot
+python3 -B scripts/check-cantilever-cold-install.py run --interruptions dist/macos sdks/rust/target/release/examples/cantilever_lab_pilot tmp/new-mac-cold-run</code></pre>
         <h3 id="interruptions">中断后先查原作业，不要重跑</h3>
         <p>新版 Rust 示例在发请求前落盘保存作业 ID 和输入，核对实际回包、物理模型和解析解后才写收据。
           从新进程运行 <code>cantilever_lab_pilot --inspect 原运行目录</code> 不联网、不改文件、不补发作业。

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   PROJECT_ID, runtime, initialProject, usingWorkbench, invoke, openWorkbench,
-  exportProject, importProject, holdRequest, openSavedModels, openProjectManager,
+  exportProject, importProject, holdRequest, guardedAppendPath, openSavedModels, openProjectManager,
   waitForGuiTransition, installProjectWorkbenchTestHooks,
 } from "./workbench-ui-project-fixture.shared.mjs";
 
@@ -296,7 +296,7 @@ test("Workbench a pending version save cannot reattach a model after navigating 
     await openWorkbench(page);
     await page.evaluate(() => window.__kyuubikiPwdt.buildParametricTruss2d({ bays: 3 }));
     await page.evaluate(() => window.__kyuubikiPwdt.saveModel({ saveAs: true }));
-    const pending = await holdRequest(page, `/api/v1/models/${library.models[0].model_id}/versions`, "POST");
+    const pending = await holdRequest(page, guardedAppendPath(library.models[0].model_id, library.models[0].latest_version_id), "POST");
     const saving = page.evaluate(() => window.__kyuubikiPwdt.saveModel({ name: "Saved before navigation" })).catch((error) => ({ error: error.message }));
     try {
       await pending.received;
@@ -442,8 +442,9 @@ test("Workbench project deletion preserves context on cancellation and service f
   });
 }, { timeout: 75_000 });
 
-for (const withSnapshot of [true, false]) {
-test("Workbench project import preserves model, active version, and workspace name before saving" + (withSnapshot ? "" : " without a workspace snapshot"), async () => {
+for (const withSnapshot of [true, false]) for (const older of [true, false]) {
+test("Workbench project import preserves model, active version, and workspace name before saving"
+  + (withSnapshot ? "" : " without a workspace snapshot") + (older ? " from a historical version" : " from latest"), async () => {
   await usingWorkbench(async (page, library) => {
     await openWorkbench(page);
     await page.evaluate(() => window.__kyuubikiPwdt.buildParametricTruss2d({ bays: 3, modelName: "Roundtrip workspace" }));
@@ -451,7 +452,7 @@ test("Workbench project import preserves model, active version, and workspace na
     await page.evaluate(() => window.__kyuubikiPwdt.saveModel({ name: "Roundtrip workspace" }));
     const bundle = await exportProject(page);
     const originalSnapshot = bundle.workspace_snapshot;
-    bundle.active_version_id = library.versions[0].version_id;
+    if (older) bundle.active_version_id = library.versions[0].version_id;
     if (!withSnapshot) delete bundle.workspace_snapshot;
     await importProject(page, bundle);
     await page.evaluate(() => window.__kyuubikiPwdt.waitForState({ selectedProjectId: "qualification-created-project-1" }));
@@ -460,10 +461,29 @@ test("Workbench project import preserves model, active version, and workspace na
     assert.equal(imported.models.length, 1);
     assert.equal(imported.model_versions.length, 2);
     assert.equal(imported.active_model_id, library.models[1].model_id);
-    assert.equal(imported.active_version_id, library.versions[2].version_id, "the older active version must be remapped, not replaced by latest");
+    const active = library.versions[older ? 2 : 3].version_id;
+    const latest = library.versions[3].version_id;
+    assert.equal(imported.active_version_id, active, "preserve the actual active version, not always latest");
     assert.equal(imported.workspace_snapshot.name, originalSnapshot.name);
     assert.deepEqual(imported.workspace_snapshot.nodes, originalSnapshot.nodes);
-    await page.evaluate(() => window.__kyuubikiPwdt.saveModel({ name: "Continued research" }));
+    const save = () => page.evaluate(() => window.__kyuubikiPwdt.saveModel({ name: "Continued research" }));
+    const previous = structuredClone(library.versions);
+    if (older) {
+      const posts = library.requests.length;
+      await assert.rejects(save, /checkpoint_superseded/);
+      assert.equal(library.requests.length, posts + 1, "no fallback to an unconditional append");
+      assert.equal(library.requests.at(-1).pathname, guardedAppendPath(imported.active_model_id, active));
+      assert.deepEqual(library.versions, previous);
+      assert.equal(library.models[1].latest_version_id, latest);
+      assert.equal((await exportProject(page)).active_version_id, active);
+      assert.deepEqual((await invoke(page, "model/listPendingSaves")).pending, []);
+      await openSavedModels(page);
+      await page.locator("button.history-item").filter({ hasText: "Roundtrip workspace" }).click();
+      await page.waitForFunction(id => window.__kyuubikiPwdt.state().selectedVersionId === id, latest, {timeout:8000});
+    }
+    await save();
+    assert.equal(library.requests.at(-1).pathname, guardedAppendPath(imported.active_model_id, latest));
+    assert.deepEqual(library.versions.slice(0,4), previous);
     assert.equal(library.models.length, 2, "saving an imported model must append a version rather than create another model");
     assert.equal(library.versions.length, 5);
     assert.equal(library.models[0].name, "Roundtrip workspace");

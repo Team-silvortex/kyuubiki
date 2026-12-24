@@ -1,5 +1,5 @@
 import {
-  checkLeseTrussBrief, mountDistances, trussChoice, trussStudy, trussSummary, skipsTrussJoint, TrussMemberError,
+  checkLeseTrussBrief, mountDistances, trussChoice, trussStudy, trussSummary, checkPlanar, CrossingMembers, TrussMemberError,
   type TrussBrief, type TrussDraft, type TrussTrial,
 } from "../../../../desktop-shared/src/truss-study.ts";
 import type { createTrussSeries } from "./truss-study-run";
@@ -12,14 +12,6 @@ type Stage = "build" | "read" | "revise" | "select" | "done";
 type Lease = { receipt: string; intent?: Intent; issue?: string };
 type Layout = "members" | "fan_mm2" | "chains_mm2";
 
-class CrossingMembers extends Error {
-  readonly edges: number[][];
-  constructor(i: number, j: number, a: number, b: number) {
-    super("crossing_members");
-    this.edges = [[i,j],[a,b]];
-  }
-}
-
 function numbers(value: string, field?: "edits_mm2") {
   let data: unknown;
   try { data = JSON.parse(value); } catch { throw Error("numeric_array"); }
@@ -28,21 +20,6 @@ function numbers(value: string, field?: "edits_mm2") {
   if (!Array.isArray(data) || !data.every(v => typeof v === "number" ||
       Array.isArray(v) && v.every(n => typeof n === "number"))) throw Error("numeric_array");
   return data;
-}
-
-// A single-plane project cannot silently treat a member passing through a joint
-// or another member as a connection. Require explicit, subdivided members.
-function checkPlanar({ nodes, bars }: TrussDraft) {
-  const side = (i: number, j: number, k: number) => {
-    const [x,y] = nodes[i], [u,v] = nodes[j], [a,b] = nodes[k];
-    return Math.sign((u-x)*(b-y) - (v-y)*(a-x));
-  };
-  for (const [index,[i,j]] of bars.entries()) {
-    if (skipsTrussJoint(nodes,i,j)) throw new TrussMemberError("joint_inside_member",i,j);
-    for (const [a,b] of bars.slice(0,index)) {
-      if (side(i,j,a)*side(i,j,b) < 0 && side(a,b,i)*side(a,b,j) < 0) throw new CrossingMembers(a,b,i,j);
-    }
-  }
 }
 
 // A polygon sketch, not a template. Its vertex order, pivot and both sizes

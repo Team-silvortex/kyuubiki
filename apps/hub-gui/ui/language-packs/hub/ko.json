@@ -4,9 +4,9 @@
   "language": "ko",
   "targetSurface": "hub",
   "name": "Korean Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Korean UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "교량 예제 번들 또는 릴리스 노트"
     },
     "dynamic": {
+      "modelNotStarted": "Lese에서 이 단계를 검증하지 못해 전송하지 않았습니다. 계획을 확인한 후 다시 시도하세요.",
+      "modelUnconfirmed": "단계를 전송했지만 확인을 받지 못했습니다. 다시 시도하기 전에 대상 창을 확인하세요.",
       "workloadConfirmClear": "Hub 라이브러리의 모든 항목을 지울까요? 원본 패키지는 삭제되지 않습니다.",
       "workloadTrust": "이 서버에 직접 연결하고 신뢰할 서버로 저장할까요? 신뢰하는 경우에만 계속하세요.",
       "workloadInvalidJson": "라이브러리 파일이 올바른 JSON이 아닙니다. 파일을 확인하고 다시 시도하세요.",

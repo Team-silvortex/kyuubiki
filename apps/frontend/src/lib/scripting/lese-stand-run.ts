@@ -1,4 +1,4 @@
-import { instrumentStand, standMission, standButtons, standStages, type StandStage } from "../../../../desktop-shared/src/stand-mission.ts";
+import { checkStandGoal, standMission, standButtons, standStages, type StandBrief, type StandStage } from "../../../../desktop-shared/src/stand-mission.ts";
 import { mountEditorStudy, type EditorStudyView, type StudyControls } from "./editor-study-port";
 import { standStudy, type StandEditor } from "./leselang-stand";
 import { observeEditorVisit, pairStudy, readStudyReceipt } from "./lese-study-visit";
@@ -8,14 +8,14 @@ import type { ReviewFrame } from "../models/study-review";
 
 type Session=ReturnType<typeof standStudy>;
 export type StandProgress = ReturnType<Session["progress"]> & {
+  brief:StandBrief;
   stage:StandStage; index:number; total:number; rows:ReturnType<Session["checkpoint"]>;
   phase:"waiting"|"working"|"confirmed"; correction?:string; best?:number|null;
   frames?:ReadonlyMap<string,ReviewFrame>;
 };
 type Control=StudyControls<StandProgress,StandEditor>;
 
-async function run(archive:boolean,r:Control,showResult:()=>void) {
-  const brief=instrumentStand();
+async function run(brief:StandBrief,archive:boolean,r:Control,showResult:()=>void) {
   const scripts=await preflightStudyScripts(r,archive);
   const pair=await pairStudy(r,"stand");
   const frames=new Map<string,ReviewFrame>();
@@ -46,7 +46,7 @@ async function run(archive:boolean,r:Control,showResult:()=>void) {
       const base=study.progress().base;
       const progress=(phase:StandProgress["phase"],correction?:string)=>{
         const done=index===sequence.length-1 && phase==="confirmed";
-        r.show({...study.progress(),base,phase,stage,index,total:sequence.length,correction,
+        r.show({...study.progress(),brief,base,phase,stage,index,total:sequence.length,correction,
           rows:study.checkpoint(),...(done && {best:study.results().best,frames})});
       };
       progress("waiting");
@@ -99,10 +99,9 @@ export function mountLeseStand(host:Window,view:EditorStudyView<StandProgress,St
   return mountEditorStudy(host,view,{
     ...standMission,scriptBindings:true,
     parse(grant) {
-      if (grant.goal!=="minimum_volume" || (grant.bindScripts!==undefined && grant.bindScripts!==true))
-        throw Error("stand:scope");
-      return grant.bindScripts===true;
+      if (grant.bindScripts!==undefined && grant.bindScripts!==true) throw Error("stand:scope");
+      return {brief:checkStandGoal(grant.goal),archive:grant.bindScripts===true};
     },
-    drive:(archive,r)=>run(archive,r,()=>view.revealInspector(true)),
+    drive:({brief,archive},r)=>run(brief,archive,r,()=>view.revealInspector(true)),
   });
 }

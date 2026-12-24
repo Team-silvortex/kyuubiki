@@ -35,6 +35,9 @@ mod lese;
 mod lese_evidence;
 mod model_credential;
 mod stand_lese_report;
+#[path = "../../../desktop-shared/native/study_pipe.rs"]
+mod study_pipe;
+mod study_window;
 mod study_page;
 mod truss_report;
 include!("hub_study_export.rs");

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kyuubiki Workbench</title>
+    <link rel="stylesheet" href="./shared/editor-chrome.css" />
+    <link rel="stylesheet" href="./study.css" />
+  </head>
+  <body>
+    <header>
+      <img alt="" src="./assets/kyuubiki-app.png" width="23" height="23" />
+      <strong>Workbench</strong>
+      <span id="study-source">Hub</span>
+      <output id="study-state" role="status">…</output>
+    </header>
+    <iframe id="workbench-frame" title="Kyuubiki Workbench" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin"></iframe>
+    <script type="module" src="./study-window.js"></script>
+  </body>
+</html>

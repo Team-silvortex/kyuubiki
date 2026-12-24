@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/module-function-coverage-evidence.schema.json",
   "schema_version": "kyuubiki.module-function-coverage-evidence/v2",
-  "summary": "September 13, 2026 scope review of retained evidence, not a new execution campaign. Explicit current hardening obligations prevent historical Linux, macOS, Rust-only or baseline database success from qualifying a different platform, language or data revision. Empty claim lists are deliberate open obligations, not evidence that the feature does not exist.",
+  "summary": "September 2026 requirements with dated evidence for each additional execution. Explicit current hardening obligations prevent historical Linux, macOS, Rust-only or baseline database success from qualifying a different platform, language or data revision. Empty claim lists are deliberate open obligations, not evidence that the feature does not exist.",
   "cell_requirements": [
     { "module_id": "runtime-installer", "paradigm": "persistence_provenance", "dimensions": ["recovery"] },
     { "module_id": "installer-shell", "paradigm": "deployment_update", "dimensions": ["recovery"] },
@@ -29,7 +29,8 @@
     {
       "id": "postgres-revision-two-checkpoint-lifecycle",
       "module_id": "orchestra-control-plane", "paradigm": "persistence_provenance", "dimension": "recovery",
-      "scope": "linux/postgresql/revision-2/checkpoint-migration-replay", "target": "qualified", "claims": [],
+      "scope": "linux/postgresql/revision-2/checkpoint-migration-replay", "target": "qualified",
+      "claims": ["postgres-checkpoint-adoption-replay-3103"],
       "basis": ["docs/data-lifecycle.html", "docs/acceptance-immersive-modeling.html"],
       "acceptance": "Execute revision-1 copy upgrade and revision-2 receipt concurrency, transaction rollback and restart replay on isolated PostgreSQL. The five skipped local PostgreSQL tests and the older baseline run do not satisfy this scope."
     },
@@ -43,8 +44,8 @@
     {
       "id": "installer-database-compatibility-activation",
       "module_id": "runtime-installer", "paradigm": "deployment_update", "dimension": "recovery",
-      "scope": "managed-runtime/update/data-compatibility-preflight", "target": "qualified", "claims": [],
-      "basis": ["docs/data-lifecycle.html"],
+      "scope": "managed-runtime/update/data-compatibility-preflight", "target": "qualified", "claims": ["installer-sqlite-reviewed-linux-3103"],
+      "basis": ["docs/data-lifecycle.html", "releases/usability-evidence/current/installer-sqlite-activation-3.10.3.json", "releases/usability-evidence/current/installer-sqlite-reviewed-3.10.3.json"],
       "acceptance": "Installer blocks incompatible activation before opening active data for writes, exposes a digest-bound candidate and retains a usable rollback on failed activation. Package-only replacement does not qualify database cutover."
     },
     {
@@ -58,17 +59,17 @@
       "id": "workbench-uncertain-write-recovery-ui",
       "module_id": "workbench-shell", "paradigm": "persistence_provenance", "dimension": "recovery",
       "scope": "installed-gui/uncertain-checkpoint/webview-close-and-reopen", "target": "qualified",
-      "claims": ["macos-installed-pwdt-checkpoint-reopen-recovery"],
+      "claims": ["macos-installed-pwdt-checkpoint-reopen-recovery", "workbench-installed-checkpoint-owner-3103"],
       "basis": ["docs/tutorial-pwdt-automation.html", "docs/acceptance-immersive-modeling.html"],
-      "acceptance": "Expose a bounded durable recovery receipt for an uncertain GUI save after WebView closure, reconcile its outcome without silent re-save and offer an explicit next step. A native metadata journal, actual macOS process exit, GUI check/open, PWDT acknowledgement and zero recovery POSTs now have verified evidence. Sustained, concurrent-window and wider installed fault qualification remain open."
+      "acceptance": "Expose a bounded durable recovery receipt for an uncertain GUI save after WebView closure, reconcile its outcome without silent re-save and offer an explicit next step. Mac process loss, sustained outage, GUI check/open, PWDT acknowledgement and zero recovery saves were verified. Two installed windows also reused one slot without clearing its replacement or opening a stale version. Wider concurrent-window stress and installed fault qualification remain open."
     },
     {
       "id": "workbench-macos-installed-fault-recovery",
       "module_id": "workbench-shell", "paradigm": "validation", "dimension": "recovery",
       "scope": "macos/installed-webview/interrupted-write-and-service-loss", "target": "qualified",
-      "claims": ["macos-installed-pwdt-service-outage-recovery", "macos-installed-pwdt-postcommit-response-recovery", "macos-installed-pwdt-checkpoint-reopen-recovery"],
-      "basis": ["config/architecture/usability-release-gate.json", "docs/acceptance-immersive-modeling.html", "releases/usability-evidence/3.2.0/macos-pwdt-service-recovery.json", "releases/usability-evidence/3.2.0/macos-pwdt-response-fault.json"],
-      "acceptance": "Retain actual installed fault-injection evidence for service loss or response loss with recovery and no duplicated writes. Idle-service outage and bounded post-commit body stall/response loss now have verified native evidence. Mid-transaction interruption and sustained fault qualification remain open. Mock HTTP failures and a clean native restart alone do not close this scope."
+      "claims": ["macos-installed-pwdt-service-outage-recovery", "macos-installed-pwdt-postcommit-response-recovery", "macos-installed-pwdt-checkpoint-reopen-recovery", "workbench-installed-transaction-cut-3103"],
+      "basis": ["config/architecture/usability-release-gate.json", "docs/acceptance-immersive-modeling.html", "releases/usability-evidence/3.2.0/macos-pwdt-service-recovery.json", "releases/usability-evidence/3.2.0/macos-pwdt-response-fault.json", "releases/usability-evidence/current/installed-checkpoint-cut-3.10.3.json"],
+      "acceptance": "Retain actual installed fault-injection evidence for service loss or response loss with recovery and no duplicated writes. Idle-service outage and bounded post-commit body stall/response loss now have verified native evidence. The installed 3.10.3 pre-commit cut also holds a real outage through repeated refreshes and two process restarts; check both the outstanding receipt and a distinct explicit save by independent reopen. Not power loss, concurrent windows or arbitrary fault duration. Mock HTTP failures and a clean native restart alone do not close this scope."
     },
     {
       "id": "workbench-windows-installed-fault-recovery",
@@ -123,15 +124,17 @@
     {
       "id": "python-headless-installed-research",
       "module_id": "sdk-headless", "paradigm": "sdk_headless", "dimension": "execution",
-      "scope": "linux/python-package/research-journey", "target": "operational", "claims": [],
-      "basis": ["config/architecture/module-function-coverage-evidence/headless-sdk-operational.json"],
+      "scope": "linux/python-package/research-journey", "target": "operational",
+      "claims": ["python-installed-research-linux-3103"],
+      "basis": ["config/architecture/module-function-coverage-evidence/headless-sdk-operational.json", "releases/usability-evidence/current/installed-sdk-study-3.10.3.json"],
       "acceptance": "Retain the installed Python package's source-detached study/save/run/export/recovery journey on managed services. Cross-language mock parity and installed Rust execution cannot promote this scope."
     },
     {
       "id": "elixir-headless-installed-research",
       "module_id": "sdk-headless", "paradigm": "sdk_headless", "dimension": "execution",
-      "scope": "linux/mix-package/elixir/research-journey", "target": "operational", "claims": [],
-      "basis": ["config/architecture/module-function-coverage-evidence/headless-sdk-operational.json"],
+      "scope": "linux/mix-package/elixir/research-journey", "target": "operational",
+      "claims": ["elixir-installed-research-linux-3103"],
+      "basis": ["config/architecture/module-function-coverage-evidence/headless-sdk-operational.json", "releases/usability-evidence/current/installed-sdk-study-3.10.3.json"],
       "acceptance": "Retain the installed Elixir SDK package's source-detached study/save/run/export/recovery journey on managed services. Rust-only installed evidence does not close it."
     },
     {

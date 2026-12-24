@@ -256,8 +256,8 @@ pub(crate) fn run_check_benchmark_qualification(
 
     let report = execute_qualification(root, &contract, &manifest)?;
     let out = options.out.as_deref().unwrap_or(DEFAULT_OUT);
-    write_json_compact(root, out, &report)?;
     validate_report(root, &contract, &manifest, &report)?;
+    write_json_compact(root, out, &report)?;
     println!(
         "benchmark qualified: {} current runs, {} 500k cases, {} 1M cases",
         report.summary.current_run_count,
@@ -273,12 +273,13 @@ fn execute_qualification(
     contract: &QualificationContract,
     manifest: &CoverageManifest,
 ) -> RunnerResult<QualificationReport> {
+    // Refuse incomplete retained evidence before launching expensive release runs.
+    let scale_archive = collect_scale_archive(root, contract, manifest)?;
     let current_runs = contract
         .current_runs
         .iter()
         .map(|spec| run_current_case(root, spec))
         .collect::<RunnerResult<Vec<_>>>()?;
-    let scale_archive = collect_scale_archive(root, contract, manifest)?;
     let direct_mesh = collect_direct_mesh(root, contract)?;
     let summary = build_summary(contract, &current_runs, &scale_archive, &direct_mesh);
     Ok(QualificationReport {
@@ -456,6 +457,9 @@ fn expected_one_million_cases(
     {
         if target.matrix.is_empty()
             || target.expected_cases.is_empty()
+            || target.expected_cases.iter().any(|id| id.trim().is_empty())
+            || target.expected_cases.iter().collect::<BTreeSet<_>>().len()
+                != target.expected_cases.len()
             || expected
                 .insert(target.matrix.clone(), target.expected_cases.clone())
                 .is_some()
@@ -611,6 +615,25 @@ fn run_self_test(
         limitations: LIMITATIONS.iter().map(|value| (*value).into()).collect(),
     };
     validate_report(root, contract, manifest, &report)?;
+    let missing = report.scale_archive.one_million_cases.pop().unwrap();
+    let error = validate_report(root, contract, manifest, &report)
+        .err()
+        .unwrap_or_default();
+    if !error.contains(&missing.case_id) || !error.contains(&missing.matrix) {
+        return Err("self-test did not identify a missing 1M case".into());
+    }
+    report.scale_archive.one_million_cases.push(missing);
+    let first = &report.scale_archive.one_million_cases[0];
+    let pair = (first.matrix.clone(), first.case_id.clone());
+    let second = &mut report.scale_archive.one_million_cases[1];
+    let saved = std::mem::replace(&mut second.matrix, pair.0);
+    let saved_id = std::mem::replace(&mut second.case_id, pair.1);
+    if validate_report(root, contract, manifest, &report).is_ok() {
+        return Err("self-test accepted a duplicate 1M case".into());
+    }
+    let second = &mut report.scale_archive.one_million_cases[1];
+    second.matrix = saved;
+    second.case_id = saved_id;
     let retained_report_sha256 = report.scale_archive.retained_report_sha256.clone();
     report.scale_archive.retained_report_sha256 = "0".repeat(64);
     if validate_report(root, contract, manifest, &report).is_ok() {

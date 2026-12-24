@@ -318,7 +318,10 @@ mod study_document_tests {
         let run = std::env::var("KYUUBIKI_STUDY_RUN").unwrap();
         let guided = run.starts_with("guided-beam-");
         let truss = run.starts_with("truss-study-");
-        let prefix = if truss {
+        let stand = run.starts_with("hub-lese-");
+        let prefix = if stand {
+            "hub-lese-"
+        } else if truss {
             "truss-study-"
         } else if guided {
             "guided-beam-"
@@ -346,7 +349,7 @@ mod study_document_tests {
             ));
             dir.push(case);
             assert_eq!(dir.canonicalize().unwrap(), dir);
-        } else if !truss {
+        } else if !truss && !stand {
             let path = dir.join("report.json");
             let info = path.symlink_metadata().unwrap();
             assert!(info.is_file() && info.len() < 2 * 1024 * 1024);
@@ -376,6 +379,9 @@ mod study_document_tests {
                 kind,
                 content: fs::read_to_string(source).unwrap(),
             };
+            if stand {
+                assert!(doc.suggested_name().unwrap().starts_with("stand-study."));
+            }
             let path = dir.join(doc.suggested_name().unwrap());
             doc.save_new(&path).unwrap();
             let saved = fs::read_to_string(path).unwrap();

@@ -84,6 +84,7 @@ test("Hub study: visible consent, isolated Workbench, grants, supervision and st
       await terminal(run, "failed");
       assert.match(await page.locator("#mission-status").innerText(), /15-minute approval expired/);
       assert.equal(await page.locator("#mission-stage iframe").count(), 0);
+      assert.equal(run.windows.opened, 0);
       assert.equal(await page.evaluate(() => window.__studyBoot), boot);
       assert.equal(run.requests.length + run.submissions.length, 0);
     });
@@ -91,19 +92,29 @@ test("Hub study: visible consent, isolated Workbench, grants, supervision and st
   await t.test("setup does not contact a provider; cancelling consent cannot start a stopped stack", async ctx => {
     const run = await setup(ctx, { language: "zh", boot: "stopped", confirm: () => false });
     const { page, requests, submissions } = run;
-    await page.locator("#mission-responses").click();
+    assert.equal(await page.locator("#assistant-provider").inputValue(), "");
+    assert.ok(await page.locator("#assistant-base-url").isHidden());
+    assert.ok(await page.locator("#assistant-model-name").isHidden());
+    await page.locator("#assistant-provider").selectOption("openai");
+    await page.locator("#assistant-model-preset").selectOption("responses");
+    await page.locator("#assistant-model-picker").selectOption("gpt-4.1-mini");
     assert.equal(await page.locator("#assistant-model-preset").inputValue(), "responses");
     assert.equal(await page.locator("#assistant-base-url").inputValue(), "https://api.openai.com/v1");
     await run.start();
     assert.ok(await page.locator("#assistant-api-key[aria-invalid=true]").isVisible());
     assert.equal(run.confirmations.length, 0);
     await page.locator("#assistant-api-key").fill("test-session-only");
+    await page.locator("#assistant-provider").selectOption("custom");
+    assert.equal(await page.locator("#assistant-api-key").inputValue(), "");
+    await page.locator("#assistant-model-preset").selectOption("responses");
+    await page.locator("#assistant-model-name").fill("test-model");
     await page.locator("#assistant-base-url").fill("https://model.example/v1/chat/completions");
     await run.start();
     assert.match(await page.locator("#mission-status").innerText(), /协议不一致/);
     assert.equal(await page.evaluate(() => document.activeElement.id), "assistant-base-url");
     assert.equal(run.confirmations.length, 0);
     await page.locator("#assistant-base-url").fill("https://model.example/v1/responses/");
+    assert.match(await page.locator("#mission-provider").textContent(), /\/v1\/responses.*test-model/);
     assert.equal(await page.locator("#assistant-api-key").inputValue(), "");
     await run.start();
     assert.equal(run.confirmations.length, 1);
@@ -132,8 +143,8 @@ test("Hub study: visible consent, isolated Workbench, grants, supervision and st
     const run = await setup(ctx, { language: "zh", width: 1080, height: 760, openAISetup: checkRoute, advise: async () => reply });
     const { page, frame } = run;
     if (checkRoute) {
-      await page.locator("#mission-chat").click();
-      await page.locator("#assistant-model-name").fill("gpt-5");
+      await page.locator("#assistant-provider").selectOption("openai");
+      await page.locator("#assistant-model-picker").selectOption("gpt-5");
       await page.locator("#assistant-api-key").fill("test-session-only");
       await page.locator("#mission-settings").click();
       await page.locator("#mission-rounds").selectOption("1");
@@ -169,7 +180,8 @@ test("Hub study: visible consent, isolated Workbench, grants, supervision and st
     assert.doesNotMatch(saved + await page.locator("#mission-room").innerText() + await frame.locator("body").innerText(),
       /private-test-response|test-session-only|private-note|Authorization/);
     await page.locator("#mission-new").click();
-    assert.equal(await page.evaluate(() => document.activeElement.id), "assistant-" + field);
+    const focus = checkRoute ? (field === "model-name" ? "model-picker" : "provider") : field;
+    assert.equal(await page.evaluate(() => document.activeElement.id), "assistant-" + focus);
     assert.equal(await page.locator("#mission-goal").inputValue(), "private-note");
     assert.equal(await page.locator("#mission-request-id").textContent(), "");
     assert.equal(run.requests.length, 1);
@@ -183,14 +195,15 @@ test("Hub study: visible consent, isolated Workbench, grants, supervision and st
       return n === 1 ? initial : { status: 503, requestId };
     } });
     const { page, frame } = run;
-    await page.locator("#mission-chat").click();
+    await page.locator("#assistant-provider").selectOption("openai");
     assert.equal(await page.locator("#assistant-model-preset").inputValue(), "chat");
     assert.equal(await page.locator("#assistant-base-url").inputValue(), "https://api.openai.com/v1");
     assert.equal(await page.locator("#assistant-model-name").inputValue(), "");
-    await page.locator("#assistant-model-name").fill("gpt-5");
+    await page.locator("#assistant-model-picker").selectOption("gpt-5");
     await page.locator("#assistant-api-key").fill("test-session-only");
+    assert.match(await page.locator("#mission-route").innerText(), /https:\/\/api.openai.com\/v1\/chat\/completions/);
     await page.locator("#mission-provider").click();
-    assert.match(await page.locator("#mission-provider").innerText(), /https:\/\/api.openai.com\/v1\/chat\/completions/);
+    assert.match(await page.locator("#mission-provider").innerText(), /OpenAI.*gpt-5/);
     assert.equal(run.requests.length, 0);
     await run.start();
     await terminal(run, "failed");
@@ -315,11 +328,17 @@ test("Hub study: visible consent, isolated Workbench, grants, supervision and st
     await run.start();
     await frame.locator('[data-mission-phase="solving"]').waitFor();
     await page.locator("#mission-hide").click();
-    await page.locator("#mission-return").waitFor();
+    const entry = page.locator('button[aria-controls="mission-room"]');
+    await entry.waitFor();
+    assert.equal(await entry.count(), 1);
+    assert.equal(await entry.getAttribute("id"), "hub-mission-open");
+    assert.equal(await page.locator("#model-run-strip button:visible").count(), 1);
+    assert.ok(await page.locator("#model-run-strip [data-model-stop]").isVisible());
     assert.ok(await page.locator("#assistant-model-name").isDisabled());
     gate.resolve();
     await page.locator('#mission-room[data-tone="done"]').waitFor({ state: "attached", timeout: 35_000 });
-    await page.locator("#mission-return").click();
+    await entry.click();
+    assert.ok(await page.locator("#model-run-strip").isHidden());
     await terminal(run, "done");
     assert.equal(run.submissions.length, 192);
     assert.equal(run.requests.length, 2);
@@ -471,7 +490,7 @@ test("Hub study: visible consent, isolated Workbench, grants, supervision and st
     await run.page.locator("#mission-hide").click();
     await run.page.locator("#model-run-strip [data-model-stop]").click();
     gate.resolve();
-    await run.page.locator("#mission-return").click();
+    await run.page.locator("#hub-mission-open").click();
     await terminal(run, "stopped");
     assert.equal(run.submissions.length, 0);
     await run.page.locator("#mission-hide").click();
@@ -509,10 +528,18 @@ test("Hub study: visible consent, isolated Workbench, grants, supervision and st
     await run.configure();
     await run.start();
     await sent.promise;
-    await run.page.locator("#mission-stage iframe").evaluate(frame => { frame.src = frame.src; });
+    assert.equal(run.windows.opened, 1);
+    // Reassigning a URL with #desktopCheckpoint can stay in the same document.
+    const editor = await (await run.workbench.locator("#workbench-frame").elementHandle()).contentFrame();
+    assert.ok(editor);
+    const original = editor.url();
+    await editor.evaluate(() => window.location.reload());
+    await editor.waitForFunction(() => performance.getEntriesByType("navigation")[0]?.type === "reload");
+    assert.equal(editor.url(), original);
     await terminal(run, "failed");
     reply.resolve();
     assert.equal(run.requests.length, 1);
+    assert.equal(run.windows.opened, 1);
     assert.equal(run.submissions.length, 0);
     assert.match(await run.page.locator("#mission-status").innerText(), /Workbench unavailable/);
     assert.equal(await run.page.locator("#mission-stage iframe").count(), 0);
@@ -532,7 +559,9 @@ test("Hub study: visible consent, isolated Workbench, grants, supervision and st
     assert.match(await run.page.locator("#mission-status").innerText(), expected);
     assert.ok(run.submissions.length <= (opts.alter ? 4 : 0));
     assert.equal(run.requests.length, opts.boot || opts.healthy === false ? 0 : 1);
-    if (await run.page.locator("#mission-stage iframe").count()) {
+    assert.equal(await run.page.locator("iframe").count(), 0);
+    assert.equal(run.windows.opened, opts.boot ? 0 : 1);
+    if (run.windows.opened) {
       assert.equal(await run.frame.locator("[data-mission-winner]").count(), 0);
     }
     if (why === "denied") {

@@ -4,9 +4,9 @@
   "language": "ar",
   "targetSurface": "hub",
   "name": "Arabic Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Arabic UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "حزمة مثال جسر أو ملاحظة إصدار"
     },
     "dynamic": {
+      "modelNotStarted": "لم يتمكّن Lese من التحقق من هذه الخطوة، فلم تُرسَل. راجع الخطة ثم أعد المحاولة.",
+      "modelUnconfirmed": "أُرسلت الخطوة ولم يصل تأكيد. تحقّق من النافذة المستهدفة قبل إعادة المحاولة.",
       "workloadConfirmClear": "هل تريد إفراغ مكتبة Hub؟ لن تُحذف الحزم الأصلية.",
       "workloadTrust": "هل تريد الاتصال بهذا الخادم مباشرة وحفظه كخادم موثوق؟ تابع فقط إذا كنت تثق به.",
       "workloadInvalidJson": "تنسيق JSON في ملف المكتبة غير صالح. تحقق من الملف وأعد المحاولة.",

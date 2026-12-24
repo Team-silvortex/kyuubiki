@@ -99,6 +99,7 @@ answers "which module participates in which functional paradigm". This is the
 coverage view for avoiding silent gaps across:
 
 - product surfaces
+- programmable GUI control
 - runtime APIs
 - solver execution
 - workflow composition
@@ -107,6 +108,7 @@ coverage view for avoiding silent gaps across:
 - security
 - persistence/provenance
 - deployment/update
+- Rust Worker SDK authoring and admission
 - headless SDK access
 
 Run `make check-module-function-matrix` to validate the matrix and write
@@ -129,8 +131,11 @@ Its axes are:
   criticality, target, and derived gap level
 
 Run `make check-module-function-coverage-tensor` to generate
-`tmp/module-function-coverage-tensor.json` and
-`tmp/module-function-coverage-tensor.md`.
+`tmp/module-function-coverage-tensor.json`, the companion Markdown report
+and `tmp/module-function-coverage-tensor.html`. Open the offline HTML file
+and select any required coordinate. Its panel lists the actual grade, target,
+named scenarios and evidence claims. `G` means a grade gap, `S` a scenario
+gap and `G+S` both. A dot means not required; it does not count as success.
 
 The tensor is the review map for "where have we not really done it yet". It
 does not replace detailed tests. It points each weak coordinate at the relevant
@@ -142,16 +147,10 @@ test commands nor contract evidence are reported as `weak_evidence`, so a
 module cannot look healthy only because the two-dimensional matrix says it is
 covered.
 
-The active source profile is `daji-3-7-hardening`; package/book metadata is
-`daji 3.7.1`. The [version ledger](current-line.md#version-and-evidence-ledger)
-separates Git checkpoint names and later source work from recorded installation.
-Neither metadata changes nor this map rerun installed qualification or promote grades.
-The retained October 16, 2026 recalibration kept tensor v5 and updated the hardening
-profile to `daji-3-6-hardening`, with source metadata checkpoint `daji 3.6.0`.
-The commit subject at `301ba02c` says 3.6.4; this review does not relabel source
-packages or historical installations. All 386 prior claims remain, with one
-local desktop verification binding added, for 387 total. A registered command
-is a test plan, not evidence of execution. The coordinate grade is the
+The active profile is `daji-3-10-automation` (tensor v5, daji 3.10.4).
+The [version ledger](current-line.md#version-and-evidence-ledger) separates
+source and retained installations. A registered command is a test plan, not
+evidence of execution. The coordinate grade is the
 minimum proven strength across its required dimensions, not its best single
 claim. `best_available_grade` preserves that stronger retained claim without
 broadcasting it to other dimensions. P0/P1/P2 criticality and external release
@@ -171,21 +170,20 @@ that scenario. These bindings need human evidence review: the checker validates
 coordinates, dimensions, files and anchors, not the truth or freshness of an
 installed run. The registry is not an exhaustive scenario inventory.
 
-The reviewed scenario inventory now has 46 requirements: seventeen meet their
-bound targets and 29 remain open. Thirteen new requirements preserve seven
-scoped control/recovery achievements and expose six installed, authenticated
-multi-host, power-loss and sustained-load obligations. Orchestra validation now
-explicitly requires recovery evidence. Existing modal scopes, Windows requirements
-and deployment/data obligations are preserved, not replaced by the current focus.
+The [December 23 calibration](../reports/tensor-recalibration-20261223.md)
+distinguishes programmed GUI control from product navigation and Headless API
+execution. The `gui_automation` owners are Hub (grant and route), shared desktop
+(visit and receipt), Installer (inspection) and Workbench (editor effects and
+readback). A provider is not a control plane. Each owner needs execution,
+contract, UX closure, security and recovery evidence. Desktop model credentials
+remain a separately scoped Hub security obligation.
 
-Of 77 required coordinates, 55 meet every configured target (71.4%). Required
-dimension-presence gaps fall from four to two; scope/grade gaps rise from twenty
-to 22. Correctly bound local desktop tests close shared-UI product proof, while
-native Agent security, Mesh benchmark and installed typed Orchestra workflow
-requirements expose three previously unnamed coordinate gaps. No product
-capability was removed. Dimension-score progress is 94.0%, not test coverage,
-supported physics or a reliability probability. The 29 scenario gaps overlap
-the 22 coordinate gaps and must not be added together.
+In the generated JSON, `evidence_grade_calibration.by_module` and
+`by_paradigm` count required coordinates and their named scenarios.
+`scope_only_gap_count` counts structurally covered coordinates at grade
+but still missing an exact scenario. It is a subset of coordinate gaps, not
+an additional backlog. Structural summaries include optional cells; compare
+targets using required cells only. See the dated review for the denominator.
 
 See the [book's current calibration](book-ch03-architecture-boundaries.html#tensor-calibration)
 and [hardening queue](weakness-roadmap.md#current-tensor-status) for the dated
@@ -329,7 +327,7 @@ report then evaluates required evidence dimensions for the exact
 benchmark, security, contract, numerical validation, recovery, SDK parity, and
 ABI compatibility, and product UX closure.
 
-The moxi 2.15 recalibration expands the tensor from 12 modules and 10 paradigms
+The historical moxi 2.15 recalibration expanded the tensor from 12 modules and 10 paradigms
 to 13 modules and 11 paradigms. `sdk-operator / sdk_operator` is the Rust-only
 Worker/Operator extension path; `sdk-headless / sdk_headless` remains the
 Rust/Python/Elixir control-client path. An installed Headless journey therefore
@@ -430,9 +428,14 @@ without storing host absolute paths. This closes only the macOS installed
 subpackage coordinate; Linux and Windows packaged journeys remain separate
 release work rather than inheriting macOS evidence.
 
-The moxi tensor treats the following coordinates as contract-backed paths only
+The tensor treats the following coordinates as contract-backed paths only
 for the modules explicitly listed by each evidence bundle:
 
+- `gui_automation`
+  Session, window, epoch and observed effect at the four desktop owners.
+  The optional `verification-evidence` cell indexes the test harnesses in
+  [the verification surface](../config/architecture/verification-evidence-surface.json).
+  It is not a fifth host or a fifth release requirement.
 - `benchmark`
   Benchmark profile coverage, profile index generation, and retained-run
   hygiene checks.

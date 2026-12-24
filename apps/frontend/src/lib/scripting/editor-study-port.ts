@@ -34,6 +34,29 @@ export type StudyControls<P,E> = ReturnType<typeof guidedReads> & {
   checkpoint(ms: number): Promise<void>;
   superseded(): void;
 };
+
+// A receipt may outlive the grant that sent it. Only the original promise may
+// retire its own handback notice. Never restore the grant or apply its selection.
+type StudyHost = StudyControls<unknown, unknown>["host"];
+export function observeStudyWrites(gui: StudyHost, onCommit: (kind: "project" | "save") => void): StudyHost {
+  return {
+    surface: gui.surface,
+    state: () => gui.state(),
+    async invoke(id, payload) {
+      const reply = await gui.invoke(id, payload);
+      if (reply && typeof reply === "object" && (id === "model/save" || id === "project/create")) {
+        const result = reply as Record<string, unknown>;
+        const field = id === "project/create" ? "projectId" : payload?.expected_version_id ? "versionId" : "modelId";
+        const saved = result[field];
+        if (result.ok === true && result.action === id && typeof saved === "string" &&
+            /^[\w-]{1,128}$/.test(saved) && saved !== payload?.expected_version_id) {
+          onCommit(id === "project/create" ? "project" : "save");
+        }
+      }
+      return reply;
+    },
+  };
+}
 type Study<P,E,I> = {
   path: string;
   protocol: string;
@@ -73,7 +96,7 @@ export function mountEditorStudy<P,E,I>(host: Window, view: EditorStudyView<P,E>
   let pauseRevision = 0, reportPause = false;
   let sentPause = false, sentHidden = false;
   let waiting: ((choice: unknown) => void) | undefined;
-  let pending: Write = null, paused = false, finished = false, terminal = false;
+  let pending: Write = null, paused = false, finished = false, terminal = false, disposed = false;
   let state: EditorStudyState<P> = { language: "en", mode: "checking" };
   const refresh = (change: Partial<EditorStudyState<P>>) => {
     state = { ...state, ...change };
@@ -173,7 +196,13 @@ export function mountEditorStudy<P,E,I>(host: Window, view: EditorStudyView<P,E>
     await beforeDispatch();
     requireActive();
     await study.drive(input, {
-      host: gui, editor: view.editor, snapshot, valid, requireActive, beforeDispatch,
+      host: observeStudyWrites(gui, kind => {
+        if (disposed || state.mode !== "manual" || pending !== kind ||
+            host.__kyuubikiGui !== gui || !target() || !sameTarget()) return;
+        pending = null;
+        refresh({ pending });
+      }),
+      editor: view.editor, snapshot, valid, requireActive, beforeDispatch,
       ...guidedReads(signal),
       studyPool: () => readStudyPool(signal),
       pending(value) { pending = value; },
@@ -213,7 +242,9 @@ export function mountEditorStudy<P,E,I>(host: Window, view: EditorStudyView<P,E>
       pulse = Date.now();
       send({ type: "pong" });
     } else if (data?.type === "settled") {
-      finish(finished && terminal && data.phase === "done" ? "done" : "failed", data.expired === true);
+      const accepted = finished && terminal && data.phase === "done";
+      if (accepted && data.confirmStudy === true) send({ type: "committed", phase: "done" });
+      finish(accepted ? "done" : "failed", data.expired === true);
     } else if (data?.type === "choice" && waiting && !terminal) {
       waiting(data.choice);
       waiting = undefined;
@@ -251,5 +282,5 @@ export function mountEditorStudy<P,E,I>(host: Window, view: EditorStudyView<P,E>
   host.addEventListener("pagehide", leave);
   host.document.addEventListener("visibilitychange", markPause);
   listenForStudyTakeover(host, signal, take);
-  return { dispose: leave, take, pause };
+  return { dispose() { disposed = true; leave(); }, take, pause };
 }

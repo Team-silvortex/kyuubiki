@@ -1,0 +1,447 @@
+{
+  "schema_version": "kyuubiki.headless-thermal-study/v1",
+  "date": "2026-12-23",
+  "version": "3.10.3",
+  "base": "81b0a62202601bbcfee9315273c70d69b6b2cc9a",
+  "scope": "Isolated Mac runtime, no model calls. 32 fresh replay inputs reused by the passing SDK run. Two independent 4-job unseeded probe runs. The two 12-case audits used the same stored energy cases; they are not further solves. Compare physical metrics, not run-specific result digests.",
+  "suite_report": "releases/usability-evidence/current/headless-runtime-api-verification.json",
+  "suite_report_sha256": "e8814edaa3cc1cade3be002f3523f9eaa1a0c9e1a035375864afc8f42e20fd53",
+  "jobs": [
+    {
+      "run": "prepare",
+      "case": "planar-free_hot-r1-v1",
+      "job_id": "e02d479b67195c8f",
+      "request_sha256": "8788a035527c008dc51a013e9f821fe1f7a694a7ad6734e23228427f64bd6afc",
+      "result_sha256": "8730709a157351bd57993184fee108f8b1405d8f2f49d0c076a91333ae5ecc63",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "planar-free_cold-r1-v1",
+      "job_id": "0c5049fadfca2f2b",
+      "request_sha256": "99c612ca34a8cbbf938ce254a13bc80a6160c5a1faf66054a5b53676b70b7e2e",
+      "result_sha256": "5b027873047386b38d7e7425a9e14d1ccb558c80f575a0838cce8001558290d8",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "planar-tension-r1-v1",
+      "job_id": "a24c3555900efdcf",
+      "request_sha256": "f92171afc532d9e7bf97c9e60e381935b1a67c534077294dc5fcfe45ef8d0b27",
+      "result_sha256": "5332f051bc7740d53c0ca74bb6d29272674a27f1df961fe7d05ac6abe2e75c1f",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "planar-tension_distorted-r1-v1",
+      "job_id": "08c29c1911eb0eea",
+      "request_sha256": "e0ee3d83ac45b037702f8f4f32c894f14d41ba25256c59c7d2f92029b4f1c05e",
+      "result_sha256": "d76c59e572270671b1c4a69f109d47577b036c35856d6776032a83095ba459dd",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "planar-shear-r1-v1",
+      "job_id": "9946c36164f19b23",
+      "request_sha256": "438d86f8ef80bb3deb35e78661f9292c4557226fa9266a637607ccc058cfe781",
+      "result_sha256": "1585a8a8af5b98b585b0699011924b12db4af73d094ab5dd32922c6eaedfa545",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "planar-shear_distorted-r1-v1",
+      "job_id": "a07731f76cde8d98",
+      "request_sha256": "e117a6ed9fc9856ca8a9fc023572a1919abf09d1ab299f445952b5fe9d1561df",
+      "result_sha256": "2ddd928a682cd9e8b6f30df75c90b99736978147884cd4214194b0a07d832ba6",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "planar-mixed_hot-r1-v1",
+      "job_id": "12f853b4c6a8e03f",
+      "request_sha256": "7379d2992f19c42120468eb4136450cdcf1c0faa4d30083d8699f17206b738df",
+      "result_sha256": "602d27b8277c454919e437862fab394cedfa15052df64fef52649c0405c45761",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "planar-mixed_auxetic-r1-v1",
+      "job_id": "032d8d1f2cdb0438",
+      "request_sha256": "f6c7a2be73e1ebac4758b01427dbadfa608962fab54ead458cc5ba8768c2bd19",
+      "result_sha256": "6b95c7083b728060d28b98ef1d85ff4a8b5e29d34227e66b7b880affabd7099d",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "bending-gradient_free-r1-v1",
+      "job_id": "38ce047ac62ab432",
+      "request_sha256": "285c8e42811dd10b9a775df15346e54697d43ed25da0a750f51eaa5a52c47dee",
+      "result_sha256": "1b87393f4635e1e00dcc6ec2b7cf25adb0b9012e9ca55024fd69c202bdf8556f",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "bending-gradient_free-r4-v1",
+      "job_id": "aef1a1ffd4c4622a",
+      "request_sha256": "db500aa0448d0b53b0448ea8332c85d5c8f76a7f1cb1398c50f9185cfb4837f1",
+      "result_sha256": "0f2dc3c160a270e32257c2cee530945498881edcee4d67517aa6daf63959717d",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "bending-gradient_free_reverse-r1-v1",
+      "job_id": "62ea7e0b0a153a3d",
+      "request_sha256": "c7edb1eabf3914ed9523273348242198c2837ece1f88df73c282af41bdb6447a",
+      "result_sha256": "37607834cbaaeffb0b3fd5a575db1f94e1f5df1d8306afb004c9f64e79648f40",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "bending-gradient_free_reverse-r4-v1",
+      "job_id": "8b3201e14fc3f955",
+      "request_sha256": "e60efe219972bc62aee90ceba909878add76a8d4296638fca45b165357e5cd69",
+      "result_sha256": "43ac779c64ff4877da097ad40b7c19d6cc381a9427ca7acf570d6418f46fef2e",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "bending-bilayer_gradient-r1-v1",
+      "job_id": "44d854b2c7486195",
+      "request_sha256": "d3d3fd3ee98a4ef05ca23ddc63597fbd861f919fe2c9e47d2167276aa9e504be",
+      "result_sha256": "865ec8fad2474d0194384eda081244051394be0f8d14b628ee8f3bae4f5df76d",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "bending-bilayer_gradient-r4-v1",
+      "job_id": "6dfa7409821b06a7",
+      "request_sha256": "97a62d7ad94d0e058b584e1c453b0cfa59b1bd3e4eaefda96181f88479ee1375",
+      "result_sha256": "74790d8b289880b8c152d78a7ec706bc158a9127cee282cefcda4e9c58abd869",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "bending-bilayer_gradient_reverse-r1-v1",
+      "job_id": "be39f3246734afbc",
+      "request_sha256": "83d1d768bb90712b0c2deb37787d147454b708791388e4baec6bcd487480a22f",
+      "result_sha256": "2ef0e56a50fcafd8fce75dbe006bec42f61094016457c946442432632c475713",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "bending-bilayer_gradient_reverse-r4-v1",
+      "job_id": "ee81da7b01cab28b",
+      "request_sha256": "d0986444172a6c5301250b3b45669514cfa256b3582083af1c7c7c8ffdbbe4c0",
+      "result_sha256": "95ffa21fc97922b05aafc4219f86c5438d8a7cee3f7d5facc386d9bc54f9eb97",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "bending-bilayer_uniform-r1-v1",
+      "job_id": "d0c04d58063eba95",
+      "request_sha256": "77ea4e8ca4569af66f9b6d3637311041f64e5d8304cc9ed22014ae059e6b290c",
+      "result_sha256": "ed06286dbebdcbd2e03a795def4d402be7e27575e18ce8405ee326b2f7c72694",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "bending-bilayer_uniform-r4-v1",
+      "job_id": "e9550545b3a191e9",
+      "request_sha256": "dac2743142c3dd7af95f462c4275f69fb0b0eee92ea14ac6e36e910179d54f95",
+      "result_sha256": "81068a7d06bea12379114b6eb6370942aaa0fbda5e410ff41926474f164a79c0",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "bending-bilayer_shift-r1-v1",
+      "job_id": "b45e879cab2bb7e5",
+      "request_sha256": "62f733b3885ccf793655af73bf44bc4a1435471fef11390c9f5200d3056fa8e6",
+      "result_sha256": "f317aac5cdb77e7a5107947e7a0a6ed915d82a490ee562eb2a089c8d9bc4ed60",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "bending-bilayer_shift-r4-v1",
+      "job_id": "b83bc6ddc32f71fb",
+      "request_sha256": "69acfe5f0733bb409476bf9154576bb5a9206049fc8a9bee6bb01400aab70f52",
+      "result_sha256": "86249edf5fabb9b00e38b751822feace6167f63e0a9cf9c15a790bd3d843ed24",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "bending-energy_isotropic-r1-v1",
+      "job_id": "c684c446fcd644c2",
+      "request_sha256": "e30bec93222bb77a4bffe393b418095b67809ac0664c76d515840278f773fece",
+      "result_sha256": "3bf8b88283ee531bc6a6c319e5772e030e520efc3c7fd6c6d51d0a9417ef3bb3",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "bending-energy_isotropic-r2-v1",
+      "job_id": "00984ebd0e45be6a",
+      "request_sha256": "d65b5d8230f13bb130e6b4c1bac04946b8d747ad4fefd05d2ef5bee0f54d967d",
+      "result_sha256": "88b2062ddc6c6756e3f2a1deb06dc9a5b4215ababc42e2f9d1213b77e04d30f5",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "bending-energy_isotropic-r4-v1",
+      "job_id": "57b3e33ba207658d",
+      "request_sha256": "eaa10fbd301ec000eaa9ef83d64ce3f472815de2cfb60745305268cd5532d509",
+      "result_sha256": "b1f18b32286ba3b0868b970cf132d87a34dcfd6ab0319ffd2bf81f95dec2d756",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "bending-energy_x-r1-v1",
+      "job_id": "dc4b0d308b166429",
+      "request_sha256": "a078f5fd39529fd043cf5b81294c18486ffcc869b12564e4a0e2f715d20672c9",
+      "result_sha256": "d9c2998db8fbac7fa0e7ac171af88f9f2d8b208d393035d671f8a4f4c23015fd",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "bending-energy_x-r2-v1",
+      "job_id": "047aeda904c8aa1d",
+      "request_sha256": "99a0585da5a5d3cf62c80e230d8e7238230b94a290d2a9b37b2ddc0771434c70",
+      "result_sha256": "1ada2f6f7557af54a22501710a542e45dd7c8c5fdea6db00f3cae740283f55fe",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "bending-energy_x-r4-v1",
+      "job_id": "8aae7d90febfb3f0",
+      "request_sha256": "3738128660f9037f0e221a25db0ed5e45db756ba7669ca921801ea2a64fbb94c",
+      "result_sha256": "c1e6356ef1dd3642a36a00e8ede713496a052ae877903e65761a472bac69c34e",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "bending-energy_y-r1-v1",
+      "job_id": "67b163c7bf4f1047",
+      "request_sha256": "3f7a83f459bf076542e0515af01b5669fe02ad30c31bf4639e518eb77ffa8715",
+      "result_sha256": "a8e1d6c808d82756e1027e0e012199ad245cc3b7ce10aa9b92808595eff843db",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "bending-energy_y-r2-v1",
+      "job_id": "b53f98c165119b9d",
+      "request_sha256": "1329adf0404d2d8e82b78afe32185f23eb2b57d50ff31c9754455a0ecdfcddeb",
+      "result_sha256": "62b8b83f9c7ca7da63a16d98e91065938055740aa8288ae7a38caa0cdaa1c302",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "bending-energy_y-r4-v1",
+      "job_id": "781ca5e7f7f6c755",
+      "request_sha256": "12d49f0059b859cdaf7980c94b5519de31452298e395d13f0194de157865553e",
+      "result_sha256": "5fa6746dc97740c4216386a6407f292c5b23f98837d5e37b1b881be4f3957913",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "bending-energy_uniform-r1-v1",
+      "job_id": "f021a2a3ff6999cc",
+      "request_sha256": "e33bcbce8a03254c185da3362dbf61fd189e739d3cc1f65b42634ca39677e03b",
+      "result_sha256": "fd553329b4263860dd5a329e411a2e003fe8292199e5c2c2f5fd9af8b993df32",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "bending-energy_uniform-r2-v1",
+      "job_id": "4e8df4929ccead9c",
+      "request_sha256": "9cee8e4ef92cf65eb19cd8af36b5ad73ba22d0c5c9828f11a549481e9f7a64c2",
+      "result_sha256": "15dc74bfd8f14e57b33d7c5373aa5c9d55272d1c956324d33dcac2878d8498f1",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "prepare",
+      "case": "bending-energy_uniform-r4-v1",
+      "job_id": "a197e1ce644cf725",
+      "request_sha256": "4b561f1f1e7b5abaeaa6a6f997bd37c1ee1d4b1edc7840acb020a11d6763fe72",
+      "result_sha256": "cc2b08b3174e12b9441aae10c3de6168c9c19a63af34a55a65201538644ed9a1",
+      "physics_passed": true,
+      "readback_matches": true
+    },
+    {
+      "run": "reference",
+      "case": "bending-gradient_free-r8-v1",
+      "job_id": "a65cb625a40985d1",
+      "request_sha256": "d78ac1874428aa1e94d5dae21da24e17c7e055f2ca2f2ba1fee91e4e5efb73f6",
+      "result_sha256": "77cb819c77b02e880ad4ccbe75413d8210d751f2e410e429081ebed8fba4e62b",
+      "physics_passed": true,
+      "readback_matches": true,
+      "mesh": [
+        32,
+        16
+      ],
+      "mid_bottom_uy_m": 0.00011938953082167622,
+      "error_energy_j": 0.00431509893911266,
+      "max_displacement_error_m": 7.154678382513805e-7
+    },
+    {
+      "run": "reference",
+      "case": "bending-bilayer_gradient-r8-v1",
+      "job_id": "273c1bbfb381ef0d",
+      "request_sha256": "cbccc2b1a1695b6d02907d21d9f53a6cef71b161f1b513c633cd784ad6b02e88",
+      "result_sha256": "24751cc20af8e79a14b64395d27f8f7e30053decbaf6fd9dc7216e51ceb97a17",
+      "physics_passed": true,
+      "readback_matches": true,
+      "mesh": [
+        32,
+        16
+      ],
+      "mid_bottom_uy_m": 0.00035639439499400967,
+      "error_energy_j": 0.01611619066094847,
+      "max_displacement_error_m": 0.000003269128088804129
+    },
+    {
+      "run": "reference",
+      "case": "bending-bilayer_uniform-r8-v1",
+      "job_id": "fb115b071be5c301",
+      "request_sha256": "d51d19ab79d839c1268d88324d13d4034b44c73caf7aba4db2e25469972f3ce5",
+      "result_sha256": "61c75853f26a50c0ba22cc65c6c2accf82a4bfd22356685387ade78ff8ea1d03",
+      "physics_passed": true,
+      "readback_matches": true,
+      "mesh": [
+        32,
+        16
+      ],
+      "mid_bottom_uy_m": 0.0001336749968538981,
+      "error_energy_j": 0.0022275406425334597,
+      "max_displacement_error_m": 0.0000013317163486237617
+    },
+    {
+      "run": "reference",
+      "case": "bending-bilayer_shift-r8-v1",
+      "job_id": "e8fca3399e7deadf",
+      "request_sha256": "5993a2cb35b24f74887d17cd808063f4a52da0297941cb6376c2b2fb76c5da1b",
+      "result_sha256": "d21580a082130f7e66d88ca7da7071a75619bb05b5c9a851eb31d3ec0e7aae66",
+      "physics_passed": true,
+      "readback_matches": true,
+      "mesh": [
+        32,
+        16
+      ],
+      "mid_bottom_uy_m": 0.00035639439499413387,
+      "error_energy_j": 0.01611619066094848,
+      "max_displacement_error_m": 0.0000032691280895042526
+    },
+    {
+      "run": "research",
+      "case": "bending-gradient_free-r8-v1",
+      "job_id": "c6a9f22aa5c5f994",
+      "request_sha256": "d78ac1874428aa1e94d5dae21da24e17c7e055f2ca2f2ba1fee91e4e5efb73f6",
+      "result_sha256": "d4940f74b5b7ae1f735481252102aa1b3c6984e22eb844c56558ee4d788cb481",
+      "physics_passed": true,
+      "readback_matches": true,
+      "mesh": [
+        32,
+        16
+      ],
+      "mid_bottom_uy_m": 0.00011938953082167622,
+      "error_energy_j": 0.00431509893911266,
+      "max_displacement_error_m": 7.154678382513805e-7
+    },
+    {
+      "run": "research",
+      "case": "bending-bilayer_gradient-r8-v1",
+      "job_id": "e9d7402d30bf21a3",
+      "request_sha256": "cbccc2b1a1695b6d02907d21d9f53a6cef71b161f1b513c633cd784ad6b02e88",
+      "result_sha256": "8ec21bcb0fef0c740d4091b04cd3a66a8efb5f3fa6b2b850ace0a088c6d84e38",
+      "physics_passed": true,
+      "readback_matches": true,
+      "mesh": [
+        32,
+        16
+      ],
+      "mid_bottom_uy_m": 0.00035639439499400967,
+      "error_energy_j": 0.01611619066094847,
+      "max_displacement_error_m": 0.000003269128088804129
+    },
+    {
+      "run": "research",
+      "case": "bending-bilayer_uniform-r8-v1",
+      "job_id": "9ac2ba9eef0164dc",
+      "request_sha256": "d51d19ab79d839c1268d88324d13d4034b44c73caf7aba4db2e25469972f3ce5",
+      "result_sha256": "2ae3a09e9da29f08e9687920a97baea61755ccee128347345e48abc8c4509c60",
+      "physics_passed": true,
+      "readback_matches": true,
+      "mesh": [
+        32,
+        16
+      ],
+      "mid_bottom_uy_m": 0.0001336749968538981,
+      "error_energy_j": 0.0022275406425334597,
+      "max_displacement_error_m": 0.0000013317163486237617
+    },
+    {
+      "run": "research",
+      "case": "bending-bilayer_shift-r8-v1",
+      "job_id": "5f477df1eb508f8e",
+      "request_sha256": "5993a2cb35b24f74887d17cd808063f4a52da0297941cb6376c2b2fb76c5da1b",
+      "result_sha256": "46c705a6e92cf6351582f5984833f79e9db6e834636e5b5a5b9e3b82ea5e293b",
+      "physics_passed": true,
+      "readback_matches": true,
+      "mesh": [
+        32,
+        16
+      ],
+      "mid_bottom_uy_m": 0.00035639439499413387,
+      "error_energy_j": 0.01611619066094848,
+      "max_displacement_error_m": 0.0000032691280895042526
+    }
+  ],
+  "audits": [
+    {
+      "program": "model_driven_thermal_reference",
+      "passed": true,
+      "source_sha256": "f9285646fa793052b7d7c37927dfb5ccaca77512162a55ee001deb8d2f65ea9d",
+      "report_sha256": "a4ab1e83d67cf3812f0eaf3f8ad7c5ca18908c7c36fd25cad38c16aeab89656b",
+      "cases": 12,
+      "maximum_galerkin_identity_error_j": 1.487154149826253e-12,
+      "tolerance_j": 1e-9
+    },
+    {
+      "program": "model_driven_thermal_research",
+      "passed": true,
+      "source_sha256": "f9285646fa793052b7d7c37927dfb5ccaca77512162a55ee001deb8d2f65ea9d",
+      "report_sha256": "a4ab1e83d67cf3812f0eaf3f8ad7c5ca18908c7c36fd25cad38c16aeab89656b",
+      "cases": 12,
+      "maximum_galerkin_identity_error_j": 1.487154149826253e-12,
+      "tolerance_j": 1e-9
+    }
+  ]
+}

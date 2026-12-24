@@ -1,5 +1,14 @@
 # Changelog
 
+## daji 3.10.4
+
+- [Start a Lese study in Hub](docs/tutorial-pwdt-automation.html#hub-lese-mission). Choose a model provider from presets or a custom endpoint. Installer checks that the available Agents match the approved pool before Workbench starts a study.
+- [Recover a save after an interruption](docs/tutorial-pwdt-automation.html#checkpoint-retries). Check the original receipt before opening or clearing it. An older window cannot use that confirmation to open a replacement with the same name and contents.
+- Take back control in Workbench without letting a late save overwrite manual edits. Inspect the saved version and the current draft separately. A missing reply is not permission to repeat a solve.
+- [Review the proposed SQLite copy](docs/data-lifecycle.html#managed-sqlite-review) before switching runtime versions. Keep the old library for rollback and verify the replacement offline.
+- [Inspect automation coverage](reports/coverage-p0-3103-20261223.md) by owner and by acceptance scenario. The Mac and Ubuntu trials used pre-bump candidates, not a public release or a cloud-provider certification.
+- [Million-node diagnostics](releases/usability-evidence/3.10.4/benchmark-1m-diagnostic.json): 35 of 40 cases completed. A cantilever timed out, three cases failed numerical checks and the thermal cantilever was not run. Full-scale qualification remains open.
+
 ## daji 3.10.3
 
 - [Let a model write Lese from a blank project](docs/tutorial-pwdt-automation.html#hub-lese-mission). Choose a cantilever, instrument support, field transfer or 3D stand in Hub. Review the solve allowance and optionally keep accepted scripts in the project.

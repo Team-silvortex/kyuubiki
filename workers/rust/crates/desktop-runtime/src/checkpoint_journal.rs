@@ -34,6 +34,63 @@ pub struct CheckpointReservation {
     pub is_new: bool,
 }
 
+// A study owns only the metadata it reserved during this visit. A later
+// ordinary Workbench can reconcile it even if this process never returns.
+#[derive(Default)]
+pub struct StudyCheckpoints(std::sync::Mutex<Vec<CheckpointIntent>>);
+
+#[derive(Deserialize)]
+#[serde(tag = "action", deny_unknown_fields, rename_all_fields = "camelCase")]
+pub enum StudyCheckpointRequest {
+    #[serde(rename = "list_checkpoint_intents")]
+    List {},
+    #[serde(rename = "reserve_checkpoint_intent")]
+    Reserve { payload: CheckpointIntent },
+    #[serde(rename = "remove_checkpoint_intent")]
+    Remove { key: String, request_id: String },
+}
+
+impl StudyCheckpoints {
+    pub fn execute(&self, request: StudyCheckpointRequest) -> Result<serde_json::Value, String> {
+        self.apply(request, &Store::open(super::desktop_preferences_dir()?)?)
+    }
+
+    fn apply(
+        &self,
+        request: StudyCheckpointRequest,
+        store: &Store,
+    ) -> Result<serde_json::Value, String> {
+        let mut owned = self.0.try_lock().map_err(|_| "checkpoint:journal_busy")?;
+        // Store holds the process-shared file lock through selection and mutation.
+        let pending = store.read()?;
+        owned.retain(|item| pending.contains(item));
+        match request {
+            StudyCheckpointRequest::List {} => serde_json::to_value(&*owned),
+            StudyCheckpointRequest::Reserve { payload } => {
+                let reservation = store.reserve_pending(payload, pending)?;
+                if reservation.is_new {
+                    owned.push(reservation.intent.clone());
+                } else if !owned.contains(&reservation.intent) {
+                    return Err("checkpoint:journal_busy".into());
+                }
+                serde_json::to_value(reservation)
+            }
+            StudyCheckpointRequest::Remove { key, request_id } => {
+                let Some(index) = owned
+                    .iter()
+                    .position(|item| item.key == key && item.request_id == request_id)
+                else {
+                    return Err("checkpoint:journal_unavailable".into());
+                };
+                store.remove_pending(&key, &request_id, pending)?;
+                owned.remove(index);
+                return Ok(serde_json::Value::Null);
+            }
+        }
+        .map_err(|_| "checkpoint:journal_corrupt".into())
+    }
+}
+
 impl CheckpointIntent {
     fn validate(&self) -> Result<(), String> {
         let hash = |value: &str| {
@@ -185,8 +242,15 @@ impl Store {
     }
 
     fn reserve(&self, intent: CheckpointIntent) -> Result<CheckpointReservation, String> {
+        self.reserve_pending(intent, self.read()?)
+    }
+
+    fn reserve_pending(
+        &self,
+        intent: CheckpointIntent,
+        mut pending: Vec<CheckpointIntent>,
+    ) -> Result<CheckpointReservation, String> {
         intent.validate()?;
-        let mut pending = self.read()?;
         if let Some(existing) = pending.iter().find(|entry| entry.key == intent.key) {
             if existing.scope != intent.scope
                 || existing.operation != intent.operation
@@ -211,7 +275,15 @@ impl Store {
     }
 
     fn remove(&self, key: &str, id: &str) -> Result<(), String> {
-        let mut pending = self.read()?;
+        self.remove_pending(key, id, self.read()?)
+    }
+
+    fn remove_pending(
+        &self,
+        key: &str,
+        id: &str,
+        mut pending: Vec<CheckpointIntent>,
+    ) -> Result<(), String> {
         let count = pending.len();
         pending.retain(|entry| entry.key != key || entry.request_id != id);
         if pending.len() != count {

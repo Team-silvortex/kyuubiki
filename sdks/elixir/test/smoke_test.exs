@@ -2,6 +2,7 @@ defmodule KyuubikiSdk.SmokeTest do
   use ExUnit.Case, async: false
 
   alias KyuubikiSdk.AgentClient
+  alias KyuubikiSdk.ControlPlaneClient, as: Library
   alias KyuubikiSdk.Session
 
   setup do
@@ -23,6 +24,57 @@ defmodule KyuubikiSdk.SmokeTest do
     end)
 
     {:ok, base_url: "http://127.0.0.1:#{port}"}
+  end
+
+  test "library receipts are read-only and guarded writes never fall back", %{base_url: url} do
+    c = Library.new(url)
+    id = "save-request-123456"
+    data = %{request_id: id, payload: %{tip_force: 140}}
+    assert {:ok, %{"projects" => []}} = Library.list_projects(c)
+    assert {:ok, %{"project" => "p1"}} = Library.create_project(c, data)
+    assert {:ok, %{"model" => "m1"}} = Library.create_model(c, "p1", data)
+    assert {:ok, %{"checkpoint" => "m1"}} = Library.fetch_checkpoint(c, :model, "p1", id)
+    assert {:ok, %{"version" => "v2"}} = Library.create_model_version(c, "m1", "v1", data)
+    assert {:ok, %{"checkpoint" => "v2"}} = Library.fetch_checkpoint(c, "version", "m1", id)
+    assert {:ok, %{"version" => "v2"}} = Library.fetch_model_version(c, "v2")
+    assert {:ok, %{"models" => ["m1"]}} = Library.fetch_project_bundle(c, "p1")
+
+    for _ <- 1..8, do: assert_receive(:handled_request)
+
+    for {base, code} <- [{"stale", 409}, {"unsupported", 404}] do
+      assert {:error, %{status_code: ^code}} = Library.create_model_version(c, "m1", base, data)
+      assert_receive :handled_request
+    end
+
+    refute_receive :handled_request
+  end
+
+  test "invalid or ambiguous library ids are refused before transport", %{base_url: url} do
+    c = Library.new(url)
+    id = "save-request-123456"
+    body = %{"request_id" => id}
+
+    for reply <- [
+          Library.create_project(c, %{}),
+          Library.create_project(c, Map.put(body, :request_id, id)),
+          Library.create_model(c, "p1/p2", body),
+          Library.create_model_version(c, "m1", "", body),
+          Library.create_model_version(c, "m1", "v1", Map.put(body, :expected_version_id, "v2")),
+          Library.create_model_version(
+            c,
+            "m1",
+            "v1",
+            Map.merge(body, %{"expected_version_id" => "v1", expected_version_id: "v1"})
+          ),
+          Library.fetch_checkpoint(c, "project", "p1", id),
+          Library.fetch_checkpoint(c, :version, "m1", String.duplicate("s", 15)),
+          Library.fetch_checkpoint(c, :version, "m1", String.duplicate("s", 129)),
+          Library.fetch_model_version(c, "v1?other"),
+          Library.fetch_project_bundle(c, "..")
+        ],
+        do: assert({:error, %{type: :validation}} = reply)
+
+    refute_receive :handled_request
   end
 
   test "agent client runs a study and browses chunks", %{base_url: base_url} do
@@ -289,6 +341,33 @@ defmodule KyuubikiSdk.SmokeTest do
 
     response =
       case {method, path} do
+        {"GET", "/api/v1/projects"} ->
+          json_response(200, %{projects: []})
+
+        {"POST", "/api/v1/projects"} ->
+          json_response(201, %{project: "p1"})
+
+        {"POST", "/api/v1/projects/p1/models"} ->
+          json_response(201, %{model: "m1"})
+
+        {"GET", "/api/v1/checkpoints/model/p1/save-request-123456"} ->
+          json_response(200, %{checkpoint: "m1"})
+
+        {"POST", "/api/v1/models/m1/versions/after/v1"} ->
+          json_response(201, %{version: "v2"})
+
+        {"POST", "/api/v1/models/m1/versions/after/stale"} ->
+          json_response(409, %{error: "checkpoint_superseded"})
+
+        {"GET", "/api/v1/checkpoints/version/m1/save-request-123456"} ->
+          json_response(200, %{checkpoint: "v2"})
+
+        {"GET", "/api/v1/model-versions/v2"} ->
+          json_response(200, %{version: "v2"})
+
+        {"GET", "/api/v1/projects/p1/bundle"} ->
+          json_response(200, %{models: ["m1"]})
+
         {"POST", "/api/v1/fem/truss-2d/jobs"} ->
           json_response(202, %{"job" => %{"job_id" => "job-smoke", "status" => "queued"}})
 

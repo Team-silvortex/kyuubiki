@@ -9,8 +9,8 @@ pub(super) fn render_markdown(report: &Value) -> String {
         format!("- Topology: `{TOPOLOGY_PATH}`"),
         format!("- Matrix: `{MATRIX_PATH}`"),
         format!(
-            "- Evidence includes: `{}`",
-            joined_or_dash(&string_array(report, "evidence_includes"))
+            "- Evidence includes: `{}` (paths in the JSON report)",
+            string_array(report, "evidence_includes").len()
         ),
         format!(
             "- Current checkpoint: `{}`",
@@ -86,13 +86,7 @@ pub(super) fn render_markdown(report: &Value) -> String {
                 .and_then(Value::as_str)
                 .unwrap_or("advisory")
         ),
-        format!(
-            "- Evidence grade gaps: `{}`",
-            report
-                .get("evidence_grade_gap_count")
-                .and_then(Value::as_u64)
-                .unwrap_or(0)
-        ),
+        format!("- {}", target_progress(report)),
         format!(
             "- Average required-cell evidence score: `{:.1}`",
             report
@@ -108,7 +102,7 @@ pub(super) fn render_markdown(report: &Value) -> String {
                 .unwrap_or(0.0)
         ),
         format!(
-            "- Evidence progress toward configured targets: `{:.1}%`",
+            "- Dimension score only (not test coverage or release readiness): `{:.1}%`",
             report
                 .pointer("/evidence_grade_calibration/proof_completion_percent")
                 .and_then(Value::as_f64)
@@ -117,15 +111,18 @@ pub(super) fn render_markdown(report: &Value) -> String {
         String::new(),
         "## Structural Module Summary".to_string(),
         String::new(),
-        "| Module | Layer | OK | Weak | Weak Evidence | Watch | Planned | Required Gap | Missing | N/A |".to_string(),
-        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |".to_string(),
+        "OK counts structure only, including optional cells. Targets and scopes show met / required. A dash means none required. Scope only counts coordinates at grade but blocked by a named scenario.".to_string(),
+        String::new(),
+        "| Module | Layer | Targets | Scopes | Scope only | OK | Weak | Weak Evidence | Watch | Planned | Required Gap | Missing | N/A |".to_string(),
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |".to_string(),
     ];
     for module_id in axis_values(report, "modules") {
         if let Some(summary) = report.pointer(&format!("/module_summary/{module_id}")) {
             let counts = summary.get("counts").unwrap_or(&Value::Null);
             lines.push(format!(
-                "| `{module_id}` | `{}` | {} | {} | {} | {} | {} | {} | {} | {} |",
+                "| `{module_id}` | `{}` | {} | {} | {} | {} | {} | {} | {} | {} | {} |",
                 string_field(summary, "layer").unwrap_or_default(),
+                target_columns(report, "by_module", &module_id),
                 count(counts, "ok"),
                 count(counts, "weak"),
                 count(counts, "weak_evidence"),
@@ -155,6 +152,8 @@ fn render_qualifications(report: &Value, lines: &mut Vec<String>) {
         String::new(), "## Scoped Qualification Requirements".to_string(), String::new(),
         format!("{} configured scenarios; {} remain open. This registry is not an exhaustive platform/scenario inventory.",
             count(calibration, "scope_requirement_count"), count(calibration, "scope_requirement_gap_count")),
+        format!("{} required coordinates already reach their grade but still have open scenarios.",
+            count(calibration, "scope_only_gap_count")),
         "Bindings require review of the retained proof. File/anchor validation does not independently prove platform semantics or freshness.".to_string(),
         String::new(),
         "| Module | Paradigm | Dimension | Scope | Achieved | Target | Met | Acceptance |".to_string(),
@@ -383,6 +382,42 @@ fn render_evidence_grades(report: &Value, lines: &mut Vec<String>) {
     }
 }
 
+pub(super) fn target_progress(report: &Value) -> String {
+    let counts = &report["evidence_grade_calibration"];
+    format!(
+        "Targets met: {}/{}, named scenarios met: {}, coordinate gaps: {} ({} scope only)",
+        count(counts, "target_met_count"),
+        count(counts, "required_cell_count"),
+        scope_progress(counts),
+        count(counts, "gap_count"),
+        count(counts, "scope_only_gap_count"),
+    )
+}
+
+fn scope_progress(counts: &Value) -> String {
+    let scopes = count(counts, "scope_requirement_count");
+    if scopes == 0 {
+        "-".to_owned()
+    } else {
+        let open = count(counts, "scope_requirement_gap_count");
+        format!("{}/{scopes}", scopes.saturating_sub(open))
+    }
+}
+
+fn target_columns(report: &Value, axis: &str, id: &str) -> String {
+    let counts = &report["evidence_grade_calibration"][axis][id];
+    let required = count(counts, "required_cell_count");
+    if required == 0 {
+        return "- | - | -".to_owned();
+    }
+    format!(
+        "{}/{required} | {} | {}",
+        count(counts, "target_met_count"),
+        scope_progress(counts),
+        count(counts, "scope_only_gap_count"),
+    )
+}
+
 fn render_paradigm_summary(report: &Value, lines: &mut Vec<String>) {
     lines.extend([
         String::new(),
@@ -390,14 +425,18 @@ fn render_paradigm_summary(report: &Value, lines: &mut Vec<String>) {
         String::new(),
     ]);
     lines.push(
-        "| Paradigm | OK | Weak | Weak Evidence | Watch | Planned | Required Gap | Missing | N/A |"
+        "| Paradigm | Targets | Scopes | Scope only | OK | Weak | Weak Evidence | Watch | Planned | Required Gap | Missing | N/A |"
             .to_string(),
     );
-    lines.push("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |".to_string());
+    lines.push(
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
+            .to_string(),
+    );
     for paradigm in axis_values(report, "paradigms") {
         if let Some(counts) = report.pointer(&format!("/paradigm_summary/{paradigm}")) {
             lines.push(format!(
-                "| `{paradigm}` | {} | {} | {} | {} | {} | {} | {} | {} |",
+                "| `{paradigm}` | {} | {} | {} | {} | {} | {} | {} | {} | {} |",
+                target_columns(report, "by_paradigm", &paradigm),
                 count(counts, "ok"),
                 count(counts, "weak"),
                 count(counts, "weak_evidence"),

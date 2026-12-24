@@ -1,4 +1,5 @@
 use super::report;
+use crate::installed_runtime_operational_qualification::remote::ORCHESTRA_BUILD_SCHEMA;
 use crate::native_time::utc_timestamp_slug;
 use crate::remote_host::{remote_shell_path, rsync_to, scp_from, shell_escape, ssh_status};
 use serde_json::Value;
@@ -137,6 +138,7 @@ fn sync_sources(root: &Path, host: &str, run_root: &str) -> RunnerResult<()> {
                     "schemas/fleet-scheduling-operational-qualification-contract.schema.json",
                 ),
                 root.join("schemas/fleet-scheduling-operational-qualification-report.schema.json"),
+                root.join(ORCHESTRA_BUILD_SCHEMA),
             ],
             &format!("{source}/schemas/"),
         )?,

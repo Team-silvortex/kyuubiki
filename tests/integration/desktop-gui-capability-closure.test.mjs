@@ -3,6 +3,8 @@ import test from "node:test";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { HUB_ASSISTANT_ACTIONS, hubActionBinding } from "../../apps/hub-gui/ui/hub-app-config.js";
+import { executeHubAssistantAction } from "../../apps/hub-gui/ui/hub-assistant-engine.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const CONTRACT_PATH = "config/architecture/desktop-capability-closure.json";
@@ -39,11 +41,6 @@ function expectTokens(source, tokens, label) {
   for (const token of tokens || []) {
     assert.ok(source.includes(token), `${label} is missing evidence token: ${token}`);
   }
-}
-
-function hasExecutableAssistantRoute(source, action) {
-  const escaped = action.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-  return new RegExp(`(?:case\\s+|^\\s*)["']${escaped}["']\\s*:`, "mu").test(source);
 }
 
 test("desktop capability closure contract has unique, complete coordinates", () => {
@@ -90,18 +87,31 @@ test("every required desktop capability closes UI, route, native, and result lay
   }
 });
 
-test("capabilities that promise PWDT parity are catalogued and executable", () => {
-  const catalog = read("apps/hub-gui/ui/hub-app-config.js");
-  const executor = read("apps/hub-gui/ui/hub-assistant-engine.js");
-
-  for (const capability of contract.capabilities.filter((entry) => entry.automation_action)) {
-    assert.ok(
-      catalog.includes(`"${capability.automation_action}"`),
-      `${capability.id} is missing from the PWDT action catalog`,
-    );
-    assert.ok(
-      hasExecutableAssistantRoute(executor, capability.automation_action),
-      `${capability.id} has no PWDT execution branch or route entry`,
-    );
+test("capabilities that promise PWDT parity are catalogued and executable", async () => {
+  for (const capability of contract.capabilities.filter(entry => entry.automation_action)) {
+    const { id, automation_action: action, ui_action: command } = capability;
+    const item = HUB_ASSISTANT_ACTIONS.find(entry => entry.id === action);
+    assert.ok(item, `${id} is missing from the PWDT action catalog`);
+    const binding = hubActionBinding(action);
+    assert.equal(binding?.command, command, id);
+    const events = [];
+    const bundle = command.startsWith("project-");
+    const pathInput = { value: "" };
+    const outcome = await executeHubAssistantAction(action,
+      bundle ? { path: "example.kyuubiki" } : item.payloadExample, "assistant", {
+        assistantRiskLevel: () => binding.risk,
+        confirm: () => true,
+        rememberHubAssistantAudit() {},
+        projectBundlePath: pathInput,
+        setProjectsPage: page => events.push(["page", page]),
+        runActionWithOptions(name) {
+          events.push(["run", name, pathInput.value]);
+          return { status: "completed" };
+        },
+      });
+    assert.deepEqual(outcome, { action, status: "completed" }, id);
+    assert.deepEqual(events, bundle
+      ? [["page", "bundles"], ["run", command, "example.kyuubiki"]]
+      : [["run", command, ""]], id);
   }
 });

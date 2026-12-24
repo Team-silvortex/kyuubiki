@@ -4,9 +4,9 @@
   "language": "ta",
   "targetSurface": "hub",
   "name": "Tamil Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Tamil UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "பாலத்தின் மாதிரித் தொகுப்பு அல்லது வெளியீட்டுக் குறிப்பு"
     },
     "dynamic": {
+      "modelNotStarted": "Lese இந்தப் படியைச் சரிபார்க்க முடியவில்லை. இது அனுப்பப்படவில்லை. திட்டத்தைச் சரிபார்த்து மீண்டும் முயலவும்.",
+      "modelUnconfirmed": "படி அனுப்பப்பட்டது, ஆனால் உறுதிப்படுத்தல் கிடைக்கவில்லை. மீண்டும் முயலும் முன் இலக்குச் சாளரத்தைச் சரிபார்க்கவும்.",
       "workloadConfirmClear": "Hub நூலகத்தைக் காலியாக்கவா? மூலத் தொகுப்புகள் நீக்கப்படாது.",
       "workloadTrust": "இந்தச் சேவையகத்துடன் நேரடியாக இணைந்து நம்பகமானதாகச் சேமிக்கவா? நம்பினால் மட்டும் தொடரவும்.",
       "workloadInvalidJson": "நூலகக் கோப்பில் செல்லுபடியாகும் JSON இல்லை. கோப்பைச் சரிபார்த்து மீண்டும் முயலவும்.",

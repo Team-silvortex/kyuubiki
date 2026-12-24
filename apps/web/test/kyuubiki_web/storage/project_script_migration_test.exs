@@ -28,6 +28,7 @@ defmodule KyuubikiWeb.Storage.ProjectScriptMigrationTest do
     rows = MigrationQuery.rows!(db, "SELECT * FROM kyuubiki_data_migrations ORDER BY version")
     old_payload = MigrationQuery.rows!(db, "SELECT payload FROM kyuubiki_analysis_results")
     assert DatabaseMigrations.upgrade_candidate!(db, :sqlite)["data_version"] == 4
+    assert DatabaseMigrations.plan!(db, :sqlite) == DatabaseMigrations.sqlite_reader_plan()
 
     assert MigrationQuery.rows!(
              db,

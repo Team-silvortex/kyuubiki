@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   usingWorkbench, invoke, openWorkbench, installProjectWorkbenchTestHooks,
-  holdRequest, openSavedModels, exportProject, runtime, initialProject, PROJECT_ID,
+  holdRequest, guardedAppendPath, openSavedModels, exportProject, runtime, initialProject, PROJECT_ID,
 } from "./workbench-ui-project-fixture.shared.mjs";
 import { installProjectionSolver, openProjectionButton } from "./workbench-ui-pwdt-projection-fixture.shared.mjs";
 
@@ -134,7 +134,7 @@ for (const surface of ["pwdt", "gui"]) {
       await invoke(page, "model/saveAs");
       const original = structuredClone(library.versions[0]);
       await editSavedTruss(page, library.models[0]);
-      const pending = await holdRequest(page, `/api/v1/models/${library.models[0].model_id}/versions`, "POST");
+      const pending = await holdRequest(page, guardedAppendPath(library.models[0].model_id, library.models[0].latest_version_id), "POST");
       const saving = invoke(page, "model/save").catch((error) => ({ error: error.message }));
       try {
         await pending.received;

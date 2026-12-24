@@ -32,6 +32,38 @@ export async function runNativeLese(invoke: Invoke, scope: Scope, source: string
   }
 }
 
+// Host-authored routines use fixed control names. Neither model responses nor
+// form values are spliced into Lese source.
+export function visitProgram(output: string, action?: string) {
+  for (const name of action === undefined ? [output] : [output, action]) {
+    if (!/^[a-z][a-z0-9_]{0,63}$/.test(name)) throw Error("lese:control");
+  }
+  const read = `bind(p: gui.find(name: "${output}"), body:
+  bind(v: gui.observe(target: p), body:
+    field(value: v, name: "value")))`;
+  return action ? `fn main() =
+  bind(b: gui.find(name: "${action}"), body:
+  bind(s: gui.observe(target: b), body:
+  bind(sent: gui.click(target: b, expected_revision: field(value: s, name: "revision")), body:
+  ${read})))` : `fn main() =
+  ${read}`;
+}
+
+export async function runObservedLese({ invoke, scope, source, signal, controls, check, output, action }: {
+  invoke: Invoke; scope: Scope; source: string; signal: AbortSignal; controls: Record<string, Adapter>;
+  check: () => void; output: string; action?: string;
+}) {
+  const visit = registeredVisit(scope, controls, check);
+  try {
+    const raw = await runNativeLese(invoke, scope, source, visit.handle, signal);
+    check();
+    const result = (raw as { result?: { type?: string; value?: unknown } })?.result;
+    if (result?.type !== "string" || typeof result.value !== "string") throw Error("lese:readback");
+    visit.verify(result.value, output, action);
+    return result.value;
+  } finally { visit.close(); }
+}
+
 export function registeredVisit(scope:Scope, controls:Record<string,Adapter>, requireLive:()=>void) {
   requireLive();
   const live = new Bridge(scope);

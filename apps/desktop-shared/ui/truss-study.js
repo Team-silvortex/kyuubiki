@@ -34,6 +34,26 @@ export class TrussMemberError extends Error {
         this.member = [i, j];
     }
 }
+// Compare dimensionless demands, never the raw numbers in mm and MPa.
+// Preserve the first governing case and prefer displacement on an exact tie.
+export function axialDemand(limits, rows, requested) {
+    if (!rows.length || ![limits.limitMm, limits.limitMPa].every(v => Number.isFinite(v) && v > 0))
+        throw Error("study:review_scope");
+    let utilization = -Infinity, load = 0, field = "deformation";
+    for (const [index, row] of rows.entries()) {
+        const displacement = row.maxMm / limits.limitMm, stress = row.peakMPa / limits.limitMPa;
+        if (!Number.isFinite(displacement) || !Number.isFinite(stress) || displacement < 0 || stress < 0)
+            throw Error("study:review_measurement");
+        const measure = requested ?? (stress > displacement ? "stress" : "deformation");
+        const ratio = measure === "stress" ? stress : displacement;
+        if (ratio > utilization) {
+            load = index + 1;
+            field = measure;
+            utilization = ratio;
+        }
+    }
+    return { load, field, utilization };
+}
 function object(raw, keys) {
     if (raw && typeof raw === "object" && !Array.isArray(raw) && Object.keys(raw).length === keys.length &&
         keys.every(key => Object.hasOwn(raw, key)))
@@ -159,6 +179,53 @@ export function skipsTrussJoint(nodes, i, j) {
     const [x, y] = nodes[i], [u, v] = nodes[j];
     return nodes.some(([a, b], k) => k !== i && k !== j && (u - x) * (b - y) === (v - y) * (a - x) &&
         (a - x) * (a - u) <= 0 && (b - y) * (b - v) <= 0);
+}
+export class CrossingMembers extends Error {
+    edges;
+    constructor(i, j, a, b) {
+        super("crossing_members");
+        this.edges = [[i, j], [a, b]];
+    }
+}
+// A single-plane project cannot silently treat a member passing through a joint
+// or another member as a connection. Require explicit, subdivided members.
+export function checkPlanar({ nodes, bars }) {
+    const side = (i, j, k) => {
+        const [x, y] = nodes[i], [u, v] = nodes[j], [a, b] = nodes[k];
+        return Math.sign((u - x) * (b - y) - (v - y) * (a - x));
+    };
+    for (const [index, [i, j]] of bars.entries()) {
+        if (skipsTrussJoint(nodes, i, j))
+            throw new TrussMemberError("joint_inside_member", i, j);
+        for (const [a, b] of bars.slice(0, index)) {
+            if (side(i, j, a) * side(i, j, b) < 0 && side(a, b, i) * side(a, b, j) < 0)
+                throw new CrossingMembers(a, b, i, j);
+        }
+    }
+}
+// Integer reach breakpoints, not a shape recommendation. Run the same geometry
+// and rigidity checks as the editor; no loads are solved and no members omitted.
+export function trussReachMenu(nodes, brief, counts) {
+    const distances = mountDistances(nodes);
+    const stock = brief.sectionStockMm2;
+    if (!stock?.length || !brief.modulusGPa)
+        return [];
+    const reaches = [];
+    for (const [reach, count] of counts) {
+        if (count < 2 * nodes.length - 3 || count > trussStudy.maxBars)
+            continue;
+        const bars = distances.filter(([, , length]) => length <= reach).map(([i, j]) => [i, j, stock[0]]);
+        try {
+            checkPlanar(checkTrussDraft({ nodes, pin: 0, roller: 1, loadNode: 2, modulusGPa: brief.modulusGPa, bars }, brief));
+            reaches.push(reach);
+        }
+        catch (error) {
+            if (!(error instanceof CrossingMembers || error instanceof TrussMemberError ||
+                (error instanceof Error && error.message === "mechanism")))
+                throw error;
+        }
+    }
+    return reaches;
 }
 // Stable member indices for section edits. Include all pairs, even ones
 // through obstacles: deciding to omit a member belongs to the author.

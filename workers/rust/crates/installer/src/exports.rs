@@ -70,7 +70,7 @@ pub use crate::desktop_bundle_store::{
     DESKTOP_BUNDLE_ACTIVATION_SCHEMA_VERSION, DesktopBundleActivationRecord,
     DesktopBundleEntrypoint, DesktopBundleSetStatus, active_desktop_bundle_entrypoints,
     active_desktop_bundle_root, desktop_bundle_set_status, install_desktop_bundle_set,
-    rollback_desktop_bundle_set,
+    managed_desktop_set, rollback_desktop_bundle_set,
 };
 pub use crate::embedded_runtime::{
     EmbeddedRuntimeReport, build_embedded_runtime_manifest, embedded_runtime_report,
@@ -148,9 +148,9 @@ pub use crate::remote_ssh_fixture::{
     remote_ssh_fixture_report,
 };
 pub use crate::runtime_payload::{
-    RUNTIME_ACTIVATION_SCHEMA_VERSION, RuntimeActivationRecord, RuntimePayloadStatus,
-    install_runtime_payload, rollback_runtime_payload, runtime_payload_status,
-    seal_runtime_payload,
+    RUNTIME_ACTIVATION_SCHEMA_VERSION, RuntimeActivationRecord, RuntimeDataReview,
+    RuntimePayloadStatus, install_runtime_payload, install_runtime_payload_with_data,
+    plan_runtime_data, rollback_runtime_payload, runtime_payload_status, seal_runtime_payload,
 };
 pub use crate::runtime_payload_qualification::{
     RUNTIME_PAYLOAD_QUALIFICATION_SCHEMA_VERSION, RuntimePayloadExecutionProbe,

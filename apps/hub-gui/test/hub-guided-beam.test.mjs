@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import test from "node:test";
+import { testPeer } from "../../../tests/integration/fixtures/macos-hub-study/peer.mjs";
 import { startGuidedSession } from "../ui/hub-guided-beam.js";
 import { createBeamAdvisor } from "../ui/hub-beam-advisor.js";
 import { startResearchSession } from "../ui/hub-research-session.js";
@@ -80,7 +81,7 @@ function channel(t, decide, batch = false, { verifiedVersions = true, verifyWinn
     else delete globalThis.window;
   });
   const start = batch ? startResearchSession : startGuidedSession;
-  const end = start({ frame, language: "zh", forceN: -3, rounds: 1, signal: controller.signal,
+  const end = start({ frame: testPeer(frame), language: "zh", forceN: -3, rounds: 1, signal: controller.signal,
     current: () => true, decide, progress() {}, onPause, usage, approvedAt });
   const ready = { type: (batch ? beamMission : guidedBeam).protocol, operation: "ready", verifiedVersions, verifyWinner };
   const send = (source, origin) => win.dispatchEvent(Object.assign(new Event("message"), { data: ready, source, origin }));

@@ -1,6 +1,6 @@
 [package]
 name = "kyuubiki-hub-gui"
-version = "3.10.3"
+version = "3.10.4"
 edition = "2024"
 license = "MIT"
 build = "build.rs"
@@ -25,6 +25,7 @@ zeroize = "1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { version = "3.6.3", default-features = false, features = ["apple-native"] }
+security-framework = "3"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 keyring = { version = "3.6.3", default-features = false, features = ["windows-native"] }

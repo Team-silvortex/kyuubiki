@@ -1,0 +1,346 @@
+{
+  "schema": "kyuubiki.installed-direct-owner-proof/v1",
+  "version": "3.10.3",
+  "base": "81b0a62202601bbcfee9315273c70d69b6b2cc9a",
+  "scope": "macos/installed-workbench/native-agent/direct-owner-recovery",
+  "isolation": "Installer-managed local candidate, per-trial origin and home, two real arm64 Agents, fault relay. No production accounts or external model.",
+  "command": "node tests/integration/workbench-direct-owner-macos.mjs --installed",
+  "failures": [
+    {
+      "trial": "direct-owner-GEZZaM",
+      "passed": false,
+      "phase": "json-input",
+      "trace": [],
+      "last": {
+        "op": "check",
+        "at": 1798051044533,
+        "pid": [14395],
+        "events": 0,
+        "pending": [],
+        "starts": [0,0],
+        "probes": 48
+      }
+    },
+    {
+      "trial": "direct-owner-XMaxmp",
+      "passed": false,
+      "phase": "embedded-cancel-dialog",
+      "trace": [
+        {"method":"submit_durable_agent_task","which":0,"at":1798051422062,"dropped":true,"execution":"4037c0d9d9884955ab8ec021c6f7f9df","expectedStore":"678175abfe0245a676c75e406bfa4056","ok":true,"status":"running","returnedStore":"678175abfe0245a676c75e406bfa4056"},
+        {"method":"fetch_durable_agent_execution","which":0,"at":1798051433726,"dropped":false,"execution":"4037c0d9d9884955ab8ec021c6f7f9df","expectedStore":"678175abfe0245a676c75e406bfa4056","ok":true,"status":"running","returnedStore":"678175abfe0245a676c75e406bfa4056"},
+        {"method":"fetch_durable_agent_execution","which":0,"at":1798051499741,"dropped":false,"execution":"4037c0d9d9884955ab8ec021c6f7f9df","expectedStore":"678175abfe0245a676c75e406bfa4056","ok":true,"status":"running","returnedStore":"678175abfe0245a676c75e406bfa4056"},
+        {"method":"fetch_durable_agent_execution","which":0,"at":1798051668278,"dropped":false,"execution":"4037c0d9d9884955ab8ec021c6f7f9df","expectedStore":"678175abfe0245a676c75e406bfa4056","ok":true,"status":"completed","returnedStore":"678175abfe0245a676c75e406bfa4056"}
+      ],
+      "last": {
+        "op": "check",
+        "at": 1798051675415,
+        "pid": [15096],
+        "events": 4,
+        "pending": [],
+        "starts": [1,0],
+        "probes": 80
+      }
+    }
+  ],
+  "trials": [
+    {
+      "trial": "direct-owner-FKl5Z3",
+      "points": [
+        {"op":"check","at":1798052103666,"pid":[15758],"events":0,"pending":[],"starts":[0,0],"probes":4},
+        {"op":"ready","at":1798052231434,"pid":[15758],"events":0,"pending":[],"starts":[0,0],"probes":29},
+        {"op":"check","at":1798052254400,"pid":[15758],"events":1,"pending":["df2d86935b8e4628b73eb2636f9b8364"],"starts":[1,0],"probes":34},
+        {"op":"restart","at":1798052260781,"pid":[15758],"events":1,"pending":["df2d86935b8e4628b73eb2636f9b8364"],"starts":[1,0],"probes":35},
+        {"op":"check","at":1798052350447,"pid":[15941],"events":4,"pending":["df2d86935b8e4628b73eb2636f9b8364"],"starts":[1,0],"probes":53},
+        {"op":"cancelled","at":1798052357257,"pid":[15941],"events":4,"pending":["df2d86935b8e4628b73eb2636f9b8364"],"starts":[1,0],"probes":55},
+        {"op":"check","at":1798052403880,"pid":[15941],"events":6,"pending":["df2d86935b8e4628b73eb2636f9b8364"],"starts":[1,0],"probes":64},
+        {"op":"restore","at":1798052420155,"pid":[15941],"events":6,"pending":["df2d86935b8e4628b73eb2636f9b8364"],"starts":[1,0],"probes":67},
+        {"op":"second","at":1798052432109,"pid":[15941],"events":7,"pending":["df2d86935b8e4628b73eb2636f9b8364"],"starts":[1,0],"probes":70},
+        {"op":"both","at":1798052518601,"pid":[15941,16481],"events":8,"pending":["df2d86935b8e4628b73eb2636f9b8364"],"starts":[1,0],"probes":105},
+        {"op":"released","at":1798052532206,"pid":[15941,16481],"events":8,"pending":[],"starts":[1,0],"probes":109},
+        {"op":"check","at":1798052604383,"pid":[15941,16481],"events":10,"pending":["74af52a6cd274fb1b8a40636e0184814"],"starts":[2,0],"probes":136},
+        {"op":"followup","at":1798052630309,"pid":[15941,16481],"events":10,"pending":["74af52a6cd274fb1b8a40636e0184814"],"starts":[2,0],"probes":146},
+        {"op":"check","at":1798052666201,"pid":[15941,16481],"events":11,"pending":["74af52a6cd274fb1b8a40636e0184814"],"starts":[2,0],"probes":160},
+        {"op":"stale","at":1798052670152,"pid":[15941,16481],"events":11,"pending":["74af52a6cd274fb1b8a40636e0184814"],"starts":[2,0],"probes":162},
+        {"op":"check","at":1798052727582,"pid":[15941,16481],"events":12,"pending":[],"starts":[2,0],"probes":183},
+        {"op":"done","at":1798052737975,"pid":[15941,16481],"events":12,"pending":[],"starts":[2,0],"probes":187}
+      ],
+      "passed": true,
+      "trace": [
+        {"method":"submit_durable_agent_task","which":0,"at":1798052249486,"dropped":true,"execution":"df2d86935b8e4628b73eb2636f9b8364","expectedStore":"0465bf55bafe2a5a6509ca5337375802","ok":true,"status":"running","returnedStore":"0465bf55bafe2a5a6509ca5337375802"},
+        {"method":"fetch_durable_agent_execution","which":0,"at":1798052260856,"dropped":false,"execution":"df2d86935b8e4628b73eb2636f9b8364","expectedStore":"0465bf55bafe2a5a6509ca5337375802","ok":true,"status":"running","returnedStore":"0465bf55bafe2a5a6509ca5337375802"},
+        {"method":"fetch_durable_agent_execution","which":0,"at":1798052325496,"dropped":false,"execution":"df2d86935b8e4628b73eb2636f9b8364","expectedStore":"0465bf55bafe2a5a6509ca5337375802","ok":true,"status":"running","returnedStore":"0465bf55bafe2a5a6509ca5337375802"},
+        {"method":"cancel_durable_agent_execution","which":0,"at":1798052345425,"dropped":true,"execution":"df2d86935b8e4628b73eb2636f9b8364","expectedStore":"0465bf55bafe2a5a6509ca5337375802","ok":true,"status":"requested","returnedStore":"0465bf55bafe2a5a6509ca5337375802"},
+        {"method":"fetch_durable_agent_execution","which":0,"at":1798052357326,"dropped":false,"execution":"df2d86935b8e4628b73eb2636f9b8364","expectedStore":"0465bf55bafe2a5a6509ca5337375802","ok":true,"status":"failed","returnedStore":"0465bf55bafe2a5a6509ca5337375802"},
+        {"method":"fetch_durable_agent_execution","which":1,"at":1798052399696,"dropped":false,"execution":"df2d86935b8e4628b73eb2636f9b8364","expectedStore":"0465bf55bafe2a5a6509ca5337375802","ok":false,"error":"durable_execution_unavailable","storeMismatch":true},
+        {"method":"fetch_durable_agent_execution","which":0,"at":1798052424888,"dropped":false,"execution":"df2d86935b8e4628b73eb2636f9b8364","expectedStore":"0465bf55bafe2a5a6509ca5337375802","ok":true,"status":"failed","returnedStore":"0465bf55bafe2a5a6509ca5337375802"},
+        {"method":"fetch_durable_agent_execution","which":0,"at":1798052504181,"dropped":false,"execution":"df2d86935b8e4628b73eb2636f9b8364","expectedStore":"0465bf55bafe2a5a6509ca5337375802","ok":true,"status":"failed","returnedStore":"0465bf55bafe2a5a6509ca5337375802"},
+        {"method":"submit_durable_agent_task","which":0,"at":1798052595168,"dropped":false,"execution":"74af52a6cd274fb1b8a40636e0184814","expectedStore":"0465bf55bafe2a5a6509ca5337375802","ok":true,"status":"running","returnedStore":"0465bf55bafe2a5a6509ca5337375802"},
+        {"method":"fetch_durable_agent_execution","which":0,"at":1798052600305,"dropped":false,"execution":"74af52a6cd274fb1b8a40636e0184814","expectedStore":"0465bf55bafe2a5a6509ca5337375802","ok":true,"status":"completed","returnedStore":"0465bf55bafe2a5a6509ca5337375802"},
+        {"method":"fetch_durable_agent_execution","which":0,"at":1798052630377,"dropped":false,"execution":"74af52a6cd274fb1b8a40636e0184814","expectedStore":"0465bf55bafe2a5a6509ca5337375802","ok":true,"status":"completed","returnedStore":"0465bf55bafe2a5a6509ca5337375802"},
+        {"method":"fetch_durable_agent_execution","which":0,"at":1798052670224,"dropped":false,"execution":"74af52a6cd274fb1b8a40636e0184814","expectedStore":"0465bf55bafe2a5a6509ca5337375802","ok":true,"status":"completed","returnedStore":"0465bf55bafe2a5a6509ca5337375802"},
+        {"method":"fetch_durable_agent_execution","which":0,"at":1798052738047,"dropped":false,"execution":"74af52a6cd274fb1b8a40636e0184814","expectedStore":"0465bf55bafe2a5a6509ca5337375802","ok":true,"status":"completed","returnedStore":"0465bf55bafe2a5a6509ca5337375802"},
+        {"method":"fetch_durable_agent_execution","which":0,"at":1798052738049,"dropped":false,"execution":"df2d86935b8e4628b73eb2636f9b8364","expectedStore":"0465bf55bafe2a5a6509ca5337375802","ok":true,"status":"failed","returnedStore":"0465bf55bafe2a5a6509ca5337375802"}
+      ],
+      "plugin": {
+        "schema_version": "kyuubiki.managed-operator-package-receipt/v1",
+        "package_id": "operator.template.summary",
+        "package_version": "0.1.0",
+        "sdk_api_version": "kyuubiki.operator-sdk/v1",
+        "execution_abi": "kyuubiki.operator-json-c/v1",
+        "runtime": "rust_crate",
+        "operator_ids": ["extract.template_summary"],
+        "relative_root": "packages/operator.template.summary",
+        "entrypoint_relative_path": "delayed.dylib",
+        "entrypoint_sha256": "253066a97f3a5b463b7744919f9e4abd4054caf5c28549b4844e5ee47edbae5c",
+        "entrypoint_size_bytes": 1254160,
+        "manifest_sha256": "6e68e1a17b135ee0ce2715ed4f2aeaef21abddfcf23fe3c9b94a543c5c461bee"
+      },
+      "project": "4762b818cf7745fc",
+      "baseline": [
+        {
+          "id": "owned-live-agent",
+          "os": "macos",
+          "arch": "aarch64",
+          "executable_sha256": "40b768e76e3b043cd48484ebfacc3a57d85b1115f6fa742f293ef8cda3870659",
+          "verifiedSolver": "run_operator_task_ir",
+          "instance": "agent-instance-15538-1798052007759-1",
+          "starts": 0,
+          "port": 63252
+        },
+        {
+          "id": "owned-live-peer",
+          "os": "macos",
+          "arch": "aarch64",
+          "executable_sha256": "40b768e76e3b043cd48484ebfacc3a57d85b1115f6fa742f293ef8cda3870659",
+          "verifiedSolver": "run_operator_task_ir",
+          "instance": "agent-instance-15540-1798052008210-1",
+          "starts": 0,
+          "port": 63285
+        }
+      ],
+      "desktop": {
+        "version": "3.10.3",
+        "payloadSha256": "327c2b87758805ea4574c53b12a2d9a46d9cf87d061357541f2e6fe58e9aee73",
+        "generation": 1,
+        "installerSha256": "230cfa3ba43441ed2c86e190e33f4add8e89b4be1966dc8a658445afda49c443"
+      },
+      "candidates": [
+        {
+          "id": "com.kyuubiki.installer.trialhubbkl",
+          "sha256": "f1c61c529a998b99fc400f683da23a2c0c9ac5d36a40fbc0afadb95687823026",
+          "product": "Installer"
+        },
+        {
+          "id": "com.kyuubiki.workbench.trialhubbkl",
+          "sha256": "e0239d38f3f379dac36b78f84080fa8027377f60ca802de930a49308ea29132a",
+          "product": "Workbench",
+          "pid": 15758
+        },
+        {
+          "id": "com.kyuubiki.hub.trialhubbkl",
+          "sha256": "c623de2575037713794794e2a68b84ec30c1976e41ddee5c936f1bbc77339c03",
+          "product": "Hub"
+        }
+      ],
+      "handle": {
+        "store_id": "0465bf55bafe2a5a6509ca5337375802",
+        "scope": "6b8ef1d652204e0ac9bf5e99b7bd469ad1a86975b3f5ac002f81edf1cce6105b",
+        "endpoint": "127.0.0.1:63293",
+        "study_kind": "operator_task",
+        "execution_id": "df2d86935b8e4628b73eb2636f9b8364",
+        "created_at": 1798052249463
+      },
+      "digest": "6236ddcf11da7652674d0395cd9eada607dda464513e8dad36b485e1362a8b37",
+      "restart": {
+        "old": 15758,
+        "killed": 1798052260877,
+        "reopened": 1798052261014,
+        "pid": 15941,
+        "sha256": "e0239d38f3f379dac36b78f84080fa8027377f60ca802de930a49308ea29132a"
+      },
+      "cancelled": {
+        "status": "failed",
+        "code": "cancelled",
+        "id": "df2d86935b8e4628b73eb2636f9b8364",
+        "digest": "6236ddcf11da7652674d0395cd9eada607dda464513e8dad36b485e1362a8b37",
+        "process": "agent-instance-15538-1798052007759-1",
+        "store": "0465bf55bafe2a5a6509ca5337375802"
+      },
+      "second": 16481,
+      "followup": {
+        "store_id": "0465bf55bafe2a5a6509ca5337375802",
+        "scope": "6b8ef1d652204e0ac9bf5e99b7bd469ad1a86975b3f5ac002f81edf1cce6105b",
+        "endpoint": "127.0.0.1:63293",
+        "study_kind": "operator_task",
+        "execution_id": "74af52a6cd274fb1b8a40636e0184814",
+        "created_at": 1798052595150
+      },
+      "result": {
+        "id": "74af52a6cd274fb1b8a40636e0184814",
+        "store": "0465bf55bafe2a5a6509ca5337375802",
+        "task": "11251848-3211-4db2-a9e0-68b6238058ea",
+        "digest": "ae07070f464738704fa6716519f66ce462735bf597aadf1d8139f9f0e72b1259",
+        "operator": "extract.template_summary",
+        "library": "253066a97f3a5b463b7744919f9e4abd4054caf5c28549b4844e5ee47edbae5c",
+        "sum": 14,
+        "mode": "per_call_process",
+        "responseSha256": "dfc358361919136b83fd921424b7161a501271db77c98f8b9bac13649d0e66dc"
+      }
+    },
+    {
+      "trial": "direct-owner-KUdkw0",
+      "points": [
+        {"op":"check","at":1798053155680,"pid":[17858],"events":0,"pending":[],"starts":[0,0],"probes":3},
+        {"op":"ready","at":1798053269094,"pid":[17858],"events":0,"pending":[],"starts":[0,0],"probes":26},
+        {"op":"check","at":1798053287557,"pid":[17858],"events":1,"pending":["3fb14eee75bf4c53b3919c357d9a56b8"],"starts":[1,0],"probes":29},
+        {"op":"restart","at":1798053293642,"pid":[17858],"events":1,"pending":["3fb14eee75bf4c53b3919c357d9a56b8"],"starts":[1,0],"probes":30},
+        {"op":"check","at":1798053393189,"pid":[17958],"events":4,"pending":["3fb14eee75bf4c53b3919c357d9a56b8"],"starts":[1,0],"probes":50},
+        {"op":"cancelled","at":1798053399395,"pid":[17958],"events":4,"pending":["3fb14eee75bf4c53b3919c357d9a56b8"],"starts":[1,0],"probes":52},
+        {"op":"check","at":1798053433847,"pid":[17958],"events":6,"pending":["3fb14eee75bf4c53b3919c357d9a56b8"],"starts":[1,0],"probes":58},
+        {"op":"restore","at":1798053440107,"pid":[17958],"events":6,"pending":["3fb14eee75bf4c53b3919c357d9a56b8"],"starts":[1,0],"probes":60},
+        {"op":"second","at":1798053450834,"pid":[17958],"events":7,"pending":["3fb14eee75bf4c53b3919c357d9a56b8"],"starts":[1,0],"probes":62},
+        {"op":"both","at":1798053530820,"pid":[17958,18051],"events":8,"pending":["3fb14eee75bf4c53b3919c357d9a56b8"],"starts":[1,0],"probes":93},
+        {"op":"released","at":1798053544919,"pid":[17958,18051],"events":8,"pending":[],"starts":[1,0],"probes":99},
+        {"op":"check","at":1798053611989,"pid":[17958,18051],"events":10,"pending":["1eb30945b3ed4d29a88e94e5ac186bdd"],"starts":[2,0],"probes":124},
+        {"op":"followup","at":1798053618597,"pid":[17958,18051],"events":10,"pending":["1eb30945b3ed4d29a88e94e5ac186bdd"],"starts":[2,0],"probes":126},
+        {"op":"check","at":1798053631383,"pid":[17958,18051],"events":11,"pending":["1eb30945b3ed4d29a88e94e5ac186bdd"],"starts":[2,0],"probes":130},
+        {"op":"stale","at":1798053635288,"pid":[17958,18051],"events":11,"pending":["1eb30945b3ed4d29a88e94e5ac186bdd"],"starts":[2,0],"probes":132},
+        {"op":"check","at":1798053656384,"pid":[17958,18051],"events":12,"pending":[],"starts":[2,0],"probes":140},
+        {"op":"done","at":1798053665667,"pid":[17958,18051],"events":12,"pending":[],"starts":[2,0],"probes":144}
+      ],
+      "passed": true,
+      "editor": {
+        "origin": "http://127.0.0.1:49323",
+        "original": {
+          "files": 132,
+          "sha256": "fa34b3041f2ed9047632c93e14a1c277546c46914f85ab8fb0ed294d3b9cf240"
+        },
+        "served": {
+          "files": 132,
+          "sha256": "d5efa06f07d259cf2b847239d9a5afa339afce0fddb7b02d16210d949893caad"
+        }
+      },
+      "trace": [
+        {"method":"submit_durable_agent_task","which":0,"at":1798053282537,"dropped":true,"execution":"3fb14eee75bf4c53b3919c357d9a56b8","expectedStore":"bed92d15dc79957d6518eb158f42da2b","ok":true,"status":"running","returnedStore":"bed92d15dc79957d6518eb158f42da2b"},
+        {"method":"fetch_durable_agent_execution","which":0,"at":1798053293720,"dropped":false,"execution":"3fb14eee75bf4c53b3919c357d9a56b8","expectedStore":"bed92d15dc79957d6518eb158f42da2b","ok":true,"status":"running","returnedStore":"bed92d15dc79957d6518eb158f42da2b"},
+        {"method":"fetch_durable_agent_execution","which":0,"at":1798053363594,"dropped":false,"execution":"3fb14eee75bf4c53b3919c357d9a56b8","expectedStore":"bed92d15dc79957d6518eb158f42da2b","ok":true,"status":"running","returnedStore":"bed92d15dc79957d6518eb158f42da2b"},
+        {"method":"cancel_durable_agent_execution","which":0,"at":1798053388220,"dropped":true,"execution":"3fb14eee75bf4c53b3919c357d9a56b8","expectedStore":"bed92d15dc79957d6518eb158f42da2b","ok":true,"status":"requested","returnedStore":"bed92d15dc79957d6518eb158f42da2b"},
+        {"method":"fetch_durable_agent_execution","which":0,"at":1798053399460,"dropped":false,"execution":"3fb14eee75bf4c53b3919c357d9a56b8","expectedStore":"bed92d15dc79957d6518eb158f42da2b","ok":true,"status":"failed","returnedStore":"bed92d15dc79957d6518eb158f42da2b"},
+        {"method":"fetch_durable_agent_execution","which":1,"at":1798053429618,"dropped":false,"execution":"3fb14eee75bf4c53b3919c357d9a56b8","expectedStore":"bed92d15dc79957d6518eb158f42da2b","ok":false,"error":"durable_execution_unavailable","storeMismatch":true},
+        {"method":"fetch_durable_agent_execution","which":0,"at":1798053443767,"dropped":false,"execution":"3fb14eee75bf4c53b3919c357d9a56b8","expectedStore":"bed92d15dc79957d6518eb158f42da2b","ok":true,"status":"failed","returnedStore":"bed92d15dc79957d6518eb158f42da2b"},
+        {"method":"fetch_durable_agent_execution","which":0,"at":1798053514360,"dropped":false,"execution":"3fb14eee75bf4c53b3919c357d9a56b8","expectedStore":"bed92d15dc79957d6518eb158f42da2b","ok":true,"status":"failed","returnedStore":"bed92d15dc79957d6518eb158f42da2b"},
+        {"method":"submit_durable_agent_task","which":0,"at":1798053602787,"dropped":false,"execution":"1eb30945b3ed4d29a88e94e5ac186bdd","expectedStore":"bed92d15dc79957d6518eb158f42da2b","ok":true,"status":"running","returnedStore":"bed92d15dc79957d6518eb158f42da2b"},
+        {"method":"fetch_durable_agent_execution","which":0,"at":1798053607773,"dropped":false,"execution":"1eb30945b3ed4d29a88e94e5ac186bdd","expectedStore":"bed92d15dc79957d6518eb158f42da2b","ok":true,"status":"completed","returnedStore":"bed92d15dc79957d6518eb158f42da2b"},
+        {"method":"fetch_durable_agent_execution","which":0,"at":1798053618667,"dropped":false,"execution":"1eb30945b3ed4d29a88e94e5ac186bdd","expectedStore":"bed92d15dc79957d6518eb158f42da2b","ok":true,"status":"completed","returnedStore":"bed92d15dc79957d6518eb158f42da2b"},
+        {"method":"fetch_durable_agent_execution","which":0,"at":1798053635356,"dropped":false,"execution":"1eb30945b3ed4d29a88e94e5ac186bdd","expectedStore":"bed92d15dc79957d6518eb158f42da2b","ok":true,"status":"completed","returnedStore":"bed92d15dc79957d6518eb158f42da2b"},
+        {"method":"fetch_durable_agent_execution","which":0,"at":1798053665736,"dropped":false,"execution":"1eb30945b3ed4d29a88e94e5ac186bdd","expectedStore":"bed92d15dc79957d6518eb158f42da2b","ok":true,"status":"completed","returnedStore":"bed92d15dc79957d6518eb158f42da2b"},
+        {"method":"fetch_durable_agent_execution","which":0,"at":1798053665738,"dropped":false,"execution":"3fb14eee75bf4c53b3919c357d9a56b8","expectedStore":"bed92d15dc79957d6518eb158f42da2b","ok":true,"status":"failed","returnedStore":"bed92d15dc79957d6518eb158f42da2b"}
+      ],
+      "plugin": {
+        "schema_version": "kyuubiki.managed-operator-package-receipt/v1",
+        "package_id": "operator.template.summary",
+        "package_version": "0.1.0",
+        "sdk_api_version": "kyuubiki.operator-sdk/v1",
+        "execution_abi": "kyuubiki.operator-json-c/v1",
+        "runtime": "rust_crate",
+        "operator_ids": ["extract.template_summary"],
+        "relative_root": "packages/operator.template.summary",
+        "entrypoint_relative_path": "delayed.dylib",
+        "entrypoint_sha256": "fc7a9a91bda79007fc851f4ca714a998bdf5c1ab7995fda127937d93b40fcbe8",
+        "entrypoint_size_bytes": 1254160,
+        "manifest_sha256": "6e68e1a17b135ee0ce2715ed4f2aeaef21abddfcf23fe3c9b94a543c5c461bee"
+      },
+      "project": "bb19cfad820c2eef",
+      "baseline": [
+        {
+          "id": "owned-live-agent",
+          "os": "macos",
+          "arch": "aarch64",
+          "executable_sha256": "40b768e76e3b043cd48484ebfacc3a57d85b1115f6fa742f293ef8cda3870659",
+          "verifiedSolver": "run_operator_task_ir",
+          "instance": "agent-instance-17616-1798053060911-1",
+          "starts": 0,
+          "port": 49261
+        },
+        {
+          "id": "owned-live-peer",
+          "os": "macos",
+          "arch": "aarch64",
+          "executable_sha256": "40b768e76e3b043cd48484ebfacc3a57d85b1115f6fa742f293ef8cda3870659",
+          "verifiedSolver": "run_operator_task_ir",
+          "instance": "agent-instance-17618-1798053061365-1",
+          "starts": 0,
+          "port": 49313
+        }
+      ],
+      "desktop": {
+        "version": "3.10.3",
+        "payloadSha256": "3633c64ee41e62db4b0ea3b00a89951b7ab2afa3e33d596d6f57a85f84085c21",
+        "generation": 1,
+        "installerSha256": "230cfa3ba43441ed2c86e190e33f4add8e89b4be1966dc8a658445afda49c443"
+      },
+      "candidates": [
+        {
+          "id": "com.kyuubiki.installer.trial4cspyn",
+          "sha256": "91444e817c73b275aa289b6ff8ce3ae752cb723bae2bbbcbce493030a7a89ecd",
+          "product": "Installer"
+        },
+        {
+          "id": "com.kyuubiki.workbench.trial4cspyn",
+          "sha256": "16226a6cbbd3fb39b3625cc8873202581104eae15c974deaeff07927e5b38917",
+          "product": "Workbench",
+          "pid": 17858
+        },
+        {
+          "id": "com.kyuubiki.hub.trial4cspyn",
+          "sha256": "150a695b52f095e5f6738b5af213d15e304dc486d7a51b02983e49c03557bdf3",
+          "product": "Hub"
+        }
+      ],
+      "handle": {
+        "store_id": "bed92d15dc79957d6518eb158f42da2b",
+        "scope": "2d20a56641db3387b8976e1b659de1f6502ef58d2686993cf4434efe9e78a461",
+        "endpoint": "127.0.0.1:49324",
+        "study_kind": "operator_task",
+        "execution_id": "3fb14eee75bf4c53b3919c357d9a56b8",
+        "created_at": 1798053282517
+      },
+      "digest": "25f6b46230fa86de5bdd4fe90cc18b6c6f108d60e5727af5847bdbdd82cf2264",
+      "restart": {
+        "old": 17858,
+        "killed": 1798053293740,
+        "reopened": 1798053293883,
+        "pid": 17958,
+        "sha256": "16226a6cbbd3fb39b3625cc8873202581104eae15c974deaeff07927e5b38917"
+      },
+      "cancelled": {
+        "status": "failed",
+        "code": "cancelled",
+        "id": "3fb14eee75bf4c53b3919c357d9a56b8",
+        "digest": "25f6b46230fa86de5bdd4fe90cc18b6c6f108d60e5727af5847bdbdd82cf2264",
+        "process": "agent-instance-17616-1798053060911-1",
+        "store": "bed92d15dc79957d6518eb158f42da2b"
+      },
+      "second": 18051,
+      "followup": {
+        "store_id": "bed92d15dc79957d6518eb158f42da2b",
+        "scope": "2d20a56641db3387b8976e1b659de1f6502ef58d2686993cf4434efe9e78a461",
+        "endpoint": "127.0.0.1:49324",
+        "study_kind": "operator_task",
+        "execution_id": "1eb30945b3ed4d29a88e94e5ac186bdd",
+        "created_at": 1798053602766
+      },
+      "result": {
+        "id": "1eb30945b3ed4d29a88e94e5ac186bdd",
+        "store": "bed92d15dc79957d6518eb158f42da2b",
+        "task": "32f392e5-54fd-4be4-8e35-ae257de1d0ce",
+        "digest": "24cf7467e09f1823e67a32604bf904c80f856ca117ad3b7c3600928cc880214f",
+        "operator": "extract.template_summary",
+        "library": "fc7a9a91bda79007fc851f4ca714a998bdf5c1ab7995fda127937d93b40fcbe8",
+        "sum": 14,
+        "mode": "per_call_process",
+        "responseSha256": "d9fb2f8771307a7578613b12f8e3a45027e97aa2369ac25696f8a63c2b8ef21a"
+      }
+    }
+  ]
+}

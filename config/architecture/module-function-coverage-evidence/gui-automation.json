@@ -1,0 +1,534 @@
+{
+  "$schema": "../../../schemas/module-function-coverage-evidence.schema.json",
+  "schema_version": "kyuubiki.module-function-coverage-evidence/v2",
+  "summary": "Programmed desktop operation is distinct from clickable UI and headless APIs. Verify each host locally; qualify installation, recovery and cross-host scopes separately.",
+  "paradigm_contract_evidence": {
+    "gui_automation": [
+      {
+        "id": "lese-window-visit-contract",
+        "modules": [
+          "hub-shell",
+          "desktop-shared-ui",
+          "installer-shell",
+          "workbench-shell"
+        ],
+        "files": [
+          "apps/desktop-shared/src/lese-visit.ts",
+          "apps/desktop-shared/native/lese.rs",
+          "apps/hub-gui/ui/hub-lese-route.js",
+          "apps/installer-gui/ui/lese-inspection.js",
+          "apps/workbench-gui/ui/study-visit.js"
+        ],
+        "required_text": [
+          "export function registeredVisit",
+          "request.session!==scope.session",
+          "request.epoch!==scope.epoch",
+          "observations.at(-1)?.read!==value",
+          "isolated_vm_rejects_stale_duplicate_and_late_replies",
+          "export async function runApprovedStep",
+          "export async function inspectServices",
+          "export function editorVisit"
+        ]
+      }
+    ]
+  },
+  "evidence_claims": [
+    {
+      "id": "lese-visit-boundary",
+      "status": "proven",
+      "grade": "verified",
+      "modules": [
+        "desktop-shared-ui"
+      ],
+      "paradigms": [
+        "gui_automation"
+      ],
+      "dimensions": [
+        "execution",
+        "contract",
+        "ux_closure",
+        "security",
+        "recovery"
+      ],
+      "files": [
+        "apps/desktop-shared/src/lese-visit.ts",
+        "apps/desktop-shared/native/lese.rs",
+        "apps/desktop-shared/native/study_pipe.rs",
+        "apps/hub-gui/test/hub-study-window.test.mjs",
+        "workers/rust/crates/script-runner/src/desktop_build_tests.rs"
+      ],
+      "required_text": [
+        "export async function runObservedLese",
+        "visit.verify(result.value, output, action)",
+        "controls[result].read().value!==value",
+        "isolated_vm_rejects_stale_duplicate_and_late_replies",
+        "only_ordered_bounded_messages_for_this_visit_and_direction",
+        "no_connection_or_generic_command_can_cross_the_pipe",
+        "busy_never_opens_a_second_editor_and_a_stale_worker_cannot_close_a_retry",
+        "completed_and_manual_visits_have_exactly_one_terminal_frame",
+        "no success on missing Workbench, lost settlement or out-of-scope effects",
+        "shared_mirrors_only_ship_assets_owned_by_the_shell"
+      ]
+    },
+    {
+      "id": "hub-lese-approved-handoff",
+      "status": "proven",
+      "grade": "verified",
+      "modules": [
+        "hub-shell"
+      ],
+      "paradigms": [
+        "gui_automation"
+      ],
+      "dimensions": [
+        "execution",
+        "contract",
+        "ux_closure",
+        "security",
+        "recovery"
+      ],
+      "files": [
+        "apps/hub-gui/ui/hub-lese-route.js",
+        "apps/hub-gui/test/hub-model-control.test.mjs",
+        "apps/hub-gui/test/hub-study-window.test.mjs",
+        "tests/integration/hub-leselang-navigation.test.mjs",
+        "tests/integration/hub-lese-macos.mjs",
+        "reports/tensor-recalibration-20261223.md"
+      ],
+      "required_text": [
+        "Leselang VM navigates the real Hub and reads the visible destination",
+        "missing Lese, revoked grants and cancelled visits cannot dispatch a model step",
+        "Wrong destination receipts never count as successful actions",
+        "manual receipt retires Hub before EOF",
+        "lese:unconfirmed",
+        "lese:not-started",
+        "assert.equal(new Set(Object.values(windows).flat()).size,3)",
+        "a9a6549ff1f579aa957359e121ce965611f855b953b058ad678f4ec9cdfaf434"
+      ]
+    },
+    {
+      "id": "installer-lese-inspection-ticket",
+      "status": "proven",
+      "grade": "verified",
+      "modules": [
+        "installer-shell"
+      ],
+      "paradigms": [
+        "gui_automation"
+      ],
+      "dimensions": [
+        "execution",
+        "contract",
+        "ux_closure",
+        "security",
+        "recovery"
+      ],
+      "files": [
+        "apps/installer-gui/ui/lese-inspection.js",
+        "apps/installer-gui/src-tauri/src/main.rs",
+        "tests/integration/installer-leselang-navigation.test.mjs"
+      ],
+      "required_text": [
+        "async fn inspect_claimed_study",
+        "export function checkedInspection",
+        "inspection:expired",
+        "if (read!==value)",
+        "Installer: field transfer needs the exact multi-solver ticket",
+        "Installer VM: a page alone, stale ticket or takeover cannot confirm a solver",
+        "Installer: Leselang confirms the visible Services page but never controls services"
+      ]
+    },
+    {
+      "id": "workbench-lese-editor-receipts",
+      "status": "proven",
+      "grade": "verified",
+      "modules": [
+        "workbench-shell"
+      ],
+      "paradigms": [
+        "gui_automation"
+      ],
+      "dimensions": [
+        "execution",
+        "contract",
+        "ux_closure",
+        "security"
+      ],
+      "files": [
+        "apps/workbench-gui/ui/study-visit.js",
+        "apps/hub-gui/test/hub-study-window.test.mjs",
+        "apps/frontend/src/app/research/stand/page.tsx",
+        "tests/integration/hub-lese-macos.mjs",
+        "tests/integration/hub-lese-stand-receipts.shared.mjs",
+        "tests/integration/workbench-stand-check.shared.mjs",
+        "tests/integration/hub-lese-reopen.mjs",
+        "reports/tensor-recalibration-20261223.md"
+      ],
+      "required_text": [
+        "widget requests and replies never leave Workbench",
+        "r?.request_id===debt.id",
+        "mountLeseStand",
+        "assert.equal(new Set(ids).size,ids.length)",
+        "assert.ok(jobs.every(j=>j.status===\"completed\"))",
+        "assert.deepEqual(result,bundle.results.find",
+        "assert.deepEqual(input,bundle.model_versions.find",
+        "export function verifyStand",
+        "standReceipts(api,doc,bind",
+        "65d97da0a5881847ea24d4ba0cdbc0abe1a0c60853926a03f8b9782d3a9dd7e1",
+        "5b3844fa135fa45029c4c2699979a9de1011eef36b9b5fddede4fb2b03c9f555"
+      ]
+    },
+    {
+      "id": "workbench-lese-manual-handback",
+      "status": "proven",
+      "grade": "verified",
+      "modules": [
+        "workbench-shell"
+      ],
+      "paradigms": [
+        "gui_automation"
+      ],
+      "dimensions": [
+        "recovery"
+      ],
+      "files": [
+        "apps/workbench-gui/ui/study-visit.js",
+        "apps/hub-gui/test/hub-study-window.test.mjs",
+        "tests/integration/hub-lese-macos.mjs",
+        "reports/tensor-recalibration-20261223.md"
+      ],
+      "required_text": [
+        "manual takeover cancels outstanding effects and rejects old visits without undo",
+        "--fixture-stand-four-take-bind",
+        "assert.equal(after,before)",
+        "cancelledByClient: response.destroyed",
+        "assert.equal(fixture.calls.length,takeover ? 9",
+        "e80a32718a79c2ffeef664be89d62017f716b3b64ceb54d31f94169fc37b344e"
+      ]
+    },
+    {
+      "id": "workbench-lese-held-write-candidate",
+      "status": "proven",
+      "grade": "verified",
+      "modules": [
+        "workbench-shell"
+      ],
+      "paradigms": [
+        "gui_automation"
+      ],
+      "dimensions": [
+        "recovery"
+      ],
+      "files": [
+        "tests/integration/hub-lese-macos.mjs",
+        "tests/integration/workbench-takeover-readback.shared.mjs",
+        "tests/integration/workbench-save-transit.shared.mjs",
+        "tests/integration/workbench-truss-takeover-live.mjs",
+        "releases/usability-evidence/current/native-workbench-takeover.json",
+        "reports/coverage-p0-3103-20261223.md"
+      ],
+      "required_text": [
+        "held?.reason===\"operator\" && held.sent && !held.clientClosed",
+        "assert.deepEqual(original.rows[0],rows[0])",
+        "assert.deepEqual(saved.payload,v.payload)",
+        "assert.deepEqual(nodes,version.payload.nodes)",
+        "assert.deepEqual(writes,[])",
+        "reconciliation and blocked writes must not replay",
+        "takeover-and-edit-before-reply",
+        "22655b7aa098bec68a09cbe07bad3c663935f71dfdfaaa554d059fed0e7dba92",
+        "7e0a42985ec8f552f72ccb34ad72b92785edf7f2c4a8fd3e0eb1d4e1be727cbc",
+        "Zero project writes during readback"
+      ]
+    },
+    {
+      "id": "desktop-installed-lese-reconcile-3103",
+      "status": "proven",
+      "grade": "qualified",
+      "modules": [
+        "desktop-shared-ui"
+      ],
+      "paradigms": [
+        "gui_automation"
+      ],
+      "dimensions": [
+        "recovery"
+      ],
+      "files": [
+        "tests/integration/hub-lese-macos.mjs",
+        "tests/integration/hub-lese-macos.shared.mjs",
+        "tests/integration/workbench-save-transit.shared.mjs",
+        "tests/integration/workbench-takeover-readback.shared.mjs",
+        "releases/usability-evidence/current/installed-lese-recovery-3.10.3.json",
+        "reports/coverage-p0-3103-20261223.md",
+        "workers/rust/crates/desktop-runtime/src/checkpoint_journal.rs",
+        "apps/workbench-gui/src-tauri/src/study_window.rs",
+        "apps/workbench-gui/ui/study-window.js"
+      ],
+      "required_text": [
+        "verify-desktop-bundle-set",
+        "install-desktop-bundle-set",
+        "reconcile the exact save before continuing",
+        "assert.deepEqual(writes,[])",
+        "--installed-restart",
+        "StudyCheckpoints",
+        "installWorkbenchCheckpointHost",
+        "process.kill(old[0],\"SIGKILL\")",
+        "assert.deepEqual(restart.before,restart.after)",
+        "assert.ok(held.released<=restart.reopened)",
+        "assert.equal(reopened.latest,rows[0].id)",
+        "a9f38dec39de66551424a63c22f516d8e284df997849498d0b836f5a03a9cdcf",
+        "6036ec9ec1fa3aa1d6a3fdbb1d960d8d2acea4e47cb690e7ae5e6b46476795b3"
+      ]
+    },
+    {
+      "id": "workbench-installed-lese-held-write-3103",
+      "status": "proven",
+      "grade": "qualified",
+      "modules": [
+        "workbench-shell"
+      ],
+      "paradigms": [
+        "gui_automation"
+      ],
+      "dimensions": [
+        "recovery"
+      ],
+      "files": [
+        "tests/integration/hub-lese-macos.mjs",
+        "tests/integration/hub-lese-macos.shared.mjs",
+        "tests/integration/workbench-save-transit.shared.mjs",
+        "tests/integration/workbench-takeover-readback.shared.mjs",
+        "releases/usability-evidence/current/installed-lese-recovery-3.10.3.json",
+        "reports/coverage-p0-3103-20261223.md",
+        "apps/frontend/src/lib/scripting/editor-study-port.ts",
+        "apps/frontend/src/lib/models/model-import-utils.ts",
+        "tests/integration/workbench-truss-takeover-live.mjs"
+      ],
+      "required_text": [
+        "verify-desktop-bundle-set",
+        "install-desktop-bundle-set",
+        "reconcile the exact save before continuing",
+        "assert.deepEqual(writes,[])",
+        "--installed-pending",
+        "held.sent && !held.clientClosed",
+        "assert.deepEqual(original.rows[0],rows[0])",
+        "assert.deepEqual(saved.payload,v.payload)",
+        "assert.deepEqual(elements,version.payload.elements)",
+        "N2 0.60 0.26 -175",
+        "4805248cee54dc0a776a645d823d981e15afc95957e205018d62dcb2f8cda13f",
+        "cc3c008acb9c9854d0f1e901a0043b7c004ad5b462adff88a3275c9d485c63dd"
+      ]
+    },
+    {
+      "id": "installer-installed-lese-remote-3103",
+      "status": "proven",
+      "grade": "qualified",
+      "modules": [
+        "installer-shell"
+      ],
+      "paradigms": [
+        "gui_automation"
+      ],
+      "dimensions": [
+        "execution"
+      ],
+      "files": [
+        "tests/integration/hub-lese-macos.mjs",
+        "tests/integration/hub-lese-macos.shared.mjs",
+        "tests/integration/hub-research-live.shared.mjs",
+        "tests/integration/hub-lese-inspection.shared.mjs",
+        "tests/integration/fixtures/macos-lese-inspection/Observe.swift",
+        "workers/rust/crates/desktop-runtime/src/project_handoff/study_pool.rs",
+        "tests/integration/hub-lese-receipts.shared.mjs",
+        "tests/integration/hub-lese-reopen.mjs",
+        "apps/hub-gui/ui/hub-lese-route.js",
+        "releases/usability-evidence/current/installed-lese-inspection-3.10.3.json",
+        "reports/coverage-p0-3103-20261223.md"
+      ],
+      "required_text": [
+        "install-desktop-bundle-set",
+        "--installed-peer-changed",
+        "preopenedInstallerPid",
+        "visible",
+        "inspect-truss-",
+        "total_started_execution_count",
+        "assert.deepEqual(delta,byAgent)",
+        "assert.equal(display.digest,inspected",
+        "assert.deepEqual(jobs,[])",
+        "compareSolves(doc,rows,false)",
+        "offline:true,javaScriptEnabled:false",
+        "study:unverified",
+        "d2835595daaa9006c4214c93c4388dac1682703aef881371406224a17042fc4e",
+        "f6e6f22675c8b6e9f4fac58581a2e33e161f77dacf217482d16ee69ca956b9e0",
+        "9d3e19fce6a66571fa49d3472e13046bb0cf7c516fb44f63169679f034f62910"
+      ]
+    }
+  ],
+  "qualification_requirements": [
+    {
+      "id": "desktop-lese-scoped-visit",
+      "module_id": "desktop-shared-ui",
+      "paradigm": "gui_automation",
+      "dimension": "contract",
+      "target": "verified",
+      "scope": "native/visit/session-epoch-revision/ordered-terminal",
+      "claims": [
+        "lese-visit-boundary"
+      ],
+      "basis": [
+        "docs/tutorial-pwdt-automation.html",
+        "reports/tensor-recalibration-20261223.md",
+        "reports/coverage-p0-3103-20261223.md"
+      ],
+      "acceptance": "Bind observations and actions to one window and visit. Reject stale or duplicate replies and out-of-order frames; only an observation after the action can confirm it."
+    },
+    {
+      "id": "desktop-lese-restart-reconcile",
+      "module_id": "desktop-shared-ui",
+      "paradigm": "gui_automation",
+      "dimension": "recovery",
+      "target": "qualified",
+      "scope": "installed/host-kill/committed-effect-lost-reply/reconcile",
+      "claims": [
+        "desktop-installed-lese-reconcile-3103"
+      ],
+      "basis": [
+        "docs/tutorial-pwdt-automation.html",
+        "reports/tensor-recalibration-20261223.md",
+        "reports/coverage-p0-3103-20261223.md",
+        "releases/usability-evidence/current/installed-lese-recovery-3.10.3.json"
+      ],
+      "acceptance": "Terminate a real desktop host after an effect commits but before settlement. Reopen, identify the same project and effect, read back or leave it unconfirmed, and prove no second write on reconnect."
+    },
+    {
+      "id": "hub-lese-local-grant",
+      "module_id": "hub-shell",
+      "paradigm": "gui_automation",
+      "dimension": "execution",
+      "target": "verified",
+      "scope": "local/approved-visits/three-native-shells/fixture-model",
+      "claims": [
+        "hub-lese-approved-handoff"
+      ],
+      "basis": [
+        "docs/tutorial-pwdt-automation.html",
+        "reports/tensor-recalibration-20261223.md"
+      ],
+      "acceptance": "Verify navigation and a single approved handoff to distinct native windows. Revocation or a missing receipt cannot be reported as completion. The model transport is a fixture."
+    },
+    {
+      "id": "hub-lese-installed-provider",
+      "module_id": "hub-shell",
+      "paradigm": "gui_automation",
+      "dimension": "execution",
+      "target": "qualified",
+      "scope": "installed/cloud-model/blank-project/three-shells/reopen",
+      "claims": [],
+      "basis": [
+        "docs/tutorial-pwdt-automation.html",
+        "reports/tensor-recalibration-20261223.md"
+      ],
+      "acceptance": "On the installed build use one normal grant and a real authorized provider to author the program from a blank project. Correlate all three windows, real jobs, independent input and result readback, and the reopened export in the same run. A local model, fixture or prebuilt example is insufficient."
+    },
+    {
+      "id": "installer-lese-local-readiness",
+      "module_id": "installer-shell",
+      "paradigm": "gui_automation",
+      "dimension": "ux_closure",
+      "target": "verified",
+      "scope": "services/local/solver-set/inspection-ticket",
+      "claims": [
+        "installer-lese-inspection-ticket"
+      ],
+      "basis": [
+        "docs/tutorial-pwdt-automation.html",
+        "reports/tensor-recalibration-20261223.md"
+      ],
+      "acceptance": "Require a live Services view plus the exact solver-set ticket. A page, process count, old ticket or takeover alone cannot approve the next step. No service lifecycle action is granted."
+    },
+    {
+      "id": "installer-lese-remote-readiness",
+      "module_id": "installer-shell",
+      "paradigm": "gui_automation",
+      "dimension": "execution",
+      "target": "qualified",
+      "scope": "installed/mac-to-linux/remote-agent/inspection-to-job",
+      "claims": [
+        "installer-installed-lese-remote-3103"
+      ],
+      "basis": [
+        "docs/tutorial-pwdt-automation.html",
+        "reports/tensor-recalibration-20261223.md",
+        "reports/coverage-p0-3103-20261223.md",
+        "releases/usability-evidence/current/installed-lese-inspection-3.10.3.json"
+      ],
+      "acceptance": "Match the visible inspection to the remote Agent identity, build and required solvers and then to the actual job receipt. Refuse a changed target; readiness must not install, start or stop a service."
+    },
+    {
+      "id": "workbench-pwdt-local-recipes",
+      "module_id": "workbench-shell",
+      "paradigm": "gui_automation",
+      "dimension": "execution",
+      "target": "verified",
+      "scope": "editor/pwdt/recipe-catalog-and-expectations",
+      "claims": [
+        "workbench-pwdt-programmable-ui-closure"
+      ],
+      "basis": [
+        "docs/tutorial-pwdt-automation.html",
+        "reports/tensor-recalibration-20261223.md"
+      ],
+      "acceptance": "Check recipe execution, expectations and inventory via the local PWDT bridge. This is not a native Lese handoff or headless SDK result."
+    },
+    {
+      "id": "workbench-lese-stand-readback",
+      "module_id": "workbench-shell",
+      "paradigm": "gui_automation",
+      "dimension": "ux_closure",
+      "target": "verified",
+      "scope": "macos/candidate/stand/three-designs-four-loads/two-local-agents",
+      "claims": [
+        "workbench-lese-editor-receipts"
+      ],
+      "basis": [
+        "docs/tutorial-pwdt-automation.html",
+        "reports/tensor-recalibration-20261223.md"
+      ],
+      "acceptance": "Compare each of twelve distinct solver receipts with its saved model version, result and visible report; independently reconstruct the stand solution. The model is scripted and the Agents share one host."
+    },
+    {
+      "id": "workbench-lese-pending-model",
+      "module_id": "workbench-shell",
+      "paradigm": "gui_automation",
+      "dimension": "recovery",
+      "target": "verified",
+      "scope": "macos/candidate/stand/manual-takeover/pending-model",
+      "claims": [
+        "workbench-lese-manual-handback"
+      ],
+      "basis": [
+        "docs/tutorial-pwdt-automation.html",
+        "reports/tensor-recalibration-20261223.md"
+      ],
+      "acceptance": "Take over after four jobs while the next model reply is pending. Confirm the jobs and saved project remain unchanged after releasing the reply. This does not exercise an in-flight write."
+    },
+    {
+      "id": "workbench-lese-pending-write",
+      "module_id": "workbench-shell",
+      "paradigm": "gui_automation",
+      "dimension": "recovery",
+      "target": "qualified",
+      "scope": "installed/manual-takeover/pending-write/edit-and-reopen",
+      "claims": [
+        "workbench-installed-lese-held-write-3103"
+      ],
+      "basis": [
+        "docs/tutorial-pwdt-automation.html",
+        "reports/tensor-recalibration-20261223.md",
+        "reports/coverage-p0-3103-20261223.md",
+        "releases/usability-evidence/current/installed-lese-recovery-3.10.3.json"
+      ],
+      "acceptance": "Take over with a native write pending, edit manually and reopen. Reconcile the original commit, do not replay it, and show that the late reply cannot overwrite or roll back the human revision."
+    }
+  ]
+}

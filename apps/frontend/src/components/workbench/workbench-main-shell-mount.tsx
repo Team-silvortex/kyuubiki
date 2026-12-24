@@ -32,6 +32,7 @@ const WorkbenchMainViewportPanelMount = lazy(() =>
 );
 
 type WorkbenchMainShellMountProps = ReturnType<typeof buildWorkbenchMainShellComposition> & {
+  standalone: boolean;
   onRevealTools: () => void;
   onRevealInspector: () => void;
   inspectorRequest?: { page: "result" | "properties" };
@@ -51,7 +52,7 @@ export function WorkbenchMainShellMount(props: WorkbenchMainShellMountProps) {
       >
         {props.loadedModelName}
       </span>
-      {workspaceChunk(
+      {props.standalone && workspaceChunk(
         props.sidebarSection,
         "overlay.assistant",
         <WorkbenchAssistantFloat

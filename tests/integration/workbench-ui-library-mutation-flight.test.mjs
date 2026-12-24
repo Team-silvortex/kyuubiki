@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PROJECT_ID, runtime, usingWorkbench, openWorkbench, invoke, openSavedModels, openProjectManager, holdRequest,
+import { PROJECT_ID, runtime, usingWorkbench, openWorkbench, invoke, openSavedModels, openProjectManager, holdRequest, guardedAppendPath,
   installProjectWorkbenchTestHooks, waitForGuiTransition } from "./workbench-ui-project-fixture.shared.mjs";
 
 installProjectWorkbenchTestHooks();
@@ -17,7 +17,7 @@ for (const firstSurface of ["PWDT", "GUI"]) {
   test(`Workbench ${firstSurface} pending model save rejects the other surface's deletion instead of merging success`, { timeout: 90_000 }, async () => {
     await usingWorkbench(async (page, library) => {
       const { model } = await seed(page, library);
-      const path = `/api/v1/models/${model.model_id}/versions`;
+      const path = guardedAppendPath(model.model_id, model.latest_version_id);
       const held = await holdRequest(page, path, "POST");
       const deletes = [];
       page.on("request", (request) => {
@@ -43,7 +43,7 @@ for (const firstSurface of ["PWDT", "GUI"]) {
 }
 
 const actions = {
-  save: { action: "model/save", method: "POST", gui: "Save", path: (library) => `/api/v1/models/${library.models[0].model_id}/versions` },
+  save: { action: "model/save", method: "POST", gui: "Save", path: (library) => guardedAppendPath(library.models[0].model_id, library.models[0].latest_version_id) },
   saveAs: { action: "model/saveAs", method: "POST", gui: "Save As", path: () => `/api/v1/projects/${PROJECT_ID}/models` },
   modelDelete: { action: "model/deleteSelected", method: "DELETE", gui: "Delete model", path: (library) => `/api/v1/models/${library.models[0].model_id}` },
   rename: { action: "model/renameSelectedVersion", method: "PATCH", gui: "Rename version", version: true, path: (library) => `/api/v1/model-versions/${library.versions[0].version_id}` },

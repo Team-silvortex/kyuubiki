@@ -1,0 +1,212 @@
+{
+  "schema": "kyuubiki.installed-checkpoint-owner-proof/v1",
+  "base": "81b0a62202601bbcfee9315273c70d69b6b2cc9a",
+  "scope": "isolated installed macOS arm64 Workbench / SQLite / two processes / two identical Save As / late version read across replacement",
+  "command": "node tests/integration/workbench-checkpoint-owner-macos.mjs --installed --inflight",
+  "boundary": "Installed private candidate, compiled editor rebound to disposable loopback services. Hold the first committed reply across SIGKILL. Hold W1's real old-version 200 until W2 clears and commits another identical Save As, then drop the second write reply. Compare visible pending prefix and untouched draft, explicitly recheck, open, recheck and clear. Two clean browser contexts independently download. No release DMG, cloud or scale claim.",
+  "failed": {
+    "trial": "checkpoint-owner-qZMfZC",
+    "passed": false,
+    "rawSha256": "2918184c397d711c90a0175ce2deaddd40bc5a5807bfc04adf45e86935ea1668",
+    "editor": {
+      "files": 132,
+      "sha256": "3f1ec8bbfd40e1f99b97ca30cc5444b7a5f64f817dcb757b8b9eb7ff2454677d"
+    },
+    "last": {
+      "op": "replacement",
+      "at": 1798057339463,
+      "pid": [22795,22830],
+      "refs": ["6d1a040d"],
+      "reads": 4,
+      "writes": 2
+    },
+    "inFlight": {
+      "method": "GET",
+      "path": "/api/v1/model-versions/17056e1a5d5c4626",
+      "at": 1798057319305,
+      "status": 200,
+      "held": 1798057319306,
+      "sha256": "22092c6561cb9058798a25ec2974e867c0e078845f53b77ab0d7289621caebe2",
+      "reason": "replacement-committed",
+      "released": 1798057335179,
+      "clientClosed": false,
+      "sent": 1798057335179
+    },
+    "visible": ["32 AXPopUpButton Unconfirmed saves | Unconfirmed saves | 1. ec01fdc4 · 2026-12-23 20:19:51 UTC · 1745b02117e945d1","34 AXStaticText Check receipt","39 AXStaticText WorkbenchRequestError: request timed out: /api/v1/model-versions/17056e1a5d5c4626","64 AXStaticText manual-study"],
+    "observed": "The initial operator sequence paused between Clear and Save As. Workbench timed out before release of the old HTTP 200 (15,873 ms); explicit stop, not evidence of rejecting a successful late read."
+  },
+  "rawSha256": "8569ffaa1b0db67d0f48275d23a5f1a970d99368f3db0a23452152ced3121f82",
+  "trial": "checkpoint-owner-pE7yKG",
+  "points": [
+    {"op":"cut","at":1798057677599,"pid":[23461],"refs":["374cff6b"],"reads":0,"writes":1,"committed":[{"ref":"374cff6bc4518eba4a16f1f1a36bda89c38fb6e868e426840f4c9b8812703fea","model":"33ea3befc99c0eb5","version":"09ef2b951187e60d","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"}]},
+    {"op":"second","at":1798057823444,"pid":[23497],"refs":["374cff6b"],"reads":1,"writes":1,"committed":[{"ref":"374cff6bc4518eba4a16f1f1a36bda89c38fb6e868e426840f4c9b8812703fea","model":"33ea3befc99c0eb5","version":"09ef2b951187e60d","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"}]},
+    {"op":"both","at":1798057863125,"pid":[23497,23549],"refs":["374cff6b"],"reads":2,"writes":1,"committed":[{"ref":"374cff6bc4518eba4a16f1f1a36bda89c38fb6e868e426840f4c9b8812703fea","model":"33ea3befc99c0eb5","version":"09ef2b951187e60d","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"}]},
+    {"op":"replacement","at":1798057880094,"pid":[23497,23549],"refs":["77f7c1ed"],"reads":4,"writes":2,"committed":[{"ref":"374cff6bc4518eba4a16f1f1a36bda89c38fb6e868e426840f4c9b8812703fea","model":"33ea3befc99c0eb5","version":"09ef2b951187e60d","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"},{"ref":"77f7c1ed47a0952da1dff70f2a52e05ef9f0768c47a654cfea06d4c040ad7828","model":"6c1a48e0e93d4e09","version":"5596c466e19bee2e","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"}]},
+    {"op":"stale","at":1798057894471,"pid":[23497,23549],"refs":["77f7c1ed"],"reads":4,"writes":2,"committed":[{"ref":"374cff6bc4518eba4a16f1f1a36bda89c38fb6e868e426840f4c9b8812703fea","model":"33ea3befc99c0eb5","version":"09ef2b951187e60d","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"},{"ref":"77f7c1ed47a0952da1dff70f2a52e05ef9f0768c47a654cfea06d4c040ad7828","model":"6c1a48e0e93d4e09","version":"5596c466e19bee2e","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"}]},
+    {"op":"checked","at":1798057912278,"pid":[23497,23549],"refs":["77f7c1ed"],"reads":5,"writes":2,"committed":[{"ref":"374cff6bc4518eba4a16f1f1a36bda89c38fb6e868e426840f4c9b8812703fea","model":"33ea3befc99c0eb5","version":"09ef2b951187e60d","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"},{"ref":"77f7c1ed47a0952da1dff70f2a52e05ef9f0768c47a654cfea06d4c040ad7828","model":"6c1a48e0e93d4e09","version":"5596c466e19bee2e","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"}]},
+    {"op":"opened","at":1798057944631,"pid":[23497,23549],"refs":["77f7c1ed"],"reads":6,"writes":2,"committed":[{"ref":"374cff6bc4518eba4a16f1f1a36bda89c38fb6e868e426840f4c9b8812703fea","model":"33ea3befc99c0eb5","version":"09ef2b951187e60d","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"},{"ref":"77f7c1ed47a0952da1dff70f2a52e05ef9f0768c47a654cfea06d4c040ad7828","model":"6c1a48e0e93d4e09","version":"5596c466e19bee2e","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"}]},
+    {"op":"rechecked","at":1798057962686,"pid":[23497,23549],"refs":["77f7c1ed"],"reads":7,"writes":2,"committed":[{"ref":"374cff6bc4518eba4a16f1f1a36bda89c38fb6e868e426840f4c9b8812703fea","model":"33ea3befc99c0eb5","version":"09ef2b951187e60d","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"},{"ref":"77f7c1ed47a0952da1dff70f2a52e05ef9f0768c47a654cfea06d4c040ad7828","model":"6c1a48e0e93d4e09","version":"5596c466e19bee2e","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"}]},
+    {"op":"done","at":1798058004653,"pid":[23497,23549],"refs":[],"reads":8,"writes":2,"committed":[{"ref":"374cff6bc4518eba4a16f1f1a36bda89c38fb6e868e426840f4c9b8812703fea","model":"33ea3befc99c0eb5","version":"09ef2b951187e60d","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"},{"ref":"77f7c1ed47a0952da1dff70f2a52e05ef9f0768c47a654cfea06d4c040ad7828","model":"6c1a48e0e93d4e09","version":"5596c466e19bee2e","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"}]}
+  ],
+  "passed": true,
+  "editor": {
+    "origin": "http://127.0.0.1:58657",
+    "original": {
+      "files": 132,
+      "sha256": "5ba270082c3c680938cdb0ee27f569fe9514cae0cfc5c4aaba00dd09d21e4ea9"
+    },
+    "served": {
+      "files": 132,
+      "sha256": "17cc2fc7a4ede6dfe25af583296bd83f20fedf2f4d1cfb8958c5c25a7ce6fdc8"
+    }
+  },
+  "trace": [
+    {"method":"POST","path":"/api/v1/projects/4df19674c4dd511a/models","at":1798057670263,"requestSha256":"98bdf67a69efa22a54e217898e4080d6102cc117ab42654a0ad11823ab47a0ec","payloadSha256":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768","requestIdSha256":"fd2feba7478876df0a25c80fc3e29e71b86c5741cfb8dc50bb71252585cae1a6","status":201,"receiptSha256":"a1781a20ddf363b875ca1082cc7b32f436b88a6a0dea98bd183931e019cb87ae","committed":1798057670270,"released":1798057677775,"reason":"workbench-exited","clientClosed":false,"sent":1798057677775},
+    {"method":"GET","path":"/api/v1/checkpoints/model/4df19674c4dd511a/:request","at":1798057818800,"status":200,"checkpoint":"committed","requestIdSha256":"fd2feba7478876df0a25c80fc3e29e71b86c5741cfb8dc50bb71252585cae1a6"},
+    {"method":"GET","path":"/api/v1/checkpoints/model/4df19674c4dd511a/:request","at":1798057858972,"status":200,"checkpoint":"committed","requestIdSha256":"fd2feba7478876df0a25c80fc3e29e71b86c5741cfb8dc50bb71252585cae1a6"},
+    {"method":"GET","path":"/api/v1/checkpoints/model/4df19674c4dd511a/:request","at":1798057871173,"status":200,"checkpoint":"committed","requestIdSha256":"fd2feba7478876df0a25c80fc3e29e71b86c5741cfb8dc50bb71252585cae1a6"},
+    {"method":"GET","path":"/api/v1/checkpoints/model/4df19674c4dd511a/:request","at":1798057874930,"status":200,"checkpoint":"committed","requestIdSha256":"fd2feba7478876df0a25c80fc3e29e71b86c5741cfb8dc50bb71252585cae1a6"},
+    {"method":"POST","path":"/api/v1/projects/4df19674c4dd511a/models","at":1798057876084,"requestSha256":"d95ef3b663bb2cb0a60e3bbe5453d0a5483cffece2a0dbcd95e475a304ef2008","payloadSha256":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768","requestIdSha256":"ddd90c9f9050db3352eb5432b6dd3922623ee8f384aee23229a41b2d1a703020","status":201,"receiptSha256":"33a222468cf555738a950240b68a87af3c0cd2e3d91d94f23f3fd1a4f58d2696","committed":1798057876087,"disconnected":1798057876087},
+    {"method":"GET","path":"/api/v1/checkpoints/model/4df19674c4dd511a/:request","at":1798057908397,"status":200,"checkpoint":"committed","requestIdSha256":"ddd90c9f9050db3352eb5432b6dd3922623ee8f384aee23229a41b2d1a703020"},
+    {"method":"GET","path":"/api/v1/checkpoints/model/4df19674c4dd511a/:request","at":1798057919030,"status":200,"checkpoint":"committed","requestIdSha256":"ddd90c9f9050db3352eb5432b6dd3922623ee8f384aee23229a41b2d1a703020"},
+    {"method":"GET","path":"/api/v1/checkpoints/model/4df19674c4dd511a/:request","at":1798057958675,"status":200,"checkpoint":"committed","requestIdSha256":"ddd90c9f9050db3352eb5432b6dd3922623ee8f384aee23229a41b2d1a703020"},
+    {"method":"GET","path":"/api/v1/checkpoints/model/4df19674c4dd511a/:request","at":1798057966412,"status":200,"checkpoint":"committed","requestIdSha256":"ddd90c9f9050db3352eb5432b6dd3922623ee8f384aee23229a41b2d1a703020"}
+  ],
+  "opens": [
+    {
+      "method": "GET",
+      "path": "/api/v1/projects",
+      "at": 1798057919037,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/model-versions/5596c466e19bee2e",
+      "at": 1798057919044,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/projects",
+      "at": 1798058004972,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/projects",
+      "at": 1798058005936,
+      "status": 200
+    }
+  ],
+  "project": "4df19674c4dd511a",
+  "baseline": [
+    {
+      "id": "owned-live-agent",
+      "os": "macos",
+      "arch": "aarch64",
+      "executable_sha256": "40b768e76e3b043cd48484ebfacc3a57d85b1115f6fa742f293ef8cda3870659",
+      "instance": "agent-instance-23160-1798057533075-1",
+      "starts": 0,
+      "port": 58638
+    },
+    {
+      "id": "owned-live-peer",
+      "os": "macos",
+      "arch": "aarch64",
+      "executable_sha256": "40b768e76e3b043cd48484ebfacc3a57d85b1115f6fa742f293ef8cda3870659",
+      "instance": "agent-instance-23161-1798057533175-1",
+      "starts": 0,
+      "port": 58642
+    }
+  ],
+  "desktop": {
+    "version": "3.10.3",
+    "payloadSha256": "94f47826f34fbb3e38d2a0d5d028a6f8c16f866785fdd740960411fbe3be271f",
+    "generation": 1,
+    "installerSha256": "230cfa3ba43441ed2c86e190e33f4add8e89b4be1966dc8a658445afda49c443"
+  },
+  "candidates": [
+    {
+      "id": "com.kyuubiki.installer.triallfitvo",
+      "sha256": "ee8940260a2f5b4f3def626e58749100269cf15ad6440705cb43c0ca5d467f4b",
+      "product": "Installer"
+    },
+    {
+      "id": "com.kyuubiki.workbench.triallfitvo",
+      "sha256": "8fcebe1f9d759b8a711909f464c1ec6eb476478508e06a7a83015b6b2318de9c",
+      "product": "Workbench",
+      "pid": 23461
+    },
+    {
+      "id": "com.kyuubiki.hub.triallfitvo",
+      "sha256": "9cea638a9e3f522f9b0a07995572722592fe034413b66e4c4d7f98ea17bc70ee",
+      "product": "Hub"
+    }
+  ],
+  "restart": {
+    "old": 23461,
+    "killed": 1798057677701,
+    "reopened": 1798057677826,
+    "pid": 23497,
+    "sha256": "8fcebe1f9d759b8a711909f464c1ec6eb476478508e06a7a83015b6b2318de9c"
+  },
+  "second": 23549,
+  "inFlight": {
+    "method": "GET",
+    "path": "/api/v1/model-versions/09ef2b951187e60d",
+    "at": 1798057871188,
+    "status": 200,
+    "held": 1798057871189,
+    "sha256": "12ffaf2aefe910c8bfcfde217f901ebc91992d692fe21506bee1a87918becf55",
+    "reason": "replacement-committed",
+    "released": 1798057876087,
+    "clientClosed": false,
+    "sent": 1798057876087
+  },
+  "sameSlot": true,
+  "unchecked": "77f7c1ed",
+  "nativeOpenCount": 2,
+  "exports": [
+    {
+      "method": "fresh-editor-library-export",
+      "project": "4df19674c4dd511a",
+      "model": "33ea3befc99c0eb5",
+      "latest": "09ef2b951187e60d",
+      "versionCount": 2,
+      "bar": {
+        "kind": "axial_bar_1d",
+        "model_schema_version": "kyuubiki.model/v1",
+        "length": 1.2,
+        "area": 0.01,
+        "elements": 6,
+        "material": "210",
+        "tip_force": 1800,
+        "youngs_modulus_gpa": 210
+      },
+      "writes": 0,
+      "sha256": "c7d30236720bbc84274e1f5e8c6f70749d08e1801c79836aaff38075f574a9e6"
+    },
+    {
+      "method": "fresh-editor-library-export",
+      "project": "4df19674c4dd511a",
+      "model": "6c1a48e0e93d4e09",
+      "latest": "5596c466e19bee2e",
+      "versionCount": 2,
+      "bar": {
+        "kind": "axial_bar_1d",
+        "model_schema_version": "kyuubiki.model/v1",
+        "length": 1.2,
+        "area": 0.01,
+        "elements": 6,
+        "material": "210",
+        "tip_force": 1800,
+        "youngs_modulus_gpa": 210
+      },
+      "writes": 0,
+      "sha256": "93d4aafca96dc0cbd4270f0745992a47fc274d3ceb1c7e2d40722ff8309bccee"
+    }
+  ],
+  "windowRows": ["73103 1D axial bar Updated: Dec 24 at 04:31 AM v1 · e93d4e09","73103 1D axial bar Updated: Dec 24 at 04:27 AM v1 · c99c0eb5"],
+  "visibleAfterLateRead": ["32 AXPopUpButton Unconfirmed saves | Unconfirmed saves | 1. 77f7c1ed · 2026-12-23 20:31:16 UTC · 4df19674c4dd511a","34 AXStaticText Check receipt","62 AXStaticText manual-study"],
+  "auditEvents": 9
+}

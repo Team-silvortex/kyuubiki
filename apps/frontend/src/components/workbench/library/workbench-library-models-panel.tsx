@@ -133,6 +133,9 @@ export function WorkbenchLibraryModelsPanel({
               renderItem={(model) => (
                 <button
                   className={`history-item${selectedModelId === model.id ? " history-item--active" : ""}`}
+                  data-workbench-saved-model={model.id}
+                  aria-current={selectedModelId === model.id || undefined}
+                  title={`${model.name} · ${model.id}`}
                   aria-busy={loadingModel === model.id}
                   onClick={() => onOpenSavedModel(model.id)}
                   type="button"

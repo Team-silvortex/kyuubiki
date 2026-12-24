@@ -152,14 +152,17 @@ pub(crate) fn prepare_run_root(root: &Path, host: &str, remote_run_root: &str) -
             root,
             host,
             format!(
-                "set -eu; umask 077; case {run_root} in \"$HOME/.kyuubiki/lab-runs/\"*) ;; *) exit 2 ;; esac; test ! -e {run_root}; mkdir -p {run_root}/source/workers/rust {run_root}/source/apps/web {run_root}/source/config"
+                "set -eu; umask 077; case {run_root} in \"$HOME/.kyuubiki/lab-runs/\"*) ;; *) exit 2 ;; esac; test ! -e {run_root}; mkdir -p {run_root}/source/workers/rust {run_root}/source/apps/web {run_root}/source/config {run_root}/source/schemas"
             ),
         )?,
     )
 }
 
-pub(crate) fn sync_sources_to(root: &Path, host: &str, remote_run_root: &str) -> RunnerResult<()> {
-    for (sources, destination) in [
+// Compiled into OperatorDispatchResult via @external_resource, not needed by the release.
+pub(crate) const ORCHESTRA_BUILD_SCHEMA: &str = "schemas/agent-task-result-retention.schema.json";
+
+fn source_transfers(root: &Path, host: &str, remote_run_root: &str) -> [(Vec<PathBuf>, String); 5] {
+    [
         (
             vec![root.join("workers/rust/")],
             format!("{host}:{remote_run_root}/source/workers/rust/"),
@@ -179,25 +182,44 @@ pub(crate) fn sync_sources_to(root: &Path, host: &str, remote_run_root: &str) ->
             vec![root.join("config/toolchains.json")],
             format!("{host}:{remote_run_root}/source/config/"),
         ),
-    ] {
-        require_zero(
-            "sync installed Runtime qualification source",
-            rsync_to(
-                root,
-                &[
-                    "target/",
-                    "deps/",
-                    "_build/",
-                    "tmp/",
-                    "erl_crash.dump",
-                    ".DS_Store",
-                ],
-                &sources,
-                &destination,
-            )?,
+        (
+            vec![root.join(ORCHESTRA_BUILD_SCHEMA)],
+            format!("{host}:{remote_run_root}/source/schemas/"),
+        ),
+    ]
+}
+
+pub(crate) fn sync_sources_to(root: &Path, host: &str, remote_run_root: &str) -> RunnerResult<()> {
+    require_zero(
+        "sync installed Runtime qualification source",
+        sync_sources_status(root, host, remote_run_root)?,
+    )
+}
+
+pub(crate) fn sync_sources_status(
+    root: &Path,
+    host: &str,
+    remote_run_root: &str,
+) -> RunnerResult<u8> {
+    for (sources, destination) in source_transfers(root, host, remote_run_root) {
+        let status = rsync_to(
+            root,
+            &[
+                "target/",
+                "deps/",
+                "_build/",
+                "tmp/",
+                "erl_crash.dump",
+                ".DS_Store",
+            ],
+            &sources,
+            &destination,
         )?;
+        if status != 0 {
+            return Ok(status);
+        }
     }
-    Ok(())
+    Ok(0)
 }
 
 fn remote_capture_command(options: &Options) -> String {
@@ -424,6 +446,20 @@ fn print_usage() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn offline_orchestra_build_preserves_compile_time_contract_path() {
+        let root = Path::new("repo");
+        let transfers = source_transfers(root, "lab", "run");
+        let (sources, _) = transfers
+            .iter()
+            .find(|(_, destination)| destination == "lab:run/source/schemas/")
+            .unwrap();
+        assert_eq!(
+            sources,
+            &[root.join("schemas/agent-task-result-retention.schema.json")]
+        );
+    }
 
     #[test]
     fn remote_command_installs_headless_before_source_detach() {

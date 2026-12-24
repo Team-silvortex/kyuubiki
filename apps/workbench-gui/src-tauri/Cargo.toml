@@ -1,6 +1,6 @@
 [package]
 name = "kyuubiki-workbench-gui"
-version = "3.10.3"
+version = "3.10.4"
 edition = "2024"
 license = "MIT"
 build = "build.rs"
@@ -12,6 +12,7 @@ lab-candidate = []
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+leselang-registered-host = { git = "https://github.com/Team-silvortex/leselang.git", rev = "4b6811bfbfe26633be40aa3574d4f8f59c853f05" }
 kyuubiki-desktop-runtime = { path = "../../../workers/rust/crates/desktop-runtime" }
 kyuubiki-headless-sdk = { path = "../../../sdks/rust" }
 serde = { version = "1", features = ["derive"] }

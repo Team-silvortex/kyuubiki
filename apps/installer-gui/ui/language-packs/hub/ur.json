@@ -4,9 +4,9 @@
   "language": "ur",
   "targetSurface": "hub",
   "name": "Urdu Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Urdu UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "پل کا نمونہ پیکیج یا اجرا کا نوٹ"
     },
     "dynamic": {
+      "modelNotStarted": "Lese اس مرحلے کی توثیق نہیں کر سکا۔ مرحلہ نہیں بھیجا گیا۔ منصوبہ دیکھ کر دوبارہ کوشش کریں۔",
+      "modelUnconfirmed": "مرحلہ بھیج دیا گیا لیکن تصدیق نہیں ملی۔ دوبارہ کوشش سے پہلے مطلوبہ ونڈو دیکھیں۔",
       "workloadConfirmClear": "Hub کی لائبریری خالی کریں؟ اصل پیکیج حذف نہیں ہوں گے۔",
       "workloadTrust": "اس سرور سے براہ راست رابطہ کر کے اسے قابل اعتماد کے طور پر محفوظ کریں؟ صرف بھروسا ہونے پر آگے بڑھیں۔",
       "workloadInvalidJson": "لائبریری فائل میں درست JSON نہیں ہے۔ فائل جانچ کر دوبارہ کوشش کریں۔",

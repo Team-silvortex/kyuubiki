@@ -1,30 +1,11 @@
 import { observation, navigation as navigate } from "./shared/leselang-gui-observation.js";
-import { registeredVisit, runNativeLese } from "./shared/lese-visit.js";
+import { runObservedLese, visitProgram } from "./shared/lese-visit.js";
 
-// The Installer owns this routine. The mailbox carries no script or service command.
-export const openInspection = `fn main() =
-  bind(b: gui.find(name: "open_services"), body:
-  bind(s: gui.observe(target: b), body:
-  bind(sent: gui.click(target: b, expected_revision: field(value: s, name: "revision")), body:
-  bind(p: gui.find(name: "current_page"), body:
-  bind(v: gui.observe(target: p), body:
-    field(value: v, name: "value"))))))`;
-
-// Service inspection is separate from navigating to the page. A command
-// handler may take longer than a VM effect: prepare once, then observe the
-// actual native receipt with a fresh, read-only registry.
-export const requestInspection = `fn main() =
-  bind(b: gui.find(name: "inspect_solvers"), body:
-  bind(s: gui.observe(target: b), body:
-  bind(sent: gui.click(target: b, expected_revision: field(value: s, name: "revision")), body:
-  bind(p: gui.find(name: "inspection_request"), body:
-  bind(v: gui.observe(target: p), body:
-    field(value: v, name: "value"))))))`;
-
-export const readInspection = `fn main() =
-  bind(p: gui.find(name: "solver_receipt"), body:
-  bind(v: gui.observe(target: p), body:
-    field(value: v, name: "value")))`;
+// Only the Installer chooses its controls. The mailbox carries no code. A slow
+// service check gets a fresh, read-only visit for the native receipt.
+export const openInspection = visitProgram("current_page", "open_services");
+export const requestInspection = visitProgram("inspection_request", "inspect_solvers");
+export const readInspection = visitProgram("solver_receipt");
 
 const ticket=/^inspect-(truss|stand|beam|field)-[0-9a-f]{32}$/;
 const fieldMethods=[
@@ -63,14 +44,7 @@ export async function inspectServices(invoke, navigation, visit, signal, availab
   };
   async function run(source, controls, check, output, action) {
     const scope = {window:"installer",epoch:id,session:crypto.randomUUID()};
-    const bridge = registeredVisit(scope,controls,check);
-    try {
-      const report = await runNativeLese(invoke,scope,source,bridge.handle,signal);
-      if (report?.result?.type!=="string") throw Error("inspection:readback");
-      const value = report.result.value;
-      bridge.verify(value,output,action);
-      return value;
-    } finally { bridge.close(); }
+    return runObservedLese({ invoke, scope, source, signal, controls, check, output, action });
   }
   const page = observation("Installer", navigation.page.bind(navigation));
   const initial = page.read().value;

@@ -74,42 +74,44 @@ The module/function/evidence tensor is now the first navigation gate for this
 roadmap. Run `make check-module-function-coverage-tensor` before claiming a
 roadmap area is closed.
 
-The active profile is `daji-3-7-hardening`; the book and package manifests target `3.10.3`. The sealed Workbench lab candidate remains `3.8.4`.
-The [November 27 review](../reports/tensor-recalibration-20261127.md) replays
-the six-case evidence archive and compares the same working tree before and
-after registering the lab pilot. The [November 13 Store/native review](../reports/tensor-recalibration-20261113.md)
-remains historical. The [version ledger](current-line.md#version-and-evidence-ledger)
-keeps installation separate from source and SDK versions.
+The active profile is `daji-3-10-automation`. The book and source packages
+target `3.10.4`. The [sealed Workbench candidate](current-line.md#version-and-evidence-ledger)
+is still `3.8.4`. The [December 23 review](../reports/tensor-recalibration-20261223.md)
+compares the same working tree before and after calibration. The
+[November 27 beam review](../reports/tensor-recalibration-20261127.md) and
+[November 13 Store review](../reports/tensor-recalibration-20261113.md) are
+historical, not updated certifications.
 
-| Measure | Same-tree before review | November 27 calibration |
-| --- | ---: | ---: |
-| Required coordinates | 77 | 77 |
-| Coordinates meeting every configured target | 48 (62.3%) | 47 (61.0%) |
-| Structural gaps | 0 | 0 |
-| Required-dimension presence gaps | 2 | 2 |
-| Below-target or scope-incomplete coordinates | 29 | 30 |
-| P0 coordinates at target | 32 / 55 | 31 / 55 |
-| P1 coordinates at target | 16 / 22 | 16 / 22 |
-| Dimension-score progress | 94.0% | 94.0% |
-| Named scenarios at target | 33 / 77 | 34 / 82 |
+| Measure | Before | December 23 | [Follow-up](../reports/coverage-p0-3103-20261223.md) |
+| --- | ---: | ---: | ---: |
+| Required coordinates | 77 | 81 | 81 |
+| Coordinates meeting all targets | 47 (61.0%) | 44 (54.3%) | 49 (60.5%) |
+| Structural gaps | 0 | 0 | 0 |
+| Required dimensions without evidence | 2 | 0 | 0 |
+| Coordinates with a grade or scenario gap | 30 | 37 | 32 |
+| P0 coordinates at target | 31 / 55 | 29 / 59 | 34 / 59 |
+| P1 coordinates at target | 16 / 22 | 15 / 22 | 15 / 22 |
+| Dimension-score progress | 94.0% | 94.3% | 94.6% |
+| Named scenarios at target | 34 / 82 | 43 / 100 | 57 / 100 |
 
-The nominal cross-host beam run adds one verified claim; cold installation
-identity, interruption recovery, non-developer project reopen and blind specimen
-comparison remain open. Only Agent validation newly falls below target.
-The 48 open scenarios overlap 30 coordinate gaps, including 24 P0.
-Neither percentage is code coverage, supported physics or reliability;
-the registry remains a reviewed subset. Release readiness remains `blocked`;
-the external usability gate, targets and priority weights are unchanged.
+The last two columns use the same requirements. Of 32 gaps, 20 already
+meet their dimension grade but lack specific scenarios. Do not add 43 open
+scenarios to 32 open coordinates or treat the dimension score as reliability.
+Readiness is `blocked` with 25 P0 coordinates plus a separate usability decision.
 
-The release-weighted queue now starts with `workbench-shell/validation`,
-`sdk-headless/sdk_headless`, `runtime-engine-solver/validation`,
-`runtime-installer/deployment_update`, then `runtime-protocol/sdk_operator`.
-The two missing required dimensions remain protocol Worker-SDK security and
-Workbench/Headless execution evidence. PWDT is not Headless: do not relabel
-GUI automation or delete requirements to turn the score green.
+The weighted queue starts with `runtime-engine-solver/validation`,
+`sdk-headless/sdk_headless`, `workbench-shell/validation`,
+`runtime-installer/deployment_update`, then `hub-shell/product_surface`.
+Separate the pre-bump installed trials from current package checks. An interrupted
+save was reconciled by identity, not resubmitted. That test and a two-host
+local-model study do not qualify a cloud-provider run.
 
 | Workstream | Coordinates | Next acceptance boundary |
 | --- | --- | --- |
+| Programmed GUI | Hub, shared desktop, Installer, Workbench / `gui_automation` | Nine of ten scenarios met; zero of four owners qualified. Bind one installed cloud study to the same approval, inspected Agents, saved inputs, results and reopened export. |
+| Model credentials | Hub security | Isolated installed relaunch, exact endpoint binding, rotation and deletion; no keys in reports. |
+| Portable execution | Protocol / `sdk_operator`; Workbench / `sdk_headless` | Prove the built package through native entry and the same portable policy across official SDKs. Admission fixtures and Rust parity alone are not enough. |
+| Current evidence | Headless runtime API; verification benchmark | Close the eight outstanding entries after 55 of 63 skipped Rust cases passed separately. Requalify all languages without skips. [3.10.4 diagnostics](../releases/usability-evidence/3.10.4/benchmark-1m-diagnostic.json): 35/40 completed. Address the beam timeout, check its thermal counterpart and resolve the spring and both modal residual failures before requalifying all 40 on one build. |
 | Real Store and installed flow | Workbench runtime API/security/validation; Installer Worker SDK | Deployed OIDC, consent/quota-safe download, real signed installation and matching GUI/WASM PWDT enable/deploy/run/recover. Local HTTPS fixtures do not close it. |
 | Native packages and isolation | Agent deployment/Worker SDK/benchmark; Operator SDK | Native TLS across hosts, current installed Unix faults, Windows process trees, real Linux ARM64 and whole-call overhead. SSH and old resident-host ABI evidence remain separate. |
 | Project package lifecycle | Installer Worker SDK; Orchestra workflow; Headless SDK | Portable bundle pins, controlled version replacement, authorized Orchestra admission and new API parity in separately distributed Rust/Python/Elixir packages. |
@@ -919,7 +921,7 @@ research journey.
 | 2 | Reject invalid physics and qualify metrics with independent references and convergence evidence before ranking. | `runtime-engine-solver/solver_execution`, `runtime-engine-solver/validation` |
 | 3 | Diagnose process loss, partitions, and cancellation; resume only authorized work without duplicate results or cascading failure. | `runtime-agent-cli/validation`, `orchestra-control-plane/validation`, `orchestra-control-plane/workflow_composition` |
 | 4 | Preserve TaskIR, operator identities, checkpoints, and KCore lineage across restart and replay. | `runtime-protocol/validation`, `sdk-headless/persistence_provenance`, `runtime-engine-solver/persistence_provenance` |
-| 5 | Make GUI review, PWDT automation, and human intervention consistent with the same persisted backend state. | `workbench-shell/product_surface`, `workbench-shell/runtime_api`, `workbench-shell/persistence_provenance` |
+| 5 | Reconcile cross-window Lese execution, local PWDT actions and human intervention with the same saved project. | `hub-shell/gui_automation`, `desktop-shared-ui/gui_automation`, `installer-shell/gui_automation`, `workbench-shell/gui_automation`, `workbench-shell/persistence_provenance` |
 | 6 | Measure sustained throughput, tail latency, memory, and cancellation cost on the qualified journey before expanding scale. | `runtime-engine-solver/benchmark`, `runtime-agent-cli/benchmark`, `orchestra-control-plane/benchmark`, `sdk-headless/benchmark` |
 
 Security, approval boundaries, and resource budgets are constraints on every

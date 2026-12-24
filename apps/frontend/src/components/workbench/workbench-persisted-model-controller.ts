@@ -434,7 +434,11 @@ export function openPersistedWorkbenchVersionById(versionId: string, effects: Pe
       dismissWorkbenchNotice(effects.setImportNotice);
       const payload = await effects.fetchModelVersion(versionId);
       if (!current() || !safely(scope?.ownsFeedback)) return workbenchOperationFailure(workbenchProjectContextChangedError(), effects.importFailedLabel);
-      validate?.(payload.version);
+      const pending = validate?.(payload.version);
+      if (pending) {
+        await pending;
+        if (!current() || !safely(scope?.ownsFeedback)) return workbenchOperationFailure(workbenchProjectContextChangedError(), effects.importFailedLabel);
+      }
       if (payload?.version?.version_id !== versionId || typeof payload.version.model_id !== "string"
         || !payload.version.model_id.trim() || typeof payload.version.project_id !== "string"
         || !payload.version.project_id.trim()) {
@@ -457,6 +461,8 @@ export function openPersistedWorkbenchVersionById(versionId: string, effects: Pe
     } catch (error) {
       const failure = workbenchOperationFailure(error, effects.importFailedLabel);
       if (!current() || !safely(scope?.ownsFeedback)) return failure;
+      // The recovery panel replaces the retired row with the current pending list.
+      if (failure.error.message === "checkpoint:pending_not_found") return failure;
       upsertWorkbenchAlert(effects.setSystemAlerts, {
         id: "persisted-version-open-error",
         message: failure.error.message,

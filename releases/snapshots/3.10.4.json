@@ -1,0 +1,60 @@
+{
+  "version": "3.10.4",
+  "codename": "daji",
+  "line": "3.x",
+  "status": "current",
+  "date": "2026-12-24",
+  "git_commit": "81b0a622",
+  "summary": "Verify the Agent pool in Installer before a Lese study starts. Take over in Workbench, check uncertain saves without resubmitting, and reopen the exact saved model even when another window reuses its name.",
+  "docs": {
+    "current_line": "docs/current-line.md",
+    "version_line": "docs/version-line.md",
+    "tutorial": "docs/tutorial-pwdt-automation.html#hub-lese-mission",
+    "data": "docs/data-lifecycle.html",
+    "automation": "reports/tensor-recalibration-20261223.md",
+    "recovery": "reports/coverage-p0-3103-20261223.md"
+  },
+  "verification": {
+    "source_revision_role": "Base revision before this source checkpoint, not a release tag.",
+    "leselang": {
+      "version": "0.5.1",
+      "lock": "config/leselang-test-lock.json",
+      "revision": "4b6811bfbfe26633be40aa3574d4f8f59c853f05",
+      "scope": "Hub grant, scoped visits, Installer inspection and Workbench action readback are distinct."
+    },
+    "prior_trials": {
+      "version": "3.10.3",
+      "scope": "Isolated pre-bump candidates. Not a 3.10.4 install, cloud-provider run or physical qualification.",
+      "two_host": "releases/usability-evidence/current/installed-lese-inspection-3.10.3.json",
+      "late_read": "releases/usability-evidence/current/installed-checkpoint-inflight-3.10.3.json",
+      "sdk": "releases/usability-evidence/current/installed-sdk-study-3.10.3.json"
+    },
+    "previous_installation_record": "releases/snapshots/3.10.2.json",
+    "one_million_diagnostic": "releases/usability-evidence/3.10.4/benchmark-1m-diagnostic.json",
+    "desktop_packaging": {
+      "date": "2026-12-24",
+      "status": "built and installed",
+      "platform": "macos-aarch64",
+      "kind": "app",
+      "signing": "Local ad hoc signatures, verified after installation. Not a notarized distribution.",
+      "installed_startup": {
+        "passed": 3,
+        "failed": 0
+      },
+      "startup_report": "releases/usability-evidence/3.10.4/macos-installed-desktop-smoke.json"
+    },
+    "runtime_payload": {
+      "previous_active_version": "3.10.2",
+      "manifest_sha256": "5a8ecd63361b6cb9c4016ef5aeed2ea660e800b39ab163b2fa8f4e0494316409",
+      "installed_manifest_digest_comparison": "Matches the sealed payload; 1803 file digests verified.",
+      "served_frontend_brand_version": "3.10.4",
+      "orchestra_health": "Two local endpoints, healthy watchdog, no active jobs, queued requests or outstanding execution leases at verification.",
+      "state_policy": "Copied the revision-4 library into the new version directory. The previous runtime and its library remain available for rollback.",
+      "copy_check": "Verified offline and after restart. SQLite quick_check passed, no foreign-key errors. Nine tables matched in both directions, including 192 completed jobs and 192 results.",
+      "live_ui_check": "In a separate Chromium session, Lese 0.5.1, PWDT and the installed editor agreed on an empty project catalog in manual and embedded modes. Eight samples exposed result, history and JSON/CSV export controls in manual mode. No write requests in these checks.",
+      "scope": "Interactive native startup and installed editor readback only. Not a new native three-window study, cloud model run or solve."
+    },
+    "public_distribution": "not performed",
+    "registry_publication": "not performed"
+  }
+}

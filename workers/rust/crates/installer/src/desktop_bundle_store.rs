@@ -114,6 +114,55 @@ pub fn active_desktop_bundle_entrypoints() -> Result<Vec<DesktopBundleEntrypoint
     active_desktop_bundle_entrypoints_in(&desktop_bundle_store_root()?, Platform::current())
 }
 
+/// A process started from the managed store must never select a peer from
+/// another installation, even if its own generation has since been replaced.
+pub fn managed_desktop_set(
+    component: &str,
+) -> Result<Option<Vec<DesktopBundleEntrypoint>>, String> {
+    let executable =
+        std::env::current_exe().map_err(|e| format!("cannot locate desktop host: {e}"))?;
+    managed_desktop_set_in(
+        &desktop_bundle_store_root()?,
+        Platform::current(),
+        &executable,
+        component,
+    )
+}
+
+pub(crate) fn managed_desktop_set_in(
+    store: &Path,
+    platform: Platform,
+    executable: &Path,
+    component: &str,
+) -> Result<Option<Vec<DesktopBundleEntrypoint>>, String> {
+    let canonical_store = match store.canonicalize() {
+        Ok(path) => path,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound && !executable.starts_with(store) => {
+            return Ok(None);
+        }
+        Err(e) => return Err(format!("cannot resolve desktop store: {e}")),
+    };
+    let executable = executable
+        .canonicalize()
+        .map_err(|e| format!("cannot resolve desktop host: {e}"))?;
+    if !executable.starts_with(&canonical_store) {
+        return Ok(None);
+    }
+    let entries = active_desktop_bundle_entrypoints_in(store, platform)?;
+    if !entries.iter().any(|entry| {
+        entry.component_id == component
+            && entry
+                .executable_path
+                .canonicalize()
+                .is_ok_and(|canonical| canonical == executable)
+    }) {
+        return Err(
+            "desktop host is not in the active bundle set; reopen the active version".into(),
+        );
+    }
+    Ok(Some(entries))
+}
+
 pub(crate) fn install_desktop_bundle_set_into(
     package_root: &Path,
     store: &Path,
@@ -202,7 +251,7 @@ pub(crate) fn active_desktop_bundle_root_in(
     store: &Path,
     platform: Platform,
 ) -> Result<PathBuf, String> {
-    let active = active_activation_in(store, platform)?;
+    let (active, _) = active_activation_in(store, platform)?;
     Ok(store.join(active.relative_path))
 }
 
@@ -210,8 +259,8 @@ pub(crate) fn active_desktop_bundle_entrypoints_in(
     store: &Path,
     platform: Platform,
 ) -> Result<Vec<DesktopBundleEntrypoint>, String> {
-    let root = active_desktop_bundle_root_in(store, platform)?;
-    let manifest = verify_desktop_bundle_set(&root, platform)?;
+    let (active, manifest) = active_activation_in(store, platform)?;
+    let root = store.join(active.relative_path);
     let components = manifest_by_component(&manifest);
     ["hub", "installer", "workbench"]
         .into_iter()
@@ -232,14 +281,13 @@ pub(crate) fn active_desktop_bundle_manifest_in(
     store: &Path,
     platform: Platform,
 ) -> Result<DesktopBundleSetManifest, String> {
-    let root = active_desktop_bundle_root_in(store, platform)?;
-    verify_desktop_bundle_set(&root, platform)
+    active_activation_in(store, platform).map(|(_, manifest)| manifest)
 }
 
 fn active_activation_in(
     store: &Path,
     platform: Platform,
-) -> Result<DesktopBundleActivationRecord, String> {
+) -> Result<(DesktopBundleActivationRecord, DesktopBundleSetManifest), String> {
     let active = latest_activation(store)?
         .ok_or_else(|| "no active installer-managed desktop bundle is available".to_string())?;
     validate_activation(&active, platform)?;
@@ -248,7 +296,7 @@ fn active_activation_in(
     if manifest.version != active.version || manifest.payload_sha256 != active.payload_sha256 {
         return Err("active desktop activation does not match its verified bundle set".to_string());
     }
-    Ok(active)
+    Ok((active, manifest))
 }
 
 fn activate_version(

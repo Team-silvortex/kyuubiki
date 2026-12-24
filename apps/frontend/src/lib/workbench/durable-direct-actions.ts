@@ -3,6 +3,11 @@ import { captureWorkbenchApiAuthority } from "../api/auth-context.ts";
 import { workbenchDurableDirectRunService, type DurableDirectRunService } from "./durable-direct-run.ts";
 
 type Client = Pick<RuntimeApiClient, "listDurableDirectExecutions" | "inspectDurableDirectExecution" | "cancelDurableDirectExecution">;
+export class DirectCancellationUnconfirmed extends Error {
+  constructor(cause: unknown) {
+    super("Cancellation unconfirmed. Inspect the original execution; do not retry automatically.", { cause });
+  }
+}
 export type DurableDirectInspection = {
   store_id?: string;
   execution_id: string;
@@ -18,7 +23,7 @@ export type DurableDirectInspection = {
 };
 
 export function createDurableDirectActions(client: Client, captureAuthority = captureWorkbenchApiAuthority, runService: DurableDirectRunService = workbenchDurableDirectRunService) {
-  return async (action: string, payload: Record<string, unknown>): Promise<Record<string, unknown> | null> => {
+  return async (action: string, payload: Record<string, unknown>, cancellationCurrent?: () => boolean): Promise<Record<string, unknown> | null> => {
     if (!["directExecution/pending", "directExecution/list", "directExecution/inspect", "directExecution/cancel"].includes(action)) return null;
     // Recovery awaits the journal; the caller may reuse its payload in the meantime.
     payload = { ...payload };
@@ -54,10 +59,18 @@ export function createDurableDirectActions(client: Client, captureAuthority = ca
       const value = await client.listDurableDirectExecutions(endpoint, 24, payload.after as string | null ?? null, storeId);
       result = { index: value.recovery };
     } else if (action === "directExecution/cancel") {
-      const value = await client.cancelDurableDirectExecution({ endpoint, execution_id: text("executionId"),
+      if (cancellationCurrent && !cancellationCurrent()) {
+        throw new Error("Direct execution confirmation expired. No cancellation sent. Inspect the original task again.");
+      }
+      const target = { endpoint, execution_id: text("executionId"),
         store_id: storeId,
-        process_instance_id: text("processInstanceId"), request_digest: text("requestDigest") });
-      result = { cancellation: value.recovery };
+        process_instance_id: text("processInstanceId"), request_digest: text("requestDigest") };
+      try {
+        const value = await client.cancelDurableDirectExecution(target);
+        result = { cancellation: value.recovery };
+      } catch (cause) {
+        throw new DirectCancellationUnconfirmed(cause);
+      }
     } else {
       const envelope = await client.inspectDurableDirectExecution({ endpoint, execution_id: text("executionId"), store_id: storeId });
       const { execution } = envelope;

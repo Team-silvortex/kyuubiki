@@ -68,12 +68,21 @@ if scenario != "real_agent" do
   WorkflowApi.configure_fake_agent_pool(fake_agent_port)
 end
 
+test_port =
+  if cut = System.get_env("KYUUBIKI_TEST_CHECKPOINT_CUT") do
+    true = scenario == "real_agent"
+    Code.require_file("installed_checkpoint_cut.exs", __DIR__)
+    KyuubikiWeb.TestSupport.InstalledCheckpointCut.arm!(cut)
+  else
+    0
+  end
+
 {:ok, server_pid} =
   Bandit.start_link(
     plug: KyuubikiWeb.Router,
     scheme: :http,
     ip: {127, 0, 0, 1},
-    port: 0,
+    port: test_port,
     startup_log: false
   )
 

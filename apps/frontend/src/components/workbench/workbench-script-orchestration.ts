@@ -2,6 +2,7 @@
 
 import { getWorkbenchScriptActionDefinition } from "@/lib/scripting/workbench-script-runtime";
 import { evaluateWorkbenchUxActionGuardrail } from "@/components/workbench/workbench-ux-action-guardrails";
+import { confirmDirectCancellation } from "./system/direct-cancel-approval";
 
 export async function invokeWorkbenchScriptAction(options: Record<string, any>): Promise<Record<string, unknown>> {
   const actionDefinition = getWorkbenchScriptActionDefinition(options.action);
@@ -55,18 +56,31 @@ export async function invokeWorkbenchScriptAction(options: Record<string, any>):
         : options.language === "ja"
           ? `操作 ${options.action} は高リスクで、機微データの変更・削除・出力を行う可能性があります。\n\n実行を続けますか。`
           : `The action ${options.action} is high risk and may modify, delete, or export sensitive data.\n\nConfirm execution?`;
-    if (typeof window !== "undefined" && !window.confirm(confirmationMessage)) {
-      const summary =
-        options.language === "zh"
+    let stopReason = "";
+    let declined = true;
+    if (options.action === "directExecution/cancel") {
+      const decision = await confirmDirectCancellation(options.payload, options.language, options.signal, options.cancelRoute);
+      if (decision.decision === "approved") {
+        options = { ...options, payload: decision.pinned,
+          stateArgs: { ...options.stateArgs, payload: decision.pinned, cancellationCurrent: decision.current } };
+      } else {
+        stopReason = decision.reason;
+        declined = decision.decision === "declined";
+      }
+    } else if (typeof window !== "undefined" && !window.confirm(confirmationMessage)) {
+      stopReason = options.language === "zh"
           ? "已被操作员取消确认。"
           : options.language === "ja"
             ? "オペレーター確認で取り消されました。"
             : "Cancelled by operator confirmation.";
+    }
+    if (stopReason) {
+      const summary = stopReason;
       options.recordSecurityAuditEvent({
         action: options.action,
         source: options.source,
         risk: auditRisk,
-        status: "cancelled",
+        status: declined ? "cancelled" : "failed",
         note: summary,
       });
       options.appendScriptActionLog({

@@ -57,11 +57,9 @@
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent 50%), rgba(31, 35, 40, 0.92);
   color: var(--ink);
 }
-.assistant-model-connection__section select[size] { height: auto; min-height: 68px; max-height: 160px; padding: 4px; }
 .assistant-model-connection__section option { padding: 7px; }
 .assistant-model-connection .card-copy { margin: 0; font-size: 0.74rem; line-height: 1.5; }
 .assistant-model-connection .ghost-button { min-height: 30px; padding: 6px 10px; font-size: 0.76rem; }
-.assistant-model-connection__presets,
 .assistant-model-connection__test,
 .assistant-model-connection__key-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .assistant-model-connection__key-actions small { flex: 1 1 100%; }
@@ -69,8 +67,6 @@
 .assistant-model-connection__trust input { flex: 0 0 16px; width: 16px; height: 16px; min-height: 0; padding: 0; margin: 2px 0 0; }
 .assistant-model-connection__trust strong { display: block; color: var(--ink); font-weight: 500; }
 .assistant-model-connection__message { margin: 0; padding: 8px; border-inline-start: 2px solid currentColor; background: rgba(255, 255, 255, 0.025); font-size: 0.75rem; line-height: 1.5; overflow-wrap: anywhere; }
-.assistant-model-connection__picker { gap: 4px; flex-wrap: wrap; }
-.assistant-model-connection__picker .panel-tab { min-height: 30px; padding: 6px 10px; font-size: 0.76rem; }
 .assistant-model-connection__advanced { padding-block: 10px; border-top: 1px solid var(--line); }
 .assistant-model-connection__advanced summary { color: var(--muted); font-size: 0.76rem; }
 .assistant-model-connection__advanced .card-copy { margin-top: 8px; }

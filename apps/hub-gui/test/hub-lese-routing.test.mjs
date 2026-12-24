@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { inspectRoute, editorCarrier } from "../ui/hub-lese-route.js";
+import { inspectRoute, inspectionIssue } from "../ui/hub-lese-route.js";
+import { editorVisit } from "../../workbench-gui/ui/study-visit.js";
 import { preflightIssue, leseIssue } from "../ui/hub-lese-form.js";
-import { authorMessages, createLeseAuthor, StudyCorrectionStop } from "../ui/hub-lese-author.js";
+import { authorMessages, createLeseAuthor, StudyCorrectionStop, inspectionStop } from "../ui/hub-lese-author.js";
 import { matchesRejection } from "../ui/hub-lese-session.js";
 import { trussRejection } from "../ui/shared/truss-study-copy.js";
 import { trussReport } from "../ui/hub-truss-session.js";
@@ -38,6 +39,15 @@ test("sizing starts from a complete FEM envelope, not a suggested answer or an u
   assert.match(revise([failed,pass]),/Round 2 bar measurements/);
   assert.doesNotMatch(revise([failed,pass]),/put into areas_mm2|private-worker/);
   assert.doesNotMatch(revise([failed,pass]),/uniform_mm2/);
+  const reduced=trial(12,1.1);
+  assert.match(revise([reduced]),/Larger untested stock \(mm2\): 16, 20/);
+  assert.match(revise([failed,pass]),/"uniformAreaMm2":32/);
+  assert.doesNotMatch(revise([failed,pass]),/memberOrder|peakPerMemberMPa|"areasMm2"/);
+  const varying=trial(12,1.1);
+  varying.design.bars.push([1,0,20]);
+  for (const r of varying.results) r.stressesMPa.push(0.125);
+  assert.match(revise([varying]),/"memberOrder":\[\[0,1\],\[1,0\]\]/);
+  assert.match(revise([varying]),/"areasMm2":\[12,20\]/);
   failed.results.pop();
   assert.throws(()=>revise([failed,pass]),/lese:incomplete/);
 });
@@ -111,14 +121,19 @@ test("old and duplicate responses cannot discharge an editor effect",async()=>{
   const scope={window:"workbench",epoch:"b".repeat(32),session:"c".repeat(32)};
   const reply={...scope,request_id:1};
   let attempts=0;
-  const transport=editorCarrier({check(){},send(){attempts++;},
+  const replies=[];
+  const transport=editorVisit({describe(){},send:m=>replies.push(m),post:()=>{attempts++;},
     async execute(_,__,___,exchange){await exchange(reply);return {result:{type:"string",value:"ok"}};}});
-  const pending=transport.run(scope,"program");
+  transport.begin({approvedAt:Date.now()});
+  transport.fromEditor({type:"script",scope});
+  const pending=transport.fromHub({type:"program",scope,source:"program"});
+  const deliver=reply=>transport.fromEditor({type:"reply",reply});
   for (const invalid of [{epoch:"old"},{session:"old"},{request_id:2},{window:"hub"}])
-    assert.throws(()=>transport.reply({...reply,...invalid}),/lese:stale/);
-  transport.reply(reply);
-  assert.throws(()=>transport.reply(reply),/lese:stale/);
-  assert.equal(await pending,"ok");
+    assert.throws(()=>deliver({...reply,...invalid}),/study:invalid/);
+  deliver(reply);
+  assert.throws(()=>deliver(reply),/study:invalid/);
+  await pending;
+  assert.deepEqual(replies.at(-1),{type:"result",epoch:scope.epoch,session:scope.session,value:"ok"});
   assert.equal(attempts,1);
 });
 
@@ -137,6 +152,20 @@ test("a stage may reuse its accepted reader but never retries a provider transpo
   await assert.rejects(author.write("build",[]),/lese:repeat/);
   assert.equal(usage.length,2);
   assert.ok(!JSON.stringify(usage).includes("untrusted"));
+});
+
+test("an unmatched pool is not a missing receipt or an instruction to retry unconfirmed writes",()=>{
+  for (const code of ["study:unverified","study:changed","lese:changed"]) {
+    assert.equal(inspectionIssue(code),"poolMismatch");
+    assert.equal(inspectionIssue(new Error(code)),"poolMismatch");
+    assert.match(leseIssue("en",inspectionIssue(code)),/approved Agents.*identities and builds/);
+    assert.match(leseIssue("zh",inspectionIssue(code)),/服务.*身份.*构建/);
+  }
+  for (const fault of ["handoff:expired", "study:blocked", "study:unverified private detail",
+    {failure:{code:"study:changed"}},null]) {
+    assert.equal(inspectionIssue(fault),"ticket");
+    assert.doesNotMatch(leseIssue("en",inspectionIssue(fault)),/private detail|approved Agents/);
+  }
 });
 
 test("a native denial is not mistaken for a solver or model failure",()=>{
@@ -174,6 +203,44 @@ test("geometry feedback stays geometric; no arbitrary detail or unrelated write 
   assert.equal(trussRejection("zh","bars").label,"请检查展开后的杆件数量与格式");
 });
 
+test("the first inspection card keeps four functions, no geometry or controls outside the read-only route",()=>{
+  const messages=authorMessages({stage:"inspect",brief:instrumentRack(),goal:"untrusted note",trials:[]});
+  assert.deepEqual(messages.map(item=>item.role),["system","user"]);
+  const source=messages[0].content;
+  assert.deepEqual(Array.from(source.matchAll(/^fn (\w+)\(/gm),m=>m[1]),["press","get","submit","main"]);
+  assert.match(source,/expected_revision: field/);
+  assert.match(source,/submit\(button: "draw", result: "legend"\)/);
+  assert.doesNotMatch(source,/gui\.set_text|inspect_services|nodes_mm|untrusted note/);
+  assert.match(messages[1].content,/draw with inspect_services and legend with receipt/);
+});
+
+test("read and single-value cards teach syntax without a solution or unrelated controls",()=>{
+  const brief=instrumentRack();
+  const card=stage=>authorMessages({stage,brief,trials:[],goal:"private goal"});
+  const [system,task]=card("read");
+  assert.deepEqual(Array.from(system.content.matchAll(/^fn (\w+)/gm),m=>m[1]),["get","main"]);
+  assert.match(system.content,/get\(key: "legend"\)/);
+  assert.doesNotMatch(system.content,/gui\.(click|set_text)|receipt|private goal/);
+  assert.match(task.content,/legend with receipt/);
+  const select=card("select");
+  assert.match(select.at(-1).content,/caption with winner.*draw with finish/);
+  assert.doesNotMatch(select[0].content,/winner|run_cases|edits_mm2/);
+});
+
+test("only an actual planner stop before inspection can say no project was created",()=>{
+  const stop=new StudyCorrectionStop("budget");
+  const issue=inspectionStop(stop,"pairing",false);
+  assert.equal(issue.leseStage,"inspect");
+  assert.match(leseIssue("en",issue.leseIssue,issue.code),/limit reached.*No project was created/);
+  assert.match(leseIssue("zh",issue.leseIssue,issue.code),/上限.*未创建项目/);
+  for (const e of [Error("lese:budget"),"lese:budget",Error("lese:unconfirmed"),{reason:"budget"}]) {
+    assert.equal(inspectionStop(e,"pairing",false),undefined);
+  }
+  assert.equal(inspectionStop(stop,"pairing",true),undefined);
+  assert.equal(inspectionStop(stop,"executing",false),undefined);
+  assert.equal(inspectionStop(stop,"archive",false),undefined);
+});
+
 test("a repeated correction and an exhausted budget are local, not an unknown remote commit",async()=>{
   const attempts=[];
   const author=createLeseAuthor({brief:instrumentRack(true),connection:{protocol:"chat"},goal:"",
@@ -191,6 +258,22 @@ test("a repeated correction and an exhausted budget are local, not an unknown re
   assert.doesNotMatch(leseIssue("en","unknown","private"),/No change committed|private/);
   await author.write("build",[],{issue:"duplicate",member:[4,2]});
   await assert.rejects(author.write("build",[],{issue:"syntax"}),stop("budget"));
+});
+
+test("the compact build card offers feasible drawing inputs, not a solver decision",()=>{
+  const brief=instrumentRack();
+  const make=()=>authorMessages({stage:"build",brief,trials:[],goal:""});
+  const [system,,body]=make().map(m=>m.content);
+  assert.doesNotMatch(system,/nodes_mm|run_cases|nearby/);
+  const pairs=body.split("\n").find(line=>line.startsWith("[287,"));
+  assert.deepEqual(pairs.split(" ").map(s=>JSON.parse(s)),brief.sectionStockMm2.map(a=>[287,a]));
+  assert.doesNotMatch(body,/volumeCm3|winner|fn main\(\) = .*nodes_mm/);
+  brief.sectionStockMm2=[18,23];
+  assert.match(make()[2].content,/\n\[287,18\] \[287,23\]\n/);
+  brief.clearanceMm=[490,1,600,185];
+  const blocked=make()[2].content;
+  assert.doesNotMatch(blocked,/geometry menu|\[287,23\]/);
+  assert.match(blocked,/JSON array of paths for chains_mm2/);
 });
 
 test("the card reflects the actual geometry, not an answer or a fixed list of blocked bars",()=>{

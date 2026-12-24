@@ -1,0 +1,185 @@
+{
+  "schema": "kyuubiki.installed-checkpoint-owner-proof/v1",
+  "base": "81b0a62202601bbcfee9315273c70d69b6b2cc9a",
+  "scope": "isolated installed macOS arm64 Workbench / SQLite / two processes / two identical Save As",
+  "command": "node tests/integration/workbench-checkpoint-owner-macos.mjs --installed",
+  "boundary": "Real UI and services. First committed reply held across SIGKILL; second committed reply dropped in the relay. Explicitly recheck after returning to the library. No physical power loss, release DMG, user library, cloud or scale claim.",
+  "failed": {
+    "trial": "checkpoint-owner-5yGQ4q",
+    "passed": false,
+    "rawSha256": "290d091a20dea9bb3c2e9c1d558be3911b72841e3c5be7b6c99254f986f70cc1",
+    "editor": {
+      "files": 132,
+      "sha256": "4af30ff5fadc53696a2f8405196f3971f109940028268b922a958bc9c117f3b7"
+    },
+    "last": {
+      "op": "done",
+      "at": 1798054743780,
+      "pid": [19570,19606],
+      "refs": [],
+      "reads": 7,
+      "writes": 2
+    },
+    "observed": "stale model count 1 despite two commits; trial expected six receipt reads and omitted the manual recheck after returning to the library"
+  },
+  "rawSha256": "1bc853309d20466894742fff123147e9041ed2ec705554acca96a9c1076a0b2a",
+  "trial": "checkpoint-owner-7yH3mm",
+  "points": [
+    {"op":"cut","at":1798055336056,"pid":[20541],"refs":["82e40986"],"reads":0,"writes":1,"committed":[{"ref":"82e40986e630ccce8aa7f3a8d48aff703f1dc6854f5df671ffb70f494b2f60b0","model":"1a2351947d738ed7","version":"2dcd272a01b845ac","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"}]},
+    {"op":"second","at":1798055365346,"pid":[20588],"refs":["82e40986"],"reads":1,"writes":1,"committed":[{"ref":"82e40986e630ccce8aa7f3a8d48aff703f1dc6854f5df671ffb70f494b2f60b0","model":"1a2351947d738ed7","version":"2dcd272a01b845ac","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"}]},
+    {"op":"both","at":1798055406743,"pid":[20588,20617],"refs":["82e40986"],"reads":2,"writes":1,"committed":[{"ref":"82e40986e630ccce8aa7f3a8d48aff703f1dc6854f5df671ffb70f494b2f60b0","model":"1a2351947d738ed7","version":"2dcd272a01b845ac","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"}]},
+    {"op":"released","at":1798055414872,"pid":[20588,20617],"refs":[],"reads":3,"writes":1,"committed":[{"ref":"82e40986e630ccce8aa7f3a8d48aff703f1dc6854f5df671ffb70f494b2f60b0","model":"1a2351947d738ed7","version":"2dcd272a01b845ac","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"}]},
+    {"op":"replacement","at":1798055428514,"pid":[20588,20617],"refs":["c4c01a26"],"reads":3,"writes":2,"committed":[{"ref":"82e40986e630ccce8aa7f3a8d48aff703f1dc6854f5df671ffb70f494b2f60b0","model":"1a2351947d738ed7","version":"2dcd272a01b845ac","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"},{"ref":"c4c01a2635882a3177db300f7ffa6e0c299d429f25ec02f6d4f7407d70c0af46","model":"923c1d0c83e7677e","version":"a4b46c7292739be0","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"}]},
+    {"op":"stale","at":1798055443721,"pid":[20588,20617],"refs":["c4c01a26"],"reads":3,"writes":2,"committed":[{"ref":"82e40986e630ccce8aa7f3a8d48aff703f1dc6854f5df671ffb70f494b2f60b0","model":"1a2351947d738ed7","version":"2dcd272a01b845ac","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"},{"ref":"c4c01a2635882a3177db300f7ffa6e0c299d429f25ec02f6d4f7407d70c0af46","model":"923c1d0c83e7677e","version":"a4b46c7292739be0","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"}]},
+    {"op":"checked","at":1798055454274,"pid":[20588,20617],"refs":["c4c01a26"],"reads":4,"writes":2,"committed":[{"ref":"82e40986e630ccce8aa7f3a8d48aff703f1dc6854f5df671ffb70f494b2f60b0","model":"1a2351947d738ed7","version":"2dcd272a01b845ac","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"},{"ref":"c4c01a2635882a3177db300f7ffa6e0c299d429f25ec02f6d4f7407d70c0af46","model":"923c1d0c83e7677e","version":"a4b46c7292739be0","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"}]},
+    {"op":"opened","at":1798055462710,"pid":[20588,20617],"refs":["c4c01a26"],"reads":5,"writes":2,"committed":[{"ref":"82e40986e630ccce8aa7f3a8d48aff703f1dc6854f5df671ffb70f494b2f60b0","model":"1a2351947d738ed7","version":"2dcd272a01b845ac","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"},{"ref":"c4c01a2635882a3177db300f7ffa6e0c299d429f25ec02f6d4f7407d70c0af46","model":"923c1d0c83e7677e","version":"a4b46c7292739be0","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"}]},
+    {"op":"rechecked","at":1798055517073,"pid":[20588,20617],"refs":["c4c01a26"],"reads":6,"writes":2,"committed":[{"ref":"82e40986e630ccce8aa7f3a8d48aff703f1dc6854f5df671ffb70f494b2f60b0","model":"1a2351947d738ed7","version":"2dcd272a01b845ac","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"},{"ref":"c4c01a2635882a3177db300f7ffa6e0c299d429f25ec02f6d4f7407d70c0af46","model":"923c1d0c83e7677e","version":"a4b46c7292739be0","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"}]},
+    {"op":"done","at":1798055536013,"pid":[20588,20617],"refs":[],"reads":7,"writes":2,"committed":[{"ref":"82e40986e630ccce8aa7f3a8d48aff703f1dc6854f5df671ffb70f494b2f60b0","model":"1a2351947d738ed7","version":"2dcd272a01b845ac","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"},{"ref":"c4c01a2635882a3177db300f7ffa6e0c299d429f25ec02f6d4f7407d70c0af46","model":"923c1d0c83e7677e","version":"a4b46c7292739be0","payload":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768"}]}
+  ],
+  "passed": true,
+  "editor": {
+    "origin": "http://127.0.0.1:53977",
+    "original": {
+      "files": 132,
+      "sha256": "654d58da9b1bddc3bd8be8c25168b99bc8d06a7d1eeade84ffea83ae087b0a61"
+    },
+    "served": {
+      "files": 132,
+      "sha256": "08b2157fd8a842dabbc302c744aafd855d7878391ac332794970be27c1dfe088"
+    }
+  },
+  "trace": [
+    {"method":"POST","path":"/api/v1/projects/1ca58dd0191e501a/models","at":1798055326702,"requestSha256":"0a34c8a93f1b97add4b6e0423d28739f06e24b87f0de4a62f221e18272d3c97f","payloadSha256":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768","requestIdSha256":"cf8f1858ba8d84b8d16ba239191714af92fd18304d83c4e8655fb4060543fd66","status":201,"receiptSha256":"59fce18523e804e88c6df839c154a609c64ddc360c68ac86f43acc5f8d53c5fd","committed":1798055326709,"released":1798055336243,"reason":"workbench-exited","clientClosed":false,"sent":1798055336245},
+    {"method":"GET","path":"/api/v1/checkpoints/model/1ca58dd0191e501a/:request","at":1798055361419,"status":200,"checkpoint":"committed","requestIdSha256":"cf8f1858ba8d84b8d16ba239191714af92fd18304d83c4e8655fb4060543fd66"},
+    {"method":"GET","path":"/api/v1/checkpoints/model/1ca58dd0191e501a/:request","at":1798055402745,"status":200,"checkpoint":"committed","requestIdSha256":"cf8f1858ba8d84b8d16ba239191714af92fd18304d83c4e8655fb4060543fd66"},
+    {"method":"GET","path":"/api/v1/checkpoints/model/1ca58dd0191e501a/:request","at":1798055410881,"status":200,"checkpoint":"committed","requestIdSha256":"cf8f1858ba8d84b8d16ba239191714af92fd18304d83c4e8655fb4060543fd66"},
+    {"method":"POST","path":"/api/v1/projects/1ca58dd0191e501a/models","at":1798055424188,"requestSha256":"abb9785465b1023745850b0e61d21b647f38f5821ed4f9ad824d71f66b59f90b","payloadSha256":"122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768","requestIdSha256":"ed0dd99e87e628e131c67f5d3057dcb96100f7851f1676b3733d81badefc6f13","status":201,"receiptSha256":"da1cb874e229088f8f670e54db6f8cb86f8a56501e46da854baea4326320420f","committed":1798055424191,"disconnected":1798055424191},
+    {"method":"GET","path":"/api/v1/checkpoints/model/1ca58dd0191e501a/:request","at":1798055450109,"status":200,"checkpoint":"committed","requestIdSha256":"ed0dd99e87e628e131c67f5d3057dcb96100f7851f1676b3733d81badefc6f13"},
+    {"method":"GET","path":"/api/v1/checkpoints/model/1ca58dd0191e501a/:request","at":1798055458193,"status":200,"checkpoint":"committed","requestIdSha256":"ed0dd99e87e628e131c67f5d3057dcb96100f7851f1676b3733d81badefc6f13"},
+    {"method":"GET","path":"/api/v1/checkpoints/model/1ca58dd0191e501a/:request","at":1798055511272,"status":200,"checkpoint":"committed","requestIdSha256":"ed0dd99e87e628e131c67f5d3057dcb96100f7851f1676b3733d81badefc6f13"},
+    {"method":"GET","path":"/api/v1/checkpoints/model/1ca58dd0191e501a/:request","at":1798055522082,"status":200,"checkpoint":"committed","requestIdSha256":"ed0dd99e87e628e131c67f5d3057dcb96100f7851f1676b3733d81badefc6f13"}
+  ],
+  "opens": [
+    {
+      "method": "GET",
+      "path": "/api/v1/projects",
+      "at": 1798055458200,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/model-versions/a4b46c7292739be0",
+      "at": 1798055458207,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/projects",
+      "at": 1798055536329,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/projects",
+      "at": 1798055537294,
+      "status": 200
+    }
+  ],
+  "project": "1ca58dd0191e501a",
+  "baseline": [
+    {
+      "id": "owned-live-agent",
+      "os": "macos",
+      "arch": "aarch64",
+      "executable_sha256": "40b768e76e3b043cd48484ebfacc3a57d85b1115f6fa742f293ef8cda3870659",
+      "instance": "agent-instance-20304-1798055210078-1",
+      "starts": 0,
+      "port": 53964
+    },
+    {
+      "id": "owned-live-peer",
+      "os": "macos",
+      "arch": "aarch64",
+      "executable_sha256": "40b768e76e3b043cd48484ebfacc3a57d85b1115f6fa742f293ef8cda3870659",
+      "instance": "agent-instance-20305-1798055210168-1",
+      "starts": 0,
+      "port": 53968
+    }
+  ],
+  "desktop": {
+    "version": "3.10.3",
+    "payloadSha256": "24600744150914d2546a929d091088dbd7a398d6d09b0674e547b009c3a41445",
+    "generation": 1,
+    "installerSha256": "230cfa3ba43441ed2c86e190e33f4add8e89b4be1966dc8a658445afda49c443"
+  },
+  "candidates": [
+    {
+      "id": "com.kyuubiki.installer.trialrhclmg",
+      "sha256": "d192a276fddb21cf269eeeafe32c3de74ca3af321fe06151cd418c3281c882d1",
+      "product": "Installer"
+    },
+    {
+      "id": "com.kyuubiki.workbench.trialrhclmg",
+      "sha256": "6d962d4926fe22e0decbfc2d7ee462690506db6e4c04870f2d0fbc80bb015c26",
+      "product": "Workbench",
+      "pid": 20541
+    },
+    {
+      "id": "com.kyuubiki.hub.trialrhclmg",
+      "sha256": "b560e752c3b49687692a32b0e19041161ae7f60d1a5cc270e850d04e3a1c8048",
+      "product": "Hub"
+    }
+  ],
+  "restart": {
+    "old": 20541,
+    "killed": 1798055336155,
+    "reopened": 1798055336277,
+    "pid": 20588,
+    "sha256": "6d962d4926fe22e0decbfc2d7ee462690506db6e4c04870f2d0fbc80bb015c26"
+  },
+  "second": 20617,
+  "sameSlot": true,
+  "nativeOpenCount": 2,
+  "exports": [
+    {
+      "method": "fresh-editor-library-export",
+      "project": "1ca58dd0191e501a",
+      "model": "1a2351947d738ed7",
+      "latest": "2dcd272a01b845ac",
+      "versionCount": 2,
+      "bar": {
+        "kind": "axial_bar_1d",
+        "model_schema_version": "kyuubiki.model/v1",
+        "length": 1.2,
+        "area": 0.01,
+        "elements": 6,
+        "material": "210",
+        "tip_force": 1800,
+        "youngs_modulus_gpa": 210
+      },
+      "writes": 0,
+      "sha256": "ab3e04010d634de03836f3119138d50f29347504845f4c5f26c14a6f4375aeb3"
+    },
+    {
+      "method": "fresh-editor-library-export",
+      "project": "1ca58dd0191e501a",
+      "model": "923c1d0c83e7677e",
+      "latest": "a4b46c7292739be0",
+      "versionCount": 2,
+      "bar": {
+        "kind": "axial_bar_1d",
+        "model_schema_version": "kyuubiki.model/v1",
+        "length": 1.2,
+        "area": 0.01,
+        "elements": 6,
+        "material": "210",
+        "tip_force": 1800,
+        "youngs_modulus_gpa": 210
+      },
+      "writes": 0,
+      "sha256": "ebf43ee02e2ad1f6726b912bfeed27b6a6b568eaaf2110425c142bcf0810dc7d"
+    }
+  ],
+  "windowRows": ["73103 1D axial bar Updated: Dec 24 at 03:50 AM v1 · 83e7677e","73103 1D axial bar Updated: Dec 24 at 03:48 AM v1 · 7d738ed7"],
+  "auditEvents": 9
+}

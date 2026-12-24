@@ -4,9 +4,9 @@
   "language": "el",
   "targetSurface": "hub",
   "name": "Greek Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Greek UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "Πακέτο γέφυρας ή σημείωση έκδοσης"
     },
     "dynamic": {
+      "modelNotStarted": "Το Lese δεν μπόρεσε να επαληθεύσει το βήμα. Δεν στάλθηκε. Ελέγξτε το σχέδιο και δοκιμάστε ξανά.",
+      "modelUnconfirmed": "Το βήμα στάλθηκε χωρίς επιβεβαίωση. Ελέγξτε το παράθυρο προορισμού πριν δοκιμάσετε ξανά.",
       "workloadConfirmClear": "Να αδειάσει η βιβλιοθήκη του Hub; Τα αρχικά πακέτα δεν θα διαγραφούν.",
       "workloadTrust": "Να γίνει απευθείας σύνδεση στον διακομιστή και αποθήκευσή του ως έμπιστου; Συνεχίστε μόνο αν τον εμπιστεύεστε.",
       "workloadInvalidJson": "Το αρχείο βιβλιοθήκης δεν περιέχει έγκυρο JSON. Ελέγξτε το και δοκιμάστε ξανά.",

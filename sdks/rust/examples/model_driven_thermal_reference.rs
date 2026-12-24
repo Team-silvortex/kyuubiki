@@ -297,7 +297,69 @@ fn run(root: &Path, key: &Path, suite: scenarios::Suite) -> Result<(), String> {
     Ok(())
 }
 
+// Build a new replay corpus through the real SDK. No provider, key or user studies.
+fn prepare_replay(root: &Path, port: &str) -> Result<(), Box<dyn std::error::Error>> {
+    if env::var("KYUUBIKI_LIVE_RESEARCH").as_deref() != Ok("1") {
+        return Err("explicit opt-in required: KYUUBIKI_LIVE_RESEARCH=1".into());
+    }
+    let limit = planar_patch::NAMES.len()
+        + 2 * bending_model::NAMES.len()
+        + 3 * bending_model::ENERGY_NAMES.len();
+    if limit > policy::MAX_JOBS {
+        return Err("replay exceeds approved job budget".into());
+    }
+    fs::create_dir(root)?;
+    provider::retain(
+        root,
+        "approval.json",
+        &json!({
+            "scope":"local_sdk_thermal_replay","max_jobs":limit,"model_calls":0,"automatic_retry":false
+        }),
+    )?;
+    let mut study = study::Study::isolated(root, port)?;
+    for name in planar_patch::NAMES {
+        study.evaluate_patch(planar_patch::Case::new(name, 1)?, "sdk_planar_replay")?;
+    }
+    for name in bending_model::NAMES {
+        for level in [1, 4] {
+            study.evaluate_bending(bending_model::Case::new(name, level)?, "sdk_bending_replay")?;
+        }
+    }
+    for name in bending_model::ENERGY_NAMES {
+        for level in [1, 2, 4] {
+            study.evaluate_bending(bending_model::Case::new(name, level)?, "sdk_energy_replay")?;
+        }
+    }
+    let ids = study
+        .rows
+        .iter()
+        .filter_map(|r| r["job_id"].as_str())
+        .collect::<BTreeSet<_>>();
+    if study.jobs != limit || ids.len() != limit {
+        return Err("incomplete or repeated replay job".into());
+    }
+    provider::retain(
+        root,
+        "report.json",
+        &json!({
+            "complete":true, "api_calls":0, "jobs":study.jobs,"cases":study.rows
+        }),
+    )?;
+    println!(
+        "Verified {} thermal replay jobs with no model calls",
+        study.jobs
+    );
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    if env::args().nth(1).as_deref() == Some("--prepare-sdk-replay") {
+        let args: Vec<_> = env::args().skip(2).collect();
+        let [path, port] = args.as_slice() else {
+            return Err("usage: --prepare-sdk-replay <new-directory> <loopback-test-port>".into());
+        };
+        return prepare_replay(Path::new(path), port);
+    }
     if env::args().nth(1).as_deref() == Some("--offline-bending-order") {
         let args: Vec<_> = env::args().skip(2).collect();
         if args.len() != 1 {

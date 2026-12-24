@@ -1,10 +1,10 @@
 import { beamApprovalActive, beamMission } from "./shared/beam-mission.js";
 import { trussLeseStudy, checkTrussProof, trussChoice, trussSummary } from "./shared/truss-study.js";
 import { trussReport } from "./hub-truss-session.js";
-import { runStudyFrame } from "./hub-study-channel.js";
-import { createLeseAuthor, StudyCorrectionStop } from "./hub-lese-author.js";
+import { runStudyVisit } from "./hub-study-channel.js";
+import { createLeseAuthor, StudyCorrectionStop, inspectionStop } from "./hub-lese-author.js";
 import { trussRejection } from "./shared/truss-study-copy.js";
-import { inspectRoute, editorCarrier } from "./hub-lese-route.js";
+import { inspectRoute, inspectionIssue } from "./hub-lese-route.js";
 import { rackProgramStages, sameStudyHead } from "./shared/lese-study-assets.js";
 
 import { studyTurns, verifyStudyArchive } from "./hub-lese-turn.js";
@@ -26,9 +26,8 @@ function sameRead(receipt,trial,brief,number) {
 
 export function startLeseStudy(options) {
   const {frame,language,brief,signal,current,approvedAt}=options;
-  return runStudyFrame({
+  return runStudyVisit({
     frame,signal,protocol:trussLeseStudy.protocol,current,
-    path:trussLeseStudy.path+"&desktopLanguage="+encodeURIComponent(language),
     begin:{language,brief,approvedAt,observePause:true,...(options.bindScripts && {bindScripts:true})},
     accepts:data=>data.verifiedVersions===true && (!options.bindScripts || data.scriptBindings===true),
     approved:now=>beamApprovalActive(approvedAt,now),pulseDue:elapsed=>elapsed>2000,stopWaitMs:5000,
@@ -38,7 +37,7 @@ export function startLeseStudy(options) {
 // No access to a project, file, model transport or agent is delegated to Lese.
 // Each direction advances only on the expected read, intent or terminal proof.
 export function bindLeseStudy({language,brief,goal,signal,current,approvedAt,connection,invoke,record,pool,
-  progress,onAttempt,onPause,status,usage,request,execute,bindScripts=false},{settle,choose,inactive}) {
+  progress,onAttempt,onPause,status,usage,request,frame:carrier,bindScripts=false},{settle,choose,inactive}) {
   let archive;
   let phase="reserve", stage="build", route, design, results, steps, best;
   let ended=false, paused=false, inspecting=false, checked=false;
@@ -46,12 +45,10 @@ export function bindLeseStudy({language,brief,goal,signal,current,approvedAt,con
   const active=()=>!ended && !inactive() && current() && beamApprovalActive(approvedAt);
   const check=()=>{ if (!active()) throw Error("lese:inactive"); };
   const send=choice=>{ check(); choose({choice}); };
-  const carrier=editorCarrier({send,invoke,signal,check,execute});
   const author=createLeseAuthor({brief,goal,connection,signal,active,record,onAttempt,request});
   const finish=(outcome,reason,extra={})=>{
     if (ended) return;
     ended=true;
-    carrier.close();
     settle({phase:outcome,reason,jobs:proofs.length,requestId:usage.at(-1)?.requestId,...extra});
   };
   async function waitVisible() {
@@ -120,7 +117,7 @@ export function bindLeseStudy({language,brief,goal,signal,current,approvedAt,con
       } else if (phase==="reserve" && msg.type==="reserve") {
         phase="pairing";
         await waitVisible();
-        route=await inspectRoute({offer:msg.offer,peers:msg.peers,pool,author,invoke,check,signal,execute,status(name) {
+        route=await inspectRoute({offer:msg.offer,peers:msg.peers,pool,author,invoke,check,signal,status(name) {
           inspecting=true;
           status(name);
         }});
@@ -134,7 +131,6 @@ export function bindLeseStudy({language,brief,goal,signal,current,approvedAt,con
         status("workbench");
         send(claim);
       } else if (["script","observed"].includes(phase) && msg.type==="script") await script(msg);
-      else if (phase==="executing" && msg.type==="reply") carrier.reply(msg.reply);
       else if (phase==="observed" && msg.type==="authorize") authorize(msg);
       else if (phase==="working" && msg.type==="recheck" && !checked) {
         phase="checking";
@@ -173,6 +169,8 @@ export function bindLeseStudy({language,brief,goal,signal,current,approvedAt,con
       } else ensure(false);
     } catch (error) {
       if (signal.aborted || ended) return;
+      const stopped=inspectionStop(error,phase,inspecting);
+      if (stopped) return finish("failed","unconfirmed",stopped);
       const code=typeof error==="string" ? error : error?.message;
       if (phase==="planning" && error instanceof StudyCorrectionStop && msg.feedback) {
         const {issue,crossing,member,segments}=msg.feedback;
@@ -182,7 +180,7 @@ export function bindLeseStudy({language,brief,goal,signal,current,approvedAt,con
       const changed=phase==="checking" || code==="lese:pool" || code==="lese:changed";
       finish("failed",error?.failure ? "proposal" : inspecting ? "runtime" : "unconfirmed",
         {failure:error?.failure,leseStage:inspecting ? "installer" : phase==="pairing" ? "inspect" : stage,
-          leseIssue:changed ? "pool" : inspecting ? "ticket" : undefined,
+          leseIssue:inspecting ? inspectionIssue(error) : changed ? "pool" : undefined,
           code:typeof code==="string" && /^(study|handoff):[a-z]+$/.test(code) ? code : undefined});
     }
   }

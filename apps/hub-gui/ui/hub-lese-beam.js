@@ -1,11 +1,11 @@
 import { beamApprovalActive,beamMission,checkedBeamIntent,checkedBeamReading,checkedGuidedProof,inspectBeamIntent,
   guidedBeam,isGuidedLoad,leseBeam } from "./shared/beam-mission.js";
 import { sameStudyHead,studyScripts } from "./shared/lese-study-assets.js";
-import { studyAuthor, StudyCorrectionStop } from "./hub-lese-author.js";
+import { studyAuthor, StudyCorrectionStop, inspectionStop } from "./hub-lese-author.js";
 import { beamAuthorMessages } from "./hub-lese-beam-card.js";
-import { inspectRoute,editorCarrier } from "./hub-lese-route.js";
+import { inspectRoute, inspectionIssue } from "./hub-lese-route.js";
 import { matchesRejection,studyTurns,verifyStudyArchive } from "./hub-lese-turn.js";
-import { runStudyFrame } from "./hub-study-channel.js";
+import { runStudyVisit } from "./hub-study-channel.js";
 import { versionReport } from "./hub-guided-beam.js";
 
 const ensure=ok=>{ if (!ok) throw Error("beam:unconfirmed"); };
@@ -16,9 +16,8 @@ const matches=(actual,required)=>actual && Object.keys(required).every(k=>actual
 export function startLeseBeam(options) {
   const {frame,language,signal,current,approvedAt,forceN}=options;
   if (!isGuidedLoad(forceN)) throw Error("beam:invalid_load");
-  return runStudyFrame({
+  return runStudyVisit({
     frame, signal, protocol:leseBeam.protocol, current,
-    path:leseBeam.path+"&desktopLanguage="+encodeURIComponent(language),
     begin:{language,forceN,approvedAt,observePause:true,...(options.bindScripts && {bindScripts:true})},
     accepts:data=>data.verifiedVersions===true && (!options.bindScripts || data.scriptBindings===true),
     approved:now=>beamApprovalActive(approvedAt,now),pulseDue:elapsed=>elapsed>2000,stopWaitMs:5000,
@@ -29,7 +28,7 @@ export function startLeseBeam(options) {
 // The same prepared receipt must survive both decision and resize. V2 reuses
 // three sources but must issue new observations on fresh one-use controls.
 export function bindLeseBeam({language,signal,current,approvedAt,forceN,connection,invoke,record,pool,
-  progress,onAttempt,onPause,status,usage,request,execute,bindScripts=false},{settle,choose,inactive}) {
+  progress,onAttempt,onPause,status,usage,request,frame:carrier,bindScripts=false},{settle,choose,inactive}) {
   let phase="reserve", index=0, depth=guidedBeam.input.depthMm, result, route, archive, refusal;
   let ended=false, paused=false, inspecting=false;
   const versions=[];
@@ -38,7 +37,6 @@ export function bindLeseBeam({language,signal,current,approvedAt,forceN,connecti
   const active=()=>!ended && !inactive() && current() && beamApprovalActive(approvedAt);
   const check=()=>ensure(active());
   const send=choice=>{ check(); choose({choice}); };
-  const carrier=editorCarrier({send,invoke,signal,check,execute});
   const author=studyAuthor({connection,brief:forceN,signal,active,record,onAttempt,request},
     beamAuthorMessages,leseBeam.modelLimit,leseBeam.reuse);
   const waitVisible=async()=>{
@@ -49,7 +47,6 @@ export function bindLeseBeam({language,signal,current,approvedAt,forceN,connecti
   function finish(phase,reason,extra={}) {
     if (ended) return;
     ended=true;
-    carrier.close();
     settle({phase,reason,jobs:versions.length,feasible:phase==="done",requestId:usage.at(-1)?.requestId,...extra});
   }
   function validRejection(observed,feedback) {
@@ -121,7 +118,7 @@ export function bindLeseBeam({language,signal,current,approvedAt,forceN,connecti
       } else if (phase==="reserve" && msg.type==="reserve") {
         phase="pairing";
         await waitVisible();
-        route=await inspectRoute({kind:"beam",offer:msg.offer,peers:msg.peers,pool,author,invoke,check,signal,execute,
+        route=await inspectRoute({kind:"beam",offer:msg.offer,peers:msg.peers,pool,author,invoke,check,signal,
           status(name){ inspecting=true; status(name); }});
         inspecting=false;
         await waitVisible();
@@ -136,8 +133,7 @@ export function bindLeseBeam({language,signal,current,approvedAt,forceN,connecti
       else if (msg.type==="script" && phase===(msg.feedback ? "observed" : "script")) {
         phase="planning";
         await turns.run(msg,route,stage(),versions,()=>{phase="executing";},()=>{phase="observed";},validRejection);
-      } else if (phase==="executing" && msg.type==="reply") carrier.reply(msg.reply);
-      else if (phase==="observed" && msg.type==="authorize") authorize(msg);
+      } else if (phase==="observed" && msg.type==="authorize") authorize(msg);
       else if ((phase==="recheck" || phase==="confirm") && writes.has(step()) && msg.type==="recheck") {
         phase="checking";
         await route.recheck();
@@ -166,10 +162,12 @@ export function bindLeseBeam({language,signal,current,approvedAt,forceN,connecti
       } else ensure(false);
     } catch (error) {
       if (ended || signal.aborted) return;
+      const stopped=inspectionStop(error,phase,inspecting);
+      if (stopped) return finish("failed","unconfirmed",stopped);
       const exhausted=phase==="planning" && error instanceof StudyCorrectionStop;
       finish("failed",error?.failure ? "proposal" : inspecting ? "runtime" : "unconfirmed",{
         failure:error?.failure,leseStage:inspecting ? "installer" : phase==="pairing" ? "inspect" : stage(),
-        leseIssue:phase==="checking" ? "pool" : inspecting ? "ticket" : exhausted && refusal ? "rejected" : undefined,
+        leseIssue:phase==="checking" ? "pool" : inspecting ? inspectionIssue(error) : exhausted && refusal ? "rejected" : undefined,
         code:exhausted ? refusal : undefined,
       });
     }

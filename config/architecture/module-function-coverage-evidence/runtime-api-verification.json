@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/module-function-coverage-evidence.schema.json",
   "schema_version": "kyuubiki.module-function-coverage-evidence/v2",
-  "summary": "Current-line runtime API verification binds the Rust protocol and all three official Headless SDKs to retained acceptance, rejection, parity, and loopback execution evidence.",
+  "summary": "Current Rust protocol execution and retained 2.15.0 Headless SDK acceptance, rejection, parity and loopback evidence. The current three-language execution scope is tracked separately.",
   "paradigm_contract_evidence": {
     "runtime_api": [
       {
@@ -14,7 +14,7 @@
           "config/architecture/protocol-validation-qualification.json",
           "schemas/protocol-validation-qualification-report.schema.json",
           "workers/rust/crates/protocol/src/tests/core.rs",
-          "releases/usability-evidence/2.15.0/protocol-runtime-api-verification.json"
+          "releases/usability-evidence/current/protocol-runtime-api-verification.json"
         ],
         "required_text": [
           "protocol-runtime-api",
@@ -22,8 +22,8 @@
           "kyuubiki.protocol-validation-qualification-report/v2",
           "validates_rpc_request_envelope_boundaries",
           "validates_rpc_response_and_progress_envelope_states",
-          "\"advertised_method_count\": 56",
-          "\"round_trip_count\": 56",
+          "\"advertised_method_count\": 68",
+          "\"round_trip_count\": 68",
           "\"unknown_method_rejected\": true"
         ]
       },
@@ -81,15 +81,15 @@
         "security"
       ],
       "files": [
-        "releases/usability-evidence/2.15.0/protocol-runtime-api-verification.json"
+        "releases/usability-evidence/current/protocol-runtime-api-verification.json"
       ],
       "required_text": [
         "\"schema_version\": \"kyuubiki.protocol-validation-qualification-report/v2\"",
         "\"status\": \"pass\"",
-        "\"passed\": 101",
-        "\"advertised_method_count\": 56",
-        "\"round_trip_count\": 56",
-        "\"unique_wire_method_count\": 56",
+        "\"passed\": 146",
+        "\"advertised_method_count\": 68",
+        "\"round_trip_count\": 68",
+        "\"unique_wire_method_count\": 68",
         "\"unknown_method_rejected\": true",
         "\"invalid_request_id\"",
         "\"invalid_response_state\"",
@@ -98,7 +98,7 @@
       ]
     },
     {
-      "id": "headless-sdk-runtime-api-current-line-verification",
+      "id": "headless-sdk-runtime-api-retained-2-15",
       "status": "proven",
       "grade": "verified",
       "modules": [

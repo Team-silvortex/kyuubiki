@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/module-function-coverage-evidence.schema.json",
   "schema_version": "kyuubiki.module-function-coverage-evidence/v2",
-  "summary": "Current release execution, retained remote 500k and 1M scale coverage, direct-mesh repetition, and resolved benchmark failures qualify the native Agent, solver engine, Protocol TaskIR and workflow graph paths, Rust Headless manifest, and verification evidence benchmark surfaces.",
+  "summary": "Current Orchestra large-graph execution and historical native, protocol, mesh, SDK and scale runs. Full current 1M catalog and source alignment are a separate qualification requirement.",
   "paradigm_contract_evidence": {
     "benchmark": [
       {
@@ -75,7 +75,7 @@
         "scripts/workflow-large-graph-benchmark.exs",
         "apps/web/test/support/workflow_large_graph_benchmark.exs",
         "workers/rust/crates/script-runner/src/orchestra_benchmark_qualification.rs",
-        "releases/usability-evidence/2.15.0/orchestra-benchmark-qualification.json"
+        "releases/usability-evidence/current/orchestra-benchmark-qualification.json"
       ],
       "required_text": [
         "orchestra-control-plane",

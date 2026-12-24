@@ -4,9 +4,9 @@
   "language": "pt-BR",
   "targetSurface": "hub",
   "name": "Portuguese (Brazil) Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Portuguese (Brazil) UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "Pacote de exemplo de ponte ou nota de versão"
     },
     "dynamic": {
+      "modelNotStarted": "O Lese não conseguiu verificar esta etapa. Ela não foi enviada. Revise o plano e tente de novo.",
+      "modelUnconfirmed": "Etapa enviada, mas sem confirmação. Verifique a janela de destino antes de tentar novamente.",
       "workloadConfirmClear": "Esvaziar a biblioteca do Hub? Os pacotes originais não serão excluídos.",
       "workloadTrust": "Conectar diretamente a este servidor e salvá-lo como confiável? Continue apenas se confiar nele.",
       "workloadInvalidJson": "O arquivo da biblioteca não contém JSON válido. Verifique o arquivo e tente novamente.",

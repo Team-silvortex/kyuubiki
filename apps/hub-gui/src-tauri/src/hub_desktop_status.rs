@@ -313,17 +313,6 @@ fn desktop_icon_status(platform: Platform, app: &str) -> String {
     }
 }
 
-fn desktop_host_bundle_status(app: &str, product_name: &str, crate_name: &str) -> &'static str {
-    if built_app_candidates(app, product_name, crate_name)
-        .into_iter()
-        .any(|path| path.exists())
-    {
-        "present"
-    } else {
-        "missing"
-    }
-}
-
 fn render_desktop_status_for_platform(platform: Platform) -> String {
     let mut lines = Vec::new();
     lines.push(String::new());
@@ -333,6 +322,7 @@ fn render_desktop_status_for_platform(platform: Platform) -> String {
         desktop_runtime_stage_status(platform)
     ));
 
+    let installed = kyuubiki_installer::managed_desktop_set("hub");
     for (app, product_name, crate_name) in [
         ("hub-gui", "Kyuubiki Hub", "kyuubiki-hub-gui"),
         (
@@ -357,7 +347,11 @@ fn render_desktop_status_for_platform(platform: Platform) -> String {
             lines.push(format!(
                 "  {:<16} host-bundle={}",
                 format!("{app}:"),
-                desktop_host_bundle_status(app, product_name, crate_name)
+                match &installed {
+                    Ok(set) if desktop_app_path(app, product_name, crate_name, set.as_deref()).is_some() => "present",
+                    Ok(_) => "missing",
+                    Err(_) => "unverified",
+                }
             ));
         }
     }

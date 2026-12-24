@@ -9,6 +9,18 @@ pipelines, data analysis, and optimization loops. It consumes the same headless
 contracts as the Rust and Elixir SDKs, so Python users can build their own
 wrappers without depending on Workbench or Rust reference CLIs.
 
+## Reopening a model save
+
+Use `ControlPlaneClient.create_project` and `create_model` with a new
+`request_id` per write. Before `create_model_version(model_id, base_id, payload)`,
+persist the request ID, exact input and base revision. If the reply is lost,
+call `fetch_checkpoint("version", model_id, request_id)` rather than writing
+again. A model creation uses `fetch_checkpoint("model", project_id, request_id)`.
+Only use a committed version after `fetch_model_version` confirms the same
+project, model and payload. Unknown means stop. On 409, reconcile the newer
+revision instead of appending without a guard. `fetch_project_bundle` exports
+a separate readback for the project.
+
 ## Model collaboration
 
 `inspect_model_research_bootstrap(...)` provides the shared planning preflight

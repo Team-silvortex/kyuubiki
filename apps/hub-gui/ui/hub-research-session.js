@@ -2,7 +2,7 @@ import { beamApprovalActive, beamMission, BeamPlanError, validRounds } from "./s
 import { readStudyFailure } from "./shared/study-model-evidence.js";
 import { studyFailureText } from "./shared/beam-study-diagnostics.js";
 import { missionLabels } from "./hub-research-copy.js";
-import { runStudyFrame } from "./hub-study-channel.js";
+import { runStudyVisit } from "./hub-study-channel.js";
 
 // Bind the independently read job to the governing row, not the last reply
 // from a parallel lane. Positive deflection is not a valid downward result.
@@ -57,8 +57,8 @@ export function studyDocuments(data, usage, language, failure) {
 export function startResearchSession({ frame, language, rounds, signal, decide, progress, usage = [],
   stratified = false, compactReview = false, approvedAt }) {
   if (!validRounds(rounds) || (compactReview && rounds < 2)) throw Error("beam_mission:limit");
-  return runStudyFrame({
-    frame, signal, protocol: beamMission.protocol, path: beamMission.path,
+  return runStudyVisit({
+    frame, signal, protocol: beamMission.protocol,
     begin: { rounds, language, stratified, compactReview, approvedAt },
     // A mixed installation must stop before billing, not after the sweep.
     accepts: data => data.verifyWinner === true && (!compactReview || data.compactReview === true),

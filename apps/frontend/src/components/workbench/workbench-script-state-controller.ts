@@ -14,6 +14,7 @@ type ScriptStateControllerDeps = {
   cases?: import("./workbench-load-cases").LoadCaseController;
   selectionController?: import("./workbench-selection-sets").SelectionController;
   durableDirectActions?: typeof workbenchDurableDirectActions;
+  cancellationCurrent?: () => boolean;
   batchModelController?: WorkbenchModelBatchController;
   action: string;
   payload: Record<string, unknown>;
@@ -67,6 +68,7 @@ export async function handleWorkbenchScriptStateAction({
   selectionController,
   cases,
   durableDirectActions = workbenchDurableDirectActions,
+  cancellationCurrent,
   batchModelController,
   action,
   payload,
@@ -115,7 +117,7 @@ export async function handleWorkbenchScriptStateAction({
   setTruss3dViewPreset,
   setTruss3dProjectionMode,
 }: ScriptStateControllerDeps): Promise<Record<string, unknown> | null> {
-  if (action.startsWith("directExecution/")) return durableDirectActions(action, payload);
+  if (action.startsWith("directExecution/")) return durableDirectActions(action, payload, cancellationCurrent);
   switch (action) {
     case "state/planBeamDesignSweep":
     case "state/runBeamDesignSweep":

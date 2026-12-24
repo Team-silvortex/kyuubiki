@@ -415,7 +415,8 @@ export function createWorkbenchProjectStorageController({
         }
 
         // The backend checkpoint updates model metadata and geometry in the same transaction.
-        const version = await projectLibraryBackendService.createModelVersion(selectedModelId, modelPayload);
+        const version = await projectLibraryBackendService.createModelVersion(selectedModelId,
+          selectedVersionId ? { ...modelPayload, expected_version_id: selectedVersionId } : modelPayload);
         if (!ownsSource()) return;
         await refreshProjects(false, undefined, { preserveSelection: true });
         if (!isCurrent() || !ownsSource()) return;

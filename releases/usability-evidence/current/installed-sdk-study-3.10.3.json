@@ -1,0 +1,248 @@
+{
+  "schema_version": "kyuubiki.installed-library-study/v1",
+  "base": "81b0a62202601bbcfee9315273c70d69b6b2cc9a",
+  "version": "3.10.3",
+  "date": "2026-12-23",
+  "method": "Release worktree plus candidate SDK changes. Same wheel and Hex archive, not public registry installs. Separate consumer per phase. Stale write deliberately sent only once after exact receipt lookup. Reply discarded by the caller, not a crash. Two managed restarts per host, not power-loss tests. No model invocation.",
+  "package_sha256": {
+    "kyuubiki_headless_sdk-3.10.3-py3-none-any.whl": "7a9f224df7003b0dac4d777fdf0e21294114f9fde288a4bdb18d3c8b88b51701",
+    "kyuubiki_sdk-3.10.3.tar": "cdb0c8bdba24cc7a0c3f7a848e83da981673f836acc8b1fe6f289afc9d171d60"
+  },
+  "caller_sha256": {
+    "installed-sdk-study.py": "60e6900841965b81150c31c7b78efa6612e3583ee83a06acff4f6f5bba8c140a",
+    "installed-sdk-study.exs": "59c4a37b2574f0122178d37b9e63977a9417b30921a330b0ef34474e88bd632b"
+  },
+  "stages": [
+    "prepare",
+    "restart",
+    "reconcile_and_run",
+    "restart",
+    "verify_both_readers"
+  ],
+  "relative_tolerance": 1e-9,
+  "content_digest": "SHA-256 of compact, sorted-key Python JSON as decoded by Python 3; only the independent bundle comparison excludes exported_at. Per-reader digests use raw bytes.",
+  "hosts": {
+    "linux": {
+      "platform": "linux-x86_64",
+      "runtime": "installer-managed",
+      "isolation": "fresh offline container, no repository, no host mounts, read-only root; transfer only sealed runtime, Installer, installed SDKs and study callers",
+      "source_detached": true,
+      "artifacts_sha256": {
+        "agent_cli": "aeb28c58415b5cbc7daa080ecdfb48520a390cbeef163a27aab74df18c8fcb0a",
+        "runtime": "c1e63316351387d46ed9b40e8c68446536444cabfcd8a86d07b0a077efe50ee8",
+        "headless": "333dddd40e591764942fdeb89520b81f47ac9b0d83c11cd24ac0ac2a4dfcf0c8",
+        "manifest": "2004d1be31d5b6b9c68ae9d1108cf57d00013a7e73ab43eec22c800cca6c7371"
+      },
+      "processes": [
+        {
+          "orchestrator": 70,
+          "agent[59405]": 58,
+          "agent[59406]": 64
+        },
+        {
+          "orchestrator": 203,
+          "agent[59405]": 191,
+          "agent[59406]": 197
+        },
+        {
+          "orchestrator": 342,
+          "agent[59405]": 330,
+          "agent[59406]": 336
+        }
+      ],
+      "studies": {
+        "python": {
+          "project": "34d981d89452b734",
+          "model": "70ce635534de426c",
+          "base": "275571265717616e",
+          "revision": "24fd808a16a5235a",
+          "job": "0a871781be412f20",
+          "worker": "rust-agent-rpc@127.0.0.1:59405",
+          "status": "completed",
+          "initial_force_N": 1000,
+          "job_count": 1,
+          "version_count": 2,
+          "input_si": {
+            "area": 0.01,
+            "elements": 8,
+            "length": 1,
+            "tip_force": 2000,
+            "youngs_modulus": 200000000000
+          },
+          "max_displacement_m": 0.000001,
+          "max_stress_Pa": 200000.00000000012,
+          "energy_J": 0.0009999999999999998,
+          "reaction_N": -2000,
+          "readers": {
+            "python": {
+              "sha256": "b326fdfa1b01ae9e3f8b6b69bfefe42c786044f3c5cfd031775de3c339af03e0",
+              "exported_at": "2026-12-23T12:56:39Z"
+            },
+            "elixir": {
+              "sha256": "63d01077a7bc7ea5345bcba0f121a074e80b2c38e9749f825c3947b12aba8299",
+              "exported_at": "2026-12-23T12:57:05Z"
+            }
+          },
+          "bundle_except_export_time_sha256": "62dff176e33002d5901bf12a40b66434790361367d6507a6ddfce7ffc76e0f7a",
+          "solver_result_sha256": "50c9ab48a3a3f7c7741ed21f966e877b44904163b98332d27ddab4954c79454d",
+          "save_recovery": "committed",
+          "stale_append": {
+            "status": 409,
+            "code": "checkpoint_superseded"
+          }
+        },
+        "elixir": {
+          "project": "6dab2144493ef7b3",
+          "model": "c12907642323116b",
+          "base": "b44c3db280c5ed4f",
+          "revision": "f98d826a1c3dde5d",
+          "job": "8e8b078a8fffffb9",
+          "worker": "rust-agent-rpc@127.0.0.1:59406",
+          "status": "completed",
+          "initial_force_N": 40,
+          "job_count": 1,
+          "version_count": 2,
+          "input_si": {
+            "area": 0.002,
+            "elements": 6,
+            "length": 2,
+            "tip_force": 140,
+            "youngs_modulus": 70000000000
+          },
+          "max_displacement_m": 0.0000020000000000000003,
+          "max_stress_Pa": 70000.00000000007,
+          "energy_J": 0.00014000000000000007,
+          "reaction_N": -140,
+          "readers": {
+            "python": {
+              "sha256": "b1fe08a158f57de551d4f1c5c1d0d4eed416a143070ed83587443fa38a914bc1",
+              "exported_at": "2026-12-23T12:56:52Z"
+            },
+            "elixir": {
+              "sha256": "62dcb7d687fd4ac7cf6d2c06d8d98bb23eb9e57718f3b896e5e6fd7079b8f62b",
+              "exported_at": "2026-12-23T12:56:46Z"
+            }
+          },
+          "bundle_except_export_time_sha256": "bc7d48ca664226b2c60831f71a5bc20a86b3f7aaec3a6c2722964a5e1793ec48",
+          "solver_result_sha256": "06ff73caee223c29a5ba0235f9b3ea562466473d157a2e9501793f2b9bf60b9f",
+          "save_recovery": "committed",
+          "stale_append": {
+            "status": 409,
+            "code": "checkpoint_superseded"
+          }
+        }
+      }
+    },
+    "macos": {
+      "platform": "macos-arm64",
+      "runtime": "installer-managed",
+      "isolation": "private test install, isolated package search paths, scripts copied out of source tree",
+      "source_detached": true,
+      "artifacts_sha256": {
+        "agent_cli": "0a073b586b5e9d21f98cd1496984c883218f58f3ff99c9acc3077ad071357afd",
+        "runtime": "e1ef73296f3bdad1c6bf59948ac1c916579632a752cb3c6ba066cb0e43b2cec9",
+        "headless": "16a10cd2c8fc05e2ae626059412be26c01c59d7834ce985f9a0a653a1f39782b",
+        "manifest": "e6b78a4edf2b3f73430c401142dcc651eaa4449210ae69bb4a34d895fff81557"
+      },
+      "processes": [
+        {
+          "orchestrator": 78989,
+          "agent[59405]": 78986,
+          "agent[59406]": 78988
+        },
+        {
+          "orchestrator": 23885,
+          "agent[59405]": 23879,
+          "agent[59406]": 23881
+        },
+        {
+          "orchestrator": 24262,
+          "agent[59405]": 24259,
+          "agent[59406]": 24261
+        }
+      ],
+      "studies": {
+        "python": {
+          "project": "f1bbb6e9a9b6ce22",
+          "model": "468e574cad21546a",
+          "base": "7035e0ed7ef3d132",
+          "revision": "3671cfa4905666f2",
+          "job": "e5e5f8ee08c93768",
+          "worker": "rust-agent-rpc@127.0.0.1:59405",
+          "status": "completed",
+          "initial_force_N": 1000,
+          "job_count": 1,
+          "version_count": 2,
+          "input_si": {
+            "area": 0.01,
+            "elements": 8,
+            "length": 1,
+            "tip_force": 2000,
+            "youngs_modulus": 200000000000
+          },
+          "max_displacement_m": 0.000001,
+          "max_stress_Pa": 200000.00000000012,
+          "energy_J": 0.0009999999999999998,
+          "reaction_N": -2000,
+          "readers": {
+            "python": {
+              "sha256": "5f8c703a5ed9d12014b87eb274fb836e37a2cbee06379106659d6cc9535d7e7b",
+              "exported_at": "2026-12-23T12:37:06Z"
+            },
+            "elixir": {
+              "sha256": "fae85034fc33a5449c53d4fef118b6134bc0f7b26bcd5c1454906875eb90a66b",
+              "exported_at": "2026-12-23T12:37:13Z"
+            }
+          },
+          "bundle_except_export_time_sha256": "adf0a3476b33a98f4202e24138c06c546438eb991b90e58b9501b7d49bd6e214",
+          "solver_result_sha256": "50c9ab48a3a3f7c7741ed21f966e877b44904163b98332d27ddab4954c79454d",
+          "save_recovery": "committed",
+          "stale_append": {
+            "status": 409,
+            "code": "checkpoint_superseded"
+          }
+        },
+        "elixir": {
+          "project": "2b2ed22e8228af6f",
+          "model": "29ae54142902a119",
+          "base": "759cf9307e389b00",
+          "revision": "1201169dd1440ade",
+          "job": "b10e402e1da103f2",
+          "worker": "rust-agent-rpc@127.0.0.1:59406",
+          "status": "completed",
+          "initial_force_N": 40,
+          "job_count": 1,
+          "version_count": 2,
+          "input_si": {
+            "area": 0.002,
+            "elements": 6,
+            "length": 2,
+            "tip_force": 140,
+            "youngs_modulus": 70000000000
+          },
+          "max_displacement_m": 0.0000020000000000000003,
+          "max_stress_Pa": 70000.00000000007,
+          "energy_J": 0.00014000000000000007,
+          "reaction_N": -140,
+          "readers": {
+            "python": {
+              "sha256": "0fe8f9498c56c163638f2a2555ae92362b98050c776744efcc48e9ed88f7358f",
+              "exported_at": "2026-12-23T12:37:10Z"
+            },
+            "elixir": {
+              "sha256": "cb8f38d77273382df3682d24ee6417934e856f63780330ca2270e5408d340173",
+              "exported_at": "2026-12-23T12:37:16Z"
+            }
+          },
+          "bundle_except_export_time_sha256": "a20c2013c0863fdb7b24d07abf1c59657ae49800f970b4d460ecb4797911e785",
+          "solver_result_sha256": "06ff73caee223c29a5ba0235f9b3ea562466473d157a2e9501793f2b9bf60b9f",
+          "save_recovery": "committed",
+          "stale_append": {
+            "status": 409,
+            "code": "checkpoint_superseded"
+          }
+        }
+      }
+    }
+  }
+}

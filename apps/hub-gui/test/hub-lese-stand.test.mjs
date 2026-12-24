@@ -3,11 +3,13 @@ import test from "node:test";
 import { randomUUID } from "node:crypto";
 import { standLedger } from "../ui/hub-lese-stand-ledger.js";
 import { standMessages } from "../ui/hub-lese-stand.js";
+import { checkStandGoal, instrumentStand, standDemandLabel, standGoal } from "../ui/shared/stand-mission.js";
 
 const goal="minimum_volume";
-function fixture() {
+function fixture(grant=goal) {
   const steps=[];
-  const log=standLedger(goal,step=>steps.push(step));
+  const cases=checkStandGoal(grant).loadsN.length;
+  const log=standLedger(grant,step=>steps.push(step));
   const read=(stage,phase,data={},proof)=>log.accept({stage,phase,nonce:randomUUID(),...data},proof,["agent"]);
   function prepare(stage,base,areas) {
     read(stage,"ready",{base});
@@ -30,7 +32,7 @@ function fixture() {
     prepare("solve");
     assert.equal(log.canRun(),false);
     const version=log.count()+1;
-    const reading={load:1+(version-1)%3,maxMm:mm,peakMPa:7,energyJ:0.002,stressesMPa:[3,4,-7,2]};
+    const reading={load:1+(version-1)%cases,maxMm:mm,peakMPa:7,energyJ:0.002,stressesMPa:[3,4,-7,2]};
     const {load,...metrics}=reading;
     const row={projectId:"project",modelId:"model",jobId:"job-"+version,versionId:"v"+version,
       version,workerId:"rust-agent-rpc@agent",criticalBar:2,...structuredClone(metrics)};
@@ -38,6 +40,65 @@ function fixture() {
   }
   return {log,read,begin,commit,solve,steps};
 }
+
+test("stand: a detached approval preserves the exact stock and ordered load envelope",()=>{
+  assert.equal(standGoal(instrumentStand()),goal);
+  const source=instrumentStand();
+  source.loadsN=[[0.0073,0.39708000000000004,0.9177549692592244],[-5000,0,0]];
+  source.stockMm2=[1,1000];
+  const approved=structuredClone(source);
+  const grant=standGoal(source);
+  source.stockMm2.pop();
+  source.loadsN.reverse();
+  checkStandGoal(grant).loadsN[0][0]=0;
+  assert.deepEqual(checkStandGoal(grant),approved);
+  for(const invalid of [
+    {widthMm:"240"},{heightMm:1001},{limitMPa:NaN},{designs:2},{modulusGPa:0},{limitMm:Infinity},
+    {stockMm2:[8,8]},{stockMm2:[8,7]},{stockMm2:[1,2.5]},{stockMm2:[0,1]},{stockMm2:[1,1001]},
+    {loadsN:[[0,1,-3],[0,1,-3]]},{loadsN:[[0,0,-0.9999999999999999]]},{loadsN:[[1,0,5001]]},
+    {loadsN:[]},{loadsN:new Array(3)},{loadsN:[[2,0]]},{loadsN:[[1,0,0,0]]},
+    {loadsN:Array.from({length:5},(_,i)=>[1,i,2])},{unapproved:true},
+  ]) {
+    const bad={...grant,brief:{...approved,...invalid}};
+    assert.throws(()=>standLedger(bad,()=>{}),/stand:(grant|scope)/);
+    assert.throws(()=>standMessages({stage:"design",brief:bad,trials:[]}),/stand:(grant|scope)/);
+  }
+  assert.throws(()=>checkStandGoal({...grant,extra:1}),/stand:scope/);
+  assert.throws(()=>checkStandGoal({...grant,objective:"anything"}),/stand:scope/);
+  assert.throws(()=>checkStandGoal(Object.assign(Object.create({brief:approved}),{objective:goal,x:1})),/stand:scope/);
+});
+
+test("stand: 1–4 cases gate the next design, evidence and governing quantity together",()=>{
+  for(let count=1;count<=4;count++) {
+    const b={...instrumentStand(),loadsN:Array.from({length:count},(_,i)=>[i,0,-100]),limitMm:0.02};
+    const grant=standGoal(b), h=fixture(grant);
+    h.begin();
+    for(let i=1;i<=count;i++) h.solve(i===count?0.03:0.01).finish();
+    h.read("design","ready",{base:1});
+    const {observation}=JSON.parse(standMessages({stage:"design",brief:grant,trials:h.log.facts()})[1].content);
+    assert.deepEqual(observation.brief,b);
+    assert.deepEqual(observation.completed[0].governing,{field:"deformation",load:count,utilization:1.5});
+    assert.equal(observation.completed[0].passes,false);
+    for (const phase of ["prepared","confirmed"]) h.read("design",phase,{base:1,areas:[32,32,32,32]});
+    for(let i=0;i<count;i++) h.solve(0.02).finish();
+    h.commit("design",2,[24,24,24,24]);
+    for(let i=0;i<count;i++) {
+      assert.equal(h.log.complete(),false);
+      assert.throws(()=>h.log.records());
+      h.solve(0.021).finish();
+    }
+    assert.equal(h.log.count(),3*count);
+    assert.equal(h.log.records().best,2);
+    assert.equal(h.steps.filter(p=>p.confirmed).length,4+9*count);
+  }
+});
+
+test("stand: rounded utilization never hides the side of the limit",()=>{
+  const label=peakMPa=>standDemandLabel(instrumentStand(),[{maxMm:0.001,peakMPa}],false);
+  assert.match(label(9.00001),/Stress .* >100%$/);
+  assert.match(label(8.99999),/Stress .* <100%$/);
+  assert.match(label(9),/Stress .* 100\.0%$/);
+});
 
 test("stand: preflight, prepared and confirmed belong to one proposal, never to an earlier visit",()=>{
   assert.throws(()=>standLedger("other",()=>{}));

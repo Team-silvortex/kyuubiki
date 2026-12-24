@@ -24,5 +24,5 @@ if runner_is_fresh; then
   exec "$RUNNER" "$@"
 fi
 
-cd "$RUST_ROOT"
-exec cargo run -p kyuubiki-script-runner -- "$@"
+# Relative project paths must resolve from the caller on both cold and warm runs.
+exec cargo run --manifest-path "$RUST_ROOT/Cargo.toml" -p kyuubiki-script-runner -- "$@"

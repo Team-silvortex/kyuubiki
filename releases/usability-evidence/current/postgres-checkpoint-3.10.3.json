@@ -1,0 +1,129 @@
+{
+  "kind": "postgres-checkpoint-migration-replay",
+  "version": "3.10.3",
+  "scope": "linux/postgresql/revision-2/checkpoint-migration-replay",
+  "tested_at": "2026-12-23",
+  "base": "81b0a62202601bbcfee9315273c70d69b6b2cc9a",
+  "tree": "local changes",
+  "host": "Linux x86_64, isolated PostgreSQL 16.14 and Elixir 1.19.5/OTP 28",
+  "inputs": [
+    {
+      "path": "tests/integration/postgres-checkpoint-lifecycle.exs",
+      "sha256": "dab8b66ed4a07012f63b396a34c3ee2df655263509e4190500b0633bd6d681f9"
+    },
+    {
+      "path": "apps/web/test/kyuubiki_web/library/checkpoint_receipt_transaction_test.exs",
+      "sha256": "8f8b3bde358fdfcdf567ede7f9372eb15466fe2d72be9f176b80b24e5834bb7a"
+    },
+    {"path":"apps/web/mix.lock","sha256":"15614c1af035a619e48460e78e6b836ad78203ca9edbc7566b06deac56e6b4d2"}
+  ],
+  "trial": {
+    "backup": "pg_dump custom / pg_restore new database, one transaction",
+    "sha256": "e98b835c34cb68b00bf91f0e893c2fcbf3728339b21693d1da1da4944b867575",
+    "expected_payload": {"project":"research","job":"job-1","status":"completed","winner":"copper","temperature_k":[273.15,320.5]},
+    "revision": 2,
+    "reader": 4,
+    "sql_type": "jsonb",
+    "interruption": "controlled PostgreSQL server restart and fresh BEAM processes",
+    "stages": [
+      {
+        "step": "seed",
+        "revision": 1,
+        "server_version_num": "160014",
+        "server_started_ms": 1798040192260,
+        "runtime_started_ms": 1798040486825,
+        "retained": "3434589d30d90d4d17abeeba031637a4b246d4ef89647ff5263c051da2fb485f",
+        "startup": "refused"
+      },
+      {
+        "history": [1,2,3,4],
+        "step": "upgrade",
+        "server_version_num": "160014",
+        "server_started_ms": 1798040192260,
+        "runtime_started_ms": 1798040744877,
+        "retained": "3434589d30d90d4d17abeeba031637a4b246d4ef89647ff5263c051da2fb485f",
+        "receipt_recipe": "68a00b919521c676e60fb4b3508ca2e44e23471154da2c411efe911acfc4eb1e"
+      },
+      {
+        "step": "write",
+        "versions": ["9969849149b02211","455263165190cd46"],
+        "server_version_num": "160014",
+        "server_started_ms": 1798040192260,
+        "runtime_started_ms": 1798040749709,
+        "retained": "3434589d30d90d4d17abeeba031637a4b246d4ef89647ff5263c051da2fb485f",
+        "model": "7df997b37b84647f",
+        "writers_per_key": 8,
+        "rolled_back": true,
+        "receipts_sha256": "1ebcc230985cd5c055eab32bf0eef9436a0bc2e5881a8ac9f15968422631a1a5",
+        "receipt_count": 2,
+        "latest_load_n": -175
+      },
+      {
+        "step": "replay",
+        "versions": ["9969849149b02211","455263165190cd46"],
+        "server_version_num": "160014",
+        "server_started_ms": 1798040774822,
+        "runtime_started_ms": 1798040783480,
+        "retained": "3434589d30d90d4d17abeeba031637a4b246d4ef89647ff5263c051da2fb485f",
+        "model": "7df997b37b84647f",
+        "exact_replays": 2,
+        "changed_input": "conflict",
+        "receipts_sha256": "1ebcc230985cd5c055eab32bf0eef9436a0bc2e5881a8ac9f15968422631a1a5",
+        "receipt_count": 2,
+        "latest_load_n": -175
+      },
+      {
+        "step": "verify-source",
+        "revision": 1,
+        "server_version_num": "160014",
+        "server_started_ms": 1798040774822,
+        "runtime_started_ms": 1798040787983,
+        "retained": "3434589d30d90d4d17abeeba031637a4b246d4ef89647ff5263c051da2fb485f",
+        "startup": "refused"
+      }
+    ]
+  },
+  "independent_tests": {
+    "database": "isolated, not the source or candidate",
+    "mix": "MIX_ENV=test mix test --no-compile --seed 314159 --trace",
+    "suites": [
+      {
+        "files": [
+          "test/kyuubiki_web/storage/database_postgres_test.exs",
+          "test/kyuubiki_web/library/checkpoint_request_test.exs",
+          "test/kyuubiki_web/library/checkpoint_transaction_test.exs",
+          "test/kyuubiki_web/library/checkpoint_lookup_test.exs",
+          "test/kyuubiki_web/library/checkpoint_receipt_transaction_test.exs"
+        ],
+        "tests": 21,
+        "failures": 0,
+        "skipped": 0
+      },
+      {
+        "files": [
+          "test/kyuubiki_web/orchestra/workflow_typed_postgres_test.exs",
+          "test/kyuubiki_web/library/history_read_snapshot_test.exs",
+          "test/kyuubiki_web/storage/read_snapshot_test.exs",
+          "test/kyuubiki_web/storage/export_read_snapshot_test.exs"
+        ],
+        "tests": 39,
+        "failures": 0,
+        "skipped": 0
+      },
+      {
+        "files": [
+          "test/kyuubiki_web/library/project_request_test.exs",
+          "test/kyuubiki_web/api/project_scripts_test.exs"
+        ],
+        "tests": 18,
+        "failures": 0,
+        "skipped": 0
+      }
+    ]
+  },
+  "limits": [
+    "Disposable synthetic data and source runtime only; no in-place upgrade or installed rollout.",
+    "No power failure, hot standby, concurrent version mixing or full-system restoration.",
+    "No native Agent continuation inferred from the SQL suites."
+  ]
+}

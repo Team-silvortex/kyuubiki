@@ -147,7 +147,8 @@ pub(crate) fn run_check_headless_sdk_validation(
         return Ok(0);
     }
 
-    let report = execute_qualification(root, &contract)?;
+    let live = live_suite_enabled()?;
+    let report = execute_qualification(root, &contract, live)?;
     let out = options.out.as_deref().unwrap_or(DEFAULT_OUT);
     write_json(root, out, &report)?;
     if let Err(error) = validate_report(root, &contract, &report) {
@@ -282,13 +283,52 @@ fn collect_source_files(
     Ok(())
 }
 
+fn live_suite_enabled() -> RunnerResult<bool> {
+    use std::env;
+    match env::var_os("KYUUBIKI_SDK_INCLUDE_IGNORED").as_deref() {
+        None => return Ok(false),
+        Some(v) if v == "1" => {}
+        _ => return Err("set KYUUBIKI_SDK_INCLUDE_IGNORED=1 or leave it unset".into()),
+    }
+    if env::var("KYUUBIKI_LIVE_RESEARCH").as_deref() != Ok("1")
+        || !env::var("KYUUBIKI_SDK_TEST_PORT")
+            .ok()
+            .and_then(|s| s.parse::<u16>().ok())
+            .is_some_and(|p| p > 10_000)
+    {
+        return Err(
+            "live SDK tests require explicit study opt-in and a high loopback test port".into(),
+        );
+    }
+    for (name, directory) in [
+        ("KYUUBIKI_TEST_AGENT_BINARY", false),
+        ("KYUUBIKI_TEST_MODAL_EXAMPLE_BINARY", false),
+        ("KYUUBIKI_BENDING_PROBE_DIR", true),
+        ("KYUUBIKI_PLANAR_REPLAY_DIR", true),
+        ("KYUUBIKI_BENDING_REPLAY_DIR", true),
+    ] {
+        let path = env::var_os(name).map(PathBuf::from).unwrap_or_default();
+        if !path.is_absolute()
+            || !(if directory {
+                path.is_dir()
+            } else {
+                path.is_file()
+            })
+        {
+            return Err(format!("provide an absolute existing path for {name}"));
+        }
+    }
+    Ok(true)
+}
+
 fn execute_qualification(
     root: &Path,
     contract: &QualificationContract,
+    live: bool,
 ) -> RunnerResult<QualificationReport> {
     let mut suites = Vec::new();
     for suite in &contract.language_suites {
-        suites.push(run_suite(root, suite)?);
+        suites.push(run_suite(root, suite, live)?);
     }
     let parity_cases = contract
         .parity_cases
@@ -325,8 +365,12 @@ fn execute_qualification(
     })
 }
 
-fn run_suite(root: &Path, contract: &LanguageSuiteContract) -> RunnerResult<SuiteReport> {
-    let spec = suite_command(&contract.id)?;
+fn run_suite(
+    root: &Path,
+    contract: &LanguageSuiteContract,
+    live: bool,
+) -> RunnerResult<SuiteReport> {
+    let spec = suite_command(&contract.id, live)?;
     let started = Instant::now();
     let output = Command::new(&spec.command[0])
         .args(&spec.command[1..])
@@ -360,7 +404,7 @@ fn run_suite(root: &Path, contract: &LanguageSuiteContract) -> RunnerResult<Suit
     })
 }
 
-fn suite_command(language: &str) -> RunnerResult<SuiteCommand> {
+fn suite_command(language: &str, live: bool) -> RunnerResult<SuiteCommand> {
     let strings = |values: &[&str]| values.iter().map(|value| (*value).to_string()).collect();
     match language {
         "python" => Ok(SuiteCommand {
@@ -385,14 +429,20 @@ fn suite_command(language: &str) -> RunnerResult<SuiteCommand> {
             env: vec![("MIX_ENV".to_string(), "test".to_string())],
         }),
         "rust" => Ok(SuiteCommand {
-            command: strings(&[
-                "cargo",
-                "test",
-                "--manifest-path",
-                "sdks/rust/Cargo.toml",
-                "--",
-                "--test-threads=1",
-            ]),
+            command: {
+                let mut args: Vec<String> = strings(&[
+                    "cargo",
+                    "test",
+                    "--manifest-path",
+                    "sdks/rust/Cargo.toml",
+                    "--",
+                    "--test-threads=1",
+                ]);
+                if live {
+                    args.push("--include-ignored".into());
+                }
+                args
+            },
             working_directory: ".".to_string(),
             env: vec![("CARGO_TERM_COLOR".to_string(), "never".to_string())],
         }),
@@ -433,7 +483,8 @@ fn parse_elixir_summary(output: &str) -> RunnerResult<SuiteSummary> {
         .ok_or_else(|| "Elixir SDK test summary is missing".to_string())?;
     let total = count_before_word(line, "tests")?;
     let failed = count_before_word(line, "failures")?;
-    let skipped = count_before_word(line, "excluded").unwrap_or(0);
+    let skipped = count_before_word(line, "excluded").unwrap_or(0)
+        + count_before_word(line, "skipped").unwrap_or(0);
     Ok(SuiteSummary {
         passed: total.saturating_sub(failed + skipped),
         failed,
@@ -471,7 +522,7 @@ fn parse_rust_summary_line(line: &str) -> Option<SuiteSummary> {
         match parts.next() {
             Some("passed") => summary.passed = value,
             Some("failed") => summary.failed = value,
-            Some("ignored") => summary.skipped = value,
+            Some("ignored" | "filtered") => summary.skipped += value,
             _ => {}
         }
     }
@@ -547,7 +598,6 @@ fn validate_report(
 ) -> RunnerResult<()> {
     if report.schema_version != REPORT_SCHEMA
         || report.contract_path != CONTRACT_PATH
-        || report.status != "pass"
         || report.generated_at_unix_ms == 0
     {
         return Err("Headless SDK qualification report header is invalid".to_string());
@@ -569,7 +619,12 @@ fn validate_report(
             .iter()
             .find(|suite| suite.id == required.id)
             .ok_or_else(|| format!("report misses {} SDK suite", required.id))?;
-        let expected = suite_command(&required.id)?;
+        // Only the full live run may extend the original exact command. No filters.
+        let live = suite
+            .command
+            .last()
+            .is_some_and(|arg| arg == "--include-ignored");
+        let expected = suite_command(&required.id, live)?;
         if suite.command != expected.command
             || suite.working_directory != expected.working_directory
             || suite.exit_code != Some(0)
@@ -578,7 +633,10 @@ fn validate_report(
             || suite.skipped != 0
             || suite.required_tests.len() != required.required_tests.len()
         {
-            return Err(format!("{} SDK suite does not qualify", required.id));
+            return Err(format!(
+                "{} SDK suite does not qualify: {} passed, {} failed, {} skipped (zero skips required)",
+                required.id, suite.passed, suite.failed, suite.skipped
+            ));
         }
         for test in &required.required_tests {
             if !suite
@@ -590,6 +648,9 @@ fn validate_report(
                 return Err(format!("{} SDK report misses {test}", required.id));
             }
         }
+    }
+    if report.status != "pass" {
+        return Err("Headless SDK qualification report did not pass".into());
     }
     if report.parity_cases.len() != contract.parity_cases.len() {
         return Err("Headless SDK parity case count drifted".to_string());
@@ -643,6 +704,28 @@ test result: ok. 70 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out\n",
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn full_run_extends_only_rust_and_counts_filtered_tests_as_unexecuted() {
+        for language in ["rust", "python", "elixir"] {
+            let mut expected = super::suite_command(language, false).unwrap().command;
+            if language == "rust" {
+                expected.push("--include-ignored".into());
+            }
+            assert_eq!(
+                super::suite_command(language, true).unwrap().command,
+                expected
+            );
+        }
+        let rust = super::parse_rust_summary(
+            "test result: ok. 8 passed; 0 failed; 2 ignored; 0 measured; 4 filtered out",
+        )
+        .unwrap();
+        assert_eq!((rust.passed, rust.skipped), (8, 6));
+        let mix =
+            super::parse_elixir_summary("9 tests, 0 failures, 1 excluded, 2 skipped").unwrap();
+        assert_eq!((mix.passed, mix.skipped), (6, 3));
+    }
+
     #[test]
     fn parses_all_official_sdk_test_summaries() {
         super::run_self_test().unwrap();

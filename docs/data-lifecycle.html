@@ -1255,7 +1255,8 @@ cargo kyuubiki project migration-verify studies/upgraded.kyuubiki \
             or explicit full library reset discards them; logical research exports do not
             transfer this private retry history. SQLite uses an immediate write transaction;
             PostgreSQL serializes matching creation identities using a transaction-scoped lock.
-            PostgreSQL execution and installed-app activation remain unqualified in this round.</li>
+            The December 23 PostgreSQL source run also exercised concurrent project creation,
+            conflicts and deletion tombstones. This does not qualify installed-app activation.</li>
           <li id="project-scripts-v4">Revision 4, <code>runtime-project-scripts-0004</code>, adds
             <code>kyuubiki_project_scripts</code>. An untouched project reads as revision zero with no scripts.
             The per-project revision counts asset-set changes, not model versions or database migrations.
@@ -1340,6 +1341,32 @@ mix kyuubiki.data restore path/to/snapshot.sqlite3 \
             upgrade. Recovery is not automatic merging of changes made after the snapshot.
             Keep both the old database and receipts until the retention decision is explicit.</li>
         </ol>
+        <h3 id="managed-sqlite-review">Installer: review an inactive SQLite target</h3>
+        <p class="docs-copy">The CLI does not migrate or copy the active library on package
+          install. For an explicit offline switch, stop all writers, retain the original,
+          and prepare a separate verified file in the new version's default
+          <code>state/&lt;version&gt;/data/kyuubiki.sqlite3</code> under the runtime store.
+          No symlinks or journal, WAL or shared-memory sidecars. An absent target is a
+          fresh install, <strong>not</strong> a transfer of the previous library.</p>
+        <pre><code>kyuubiki-installer plan-runtime-data &lt;sealed-payload&gt; &lt;verified.json&gt;
+kyuubiki-installer install-runtime-payload &lt;sealed-payload&gt; \
+  --data-verification &lt;verified.json&gt; --expect-candidate-sha256 &lt;reviewed-candidate-sha256&gt;</code></pre>
+        <ol class="docs-list">
+          <li>Use the actual JSON <strong>output of verify</strong> from a separately trusted
+            reader, not the backup receipt. A valid older snapshot can still require an upgrade.
+            The verified plan must be current and match the declaration sealed into
+            <code>services/orchestrator/sqlite-reader-plan.json</code>. The CLI does not run the
+            incoming package to obtain its own approval. Trust the release and verifier separately.</li>
+          <li>Inspect the target, previous generation, file size, migration, manifest, verification
+            and file digests. Pass <code>candidate_sha256</code> from the reviewed plan, not
+            <code>database_sha256</code>. A changed review requires another decision. The update
+            lock does not stop database writers; keep both databases offline throughout the switch.</li>
+          <li>Check <code>runtime-payload-status</code> before starting services. Verify existing
+            projects and a new write after boot. If necessary stop again, explicitly run
+            <code>rollback-runtime-payload</code> and recheck the original projects.
+            Rollback changes the selected version; it does not merge later writes. Custom
+            database paths and PostgreSQL require separate procedures. This is not a GUI wizard.</li>
+        </ol>
         <p class="docs-copy">The current safety limit is 16 GiB per main file or sidecar and
           per resulting snapshot. This is not a disk reservation or hard runtime quota:
           concurrent growth and SQLite temporary work require additional free space.
@@ -1377,8 +1404,13 @@ mix kyuubiki.data restore path/to/snapshot.sqlite3 \
             upgraded the existing revision-1 store through a verified candidate, preserved existing
             business rows, and replayed native PWDT checkpoint requests after a complete managed
             runtime/WebView restart. This was an explicit offline switch, not automatic Installer
-            data activation. Revision-2 PostgreSQL execution remains unqualified in this local
-            round. Qualify each future revision, rolling-version coexistence,
+            data activation. A separate Linux
+            <a href="../releases/usability-evidence/current/postgres-checkpoint-3.10.3.json">PostgreSQL 16.14 run</a>
+            upgraded an isolated revision-1 restore through 4. Eight concurrent retries per
+            model checkpoint, rollback and a server restart preserved exactly two versions and
+            two revision-2 receipts. Reusing the append key for a different load was refused.
+            This does not certify a power cut, an installed cutover or a complete system restore.
+            Qualify each future revision, rolling-version coexistence,
             operational writer fencing and cross-release fixtures before adding new upgrades.</li>
           <li><strong>Consistent backup and restore:</strong> database-aware SQLite snapshots
             are implemented here. Add Postgres backup/restore, artifact/digest inventories,

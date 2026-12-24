@@ -38,6 +38,7 @@
   "source_guard": {
     "files": [
       "apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_coordinator.ex",
+      "apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_dispatch_guard.ex",
       "apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_envelope.ex",
       "apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_ownership.ex",
       "workers/rust/crates/cli/src/agent_fault_injection.rs",
@@ -48,7 +49,16 @@
       "workers/rust/crates/script-runner/src/orchestra_takeover_operational_qualification/long_workflow_validation.rs"
     ],
     "required_text": [
-      "WorkflowRecoveryEnvelope.claim",
+      "alias KyuubikiWeb.Orchestra.WorkflowRecoveryDispatchGuard, as: DispatchGuard",
+      "DispatchGuard.claim(job_id, recovery, state.session_id, reason, state.max_attempts)",
+      "alias KyuubikiWeb.Orchestra.WorkflowRecoveryEnvelope, as: Envelope",
+      "Envelope.claim(recovery, session, reason)",
+      "replay_allowed(recovery, reason)",
+      "verify_solve_checkpoints(claimed, job_id)",
+      "verify_branch_checkpoints(claimed, job_id)",
+      "verify_native_result_checkpoints(claimed, job_id)",
+      "verify_native_dispatch(job_id, claimed, journal)",
+      "put_runtime_recovery(job_id, runtime, claimed, state.lease)",
       "LeaseStore.with_lease",
       "checkpoint_required",
       "process_restart",

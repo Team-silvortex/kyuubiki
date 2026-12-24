@@ -13,7 +13,57 @@ const exec = promisify(execFile);
 const standard = "http://127.0.0.1:3000";
 const read = file => readFile(file, "utf8");
 
-async function candidate(home, product, frontend, env) {
+// Activate the three signed test shells through the real installer, not the
+// user's Applications directory. Verify the bytes again at the active location.
+async function installTrial(home, env, candidates) {
+  const installer = path.join(ROOT,"workers/rust/target/debug/kyuubiki-installer");
+  const run = async (...args) => (await exec(installer,args,{cwd:home,env,timeout:60_000})).stdout.trim();
+  const [version] = new Set(candidates.map(c=>c.version));
+  assert.ok(candidates.every(c=>c.version===version));
+  assert.match(version,/^\d+\.\d+\.\d+$/);
+  const source=path.join(home,"Applications");
+  const pkg=path.join(home,"desktop-package");
+  await run("prepare-desktop-bundle-set",source,pkg,version,"macos");
+  await run("verify-desktop-bundle-set",pkg,"macos");
+  const receipt=await run("install-desktop-bundle-set",pkg);
+  const root=await run("active-desktop-bundle-root");
+  assert.equal(root,path.join(home,"Library/Application Support/kyuubiki/desktop-bundles/versions",version));
+  assert.match(receipt,/^generation: 1$/m);
+  assert.ok(receipt.includes("version: "+version+"\n"));
+  const payloadSha256=receipt.match(/^payload_sha256: ([a-f0-9]{64})$/m)?.[1];
+  assert.ok(payloadSha256);
+  for (const c of candidates) {
+    c.destination=path.join(root,"payload",path.relative(source,c.destination));
+    assert.equal(createHash("sha256").update(await readFile(c.destination)).digest("hex"),c.sha256);
+    await exec("/usr/bin/codesign",["--verify","--strict",path.dirname(path.dirname(path.dirname(c.destination)))]);
+  }
+  return {version,payloadSha256,generation:1,installerSha256:createHash("sha256").update(await readFile(installer)).digest("hex")};
+}
+
+async function reboundViewer(ui, frontend, api, operator) {
+  const entry=path.join(ui,"app.js");
+  const bridges=["checkpoint-recovery"];
+  if (operator) bridges.push("store-download","direct-execution-journal");
+  for (const name of bridges) {
+    const bridge=path.join(ui,"shared",name+"-bridge.js");
+    const source=await read(bridge);
+    assert.equal(source.split(standard).length,2);
+    await writeFile(bridge,source.replace(standard,frontend));
+  }
+  const body=await read(entry);
+  const line='const environment = await invokeTauri("workbench_environment");';
+  assert.equal(body.split(line).length,2);
+  assert.equal(api,"http://127.0.0.1:"+new URL(api).port);
+  for(const url of [frontend,api]) {
+    const port=Number(new URL(url).port);
+    assert.ok(port>1024 && ![3000,4000,5001,5002].includes(port));
+  }
+  await writeFile(entry,body.replace(line,line+"\n  Object.assign(environment,"+
+    JSON.stringify({workbench_url:frontend,orchestrator_url:api})+");")
+    .replaceAll(standard,frontend).replaceAll("http://127.0.0.1:4000",api));
+}
+
+async function candidate(home, product, frontend, env, reopenApi, operator) {
   const slug = product.toLowerCase();
   const location = path.join(ROOT,"apps",slug+"-gui");
   const name = "Kyuubiki "+product;
@@ -27,15 +77,17 @@ async function candidate(home, product, frontend, env) {
   main.title = name+" Study Trial";
   main.incognito = true;
   const options = {identifier:id,app};
-  if (product==="Hub") {
-    assert.ok(app.security.csp.includes(standard+"/research/truss"));
+  if (product==="Hub") assert.ok(app.security.csp.includes("frame-src 'none'"));
+  if (product==="Workbench") {
+    assert.ok(app.security.csp.includes(standard));
     app.security.csp=app.security.csp.replaceAll(standard,frontend);
-    const ui = path.join(home,"hub-ui");
+    const ui = path.join(home,slug+"-ui");
     await cp(path.join(location,"ui"),ui,{recursive:true,filter:async p=>!(await lstat(p)).isSymbolicLink()});
-    const channel = path.join(ui,"hub-study-channel.js");
+    const channel = path.join(ui,"study-window.js");
     const body = await read(channel);
     assert.equal(body.split(standard).length,2);
     await writeFile(channel,body.replace(standard,frontend));
+    if (reopenApi) await reboundViewer(ui,frontend,reopenApi,operator);
     options.build = {frontendDist:ui};
   }
   const target = path.join(ROOT,"target/desktop-cache/macos");
@@ -55,18 +107,45 @@ async function candidate(home, product, frontend, env) {
   await exec("/usr/bin/plutil",["-convert","xml1",plist]);
   await exec("/usr/bin/codesign",["--force","--sign","-",path.dirname(contents)]);
   await exec("/usr/bin/codesign",["--verify","--strict",path.dirname(contents)]);
-  return {destination,id,sha256:createHash("sha256").update(await readFile(destination)).digest("hex")};
+  return {destination,id,product,version:config.version,sha256:createHash("sha256").update(await readFile(destination)).digest("hex")};
 }
 
-export async function openTrial(home,{frontend,api,ports}) {
+// Only inspect executables in this disposable, unique application root.
+async function trialPids(destination) {
+  const escaped=destination.replace(/^\/private\/var\//,"/var/").replace(/[.*+?^$()|[\]{}\\]/g,"\\$&");
+  try {
+    const {stdout}=await exec("/usr/bin/pgrep",["-f","^(/private)?"+escaped+"( |$)"]);
+    return stdout.trim().split(/\s+/).map(Number).filter(pid=>Number.isSafeInteger(pid) && pid>1);
+  } catch(e) { if (e.code===1) return []; throw e; }
+}
+
+export async function openTrial(home,{frontend,api,ports,replacement,installed},{install=false, checkpointOwner=false}={}) {
   assert.equal(process.platform,"darwin");
+  if (checkpointOwner) assert.ok(install && !installed && !replacement);
+  const entry=installed || checkpointOwner ? "Workbench" : "Hub";
+  if (installed) assert.ok(install && !replacement);
   assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(frontend) && frontend!==standard);
   const env = {HOME:home,LANG:"en_US.UTF-8",KYUUBIKI_DESKTOP_SOURCE_MODE:"1",
     KYUUBIKI_RUNTIME_STATE_ROOT:path.join(home,"state"),KYUUBIKI_AGENT_DISCOVERY:"static",
     KYUUBIKI_FRONTEND_PORT:new URL(frontend).port,KYUUBIKI_ORCHESTRATOR_PORT:new URL(api).port,
     KYUUBIKI_AGENT_ENDPOINTS:ports.map(port=>"127.0.0.1:"+port).join(",")};
   const candidates = [], children = [];
+  let installerEnv;
+  const windows=async()=>{
+    const visible={};
+    for (const {product,destination} of candidates) {
+      const pids=await trialPids(destination);
+      if (pids.length) visible[product]=pids;
+    }
+    return visible;
+  };
   const close = async () => {
+    for (const {product,destination} of candidates) {
+      if (product==="Hub") continue;
+      for (const pid of await trialPids(destination)) {
+        try { process.kill(pid,"SIGTERM"); } catch (error) { if (error.code!=="ESRCH") throw error; }
+      }
+    }
     for (const child of children.reverse()) {
       if (!child.pid || child.exitCode!==null || child.signalCode!==null) continue;
       const end=once(child,"exit");
@@ -76,13 +155,66 @@ export async function openTrial(home,{frontend,api,ports}) {
     }
   };
   try {
-    for (const product of ["Installer","Hub"]) candidates.push(await candidate(home,product,frontend,env));
-    for (const {destination,id} of candidates) {
+    for (const product of ["Installer","Workbench","Hub"]) {
+      let target=env;
+      if (product==="Installer" && replacement) {
+        assert.ok(install && ports.length===2);
+        target={...env,KYUUBIKI_AGENT_ENDPOINTS:[ports[0],replacement.port].map(p=>"127.0.0.1:"+p).join(",")};
+        installerEnv=target;
+      }
+      candidates.push(await candidate(home,product,frontend,target,install?api:null,Boolean(installed)));
+    }
+    const installation=install ? await installTrial(home,env,candidates) : undefined;
+    // An app launched via 'open' can inherit the Hub's pool instead of the
+    // bundle default. Exercise the real, already-open Installer case with an
+    // independently configured pool and require the same process to sign off.
+    if (installerEnv) {
+      const {destination}=candidates.find(c=>c.product==="Installer");
+      const child=spawn(destination,[],{cwd:home,stdio:"ignore",env:{...installerEnv,PATH:process.env.PATH}});
+      children.push(child);
+      await once(child,"spawn");
+      assert.deepEqual(await trialPids(destination),[child.pid]);
+      installation.preopenedInstallerPid=child.pid;
+    }
+    for (const {destination,id,product} of candidates) {
+      if (product!==entry) continue;
       const child=spawn(destination,[],{cwd:home,stdio:"ignore",env:{...env,PATH:process.env.PATH}});
       children.push(child);
       await once(child,"spawn");
       console.log(id,child.pid);
     }
-    return {close,builds:candidates.map(({id,sha256},i)=>({id,sha256,pid:children[i].pid}))};
+    async function restartWorkbench(onExit) {
+      assert.ok(installation && typeof onExit==="function");
+      const {destination,sha256}=candidates.find(c=>c.product==="Workbench");
+      const old=await trialPids(destination);
+      assert.equal(old.length,1,"only one owned Workbench can be interrupted");
+      const killed=Date.now();
+      process.kill(old[0],"SIGKILL");
+      for (let i=0;i<80 && (await trialPids(destination)).length;i++) {
+        await new Promise(r=>setTimeout(r,50));
+      }
+      assert.deepEqual(await trialPids(destination),[]);
+      await onExit();
+      assert.equal(createHash("sha256").update(await readFile(destination)).digest("hex"),sha256);
+      const child=spawn(destination,[],{cwd:home,stdio:"ignore",env:{...env,PATH:process.env.PATH}});
+      children.push(child);
+      await once(child,"spawn");
+      assert.notEqual(child.pid,old[0]);
+      return {old:old[0],killed,reopened:Date.now(),pid:child.pid,sha256};
+    }
+    async function secondWorkbench() {
+      assert.ok(installation && (installed || checkpointOwner) && entry==="Workbench");
+      const {destination,sha256}=candidates.find(c=>c.product==="Workbench");
+      const before=await trialPids(destination);
+      assert.equal(before.length,1);
+      assert.equal(createHash("sha256").update(await readFile(destination)).digest("hex"),sha256);
+      const child=spawn(destination,[],{cwd:home,stdio:"ignore",env:{...env,PATH:process.env.PATH}});
+      children.push(child);
+      await once(child,"spawn");
+      assert.deepEqual(new Set(await trialPids(destination)),new Set([...before,child.pid]));
+      return child.pid;
+    }
+    return {close,windows,installation,restartWorkbench,secondWorkbench,builds:candidates.map(({id,sha256,product})=>({id,sha256,product,
+      ...(product===entry && {pid:children.at(-1).pid})}))};
   } catch(error) {await close(); throw error;}
 }

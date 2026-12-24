@@ -1,9 +1,9 @@
 import { beamApprovalActive, beamMission } from "./shared/beam-mission.js";
 import { sameStudyHead } from "./shared/lese-study-assets.js";
-import { studyAuthor, StudyCorrectionStop } from "./hub-lese-author.js";
+import { studyAuthor, StudyCorrectionStop, inspectionStop } from "./hub-lese-author.js";
 import { studyTurns, verifyStudyArchive } from "./hub-lese-turn.js";
-import { inspectRoute, editorCarrier } from "./hub-lese-route.js";
-import { runStudyFrame } from "./hub-study-channel.js";
+import { inspectRoute, inspectionIssue } from "./hub-lese-route.js";
+import { runStudyVisit } from "./hub-study-channel.js";
 
 const ensure=ok=>{ if (!ok) throw Error("study:unconfirmed"); };
 
@@ -11,9 +11,8 @@ export function startBoundStudy(profile,options) {
   const {mission}=profile;
   const {frame,signal,approvedAt,current,language,goal,bindScripts}=options;
   profile.checkGoal(goal);
-  return runStudyFrame({
+  return runStudyVisit({
     frame, signal, current, protocol:mission.protocol,
-    path:mission.path+"&desktopLanguage="+encodeURIComponent(language),
     begin:{language,goal,approvedAt,observePause:true,...(bindScripts && {bindScripts:true})},
     accepts:data=>data.verifiedVersions===true && (!bindScripts || data.scriptBindings===true),
     approved:now=>beamApprovalActive(approvedAt,now),pulseDue:elapsed=>elapsed>2000,stopWaitMs:5000,
@@ -21,7 +20,7 @@ export function startBoundStudy(profile,options) {
 }
 
 export function bindStudy(profile,{language,goal,approvedAt,signal,current,connection,pool,invoke,record,
-  progress,onAttempt,onPause,status,usage,request,execute,bindScripts=false},{settle,choose,inactive}) {
+  progress,onAttempt,onPause,status,usage,request,frame:carrier,bindScripts=false},{settle,choose,inactive}) {
   const {mission,kind,messages}=profile;
   const ledger=profile.ledger(goal,progress);
   let phase="reserve", route, archive, inspecting=false, ended=false, paused=false;
@@ -34,12 +33,10 @@ export function bindStudy(profile,{language,goal,approvedAt,signal,current,conne
   };
   const author=studyAuthor({connection,brief:goal,signal,active,record,onAttempt,request},
     messages,mission.modelLimit,mission.reuse);
-  const carrier=editorCarrier({send,invoke,signal,check,execute});
   const turns=studyTurns({author,carrier,check,waitVisible,send});
   function finish(phase,reason,extra={}) {
     if (ended) return;
     ended=true;
-    carrier.close();
     settle({phase,reason,jobs:ledger.count(),requestId:usage.at(-1)?.requestId,...extra});
   }
   async function receive(msg) {
@@ -56,7 +53,7 @@ export function bindStudy(profile,{language,goal,approvedAt,signal,current,conne
       } else if (phase==="reserve" && msg.type==="reserve") {
         phase="pairing";
         await waitVisible();
-        route=await inspectRoute({kind,offer:msg.offer,peers:msg.peers,pool,author,invoke,check,signal,execute,
+        route=await inspectRoute({kind,offer:msg.offer,peers:msg.peers,pool,author,invoke,check,signal,
           status(name){ inspecting=true; status(name); }});
         inspecting=false;
         await waitVisible();
@@ -72,8 +69,7 @@ export function bindStudy(profile,{language,goal,approvedAt,signal,current,conne
         phase="planning";
         await turns.run(msg,route,ledger.stage(),ledger.facts(),
           ()=>{phase="executing";},()=>{phase="observed";},ledger.reject);
-      } else if (phase==="executing" && msg.type==="reply") carrier.reply(msg.reply);
-      else if (phase==="observed" && msg.type==="authorize") {
+      } else if (phase==="observed" && msg.type==="authorize") {
         ledger.accept(turns.read(msg,ledger.stage()),msg.row,route.agents);
         phase=ledger.complete() ? (bindScripts ? "archive" : "end") : "script";
         turns.accept();
@@ -105,9 +101,11 @@ export function bindStudy(profile,{language,goal,approvedAt,signal,current,conne
       } else ensure(false);
     } catch (error) {
       if (ended || signal.aborted) return;
+      const stopped=inspectionStop(error,phase,inspecting);
+      if (stopped) return finish("failed","unconfirmed",stopped);
       finish("failed",error?.failure ? "proposal" : inspecting ? "runtime" : "unconfirmed",{
         failure:error?.failure,leseStage:inspecting ? "installer" : phase==="pairing" ? "inspect" : ledger.stage(),
-        leseIssue:phase==="checking" ? "pool" : inspecting ? "ticket" :
+        leseIssue:phase==="checking" ? "pool" : inspecting ? inspectionIssue(error) :
           error instanceof StudyCorrectionStop ? "rejected" : undefined,
         code:error instanceof StudyCorrectionStop ? msg.feedback?.issue : undefined,
       });

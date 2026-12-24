@@ -31,8 +31,11 @@ pub(super) fn validate_config(
         .ok_or_else(|| {
             "release_profile.required_target_met_percent must be between 0 and 100".to_string()
         })?;
-    if target_release == "daji 3.0.0" && target_percent != 100.0 {
-        return Err("daji 3.0.0 requires every required tensor coordinate to meet target".into());
+    let daji = target_release.starts_with("daji 3.");
+    if daji && target_percent != 100.0 {
+        return Err(format!(
+            "{target_release} requires every required tensor coordinate to meet target"
+        ));
     }
     if string_array(profile, "criticality_order") != CRITICALITIES {
         return Err("release_profile.criticality_order must be p0, p1, p2".to_string());
@@ -72,8 +75,10 @@ pub(super) fn validate_config(
     }
 
     let gates = array_field(profile, "external_gates");
-    if target_release == "daji 3.0.0" && gates.is_empty() {
-        return Err("daji 3.0.0 release profile requires an external release gate".into());
+    if daji && gates.is_empty() {
+        return Err(format!(
+            "{target_release} release profile requires an external release gate"
+        ));
     }
     let mut gate_ids = BTreeSet::new();
     for gate in gates {
@@ -90,6 +95,7 @@ pub(super) fn validate_config(
             .filter(|value| is_scalar(value))
             .ok_or_else(|| format!("{id}: expected must be a JSON scalar"))?;
         let source = read_json(root, path)?;
+        validate_gate_line(gate, &source, target_release)?;
         let actual = source
             .pointer(pointer)
             .ok_or_else(|| format!("{id}: pointer {pointer} does not exist in {path}"))?;
@@ -269,6 +275,30 @@ fn summarize_criticalities(profile: &Value, cells: &Map<String, Value>) -> Value
     Value::Object(summary)
 }
 
+// Only explicitly bound fields must match. A historical run is not a release-line marker.
+fn validate_gate_line(gate: &Value, source: &Value, target: &str) -> RunnerResult<()> {
+    let Some(fields) = gate.get("release_line_pointers") else {
+        return Ok(());
+    };
+    let id = required_text(gate, "id")?;
+    let fields = fields
+        .as_array()
+        .filter(|values| !values.is_empty())
+        .ok_or_else(|| format!("{id}: release_line_pointers must be a non-empty array"))?;
+    for field in fields {
+        let pointer = field
+            .as_str()
+            .filter(|s| s.starts_with('/'))
+            .ok_or_else(|| format!("{id}: expected a release-line JSON pointer"))?;
+        if source.pointer(pointer).and_then(Value::as_str) != Some(target) {
+            return Err(format!(
+                "{id}: {pointer} must match release target {target}"
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn evaluate_external_gates(root: &Path, profile: &Value) -> RunnerResult<Vec<Value>> {
     array_field(profile, "external_gates")
         .iter()
@@ -276,6 +306,7 @@ fn evaluate_external_gates(root: &Path, profile: &Value) -> RunnerResult<Vec<Val
             let path = required_text(gate, "path")?;
             let pointer = required_text(gate, "pointer")?;
             let source = read_json(root, path)?;
+            validate_gate_line(gate, &source, required_text(profile, "target_release")?)?;
             let actual = source
                 .pointer(pointer)
                 .ok_or_else(|| format!("external gate pointer {pointer} missing from {path}"))?;
@@ -444,6 +475,52 @@ mod tests {
                 "external_gates": []
             }
         })
+    }
+
+    #[test]
+    fn daji_minor_lines_keep_the_full_threshold_and_external_gate() {
+        let mut tensor = super::super::self_test::fixture_tensor();
+        let check = |tensor: &serde_json::Value| {
+            super::super::validate_tensor_config(
+                Path::new("."),
+                tensor,
+                &super::super::self_test::fixture_topology(),
+                &super::super::self_test::fixture_matrix(),
+            )
+            .unwrap_err()
+        };
+        for line in ["daji 3.0.0", "daji 3.10.x"] {
+            tensor["release_profile"]["target_release"] = json!(line);
+            tensor["release_profile"]["external_gates"] = json!([]);
+            tensor["release_profile"]["required_target_met_percent"] = json!(99.9);
+            assert!(check(&tensor).contains("every required tensor coordinate"));
+            tensor["release_profile"]["required_target_met_percent"] = json!(100);
+            assert!(check(&tensor).contains("external release gate"));
+        }
+    }
+
+    #[test]
+    fn external_gate_must_describe_the_requested_release_even_if_it_passed() {
+        let gate = json!({"id":"test", "release_line_pointers":["/baseline","/target"]});
+        let current = "daji 3.10.x";
+        let source =
+            json!({"passed":true,"baseline":current,"target":current,"artifact":"daji 3.7.8"});
+        super::validate_gate_line(&gate, &source, current).unwrap();
+        for key in ["baseline", "target"] {
+            let mut old = source.clone();
+            old[key] = json!("daji 3.7.x");
+            assert!(
+                super::validate_gate_line(&gate, &old, current)
+                    .unwrap_err()
+                    .contains(key)
+            );
+            old.as_object_mut().unwrap().remove(key);
+            assert!(super::validate_gate_line(&gate, &old, current).is_err());
+        }
+        for invalid in [json!([]), json!(null), json!([false]), json!(["target"])] {
+            let bad = json!({"id":"test", "release_line_pointers":invalid});
+            assert!(super::validate_gate_line(&bad, &source, current).is_err());
+        }
     }
 
     #[test]

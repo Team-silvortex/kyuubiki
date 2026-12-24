@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { parseDirectMeshEndpoints } from "@/lib/workbench/helpers";
 import { captureWorkbenchApiAuthority } from "@/lib/api/auth-context";
 import type { DurableDirectIndex, DurableDirectCancellation } from "@/lib/api/durable-direct-controls";
-import type { DurableDirectInspection } from "@/lib/workbench/durable-direct-actions";
+import { DirectCancellationUnconfirmed, type DurableDirectInspection } from "@/lib/workbench/durable-direct-actions";
 import type { DurableDirectRecoveryHandle } from "@/lib/workbench/durable-direct-recovery";
 import { durableDirectRecoveryCopy } from "./durable-direct-recovery-copy";
 
@@ -75,7 +75,10 @@ export function DurableDirectRecoveryPanel({ language, endpointsText, backendTar
         setNotice(status === "requested" ? copy.cancelSent : status === "not_running" ? copy.noRun : copy.noOwner);
       }
     } catch (error) {
-      if (ticket === sequence.current && ownsAuthority()) setNotice(error instanceof Error ? error.message : String(error));
+      if (ticket === sequence.current && ownsAuthority()) {
+        setNotice(error instanceof DirectCancellationUnconfirmed ? copy.cancelUnknown :
+          error instanceof Error ? error.message : String(error));
+      }
     } finally {
       if (ticket === sequence.current) { busy.current = false; setPending(false); }
     }

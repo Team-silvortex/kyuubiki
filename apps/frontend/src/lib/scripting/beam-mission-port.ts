@@ -144,6 +144,8 @@ export function mountBeamMission(host: Window, env: Environment) {
       const record = settleBeamRecord(computed, receipt, signal.aborted);
       last = record.progress;
       render({ record, error: !receipt || outage ? "disconnected" : undefined });
+      if (last.phase === "done" && (receipt as {confirmStudy?: boolean})?.confirmStudy === true)
+        send({ type: "committed", phase: "done" });
     } catch {
       const reason = signal.aborted ? "stopped" : "runtime";
       render({ error: reason });

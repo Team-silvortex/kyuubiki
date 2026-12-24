@@ -108,6 +108,10 @@
       "label": "Workbench Library GUI creates, updates, exports, and deletes a project"
     },
     {
+      "id": "workbench-sealed-archive-reopen",
+      "label": "read the existing Hub handoff archive against the six retained Linux cases"
+    },
+    {
       "id": "workbench-data-record-lifecycle-closure",
       "label": "Workbench Data GUI updates, exports, and deletes Job and Result records"
     },

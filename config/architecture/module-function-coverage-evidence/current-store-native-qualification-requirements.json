@@ -167,7 +167,7 @@
       "id": "workbench-pwdt-store-agent-journey",
       "module_id": "workbench-shell", "paradigm": "validation", "dimension": "execution",
       "scope": "macos/installed-workbench/pwdt/store-enable-deploy-execute-recover",
-      "target": "qualified", "claims": [],
+      "target": "qualified", "claims": ["workbench-installed-template-recovery-3103"],
       "basis": ["docs/operator-store-integration.html", "docs/tutorial-pwdt-automation.html"],
       "acceptance": "Through the matching installed shell, frontend and runtime, perform the GUI and actual WASM PWDT project flow from exact catalog reference to platform staging, enablement, remote readiness, execution and explicit recovery. Lost replies, logout and context changes must preserve identity without blind replay. Browser bridge mocks, host Python and separate native tests do not form this whole journey."
     },
@@ -175,7 +175,7 @@
       "id": "agent-linux-variant-native-tls",
       "module_id": "runtime-agent-cli", "paradigm": "deployment_update", "dimension": "execution",
       "scope": "macos-arm64/linux-x86_64/native-tls-token/package-deployment-recovery",
-      "target": "qualified", "claims": ["mac-linux-native-tls-template-deployment-regression"],
+      "target": "qualified", "claims": ["mac-linux-native-tls-template-deployment-regression", "mac-linux-installed-native-tls-3103"],
       "basis": ["docs/operator-store-integration.html", "docs/book-ch04-runtime-modes.html"],
       "acceptance": "Repeat actual cross-host upload, response-loss reconciliation, explicit restart and execution over native TLS with verified server identity and Agent token. Exercise credential denial/rotation and process identity replacement; do not send Store credentials to Agent. The verified SSH tunnel path and local TLS gateway tests remain separate evidence."
     },
@@ -199,7 +199,7 @@
       "id": "agent-unix-installed-isolation",
       "module_id": "runtime-agent-cli", "paradigm": "sdk_operator", "dimension": "recovery",
       "scope": "macos+linux/installed-current-agent/isolated-package-fault-recovery",
-      "target": "qualified", "claims": ["linux-installed-native-soak-recovery"],
+      "target": "qualified", "claims": ["linux-installed-native-soak-recovery", "unix-installer-native-recovery-3103"],
       "basis": ["docs/operator-store-integration.html"],
       "acceptance": "Package and install the current per-call isolation implementation through Installer into disposable owned services, then repeat source fault/result-admission cases, authority/receipt checks and healthy tasks using matching GUI/SDK artifacts. Earlier installation and later separate source tests do not imply installed closure; avoid restarting daily services for calibration."
     },
@@ -247,7 +247,7 @@
       "id": "sdk-current-isolated-abi-qualification",
       "module_id": "sdk-operator", "paradigm": "sdk_operator", "dimension": "abi_compatibility",
       "scope": "current-sdk-and-host/per-call-isolation/supported-native-abi-matrix",
-      "target": "qualified", "claims": [],
+      "target": "qualified", "claims": ["sdk-isolated-trusted-host-pair-3103"],
       "basis": ["docs/operator-sdk.md", "docs/operator-store-integration.html"],
       "acceptance": "Qualify current independently built plugin/host pairs with stable JSON C ABI, matching allocator/free behavior, valid old package compatibility, malformed results and explicit faults in the new per-call execution model. Preserve old ABI receipts at their original revisions; they cannot certify new isolation behavior across every target or malicious-code containment."
     }

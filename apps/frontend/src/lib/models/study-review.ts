@@ -1,4 +1,4 @@
-import type { TrussProof } from "../../../../desktop-shared/src/truss-study";
+import { axialDemand, type TrussProof } from "../../../../desktop-shared/src/truss-study.ts";
 import type { CaseFields, CaseField } from "../workbench/load-case-fields";
 import type { Truss3dJobInput } from "../api/fem-3d";
 import type { Truss2dJobInput } from "../api/fem-2d-line";
@@ -30,20 +30,10 @@ export function reviewTarget(brief:ReviewScope, rows:readonly TrussProof[], targ
         (!Number.isInteger(target.load) || target.load<1 || target.load>n)))
     throw Error("study:review_scope");
   const start=(target.design-1)*n;
-  let peak=-Infinity, index=start, field:CaseField="deformation";
-  for (let k=start;k<start+n;k++) {
-    if (target.load!==undefined && target.load!==k-start+1) continue;
-    const displacement=rows[k].maxMm/brief.limitMm,stress=rows[k].peakMPa/brief.limitMPa;
-    const score=target.field==="deformation" ? displacement : target.field==="stress" ? stress : Math.max(displacement,stress);
-    if (!Number.isFinite(displacement) || !Number.isFinite(stress) || displacement<0 || stress<0)
-      throw Error("study:review_measurement");
-    if (score>peak) {
-      peak=score;
-      field=target.field ?? (stress>displacement?"stress":"deformation");
-      index=k;
-    }
-  }
-  return {index,field,load:index-start+1,design:target.design,utilization:peak};
+  const candidates=target.load===undefined ? rows.slice(start,start+n) : [rows[start+target.load-1]];
+  const demand=axialDemand(brief,candidates,target.field);
+  const load=target.load??demand.load;
+  return {index:start+load-1,field:demand.field,load,design:target.design,utilization:demand.utilization};
 }
 
 export function reviewFrame(row:TrussProof,frame:ReviewFrame|undefined) {

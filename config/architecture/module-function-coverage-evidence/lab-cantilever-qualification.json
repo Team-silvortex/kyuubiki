@@ -1,8 +1,59 @@
 {
   "$schema": "../../../schemas/module-function-coverage-evidence.schema.json",
   "schema_version": "kyuubiki.module-function-coverage-evidence/v2",
-  "summary": "First laboratory pilot: nominal cantilever SI inputs, displacement, moment, stress and energy audited on two archived Agent runs. This is computational evidence only. Release-artifact identity, interruption recovery, non-developer reopen and blind physical measurements remain separate gates.",
+  "summary": "First laboratory pilot: nominal cantilever SI inputs, displacement, moment, stress and energy audited on two archived Agent runs. This is computational evidence only. Six interrupted runs on two cold-installed private 3.10.3 candidates qualify scoped original-job recovery. Published release identity, non-developer reopen and blind physical measurements remain separate gates.",
   "evidence_claims": [
+    {
+      "id": "pilot-installed-pair-interruptions-3103",
+      "status": "proven",
+      "grade": "qualified",
+      "modules": ["runtime-agent-cli"],
+      "paradigms": ["validation"],
+      "dimensions": ["recovery"],
+      "files": [
+        "config/lab-cantilever-runtime-candidates.json",
+        "scripts/check-cantilever-cold-install.py",
+        "scripts/lib/cantilever_interruption.py",
+        "tests/integration/test_cantilever_cold_install.py",
+        "scripts/compare-cantilever-pilot.py",
+        "sdks/rust/src/cantilever/journal.rs",
+        "releases/usability-evidence/current/cold-cantilever-3.10.3.json",
+        "docs/lab-first-pilot.html"
+      ],
+      "required_text": [
+        "test_installed_pair_uses_the_same_definition_and_separate_jobs",
+        "test_nominal_receipt_from_another_host_is_rejected",
+        "800c2702da8fb47756c3ef3c77dea6e6e6f0c72fae8ee5e769a29d628b0d8bef",
+        "beam-1798041902066521068",
+        "beam-1798041887391267000",
+        "no original admitted job heartbeat",
+        "outcome_unknown"
+      ]
+    },
+    {
+      "id": "pilot-cold-pair-runtime-identities-3103",
+      "status": "proven",
+      "grade": "verified",
+      "modules": ["runtime-installer"],
+      "paradigms": ["deployment_update"],
+      "dimensions": ["contract"],
+      "files": [
+        "config/lab-cantilever-runtime-candidates.json",
+        "scripts/check-cantilever-cold-install.py",
+        "tests/integration/test_cantilever_cold_install.py",
+        "releases/usability-evidence/current/cold-cantilever-3.10.3.json",
+        "reports/coverage-p0-3103-20261223.md"
+      ],
+      "required_text": [
+        "proc_pidpath",
+        "proc_pid_exe",
+        "test_private_candidate_cannot_be_relabeled_as_published",
+        "test_same_version_different_sdk_binary_is_rejected",
+        "1bb61e4b28c6d50c01070c8bc5dfaed85c779a9cadf9876349f71573c54f5d37",
+        "12ff8bf5d24fe3989747f6c5c26d3896b307660fe060042c8da747c59b35b85b",
+        "not a published download"
+      ]
+    },
     {
       "id": "rust-headless-cantilever-cross-host-replay",
       "status": "proven", "grade": "verified",
@@ -49,8 +100,10 @@
       "modules": ["workbench-shell"], "paradigms": ["validation"], "dimensions": ["execution"],
       "files": ["apps/frontend/src/lib/projects/project-analysis-reader.ts",
         "apps/frontend/src/components/workbench/library/workbench-archive-reader.tsx",
+        "releases/usability-evidence/current/desktop-ui-validation.json",
         "tests/integration/workbench-ui-archive-reopen.test.mjs", "docs/lab-first-pilot.html"],
       "required_text": ["readProjectAnalysis", "inspect-results", "smallNodalDisplacements",
+        "\"id\": \"workbench-sealed-archive-reopen\"",
         "export archived cases, close the session, reopen from file without backend history",
         "97c0d229bc960e27a77b8521f0a4b3af5a35113a223b31e35182fd0324eb414a"]
     }
@@ -67,7 +120,7 @@
     {
       "id": "pilot-cantilever-release-install-identity", "module_id": "runtime-installer",
       "paradigm": "deployment_update", "dimension": "contract", "target": "qualified",
-      "scope": "lab-pilot/release-pinned/cold-install-mac-linux/artifact-identity", "claims": ["pilot-macos-arm64-cold-installed-six-cases"],
+      "scope": "lab-pilot/release-pinned/cold-install-mac-linux/artifact-identity", "claims": ["pilot-macos-arm64-cold-installed-six-cases", "pilot-cold-pair-runtime-identities-3103"],
       "basis": ["docs/lab-first-pilot.html"],
       "acceptance": "Cold install the fixed release on a disposable Mac/Linux setup; bind the published package and running binary digests, version and Agent identity to the run. A systemd installation path and stable PID do not identify release bytes."
     },
@@ -75,7 +128,7 @@
       "id": "pilot-cantilever-interruption-recovery", "module_id": "runtime-agent-cli",
       "paradigm": "validation", "dimension": "recovery", "target": "qualified",
       "scope": "lab-pilot/installed-agent/disconnect-process-stop-lost-reply/original-job",
-      "claims": ["pilot-macos-installed-agent-interruptions"],
+      "claims": ["pilot-macos-installed-agent-interruptions", "pilot-installed-pair-interruptions-3103"],
       "basis": ["docs/lab-first-pilot.html"],
       "acceptance": "On a disposable installed Agent exercise client disconnect, forced Agent stop and lost result acknowledgement separately; retain the original result or explicitly unresolved job, never silently resubmit or attach a result to a different input."
     },

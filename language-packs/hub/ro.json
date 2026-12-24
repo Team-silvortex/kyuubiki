@@ -4,9 +4,9 @@
   "language": "ro",
   "targetSurface": "hub",
   "name": "Romanian Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Romanian UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "Exemplu de pod sau notă de versiune"
     },
     "dynamic": {
+      "modelNotStarted": "Lese nu a putut valida pasul. Acesta nu a fost trimis. Verifică planul și încearcă din nou.",
+      "modelUnconfirmed": "Pas trimis, dar neconfirmat. Verifică fereastra de destinație înainte de a încerca din nou.",
       "workloadConfirmClear": "Goliți biblioteca Hub? Pachetele originale nu vor fi șterse.",
       "workloadTrust": "Vă conectați direct la acest server și îl salvați ca server de încredere? Continuați numai dacă aveți încredere în el.",
       "workloadInvalidJson": "Fișierul bibliotecii nu conține JSON valid. Verificați fișierul și încercați din nou.",

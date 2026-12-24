@@ -4,9 +4,9 @@
   "language": "da",
   "targetSurface": "hub",
   "name": "Danish Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Danish UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "Bropakke eller udgivelsesnote"
     },
     "dynamic": {
+      "modelNotStarted": "Lese kunne ikke verificere dette trin. Det blev ikke sendt. Gennemgå planen, og prøv igen.",
+      "modelUnconfirmed": "Trinnet blev sendt, men ikke bekræftet. Kontrollér målvinduet, før du prøver igen.",
       "workloadConfirmClear": "Tøm Hub-biblioteket? De oprindelige pakker slettes ikke.",
       "workloadTrust": "Opret direkte forbindelse, og gem serveren som betroet? Fortsæt kun, hvis du har tillid til den.",
       "workloadInvalidJson": "Biblioteksfilen indeholder ikke gyldig JSON. Kontrollér filen, og prøv igen.",

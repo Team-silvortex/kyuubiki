@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { checkpointDigest, createCheckpointJournal, validateCheckpointIntent, type CheckpointIntent, type CheckpointJournal } from "../../src/lib/workbench/checkpoint-journal.ts";
+import { WorkbenchRequestError } from "../../src/lib/api/request-errors.ts";
 import { createCheckpointRetry } from "../../src/lib/workbench/checkpoint-retry.ts";
 import { createCheckpointRecovery } from "../../src/lib/workbench/checkpoint-recovery.ts";
 import type { CheckpointReceipt, ModelVersionRecord } from "../../src/lib/api/project-types.ts";
@@ -30,7 +31,7 @@ function fixture() {
   const fail = async () => { throw new Error("response lost"); };
   const prepare = async () => {
     await assert.rejects(createCheckpointRetry(options)("model", "project", input, fail), /response lost/);
-    return [...entries.values()][0];
+    return (await recovery.list())[0];
   };
   return { journal, entries, options, recovery, reads, prepare, setScope: (value: string) => { scope = value; }, setReceipt: (value: unknown) => { receipt = value; } };
 }
@@ -38,11 +39,39 @@ function fixture() {
 test("a fresh retry manager recovers the automatic identity without persisting payload or authority", async () => {
   const f = fixture();
   const original = await f.prepare();
+  assert.doesNotMatch(JSON.stringify([...f.entries.values()]), /Private|geometry|private-server|secret-token|https/);
   assert.deepEqual(Object.keys(original).sort(), ["createdAt", "key", "operation", "parentId", "requestId", "scope"]);
   assert.doesNotMatch(JSON.stringify(original), /Private|geometry|private-server|secret-token|https/);
   assert.equal(await createCheckpointRetry(f.options)("model", "project", input, async (body) => body.request_id), original.requestId);
   assert.equal(f.entries.size, 0);
 });
+
+for (const action of ["check", "open", "acknowledge"] as const) {
+  test(`an old recovery reference cannot ${action} a second identical save`, async () => {
+    const f = fixture();
+    await f.prepare();
+    const [original] = await f.recovery.list();
+    const [slot] = f.entries.keys();
+    await f.recovery.acknowledge(original.key);
+    assert.equal(f.entries.size, 0);
+    await f.prepare();
+    const [second] = await f.recovery.list();
+    assert.deepEqual([...f.entries.keys()], [slot], "the payload slot must be identical");
+    assert.notEqual(second.requestId, original.requestId);
+    let opens = 0;
+    const old = action === "open" ? f.recovery.open(original.key, async () => {
+      opens++;
+      return { ok: true };
+    }) : f.recovery[action](original.key);
+    await assert.rejects(old, /checkpoint:pending_not_found/);
+    assert.equal(opens, 0);
+    assert.equal(f.reads.length, 1, "no request for the replacement identity");
+    assert.deepEqual(await f.recovery.list(), [second]);
+    assert.notEqual(second.key, original.key);
+    assert.deepEqual(await f.recovery.acknowledge(second.key), committed);
+    assert.equal(f.entries.size, 0);
+  });
+}
 
 test("journal storage failure stops a save before transport and does not leak in-flight capacity", async () => {
   const f = fixture();
@@ -61,7 +90,27 @@ test("failure to clean a confirmed receipt is not reported as a failed save", as
   const journal = { ...f.journal, remove: async () => { throw new Error("quota/storage failure"); } };
   assert.equal(await createCheckpointRetry({ ...f.options, journal })("model", "project", input, async () => "saved"), "saved");
   assert.equal(f.entries.size, 1);
-  assert.equal((await f.recovery.check([...f.entries.keys()][0])).status, "committed");
+  assert.equal((await f.recovery.check((await f.recovery.list())[0].key)).status, "committed");
+});
+
+test("remove only a newly issued conditional save definitively rejected on its own route", async () => {
+  const path = "/api/v1/models/m/versions/after/base";
+  for (const variant of ["fresh", "retry", "foreign", "retired", "explicit", "conflict", "timeout"]) {
+    const f = fixture();
+    const candidate = { ...input, expected_version_id: "base",
+      ...(variant === "explicit" && { request_id: "explicit-request-id" }) };
+    const save = (write: () => Promise<never>) => createCheckpointRetry(f.options)("version", "m", candidate, write);
+    if (variant === "retry") await assert.rejects(save(async () => { throw Error("lost"); }), /lost/);
+    const old = [...f.entries.values()][0];
+    await assert.rejects(save(async () => {
+      if (variant === "retired") f.setScope("next");
+      throw new WorkbenchRequestError({ kind: variant === "timeout" ? "timeout" : "http", statusCode: 409,
+        message: "refused", url: variant === "foreign" ? path + "2" : path,
+        responseMessage: variant === "conflict" ? "checkpoint_request_conflict" : "checkpoint_superseded" });
+    }), /refused/);
+    assert.equal(f.entries.size, variant === "fresh" ? 0 : 1, variant);
+    if (old) assert.deepEqual([...f.entries.values()][0], old);
+  }
 });
 
 test("a rejected retry cannot erase an earlier uncertain commit", async () => {
@@ -134,14 +183,14 @@ test("opening validates exact checkpoint identity before workspace mutation", as
   let opens = 0;
   assert.deepEqual(await f.recovery.open(entry.key, async (id, validate) => {
     assert.equal(id, committed.version_id);
-    validate(committed as unknown as ModelVersionRecord);
+    await validate(committed as unknown as ModelVersionRecord);
     opens += 1;
     return { ok: true };
   }), committed);
   assert.equal(opens, 1);
   assert.equal(f.entries.size, 1, "opening does not silently acknowledge");
   await assert.rejects(f.recovery.open(entry.key, async (_id, validate) => {
-    validate({ ...committed, version_id: "another-version" } as unknown as ModelVersionRecord);
+    await validate({ ...committed, version_id: "another-version" } as unknown as ModelVersionRecord);
     return { ok: true };
   }), /invalid_response/);
 });
@@ -155,7 +204,7 @@ test("authority changes during receipt or version fetch reject before use", asyn
   await assert.rejects(service.check(entry.key), /context_changed/);
   f.setScope("https://private-server:4000 secret-token");
   await assert.rejects(f.recovery.open(entry.key, async (_id, validate) => {
-    f.setScope("new-server"); validate(committed as unknown as ModelVersionRecord); return { ok: true };
+    f.setScope("new-server"); await validate(committed as unknown as ModelVersionRecord); return { ok: true };
   }), /context_changed/);
   assert.equal(f.entries.size, 1);
 });

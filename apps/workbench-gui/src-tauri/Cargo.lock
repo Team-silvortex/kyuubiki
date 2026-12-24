@@ -1720,7 +1720,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-agent-transport"
-version = "3.10.3"
+version = "3.10.4"
 dependencies = [
  "rustls",
  "serde",
@@ -1732,7 +1732,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-desktop-runtime"
-version = "3.10.3"
+version = "3.10.4"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -1752,7 +1752,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-headless-sdk"
-version = "3.10.3"
+version = "3.10.4"
 dependencies = [
  "kyuubiki-agent-transport",
  "kyuubiki-resource-contract",
@@ -1764,7 +1764,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-platform"
-version = "3.10.3"
+version = "3.10.4"
 dependencies = [
  "libc",
  "windows-sys 0.52.0",
@@ -1772,7 +1772,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-protocol"
-version = "3.10.3"
+version = "3.10.4"
 dependencies = [
  "serde",
  "serde_json",
@@ -1781,17 +1781,18 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-resource-contract"
-version = "3.10.3"
+version = "3.10.4"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "kyuubiki-workbench-gui"
-version = "3.10.3"
+version = "3.10.4"
 dependencies = [
  "kyuubiki-desktop-runtime",
  "kyuubiki-headless-sdk",
+ "leselang-registered-host",
  "serde",
  "serde_json",
  "tauri",
@@ -1804,6 +1805,64 @@ name = "leb128fmt"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "09edd9e8b54e49e587e4f6295a7d29c3ea94d469cb40ab8ca70b288248a81db2"
+
+[[package]]
+name = "leselang-hir"
+version = "0.5.1"
+source = "git+https://github.com/Team-silvortex/leselang.git?rev=4b6811bfbfe26633be40aa3574d4f8f59c853f05#4b6811bfbfe26633be40aa3574d4f8f59c853f05"
+dependencies = [
+ "leselang-hir-core",
+ "leselang-runtime-core",
+ "leselang-syntax",
+ "serde",
+]
+
+[[package]]
+name = "leselang-hir-core"
+version = "0.5.1"
+source = "git+https://github.com/Team-silvortex/leselang.git?rev=4b6811bfbfe26633be40aa3574d4f8f59c853f05#4b6811bfbfe26633be40aa3574d4f8f59c853f05"
+dependencies = [
+ "leselang-runtime-core",
+ "leselang-syntax",
+ "serde",
+]
+
+[[package]]
+name = "leselang-registered-host"
+version = "0.5.1"
+source = "git+https://github.com/Team-silvortex/leselang.git?rev=4b6811bfbfe26633be40aa3574d4f8f59c853f05#4b6811bfbfe26633be40aa3574d4f8f59c853f05"
+dependencies = [
+ "leselang-vm",
+ "libc",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "leselang-runtime-core"
+version = "0.5.1"
+source = "git+https://github.com/Team-silvortex/leselang.git?rev=4b6811bfbfe26633be40aa3574d4f8f59c853f05#4b6811bfbfe26633be40aa3574d4f8f59c853f05"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "leselang-syntax"
+version = "0.5.1"
+source = "git+https://github.com/Team-silvortex/leselang.git?rev=4b6811bfbfe26633be40aa3574d4f8f59c853f05#4b6811bfbfe26633be40aa3574d4f8f59c853f05"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "leselang-vm"
+version = "0.5.1"
+source = "git+https://github.com/Team-silvortex/leselang.git?rev=4b6811bfbfe26633be40aa3574d4f8f59c853f05#4b6811bfbfe26633be40aa3574d4f8f59c853f05"
+dependencies = [
+ "leselang-hir",
+ "leselang-runtime-core",
+ "leselang-syntax",
+]
 
 [[package]]
 name = "libappindicator"

@@ -375,12 +375,31 @@ fn main() {
         "qualify-agent-rolling-replacement" => {
             exit_on_err(run_agent_rolling_qualification_command(args.collect()))
         }
+        "plan-runtime-data" => {
+            let values = args.collect::<Vec<_>>();
+            exit_on_err(match values.as_slice() {
+                [source, verification] => kyuubiki_installer::plan_runtime_data(
+                    &PathBuf::from(source),
+                    &PathBuf::from(verification),
+                )
+                .and_then(|review| {
+                    serde_json::to_string_pretty(&review).map_err(|e| e.to_string())
+                }),
+                _ => Err("expected plan-runtime-data <payload> <verified-json>".into()),
+            })
+        }
         "install-runtime-payload" => {
-            let Some(path) = args.next() else {
-                eprintln!("missing payload path for install-runtime-payload");
-                std::process::exit(1);
+            let values = args.collect::<Vec<_>>();
+            let result = match values.as_slice() {
+                [source] => install_runtime_payload(&PathBuf::from(source)),
+                [source, flag, proof, approval, digest] if flag == "--data-verification" && approval == "--expect-candidate-sha256" => {
+                    kyuubiki_installer::install_runtime_payload_with_data(
+                        &PathBuf::from(source), &PathBuf::from(proof), digest
+                    )
+                }
+                _ => Err("expected install-runtime-payload <payload> [--data-verification <verified-json> --expect-candidate-sha256 <digest>]".into()),
             };
-            exit_on_err(install_runtime_payload(&PathBuf::from(path)).map(|record| record.render()))
+            exit_on_err(result.map(|record| record.render()))
         }
         "rollback-runtime-payload" => {
             exit_on_err(rollback_runtime_payload().map(|record| record.render()))

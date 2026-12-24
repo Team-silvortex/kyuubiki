@@ -41,6 +41,26 @@ test("UX action guardrails block runtime-backed job actions when a blocking syst
   assert.match(decision.reason ?? "", /Control plane is offline/);
 });
 
+test("only a known read of the local pending journal works while the control plane is offline", () => {
+  const action = "model/listPendingSaves";
+  const entry = { ...definition("model"), id: action };
+  const evaluate = (id: string, def: WorkbenchScriptActionDefinition | null, summary = BLOCKED_SUMMARY) =>
+    evaluateWorkbenchUxActionGuardrail({ action: id, definition: def, summary }).allowed;
+  assert.equal(evaluate(action, entry), true);
+  for (const id of ["model/checkPendingSave", "model/openRecoveredSave", "model/acknowledgeSave", "model/save"]) {
+    assert.equal(evaluate(id, { ...entry, id }), false, id);
+  }
+  assert.equal(evaluate(action, null), false);
+  assert.equal(evaluate(action, definition("model")), false);
+  assert.equal(evaluate(action, { ...entry, risk: "sensitive" }), false);
+  assert.equal(evaluate(action, { ...entry, requiresConfirmation: true }), false);
+  assert.equal(evaluate(action, entry, {
+    ...BLOCKED_SUMMARY,
+    blockedActionCount: 2,
+    items: [...BLOCKED_SUMMARY.items, { ...BLOCKED_SUMMARY.items[0], id: "missing-mesh-endpoints" }],
+  }), false);
+});
+
 test("UX action guardrails keep local navigation usable during recovery", () => {
   const decision = evaluateWorkbenchUxActionGuardrail({
     action: "nav/setSidebarSection",

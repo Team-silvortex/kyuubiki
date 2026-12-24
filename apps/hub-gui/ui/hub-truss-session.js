@@ -1,7 +1,7 @@
 import { beamApprovalActive, beamMission } from "./shared/beam-mission.js";
 import { caseLoads, checkTrussBrief, checkTrussProof, trussEnvelopeLabel, trussLeseStudy, trussStudy, trussSummary } from "./shared/truss-study.js";
 import { trussCopy } from "./shared/truss-study-copy.js";
-import { runStudyFrame } from "./hub-study-channel.js";
+import { runStudyVisit } from "./hub-study-channel.js";
 
 export function trussReport({ language, brief, trials, usage, model, protocol, lese }) {
   const t = trussCopy(language);
@@ -40,9 +40,8 @@ export function trussReport({ language, brief, trials, usage, model, protocol, l
 export function startTrussSession({frame,language,brief,signal,current,decide,progress,onPause,usage,approvedAt,model,protocol}) {
   checkTrussBrief(brief);
   const authorized = () => current() && beamApprovalActive(approvedAt);
-  return runStudyFrame({
+  return runStudyVisit({
     frame, signal, protocol:trussStudy.protocol, current,
-    path:trussStudy.path + "&desktopLanguage=" + encodeURIComponent(language),
     begin:{language,brief,approvedAt,observePause:true}, accepts:data => data.verifiedVersions === true,
     approved:now => beamApprovalActive(approvedAt,now), pulseDue:elapsed => elapsed > 2000, stopWaitMs:5000,
   }, ({settle,fail,choose,inactive}) => {

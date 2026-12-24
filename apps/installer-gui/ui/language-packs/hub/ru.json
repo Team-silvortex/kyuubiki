@@ -4,9 +4,9 @@
   "language": "ru",
   "targetSurface": "hub",
   "name": "Russian Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Russian UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "Пример моста или примечание к выпуску"
     },
     "dynamic": {
+      "modelNotStarted": "Lese не удалось проверить шаг. Он не отправлен. Проверьте план и повторите попытку.",
+      "modelUnconfirmed": "Шаг отправлен, но подтверждение не получено. Перед повторной попыткой проверьте целевое окно.",
       "workloadConfirmClear": "Очистить библиотеку Hub? Исходные пакеты удалены не будут.",
       "workloadTrust": "Подключиться к серверу напрямую и сохранить его как доверенный? Продолжайте, только если доверяете ему.",
       "workloadInvalidJson": "Файл библиотеки содержит некорректный JSON. Проверьте файл и повторите попытку.",

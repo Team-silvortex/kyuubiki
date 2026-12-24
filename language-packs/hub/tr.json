@@ -4,9 +4,9 @@
   "language": "tr",
   "targetSurface": "hub",
   "name": "Turkish Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Turkish UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "Köprü başlangıç paketi veya sürüm notu"
     },
     "dynamic": {
+      "modelNotStarted": "Lese bu adımı doğrulayamadı. Adım gönderilmedi. Planı gözden geçirip tekrar deneyin.",
+      "modelUnconfirmed": "Adım gönderildi ancak onay alınmadı. Tekrar denemeden önce hedef pencereyi kontrol edin.",
       "workloadConfirmClear": "Hub kitaplığındaki tüm kayıtlar silinsin mi? Özgün paketler silinmez.",
       "workloadTrust": "Sunucuya doğrudan bağlanıp güvenilir olarak kaydetmek istiyor musunuz? Yalnızca güveniyorsanız devam edin.",
       "workloadInvalidJson": "Kitaplık dosyası geçerli JSON içermiyor. Dosyayı denetleyip yeniden deneyin.",

@@ -1,21 +1,5 @@
-use super::{build_tensor_report, includes, qualifications, read_json, validate_tensor_config};
-use serde_json::{Value, json};
-use std::path::{Path, PathBuf};
-
-fn current() -> (PathBuf, Value, Value, Value) {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(4)
-        .unwrap()
-        .to_path_buf();
-    let tensor =
-        includes::load_tensor_with_includes(&root, read_json(&root, super::TENSOR_PATH).unwrap())
-            .unwrap();
-    let topology = read_json(&root, super::TOPOLOGY_PATH).unwrap();
-    let matrix = read_json(&root, super::MATRIX_PATH).unwrap();
-    validate_tensor_config(&root, &tensor, &topology, &matrix).unwrap();
-    (root, tensor, topology, matrix)
-}
+use super::{build_tensor_report, qualifications, recalibration_tests::current};
+use serde_json::json;
 
 const OPEN_SCOPES: &[(&str, &str, &str)] = &[
     (
@@ -27,11 +11,6 @@ const OPEN_SCOPES: &[(&str, &str, &str)] = &[
         "runtime-agent-cli",
         "runtime_api",
         "mesh-authenticated-multihost-recovery",
-    ),
-    (
-        "workbench-shell",
-        "persistence_provenance",
-        "workbench-installed-direct-owner-recovery",
     ),
     (
         "runtime-agent-cli",
@@ -81,6 +60,12 @@ fn recovery_recalibration_keeps_each_control_mode_and_local_surface_scoped() {
         (
             "workbench-shell",
             "persistence_provenance",
+            "workbench-installed-direct-owner-recovery",
+            "qualified",
+        ),
+        (
+            "workbench-shell",
+            "persistence_provenance",
             "workbench-local-checkpoint-reservation-boundaries",
             "verified",
         ),
@@ -98,6 +83,11 @@ fn recovery_recalibration_keeps_each_control_mode_and_local_surface_scoped() {
     }
 
     // The historical receipt-only run cannot qualify the newer checkpoint-first path.
+    let mut tensor = tensor;
+    tensor["evidence_claims"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|claim| claim["id"] != "typed-postgres-checkpoint-and-journal-windows-3103");
     let scoped = qualifications::evaluate(&tensor, "orchestra-control-plane", "validation");
     let postgres = scoped
         .iter()

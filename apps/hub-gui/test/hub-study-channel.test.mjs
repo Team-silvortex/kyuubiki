@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { getEventListeners, once } from "node:events";
 import test from "node:test";
+import { testPeer } from "../../../tests/integration/fixtures/macos-hub-study/peer.mjs";
 import { startGuidedSession } from "../ui/hub-guided-beam.js";
 import { startResearchSession } from "../ui/hub-research-session.js";
 import { beamMission, guidedBeam } from "../ui/shared/beam-mission.js";
@@ -30,7 +31,7 @@ function fixture(t, start) {
   const ready = () => win.dispatchEvent(Object.assign(new Event("message"), {
     origin, source: frame.contentWindow, data: { type, operation: "ready", verifyWinner: true, verifiedVersions: true },
   }));
-  const run = (approval = { approvedAt: Date.now() }) => start({ frame, brief, language: "en", rounds: 1, forceN: -3, current: () => true,
+  const run = (approval = { approvedAt: Date.now() }) => start({ frame: testPeer(frame), brief, language: "en", rounds: 1, forceN: -3, current: () => true,
     decide: () => assert.fail("No decision was requested"), progress() {}, usage: [], signal, ...approval });
   const idle = () => {
     assert.equal(getEventListeners(win, "message").length, 0);

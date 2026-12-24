@@ -7,6 +7,9 @@ import {
   type AssistantConnectionCode,
 } from "@/lib/assistant/model-connection";
 import { modelConnectionCopy, modelConnectionError } from "./workbench-model-connection-copy";
+import { providerAt, providerCopy, providerDirectory } from "../../../../desktop-shared/src/model-providers.ts";
+
+const providers = providerDirectory("workbench");
 
 type Props = {
   language: string; baseUrl: string; apiKey: string; model: string;
@@ -25,17 +28,23 @@ export function WorkbenchModelConnection({ language, baseUrl, apiKey, model, onB
   const [trusted, setTrusted] = useState(false), [expanded, setExpanded] = useState(true);
   const [transport, setTransport] = useState<"browser" | "native" | null>(null);
   const [status, setStatus] = useState<"idle" | "connected" | "failed">("idle");
-  const [picker, setPicker] = useState<"catalog" | "manual">("manual");
+  const labels = providerCopy(language);
+  const [custom, setCustom] = useState(false);
+  const [manual, setManual] = useState(false);
+  const preset = custom ? undefined : providerAt(providers, "chat", baseUrl);
+  const selection = preset?.id ?? (custom || baseUrl ? "custom" : "");
   const [query, setQuery] = useState("");
   const request = useRef<AbortController | null>(null);
   const current = useRef({ baseUrl, apiKey }); current.current = { baseUrl, apiKey };
-  const filtered = filterAssistantModels(models, query);
+  const options = models.length ? models : preset?.models ?? [];
+  const filtered = filterAssistantModels(options, query);
+  const enterId = manual || (!!selection && !options.length);
   const permitted = endpoint.ok && (!endpoint.requiresTrust || trusted);
 
   useEffect(() => {
     request.current?.abort(); request.current = null;
     setModels([]); setNotice(null); setPending(false); setShowKey(false); setEditingConnection(true);
-    setTransport(null); setStatus("idle"); setPicker("manual"); setQuery("");
+    setTransport(null); setStatus("idle"); setQuery("");
     const validation = validateAssistantEndpoint(baseUrl);
     setTrusted(Boolean(validation.origin && assistantTrustedOrigins().has(validation.origin)));
     return () => { request.current?.abort(); request.current = null; };
@@ -43,12 +52,20 @@ export function WorkbenchModelConnection({ language, baseUrl, apiKey, model, onB
 
   const cancel = () => {
     request.current?.abort(); request.current = null;
-    setPending(false); setModels([]); setPicker("manual"); setStatus("idle"); setTransport(null);
+    setPending(false); setModels([]); setStatus("idle"); setTransport(null);
+  };
+  const switchProvider = (id: string) => {
+    const next = providers.find(provider => provider.id === id);
+    if (!next && id !== "custom") return;
+    cancel();
+    setCustom(!next); setManual(false); setQuery(""); setNotice(null);
+    setShowKey(false); setTrusted(false);
+    onApiKey(""); onModel(""); onBaseUrl(next?.base ?? "");
   };
   const check = async () => {
     request.current?.abort(); const controller = new AbortController(); request.current = controller;
     // A previous list is not evidence for a new connection attempt.
-    setPending(true); setNotice(null); setModels([]); setPicker("manual"); setStatus("idle"); setQuery(""); setTransport(null);
+    setPending(true); setNotice(null); setModels([]); setStatus("idle"); setQuery(""); setTransport(null);
     const active = () => request.current === controller && !controller.signal.aborted
       && current.current.baseUrl === baseUrl && current.current.apiKey === apiKey;
     try {
@@ -57,7 +74,8 @@ export function WorkbenchModelConnection({ language, baseUrl, apiKey, model, onB
       setTransport(route);
       const found = await listAssistantModels({ baseUrl, apiKey, trustedOrigins:assistantTrustedOrigins(), signal:controller.signal, transport:route });
       if (active()) {
-        setModels(found); setStatus("connected"); setPicker(found.length ? "catalog" : "manual");
+        setModels(found); setStatus("connected");
+        if (found.length) setManual(false);
         setNotice(found.length ? "ready" : "empty"); setEditingConnection(false); setShowKey(false);
       }
     } catch (error) {
@@ -79,10 +97,15 @@ export function WorkbenchModelConnection({ language, baseUrl, apiKey, model, onB
           {status === "connected" || !editingConnection ? <button type="button" className="ghost-button ghost-button--compact" aria-expanded={editingConnection} onClick={() => { setEditingConnection(value => !value); setShowKey(false); }}>{editingConnection ? t.hideConnection : t.editConnection}</button> : null}
           {!editingConnection ? <p className="card-copy assistant-model-connection__origin">{endpoint.origin}</p> : null}
           <div className="assistant-model-connection__fields" hidden={!editingConnection}>
-          <div className="assistant-model-connection__presets">
-            <button type="button" className="ghost-button ghost-button--compact" onClick={() => onBaseUrl("http://127.0.0.1:1234/v1")}>{t.presetLocal}</button>
-          </div>
-          <label><span>{t.base}</span><input type="url" value={baseUrl} onChange={event => onBaseUrl(event.target.value)} autoComplete="off" spellCheck={false} placeholder="https://your-provider.example/v1" /></label>
+          <label><span>{labels.provider}</span>
+            <select aria-label={labels.provider} value={selection} onChange={event => switchProvider(event.target.value)}>
+              <option value="" disabled>{labels.chooseProvider}</option>
+              {providers.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+              <option value="custom">{labels.custom}</option>
+            </select>
+          </label>
+          {selection && <>
+          {!preset && <label><span>{t.base}</span><input type="url" value={baseUrl} onChange={event => onBaseUrl(event.target.value)} autoComplete="off" spellCheck={false} placeholder="https://your-provider.example/v1" /></label>}
           {endpoint.ok ? endpoint.normalized !== baseUrl.trim() && <button type="button" className="ghost-button ghost-button--compact" onClick={() => onBaseUrl(endpoint.normalized!)}>{t.normalize}</button>
             : baseUrl.trim() && <p className="card-copy" role="status">{modelConnectionError(new AssistantConnectionError("endpoint"), language)}</p>}
           <label><span>{t.key}</span><input type={showKey ? "text" : "password"} value={apiKey} onChange={event => onApiKey(event.target.value)} autoComplete="off" spellCheck={false} maxLength={8192} /></label>
@@ -100,24 +123,32 @@ export function WorkbenchModelConnection({ language, baseUrl, apiKey, model, onB
             {pending ? <button type="button" className="ghost-button" onClick={() => { cancel(); setNotice("cancelled"); }}>{t.cancel}</button> : null}
           </div>
           <p className="card-copy">{t.scopeShort}</p>
+          </>}
           </div>
           {message ? <p className="assistant-model-connection__message" data-status={status} role="status" aria-live="polite">{message}</p> : null}
         </fieldset>
 
         <fieldset className="assistant-model-connection__section">
           <legend><b>02</b> {t.modelSection}</legend>
-          {models.length > 0 ? <div className="panel-tabs assistant-model-connection__picker" role="group" aria-label={t.modelSection}>
-            <button type="button" className={`panel-tab${picker === "catalog" ? " panel-tab--active" : ""}`} aria-pressed={picker === "catalog"} onClick={() => setPicker("catalog")}>{t.catalogMode}</button>
-            <button type="button" className={`panel-tab${picker === "manual" ? " panel-tab--active" : ""}`} aria-pressed={picker === "manual"} onClick={() => setPicker("manual")}>{t.manualMode}</button>
-          </div> : null}
-          {models.length > 0 && picker === "catalog" ? <>
+          {models.length > 10 && <>
             <label><span>{t.search}</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} autoComplete="off" spellCheck={false} placeholder={t.searchHint} /></label>
-            <small role="status">{t.count.replace("{shown}", String(filtered.items.length)).replace("{matched}", String(filtered.matched))}</small>
-            {filtered.items.length ? <label><span>{t.models}</span><select aria-label={t.models} size={Math.min(5, filtered.items.length + 1)} value={filtered.items.includes(model) ? model : ""} onChange={event => { if (event.target.value) onModel(event.target.value); }}>
-              <option value="" disabled>{t.select}</option>{filtered.items.map(id => <option key={id} value={id}>{id}</option>)}
-            </select></label> : <p className="card-copy">{t.noMatches}</p>}
-          </> : <label><span>{t.model}</span><input value={model} onChange={event => onModel(event.target.value)} autoComplete="off" maxLength={256} spellCheck={false} placeholder={t.select} /></label>}
-          <p className="card-copy">{t.modelHint}</p>
+            <small role="status">{filtered.items.length ? t.count.replace("{shown}", String(filtered.items.length)).replace("{matched}", String(filtered.matched)) : t.noMatches}</small>
+          </>}
+          {(!selection || options.length > 0) && <label>
+            <span>{models.length ? t.models : t.modelSection}</span>
+            <select aria-label={models.length ? t.models : t.modelSection} disabled={!selection} value={manual ? ":custom" : filtered.items.includes(model) ? model : ""}
+              onChange={event => {
+                const id = event.target.value;
+                setManual(id === ":custom");
+                if (id !== ":custom") onModel(id);
+              }}>
+              <option value="" disabled>{labels.chooseModel}</option>
+              {filtered.items.map(id => <option key={id} value={id}>{id}</option>)}
+              <option value=":custom">{labels.custom}</option>
+            </select>
+          </label>}
+          {enterId && <label><span>{t.model}</span><input value={model} onChange={event => onModel(event.target.value)} autoComplete="off" maxLength={256} spellCheck={false} placeholder={t.select} /></label>}
+          {selection && !models.length && <p className="card-copy">{t.modelHint}</p>}
         </fieldset>
       </div>
       <details className="assistant-model-connection__advanced"><summary>{t.help}</summary>

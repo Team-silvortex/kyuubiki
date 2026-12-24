@@ -21,6 +21,12 @@ export function evaluateWorkbenchUxActionGuardrail(params: {
   const category = definition?.category ?? action.split("/")[0] ?? "";
   if (LOCAL_SAFE_CATEGORIES.has(category)) return allow();
 
+  // Listing is a scoped local journal read. Checking and acting on a
+  // receipt still require the control plane, even when the intent is local.
+  if (action === "model/listPendingSaves" && definition?.id === action &&
+      category === "model" && definition.risk === "normal" && !definition.requiresConfirmation &&
+      summary.items.every(item => item.tone !== "block" || item.id === "backend-offline")) return allow();
+
   const blockingItem = summary.items.find((item) => item.tone === "block") ?? null;
   if (!blockingItem) return allow();
 

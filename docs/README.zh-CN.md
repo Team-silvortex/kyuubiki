@@ -6,7 +6,18 @@
 
 [快速开始](#快速开始) · [看算例](#走进工作台) · [无头 SDK](headless-sdks.md) · [更新记录](../CHANGELOG.md) · [English](../README.md)
 
-## 三套支架，九次求解，只有一套达标
+## 自动建模途中，随时接回工作台
+
+**daji 3.10.4** · 从 **Hub → AI study → Lese** 发起研究，Installer 核对将要执行任务的 Agent，Workbench 展示建模过程。发现载荷设错了？即使上一次保存还没收到回执，也可以直接接手修改。
+
+[![接管后的 Workbench：旧回执已到，N2 的载荷仍是人工修改后的 −175 N](assets/screenshots/lese-installed-recovery-3103.png)](tutorial-pwdt-automation.html#checkpoint-retries)
+
+**旧版本是 −140 N，操作员改成了 −175 N。** 迟到的回执没有覆盖草稿。另一次测试中，强制退出再重开，Workbench 找回了原来的保存记录，没有重复提交。截图来自 3.10.3 的 Mac 隔离安装测试，尚未开始求解，也不是云模型实测。
+
+[试跑三端联动](tutorial-pwdt-automation.html#hub-lese-mission) · [核对未确认的保存](tutorial-pwdt-automation.html#checkpoint-retries) · [查看 Mac 与 Ubuntu 分担的 24 次求解](../reports/coverage-p0-3103-20261223.md#installer-inspected-target-to-dispatched-job)
+
+<details>
+<summary><strong>三套支架，九次求解，只有一套达标</strong></summary>
 
 **daji 3.10.3** · 从 **Hub → AI study → Lese** 开始。给出安装点、载荷和限值，模型从空白工程写出 Lese 脚本。Workbench 逐个展示方案，Mac 和 Ubuntu 上的 Rust Agent 分担求解。
 
@@ -15,6 +26,8 @@
 **最后算完的是 V9，值得打开看的却是 V2。** 只有第 1 套方案通过了全部三组载荷。Workbench 回到决定结果的已保存工况，位移 **0.03364 mm**，轴向应力 **8.438 MPa**。截图来自升级前的 3.10.2 开发构建，使用自托管模型。这是线性桁架算例，未校核屈曲和接头。
 
 [试跑这项研究](tutorial-pwdt-automation.html#hub-lese-mission) · [比较已保存的工况](tutorial-pwdt-automation.html#load-case-batches) · [查看八工况复核](../releases/snapshots/3.10.3.json)
+
+</details>
 
 <details>
 <summary><strong>从空白工程到 28 次求解</strong></summary>
@@ -117,7 +130,7 @@ cargo run --locked --manifest-path sdks/rust/Cargo.toml --example workflow_itera
 
 以上均为模拟算例。源码、安装验收、实验室候选包各有自己的[版本和证据记录](current-line.md#version-and-evidence-ledger)，不能据此推定实物性能或工业认证。
 
-**本机验收（2026 年 12 月 22 日）**：[三款 3.10.2 macOS 应用均已通过启动检查](../releases/usability-evidence/3.10.2/macos-installed-desktop-smoke.json)。研究库从第 3 版[复制升级到第 4 版](data-lifecycle.html#sqlite-maintenance)，历史任务和结果逐条双向比对一致。另用浏览器打开了安装版编辑器的 8 个内置样例，Lese 0.5.0 和 PWDT 读到的项目状态一致。此次未公开发布安装包。
+**本机验收（2026 年 12 月 24 日）**：[三款 3.10.4 macOS 应用均已通过启动检查](../releases/usability-evidence/3.10.4/macos-installed-desktop-smoke.json)。保留 3.10.2 运行时与原库，重启后[核对研究库副本](data-lifecycle.html#sqlite-maintenance)，192 项任务和 192 条结果双向比对一致。另用浏览器打开了安装版编辑器的 8 个内置样例，Lese 0.5.1、PWDT 和界面均读到空项目库。此次未公开发布安装包，[百万节点验收仍有缺口](../releases/usability-evidence/3.10.4/benchmark-1m-diagnostic.json)。
 
 **daji 3.10.0：最轻的梁，换成三维模型还能过关吗？** 从 [Workbench 多工况筛选](tutorial-first-research.html#beam-design-sweep)到[阶梯梁三维复核](tutorial-headless-rust.html#coupled-step)，26 个候选中有 11 个在至少一项三维抽样中超过了 1 mm 的位移限值。其余 15 个值得继续验证，不代表已经通过制造验收。
 

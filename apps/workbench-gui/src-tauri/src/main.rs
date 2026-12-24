@@ -13,6 +13,11 @@ use serde::Serialize;
 use serde_json::json;
 use std::time::{SystemTime, UNIX_EPOCH};
 mod first_research;
+#[path = "../../../desktop-shared/native/lese.rs"]
+mod lese;
+#[path = "../../../desktop-shared/native/study_pipe.rs"]
+mod study_pipe;
+mod study_window;
 
 #[derive(Serialize)]
 struct ServiceStatusPayload {
@@ -299,16 +304,31 @@ fn set_global_language_preference(
 mod lab_candidate;
 
 fn main() {
+    let mut context = tauri::generate_context!();
+    if study_window::visit_id().is_some() {
+        let window = &mut context.config_mut().app.windows[0];
+        window.label = "study".into();
+        window.url = tauri::WebviewUrl::App("study.html".into());
+        window.title = "Kyuubiki Workbench · Lese".into();
+    }
     let builder = tauri::Builder::default();
     #[cfg(feature = "lab-candidate")]
     let builder = builder.setup(lab_candidate::setup);
     builder
         .plugin(tauri_plugin_dialog::init())
+        .manage(study_pipe::Link::default())
+        .manage(kyuubiki_desktop_runtime::StudyCheckpoints::default())
         .manage(first_research::Session::default())
         .manage(first_research::sweep::sequence::ActiveLog::default())
         .manage(kyuubiki_desktop_runtime::store_identity::StoreIdentity::default())
         .manage(kyuubiki_desktop_runtime::store_download::StoreDownloads::default())
         .invoke_handler(tauri::generate_handler![
+            study_window::attach_study_visit,
+            study_window::write_study_visit,
+            study_window::focus_study_visit,
+            study_window::study_checkpoint,
+            lese::lese_execute,
+            lese::lese_reply,
             open_store_account_portal,
             store_identity,
             store_download,
@@ -359,6 +379,6 @@ fn main() {
             set_workbench_panel_layout,
             guarded_mutation_action
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("failed to run kyuubiki workbench gui");
 }

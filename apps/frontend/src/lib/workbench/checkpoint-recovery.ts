@@ -3,8 +3,15 @@ import type { CheckpointReceipt, ModelVersionRecord } from "../api/project-types
 import type { WorkbenchOperationResult } from "./operation-result.ts";
 import { captureCheckpointAuthority, type CheckpointAuthorityOptions } from "./checkpoint-authority.ts";
 
-export type CheckpointVersionGuard = (version: ModelVersionRecord) => void;
+export type CheckpointVersionGuard = (version: ModelVersionRecord) => void | Promise<void>;
 export type CheckpointVersionOpener = (id: string, validate: CheckpointVersionGuard) => Promise<WorkbenchOperationResult>;
+type RecoveryOpener = (id: string, validate: CheckpointVersionGuard,
+  owner: Readonly<Pick<ModelVersionRecord, "project_id" | "model_id">>) => Promise<WorkbenchOperationResult>;
+
+function reservationIdentity(intent: CheckpointIntent) {
+  return JSON.stringify(["checkpoint-recovery/v1", intent.scope, intent.operation,
+    intent.parentId, intent.key, intent.requestId, intent.createdAt]);
+}
 
 export function createCheckpointRecovery(options: CheckpointAuthorityOptions & {
   journal: CheckpointJournal;
@@ -15,21 +22,48 @@ export function createCheckpointRecovery(options: CheckpointAuthorityOptions & {
   async function listInScope(ctx: Context) {
     const hash = await checkpointDigest(ctx.scope);
     ctx.check();
-    const entries = (await options.journal.list()).map(validateCheckpointIntent);
+    const entries = (await options.journal.list()).map(entry => ({ ...validateCheckpointIntent(entry) }));
     ctx.check();
-    return entries.filter((entry) => entry.scope === hash).sort((a, b) => a.createdAt - b.createdAt || a.key.localeCompare(b.key));
+    // The internal retry slot is content-addressed. A later, independent Save As
+    // can reuse it. Give the editor and scripts a reference to one reservation,
+    // stable across relaunches but unusable against another occupant of the slot.
+    const visible = entries.filter(entry => entry.scope === hash)
+      .sort((a, b) => a.createdAt - b.createdAt || a.key.localeCompare(b.key));
+    const bindings = await Promise.all(visible.map(async intent => ({
+      intent,
+      reference: await checkpointDigest(reservationIdentity(intent)),
+    })));
+    ctx.check();
+    return bindings;
+  }
+  // Other renderers can retire the reservation during a remote read without
+  // changing this window's project or authority. Never adopt a new occupant.
+  async function requirePending(intent: CheckpointIntent, ctx: Context) {
+    ctx.check();
+    const current = (await options.journal.list()).map(validateCheckpointIntent)
+      .find(entry => entry.key === intent.key);
+    ctx.check();
+    if (!current || reservationIdentity(current) !== reservationIdentity(intent)) {
+      throw new Error("checkpoint:pending_not_found");
+    }
   }
   async function lookup(key: string, ctx: Context) {
     if (typeof key !== "string" || !/^[a-f0-9]{64}$/.test(key)) throw new Error("checkpoint:invalid_recovery_key");
-    const intent = (await listInScope(ctx)).find((entry) => entry.key === key);
+    const intent = (await listInScope(ctx)).find(entry => entry.reference === key)?.intent;
     if (!intent) throw new Error("checkpoint:pending_not_found");
     ctx.check();
     const response = await options.lookup(intent.operation, intent.parentId, intent.requestId);
+    await requirePending(intent, ctx);
     ctx.check();
     return { intent, receipt: validateReceipt(response?.checkpoint, intent) };
   }
   return {
-    list: () => listInScope(captureCheckpointAuthority(options)),
+    async list() {
+      const ctx = captureCheckpointAuthority(options);
+      const bindings = await listInScope(ctx);
+      ctx.check();
+      return bindings.map(({ intent, reference }) => ({ ...intent, key: reference }));
+    },
     check: async (key: string) => {
       const ctx = captureCheckpointAuthority(options), { receipt } = await lookup(key, ctx);
       ctx.check(); return receipt;
@@ -39,13 +73,13 @@ export function createCheckpointRecovery(options: CheckpointAuthorityOptions & {
       const { intent, receipt } = await lookup(key, ctx);
       if (receipt.status === "unknown") throw new Error("checkpoint:commit_unconfirmed");
       ctx.check();
-      await options.journal.remove(key, intent.requestId, ctx.check);
+      await options.journal.remove(intent.key, intent.requestId, ctx.check);
       ctx.check();
       return receipt;
     },
-    async open(key: string, openVersion: CheckpointVersionOpener) {
+    async open(key: string, openVersion: RecoveryOpener) {
       const ctx = captureCheckpointAuthority(options);
-      const { receipt } = await lookup(key, ctx);
+      const { intent, receipt } = await lookup(key, ctx);
       if (receipt.status !== "committed") throw new Error(`checkpoint:${receipt.status === "deleted" ? "result_deleted" : "commit_unconfirmed"}`);
       ctx.check();
       // Validate again after the version fetch, before the workspace is changed.
@@ -54,7 +88,8 @@ export function createCheckpointRecovery(options: CheckpointAuthorityOptions & {
         if (version?.version_id !== receipt.version_id || version.model_id !== receipt.model_id || version.project_id !== receipt.project_id) {
           throw new Error("checkpoint:invalid_response");
         }
-      });
+        return requirePending(intent, ctx);
+      }, { project_id: receipt.project_id, model_id: receipt.model_id });
       if (!result.ok) throw result.error;
       ctx.check();
       return receipt;

@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 import { parsePlaygroundModel } from "../../src/lib/models/model-import.ts";
+import { buildStudyModelPayload } from "../../src/lib/models/modeler-export.ts";
+import { resolveTruss2dJobInput } from "../../src/lib/api/fem-2d-line.ts";
+import { sameTrussInput, trussInput } from "../../src/lib/models/truss-study-proof.ts";
 import { SAMPLE_LIBRARY } from "../../src/lib/models/sample-library.ts";
 
 const legacyAxialPayload = {
@@ -105,6 +108,27 @@ test("truss reload preserves independent moduli and only binds matching legacy d
     assert.equal(elements[1].material_id, undefined);
     assert.equal(elements[1].youngs_modulus, 72.5e9);
   }
+});
+
+test("a saved Lese truss keeps its own stiffness and identity when reopened without a palette", () => {
+  const input = trussInput({
+    nodes: [[0, 0], [1000, 0], [500, 150]], pin: 0, roller: 1, loadNode: 2,
+    bars: [[0, 1, 10], [0, 2, 10], [1, 2, 10]], modulusGPa: 69,
+  }, [0, -140]);
+  const payload = buildStudyModelPayload("truss_2d", {
+    name: "Support", truss: input, material: "69", youngsModulusGpa: 69,
+  });
+  assert.equal(payload.model_schema_version, "kyuubiki.model/v1");
+  assert.equal(payload.materials, undefined);
+  const imported = parsePlaygroundModel(JSON.stringify(payload));
+  assert.equal(imported.kind, "truss_2d");
+  const { model } = imported;
+  assert.deepEqual(JSON.parse(JSON.stringify(model.elements)), input.elements);
+  assert.ok(sameTrussInput(model, input));
+  // Changing the editor's default must not change a recovered design.
+  assert.ok(model.materials?.length);
+  const changed = model.materials.map(m => ({ ...m, youngs_modulus: 210e9 }));
+  assert.deepEqual(resolveTruss2dJobInput({ ...model, materials: changed }), input);
 });
 
 test("model import rejects dangling material references", () => {

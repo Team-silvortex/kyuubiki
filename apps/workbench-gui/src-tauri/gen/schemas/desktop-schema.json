@@ -273,6 +273,12 @@
           "markdownDescription": "Manage a memory-only native OIDC session through bounded actions; never expose credentials to the page."
         },
         {
+          "description": "Bind the single-use study channel, run registered effects and journal only saves reserved by this visit.",
+          "type": "string",
+          "const": "allow-study-visit",
+          "markdownDescription": "Bind the single-use study channel, run registered effects and journal only saves reserved by this visit."
+        },
+        {
           "description": "Enables the workbench_environment command.",
           "type": "string",
           "const": "allow-workbench-environment",

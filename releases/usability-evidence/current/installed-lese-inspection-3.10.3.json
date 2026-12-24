@@ -1,0 +1,512 @@
+{
+  "kind": "installed-lese-inspection",
+  "version": "3.10.3",
+  "base": "81b0a62202601bbcfee9315273c70d69b6b2cc9a",
+  "localChanges": true,
+  "scope": "Installer-managed macOS test bundles with isolated identifiers and ports; read-only Services inspection; test Orchestra + native workers, SSH loopback to Ubuntu x86_64.",
+  "model": {
+    "name": "llama3.2:3b",
+    "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+    "host": "Ubuntu",
+    "protocol": "ollama",
+    "cloud": false
+  },
+  "excluded": [
+    "Daily installation, published binaries, external provider and protocol-native remote TLS.",
+    "Separate test runs. No launch or stop granted to the inspection. Neither synthetic load cases nor independent solver checks are lab measurements."
+  ],
+  "changed": {
+    "windowSha256": "f4ca559f3f9f3da86fd46dfb7bff3a4538224a58686ef2ac20629a9f4d30f721",
+    "run": "hSuXpx",
+    "mode": "--installed-peer-changed",
+    "installation": {
+      "version": "3.10.3",
+      "payloadSha256": "299d6d6f6ca7e22260cc5c65800b6f611806bbf49729bbf7430530a5fb71183b",
+      "generation": 1,
+      "installerSha256": "230cfa3ba43441ed2c86e190e33f4add8e89b4be1966dc8a658445afda49c443",
+      "preopenedInstallerPid": 97613
+    },
+    "candidates": [
+      {
+        "id": "com.kyuubiki.installer.triala0nayc",
+        "sha256": "b54d2242fd2238d4d8d250137cff5779387f314134ef368d8915f699302f0f63",
+        "product": "Installer"
+      },
+      {
+        "id": "com.kyuubiki.workbench.triala0nayc",
+        "sha256": "5c754cdc0c8f6d6c7a0d47ac8b996fc7aaedeed344c4388442b09352677adee6",
+        "product": "Workbench"
+      },
+      {
+        "id": "com.kyuubiki.hub.triala0nayc",
+        "sha256": "80086c6001c44f1f1fdef9c77fb25388cfcc2926b00cd2949078a921561b3594",
+        "product": "Hub",
+        "pid": 97615
+      }
+    ],
+    "started": "2026-12-23T15:18:30.686Z",
+    "ended": "2026-12-23T15:19:53.200Z",
+    "before": [
+      {
+        "id": "owned-live-agent",
+        "os": "macos",
+        "arch": "aarch64",
+        "executable_sha256": "0a073b586b5e9d21f98cd1496984c883218f58f3ff99c9acc3077ad071357afd",
+        "verifiedSolver": "solve_truss_2d",
+        "instance": "agent-instance-97361-1798039023628-1",
+        "starts": 0,
+        "port": 62569
+      },
+      {
+        "id": "owned-live-peer",
+        "os": "linux",
+        "arch": "x86_64",
+        "executable_sha256": "aeb28c58415b5cbc7daa080ecdfb48520a390cbeef163a27aab74df18c8fcb0a",
+        "verifiedSolver": "solve_truss_2d",
+        "instance": "agent-instance-3343552-1798038382384-1",
+        "starts": 2,
+        "port": 47683
+      },
+      {
+        "id": "owned-inspection-alternate",
+        "os": "macos",
+        "arch": "aarch64",
+        "executable_sha256": "0a073b586b5e9d21f98cd1496984c883218f58f3ff99c9acc3077ad071357afd",
+        "verifiedSolver": "solve_truss_2d",
+        "instance": "agent-instance-97362-1798039023872-1",
+        "starts": 0,
+        "port": 62574
+      }
+    ],
+    "after": [
+      {
+        "id": "owned-live-agent",
+        "os": "macos",
+        "arch": "aarch64",
+        "executable_sha256": "0a073b586b5e9d21f98cd1496984c883218f58f3ff99c9acc3077ad071357afd",
+        "verifiedSolver": "solve_truss_2d",
+        "instance": "agent-instance-97361-1798039023628-1",
+        "starts": 0,
+        "port": 62569
+      },
+      {
+        "id": "owned-live-peer",
+        "os": "linux",
+        "arch": "x86_64",
+        "executable_sha256": "aeb28c58415b5cbc7daa080ecdfb48520a390cbeef163a27aab74df18c8fcb0a",
+        "verifiedSolver": "solve_truss_2d",
+        "instance": "agent-instance-3343552-1798038382384-1",
+        "starts": 2,
+        "port": 47683
+      },
+      {
+        "id": "owned-inspection-alternate",
+        "os": "macos",
+        "arch": "aarch64",
+        "executable_sha256": "0a073b586b5e9d21f98cd1496984c883218f58f3ff99c9acc3077ad071357afd",
+        "verifiedSolver": "solve_truss_2d",
+        "instance": "agent-instance-97362-1798039023872-1",
+        "starts": 0,
+        "port": 62574
+      }
+    ],
+    "display": {
+      "digest": "f6e6f22675c8b6e9f4fac58581a2e33e161f77dacf217482d16ee69ca956b9e0",
+      "expires": 1798039204119,
+      "label": "Model control · 2/3 · Lese · 2 × solve_truss_2d",
+      "pid": 97613,
+      "refused": 1798039163363,
+      "selected": 1798039163230,
+      "status": "Installer could not match the approved Agents. Check their identities and builds in Services.",
+      "visible": 1798039161344
+    },
+    "windows": {"Installer":[97613],"Workbench":[97720],"Hub":[97615]},
+    "authorized": "369146ca62af0a8381f6695afc785588934350ead9d3cc7e3f5b1c46531f478d",
+    "inspected": "f6e6f22675c8b6e9f4fac58581a2e33e161f77dacf217482d16ee69ca956b9e0",
+    "changed": true,
+    "delta": [0,0,0],
+    "projects": [],
+    "jobs": [],
+    "providerReceipt": "Ollama × 1 · HTTP 200 · 1.64 s · ↑ 234 ↓ 130 tokens"
+  },
+  "matched": {
+    "run": "KmHFlU",
+    "mode": "--installed-peer",
+    "installation": {
+      "version": "3.10.3",
+      "payloadSha256": "448abab7e9fba340eeb56db1afd209bdba36529336aaf7dbca540d164c8b5b63",
+      "generation": 1,
+      "installerSha256": "230cfa3ba43441ed2c86e190e33f4add8e89b4be1966dc8a658445afda49c443"
+    },
+    "candidates": [
+      {
+        "id": "com.kyuubiki.installer.trialbiotvt",
+        "sha256": "4124d5d26d5b7e11bb7a5080acacb7c7f2ffa32c93afe0bdeec0b4c9bdf11819",
+        "product": "Installer"
+      },
+      {
+        "id": "com.kyuubiki.workbench.trialbiotvt",
+        "sha256": "af5c1fb6a08cb345922262af844bdb9d39549754584584bb65df158d79082445",
+        "product": "Workbench"
+      },
+      {
+        "id": "com.kyuubiki.hub.trialbiotvt",
+        "sha256": "958ce3441f638281fcb39b7dbfcabfd4344f421c07e0cc22fc802ea1c4cbc234",
+        "product": "Hub",
+        "pid": 97998
+      }
+    ],
+    "started": "2026-12-23T15:21:37.986Z",
+    "ended": "2026-12-23T15:25:37.295Z",
+    "before": [
+      {
+        "id": "owned-live-agent",
+        "os": "macos",
+        "arch": "aarch64",
+        "executable_sha256": "0a073b586b5e9d21f98cd1496984c883218f58f3ff99c9acc3077ad071357afd",
+        "verifiedSolver": "solve_truss_2d",
+        "instance": "agent-instance-97761-1798039210570-1",
+        "starts": 0,
+        "port": 62817
+      },
+      {
+        "id": "owned-live-peer",
+        "os": "linux",
+        "arch": "x86_64",
+        "executable_sha256": "aeb28c58415b5cbc7daa080ecdfb48520a390cbeef163a27aab74df18c8fcb0a",
+        "verifiedSolver": "solve_truss_2d",
+        "instance": "agent-instance-3343552-1798038382384-1",
+        "starts": 2,
+        "port": 47683
+      }
+    ],
+    "after": [
+      {
+        "id": "owned-live-agent",
+        "os": "macos",
+        "arch": "aarch64",
+        "executable_sha256": "0a073b586b5e9d21f98cd1496984c883218f58f3ff99c9acc3077ad071357afd",
+        "verifiedSolver": "solve_truss_2d",
+        "instance": "agent-instance-97761-1798039210570-1",
+        "starts": 12,
+        "port": 62817
+      },
+      {
+        "id": "owned-live-peer",
+        "os": "linux",
+        "arch": "x86_64",
+        "executable_sha256": "aeb28c58415b5cbc7daa080ecdfb48520a390cbeef163a27aab74df18c8fcb0a",
+        "verifiedSolver": "solve_truss_2d",
+        "instance": "agent-instance-3343552-1798038382384-1",
+        "starts": 14,
+        "port": 47683
+      }
+    ],
+    "display": {
+      "digest": "d2835595daaa9006c4214c93c4388dac1682703aef881371406224a17042fc4e",
+      "expires": 1798039387020,
+      "label": "Model control · 2/3 · Lese · 2 × solve_truss_2d",
+      "pid": 98057,
+      "selected": 1798039345455,
+      "visible": 1798039343594
+    },
+    "windows": {"Installer":[98057],"Workbench":[98044],"Hub":[97998]},
+    "authorized": "d2835595daaa9006c4214c93c4388dac1682703aef881371406224a17042fc4e",
+    "inspected": "d2835595daaa9006c4214c93c4388dac1682703aef881371406224a17042fc4e",
+    "changed": false,
+    "delta": [12,12],
+    "project": "ed49b282201ed361",
+    "jobs": [
+      {
+        "jobId": "8b0cf4d8aa17277e",
+        "versionId": "d182c037541cdafe",
+        "workerId": "rust-agent-rpc@owned-live-agent",
+        "version": 1,
+        "maxMm": 0.6479940108839864,
+        "peakMPa": 31.61956871767464,
+        "energyJ": 0.08902513004975449
+      },
+      {
+        "jobId": "5030a8ac7cdeeb09",
+        "versionId": "55a39316f33e6f4e",
+        "workerId": "rust-agent-rpc@owned-live-peer",
+        "version": 2,
+        "maxMm": 1.3124286004508476,
+        "peakMPa": 55.640393016603255,
+        "energyJ": 0.3623554652803793
+      },
+      {
+        "jobId": "bce31af1cf92f5b5",
+        "versionId": "5b0f1974d42707a7",
+        "workerId": "rust-agent-rpc@owned-live-agent",
+        "version": 3,
+        "maxMm": 1.1830025546419483,
+        "peakMPa": 47.38461538461529,
+        "energyJ": 0.2733174448893445
+      },
+      {
+        "jobId": "9826d556da023a8c",
+        "versionId": "34903868242e8506",
+        "workerId": "rust-agent-rpc@owned-live-peer",
+        "version": 4,
+        "maxMm": 1.1842292834699784,
+        "peakMPa": 49.807999999999936,
+        "energyJ": 0.27387276015146483
+      },
+      {
+        "jobId": "fe895c779cc54f9c",
+        "versionId": "5c3e9ea51343257b",
+        "workerId": "rust-agent-rpc@owned-live-agent",
+        "version": 5,
+        "maxMm": 0.5399950090699912,
+        "peakMPa": 26.349640598062283,
+        "energyJ": 0.07418760837479603
+      },
+      {
+        "jobId": "32931200759a5eff",
+        "versionId": "f58a2690fd7890fd",
+        "workerId": "rust-agent-rpc@owned-live-peer",
+        "version": 6,
+        "maxMm": 1.0936905003757122,
+        "peakMPa": 46.36699418050288,
+        "energyJ": 0.3019628877336523
+      },
+      {
+        "jobId": "428e341a22245aaf",
+        "versionId": "c2766368c7103208",
+        "workerId": "rust-agent-rpc@owned-live-agent",
+        "version": 7,
+        "maxMm": 0.9858354622016288,
+        "peakMPa": 39.48717948717962,
+        "energyJ": 0.22776453740778943
+      },
+      {
+        "jobId": "3a1a20abce8f8ba8",
+        "versionId": "f5b997264cd71f99",
+        "workerId": "rust-agent-rpc@owned-live-peer",
+        "version": 8,
+        "maxMm": 0.9868577362249868,
+        "peakMPa": 41.50666666666675,
+        "energyJ": 0.22822730012622278
+      },
+      {
+        "jobId": "9c52fa7092fecd6a",
+        "versionId": "52aa2ffd5ca6ed3b",
+        "workerId": "rust-agent-rpc@owned-live-agent",
+        "version": 9,
+        "maxMm": 0.40499625680249174,
+        "peakMPa": 19.762230448546656,
+        "energyJ": 0.055640706281096595
+      },
+      {
+        "jobId": "fee3a834dfc4ebb5",
+        "versionId": "a4b299b8dae2b2d3",
+        "workerId": "rust-agent-rpc@owned-live-peer",
+        "version": 10,
+        "maxMm": 0.8202678752817802,
+        "peakMPa": 34.77524563537704,
+        "energyJ": 0.22647216580023732
+      },
+      {
+        "jobId": "96ee10b69e6a768e",
+        "versionId": "8f342c3bceca52b3",
+        "workerId": "rust-agent-rpc@owned-live-agent",
+        "version": 11,
+        "maxMm": 0.7393765966512182,
+        "peakMPa": 29.615384615384567,
+        "energyJ": 0.17082340305584062
+      },
+      {
+        "jobId": "e3c87edc980f6533",
+        "versionId": "512258751a1fbfae",
+        "workerId": "rust-agent-rpc@owned-live-peer",
+        "version": 12,
+        "maxMm": 0.7401433021687368,
+        "peakMPa": 31.12999999999995,
+        "energyJ": 0.17117047509466557
+      },
+      {
+        "jobId": "e43f53d3a9cab28c",
+        "versionId": "40645d690a54bf73",
+        "workerId": "rust-agent-rpc@owned-live-agent",
+        "version": 13,
+        "maxMm": 0.3239970054419932,
+        "peakMPa": 15.80978435883732,
+        "energyJ": 0.04451256502487724
+      },
+      {
+        "jobId": "b86a5e1730b7267e",
+        "versionId": "a064c8dcf38dcbdb",
+        "workerId": "rust-agent-rpc@owned-live-peer",
+        "version": 14,
+        "maxMm": 0.6562143002254238,
+        "peakMPa": 27.820196508301628,
+        "energyJ": 0.18117773264018966
+      },
+      {
+        "jobId": "bef35955162cfda3",
+        "versionId": "12d0b10e17e05181",
+        "workerId": "rust-agent-rpc@owned-live-agent",
+        "version": 15,
+        "maxMm": 0.5915012773209741,
+        "peakMPa": 23.692307692307644,
+        "energyJ": 0.13665872244467225
+      },
+      {
+        "jobId": "7d22d5788869390a",
+        "versionId": "4828aa2108a2ae7c",
+        "workerId": "rust-agent-rpc@owned-live-peer",
+        "version": 16,
+        "maxMm": 0.5921146417349892,
+        "peakMPa": 24.903999999999968,
+        "energyJ": 0.13693638007573242
+      },
+      {
+        "jobId": "d4963f4b8ef6b800",
+        "versionId": "40e1a61c7d7b6e12",
+        "workerId": "rust-agent-rpc@owned-live-agent",
+        "version": 17,
+        "maxMm": 0.25919760435359424,
+        "peakMPa": 12.647827487069842,
+        "energyJ": 0.035610052019901715
+      },
+      {
+        "jobId": "50c0ca71494e4d72",
+        "versionId": "4a1d48c07db9d5ad",
+        "workerId": "rust-agent-rpc@owned-live-peer",
+        "version": 18,
+        "maxMm": 0.5249714401803385,
+        "peakMPa": 22.25615720664127,
+        "energyJ": 0.14494218611215134
+      },
+      {
+        "jobId": "92d4e8ffc998ed12",
+        "versionId": "95f5dc8fa46bbbcd",
+        "workerId": "rust-agent-rpc@owned-live-agent",
+        "version": 19,
+        "maxMm": 0.47320102185677887,
+        "peakMPa": 18.95384615384612,
+        "energyJ": 0.10932697795573756
+      },
+      {
+        "jobId": "7055aa9cd590f7f0",
+        "versionId": "389cd4581e854a1a",
+        "workerId": "rust-agent-rpc@owned-live-peer",
+        "version": 20,
+        "maxMm": 0.473691713387991,
+        "peakMPa": 19.923199999999955,
+        "energyJ": 0.10954910406058577
+      },
+      {
+        "jobId": "71d1b7d820ae2f63",
+        "versionId": "189c42474b246214",
+        "workerId": "rust-agent-rpc@owned-live-agent",
+        "version": 21,
+        "maxMm": 0.215998003627996,
+        "peakMPa": 10.539856239224903,
+        "energyJ": 0.029675043349918287
+      },
+      {
+        "jobId": "4b35e76bda8aee60",
+        "versionId": "9f27d045837f73d4",
+        "workerId": "rust-agent-rpc@owned-live-peer",
+        "version": 22,
+        "maxMm": 0.4374762001502838,
+        "peakMPa": 18.54679767220113,
+        "energyJ": 0.12078515509346036
+      },
+      {
+        "jobId": "77d69f08a371441e",
+        "versionId": "f8d99bf79c81089e",
+        "workerId": "rust-agent-rpc@owned-live-agent",
+        "version": 23,
+        "maxMm": 0.39433418488065064,
+        "peakMPa": 15.794871794871819,
+        "energyJ": 0.09110581496311536
+      },
+      {
+        "jobId": "ebd64ff753275a57",
+        "versionId": "14f32e4596ad3d18",
+        "workerId": "rust-agent-rpc@owned-live-peer",
+        "version": 24,
+        "maxMm": 0.3947430944899941,
+        "peakMPa": 16.602666666666696,
+        "energyJ": 0.09129092005048886
+      }
+    ],
+    "maxError": {"displacementMm":4.376940751576233e-15,"stressMPa":1.7053025658242404e-13,"energyJ":2.275957200481571e-15},
+    "best": 6,
+    "report": {
+      "mode": "--installed-peer",
+      "model": "llama3.2:3b",
+      "protocol": "ollama",
+      "version": "0.5.1",
+      "sha256": "9d3e19fce6a66571fa49d3472e13046bb0cf7c516fb44f63169679f034f62910",
+      "jobs": 24,
+      "accepted": 9,
+      "calls": 9,
+      "bound": 0,
+      "requestMs": 22687,
+      "workers": {"rust-agent-rpc@owned-live-peer":12,"rust-agent-rpc@owned-live-agent":12},
+      "errors": {"displacementMm":4.376940751576233e-15,"stressMPa":1.7053025658242404e-13,"energyJ":2.275957200481571e-15},
+      "best": 6
+    },
+    "brief": {
+      "forcesN": [[-140,-140],[-140,-140],[140,-140],[140,-140]],
+      "additionalLoadsN": [[[8,0,-90],[9,0,-90]],[[8,0,-260],[9,0,-260]],[[8,0,-90],[9,0,-260]],[[8,0,-260],[9,0,-90]]],
+      "displacementMm": 0.5,
+      "stressMPa": 25
+    },
+    "designs": [
+      {
+        "number": 1,
+        "maxMm": 1.3124286004508476,
+        "peakMPa": 55.640393016603255,
+        "volumeCm3": 48.484958902078375,
+        "pass": false,
+        "areaMm2": [10]
+      },
+      {
+        "number": 2,
+        "maxMm": 1.0936905003757122,
+        "peakMPa": 46.36699418050288,
+        "volumeCm3": 58.18195068249404,
+        "pass": false,
+        "areaMm2": [12]
+      },
+      {
+        "number": 3,
+        "maxMm": 0.8202678752817802,
+        "peakMPa": 34.77524563537704,
+        "volumeCm3": 77.57593424332539,
+        "pass": false,
+        "areaMm2": [16]
+      },
+      {
+        "number": 4,
+        "maxMm": 0.6562143002254238,
+        "peakMPa": 27.820196508301628,
+        "volumeCm3": 96.96991780415675,
+        "pass": false,
+        "areaMm2": [20]
+      },
+      {
+        "number": 5,
+        "maxMm": 0.5249714401803385,
+        "peakMPa": 22.25615720664127,
+        "volumeCm3": 121.21239725519592,
+        "pass": false,
+        "areaMm2": [25]
+      },
+      {
+        "number": 6,
+        "maxMm": 0.4374762001502838,
+        "peakMPa": 18.54679767220113,
+        "volumeCm3": 145.45487670623513,
+        "pass": true,
+        "areaMm2": [30]
+      }
+    ],
+    "providerReceipt": "Ollama × 9 · HTTP 200 · 22.69 s · ↑ 5449 ↓ 1701 tokens"
+  }
+}

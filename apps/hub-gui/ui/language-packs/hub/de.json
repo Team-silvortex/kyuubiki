@@ -4,9 +4,9 @@
   "language": "de",
   "targetSurface": "hub",
   "name": "German Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "German UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "Brückenbeispiel oder Versionshinweis"
     },
     "dynamic": {
+      "modelNotStarted": "Lese konnte den Schritt nicht prüfen. Er wurde nicht gesendet. Prüfe den Plan und versuche es erneut.",
+      "modelUnconfirmed": "Schritt gesendet, aber nicht bestätigt. Prüfe vor einem erneuten Versuch das Zielfenster.",
       "workloadConfirmClear": "Alle Einträge der Hub-Bibliothek entfernen? Die ursprünglichen Pakete bleiben erhalten.",
       "workloadTrust": "Direkt mit diesem Server verbinden und ihn als vertrauenswürdig speichern? Fahren Sie nur fort, wenn Sie ihm vertrauen.",
       "workloadInvalidJson": "Die Bibliotheksdatei enthält kein gültiges JSON. Prüfen Sie die Datei und versuchen Sie es erneut.",

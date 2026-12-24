@@ -37,6 +37,7 @@
 .trials button:disabled { cursor: default; }
 .trials li[data-best] { box-shadow: inset 3px 0 #84ddb5; background: #203531; }
 .trials bdi { color: var(--dock-label,#bcc8d7); font-size: 12px; }
+.trials .extrema { flex-basis: 100%; text-align: start; }
 .trials strong { color: #ffb597; }
 .trials li[data-passing=true] strong { color: #84ddb5; }
 @media (max-width: 890px) {

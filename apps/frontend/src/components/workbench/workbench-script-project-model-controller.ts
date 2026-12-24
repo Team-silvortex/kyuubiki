@@ -145,11 +145,29 @@ async function executeWorkbenchScriptProjectModelAction({
       if (action === "model/acknowledgeSave") return { ok: true, action, checkpoint: await checkpointRecovery.acknowledge(key) };
       if (!openModelVersionById) throw new Error("checkpoint:recovery_unavailable");
       const isCurrent = whileOwned(projectContext.begin());
-      return { ok: true, action, checkpoint: await checkpointRecovery.open(key, (id, guard) => {
+      return { ok: true, action, checkpoint: await checkpointRecovery.open(key, async (id, guard, owner) => {
         if (!isCurrent()) throw new Error("checkpoint:context_changed");
-        return openModelVersionById(id, version => {
+        // A different window may have added this model. Project export uses the
+        // catalog, so never attach the recovered version to a stale model list.
+        let fresh: ProjectRecord[] | undefined;
+        await refreshProjects(false, undefined, {
+          preserveSelection: true,
+          accept: rows => {
+            const models = rows.find(p => p.project_id === owner.project_id)?.models;
+            if (!isCurrent() || !Array.isArray(models)) return false;
+            const matches = models.filter(m => m?.model_id === owner.model_id);
+            return matches.length === 1 && matches[0].project_id === owner.project_id;
+          },
+          onValidated: rows => { fresh = rows; },
+        });
+        if (!isCurrent()) throw new Error("checkpoint:context_changed");
+        const source = workbenchLibraryRecordSources.sourceOf(fresh);
+        if (!isWorkbenchAdminRecordSourceCurrent(source, source)) throw new Error("checkpoint:catalog_unavailable");
+        return openModelVersionById(id, async version => {
           signal?.throwIfAborted();
-          guard(version);
+          await guard(version);
+          signal?.throwIfAborted();
+          if (!isWorkbenchAdminRecordSourceCurrent(source, source)) throw new Error("checkpoint:context_changed");
         });
       }) };
     }
@@ -369,7 +387,7 @@ async function executeWorkbenchScriptProjectModelAction({
 
       // Checkpoint creation already commits the model metadata, payload and version atomically.
       const version = await projectLibraryBackendService.createModelVersion(selectedModelId,
-        typeof base === "string" ? { ...modelPayload, expected_version_id: base } : modelPayload);
+        selectedVersionId ? { ...modelPayload, expected_version_id: selectedVersionId } : modelPayload);
       if (!ownsSource()) return { ok: true, action, versionId: version.version.version_id, contextChanged: true };
       await refreshProjects(false, undefined, { preserveSelection: true });
       if (!isCurrent() || !ownsSource()) return { ok: true, action, versionId: version.version.version_id, contextChanged: true };

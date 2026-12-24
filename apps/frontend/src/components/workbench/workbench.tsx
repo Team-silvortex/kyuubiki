@@ -17,7 +17,9 @@ import { WorkbenchSidebarPanel } from "@/components/workbench/workbench-sidebar-
 
 export type { EditorFollowHandle, EditorObservation } from "./workbench-automation-host";
 
-export function Workbench(follow: WorkbenchFollowProps = {}) {
+export function Workbench(host: WorkbenchFollowProps = {}) {
+  // A followed study has exactly one model owner, even after handback.
+  const standalone = !host.follow;
   const rootState = useWorkbenchRootState();
   const [docks, setDocks] = useState(() => arrange("split"));
   const [inspectorRequest, setInspectorRequest] = useState<{ page: "result" | "properties" }>();
@@ -53,7 +55,7 @@ export function Workbench(follow: WorkbenchFollowProps = {}) {
       setDocks(current => reveal(current, "inspector"));
       setInspectorRequest({ page: result ? "result" : "properties" });
     },
-  }, follow);
+  }, host);
 
   function openPreset(task: DockPreset) {
     commitDocks(presetState(task));
@@ -65,8 +67,7 @@ export function Workbench(follow: WorkbenchFollowProps = {}) {
     if (task === "model") mainShellMountProps.setModelToolsPage("studio");
   }
 
-  return (
-    <BeamPilotProvider source={mainShellMountProps}>
+  const shell = (
     <ModelInspectionProvider source={mainShellMountProps} workspace={rootState.workspaceState} language={rootState.shellState.language}
       meshEdits={meshEdits}
       materialsLabel={rootState.shellState.t.modelMaterialsPage}
@@ -97,9 +98,6 @@ export function Workbench(follow: WorkbenchFollowProps = {}) {
             revealTools();
             sidebarMountProps.onSidebarSectionChange(section);
           }}
-          assistantLabel={sidebarMountProps.assistantLabel}
-          assistantOpen={sidebarMountProps.assistantOpen}
-          onAssistantToggle={sidebarMountProps.onAssistantToggle}
         />
         <WorkbenchCommandPalette t={rootState.shellState.t} language={rootState.shellState.language} />
       </>}
@@ -119,6 +117,7 @@ export function Workbench(follow: WorkbenchFollowProps = {}) {
         />
       }
       workspace={<SpatialObserver.Provider value={spatial}><WorkbenchMainShellMount {...mainShellMountProps}
+        standalone={standalone}
         inspectorRequest={inspectorRequest}
         onRevealTools={revealTools}
         onRevealInspector={() => {
@@ -127,6 +126,6 @@ export function Workbench(follow: WorkbenchFollowProps = {}) {
         }} /></SpatialObserver.Provider>}
     />
     </ModelInspectionProvider>
-    </BeamPilotProvider>
   );
+  return standalone ? <BeamPilotProvider source={mainShellMountProps}>{shell}</BeamPilotProvider> : shell;
 }

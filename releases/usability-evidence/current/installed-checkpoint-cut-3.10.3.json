@@ -1,0 +1,454 @@
+{
+  "kind": "installed-workbench-checkpoint-cut",
+  "version": "3.10.3",
+  "sourceBase": "81b0a62202601bbcfee9315273c70d69b6b2cc9a",
+  "scope": "macos/installed-webview/interrupted-write-and-service-loss",
+  "trial": "SnxehQ",
+  "started": "2026-12-23T17:04:50.302Z",
+  "limitations": "Isolated ad-hoc desktop install, actual test Web service and SQLite. Two Workbench process kills, one service kill. No power cut, multi-window exclusion, remote write, signing, production install or Windows claim.",
+  "cli": "node tests/integration/hub-lese-macos.mjs --installed-transaction",
+  "passed": true,
+  "installation": {
+    "version": "3.10.3",
+    "payloadSha256": "dd07932647e88d3c8cfb312513215ba6b93fdee76d20da334065f0a215509cc0",
+    "generation": 1,
+    "installerSha256": "230cfa3ba43441ed2c86e190e33f4add8e89b4be1966dc8a658445afda49c443"
+  },
+  "candidates": [
+    {
+      "id": "com.kyuubiki.installer.trialsureqo",
+      "sha256": "1e9f6f78a6c43a748976ac94047e260005127f5da1e363175917d7aa425bea37",
+      "product": "Installer"
+    },
+    {
+      "id": "com.kyuubiki.workbench.trialsureqo",
+      "sha256": "7074e5e4bed9ec286e46a915f7acd0783750792d79b90346f154449cc4c5c1c5",
+      "product": "Workbench"
+    },
+    {
+      "id": "com.kyuubiki.hub.trialsureqo",
+      "sha256": "2f5ad8218206c00ca3072456f33a871baf6fcc48e296dfaa927c4ba55d947301",
+      "product": "Hub",
+      "pid": 7693
+    }
+  ],
+  "author": {
+    "entry": "Hub / AI study / Lese / instrument support",
+    "provider": "Ubuntu Ollama",
+    "model": "llama3.2:3b",
+    "calls": 2,
+    "status": 200,
+    "seconds": 9.75,
+    "inputTokens": 1389,
+    "outputTokens": 424,
+    "solves": 0
+  },
+  "source": {
+    "transactionSha256": "1a3e5b46361ec88d744fc1aaf0da63e843573ff4cf98cde326c7491b0ee7d6bd",
+    "trialSha256": "3f2ed9cf48bcc19f03431df6a3800d87d58a9fc50c60a9ea998c81e5670aaefd",
+    "boundarySha256": "1cedb7c1acdf0c66234ac8521d0ff327a3258499d222b3b98d5231a96ccc90d7"
+  },
+  "countKeys": [
+    "projects",
+    "models",
+    "versions",
+    "receipts"
+  ],
+  "service": {
+    "writerPid": 7486,
+    "inserted": 1798045541309,
+    "writerCounts": [1, 1, 1, 1],
+    "externalBefore": [1, 0, 0, 0],
+    "stopped": 1798045541403,
+    "externalAfter": [1, 0, 0, 0],
+    "restored": 1798045663666,
+    "readerPid": 7886,
+    "externalRestored": [1, 0, 0, 0]
+  },
+  "independentOutage": "ECONNREFUSED",
+  "original": {
+    "operation": "model",
+    "parentId": "1191f4d51eccdc10",
+    "requestIdSha256": "f4aba4d343f11fbdd65a2bb8e81d9d90039ce472023b9b190d49ce2eeee7bb8c"
+  },
+  "restarts": [
+    {
+      "old": 7720,
+      "killed": 1798045541342,
+      "reopened": 1798045541418,
+      "pid": 7812,
+      "sha256": "7074e5e4bed9ec286e46a915f7acd0783750792d79b90346f154449cc4c5c1c5"
+    },
+    {
+      "old": 7812,
+      "killed": 1798045693840,
+      "reopened": 1798045693902,
+      "pid": 7927,
+      "sha256": "7074e5e4bed9ec286e46a915f7acd0783750792d79b90346f154449cc4c5c1c5"
+    }
+  ],
+  "observations": [
+    {
+      "op": "check",
+      "at": 1798045579750,
+      "wbPid": 7812,
+      "display": {
+        "clear": false,
+        "offline": true,
+        "one": true,
+        "open": false,
+        "refresh": true
+      },
+      "outage": true,
+      "replies": 0,
+      "pending": 1,
+      "counts": [1, 0, 0, 0]
+    },
+    {
+      "op": "check",
+      "at": 1798045587948,
+      "wbPid": 7812,
+      "display": {
+        "clear": false,
+        "offline": true,
+        "one": true,
+        "open": false,
+        "refresh": true
+      },
+      "outage": true,
+      "replies": 0,
+      "pending": 1,
+      "counts": [1, 0, 0, 0]
+    },
+    {
+      "op": "check",
+      "at": 1798045626067,
+      "wbPid": 7812,
+      "display": {
+        "clear": false,
+        "offline": true,
+        "one": true,
+        "open": false,
+        "refresh": true
+      },
+      "outage": true,
+      "replies": 0,
+      "pending": 1,
+      "counts": [1, 0, 0, 0]
+    },
+    {
+      "op": "check",
+      "at": 1798045654720,
+      "wbPid": 7812,
+      "display": {
+        "clear": false,
+        "offline": true,
+        "one": true,
+        "open": false,
+        "refresh": true
+      },
+      "outage": true,
+      "replies": 0,
+      "pending": 1,
+      "counts": [1, 0, 0, 0]
+    },
+    {
+      "op": "restore",
+      "at": 1798045663051,
+      "wbPid": 7812,
+      "display": {
+        "clear": false,
+        "offline": true,
+        "one": true,
+        "open": false,
+        "refresh": true
+      },
+      "outage": true,
+      "replies": 0,
+      "pending": 1,
+      "counts": [1, 0, 0, 0]
+    },
+    {
+      "op": "check",
+      "at": 1798045676212,
+      "wbPid": 7812,
+      "display": {
+        "check": true,
+        "clear": false,
+        "one": true,
+        "open": false
+      },
+      "outage": false,
+      "replies": 0,
+      "pending": 1,
+      "counts": [1, 0, 0, 0]
+    },
+    {
+      "op": "restart",
+      "at": 1798045693820,
+      "wbPid": 7812,
+      "display": {
+        "check": true,
+        "clear": false,
+        "one": true,
+        "open": false,
+        "unknown": true
+      },
+      "outage": false,
+      "replies": 1,
+      "pending": 1,
+      "counts": [1, 0, 0, 0]
+    },
+    {
+      "op": "done",
+      "at": 1798045729699,
+      "wbPid": 7927,
+      "display": {
+        "check": true,
+        "clear": false,
+        "one": true,
+        "open": false,
+        "unknown": true
+      },
+      "outage": false,
+      "replies": 1,
+      "pending": 1,
+      "counts": [1, 0, 0, 0]
+    }
+  ],
+  "confirmedBoundaryAt": 1798045729715,
+  "readback": {
+    "checkpoint": "unknown",
+    "models": 0,
+    "versions": 0,
+    "jobs": 0,
+    "replays": 0
+  },
+  "followup": {
+    "reopened": {
+      "method": "fresh-editor-library-export",
+      "project": "1191f4d51eccdc10",
+      "model": "a5ae01ea54f0c505",
+      "latest": "4a30409b982f0786",
+      "versionCount": 1,
+      "bar": {
+        "kind": "axial_bar_1d",
+        "model_schema_version": "kyuubiki.model/v1",
+        "length": 1.2,
+        "area": 0.01,
+        "elements": 6,
+        "material": "210",
+        "tip_force": 1800,
+        "youngs_modulus_gpa": 210
+      },
+      "writes": 0,
+      "sha256": "05eba2327e59c56f210a1cdc2206325c453a732236ff0ea48fafc784d26429ec"
+    },
+    "counts": [1, 1, 1, 1],
+    "pending": 1,
+    "original": "unknown"
+  },
+  "traceScope": "Forwarded editor writes excluding separate audit events, plus health and checkpoint GETs. The two matching lookup IDs are replaced by the digest of the exact corresponding request ID only after comparing the raw path.",
+  "auditEvents": 6,
+  "trace": [
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "at": 1798045526721,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "at": 1798045526823,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "at": 1798045526827,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "at": 1798045526944,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "at": 1798045536006,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "at": 1798045540207,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/projects",
+      "at": 1798045540239,
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/projects/1191f4d51eccdc10/models",
+      "at": 1798045541301,
+      "requestSha256": "20ddecbec99763cc7fe5a4303fd5812e296308911f8a5a69d6ddf511ea14287a",
+      "payloadSha256": "888888cf2acaf99da4ae73ee31fd7be2e8c617b7c2279dec24cbf57e6a850ccd",
+      "requestIdSha256": "f4aba4d343f11fbdd65a2bb8e81d9d90039ce472023b9b190d49ce2eeee7bb8c",
+      "status": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "at": 1798045542125,
+      "transport": "ECONNREFUSED"
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "at": 1798045542128,
+      "transport": "ECONNREFUSED"
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "at": 1798045583334,
+      "transport": "ECONNREFUSED"
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "at": 1798045621952,
+      "transport": "ECONNREFUSED"
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "at": 1798045650584,
+      "transport": "ECONNREFUSED"
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "at": 1798045672070,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/checkpoints/model/1191f4d51eccdc10/[request]",
+      "at": 1798045686107,
+      "status": 200,
+      "checkpoint": "unknown",
+      "requestIdSha256": "f4aba4d343f11fbdd65a2bb8e81d9d90039ce472023b9b190d49ce2eeee7bb8c"
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "at": 1798045694484,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "at": 1798045694488,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/checkpoints/model/1191f4d51eccdc10/[request]",
+      "at": 1798045716255,
+      "status": 200,
+      "checkpoint": "unknown",
+      "requestIdSha256": "f4aba4d343f11fbdd65a2bb8e81d9d90039ce472023b9b190d49ce2eeee7bb8c"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/projects/1191f4d51eccdc10/models",
+      "at": 1798045753586,
+      "requestSha256": "36261a354c7030644100f23bd179abbdc440643a2814497d31894a395738c299",
+      "payloadSha256": "122648a34c3b2c9230795718ad1034c8473555193e7805afbbd88077adce5768",
+      "requestIdSha256": "05e72607c4589ecccf4adf2c25c531e8a2b4f02428beaf1ccfecbe3ea513a2b3",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "at": 1798045769973,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "at": 1798045769975,
+      "status": 200
+    }
+  ],
+  "windows": [
+    {
+      "id": "guarded-offline",
+      "file": "docs/assets/screenshots/lese-checkpoint-guarded-offline-3103.png",
+      "sha256": "b3e61d9e4a1e72b9f60ed580537c7e28e63d14b7ef9b75ab23e52455c1e43e30"
+    },
+    {
+      "id": "reopened-unknown",
+      "file": "docs/assets/screenshots/lese-checkpoint-reopened-unknown-3103.png",
+      "sha256": "a9dfcc2bfac41182c105cf7ff54ab9e187e95f171933b6188d03efc273b7968e"
+    },
+    {
+      "id": "fresh-v1",
+      "file": "docs/assets/screenshots/lese-checkpoint-fresh-v1-3103.png",
+      "sha256": "e68824e498583f561ae0450db9b06aa42a6c6513628776925f3eff2d7d515d41"
+    }
+  ],
+  "separateControls": [
+    {
+      "trial": "yxyP6Y",
+      "transactionSha256": "e4f26db6b5ac87fe15bddd34ae9f3c037b5bbeb1f75b19993db7052774228c4e",
+      "harnessPassed": false,
+      "observation": "Native journal held one intent but offline guard blocked the local list; UI count showed zero. Not a pass.",
+      "writeView": [1, 1, 1, 1],
+      "independentAfterKill": [1, 0, 0, 0],
+      "workbenchKillDelayMs": 49,
+      "serviceKillDelayMs": 109,
+      "offlineMs": null,
+      "lookups": 0
+    },
+    {
+      "trial": "haSMnL",
+      "transactionSha256": "becb791eb630f8406c85c211de6afbcdb92788ea46c6a46f8566fa85ddf7b01b",
+      "harnessPassed": true,
+      "observation": "Journal visible offline. Receipt lookup initially blocked. Had to change pages to refresh service health. No independent new-save check.",
+      "writeView": [1, 1, 1, 1],
+      "independentAfterKill": [1, 0, 0, 0],
+      "workbenchKillDelayMs": 33,
+      "serviceKillDelayMs": 123,
+      "offlineMs": 72754,
+      "lookups": 2,
+      "replayed": 0
+    },
+    {
+      "trial": "vg4UIw",
+      "transactionSha256": "fc6006680ab9bc907196b84d13df31ae5f63360abe1e6807f6c66c3ed7f63827",
+      "harnessPassed": false,
+      "observation": "Recovery checks and distinct HTTP 201 seen. Verification failed because the harness expected a truss, not the fresh axial bar. No credit.",
+      "writeView": [1, 1, 1, 1],
+      "independentAfterKill": [1, 0, 0, 0],
+      "workbenchKillDelayMs": 36,
+      "serviceKillDelayMs": 116,
+      "offlineMs": 75519,
+      "lookups": 2,
+      "replayed": 0
+    },
+    {
+      "trial": "ZqEENB",
+      "harnessPassed": false,
+      "transactionSha256": "bb3fe8920a2b46982db0c50c995c0f18b611e11a3924b9d1fdbe5fe559145a9c",
+      "observation": "Model transport interrupted before reaching the checkpoint. No business save. Excluded."
+    }
+  ]
+}

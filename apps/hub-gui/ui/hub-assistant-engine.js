@@ -1,3 +1,4 @@
+import { hubActionBinding } from "./hub-app-config.js";
 import { explicitApproval } from "./hub-confirmation.js";
 import { requestModelContent } from "./hub-model-protocol.js";
 
@@ -134,28 +135,25 @@ export async function requestHubAssistantPlan(options) {
     parsed.suggested_actions.some(entry => !allowed.has(entry?.action) || !validText(entry.reason) ||
       !validActionPayload(entry.action, entry.payload === undefined ? {} : entry.payload)))
     throw new Error("Invalid model plan; no actions were run.");
-  return {
-    summary: String(parsed?.summary || ""),
-    rationale: String(parsed?.rationale || ""),
-    suggested_actions: Array.isArray(parsed?.suggested_actions)
-      ? parsed.suggested_actions.map((entry) => ({
-          action: String(entry?.action || ""),
-          payload: entry && typeof entry.payload === "object" && entry.payload ? entry.payload : {},
-          reason: String(entry?.reason || ""),
-        }))
-      : [],
-  };
+  // The reviewed targets cannot change during a pause or a confirmation dialog.
+  return Object.freeze({
+    summary: parsed.summary || "",
+    rationale: parsed.rationale || "",
+    suggested_actions: Object.freeze(parsed.suggested_actions.map(({action, payload = {}, reason = ""}) =>
+      Object.freeze({ action, payload: Object.freeze(payload), reason }))),
+  });
 }
 
 function validActionPayload(action, payload) {
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
+  const binding = hubActionBinding(action);
+  if (!binding || !payload || typeof payload !== "object" || Array.isArray(payload)) return false;
   if (action === "installer/showServices") return !Object.keys(payload).length;
   if (action === "workbench/selectProject") return Object.keys(payload).length === 1 &&
     typeof payload.projectId === "string" && payload.projectId.length > 0 && payload.projectId.length <= 256 &&
     payload.projectId.trim() === payload.projectId && !/[\u0000-\u001f\u007f]/u.test(payload.projectId);
   if (action === "hub/focusSection") return Object.keys(payload).length === 1 &&
     ["projects", "runtimes", "tools", "observe", "deploy"].includes(payload.section);
-  if (action === "hub/setBundleContext" || HUB_ASSISTANT_DESKTOP_ROUTES[action]?.[2]) {
+  if (action === "hub/setBundleContext" || binding.bundle) {
     const keys = action === "hub/projectDiff" ? ["leftPath", "rightPath", "path", "comparePath"]
       : action === "hub/setBundleContext" ? ["path", "comparePath", "out"]
       : ["hub/projectPack", "hub/projectUnpack", "hub/projectNormalize"].includes(action) ? ["path", "out"] : ["path"];
@@ -210,16 +208,18 @@ export function renderHubAssistantPlan(options) {
     );
     options.appendTextElement(article, "p", entry.reason || options.hubDynamic("noRationale"), "desktop-shell-note");
     options.appendTextElement(article, "code", JSON.stringify(entry.payload || {}, null, 2));
-    const row = document.createElement("div");
-    row.className = "desktop-shell-action-row";
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "desktop-shell-button-ghost";
-    button.textContent = options.hubDynamic("actionRun");
-    button.dataset.modelIndex = String(index);
-    button.disabled = true;
-    row.appendChild(button);
-    article.appendChild(row);
+    if (plan.suggested_actions.length > 1) {
+      const row = document.createElement("div");
+      row.className = "desktop-shell-action-row";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "desktop-shell-button-ghost";
+      button.textContent = options.hubDynamic("actionRun");
+      button.dataset.modelIndex = String(index);
+      button.disabled = true;
+      row.appendChild(button);
+      article.appendChild(row);
+    }
     options.assistantPlanActions.appendChild(article);
   });
 }
@@ -259,27 +259,6 @@ export function applyAssistantBundlePayload(payload, options) {
   }
 }
 
-const HUB_ASSISTANT_DESKTOP_ROUTES = Object.freeze({
-  "hub/openWorkbench": ["open-workbench", "opened Workbench shell"],
-  "hub/openInstaller": ["open-installer", "opened Installer shell"],
-  "hub/openDocsIndex": ["open-docs-index", "opened docs index"],
-  "hub/openCurrentLineDoc": ["open-current-line-doc", "opened current-line document"],
-  "hub/openOperationsDoc": ["open-operations-doc", "opened operations guide"],
-  "hub/openTroubleshootingDoc": ["open-troubleshooting-doc", "opened troubleshooting guide"],
-  "hub/startLocal": ["start-local", "started local stack"],
-  "hub/validateEnv": ["validate-env", "validated environment"],
-  "hub/desktopStage": ["open-installer", "opened Installer for desktop staging work"],
-  "hub/desktopBuildHost": ["open-installer", "opened Installer for host-bundle build work"],
-  "hub/desktopVerify": ["open-installer", "opened Installer for desktop verification work"],
-  "hub/projectCreate": ["project-create", "created project bundle and activated its path", true],
-  "hub/projectInspect": ["project-inspect", "inspected project bundle", true],
-  "hub/projectValidate": ["project-validate", "validated project bundle", true],
-  "hub/projectNormalize": ["project-normalize", "normalized project bundle", true],
-  "hub/projectUnpack": ["project-unpack", "unpacked project bundle", true],
-  "hub/projectPack": ["project-pack", "packed project bundle", true],
-  "hub/projectDiff": ["project-diff", "diffed project bundles", true],
-});
-
 const HUB_ACTION_TERMINAL_STATUSES = new Set([
   "completed",
   "blocked",
@@ -297,21 +276,22 @@ function normalizeHubActionOutcome(action, outcome) {
 }
 
 async function executeHubAssistantDesktopRoute(action, payload, source, risk, route, options) {
-  const [desktopAction, completedNote, appliesBundlePayload = false] = route;
-  if (appliesBundlePayload) {
+  const { command, note, bundle } = route;
+  if (bundle) {
+    options.setProjectsPage?.("bundles");
     applyAssistantBundlePayload(payload, options);
   }
 
   const outcome = normalizeHubActionOutcome(
     action,
-    await options.runActionWithOptions(desktopAction, { skipConfirmation: true }),
+    await options.runActionWithOptions(command, { skipConfirmation: true }),
   );
   options.rememberHubAssistantAudit({
     action,
     risk,
     status: outcome.status,
     source,
-    note: outcome.status === "completed" ? completedNote : `${desktopAction} ended as ${outcome.status}`,
+    note: outcome.status === "completed" ? note : `${command} ended as ${outcome.status}`,
   });
   return outcome;
 }
@@ -326,6 +306,7 @@ export async function executeHubAssistantAction(action, payload = {}, source = "
     return { action, status: "cancelled" };
   }
 
+  options.onDispatch?.();
   if (action === "installer/showServices" || action === "workbench/selectProject") {
     const installer = action === "installer/showServices";
     const launch = { skipConfirmation: true, modelStep: options.modelStep };
@@ -338,18 +319,18 @@ export async function executeHubAssistantAction(action, payload = {}, source = "
     options.rememberHubAssistantAudit({ action, risk, source, status: outcome.status, note: "visible destination handoff" });
     return outcome;
   }
-  const desktopRoute = Object.hasOwn(HUB_ASSISTANT_DESKTOP_ROUTES, action) && HUB_ASSISTANT_DESKTOP_ROUTES[action];
-  if (desktopRoute) {
-    if (desktopRoute[2]) options.setProjectsPage?.("bundles");
+  const desktopRoute = hubActionBinding(action);
+  if (desktopRoute?.command) {
     return executeHubAssistantDesktopRoute(action, payload, source, risk, desktopRoute, options);
   }
 
   switch (action) {
     case "hub/focusSection":
-      options.setSection(typeof payload.section === "string" ? payload.section : "projects");
+      options.setSection(payload.section);
+      if (options.readSection && options.readSection() !== payload.section) return { action, status: "failed" };
       options.setAssistantOutput(
         options.hubDynamic("assistantFocusedSection", {
-          section: typeof payload.section === "string" ? payload.section : "projects",
+          section: payload.section,
         }),
       );
       options.rememberHubAssistantAudit({ action, risk, status: "completed", source, note: "focused Hub section" });
@@ -379,11 +360,13 @@ export async function executeHubAssistantPlan(options) {
   }
 
   const actions = options.assistantPlan.suggested_actions;
+  if (options.singleIndex !== undefined && (!Number.isSafeInteger(options.singleIndex) ||
+      options.singleIndex < 0 || options.singleIndex >= actions.length)) throw Error("Invalid step.");
   const steps = options.singleIndex === undefined ? actions : [actions[options.singleIndex]];
   for (const [index, entry] of steps.entries()) {
     if (options.signal?.aborted) return;
     await options.beforeStep?.(entry.action, index + 1, steps.length);
-    if (options.signal?.aborted) return;
+    if (options.signal?.aborted || !options.assistantApprovePlan.checked) return "cancelled";
     let outcome;
     try {
       outcome = await options.executeHubAssistantAction(entry.action, entry.payload || {}, "plan", [index + 1, steps.length], options.signal);

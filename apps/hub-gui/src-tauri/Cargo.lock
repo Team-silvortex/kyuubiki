@@ -2084,7 +2084,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-agent-transport"
-version = "3.10.3"
+version = "3.10.4"
 dependencies = [
  "rustls",
  "serde",
@@ -2096,7 +2096,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-desktop-runtime"
-version = "3.10.3"
+version = "3.10.4"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -2116,7 +2116,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-engine"
-version = "3.10.3"
+version = "3.10.4"
 dependencies = [
  "kyuubiki-operator-sdk",
  "kyuubiki-protocol",
@@ -2129,13 +2129,14 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-hub-gui"
-version = "3.10.3"
+version = "3.10.4"
 dependencies = [
  "keyring",
  "kyuubiki-desktop-runtime",
  "kyuubiki-installer",
  "kyuubiki-project-bundle",
  "leselang-registered-host",
+ "security-framework 3.7.0",
  "serde",
  "serde_json",
  "sha2",
@@ -2150,7 +2151,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-installer"
-version = "3.10.3"
+version = "3.10.4"
 dependencies = [
  "fs2",
  "kyuubiki-engine",
@@ -2165,7 +2166,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-operator-sdk"
-version = "3.10.3"
+version = "3.10.4"
 dependencies = [
  "kyuubiki-platform",
  "kyuubiki-protocol",
@@ -2176,7 +2177,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-platform"
-version = "3.10.3"
+version = "3.10.4"
 dependencies = [
  "libc",
  "windows-sys 0.52.0",
@@ -2184,7 +2185,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-project-bundle"
-version = "3.10.3"
+version = "3.10.4"
 dependencies = [
  "chrono",
  "serde",
@@ -2196,7 +2197,7 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-protocol"
-version = "3.10.3"
+version = "3.10.4"
 dependencies = [
  "serde",
  "serde_json",
@@ -2205,14 +2206,14 @@ dependencies = [
 
 [[package]]
 name = "kyuubiki-resource-contract"
-version = "3.10.3"
+version = "3.10.4"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "kyuubiki-solver"
-version = "3.10.3"
+version = "3.10.4"
 dependencies = [
  "kyuubiki-protocol",
  "libc",

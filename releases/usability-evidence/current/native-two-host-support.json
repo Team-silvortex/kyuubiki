@@ -1,0 +1,415 @@
+{
+  "spec": "native-two-host-support/1",
+  "base": "81b0a62202601bbcfee9315273c70d69b6b2cc9a",
+  "scope": "3.10.3 worktree; isolated macOS app identities with bound editor origin, temporary library. Mac + Ubuntu through SSH loopback; llama3.2:3b via local Ollama on the Linux host. No credit for cloud, packaged restart, remote target replacement or release readiness.",
+  "method": "Operator transcription of the Hub meter. Joined the study bundle to independent job and result reads; compared worker, project, nodes, elements and entire result. result.input only has nodes and elements. Hashes are SHA-256 of UTF-8 JSON.stringify of the API version payload and result, not a canonical export digest.",
+  "units": {
+    "maxDisplacement": "m",
+    "maxStress": "Pa",
+    "totalStrainEnergy": "J"
+  },
+  "runs": [
+    {
+      "run": "mW1KvK",
+      "started": "2026-12-23T12:19:20.577Z",
+      "candidates": [
+        {
+          "product": "Installer",
+          "sha256": "d27a75fb77e33c35d3d1fe46ac2d13820588faf061f7393cb0b348790875c10d"
+        },
+        {
+          "product": "Workbench",
+          "sha256": "011f7269be1c4d5ea3a1af30b34097a66c44c0f2f5b1d3458704cb7829701d99"
+        },
+        {
+          "product": "Hub",
+          "sha256": "689660f4064db8f2f99b924786a63054b2354d87e93055ed57de341b8e5608de"
+        }
+      ],
+      "agents": [
+        {
+          "id": "owned-live-agent",
+          "os": "macos",
+          "arch": "aarch64",
+          "executable_sha256": "0a073b586b5e9d21f98cd1496984c883218f58f3ff99c9acc3077ad071357afd"
+        },
+        {
+          "id": "owned-live-peer",
+          "os": "linux",
+          "arch": "x86_64",
+          "executable_sha256": "aeb28c58415b5cbc7daa080ecdfb48520a390cbeef163a27aab74df18c8fcb0a"
+        }
+      ],
+      "project": "88c255032ff44a76",
+      "meter": {
+        "lastHttp": 200,
+        "calls": 6,
+        "seconds": 9.54,
+        "input": 3272,
+        "output": 713
+      },
+      "completed": 4,
+      "limit": 24,
+      "distribution": {
+        "owned-live-agent": 2,
+        "owned-live-peer": 2
+      },
+      "failure": "read_correction_limit",
+      "rows": [
+        {
+          "worker": "rust-agent-rpc@owned-live-peer",
+          "jobId": "93e191ca2a80c378",
+          "status": "completed",
+          "version": "54c5cd0c5a83b133",
+          "inputHash": "51868b145622f88222fb3f14a0909d9f8175eb9e05172fb56d5bf81008d51520",
+          "resultHash": "d0f96a9e2c986daafb7088b544fc8e1b4816f4118ada2e376ef0fe6d017be8d2",
+          "maxDisplacement": 0.0011842292834699784,
+          "maxStress": 49807999.99999993,
+          "totalStrainEnergy": 0.27387276015146483
+        },
+        {
+          "worker": "rust-agent-rpc@owned-live-agent",
+          "jobId": "ea718a9c906629ac",
+          "status": "completed",
+          "version": "1f81932677fc8e76",
+          "inputHash": "4f774508e2ad1a2d8814ca6d3d39c708b0afb18b5370a1e005f4a1ff54dc62b1",
+          "resultHash": "4c7d33a9537c7c72901a5a08daa50672c2512c2c62cce6b32287ef8897c6a639",
+          "maxDisplacement": 0.0011830025546419483,
+          "maxStress": 47384615.38461529,
+          "totalStrainEnergy": 0.2733174448893445
+        },
+        {
+          "worker": "rust-agent-rpc@owned-live-peer",
+          "jobId": "f2be203b5174ba1d",
+          "status": "completed",
+          "version": "934b6ad706118a9c",
+          "inputHash": "b9f5d8324326ecdb1fc779ce10ef42f999e561517b5146d6790b2e8e770d58fa",
+          "resultHash": "85111468c9a0cddfedfa1c35006c5eccfe6cbf88308b857334d1e88fb3fa5bbe",
+          "maxDisplacement": 0.0013124286004508477,
+          "maxStress": 55640393.016603254,
+          "totalStrainEnergy": 0.3623554652803793
+        },
+        {
+          "worker": "rust-agent-rpc@owned-live-agent",
+          "jobId": "46e4cf8ff15d1a7f",
+          "status": "completed",
+          "version": "7cc6831bec79de2a",
+          "inputHash": "b55f089ce0241884c221e9e29e76765de4244ad5214bf68d6d21af80e0b77d9f",
+          "resultHash": "2212cdf91375709f8dcbba235120814229ab60ab5fd054da949c8c25d81a5752",
+          "maxDisplacement": 0.0006479940108839865,
+          "maxStress": 31619568.71767464,
+          "totalStrainEnergy": 0.08902513004975449
+        }
+      ]
+    },
+    {
+      "run": "RW0iCO",
+      "started": "2026-12-23T12:25:28.200Z",
+      "candidates": [
+        {
+          "product": "Installer",
+          "sha256": "444592aef9e24cef7b70dc88a4fb514861737631496d3c24bfc1f42dd734eb8d"
+        },
+        {
+          "product": "Workbench",
+          "sha256": "5f754b51ce813b6f5414e087658db656f2c42f1a753307368e33b59647af8b50"
+        },
+        {
+          "product": "Hub",
+          "sha256": "995b7e9c514a1a3e28fbbb99170455e4d6751a2434c8349300d6bfe1c5c2c2ac"
+        }
+      ],
+      "agents": [
+        {
+          "id": "owned-live-agent",
+          "os": "macos",
+          "arch": "aarch64",
+          "executable_sha256": "0a073b586b5e9d21f98cd1496984c883218f58f3ff99c9acc3077ad071357afd"
+        },
+        {
+          "id": "owned-live-peer",
+          "os": "linux",
+          "arch": "x86_64",
+          "executable_sha256": "aeb28c58415b5cbc7daa080ecdfb48520a390cbeef163a27aab74df18c8fcb0a"
+        }
+      ],
+      "project": "2c7ba01176460949",
+      "meter": {
+        "lastHttp": 200,
+        "calls": 8,
+        "seconds": 42.33,
+        "input": 6903,
+        "output": 2830
+      },
+      "completed": 20,
+      "limit": 24,
+      "distribution": {
+        "owned-live-agent": 10,
+        "owned-live-peer": 10
+      },
+      "failure": "resize_incomplete_at_1536_output_tokens",
+      "rows": [
+        {
+          "worker": "rust-agent-rpc@owned-live-peer",
+          "workError_J": 4.163336342344337e-17,
+          "displacementError_m": 0,
+          "jobId": "d4256df160cc4489",
+          "status": "completed",
+          "version": "e760b3df6e1411aa",
+          "inputHash": "6864b8ecb056ea7bdde10ae678d22cccfeb44355b0595da148bbc7620cf4775e",
+          "resultHash": "b7bd16b0439ebb603253178824cc9162ceaff2c927c55f9bab56f222e86c475a",
+          "maxDisplacement": 0.0001480286604337473,
+          "maxStress": 6225999.999999992,
+          "totalStrainEnergy": 0.034234095018933104
+        },
+        {
+          "worker": "rust-agent-rpc@owned-live-agent",
+          "workError_J": 5.551115123125783e-17,
+          "displacementError_m": 0,
+          "jobId": "da4aefc1bf3d8707",
+          "status": "completed",
+          "version": "dba9bfc448d88317",
+          "inputHash": "2c245b687455aa7adff6b9431507cf031e52204cda48a6ff83db56a9f52bd14a",
+          "resultHash": "32b0ed7c9f53b46d39901ad11c310dcb9c5be03bfa732277abdcb3aef7ddb801",
+          "maxDisplacement": 0.00014787531933024354,
+          "maxStress": 5923076.923076911,
+          "totalStrainEnergy": 0.03416468061116806
+        },
+        {
+          "worker": "rust-agent-rpc@owned-live-peer",
+          "workError_J": 4.163336342344337e-17,
+          "displacementError_m": 0,
+          "jobId": "99805308ee8b55b4",
+          "status": "completed",
+          "version": "3cf3f6520dd26fb3",
+          "inputHash": "75d86e5feb232829cd1f82b585c605bb910ead3cca046cf8709744670c2e0eb8",
+          "resultHash": "ad24690dd800d75d8420eeaad68facaef381baeb0c23ac12a006fe74e2df5a74",
+          "maxDisplacement": 0.00016405357505635596,
+          "maxStress": 6955049.127075407,
+          "totalStrainEnergy": 0.045294433160047415
+        },
+        {
+          "worker": "rust-agent-rpc@owned-live-agent",
+          "workError_J": 1.0408340855860843e-17,
+          "displacementError_m": 1.3552527156068805e-20,
+          "jobId": "37d67b9820cd79c8",
+          "status": "completed",
+          "version": "a13c5da7642ef033",
+          "inputHash": "463e66851a7b598ac351b55d1f7986a1cf40d5db059c6ed1f3f3129b12fc5cf9",
+          "resultHash": "a523b9a0d5ab7fca8ee19f9120a549fa73ca5b3acde6080594db427e6a8bdd7c",
+          "maxDisplacement": 0.00008099925136049831,
+          "maxStress": 3952446.08970933,
+          "totalStrainEnergy": 0.01112814125621931
+        },
+        {
+          "worker": "rust-agent-rpc@owned-live-peer",
+          "workError_J": 1.6653345369377348e-16,
+          "displacementError_m": 0,
+          "jobId": "abbd800dd49daee2",
+          "status": "completed",
+          "version": "b17ef45d20c2d5b9",
+          "inputHash": "ccea5dc0e05ae6265f0d7ef9842b958204fa74145eb820ea5f643a9ea7509d6c",
+          "resultHash": "83e98788c43746fcef7f3a99e98e7e7121bb91e7c516041d8a7894bd01e5ffa1",
+          "maxDisplacement": 0.0005921146417349892,
+          "maxStress": 24903999.999999966,
+          "totalStrainEnergy": 0.13693638007573242
+        },
+        {
+          "worker": "rust-agent-rpc@owned-live-agent",
+          "workError_J": 2.220446049250313e-16,
+          "displacementError_m": 0,
+          "jobId": "ef07901399bed4fb",
+          "status": "completed",
+          "version": "e164b0e289b50381",
+          "inputHash": "4788f96f6c55a0254ceaa0e5786f591348d94e7b85d3ae441c93d8ccf823913b",
+          "resultHash": "55ee280348a7703c162ddbbbd694aa79c50e521afec74ab30865891f3ed1868a",
+          "maxDisplacement": 0.0005915012773209742,
+          "maxStress": 23692307.692307644,
+          "totalStrainEnergy": 0.13665872244467225
+        },
+        {
+          "worker": "rust-agent-rpc@owned-live-peer",
+          "workError_J": 1.6653345369377348e-16,
+          "displacementError_m": 0,
+          "jobId": "d7783299bb95c931",
+          "status": "completed",
+          "version": "4cf6e67f70793607",
+          "inputHash": "1d7e9bf793c0dc3c83ac44eae953af28dd5ef65a6e11574fbd99d810977351f2",
+          "resultHash": "a2cf18ed1267028d77d033631bbf4aa4d039717afc92bfee7f72266960b1c579",
+          "maxDisplacement": 0.0006562143002254239,
+          "maxStress": 27820196.508301627,
+          "totalStrainEnergy": 0.18117773264018966
+        },
+        {
+          "worker": "rust-agent-rpc@owned-live-agent",
+          "workError_J": 4.163336342344337e-17,
+          "displacementError_m": 5.421010862427522e-20,
+          "jobId": "444b4727add9071b",
+          "status": "completed",
+          "version": "1703239155561b7d",
+          "inputHash": "b2e27abafd30c065b7b8aeffab030d8746ff3df6bd899b2112079c82e653c70e",
+          "resultHash": "ac1a53968a9ad2463e5f1b89c27fb5d393d2c3cc4153a4c9b13c2e0d989beb8f",
+          "maxDisplacement": 0.00032399700544199323,
+          "maxStress": 15809784.35883732,
+          "totalStrainEnergy": 0.04451256502487724
+        },
+        {
+          "worker": "rust-agent-rpc@owned-live-peer",
+          "workError_J": 2.498001805406602e-16,
+          "displacementError_m": 1.0842021724855044e-19,
+          "jobId": "b3f45f935389e08f",
+          "status": "completed",
+          "version": "4ea43c7d23a69216",
+          "inputHash": "6cdaa5699fe3bc0069299af0a527a8e15df492e47640ba212abae2f8ccc774d6",
+          "resultHash": "1704f754cdc337f04f7ff2f0545b53e0b443e12c22884c89241ab31f9899c564",
+          "maxDisplacement": 0.0007401433021687368,
+          "maxStress": 31129999.999999948,
+          "totalStrainEnergy": 0.17117047509466557
+        },
+        {
+          "worker": "rust-agent-rpc@owned-live-agent",
+          "workError_J": 8.326672684688674e-17,
+          "displacementError_m": 0,
+          "jobId": "33406733a463d492",
+          "status": "completed",
+          "version": "f071b9c7e0bb2af4",
+          "inputHash": "5269e56309ae8639dde8952c1886ec5f82f3857e311ffeb0b5c1ff596641d0e9",
+          "resultHash": "57be7d85663689f967e53802322ac61456c7824c723241c1cdb442d030f9c7f2",
+          "maxDisplacement": 0.0007393765966512183,
+          "maxStress": 29615384.615384568,
+          "totalStrainEnergy": 0.17082340305584062
+        },
+        {
+          "worker": "rust-agent-rpc@owned-live-peer",
+          "workError_J": 1.1102230246251565e-16,
+          "displacementError_m": 0,
+          "jobId": "4d0916b3be9796f6",
+          "status": "completed",
+          "version": "37e4243b7ad096c1",
+          "inputHash": "8407533bf1e3c80f775e37ffe428c42c75e60e7bfb6a488b0a4254fab0c0e52c",
+          "resultHash": "19f5360f3ce07c7be3bb84a5aa04c9946a45aa96596ed73cdecd5f6ef8e10172",
+          "maxDisplacement": 0.0008202678752817803,
+          "maxStress": 34775245.63537704,
+          "totalStrainEnergy": 0.22647216580023732
+        },
+        {
+          "worker": "rust-agent-rpc@owned-live-agent",
+          "workError_J": 4.85722573273506e-17,
+          "displacementError_m": 0,
+          "jobId": "45192ba66caf3b2b",
+          "status": "completed",
+          "version": "a67e6d3a835092c9",
+          "inputHash": "dd37d4ddac7db13e29e28ea25d46c4bdfca5868028c4c77c8cafa6fe390b0e8a",
+          "resultHash": "bb63e546b4eb80eab5002fee2183990e758cedf11130ad61875ada82e8000059",
+          "maxDisplacement": 0.00040499625680249173,
+          "maxStress": 19762230.448546655,
+          "totalStrainEnergy": 0.055640706281096595
+        },
+        {
+          "worker": "rust-agent-rpc@owned-live-peer",
+          "workError_J": 7.494005416219807e-16,
+          "displacementError_m": 0,
+          "jobId": "866b3ad8ff4f75d5",
+          "status": "completed",
+          "version": "1ae9a6c3aac19c60",
+          "inputHash": "888e10704e608d4c7d6ec7026b3f6305e8ce11431ae8f6ee6e3c18584995e327",
+          "resultHash": "54d597948393b4ef19d0d24bfc0ceee32a1f62bf64a50ac3552c3581f9c0ad3a",
+          "maxDisplacement": 0.0009868577362249868,
+          "maxStress": 41506666.66666675,
+          "totalStrainEnergy": 0.22822730012622278
+        },
+        {
+          "worker": "rust-agent-rpc@owned-live-agent",
+          "workError_J": 8.604228440844963e-16,
+          "displacementError_m": 0,
+          "jobId": "3c61ec2a1d6f91cb",
+          "status": "completed",
+          "version": "4445bfa2b62ae39a",
+          "inputHash": "29f924ea26ef01be61724ebfcebb35b53aec48020fca3376faf83fa19c2f6577",
+          "resultHash": "685a7aff7e698344a9fe4169970969829311a5882d7ebab3a39d6c12b5af3907",
+          "maxDisplacement": 0.0009858354622016288,
+          "maxStress": 39487179.487179615,
+          "totalStrainEnergy": 0.22776453740778943
+        },
+        {
+          "worker": "rust-agent-rpc@owned-live-peer",
+          "workError_J": 1.1657341758564144e-15,
+          "displacementError_m": 2.168404344971009e-19,
+          "jobId": "bec48a4230f01f7a",
+          "status": "completed",
+          "version": "03c0c5ff444fa789",
+          "inputHash": "f6c16a2b04863657124081cf50379126cfdfba0cff7c38ee3d64d94db43573e5",
+          "resultHash": "5caa21c7d387e236ffe6bd9cc136905519273cd6b8cb3b8d56850db47a48ba83",
+          "maxDisplacement": 0.0010936905003757122,
+          "maxStress": 46366994.18050288,
+          "totalStrainEnergy": 0.3019628877336523
+        },
+        {
+          "worker": "rust-agent-rpc@owned-live-agent",
+          "workError_J": 2.220446049250313e-16,
+          "displacementError_m": 0,
+          "jobId": "3aa6426a2a17d798",
+          "status": "completed",
+          "version": "b0294df6afab1053",
+          "inputHash": "72822f05585a581042b9f7ae295f8c81288aa21de038f354f7d28b2a4a65f2e6",
+          "resultHash": "bc1ac6240e1b14c9075431d02a8d60dcc8011337cea51f3d72e023ab0241bead",
+          "maxDisplacement": 0.0005399950090699912,
+          "maxStress": 26349640.598062284,
+          "totalStrainEnergy": 0.07418760837479603
+        },
+        {
+          "worker": "rust-agent-rpc@owned-live-peer",
+          "workError_J": 3.3306690738754696e-16,
+          "displacementError_m": 0,
+          "jobId": "b5bb327455b3f77b",
+          "status": "completed",
+          "version": "ecf9ac3a9b7b30f6",
+          "inputHash": "8e7ae6e47633a6eff4099b163b002f60ed39e76cbd9a43af88b8061e129cd577",
+          "resultHash": "d0f96a9e2c986daafb7088b544fc8e1b4816f4118ada2e376ef0fe6d017be8d2",
+          "maxDisplacement": 0.0011842292834699784,
+          "maxStress": 49807999.99999993,
+          "totalStrainEnergy": 0.27387276015146483
+        },
+        {
+          "worker": "rust-agent-rpc@owned-live-agent",
+          "workError_J": 4.440892098500626e-16,
+          "displacementError_m": 0,
+          "jobId": "499693799980fb4a",
+          "status": "completed",
+          "version": "fd8f34c76a77f5f3",
+          "inputHash": "b4fea9e655ca18c804f3699adfda9ba777c1774d70b7dd85d000715e7b0b0d0d",
+          "resultHash": "4c7d33a9537c7c72901a5a08daa50672c2512c2c62cce6b32287ef8897c6a639",
+          "maxDisplacement": 0.0011830025546419483,
+          "maxStress": 47384615.38461529,
+          "totalStrainEnergy": 0.2733174448893445
+        },
+        {
+          "worker": "rust-agent-rpc@owned-live-peer",
+          "workError_J": 3.3306690738754696e-16,
+          "displacementError_m": 0,
+          "jobId": "9fb5be5cc797af0f",
+          "status": "completed",
+          "version": "a34d4e781fa30294",
+          "inputHash": "fe241b2a4785a5130e4846aec24ef3a4df457981f7a863ebf16e06ca3e2adcf1",
+          "resultHash": "85111468c9a0cddfedfa1c35006c5eccfe6cbf88308b857334d1e88fb3fa5bbe",
+          "maxDisplacement": 0.0013124286004508477,
+          "maxStress": 55640393.016603254,
+          "totalStrainEnergy": 0.3623554652803793
+        },
+        {
+          "worker": "rust-agent-rpc@owned-live-agent",
+          "workError_J": 8.326672684688674e-17,
+          "displacementError_m": 1.0842021724855044e-19,
+          "jobId": "7c38358ffa558433",
+          "status": "completed",
+          "version": "2167bf72139be0a0",
+          "inputHash": "b2f66986e5602b151baaefa8620e9cc182c0ae4b6bb6249c51fb0fffa3369fad",
+          "resultHash": "2212cdf91375709f8dcbba235120814229ab60ab5fd054da949c8c25d81a5752",
+          "maxDisplacement": 0.0006479940108839865,
+          "maxStress": 31619568.71767464,
+          "totalStrainEnergy": 0.08902513004975449
+        }
+      ]
+    }
+  ]
+}

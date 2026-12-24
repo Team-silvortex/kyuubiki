@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/module-function-coverage-evidence.schema.json",
   "schema_version": "kyuubiki.module-function-coverage-evidence/v2",
-  "summary": "Product-surface contracts and scoped hardening evidence. Chromium/mock IPC remains separate from installed macOS service and post-commit response recovery. A dedicated bounded Rust metadata journal now retains automatic checkpoint identities across actual App process exit; GUI/PWDT reconcile through GET-only receipts and a recovered version completes a real solve. Mid-transaction interruption, hard power loss, cross-window exclusion, sustained fault stress, Windows and delegated remote actions are not qualified.",
+  "summary": "Product-surface contracts and scoped hardening evidence. Chromium/mock IPC remains separate from installed macOS service and post-commit response recovery. A dedicated bounded Rust metadata journal now retains automatic checkpoint identities across actual App process exit; GUI/PWDT reconcile through GET-only receipts and a recovered version completes a real solve. A separate installed macOS qualification covers a pre-commit interruption and sustained outage, preserving one unknown receipt through two process restarts and an independent new save. Hard power loss, cross-window exclusion, sustained fault stress, Windows and delegated remote actions are not qualified.",
   "paradigm_contract_evidence": {
     "product_surface": [
       {
@@ -254,6 +254,92 @@
         "\"analytical_oracle_pass\": true",
         "desktop-checkpoint-recovery.json",
         "unknown save survives reload and cannot be opened, cleared, or silently resent"
+      ]
+    },
+    {
+      "id": "workbench-installed-checkpoint-owner-3103",
+      "status": "proven",
+      "grade": "verified",
+      "modules": [
+        "workbench-shell"
+      ],
+      "paradigms": [
+        "persistence_provenance"
+      ],
+      "dimensions": [
+        "recovery"
+      ],
+      "files": [
+        "apps/frontend/src/lib/workbench/checkpoint-recovery.ts",
+        "apps/frontend/src/components/workbench/workbench-script-project-model-controller.ts",
+        "apps/frontend/src/components/workbench/workbench-data-refresh-controller.ts",
+        "apps/frontend/src/components/workbench/library/checkpoint-recovery-panel.tsx",
+        "apps/frontend/src/components/workbench/library/workbench-library-models-panel.tsx",
+        "apps/frontend/test/workflow/workbench-checkpoint-authority.test.ts",
+        "tests/integration/workbench-ui-checkpoint-reopen.test.mjs",
+        "tests/integration/workbench-checkpoint-owner-macos.mjs",
+        "tests/integration/workbench-installed-transaction.shared.mjs",
+        "tests/integration/workbench-save-transit.shared.mjs",
+        "tests/integration/workbench-takeover-readback.shared.mjs",
+        "apps/frontend/src/components/workbench/workbench-persisted-model-controller.ts",
+        "workers/rust/crates/script-runner/src/module_function_tensor/installed_gui_recalibration_tests.rs",
+        "workers/rust/crates/script-runner/src/module_function_tensor/installed_owner_recalibration_tests.rs",
+        "releases/usability-evidence/current/installed-checkpoint-inflight-3.10.3.json",
+        "releases/usability-evidence/current/installed-checkpoint-owner-3.10.3.json"
+      ],
+      "required_text": [
+        "checkpoint-recovery/v1",
+        "a stale confirmed row refreshes locally without inspecting its replacement",
+        "opening an unconfirmed Save As refreshes both same-name models before project export",
+        "dropNextCreateReply",
+        "holdVersionUntilReplacement",
+        "installed_inflight_version_never_adopts_the_replacement",
+        "installed_save_owner_checks_old_and_new_commit_independently",
+        "kyuubiki.installed-checkpoint-owner-proof/v1",
+        "\"sameSlot\": true",
+        "fresh-editor-library-export"
+      ]
+    },
+    {
+      "id": "workbench-installed-transaction-cut-3103",
+      "status": "proven",
+      "grade": "qualified",
+      "modules": [
+        "workbench-shell"
+      ],
+      "paradigms": [
+        "validation"
+      ],
+      "dimensions": [
+        "recovery"
+      ],
+      "files": [
+        "tests/integration/hub-lese-macos.mjs",
+        "tests/integration/workbench-checkpoint-cut.shared.mjs",
+        "tests/integration/workbench-installed-transaction.shared.mjs",
+        "tests/integration/fixtures/macos-lese-inspection/ObserveReceipt.swift",
+        "tests/integration/workbench-save-transit.shared.mjs",
+        "tests/integration/workbench-takeover-readback.shared.mjs",
+        "apps/web/test/support/installed_checkpoint_cut.exs",
+        "apps/frontend/src/components/workbench/workbench-ux-action-guardrails.ts",
+        "apps/frontend/src/components/workbench/library/checkpoint-recovery-panel.tsx",
+        "apps/frontend/test/workflow/workbench-ux-action-guardrails.test.ts",
+        "tests/integration/workbench-ui-checkpoint-reopen.test.mjs",
+        "releases/usability-evidence/current/installed-checkpoint-cut-3.10.3.json",
+        "reports/coverage-p0-3103-20261223.md"
+      ],
+      "required_text": [
+        "--installed-transaction",
+        "server.kill(\"SIGKILL\")",
+        "verify the guarded offline state before restoring",
+        "assert.notEqual(fresh.payloadSha256,interrupted.payloadSha256)",
+        "readbackFreshBar",
+        "only a known read of the local pending journal works while the control plane is offline",
+        "\"independentOutage\": \"ECONNREFUSED\"",
+        "\"replays\": 0",
+        "\"original\": \"unknown\"",
+        "\"passed\": true",
+        "Pre-commit interruption in the installed Mac editor"
       ]
     },
     {

@@ -1,9 +1,9 @@
-import { standMission, standButtons, standDesignCard, standBase } from "./shared/stand-mission.js";
+import { standMission, standButtons, standDesignCard, standBase, checkStandGoal, standSpec, standDemandLabel } from "./shared/stand-mission.js";
 import { studyScripts } from "./shared/lese-study-assets.js";
 import { lesePrimer } from "./shared/lese-primer.js";
 import { studyUsage } from "./hub-study-usage.js";
 import { startBoundStudy } from "./hub-lese-bound-study.js";
-import { standLedger, checkStandGoal } from "./hub-lese-stand-ledger.js";
+import { standLedger } from "./hub-lese-stand-ledger.js";
 
 const corrections={
   syntax:"Match the helper definitions and nested bind example exactly.",
@@ -65,9 +65,9 @@ function report(language,goal,records,usage,lese) {
   const labels=designs.map(d=>[
     "#"+d.index+" · "+d.areas.join(" / ")+" mm²",
     [d.volumeCm3.toFixed(2)+" cm³",d.maxMm.toFixed(6)+" mm",d.peakMPa.toFixed(4)+" MPa",
-      d.passes?(zh?"达标":"Pass"):(zh?"未达标":"Fail")].join(" · "),
+      standDemandLabel(brief,d.cases,zh),d.passes?(zh?"达标":"Pass"):(zh?"未达标":"Fail")].join(" · "),
   ]);
-  const caption=best ? (zh?"实测方案中达标且最轻：":"Least volume among tested passing designs: ")+"#"+best :
+  const caption=best ? (zh?"模拟达标方案中体积最小：":"Least volume among tested passing designs: ")+"#"+best :
     zh?"未找到达标设计":"No design passed";
   const bases=trials.map((_,i)=>standBase(brief,trials.slice(0,i)));
   return JSON.stringify({
@@ -76,7 +76,7 @@ function report(language,goal,records,usage,lese) {
     readout:{
       language,title:zh?"三维支架 · 多载荷比较":"3D stand · load envelope",caption,
       details:zh?"各工况与任务":"Load cases and jobs",
-      spec:"E = "+brief.modulusGPa+" GPa · |u| ≤ "+brief.limitMm+" mm · |σ| ≤ "+brief.limitMPa+" MPa",
+      spec:standSpec(brief)+" · "+(zh?"可选截面":"Stock")+" "+brief.stockMm2.join(" / ")+" mm²",
       caution:zh?"线弹性铰接杆系，不含屈曲、接头或制造偏差。不能直接用于制造。":
         "Linear pin-jointed truss. Buckling, connection details and tolerances excluded. Not for fabrication.",
       facts:[...labels,...rows.map((r,i)=>["#"+(1+Math.floor(i/brief.loadsN.length))+" · ["+

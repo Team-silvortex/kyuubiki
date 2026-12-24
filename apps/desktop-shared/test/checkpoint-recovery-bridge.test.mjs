@@ -59,11 +59,11 @@ test("host bounds its queue and redacts native errors", async () => {
   stop();
 });
 
-function clientFixture(timeout = 1000) {
+function clientFixture(timeout = 1000, location = { search: "?desktopLayout=1" }) {
   const host = eventHost();
   const sent = [];
   host.parent = { postMessage: (data, origin) => sent.push({ data, origin }) };
-  host.location = { search: "?desktopLayout=1" };
+  host.location = location;
   host.crypto = globalThis.crypto;
   host.setTimeout = setTimeout;
   host.clearTimeout = clearTimeout;
@@ -72,6 +72,22 @@ function clientFixture(timeout = 1000) {
     data: { type: `${protocol}:result`, id: sent[index].data.id, session, ok: true, result: sent[index].data.action === "connect" ? null : result }, ...extra });
   return { host, sent, client, reply };
 }
+
+test("a study asks for only the native checkpoint journal, never an unconfirmed fallback", async () => {
+  const study = { search: "?study=truss-script", hash: "#desktopCheckpoint=1" };
+  const f = clientFixture(20, study);
+  try {
+    assert.ok(f.client);
+    await assert.rejects(f.client.reserve(intent), /journal_unavailable/);
+    assert.deepEqual(f.sent.map(item => item.data.action), ["connect"]);
+  } finally { f.client.dispose(); }
+  for (const hash of ["", "#desktopCheckpoint=0", "#desktopCheckpoint=1&other=1"]) {
+    assert.equal(clientFixture(1000, { ...study, hash }).client, null);
+  }
+  const host = { location: study };
+  host.parent = host;
+  assert.equal(createWorkbenchCheckpointClient(host), null);
+});
 
 test("client pins the parent before sending identities and rejects spoofed or unrelated responses", async () => {
   const f = clientFixture();

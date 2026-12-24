@@ -137,7 +137,19 @@ struct Execution {
 
 impl Study {
     pub fn new(root: &Path) -> Result<Self, String> {
-        let url = "http://127.0.0.1:4000";
+        Self::connect(root, "http://127.0.0.1:4000")
+    }
+
+    pub fn isolated(root: &Path, port: &str) -> Result<Self, String> {
+        let port = port
+            .parse::<u16>()
+            .ok()
+            .filter(|p| *p > 10_000)
+            .ok_or("expected an explicit loopback test port in 10001..65535")?;
+        Self::connect(root, &format!("http://127.0.0.1:{port}"))
+    }
+
+    fn connect(root: &Path, url: &str) -> Result<Self, String> {
         let client = ControlPlaneClient::new_with_auth(url, None).map_err(|e| e.to_string())?;
         let health = client.health().map_err(|e| e.to_string())?;
         retain(root, "service-health.json", &health)?;

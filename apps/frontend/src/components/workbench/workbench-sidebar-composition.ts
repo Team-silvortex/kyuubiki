@@ -60,8 +60,6 @@ export function buildWorkbenchSidebarComposition(props: WorkbenchSidebarComposit
     railItems,
     sidebarSection: workspaceState.sidebarSection,
     handleSidebarSectionChange: uiActionController.handleSidebarSectionChange,
-    assistantWindowOpen: shellState.assistantWindowOpen,
-    setAssistantWindowOpen: shellState.setAssistantWindowOpen,
     studyTab: workspaceState.studyTab,
     handleStudyTabChange: uiActionController.handleStudyTabChange,
     loadedModelName: workspaceState.loadedModelName,
@@ -149,6 +147,7 @@ export function buildWorkbenchSidebarComposition(props: WorkbenchSidebarComposit
     handleSystemPanelTabChange: uiActionController.handleSystemPanelTabChange,
     setSidebarSection: workspaceState.setSidebarSection,
     health: runtime.health,
+    refreshHealth: session.refreshHealth,
     runtimeRecoveryCard: createElement(WorkbenchRuntimeRecoveryCard, {
       copy: shellState.t,
       recovery: runtime.runtimeRecovery,

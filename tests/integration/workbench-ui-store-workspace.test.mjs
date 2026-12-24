@@ -147,6 +147,24 @@ for (const width of [1440, 390]) {
       }
       await frame.locator('[data-store-identity-downloads]').click();
       const downloads = frame.locator('[data-store-downloads]');
+      const storeWindow = frame.locator('dialog[data-workbench-store-workspace="expanded"]:modal');
+      const assertStoreOpen = async () => {
+        // The native dialog "close" event is queued after dismissing the inner prompt.
+        await frame.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        assert.equal(await storeWindow.count(), 1, "inner approval must not dismiss the workspace");
+      };
+      const decision = async (panel, selector, accept = true) => {
+        const expanded = await storeWindow.count();
+        await panel.locator(selector).click();
+        const prompt = panel.locator("dialog[data-store-approval][open]");
+        await prompt.waitFor();
+        assert.equal(await prompt.evaluate(el => el.matches(":modal") && el.scrollWidth <= el.clientWidth+1), true);
+        assert.equal(await prompt.locator("[data-store-decline]").evaluate(el => el===document.activeElement), true);
+        assert.ok((await prompt.locator("code").innerText()).trim().length > 0);
+        await prompt.locator(accept ? "[data-store-accept]" : "[data-store-decline]").click();
+        await prompt.waitFor({state:"detached"});
+        if (expanded) await assertStoreOpen();
+      };
       await downloads.locator('[data-store-catalog-load]').click();
       await downloads.locator('[data-store-catalog-select]').click();
       assert.equal(await downloads.locator('[data-store-download-asset]').inputValue(),"demo");
@@ -171,15 +189,12 @@ for (const width of [1440, 390]) {
       assert.match(await downloads.textContent(), /not installed|Not installed/);
       assert.equal(await downloads.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
       assert.equal(await downloads.locator('[data-store-download-start]').count(), 0);
-      page.once("dialog", dialog => dialog.dismiss());
-      await downloads.locator('[data-store-download-install]').click();
+      await decision(downloads, '[data-store-download-install]', false);
       assert.equal(await page.evaluate(()=>window.downloadActions.filter(r=>r.action==="install").length),0);
-      page.once("dialog", dialog => dialog.accept());
-      await downloads.locator('[data-store-download-install]').click();
+      await decision(downloads, '[data-store-download-install]');
       await downloads.locator('[data-store-installation="install_failed"]').waitFor();
       assert.doesNotMatch(await downloads.locator('[data-store-download-id]').textContent(), /not installed|Not installed/);
-      page.once("dialog", dialog => dialog.accept());
-      await downloads.locator('[data-store-download-install]').click();
+      await decision(downloads, '[data-store-download-install]');
       await downloads.locator('[data-store-installation="installed"]').waitFor();
       assert.equal(await page.evaluate(()=>window.starts),2,"installation never authorizes another download");
       await downloads.locator('[data-store-download-project]').click();
@@ -190,11 +205,9 @@ for (const width of [1440, 390]) {
       if (process.env.KYUUBIKI_STORE_SCREENSHOT_DIR) {
         await page.screenshot({ path: join(process.env.KYUUBIKI_STORE_SCREENSHOT_DIR, `download-${width}.png`) });
       }
-      page.once("dialog", dialog => dialog.dismiss());
-      await downloads.locator('[data-store-download-remove]').click();
+      await decision(downloads, '[data-store-download-remove]', false);
       assert.equal(await downloads.locator('[data-store-download-state="downloaded"]').count(), 1);
-      page.once("dialog", dialog => dialog.accept());
-      await downloads.locator('[data-store-download-remove]').click();
+      await decision(downloads, '[data-store-download-remove]');
       await downloads.locator('[data-store-download-id]').waitFor({state:"detached"});
       // A Mac catalog can explicitly choose Linux, but never installs it into the Mac library.
       const linuxPlatform=width===1440?"linux-x86_64":"linux-aarch64";
@@ -207,7 +220,7 @@ for (const width of [1440, 390]) {
       await downloads.locator('[data-store-download-start]').click();
       await downloads.locator('[data-store-download-state="downloaded"]').waitFor();
       const installCount=await page.evaluate(()=>window.downloadActions.filter(r=>r.action==="install").length);
-      page.once("dialog",dialog=>dialog.accept());await downloads.locator('[data-store-download-stage-variant]').click();
+      await decision(downloads, '[data-store-download-stage-variant]');
       await downloads.locator('[data-store-installation="variant_staged"]').waitFor();
       await downloads.locator('[data-store-download-project]').click();
       assert.equal(await frame.locator('[data-project-operator-platform]').inputValue(),linuxPlatform);
@@ -219,20 +232,69 @@ for (const width of [1440, 390]) {
       await frame.locator('[data-workbench-store-view-tab="operators"]').click();
       const project=frame.locator('[data-project-operators]');
       assert.equal(await project.locator('[data-project-operator-platform]').inputValue(),linuxPlatform);
+      assert.match(await project.innerText(), /have not been checked/);
+      assert.doesNotMatch(await project.innerText(), /No operator package enabled/);
       await project.locator('[data-project-operator-refresh]').click();
       await project.locator('[data-project-operator-installed] option[value="demo"]').waitFor({state:"attached"});
+      assert.match(await project.innerText(), /No operator package enabled/);
       await project.locator('[data-project-operator-installed]').selectOption("demo");
-      page.once("dialog",dialog=>dialog.dismiss());await project.locator('[data-project-operator-enable]').click();
+      await decision(project, '[data-project-operator-enable]', false);
       assert.equal(await page.evaluate(()=>window.enabled.length),0);
-      page.once("dialog",dialog=>dialog.accept());await project.locator('[data-project-operator-enable]').click();
+      await decision(project, '[data-project-operator-enable]');
       await project.locator('[data-project-operator-enabled] option[value="demo"]').waitFor({state:"attached"});
       await project.locator('[data-project-operator-enabled]').selectOption("demo");
       await project.locator('[data-project-operator-id]').selectOption("extract.demo");
-      await project.locator('[data-project-operator-input]').fill('{"values":[2,4,8]}');
+      const taskInput=project.locator('[data-project-operator-input]');
+      const taskConfig=project.locator('[data-project-operator-config]');
+      const prepare=project.locator('[data-project-operator-prepare]');
+      const submit=project.locator('[data-project-operator-run]');
+      await project.locator('[data-project-operator-endpoint]').fill("127.0.0.1:5001");
+      for (const [field,invalid] of [
+        [taskInput,'{"values":[2,4,8],"hold_for_cancel”:true}'],
+        [taskInput,'{"values":[1e400]}'],[taskConfig,'null'],[taskConfig,'[]'],
+      ]) {
+        assert.equal(await field.getAttribute("autocorrect"),"off");
+        assert.equal(await field.getAttribute("spellcheck"),"false");
+        await field.fill(invalid);
+        assert.equal(await field.inputValue(),invalid);
+        assert.equal(await field.getAttribute("aria-invalid"),"true");
+        assert.match(await project.getByRole("alert").innerText(),/not been submitted/);
+        assert.doesNotMatch(await project.innerText(),/Operation unconfirmed/);
+        assert.ok(await prepare.isDisabled() && await submit.isDisabled());
+        await field.fill("{}");
+        assert.equal(await field.getAttribute("aria-invalid"),"false");
+      }
+      assert.equal(await page.evaluate(()=>window.downloadActions.filter(r=>r.action==="project"&&r.operation.action==="prepare").length),0);
+      await taskInput.fill('{"values":[2,4,8]}');
+      await taskConfig.fill('{"label":"“test”"}');
+      assert.ok(await prepare.isEnabled() && await submit.isEnabled());
       await project.locator('[data-project-operator-prepare]').click();
       await project.locator('[role="status"]').filter({hasText:"Task prepared"}).waitFor();
       assert.equal(await page.evaluate(()=>window.downloadActions.filter(r=>r.action==="project"&&r.operation.action==="prepare").length),1);
+      assert.equal(await page.evaluate(()=>window.downloadActions.find(r=>r.action==="project"&&r.operation.action==="prepare").operation.config.label),"“test”");
+      await taskConfig.fill("{}");
+      assert.doesNotMatch(await project.innerText(),/Task prepared/);
       await frame.evaluate(()=>window.__kyuubikiPwdt.invoke("settings/patch",{frontendRuntimeMode:"direct_mesh_gui"}));
+      await project.locator('[data-project-operator-endpoint]').fill("127.0.0.1:5001");
+      await project.locator('[data-project-operator-run]').click();
+      const consent = project.locator("dialog[data-store-approval][open]");
+      assert.match(await consent.innerText(),/127\.0\.0\.1:5001\s+extract\.demo/);
+      await page.keyboard.press("Escape");
+      await consent.waitFor({state:"detached"});
+      await assertStoreOpen();
+      await decision(project, '[data-project-operator-abort]', false);
+      assert.deepEqual(deploymentActions, [], "cancel and Escape must not contact an Agent");
+      await project.locator('[data-project-operator-deploy]').click();
+      await frame.evaluate(()=>window.__kyuubikiPwdt.invoke("settings/patch",{frontendRuntimeMode:"orchestrated_gui"}));
+      await consent.locator('[data-store-accept]').click();
+      await project.locator('[role="status"]').filter({hasText:"control settings changed"}).waitFor();
+      assert.deepEqual(deploymentActions, [], "an approval cannot follow a changed runtime scope");
+      await frame.evaluate(()=>window.__kyuubikiPwdt.invoke("settings/patch",{frontendRuntimeMode:"direct_mesh_gui"}));
+      await storeWindow.locator('[data-workbench-store-workspace-action="close"]').click();
+      await project.locator('[data-project-operator-refresh]').click();
+      await project.locator('[data-project-operator-enabled]').selectOption("demo");
+      await project.locator('[data-project-operator-id]').selectOption("extract.demo");
+      await project.locator('[data-project-operator-input]').fill('{"values":[2,4,8]}');
       await project.locator('[data-project-operator-endpoint]').fill("127.0.0.1:5001");
       await project.locator('[data-project-operator-inspect-target]').click();
       await project.locator('[role="status"]').filter({hasText:"Agent platform does not match"}).waitFor();
@@ -240,28 +302,35 @@ for (const width of [1440, 390]) {
       deploymentActions.length=0;remotePlatform=linuxPlatform;
       await project.locator('[data-project-operator-inspect-target]').click();
       await project.locator('[data-project-operator-target-state="missing"]').waitFor();
-      page.once("dialog",dialog=>dialog.accept());await project.locator('[data-project-operator-deploy]').click();
+      await decision(project, '[data-project-operator-deploy]');
       await project.locator('[role="status"]').filter({hasText:"test_commit_response_lost"}).waitFor();
       assert.equal(await project.locator('[data-project-operator-target-state="ready"]').count(),0,"lost reply cannot assert readiness");
       assert.equal(await project.locator('[data-project-operator-target-state="installed_restart_required"]').count(),0,"lost reply cannot assert installation");
       assert.deepEqual(deploymentActions,["inspect","inspect","begin","chunk","commit"]);
       const sourceReads=await page.evaluate(()=>window.downloadActions.filter(r=>r.action==="project"&&r.operation.action==="read_deployment").length);
-      page.once("dialog",dialog=>dialog.accept());await project.locator('[data-project-operator-deploy]').click();
+      await decision(project, '[data-project-operator-deploy]');
       await project.locator('[data-project-operator-target-state="installed_restart_required"]').waitFor();
       assert.deepEqual(deploymentActions,["inspect","inspect","begin","chunk","commit","inspect"],"resume inspects without replaying a committed upload");
       assert.equal(await page.evaluate(()=>window.downloadActions.filter(r=>r.action==="project"&&r.operation.action==="read_deployment").length),sourceReads);
       remoteState="activation_failed";
-      page.once("dialog",dialog=>dialog.accept());await project.locator('[data-project-operator-deploy]').click();
+      await decision(project, '[data-project-operator-deploy]');
       await project.locator('[data-project-operator-target-state="activation_failed"]').waitFor();
       assert.match(await project.locator('[data-project-operator-target-state]').innerText(),/failed to load/);
       assert.equal(await project.locator('[data-project-operator-activation-error]').innerText(),"operator_package_activation_failed");
       assert.equal(deploymentActions.filter(a=>a==="begin").length,1,"failed activation never starts another upload");
       assert.equal(await page.evaluate(()=>window.downloadActions.filter(r=>r.action==="project"&&r.operation.action==="read_deployment").length),sourceReads);
       const preparations=await page.evaluate(()=>window.downloadActions.filter(r=>r.action==="project"&&r.operation.action==="prepare").length);
-      page.once("dialog",dialog=>dialog.accept());await project.locator('[data-project-operator-run]').click();
+      await decision(project, '[data-project-operator-run]');
       await project.locator('[role="status"]').filter({hasText:"failed to load"}).waitFor();
       assert.equal(await page.evaluate(()=>window.downloadActions.filter(r=>r.action==="project"&&r.operation.action==="prepare").length),preparations,"execution is blocked before preparing or dispatching a task");
-      assert.equal(await project.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,"activation diagnosis fits the viewport");
+      const overflow = await project.evaluate(el => {
+        if (el.scrollWidth <= el.clientWidth + 1) return [];
+        const right = el.getBoundingClientRect().right;
+        return [el.scrollWidth - el.clientWidth, ...Array.from(el.querySelectorAll("*"))
+          .filter(node => node.getBoundingClientRect().right > right + 1)
+          .slice(0, 12).map(node => [node.tagName, node.className, Object.keys(node.dataset), node.scrollWidth])];
+      });
+      assert.deepEqual(overflow, [], "activation diagnosis fits the viewport");
       remoteState="ready";await project.locator('[data-project-operator-inspect-target]').click();
       await project.locator('[data-project-operator-target-state="ready"]').waitFor();
       remotePlatform=linuxPlatform==="linux-x86_64"?"linux-aarch64":"linux-x86_64";
@@ -270,12 +339,12 @@ for (const width of [1440, 390]) {
       assert.equal(await project.locator('[data-project-operator-target-state]').count(),0,"failed recheck clears stale readiness");
       remotePlatform=linuxPlatform;
       remoteState="version_conflict";
-      page.once("dialog",dialog=>dialog.accept());await project.locator('[data-project-operator-deploy]').click();
+      await decision(project, '[data-project-operator-deploy]');
       await project.locator('[data-project-operator-target-state="version_conflict"]').waitFor();
       assert.equal(deploymentActions.filter(a=>a==="begin").length,1,"conflicts never upload, overwrite or restart");
       assert.equal(await project.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,"project workflow fits the viewport");
       if(process.env.KYUUBIKI_STORE_SCREENSHOT_DIR)await page.screenshot({path:join(process.env.KYUUBIKI_STORE_SCREENSHOT_DIR,`project-${width}.png`)});
-      page.once("dialog",dialog=>dialog.accept());await project.locator('[data-project-operator-disable]').click();
+      await decision(project, '[data-project-operator-disable]');
       await page.waitForFunction(()=>window.enabled.length===0);
       await project.locator('[data-project-operator-platform]').selectOption("");
       assert.equal(await project.locator('[data-project-operator-target-state]').count(),0);

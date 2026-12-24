@@ -1,0 +1,609 @@
+{
+  "schema": "kyuubiki.linux-installed-native-timing/v1",
+  "version": "3.10.3",
+  "date_utc": "2026-12-23",
+  "base": "81b0a62202601bbcfee9315273c70d69b6b2cc9a",
+  "local_changes": true,
+  "complete": [
+    true,
+    true
+  ],
+  "benchmark": {
+    "schema_version": "kyuubiki.operator-isolation-benchmark/v1",
+    "package_metadata_version": "3.10.3",
+    "source_revision": "81b0a622+3103-local-changes",
+    "profile": "optimized",
+    "platform": "linux-x86_64",
+    "kernel": "7.0.0-48-generic",
+    "cpu_model": "AMD Ryzen 7 7735H with Radeon Graphics",
+    "available_parallelism": 16,
+    "agent_sha256": "d6b126f21fa374a4f2f4b73e9e13825398622169b8636aba68e724852762347c",
+    "operator_pin": {
+      "entrypoint_sha256": "6768c7a8746aebeb87c9ac6c80ca696fe81c98ea4b1fe63e218b20df7f55afea",
+      "manifest_sha256": "cbd8872e937bbbacefee29eaa8b7140bcfe7e41a39e0f997461952730d6db4ed",
+      "operators": [
+        {
+          "kind": "extract",
+          "operator_id": "extract.template_summary"
+        }
+      ],
+      "package_id": "operator.template.summary",
+      "package_version": "0.1.0"
+    },
+    "operator_library_bytes": 716792,
+    "clock": "monotonic Instant",
+    "percentiles": "nearest-rank, per round; no discarded failures",
+    "measurement": "fresh loopback RPC through native child load/IPC/validate/cleanup plus client result assertions; excludes task preparation and initial Agent install/start",
+    "resource_scope": "sampled Agent + observable descendants via all /proc thread child lists, 5ms sleep; non-atomic observations, not hard ceilings; protected child fd/list permission denials counted explicitly, not treated as zero usage; RSS sums double-count shared pages; observer/client excluded",
+    "transport": "loopback TCP, no TLS; cross-host TLS qualification is separate"
+  },
+  "unmodified_report_sha256": {
+    "benchmark": "e507186a4bfc6b345e0015f4b302619a3d5420ec2a29899b61037572833cad54",
+    "soak": "e657a7af2c807052e241672e3490fbd06df135ed76fbda48376d172ba8f78411"
+  },
+  "sources": {
+    "workers/rust/crates/cli/tests/operator_isolation_benchmark.rs": "0936f86b92958762a22e7d2c77ae03d8f35b283aa3716becec34c775e9aa4665",
+    "workers/rust/crates/cli/tests/support/operator_benchmark_metrics.rs": "9e552ad1db25455cf60fa738d06ae777fa9b106e6800c4adee162498dd04876a",
+    "workers/rust/crates/cli/tests/support/operator_benchmark_fixture.rs": "a0c45ce831c7cbf03b0f58f777d174e2e2b48d577a20205660e9b6e524972b7b",
+    "workers/rust/crates/cli/tests/support/operator_benchmark_resources.rs": "c948e69414eb27861d20a8f916884c6a059ba6df9d8ee8d1ee15a7d5acf04f96",
+    "workers/rust/crates/cli/tests/support/operator_isolation_soak.rs": "7e4baee14d45a17e960b12176297b84dae35dd9ca70629a6cb7b6cc8e88131eb",
+    "workers/rust/crates/cli/tests/support/operator_cross_host_transport.rs": "2f07d06d53abdd73c81a7f62045d5b0c4ffd412000fb9fbed2308c16cea0f3ec",
+    "workers/rust/crates/cli/tests/fixtures/operator_process_fault.rs": "1194c442ac6a726a7103f5bf5a42a0c39c9ad70ad5bd72ecf7aab64f4475193a",
+    "workers/rust/templates/operator-crate-template/src/lib.rs": "6fce20204667b340db906cebbe75798866f4e944c60adc8e413713fde38f4ddf"
+  },
+  "rows": [
+    {
+      "agent_and_reaped_child_cpu_ms": 130,
+      "concurrency": 1,
+      "count": 24,
+      "cpu_tick_ms": 10,
+      "input_values": 3,
+      "max_ms": 6.273331,
+      "p50_ms": 6.056253,
+      "p95_ms": 6.259789,
+      "resource_samples": 28,
+      "resources_after": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":16,"file_descriptors":4,"processes":1,"rss_kib":8664,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+      "resources_before": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":3,"file_descriptors":4,"processes":1,"rss_kib":8664,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+      "resources_sampled_peak": {"agent_file_descriptors":9,"cpu_ticks_agent_and_reaped_children":15,"file_descriptors":14,"processes":2,"rss_kib":16880,"unreadable_child_lists":0,"unreadable_fd_processes":1},
+      "round": 0,
+      "sample_ms": [6.273331,6.1208160000000005,6.259789,6.056253,6.042158,6.066922,6.112882,6.054541,6.123009,6.064298,6.0194589999999994,6.125334,6.131274,6.055612,6.075517,6.033073,6.076879,6.009372,6.096944,6.051615,6.047086999999999,6.042890000000001,6.047969,6.049932],
+      "task_json_bytes": 1759,
+      "throughput_per_second": 163.9346535432696,
+      "wall_seconds": 0.146399797
+    },
+    {
+      "agent_and_reaped_child_cpu_ms": 130,
+      "concurrency": 4,
+      "count": 24,
+      "cpu_tick_ms": 10,
+      "input_values": 3,
+      "max_ms": 6.332104,
+      "p50_ms": 6.01996,
+      "p95_ms": 6.3295699999999995,
+      "resource_samples": 7,
+      "resources_after": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":29,"file_descriptors":4,"processes":1,"rss_kib":9248,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+      "resources_before": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":16,"file_descriptors":4,"processes":1,"rss_kib":8664,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+      "resources_sampled_peak": {"agent_file_descriptors":24,"cpu_ticks_agent_and_reaped_children":27,"file_descriptors":43,"processes":5,"rss_kib":41536,"unreadable_child_lists":0,"unreadable_fd_processes":4},
+      "round": 0,
+      "sample_ms": [6.22665,6.069005,6.0215629999999996,6.0582259999999994,6.009401,5.925886,6.3295699999999995,6.007288,6.011865,5.956288,6.064487000000001,6.022674,6.332104,5.960807,6.076188,6.008851,5.980361,6.01996,6.327807,6.006697,5.970955,6.070919,5.949367,6.050464],
+      "task_json_bytes": 1759,
+      "throughput_per_second": 656.2528993048013,
+      "wall_seconds": 0.036571267
+    },
+    {
+      "agent_and_reaped_child_cpu_ms": 140,
+      "concurrency": 4,
+      "count": 24,
+      "cpu_tick_ms": 10,
+      "input_values": 3,
+      "max_ms": 7.016738,
+      "p50_ms": 6.0689150000000005,
+      "p95_ms": 6.3113980000000005,
+      "resource_samples": 7,
+      "resources_after": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":43,"file_descriptors":4,"processes":1,"rss_kib":9360,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+      "resources_before": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":29,"file_descriptors":4,"processes":1,"rss_kib":9248,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+      "resources_sampled_peak": {"agent_file_descriptors":24,"cpu_ticks_agent_and_reaped_children":41,"file_descriptors":42,"processes":5,"rss_kib":40940,"unreadable_child_lists":0,"unreadable_fd_processes":3},
+      "round": 1,
+      "sample_ms": [6.3113980000000005,5.967879,6.019929,6.070578,6.087708,6.037771,6.1389879999999994,6.169301,6.026371,6.039855,6.079363,6.085695,6.12346,6.064057,6.160335,7.016738,5.960075,5.895603,6.195214999999999,6.04342,6.132376,6.0689150000000005,6.019809,6.0661700000000005],
+      "task_json_bytes": 1759,
+      "throughput_per_second": 642.9197127220417,
+      "wall_seconds": 0.0373297
+    },
+    {
+      "agent_and_reaped_child_cpu_ms": 130,
+      "concurrency": 1,
+      "count": 24,
+      "cpu_tick_ms": 10,
+      "input_values": 3,
+      "max_ms": 7.220503,
+      "p50_ms": 6.087167,
+      "p95_ms": 7.190552,
+      "resource_samples": 29,
+      "resources_after": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":56,"file_descriptors":4,"processes":1,"rss_kib":9360,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+      "resources_before": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":43,"file_descriptors":4,"processes":1,"rss_kib":9360,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+      "resources_sampled_peak": {"agent_file_descriptors":9,"cpu_ticks_agent_and_reaped_children":55,"file_descriptors":18,"processes":2,"rss_kib":18724,"unreadable_child_lists":0,"unreadable_fd_processes":1},
+      "round": 1,
+      "sample_ms": [5.70488,7.220503,6.105029,6.084603,6.085484,6.115467000000001,6.154515,6.0486,6.090993999999999,6.104738,6.058647000000001,6.049521,6.150277,6.082599,6.1258550000000005,6.111159,6.121828,6.261391,6.074605,6.072772,7.190552,5.992171,6.087167,6.060241],
+      "task_json_bytes": 1759,
+      "throughput_per_second": 161.62696613395832,
+      "wall_seconds": 0.148490073
+    },
+    {
+      "agent_and_reaped_child_cpu_ms": 130,
+      "concurrency": 1,
+      "count": 24,
+      "cpu_tick_ms": 10,
+      "input_values": 3,
+      "max_ms": 7.430370000000001,
+      "p50_ms": 6.053739,
+      "p95_ms": 7.1158410000000005,
+      "resource_samples": 29,
+      "resources_after": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":69,"file_descriptors":4,"processes":1,"rss_kib":9360,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+      "resources_before": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":56,"file_descriptors":4,"processes":1,"rss_kib":9360,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+      "resources_sampled_peak": {"agent_file_descriptors":11,"cpu_ticks_agent_and_reaped_children":69,"file_descriptors":14,"processes":2,"rss_kib":17680,"unreadable_child_lists":0,"unreadable_fd_processes":1},
+      "round": 2,
+      "sample_ms": [6.103275,6.052697,7.1158410000000005,6.113773,6.021863,6.057665999999999,6.053739,6.0590280000000005,6.049351,6.052888,6.0397940000000006,5.9612870000000004,6.015251,6.009742999999999,6.011825999999999,6.062765000000001,5.975061999999999,6.063305,5.968981,6.095031,6.067152,6.150187,6.105779,7.430370000000001],
+      "task_json_bytes": 1759,
+      "throughput_per_second": 162.21525039099959,
+      "wall_seconds": 0.147951564
+    },
+    {
+      "agent_and_reaped_child_cpu_ms": 140,
+      "concurrency": 4,
+      "count": 24,
+      "cpu_tick_ms": 10,
+      "input_values": 3,
+      "max_ms": 6.157199,
+      "p50_ms": 6.0406059999999995,
+      "p95_ms": 6.153403,
+      "resource_samples": 7,
+      "resources_after": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":83,"file_descriptors":4,"processes":1,"rss_kib":9456,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+      "resources_before": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":69,"file_descriptors":4,"processes":1,"rss_kib":9360,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+      "resources_sampled_peak": {"agent_file_descriptors":24,"cpu_ticks_agent_and_reaped_children":81,"file_descriptors":43,"processes":5,"rss_kib":39876,"unreadable_child_lists":0,"unreadable_fd_processes":3},
+      "round": 2,
+      "sample_ms": [6.121136,6.0510649999999995,5.754326,6.060791,6.077901,6.0449340000000005,6.157199,6.061894,6.052306000000001,6.0406059999999995,5.973339,5.938017,6.143746,6.074315,5.992883,5.949567,5.48088,5.993583999999999,6.153403,6.023507,6.055552,5.973579,5.952072,5.9830250000000005],
+      "task_json_bytes": 1759,
+      "throughput_per_second": 660.1851703870531,
+      "wall_seconds": 0.036353437
+    },
+    {
+      "agent_and_reaped_child_cpu_ms": 210,
+      "concurrency": 1,
+      "count": 24,
+      "cpu_tick_ms": 10,
+      "input_values": 8192,
+      "max_ms": 10.472697,
+      "p50_ms": 9.347175,
+      "p95_ms": 10.381069,
+      "resource_samples": 44,
+      "resources_after": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":107,"file_descriptors":4,"processes":1,"rss_kib":9616,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+      "resources_before": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":86,"file_descriptors":4,"processes":1,"rss_kib":9616,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+      "resources_sampled_peak": {"agent_file_descriptors":9,"cpu_ticks_agent_and_reaped_children":105,"file_descriptors":18,"processes":2,"rss_kib":20904,"unreadable_child_lists":0,"unreadable_fd_processes":1},
+      "round": 0,
+      "sample_ms": [10.472697,9.312595,9.611597,9.566837999999999,9.683733,9.330006000000001,10.381069,9.414252999999999,9.201701,9.171278,10.109214999999999,9.302607,8.716263999999999,9.316332000000001,9.974349,9.291979000000001,9.42995,9.185242,9.632213,9.148619,9.414623,9.347175,9.359055999999999,8.8971],
+      "task_json_bytes": 34518,
+      "throughput_per_second": 105.41705106921133,
+      "wall_seconds": 0.227667154
+    },
+    {
+      "agent_and_reaped_child_cpu_ms": 190,
+      "concurrency": 4,
+      "count": 24,
+      "cpu_tick_ms": 10,
+      "input_values": 8192,
+      "max_ms": 10.332714999999999,
+      "p50_ms": 8.975377,
+      "p95_ms": 10.104637,
+      "resource_samples": 11,
+      "resources_after": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":126,"file_descriptors":4,"processes":1,"rss_kib":10692,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+      "resources_before": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":107,"file_descriptors":4,"processes":1,"rss_kib":9616,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+      "resources_sampled_peak": {"agent_file_descriptors":24,"cpu_ticks_agent_and_reaped_children":123,"file_descriptors":42,"processes":5,"rss_kib":45976,"unreadable_child_lists":0,"unreadable_fd_processes":2},
+      "round": 0,
+      "sample_ms": [9.437262,8.975377,8.786818,8.646834,9.079238,9.168985,9.43052,8.890258999999999,10.332714999999999,8.69023,8.727073,9.082624,9.67095,8.65028,9.135275,8.831936,8.953878999999999,9.814691,9.583948,8.821969000000001,10.104637,9.891364,8.609268,8.974265],
+      "task_json_bytes": 34518,
+      "throughput_per_second": 427.5777379085292,
+      "wall_seconds": 0.056130144
+    },
+    {
+      "agent_and_reaped_child_cpu_ms": 200,
+      "concurrency": 4,
+      "count": 24,
+      "cpu_tick_ms": 10,
+      "input_values": 8192,
+      "max_ms": 13.285365,
+      "p50_ms": 9.320649,
+      "p95_ms": 10.557877,
+      "resource_samples": 11,
+      "resources_after": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":146,"file_descriptors":4,"processes":1,"rss_kib":10508,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+      "resources_before": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":126,"file_descriptors":4,"processes":1,"rss_kib":10692,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+      "resources_sampled_peak": {"agent_file_descriptors":24,"cpu_ticks_agent_and_reaped_children":144,"file_descriptors":42,"processes":5,"rss_kib":46860,"unreadable_child_lists":0,"unreadable_fd_processes":1},
+      "round": 1,
+      "sample_ms": [9.334783,9.181086,8.730129,9.536185000000001,9.537247,9.250948,9.214203000000001,9.01746,9.675388,9.580012,9.977675,8.973664,9.36163,8.873659,8.894836,10.557877,10.265266,9.047253,9.320649,9.084628,13.285365,9.535955000000001,9.244376,9.385602],
+      "task_json_bytes": 34518,
+      "throughput_per_second": 399.8472916551953,
+      "wall_seconds": 0.060022915
+    },
+    {
+      "agent_and_reaped_child_cpu_ms": 210,
+      "concurrency": 1,
+      "count": 24,
+      "cpu_tick_ms": 10,
+      "input_values": 8192,
+      "max_ms": 10.363028,
+      "p50_ms": 9.232255,
+      "p95_ms": 10.338174,
+      "resource_samples": 43,
+      "resources_after": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":167,"file_descriptors":4,"processes":1,"rss_kib":10508,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+      "resources_before": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":146,"file_descriptors":4,"processes":1,"rss_kib":10508,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+      "resources_sampled_peak": {"agent_file_descriptors":11,"cpu_ticks_agent_and_reaped_children":166,"file_descriptors":14,"processes":2,"rss_kib":19688,"unreadable_child_lists":0,"unreadable_fd_processes":1},
+      "round": 1,
+      "sample_ms": [9.737225,9.716219,9.232255,8.680242,9.363974,9.056268,9.443804,9.873443,9.21213,8.45012,8.836013,9.259583,9.185593,10.363028,9.22945,9.360238,9.114809999999999,10.338174,9.204175,9.383999000000001,10.073923,8.795553,9.112986999999999,9.26394],
+      "task_json_bytes": 34518,
+      "throughput_per_second": 106.81279321391266,
+      "wall_seconds": 0.224692186
+    },
+    {
+      "agent_and_reaped_child_cpu_ms": 190,
+      "concurrency": 1,
+      "count": 24,
+      "cpu_tick_ms": 10,
+      "input_values": 8192,
+      "max_ms": 11.505531,
+      "p50_ms": 9.264840999999999,
+      "p95_ms": 10.421168999999999,
+      "resource_samples": 44,
+      "resources_after": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":186,"file_descriptors":4,"processes":1,"rss_kib":10508,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+      "resources_before": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":167,"file_descriptors":4,"processes":1,"rss_kib":10508,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+      "resources_sampled_peak": {"agent_file_descriptors":11,"cpu_ticks_agent_and_reaped_children":186,"file_descriptors":18,"processes":2,"rss_kib":22680,"unreadable_child_lists":0,"unreadable_fd_processes":1},
+      "round": 2,
+      "sample_ms": [11.505531,9.763251,9.293311000000001,10.421168999999999,9.121932,9.49933,8.436657,9.890262,9.111193,9.225933000000001,10.071489,9.393837,9.435159,9.575253,9.10331,9.034469999999999,9.212430000000001,8.814265,9.264840999999999,9.128945,9.252521,9.279657,8.918107,9.354218],
+      "task_json_bytes": 34518,
+      "throughput_per_second": 105.96617982521647,
+      "wall_seconds": 0.226487357
+    },
+    {
+      "agent_and_reaped_child_cpu_ms": 190,
+      "concurrency": 4,
+      "count": 24,
+      "cpu_tick_ms": 10,
+      "input_values": 8192,
+      "max_ms": 9.870588,
+      "p50_ms": 8.900366,
+      "p95_ms": 9.658127,
+      "resource_samples": 10,
+      "resources_after": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":205,"file_descriptors":4,"processes":1,"rss_kib":11196,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+      "resources_before": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":186,"file_descriptors":4,"processes":1,"rss_kib":10508,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+      "resources_sampled_peak": {"agent_file_descriptors":24,"cpu_ticks_agent_and_reaped_children":203,"file_descriptors":41,"processes":5,"rss_kib":46600,"unreadable_child_lists":0,"unreadable_fd_processes":2},
+      "round": 2,
+      "sample_ms": [9.434597,8.844378,9.196172,9.015706999999999,8.645161,8.871666000000001,9.617337000000001,8.716836,8.87405,8.912908,9.870588,8.705857,9.599345,8.786046,8.900366,8.955042,8.81697,9.103911,9.658127,8.871205,8.712749,8.981467,8.894656000000001,8.907508],
+      "task_json_bytes": 34518,
+      "throughput_per_second": 437.47746193586073,
+      "wall_seconds": 0.054859969
+    }
+  ],
+  "saturation_recovery": {
+    "fixture": "test-only-fault-library",
+    "rounds": [
+      {
+        "cancel_to_healthy_ms": 16.289259,
+        "cancelled_requests": 4,
+        "healthy_after": true,
+        "held_slots": 4,
+        "rejected_requests": 4,
+        "resource_samples": 9,
+        "resources_sampled_peak": {"agent_file_descriptors":26,"cpu_ticks_agent_and_reaped_children":4,"file_descriptors":44,"processes":5,"rss_kib":41424,"unreadable_child_lists":0,"unreadable_fd_processes":1},
+        "round": 0
+      },
+      {
+        "cancel_to_healthy_ms": 15.468266,
+        "cancelled_requests": 4,
+        "healthy_after": true,
+        "held_slots": 4,
+        "rejected_requests": 4,
+        "resource_samples": 9,
+        "resources_sampled_peak": {"agent_file_descriptors":26,"cpu_ticks_agent_and_reaped_children":8,"file_descriptors":44,"processes":5,"rss_kib":41596,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+        "round": 1
+      },
+      {
+        "cancel_to_healthy_ms": 10.224687999999999,
+        "cancelled_requests": 4,
+        "healthy_after": true,
+        "held_slots": 4,
+        "rejected_requests": 4,
+        "resource_samples": 8,
+        "resources_sampled_peak": {"agent_file_descriptors":26,"cpu_ticks_agent_and_reaped_children":12,"file_descriptors":42,"processes":5,"rss_kib":41024,"unreadable_child_lists":0,"unreadable_fd_processes":4},
+        "round": 2
+      }
+    ]
+  },
+  "continuous": {
+    "agent_sha256": "d6b126f21fa374a4f2f4b73e9e13825398622169b8636aba68e724852762347c",
+    "concurrency": 4,
+    "fixture": "trusted-template",
+    "operator_pin": {
+      "entrypoint_sha256": "6768c7a8746aebeb87c9ac6c80ca696fe81c98ea4b1fe63e218b20df7f55afea",
+      "manifest_sha256": "cbd8872e937bbbacefee29eaa8b7140bcfe7e41a39e0f997461952730d6db4ed",
+      "operators": [
+        {
+          "kind": "extract",
+          "operator_id": "extract.template_summary"
+        }
+      ],
+      "package_id": "operator.template.summary",
+      "package_version": "0.1.0"
+    },
+    "settled_rss_growth_guard_kib": 32768,
+    "timed_calls": 29824,
+    "warm_baseline": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":4,"file_descriptors":4,"processes":1,"rss_kib":8652,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+    "warmup_calls": 8,
+    "windows": [
+      {
+        "after": {
+          "resources": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":3505,"file_descriptors":4,"processes":1,"rss_kib":9656,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+          "active_slots": 0,
+          "watchdog": {"total_started_execution_count":6312,"total_completed_execution_count":6312,"total_failed_execution_count":0,"active_execution_count":0,"recent_failure_count":0}
+        },
+        "input_values": 3,
+        "latency": {
+          "count": 6304,
+          "max_ms": 10.53941,
+          "p50_ms": 6.052771,
+          "p95_ms": 7.059925,
+          "throughput_per_second": 638.6380070657405,
+          "wall_seconds": 9.871006627000005
+        },
+        "resource_samples": 1813,
+        "resources_sampled_peak": {"agent_file_descriptors":32,"cpu_ticks_agent_and_reaped_children":3503,"file_descriptors":53,"processes":5,"rss_kib":42368,"unreadable_child_lists":0,"unreadable_fd_processes":4},
+        "rpc_batches_seconds": 9.871006627000005,
+        "window": 0,
+        "window_throughput_per_second": 628.0615492363868,
+        "window_wall_seconds": 10.037232828
+      },
+      {
+        "after": {
+          "resources": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":6450,"file_descriptors":4,"processes":1,"rss_kib":11440,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+          "active_slots": 0,
+          "watchdog": {"total_started_execution_count":9960,"total_completed_execution_count":9960,"total_failed_execution_count":0,"active_execution_count":0,"recent_failure_count":0}
+        },
+        "input_values": 8192,
+        "latency": {
+          "count": 3648,
+          "max_ms": 13.808739000000001,
+          "p50_ms": 8.963815,
+          "p95_ms": 10.213916,
+          "throughput_per_second": 430.37920441416185,
+          "wall_seconds": 8.476245977
+        },
+        "resource_samples": 1851,
+        "resources_sampled_peak": {"agent_file_descriptors":29,"cpu_ticks_agent_and_reaped_children":6447,"file_descriptors":50,"processes":5,"rss_kib":49672,"unreadable_child_lists":0,"unreadable_fd_processes":4},
+        "rpc_batches_seconds": 8.476245977,
+        "window": 1,
+        "window_throughput_per_second": 362.98545180667395,
+        "window_wall_seconds": 10.049989557
+      },
+      {
+        "after": {
+          "resources": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":9987,"file_descriptors":4,"processes":1,"rss_kib":11440,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+          "active_slots": 0,
+          "watchdog": {"total_started_execution_count":16264,"total_completed_execution_count":16264,"total_failed_execution_count":0,"active_execution_count":0,"recent_failure_count":0}
+        },
+        "input_values": 3,
+        "latency": {
+          "count": 6304,
+          "max_ms": 10.883489999999998,
+          "p50_ms": 6.0693719999999995,
+          "p95_ms": 7.0929519999999995,
+          "throughput_per_second": 637.8131077929111,
+          "wall_seconds": 9.883773040999998
+        },
+        "resource_samples": 1813,
+        "resources_sampled_peak": {"agent_file_descriptors":32,"cpu_ticks_agent_and_reaped_children":9985,"file_descriptors":95,"processes":5,"rss_kib":44244,"unreadable_child_lists":0,"unreadable_fd_processes":4},
+        "rpc_batches_seconds": 9.883773040999998,
+        "window": 2,
+        "window_throughput_per_second": 627.3666898964344,
+        "window_wall_seconds": 10.048349875
+      },
+      {
+        "after": {
+          "resources": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":12940,"file_descriptors":4,"processes":1,"rss_kib":11072,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+          "active_slots": 0,
+          "watchdog": {"total_started_execution_count":19912,"total_completed_execution_count":19912,"total_failed_execution_count":0,"active_execution_count":0,"recent_failure_count":0}
+        },
+        "input_values": 8192,
+        "latency": {
+          "count": 3648,
+          "max_ms": 14.655654,
+          "p50_ms": 8.970464,
+          "p95_ms": 10.183164999999999,
+          "throughput_per_second": 429.96670401608344,
+          "wall_seconds": 8.484377897000002
+        },
+        "resource_samples": 1851,
+        "resources_sampled_peak": {"agent_file_descriptors":29,"cpu_ticks_agent_and_reaped_children":12939,"file_descriptors":44,"processes":5,"rss_kib":50152,"unreadable_child_lists":0,"unreadable_fd_processes":4},
+        "rpc_batches_seconds": 8.484377897000002,
+        "window": 3,
+        "window_throughput_per_second": 362.64060469798346,
+        "window_wall_seconds": 10.059546429
+      },
+      {
+        "after": {
+          "resources": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":16457,"file_descriptors":4,"processes":1,"rss_kib":11072,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+          "active_slots": 0,
+          "watchdog": {"total_started_execution_count":26184,"total_completed_execution_count":26184,"total_failed_execution_count":0,"active_execution_count":0,"recent_failure_count":0}
+        },
+        "input_values": 3,
+        "latency": {
+          "count": 6272,
+          "max_ms": 9.618586,
+          "p50_ms": 6.064551,
+          "p95_ms": 7.099127999999999,
+          "throughput_per_second": 635.1637568625385,
+          "wall_seconds": 9.874618839999997
+        },
+        "resource_samples": 1814,
+        "resources_sampled_peak": {"agent_file_descriptors":32,"cpu_ticks_agent_and_reaped_children":16456,"file_descriptors":58,"processes":5,"rss_kib":44112,"unreadable_child_lists":0,"unreadable_fd_processes":4},
+        "rpc_batches_seconds": 9.874618839999997,
+        "window": 4,
+        "window_throughput_per_second": 624.4306835129906,
+        "window_wall_seconds": 10.044349462
+      },
+      {
+        "after": {
+          "resources": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":19416,"file_descriptors":4,"processes":1,"rss_kib":11440,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+          "active_slots": 0,
+          "watchdog": {"total_started_execution_count":29832,"total_completed_execution_count":29832,"total_failed_execution_count":0,"active_execution_count":0,"recent_failure_count":0}
+        },
+        "input_values": 8192,
+        "latency": {
+          "count": 3648,
+          "max_ms": 13.426314,
+          "p50_ms": 8.972987999999999,
+          "p95_ms": 10.135810000000001,
+          "throughput_per_second": 431.4675487545079,
+          "wall_seconds": 8.454865285999997
+        },
+        "resource_samples": 1848,
+        "resources_sampled_peak": {"agent_file_descriptors":32,"cpu_ticks_agent_and_reaped_children":19414,"file_descriptors":75,"processes":5,"rss_kib":51024,"unreadable_child_lists":0,"unreadable_fd_processes":4},
+        "rpc_batches_seconds": 8.454865285999997,
+        "window": 5,
+        "window_throughput_per_second": 363.1991650309258,
+        "window_wall_seconds": 10.044075954
+      }
+    ]
+  },
+  "mixed_faults": {
+    "agent_sha256": "d6b126f21fa374a4f2f4b73e9e13825398622169b8636aba68e724852762347c",
+    "fixture": "test-only-fault-library",
+    "operator_pin": {
+      "entrypoint_sha256": "46cd6c0b4418df23a93680eafb3cf3906738cbba76fa4dc3890cebfff065b23a",
+      "manifest_sha256": "cbd8872e937bbbacefee29eaa8b7140bcfe7e41a39e0f997461952730d6db4ed",
+      "operators": [
+        {
+          "kind": "extract",
+          "operator_id": "extract.template_summary"
+        }
+      ],
+      "package_id": "operator.template.summary",
+      "package_version": "0.1.0"
+    },
+    "rounds": [
+      {
+        "after": {
+          "resources": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":18,"file_descriptors":4,"processes":1,"rss_kib":9652,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+          "active_slots": 0,
+          "watchdog": {"total_started_execution_count":20,"total_completed_execution_count":9,"total_failed_execution_count":11,"active_execution_count":0,"recent_failure_count":11}
+        },
+        "expected_failures": 11,
+        "healthy_calls": 5,
+        "not_admitted": 4,
+        "resource_samples": 182,
+        "resources_sampled_peak": {"agent_file_descriptors":26,"cpu_ticks_agent_and_reaped_children":18,"file_descriptors":44,"processes":5,"rss_kib":42048,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+        "round": 0,
+        "wall_ms": 1060.167549
+      },
+      {
+        "after": {
+          "resources": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":32,"file_descriptors":4,"processes":1,"rss_kib":9760,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+          "active_slots": 0,
+          "watchdog": {"total_started_execution_count":36,"total_completed_execution_count":14,"total_failed_execution_count":22,"active_execution_count":0,"recent_failure_count":16}
+        },
+        "expected_failures": 11,
+        "healthy_calls": 5,
+        "not_admitted": 4,
+        "resource_samples": 184,
+        "resources_sampled_peak": {"agent_file_descriptors":26,"cpu_ticks_agent_and_reaped_children":31,"file_descriptors":44,"processes":5,"rss_kib":42244,"unreadable_child_lists":0,"unreadable_fd_processes":1},
+        "round": 1,
+        "wall_ms": 1064.233933
+      },
+      {
+        "after": {
+          "resources": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":46,"file_descriptors":4,"processes":1,"rss_kib":9884,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+          "active_slots": 0,
+          "watchdog": {"total_started_execution_count":52,"total_completed_execution_count":19,"total_failed_execution_count":33,"active_execution_count":0,"recent_failure_count":16}
+        },
+        "expected_failures": 11,
+        "healthy_calls": 5,
+        "not_admitted": 4,
+        "resource_samples": 183,
+        "resources_sampled_peak": {"agent_file_descriptors":26,"cpu_ticks_agent_and_reaped_children":44,"file_descriptors":44,"processes":5,"rss_kib":42308,"unreadable_child_lists":0,"unreadable_fd_processes":1},
+        "round": 2,
+        "wall_ms": 1055.829901
+      },
+      {
+        "after": {
+          "resources": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":62,"file_descriptors":4,"processes":1,"rss_kib":9948,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+          "active_slots": 0,
+          "watchdog": {"total_started_execution_count":68,"total_completed_execution_count":24,"total_failed_execution_count":44,"active_execution_count":0,"recent_failure_count":16}
+        },
+        "expected_failures": 11,
+        "healthy_calls": 5,
+        "not_admitted": 4,
+        "resource_samples": 183,
+        "resources_sampled_peak": {"agent_file_descriptors":26,"cpu_ticks_agent_and_reaped_children":58,"file_descriptors":44,"processes":5,"rss_kib":42020,"unreadable_child_lists":0,"unreadable_fd_processes":1},
+        "round": 3,
+        "wall_ms": 1056.116647
+      },
+      {
+        "after": {
+          "resources": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":75,"file_descriptors":4,"processes":1,"rss_kib":10024,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+          "active_slots": 0,
+          "watchdog": {"total_started_execution_count":84,"total_completed_execution_count":29,"total_failed_execution_count":55,"active_execution_count":0,"recent_failure_count":16}
+        },
+        "expected_failures": 11,
+        "healthy_calls": 5,
+        "not_admitted": 4,
+        "resource_samples": 185,
+        "resources_sampled_peak": {"agent_file_descriptors":26,"cpu_ticks_agent_and_reaped_children":72,"file_descriptors":44,"processes":5,"rss_kib":42704,"unreadable_child_lists":0,"unreadable_fd_processes":2},
+        "round": 4,
+        "wall_ms": 1054.95852
+      },
+      {
+        "after": {
+          "resources": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":89,"file_descriptors":4,"processes":1,"rss_kib":9996,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+          "active_slots": 0,
+          "watchdog": {"total_started_execution_count":100,"total_completed_execution_count":34,"total_failed_execution_count":66,"active_execution_count":0,"recent_failure_count":16}
+        },
+        "expected_failures": 11,
+        "healthy_calls": 5,
+        "not_admitted": 4,
+        "resource_samples": 185,
+        "resources_sampled_peak": {"agent_file_descriptors":26,"cpu_ticks_agent_and_reaped_children":86,"file_descriptors":43,"processes":5,"rss_kib":42796,"unreadable_child_lists":0,"unreadable_fd_processes":2},
+        "round": 5,
+        "wall_ms": 1060.441468
+      },
+      {
+        "after": {
+          "resources": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":104,"file_descriptors":4,"processes":1,"rss_kib":9996,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+          "active_slots": 0,
+          "watchdog": {"total_started_execution_count":116,"total_completed_execution_count":39,"total_failed_execution_count":77,"active_execution_count":0,"recent_failure_count":16}
+        },
+        "expected_failures": 11,
+        "healthy_calls": 5,
+        "not_admitted": 4,
+        "resource_samples": 183,
+        "resources_sampled_peak": {"agent_file_descriptors":26,"cpu_ticks_agent_and_reaped_children":104,"file_descriptors":44,"processes":5,"rss_kib":43208,"unreadable_child_lists":0,"unreadable_fd_processes":3},
+        "round": 6,
+        "wall_ms": 1060.399777
+      },
+      {
+        "after": {
+          "resources": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":118,"file_descriptors":4,"processes":1,"rss_kib":10140,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+          "active_slots": 0,
+          "watchdog": {"total_started_execution_count":132,"total_completed_execution_count":44,"total_failed_execution_count":88,"active_execution_count":0,"recent_failure_count":16}
+        },
+        "expected_failures": 11,
+        "healthy_calls": 5,
+        "not_admitted": 4,
+        "resource_samples": 185,
+        "resources_sampled_peak": {"agent_file_descriptors":26,"cpu_ticks_agent_and_reaped_children":115,"file_descriptors":44,"processes":5,"rss_kib":42696,"unreadable_child_lists":0,"unreadable_fd_processes":1},
+        "round": 7,
+        "wall_ms": 1057.5829059999999
+      }
+    ],
+    "run_timeout_ms": 1000,
+    "warm_baseline": {"agent_file_descriptors":4,"cpu_ticks_agent_and_reaped_children":4,"file_descriptors":4,"processes":1,"rss_kib":8688,"unreadable_child_lists":0,"unreadable_fd_processes":0},
+    "warmup_calls": 4
+  },
+  "scope": "same owned Agent per phase; loopback/no TLS; short soak not production longevity or a security sandbox; 5ms non-atomic resource sampling with unreadable children counted; 32MiB settled RSS growth guard; no automatic retry",
+  "all_child_fd_samples_complete": false
+}

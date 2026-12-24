@@ -21,6 +21,8 @@ export function createWorkbenchScriptInvoker(options: Record<string, any> & Pick
     invokeWorkbenchScriptAction({
       action,
       payload,
+      signal,
+      cancelRoute: options.cancelRoute?.current?.signal,
       source,
       note,
       language: options.language,

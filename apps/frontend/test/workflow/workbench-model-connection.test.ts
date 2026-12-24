@@ -114,6 +114,38 @@ test("the trial requests extra time only from a capable gateway; other calls kee
   }
 });
 
+test("beam proposals keep local validation even without a provider JSON mode", async t => {
+  const base = "https://api.anthropic.com/v1";
+  const other = "https://planner.invalid/v1";
+  const sent: [string, unknown][] = [];
+  let message: Record<string, unknown> = { content: "{}" };
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    sent.push([String(url), JSON.parse(String(init.body)).response_format]);
+    return Response.json({ choices: [{ finish_reason: "stop", message }] });
+  });
+  const run = (url: string) => requestBeamProposal(url, "same", "", new AbortController().signal);
+  for (const url of [base, other]) {
+    setAssistantEndpointTrusted(url, true);
+    t.after(() => setAssistantEndpointTrusted(url, false));
+  }
+  await run(base + "/chat/completions/");
+  await run(other);
+  assert.deepEqual(sent, [
+    [base + "/chat/completions", undefined],
+    [other + "/chat/completions", { type: "json_object" }],
+  ]);
+  for (const bad of [
+    { content: "no JSON" }, { content: "{}", refusal: "no" },
+    { content: "{}", role: "user" }, { content: "{}", tool_calls: [{}] },
+    { content: "{}", function_call: {} },
+  ]) {
+    message = bad;
+    const before: number = sent.length;
+    await assert.rejects(run(base), /invalid_response/);
+    assert.equal(sent.length, before + 1);
+  }
+});
+
 test("a revoked model endpoint or truncated response cannot hand a suggestion to the solver", async () => {
   const original = globalThis.fetch;
   const base = "https://planner.invalid/v1";

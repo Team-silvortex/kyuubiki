@@ -4,9 +4,9 @@
   "language": "sv",
   "targetSurface": "hub",
   "name": "Swedish Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Swedish UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "Bropaket eller versionsinformation"
     },
     "dynamic": {
+      "modelNotStarted": "Lese kunde inte verifiera steget. Det skickades inte. Granska planen och försök igen.",
+      "modelUnconfirmed": "Steget skickades men har inte bekräftats. Kontrollera målfönstret innan du försöker igen.",
       "workloadConfirmClear": "Töm biblioteket i Hub? De ursprungliga paketen tas inte bort.",
       "workloadTrust": "Ansluta direkt och spara servern som betrodd? Fortsätt bara om du litar på den.",
       "workloadInvalidJson": "Biblioteksfilen innehåller inte giltig JSON. Kontrollera filen och försök igen.",

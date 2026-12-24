@@ -90,6 +90,11 @@ export async function importProject(page, bundle) {
   await page.waitForFunction((previous) => window.__kyuubikiPwdt.state().message !== previous, previousMessage, { timeout: 15_000 });
 }
 
+export function guardedAppendPath(modelId, base) {
+  assert.ok(modelId && base, "version checkpoints require the original selection");
+  return `/api/v1/models/${modelId}/versions/after/${base}`;
+}
+
 async function mockModelLibrary(page) {
   const library = { models: [], versions: [], writes: [], requests: [], failVersions: false, failVersionReads: false,
     loseCreateResponseOnce: false, loseVersionResponseOnce: false };
@@ -99,6 +104,7 @@ async function mockModelLibrary(page) {
   function addVersion(model, input) {
     input = { ...input };
     delete input.request_id;
+    delete input.expected_version_id;
     const version = {
       ...input, project_id: model.project_id, model_id: model.model_id,
       version_id: `boundary-version-${++versionSequence}`,
@@ -131,11 +137,22 @@ async function mockModelLibrary(page) {
       } : { status: "unknown" } } });
     }
     const create = pathname.match(/^\/api\/v1\/projects\/([^/]+)\/models$/u);
-    const modelPath = pathname.match(/^\/api\/v1\/models\/([^/]+)(\/versions)?$/u);
+    const modelPath = pathname.match(/^\/api\/v1\/models\/([^/]+)(\/versions(?:\/after\/([A-Za-z0-9_-]+))?)?$/u);
+    if (modelPath?.[3] && method !== "POST") return route.fallback();
     const versionPath = pathname.match(/^\/api\/v1\/model-versions\/([^/]+)$/u);
     const checkpoint = method === "POST" && (create || modelPath?.[2]);
     const input = checkpoint ? request.postDataJSON() : null;
-    const requestKey = input?.request_id ? `${pathname}:${input.request_id}` : null;
+    // Match Library.checkpoint: the base belongs in the input fingerprint,
+    // never in the receipt lookup key. Replays precede the current-head test.
+    const base = modelPath?.[3];
+    if (base) {
+      if (Object.hasOwn(input, "expected_version_id") && input.expected_version_id !== base) {
+        return route.fulfill({ status: 422, json: { error: "invalid_expected_version_id" } });
+      }
+      input.expected_version_id = base;
+    }
+    const requestPath = base ? pathname.slice(0, -("/after/" + base).length) : pathname;
+    const requestKey = input?.request_id ? `${requestPath}:${input.request_id}` : null;
     if (checkpoint) library.requests.push({ pathname, requestId: input.request_id });
     const receipt = requestKey ? checkpointReceipts.get(requestKey) : null;
     if (receipt) {
@@ -191,11 +208,14 @@ async function mockModelLibrary(page) {
       assert.ok(model);
       if (modelPath[2]) {
         if (method === "POST") {
+          if (Object.hasOwn(input, "expected_version_id") && input.expected_version_id !== model.latest_version_id) {
+            return route.fulfill({ status: 409, json: { error: "checkpoint_superseded" } });
+          }
           if (library.failVersions) {
             await route.fulfill({ status: 503, json: { error: "qualification version service unavailable" } });
           } else {
             library.writes.push({ method, pathname });
-            await publishCheckpoint({ version: addVersion(model, request.postDataJSON()) }, "loseVersionResponseOnce");
+            await publishCheckpoint({ version: addVersion(model, input) }, "loseVersionResponseOnce");
           }
         } else if (library.failVersionReads) {
           await route.fulfill({ status: 503, json: { error: "qualification version read unavailable" } });

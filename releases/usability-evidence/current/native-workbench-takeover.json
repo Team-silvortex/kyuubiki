@@ -1,0 +1,274 @@
+{
+  "spec": "desktop-takeover/1",
+  "base": "81b0a62202601bbcfee9315273c70d69b6b2cc9a",
+  "scope": "3.10.3 local changes, isolated macOS apps (test identifiers and rebound origin), macOS Accessibility controls, real Web test database, two live peers. No cloud, no daily install, no physical operator or restart claim.",
+  "method": "Hub AI study -> Lese -> instrument support; hold first model success upstream of editor, take over at the Hub. Confirmed via the manual Workbench inspector, isolated service trace and a new editor session.",
+  "provider": "Ollama on Linux via SSH loopback",
+  "model": "llama3.2:3b",
+  "runs": [
+    {
+      "run": "gzB84Y",
+      "started": "2026-12-23T12:00:05.107Z",
+      "candidates": [
+        {
+          "product": "Installer",
+          "sha256": "0db86f0c54b67af89958311e90f85ea4a32f9f55405eeaf4defc03a8c9f90b54"
+        },
+        {
+          "product": "Workbench",
+          "sha256": "6eb3d908292581cb0182585adc7830b08e2407f8e1f1977c619e0f0837b11ac9"
+        },
+        {
+          "product": "Hub",
+          "sha256": "1d4a695c98aabc40fb01f9d69c1be3bbe30bbb43aa7b6cdd0192c3e54fc6238c"
+        }
+      ],
+      "agents": [
+        {
+          "id": "owned-live-agent",
+          "os": "macos",
+          "arch": "aarch64",
+          "executable_sha256": "0a073b586b5e9d21f98cd1496984c883218f58f3ff99c9acc3077ad071357afd",
+          "verifiedSolver": "solve_truss_2d"
+        },
+        {
+          "id": "owned-live-peer",
+          "os": "linux",
+          "arch": "x86_64",
+          "executable_sha256": "aeb28c58415b5cbc7daa080ecdfb48520a390cbeef163a27aab74df18c8fcb0a",
+          "verifiedSolver": "solve_truss_2d"
+        }
+      ],
+      "passed": true,
+      "windows": [
+        "Hub",
+        "Installer",
+        "Workbench"
+      ],
+      "modelVersions": 2,
+      "jobs": 0,
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/api/v1/projects",
+          "at": 1798027305941,
+          "status": 201
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/projects/4da9a469d7cb6a0c/models",
+          "at": 1798027306983,
+          "status": 201,
+          "requestSha256": "20e9d2fe0d8aaa7f5276355bb6667d67bd86e9406f1683db0b2dbd3ed5b97191",
+          "receiptSha256": "c23843760f4da8e29de47dfa50164d22bb79502d4d22263fa327db5b1c5edcf1",
+          "committed": 1798027306991,
+          "released": 1798027311119,
+          "reason": "operator",
+          "clientClosed": false,
+          "sent": 1798027311119
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/models/af5b442bc4a5ec6b/versions/after/d5c2209c7808d992",
+          "at": 1798027498750,
+          "status": 201
+        }
+      ],
+      "rows": [
+        {
+          "id": "d5c2209c7808d992",
+          "model": "af5b442bc4a5ec6b",
+          "project": "4da9a469d7cb6a0c",
+          "n": 1,
+          "hash": "34c95113c363d070799ddc624911955f221cb58cb8a11198f239f9bccf0fb09b",
+          "loads": [
+            -140,
+            -90,
+            -90
+          ]
+        },
+        {
+          "id": "45483860b45a4dda",
+          "model": "af5b442bc4a5ec6b",
+          "project": "4da9a469d7cb6a0c",
+          "n": 2,
+          "hash": "20f3f359fe969cfa5022969494c4c2c7556ade1cfe4d37d2bb06c23ea9bb37b9",
+          "loads": [
+            -175,
+            -90,
+            -90
+          ]
+        }
+      ],
+      "checks": [],
+      "kind": "takeover-before-reply-edit-after-reply",
+      "meter": {
+        "lastHttp": 200,
+        "calls": 2,
+        "seconds": 9.64,
+        "input": 1389,
+        "output": 424
+      },
+      "takeoverAt": 1798027307126,
+      "manual": true,
+      "nativeInspectorN": [
+        -140,
+        -175
+      ],
+      "reopen": {
+        "method": "fresh-editor-library-export",
+        "project": "4da9a469d7cb6a0c",
+        "model": "af5b442bc4a5ec6b",
+        "latest": "45483860b45a4dda",
+        "versionCount": 2,
+        "nodes": 11,
+        "elements": 19,
+        "forcesY_N": [
+          -175,
+          -90,
+          -90
+        ],
+        "writes": 0,
+        "sha256": "83422c589fac744e522c1eb6fb234effd404dac755ede1cec45cd2ec7fba9e4c"
+      }
+    },
+    {
+      "run": "MvW6J2",
+      "started": "2026-12-23T12:13:33.487Z",
+      "candidates": [
+        {
+          "product": "Installer",
+          "sha256": "dfc9217a88348d1ba79023594e7096567ae085c95894a9dcc6a37a376d32c95b"
+        },
+        {
+          "product": "Workbench",
+          "sha256": "6315bfe08d7340ff69e5d42927a1da98af538faf6c18db8c2843e130f8cd2016"
+        },
+        {
+          "product": "Hub",
+          "sha256": "3b785ab987a33a84a73df71ce39eb2c1ac6cb870984f452150171b09d6925866"
+        }
+      ],
+      "agents": [
+        {
+          "id": "owned-live-agent",
+          "os": "macos",
+          "arch": "aarch64",
+          "executable_sha256": "0a073b586b5e9d21f98cd1496984c883218f58f3ff99c9acc3077ad071357afd",
+          "verifiedSolver": "solve_truss_2d"
+        },
+        {
+          "id": "owned-live-peer",
+          "os": "linux",
+          "arch": "x86_64",
+          "executable_sha256": "aeb28c58415b5cbc7daa080ecdfb48520a390cbeef163a27aab74df18c8fcb0a",
+          "verifiedSolver": "solve_truss_2d"
+        }
+      ],
+      "passed": true,
+      "windows": [
+        "Hub",
+        "Installer",
+        "Workbench"
+      ],
+      "modelVersions": 2,
+      "jobs": 0,
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/api/v1/projects",
+          "at": 1798028117010,
+          "status": 201
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/projects/b37d4c23bc08b126/models",
+          "at": 1798028118040,
+          "status": 201,
+          "requestSha256": "53836d09491cb15d6f80ff337b6416e708b39a2f670fa9f75104ec08d68a6688",
+          "receiptSha256": "22655b7aa098bec68a09cbe07bad3c663935f71dfdfaaa554d059fed0e7dba92",
+          "committed": 1798028118049,
+          "released": 1798028128731,
+          "reason": "operator",
+          "clientClosed": false,
+          "sent": 1798028128731
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/models/c042ea377b62d1eb/versions/after/20d0a412d54eb393",
+          "at": 1798028198096,
+          "status": 201
+        }
+      ],
+      "rows": [
+        {
+          "id": "20d0a412d54eb393",
+          "model": "c042ea377b62d1eb",
+          "project": "b37d4c23bc08b126",
+          "n": 1,
+          "hash": "7ff080125f1d6a7588db201db45cfa66a441bdd2d74f9f2c7655c5a172b1b8e7",
+          "loads": [
+            -140,
+            -90,
+            -90
+          ]
+        },
+        {
+          "id": "5351f73f9f7eea2b",
+          "model": "c042ea377b62d1eb",
+          "project": "b37d4c23bc08b126",
+          "n": 2,
+          "hash": "b9ac95b7289d831d3231f1d535c119773e802e563833611e649aa07c1a5bffdb",
+          "loads": [
+            -175,
+            -90,
+            -90
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "at": 1798028119948,
+          "status": 200
+        },
+        {
+          "at": 1798028120519,
+          "status": 200
+        }
+      ],
+      "kind": "takeover-and-edit-before-reply",
+      "meter": {
+        "lastHttp": 200,
+        "calls": 2,
+        "seconds": 9.52,
+        "input": 1389,
+        "output": 424
+      },
+      "takeoverAt": 1798028118205,
+      "manual": true,
+      "inspectorEditAt": 1798028122147,
+      "beforeReplyN2Y_N": -175,
+      "afterReplyN2Y_N": -175,
+      "nativeInspectorN": [
+        -140,
+        -175
+      ],
+      "reopen": {
+        "method": "fresh-editor-library-export",
+        "project": "b37d4c23bc08b126",
+        "model": "c042ea377b62d1eb",
+        "latest": "5351f73f9f7eea2b",
+        "versionCount": 2,
+        "nodes": 11,
+        "elements": 19,
+        "forcesY_N": [
+          -175,
+          -90,
+          -90
+        ],
+        "writes": 0,
+        "sha256": "7e0a42985ec8f552f72ccb34ad72b92785edf7f2c4a8fd3e0eb1d4e1be727cbc"
+      }
+    }
+  ]
+}

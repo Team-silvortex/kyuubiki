@@ -17,7 +17,8 @@ import type { WorkbenchDownloadResult } from "@/components/workbench/workbench-e
 type WorkbenchLibrarySectionMountProps = {
   language: string;
   invokeScriptAction: CheckpointRecoveryInvoker;
-  labels: LibraryLabels;
+  labels: LibraryLabels & { offline: string; clusterHealth: string };
+  refreshOfflineHealth?: () => Promise<void>;
   libraryTab: LibraryPanelTab;
   onLibraryTabChange: (tab: LibraryPanelTab) => void;
   sampleRows: SampleRow[];
@@ -66,6 +67,7 @@ type WorkbenchLibrarySectionMountProps = {
 export function WorkbenchLibrarySectionMount({
   language,
   invokeScriptAction,
+  refreshOfflineHealth,
   labels,
   libraryTab,
   onLibraryTabChange,
@@ -114,7 +116,8 @@ export function WorkbenchLibrarySectionMount({
   const opening = useSyncExternalStore(navigation.subscribe, navigation.current, navigation.current);
   return (
     <>
-    <CheckpointRecoveryPanel language={language} invoke={invokeScriptAction} />
+    <CheckpointRecoveryPanel language={language} invoke={invokeScriptAction} labels={labels}
+      refreshOfflineHealth={refreshOfflineHealth} />
     <WorkbenchLibrarySidebar
       language={language}
       libraryTab={libraryTab}

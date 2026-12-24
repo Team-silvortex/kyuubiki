@@ -4,9 +4,9 @@
   "language": "zh-TW",
   "targetSurface": "hub",
   "name": "Traditional Chinese Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Traditional Chinese UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "橋樑範例套件或版本說明"
     },
     "dynamic": {
+      "modelNotStarted": "Lese 無法驗證這個步驟，因此未送出。請檢查計畫後再試。",
+      "modelUnconfirmed": "這個步驟已送出，但尚未收到確認。重試前請先檢查目標視窗。",
       "workloadConfirmClear": "要清空 Hub 資源庫的所有項目嗎？原始專案套件不會被刪除。",
       "workloadTrust": "要直接連線至此伺服器，並記住為受信任的伺服器嗎？僅在信任時繼續。",
       "workloadInvalidJson": "資源庫檔案不是有效的 JSON。請檢查檔案後再試。",

@@ -1,0 +1,717 @@
+{
+  "schema": "kyuubiki.workbench-installed-operator-proof/v1",
+  "version": "3.10.3",
+  "base": "81b0a62202601bbcfee9315273c70d69b6b2cc9a",
+  "date": "2026-12-23",
+  "scope": "Isolated ad-hoc macOS release candidates; trusted template, visible Workbench UI via accessibility, independent gateway inspection. Two Mac trials and one Mac to Ubuntu x86_64 trial. Not a catalog download, native TLS, PWDT or Lese replay.",
+  "reproduce": "node tests/integration/workbench-installed-operator-macos.mjs --installed",
+  "reproduce_linux": "node tests/integration/workbench-installed-operator-macos.mjs --installed-linux <forward-port> <release-sha256> <files-root> <manifest-sha256> <library-sha256>",
+  "trials": [
+    {
+      "trial": "operator-installed-h3FItb",
+      "points": [
+        {
+          "op": "check",
+          "at": 1798047899751,
+          "pid": [10700],
+          "enabled": 0,
+          "pending": 0,
+          "starts": [0, 0]
+        },
+        {
+          "op": "check",
+          "at": 1798047928379,
+          "pid": [10700],
+          "enabled": 1,
+          "pending": 0,
+          "starts": [0, 0]
+        },
+        {
+          "op": "prepared",
+          "at": 1798047996943,
+          "pid": [10700],
+          "enabled": 1,
+          "pending": 0,
+          "starts": [0, 0]
+        },
+        {
+          "op": "check",
+          "at": 1798048063430,
+          "pid": [10700],
+          "enabled": 1,
+          "pending": 1,
+          "starts": [1, 0]
+        },
+        {
+          "op": "restart",
+          "at": 1798048086307,
+          "pid": [10700],
+          "enabled": 1,
+          "pending": 1,
+          "starts": [1, 0]
+        },
+        {
+          "op": "recovered",
+          "at": 1798048164214,
+          "pid": [11446],
+          "enabled": 1,
+          "pending": 1,
+          "starts": [1, 0]
+        },
+        {
+          "op": "check",
+          "at": 1798048182295,
+          "pid": [11446],
+          "enabled": 1,
+          "pending": 0,
+          "starts": [1, 0]
+        },
+        {
+          "op": "check",
+          "at": 1798048213093,
+          "pid": [11446],
+          "enabled": 0,
+          "pending": 0,
+          "starts": [1, 0]
+        },
+        {
+          "op": "done",
+          "at": 1798048231947,
+          "pid": [11446],
+          "enabled": 0,
+          "pending": 0,
+          "starts": [1, 0]
+        }
+      ],
+      "passed": true,
+      "plugin": {
+        "schema_version": "kyuubiki.managed-operator-package-receipt/v1",
+        "package_id": "operator.template.summary",
+        "package_version": "0.1.0",
+        "sdk_api_version": "kyuubiki.operator-sdk/v1",
+        "execution_abi": "kyuubiki.operator-json-c/v1",
+        "runtime": "rust_crate",
+        "operator_ids": [
+          "extract.template_summary"
+        ],
+        "relative_root": "packages/operator.template.summary",
+        "entrypoint_relative_path": "target/debug/libkyuubiki_operator_template.dylib",
+        "entrypoint_sha256": "a52c4167828a79714d4ce99549d79012701411558cfdd381c93bf009b12b9f69",
+        "entrypoint_size_bytes": 1233168,
+        "manifest_sha256": "6ff1c4804faa10accae2588e4bcf30d6346482eee38583eab67ecfd2b3366390"
+      },
+      "project": "ed730d74d8486d54",
+      "baseline": [
+        {
+          "id": "owned-live-agent",
+          "os": "macos",
+          "arch": "aarch64",
+          "executable_sha256": "40b768e76e3b043cd48484ebfacc3a57d85b1115f6fa742f293ef8cda3870659",
+          "verifiedSolver": "run_operator_task_ir",
+          "instance": "agent-instance-10442-1798047667736-1",
+          "starts": 0,
+          "port": 56868
+        },
+        {
+          "id": "owned-live-peer",
+          "os": "macos",
+          "arch": "aarch64",
+          "executable_sha256": "40b768e76e3b043cd48484ebfacc3a57d85b1115f6fa742f293ef8cda3870659",
+          "verifiedSolver": "run_operator_task_ir",
+          "instance": "agent-instance-10447-1798047668210-1",
+          "starts": 0,
+          "port": 56905
+        }
+      ],
+      "desktop": {
+        "version": "3.10.3",
+        "payloadSha256": "d2d44965f4484ba8fa037e76aea7b77dbd4b2e3d43142844f9cb90294ee91bed",
+        "generation": 1,
+        "installerSha256": "230cfa3ba43441ed2c86e190e33f4add8e89b4be1966dc8a658445afda49c443"
+      },
+      "candidates": [
+        {
+          "id": "com.kyuubiki.installer.trialfgrmfa",
+          "sha256": "da8b50a5e153aa529cfcc4bd15e3b1ebf86f6f03ea3ec27c0838ff12b548c5e1",
+          "product": "Installer"
+        },
+        {
+          "id": "com.kyuubiki.workbench.trialfgrmfa",
+          "sha256": "7e803ad256c4e53ca9ef22832a6ab21582b114cdf22e047f4a8113900d5e84a8",
+          "product": "Workbench",
+          "pid": 10700
+        },
+        {
+          "id": "com.kyuubiki.hub.trialfgrmfa",
+          "sha256": "0b5b561c24c468c7f2a328b7664113edeeddc11a04b9c89f63ecc08d163a7203",
+          "product": "Hub"
+        }
+      ],
+      "pin": {
+        "package_id": "operator.template.summary",
+        "package_version": "0.1.0",
+        "manifest_sha256": "6ff1c4804faa10accae2588e4bcf30d6346482eee38583eab67ecfd2b3366390",
+        "entrypoint_sha256": "a52c4167828a79714d4ce99549d79012701411558cfdd381c93bf009b12b9f69",
+        "operators": [
+          {
+            "operator_id": "extract.template_summary",
+            "kind": "extract"
+          }
+        ]
+      },
+      "handle": {
+        "store_id": "e481613a9e9b9f0b31cfffc87974132b",
+        "scope": "ae4aa02562f831213a6c09537001e751c5b78d493ebea23d01caf2dfc32a7041",
+        "endpoint": "127.0.0.1:56868",
+        "study_kind": "operator_task",
+        "execution_id": "f63816ee88fe4e9a881571c894c8be33",
+        "created_at": 1798048052065
+      },
+      "first": {
+        "id": "f63816ee88fe4e9a881571c894c8be33",
+        "store": "e481613a9e9b9f0b31cfffc87974132b",
+        "task": "2b8f610e-1a7b-4849-9f4d-67b7d0dc604b",
+        "digest": "c4f0eb79cacd40fb856efdf80715c75479218a8c3658b5c513e1885e65a539af",
+        "operator": "extract.template_summary",
+        "library": "a52c4167828a79714d4ce99549d79012701411558cfdd381c93bf009b12b9f69",
+        "sum": 14,
+        "mode": "per_call_process",
+        "responseSha256": "b0047fc7d6903556128abc4fc6142d26b890ef4f1f0b86b2b4c13d001633015f"
+      },
+      "restart": {
+        "old": 10700,
+        "killed": 1798048086401,
+        "reopened": 1798048086535,
+        "pid": 11446,
+        "sha256": "7e803ad256c4e53ca9ef22832a6ab21582b114cdf22e047f4a8113900d5e84a8"
+      },
+      "recovered": {
+        "id": "f63816ee88fe4e9a881571c894c8be33",
+        "store": "e481613a9e9b9f0b31cfffc87974132b",
+        "task": "2b8f610e-1a7b-4849-9f4d-67b7d0dc604b",
+        "digest": "c4f0eb79cacd40fb856efdf80715c75479218a8c3658b5c513e1885e65a539af",
+        "operator": "extract.template_summary",
+        "library": "a52c4167828a79714d4ce99549d79012701411558cfdd381c93bf009b12b9f69",
+        "sum": 14,
+        "mode": "per_call_process",
+        "responseSha256": "b0047fc7d6903556128abc4fc6142d26b890ef4f1f0b86b2b4c13d001633015f"
+      },
+      "visible_result_summary": false
+    },
+    {
+      "trial": "operator-installed-bMCJbB",
+      "points": [
+        {
+          "op": "prepared",
+          "at": 1798048648132,
+          "pid": [12057],
+          "enabled": 1,
+          "pending": 0,
+          "starts": [0, 0]
+        },
+        {
+          "op": "check",
+          "at": 1798048707006,
+          "pid": [12057],
+          "enabled": 1,
+          "pending": 1,
+          "starts": [1, 0]
+        },
+        {
+          "op": "restart",
+          "at": 1798048732064,
+          "pid": [12057],
+          "enabled": 1,
+          "pending": 1,
+          "starts": [1, 0]
+        },
+        {
+          "op": "recovered",
+          "at": 1798048801022,
+          "pid": [12232],
+          "enabled": 1,
+          "pending": 1,
+          "starts": [1, 0]
+        },
+        {
+          "op": "offline",
+          "at": 1798048818447,
+          "pid": [12232],
+          "enabled": 1,
+          "pending": 1,
+          "starts": [1, 0]
+        },
+        {
+          "op": "online",
+          "at": 1798048829856,
+          "pid": [12232],
+          "enabled": 1,
+          "pending": 1,
+          "starts": [1, 0]
+        },
+        {
+          "op": "rechecked",
+          "at": 1798048841574,
+          "pid": [12232],
+          "enabled": 1,
+          "pending": 1,
+          "starts": [1, 0]
+        },
+        {
+          "op": "check",
+          "at": 1798048882834,
+          "pid": [12232],
+          "enabled": 1,
+          "pending": 0,
+          "starts": [1, 0]
+        },
+        {
+          "op": "check",
+          "at": 1798048930004,
+          "pid": [12232],
+          "enabled": 1,
+          "pending": 0,
+          "starts": [1, 0]
+        },
+        {
+          "op": "check",
+          "at": 1798048963545,
+          "pid": [12232],
+          "enabled": 1,
+          "pending": 0,
+          "starts": [1, 0]
+        },
+        {
+          "op": "done",
+          "at": 1798048987196,
+          "pid": [12232],
+          "enabled": 0,
+          "pending": 0,
+          "starts": [1, 0]
+        }
+      ],
+      "passed": true,
+      "plugin": {
+        "schema_version": "kyuubiki.managed-operator-package-receipt/v1",
+        "package_id": "operator.template.summary",
+        "package_version": "0.1.0",
+        "sdk_api_version": "kyuubiki.operator-sdk/v1",
+        "execution_abi": "kyuubiki.operator-json-c/v1",
+        "runtime": "rust_crate",
+        "operator_ids": [
+          "extract.template_summary"
+        ],
+        "relative_root": "packages/operator.template.summary",
+        "entrypoint_relative_path": "target/debug/libkyuubiki_operator_template.dylib",
+        "entrypoint_sha256": "a52c4167828a79714d4ce99549d79012701411558cfdd381c93bf009b12b9f69",
+        "entrypoint_size_bytes": 1233168,
+        "manifest_sha256": "6ff1c4804faa10accae2588e4bcf30d6346482eee38583eab67ecfd2b3366390"
+      },
+      "project": "cc4ae0c9ef91fc7e",
+      "baseline": [
+        {
+          "id": "owned-live-agent",
+          "os": "macos",
+          "arch": "aarch64",
+          "executable_sha256": "40b768e76e3b043cd48484ebfacc3a57d85b1115f6fa742f293ef8cda3870659",
+          "verifiedSolver": "run_operator_task_ir",
+          "instance": "agent-instance-11791-1798048440322-1",
+          "starts": 0,
+          "port": 58643
+        },
+        {
+          "id": "owned-live-peer",
+          "os": "macos",
+          "arch": "aarch64",
+          "executable_sha256": "40b768e76e3b043cd48484ebfacc3a57d85b1115f6fa742f293ef8cda3870659",
+          "verifiedSolver": "run_operator_task_ir",
+          "instance": "agent-instance-11797-1798048440807-1",
+          "starts": 0,
+          "port": 58675
+        }
+      ],
+      "desktop": {
+        "version": "3.10.3",
+        "payloadSha256": "7ddfe41efeda1cb0ac727b31b76dcda88b6dab4da5b679db5864736c44fdf0a0",
+        "generation": 1,
+        "installerSha256": "230cfa3ba43441ed2c86e190e33f4add8e89b4be1966dc8a658445afda49c443"
+      },
+      "candidates": [
+        {
+          "id": "com.kyuubiki.installer.trialtvtfjc",
+          "sha256": "78087cbb495541402ba7f8418d6d41ebd339cdabba73e150249b1bffe1bb0186",
+          "product": "Installer"
+        },
+        {
+          "id": "com.kyuubiki.workbench.trialtvtfjc",
+          "sha256": "9e37ddc8ad1abd306ce8c01abe2e34d1a6131c730b171f5edf6e0a75ca1f6f57",
+          "product": "Workbench",
+          "pid": 12057
+        },
+        {
+          "id": "com.kyuubiki.hub.trialtvtfjc",
+          "sha256": "4732c829f804d882e4b502532eb77cb2827624ef0dacf3fb3936852390a6ca10",
+          "product": "Hub"
+        }
+      ],
+      "pin": {
+        "package_id": "operator.template.summary",
+        "package_version": "0.1.0",
+        "manifest_sha256": "6ff1c4804faa10accae2588e4bcf30d6346482eee38583eab67ecfd2b3366390",
+        "entrypoint_sha256": "a52c4167828a79714d4ce99549d79012701411558cfdd381c93bf009b12b9f69",
+        "operators": [
+          {
+            "operator_id": "extract.template_summary",
+            "kind": "extract"
+          }
+        ]
+      },
+      "handle": {
+        "store_id": "f7f0e96e530da3d7f87e4b6817265ee7",
+        "scope": "7fcd8fb18fca5003be3e2c1e1623ac83a8729e681680258918116994edc62861",
+        "endpoint": "127.0.0.1:58643",
+        "study_kind": "operator_task",
+        "execution_id": "71e912cfbb534c02b014cdb370e159d0",
+        "created_at": 1798048686873
+      },
+      "first": {
+        "id": "71e912cfbb534c02b014cdb370e159d0",
+        "store": "f7f0e96e530da3d7f87e4b6817265ee7",
+        "task": "ce269344-bba5-4cd3-86c3-c20295033c1b",
+        "digest": "636e4e0a206fda73bb40637dbdfe088468cd629badfaaf571dd1811275a94b0e",
+        "operator": "extract.template_summary",
+        "library": "a52c4167828a79714d4ce99549d79012701411558cfdd381c93bf009b12b9f69",
+        "sum": 14,
+        "mode": "per_call_process",
+        "responseSha256": "92632f756916c17a6d3c965eed4c8c8393289399a4009335b37db9097575d6e6"
+      },
+      "restart": {
+        "old": 12057,
+        "killed": 1798048732155,
+        "reopened": 1798048732283,
+        "pid": 12232,
+        "sha256": "9e37ddc8ad1abd306ce8c01abe2e34d1a6131c730b171f5edf6e0a75ca1f6f57"
+      },
+      "recovered": {
+        "id": "71e912cfbb534c02b014cdb370e159d0",
+        "store": "f7f0e96e530da3d7f87e4b6817265ee7",
+        "task": "ce269344-bba5-4cd3-86c3-c20295033c1b",
+        "digest": "636e4e0a206fda73bb40637dbdfe088468cd629badfaaf571dd1811275a94b0e",
+        "operator": "extract.template_summary",
+        "library": "a52c4167828a79714d4ce99549d79012701411558cfdd381c93bf009b12b9f69",
+        "sum": 14,
+        "mode": "per_call_process",
+        "responseSha256": "92632f756916c17a6d3c965eed4c8c8393289399a4009335b37db9097575d6e6"
+      },
+      "disconnected": 11832,
+      "restored": 12292,
+      "rechecked": {
+        "id": "71e912cfbb534c02b014cdb370e159d0",
+        "store": "f7f0e96e530da3d7f87e4b6817265ee7",
+        "task": "ce269344-bba5-4cd3-86c3-c20295033c1b",
+        "digest": "636e4e0a206fda73bb40637dbdfe088468cd629badfaaf571dd1811275a94b0e",
+        "operator": "extract.template_summary",
+        "library": "a52c4167828a79714d4ce99549d79012701411558cfdd381c93bf009b12b9f69",
+        "sum": 14,
+        "mode": "per_call_process",
+        "responseSha256": "92632f756916c17a6d3c965eed4c8c8393289399a4009335b37db9097575d6e6"
+      },
+      "visible_result_summary": true
+    },
+    {
+      "trial": "operator-installed-HSQYco",
+      "points": [
+        {
+          "op": "prepared",
+          "at": 1798049388191,
+          "pid": [12862],
+          "enabled": 1,
+          "pending": 0,
+          "starts": [0, 0]
+        },
+        {
+          "op": "uploaded",
+          "at": 1798049446678,
+          "pid": [12862],
+          "enabled": 1,
+          "pending": 0,
+          "starts": [0, 0]
+        },
+        {
+          "op": "activated",
+          "at": 1798049494914,
+          "pid": [12862],
+          "enabled": 1,
+          "pending": 0,
+          "starts": [0, 0]
+        },
+        {
+          "op": "check",
+          "at": 1798049540665,
+          "pid": [12862],
+          "enabled": 1,
+          "pending": 1,
+          "starts": [0, 1]
+        },
+        {
+          "op": "restart",
+          "at": 1798049566769,
+          "pid": [12862],
+          "enabled": 1,
+          "pending": 1,
+          "starts": [0, 1]
+        },
+        {
+          "op": "recovered",
+          "at": 1798049623098,
+          "pid": [13122],
+          "enabled": 1,
+          "pending": 1,
+          "starts": [0, 1]
+        },
+        {
+          "op": "offline",
+          "at": 1798049638155,
+          "pid": [13122],
+          "enabled": 1,
+          "pending": 1,
+          "starts": [0, 1]
+        },
+        {
+          "op": "online",
+          "at": 1798049653508,
+          "pid": [13122],
+          "enabled": 1,
+          "pending": 1,
+          "starts": [0, 1]
+        },
+        {
+          "op": "rechecked",
+          "at": 1798049667946,
+          "pid": [13122],
+          "enabled": 1,
+          "pending": 1,
+          "starts": [0, 1]
+        },
+        {
+          "op": "check",
+          "at": 1798049848730,
+          "pid": [13122],
+          "enabled": 1,
+          "pending": 0,
+          "starts": [0, 1]
+        },
+        {
+          "op": "done",
+          "at": 1798049888040,
+          "pid": [13122],
+          "enabled": 0,
+          "pending": 0,
+          "starts": [0, 1]
+        }
+      ],
+      "passed": true,
+      "variant": {
+        "package": {
+          "entrypoint_sha256": "344c82ffa46752aed55176ba55df6f957493f038a450a82d263f56594fc9e0ca",
+          "manifest_sha256": "2a5ff6da807b482d34905433577354040006e01387bc17e4d1f5f0affaf023ab",
+          "operators": [
+            {
+              "kind": "extract",
+              "operator_id": "extract.template_summary"
+            }
+          ],
+          "package_id": "operator.template.summary",
+          "package_version": "0.1.0"
+        },
+        "platform": "linux-x86_64",
+        "relative_root": "variants/linux-x86_64/packages/operator.template.summary",
+        "schema_version": "kyuubiki.operator-variant/v1",
+        "size_bytes": 5409824
+      },
+      "plugin": {
+        "entrypoint_sha256": "344c82ffa46752aed55176ba55df6f957493f038a450a82d263f56594fc9e0ca",
+        "manifest_sha256": "2a5ff6da807b482d34905433577354040006e01387bc17e4d1f5f0affaf023ab",
+        "operators": [
+          {
+            "kind": "extract",
+            "operator_id": "extract.template_summary"
+          }
+        ],
+        "package_id": "operator.template.summary",
+        "package_version": "0.1.0"
+      },
+      "project": "6a2e175d36e32d52",
+      "baseline": [
+        {
+          "id": "owned-live-agent",
+          "os": "macos",
+          "arch": "aarch64",
+          "executable_sha256": "40b768e76e3b043cd48484ebfacc3a57d85b1115f6fa742f293ef8cda3870659",
+          "verifiedSolver": "run_operator_task_ir",
+          "instance": "agent-instance-12652-1798049188893-1",
+          "starts": 0,
+          "port": 59928
+        },
+        {
+          "id": "owned-live-peer",
+          "os": "linux",
+          "arch": "x86_64",
+          "executable_sha256": "d6b126f21fa374a4f2f4b73e9e13825398622169b8636aba68e724852762347c",
+          "verifiedSolver": "run_operator_task_ir",
+          "instance": "agent-instance-3703145-1798049156476-1",
+          "starts": 0,
+          "port": 56186
+        }
+      ],
+      "desktop": {
+        "version": "3.10.3",
+        "payloadSha256": "bc51da2d1c98049b3c41b348ac12186fb850d92ddefb7d5374007c1e12ab7a1c",
+        "generation": 1,
+        "installerSha256": "230cfa3ba43441ed2c86e190e33f4add8e89b4be1966dc8a658445afda49c443"
+      },
+      "candidates": [
+        {
+          "id": "com.kyuubiki.installer.trialw6khec",
+          "sha256": "6a89d6bd0e652fa4c46cefb967f900c636910a0d609f4b5eaef7ecf3e861d270",
+          "product": "Installer"
+        },
+        {
+          "id": "com.kyuubiki.workbench.trialw6khec",
+          "sha256": "01ff1342bde52f3583db26fb2fb374592b0eaf3d82fb67b12696a26cccb555d0",
+          "product": "Workbench",
+          "pid": 12862
+        },
+        {
+          "id": "com.kyuubiki.hub.trialw6khec",
+          "sha256": "02ba632552f0769bbb5cf5f57c731265e718e735fd53d67405e496d6cc80ade6",
+          "product": "Hub"
+        }
+      ],
+      "pin": {
+        "package_id": "operator.template.summary",
+        "package_version": "0.1.0",
+        "manifest_sha256": "2a5ff6da807b482d34905433577354040006e01387bc17e4d1f5f0affaf023ab",
+        "entrypoint_sha256": "344c82ffa46752aed55176ba55df6f957493f038a450a82d263f56594fc9e0ca",
+        "operators": [
+          {
+            "operator_id": "extract.template_summary",
+            "kind": "extract"
+          }
+        ]
+      },
+      "uploaded": [
+        {
+          "id": "owned-live-agent",
+          "os": "macos",
+          "arch": "aarch64",
+          "executable_sha256": "40b768e76e3b043cd48484ebfacc3a57d85b1115f6fa742f293ef8cda3870659",
+          "verifiedSolver": "run_operator_task_ir",
+          "instance": "agent-instance-12652-1798049188893-1",
+          "starts": 0,
+          "port": 59928
+        },
+        {
+          "id": "owned-live-peer",
+          "os": "linux",
+          "arch": "x86_64",
+          "executable_sha256": "d6b126f21fa374a4f2f4b73e9e13825398622169b8636aba68e724852762347c",
+          "verifiedSolver": "run_operator_task_ir",
+          "instance": "agent-instance-3703145-1798049156476-1",
+          "starts": 0,
+          "port": 56186
+        }
+      ],
+      "activated": [
+        {
+          "id": "owned-live-agent",
+          "os": "macos",
+          "arch": "aarch64",
+          "executable_sha256": "40b768e76e3b043cd48484ebfacc3a57d85b1115f6fa742f293ef8cda3870659",
+          "verifiedSolver": "run_operator_task_ir",
+          "instance": "agent-instance-12652-1798049188893-1",
+          "starts": 0,
+          "port": 59928
+        },
+        {
+          "id": "owned-live-peer",
+          "os": "linux",
+          "arch": "x86_64",
+          "executable_sha256": "d6b126f21fa374a4f2f4b73e9e13825398622169b8636aba68e724852762347c",
+          "verifiedSolver": "run_operator_task_ir",
+          "instance": "agent-instance-3713900-1798049483820-1",
+          "starts": 0,
+          "port": 56186
+        }
+      ],
+      "handle": {
+        "store_id": "6ab3244d04ffd8c4b484728063cefa77",
+        "scope": "f4859ea73a7bf0492fd61fbb59112d5b0c726f83edef6dd48192e436c3595aa1",
+        "endpoint": "127.0.0.1:56186",
+        "study_kind": "operator_task",
+        "execution_id": "b8349dc80756408e8ffc834a0410b371",
+        "created_at": 1798049530428
+      },
+      "first": {
+        "id": "b8349dc80756408e8ffc834a0410b371",
+        "store": "6ab3244d04ffd8c4b484728063cefa77",
+        "task": "5fe8b7c5-35f0-4356-8689-663b1f85b870",
+        "digest": "421c10e3885cf4c5db3f7bd829f4f9f6d668a75101deb9e6f0b51d3e521cc775",
+        "operator": "extract.template_summary",
+        "library": "344c82ffa46752aed55176ba55df6f957493f038a450a82d263f56594fc9e0ca",
+        "sum": 14,
+        "mode": "per_call_process",
+        "responseSha256": "b87dbf10f920c86dc2fa64be148c392e825d435ad9a35c6c6dd667a05bf081bd"
+      },
+      "restart": {
+        "old": 12862,
+        "killed": 1798049567002,
+        "reopened": 1798049567143,
+        "pid": 13122,
+        "sha256": "01ff1342bde52f3583db26fb2fb374592b0eaf3d82fb67b12696a26cccb555d0"
+      },
+      "recovered": {
+        "id": "b8349dc80756408e8ffc834a0410b371",
+        "store": "6ab3244d04ffd8c4b484728063cefa77",
+        "task": "5fe8b7c5-35f0-4356-8689-663b1f85b870",
+        "digest": "421c10e3885cf4c5db3f7bd829f4f9f6d668a75101deb9e6f0b51d3e521cc775",
+        "operator": "extract.template_summary",
+        "library": "344c82ffa46752aed55176ba55df6f957493f038a450a82d263f56594fc9e0ca",
+        "sum": 14,
+        "mode": "per_call_process",
+        "responseSha256": "b87dbf10f920c86dc2fa64be148c392e825d435ad9a35c6c6dd667a05bf081bd"
+      },
+      "disconnected": 12685,
+      "restored": 13202,
+      "rechecked": {
+        "id": "b8349dc80756408e8ffc834a0410b371",
+        "store": "6ab3244d04ffd8c4b484728063cefa77",
+        "task": "5fe8b7c5-35f0-4356-8689-663b1f85b870",
+        "digest": "421c10e3885cf4c5db3f7bd829f4f9f6d668a75101deb9e6f0b51d3e521cc775",
+        "operator": "extract.template_summary",
+        "library": "344c82ffa46752aed55176ba55df6f957493f038a450a82d263f56594fc9e0ca",
+        "sum": 14,
+        "mode": "per_call_process",
+        "responseSha256": "b87dbf10f920c86dc2fa64be148c392e825d435ad9a35c6c6dd667a05bf081bd"
+      },
+      "visible_result_summary": true,
+      "independent_installer": {
+        "schema_version": "kyuubiki.managed-operator-package-receipt/v1",
+        "package_id": "operator.template.summary",
+        "package_version": "0.1.0",
+        "sdk_api_version": "kyuubiki.operator-sdk/v1",
+        "execution_abi": "kyuubiki.operator-json-c/v1",
+        "runtime": "rust_crate",
+        "operator_ids": [
+          "extract.template_summary"
+        ],
+        "relative_root": "packages/operator.template.summary",
+        "entrypoint_relative_path": "operator.so",
+        "entrypoint_sha256": "344c82ffa46752aed55176ba55df6f957493f038a450a82d263f56594fc9e0ca",
+        "entrypoint_size_bytes": 5409824,
+        "manifest_sha256": "2a5ff6da807b482d34905433577354040006e01387bc17e4d1f5f0affaf023ab"
+      },
+      "transport": "ssh-loopback"
+    }
+  ]
+}

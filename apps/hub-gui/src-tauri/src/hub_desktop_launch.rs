@@ -145,10 +145,29 @@ fn current_desktop_platform() -> &'static str {
     }
 }
 
-fn launch_built_desktop_app(app_dir: &str, product_name: &str, crate_name: &str) -> Result<String, String> {
-    let candidate = built_app_candidates(app_dir, product_name, crate_name)
+fn desktop_app_path(
+    app_dir: &str,
+    product_name: &str,
+    crate_name: &str,
+    installed: Option<&[kyuubiki_installer::DesktopBundleEntrypoint]>,
+) -> Option<PathBuf> {
+    if let Some(entries) = installed {
+        let component = app_dir.strip_suffix("-gui")?;
+        let entry = entries.iter().find(|e| e.component_id == component)?;
+        return Some(if cfg!(target_os = "macos") {
+            entry.bundle_path.clone()
+        } else {
+            entry.executable_path.clone()
+        });
+    }
+    built_app_candidates(app_dir, product_name, crate_name)
         .into_iter()
         .find(|path| path.exists())
+}
+
+fn launch_built_desktop_app(app_dir: &str, product_name: &str, crate_name: &str) -> Result<String, String> {
+    let installed = kyuubiki_installer::managed_desktop_set("hub")?;
+    let candidate = desktop_app_path(app_dir, product_name, crate_name, installed.as_deref())
         .ok_or_else(|| format!("no built desktop app found for {product_name}"))?;
 
     #[cfg(target_os = "macos")]

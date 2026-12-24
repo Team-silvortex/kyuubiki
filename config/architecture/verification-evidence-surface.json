@@ -8,6 +8,7 @@
     "stable_commands": [
       "./scripts/kyuubiki check-module-function-matrix",
       "./scripts/kyuubiki check-module-function-coverage-tensor",
+      "./scripts/kyuubiki integration-leselang-gui-node-test",
       "./scripts/kyuubiki check-headless-workflow-qualification",
       "./scripts/kyuubiki check-headless-sdk-validation-qualification",
       "./scripts/kyuubiki check-protocol-validation-qualification",
@@ -69,6 +70,25 @@
       "tmp/regression-gate-report.json",
       "tmp/central-readiness-report.json",
       "tmp/central-readiness-report.md"
+    ]
+  },
+  "gui_automation": {
+    "evidence_sources": [
+      "config/architecture/module-function-coverage-evidence/gui-automation.json",
+      "apps/desktop-shared/src/gui-automation.ts",
+      "apps/desktop-shared/src/lese-visit.ts",
+      "apps/desktop-shared/src/stand-mission.ts",
+      "apps/desktop-shared/native/study_pipe.rs",
+      "tests/integration/hub-leselang-navigation.test.mjs",
+      "tests/integration/installer-leselang-navigation.test.mjs",
+      "tests/integration/hub-lese-macos.mjs",
+      "tests/integration/hub-lese-stand-receipts.shared.mjs",
+      "tests/integration/workbench-stand-check.shared.mjs",
+      "apps/frontend/test/workflow/workbench-pwdt-browser-bridge.test.ts"
+    ],
+    "required_surfaces": [
+      "kyuubiki.gui-automation/v1",
+      "kyuubiki.stand-lese/v1"
     ]
   },
   "solver_execution": {
@@ -288,7 +308,7 @@
       "schemas/orchestra-benchmark-qualification-contract.schema.json",
       "schemas/orchestra-benchmark-qualification-report.schema.json",
       "workers/rust/crates/script-runner/src/orchestra_benchmark_qualification.rs",
-      "releases/usability-evidence/2.15.0/orchestra-benchmark-qualification.json"
+      "releases/usability-evidence/current/orchestra-benchmark-qualification.json"
     ],
     "required_surfaces": [
       "kyuubiki.benchmark-qualification-contract/v3",

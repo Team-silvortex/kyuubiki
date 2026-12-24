@@ -4,9 +4,9 @@
   "language": "he",
   "targetSurface": "hub",
   "name": "Hebrew Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Hebrew UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "חבילת דוגמה לגשר או הערת גרסה"
     },
     "dynamic": {
+      "modelNotStarted": "מערכת Lese לא הצליחה לאמת את השלב. הוא לא נשלח. יש לבדוק את התוכנית ולנסות שוב.",
+      "modelUnconfirmed": "השלב נשלח אך לא התקבל אישור. יש לבדוק את חלון היעד לפני ניסיון נוסף.",
       "workloadConfirmClear": "לרוקן את ספריית Hub? החבילות המקוריות לא יימחקו.",
       "workloadTrust": "להתחבר ישירות לשרת ולשמור אותו כמהימן? יש להמשיך רק אם השרת מהימן.",
       "workloadInvalidJson": "קובץ הספרייה אינו מכיל JSON תקין. יש לבדוק את הקובץ ולנסות שוב.",

@@ -4,9 +4,9 @@
   "language": "uk",
   "targetSurface": "hub",
   "name": "Ukrainian Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Ukrainian UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "Приклад мосту або примітка до випуску"
     },
     "dynamic": {
+      "modelNotStarted": "Lese не вдалося перевірити крок. Його не надіслано. Перевірте план і повторіть спробу.",
+      "modelUnconfirmed": "Крок надіслано, але підтвердження не отримано. Перед повторною спробою перевірте цільове вікно.",
       "workloadConfirmClear": "Очистити бібліотеку Hub? Початкові пакети не буде видалено.",
       "workloadTrust": "Підключитися до сервера напряму й зберегти його як довірений? Продовжуйте, лише якщо довіряєте йому.",
       "workloadInvalidJson": "Файл бібліотеки містить некоректний JSON. Перевірте файл і повторіть спробу.",

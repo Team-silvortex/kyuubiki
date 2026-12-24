@@ -1,0 +1,762 @@
+{
+  "kind": "installed-lese-recovery",
+  "version": "3.10.3",
+  "sourceBase": "81b0a62202601bbcfee9315273c70d69b6b2cc9a",
+  "scope": "Dirty workspace. macOS arm64, ad-hoc signed trial bundles installed and checked by Installer in fresh homes. Separate Tauri windows, source-mode Web and two Mac Agents. Existing Ubuntu Ollama via loopback transport. Window controls operated by macOS Accessibility; not a human or stock DMG trial.",
+  "model": "llama3.2:3b",
+  "modelDigest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+  "protocol": "Single approval per trial. The transport holds only the first real 201 model-create response. UTC epoch milliseconds. Business mutations and model checkpoint lookups only; omit audit traffic and payload bodies. Release is not proof of client receipt after process death. No solve, cloud-provider or deployment credit.",
+  "negativeControls": [
+    {
+      "trial": "hub-lese-ST8FYg",
+      "started": "2026-12-23T14:14:59.822Z",
+      "mode": "--installed-restart",
+      "passed": false,
+      "installation": {
+        "version": "3.10.3",
+        "payloadSha256": "dabcd6ff9e7125f946af3b696ba3c5c569f0b39ea465c30722de78d323f9536c",
+        "generation": 1,
+        "installerSha256": "230cfa3ba43441ed2c86e190e33f4add8e89b4be1966dc8a658445afda49c443"
+      },
+      "candidates": [
+        {
+          "id": "com.kyuubiki.installer.trial7symcz",
+          "sha256": "35015570d8d8d8358e6843846c6590e7acfa8004efe12ec015fe78c876eba5ae",
+          "product": "Installer"
+        },
+        {
+          "id": "com.kyuubiki.workbench.trial7symcz",
+          "sha256": "5e278df95a2ec9b87b44512643d2e3b94e07d84910b757747c555e49e77dd6a6",
+          "product": "Workbench"
+        },
+        {
+          "id": "com.kyuubiki.hub.trial7symcz",
+          "sha256": "43898d7704287c15d2911c0dbe8491f4f83504d1091e13c1579f51c4e35a19ac",
+          "product": "Hub",
+          "pid": 90832
+        }
+      ],
+      "approval": "6 designs × 4 load cases · 15 min · one approval · Calls ≤ 12 · Solves ≤ 24 · Installer checks running solvers only. Workbench creates a new project. No service",
+      "api": "Ollama × 2 · HTTP 200 · 9.78 s · ↑ 1389 ↓ 424 tokens",
+      "trace": [
+        {"method":"POST","path":"/api/v1/projects","at":1798035414819,"status":201},
+        {
+          "method": "POST",
+          "path": "/api/v1/projects/1300594835ed6af9/models",
+          "at": 1798035415858,
+          "status": 201,
+          "requestSha256": "89509858f7d89ba5ebec2509f0a814628822aa76d3488bef374e021a9fa489ec",
+          "receiptSha256": "1fa4dbe7761538eb1a5aa6c39b20a154f2969c02a44357d4f70fdb3b4e5394ec",
+          "committed": 1798035415867,
+          "released": 1798035416009,
+          "reason": "operator",
+          "clientClosed": false,
+          "sent": 1798035416009
+        }
+      ],
+      "restart": {
+        "windows": {"Installer":[91003],"Workbench":[90989],"Hub":[90832]},
+        "before": [],
+        "after": [],
+        "old": 90989,
+        "killed": 1798035415942,
+        "reopened": 1798035416025,
+        "pid": 91074,
+        "sha256": "5e278df95a2ec9b87b44512643d2e3b94e07d84910b757747c555e49e77dd6a6"
+      },
+      "observed": [
+        {
+          "op": "check",
+          "at": 1798035448625,
+          "windows": {"Installer":[91003],"Workbench":[91074],"Hub":[90832]},
+          "rows": [
+            {
+              "id": "c92374d5cdf2431f",
+              "model": "b487c0d12a402a11",
+              "project": "1300594835ed6af9",
+              "n": 1,
+              "hash": "48cc4b17f5bd514df74fceaa1a5a2494ed6062a91e7189ed4bdd9dc300b1a03b",
+              "loads": [-140,-90,-90]
+            }
+          ],
+          "jobs": 0
+        }
+      ],
+      "failure": "Request committed but the separate installed study window had no durable pending intent. No recovery credit."
+    },
+    {
+      "trial": "hub-lese-5q1XJH",
+      "started": "2026-12-23T14:23:47.521Z",
+      "mode": "--installed-restart",
+      "passed": false,
+      "installation": {
+        "version": "3.10.3",
+        "payloadSha256": "7a64e22308281f3104a6749828b8aa024ad2970b70dfdb49d7b9fa7315af0cef",
+        "generation": 1,
+        "installerSha256": "230cfa3ba43441ed2c86e190e33f4add8e89b4be1966dc8a658445afda49c443"
+      },
+      "candidates": [
+        {
+          "id": "com.kyuubiki.installer.trialcbx3k9",
+          "sha256": "196a574cf34d2ef889eba53c43cfea0cea1e1bcbd48001560bcccd1b9855a98b",
+          "product": "Installer"
+        },
+        {
+          "id": "com.kyuubiki.workbench.trialcbx3k9",
+          "sha256": "b3fad8ea62ab0ec2981fc2eb7c2d251d8f87d8aa46112bbb1eac82e70e60c652",
+          "product": "Workbench"
+        },
+        {
+          "id": "com.kyuubiki.hub.trialcbx3k9",
+          "sha256": "36d3bc22dede18726c065ada02440cd6375da3f3ae72b488d4c7f4a9902501bb",
+          "product": "Hub",
+          "pid": 92805
+        }
+      ],
+      "approval": "6 designs × 4 load cases · 15 min · one approval · Calls ≤ 12 · Solves ≤ 24 · Installer checks running solvers only. Workbench creates a new project. No service",
+      "api": "Ollama × 2 · HTTP 200 · 9.85 s · ↑ 1389 ↓ 424 tokens",
+      "trace": [
+        {"method":"POST","path":"/api/v1/projects","at":1798035921239,"status":201},
+        {
+          "method": "POST",
+          "path": "/api/v1/projects/ae2ca6f72f8e93ae/models",
+          "at": 1798035922288,
+          "status": 201,
+          "requestSha256": "1566903437fad6b911763f015b09daeebf6b5df24dbaeb846509e4d8e837955a",
+          "receiptSha256": "3e5b64b497c3d95c83336d38a661c6e5d8d9066a90ec01c79195b248c8e8c98f",
+          "committed": 1798035922295,
+          "released": 1798035922432,
+          "reason": "operator",
+          "clientClosed": false,
+          "sent": 1798035922432
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/checkpoints/model/ae2ca6f72f8e93ae/3e5f5a54-b3f1-4824-b47a-20152b8a67ca",
+          "at": 1798035996506,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/checkpoints/model/ae2ca6f72f8e93ae/3e5f5a54-b3f1-4824-b47a-20152b8a67ca",
+          "at": 1798036014690,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/checkpoints/model/ae2ca6f72f8e93ae/3e5f5a54-b3f1-4824-b47a-20152b8a67ca",
+          "at": 1798036055687,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/checkpoints/model/ae2ca6f72f8e93ae/3e5f5a54-b3f1-4824-b47a-20152b8a67ca",
+          "at": 1798036063778,
+          "status": 200
+        }
+      ],
+      "restart": {
+        "windows": {"Installer":[92860],"Workbench":[92837],"Hub":[92805]},
+        "before": [
+          {"operation":"model","parentId":"ae2ca6f72f8e93ae","requestId":"3e5f5a54-b3f1-4824-b47a-20152b8a67ca"}
+        ],
+        "after": [
+          {"operation":"model","parentId":"ae2ca6f72f8e93ae","requestId":"3e5f5a54-b3f1-4824-b47a-20152b8a67ca"}
+        ],
+        "old": 92837,
+        "killed": 1798035922368,
+        "reopened": 1798035922446,
+        "pid": 92932,
+        "sha256": "b3fad8ea62ab0ec2981fc2eb7c2d251d8f87d8aa46112bbb1eac82e70e60c652"
+      },
+      "observed": [
+        {
+          "op": "check",
+          "at": 1798035932276,
+          "windows": {"Installer":[92860],"Workbench":[92932],"Hub":[92805]},
+          "rows": [
+            {
+              "id": "f395c3d3d93471f9",
+              "model": "2f6112589e9b270b",
+              "project": "ae2ca6f72f8e93ae",
+              "n": 1,
+              "hash": "25b42cd2c708662fbc127ee63d929d834d0c43ffe90e858ed3cb61c612b66f43",
+              "loads": [-140,-90,-90]
+            }
+          ],
+          "jobs": 0
+        },
+        {
+          "op": "done",
+          "at": 1798036068453,
+          "windows": {"Installer":[92860],"Workbench":[92932],"Hub":[92805]},
+          "rows": [
+            {
+              "id": "f395c3d3d93471f9",
+              "model": "2f6112589e9b270b",
+              "project": "ae2ca6f72f8e93ae",
+              "n": 1,
+              "hash": "25b42cd2c708662fbc127ee63d929d834d0c43ffe90e858ed3cb61c612b66f43",
+              "loads": [-140,-90,-90]
+            }
+          ],
+          "jobs": 0
+        }
+      ],
+      "failure": "Independent export differed from server payload: reopening added material_id=mat-1 to individually parameterized truss elements. No recovery credit."
+    }
+  ],
+  "restart": {
+    "trial": "hub-lese-oxNW0g",
+    "started": "2026-12-23T14:33:35.011Z",
+    "mode": "--installed-restart",
+    "passed": true,
+    "installation": {
+      "version": "3.10.3",
+      "payloadSha256": "a9f38dec39de66551424a63c22f516d8e284df997849498d0b836f5a03a9cdcf",
+      "generation": 1,
+      "installerSha256": "230cfa3ba43441ed2c86e190e33f4add8e89b4be1966dc8a658445afda49c443"
+    },
+    "candidates": [
+      {
+        "id": "com.kyuubiki.installer.trialfdfg7r",
+        "sha256": "558d30466e49568d5c676932ec6257de54c18ab48ac90bbb41ea94d198cf0cce",
+        "product": "Installer"
+      },
+      {
+        "id": "com.kyuubiki.workbench.trialfdfg7r",
+        "sha256": "0e4dbd72440f426d43e7cfbb2b4ecd38531e0d0201a54ab9836bfe0203af099c",
+        "product": "Workbench"
+      },
+      {
+        "id": "com.kyuubiki.hub.trialfdfg7r",
+        "sha256": "72f2e9bc6036b888947c2a7b794e5b3a1a881012a01ca1a18d719c1b94259d47",
+        "product": "Hub",
+        "pid": 94018
+      }
+    ],
+    "approval": "6 designs × 4 load cases · 15 min · one approval · Calls ≤ 12 · Solves ≤ 24 · Installer checks running solvers only. Workbench creates a new project. No service",
+    "api": "Ollama × 2 · HTTP 200 · 9.75 s · ↑ 1389 ↓ 424 tokens",
+    "trace": [
+      {"method":"POST","path":"/api/v1/projects","at":1798036491602,"status":201},
+      {
+        "method": "POST",
+        "path": "/api/v1/projects/a854eba0b99ff69c/models",
+        "at": 1798036492643,
+        "status": 201,
+        "requestSha256": "340b7ce1df49874c846b307fe38ffb66e899b66ed56878d0b48c46faf73d411f",
+        "requestIdSha256": "f9ab69cc013e995eca8141b67a9b3de2a8cd6d2c6656dbf09a3ad4d4df9cb644",
+        "receiptSha256": "d0595b63a8ac83339ad8e2e4a0e384d9a43af14acfc2c1920465894b2a7fd492",
+        "committed": 1798036492650,
+        "released": 1798036492783,
+        "reason": "operator",
+        "clientClosed": false,
+        "sent": 1798036492783
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/checkpoints/model/a854eba0b99ff69c/33c7ed57-d432-4666-8a36-23947c442144",
+        "at": 1798036532675,
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/checkpoints/model/a854eba0b99ff69c/33c7ed57-d432-4666-8a36-23947c442144",
+        "at": 1798036538504,
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/checkpoints/model/a854eba0b99ff69c/33c7ed57-d432-4666-8a36-23947c442144",
+        "at": 1798036558782,
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/checkpoints/model/a854eba0b99ff69c/33c7ed57-d432-4666-8a36-23947c442144",
+        "at": 1798036567843,
+        "status": 200
+      }
+    ],
+    "restart": {
+      "windows": {"Installer":[94111],"Workbench":[94094],"Hub":[94018]},
+      "before": [
+        {"operation":"model","parentId":"a854eba0b99ff69c","requestId":"33c7ed57-d432-4666-8a36-23947c442144"}
+      ],
+      "after": [
+        {"operation":"model","parentId":"a854eba0b99ff69c","requestId":"33c7ed57-d432-4666-8a36-23947c442144"}
+      ],
+      "old": 94094,
+      "killed": 1798036492721,
+      "reopened": 1798036492798,
+      "pid": 94186,
+      "sha256": "0e4dbd72440f426d43e7cfbb2b4ecd38531e0d0201a54ab9836bfe0203af099c"
+    },
+    "snapshots": [
+      {
+        "op": "check",
+        "at": 1798036500612,
+        "windows": {"Installer":[94111],"Workbench":[94186],"Hub":[94018]},
+        "rows": [
+          {
+            "id": "fe166d06a9717d3f",
+            "model": "3171a776e459f66e",
+            "project": "a854eba0b99ff69c",
+            "n": 1,
+            "hash": "9012f14caed3ab0ea0dda1b2433b961d63af8d1cbc05027dbce06246dacb8e18",
+            "loads": [-140,-90,-90]
+          }
+        ],
+        "jobs": 0,
+        "pending": [
+          {"operation":"model","parentId":"a854eba0b99ff69c","requestId":"33c7ed57-d432-4666-8a36-23947c442144"}
+        ]
+      },
+      {
+        "op": "done",
+        "at": 1798036573219,
+        "windows": {"Installer":[94111],"Workbench":[94186],"Hub":[94018]},
+        "rows": [
+          {
+            "id": "fe166d06a9717d3f",
+            "model": "3171a776e459f66e",
+            "project": "a854eba0b99ff69c",
+            "n": 1,
+            "hash": "9012f14caed3ab0ea0dda1b2433b961d63af8d1cbc05027dbce06246dacb8e18",
+            "loads": [-140,-90,-90]
+          }
+        ],
+        "jobs": 0,
+        "pending": []
+      }
+    ],
+    "independent": {
+      "method": "fresh-editor-library-export",
+      "project": "a854eba0b99ff69c",
+      "model": "3171a776e459f66e",
+      "latest": "fe166d06a9717d3f",
+      "versionCount": 1,
+      "nodes": 11,
+      "elements": 19,
+      "forcesY_N": [-140,-90,-90],
+      "writes": 0,
+      "sha256": "6036ec9ec1fa3aa1d6a3fdbb1d960d8d2acea4e47cb690e7ae5e6b46476795b3"
+    },
+    "receiptPanel": [
+      "Unconfirmed saves (1/64)",
+      "Unconfirmed saves | Unconfirmed saves | 1. 2026-12-23 14:34:52 UTC · a854eba0b99ff69c",
+      "Saved",
+      "Check receipt",
+      "Clear confirmed receipt"
+    ],
+    "opened": [
+      "Render DiagnosticsStable11/11 Nodes · 19/19 Elements",
+      "2D truss",
+      "Loaded a saved version into the workbench."
+    ],
+    "windowSha256": "62c58f2eeddb311ad3699efb10613b2c1d684d50b073dcebdd92887462644d24"
+  },
+  "takeover": {
+    "trial": "hub-lese-OhoEht",
+    "started": "2026-12-23T14:56:05.792Z",
+    "mode": "--installed-pending",
+    "passed": true,
+    "installation": {
+      "version": "3.10.3",
+      "payloadSha256": "4805248cee54dc0a776a645d823d981e15afc95957e205018d62dcb2f8cda13f",
+      "generation": 1,
+      "installerSha256": "230cfa3ba43441ed2c86e190e33f4add8e89b4be1966dc8a658445afda49c443"
+    },
+    "candidates": [
+      {
+        "id": "com.kyuubiki.installer.trialtepwop",
+        "sha256": "fadc6ffc08d36a95685f180379bea9dc2144f48ffb40d70414e694d6456d0c58",
+        "product": "Installer"
+      },
+      {
+        "id": "com.kyuubiki.workbench.trialtepwop",
+        "sha256": "17d6cd5b09c48e9cd1bd76d2e37f5b1ca5054852072441c19de1f058e595cd92",
+        "product": "Workbench"
+      },
+      {
+        "id": "com.kyuubiki.hub.trialtepwop",
+        "sha256": "929ad4fc45eab3b12c5d83376994ed7b2351d1e36d385c67bda12020a5705144",
+        "product": "Hub",
+        "pid": 95903
+      }
+    ],
+    "approval": "6 designs × 4 load cases · 15 min · one approval · Calls ≤ 12 · Solves ≤ 24 · Installer checks running solvers only. Workbench creates a new project. No service",
+    "api": "Ollama × 2 · HTTP 200 · 9.91 s · ↑ 1389 ↓ 424 tokens",
+    "trace": [
+      {"method":"POST","path":"/api/v1/projects","at":1798037826338,"status":201},
+      {
+        "method": "POST",
+        "path": "/api/v1/projects/2e6d36d841b510a7/models",
+        "at": 1798037827403,
+        "status": 201,
+        "requestSha256": "265f1e31951f723df12f41c4edc45d07d62aa60c68ed916820fdd249bfa5b8ab",
+        "requestIdSha256": "f1f63f8a3d094b7be0bb5eaa1a98369c3501f4f9f7b57ea0694abbc575bd4420",
+        "receiptSha256": "9e5534e79a428835a497e9c9b249435440fabcf800f836f28b04e5f3faca0dce",
+        "committed": 1798037827413,
+        "released": 1798037834996,
+        "reason": "operator",
+        "clientClosed": false,
+        "sent": 1798037834996
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/checkpoints/model/2e6d36d841b510a7/cc087ec7-6466-4264-a063-23a02b4bf957",
+        "at": 1798037829360,
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/checkpoints/model/2e6d36d841b510a7/cc087ec7-6466-4264-a063-23a02b4bf957",
+        "at": 1798037829956,
+        "status": 200
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/models/520b071ba4118edd/versions/after/8305e663a29bec42",
+        "at": 1798037875972,
+        "status": 201
+      }
+    ],
+    "snapshots": [
+      {
+        "op": "release",
+        "at": 1798037834996,
+        "windows": {"Installer":[95994],"Workbench":[95981],"Hub":[95903]},
+        "rows": [
+          {
+            "id": "8305e663a29bec42",
+            "model": "520b071ba4118edd",
+            "project": "2e6d36d841b510a7",
+            "n": 1,
+            "hash": "4f9889a5089cccab258d53090f1d04c18ee7ee97fe9df553f2b460d3da9ef877",
+            "loads": [-140,-90,-90]
+          }
+        ],
+        "jobs": 0,
+        "pending": [
+          {"operation":"model","parentId":"2e6d36d841b510a7","requestId":"cc087ec7-6466-4264-a063-23a02b4bf957"}
+        ]
+      },
+      {
+        "op": "check",
+        "at": 1798037851932,
+        "windows": {"Installer":[95994],"Workbench":[95981],"Hub":[95903]},
+        "rows": [
+          {
+            "id": "8305e663a29bec42",
+            "model": "520b071ba4118edd",
+            "project": "2e6d36d841b510a7",
+            "n": 1,
+            "hash": "4f9889a5089cccab258d53090f1d04c18ee7ee97fe9df553f2b460d3da9ef877",
+            "loads": [-140,-90,-90]
+          }
+        ],
+        "jobs": 0,
+        "pending": []
+      },
+      {
+        "op": "check",
+        "at": 1798037880550,
+        "windows": {"Installer":[95994],"Workbench":[95981],"Hub":[95903]},
+        "rows": [
+          {
+            "id": "8305e663a29bec42",
+            "model": "520b071ba4118edd",
+            "project": "2e6d36d841b510a7",
+            "n": 1,
+            "hash": "4f9889a5089cccab258d53090f1d04c18ee7ee97fe9df553f2b460d3da9ef877",
+            "loads": [-140,-90,-90]
+          },
+          {
+            "id": "4724982b4226385d",
+            "model": "520b071ba4118edd",
+            "project": "2e6d36d841b510a7",
+            "n": 2,
+            "hash": "76cfaba0cff40132c6454e00816b238a7ed769ffcef815d23f84bb7449a27211",
+            "loads": [-175,-90,-90]
+          }
+        ],
+        "jobs": 0,
+        "pending": []
+      },
+      {
+        "op": "done",
+        "at": 1798037916436,
+        "windows": {"Installer":[95994],"Workbench":[95981],"Hub":[95903]},
+        "rows": [
+          {
+            "id": "8305e663a29bec42",
+            "model": "520b071ba4118edd",
+            "project": "2e6d36d841b510a7",
+            "n": 1,
+            "hash": "4f9889a5089cccab258d53090f1d04c18ee7ee97fe9df553f2b460d3da9ef877",
+            "loads": [-140,-90,-90]
+          },
+          {
+            "id": "4724982b4226385d",
+            "model": "520b071ba4118edd",
+            "project": "2e6d36d841b510a7",
+            "n": 2,
+            "hash": "76cfaba0cff40132c6454e00816b238a7ed769ffcef815d23f84bb7449a27211",
+            "loads": [-175,-90,-90]
+          }
+        ],
+        "jobs": 0,
+        "pending": []
+      }
+    ],
+    "independent": {
+      "method": "fresh-editor-library-export",
+      "project": "2e6d36d841b510a7",
+      "model": "520b071ba4118edd",
+      "latest": "4724982b4226385d",
+      "versionCount": 2,
+      "nodes": 11,
+      "elements": 19,
+      "forcesY_N": [-175,-90,-90],
+      "writes": 0,
+      "sha256": "cc3c008acb9c9854d0f1e901a0043b7c004ad5b462adff88a3275c9d485c63dd"
+    },
+    "operator": {
+      "actions": [
+        {"at":1798037827570,"action":"hub-take"},
+        {"at":1798037828298,"action":"workbench-rail:library"},
+        {"at":1798037828921,"action":"single-pending"},
+        {"at":1798037829350,"action":"Check receipt"},
+        {"at":1798037829942,"action":"Open saved version"},
+        {"at":1798037831649,"action":"edit N2"}
+      ],
+      "beforeRelease": ["N2 0.60 0.26 -175"],
+      "afterRelease": {"at":1798037849000,"observed":["Manual control. No more automatic steps.","N2 0.60 0.26 -175","Load Y (N)"]},
+      "save": ["Saved a new model version."],
+      "versions": [
+        [
+          "Initial version v1 Updated: Dec 23 at 10:57 PM",
+          "N2 0.60 0.26 -140",
+          "Render DiagnosticsStable11/11 Nodes · 19/19 Elements",
+          "Loaded a saved version into the workbench."
+        ],
+        [
+          "Initial version v2 Updated: Dec 23 at 10:57 PM",
+          "N2 0.60 0.26 -175",
+          "Render DiagnosticsStable11/11 Nodes · 19/19 Elements",
+          "Loaded a saved version into the workbench."
+        ]
+      ]
+    },
+    "windowSha256": "f91e3d36f3e1d23a8170f6f423702f09083226ca62086eb2e93cfbc17a2645f7",
+    "window": "docs/assets/screenshots/lese-installed-recovery-3103.png"
+  },
+  "interruptedTransport": {
+    "trial": "hub-lese-2lkHfX",
+    "passed": false,
+    "notice": "Ollama · No readable HTTP response. Delivery unknown.",
+    "attempt": "Ollama × 1 · 0.01 s · tokens: ?",
+    "businessCalls": 0,
+    "observed": [{"at":1798037654610,"rows":[],"jobs":0}],
+    "conclusion": "Temporary model forwarding was offline. Stopped without resubmitting. No cloud provider involved."
+  },
+  "priorTakeover": {
+    "trial": "hub-lese-mT8nxG",
+    "started": "2026-12-23T14:37:53.860Z",
+    "mode": "--installed-pending",
+    "passed": true,
+    "installation": {
+      "version": "3.10.3",
+      "payloadSha256": "21e04681653af90fda54dd69735bbffbf9caab7911a6948b47a6ea5e36f501aa",
+      "generation": 1,
+      "installerSha256": "230cfa3ba43441ed2c86e190e33f4add8e89b4be1966dc8a658445afda49c443"
+    },
+    "candidates": [
+      {
+        "id": "com.kyuubiki.installer.trial47dnwr",
+        "sha256": "0aa6e1ffe0bf0101a2ec3694af55b12b44a930c67f069fffd7f8ba9e6899f42d",
+        "product": "Installer"
+      },
+      {
+        "id": "com.kyuubiki.workbench.trial47dnwr",
+        "sha256": "b717d6100def78e018b892bee1c13a297f6cfd6a7a8a300f8f4c4807b6c62798",
+        "product": "Workbench"
+      },
+      {
+        "id": "com.kyuubiki.hub.trial47dnwr",
+        "sha256": "5fff04c8ae120d90e9d41152b8f77615344500fca8efc3dd1ccc1d98e631725b",
+        "product": "Hub",
+        "pid": 94518
+      }
+    ],
+    "approval": "6 designs × 4 load cases · 15 min · one approval · Calls ≤ 12 · Solves ≤ 24 · Installer checks running solvers only. Workbench creates a new project. No service",
+    "api": "Ollama × 2 · HTTP 200 · 9.82 s · ↑ 1389 ↓ 424 tokens",
+    "trace": [
+      {"method":"POST","path":"/api/v1/projects","at":1798036825835,"status":201},
+      {
+        "method": "POST",
+        "path": "/api/v1/projects/36f1fae15f8c6f02/models",
+        "at": 1798036826874,
+        "status": 201,
+        "requestSha256": "30b6a65c21ad16a8b2b1d9f08eaed2ca8fbb57a6fff6da7c0f4b6f035a3aa2b9",
+        "requestIdSha256": "37084da0a6aa11f26148559dd83f448f7d41aa509ac60c28eeede989b480ab89",
+        "receiptSha256": "bb135eea9c05ea4468051965f448f1898c04a97a9f3f0c7cb461f7798963b91b",
+        "committed": 1798036826881,
+        "released": 1798036834412,
+        "reason": "operator",
+        "clientClosed": false,
+        "sent": 1798036834412
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/checkpoints/model/36f1fae15f8c6f02/0fe476ae-5b38-49b8-897e-ddcbbde6d5b0",
+        "at": 1798036828827,
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/checkpoints/model/36f1fae15f8c6f02/0fe476ae-5b38-49b8-897e-ddcbbde6d5b0",
+        "at": 1798036829423,
+        "status": 200
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/models/76fea425d00b0d8d/versions/after/ed31f24aa647407c",
+        "at": 1798036897149,
+        "status": 201
+      }
+    ],
+    "snapshots": [
+      {"op":"check","at":1798036751347,"windows":{"Hub":[94518]},"rows":[],"jobs":0,"pending":[]},
+      {
+        "op": "release",
+        "at": 1798036834412,
+        "windows": {"Installer":[94593],"Workbench":[94580],"Hub":[94518]},
+        "rows": [
+          {
+            "id": "ed31f24aa647407c",
+            "model": "76fea425d00b0d8d",
+            "project": "36f1fae15f8c6f02",
+            "n": 1,
+            "hash": "0d8307bfb7555236a0deafccd59b9b7009819c9cb2ce4aa20f1788f21144633a",
+            "loads": [-140,-90,-90]
+          }
+        ],
+        "jobs": 0,
+        "pending": [
+          {"operation":"model","parentId":"36f1fae15f8c6f02","requestId":"0fe476ae-5b38-49b8-897e-ddcbbde6d5b0"}
+        ]
+      },
+      {
+        "op": "check",
+        "at": 1798036863865,
+        "windows": {"Installer":[94593],"Workbench":[94580],"Hub":[94518]},
+        "rows": [
+          {
+            "id": "ed31f24aa647407c",
+            "model": "76fea425d00b0d8d",
+            "project": "36f1fae15f8c6f02",
+            "n": 1,
+            "hash": "0d8307bfb7555236a0deafccd59b9b7009819c9cb2ce4aa20f1788f21144633a",
+            "loads": [-140,-90,-90]
+          }
+        ],
+        "jobs": 0,
+        "pending": []
+      },
+      {
+        "op": "check",
+        "at": 1798036902893,
+        "windows": {"Installer":[94593],"Workbench":[94580],"Hub":[94518]},
+        "rows": [
+          {
+            "id": "ed31f24aa647407c",
+            "model": "76fea425d00b0d8d",
+            "project": "36f1fae15f8c6f02",
+            "n": 1,
+            "hash": "0d8307bfb7555236a0deafccd59b9b7009819c9cb2ce4aa20f1788f21144633a",
+            "loads": [-140,-90,-90]
+          },
+          {
+            "id": "671e47a9caa0ac72",
+            "model": "76fea425d00b0d8d",
+            "project": "36f1fae15f8c6f02",
+            "n": 2,
+            "hash": "76cfaba0cff40132c6454e00816b238a7ed769ffcef815d23f84bb7449a27211",
+            "loads": [-175,-90,-90]
+          }
+        ],
+        "jobs": 0,
+        "pending": []
+      },
+      {
+        "op": "done",
+        "at": 1798037010575,
+        "windows": {"Installer":[94593],"Workbench":[94580],"Hub":[94518]},
+        "rows": [
+          {
+            "id": "ed31f24aa647407c",
+            "model": "76fea425d00b0d8d",
+            "project": "36f1fae15f8c6f02",
+            "n": 1,
+            "hash": "0d8307bfb7555236a0deafccd59b9b7009819c9cb2ce4aa20f1788f21144633a",
+            "loads": [-140,-90,-90]
+          },
+          {
+            "id": "671e47a9caa0ac72",
+            "model": "76fea425d00b0d8d",
+            "project": "36f1fae15f8c6f02",
+            "n": 2,
+            "hash": "76cfaba0cff40132c6454e00816b238a7ed769ffcef815d23f84bb7449a27211",
+            "loads": [-175,-90,-90]
+          }
+        ],
+        "jobs": 0,
+        "pending": []
+      }
+    ],
+    "independent": {
+      "method": "fresh-editor-library-export",
+      "project": "36f1fae15f8c6f02",
+      "model": "76fea425d00b0d8d",
+      "latest": "671e47a9caa0ac72",
+      "versionCount": 2,
+      "nodes": 11,
+      "elements": 19,
+      "forcesY_N": [-175,-90,-90],
+      "writes": 0,
+      "sha256": "2270e7d0420906fd2958260e456bcd9d7d715fb64060033bd5ea696923d73aa1"
+    },
+    "operator": {
+      "actions": [
+        {"at":1798036827014,"action":"hub-take"},
+        {"at":1798036827743,"action":"workbench-rail:library"},
+        {"at":1798036828365,"action":"single-pending"},
+        {"at":1798036828816,"action":"Check receipt"},
+        {"at":1798036829408,"action":"Open saved version"},
+        {"at":1798036831117,"action":"edit N2"}
+      ],
+      "beforeRelease": ["N2 0.60 0.26 -175"],
+      "afterRelease": {"at":1798036861000,"observed":["Manual control. No more automatic steps.","N2 0.60 0.26 -175","Load Y (N)"]},
+      "save": ["Saved a new model version."],
+      "versions": [
+        [
+          "Initial version v1 Updated: Dec 23 at 10:40 PM",
+          "A request is in flight. Check the library or history before retrying.",
+          "Render DiagnosticsStable11/11 Nodes · 19/19 Elements",
+          "Loaded a saved version into the workbench.",
+          "N2 0.60 0.26 -140"
+        ],
+        [
+          "Initial version v2 Updated: Dec 23 at 10:41 PM",
+          "A request is in flight. Check the library or history before retrying.",
+          "N2 0.60 0.26 -175",
+          "Render DiagnosticsStable11/11 Nodes · 19/19 Elements",
+          "Loaded a saved version into the workbench."
+        ]
+      ]
+    },
+    "windowSha256": "e36e17af6a94c93fea3cd8ec765f40191427fdda7e4da57dad904922c7e63ded"
+  }
+}

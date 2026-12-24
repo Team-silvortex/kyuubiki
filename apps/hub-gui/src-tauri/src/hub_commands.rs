@@ -305,6 +305,7 @@ fn hub_environment() -> HubEnvironmentPayload {
 
 fn main() {
     tauri::Builder::default()
+        .manage(study_pipe::Link::default())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             service_status,
@@ -317,6 +318,9 @@ fn main() {
             project_bundle_inspect,
             project_bundle_pick_path,
             save_study_document,
+            study_window::open_study_window,
+            study_window::write_study_window,
+            study_window::close_study_visit,
             model_credential::model_credential,
             model_credential::model_completion,
             lese::lese_execute,

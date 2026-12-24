@@ -45,6 +45,20 @@ function fixture() {
     actions: createDurableDirectActions(client, () => () => state.current, service) };
 }
 
+test("revoked cancellation approval while reading the journal never dispatches", async () => {
+  const f = fixture();
+  let approved = true;
+  const result = f.actions("directExecution/cancel", { ...payload(), processInstanceId, requestDigest },
+    () => approved);
+  assert.equal(f.state.pendingReads, 1);
+  approved = false;
+  f.pendingGate.release();
+  await assert.rejects(result, /confirmation expired.*No cancellation sent/);
+  assert.equal(f.state.current, true, "the API authority itself need not change");
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.state.removed, 0);
+});
+
 for (const action of ["inspect", "cancel"]) {
   test(`recovery ${action} snapshots caller fields before the pending-journal await`, async () => {
     const f = fixture();

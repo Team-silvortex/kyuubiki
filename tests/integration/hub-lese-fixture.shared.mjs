@@ -72,7 +72,7 @@ function fieldProgram(messages,field,n) {
 }
 
 const standStages=["inspect","read","design","project","geometry","save","solve","design","design","design"];
-function standProgram(messages,n) {
+export function standProgram(messages,n,expected) {
   const {current,observation}=JSON.parse(messages[1].content);
   assert.equal(current.stage,standStages[n]);
   const syntax=messages[0].content;
@@ -82,16 +82,24 @@ function standProgram(messages,n) {
   if (current.stage!=="design") return fixtureProgram("inspect",syntax).replace("inspect_services",button);
   if (n===8) assert.match(messages.at(-1).content,/outer list/);
   // Repeat a real authoring mistake; there must be no new job on the correction turn.
-  const values={2:[16,16,16,16],7:[0,8],8:[[0,8],[1,0],[2,24],[3,12]],9:[[0,32],[1,32],[2,32],[3,32]]};
+  const cases=expected?.loadsN.length??3;
+  const values=cases===1 ? {2:[0,8,8,8],7:[0,8],8:[[0,8],[1,0]],9:[[0,8],[3,0]]} :
+    {2:[16,16,16,16],7:[0,8],8:[[0,8],[1,0],[2,24],[3,12]],9:[[0,32],[1,32],[2,32],[3,32]]};
   assert.equal(observation.remaining,n===2?3:n===9?1:2);
-  if (n!==2) assert.equal(observation.base,1);
+  if (expected) assert.deepEqual(observation.brief,expected);
+  if (n!==2) assert.equal(observation.base,n===9 && [2,4].includes(cases)?2:1);
+  if (cases===1 && n!==2) {
+    assert.equal(observation.minimumTotalMm2,24);
+    assert.match(current.task,/same volume/);
+    assert.doesNotMatch(current.task,/Reduce the SUM/);
+  }
   const [key]=Object.keys(current.available).filter(k=>current.available[k]==="set_text");
   const defs=syntax.split("\n").filter(s=>s.startsWith("fn ")&&!s.startsWith("fn main"));
   return [...defs,'fn main() = bind(x: put(key: "'+key+'", v: "'+JSON.stringify(values[n])+
     '"), body: submit(button: "'+button+'", result: "receipt"))'].join("\n");
 }
 
-export async function fixtureAuthor(api, full = false, beam = false, origin = "tauri://localhost",field,stand=false) {
+export async function fixtureAuthor(api, full = false, beam = false, origin = "tauri://localhost",field,stand=false,envelope,beforeSend) {
   const count=full ? 8 : 4;
   const calls=[], errors=[];
   const stages = stand ? standStages : field ? fieldStages : beam ? beamStages : ["inspect","build","build","read","1","2","3","4","5","select"];
@@ -133,11 +141,12 @@ export async function fixtureAuthor(api, full = false, beam = false, origin = "t
       };
       const saved = await get("projects"), jobs = await get("jobs");
       assert.equal(saved, n<(stand?4:field?5:beam?2:3) ? 0:1);
-      assert.equal(jobs,stand ? (n<7?0:n===9?6:3) : field ? Math.max(0,n-6) : beam ? Number(n>=9) : n<3 ? 0:count*Math.max(1,n-3));
+      assert.equal(jobs,stand ? (n<7?0:n===9?2:1)*(envelope?.loadsN.length??3) : field ? Math.max(0,n-6) : beam ? Number(n>=9) : n<3 ? 0:count*Math.max(1,n-3));
       if (!beam && !field && !stand && n===2) assert.ok(messages.at(-1).content.includes("Rejected before project writes"));
-      const content=stand ? standProgram(messages,n) : field ? fieldProgram(messages,field,n) : beam ? beamProgram(messages,stage,n) : fixtureProgram(stage,messages[0].content,n===1,full);
+      const content=stand ? standProgram(messages,n,envelope) : field ? fieldProgram(messages,field,n) : beam ? beamProgram(messages,stage,n) : fixtureProgram(stage,messages[0].content,n===1,full);
       calls.push({stage,saved,jobs});
       console.log("fixture",n+1,stage,{saved,jobs});
+      if (beforeSend) await beforeSend(n, res);
       res.writeHead(200,headers).end(JSON.stringify({choices:[{message:{role:"assistant",content},finish_reason:"stop"}]}));
     } catch(e) {
       errors.push(e.code ?? "request");

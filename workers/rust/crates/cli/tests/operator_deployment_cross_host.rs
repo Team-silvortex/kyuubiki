@@ -68,6 +68,9 @@ fn staged_linux_variant_crosses_hosts_without_store_or_engine_coupling() {
         )
     });
     let descriptor = client.request("describe_agent", json!({})).unwrap();
+    // Persist only observation fields from this isolated run. Never print a
+    // transport, endpoint, raw descriptor, RPC envelope or credential.
+    let mut observations = json!({});
     if tls {
         assert!(
             !client.endpoint.ip().is_loopback(),
@@ -89,7 +92,8 @@ fn staged_linux_variant_crosses_hosts_without_store_or_engine_coupling() {
         )
         .unwrap();
         let server_name = std::env::var("KYUUBIKI_CROSS_HOST_SERVER_NAME").unwrap();
-        client.assert_denials(&pem, &server_name, &token);
+        observations["plaintext_refusal"] =
+            json!(client.assert_denials(&pem, &server_name, &token));
         if phase == "verify" {
             let old_token = transport::read_material(
                 &PathBuf::from(
@@ -107,11 +111,12 @@ fn staged_linux_variant_crosses_hosts_without_store_or_engine_coupling() {
                 Some(old_token),
             )
             .unwrap();
+            let retired = old.request("describe_agent", json!({})).unwrap_err();
             assert_eq!(
-                old.request("describe_agent", json!({})).unwrap_err(),
-                "cross_host_authentication_failed",
+                retired, "cross_host_authentication_failed",
                 "rotated token must be rejected during authentication"
             );
+            observations["retired_token"] = json!(retired);
         }
     }
     let platform =
@@ -200,6 +205,14 @@ fn staged_linux_variant_crosses_hosts_without_store_or_engine_coupling() {
     })
     .unwrap();
     assert_eq!(inspected.platform, platform);
+    if tls {
+        assert_eq!(
+            inspected.process_instance_id.as_deref(),
+            descriptor["lifecycle"]["process_instance_id"].as_str()
+        );
+        assert!(inspected.process_instance_id.is_some());
+        assert_eq!(descriptor["watchdog"]["total_started_execution_count"], 0);
+    }
     if phase == "deploy" {
         assert_eq!(
             inspected.state, "missing",
@@ -223,7 +236,9 @@ fn staged_linux_variant_crosses_hosts_without_store_or_engine_coupling() {
             |_| {},
         );
         if tls {
-            assert_eq!(result.unwrap_err(), "test_commit_response_lost");
+            let lost = result.unwrap_err();
+            assert_eq!(lost, "test_commit_response_lost");
+            observations["fault"] = json!(lost);
         } else {
             assert_eq!(result.unwrap().state, "installed_restart_required");
         }
@@ -239,6 +254,9 @@ fn staged_linux_variant_crosses_hosts_without_store_or_engine_coupling() {
         .unwrap();
         assert_eq!(repeated.state, "installed_restart_required");
         assert_eq!(commits, 1);
+        observations["reconciled"] = json!(repeated.state);
+        observations["source_reads"] = json!(reads);
+        assert_eq!(repeated.installed.as_ref(), Some(pin));
         if let Some(path) = &state {
             let mut receipt = fs::OpenOptions::new()
                 .write(true)
@@ -282,6 +300,7 @@ fn staged_linux_variant_crosses_hosts_without_store_or_engine_coupling() {
                 )
                 .unwrap_err();
             assert!(rejected.contains("deployment_agent_changed"));
+            observations["stale_process"] = json!("deployment_agent_changed");
         }
         let prepared = project(ProjectOperatorOperation::Prepare {
             package: pin.clone(),
@@ -306,6 +325,9 @@ fn staged_linux_variant_crosses_hosts_without_store_or_engine_coupling() {
             pin.entrypoint_sha256
         );
         assert_eq!(result["result"]["summary"]["sum"], 14.0);
+        observations["sum"] = result["result"]["summary"]["sum"].clone();
+        observations["executed_sha256"] =
+            result["operator_package_execution"]["entrypoint_sha256"].clone();
         let mut conflict = pin.clone();
         conflict.package_version = "99.0.0".into();
         let result = deploy_operator_package(
@@ -319,6 +341,25 @@ fn staged_linux_variant_crosses_hosts_without_store_or_engine_coupling() {
         .unwrap();
         assert_eq!(result.state, "version_conflict");
         assert_eq!(result.installed.as_ref(), Some(pin));
+        observations["other_version"] = json!(result.state);
+        assert_eq!(commits, 0);
+    }
+    if tls {
+        let after = client.request("describe_agent", json!({})).unwrap();
+        let instance = &descriptor["lifecycle"]["process_instance_id"];
+        assert_eq!(after["lifecycle"]["process_instance_id"], *instance);
+        let starts = &after["watchdog"]["total_started_execution_count"];
+        assert_eq!(starts.as_u64(), Some(u64::from(phase == "verify")));
+        let access = &descriptor["connection_access"];
+        let proof = json!({
+            "phase": phase, "controller": [std::env::consts::OS,std::env::consts::ARCH],
+            "platform": platform, "process": instance, "initial": inspected.state,
+            "agent_sha256": descriptor["solver_build"]["executable_sha256"],
+            "mode": access["control_mode"], "scope": access["peer_scope"],
+            "encrypted": access["encrypted"], "authenticated": access["authenticated"],
+            "package": pin, "commits": commits, "started": starts, "observations": observations,
+        });
+        println!("native-tls-evidence: {proof}");
     }
     println!(
         "cross-host qualification: controller={}-{}, target={}, phase={}, package={}, transport={}, passed=true",

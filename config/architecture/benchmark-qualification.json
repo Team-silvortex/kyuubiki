@@ -94,7 +94,7 @@
     },
     {
       "profile": "one_million",
-      "expected_case_count": 39,
+      "expected_case_count": 40,
       "require_scale_qualified": true
     }
   ],

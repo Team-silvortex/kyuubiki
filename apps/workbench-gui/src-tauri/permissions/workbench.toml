@@ -1,4 +1,9 @@
 [[permission]]
+identifier = "allow-study-visit"
+description = "Bind the single-use study channel, run registered effects and journal only saves reserved by this visit."
+commands.allow = ["attach_study_visit", "write_study_visit", "focus_study_visit", "study_checkpoint", "lese_execute", "lese_reply"]
+
+[[permission]]
 identifier = "allow-service-status"
 description = "Enables the service_status command."
 commands.allow = ["service_status"]

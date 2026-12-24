@@ -2,7 +2,7 @@ import { studyUsage } from "./hub-study-usage.js";
 import { beamApprovalActive, beamMission, checkedBeamReading, checkedGuidedDepth, checkedGuidedProof,
   guidedBeam, leseBeam, isGuidedLoad } from "./shared/beam-mission.js";
 import { guidedCopy } from "./shared/beam-guided-copy.js";
-import { runStudyFrame } from "./hub-study-channel.js";
+import { runStudyVisit } from "./hub-study-channel.js";
 
 // A snapshot of two confirmed versions, never a claim about later manual
 // edits. The host builds the document, not the provider or the iframe.
@@ -42,9 +42,8 @@ export function versionReport(language, forceN, versions, usage, script) {
 // the first checked job, over the private port of the approved frame.
 export function startGuidedSession({ frame, language, forceN, signal, current, decide, progress, onPause, usage, approvedAt }) {
   if (!isGuidedLoad(forceN)) throw Error("beam:invalid_load");
-  return runStudyFrame({
+  return runStudyVisit({
     frame, signal, protocol: guidedBeam.protocol, current,
-    path: guidedBeam.path + "&desktopLanguage=" + encodeURIComponent(language),
     begin: { language, forceN, approvedAt, ...(onPause && { observePause: true }) },
     accepts: data => data.verifiedVersions === true,
     approved: now => beamApprovalActive(approvedAt, now),

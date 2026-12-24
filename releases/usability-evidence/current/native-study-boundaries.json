@@ -1,0 +1,121 @@
+{
+  "spec": "native-study-boundaries/1",
+  "base": "81b0a62202601bbcfee9315273c70d69b6b2cc9a",
+  "scope": "3.10.3 worktree, ephemeral macOS app identities and loopback services. Not the daily install or a cloud provider.",
+  "model": "llama3.2:3b",
+  "provider": "Ollama on Linux via loopback SSH",
+  "origin": "Operator transcription of Hub status + isolated trial and pending traces. Failure diagnostics only. No requests or credentials retained.",
+  "agents": [
+    {
+      "id": "owned-live-agent",
+      "os": "macos",
+      "arch": "aarch64",
+      "executable_sha256": "0a073b586b5e9d21f98cd1496984c883218f58f3ff99c9acc3077ad071357afd",
+      "verifiedSolver": "solve_truss_2d"
+    },
+    {
+      "id": "owned-live-peer",
+      "os": "linux",
+      "arch": "x86_64",
+      "executable_sha256": "aeb28c58415b5cbc7daa080ecdfb48520a390cbeef163a27aab74df18c8fcb0a",
+      "verifiedSolver": "solve_truss_2d"
+    }
+  ],
+  "runs": [
+    {
+      "run": "SSs3va",
+      "started": "2026-12-23T11:22:18.163Z",
+      "candidates": [
+        {
+          "product": "Installer",
+          "sha256": "f492b4ce31d2778fd2d111e60d5df4201096eda12ee0ba3fa05ec9b29a62b8dc"
+        },
+        {
+          "product": "Workbench",
+          "sha256": "853a9a3e8c1f9b6bd73e80774afc9c672198daab71390d3f7ee3496096b280fd"
+        },
+        {
+          "product": "Hub",
+          "sha256": "bc17e4fa56e2c90251ae19e90041a6a272074cf55bfa523557ec6cb1b757e008"
+        }
+      ],
+      "windows": [
+        "Hub",
+        "Workbench"
+      ],
+      "failure": "before_inspection",
+      "lastHttp": 200,
+      "calls": 4,
+      "seconds": 48.06,
+      "input": 2244,
+      "output": 450,
+      "modelVersions": 0,
+      "jobs": 0,
+      "writes": 0
+    },
+    {
+      "run": "8aD8cr",
+      "started": "2026-12-23T11:34:49.202Z",
+      "candidates": [
+        {
+          "product": "Installer",
+          "sha256": "32ae2b33d20eca6220fdf26410a2c76a70f48e3edcad452c4c077c3befd2cd89"
+        },
+        {
+          "product": "Workbench",
+          "sha256": "cf7235c9da7bc4fab7280f7bef23e5f0f409e29126465c0a06a239b4a09dd931"
+        },
+        {
+          "product": "Hub",
+          "sha256": "c8633956f44d668ec5785885576195cf15cc2f19e93556109e47ca184d456439"
+        }
+      ],
+      "windows": [
+        "Hub",
+        "Installer",
+        "Workbench"
+      ],
+      "failure": "build_repeated_correction",
+      "lastHttp": 200,
+      "calls": 3,
+      "seconds": 10.65,
+      "input": 3211,
+      "output": 796,
+      "modelVersions": 0,
+      "jobs": 0,
+      "writes": 0
+    },
+    {
+      "run": "rxswc2",
+      "started": "2026-12-23T11:49:24.325Z",
+      "candidates": [
+        {
+          "product": "Installer",
+          "sha256": "44b6a4661b70abd3bb3f6a7d896bd2908a33b9772e3242071390fbda004d0d58"
+        },
+        {
+          "product": "Workbench",
+          "sha256": "86ae4036779023f34c504c8bac1d42d4afbab6f0d5c0a53362a5c6210f4b6f59"
+        },
+        {
+          "product": "Hub",
+          "sha256": "8076c0f7f01ccffab699b94721f7c33b130cae3f50c50edd7b913bc7e6f59f7a"
+        }
+      ],
+      "windows": [
+        "Hub",
+        "Installer",
+        "Workbench"
+      ],
+      "failure": "build_repeated_correction",
+      "lastHttp": 200,
+      "calls": 3,
+      "seconds": 11.93,
+      "input": 2858,
+      "output": 724,
+      "modelVersions": 0,
+      "jobs": 0,
+      "writes": 0
+    }
+  ]
+}

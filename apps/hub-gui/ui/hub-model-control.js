@@ -1,4 +1,5 @@
 import { bindModelCredentials } from "./hub-model-credentials.js";
+import { bindModelPicker } from "./hub-model-picker.js";
 import { bindResearch } from "./hub-research.js";
 
 // Hub owns the queue. Other apps receive typed navigation requests, never provider credentials.
@@ -30,8 +31,10 @@ export function bindModelControl({ elements: e, state, research, hubDynamic: t, 
   const show = message => { status.textContent = message; setAssistantOutput(message); };
   const vault = bindModelCredentials({ e, state, invokeTauri: research.invokeTauri,
     active: () => !!run, invalidate, syncAssistantSettingsFromInputs });
+  const picker = bindModelPicker({ e, state, profiles: vault.profiles, active: () => !!run });
   function lock(active) {
     vault.render();
+    picker.lock();
     for (const el of [...fields, e.assistantRequestPlan]) el.disabled = active;
     refreshApproval();
     e.assistantPlanActions.inert = active;
@@ -42,13 +45,14 @@ export function bindModelControl({ elements: e, state, research, hubDynamic: t, 
   }
   const begin = (mission = false) => {
     run = { controller: new AbortController(), dispatched: false, mission };
-    document.getElementById("mission-return").hidden = !mission;
+    strip.dataset.owner = mission ? "study" : "plan";
     lock(true);
     return run;
   };
   const finish = () => { run = null; lock(false); };
-  const study = bindResearch({ ...research, e, state, vault, setAssistantPanelOpen, syncAssistantSettingsFromInputs,
-    show, active: () => run, start: () => { invalidate(); return begin(true); }, finish, stops });
+  const study = bindResearch({ ...research, e, state, vault, picker, setAssistantPanelOpen, syncAssistantSettingsFromInputs,
+    show, active: () => run, start: () => { invalidate(); return begin(true); }, finish, stops,
+    clearStudyStatus: () => { if (!run && strip.dataset.owner === "study") strip.hidden = true; } });
   dismiss.onclick = () => { strip.hidden = true; };
   for (const stop of stops) stop.addEventListener("click", () => {
     if (!run || run.controller.signal.aborted) return;
@@ -61,7 +65,8 @@ export function bindModelControl({ elements: e, state, research, hubDynamic: t, 
   });
   function openModelControl() {
     setAssistantPanelOpen(true); setAssistantMode("llm");
-    (run ? stops.at(-1) : e.assistantBaseUrl.value && e.assistantModelName.value ? e.assistantPrompt : e.assistantModelPreset).focus();
+    (run ? stops.at(-1) : !e.assistantBaseUrl.value ? picker.visible(e.assistantBaseUrl)
+      : !e.assistantModelName.value ? picker.visible(e.assistantModelName) : e.assistantPrompt).focus();
   }
   document.getElementById("model-control-open").addEventListener("click", openModelControl);
   e.assistantRequestPlan.addEventListener("click", async () => {
@@ -101,17 +106,20 @@ export function bindModelControl({ elements: e, state, research, hubDynamic: t, 
       const result = await executeHubAssistantPlan({
         singleIndex,
         signal: active.controller.signal,
+        invokeTauri: research.invokeTauri,
+        onDispatch() { active.dispatched = true; },
         async beforeStep(action, index, count) {
           active.dispatched = false;
           show(`${index}/${count} · ${action}`);
           await new Promise(resolve => setTimeout(resolve, 450));
-          active.dispatched = !active.controller.signal.aborted;
         },
       });
       show(active.controller.signal.aborted || result === "cancelled" ? t("modelStopped") :
         t("assistantExecuteCount", { count }));
     } catch (error) {
-      show(formatHubOperatorError(error, { actionLabel: t("modelControl") }));
+      show(error?.message === "lese:unconfirmed" ? t("modelUnconfirmed") :
+        error?.message === "lese:not-started" ? t("modelNotStarted") :
+        formatHubOperatorError(error, { actionLabel: t("modelControl") }));
     } finally {
       e.assistantApprovePlan.checked = false; finish();
     }

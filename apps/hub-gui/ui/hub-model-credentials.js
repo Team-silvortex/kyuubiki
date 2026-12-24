@@ -1,4 +1,4 @@
-import { modelRequestUrl } from "./hub-model-protocol.js";
+import { credentialIssue, modelProvider, modelRequestUrl } from "./hub-model-protocol.js";
 import { confirmHub } from "./hub-confirmation.js";
 import { credentialCopy } from "./hub-credential-copy.js";
 
@@ -15,37 +15,51 @@ export function credentialBinding(protocol, baseUrl) {
 }
 
 const same = (a, b) => !!a && a.protocol === b?.protocol && a.endpoint === b.endpoint;
-const title = binding => binding.protocol + " · " + binding.endpoint;
+const title = binding => [binding.model, binding.protocol, binding.endpoint].filter(Boolean).join(" · ");
+const publicModel = value => typeof value === "string" && /^[\w][\w./:@+-]{0,127}$/.test(value) &&
+  !/^(?:sk-|bearer|[a-f0-9]{32,}$)/i.test(value) ? value : "";
+
+export function connectionPreference(row) {
+  const binding = credentialBinding(row?.protocol, row?.endpoint);
+  if (!binding || !same(binding, row)) return;
+  const model = publicModel(row.model);
+  if (model) {
+    binding.model = model;
+    if (Number.isSafeInteger(row.repliedAt) && row.repliedAt > 0 && row.repliedAt <= Date.now())
+      binding.repliedAt = row.repliedAt;
+  }
+  return binding;
+}
 
 // Preferences are only a connection picker. Never persist credential values,
 // revisions or an authorization grant in browser storage.
 function connections() {
   try {
     const rows = JSON.parse(window.localStorage.getItem(INDEX) || "[]");
-    if (Array.isArray(rows)) return rows.flatMap(row => {
-      const binding = credentialBinding(row?.protocol, row?.endpoint);
-      return binding && same(binding, row) ? [binding] : [];
-    });
+    if (Array.isArray(rows)) return rows.slice(0, 64).map(connectionPreference).filter(Boolean);
   } catch { /* The exact endpoint can still be looked up without this index. */ }
   return [];
 }
 
 // Expose one operation to the model adapter, never the general desktop bridge.
-export function savedModelTransport(invokeTauri) {
-  return payload => invokeTauri("model_completion", payload);
+export function savedModelTransport(invokeTauri, recordReply) {
+  const send = payload => invokeTauri("model_completion", payload);
+  send.recordReply = recordReply;
+  return send;
 }
 
 export function bindModelCredentials({ e, state, invokeTauri, active, invalidate, syncAssistantSettingsFromInputs }) {
   const panel = document.getElementById("model-credentials");
-  const key = e.assistantApiKey, address = e.assistantBaseUrl, protocol = e.assistantModelPreset;
+  const key = e.assistantApiKey, address = e.assistantBaseUrl, protocol = e.assistantModelPreset, model = e.assistantModelName;
   const current = () => credentialBinding(protocol.value, address.value.trim());
   const text = () => credentialCopy(state.language);
   const control = id => document.getElementById("model-credential-" + id);
-  const note = control("note"), list = control("list"), save = control("save");
+  const note = control("note"), save = control("save");
   const remove = control("delete"), check = control("check");
   const native = !!window.__TAURI__?.core?.invoke;
   let rows = connections(), epoch = 0, pending = false, selected, revision, warning, checked = false;
 
+  let diagnostic;
   function savedRevision() {
     if (!key.value.trim() && same(selected, current())) return revision;
   }
@@ -60,33 +74,41 @@ export function bindModelCredentials({ e, state, invokeTauri, active, invalidate
     if (!native) return;
     const t = text(), binding = current(), typed = !!key.value.trim(), locked = active() || pending;
     const known = !!revision && same(selected, binding);
-    panel.hidden = !binding && !rows.length && !address.value;
+    panel.hidden = !binding && !address.value;
     panel.dataset.tone = warning ? "warning" : savedRevision() ? "saved" : "";
     note.textContent = pending ? t.pending : warning ? t[warning] : !binding ? t.local :
       known ? typed ? t.override : t.active + " · " + new URL(binding.endpoint).host :
-      checked && !typed ? t.empty : t.session;
+      typed ? t.session : checked ? t.empty : t.check;
+    if (warning && diagnostic) note.textContent += " [BYOK:" + diagnostic + "]";
+    const row = known && !typed && !pending && !warning && rows.find(r => same(r, binding));
+    if (row?.repliedAt && row.model === model.value.trim()) {
+      note.textContent += " · " + t.lastReply + ": " + row.model + " · " +
+        new Date(row.repliedAt).toISOString().slice(0,16).replace("T", " ") + " UTC";
+    }
     key.placeholder = savedRevision() ? t.active : "";
-    list.hidden = !rows.length;
-    list.setAttribute("aria-label", t.list);
-    list.replaceChildren(new Option(t.list, ""), ...rows.map((row, i) => new Option(title(row), String(i))));
-    list.disabled = !!locked;
     check.hidden = !binding;
     check.textContent = t.check;
     check.disabled = !!locked;
-    save.hidden = !binding || !typed;
+    save.hidden = !binding || (known && !typed);
     save.textContent = known ? t.replace : t.save;
-    save.disabled = !!locked;
+    save.disabled = !!locked || !typed;
     remove.hidden = !known;
     remove.textContent = t.remove;
     remove.disabled = !!locked;
     for (const button of [save, check, remove]) button.title = binding ? title(binding) : "";
   }
 
-  function remember(binding, present) {
-    rows = connections().filter(row => !same(row, binding));
-    if (present) rows.unshift(binding);
+  function remember(binding, present, profile) {
+    const existing = connections();
+    rows = existing.filter(row => !same(row, binding));
+    if (present) {
+      const previous = existing.find(row => same(row, binding));
+      rows.unshift(connectionPreference({ ...(profile ?? previous), ...binding }));
+      rows.length = Math.min(rows.length, 64);
+    }
     try { window.localStorage.setItem(INDEX, JSON.stringify(rows)); }
     catch { if (present) warning = "index"; }
+    key.dispatchEvent(new Event("hub-connections-changed"));
   }
 
   async function operate(action) {
@@ -106,17 +128,23 @@ export function bindModelCredentials({ e, state, invokeTauri, active, invalidate
     }
     const input = action === "status" ? { action } :
       action === "delete" ? { action, expected: revision } : { action, expected: revision ?? null, token };
-    const ticket = ++epoch;
+    const ticket = ++epoch, chosenModel = model.value.trim();
     pending = true;
-    warning = undefined;
+    warning = diagnostic = undefined;
     render();
     try {
       const status = await invokeTauri("model_credential", { binding, action: input });
       if (!(status?.revision === null || (typeof status?.revision === "string" && revisionPattern.test(status.revision))) ||
-          (action === "save" && !status.revision) || (action === "delete" && status.revision)) throw Error();
-      // Keep the index accurate even if the user navigated to a different connection.
+          (action === "save" && !status.revision) || (action === "delete" && status.revision)) {
+        diagnostic = "RECEIPT";
+        throw Error();
+      }
+      // A delayed read cannot undo a later save, selection or deletion.
+      if (action === "status" && epoch !== ticket) return;
       const missing = action === "status" && !status.revision && rows.some(row => same(row, binding));
-      remember(binding, !!status.revision);
+      const resetHistory = action === "save" || (revision && revision !== status.revision) ||
+        !rows.some(row => same(row, binding) && row.model);
+      remember(binding, !!status.revision, resetHistory ? {model: chosenModel} : undefined);
       if (epoch !== ticket || !same(binding, current())) return;
       checked = true;
       selected = binding;
@@ -131,7 +159,10 @@ export function bindModelCredentials({ e, state, invokeTauri, active, invalidate
     } catch (error) {
       if (epoch !== ticket) return;
       revision = undefined;
-      warning = error === "credential_changed" ? "missing" : error === "credential_invalid" ? "invalid" : "unavailable";
+      const category = credentialIssue(error);
+      warning = category ?? "unavailable";
+      if (!category) diagnostic ??= "BRIDGE";
+      else if (category === "unavailable") diagnostic = "DEVICE";
     } finally {
       if (epoch === ticket) pending = false;
       render();
@@ -142,18 +173,30 @@ export function bindModelCredentials({ e, state, invokeTauri, active, invalidate
     epoch++;
     pending = false;
     checked = false;
-    selected = revision = warning = undefined;
+    selected = revision = warning = diagnostic = undefined;
     render();
   }
-  function refresh() {
+  function refresh(event) {
     if (active()) return;
     reset();
-    if (rows.some(row => same(row, current()))) void operate("status");
+    const binding = current();
+    const profile = rows.find(row => same(row, binding));
+    if (profile?.model && !model.value.trim()) {
+      model.value = profile.model;
+      syncAssistantSettingsFromInputs();
+      key.dispatchEvent(new Event("hub-profile-applied"));
+      model.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    // A saved provider can be rediscovered even after losing the local index.
+    if (profile || (binding && (event?.type === "hub-credential-ready" ||
+        (event?.target === protocol && modelProvider(binding.protocol, binding.endpoint)))))
+      void operate("status");
   }
   if (native) {
     address.addEventListener("input", reset);
     address.addEventListener("change", refresh);
     protocol.addEventListener("change", refresh);
+    model.addEventListener("input", render);
     key.addEventListener("hub-credential-ready", refresh);
     key.addEventListener("input", () => {
       if (warning === "invalid") warning = undefined;
@@ -162,22 +205,18 @@ export function bindModelCredentials({ e, state, invokeTauri, active, invalidate
     check.onclick = () => void operate("status");
     save.onclick = () => void operate("save");
     remove.onclick = () => void operate("delete");
-    list.onchange = () => {
-      if (active() || pending || list.value === "") return;
-      const row = rows[Number(list.value)];
-      if (!row) return;
-      address.value = row.endpoint;
-      protocol.value = row.protocol;
-      address.dispatchEvent(new Event("input"));
-      protocol.dispatchEvent(new Event("change"));
-    };
     new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
     render();
   }
-  const completeSaved = savedModelTransport(invokeTauri);
+  const completeSaved = savedModelTransport(invokeTauri, (binding, usedRevision, name) => {
+    if (!publicModel(name) || usedRevision !== savedRevision() || !same(binding, current()) ||
+        name !== model.value.trim() || pending) return;
+    remember(binding, true, {model:name, repliedAt:Date.now()});
+    render();
+  });
   const connection = () => {
     const saved = savedRevision();
     return { savedRevision: saved, completeSaved: saved ? completeSaved : undefined };
   };
-  return { panel, connection, blocked, render };
+  return { connection, blocked, render, profiles: () => native ? rows : [] };
 }

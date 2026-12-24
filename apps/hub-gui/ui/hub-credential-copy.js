@@ -10,14 +10,14 @@ const labels = {
   "en": [
     "Saved connections", "Save on device", "Check saved key", "Replace saved key", "Delete", "No saved key for this endpoint.",
     "Session only. Device storage requires HTTPS.", "Session only. Save to reuse this key after restarting Hub.", "Using the typed key just this session. Clear it to use the saved one.", "Using the saved key",
-    "Checking device storage…", "Saved key missing or changed. Check again or type a session key.", "Device storage unavailable. Check again or use a session key.",
+    "Checking device storage…", "Saved key missing or changed. Check the connection again.", "Device storage unavailable. Check access in Hub before trying again.",
     "Key saved. To find it again, enter this endpoint and check the saved key.", "Enter only the key (1–2400 ASCII characters, no whitespace).",
     "Delete this key from this device? This does not revoke it at the provider.", "Replace the saved key for this connection?",
   ],
   "zh": [
     "已保存的连接", "保存到此设备", "检查已存密钥", "替换已存密钥", "删除", "此接口没有已保存的密钥。",
     "仅本次使用。只有 HTTPS 接口可以保存密钥。", "默认仅本次使用。保存后重开 Hub 可继续使用。", "本次使用新输入的密钥。清空输入框可切回已保存的密钥。", "使用此设备已保存的密钥",
-    "正在访问设备凭证库…", "已存密钥已更改或不存在，请重新检查或输入会话密钥。", "设备凭证库不可用。请重试或输入本次使用的密钥。",
+    "正在访问设备凭证库…", "已存密钥已更改或不存在，请重新检查连接。", "设备凭证库不可用。请先确认 Hub 有权访问，再检查连接。",
     "密钥已保存。下次请填写相同接口，再点「检查已存密钥」。", "仅输入密钥，限 1 至 2400 个可见 ASCII 字符，不含空白。",
     "从这台设备删除该密钥？这不会撤销服务商侧的密钥。", "替换此连接已保存的密钥吗？",
   ],
@@ -247,8 +247,50 @@ const labels = {
   ],
 };
 
+// A denied store read is not a missing key. None of these actions needs a
+// second copy of a credential or makes a request to the model provider.
+const device = {
+  en:["Access denied or cancelled. Check again in Hub.", "Bring Hub to the foreground and check again.", "Unlock device storage and check again.", "Saved entry unreadable. Not overwritten.", "Last API reply","No default keychain. Open Hub in your normal sign-in session."],
+  zh:["访问被拒绝或已取消。请在 Hub 重新检查。", "请将 Hub 切到前台后重新检查。", "请解锁设备凭据库后重新检查。", "无法读取已存记录，未覆盖。", "上次 API 回复","没有默认钥匙串。请在正常登录的用户环境中打开 Hub。"],
+  "zh-tw":["存取遭拒或已取消。請在 Hub 重新檢查。", "請將 Hub 切到前景後重新檢查。", "請解鎖裝置憑證庫後重新檢查。", "無法讀取已存記錄，未覆寫。", "上次 API 回覆","沒有預設鑰匙圈。請在平時登入的使用者環境中開啟 Hub。"],
+  ja:["アクセスが拒否またはキャンセルされました。Hub で再確認してください。","Hub を前面にして再確認してください。","端末の保管庫を解除して再確認してください。","保存内容を読み取れません。上書きしていません。","前回の API 応答","デフォルトのキーチェーンがありません。通常のログイン環境で Hub を開いてください。"],
+  ko:["접근이 거부되거나 취소되었습니다. Hub에서 다시 확인하세요.","Hub를 앞에 띄우고 다시 확인하세요.","기기 저장소 잠금을 해제한 후 다시 확인하세요.","저장된 항목을 읽지 못했습니다. 덮어쓰지 않았습니다.","마지막 API 응답","기본 키체인이 없습니다. 평소 로그인하는 계정으로 Hub를 여세요."],
+  es:["Acceso denegado o cancelado. Vuelve a comprobarlo en Hub.","Pon Hub en primer plano y comprueba de nuevo.","Desbloquea el almacén del dispositivo y comprueba de nuevo.","No se pudo leer el registro. No se sobrescribió.","Última respuesta de la API","No hay un llavero predeterminado. Abre Hub en tu sesión habitual."],
+  fr:["Accès refusé ou annulé. Vérifiez dans Hub.","Placez Hub au premier plan et vérifiez à nouveau.","Déverrouillez le coffre de l’appareil et vérifiez à nouveau.","Entrée illisible, non écrasée.","Dernière réponse de l’API","Aucun trousseau par défaut. Ouvrez Hub dans votre session habituelle."],
+  de:["Zugriff verweigert oder abgebrochen. In Hub erneut prüfen.","Hub in den Vordergrund holen und erneut prüfen.","Gerätespeicher entsperren und erneut prüfen.","Eintrag nicht lesbar, nicht überschrieben.","Letzte API-Antwort","Kein Standardschlüsselbund. Hub in der gewohnten Benutzersitzung öffnen."],
+  it:["Accesso negato o annullato. Ricontrolla in Hub.","Porta Hub in primo piano e ricontrolla.","Sblocca l’archivio del dispositivo e ricontrolla.","Voce illeggibile, non sovrascritta.","Ultima risposta API","Nessun portachiavi predefinito. Apri Hub nella sessione abituale."],
+  "pt-br":["Acesso negado ou cancelado. Verifique no Hub.","Traga o Hub para a frente e verifique novamente.","Desbloqueie o cofre do dispositivo e verifique novamente.","Registro ilegível, não sobrescrito.","Última resposta da API","Nenhum chaveiro padrão. Abra o Hub na sua sessão habitual."],
+  nl:["Toegang geweigerd of geannuleerd. Controleer opnieuw in Hub.","Zet Hub op de voorgrond en controleer opnieuw.","Ontgrendel de kluis en controleer opnieuw.","Item onleesbaar, niet overschreven.","Laatste API-antwoord","Geen standaardsleutelhanger. Open Hub in je gebruikelijke sessie."],
+  sv:["Åtkomst nekad eller avbruten. Kontrollera igen i Hub.","Visa Hub i förgrunden och kontrollera igen.","Lås upp enhetens valv och kontrollera igen.","Posten är oläslig och har inte skrivits över.","Senaste API-svar","Ingen förvald nyckelring. Öppna Hub i din vanliga inloggningssession."],
+  no:["Tilgang avvist eller avbrutt. Sjekk igjen i Hub.","Vis Hub i forgrunnen og sjekk igjen.","Lås opp enhetens hvelv og sjekk igjen.","Oppføringen kan ikke leses og er ikke overskrevet.","Siste API-svar","Ingen standardnøkkelring. Åpne Hub i den vanlige påloggingsøkten."],
+  da:["Adgang afvist eller annulleret. Kontrollér igen i Hub.","Sæt Hub i forgrunden, og kontrollér igen.","Lås enhedens lager op, og kontrollér igen.","Posten kan ikke læses og er ikke overskrevet.","Seneste API-svar","Ingen standardnøglering. Åbn Hub i din normale brugersession."],
+  fi:["Käyttö estetty tai peruttu. Tarkista uudelleen Hubissa.","Tuo Hub etualalle ja tarkista uudelleen.","Avaa laitteen holvin lukitus ja tarkista uudelleen.","Tietuetta ei voi lukea. Sitä ei korvattu.","Viimeisin API-vastaus","Oletusavainnippua ei ole. Avaa Hub tavallisessa kirjautumisistunnossasi."],
+  cs:["Přístup zamítnut nebo zrušen. Ověřte znovu v Hubu.","Přepněte Hub do popředí a ověřte znovu.","Odemkněte úložiště zařízení a ověřte znovu.","Záznam nelze přečíst, nebyl přepsán.","Poslední odpověď API","Chybí výchozí klíčenka. Otevřete Hub ve své běžné uživatelské relaci."],
+  pl:["Odmowa dostępu lub anulowanie. Sprawdź ponownie w Hub.","Przenieś Hub na pierwszy plan i sprawdź ponownie.","Odblokuj magazyn urządzenia i sprawdź ponownie.","Wpis nieczytelny. Nie nadpisano.","Ostatnia odpowiedź API","Brak domyślnego pęku kluczy. Otwórz Hub w swojej zwykłej sesji."],
+  ro:["Acces refuzat sau anulat. Verifică din nou în Hub.","Adu Hub în prim-plan și verifică din nou.","Deblochează seiful dispozitivului și verifică din nou.","Înregistrare ilizibilă, nesuprascrisă.","Ultimul răspuns API","Nu există un portchei implicit. Deschide Hub în sesiunea obișnuită."],
+  tr:["Erişim reddedildi veya iptal edildi. Hub’da tekrar kontrol edin.","Hub’ı öne getirin ve tekrar kontrol edin.","Cihaz kasasının kilidini açıp tekrar kontrol edin.","Kayıt okunamadı, üzerine yazılmadı.","Son API yanıtı","Saptanmış anahtar zinciri yok. Hub’ı normal oturumunuzda açın."],
+  el:["Η πρόσβαση απορρίφθηκε ή ακυρώθηκε. Ελέγξτε ξανά στο Hub.","Φέρτε το Hub στο προσκήνιο και ελέγξτε ξανά.","Ξεκλειδώστε τον χώρο φύλαξης και ελέγξτε ξανά.","Η εγγραφή δεν διαβάζεται. Δεν αντικαταστάθηκε.","Τελευταία απόκριση API","Δεν υπάρχει προεπιλεγμένη κλειδοθήκη. Ανοίξτε το Hub στη συνήθη συνεδρία σας."],
+  id:["Akses ditolak atau dibatalkan. Periksa lagi di Hub.","Tampilkan Hub di depan dan periksa lagi.","Buka kunci penyimpanan perangkat dan periksa lagi.","Entri tak terbaca, tidak ditimpa.","Respons API terakhir","Tidak ada rantai kunci default. Buka Hub di sesi masuk yang biasa Anda gunakan."],
+  ms:["Akses ditolak atau dibatalkan. Semak lagi dalam Hub.","Bawa Hub ke hadapan dan semak lagi.","Buka kunci storan peranti dan semak lagi.","Entri tidak boleh dibaca, tidak ditulis ganti.","Respons API terakhir","Tiada rantai kunci lalai. Buka Hub dalam sesi log masuk biasa anda."],
+  ru:["Доступ запрещён или отменён. Повторите проверку в Hub.","Выведите Hub на передний план и повторите проверку.","Разблокируйте хранилище устройства и повторите проверку.","Запись не читается. Перезаписи не было.","Последний ответ API","Нет связки ключей по умолчанию. Откройте Hub в обычном сеансе пользователя."],
+  uk:["Доступ заборонено або скасовано. Перевірте ще раз у Hub.","Переведіть Hub на передній план і перевірте ще раз.","Розблокуйте сховище пристрою й перевірте ще раз.","Запис не читається. Його не перезаписано.","Остання відповідь API","Немає стандартної в’язки ключів. Відкрийте Hub у звичайному сеансі користувача."],
+  ar:["رُفض الوصول أو أُلغي. تحقق مجددًا في Hub.","أظهر Hub في المقدمة وتحقق مجددًا.","افتح مخزن الجهاز وتحقق مجددًا.","تعذرت قراءة السجل، لم يُستبدل.","آخر رد من API","لا توجد سلسلة مفاتيح افتراضية. افتح Hub في جلسة تسجيل الدخول المعتادة."],
+  he:["הגישה נדחתה או בוטלה. יש לבדוק שוב ב-Hub.","יש להעביר את Hub לחזית ולבדוק שוב.","יש לפתוח את כספת המכשיר ולבדוק שוב.","לא ניתן לקרוא את הרשומה. היא לא הוחלפה.","תשובת API אחרונה","אין צרור מפתחות ברירת מחדל. יש לפתוח את Hub בהתחברות הרגילה שלך."],
+  fa:["دسترسی رد یا لغو شد. دوباره در Hub بررسی کنید.","Hub را به پیش‌زمینه بیاورید و دوباره بررسی کنید.","قفل مخزن دستگاه را باز کنید و دوباره بررسی کنید.","رکورد خوانده نشد و بازنویسی نشد.","آخرین پاسخ API","دسته‌کلید پیش‌فرض وجود ندارد. Hub را در نشست معمول خود باز کنید."],
+  ur:["رسائی مسترد یا منسوخ ہوئی۔ Hub میں دوبارہ جانچیں۔","Hub سامنے لا کر دوبارہ جانچیں۔","آلے کا محفوظ خانہ کھول کر دوبارہ جانچیں۔","اندراج پڑھا نہیں جا سکا، اسے بدلا نہیں گیا۔","آخری API جواب","پہلے سے طے شدہ کی چین نہیں ہے۔ Hub کو اپنے معمول کے لاگ ان سیشن میں کھولیں۔"],
+  vi:["Truy cập bị từ chối hoặc hủy. Kiểm tra lại trong Hub.","Đưa Hub lên trước và kiểm tra lại.","Mở khóa kho lưu trữ thiết bị và kiểm tra lại.","Không đọc được mục đã lưu. Không ghi đè.","Phản hồi API gần nhất","Không có chuỗi khóa mặc định. Hãy mở Hub trong phiên đăng nhập thông thường."],
+  sw:["Ufikiaji umekataliwa au kughairiwa. Kagua tena katika Hub.","Leta Hub mbele ukague tena.","Fungua hifadhi ya kifaa ukague tena.","Rekodi haisomeki. Haijabadilishwa.","Jibu la mwisho la API","Hakuna mkusanyiko chaguomsingi wa funguo. Fungua Hub katika kipindi chako cha kawaida cha kuingia."],
+  hi:["पहुँच अस्वीकृत या रद्द हुई। Hub में फिर जाँचें।","Hub को सामने लाकर फिर जाँचें।","डिवाइस की तिजोरी खोलकर फिर जाँचें।","सहेजी गई प्रविष्टि पढ़ी नहीं गई। बदली नहीं गई।","पिछला API उत्तर","डिफ़ॉल्ट कीचेन नहीं है। अपने सामान्य लॉगिन सत्र में Hub खोलें।"],
+  bn:["অনুমতি প্রত্যাখ্যাত বা বাতিল হয়েছে। Hub-এ আবার যাচাই করুন।","Hub সামনে এনে আবার যাচাই করুন।","ডিভাইসের ভল্ট খুলে আবার যাচাই করুন।","সংরক্ষিত তথ্য পড়া যায়নি। বদলানো হয়নি।","শেষ API উত্তর","ডিফল্ট কিচেন নেই। আপনার স্বাভাবিক লগইন সেশনে Hub খুলুন।"],
+  ta:["அணுகல் மறுக்கப்பட்டது அல்லது ரத்தானது. Hub இல் மீண்டும் சரிபார்க்கவும்.","Hub ஐ முன்னிலைக்குக் கொண்டு வந்து மீண்டும் சரிபார்க்கவும்.","சாதனப் பெட்டகத்தைத் திறந்து மீண்டும் சரிபார்க்கவும்.","பதிவைப் படிக்க முடியவில்லை. மாற்றவில்லை.","கடைசி API பதில்","இயல்புநிலைச் சாவிக்கொத்து இல்லை. வழக்கமான உள்நுழைவு அமர்வில் Hub திறக்கவும்."],
+  th:["การเข้าถึงถูกปฏิเสธหรือยกเลิก ตรวจอีกครั้งใน Hub","นำ Hub ไว้ด้านหน้าแล้วตรวจอีกครั้ง","ปลดล็อกคลังของอุปกรณ์แล้วตรวจอีกครั้ง","อ่านรายการไม่ได้และไม่ได้เขียนทับ","การตอบกลับ API ล่าสุด","ไม่มีพวงกุญแจเริ่มต้น โปรดเปิด Hub ในเซสชันเข้าสู่ระบบตามปกติ"],
+};
+
 export function credentialCopy(language = "en") {
   const locale = language.toLowerCase();
   const row = Object.hasOwn(labels, locale) ? labels[locale] : locale.startsWith("zh") ? labels.zh : labels.en;
-  return Object.fromEntries(keys.map((key, index) => [key, row[index]]));
+  const [denied,interaction,inaccessible,record,lastReply,noStore] =
+    Object.hasOwn(device, locale) ? device[locale] : locale.startsWith("zh") ? device.zh : device.en;
+  return {...Object.fromEntries(keys.map((key, index) => [key, row[index]])),
+    denied,interaction,inaccessible,record,lastReply,noStore};
 }

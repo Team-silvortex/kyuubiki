@@ -188,21 +188,43 @@
       <section class="docs-card docs-section" id="tensor-calibration">
         <h2>Coverage tensor: evidence without overclaiming</h2>
         <p class="docs-copy">
-          The <a href="../reports/tensor-recalibration-20261127.md">November 27, 2026 review</a>
-          registers the verified six-case Headless Mac-to-Linux beam run separately
-          from cold-install identity, interruption recovery, project reopen and
-          physical measurements. 47/77 coordinates and 34/82 named scenarios meet
-          their targets; release readiness is blocked. Run <code>make check-module-function-coverage-tensor</code>
-          for the live result. Recalibration and source progress do not update
-          the installed Apps or qualify an untested end-to-end journey.
+          The <a href="../reports/tensor-recalibration-20261223.md">December 23, 2026 review</a>
+          introduced the <code>gui_automation</code> axis in tensor v5.
+          The <a href="../reports/coverage-p0-3103-20261223.md">follow-up checks on 3.10.3</a>
+          brought the count from 44 to 49 of 81 required pairs across 13 modules
+          and 12 paradigms. Twenty of the 32 open pairs meet their general grade
+          but lack a specific scenario. Release readiness stays blocked.
         </p>
+        <figure>
+          <a href="./assets/screenshots/coverage-tensor-p0-3103.png">
+            <img loading="lazy" src="./assets/screenshots/coverage-tensor-p0-3103.png" width="1050"
+              alt="Workbench persistence meets its general grade, with one of five recovery scenarios still open."/>
+          </a>
+          <figcaption>Run <code>make check-module-function-coverage-tensor</code> and open
+            <code>tmp/module-function-coverage-tensor.html</code> to inspect the current data.
+            G marks a grade gap, S a missing scenario, G+S both. Dots are not required.</figcaption>
+        </figure>
+        <h3>One task, four owners</h3>
         <p class="docs-copy">
-          Tensor v5 uses the daji-3-7-hardening profile. The book follows development checkpoint
-          3.10.3; the package baseline is 3.10.3. The version ledger separates source and installation without
-          promoting retained evidence grades. The three axes remain module,
-          function paradigm, and scoped evidence depth: 13 modules, 11
-          paradigms, and 77 required coordinates. Recalculation reviews retained
-          claims; it does not rerun the product tests those claims describe.
+          <a href="./tutorial-pwdt-automation.html#hub-lese-mission">Follow a Lese study</a>:
+          Hub grants one route, shared desktop code binds visits and receipts,
+          Installer checks the requested solvers, and Workbench edits and reads
+          the project. A clickable page or a Headless solve alone cannot prove
+          this path. Six of ten named GUI automation scenarios meet their
+          targets. All four owners have verified evidence; none is qualified yet.
+        </p>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/lese-workbench-stand-four.png" width="1050"
+            alt="Workbench verifies 12 jobs for three stand designs at four loads. Only the third passes."/>
+          <figcaption>Mac candidate: synthetic model replies, real Lese and two local Rust Agents.
+            This shows editor readback, not cloud access, a second host or recovery during a write.</figcaption>
+        </figure>
+        <p class="docs-copy">
+          Run <code>make check-module-function-coverage-tensor</code>. In the
+          generated report, compare Targets and Scopes with structural OK.
+          Recalculation reads evidence, not live applications. The earlier
+          <a href="../reports/tensor-recalibration-20261127.md">Mac-to-Linux beam run</a>
+          remains a Headless result, not installed GUI acceptance.
         </p>
         <ul class="docs-list">
           <li>Registered benchmark and security commands are plans, not proof that a test ran.</li>

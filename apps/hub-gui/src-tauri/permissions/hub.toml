@@ -1,4 +1,9 @@
 [[permission]]
+identifier = "allow-study-window"
+description = "Open one Workbench study visit and exchange bounded study messages."
+commands.allow = ["open_study_window", "write_study_window", "close_study_visit"]
+
+[[permission]]
 identifier = "allow-service-status"
 description = "Enables the service_status command."
 commands.allow = ["service_status"]

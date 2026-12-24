@@ -5,6 +5,7 @@ import { requestStoreDownload, validDownloadSelection, type OperatorVariantPlatf
 import { operatorVariantCopy } from "./workbench-operator-variant-copy";
 import { downloadError, storeDownloadCopy } from "./workbench-store-download-copy";
 import { StoreHostedCatalog, storeInstallCopy } from "./workbench-store-hosted-catalog";
+import { StoreApproval } from "./workbench-store-approval";
 import { projectOperatorCopy } from "./workbench-project-operator-copy";
 
 const kinds = ["operator", "workflow_template", "frontend_dsl_template", "language_pack"];
@@ -19,10 +20,18 @@ export function StoreDownloadsPanel({ language, onAccount, onProject }: { langua
   const variantCopy=operatorVariantCopy(language);
   const installStatus = (state?: string | null) => state === "variant_staged" || state === "variant_staging" || state === "variant_stage_failed" ? variantCopy[state]
     : state === "installed" ? installCopy.installed : state === "installing" ? installCopy.pending : installCopy.failedInstall;
+  function approval(row: StoreDownloadView) {
+    return {
+      language, className: "ghost-button ghost-button--compact", disabled: busy || running || !account,
+      target: `${row.selection.asset_id} · ${row.selection.version}\n${row.selection.platform} · ${row.issuer}`,
+      scope: JSON.stringify([account?.issuer, account?.subject, row.id, row.selection, row.state, row.installation]),
+      onStale: () => setError("download_operation_failed"),
+    };
+  }
   const fields = useRef<HTMLDetailsElement>(null);
   const [selection, setSelection] = useState<StoreDownloadSelection>(initial);
   const [records, setRecords] = useState<StoreDownloadView[]>([]);
-  const [account, setAccount] = useState<{ issuer: string; name: string } | null>(null);
+  const [account, setAccount] = useState<{ issuer: string; name: string; subject: string } | null>(null);
   const [desktop, setDesktop] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +50,7 @@ export function StoreDownloadsPanel({ language, onAccount, onProject }: { langua
         const identity = await requestStoreIdentity({ action: "status" }, window, 8000);
         if (disposed || current !== revision.current) return;
         if (identity.status !== "signed_in" || !identity.issuer || !identity.subject) { setAccount(null); setRecords([]); return; }
-        setAccount({ issuer: identity.issuer, name: identity.display_name || identity.subject });
+        setAccount({ issuer: identity.issuer, subject: identity.subject, name: identity.display_name || identity.subject });
         if (observed.current !== identity.issuer) {
           observed.current = identity.issuer;
           setSelection(initial);
@@ -132,16 +141,16 @@ export function StoreDownloadsPanel({ language, onAccount, onProject }: { langua
         {["installed","variant_staged"].includes(row.installation??"") && onProject ? <button type="button" className="ghost-button ghost-button--compact" data-store-download-project
           onClick={()=>onProject(row.installation==="variant_staged"?row.selection.platform as OperatorVariantPlatform:undefined)}>{projectOperatorCopy(language).title}</button> : null}
         {row.state === "downloaded" && row.selection.kind === "operator" && ["linux-x86_64","linux-aarch64"].includes(row.selection.platform) ?
-          <button type="button" className="ghost-button ghost-button--compact" data-store-download-stage-variant disabled={busy || running || !account}
-            onClick={()=>{if(window.confirm(variantCopy.confirm))void act({action:"stage_variant",id:row.id});}}>{variantCopy.stage}</button> : null}
-        {row.state === "downloaded" && row.selection.kind === "operator" ? <button type="button" className="ghost-button ghost-button--compact" data-store-download-install disabled={busy || running || !account}
-          onClick={()=>{if(window.confirm(installCopy.confirm))void act({action:"install",id:row.id});}}>{row.installation ? installCopy.retry : installCopy.install}</button> : null}
+          <StoreApproval {...approval(row)} data-store-download-stage-variant question={variantCopy.confirm}
+          onApprove={() => void act({ action: "stage_variant", id: row.id })}>{variantCopy.stage}</StoreApproval> : null}
+        {row.state === "downloaded" && row.selection.kind === "operator" ? <StoreApproval {...approval(row)} data-store-download-install question={installCopy.confirm}
+          onApprove={() => void act({ action: "install", id: row.id })}>{row.installation ? installCopy.retry : installCopy.install}</StoreApproval> : null}
         {!active(row.state) && row.state !== "downloaded" ? <button type="button" className="ghost-button ghost-button--compact" data-store-download-start disabled={busy || running || !account}
           onClick={() => void act({ action: "start", id: row.id })}>{row.state === "prepared" ? row.metered ? copy.confirm : copy.free : copy.retry}</button> : null}
         {active(row.state) ? <button type="button" className="ghost-button ghost-button--compact" data-store-download-cancel disabled={busy || row.state === "cancelling"}
           onClick={() => void act({ action: "cancel", id: row.id })}>{copy.cancel}</button> : null}
-        {!active(row.state) ? <button type="button" className="ghost-button ghost-button--compact" data-store-download-remove disabled={busy || running || !account}
-          onClick={() => { if (window.confirm(copy.removeConfirm)) void act({ action: "remove", id: row.id }); }}>{copy.remove}</button> : null}
+        {!active(row.state) ? <StoreApproval {...approval(row)} data-store-download-remove question={copy.removeConfirm}
+          onApprove={() => void act({ action: "remove", id: row.id })}>{copy.remove}</StoreApproval> : null}
       </div>
     </article>)}</div>
     <p className="card-copy">{copy.recovery}</p><p className="card-copy">{copy.cap}</p>

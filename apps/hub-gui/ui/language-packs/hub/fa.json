@@ -4,9 +4,9 @@
   "language": "fa",
   "targetSurface": "hub",
   "name": "Persian Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Persian UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "بستهٔ نمونهٔ پل یا یادداشت انتشار"
     },
     "dynamic": {
+      "modelNotStarted": "Lese نتوانست این مرحله را تأیید کند. مرحله ارسال نشد. برنامه را بررسی و دوباره تلاش کنید.",
+      "modelUnconfirmed": "مرحله ارسال شد اما تأییدی دریافت نشد. پیش از تلاش دوباره، پنجرهٔ مقصد را بررسی کنید.",
       "workloadConfirmClear": "کتابخانهٔ Hub خالی شود؟ بسته‌های اصلی حذف نمی‌شوند.",
       "workloadTrust": "مستقیماً به این سرور متصل شوید و آن را به‌عنوان سرور مورد اعتماد ذخیره کنید؟ فقط اگر به آن اعتماد دارید ادامه دهید.",
       "workloadInvalidJson": "پروندهٔ کتابخانه JSON معتبر ندارد. آن را بررسی و دوباره تلاش کنید.",

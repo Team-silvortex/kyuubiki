@@ -138,10 +138,8 @@ fn execute(
     arguments: Value,
     dispatch: impl Fn(&Value) -> Result<(), String>,
 ) -> Result<String, &'static str> {
-    if !matches!(
-        scope["window"].as_str(),
-        Some("hub" | "installer" | "workbench")
-    ) || scope.to_string().len() > 512
+    if scope["window"].as_str() != Some(host_binding()?.1)
+        || scope.to_string().len() > 512
         || source.len() > 8192
         || arguments.to_string().len() > 8192
     {
@@ -160,6 +158,17 @@ fn execute(
     result.map_err(|_| "lese:admission")
 }
 
+// Hub and Installer both use a "main" webview. The native binary, not
+// the caller's scope, determines which Lese endpoint that label owns.
+fn host_binding() -> Result<(&'static str, &'static str), &'static str> {
+    match env!("CARGO_PKG_NAME") {
+        "kyuubiki-hub-gui" => Ok(("main", "hub")),
+        "kyuubiki-installer-gui" => Ok(("main", "installer")),
+        "kyuubiki-workbench-gui" => Ok(("study", "workbench")),
+        _ => Err(CLOSED),
+    }
+}
+
 #[tauri::command]
 pub(crate) async fn lese_execute(
     window: WebviewWindow,
@@ -168,7 +177,7 @@ pub(crate) async fn lese_execute(
     arguments: Value,
     effects: Channel<Value>,
 ) -> Result<String, &'static str> {
-    if window.label() != "main" {
+    if window.label() != host_binding()?.0 {
         return Err(CLOSED);
     }
     tauri::async_runtime::spawn_blocking(move || {
@@ -186,7 +195,7 @@ pub(crate) fn lese_reply(
     session: String,
     reply: Option<Value>,
 ) -> Result<(), &'static str> {
-    if window.label() != "main" {
+    if window.label() != host_binding()?.0 {
         return Err(CLOSED);
     }
     deliver(&session, reply)
@@ -197,13 +206,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn native_shell_accepts_only_its_own_endpoint() {
+        let (label, host) = host_binding().unwrap();
+        assert_eq!(env!("CARGO_PKG_NAME"), format!("kyuubiki-{host}-gui"));
+        assert_eq!(label, if host == "workbench" { "study" } else { "main" });
+        for peer in ["hub", "workbench", "installer", "main", "study", ""] {
+            if peer != host {
+                let scope = json!({"window":peer,"epoch":"epoch","session":"other"});
+                assert_eq!(
+                    execute(scope, "fn main() = true".into(), json!({}), |_| panic!()),
+                    Err("lese:input")
+                );
+            }
+        }
+    }
+
+    #[test]
     fn isolated_vm_rejects_stale_duplicate_and_late_replies() {
-        let scope = json!({"window":"hub","epoch":"epoch","session":"visit_1"});
+        let (_, host) = host_binding().unwrap();
+        let scope = json!({"window":host,"epoch":"epoch","session":"visit_1"});
         let result = execute(scope.clone(), "fn main() = true".into(), json!({}), |req| {
             assert_eq!(req["operation"], "gui.list");
             assert!(matches!(Visit::open("other"), Err("lese:busy")));
             assert!(deliver("other", None).is_err());
-            let mut reply = json!({"transport_version":1,"window":"hub","epoch":"epoch",
+            let mut reply = json!({"transport_version":1,"window":host,"epoch":"epoch",
                 "session":"visit_1","request_id":999,"status":"ok","value":[],"error":null});
             assert!(deliver("visit_1", Some(reply.clone())).is_err());
             reply["request_id"] = req["request_id"].clone();

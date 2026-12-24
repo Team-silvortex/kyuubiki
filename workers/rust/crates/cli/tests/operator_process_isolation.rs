@@ -1,4 +1,6 @@
 #![cfg(unix)]
+#[path = "support/operator_installed_recovery.rs"]
+mod installed;
 mod support;
 use kyuubiki_installer::{install_operator_package_into, project_operator_in};
 use kyuubiki_protocol::{
@@ -79,6 +81,10 @@ impl Fixture {
         Self { root, pin }
     }
     fn start(&self) -> LiveAgent {
+        if let Some(mode) = std::env::var_os("KYUUBIKI_TEST_INSTALLED_OPERATOR_AGENT") {
+            assert_eq!(mode, "1", "expected an explicit Installer-managed trial");
+            return installed::start_fresh(self);
+        }
         LiveAgent::start_fault_deployment(&self.root.join("store/packages")).unwrap()
     }
     fn run(&self, agent: &LiveAgent, id: &str, fault: &str) -> Value {

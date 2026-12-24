@@ -10,7 +10,8 @@ export function listenForStudyGrant(host: Window, protocol: string, capabilities
     const { data, origin, ports, source } = event;
     if (source !== host.parent || !nativeOrigins.has(origin) || data?.type !== protocol) return;
     if (data.operation === "probe") {
-      host.parent.postMessage({ type: protocol, operation: "ready", ...capabilities }, origin);
+      host.parent.postMessage({ type: protocol, operation: "ready", ...capabilities,
+        ...(data.confirmStudy === true && { confirmStudy: true }) }, origin);
     } else if (data.operation === "begin" && ports.length === 1) {
       detach();
       begin(ports[0], data);

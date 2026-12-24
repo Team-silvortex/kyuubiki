@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { resizeFullscreenViewport } from "./playwright-browser.shared.mjs";
 import { test } from "node:test";
-import { usingWorkbench, invoke, openWorkbench, holdRequest, installProjectWorkbenchTestHooks } from "./workbench-ui-project-fixture.shared.mjs";
+import { usingWorkbench, invoke, openWorkbench, holdRequest, guardedAppendPath, installProjectWorkbenchTestHooks } from "./workbench-ui-project-fixture.shared.mjs";
 
 installProjectWorkbenchTestHooks();
 const field = (page, name) => page.locator(`[data-model-batch="${name}"]`);
@@ -347,7 +347,7 @@ test("fullscreen save and save-as persist the live model, recover from errors an
     assert.equal(await saveField(page, "name").inputValue(), "Revised research");
     assert.equal(await page.evaluate(() => window.__kyuubikiPwdt.state().loadedModelName), "Fullscreen research");
     library.failVersions = false;
-    const pending = await holdRequest(page, `/api/v1/models/${modelId}/versions`, "POST");
+    const pending = await holdRequest(page, guardedAppendPath(modelId, library.models[0].latest_version_id), "POST");
     try {
       await saveField(page, "save").click();
       await pending.received;

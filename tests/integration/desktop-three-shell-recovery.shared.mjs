@@ -248,7 +248,7 @@ export async function verifyThreeShellRecovery(page, editor, runtime, setOffline
     await page.bringToFront();
     await editor.handoff(original, "manual-reset");
     assert.equal(await editor.selected(), original);
-    await verifyVisibleModelRun({ hub, installer, workbench: page, editor, id, attempts, original });
+    await verifyVisibleModelRun({ hub, installer, workbench: page, editor, id, attempts, original, bundle });
     await assertNoPageErrors(hub);
     await assertNoPageErrors(installer);
   } finally {

@@ -205,8 +205,11 @@ try {
     const standard = "http://127.0.0.1:3000";
     const config = JSON.parse(await read(path.join(ui, "../src-tauri/tauri.conf.json")));
     assert.equal(config.app.windows.find(w => w.label === "main").backgroundThrottling, "throttle");
-    assert.ok(config.app.security.csp.includes("frame-src " + standard + "/research/beam"));
-    const csp = config.app.security.csp.replace(standard, frontend).replace("frame-ancestors 'none'; ", "");
+    // This single-WebView harness probes WebKit visibility only. The independent
+    // native Hub/Installer/Workbench run is exercised by hub-lese-macos.mjs.
+    assert.ok(config.app.security.csp.includes("frame-src 'none'"));
+    const csp = config.app.security.csp.replace("frame-src 'none'", "frame-src " + frontend + "/research/beam")
+      .replace("frame-ancestors 'none'; ", "");
     const page = (await read(path.join(ui, "index.html")))
       .replace("<head>", '<head><meta http-equiv="Content-Security-Policy" content="' + csp + '">')
       .replace('<script src="./hub-boot-probe.js">', '<script src="./mock-tauri.js"></script>$&')
@@ -217,10 +220,10 @@ try {
     const driver = await read(path.join(fixture, "test-driver.js"));
     await put("test-driver.js", local ? driver.replace("/*LOCAL*/null", JSON.stringify(local)) :
       driver.replace("__FIXTURE__", localModel));
-    const channel = "hub-study-channel.js";
-    const bridge = await read(path.join(ui, channel));
-    assert.equal(bridge.split(standard).length, 2);
-    await put(channel, bridge.replace(standard, frontend));
+    const peer = await read(path.join(fixture, "peer.mjs"));
+    await put("hub-study-window.js", peer.replace(standard, frontend)
+      .replace("../../../../apps/workbench-gui/ui/study-visit.js", "./study-visit.js"));
+    await put("study-visit.js", await read(path.join(ROOT, "apps/workbench-gui/ui/study-visit.js")));
     const args = [ui, temp, frontend];
     if (viewOnly || (editorMode && !probe)) args.push("--show-editor");
     const run = await exec(host, args, { timeout: 105_000, maxBuffer: 2500000 });

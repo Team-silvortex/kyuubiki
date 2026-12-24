@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { ROOT } from "./desktop-shell-regression.shared.mjs";
+
+// Only replace native process launch and Tauri channels. The second page loads
+// the same shell, grant checks, VM adapter and editor as the desktop program.
+const root = path.join(ROOT, "apps/workbench-gui/ui");
+const origin = "http://tauri.localhost";
+
+function mockPipe() {
+  if (typeof window.studyPipe !== "function") return;
+  const core = (window.__TAURI__ ??= { core: {} }).core;
+  const original = core.invoke;
+  let events;
+  core.Channel = class {};
+  window.receiveVisit = data => events.onmessage(data);
+  core.invoke = async (name, args = {}) => {
+    if (name === "open_study_window" || name === "attach_study_visit") events = args.events;
+    if (["open_study_window","write_study_window","close_study_visit",
+      "attach_study_visit","focus_study_visit","write_study_visit"].includes(name))
+      return window.studyPipe(name, args.id, args.data);
+    return original(name, args);
+  };
+}
+
+export const pipeScript = "\n(" + mockPipe.toString() + ")();";
+
+export async function studyWindows(page, errors) {
+  const workbench = await page.context().newPage();
+  const state = { opened: 0, beforeOpen: undefined };
+  let owner, attached = false;
+  const config = JSON.parse(await readFile(path.join(root, "../src-tauri/tauri.conf.json"), "utf8"));
+  workbench.setDefaultTimeout(16_000);
+  workbench.on("pageerror", error => errors.push("Workbench: " + error.message.slice(0, 160)));
+  await workbench.route(origin + "/**", async route => {
+    const req = route.request(), url = new URL(req.url());
+    assert.equal(req.method(), "GET");
+    assert.equal(req.headers().authorization, undefined);
+    if (url.pathname === "/mock-pipe.js") return route.fulfill({ contentType:"text/javascript", body:pipeScript });
+    const file = path.resolve(root, "." + decodeURIComponent(url.pathname));
+    assert.ok(file.startsWith(root + path.sep));
+    if (url.pathname === "/study.html") {
+      const body = (await readFile(file,"utf8")).replace('<script type="module"',
+        '<script src="./mock-pipe.js"></script><script type="module"');
+      return route.fulfill({contentType:"text/html", body, headers:{"Content-Security-Policy":config.app.security.csp}});
+    }
+    return route.fulfill({path:file});
+  });
+  await workbench.exposeBinding("studyPipe", async ({ frame }, name, id, data) => {
+    assert.equal(frame, workbench.mainFrame());
+    assert.ok(owner);
+    if (name === "attach_study_visit") {
+      assert.ok(!attached);
+      attached = true;
+      return owner;
+    }
+    if (name === "focus_study_visit") return workbench.bringToFront();
+    assert.equal(name, "write_study_visit");
+    assert.equal(id, owner);
+    return page.evaluate(value => window.receiveVisit(value), data);
+  });
+  await page.exposeBinding("studyPipe", async ({ frame }, name, id, data) => {
+    assert.equal(frame, page.mainFrame());
+    assert.match(id, /^[a-f0-9]{32}$/);
+    if (name === "open_study_window") {
+      assert.ok(!owner);
+      owner = id;
+      attached = false;
+      await state.beforeOpen?.(workbench);
+      await workbench.goto(origin + "/study.html");
+      assert.ok(attached);
+      return ++state.opened;
+    }
+    assert.equal(id, owner);
+    if (name === "close_study_visit") { owner = undefined; return; }
+    assert.equal(name, "write_study_window");
+    assert.ok(!JSON.stringify(data).includes("test-session-only"));
+    return workbench.evaluate(value => window.receiveVisit(value), data);
+  });
+  await page.bringToFront();
+  return { workbench, windows:state, frame:workbench.frameLocator("#workbench-frame") };
+}

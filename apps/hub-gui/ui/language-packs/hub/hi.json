@@ -4,9 +4,9 @@
   "language": "hi",
   "targetSurface": "hub",
   "name": "Hindi Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Hindi UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "पुल का नमूना पैकेज या रिलीज़ नोट"
     },
     "dynamic": {
+      "modelNotStarted": "Lese इस चरण को सत्यापित नहीं कर सका। चरण भेजा नहीं गया। योजना जाँचकर फिर कोशिश करें।",
+      "modelUnconfirmed": "चरण भेजा गया, लेकिन पुष्टि नहीं मिली। फिर कोशिश करने से पहले गंतव्य विंडो जाँचें।",
       "workloadConfirmClear": "Hub की लाइब्रेरी खाली करें? मूल पैकेज नहीं हटेंगे।",
       "workloadTrust": "इस सर्वर से सीधे जुड़ें और इसे भरोसेमंद के रूप में सहेजें? भरोसा हो तभी आगे बढ़ें।",
       "workloadInvalidJson": "लाइब्रेरी फ़ाइल में मान्य JSON नहीं है। फ़ाइल जाँचकर फिर कोशिश करें।",

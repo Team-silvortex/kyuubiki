@@ -4,7 +4,7 @@ const en={
   open:"Lese", rack:"Instrument support", beam:"Cantilever", title:"Design an instrument support",
   beamTitle:"Size a cantilever from a blank project",
   stand:"3D stand",standTitle:"Find a lighter 3D instrument stand",
-  standIntro:"Three designs, three loads per design. The model selects three or four legs, then revises their cross-sections after reading the response. The lightest passing design remains the reference.",
+  standIntro:"The model tests three designs using your loads and stock. It adjusts three or four legs after each solve set, keeping the least-volume design that passes every load.",
   field:"Field transfer", fieldTitle:"Follow a field through a single cell",
   fieldIntro:"The model chooses a starter by its potential constraints. It projects a synthetic heat load, then checks for a free temperature before computing thermal stress. This is not Joule heating.",
   fixed:"Control: prescribe all potentials and retain the heat result if all temperatures are fixed.",
@@ -27,6 +27,7 @@ const en={
   build:"Build", read:"Read results", revise:"Resize", select:"Select", repair:"Correct script",
   window:"Keep bar centerlines outside the service window", cases:"Simultaneous forces",
   unavailable:"The Lese step did not finish. Check the last saved version before retrying.",
+  inspectionRejected:"The model could not request inspection. No project was created. Try a different model or First study.",
   rejected:"No change committed for this step. Check the last saved version before restarting.",
   preflight:"Check the solver pool in Installer → Services. The model was not called.",
   bridge:"The Hub native connection is unavailable. Reopen the desktop Hub. No model call.",
@@ -34,6 +35,7 @@ const en={
   expired:"This approval expired. Review the scope and approve a new study.",
   approval:"Settings or the active study changed. Review the connection and approve again.",
   pool:"The editor and the inspected Agents differ. Check Installer → Services before a new study.",
+  poolMismatch:"Installer could not match the approved Agents. Check their identities and builds in Services.",
   ticket:"No verified Installer receipt. Bring Installer to the front and check Services.",
   flow:"Hub could not start the study. Check the study settings. No project was created.",
   editor:"No verified Workbench connection. Check the editor runtime in Installer → Services.",
@@ -43,7 +45,7 @@ const zh={
   open:"Lese",rack:"仪器支架",beam:"悬臂梁",title:"设计仪器支架",
   beamTitle:"从空白项目设计悬臂梁",
   stand:"三维支架",standTitle:"为仪器设计更轻的三维支架",
-  standIntro:"共三轮，每轮验证三档载荷。模型选用三条或四条支腿，读取结果后修改截面。优先在已达标的最轻方案上继续修改。",
+  standIntro:"模型按指定载荷和可选截面试算三个方案。每轮根据结果调整三条或四条支腿，优先改进所有工况都达标且体积最小的方案。",
   field:"场传递", fieldTitle:"检查单元里的场传递",
   fieldIntro:"模型按电势边界选择初始单元，传递合成热载荷。有自由温度点才计算热应力。这个示例不是焦耳热仿真。",
   fixed:"对照组：指定所有节点电势，温度全被指定时保留热场。",
@@ -63,6 +65,7 @@ const zh={
   inspect:"申请检查", installer:"Installer · 核实求解服务",workbench:"Workbench · 已核对执行器",
   build:"建模",read:"读回结果",revise:"调整截面",select:"选择方案",repair:"修正脚本",
   window:"杆件中心线须避开检修窗口",cases:"同时施加的力",unavailable:"Lese 步骤未完成，请核对最后保存的版本再重试。",
+  inspectionRejected:"模型没能生成有效的检查脚本，未创建项目。请切换模型或选择「首次研究」。",
   rejected:"这一步未提交，请核对已保存的版本再重新开始。",
   preflight:"请在 Installer → 服务中核对求解节点。本次未调用模型。",
   bridge:"Hub 原生连接不可用，请重新打开桌面版 Hub。未调用模型。",
@@ -70,6 +73,7 @@ const zh={
   expired:"本次授权已过期，请重新核对并批准。",
   approval:"设置或当前研究已改变，请核对连接后重新批准。",
   pool:"编辑器和已检查的 Agent 不一致，请先到 Installer → 服务核对。",
+  poolMismatch:"Installer 检查的求解节点与批准时不符。请到「服务」核对 Agent 身份和构建版本。",
   ticket:"未收到可核验的 Installer 回执。请把 Installer 切到前台并检查服务。",
   flow:"Hub 未能启动本轮研究，请检查设置。尚未创建工程。",
   editor:"Workbench 连接未确认，请到 Installer → 服务检查编辑器运行时。",
@@ -118,7 +122,7 @@ export function leseIssue(lang, step, code) {
   const t=leseLabels(lang);
   if (!Object.hasOwn(t,step)) return t.unknown;
   const note=Object.hasOwn(reasons,code) ? reasons[code][t===zh?1:0] : undefined;
-  if (note && step==="rejected") return note+" · "+t[step];
+  if (note && (step==="rejected" || step==="inspectionRejected")) return note+" · "+t[step];
   return note ? t[step]+" ("+note+")" : t[step];
 }
 

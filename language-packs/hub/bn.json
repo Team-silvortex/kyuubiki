@@ -4,9 +4,9 @@
   "language": "bn",
   "targetSurface": "hub",
   "name": "Bengali Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Bengali UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "সেতুর নমুনা প্যাকেজ বা সংস্করণের নোট"
     },
     "dynamic": {
+      "modelNotStarted": "Lese ধাপটি যাচাই করতে পারেনি, তাই এটি পাঠানো হয়নি। পরিকল্পনা দেখে আবার চেষ্টা করুন।",
+      "modelUnconfirmed": "ধাপটি পাঠানো হয়েছে, কিন্তু নিশ্চিতকরণ আসেনি। আবার চেষ্টা করার আগে গন্তব্য উইন্ডোটি দেখুন।",
       "workloadConfirmClear": "Hub লাইব্রেরি খালি করবেন? মূল প্যাকেজ মুছবে না।",
       "workloadTrust": "সার্ভারে সরাসরি সংযোগ দিয়ে এটি বিশ্বস্ত হিসেবে সংরক্ষণ করবেন? বিশ্বাস করলে তবেই এগিয়ে যান।",
       "workloadInvalidJson": "লাইব্রেরি ফাইলে বৈধ JSON নেই। ফাইল পরীক্ষা করে আবার চেষ্টা করুন।",

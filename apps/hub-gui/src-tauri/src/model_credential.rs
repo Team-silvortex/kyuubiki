@@ -62,22 +62,44 @@ trait Store {
     fn remove(&self) -> Result<()>;
 }
 
+// Project only a bounded recovery hint. Never forward the platform error,
+// which may describe the account or the backing store.
+#[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
+fn storage_failure(error: keyring::Error) -> &'static str {
+    #[cfg(target_os = "macos")]
+    if let keyring::Error::PlatformFailure(source) | keyring::Error::NoStorageAccess(source) =
+        &error
+        && let Some(error) = source.downcast_ref::<security_framework::base::Error>()
+    {
+        match error.code() {
+            -128 | -25293 => return "credential_denied",
+            -25307 => return "credential_no_store",
+            -25308 => return "credential_interaction",
+            _ => {}
+        }
+    }
+    match error {
+        keyring::Error::NoStorageAccess(_) => "credential_inaccessible",
+        _ => UNAVAILABLE,
+    }
+}
+
 #[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
 impl Store for keyring::Entry {
     fn read(&self) -> Result<Option<Zeroizing<Vec<u8>>>> {
         match self.get_secret() {
             Ok(bytes) => Ok(Some(Zeroizing::new(bytes))),
             Err(keyring::Error::NoEntry) => Ok(None),
-            Err(_) => Err(UNAVAILABLE),
+            Err(error) => Err(storage_failure(error)),
         }
     }
 
     fn save(&self, bytes: &[u8]) -> Result<()> {
-        self.set_secret(bytes).map_err(|_| UNAVAILABLE)
+        self.set_secret(bytes).map_err(storage_failure)
     }
 
     fn remove(&self) -> Result<()> {
-        self.delete_credential().map_err(|_| UNAVAILABLE)
+        self.delete_credential().map_err(storage_failure)
     }
 }
 
@@ -86,7 +108,7 @@ fn with_store<T>(binding: &Binding, operation: impl FnOnce(&dyn Store) -> Result
     let _lock = ACCESS.lock().map_err(|_| UNAVAILABLE)?;
     #[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
     {
-        let entry = keyring::Entry::new(SERVICE, &account).map_err(|_| UNAVAILABLE)?;
+        let entry = keyring::Entry::new(SERVICE, &account).map_err(storage_failure)?;
         operation(&entry)
     }
     #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
@@ -111,7 +133,7 @@ impl Record {
             || !bytes[..REV_LEN].iter().all(u8::is_ascii_hexdigit)
             || !valid_key(&bytes[REV_LEN..])
         {
-            return Err(UNAVAILABLE);
+            return Err("credential_record");
         }
         Ok(Some(Self(bytes)))
     }

@@ -130,7 +130,10 @@ export function installWorkbenchCheckpointHost(frame: HTMLIFrameElement,
 }
 
 export function createWorkbenchCheckpointClient(host: Window = window, timeoutMs = 4000): (CheckpointJournal & { dispose(): void }) | null {
-  if (host.parent === host || new URLSearchParams(host.location.search).get("desktopLayout") !== "1") return null;
+  // Study frames request this journal only, never the full desktop layout.
+  // The marker is not authority: pin the parent and session before sending metadata.
+  if (host.parent === host || (host.location.hash !== "#desktopCheckpoint=1" &&
+    new URLSearchParams(host.location.search).get("desktopLayout") !== "1")) return null;
   const client = createJournalSessionClient(host, timeoutMs, protocol, "checkpoint", codes,
     (request, result) => validateResult(request.action, result, request.intent));
   return {

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/module-function-coverage-evidence.schema.json",
   "schema_version": "kyuubiki.module-function-coverage-evidence/v2",
-  "summary": "Installed Rust Headless SDK operation on remote Linux with Cargo installation, source-detached execution, an isolated empty runtime PATH, workflow lifecycle coverage, a native real-solver material study, fail-closed input handling, post-failure recovery, binary digests, and residue-free cleanup. Cross-language SDK parity remains qualified by the separate official SDK validation evidence.",
+  "summary": "Installed Rust Headless SDK operation on remote Linux with Cargo installation, source-detached execution, an isolated empty runtime PATH, workflow lifecycle coverage, a native real-solver material study, fail-closed input handling, post-failure recovery, binary digests, and residue-free cleanup. Separate Python wheel and Elixir Hex archive studies use a source-detached, Installer-managed Linux runtime and independently cross-read exports after two service restarts. They do not cover public package distribution, abrupt termination or the whole runtime API suite.",
   "paradigm_contract_evidence": {
     "sdk_headless": [
       {
@@ -66,6 +66,84 @@
         "\"recovery_validation_ok\": true",
         "\"work_root_removed\": true",
         "\"residue_count\": 0"
+      ]
+    },
+    {
+      "id": "python-installed-research-linux-3103",
+      "status": "proven",
+      "grade": "operational",
+      "modules": [
+        "sdk-headless"
+      ],
+      "paradigms": [
+        "sdk_headless"
+      ],
+      "dimensions": [
+        "execution",
+        "recovery"
+      ],
+      "files": [
+        "releases/usability-evidence/current/installed-sdk-study-3.10.3.json",
+        "tests/integration/installed-sdk-study.py",
+        "tests/integration/installed-sdk-readback.py",
+        "sdks/python/kyuubiki_sdk/control_plane.py",
+        "sdks/python/tests/test_library_checkpoints.py"
+      ],
+      "required_text": [
+        "kyuubiki.installed-library-study/v1",
+        "kyuubiki_headless_sdk-3.10.3-py3-none-any.whl",
+        "\"platform\": \"linux-x86_64\"",
+        "\"runtime\": \"installer-managed\"",
+        "\"source_detached\": true",
+        "\"job\": \"0a871781be412f20\"",
+        "\"revision\": \"24fd808a16a5235a\"",
+        "50c9ab48a3a3f7c7741ed21f966e877b44904163b98332d27ddab4954c79454d",
+        "b326fdfa1b01ae9e3f8b6b69bfefe42c786044f3c5cfd031775de3c339af03e0",
+        "63d01077a7bc7ea5345bcba0f121a074e80b2c38e9749f825c3947b12aba8299",
+        "checkpoint_superseded",
+        "c.fetch_checkpoint(\"version\"",
+        "/versions/after/{_library_id(expected_version_id)}",
+        "independent export content",
+        "actual solver input"
+      ]
+    },
+    {
+      "id": "elixir-installed-research-linux-3103",
+      "status": "proven",
+      "grade": "operational",
+      "modules": [
+        "sdk-headless"
+      ],
+      "paradigms": [
+        "sdk_headless"
+      ],
+      "dimensions": [
+        "execution",
+        "recovery"
+      ],
+      "files": [
+        "releases/usability-evidence/current/installed-sdk-study-3.10.3.json",
+        "tests/integration/installed-sdk-study.exs",
+        "tests/integration/installed-sdk-readback.py",
+        "sdks/elixir/lib/kyuubiki_sdk/control_plane_client.ex",
+        "sdks/elixir/test/smoke_test.exs"
+      ],
+      "required_text": [
+        "kyuubiki.installed-library-study/v1",
+        "kyuubiki_sdk-3.10.3.tar",
+        "\"platform\": \"linux-x86_64\"",
+        "\"runtime\": \"installer-managed\"",
+        "\"source_detached\": true",
+        "\"job\": \"8e8b078a8fffffb9\"",
+        "\"revision\": \"f98d826a1c3dde5d\"",
+        "06ff73caee223c29a5ba0235f9b3ea562466473d157a2e9501793f2b9bf60b9f",
+        "b1fe08a158f57de551d4f1c5c1d0d4eed416a143070ed83587443fa38a914bc1",
+        "62dcb7d687fd4ac7cf6d2c06d8d98bb23eb9e57718f3b896e5e6fd7079b8f62b",
+        "checkpoint_superseded",
+        "Client.fetch_checkpoint(client, :version",
+        "/versions/after/#{base}",
+        "independent export content",
+        "actual solver input"
       ]
     }
   ]

@@ -30,7 +30,7 @@ final class StudyHost: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKN
         guard let url = task.request.url, url.host == "localhost", task.request.httpMethod == "GET"
         else { task.didFailWithError(URLError(.unsupportedURL)); return }
         let key = url.path == "/" ? "index.html" : String(url.path.dropFirst())
-        let injected = ["index.html", "hub-study-channel.js",
+        let injected = ["index.html", "hub-study-window.js", "study-visit.js",
                         "test-driver.js", "mock-tauri.js"].contains(key)
         let file = (injected ? temp : assets).appendingPathComponent(key).standardizedFileURL.resolvingSymlinksInPath()
         guard (injected || file.path.hasPrefix(assets.path + "/")),

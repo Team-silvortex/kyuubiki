@@ -49,53 +49,30 @@ Instead, each snapshot records:
   Generated channel-to-version registry that gives desktop and installer
   surfaces one unified update view.
 
-## Scaffolding
+## Preparing a checkpoint
 
-Create the next snapshot scaffold with:
+1. Use the previous snapshot as a structural reference. Add the new source
+   version to `index.json` and `snapshots/<version>.json`. Record the base
+   commit explicitly; do not guess a future commit hash. Archive the previous
+   entry without modifying its verification results.
+2. Align the first-party manifests, lockfile package versions, brand,
+   book, language packs, and the channel, integrity and disk-hygiene contracts
+   in `deploy/`. Keep independent schema versions and sealed candidates pinned.
+3. Regenerate the derived files and check the result from the repository root:
 
-```bash
-node ./scripts/create-release-snapshot.mjs --self-test
-node ./scripts/create-release-snapshot.mjs 1.6.1 --status staged --dry-run
-node ./scripts/create-release-snapshot.mjs 1.6.1 --status staged
+```sh
+make sync-desktop-shared sync-doc-book-version
+make build-update-catalog build-installation-docs
+make check-version-line check-language-packs check-desktop-shared
+make check-doc-book check-doc-inventory
+make architecture-check
+git diff --check
 ```
 
-The script updates `releases/index.json` and creates
-`releases/snapshots/<version>.json`.
-
-New snapshot scaffolds now seed frontend verification with:
-
-- `npm run typecheck`
-- `npm run build`
-- `npm run check:workflow-preflight`
-
-That keeps workflow topology plus browser-backed layout/search validation
-visible in the release record instead of leaving workflow-heavy frontend
-quality as an unwritten expectation.
-
-Snapshot scaffolds also seed repository verification with:
-
-- `git diff --check`
-- `make audit-project-organization`
-- `make operator-package-preflight`
-- `make architecture-check`
-
-That keeps repository organization, installer test module boundaries, external
-operator package manifests, SDK API version gates, host version gates, and
-read-only dynamic-loading safety visible in release records. The architecture
-check is the aggregate guard that also exercises docs manifest validation,
-focused Operator TaskIR checks, and the Rust live operator task path.
-
-If the snapshot is created with `--status current`, the same command also
-advances:
-
-- `deploy/update-channels.json`
-- `deploy/installation-integrity-contract.json`
-
-Regenerate the unified update catalog after channel or snapshot changes with:
-
-```bash
-./scripts/kyuubiki build-update-catalog
-```
+4. Record the actual host, version and checks for installed builds. An older
+   receipt, a successful package build and a startup from the build tree are
+   not installed evidence. Verify retained reports with the native checker.
+   Changing the local catalog does not publish an installer or a registry package.
 
 ## Current policy
 

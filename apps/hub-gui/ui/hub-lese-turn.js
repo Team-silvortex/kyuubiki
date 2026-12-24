@@ -15,7 +15,8 @@ export function studyTurns({author,carrier,check,waitVisible,send}) {
   const visits=new Set();
   let program,observed;
   async function run(msg,route,stage,trials,onExecute,afterExecute,validate=matchesRejection) {
-    ensure(msg.stage===stage && msg.scope?.epoch===route.envelope.target.visit && !visits.has(msg.scope.session));
+    ensure(msg.stage===stage && msg.scope?.window==="workbench" && /^[a-f0-9]{32}$/.test(msg.scope.session) &&
+      msg.scope.epoch===route.envelope.target.visit && !visits.has(msg.scope.session));
     visits.add(msg.scope.session);
     if (msg.feedback) {
       ensure(program?.stage===stage && validate(observed,msg.feedback));

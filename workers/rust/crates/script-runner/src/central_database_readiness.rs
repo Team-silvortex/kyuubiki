@@ -16,6 +16,8 @@ const REQUIRED_FILES: &[&str] = &[
     "apps/web/lib/kyuubiki_web/central_store_router.ex",
     "apps/web/lib/kyuubiki_web/storage/central_database.ex",
     "apps/web/lib/kyuubiki_web/storage/schema_setup.ex",
+    "apps/web/lib/kyuubiki_web/storage/database_migrations.ex",
+    "apps/web/lib/kyuubiki_web/storage/runtime_schema.ex",
     "apps/frontend/src/lib/api/central-store-client.ts",
     "apps/frontend/src/lib/api/central-store-types.ts",
     "schemas/central-database-policy.schema.json",
@@ -164,7 +166,15 @@ fn required_text_checks() -> Vec<(&'static str, &'static str)> {
         ),
         (
             "apps/web/lib/kyuubiki_web/storage/schema_setup.ex",
-            "CentralDatabase.create_table_sqls",
+            "DatabaseMigrations.boot!",
+        ),
+        (
+            "apps/web/lib/kyuubiki_web/storage/database_migrations.ex",
+            "RuntimeSchema.statements(backend) ++ additions",
+        ),
+        (
+            "apps/web/lib/kyuubiki_web/storage/runtime_schema.ex",
+            "CentralDatabase.create_table_sqls(backend)",
         ),
         (
             "apps/frontend/src/lib/api/central-store-client.ts",
@@ -246,7 +256,15 @@ fn self_test_files() -> HashMap<String, String> {
         ),
         (
             "apps/web/lib/kyuubiki_web/storage/schema_setup.ex".to_string(),
-            "CentralDatabase.create_table_sqls".to_string(),
+            "DatabaseMigrations.boot!".to_string(),
+        ),
+        (
+            "apps/web/lib/kyuubiki_web/storage/database_migrations.ex".to_string(),
+            "RuntimeSchema.statements(backend) ++ additions".to_string(),
+        ),
+        (
+            "apps/web/lib/kyuubiki_web/storage/runtime_schema.ex".to_string(),
+            "CentralDatabase.create_table_sqls(backend)".to_string(),
         ),
         (
             "apps/frontend/src/lib/api/central-store-client.ts".to_string(),
@@ -357,5 +375,21 @@ mod tests {
     fn self_test_fixture_is_ready() {
         let report = validate("cloud", "postgres", &self_test_env(), self_test_files());
         assert!(!has_issues(&report));
+    }
+
+    #[test]
+    fn requires_each_step_from_boot_to_store_tables() {
+        for name in ["schema_setup", "database_migrations", "runtime_schema"] {
+            let path = format!("apps/web/lib/kyuubiki_web/storage/{name}.ex");
+            assert!(super::REQUIRED_FILES.contains(&path.as_str()));
+            let mut files = self_test_files();
+            // A recipe digest alone is not an executable migration.
+            files.insert(
+                path.clone(),
+                "digest(RuntimeSchema.statements(backend))".into(),
+            );
+            let report = validate("cloud", "postgres", &self_test_env(), files);
+            assert!(super::issues(&report).iter().any(|s| s.contains(&path)));
+        }
     }
 }

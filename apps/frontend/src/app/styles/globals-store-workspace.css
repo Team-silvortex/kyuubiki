@@ -12,7 +12,24 @@
   overflow: hidden;
 }
 .store-marketplace-dialog[open] { display: flex; flex-direction: column; }
-.store-marketplace-dialog::backdrop { background: rgb(6 10 15 / 78%); }
+.store-marketplace-dialog::backdrop, .store-approval::backdrop { background: rgb(6 10 15 / 78%); }
+.store-approval {
+  width: min(28rem, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  box-sizing: border-box;
+  margin: auto;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel, #252a31);
+  color: var(--text, #edf1f5);
+  font: inherit;
+  line-height: 1.45;
+}
+.store-approval h3 { margin: 0; }
+.store-approval code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+.store-approval .button-row { margin-top: 16px; justify-content: flex-end; }
 .store-workspace-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .store-marketplace-dialog .workbench-panel-pages { flex: 1; min-height: 0; padding: 12px 16px; }
 .store-marketplace-dialog .store-entry-list { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); align-items: start; }
@@ -58,6 +75,26 @@
 .store-identity-settings { margin-block: 12px; }
 .store-identity-settings summary { cursor: pointer; font-weight: 600; padding-block: 8px; }
 .store-identity-fields { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 12px; }
+.store-account[data-project-operators],
+[data-project-operators] .store-identity-fields {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+[data-project-operators] .store-identity-fields :is(select, button, details, .button-row, code) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+[data-project-operators] .store-identity-fields select { width: 100%; text-overflow: ellipsis; }
+[data-project-operator-activation-error] { white-space: pre-wrap; }
+.store-operator-recovery, .store-operator-receipt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+.store-operator-receipt { padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+.store-operator-receipt pre { max-height: 16rem; margin: 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .store-identity-fields .form-field, .store-identity-fields input, .store-identity-fields textarea { min-width: 0; width: 100%; box-sizing: border-box; }
 .store-identity-fields textarea { resize: vertical; font-family: monospace; }
 .store-account-session code { overflow-wrap: anywhere; }

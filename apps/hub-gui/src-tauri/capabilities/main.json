@@ -15,6 +15,7 @@
     "allow-project-bundle-inspect",
     "allow-project-bundle-pick-path",
     "allow-save-study-document",
+    "allow-study-window",
     "allow-model-credential",
     "allow-model-completion",
     "allow-lese-visit",

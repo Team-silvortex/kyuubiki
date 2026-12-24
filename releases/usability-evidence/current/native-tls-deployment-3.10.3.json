@@ -1,0 +1,195 @@
+{
+  "schema": "kyuubiki.native-tls-deployment/v1",
+  "date_utc": "2026-12-23",
+  "version": "3.10.3",
+  "base_commit": "81b0a62202601bbcfee9315273c70d69b6b2cc9a",
+  "local_changes": true,
+  "scope": "macos-arm64/linux-x86_64/native-tls-token/package-deployment-recovery",
+  "entry": "docs/operator-store-integration.html#native-tls-cross-host-qualification",
+  "controller": "macOS arm64 release test client, matched sources on both trials",
+  "host": "Linux x86_64 Installer-managed CLI in a fresh private test root per trial",
+  "sources": {
+    "initial": {
+      "workers/rust/crates/cli/tests/operator_deployment_tls_host.rs": "1a719b6f47bf2db013a7389ab7f8a282ed17dc4adaf293333daf52aea4ddf24c",
+      "workers/rust/crates/cli/tests/support/operator_cross_host_transport.rs": "c1452229165822b3df2c7e0b76dcd7a0cfe35784e4411494c77f66e3f450ea32",
+      "workers/rust/crates/cli/tests/operator_deployment_cross_host.rs": "a08d333694306d820ca10f6af649e061af8fa77272aaed03dbb3d6d533cdd22d",
+      "workers/rust/Cargo.lock": "e3519990b7d02f87a82f009cbd782be80d229b77b877aa5e54c6ff4088710bc6"
+    },
+    "matched": {
+      "workers/rust/crates/cli/tests/operator_deployment_tls_host.rs": "1a719b6f47bf2db013a7389ab7f8a282ed17dc4adaf293333daf52aea4ddf24c",
+      "workers/rust/crates/cli/tests/support/operator_cross_host_transport.rs": "2f07d06d53abdd73c81a7f62045d5b0c4ffd412000fb9fbed2308c16cea0f3ec",
+      "workers/rust/crates/cli/tests/operator_deployment_cross_host.rs": "51935b1c67e19e1a5d1f470f0913630a67b60dbf7bc5087ba8d634af949f85d2",
+      "workers/rust/Cargo.lock": "e3519990b7d02f87a82f009cbd782be80d229b77b877aa5e54c6ff4088710bc6"
+    }
+  },
+  "library_bytes": 5409824,
+  "template_profile": "debug",
+  "input": [2,4,8],
+  "store_session": false,
+  "assertions_per_phase": ["wrong token rejected","wrong server name rejected","untrusted root rejected","plaintext refused before any RPC reply","valid control read back"],
+  "limits": ["Client deliberately discarded a successful commit acknowledgement; this is not a network outage.","Initial host compiled before the client-side diagnostic and evidence changes; all three test sources matched on the second trial.","Trusted staged template only; not a published package, account, GUI, WAN, power loss or another architecture."],
+  "trials": [
+    {
+      "trial": 1,
+      "host_sources": "initial",
+      "public_ca_pem_sha256": "c585f4203d137f7478c7831a280db093a7d4300e3b999c041317e5c588f297d7",
+      "host_pids": [3916435,3921887],
+      "client_test_seconds": {
+        "deploy": 9.17,
+        "verify": 1.35
+      },
+      "host_test": {
+        "status": 0,
+        "result": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 191.70s"
+      },
+      "installed_entrypoint_sha256": "344c82ffa46752aed55176ba55df6f957493f038a450a82d263f56594fc9e0ca",
+      "deploy": {
+        "agent_sha256": "d6b126f21fa374a4f2f4b73e9e13825398622169b8636aba68e724852762347c",
+        "authenticated": true,
+        "commits": 1,
+        "controller": ["macos","aarch64"],
+        "encrypted": true,
+        "initial": "missing",
+        "mode": "tls_api_token",
+        "observations": {
+          "fault": "test_commit_response_lost",
+          "plaintext_refusal": "tls_fatal_decode_error",
+          "reconciled": "installed_restart_required",
+          "source_reads": 83
+        },
+        "package": {
+          "entrypoint_sha256": "344c82ffa46752aed55176ba55df6f957493f038a450a82d263f56594fc9e0ca",
+          "manifest_sha256": "cbd8872e937bbbacefee29eaa8b7140bcfe7e41a39e0f997461952730d6db4ed",
+          "operators": [
+            {
+              "kind": "extract",
+              "operator_id": "extract.template_summary"
+            }
+          ],
+          "package_id": "operator.template.summary",
+          "package_version": "0.1.0"
+        },
+        "phase": "deploy",
+        "platform": "linux-x86_64",
+        "process": "agent-instance-3916435-1798055678658-1",
+        "scope": "non_loopback",
+        "started": 0
+      },
+      "verify": {
+        "agent_sha256": "d6b126f21fa374a4f2f4b73e9e13825398622169b8636aba68e724852762347c",
+        "authenticated": true,
+        "commits": 0,
+        "controller": ["macos","aarch64"],
+        "encrypted": true,
+        "initial": "ready",
+        "mode": "tls_api_token",
+        "observations": {
+          "executed_sha256": "344c82ffa46752aed55176ba55df6f957493f038a450a82d263f56594fc9e0ca",
+          "other_version": "version_conflict",
+          "plaintext_refusal": "tls_fatal_decode_error",
+          "retired_token": "cross_host_authentication_failed",
+          "stale_process": "deployment_agent_changed",
+          "sum": 14
+        },
+        "package": {
+          "entrypoint_sha256": "344c82ffa46752aed55176ba55df6f957493f038a450a82d263f56594fc9e0ca",
+          "manifest_sha256": "cbd8872e937bbbacefee29eaa8b7140bcfe7e41a39e0f997461952730d6db4ed",
+          "operators": [
+            {
+              "kind": "extract",
+              "operator_id": "extract.template_summary"
+            }
+          ],
+          "package_id": "operator.template.summary",
+          "package_version": "0.1.0"
+        },
+        "phase": "verify",
+        "platform": "linux-x86_64",
+        "process": "agent-instance-3921887-1798055841654-1",
+        "scope": "non_loopback",
+        "started": 1
+      }
+    },
+    {
+      "trial": 2,
+      "host_sources": "matched",
+      "public_ca_pem_sha256": "962606b3e657f1fa6c34f3e05f8ab852274c0fad0491cab652f0891c482fe2f8",
+      "host_pids": [3929321,3930764],
+      "client_test_seconds": {
+        "deploy": 11.15,
+        "verify": 1.1
+      },
+      "host_test": {
+        "status": 0,
+        "result": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 65.34s"
+      },
+      "installed_entrypoint_sha256": "344c82ffa46752aed55176ba55df6f957493f038a450a82d263f56594fc9e0ca",
+      "deploy": {
+        "agent_sha256": "d6b126f21fa374a4f2f4b73e9e13825398622169b8636aba68e724852762347c",
+        "authenticated": true,
+        "commits": 1,
+        "controller": ["macos","aarch64"],
+        "encrypted": true,
+        "initial": "missing",
+        "mode": "tls_api_token",
+        "observations": {
+          "fault": "test_commit_response_lost",
+          "plaintext_refusal": "tls_fatal_decode_error",
+          "reconciled": "installed_restart_required",
+          "source_reads": 83
+        },
+        "package": {
+          "entrypoint_sha256": "344c82ffa46752aed55176ba55df6f957493f038a450a82d263f56594fc9e0ca",
+          "manifest_sha256": "cbd8872e937bbbacefee29eaa8b7140bcfe7e41a39e0f997461952730d6db4ed",
+          "operators": [
+            {
+              "kind": "extract",
+              "operator_id": "extract.template_summary"
+            }
+          ],
+          "package_id": "operator.template.summary",
+          "package_version": "0.1.0"
+        },
+        "phase": "deploy",
+        "platform": "linux-x86_64",
+        "process": "agent-instance-3929321-1798056070676-1",
+        "scope": "non_loopback",
+        "started": 0
+      },
+      "verify": {
+        "agent_sha256": "d6b126f21fa374a4f2f4b73e9e13825398622169b8636aba68e724852762347c",
+        "authenticated": true,
+        "commits": 0,
+        "controller": ["macos","aarch64"],
+        "encrypted": true,
+        "initial": "ready",
+        "mode": "tls_api_token",
+        "observations": {
+          "executed_sha256": "344c82ffa46752aed55176ba55df6f957493f038a450a82d263f56594fc9e0ca",
+          "other_version": "version_conflict",
+          "plaintext_refusal": "tls_fatal_decode_error",
+          "retired_token": "cross_host_authentication_failed",
+          "stale_process": "deployment_agent_changed",
+          "sum": 14
+        },
+        "package": {
+          "entrypoint_sha256": "344c82ffa46752aed55176ba55df6f957493f038a450a82d263f56594fc9e0ca",
+          "manifest_sha256": "cbd8872e937bbbacefee29eaa8b7140bcfe7e41a39e0f997461952730d6db4ed",
+          "operators": [
+            {
+              "kind": "extract",
+              "operator_id": "extract.template_summary"
+            }
+          ],
+          "package_id": "operator.template.summary",
+          "package_version": "0.1.0"
+        },
+        "phase": "verify",
+        "platform": "linux-x86_64",
+        "process": "agent-instance-3930764-1798056110125-1",
+        "scope": "non_loopback",
+        "started": 1
+      }
+    }
+  ]
+}

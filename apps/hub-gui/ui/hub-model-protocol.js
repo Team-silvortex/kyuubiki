@@ -1,8 +1,46 @@
 import { studyProviderCode, studyRequestId } from "./shared/study-model-evidence.js";
+import { chatJsonOptions, providerAt, providerDirectory } from "./shared/model-providers.js";
 
 // Only this adapter needs to know the provider's request and response envelopes.
 const paths = { chat: "/chat/completions", ollama: "/api/chat", responses: "/responses" };
+export const providers = providerDirectory("hub");
+export function modelProvider(protocol, address) {
+  try { return providerAt(providers, protocol, modelRequestUrl(protocol, address).href); }
+  catch { return undefined; }
+}
+
+// Lese prepares a draft, never credentials or authority. Exactly one address
+// source: a preset (no overrides), or a separately validated custom endpoint.
+export function studyConnection(profile, validate) {
+  const invalid = () => { throw Error("Invalid non-secret model profile"); };
+  if (!profile || typeof profile !== "object" || Array.isArray(profile)) return invalid();
+  const keys = Object.keys(profile).sort().join(",");
+  const { model } = profile;
+  if (typeof model !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9_./:@+-]{0,255}$/.test(model) ||
+      /^(?:sk-|bearer|[a-f0-9]{32,}$)/i.test(model)) return invalid();
+  if (keys === "model,provider" || keys === "model,protocol,provider") {
+    const preset = providers.find(item => item.id === profile.provider);
+    if (!preset) return invalid();
+    const protocol = Object.hasOwn(profile,"protocol") ? profile.protocol : preset.protocols[0];
+    if (!preset.protocols.includes(protocol)) return invalid();
+    return { protocol, baseUrl: preset.base, model };
+  }
+  const { protocol, baseUrl } = profile;
+  if (keys !== "baseUrl,model,protocol" || !modelProtocol(protocol) ||
+      typeof baseUrl !== "string" || baseUrl.length > 512 ||
+      /[\s?#@\\]/.test(baseUrl) || !validate(baseUrl).ok) return invalid();
+  try { modelRequestUrl(protocol, baseUrl); } catch { return invalid(); }
+  return { protocol, baseUrl, model };
+}
+
 export const modelProtocol = name => typeof name === "string" && Object.hasOwn(paths, name);
+const storageErrors = new Map([
+  ["credential_invalid", "invalid"], ["credential_unavailable", "unavailable"],
+  ["credential_changed", "missing"], ["credential_denied", "denied"],
+  ["credential_interaction", "interaction"], ["credential_inaccessible", "inaccessible"],
+  ["credential_record", "record"], ["credential_no_store", "noStore"],
+]);
+export const credentialIssue = error => storageErrors.get(error);
 export function modelRoutePreview(protocol, baseUrl) {
   const { pathname } = modelRequestUrl(protocol, baseUrl);
   const path = paths[protocol];
@@ -25,8 +63,9 @@ export class ModelRequestError extends Error {
 export function modelRequestUrl(protocol, baseUrl) {
   if (!modelProtocol(protocol)) throw new Error("Unsupported model protocol");
   const url = new URL(baseUrl);
-  const base = url.pathname.replace(/\/+$/u, "") ||
-    (url.origin === "https://api.openai.com" && protocol !== "ollama" ? "/v1" : "");
+  const preset = url.pathname === "/" && providers.find(p =>
+    p.protocols.includes(protocol) && p.base === url.origin + "/v1");
+  const base = url.pathname.replace(/\/+$/u, "") || (preset ? "/v1" : "");
   const supplied = Object.entries(paths).find(([, suffix]) => base.endsWith(suffix));
   if (supplied && supplied[0] !== protocol) throw new Error("Model protocol and endpoint differ");
   if (supplied) url.pathname = base;
@@ -35,7 +74,7 @@ export function modelRequestUrl(protocol, baseUrl) {
   return url;
 }
 
-function requestBody(protocol, model, messages, responseSchema, output) {
+function requestBody(protocol, model, messages, responseSchema, output, endpoint) {
   if (output === "lese") {
     if (responseSchema) throw new Error("Source and JSON schema are mutually exclusive");
     if (protocol === "ollama") {
@@ -55,7 +94,7 @@ function requestBody(protocol, model, messages, responseSchema, output) {
   if (protocol === "responses") {
     return { model, input: messages, store: false, max_output_tokens: 8192, text: { format: { type: "json_object" } } };
   }
-  return { model, messages, response_format: { type: "json_object" } };
+  return { model, messages, ...chatJsonOptions(endpoint) };
 }
 
 function readMessage(protocol, result) {
@@ -111,7 +150,7 @@ async function savedCompletion({ completeSaved, protocol, endpoint, revision, bo
     return result.body;
   } catch (error) {
     if (error instanceof ModelRequestError) throw error;
-    if (["credential_invalid", "credential_unavailable", "credential_changed"].includes(error))
+    if (credentialIssue(error))
       throw new ModelRequestError("credential", "Saved key unavailable or changed. Check it before retrying.");
     throw new ModelRequestError(["empty", "envelope", "interrupted", "response_size", "timeout"].includes(error)
       ? error : "transport", "No usable model response");
@@ -125,7 +164,7 @@ export async function requestModelContent({ protocol, baseUrl, model, apiKey, sa
   const endpoint = modelRequestUrl(protocol, baseUrl);
   if (apiKey && /[^\x21-\x7e]/u.test(apiKey)) throw new ModelRequestError("key_format", "Invalid API key format");
   if (savedRevision && (typeof completeSaved !== "function" || apiKey || endpoint.protocol !== "https:")) throw new ModelRequestError("credential");
-  const body = JSON.stringify(requestBody(protocol, model, messages, responseSchema, outputKind));
+  const body = JSON.stringify(requestBody(protocol, model, messages, responseSchema, outputKind, endpoint.href));
   const result = savedRevision
     ? await savedCompletion({ completeSaved, protocol, endpoint, revision: savedRevision, body, signal, onResponse })
     : await fetchCompletion({ apiKey, endpoint, body, signal, onResponse });
@@ -134,6 +173,12 @@ export async function requestModelContent({ protocol, baseUrl, model, apiKey, sa
   if ([input, output].every(n => Number.isSafeInteger(n) && n >= 0)) onUsage?.({ input, output });
   const content = readMessage(protocol, result);
   if (typeof content !== "string" || !content.trim()) throw new ModelRequestError("empty", "Missing model message");
+  // A successful reply is not an accepted design. A failed preference write
+  // must never turn a completed, potentially billable request into a retry.
+  if (savedRevision && !signal?.aborted) {
+    try { completeSaved.recordReply?.({ protocol, endpoint: endpoint.href }, savedRevision, model); }
+    catch { /* optional local history */ }
+  }
   return content;
 }
 

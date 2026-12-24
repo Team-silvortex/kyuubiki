@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { pipeScript, studyWindows } from "./hub-study-window.shared.mjs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -27,6 +28,7 @@ export function studyShellMock(language, boot = "running", servicesView = "servi
     window.__studyBoot = ${JSON.stringify(boot)};
     const original = window.__TAURI__.core.invoke;
     window.__TAURI__.core.invoke = async (command, payload) => {
+      if (command === "model_credential" && payload?.action?.action === "status") return { revision: null };
       if (command === "get_global_language_preference") return { language: ${JSON.stringify(language)} };
       if (command === "launch_installer_gui") {
         window.__installerVisits = [...(window.__installerVisits || []), payload];
@@ -56,7 +58,7 @@ export function studyShellMock(language, boot = "running", servicesView = "servi
       }
       return original(command, payload);
     };
-  `;
+  ` + pipeScript;
 }
 
 export async function missionBrowser(browser, { frontend, language = "en", width = 1280, height = 800,
@@ -168,16 +170,20 @@ export async function missionBrowser(browser, { frontend, language = "en", width
   };
   const configure = async (protocol = "chat") => {
     if (provider) {
-      await page.locator("#mission-responses").click();
+      await page.locator("#assistant-provider").selectOption("openai");
+      await page.locator("#assistant-model-preset").selectOption("responses");
+      await page.locator("#assistant-model-picker").selectOption(":custom");
+      await page.locator("#assistant-model-name").fill("gpt-6.1-sol");
       await page.locator("#assistant-api-key").fill(dummyKey);
       return;
     }
+    await page.locator("#assistant-provider").selectOption("custom");
     await page.locator("#assistant-model-preset").selectOption(protocol);
     await page.locator("#assistant-model-name").fill("design-model");
     await page.locator("#assistant-base-url").fill(protocol === "ollama" ? origin : origin + "/v1");
     await page.locator("#assistant-api-key").fill(dummyKey);
   };
   const start = async () => page.locator("#mission-start").click();
-  const frame = page.frameLocator("#mission-stage iframe");
-  return { context, page, frame, requests, submissions, reads, errors, confirmations, open, configure, start };
+  const visit = await studyWindows(page, errors);
+  return { context, page, ...visit, requests, submissions, reads, errors, confirmations, open, configure, start };
 }

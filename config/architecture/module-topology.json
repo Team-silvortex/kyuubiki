@@ -325,7 +325,7 @@
     {
       "id": "hub-shell",
       "layer": "product_shell",
-      "summary": "Desktop entrypoint, workload overview, docs shelf, runtime posture, and navigation shell.",
+      "summary": "Desktop entrypoint, workload overview, docs, runtime posture, scoped model approval and visible Lese handoff to the target shell.",
       "owned_paths": [
         "apps/hub-gui",
         "assets"
@@ -351,7 +351,7 @@
     {
       "id": "desktop-shared-ui",
       "layer": "product_shell",
-      "summary": "Source-of-truth desktop UI assets, typed bridge helpers, language-pack mirrors, and cross-shell automation anchors.",
+      "summary": "Shared desktop UI assets, typed bridges, language packs and the scoped Lese visit, receipt and cancellation transport. Hosts own effects.",
       "owned_paths": [
         "apps/desktop-shared"
       ],
@@ -374,7 +374,7 @@
     {
       "id": "workbench-shell",
       "layer": "product_shell",
-      "summary": "Project workflow UX, operator graph authoring, study setup, result inspection, and WebView automation.",
+      "summary": "Project workflows, operator graphs, study setup, results and editor-owned Lese execution, readback and manual takeover.",
       "owned_paths": [
         "apps/frontend",
         "apps/workbench-gui"
@@ -403,7 +403,7 @@
     {
       "id": "installer-shell",
       "layer": "product_shell",
-      "summary": "Install, update, repair, cleanup, component integrity, and remote deployment UX.",
+      "summary": "Install, update, repair, cleanup, integrity and remote deployment UX. A Lese readiness visit does not authorize deployment.",
       "owned_paths": [
         "apps/installer-gui",
         "deploy",

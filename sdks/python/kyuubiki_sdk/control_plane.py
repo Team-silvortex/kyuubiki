@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import urllib.parse
 import urllib.request
 from typing import Any
@@ -60,6 +61,20 @@ _SOLVE_KIND_ALIASES: dict[str, str] = {
 }
 
 
+def _library_id(value: str, *, request: bool = False) -> str:
+    pattern = r"[A-Za-z0-9_-]{16,128}" if request else r"[A-Za-z0-9_-]{1,160}"
+    if not isinstance(value, str) or not re.fullmatch(pattern, value):
+        raise ValueError("invalid request_id" if request else "invalid library id")
+    return value
+
+
+def _checkpoint_body(payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise ValueError("expected a library record")
+    _library_id(payload.get("request_id", ""), request=True)
+    return payload
+
+
 class ControlPlaneClient:
     def __init__(
         self,
@@ -104,6 +119,47 @@ class ControlPlaneClient:
 
     def agents(self) -> dict[str, Any]:
         return self._request("/api/v1/protocol/agents")
+
+    def list_projects(self) -> dict[str, Any]:
+        return self._request("/api/v1/projects")
+
+    def create_project(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Supply a unique request_id before the first write; never guess one on retry."""
+        return self._request("/api/v1/projects", method="POST", payload=_checkpoint_body(payload))
+
+    def create_model(self, project_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._request(
+            f"/api/v1/projects/{_library_id(project_id)}/models",
+            method="POST",
+            payload=_checkpoint_body(payload),
+        )
+
+    def create_model_version(
+        self, model_id: str, expected_version_id: str, payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Append only after the exact base; never fall back to an unguarded append."""
+        _checkpoint_body(payload)
+        if payload.get("expected_version_id", expected_version_id) != expected_version_id:
+            raise ValueError("conflicting expected_version_id")
+        return self._request(
+            f"/api/v1/models/{_library_id(model_id)}/versions/after/{_library_id(expected_version_id)}",
+            method="POST",
+            payload=payload,
+        )
+
+    def fetch_checkpoint(self, operation: str, parent_id: str, request_id: str) -> dict[str, Any]:
+        """Read a save receipt without replay. Unknown does not authorize resubmission."""
+        if operation not in ("model", "version"):
+            raise ValueError("expected model or version checkpoint")
+        return self._request(
+            f"/api/v1/checkpoints/{operation}/{_library_id(parent_id)}/{_library_id(request_id, request=True)}"
+        )
+
+    def fetch_model_version(self, version_id: str) -> dict[str, Any]:
+        return self._request(f"/api/v1/model-versions/{_library_id(version_id)}")
+
+    def fetch_project_bundle(self, project_id: str) -> dict[str, Any]:
+        return self._request(f"/api/v1/projects/{_library_id(project_id)}/bundle")
 
     def list_workflow_catalog(self) -> dict[str, Any]:
         return self._request("/api/v1/workflows/catalog")

@@ -77,6 +77,18 @@ desktop applications, but it owns their common source assets and mirror gate.
    requirements before using the paradigm in release claims. For each gap,
    document the next executable acceptance step.
 
+For example, `gui_automation` belongs to Hub, desktop shared, Installer and
+Workbench. A Lese visit needs a grant, an observed effect and a matching
+receipt. A local PWDT recipe may prove its own editor scope, not a native
+handoff. A headless SDK call or a registered benchmark lane is not GUI proof.
+Check the generated `evidence_grade_calibration.by_paradigm` and `by_module`
+totals as well as structural presence. Keep each new platform, provider or
+fault obligation open until it has a matching claim. On a new minor line,
+review the tensor's `release_profile.current_checkpoint` explicitly rather
+than relabelling older experiments. For versioned external gates, use
+`release_line_pointers` to bind the decision's line fields to the current
+release target. Never bind the version of a retained test artifact.
+
 ## Adding A Service Surface
 
 1. Attach `service_surfaces` to the owning module in `module-topology.json`.
@@ -102,6 +114,13 @@ claim only after the execution evidence is retained and reviewed. A Rust
 installed journey does not qualify Python/Elixir packages; Linux/macOS success
 does not qualify Windows; a database snapshot does not qualify whole-generation
 recovery with external artifacts.
+
+For desktop validation, register each test file and required TAP label from
+`config/architecture/desktop-ui-validation.json` in the tensor's
+`desktop-ui-validation-contract`. File paths must be unique within an
+evidence entry. Re-run the suite after a manifest change, verify its new
+report and retain the unedited passing output. The registration check is
+not an execution receipt or an installed-release qualification.
 
 ## Adding A Contract Family
 

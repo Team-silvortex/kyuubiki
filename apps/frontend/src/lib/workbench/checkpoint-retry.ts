@@ -1,3 +1,4 @@
+import { WorkbenchRequestError } from "../api/request-errors.ts";
 import { checkpointDigest, validateCheckpointReservation, type CheckpointJournal } from "./checkpoint-journal.ts";
 import { captureCheckpointAuthority, type CheckpointAuthorityOptions } from "./checkpoint-authority.ts";
 
@@ -7,7 +8,7 @@ export type CheckpointRetryOptions = CheckpointAuthorityOptions & { limit?: numb
 export function createCheckpointRetry(options: CheckpointRetryOptions = {}) {
   const pending = new Map<string, PendingCheckpoint>();
 
-  return async function checkpoint<Input extends { request_id?: string }, Result>(
+  return async function checkpoint<Input extends { request_id?: string; expected_version_id?: string }, Result>(
     operation: "model" | "version", parentId: string, input: Input,
     write: (snapshot: Input) => Promise<Result>,
   ): Promise<Result> {
@@ -41,6 +42,7 @@ export function createCheckpointRetry(options: CheckpointRetryOptions = {}) {
     const attempt = request;
     attempt.inFlight = Promise.resolve().then(async () => {
       let dispatched = false;
+      let fresh = isNew;
       try {
         if (options.journal) {
           const scopeHash = await checkpointDigest(requestScope);
@@ -52,6 +54,7 @@ export function createCheckpointRetry(options: CheckpointRetryOptions = {}) {
           const reserved = await options.journal.reserve({ ...expected });
           check();
           const durable = validateCheckpointReservation(reserved, expected);
+          fresh = fresh && durable.isNew;
           attempt.requestId = durable.intent.requestId;
         }
         check();
@@ -65,6 +68,19 @@ export function createCheckpointRetry(options: CheckpointRetryOptions = {}) {
         pending.delete(key);
         return response;
       } catch (error) {
+        // Only a first, automatic conditional append has no earlier uncertain owner.
+        // A generic 409, restored reservation or explicit retry is not this proof.
+        if (fresh && dispatched && operation === "version" && snapshot.expected_version_id && !explicitRequestId &&
+            error instanceof WorkbenchRequestError && error.kind === "http" &&
+            error.statusCode === 409 && error.responseMessage === "checkpoint_superseded" &&
+            error.url.endsWith("/models/" + parentId + "/versions/after/" + snapshot.expected_version_id)) {
+          try {
+            check();
+            await options.journal?.remove(key, attempt.requestId, check);
+            check();
+            pending.delete(key);
+          } catch { /* Retain the original error and leave uncertain receipts recoverable. */ }
+        }
         attempt.inFlight = undefined;
         const status = (error as { statusCode?: number } | null)?.statusCode;
         // With persistence, memory only coalesces in-flight calls. A later

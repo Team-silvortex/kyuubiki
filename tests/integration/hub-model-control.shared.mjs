@@ -1,6 +1,75 @@
 import assert from "node:assert/strict";
 
-export async function verifyVisibleModelRun({ hub, installer, workbench, editor, id, attempts, original }) {
+import { attach } from "./hub-lese-carrier.shared.mjs";
+import { describeLeselang } from "./leselang-version.shared.mjs";
+
+// Default browser CI has no native shell. Exercise the actual registry with
+// fixed effect sequences only; the opt-in version runs the pinned Lese VM.
+function installPlanTransport(useFixture) {
+  const core=window.__TAURI__.core, previous=core.invoke;
+  if (useFixture) core.Channel=class {};
+  let reply;
+  async function fixture({scope,effects,source}) {
+    let serial=0;
+    async function call(operation,args={}) {
+      reply=null;
+      await effects.onmessage({...scope,transport_version:1,request_id:++serial,budget_ms:500,
+        operation:"gui."+operation,arguments:args});
+      if (reply?.status!=="ok") throw Error("Unexpected test bridge response");
+      return reply.value;
+    }
+    const targets={};
+    const read=name=>call("observe",{target:targets[name]});
+    for (const name of await call("list")) {
+      targets[name]=await call("find",{name});
+      await read(name);
+    }
+    if (source.includes("gui.click")) {
+      const [,name]=source.match(/gui\.find\(name: "([a-z_]+)"\)/);
+      const target=await call("find",{name});
+      await call("click",{target,expected_revision:(await read(name)).revision});
+    }
+    const target=await call("find",{name:"receipt"});
+    const {value}=await call("observe",{target});
+    for (const name of Object.keys(targets)) await read(name);
+    return JSON.stringify({result:{type:"string",value}});
+  }
+  window.planVisits=[];
+  core.invoke=async(command,data)=>{
+    if (useFixture && command==="lese_reply") { reply=data.reply; return; }
+    if (command!=="lese_execute") return previous(command,data);
+    const phase=data.source.includes("gui.click")?"request":"receipt";
+    window.planVisits.push(phase);
+    const raw=useFixture ? await fixture(data) : await previous(command,data);
+    if (window.losePlanVisit===phase && --window.visitCountdown===0) {
+      window.losePlanVisit=null;
+      return JSON.stringify({result:{type:"string",value:"stale"}});
+    }
+    return raw;
+  };
+}
+
+export async function verifyVisibleModelRun(options) {
+  const {hub}=options,root=process.env.KYUUBIKI_LESELANG_ROOT;
+  const trace=[];
+  if (root) await describeLeselang(root);
+  const close=root ? await attach(hub,root,["hub"],[],null,trace) : null;
+  try {
+    await hub.evaluate(installPlanTransport,!root);
+    await verifyPlan(options).catch(error=>{
+      if (root) console.info("Lese trace:",JSON.stringify(trace));
+      throw error;
+    });
+    const visits=await hub.evaluate(()=>window.planVisits);
+    if (root) {
+      assert.equal(trace.length,visits.length);
+      assert.ok(trace.every(v=>v.window==="hub" && v.effects>0 && !v.error));
+    }
+    console.info("Hub plan: %s, %d visits",root?"pinned Lese VM":"test transport",visits.length);
+  } finally {await close?.();}
+}
+
+async function verifyPlan({ hub, installer, workbench, editor, id, attempts, original, bundle }) {
   const steps = [
     { action: "hub/focusSection", payload: { section: "observe" } },
     { action: "installer/showServices", payload: {} },
@@ -23,21 +92,24 @@ export async function verifyVisibleModelRun({ hub, installer, workbench, editor,
       await route.fulfill({ json: protocol === "chat" ? { choices: [{ message: { content } }] } : { message: { content } } });
     });
   }
-  async function prepare(protocol) {
+  async function prepare(protocol, prompt = "Open services, then project " + id) {
     await hub.bringToFront();
     await hub.locator("#model-control-open").click();
     if (!calls && process.env.KYUUBIKI_MODEL_CONTROL_SCREENSHOT) {
       await hub.locator("#assistant-llm-panel .hub-assistant-form").screenshot({ path: process.env.KYUUBIKI_MODEL_CONTROL_SCREENSHOT });
     }
+    await hub.locator("#assistant-provider").selectOption("custom");
     await hub.locator("#assistant-model-preset").selectOption(protocol);
     await hub.locator("#assistant-base-url").fill(provider + (protocol === "chat" ? "/v1" : ""));
     assert.equal(await hub.locator("#assistant-api-key").inputValue(), "");
     await hub.locator("#assistant-api-key").fill("fixture-only");
     await hub.locator("#assistant-model-name").fill("lab-model");
-    await hub.locator("#assistant-prompt").fill("Open services, then project " + id);
+    await hub.locator("#assistant-prompt").fill(prompt);
     await hub.locator("#assistant-request-plan").click();
     await hub.locator("#assistant-plan-actions").getByText(plan.summary, { exact: true }).waitFor();
-    assert.ok(await hub.locator("#assistant-plan-actions button").first().isDisabled());
+    const buttons=hub.locator("#assistant-plan-actions button");
+    assert.equal(await buttons.count(),plan.suggested_actions.length>1 ? plan.suggested_actions.length : 0);
+    if (await buttons.count()) assert.ok(await buttons.first().isDisabled());
     assert.ok(await hub.locator("#assistant-execute-plan").isDisabled());
     await hub.locator("#assistant-approve-plan").check();
   }
@@ -46,7 +118,15 @@ export async function verifyVisibleModelRun({ hub, installer, workbench, editor,
   await hub.evaluate(() => { window.holdReceipt = "installer"; window.releaseReceipt = null; });
   let before = attempts.length;
   await run();
-  await hub.waitForFunction(() => typeof window.releaseReceipt === "function");
+  await hub.waitForFunction(() => typeof window.releaseReceipt === "function" ||
+    !document.getElementById("model-run-dismiss").hidden);
+  const boundary=await hub.evaluate(()=>({
+    waiting:typeof window.releaseReceipt==="function",
+    status:document.getElementById("model-run-status").textContent,
+    page:window.__kyuubikiGui.state().page,
+    visits:window.planVisits,
+  }));
+  assert.ok(boundary.waiting,JSON.stringify(boundary));
   assert.equal(await installer.evaluate(() => window.__kyuubikiGui.state().page), "services");
   assert.equal(await hub.evaluate(() => window.__kyuubikiGui.state().page), "observe");
   await hub.bringToFront();
@@ -97,6 +177,46 @@ export async function verifyVisibleModelRun({ hub, installer, workbench, editor,
   assert.deepEqual(attempts.slice(before), ["installer", "workbench"]);
   assert.equal(await editor.selected(), id);
   assert.equal(calls, 5);
+  const statuses=await hub.locator("#assistant-audit-list article").evaluateAll(items=>
+    items.slice(0,5).map(entry=>[entry.querySelector("strong").textContent,entry.querySelectorAll("span")[1].textContent]));
+  assert.deepEqual(statuses.reverse(),[
+    ["hub/focusSection","completed"],["installer/showServices","completed"],
+    ["workbench/selectProject","prompted"],["workbench/selectProject","confirmed"],
+    ["workbench/selectProject","completed"],
+  ]);
+  assert.deepEqual(await hub.evaluate(()=>window.planVisits.slice(-6)),["request","receipt","request","receipt","request","receipt"]);
+  // A failed claim cannot launch Installer. A lost receipt cannot open the
+  // next destination or automatically resend the same handoff.
+  for (const phase of ["request","receipt"]) {
+    plan.suggested_actions=phase==="request"?[steps[1]]:steps;
+    await prepare(phase==="request"?"chat":"ollama");
+    before=attempts.length;
+    await hub.evaluate(value=>{window.losePlanVisit=value;window.visitCountdown=value==="request"?1:2;},phase);
+    await run();
+    await hub.locator("#model-run-status").filter({hasText:phase==="request"?/not sent/i:/not confirmed/i}).waitFor();
+    assert.deepEqual(attempts.slice(before),phase==="request"?[]:["installer"]);
+    const record = await hub.locator("#assistant-audit-list article").first().textContent();
+    assert.ok(record.includes("installer/showServices") && record.includes("failed"));
+    assert.ok(record.includes(phase==="request"?"lese:not-started":"lese:unconfirmed"));
+    assert.ok(!await hub.locator("#assistant-approve-plan").isChecked());
+  }
+  assert.equal(calls,7);
+  // The inspection output must become visible in Hub, not just appear in its audit.
+  assert.equal(await hub.evaluate(() => window.__kyuubikiGui.state().page), "observe");
+  plan.summary = "Inspect the project bundle";
+  plan.suggested_actions = [{ action: "hub/projectInspect", payload: { path: bundle } }];
+  before = attempts.length;
+  await prepare("ollama", "Inspect " + bundle);
+  await run();
+  await hub.locator("#model-run-status").filter({ hasText: /Executed 1/i }).waitFor({ timeout: 8_000 });
+  const tools = hub.locator('[data-projects-pane="bundles"]:visible');
+  assert.ok(await tools.locator("#project-bundle-path").isVisible());
+  assert.equal(await tools.locator("#project-bundle-path").inputValue(), bundle);
+  const output = tools.locator("#project-bundle-output");
+  assert.ok(await output.isVisible());
+  assert.equal(JSON.parse(await output.textContent()).project_id, id);
+  assert.deepEqual(attempts.slice(before), []);
+  assert.equal(calls, 8);
   await hub.bringToFront();
   await hub.locator("#model-control-open").click();
   await hub.locator("#assistant-approve-plan").check();

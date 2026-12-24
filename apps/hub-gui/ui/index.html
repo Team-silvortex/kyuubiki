@@ -38,7 +38,6 @@
       <main class="hub-main" id="hub-main">
         <div id="model-run-strip" hidden>
           <span id="model-run-status" role="status" aria-live="polite"></span>
-          <button type="button" id="mission-return" hidden>View study</button>
           <button type="button" data-model-stop>Stop</button>
           <button type="button" id="model-run-dismiss" hidden>×</button>
         </div>
@@ -510,6 +509,23 @@
             <button type="button" id="mission-lese-stand" aria-pressed="false"></button>
           </div>
           <p id="mission-intro"></p>
+          <details id="mission-stand-form" hidden>
+            <summary id="mission-stand-summary"></summary>
+            <div class="stand-dimensions"></div>
+            <label class="stand-stock">
+              <span id="mission-stand-stock-label"></span>
+              <input type="text" dir="ltr" id="mission-stand-stock" maxlength="96" autocomplete="off" />
+            </label>
+            <div class="stand-tools">
+              <span id="mission-stand-loads-label"></span>
+              <button type="button" id="mission-stand-add"></button>
+            </div>
+            <div id="mission-stand-loads" role="group" aria-labelledby="mission-stand-loads-label" dir="ltr"></div>
+            <div class="stand-tools">
+              <span id="mission-stand-note" role="status"></span>
+              <button type="button" id="mission-stand-reset"></button>
+            </div>
+          </details>
           <label id="mission-fixed-field" for="mission-fixed" hidden>
             <input id="mission-fixed" type="checkbox" />
             <span id="mission-fixed-label"></span>
@@ -549,12 +565,6 @@
           </div>
           <details id="mission-connection">
             <summary id="mission-provider"></summary>
-            <div id="mission-presets" hidden>
-              <span id="mission-quick"></span>
-              <button type="button" id="mission-chat">OpenAI · Chat Completions</button>
-              <button type="button" id="mission-responses">OpenAI · Responses</button>
-              <button type="button" id="mission-local"></button>
-            </div>
             <div id="mission-credentials"></div>
             <p id="mission-route" hidden></p>
             <p id="mission-key-note"></p>
@@ -574,6 +584,7 @@
         <div id="mission-stage" hidden></div>
         <footer>
           <output id="mission-status" role="status" aria-live="polite"></output>
+          <bdi id="mission-stand-budget" hidden></bdi>
           <bdi id="mission-usage" hidden></bdi>
           <code id="mission-request-id" hidden></code>
           <span id="mission-clock" role="timer" hidden></span>

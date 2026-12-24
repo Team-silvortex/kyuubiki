@@ -4,9 +4,9 @@
   "language": "nl",
   "targetSurface": "hub",
   "name": "Dutch Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Dutch UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "Brugvoorbeeld of versienotitie"
     },
     "dynamic": {
+      "modelNotStarted": "Lese kon deze stap niet controleren. De stap is niet verzonden. Controleer het plan en probeer het opnieuw.",
+      "modelUnconfirmed": "Stap verzonden, maar niet bevestigd. Controleer het doelvenster voordat je het opnieuw probeert.",
       "workloadConfirmClear": "Alle items uit de Hub-bibliotheek verwijderen? De originele pakketten blijven behouden.",
       "workloadTrust": "Rechtstreeks verbinding maken en deze server als vertrouwd opslaan? Ga alleen verder als u de server vertrouwt.",
       "workloadInvalidJson": "Het bibliotheekbestand bevat geen geldige JSON. Controleer het bestand en probeer het opnieuw.",

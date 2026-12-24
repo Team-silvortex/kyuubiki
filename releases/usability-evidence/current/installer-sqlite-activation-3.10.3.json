@@ -1,0 +1,120 @@
+{
+  "schema_version": "kyuubiki.installer-sqlite-observation/v1",
+  "date": "2026-12-23",
+  "version": "3.10.3",
+  "base": "81b0a62202601bbcfee9315273c70d69b6b2cc9a",
+  "platform": "linux-x86_64",
+  "test_boundary": "Offline disposable container, no mounts. Actual Installer and packaged Orchestra. The candidate is the same binaries resealed with a test label, not an older distribution. No running writers. Versioned default state root, synthetic databases only.",
+  "fixture": "tests/integration/installer-sqlite-candidates.exs",
+  "lifecycle": {
+    "plan": {
+      "activation": "explicit_service_switch",
+      "backend": "sqlite",
+      "data_version": 3,
+      "destructive_changes_allowed": false,
+      "managed_table_count": 15,
+      "migration_id": "runtime-project-scripts-0004",
+      "migration_sha256": "f045f120caabc21734beff42f4b64e618cb4d6182ec0766e3d370813ce4ad1c5",
+      "minimum_reader_version": 4,
+      "pending_columns": [],
+      "schema_version": "kyuubiki.database-migration-plan/v1",
+      "source_sha256": "87fa43e112f387e09b116a0f57ce9412a8a747e1947e25c355e4df39f1ba463f",
+      "status": "upgrade_required",
+      "target_data_version": 4
+    },
+    "copy": {
+      "activation": "explicit_service_switch",
+      "created_at": "2026-12-23T13:13:06.928085Z",
+      "database": {
+        "activation": "explicit_service_switch",
+        "backend": "sqlite",
+        "data_version": 4,
+        "destructive_changes_allowed": false,
+        "managed_table_count": 16,
+        "migration_id": "runtime-project-scripts-0004",
+        "migration_sha256": "f045f120caabc21734beff42f4b64e618cb4d6182ec0766e3d370813ce4ad1c5",
+        "minimum_reader_version": 4,
+        "pending_columns": [],
+        "schema_version": "kyuubiki.database-migration-plan/v1",
+        "status": "current",
+        "target_data_version": 4
+      },
+      "directory_synced": true,
+      "operation": "upgrade",
+      "output_bytes": 151552,
+      "output_sha256": "a05ceb2b94eb62a713fbaf1e80dd382349eb33f77851979fb6f8fd5a0c75ee66",
+      "rollback": "reopen_retained_snapshot_with_compatible_reader",
+      "schema_version": "kyuubiki.sqlite-lifecycle-receipt/v1",
+      "source_data_version": 3,
+      "source_retained": true,
+      "source_sha256": "87fa43e112f387e09b116a0f57ce9412a8a747e1947e25c355e4df39f1ba463f"
+    },
+    "verify": {
+      "database": {
+        "activation": "explicit_service_switch",
+        "backend": "sqlite",
+        "data_version": 4,
+        "destructive_changes_allowed": false,
+        "managed_table_count": 16,
+        "migration_id": "runtime-project-scripts-0004",
+        "migration_sha256": "f045f120caabc21734beff42f4b64e618cb4d6182ec0766e3d370813ce4ad1c5",
+        "minimum_reader_version": 4,
+        "pending_columns": [],
+        "schema_version": "kyuubiki.database-migration-plan/v1",
+        "status": "current",
+        "target_data_version": 4
+      },
+      "output_sha256": "a05ceb2b94eb62a713fbaf1e80dd382349eb33f77851979fb6f8fd5a0c75ee66",
+      "schema_version": "kyuubiki.database-verification/v1",
+      "status": "verified"
+    }
+  },
+  "observation": {
+    "verdict": "failed",
+    "issue": "Activated a pre-existing database needing upgrade before checking its read compatibility. No application opened the incompatible database for writes.",
+    "previous": "3.10.3",
+    "previous_manifest_sha256": "2004d1be31d5b6b9c68ae9d1108cf57d00013a7e73ab43eec22c800cca6c7371",
+    "first": {
+      "generation": 2,
+      "version": "3.10.3-p0-sqlite",
+      "manifest_sha256": "61f6c14eeac1a796486d6c6842e7d4fff53f8e84c77fcff8687552dd0469ca47",
+      "expected": "reject",
+      "actual": "activated",
+      "old_database_before_sha256": "a1740a86e7ab41a2694fca2295e5fa3ccd531be27b949295c0b409aea7067f0c",
+      "old_database_after_sha256": "a1740a86e7ab41a2694fca2295e5fa3ccd531be27b949295c0b409aea7067f0c",
+      "target_before_sha256": "87fa43e112f387e09b116a0f57ce9412a8a747e1947e25c355e4df39f1ba463f",
+      "target_after_sha256": "87fa43e112f387e09b116a0f57ce9412a8a747e1947e25c355e4df39f1ba463f",
+      "packaged_reader_after_activation": {
+        "status": "upgrade_required",
+        "data_version": 3,
+        "target_data_version": 4,
+        "source_sha256": "87fa43e112f387e09b116a0f57ce9412a8a747e1947e25c355e4df39f1ba463f"
+      }
+    },
+    "manual_rollback": {
+      "generation": 3,
+      "active": "3.10.3",
+      "start": "succeeded",
+      "source": "installed-sdk-study-3.10.3.json",
+      "readback": [
+        {
+          "owner": "python",
+          "reader": "elixir",
+          "revision": "24fd808a16a5235a",
+          "job": "0a871781be412f20",
+          "max_displacement_m": 0.000001
+        },
+        {
+          "owner": "elixir",
+          "reader": "python",
+          "revision": "f98d826a1c3dde5d",
+          "job": "8e8b078a8fffffb9",
+          "max_displacement_m": 0.0000020000000000000003
+        }
+      ],
+      "old_database_after_restart_and_stop_sha256": "fc5651b606694c2c47e1805a75d602a2fe36e402bd38d6fdf96f6821587e985b",
+      "incompatible_target_after_stop_sha256": "87fa43e112f387e09b116a0f57ce9412a8a747e1947e25c355e4df39f1ba463f"
+    }
+  },
+  "limits": "Rollback recovered the two saved studies. Logical readback, not a byte-identical database after service start. No GUI approval, crash or power-cut trial. This failure is not qualification."
+}

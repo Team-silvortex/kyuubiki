@@ -85,7 +85,7 @@ async function checkExport(page, scenario, rows, calls) {
 }
 
 async function trial(browser, { frontend, api }, scenario, forceN = -3) {
-  const { page, frame, context, open, configure, start, errors } = await missionBrowser(browser, {
+  const { page, frame, workbench, context, open, configure, start, errors } = await missionBrowser(browser, {
     frontend, width: 1512, height: 940, language: "zh",
     recordVideo: local && !away ? { dir: out, size: { width: 1512, height: 940 } } : undefined,
   });
@@ -98,7 +98,8 @@ async function trial(browser, { frontend, api }, scenario, forceN = -3) {
     assert.deepEqual(snapshot, expected);
   }
   const conflict = conflictProbe({ scenario, request: page.request, api, mark, mutations: writes });
-  const snap = name => page.screenshot({ path: path.join(out, scenario + "-" + name + ".png") });
+  const snap = name => (name === "hub" || workbench.url() === "about:blank" ? page : workbench)
+    .screenshot({ path: path.join(out, scenario + "-" + name + ".png") });
   const origin = local ? "http://127.0.0.1:" + port : "https://model.example";
   if (local) {
     // Only this ephemeral browser context, only the synthetic Tauri origin.
@@ -176,7 +177,7 @@ async function trial(browser, { frontend, api }, scenario, forceN = -3) {
       input: chat ? raw.usage?.prompt_tokens : raw.prompt_eval_count,
       output: chat ? raw.usage?.completion_tokens : raw.eval_count });
   });
-  await page.route("http://127.0.0.1:3000/**", async route => {
+  await workbench.route("http://127.0.0.1:3000/**", async route => {
     const req = route.request(), url = new URL(req.url());
     try {
       assert.equal(req.headers().authorization, undefined);
@@ -246,6 +247,7 @@ async function trial(browser, { frontend, api }, scenario, forceN = -3) {
     if (forceN !== -3) await force.selectOption(String(forceN));
     assert.ok((await page.locator("#mission-spec").textContent()).includes(forceN + " N"));
     if (local) {
+      await page.locator("#assistant-provider").selectOption("custom");
       await page.locator("#assistant-model-preset").selectOption(chat ? "chat" : "ollama");
       await page.locator("#assistant-base-url").fill(chat ? origin + "/v1" : origin);
       await page.locator("#assistant-model-name").fill(model);
@@ -518,13 +520,13 @@ async function trial(browser, { frontend, api }, scenario, forceN = -3) {
       const progress = paused ? { phase: "paused", jobs: 0, round: 0, feasible: null }
         : { phase: "done", jobs: 2, round: 1, feasible: true };
       await frame.locator('[data-step="load"][data-phase="confirmed"]').waitFor();
-      const editor = await page.locator("#mission-stage iframe").elementHandle();
+      const editor = await workbench.locator("#workbench-frame").elementHandle();
       if (paused) {
         await frame.locator("[data-follow-pause]").click();
         await frame.locator('[data-paused="true"]').waitFor();
       }
       await page.locator("#mission-hide").click();
-      await page.locator("#mission-return").waitFor();
+      await page.locator("#hub-mission-open").waitFor();
       assert.ok(await page.locator("#assistant-model-name").isDisabled());
       if (paused) {
         await page.waitForTimeout(1900);
@@ -537,8 +539,8 @@ async function trial(browser, { frontend, api }, scenario, forceN = -3) {
         await snap("hub");
       }
       await observe({ ...progress, visible: false });
-      await page.locator("#mission-return").click();
-      assert.ok(await page.locator("#mission-stage iframe").evaluate((now, before) => now === before, editor));
+      await page.locator("#hub-mission-open").click();
+      assert.ok(await workbench.locator("#workbench-frame").evaluate((now, before) => now === before, editor));
       await observe({ ...progress, visible: true });
       if (paused) {
         await frame.locator('[data-step="load"][data-paused="true"]').waitFor();

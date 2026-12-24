@@ -4,9 +4,9 @@
   "language": "sw",
   "targetSurface": "hub",
   "name": "Swahili Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Swahili UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "Kifurushi cha mfano wa daraja au dokezo la toleo"
     },
     "dynamic": {
+      "modelNotStarted": "Lese haikuweza kuthibitisha hatua hii. Haikutumwa. Kagua mpango na ujaribu tena.",
+      "modelUnconfirmed": "Hatua imetumwa lakini hakuna uthibitisho uliopokelewa. Kagua dirisha lengwa kabla ya kujaribu tena.",
       "workloadConfirmClear": "Ufute maingizo yote ya maktaba ya Hub? Vifurushi asili havitafutwa.",
       "workloadTrust": "Uunganishe moja kwa moja na seva hii na uihifadhi kama inayoaminika? Endelea ikiwa tu unaiamini.",
       "workloadInvalidJson": "Faili ya maktaba haina JSON halali. Kagua faili na ujaribu tena.",

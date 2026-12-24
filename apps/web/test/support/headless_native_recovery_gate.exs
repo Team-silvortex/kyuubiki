@@ -6,27 +6,37 @@ defmodule KyuubikiWeb.TestSupport.HeadlessNativeRecoveryGate do
     root = System.fetch_env!("KYUUBIKI_HEADLESS_LIVE_NATIVE_GATE_ROOT")
     marker = Path.join(root, "native-recovery-gate")
 
-    if get_in(task, ["operator", "kind"]) == "extract" do
+    kind = get_in(task, ["operator", "kind"])
+
+    if kind == "extract" do
       publish_snapshot(root, "native-recovery-diagnostic.json", task)
     end
 
-    if get_in(task, ["operator", "kind"]) == "transform" and File.regular?(marker) do
-      # A deterministic test-only pause before journal/RPC admission, never a fake receipt.
-      publish_snapshot(
-        root,
-        "native-recovery-held.json",
-        %{
-          "job_id" => opts[:job_id],
-          "task_id" => task["task_id"],
-          "task_digest" => task["integrity"]["task_digest"],
-          "task_ir" => task
-        }
-      )
-
-      wait(marker, System.monotonic_time(:millisecond) + 25_000)
+    if kind == "transform" and File.regular?(marker) do
+      hold(root, marker, task, opts)
     end
 
-    AgentClient.run_operator_task_ir(task, opts, progress)
+    reply = AgentClient.run_operator_task_ir(task, opts, progress)
+
+    # At this point AgentClient has finished its real dispatch journal entry.
+    # The caller cannot have committed the native checkpoint until we return.
+    if kind == "extract" and match?({:ok, _}, reply) and File.regular?(marker) and
+         File.read(marker) == {:ok, "hold-before-native-retain"} do
+      hold(root, marker, task, opts)
+    end
+
+    reply
+  end
+
+  defp hold(root, marker, task, opts) do
+    publish_snapshot(root, "native-recovery-held.json", %{
+      "job_id" => opts[:job_id],
+      "task_id" => task["task_id"],
+      "task_digest" => task["integrity"]["task_digest"],
+      "task_ir" => task
+    })
+
+    wait(marker, System.monotonic_time(:millisecond) + 25_000)
   end
 
   def publish_snapshot(root, name, value)

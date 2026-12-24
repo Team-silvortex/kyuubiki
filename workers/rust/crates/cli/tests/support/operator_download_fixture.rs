@@ -11,7 +11,7 @@ use std::{
         mpsc::{self, Receiver, Sender},
     },
     thread::{self, JoinHandle},
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 pub const PACKAGE: &str = "extract.template_summary";
@@ -136,8 +136,9 @@ impl DownloadFixture {
                     stream
                         .set_read_timeout(Some(Duration::from_millis(50)))
                         .unwrap();
-                    let deadline = Instant::now() + Duration::from_secs(15);
-                    while !stopping.load(Ordering::Acquire) && Instant::now() < deadline {
+                    // The test bounds each restart and the wait for client EOF. A server
+                    // deadline while the client is suspended would mask that EOF.
+                    while !stopping.load(Ordering::Acquire) {
                         if interrupt_rx.try_recv().is_ok() {
                             break;
                         }

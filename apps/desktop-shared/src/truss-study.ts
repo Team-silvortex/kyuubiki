@@ -60,6 +60,31 @@ export type TrussProof = {
 export type TrussTrial = { design: TrussDraft; results: TrussProof[] };
 export type TrussStep = "project" | "geometry" | "save" | "solve" | "readback";
 
+// Compare dimensionless demands, never the raw numbers in mm and MPa.
+// Preserve the first governing case and prefer displacement on an exact tie.
+export function axialDemand(
+  limits:{limitMm:number;limitMPa:number},
+  rows:readonly Pick<TrussProof,"maxMm"|"peakMPa">[],
+  requested?:"deformation"|"stress",
+) {
+  if (!rows.length || ![limits.limitMm,limits.limitMPa].every(v=>Number.isFinite(v) && v>0))
+    throw Error("study:review_scope");
+  let utilization=-Infinity,load=0,field:"deformation"|"stress"="deformation";
+  for (const [index,row] of rows.entries()) {
+    const displacement=row.maxMm/limits.limitMm,stress=row.peakMPa/limits.limitMPa;
+    if (!Number.isFinite(displacement) || !Number.isFinite(stress) || displacement<0 || stress<0)
+      throw Error("study:review_measurement");
+    const measure=requested ?? (stress>displacement?"stress":"deformation");
+    const ratio=measure==="stress"?stress:displacement;
+    if (ratio>utilization) {
+      load=index+1;
+      field=measure;
+      utilization=ratio;
+    }
+  }
+  return {load,field,utilization};
+}
+
 function object(raw: unknown, keys: string[]) {
   if (raw && typeof raw === "object" && !Array.isArray(raw) && Object.keys(raw).length === keys.length &&
       keys.every(key => Object.hasOwn(raw, key))) return raw as Record<string, unknown>;
@@ -180,6 +205,50 @@ export function skipsTrussJoint(nodes: Pair[], i: number, j: number) {
   const [x,y] = nodes[i], [u,v] = nodes[j];
   return nodes.some(([a,b],k) => k !== i && k !== j && (u-x)*(b-y) === (v-y)*(a-x) &&
     (a-x)*(a-u) <= 0 && (b-y)*(b-v) <= 0);
+}
+
+export class CrossingMembers extends Error {
+  readonly edges: number[][];
+  constructor(i: number, j: number, a: number, b: number) {
+    super("crossing_members");
+    this.edges = [[i,j],[a,b]];
+  }
+}
+
+// A single-plane project cannot silently treat a member passing through a joint
+// or another member as a connection. Require explicit, subdivided members.
+export function checkPlanar({ nodes, bars }: TrussDraft) {
+  const side = (i: number, j: number, k: number) => {
+    const [x,y] = nodes[i], [u,v] = nodes[j], [a,b] = nodes[k];
+    return Math.sign((u-x)*(b-y) - (v-y)*(a-x));
+  };
+  for (const [index,[i,j]] of bars.entries()) {
+    if (skipsTrussJoint(nodes,i,j)) throw new TrussMemberError("joint_inside_member",i,j);
+    for (const [a,b] of bars.slice(0,index)) {
+      if (side(i,j,a)*side(i,j,b) < 0 && side(a,b,i)*side(a,b,j) < 0) throw new CrossingMembers(a,b,i,j);
+    }
+  }
+}
+
+// Integer reach breakpoints, not a shape recommendation. Run the same geometry
+// and rigidity checks as the editor; no loads are solved and no members omitted.
+export function trussReachMenu(nodes: Pair[], brief: TrussBrief, counts: number[][]) {
+  const distances = mountDistances(nodes);
+  const stock = brief.sectionStockMm2;
+  if (!stock?.length || !brief.modulusGPa) return [];
+  const reaches: number[] = [];
+  for (const [reach, count] of counts) {
+    if (count < 2 * nodes.length - 3 || count > trussStudy.maxBars) continue;
+    const bars = distances.filter(([,,length]) => length <= reach).map(([i,j]) => [i,j,stock[0]]);
+    try {
+      checkPlanar(checkTrussDraft({nodes, pin:0, roller:1, loadNode:2, modulusGPa:brief.modulusGPa, bars},brief));
+      reaches.push(reach);
+    } catch (error) {
+      if (!(error instanceof CrossingMembers || error instanceof TrussMemberError ||
+          (error instanceof Error && error.message === "mechanism"))) throw error;
+    }
+  }
+  return reaches;
 }
 
 // Stable member indices for section edits. Include all pairs, even ones

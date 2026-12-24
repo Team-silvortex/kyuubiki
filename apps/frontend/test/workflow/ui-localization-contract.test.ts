@@ -26,7 +26,7 @@ test("the Lese editor explains binding, file type and actual project limits in e
 });
 
 test("saved model keys and blank studies explain the same limits in every language", async () => {
-  for (const [id, length] of [["hub.credential", 17], ["workbench.truss-study", 39]] as const) {
+  for (const [id, length] of [["hub.credential", 23], ["workbench.truss-study", 39]] as const) {
     const rows = await resolveRows(modules[id]);
     const english = rows.find(r => r.language === "en")!.labels as Record<string, string>;
     assert.equal(Object.keys(english).length, length);
@@ -44,6 +44,11 @@ test("saved model keys and blank studies explain the same limits in every langua
         assert.deepEqual(numbers(t.invalid), [1, 2400], at);
         assert.notEqual(t.confirmDelete, t.confirmReplace, at);
         assert.notEqual(t.session, t.active, at);
+        const device = ["denied", "interaction", "inaccessible", "record", "lastReply", "noStore"];
+        assert.equal(new Set(["missing", ...device].map(key => t[key])).size, device.length + 1, at);
+        if (language !== "en") {
+          for (const key of device) assert.notEqual(t[key], english[key], at + "/" + key);
+        }
       } else {
         assert.match(t.forces, /Fx, Fy.*N/, at);
         assert.match(t.point, /X, Y/, at);
@@ -56,6 +61,16 @@ test("saved model keys and blank studies explain the same limits in every langua
         assert.notEqual(t.pass, t.fail, at);
       }
     }
+  }
+});
+
+test("Hub distinguishes unsent and unconfirmed Lese steps in every language", async () => {
+  const rows = await resolveRows(modules["hub.core"]);
+  for (const { language, labels } of rows) {
+    const { modelNotStarted, modelUnconfirmed } = (labels as { dynamic: Record<string, string> }).dynamic;
+    assert.match(modelNotStarted, /Lese/, language);
+    assert.ok(modelUnconfirmed?.trim(), language);
+    assert.notEqual(modelNotStarted, modelUnconfirmed, language);
   }
 });
 

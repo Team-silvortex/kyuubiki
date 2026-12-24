@@ -4,9 +4,9 @@
   "language": "pl",
   "targetSurface": "hub",
   "name": "Polish Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Polish UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "Przykładowy pakiet mostu lub informacje o wersji"
     },
     "dynamic": {
+      "modelNotStarted": "Lese nie mógł zweryfikować tego kroku. Nie został wysłany. Sprawdź plan i spróbuj ponownie.",
+      "modelUnconfirmed": "Krok wysłano, ale nie otrzymano potwierdzenia. Przed ponowną próbą sprawdź okno docelowe.",
       "workloadConfirmClear": "Wyczyścić bibliotekę Hub? Oryginalne pakiety nie zostaną usunięte.",
       "workloadTrust": "Połączyć się bezpośrednio z serwerem i zapisać go jako zaufany? Kontynuuj tylko, jeśli mu ufasz.",
       "workloadInvalidJson": "Plik biblioteki nie zawiera poprawnego kodu JSON. Sprawdź plik i spróbuj ponownie.",

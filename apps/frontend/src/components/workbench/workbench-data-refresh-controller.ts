@@ -170,6 +170,7 @@ export function useWorkbenchDataRefreshController({
 
       if (refreshSeq !== projectRefreshSeqRef.current || !currentAuthority()) return;
 
+      if (options?.accept && !options.accept(nextProjects)) return;
       workbenchLibraryRecordSources.mark(nextProjects);
       setProjects(nextProjects);
       clearRecovery("projects");

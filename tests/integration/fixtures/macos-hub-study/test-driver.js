@@ -27,6 +27,7 @@ async function checkLoopback(read) {
     await new Promise(resolve => setTimeout(resolve, 2400));
     return post({ before: wasHidden, after: document.hidden, state: read() });
   }
+  set("assistant-provider", "custom");
   set("assistant-model-preset", "ollama");
   set("assistant-base-url", local.origin);
   set("assistant-model-name", local.model);
@@ -81,6 +82,7 @@ async function checkLoopback(read) {
 }
 
 async function checkFixtures(controls, read) {
+  set("assistant-provider", "custom");
   set("assistant-model-preset", "chat");
   set("assistant-base-url", "__FIXTURE__/v1");
   const failures = [];
@@ -121,7 +123,7 @@ async function checkFixtures(controls, read) {
   if (state.phase !== "done" || state.jobs !== 192 || state.feasible !== true) throw Error("Study not verified");
   if (state.visible || !background) throw Error("No background run");
   if (controls.open_study.read().enabled) throw Error("Hidden study restored observer authority");
-  element("mission-return").click();
+  element("hub-mission-open").click();
   if (!read().visible) throw Error("Could not restore study");
   for (const [index, kind] of ["report", "design"].entries()) {
     const button = element("mission-" + kind);

@@ -61,8 +61,8 @@ function setup(request) {
 test("V2 reuses accepted source but must use a fresh visit and a fresh observation",async()=>{
   const {author,log}=setup(async()=> "fn main() = true");
   const route={envelope:{target:{visit:"v"}}};
-  const msg=session=>({stage:"save",scope:{session,epoch:"v"}});
-  const carrier={run:async scope=>JSON.stringify({nonce:scope.session})};
+  const msg=name=>({stage:"save",scope:{window:"workbench",session:(name==="first"?"a":"b").repeat(32),epoch:"v"}});
+  const carrier={run:async scope=>JSON.stringify({nonce:scope.session.startsWith("a")?"first":"second"})};
   const noop=()=>{};
   const turns=studyTurns({author,carrier,check:noop,waitVisible:noop,send:noop});
   const run=session=>turns.run(msg(session),route,"save",[],noop,noop);

@@ -429,6 +429,7 @@
       ],
       "paradigms": [
         "product_surface",
+        "gui_automation",
         "workflow_composition",
         "validation"
       ],

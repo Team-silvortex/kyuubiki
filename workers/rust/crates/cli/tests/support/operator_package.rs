@@ -152,11 +152,18 @@ impl LiveAgent {
         packages_root: &Path,
         agent_store: &Path,
     ) -> Result<Self, Box<dyn Error>> {
+        Self::start_managed_with_limits(packages_root, agent_store, false)
+    }
+    pub fn start_managed_with_limits(
+        packages_root: &Path,
+        agent_store: &Path,
+        fault_limits: bool,
+    ) -> Result<Self, Box<dyn Error>> {
         let binary = kyuubiki_installer::active_agent_binary_in(
             agent_store,
             kyuubiki_installer::Platform::current(),
         )?;
-        Self::start_with_binary(&binary, packages_root, None, true, false)
+        Self::start_with_binary(&binary, packages_root, None, true, fault_limits)
     }
     fn start_with_store(
         packages_root: &Path,

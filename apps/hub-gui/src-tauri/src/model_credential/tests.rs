@@ -160,9 +160,35 @@ fn rejects_bad_input_and_corrupted_entries_without_overwriting_them() {
     }
     assert!(disk.0.borrow().is_none());
     disk.0.replace(Some(vec![255; 64]));
-    assert!(change(&disk, Change::Status {}).is_err());
+    assert!(matches!(
+        change(&disk, Change::Status {}),
+        Err("credential_record")
+    ));
     assert!(change(&disk, save(None, "replace")).is_err());
     assert_eq!(disk.0.borrow().as_deref(), Some([255; 64].as_slice()));
+}
+
+#[test]
+#[cfg(target_os = "macos")]
+fn native_failures_distinguish_needed_interaction_without_platform_detail() {
+    for (code, expected) in [
+        (-128, "credential_denied"),
+        (-25293, "credential_denied"),
+        (-25307, "credential_no_store"),
+        (-25308, "credential_interaction"),
+        (-50, UNAVAILABLE),
+    ] {
+        let source = security_framework::base::Error::from_code(code);
+        assert_eq!(
+            storage_failure(keyring::Error::PlatformFailure(Box::new(source))),
+            expected
+        );
+    }
+    let source = std::io::Error::other("private storage path");
+    assert_eq!(
+        storage_failure(keyring::Error::NoStorageAccess(Box::new(source))),
+        "credential_inaccessible"
+    );
 }
 
 #[test]

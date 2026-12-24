@@ -106,6 +106,7 @@ export async function useLoopbackStudy({ context, page, errors, requests }, { mo
       distinct, probe, shape,
       ...(Number.isSafeInteger(input) && Number.isSafeInteger(output) && { input, output }) });
   });
+  await page.locator("#assistant-provider").selectOption("custom");
   await page.locator("#assistant-model-preset").selectOption(protocol);
   await page.locator("#assistant-base-url").fill(base);
   await page.locator("#assistant-model-name").fill(model);

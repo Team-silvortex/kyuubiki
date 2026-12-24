@@ -1,13 +1,29 @@
+use crate::module_function_matrix::PREFERRED_PARADIGM_ORDER;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+#[cfg(test)]
+mod automation_recalibration_tests;
 mod evidence_grade;
 mod includes;
+#[cfg(test)]
+mod installed_direct_owner_tests;
+#[cfg(test)]
+mod installed_gui_recalibration_tests;
+#[cfg(test)]
+mod installed_operator_recalibration_tests;
+#[cfg(test)]
+mod installed_sdk_recalibration_tests;
+#[cfg(test)]
+mod installer_recalibration_tests;
 mod markdown;
 mod maturity;
+mod overview;
+#[cfg(test)]
+mod postgres_recalibration_tests;
 mod qualifications;
 #[cfg(test)]
 mod recalibration_tests;
@@ -30,19 +46,6 @@ pub(super) const SCHEMA_VERSION: &str = "kyuubiki.module-function-coverage-tenso
 const EVIDENCE_INCLUDE_SCHEMA_VERSION: &str = "kyuubiki.module-function-coverage-evidence/v2";
 const REPORT_SCHEMA_VERSION: &str = "kyuubiki.module-function-coverage-tensor-report/v5";
 const ALLOWED_STATUS: &[&str] = &["covered", "partial", "planned", "not_applicable"];
-const PARADIGM_ORDER: &[&str] = &[
-    "product_surface",
-    "runtime_api",
-    "solver_execution",
-    "workflow_composition",
-    "validation",
-    "benchmark",
-    "security",
-    "persistence_provenance",
-    "deployment_update",
-    "sdk_operator",
-    "sdk_headless",
-];
 const DEPTH_AXIS_ORDER: &[&str] = &[
     "required",
     "status",
@@ -99,7 +102,7 @@ pub(crate) fn run_check_module_function_tensor(
         .and_then(Value::as_bool)
         .unwrap_or(false);
     println!(
-        "module function coverage tensor: structure={}, command={}, {} module(s), {} paradigm(s), {} structural gap(s), {} maturity gap(s), {} evidence-grade gap(s), daji status={}, p0 gap(s)={}",
+        "module function coverage tensor: structure={}, command={}, {} module(s), {} paradigm(s), {} structural gap(s), {} maturity gap(s)",
         if structural_ok { "passed" } else { "blocked" },
         if ok { "passed" } else { "blocked" },
         report
@@ -115,18 +118,14 @@ pub(crate) fn run_check_module_function_tensor(
             .get("maturity_gap_count")
             .and_then(Value::as_u64)
             .unwrap_or(0),
-        report
-            .get("evidence_grade_gap_count")
-            .and_then(Value::as_u64)
-            .unwrap_or(0),
-        report
-            .pointer("/release_readiness/status")
-            .and_then(Value::as_str)
-            .unwrap_or("unknown"),
-        report
-            .pointer("/release_readiness/p0_coordinate_gap_count")
-            .and_then(Value::as_u64)
-            .unwrap_or(0)
+    );
+    let readiness = &report["release_readiness"];
+    println!(
+        "{}; release={}, P0 gaps: coordinates={}, external gates={}",
+        markdown::target_progress(&report),
+        string_field(readiness, "status").unwrap_or("unknown"),
+        readiness["p0_coordinate_gap_count"],
+        readiness["p0_external_gate_gap_count"]
     );
     Ok(if ok { 0 } else { 1 })
 }
@@ -299,16 +298,7 @@ fn validate_contract_evidence_entries(
                 ));
             }
         }
-        let mut combined = String::new();
-        for file in string_array(entry, "files") {
-            combined.push('\n');
-            combined.push_str(&read_text(root, &file)?);
-        }
-        for required_text in string_array(entry, "required_text") {
-            if !combined.contains(&required_text) {
-                return Err(format!("{id}: evidence bundle missing {required_text}"));
-            }
-        }
+        maturity::validate_file_evidence(root, entry, id)?;
     }
     Ok(())
 }
@@ -319,7 +309,7 @@ fn build_tensor_report(
     topology: &Value,
     matrix: &Value,
 ) -> RunnerResult<Value> {
-    let paradigms = ordered_keys(matrix, "paradigms", PARADIGM_ORDER);
+    let paradigms = ordered_keys(matrix, "paradigms", PREFERRED_PARADIGM_ORDER);
     let required_by_module = matrix.get("required_by_module").and_then(Value::as_object);
     let mut module_summary = serde_json::Map::new();
     let mut paradigm_summary = serde_json::Map::new();
@@ -527,6 +517,12 @@ fn write_report(root: &Path, report: &Value, out_path: &str) -> RunnerResult<()>
         markdown::render_markdown(report),
     )
     .map_err(|error| format!("failed to write markdown report: {error}"))?;
+    if out_path == DEFAULT_OUT {
+        let html = absolute.with_extension("html");
+        fs::write(&html, overview::render(report))
+            .map_err(|error| format!("failed to write {}: {error}", html.display()))?;
+        println!("Coverage map: tmp/module-function-coverage-tensor.html");
+    }
     Ok(())
 }
 

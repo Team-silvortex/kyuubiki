@@ -1,7 +1,23 @@
 use super::self_test::{fixture_matrix, fixture_tensor, fixture_topology};
 use super::{CellEvaluationInput, build_tensor_report, evidence_grade, maturity, qualifications};
+use super::{includes, read_json, validate_tensor_config};
 use serde_json::{Value, json};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+pub(super) fn current() -> (PathBuf, Value, Value, Value) {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(4)
+        .unwrap()
+        .to_path_buf();
+    let tensor =
+        includes::load_tensor_with_includes(&root, read_json(&root, super::TENSOR_PATH).unwrap())
+            .unwrap();
+    let topology = read_json(&root, super::TOPOLOGY_PATH).unwrap();
+    let matrix = read_json(&root, super::MATRIX_PATH).unwrap();
+    validate_tensor_config(&root, &tensor, &topology, &matrix).unwrap();
+    (root, tensor, topology, matrix)
+}
 
 fn claim(id: &str, grade: &str, dimensions: &[&str]) -> Value {
     json!({"id": id, "grade": grade, "status": "proven", "modules": ["engine"],
@@ -16,15 +32,7 @@ fn requirement() -> Value {
 
 #[test]
 fn pilot_cross_host_evidence_is_revocable_and_cannot_certify_the_lab_journey() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(4)
-        .unwrap();
-    let mut tensor = super::includes::load_tensor_with_includes(
-        root,
-        super::read_json(root, super::TENSOR_PATH).unwrap(),
-    )
-    .unwrap();
+    let (_, mut tensor, _, _) = current();
     let proof = "rust-headless-cantilever-cross-host-replay";
     let scenario = |tensor: &Value, module: &str, paradigm: &str, id: &str| {
         qualifications::evaluate(tensor, module, paradigm)
@@ -41,6 +49,20 @@ fn pilot_cross_host_evidence_is_revocable_and_cannot_certify_the_lab_journey() {
         )
     };
     assert_eq!(nominal(&tensor)["met"], true);
+    let mut browser_only = tensor.clone();
+    browser_only["evidence_claims"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|claim| claim["id"] == "workbench-cantilever-browser-export-reopen");
+    let reopen = scenario(
+        &browser_only,
+        "workbench-shell",
+        "validation",
+        "pilot-cantilever-project-reopen",
+    );
+    assert_eq!(reopen["achieved_grade"], "verified");
+    assert_eq!(reopen["target_grade"], "qualified");
+    assert_eq!(reopen["met"], false, "browser replay is not installed use");
     tensor["evidence_claims"]
         .as_array_mut()
         .unwrap()
@@ -246,11 +268,21 @@ fn readable_report_keeps_open_scope_and_assessment_limits_visible() {
         &["execution", "contract"]
     )]);
     tensor["qualification_requirements"] = json!([requirement()]);
-    let rendered = super::markdown::render_markdown(&report(&tensor, "covered"));
+    let report = report(&tensor, "covered");
+    let cal = &report["evidence_grade_calibration"];
+    assert_eq!(cal["scope_only_gap_count"], 1);
+    assert_eq!(cal["by_module"]["engine"]["target_met_count"], 0);
+    assert_eq!(
+        cal["by_paradigm"]["solver_execution"]["scope_only_gap_count"],
+        1
+    );
+    let rendered = super::markdown::render_markdown(&report);
     for text in [
         "not a test or product coverage percentage",
         "not fresh test execution",
+        "Targets met: 0/1, named scenarios met: 0/1, coordinate gaps: 1 (1 scope only)",
         "windows/installed/recovery",
+        "| `solver_execution` | 0/1 | 0/1 | 1 |",
         "unassessed",
         "Retain the actual installed Windows journey",
     ] {
@@ -371,19 +403,8 @@ fn verified_candidate_scope_cannot_close_qualified_production_or_installed_scope
 
 #[test]
 fn current_solver_scope_inventory_preserves_candidate_results_and_open_production_obligations() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(4)
-        .unwrap();
-    let tensor = super::includes::load_tensor_with_includes(
-        root,
-        super::read_json(root, super::TENSOR_PATH).unwrap(),
-    )
-    .unwrap();
-    let topology = super::read_json(root, super::TOPOLOGY_PATH).unwrap();
-    let matrix = super::read_json(root, super::MATRIX_PATH).unwrap();
-    super::validate_tensor_config(root, &tensor, &topology, &matrix).unwrap();
-    let report = build_tensor_report(root, &tensor, &topology, &matrix).unwrap();
+    let (root, tensor, topology, matrix) = current();
+    let report = build_tensor_report(&root, &tensor, &topology, &matrix).unwrap();
     let candidates = qualifications::evaluate(&tensor, "runtime-engine-solver", "validation");
     for id in [
         "modal-normalized-candidate-research",

@@ -4,7 +4,7 @@ import { resolveWorkbenchApiUrl } from "../api/backend-target";
 import { checkMissionRuntime, guidedReads } from "../api/beam-mission-client";
 import { createTrussSeries, type TrussEditor, type TrussProgress } from "./truss-study-run";
 import { createTrussAuthoring } from "./leselang-truss-authoring";
-import { listenForStudyTakeover, type EditorStudyState, type EditorStudyView } from "./editor-study-port";
+import { listenForStudyTakeover, observeStudyWrites, type EditorStudyState, type EditorStudyView } from "./editor-study-port";
 import type { WorkbenchScriptSnapshot } from "./workbench-script-runtime-types";
 
 type View = EditorStudyView<TrussProgress,TrussEditor>;
@@ -29,7 +29,7 @@ export function mountTrussLese(host: Window, view: View) {
   const { signal } = lifetime;
   const language = query.get("desktopLanguage") || "en";
   let state: State = { mode:"checking", language };
-  let started = false, pauseRevision = 0;
+  let started = false, disposed = false, pauseRevision = 0;
   let timer: number | undefined;
   let session: Lease | undefined;
   let pending: State["pending"] = null;
@@ -65,9 +65,10 @@ export function mountTrussLese(host: Window, view: View) {
       "/api/v1/fem", "/api/v1/jobs");
     const snapshot = () => gui.state() as WorkbenchScriptSnapshot;
     const deadline = performance.now() + 15 * 60_000;
-    const valid = () => !signal.aborted && performance.now() < deadline && host.__kyuubikiGui === gui &&
-      target() && readFrontendRuntimeModeFromWindow() === "orchestrated_gui" &&
+    const sameTarget = () => host.__kyuubikiGui === gui && target() &&
+      readFrontendRuntimeModeFromWindow() === "orchestrated_gui" &&
       resolveWorkbenchApiUrl("/api/v1/projects") === "/api/v1/projects";
+    const valid = () => !signal.aborted && performance.now() < deadline && sameTarget();
     const requireActive = () => { if (!valid()) throw Error("truss:context_changed"); };
     async function visible() {
       requireActive();
@@ -85,7 +86,12 @@ export function mountTrussLese(host: Window, view: View) {
       if (snapshot().projectCount !== 0 || snapshot().healthStatus !== "ok" || host.document.hidden)
         throw Error("truss:blank_required");
       const series = createTrussSeries(brief, {
-        host:gui, ...guidedReads(signal), editor:view.editor, snapshot, valid, requireActive,
+        host: observeStudyWrites(gui, kind => {
+          if (disposed || state.mode !== "manual" || pending !== kind || !sameTarget()) return;
+          pending = null;
+          refresh({pending});
+        }),
+        ...guidedReads(signal), editor:view.editor, snapshot, valid, requireActive,
         async beforeDispatch(check) {
           for (;;) {
             await visible();
@@ -145,5 +151,5 @@ export function mountTrussLese(host: Window, view: View) {
   host.document.addEventListener("visibilitychange",()=>{ pauseRevision++; },{signal});
   view.open();
   refresh({});
-  return { dispose:release, take, pause };
+  return { dispose() { disposed = true; release(); }, take, pause };
 }

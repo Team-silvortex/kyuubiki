@@ -78,7 +78,7 @@ import {
   persistHubWorkloadLibrary,
 } from "./hub-storage.js";
 import {
-  HUB_ASSISTANT_ACTION_RISK,
+  hubActionBinding,
   HUB_ASSISTANT_ACTIONS,
   HUB_ASSISTANT_AUDIT_LIMIT,
   HUB_DENSITY_DEFAULTS,
@@ -221,7 +221,7 @@ function persistHubDensitySettings() {
 }
 
 function assistantRiskLevel(action) {
-  return HUB_ASSISTANT_ACTION_RISK[action] || "low";
+  return hubActionBinding(action)?.risk ?? "high";
 }
 
 function assistantRiskStateClass(risk) {
@@ -288,17 +288,14 @@ const {
 
 const {
   answerWithLocalGuide,
-  applyAssistantBundlePayload,
   applyAssistantSettings,
   assistantHostRequiresTrust,
   assistantTrustHostOrigin,
   buildHubAssistantLocalCards,
   buildLocalGuideResponse,
-  confirmHubAssistantAction,
   currentAssistantSnapshot,
   ensureAssistantHostTrust,
   ensureRemoteHostTrust,
-  executeHubAssistantAction,
   executeHubAssistantPlan,
   extractAssistantJsonBlock,
   renderAssistantContext,

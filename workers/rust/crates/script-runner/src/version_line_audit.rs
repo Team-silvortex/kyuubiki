@@ -287,17 +287,24 @@ fn exact_checks(root: &Path, expected: &str, codename: &str) -> RunnerResult<Vec
     } else {
         format!("{architecture_line} -> {target}")
     };
+    let tensor_path = "config/architecture/module-function-coverage-tensor.json";
+    let tensor = read_json(root, tensor_path)?;
     checks.push(check(
         "architecture_transition_line",
-        "config/architecture/module-function-coverage-tensor.json",
+        tensor_path,
         "version_line",
         &transition_line,
-        json_field(
-            root,
-            "config/architecture/module-function-coverage-tensor.json",
-            "version_line",
-        )?,
+        tensor["version_line"].clone(),
     ));
+    let checkpoint = field(&tensor["release_profile"], "current_checkpoint");
+    checks.push(json!({
+        "kind": "tensor_calibration_checkpoint",
+        "file": tensor_path,
+        "field": "release_profile.current_checkpoint",
+        "expected": format!("{architecture_line} through {development_version}"),
+        "actual": checkpoint,
+        "ok": checkpoint_in_line(checkpoint, codename, &development_version)
+    }));
     checks.push(check(
         "shipping_version",
         "releases/update-catalog.json",
@@ -756,6 +763,19 @@ fn array<'a>(value: &'a Value, key: &str) -> Vec<&'a Value> {
 
 fn field<'a>(value: &'a Value, key: &str) -> &'a str {
     value.get(key).and_then(Value::as_str).unwrap_or_default()
+}
+
+// A calibration can predate a patch, but not the current minor line or a future build.
+fn checkpoint_in_line(checkpoint: &str, codename: &str, development: &str) -> bool {
+    let Some((name, version)) = checkpoint.split_once(' ') else {
+        return false;
+    };
+    match (parse_version(version), parse_version(development)) {
+        (Some((a, b, c)), Some((major, minor, patch))) => {
+            name == codename && (a, b) == (major, minor) && c <= patch
+        }
+        _ => false,
+    }
 }
 
 fn version_minor_line(version: &str) -> String {

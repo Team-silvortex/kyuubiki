@@ -15,6 +15,7 @@ export async function openPilot(page, baseUrl, model, { trustFixture = false } =
   await page.locator("[data-pilot-toggle]").click();
   await page.locator("[data-pilot-configure]").click();
   const panel = page.getByTestId("assistant-model-connection");
+  await panel.getByLabel("Provider", {exact:true}).selectOption("custom");
   await panel.getByLabel("API base URL", {exact:true}).fill(baseUrl);
   await panel.getByLabel("Model ID", {exact:true}).fill(model);
   if (trustFixture) {

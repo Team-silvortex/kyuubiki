@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "study",
+  "description": "Dedicated Workbench study window. No general desktop commands, service control or model access.",
+  "windows": ["study"],
+  "permissions": ["allow-study-visit"]
+}

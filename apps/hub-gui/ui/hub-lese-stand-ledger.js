@@ -1,12 +1,8 @@
 import { checkAxialProof } from "./shared/truss-study.js";
-import { checkLegs, instrumentStand, standBase, standStages, standReading, standSummary, standDecision } from "./shared/stand-mission.js";
+import { checkLegs, checkStandGoal, standBase, standStages, standReading, standSummary, standDecision } from "./shared/stand-mission.js";
 import { matchesRejection } from "./hub-lese-turn.js";
 
 const ensure=ok=>{if (!ok) throw Error("stand:missing_evidence");};
-export function checkStandGoal(goal) {
-  ensure(goal==="minimum_volume");
-  return instrumentStand();
-}
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const writes=step=>["project","save","solve"].includes(step);

@@ -7,6 +7,13 @@ use kyuubiki_platform::{Platform, desktop_preferences_dir};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+pub(crate) mod data;
+pub(crate) mod install;
+
+pub use data::{RuntimeDataReview, plan_runtime_data};
+pub(crate) use install::install_runtime_payload_into;
+pub use install::install_runtime_payload_with_data;
+
 const PAYLOAD_SCHEMA: &str = "kyuubiki.runtime-payload/v1";
 pub const RUNTIME_ACTIVATION_SCHEMA_VERSION: &str = "kyuubiki.runtime-activation/v1";
 const PAYLOAD_MANIFEST: &str = "manifests/runtime-payload.json";
@@ -161,52 +168,6 @@ pub fn runtime_payload_status() -> Result<RuntimePayloadStatus, String> {
     runtime_payload_status_in(&runtime_store_root()?)
 }
 
-pub(crate) fn install_runtime_payload_into(
-    source: &Path,
-    store: &Path,
-    platform: Platform,
-) -> Result<RuntimeActivationRecord, String> {
-    ensure_store(store)?;
-    let _lock = RuntimeUpdateLock::acquire(store)?;
-    reject_symlink(source, "runtime payload source")?;
-    let manifest = verify_payload(source, Some(platform))?;
-    let target = store.join("versions").join(&manifest.version);
-    reject_symlink(&target, "runtime payload version target")?;
-    if target.exists() {
-        let installed = verify_installed_payload(&target, platform)?;
-        if installed != manifest {
-            return Err(format!(
-                "runtime version {} already exists with different content; repair or remove it explicitly",
-                manifest.version
-            ));
-        }
-    } else {
-        let staging =
-            store
-                .join("staging")
-                .join(format!("{}-{}", manifest.version, next_generation(store)?));
-        reject_symlink(&staging, "runtime payload staging target")?;
-        if staging.exists() {
-            fs::remove_dir_all(&staging)
-                .map_err(|error| format!("failed to clear {}: {error}", staging.display()))?;
-        }
-        let staged = copy_manifest_files(source, &staging, &manifest)
-            .and_then(|()| verify_installed_payload(&staging, platform).map(|_| ()));
-        if let Err(error) = staged {
-            let _ = fs::remove_dir_all(&staging);
-            return Err(error);
-        }
-        fs::rename(&staging, &target).map_err(|error| {
-            format!(
-                "failed to promote runtime payload {} to {}: {error}",
-                staging.display(),
-                target.display()
-            )
-        })?;
-    }
-    activate_version(store, &manifest.version, platform)
-}
-
 pub(crate) fn rollback_runtime_payload_in(
     store: &Path,
     platform: Platform,
@@ -227,7 +188,7 @@ pub(crate) fn rollback_runtime_payload_in(
     let previous_root = store.join("versions").join(&previous);
     reject_symlink(&previous_root, "runtime payload rollback target")?;
     verify_installed_payload(&previous_root, platform)?;
-    activate_version(store, &previous, platform)
+    activate_version(store, &previous, platform, Intent::Rollback)
 }
 
 pub(crate) fn activate_runtime_version_in(
@@ -241,7 +202,7 @@ pub(crate) fn activate_runtime_version_in(
     let version_root = store.join("versions").join(version);
     reject_symlink(&version_root, "runtime payload activation target")?;
     verify_installed_payload(&version_root, platform)?;
-    activate_version(store, version, platform)
+    activate_version(store, version, platform, Intent::Rollback)
 }
 
 pub(crate) fn runtime_payload_status_in(store: &Path) -> Result<RuntimePayloadStatus, String> {
@@ -291,22 +252,48 @@ fn runtime_store_root() -> Result<PathBuf, String> {
     Ok(desktop_preferences_dir("kyuubiki")?.join("runtime"))
 }
 
+enum Intent<'a> {
+    Install {
+        expected: &'a RuntimePayloadManifest,
+        staging: Option<&'a Path>,
+        approval: Option<data::Approval<'a>>,
+    },
+    Rollback,
+}
+
 fn activate_version(
     store: &Path,
     version: &str,
     platform: Platform,
+    intent: Intent<'_>,
 ) -> Result<RuntimeActivationRecord, String> {
     validate_version(version)?;
     let version_root = store.join("versions").join(version);
     reject_symlink(&version_root, "runtime payload activation target")?;
-    let manifest = verify_installed_payload(&version_root, platform)?;
+    let staged = match &intent {
+        Intent::Install { staging, .. } => *staging,
+        Intent::Rollback => None,
+    };
+    let root = staged.unwrap_or(&version_root);
+    let manifest = verify_installed_payload(root, platform)?;
+    if let Intent::Install { expected, .. } = &intent
+        && &manifest != *expected
+    {
+        return Err(format!(
+            "runtime version {version} already exists with different content; repair or remove it explicitly"
+        ));
+    }
     if manifest.version != version {
         return Err(format!(
             "runtime payload activation identity mismatch: expected {version}, found {}",
             manifest.version
         ));
     }
-    let previous_version = latest_activation(store)?.and_then(|active| {
+    let current = latest_activation(store)?;
+    if let Intent::Install { approval, .. } = intent {
+        data::authorize(root, store, &manifest, current.as_ref(), approval.as_ref())?;
+    }
+    let previous_version = current.and_then(|active| {
         if active.version == version {
             active.previous_version
         } else {
@@ -327,6 +314,11 @@ fn activate_version(
         .map_err(|error| format!("failed to create {}: {error}", activations.display()))?;
     let final_path = activations.join(format!("{generation:020}.json"));
     let temporary = activations.join(format!(".{generation:020}.tmp"));
+    // No rejected data review can populate the immutable installed-version inventory.
+    if let Some(staging) = staged {
+        fs::rename(staging, &version_root)
+            .map_err(|error| format!("failed to promote runtime payload {version}: {error}"))?;
+    }
     write_json(&temporary, &record)?;
     fs::rename(&temporary, &final_path).map_err(|error| {
         format!(
@@ -653,7 +645,7 @@ fn checked_relative(value: &str) -> Result<PathBuf, String> {
 }
 
 fn validate_version(version: &str) -> Result<(), String> {
-    if version.is_empty()
+    if matches!(version, "" | "." | "..")
         || !version
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_'))

@@ -36,7 +36,7 @@ function valuesFrom(source, pattern) {
   return new Set([...source.matchAll(pattern)].map((match) => match[1]));
 }
 
-function reachableUiSources(uiRoot, read = (file) => readFileSync(file, "utf8")) {
+function reachableUiSources(uiRoot, read = (file) => readFileSync(file, "utf8"), entry = "index.html") {
   const sources = new Map();
   const stack = [];
   const visit = (file) => {
@@ -70,7 +70,7 @@ function reachableUiSources(uiRoot, read = (file) => readFileSync(file, "utf8"))
     walk(syntax);
     stack.pop();
   };
-  const html = read(path.join(uiRoot, "index.html"));
+  const html = read(path.join(uiRoot, entry));
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/giu)];
   assert.ok(scripts.length > 0, "desktop entry must declare its scripts");
   for (const [, attributes, inline] of scripts) {
@@ -118,15 +118,16 @@ test("Hub study sessions do not load provider or service adapters, even transiti
   const root = path.join(ROOT, "apps", "hub-gui", "ui");
   const dependencies = entry => [...reachableUiSources(root, file => file === path.join(root, "index.html")
     ? `<script type="module" src="./${entry}"></script>` : readFileSync(file, "utf8")).keys()]
-    .map(file => path.basename(file)).filter(file => file !== entry);
+    .map(file => path.basename(file)).filter(file => file !== path.basename(entry));
   const blocked = ["hub-model-protocol.js", "hub-beam-advisor.js", "hub-truss-advisor.js", "hub-study-runtime.js",
-    "hub-runtime-snapshot.js", "tauri-bridge.js"];
+    "hub-runtime-snapshot.js", "tauri-bridge.js", "model-providers.js"];
   for (const session of ["hub-research-session.js", "hub-guided-beam.js", "hub-truss-session.js"]) {
     assert.deepEqual(dependencies(session).filter(name => blocked.includes(name)), [], session);
   }
   assert.deepEqual(dependencies("hub-study-channel.js"), []);
   assert.deepEqual(dependencies("hub-study-runtime.js"), ["hub-runtime-snapshot.js"]);
-  assert.deepEqual(dependencies("hub-model-protocol.js"), ["study-model-evidence.js"]);
+  assert.deepEqual(dependencies("hub-model-protocol.js"), ["study-model-evidence.js", "model-providers.js"]);
+  assert.deepEqual(dependencies("shared/model-providers.js"), []);
   for (const advisor of ["hub-beam-advisor.js", "hub-truss-advisor.js"]) {
     assert.deepEqual(dependencies(advisor).filter(name =>
       ["hub-study-channel.js", "hub-runtime-snapshot.js", "tauri-bridge.js"].includes(name)), [], advisor);
@@ -245,10 +246,27 @@ for (const app of APPS) {
     const root = path.join(ROOT, "apps", app.directory, "ui");
     const shared = path.join(root, "shared");
     const sources = reachableUiSources(root);
+    if (app.router === "workbench") {
+      const study = reachableUiSources(root, undefined, "study.html");
+      const { tauriRoot, rust, permissions, capability } = appSources(app);
+      const studyCap = JSON.parse(readFileSync(path.join(tauriRoot, "capabilities/study.json"), "utf8"));
+      assert.deepEqual(studyCap.windows, ["study"]);
+      assert.deepEqual(studyCap.permissions, ["allow-study-visit"]);
+      assert.ok(!capability.permissions.includes("allow-study-visit"));
+      const commands = directInvocations([...study.values()].join("\n"));
+      const allowed = commandPermissions(permissions);
+      assert.deepEqual([...commands].sort(), ["attach_study_visit", "focus_study_visit", "lese_execute",
+        "lese_reply", "study_checkpoint", "write_study_visit"]);
+      assert.deepEqual(missingValues(commands, registeredCommands(rust)), []);
+      assert.deepEqual([...allowed].filter(([, id]) => studyCap.permissions.includes(id))
+        .map(([name]) => name).sort(), [...commands].sort());
+      for (const [file, content] of study) sources.set(file, content);
+    }
     const loaded = [...sources.keys()].filter(file => path.dirname(file) === shared).map(file => path.basename(file));
     const packaged = readdirSync(shared).filter(name => name.endsWith(".js"));
     assert.deepEqual(packaged.sort(), loaded.sort());
-    assert.equal(loaded.includes("beam-mission.js"), app.router === "hub");
+    assert.equal(loaded.includes("beam-mission.js"), app.router !== "installer");
+    assert.equal(loaded.includes("model-providers.js"), app.router === "hub");
     assert.equal(loaded.includes("store-download-bridge.js"), app.router === "workbench");
   });
 }

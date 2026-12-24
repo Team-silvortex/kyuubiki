@@ -564,19 +564,25 @@ check-persistence-provenance-qualification:
 	@$(ENTRYPOINT) check-persistence-provenance-qualification --self-test
 	@$(ENTRYPOINT) check-persistence-provenance-qualification --verify-report releases/usability-evidence/2.15.0/persistence-provenance-qualification.json
 
+# A present current report must pass; never fall back on a verification error.
+retained_api_benchmark_report = $(firstword $(wildcard releases/usability-evidence/current/$(1).json) releases/usability-evidence/2.15.0/$(1).json)
+HEADLESS_RUNTIME_API_REPORT ?= $(call retained_api_benchmark_report,headless-runtime-api-verification)
+BENCHMARK_QUALIFICATION_REPORT ?= $(call retained_api_benchmark_report,benchmark-qualification)
 check-runtime-api-verification:
 	@$(ENTRYPOINT) check-protocol-validation-qualification --self-test
-	@$(ENTRYPOINT) check-protocol-validation-qualification --verify-report releases/usability-evidence/2.15.0/protocol-runtime-api-verification.json
+	@$(ENTRYPOINT) check-protocol-validation-qualification --verify-report releases/usability-evidence/current/protocol-runtime-api-verification.json
 	@$(ENTRYPOINT) check-headless-sdk-validation-qualification --self-test
-	@$(ENTRYPOINT) check-headless-sdk-validation-qualification --verify-report releases/usability-evidence/2.15.0/headless-runtime-api-verification.json
+	@echo "Checking retained SDK evidence only: $(HEADLESS_RUNTIME_API_REPORT) (not a fresh SDK run)"
+	@$(ENTRYPOINT) check-headless-sdk-validation-qualification --verify-report "$(HEADLESS_RUNTIME_API_REPORT)"
 
 check-benchmark-qualification:
 	@$(ENTRYPOINT) check-benchmark-qualification --self-test
-	@$(ENTRYPOINT) check-benchmark-qualification --verify-report releases/usability-evidence/2.15.0/benchmark-qualification.json
+	@echo "Checking retained benchmark evidence: $(BENCHMARK_QUALIFICATION_REPORT)"
+	@$(ENTRYPOINT) check-benchmark-qualification --verify-report "$(BENCHMARK_QUALIFICATION_REPORT)"
 
 check-orchestra-benchmark-qualification:
 	@$(ENTRYPOINT) check-orchestra-benchmark-qualification --self-test
-	@$(ENTRYPOINT) check-orchestra-benchmark-qualification --verify-report releases/usability-evidence/2.15.0/orchestra-benchmark-qualification.json
+	@$(ENTRYPOINT) check-orchestra-benchmark-qualification --verify-report releases/usability-evidence/current/orchestra-benchmark-qualification.json
 
 check-minimal-industrial-closure:
 	@$(ENTRYPOINT) validate-minimal-industrial-closure

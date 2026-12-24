@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { usingWorkbench, invoke, openWorkbench, holdRequest, installProjectWorkbenchTestHooks } from "./workbench-ui-project-fixture.shared.mjs";
+import { usingWorkbench, invoke, openWorkbench, holdRequest, guardedAppendPath, installProjectWorkbenchTestHooks } from "./workbench-ui-project-fixture.shared.mjs";
 import { installProjectionSolver } from "./workbench-ui-pwdt-projection-fixture.shared.mjs";
 
 installProjectWorkbenchTestHooks();
@@ -39,6 +39,7 @@ async function prepareBeamPlan(page, steps) {
   await page.locator(".assistant-float-launcher").click();
   const panel = page.locator(".assistant-float-panel");
   await panel.getByRole("button", { name: "Model API connection", exact: true }).click();
+  await panel.getByLabel("Provider", { exact:true }).selectOption("custom");
   await panel.getByLabel("API base URL", { exact: true }).fill("http://localhost:1234/v1");
   await panel.getByLabel("Model ID", { exact: true }).fill("beam-test");
   await panel.getByLabel("Request", { exact: true }).fill("Run the beam, then open the store");
@@ -122,7 +123,7 @@ test("manual rail navigation during an assistant save is not part of the save", 
     ]);
     const state = () => page.evaluate(() => window.__kyuubikiPwdt.state());
     const before = await state();
-    const path = `/api/v1/models/${before.selectedModelId}/versions`;
+    const path = guardedAppendPath(before.selectedModelId, before.selectedVersionId);
     const held = await holdRequest(page, path, "POST");
     const response = page.waitForResponse(res => res.url().endsWith(path) && res.request().method() === "POST");
     let stillRunning;
@@ -233,7 +234,7 @@ test("an assistant save may finish after takeover but cannot select its receipt 
       { action: "job/run", reason: "Only if still in control" },
     ]);
     const before = await page.evaluate(() => window.__kyuubikiPwdt.state());
-    const path = `/api/v1/models/${before.selectedModelId}/versions`;
+    const path = guardedAppendPath(before.selectedModelId, before.selectedVersionId);
     const held = await holdRequest(page, path, "POST");
     const response = page.waitForResponse(res => res.url().endsWith(path) && res.request().method() === "POST");
     try {

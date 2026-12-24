@@ -41,6 +41,20 @@ def host():
     return os_name, arch
 
 
+def reviewed_pin(key, replay_version=None):
+    pins = json.loads(PINS.read_bytes())
+    require(pins["schema_version"] == "kyuubiki.lab-runtime-candidates/v2", "wrong pin format")
+    active = pins["candidates"].get(key)
+    if replay_version is not None and (not active or active["version"] != replay_version):
+        old = pins["replay_only"].get(replay_version, {}).get(key)
+        require(old is not None and old["version"] == replay_version, "no reviewed candidate for replay")
+        return old
+    require(active is not None, f"no reviewed candidate for {key}; refusing to derive a pin at runtime")
+    for field in ("manifest_sha256", "sdk_example_sha256", "sdk_definition_sha256"):
+        require(re.fullmatch("[a-f0-9]{64}", active.get(field, "")), f"missing candidate {field}")
+    return active
+
+
 def reviewed_payload(root, pin, os_name):
     manifest = root / MANIFEST
     require(sha(manifest) == pin["manifest_sha256"], "candidate manifest differs from the reviewed pin")
@@ -96,10 +110,26 @@ def evidence(run, name, version, definition):
             "job_ids": [r["job_id"] for r in manifest["rows"]]}
 
 
+def verify_nominal_receipts(run):
+    manifest = json.loads((run / "predictions.json").read_bytes())
+    intent = json.loads((run / "run-intent.json").read_bytes())
+    header = ("agent_id", "run_id", "sdk_version", "definition_sha256", "method", "tip_limit_rule")
+    require(intent == {"schema": "kyuubiki.cantilever-attempt/v1", **{k: manifest[k] for k in header}},
+            "foreign attempt header")
+    for row in manifest["rows"]:
+        receipt = json.loads((run / (row["case"] + "-receipt.json")).read_bytes())
+        require(row["agent_id"] == intent["agent_id"] and receipt == row, "foreign nominal receipt")
+
+
 def verify_capture(out):
     r = json.loads((out/"cold-install.json").read_bytes())
     require(r["schema_version"] == "kyuubiki.lab-cold-install/v1", "unexpected evidence schema")
-    pin = json.loads(PINS.read_bytes())["candidates"][r["platform"]]
+    pin = reviewed_pin(r["platform"], r["version"])
+    require(r["scope"] == pin["distribution"], "mismatched distribution scope")
+    # Historical captures kept their installation identity but did not pin the SDK.
+    for field in ("sdk_definition_sha256", "sdk_example_sha256"):
+        if field in pin:
+            require(r[field] == pin[field], f"wrong reviewed {field}")
     with gzip.open(out/"runtime-payload.json.gz", "rb") as f:
         raw = f.read(4*1024*1024 + 1)
     require(len(raw) <= 4*1024*1024 and
@@ -122,19 +152,23 @@ def verify_capture(out):
             "wrong installed executable or process observation")
     summary = evidence(out/"run", r["agent_id"], r["version"], r["sdk_definition_sha256"])
     require(all(r[k] == v for k, v in summary.items()), "capture does not match the original six jobs")
+    if "sdk_example_sha256" in pin:
+        verify_nominal_receipts(out / "run")
     return r
 
 
 def qualify(payload, pilot, out, interruptions=False):
     os_name, arch = host()
     key = os_name + "-" + arch
-    pin = json.loads(PINS.read_bytes())["candidates"].get(key)
-    require(pin is not None, f"no reviewed candidate for {key}; refusing to derive a pin at runtime")
+    pin = reviewed_pin(key)
     expected = reviewed_payload(payload, pin, os_name)
     version = pin["version"]
     require(re.fullmatch(r"\d+\.\d+\.\d+", version), "invalid candidate version")
     require(pilot.is_file(), "build the cantilever_lab_pilot SDK example first")
     sdk_digest = sha(pilot)
+    definition = sha(ROOT / "sdks/rust/src/cantilever.rs")
+    require(sdk_digest == pin["sdk_example_sha256"] and definition == pin["sdk_definition_sha256"],
+            "pilot binary or study definition differs from reviewed pin")
     out.mkdir()  # Never overwrite a previous run.
     with tempfile.TemporaryDirectory(prefix="kyuubiki-cold-install-") as tmp:
         home = Path(tmp).resolve() / "home"
@@ -181,7 +215,7 @@ def qualify(payload, pilot, out, interruptions=False):
             before = verify_child(child, binary, os_name, expected[AGENT.as_posix()])
             subprocess.run([pilot, f"127.0.0.1:{port}", name, out/"run"], cwd=home, env=env, check=True, timeout=90)
             after = verify_child(child, binary, os_name, expected[AGENT.as_posix()])
-            definition = sha(ROOT / "sdks/rust/src/cantilever.rs")
+            require(sha(pilot) == sdk_digest, "pilot binary changed during the trial")
             result = evidence(out/"run", name, version, definition)
             raw = (installed/MANIFEST).read_bytes()
             require(hashlib.sha256(raw).hexdigest() == pin["manifest_sha256"], "installed manifest changed")
@@ -191,6 +225,7 @@ def qualify(payload, pilot, out, interruptions=False):
                 from lib.cantilever_interruption import drills, emit
                 recovery = drills(out, pilot, child, port, name, binary, home, env,
                                   lambda process: verify_child(process, binary, os_name, expected[AGENT.as_posix()]))
+                require(sha(pilot) == sdk_digest, "pilot binary changed during interruptions")
                 emit(out/"interruptions.json", {"schema":"kyuubiki.lab-interruption/v1","agent_id":name,
                      "manifest_sha256":pin["manifest_sha256"], "baseline_run_id":result["run_id"], **recovery})
         finally:

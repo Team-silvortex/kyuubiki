@@ -9,6 +9,17 @@ control-plane integrations, hot-iteration operator descriptions, and BEAM-side
 automation. It shares the same headless contracts as the Rust and Python SDKs,
 so orchestration code stays protocol-driven rather than GUI-driven.
 
+## Reopening a model save
+
+Use `KyuubikiSdk.ControlPlaneClient.create_project/2` and `create_model/3`
+with a new `request_id` per write. Persist the intent and exact base before
+`create_model_version(client, model_id, base_id, payload)`. A lost reply is
+a reason to read `fetch_checkpoint(client, :version, model_id, request_id)`,
+not to append again. For a model creation use `:model` and the project ID.
+Require a committed receipt and match `fetch_model_version/2` to the project,
+model and saved input before dispatch. Stop on unknown; a 409 requires
+reconciling the newer revision. Use `fetch_project_bundle/2` for readback.
+
 ## Model collaboration
 
 `KyuubikiSdk.ModelResearchBootstrap.inspect/3` performs the shared planning

@@ -1,0 +1,401 @@
+{
+  "schema": "kyuubiki.unix-installed-operator-proof/v1",
+  "version": "3.10.3",
+  "base": "81b0a62202601bbcfee9315273c70d69b6b2cc9a",
+  "date": "2026-12-23",
+  "scope": "Two independent, Installer-managed releases; trusted fault cdylib plus SDK-admitted Task IR. No published Store, cloud model, Windows or cross-host fault injection.",
+  "reproduce": "env KYUUBIKI_TEST_INSTALLED_OPERATOR_AGENT=1 cargo test --release --locked --offline --jobs 3 --manifest-path workers/rust/Cargo.toml -p kyuubiki-cli --test operator_process_isolation -- --include-ignored --test-threads=1 --nocapture",
+  "hosts": [
+    {
+      "agent_sha256": "40b768e76e3b043cd48484ebfacc3a57d85b1115f6fa742f293ef8cda3870659",
+      "arch": "aarch64",
+      "authority": "self_directed",
+      "disabled_prepare_denied": true,
+      "isolated": true,
+      "library_sha256": "f0b48f6333381cbb7d4da5d0a2c0d3a47f3326304ef59c3f5412ecfb574ef28d",
+      "manifest_sha256": "c073a9d1c8e095e3f8fc7939a96f92b751c730b43528959d31f2286827936326",
+      "owner_changed": true,
+      "pairs": [
+        {
+          "failed": {
+            "admitted": true,
+            "code": "operator_process_crashed",
+            "elapsed_ms": 103,
+            "id": "abort",
+            "pid": 11251,
+            "receipt_digest": "50520191fe40e0686623e1118eba41696cb09efb28bd1d4e862f33d94344b3ef",
+            "retryable": false,
+            "sdk_digest": "50520191fe40e0686623e1118eba41696cb09efb28bd1d4e862f33d94344b3ef",
+            "stage": "dispatch_entrypoint",
+            "sum": null
+          },
+          "next": {
+            "admitted": true,
+            "code": null,
+            "elapsed_ms": 20,
+            "id": "after-abort",
+            "pid": 11253,
+            "receipt_digest": "de821d84d55ff865ec81d8df2b1b7f563fabf8482081b67e2678ab68f54f631d",
+            "retryable": null,
+            "sdk_digest": "de821d84d55ff865ec81d8df2b1b7f563fabf8482081b67e2678ab68f54f631d",
+            "stage": null,
+            "sum": 14
+          }
+        },
+        {
+          "failed": {
+            "admitted": true,
+            "code": "operator_process_timeout",
+            "elapsed_ms": 2013,
+            "id": "hang",
+            "pid": 11254,
+            "receipt_digest": "ebaf62e01c5853da2bee017cc63d5e547bd97dbc4ae14f02b7949e4c6d3a4b85",
+            "retryable": false,
+            "sdk_digest": "ebaf62e01c5853da2bee017cc63d5e547bd97dbc4ae14f02b7949e4c6d3a4b85",
+            "stage": "dispatch_entrypoint",
+            "sum": null
+          },
+          "next": {
+            "admitted": true,
+            "code": null,
+            "elapsed_ms": 46,
+            "id": "after-hang",
+            "pid": 11255,
+            "receipt_digest": "4893cd0f43e3c506831f2bfb891894d8d15df5262840100e2ba63bc949b1e963",
+            "retryable": null,
+            "sdk_digest": "4893cd0f43e3c506831f2bfb891894d8d15df5262840100e2ba63bc949b1e963",
+            "stage": null,
+            "sum": 14
+          }
+        },
+        {
+          "failed": {
+            "admitted": true,
+            "code": "operator_process_timeout",
+            "elapsed_ms": 2017,
+            "id": "free_hang",
+            "pid": 11256,
+            "receipt_digest": "281fcb391192e60c48c6f05bf0515e17c9f096021a8b4fa4a81c871ad6636ee6",
+            "retryable": false,
+            "sdk_digest": "281fcb391192e60c48c6f05bf0515e17c9f096021a8b4fa4a81c871ad6636ee6",
+            "stage": "dispatch_entrypoint",
+            "sum": null
+          },
+          "next": {
+            "admitted": true,
+            "code": null,
+            "elapsed_ms": 45,
+            "id": "after-free_hang",
+            "pid": 11257,
+            "receipt_digest": "a0e338d1c42b188ddaaed1a66661a184c9d0cd9e7f5c52327c790411adda0d66",
+            "retryable": null,
+            "sdk_digest": "a0e338d1c42b188ddaaed1a66661a184c9d0cd9e7f5c52327c790411adda0d66",
+            "stage": null,
+            "sum": 14
+          }
+        },
+        {
+          "failed": {
+            "admitted": true,
+            "code": "operator_package_dispatch_failed",
+            "elapsed_ms": 28,
+            "id": "wrong_result_id",
+            "pid": 11258,
+            "receipt_digest": "2d03d5a8bfe9695214ac6cccff74857bb186eda4d48103067fd2070c7608f885",
+            "retryable": false,
+            "sdk_digest": "2d03d5a8bfe9695214ac6cccff74857bb186eda4d48103067fd2070c7608f885",
+            "stage": "dispatch_entrypoint",
+            "sum": null
+          },
+          "next": {
+            "admitted": true,
+            "code": null,
+            "elapsed_ms": 23,
+            "id": "after-wrong_result_id",
+            "pid": 11259,
+            "receipt_digest": "ce1490c9dae628a2595266c346adf951dd3f4a9fd6ea2c6aa04287fd56555ac3",
+            "retryable": null,
+            "sdk_digest": "ce1490c9dae628a2595266c346adf951dd3f4a9fd6ea2c6aa04287fd56555ac3",
+            "stage": null,
+            "sum": 14
+          }
+        },
+        {
+          "failed": {
+            "admitted": true,
+            "code": "operator_package_dispatch_failed",
+            "elapsed_ms": 21,
+            "id": "empty_result_id",
+            "pid": 11260,
+            "receipt_digest": "71053c60151e84ffe6fbf7dc3dd1b482a030e7cf4424af02a95b6a146385805f",
+            "retryable": false,
+            "sdk_digest": "71053c60151e84ffe6fbf7dc3dd1b482a030e7cf4424af02a95b6a146385805f",
+            "stage": "dispatch_entrypoint",
+            "sum": null
+          },
+          "next": {
+            "admitted": true,
+            "code": null,
+            "elapsed_ms": 20,
+            "id": "after-empty_result_id",
+            "pid": 11261,
+            "receipt_digest": "c91829400195cb703efa8929ceac5232c6700c0964cdf9bfb88a7c48dab3f6e9",
+            "retryable": null,
+            "sdk_digest": "c91829400195cb703efa8929ceac5232c6700c0964cdf9bfb88a7c48dab3f6e9",
+            "stage": null,
+            "sum": 14
+          }
+        },
+        {
+          "failed": {
+            "admitted": true,
+            "code": "operator_package_dispatch_failed",
+            "elapsed_ms": 20,
+            "id": "ambiguous_success",
+            "pid": 11262,
+            "receipt_digest": "57e80efbe0e7a83fa22f76ab157dd3ee0b045e8aaf68b7908ade639388b634d7",
+            "retryable": false,
+            "sdk_digest": "57e80efbe0e7a83fa22f76ab157dd3ee0b045e8aaf68b7908ade639388b634d7",
+            "stage": "dispatch_entrypoint",
+            "sum": null
+          },
+          "next": {
+            "admitted": true,
+            "code": null,
+            "elapsed_ms": 21,
+            "id": "after-ambiguous_success",
+            "pid": 11263,
+            "receipt_digest": "3cee3eddef8190261529e65d0807e4a35e7161dd95ce0dcff26152aca16bf8d2",
+            "retryable": null,
+            "sdk_digest": "3cee3eddef8190261529e65d0807e4a35e7161dd95ce0dcff26152aca16bf8d2",
+            "stage": null,
+            "sum": 14
+          }
+        }
+      ],
+      "pid": 11249,
+      "reopened": {
+        "admitted": true,
+        "code": null,
+        "elapsed_ms": 25,
+        "id": "reopened",
+        "pid": 11266,
+        "receipt_digest": "6c39c93be028198124f10e326a33486bef1351e39bac63c6ef5d22f571d1d28b",
+        "retryable": null,
+        "sdk_digest": "6c39c93be028198124f10e326a33486bef1351e39bac63c6ef5d22f571d1d28b",
+        "stage": null,
+        "sum": 14
+      },
+      "restarted_pid": 11264,
+      "schema": "kyuubiki.installed-operator-recovery/v1",
+      "system": "macos",
+      "version": "3.10.3",
+      "tests_passed": 11,
+      "tests_ignored": 0,
+      "additional_installer_activations": 9,
+      "seconds": 27.73
+    },
+    {
+      "agent_sha256": "d6b126f21fa374a4f2f4b73e9e13825398622169b8636aba68e724852762347c",
+      "arch": "x86_64",
+      "authority": "self_directed",
+      "disabled_prepare_denied": true,
+      "isolated": true,
+      "library_sha256": "d3702bc36e911504cf53093bf7c5fee9e983c60aa430b23b6de43d302117c18d",
+      "manifest_sha256": "2e28d9455e33736fdf9e53fc5765ad7a5c753b80b0d8768d9471babf88458f71",
+      "owner_changed": true,
+      "pairs": [
+        {
+          "failed": {
+            "admitted": true,
+            "code": "operator_process_crashed",
+            "elapsed_ms": 111,
+            "id": "abort",
+            "pid": 3664706,
+            "receipt_digest": "d10b8edffdbc9e0b34bcce9b4161331534c49a0c259b4bb6fc4f4b592d27925a",
+            "retryable": false,
+            "sdk_digest": "d10b8edffdbc9e0b34bcce9b4161331534c49a0c259b4bb6fc4f4b592d27925a",
+            "stage": "dispatch_entrypoint",
+            "sum": null
+          },
+          "next": {
+            "admitted": true,
+            "code": null,
+            "elapsed_ms": 23,
+            "id": "after-abort",
+            "pid": 3664712,
+            "receipt_digest": "fba1814444c8578a46752ee21b4d6bd193793c04915d55fe7fb0b4a54413027a",
+            "retryable": null,
+            "sdk_digest": "fba1814444c8578a46752ee21b4d6bd193793c04915d55fe7fb0b4a54413027a",
+            "stage": null,
+            "sum": 14
+          }
+        },
+        {
+          "failed": {
+            "admitted": true,
+            "code": "operator_process_timeout",
+            "elapsed_ms": 2017,
+            "id": "hang",
+            "pid": 3664735,
+            "receipt_digest": "6988fe03d5501174182133d9bdfde72201209a1bc1055d13725e3388d8d9cc03",
+            "retryable": false,
+            "sdk_digest": "6988fe03d5501174182133d9bdfde72201209a1bc1055d13725e3388d8d9cc03",
+            "stage": "dispatch_entrypoint",
+            "sum": null
+          },
+          "next": {
+            "admitted": true,
+            "code": null,
+            "elapsed_ms": 24,
+            "id": "after-hang",
+            "pid": 3664821,
+            "receipt_digest": "bec20163a39af60f82f3b57a4a7480324ae718ebe2a58dcdc5df4c164c60d0f4",
+            "retryable": null,
+            "sdk_digest": "bec20163a39af60f82f3b57a4a7480324ae718ebe2a58dcdc5df4c164c60d0f4",
+            "stage": null,
+            "sum": 14
+          }
+        },
+        {
+          "failed": {
+            "admitted": true,
+            "code": "operator_process_timeout",
+            "elapsed_ms": 2016,
+            "id": "free_hang",
+            "pid": 3664826,
+            "receipt_digest": "ad97806fef266e9983ccbc0b707c7d5e2831b4ca321a395870aef5eafece816b",
+            "retryable": false,
+            "sdk_digest": "ad97806fef266e9983ccbc0b707c7d5e2831b4ca321a395870aef5eafece816b",
+            "stage": "dispatch_entrypoint",
+            "sum": null
+          },
+          "next": {
+            "admitted": true,
+            "code": null,
+            "elapsed_ms": 24,
+            "id": "after-free_hang",
+            "pid": 3664833,
+            "receipt_digest": "f7af9d6927a842aefe58a0a10f3dc2ee03cf8581a2397707fb981289685acf71",
+            "retryable": null,
+            "sdk_digest": "f7af9d6927a842aefe58a0a10f3dc2ee03cf8581a2397707fb981289685acf71",
+            "stage": null,
+            "sum": 14
+          }
+        },
+        {
+          "failed": {
+            "admitted": true,
+            "code": "operator_package_dispatch_failed",
+            "elapsed_ms": 24,
+            "id": "wrong_result_id",
+            "pid": 3664840,
+            "receipt_digest": "824322243f62c18dd8a57b0e5b3cdf4b067f04b8313ba5a8f83747c773df8010",
+            "retryable": false,
+            "sdk_digest": "824322243f62c18dd8a57b0e5b3cdf4b067f04b8313ba5a8f83747c773df8010",
+            "stage": "dispatch_entrypoint",
+            "sum": null
+          },
+          "next": {
+            "admitted": true,
+            "code": null,
+            "elapsed_ms": 23,
+            "id": "after-wrong_result_id",
+            "pid": 3664845,
+            "receipt_digest": "192418306d9b0e1d03a62637f85b09100b990c4ba2e660d636c69abf915b0af5",
+            "retryable": null,
+            "sdk_digest": "192418306d9b0e1d03a62637f85b09100b990c4ba2e660d636c69abf915b0af5",
+            "stage": null,
+            "sum": 14
+          }
+        },
+        {
+          "failed": {
+            "admitted": true,
+            "code": "operator_package_dispatch_failed",
+            "elapsed_ms": 24,
+            "id": "empty_result_id",
+            "pid": 3664850,
+            "receipt_digest": "4cdbe53038a42fa1c621af29f335a4a94fd6cfefb2251ade1ceee9801b2a89dc",
+            "retryable": false,
+            "sdk_digest": "4cdbe53038a42fa1c621af29f335a4a94fd6cfefb2251ade1ceee9801b2a89dc",
+            "stage": "dispatch_entrypoint",
+            "sum": null
+          },
+          "next": {
+            "admitted": true,
+            "code": null,
+            "elapsed_ms": 26,
+            "id": "after-empty_result_id",
+            "pid": 3664855,
+            "receipt_digest": "5593816eb5da74521da4bc3a28f7a39c9014b1495e1c56b660bbc82db5465ac2",
+            "retryable": null,
+            "sdk_digest": "5593816eb5da74521da4bc3a28f7a39c9014b1495e1c56b660bbc82db5465ac2",
+            "stage": null,
+            "sum": 14
+          }
+        },
+        {
+          "failed": {
+            "admitted": true,
+            "code": "operator_package_dispatch_failed",
+            "elapsed_ms": 23,
+            "id": "ambiguous_success",
+            "pid": 3664878,
+            "receipt_digest": "6ee3f655a9259c6379e55f732235e93dd8addc57f9348d7c4bbfa522f62fa939",
+            "retryable": false,
+            "sdk_digest": "6ee3f655a9259c6379e55f732235e93dd8addc57f9348d7c4bbfa522f62fa939",
+            "stage": "dispatch_entrypoint",
+            "sum": null
+          },
+          "next": {
+            "admitted": true,
+            "code": null,
+            "elapsed_ms": 24,
+            "id": "after-ambiguous_success",
+            "pid": 3664883,
+            "receipt_digest": "b9a787bdac5f9453846dd464d4e791d0cc0cc65cb4b90ac67694dc428bbaddf4",
+            "retryable": null,
+            "sdk_digest": "b9a787bdac5f9453846dd464d4e791d0cc0cc65cb4b90ac67694dc428bbaddf4",
+            "stage": null,
+            "sum": 14
+          }
+        }
+      ],
+      "pid": 3664696,
+      "reopened": {
+        "admitted": true,
+        "code": null,
+        "elapsed_ms": 26,
+        "id": "reopened",
+        "pid": 3664897,
+        "receipt_digest": "a927d323dedb91ac19fcfce0b4a7e7c5adde160c12554d002cce1a4eefbc7124",
+        "retryable": null,
+        "sdk_digest": "a927d323dedb91ac19fcfce0b4a7e7c5adde160c12554d002cce1a4eefbc7124",
+        "stage": null,
+        "sum": 14
+      },
+      "restarted_pid": 3664887,
+      "schema": "kyuubiki.installed-operator-recovery/v1",
+      "system": "linux",
+      "version": "3.10.3",
+      "tests_passed": 11,
+      "tests_ignored": 0,
+      "additional_installer_activations": 9,
+      "seconds": 16.63
+    }
+  ],
+  "tests": [
+    "accepted_helper_connection_restores_blocking_mode_for_cleanup_deadline",
+    "cancellation_kills_native_call_and_releases_execution_capacity",
+    "constructor_crash_and_hang_leave_recovery_control_available",
+    "descendants_stop_on_success_crash_timeout_and_cancellation",
+    "disk_identity_change_after_probe_cannot_execute_under_old_pin",
+    "force_stopping_parent_does_not_leave_native_call_running",
+    "installed::managed_agent_reconciles_native_failures_before_allowing_next_work",
+    "native_crash_and_hang_do_not_poison_agent_or_next_execution",
+    "native_result_contract_rejection_preserves_task_identity_and_recovery",
+    "parent_loss_stops_owned_native_process_group",
+    "private_worker_rejects_shared_process_group_before_reading_input"
+  ]
+}

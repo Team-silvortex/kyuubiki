@@ -105,6 +105,17 @@ defmodule KyuubikiWeb.Storage.DatabaseMigrations do
         true -> "legacy_unversioned"
       end
 
+    pending = if ledger?, do: [], else: DatabaseShape.legacy_additions(connection, backend)
+    migration_plan(backend, status, data_version, length(managed), pending)
+  end
+
+  # The release declares its reader without opening a database or starting Orchestra.
+  def sqlite_reader_plan do
+    count = map_size(DatabaseShape.contracts(:sqlite, @version))
+    migration_plan(:sqlite, "current", @version, count, [])
+  end
+
+  defp migration_plan(backend, status, data_version, count, pending) do
     %{
       "schema_version" => "kyuubiki.database-migration-plan/v1",
       "backend" => Atom.to_string(backend),
@@ -114,9 +125,8 @@ defmodule KyuubikiWeb.Storage.DatabaseMigrations do
       "minimum_reader_version" => @version,
       "migration_id" => migration_id(@version),
       "migration_sha256" => checksum(backend),
-      "managed_table_count" => length(managed),
-      "pending_columns" =>
-        if(ledger?, do: [], else: DatabaseShape.legacy_additions(connection, backend)),
+      "managed_table_count" => count,
+      "pending_columns" => pending,
       "destructive_changes_allowed" => false,
       "activation" => "explicit_service_switch"
     }

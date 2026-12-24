@@ -28,8 +28,8 @@ mod model_gateway;
 mod panel_preferences;
 pub mod project_handoff;
 pub use checkpoint_journal::{
-    CheckpointIntent, CheckpointReservation, list_checkpoint_intents, remove_checkpoint_intent,
-    reserve_checkpoint_intent,
+    CheckpointIntent, CheckpointReservation, StudyCheckpointRequest, StudyCheckpoints,
+    list_checkpoint_intents, remove_checkpoint_intent, reserve_checkpoint_intent,
 };
 mod runtime_agent_storage;
 mod runtime_control;

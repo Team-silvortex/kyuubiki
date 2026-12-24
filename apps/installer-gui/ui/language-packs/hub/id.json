@@ -4,9 +4,9 @@
   "language": "id",
   "targetSurface": "hub",
   "name": "Indonesian Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Indonesian UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "Paket awal jembatan atau catatan rilis"
     },
     "dynamic": {
+      "modelNotStarted": "Lese tidak dapat memverifikasi langkah ini. Langkah tidak dikirim. Tinjau rencana lalu coba lagi.",
+      "modelUnconfirmed": "Langkah dikirim, tetapi belum dikonfirmasi. Periksa jendela tujuan sebelum mencoba lagi.",
       "workloadConfirmClear": "Kosongkan pustaka Hub? Paket asli tidak akan dihapus.",
       "workloadTrust": "Hubungkan langsung ke server ini dan simpan sebagai tepercaya? Lanjutkan hanya jika Anda memercayainya.",
       "workloadInvalidJson": "Berkas pustaka tidak memuat JSON yang valid. Periksa berkas dan coba lagi.",

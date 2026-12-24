@@ -4,9 +4,9 @@
   "language": "vi",
   "targetSurface": "hub",
   "name": "Vietnamese Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Vietnamese UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "Gói ví dụ cầu hoặc ghi chú phát hành"
     },
     "dynamic": {
+      "modelNotStarted": "Lese không thể xác minh bước này nên chưa gửi. Hãy xem lại kế hoạch rồi thử lại.",
+      "modelUnconfirmed": "Đã gửi bước này nhưng chưa nhận được xác nhận. Hãy kiểm tra cửa sổ đích trước khi thử lại.",
       "workloadConfirmClear": "Xóa mọi mục trong thư viện Hub? Các gói gốc sẽ không bị xóa.",
       "workloadTrust": "Kết nối trực tiếp và lưu máy chủ này là đáng tin cậy? Chỉ tiếp tục nếu bạn tin tưởng máy chủ.",
       "workloadInvalidJson": "Tệp thư viện không chứa JSON hợp lệ. Hãy kiểm tra tệp và thử lại.",

@@ -393,8 +393,13 @@ mod tests {
             "scope":"offline_interpolant_vs_equilibrated_rectangular_q4_diagnostic",
             "galerkin_identity_tolerance_j":1e-9,"quadrature_tolerance_j":1e-11,
             "model_reviewed":false,"production_acceptance_gates_changed":false});
-        super::super::provider::retain(&root, "interpolation-audit-20261111.json", &diagnostic)
-            .unwrap();
+        // The two thermal binaries consume the same corpus. A full suite must not
+        // modify its inputs or overwrite another binary's independently computed audit.
+        let out = std::env::var_os("KYUUBIKI_BENDING_PROBE_DIR")
+            .map(std::path::PathBuf::from)
+            .unwrap_or(root);
+        let file = concat!("interpolation-audit-", env!("CARGO_CRATE_NAME"), ".json");
+        super::super::provider::retain(&out, file, &diagnostic).unwrap();
         println!("offline interpolation audit: 12 retained jobs; no new model calls or workflows");
     }
 

@@ -311,8 +311,20 @@ fn retain_output_excerpt(output: &str, requirements: &[AssertionRequirement]) ->
     let failures = lines
         .iter()
         .enumerate()
-        .filter(|(_, line)| line.trim().starts_with("not ok "))
-        .flat_map(|(index, _)| lines[index..].iter().take(20).copied())
+        .flat_map(|(index, line)| {
+            let line = line.trim_start();
+            // TAP emits skipped tests as "ok", even when the suite exits successfully.
+            let keep = if line.starts_with("not ok ") {
+                20
+            } else if line.starts_with("ok ")
+                && (line.contains(" # SKIP") || line.contains(" # TODO"))
+            {
+                1
+            } else {
+                0
+            };
+            lines[index..].iter().take(keep).copied()
+        })
         .collect::<Vec<_>>()
         .join("\n");
     let failures = failures.chars().take(3_000).collect::<String>();
@@ -334,12 +346,20 @@ fn validate_report(contract: &ValidationContract, report: &ValidationReport) -> 
         return Err("desktop UI validation report header is invalid".to_string());
     }
     if report.status != "pass" || report.exit_code != Some(0) {
+        let unmet: Vec<_> = report
+            .assertions
+            .iter()
+            .filter(|entry| !entry.passed)
+            .map(|entry| &entry.id)
+            .collect();
         return Err(format!(
-            "desktop UI suite did not pass: {}/{} passed, {} failed, {} cancelled, exit {:?}",
+            "desktop UI suite did not pass: {}/{} passed, {} failed, {} cancelled, {} skipped, {} todo, exit {:?}; unmet assertions: {unmet:?}",
             report.summary.passed,
             report.summary.tests,
             report.summary.failed,
             report.summary.cancelled,
+            report.summary.skipped,
+            report.summary.todo,
             report.exit_code
         ));
     }
@@ -441,7 +461,7 @@ mod tests {
     fn required_proof_survives_large_log_compaction() {
         let label = "late recovery assertion";
         let output = format!(
-            "{}\n    ok 218 - {label}\n{}",
+            "{}\n    ok 218 - {label}\n    ok 219 - handoff # SKIP no archive\nok 220 - export # TODO\n{}",
             "noise\n".repeat(8_000),
             "tail\n".repeat(8_000)
         );
@@ -451,6 +471,10 @@ mod tests {
         }];
         let excerpt = retain_output_excerpt(&output, &requirements);
         assert!(assertion_passed(&excerpt, label));
+        assert!(excerpt.contains("ok 219 - handoff # SKIP no archive"));
+        assert!(excerpt.contains("ok 220 - export # TODO"));
+        assert!(!assertion_passed(&excerpt, "handoff"));
+        assert!(!assertion_passed(&excerpt, "export"));
         assert!(excerpt.chars().count() <= 12_000);
     }
 
@@ -562,5 +586,15 @@ mod tests {
         report.command = test_command(&contract);
         report.summary.skipped = 1;
         assert!(validate_report(&contract, &report).is_err());
+        report.status = "fail".into();
+        report.summary.passed -= 1;
+        report.assertions.push(AssertionResult {
+            id: "handoff".into(),
+            label: "reopen a study".into(),
+            passed: false,
+        });
+        let message = validate_report(&contract, &report).unwrap_err();
+        assert!(message.contains("1 skipped, 0 todo, exit Some(0)"));
+        assert!(message.contains("handoff"));
     }
 }

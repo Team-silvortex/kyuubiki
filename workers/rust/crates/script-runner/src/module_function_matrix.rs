@@ -12,8 +12,9 @@ const DEFAULT_OUT: &str = "tmp/module-function-matrix-report.json";
 const SCHEMA_VERSION: &str = "kyuubiki.module-function-coverage-matrix/v1";
 const ALLOWED_STATUS: &[&str] = &["covered", "partial", "planned", "not_applicable"];
 const BLOCKING_STATUS: &[&str] = &["planned", "not_applicable"];
-const PREFERRED_PARADIGM_ORDER: &[&str] = &[
+pub(crate) const PREFERRED_PARADIGM_ORDER: &[&str] = &[
     "product_surface",
+    "gui_automation",
     "runtime_api",
     "solver_execution",
     "workflow_composition",

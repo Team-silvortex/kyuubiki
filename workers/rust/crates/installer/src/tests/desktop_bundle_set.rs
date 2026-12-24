@@ -10,7 +10,7 @@ use crate::desktop_bundle_qualification::DESKTOP_BUNDLE_QUALIFICATION_SCHEMA_VER
 use crate::desktop_bundle_store::{
     DESKTOP_BUNDLE_ACTIVATION_SCHEMA_VERSION, active_desktop_bundle_entrypoints_in,
     active_desktop_bundle_manifest_in, active_desktop_bundle_root_in, desktop_bundle_set_status_in,
-    install_desktop_bundle_set_into, rollback_desktop_bundle_set_in,
+    install_desktop_bundle_set_into, managed_desktop_set_in, rollback_desktop_bundle_set_in,
 };
 
 #[test]
@@ -85,6 +85,38 @@ fn installs_upgrades_and_restores_all_three_desktop_components() {
         assert_eq!(status.active_version.as_deref(), Some("2.16.9"));
         assert_eq!(status.previous_version.as_deref(), Some("2.17.0"));
         assert_eq!(status.installed_versions, ["2.16.9", "2.17.0"]);
+        fs::remove_dir_all(root).unwrap();
+    }
+}
+
+#[test]
+fn managed_host_uses_only_its_verified_generation() {
+    for platform in [Platform::Macos, Platform::Linux, Platform::Windows] {
+        let root = fixture_root(&format!("paired-{}", platform.as_str()));
+        let store = root.join("store");
+        let source = root.join("source");
+        write_source(&source, platform, "paired");
+        let install = |version: &str| {
+            let package = root.join(version);
+            prepare_desktop_bundle_set(&source, &package, version, platform).unwrap();
+            install_desktop_bundle_set_into(&package, &store, platform).unwrap();
+            active_desktop_bundle_entrypoints_in(&store, platform).unwrap()
+        };
+        let probe = |host: &Path| managed_desktop_set_in(&store, platform, host, "hub");
+        let old = install("3.10.2");
+        let old_hub = &old[0].executable_path;
+        assert_eq!(probe(old_hub).unwrap().unwrap(), old);
+        let new = install("3.10.3");
+        let hub = &new[0].executable_path;
+        assert_eq!(probe(hub).unwrap().unwrap(), new);
+        assert!(probe(old_hub).is_err());
+        assert!(probe(&new[1].executable_path).is_err());
+        let other = root.join("unmanaged");
+        fs::copy(hub, &other).unwrap();
+        assert!(probe(&other).unwrap().is_none());
+        fs::write(&new[2].executable_path, "damaged").unwrap();
+        assert!(probe(hub).is_err());
+        assert!(probe(&other).unwrap().is_none());
         fs::remove_dir_all(root).unwrap();
     }
 }

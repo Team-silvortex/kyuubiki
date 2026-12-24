@@ -205,7 +205,7 @@
         },
         "one_million_cases": {
           "type": "array",
-          "minItems": 39,
+          "minItems": 40,
           "items": { "$ref": "#/$defs/scaleCase" }
         }
       }
@@ -250,11 +250,11 @@
       ],
       "additionalProperties": false,
       "properties": {
-        "module_count": { "const": 3 },
+        "module_count": { "const": 5 },
         "current_run_count": { "type": "integer", "minimum": 2 },
         "current_repeat_count": { "type": "integer", "minimum": 6 },
         "five_hundred_k_case_count": { "const": 19 },
-        "one_million_case_count": { "const": 39 },
+        "one_million_case_count": { "const": 40 },
         "one_million_matrix_count": { "const": 6 },
         "resolved_failure_count": { "type": "integer", "minimum": 1 },
         "direct_mesh_repeat_count": { "type": "integer", "minimum": 3 }

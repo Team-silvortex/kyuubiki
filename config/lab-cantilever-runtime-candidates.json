@@ -1,10 +1,28 @@
 {
-  "schema_version": "kyuubiki.lab-runtime-candidates/v1",
+  "schema_version": "kyuubiki.lab-runtime-candidates/v2",
   "candidates": {
     "macos-arm64": {
-      "version": "3.8.5",
+      "version": "3.10.3",
       "distribution": "locally frozen sealed runtime payload, not a published download",
-      "manifest_sha256": "75af1dc11c4c74a2ad0b6caa6e2659c3537ce1d608ba6b40037fd08eaf85c116"
+      "manifest_sha256": "1bb61e4b28c6d50c01070c8bc5dfaed85c779a9cadf9876349f71573c54f5d37",
+      "sdk_example_sha256": "72861ccb3cbaa19156e99cd18976f86b2e48f965719b9759abb08e38ebc74298",
+      "sdk_definition_sha256": "86495006d8762f70bca70b3c2d6baa5a86edee14d5092c808d9bb6b8ba2d7f7e"
+    },
+    "linux-x86_64": {
+      "version": "3.10.3",
+      "distribution": "locally frozen sealed runtime payload, not a published download",
+      "manifest_sha256": "12ff8bf5d24fe3989747f6c5c26d3896b307660fe060042c8da747c59b35b85b",
+      "sdk_example_sha256": "d6e7fb09609fcbff6f4a22719fed3ba080b33c8cb733fcd59699a2a36ea85911",
+      "sdk_definition_sha256": "86495006d8762f70bca70b3c2d6baa5a86edee14d5092c808d9bb6b8ba2d7f7e"
+    }
+  },
+  "replay_only": {
+    "3.8.5": {
+      "macos-arm64": {
+        "version": "3.8.5",
+        "distribution": "locally frozen sealed runtime payload, not a published download",
+        "manifest_sha256": "75af1dc11c4c74a2ad0b6caa6e2659c3537ce1d608ba6b40037fd08eaf85c116"
+      }
     }
   }
 }

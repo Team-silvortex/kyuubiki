@@ -4,9 +4,9 @@
   "language": "cs",
   "targetSurface": "hub",
   "name": "Czech Hub Core",
-  "version": "3.10.3",
+  "version": "3.10.4",
   "versionLine": "daji 3.x",
-  "targetAppVersion": "3.10.3",
+  "targetAppVersion": "3.10.4",
   "source": "downloaded",
   "updatedAt": "2026-12-22T09:18:00.000Z",
   "description": "Czech UI translations for Hub navigation, shell actions, and primary route labels.",
@@ -58,6 +58,8 @@
       "notePlaceholder": "Ukázka mostu nebo poznámka k vydání"
     },
     "dynamic": {
+      "modelNotStarted": "Lese nemohl krok ověřit. Nebyl odeslán. Zkontrolujte plán a zkuste to znovu.",
+      "modelUnconfirmed": "Krok byl odeslán, ale nebyl potvrzen. Než to zkusíte znovu, zkontrolujte cílové okno.",
       "workloadConfirmClear": "Vyprázdnit knihovnu Hubu? Původní balíčky zůstanou zachovány.",
       "workloadTrust": "Připojit se přímo k tomuto serveru a uložit jej jako důvěryhodný? Pokračujte, jen pokud mu důvěřujete.",
       "workloadInvalidJson": "Soubor knihovny neobsahuje platný JSON. Zkontrolujte soubor a zkuste to znovu.",

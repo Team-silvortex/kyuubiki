@@ -8,6 +8,22 @@ fn minor_line_keeps_major_minor() {
 }
 
 #[test]
+fn tensor_checkpoint_allows_earlier_patches_not_stale_lines_or_future_builds() {
+    let current = |value| super::checkpoint_in_line(value, "daji", "3.10.3");
+    assert!(current("daji 3.10.3"));
+    assert!(current("daji 3.10.1"));
+    for value in [
+        "",
+        "daji 3.10.x",
+        "daji 3.8.5",
+        "daji 3.10.4",
+        "moxi 3.10.3",
+    ] {
+        assert!(!current(value), "{value}");
+    }
+}
+
+#[test]
 fn todo_scan_recurses() {
     assert!(contains_todo(&json!({"nested": ["TODO: fill"]})));
     assert!(!contains_todo(&json!({"nested": ["done"]})));

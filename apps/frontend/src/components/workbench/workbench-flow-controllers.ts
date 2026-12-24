@@ -5,7 +5,7 @@ import type { WorkbenchAssistantSession } from "@/lib/workbench/assistant-sessio
 import { isStructuralPanel } from "@/lib/models/panel-input-kind";
 import type { buildWorkbenchFlowComposition } from "./workbench-flow-composition";
 
-import { useLayoutEffect, useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { createPanelCheckSession } from "@/lib/models/panel-check-session";
 import { createPanelEdgeBinding, panelSide, type PanelEdgeEdit } from "@/lib/models/panel-edge";
 import { useWorkbenchAssistantController } from "@/components/workbench/workbench-assistant-controller";
@@ -202,7 +202,16 @@ export function useWorkbenchFlowControllers(props: ReturnType<typeof buildWorkbe
     getScriptSnapshot: props.getScriptSnapshot,
   });
 
+  // A dialog can outlive the editor that opened it. Returning to a former
+  // address must not revalidate its approval, even in a manual session.
+  const cancelRoute = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    const route = new AbortController();
+    cancelRoute.current = route;
+    return () => route.abort();
+  }, [props.directMeshEndpointsText, props.directMeshApiToken, props.frontendRuntimeMode, props.selectedProjectId]);
   const invokeScriptAction: WorkbenchScriptInvoker = useWorkbenchScriptCommitBoundary(createWorkbenchScriptInvoker({
+    cancelRoute,
     cases,
     selectionController: props.selectionController,
     batchModelController,

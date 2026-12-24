@@ -62,9 +62,6 @@ export function buildWorkbenchSidebarMountProps(props: WorkbenchSidebarMountSour
     railItems: props.railItems,
     sidebarSection: props.sidebarSection,
     onSidebarSectionChange: props.handleSidebarSectionChange,
-    assistantLabel: props.t.assistant,
-    assistantOpen: props.assistantWindowOpen,
-    onAssistantToggle: () => props.setAssistantWindowOpen((current: boolean) => !current),
     studySection: sectionChunk(
       props.sidebarSection,
       "section.study",
@@ -171,6 +168,8 @@ export function buildWorkbenchSidebarMountProps(props: WorkbenchSidebarMountSour
       <WorkbenchLibrarySectionMount
         language={props.language}
         invokeScriptAction={props.invokeScriptAction}
+        refreshOfflineHealth={props.frontendRuntimeMode === "orchestrated_gui" && props.health?.status !== "ok"
+          ? props.refreshHealth : undefined}
         labels={props.t}
         libraryTab={props.libraryTab}
         onLibraryTabChange={props.handleLibraryTabChange}

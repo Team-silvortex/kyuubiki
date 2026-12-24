@@ -1,19 +1,12 @@
-use super::{build_tensor_report, includes, qualifications, read_json, validate_tensor_config};
+use super::{build_tensor_report, qualifications, read_json, recalibration_tests};
 use serde_json::{Value, json};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 const SHARD: &str = "config/architecture/module-function-coverage-evidence/current-store-native-qualification-scopes.json";
 const REQUIREMENTS: &str = "config/architecture/module-function-coverage-evidence/current-store-native-qualification-requirements.json";
 
 fn current() -> (PathBuf, Value, Value, Value, Value) {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(4)
-        .unwrap()
-        .to_path_buf();
-    let tensor =
-        includes::load_tensor_with_includes(&root, read_json(&root, super::TENSOR_PATH).unwrap())
-            .unwrap();
+    let (root, tensor, topology, matrix) = recalibration_tests::current();
     let mut shard =
         read_json(&root, SHARD).expect("current Store/native scopes must be registered");
     let requirements =
@@ -28,9 +21,6 @@ fn current() -> (PathBuf, Value, Value, Value, Value) {
     }
     assert!(shard.get("qualification_requirements").is_none());
     shard["qualification_requirements"] = requirements["qualification_requirements"].clone();
-    let topology = read_json(&root, super::TOPOLOGY_PATH).unwrap();
-    let matrix = read_json(&root, super::MATRIX_PATH).unwrap();
-    validate_tensor_config(&root, &tensor, &topology, &matrix).unwrap();
     (root, tensor, topology, matrix, shard)
 }
 
@@ -54,15 +44,17 @@ const RETAINED: &[&str] = &[
     "mac-linux-ssh-variant-deployment",
 ];
 
+const INSTALLED: &str = "agent-unix-installed-isolation";
+const NATIVE_TLS: &str = "agent-linux-variant-native-tls";
+const QUALIFIED: &[&str] = &[INSTALLED, NATIVE_TLS];
+
 const OPEN: &[&str] = &[
     "workbench-real-store-account-session",
     "workbench-real-store-authorized-download",
     "installer-public-signed-store-install",
     "workbench-pwdt-store-agent-journey",
-    "agent-linux-variant-native-tls",
     "agent-linux-arm64-variant-execution",
     "agent-windows-owned-process-isolation",
-    "agent-unix-installed-isolation",
     "agent-isolation-whole-call-performance",
     "installer-project-operator-controlled-replacement",
     "headless-package-deployment-published-parity",
@@ -97,6 +89,110 @@ fn cleanup_retry_interruption_proof_stays_independent_of_normal_retry() {
             true,
             "{independent}"
         );
+    }
+}
+
+#[test]
+fn both_native_tls_runs_reconcile_before_activating_the_exact_installed_library() {
+    use kyuubiki_protocol::OPERATOR_DEPLOYMENT_CHUNK_BYTES;
+    use std::collections::HashSet;
+
+    let (root, tensor, _, _, shard) = current();
+    let proof = read_json(
+        &root,
+        "releases/usability-evidence/current/native-tls-deployment-3.10.3.json",
+    )
+    .unwrap();
+    let gui = read_json(
+        &root,
+        "releases/usability-evidence/current/installed-operator-gui-3.10.3.json",
+    )
+    .unwrap();
+    let reference = gui["trials"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["trial"] == "operator-installed-HSQYco")
+        .unwrap();
+    assert_eq!(reference["transport"], "ssh-loopback");
+    assert_eq!(proof["scope"], scope(&tensor, &shard, NATIVE_TLS)["scope"]);
+    assert_eq!(proof["store_session"], false);
+    assert_eq!(proof["input"], json!([2, 4, 8]));
+    let bytes = proof["library_bytes"].as_u64().unwrap();
+    assert_eq!(
+        bytes,
+        reference["independent_installer"]["entrypoint_size_bytes"]
+    );
+    let chunks = bytes.div_ceil(OPERATOR_DEPLOYMENT_CHUNK_BYTES as u64);
+    let trials = proof["trials"].as_array().unwrap();
+    assert_eq!(trials.len(), 2);
+    let mut roots = HashSet::new();
+    let mut instances = HashSet::new();
+    for (index, trial) in trials.iter().enumerate() {
+        assert_eq!(trial["trial"], index + 1);
+        assert_eq!(trial["host_sources"], ["initial", "matched"][index]);
+        assert_eq!(trial["host_test"]["status"], 0);
+        let ca = trial["public_ca_pem_sha256"].as_str().unwrap();
+        assert!(ca.len() == 64 && roots.insert(ca));
+        let deploy = &trial["deploy"];
+        let verify = &trial["verify"];
+        let pin = &deploy["package"];
+        assert_eq!(pin, &trials[0]["deploy"]["package"]);
+        assert_eq!(pin, &verify["package"]);
+        // The GUI staged a differently serialized manifest. Only the binary is shared.
+        assert_ne!(pin["manifest_sha256"], reference["pin"]["manifest_sha256"]);
+        assert_eq!(pin["manifest_sha256"].as_str().unwrap().len(), 64);
+        assert_eq!(pin["package_id"], "operator.template.summary");
+        assert_eq!(pin["package_version"], "0.1.0");
+        let library = &pin["entrypoint_sha256"];
+        assert_eq!(
+            library,
+            &reference["independent_installer"]["entrypoint_sha256"]
+        );
+        assert_eq!(library, &trial["installed_entrypoint_sha256"]);
+        for (i, phase) in [deploy, verify].into_iter().enumerate() {
+            assert_eq!(phase["phase"], ["deploy", "verify"][i]);
+            assert_eq!(phase["controller"], json!(["macos", "aarch64"]));
+            assert_eq!(phase["platform"], "linux-x86_64");
+            assert_eq!(phase["scope"], "non_loopback");
+            assert_eq!(phase["mode"], "tls_api_token");
+            assert_eq!(phase["authenticated"], true);
+            assert_eq!(phase["encrypted"], true);
+            assert_eq!(
+                phase["agent_sha256"],
+                reference["baseline"][1]["executable_sha256"]
+            );
+            let pid = trial["host_pids"][i].as_u64().unwrap();
+            let instance = phase["process"].as_str().unwrap();
+            assert!(instance.starts_with(&format!("agent-instance-{pid}-")));
+            assert!(instances.insert(instance));
+            assert_eq!(
+                phase["observations"]["plaintext_refusal"],
+                "tls_fatal_decode_error"
+            );
+        }
+        assert_eq!(deploy["initial"], "missing");
+        assert_eq!(deploy["started"], 0);
+        assert_eq!(deploy["commits"], 1);
+        let lost = &deploy["observations"];
+        assert_eq!(lost["source_reads"], chunks);
+        assert_eq!(lost["fault"], "test_commit_response_lost");
+        assert_eq!(lost["reconciled"], "installed_restart_required");
+        assert_eq!(verify["initial"], "ready");
+        assert_eq!(verify["started"], 1);
+        assert_eq!(verify["commits"], 0);
+        let result = &verify["observations"];
+        assert_eq!(result["retired_token"], "cross_host_authentication_failed");
+        assert_eq!(result["stale_process"], "deployment_agent_changed");
+        assert_eq!(result["other_version"], "version_conflict");
+        assert_eq!(&result["executed_sha256"], library);
+        let expected: i64 = proof["input"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_i64().unwrap())
+            .sum();
+        assert_eq!(result["sum"], expected);
     }
 }
 
@@ -182,7 +278,7 @@ fn store_recalibration_records_bounded_proof_without_promoting_whole_journeys() 
             .as_array()
             .unwrap()
             .len(),
-        RETAINED.len() + OPEN.len()
+        RETAINED.len() + OPEN.len() + QUALIFIED.len()
     );
     for id in RETAINED {
         let evidence = scope(&tensor, &shard, id);
@@ -190,14 +286,20 @@ fn store_recalibration_records_bounded_proof_without_promoting_whole_journeys() 
         assert_eq!(evidence["target_grade"], "verified", "{id}");
         assert_eq!(evidence["met"], true, "{id}");
     }
+    for id in QUALIFIED {
+        let installed = scope(&tensor, &shard, id);
+        assert_eq!(installed["target_grade"], "qualified", "{id}");
+        assert_eq!(installed["achieved_grade"], "qualified", "{id}");
+        assert_eq!(installed["met"], true, "{id}");
+    }
     for id in OPEN {
         let evidence = scope(&tensor, &shard, id);
         assert_eq!(evidence["met"], false, "{id}");
         let grade = if matches!(
             *id,
-            "agent-linux-variant-native-tls"
-                | "agent-isolation-whole-call-performance"
-                | "agent-unix-installed-isolation"
+            "agent-isolation-whole-call-performance"
+                | "workbench-pwdt-store-agent-journey"
+                | "sdk-current-isolated-abi-qualification"
         ) {
             "verified"
         } else {
@@ -217,6 +319,48 @@ fn store_recalibration_records_bounded_proof_without_promoting_whole_journeys() 
             .unwrap();
         assert_eq!(broad["status"], "partial");
         assert_eq!(broad["grade"], "exercised");
+    }
+}
+
+#[test]
+fn current_installed_proof_is_required_and_scoped_to_its_own_journey() {
+    let (_, tensor, _, _, shard) = current();
+    for (claim_id, target, fallback) in [
+        ("unix-installer-native-recovery-3103", INSTALLED, "verified"),
+        (
+            "mac-linux-installed-native-tls-3103",
+            NATIVE_TLS,
+            "verified",
+        ),
+        (
+            "workbench-installed-template-recovery-3103",
+            "workbench-pwdt-store-agent-journey",
+            "unassessed",
+        ),
+        (
+            "sdk-isolated-trusted-host-pair-3103",
+            "sdk-current-isolated-abi-qualification",
+            "unassessed",
+        ),
+    ] {
+        let mut reduced = tensor.clone();
+        let claim = reduced["evidence_claims"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|item| item["id"] == claim_id)
+            .unwrap();
+        claim["status"] = json!("partial");
+        let remaining = scope(&reduced, &shard, target);
+        assert_eq!(remaining["achieved_grade"], fallback, "{target}");
+        assert_eq!(remaining["met"], false, "{target}");
+        for other in OPEN.iter().chain(QUALIFIED).filter(|id| **id != target) {
+            assert_eq!(
+                scope(&reduced, &shard, other),
+                scope(&tensor, &shard, other),
+                "{other}"
+            );
+        }
     }
 }
 
@@ -493,7 +637,7 @@ fn store_recalibration_cannot_borrow_historical_or_other_transport_success() {
         assert_eq!(scope(&tensor, &shard, id)["met"], false, "{id}");
     }
     assert_eq!(
-        scope(&tensor, &shard, "agent-linux-variant-native-tls")["achieved_grade"],
+        scope(&tensor, &shard, NATIVE_TLS)["achieved_grade"],
         "unassessed",
         "TLS deployment cannot borrow verified SSH or local gateway evidence"
     );
@@ -555,7 +699,7 @@ fn store_recalibration_exposes_scopes_without_changing_release_policy_or_old_cla
     );
     assert_eq!(after["release_readiness"]["release_claim_allowed"], false);
     let rendered = super::markdown::render_markdown(&after);
-    for id in RETAINED.iter().chain(OPEN) {
+    for id in RETAINED.iter().chain(OPEN).chain(QUALIFIED) {
         assert!(
             rendered.contains(scope(&tensor, &shard, id)["scope"].as_str().unwrap()),
             "{id}"

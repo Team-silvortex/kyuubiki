@@ -1,9 +1,8 @@
+import { runApprovedStep } from "./hub-lese-route.js";
 import { confirmHub } from "./hub-confirmation.js";
 import {
-  applyAssistantBundlePayload as applyAssistantBundlePayloadEngine,
   assistantHostRequiresTrust as assistantHostRequiresTrustEngine,
   assistantTrustHostOrigin as assistantTrustHostOriginEngine,
-  confirmHubAssistantAction as confirmHubAssistantActionEngine,
   ensureAssistantHostTrust as ensureAssistantHostTrustEngine,
   ensureRemoteHostTrust as ensureRemoteHostTrustEngine,
   executeHubAssistantAction as executeHubAssistantActionEngine,
@@ -243,48 +242,43 @@ export function createHubAssistantPanel(context) {
     });
   }
 
-  function confirmHubAssistantAction(action, source = "assistant") {
-    return confirmHubAssistantActionEngine(action, source, {
-      assistantRiskLevel: context.assistantRiskLevel,
-      rememberHubAssistantAudit: context.rememberHubAssistantAudit,
-      confirm: confirmHub,
-    });
-  }
-
-  function applyAssistantBundlePayload(payload) {
-    return applyAssistantBundlePayloadEngine(payload, {
-      projectBundlePath: context.elements.projectBundlePath,
-      projectBundleComparePath: context.elements.projectBundleComparePath,
-      projectBundleOutPath: context.elements.projectBundleOutPath,
-    });
-  }
-
-  async function executeHubAssistantAction(action, payload = {}, source = "assistant", modelStep, signal) {
-    return executeHubAssistantActionEngine(action, payload, source, {
-      modelStep, signal,
-      assistantRiskLevel: context.assistantRiskLevel,
-      setAssistantOutput: context.setAssistantOutput,
-      hubDynamic: context.hubDynamic,
-      setSection: context.setSection,
-      setProjectsPage: context.setProjectsPage,
-      rememberHubAssistantAudit: context.rememberHubAssistantAudit,
-      runActionWithOptions: context.runActionWithOptions,
-      renderAssistantContext,
-      projectBundlePath: context.elements.projectBundlePath,
-      projectBundleComparePath: context.elements.projectBundleComparePath,
-      projectBundleOutPath: context.elements.projectBundleOutPath,
-      confirm: confirmHub,
-    });
-  }
-
   async function executeHubAssistantPlan(lifecycle) {
+    const assistantPlan = context.state.assistantPlan;
+    const current = () => context.state.assistantPlan === assistantPlan && context.elements.assistantApprovePlan.checked;
     return executeHubAssistantPlanEngine({
       ...lifecycle,
-      assistantPlan: context.state.assistantPlan,
+      assistantPlan,
       assistantApprovePlan: context.elements.assistantApprovePlan,
       setAssistantOutput: context.setAssistantOutput,
       hubDynamic: context.hubDynamic,
-      executeHubAssistantAction,
+      async executeHubAssistantAction(action, payload, source, modelStep, signal) {
+        let completed;
+        const outcome = await runApprovedStep({
+          action, current, signal, invoke: lifecycle.invokeTauri,
+          dispatch: commit => executeHubAssistantActionEngine(action, payload, source, {
+            modelStep, signal,
+            onDispatch() { commit(); lifecycle.onDispatch(); },
+            assistantRiskLevel: context.assistantRiskLevel,
+            setAssistantOutput: context.setAssistantOutput,
+            hubDynamic: context.hubDynamic,
+            setSection: context.setSection,
+            readSection: () => context.state.activeSection,
+            setProjectsPage: context.setProjectsPage,
+            rememberHubAssistantAudit(entry) {
+              if (entry.status === "completed") completed = entry;
+              else context.rememberHubAssistantAudit(entry);
+            },
+            runActionWithOptions: context.runActionWithOptions,
+            renderAssistantContext,
+            projectBundlePath: context.elements.projectBundlePath,
+            projectBundleComparePath: context.elements.projectBundleComparePath,
+            projectBundleOutPath: context.elements.projectBundleOutPath,
+            confirm: confirmHub,
+          }),
+        });
+        if (outcome.status === "completed" && completed) context.rememberHubAssistantAudit(completed);
+        return outcome;
+      },
       rememberHubAssistantAudit: context.rememberHubAssistantAudit,
       assistantRiskLevel: context.assistantRiskLevel,
     });
@@ -329,17 +323,14 @@ export function createHubAssistantPanel(context) {
 
   return {
     answerWithLocalGuide,
-    applyAssistantBundlePayload,
     applyAssistantSettings,
     assistantHostRequiresTrust,
     assistantTrustHostOrigin,
     buildHubAssistantLocalCards,
     buildLocalGuideResponse,
-    confirmHubAssistantAction,
     currentAssistantSnapshot,
     ensureAssistantHostTrust,
     ensureRemoteHostTrust,
-    executeHubAssistantAction,
     executeHubAssistantPlan,
     extractAssistantJsonBlock,
     renderAssistantContext,

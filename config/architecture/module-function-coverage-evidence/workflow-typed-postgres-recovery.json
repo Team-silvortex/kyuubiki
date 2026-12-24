@@ -1,8 +1,33 @@
 {
   "$schema": "../../../schemas/module-function-coverage-evidence.schema.json",
   "schema_version": "kyuubiki.module-function-coverage-evidence/v2",
-  "summary": "Historical PostgreSQL evidence covers typed persistence, transaction rollback, selected-pool lease fencing and real source macOS HTTP/Agent restart continuation. Checkpoint-first continuation now supersedes the old lost-receipt blocking expectation; its PostgreSQL rerun is pending, so this continuation claim is partial. Four read APIs contain storage loss without mutations. Installed/Linux-Agent/mesh/default-cold-start and revision-two PWDT lifecycle qualification remain open.",
+  "summary": "Historical PostgreSQL evidence covers typed persistence, transaction rollback, selected-pool lease fencing and real source macOS HTTP/Agent restart continuation. Keep the historical receipt-only claim partial. The separate 3.10.3 macOS source run verifies nine PostgreSQL restart rounds before and after native checkpoint retention. Four read APIs contain storage loss without mutations. These source rounds do not qualify installed, Linux-Agent, mesh or default cold starts. Database adoption has its own scope.",
   "evidence_claims": [
+    {
+      "id": "typed-postgres-checkpoint-and-journal-windows-3103",
+      "status": "proven",
+      "grade": "verified",
+      "modules": ["orchestra-control-plane"],
+      "paradigms": ["validation"],
+      "dimensions": ["recovery"],
+      "files": [
+        "releases/usability-evidence/current/typed-postgres-continuation-3.10.3.json",
+        "workers/rust/crates/cli/tests/support/headless_workflow_native_receipt_recovery.rs",
+        "apps/web/test/support/headless_native_recovery_gate.exs",
+        "apps/web/test/support/headless_live_postgres.exs",
+        "apps/web/lib/kyuubiki_web/orchestra/workflow_native_result_recovery.ex",
+        "reports/coverage-p0-3103-20261223.md"
+      ],
+      "required_text": [
+        "real_typed_postgres_restart_between_native_reply_and_checkpoint_recovers_or_blocks",
+        "hold-before-native-retain",
+        "native_workflow_recovery_receipt_unavailable",
+        "restore_original_native_receipt_or_explicit_resubmit",
+        "TYPED_POSTGRES_EVIDENCE",
+        "f049f488f353ddee8c9a05219bd93c7bd46d5a1559b1be6edd7fce7101900d41",
+        "PostgreSQL: before and after the native checkpoint"
+      ]
+    },
     {
       "id": "workflow-typed-postgres-checkpoint-contract",
       "status": "proven",

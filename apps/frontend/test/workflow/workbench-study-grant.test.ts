@@ -4,7 +4,39 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { beamMission, guidedBeam } from "../../../desktop-shared/src/beam-mission.ts";
 import { mountBeamMission } from "../../src/lib/scripting/beam-mission-port.ts";
+import { observeStudyWrites } from "../../src/lib/scripting/editor-study-port.ts";
 import { mountGuidedBeam } from "../../src/lib/scripting/guided-beam-port.ts";
+
+test("late editor receipts settle only the write they came from, never a solve or an unknown outcome", async () => {
+  const observed: string[] = [];
+  let reply: unknown;
+  let calls = 0;
+  const gui = observeStudyWrites({
+    surface: "workbench", state: () => null,
+    async invoke() { calls++; if (reply instanceof Error) throw reply; return reply; },
+  }, kind => observed.push(kind));
+  const save = { ok: true, action: "model/save", contextChanged: true };
+  for (reply of [null, save, { ...save, ok: false, modelId: "m" },
+    { ...save, action: "model/saveAs", modelId: "m" },
+    { ...save, modelId: " " }, { ...save, versionId: "wrong-kind" }]) {
+    assert.equal(await gui.invoke("model/save"), reply);
+  }
+  reply = { ...save, versionId: "v1" };
+  await gui.invoke("model/save", { expected_version_id: "v1" });
+  reply = { ok: true, action: "job/run", jobId: "j" };
+  await gui.invoke("job/run");
+  reply = Error("receipt missing");
+  await assert.rejects(gui.invoke("model/save"), /receipt missing/);
+  assert.deepEqual(observed, []);
+  reply = { ok: true, action: "project/create", projectId: "p", contextChanged: true };
+  await gui.invoke("project/create");
+  reply = { ...save, modelId: "m" };
+  await gui.invoke("model/save");
+  reply = { ...save, versionId: "v2" };
+  await gui.invoke("model/save", { expected_version_id: "v1" });
+  assert.deepEqual(observed, ["project", "save", "save"]);
+  assert.equal(calls, 12, "the observer must never re-dispatch a write");
+});
 
 const sample = JSON.parse(readFileSync(new URL("../../public/models/cantilever-load-sweep.json", import.meta.url), "utf8"));
 const origin = "tauri://localhost";

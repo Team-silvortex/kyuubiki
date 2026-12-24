@@ -1,9 +1,44 @@
 {
   "$schema": "../../../schemas/module-function-coverage-evidence.schema.json",
   "schema_version": "kyuubiki.module-function-coverage-evidence/v2",
-  "summary": "October 16, 2026 source 3.6.0 evidence recalibration. Preserve separate Orchestra, standalone Agent, local Mesh and browser/native-journal achievements. Named installed, authenticated multi-host, host-power-loss and sustained-load obligations cannot be closed by unrelated historical operational claims. This is retained-evidence review, not new product execution or automatic recovery authorization.",
+  "summary": "October 16, 2026 source 3.6.0 evidence recalibration. Preserve separate Orchestra, standalone Agent, local Mesh and browser/native-journal achievements. Named installed, authenticated multi-host, host-power-loss and sustained-load obligations cannot be closed by unrelated historical operational claims. Current Mac/source typed PostgreSQL continuation was repeated separately in December. December installed Mac direct-owner recovery is scoped separately from uncertain project saves. No automatic recovery authorization is inferred.",
   "cell_requirements": [
     { "module_id": "orchestra-control-plane", "paradigm": "validation", "dimensions": ["recovery"] }
+  ],
+  "evidence_claims": [
+    {
+      "id": "mac-installed-direct-owner-3103",
+      "status": "proven",
+      "grade": "qualified",
+      "modules": [
+        "workbench-shell"
+      ],
+      "paradigms": [
+        "persistence_provenance"
+      ],
+      "dimensions": [
+        "recovery"
+      ],
+      "files": [
+        "releases/usability-evidence/current/installed-direct-owner-3.10.3.json",
+        "tests/integration/workbench-direct-owner-macos.mjs",
+        "tests/integration/workbench-direct-interrupt.shared.mjs",
+        "workers/rust/crates/cli/tests/fixtures/operator_delayed_template.rs",
+        "tests/integration/workbench-managed-operator.shared.mjs",
+        "apps/frontend/src/components/workbench/system/direct-cancel-approval.ts",
+        "apps/frontend/src/components/workbench/workbench-project-operators.tsx",
+        "tests/integration/workbench-ui-durable-direct-recovery.test.mjs",
+        "workers/rust/crates/script-runner/src/module_function_tensor/installed_direct_owner_tests.rs",
+        "reports/coverage-p0-3103-20261223.md"
+      ],
+      "required_text": [
+        "installed_direct_owner_recovers_lost_replies_and_fences_stale_windows",
+        "direct_owner_evidence_does_not_qualify_uncertain_project_saves",
+        "direct-owner-FKl5Z3",
+        "direct-owner-KUdkw0",
+        "Installed direct owner: two windows, one reservation"
+      ]
+    }
   ],
   "qualification_requirements": [
     {
@@ -35,7 +70,7 @@
       "module_id": "workbench-shell", "paradigm": "persistence_provenance", "dimension": "recovery",
       "scope": "local/browser-mock-gateway/native-journal-unit/direct-caller-identity", "target": "verified",
       "claims": ["workbench-single-agent-durable-run-caller-journal"],
-      "basis": ["reports/workbench-durable-direct-run-20261013.md", "reports/agent-lan-mesh-recovery-20261013.md"],
+      "basis": ["reports/workbench-durable-direct-run-20261013.md", "reports/agent-lan-mesh-recovery-20261013.md", "releases/usability-evidence/current/installed-direct-owner-3.10.3.json"],
       "acceptance": "Preserve local caller identity, authority retirement, exact-owner recovery and conditional cleanup. Browser HTTP responses are mocked and native journal process tests are a separate layer, not one installed GUI-to-real-Agent journey."
     },
     {
@@ -58,9 +93,9 @@
       "id": "orchestra-source-typed-postgres-continuation",
       "module_id": "orchestra-control-plane", "paradigm": "validation", "dimension": "recovery",
       "scope": "macos/source-orchestra-agent/remote-postgres/typed-continuation", "target": "verified",
-      "claims": ["workflow-typed-postgres-native-continuation"],
-      "basis": ["reports/workflow-typed-postgres-recovery-20261011.md"],
-      "acceptance": "Retain bounded real source Orchestra/Agent restart chains through isolated remote PostgreSQL JSONB, typed identity and unknown-receipt blocking. The test pool warm-up, macOS compute and seven small rounds do not qualify default-policy installed Linux execution, PWDT revision-two migration or arbitrary DAG depth."
+      "claims": ["workflow-typed-postgres-native-continuation", "typed-postgres-checkpoint-and-journal-windows-3103"],
+      "basis": ["reports/workflow-typed-postgres-recovery-20261011.md", "reports/coverage-p0-3103-20261223.md"],
+      "acceptance": "Retain bounded real source Orchestra/Agent restart chains through isolated remote PostgreSQL JSONB, typed identity and unknown-receipt blocking. Verify the original receipt fallback, blocked recovery when neither receipt nor durable result exists, and no re-execution after a valid checkpoint. The test pool warm-up, macOS compute and small rounds do not qualify default-policy installed Linux execution, PWDT revision-two migration or arbitrary DAG depth."
     },
     {
       "id": "native-agent-lan-ingress-authorization",
@@ -79,7 +114,7 @@
     {
       "id": "workbench-installed-direct-owner-recovery",
       "module_id": "workbench-shell", "paradigm": "persistence_provenance", "dimension": "recovery",
-      "scope": "macos/installed-workbench/native-agent/direct-owner-recovery", "target": "qualified", "claims": [],
+      "scope": "macos/installed-workbench/native-agent/direct-owner-recovery", "target": "qualified", "claims": ["mac-installed-direct-owner-3103"],
       "basis": ["reports/workbench-durable-direct-run-20261013.md", "reports/agent-lan-mesh-recovery-20261013.md"],
       "acceptance": "Exercise the matching installed shell/frontend/native journal against a real durable Agent. Include lost admission/cancel replies, App kill/reopen, two-window conditional cleanup, same-endpoint foreign ledger rejection and healthy follow-up without new identity or blind replay. Separate browser mocks and filesystem unit tests are not the complete journey."
     },

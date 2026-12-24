@@ -187,15 +187,19 @@ fn validate_evidence_claims(
     Ok(())
 }
 
-fn validate_file_evidence(root: &Path, entry: &Value, id: &str) -> RunnerResult<()> {
+pub(super) fn validate_file_evidence(root: &Path, entry: &Value, id: &str) -> RunnerResult<()> {
     let mut combined = String::new();
     let files = string_array(entry, "files");
     if files.is_empty() {
         return Err(format!("{id}: evidence files must not be empty"));
     }
-    for file in files {
+    let mut seen = BTreeSet::new();
+    for file in &files {
+        if !seen.insert(file) {
+            return Err(format!("{id}: duplicate evidence file {file}"));
+        }
         combined.push('\n');
-        combined.push_str(&read_text(root, &file)?);
+        combined.push_str(&read_text(root, file)?);
     }
     for required_text in string_array(entry, "required_text") {
         if !combined.contains(&required_text) {
