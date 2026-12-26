@@ -10,6 +10,12 @@ import { applyParameterChange, parameterActions } from "../../src/components/wor
 import { beginDraft, editDraft } from "../../src/components/workbench/workflow/run-panel/interaction.ts";
 import { panelOutcome, publicGroups, runInputs, type RunSource } from "../../src/components/workbench/workflow/run-panel/model.ts";
 
+function receiptGate() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((release) => { resolve = release; });
+  return { promise, resolve };
+}
+
 function setup() {
   const binding = { projectId: "plant", modelId: "rod", versionId: "v1" };
   const context = createWorkbenchProjectContext(binding);
@@ -102,7 +108,7 @@ test("the editor cannot revive another target's inputs or overwrite the previous
 
 test("the last submitted frame receives a late ID with no view or model attached, once", async () => {
   const { journal, frame, inputs } = setup();
-  const release = Promise.withResolvers<void>();
+  const release = receiptGate();
   let posts = 0, changes = 0;
   const detach = journal.subscribe(() => changes++);
   const key = journal.submit(frame, [], async (id, graph, data, ack) => {
@@ -179,7 +185,7 @@ test("lost acknowledgement, duplicate ID, and late completion never attach a dif
 test("a round trip to the same project or a new execution target cannot revive a receipt", async () => {
   for (const switchTo of ["model", "target"]) {
     const { context, binding, journal, frame, observer } = setup();
-    const blocked = Promise.withResolvers<void>();
+    const blocked = receiptGate();
     journal.submit(frame, [], async (_w, _g, _a, ack) => { await blocked.promise; ack!("stale"); });
     if (switchTo === "model") {
       context.update({ ...binding, versionId: "v2" });
