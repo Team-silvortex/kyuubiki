@@ -1,5 +1,6 @@
+use super::agent_support::bind_fixture_listener;
 use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::TcpStream;
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, Ordering},
@@ -18,7 +19,7 @@ pub(super) struct ResultContentProxy {
 
 impl ResultContentProxy {
     pub fn start(upstream: u16, content_path: String) -> std::io::Result<Self> {
-        let listener = TcpListener::bind(("127.0.0.1", 0))?;
+        let listener = bind_fixture_listener()?;
         let port = listener.local_addr()?.port();
         listener.set_nonblocking(true)?;
         let paths = Arc::new(Mutex::new(vec![]));

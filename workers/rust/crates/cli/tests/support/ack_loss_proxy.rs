@@ -1,6 +1,7 @@
+use super::agent_support::bind_fixture_listener;
 use serde_json::{Value, json};
 use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::TcpStream;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
@@ -122,7 +123,7 @@ impl AckLossProxy {
     }
 
     fn start(upstream: u16, wire: Wire) -> Result<Self> {
-        let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(|e| e.to_string())?;
+        let listener = bind_fixture_listener().map_err(|e| e.to_string())?;
         let port = listener.local_addr().map_err(|e| e.to_string())?.port();
         listener.set_nonblocking(true).map_err(|e| e.to_string())?;
         let stop = Arc::new(AtomicBool::new(false));
@@ -392,10 +393,10 @@ fn relay(mut client: TcpStream, port: u16, wire: Wire, log: &Mutex<Capture>) -> 
 
 #[test]
 fn accepted_nonblocking_socket_waits_for_delayed_rpc_without_rewriting_bytes() -> Result<()> {
-    let upstream = TcpListener::bind(("127.0.0.1", 0)).map_err(|e| e.to_string())?;
+    let upstream = bind_fixture_listener().map_err(|e| e.to_string())?;
     upstream.set_nonblocking(true).map_err(|e| e.to_string())?;
     let port = upstream.local_addr().map_err(|e| e.to_string())?.port();
-    let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(|e| e.to_string())?;
+    let listener = bind_fixture_listener().map_err(|e| e.to_string())?;
     let mut caller =
         TcpStream::connect(listener.local_addr().unwrap()).map_err(|e| e.to_string())?;
     let (accepted, _) = listener.accept().map_err(|e| e.to_string())?;

@@ -1,5 +1,5 @@
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, btree_map::Entry};
+use std::collections::BTreeMap;
 use std::error::Error;
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
@@ -178,10 +178,14 @@ impl LiveAgent {
         if self.child.is_some() {
             return Ok(());
         }
-        if self.port == 0 {
+        let reservation = if self.port == 0 {
             let candidate = TcpListener::bind(("127.0.0.1", 0))?;
-            self.port = reserve_port(&mut owners, &self.agent_id, candidate)?;
-        }
+            let listener = reserve_agent_listener(&mut owners, &self.agent_id, candidate)?;
+            self.port = listener.local_addr()?.port();
+            Some(listener)
+        } else {
+            None
+        };
         let log = OpenOptions::new()
             .create(true)
             .append(true)
@@ -314,6 +318,8 @@ impl LiveAgent {
         } else {
             command.env_remove("KYUUBIKI_AGENT_FAULT_INJECTION_DURABLE_PANIC_EXECUTION_ID");
         }
+        // Release the socket only at handoff. STARTUP still excludes competing test listeners.
+        drop(reservation);
         let child = command.spawn()?;
         self.child = Some(child);
         self.wait_until_ready(Duration::from_secs(30))
@@ -478,8 +484,7 @@ impl LiveAgent {
                 )
                 .into());
             }
-            if TcpStream::connect(("127.0.0.1", self.port)).is_ok()
-                && let Ok(reply) = self.request("owned-readiness", "describe_agent", json!({}))
+            if let Ok(reply) = self.request("owned-readiness", "describe_agent", json!({}))
                 && reply["ok"] == true
                 && reply["result"]["deployment_readiness"]["agent_id"] == self.agent_id
             {
@@ -525,17 +530,33 @@ impl Drop for LiveAgent {
     }
 }
 
-fn reserve_port(
+// Relays keep their sockets open, but must not take a port while its Agent is
+// starting or between two generations. Bind under the same lock as the child.
+pub(crate) fn bind_fixture_listener() -> std::io::Result<TcpListener> {
+    let owners = STARTUP
+        .lock()
+        .map_err(|_| std::io::Error::other("Agent startup lock poisoned"))?;
+    unclaimed_listener(&owners, TcpListener::bind(("127.0.0.1", 0))?)
+}
+
+fn reserve_agent_listener(
     owners: &mut BTreeMap<u16, String>,
     agent_id: &str,
+    candidate: TcpListener,
+) -> std::io::Result<TcpListener> {
+    let listener = unclaimed_listener(owners, candidate)?;
+    owners.insert(listener.local_addr()?.port(), agent_id.into());
+    Ok(listener)
+}
+
+fn unclaimed_listener(
+    owners: &BTreeMap<u16, String>,
     mut candidate: TcpListener,
-) -> std::io::Result<u16> {
+) -> std::io::Result<TcpListener> {
     let mut skipped = Vec::new();
     loop {
-        let port = candidate.local_addr()?.port();
-        if let Entry::Vacant(slot) = owners.entry(port) {
-            slot.insert(agent_id.into());
-            return Ok(port);
+        if !owners.contains_key(&candidate.local_addr()?.port()) {
+            return Ok(candidate);
         }
         // Keep skipped sockets bound so the OS cannot return the same port in a loop.
         skipped.push(candidate);
@@ -650,11 +671,25 @@ mod readiness_tests {
         let candidate = TcpListener::bind(("127.0.0.1", 0))?;
         let restarting = candidate.local_addr()?.port();
         let mut owners = BTreeMap::from([(restarting, "restarting".to_owned())]);
-        let assigned = reserve_port(&mut owners, "other", candidate)?;
+        let assigned = reserve_agent_listener(&mut owners, "other", candidate)?
+            .local_addr()?
+            .port();
         drop(startup);
         assert_ne!(assigned, restarting);
         assert_eq!(owners[&restarting], "restarting");
         assert_eq!(owners[&assigned], "other");
+        Ok(())
+    }
+
+    #[test]
+    fn relay_skips_an_agent_port_even_when_the_os_reoffers_it() -> std::io::Result<()> {
+        let startup = STARTUP.lock().unwrap();
+        let candidate = TcpListener::bind(("127.0.0.1", 0))?;
+        let reserved = candidate.local_addr()?;
+        let owners = BTreeMap::from([(reserved.port(), "restarting".to_owned())]);
+        let relay = unclaimed_listener(&owners, candidate)?;
+        drop(startup);
+        assert_ne!(relay.local_addr()?, reserved);
         Ok(())
     }
 

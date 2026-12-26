@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use std::error::Error;
 use std::fs;
 use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::TcpStream;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -128,7 +128,7 @@ fn read_http_task(stream: &mut TcpStream) -> Result<Value, Box<dyn Error>> {
 
 #[test]
 fn headless_http_receipts_from_a_real_agent_block_fail_and_recover() -> Result<(), Box<dyn Error>> {
-    let listener = TcpListener::bind("127.0.0.1:0")?;
+    let listener = bind_fixture_listener()?;
     listener.set_nonblocking(true)?;
     let address = listener.local_addr()?;
     let agent = LiveAgent::start()?;
