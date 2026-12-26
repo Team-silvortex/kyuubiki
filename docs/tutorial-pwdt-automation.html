@@ -38,7 +38,7 @@
 
       <section class="docs-card docs-section" id="automatic-study">
         <h2>Find a lighter beam from Hub</h2>
-        <p><strong>Choose the outcome first.</strong> In Hub → <strong>AI study</strong>, use
+        <p>For a free-form goal, start with <a href="./tutorial-first-research.html#study-request">Harness</a>. For these beam presets, open <strong>Hub → Home → Advanced → Study type</strong>. Choose
           <strong>Scan designs</strong> to compare sections without creating a project, or
           <a href="#follow-a-beam">Follow in Workbench</a> to watch one editable model change.
           Use matching desktop builds. Hub opens a separate Workbench window; it does not embed an editor.
@@ -48,14 +48,14 @@
           adverse conditions. Four starting points seed combinations of widths and depths, not just
           four jobs. The number of distinct combinations can change between runs.</p>
         <ol>
-          <li>Open <strong>AI study</strong> in Hub. Pick a provider, then a model your account can use.
+          <li>With <strong>Scan designs</strong> selected, leave the request blank and choose <strong>Review plan</strong>. Pick a provider, then a model your account can use.
             The list is offline, not proof of access. Choose <strong>Custom…</strong> for other models or endpoints.
             Use a trusted HTTPS or loopback address. Responses, Chat Completions and Ollama are distinct protocols. The model needs
             to return structured JSON. For session keys, its server must accept WebView requests.
             HTTP 200 means a reply arrived, not that Workbench accepted a plan. If the plan is
             rejected, check the reason, recorded usage and number of checked jobs before considering
             another paid call. If a job's state is unknown, check its receipt instead of resubmitting.</li>
-          <li>Optionally describe what to compare. Check the destination and <strong>Study limits &amp; permissions</strong>.
+          <li>Optionally describe what to compare. Check the destination. Expand <strong>Study limits &amp; permissions</strong> to choose the number of rounds and whether to sample each thickness band in round one.
             The note, fixed example and checked numbers can leave the computer. Do not include private data.
             A request can incur charges.</li>
           <li>Keys are session-only by default. For HTTPS, choose <strong>Save on device</strong>
@@ -144,7 +144,7 @@
         </details>
         <h3 id="follow-a-beam">Watch one beam change in Workbench</h3>
         <ol>
-          <li>In Hub → <strong>AI study</strong> choose <strong>Follow in Workbench</strong>.
+          <li>In <strong>Hub → Home → Advanced → Study type</strong>, select <strong>Follow in Workbench</strong> and choose <strong>Review plan</strong>.
             Select −3 N and check the scope: one new project, two versions, at most two solves and
             one model call. This is a fixed example, not a scan or a free-form model instruction.</li>
           <li>Approve and keep the editor visible. Watch the section, left clamp and right tip load
@@ -169,7 +169,7 @@
           If someone saved a newer version, open that version instead of running this study again.</p>
         <details id="hub-lese-mission">
           <summary>Hub → Installer → Workbench: let the model write Lese from a blank project</summary>
-          <p>Start solvers first. Choose <b>Hub → AI study → Lese</b>, select the model and review the limits in Hub.
+          <p>Start solvers first. In <b>Hub → Home → Advanced → Study type</b>, select a <b>Lese ·</b> preset below. Choose <b>Review plan</b>, select the model and check the limits.
             Use approved synthetic data only. The key stays in Hub. Neither of the other windows needs a second model connection.</p>
           <p>Optional: under <b>Model connection</b>, choose a <b>Partner model</b> available on that same connection.
             Hub remembers the pair, not your approval. Both models share the call limit and deadline; prices may differ.
@@ -445,8 +445,8 @@ node tests/integration/workbench-beam-authoring-live.mjs lese-beam-loop.local1 -
 
       <section class="docs-card docs-section" id="blank-project-truss">
         <h2>Let the model design a truss, then check its work</h2>
-        <p>In Hub, configure a model in <a href="#model-control">Model control</a>, then open
-          <strong>AI study → Blank project</strong>. This mode does not start with a beam or a list of
+        <p>In Hub, configure a model in <a href="#model-control">Model control</a>. In <strong>Home → Advanced → Study type</strong>,
+          select <strong>Blank project</strong> and choose <strong>Review plan</strong>. This mode does not start with a beam or a list of
           candidate designs. The model proposes a planar pin-jointed structure, then revises bar areas
           using the results computed by the Agents. It returns design data, not executable scripts.</p>
         <ol>

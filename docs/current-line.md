@@ -31,12 +31,12 @@ Reviewed December 26, 2026. Distinguish these identities before reproducing a ru
 | Identity | Recorded state | Authority |
 | --- | --- | --- |
 | Active product line | `daji 3.x`, calibration profile `daji-3-10-automation` | [Version policy](../config/version-line-policy.json), [brand](../assets/brand/brand.json) |
-| Development checkpoint | `3.10.5`, based on `d4061289` | [Book manifest](book-manifest.json); not an immutable release tag |
+| Development checkpoint | `3.10.5`, product commit `de94a5ba` | [Book manifest](book-manifest.json); not an immutable release tag |
 | Packaging and shipping baseline | `3.10.5` | [Release snapshot](../releases/snapshots/3.10.5.json) |
 | Sealed lab candidate | `3.8.4`, RC1 build 3080401; new build configuration 3080501 has no installation evidence | [Operator card for the sealed build](lab-workbench-rc1-card.html) |
-| Previous macOS installation | `3.10.4`, three arm64 apps and matching runtime, verified December 24 | [Installation snapshot](../releases/snapshots/3.10.4.json), [installed startup receipts](../releases/usability-evidence/3.10.4/macos-installed-desktop-smoke.json) |
-| Previous runtime | `3.10.2` with its original revision-4 library retained for rollback | [Runtime switch record](../releases/snapshots/3.10.4.json); 192 completed jobs and 192 results matched in both directions |
-| GUI automation | [Lese 0.5.1](tutorial-pwdt-automation.html#leselang-compatibility), installed editor in Chromium | Lese, PWDT and GUI agreed on the empty catalog in manual and embedded modes. This did not exercise an entire native study. |
+| macOS installation | `3.10.5`, three arm64 apps and matching runtime, verified December 26 | [Installation snapshot](../releases/snapshots/3.10.5.json), [installed startup receipts](../releases/usability-evidence/3.10.5/macos-installed-desktop-smoke.json) |
+| Previous runtime | `3.10.4` and its original revision-4 library retained for rollback | [Copy checks](data-lifecycle.html#sqlite-maintenance): all 17 tables before activation, 15 stable tables after restart, including 192 jobs and 192 results |
+| GUI automation | [Lese 0.5.1](tutorial-pwdt-automation.html#leselang-compatibility), installed editor in Chromium | The GUI and PWDT reported an empty library, and Lese read no active project in manual and embedded modes. No new model call or solve. |
 | Sealed 3.8.4 candidate provenance | `0e2ff1e4` plus lab version-alignment changes | Working-tree build, not a clean release commit |
 | Desktop evidence | Browser checks cover panel layouts, project handoffs, object selection and a 100,000-node WebGL round trip | These checks do not qualify a new native installation |
 

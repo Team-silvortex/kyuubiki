@@ -16,7 +16,37 @@
 
 **最省料的方案没有过关。** 第三版只用 6.229 cm³ 铝，位移却达到了 0.463 mm。第六版过了线，但余量只有 **2.35 纳米**。回看第二版，多用 **0.12%** 的铝，就有 **6.22 微米** 的余量。你会先打样哪一版？
 
-模型从空白工程提出方案，没有候选清单。Hub 把方案转成授权范围内的 Lese 操作，Installer 核对 Agent，Workbench 求解并回读每个工况。[查看六轮数据](tutorial-first-research.html#optical-support) · [查看四项开发版试算记录](../releases/snapshots/3.10.5.json)。这是线性桁架算例，尚未校核屈曲、接头和制造公差。
+模型从空白工程提出方案，没有候选清单。Hub 把方案转成授权范围内的 Lese 操作，Installer 核对 Agent，Workbench 求解并回读每个工况。[查看解析复核方法](tutorial-first-research.html#optical-support) · [查看四项开发版试算记录](../releases/snapshots/3.10.5.json)。这是线性桁架算例，尚未校核屈曲、接头和制造公差。
+
+<details>
+<summary><strong>复制研究题目，不用 API 也能核对六轮结果</strong></summary>
+
+在 **Hub → 首页** 保持默认的 **Harness**，粘贴下面的题目，点 **核对方案**。批准前确认模型和调用限额，实际运行可能产生费用。
+
+```text
+设计平面铰接铝支架，弹性模量 69 GPa。坐标单位为 mm。
+固定 (0, 0) 和 (0, -h) 两点的两个平移自由度，h 在 90 到 190 之间自选。
+在 (320, 0) 施加向下 120 N 的力。节点范围 x 为 0 到 320，y 为 -190 到 0。
+自行决定节点、连线和各杆截面积（4 到 40 mm²，取整数）。
+最大合位移不超过 0.45 mm，轴向应力绝对值不超过 50 MPa。
+忽略自重和屈曲，尽量减小杆件总体积。根据求解结果修改方案，
+只从实际求解且达标的方案中推荐最轻的一个。
+```
+
+这次模型选择了两根杆，截面积按水平杆 / 斜杆排列。重跑时，拓扑和步数都可能不同。
+
+| 轮次 | h (mm) | 截面 (mm²) | 体积 (cm³) | 位移 (mm) | 应力 (MPa) | 结果 |
+| ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| 1 | 190 | 10 / 10 | 6.92156 | 0.4168485 | 23.5046 | 通过 |
+| 2 | 190 | 10 / 9 | 6.54940 | 0.4437757 | 26.1162 | 通过 |
+| 3 | 190 | 9 / 9 | 6.22940 | **0.4631651** | 26.1162 | 位移超限 |
+| 4 | 190 | 9 / 10 | 6.60156 | 0.4363253 | 23.5046 | 通过 |
+| 5 | 188.25 | 10 / 9 | 6.54139 | 0.4499123 | 26.2959 | 通过 |
+| 6 | 188.226 | 10 / 9 | 6.54128 | 0.4499976 | 26.2984 | 通过 |
+
+数据来自**基于 3.10.4 的开发构建**，同一台 Mac 上两个 Agent，7 次模型调用，6 次求解。第六轮的位移保留三位小数看似恰好压线，判断余量要看未舍入的值。
+
+</details>
 
 ## 把能直接使用的工作流交给下一位同事
 
@@ -46,7 +76,7 @@
 <details>
 <summary><strong>三套支架，九次求解，只有一套达标</strong></summary>
 
-**daji 3.10.3** · 从 **Hub → AI study → Lese** 开始。给出安装点、载荷和限值，模型从空白工程写出 Lese 脚本。Workbench 逐个展示方案，Mac 和 Ubuntu 上的 Rust Agent 分担求解。
+**daji 3.10.3 算例** · 给出安装点、载荷和限值，模型从空白工程写出 Lese 脚本。Workbench 逐个展示方案，Mac 和 Ubuntu 上的 Rust Agent 分担求解。想在当前版本试一遍？打开 **Hub → 首页 → 高级配置 → 研究类型**，选择 **Lese · 三维支架**，再点 **核对方案**。
 
 [![Workbench 显示第 1 套仪器支架在 V2 工况下的轴向应力，下方是三套方案的对照](assets/screenshots/hub-lese-stand-review.png)](tutorial-pwdt-automation.html#hub-lese-mission)
 
@@ -157,7 +187,9 @@ cargo run --locked --manifest-path sdks/rust/Cargo.toml --example workflow_itera
 
 以上均为模拟算例。源码、安装验收、实验室候选包各有自己的[版本和证据记录](current-line.md#version-and-evidence-ledger)，不能据此推定实物性能或工业认证。
 
-**本机验收（2026 年 12 月 24 日）**：[三款 3.10.4 macOS 应用均已通过启动检查](../releases/usability-evidence/3.10.4/macos-installed-desktop-smoke.json)。保留 3.10.2 运行时与原库，重启后[核对研究库副本](data-lifecycle.html#sqlite-maintenance)，192 项任务和 192 条结果双向比对一致。另用浏览器打开了安装版编辑器的 8 个内置样例，Lese 0.5.1、PWDT 和界面均读到空项目库。此次未公开发布安装包，[百万节点验收仍有缺口](../releases/usability-evidence/3.10.4/benchmark-1m-diagnostic.json)。
+**本机验收（2026 年 12 月 26 日）**：[三款 3.10.5 macOS 应用均已通过启动检查](../releases/usability-evidence/3.10.5/macos-installed-desktop-smoke.json)。保留 3.10.4 运行时与原库。重启后[核对研究库副本](data-lifecycle.html#sqlite-maintenance)，192 项已完成任务和 192 份结果双向比对一致，本机两个 Agent 均就绪。
+
+另用 Chromium 打开安装版编辑器的 8 个内置样例。手动和内嵌两种入口下，界面、PWDT 和 Lese 0.5.1 对空项目库的回读一致。安装验收没有调用付费模型或提交求解，也未公开分发安装包。[百万节点验收仍有缺口](../releases/usability-evidence/3.10.4/benchmark-1m-diagnostic.json)。
 
 **daji 3.10.0：最轻的梁，换成三维模型还能过关吗？** 从 [Workbench 多工况筛选](tutorial-first-research.html#beam-design-sweep)到[阶梯梁三维复核](tutorial-headless-rust.html#coupled-step)，26 个候选中有 11 个在至少一项三维抽样中超过了 1 mm 的位移限值。其余 15 个值得继续验证，不代表已经通过制造验收。
 

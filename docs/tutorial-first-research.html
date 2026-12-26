@@ -5,6 +5,36 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Tutorial · First Workbench Research Loop</title>
     <link rel="stylesheet" href="../apps/hub-gui/ui/docs/docs.css" />
+    <style>
+      #optical-support { min-width: 0; }
+      #optical-support a { color: #94dafa; }
+      #optical-support p, #optical-support blockquote { line-height: 1.55; }
+      #optical-support p { margin: .7em 0; }
+      #optical-support blockquote {
+        margin: 1em 0; padding: .8em 1em; border-left: 3px solid #83c4ff;
+        background: #162540; color: #d6e4ff;
+      }
+      #optical-support figure { margin: 1.2em 0; }
+      #optical-support img { display: block; width: 100%; height: auto; }
+      #optical-support .trials {
+        overflow-x: auto; border: 1px solid #354a70; border-radius: 12px;
+      }
+      #optical-support table {
+        width: 100%; border-spacing: 0; font-variant-numeric: tabular-nums;
+        white-space: nowrap; text-align: right; font-size: .9rem;
+      }
+      #optical-support th, #optical-support td { padding: .65em .8em; }
+      #optical-support th { background: #1c2d4a; }
+      #optical-support thead th { color: #c7ddff; font-size: .95em; }
+      #optical-support tr:not(:last-child) > * { border-bottom: 1px solid #25395a; }
+      #optical-support th:first-child { position: sticky; left: 0; text-align: center; }
+      #optical-support tr > :nth-child(2) { text-align: left; }
+      #optical-support .over-limit { background: #34232c; color: #ffbaa9; }
+      #optical-support .chosen { background: #103138; color: #86ead3; }
+      @media (max-width: 720px) {
+        #optical-support th, #optical-support td { padding: .55em .42em; }
+      }
+    </style>
   </head>
   <body>
     <main class="docs-shell docs-stack">
@@ -33,7 +63,7 @@
 
       <section class="docs-card docs-section" id="local-first-study">
         <h2>Quick start: compare two beams without a model API</h2>
-        <p>In Hub, choose <strong>Home → First study</strong>, not AI study. Switch to the
+        <p>In Hub, choose <strong>Home → First study</strong>. Leave the study request blank. Switch to the
           <strong>Workbench</strong> window when prompted. In the Cantilever beam dialog, keep the defaults
           and select <strong>Choose folder and run</strong>. No new project is needed. Canceling the folder
           picker submits nothing.</p>
@@ -119,7 +149,7 @@
         </details>
         <p>For a first calculation without a model, choose
           <a href="#local-first-study">First study</a> in the recent projects toolbar.<br/>
-          For model setup and the live handoff, see <a href="./tutorial-pwdt-automation.html#automatic-study">AI study</a>.</p>
+          For model setup and the live handoff, see <a href="./tutorial-pwdt-automation.html#automatic-study">Scan designs and Follow in Workbench</a>.</p>
       </section>
 
       <section class="docs-card docs-section" id="optical-support">
@@ -135,20 +165,30 @@
           to 50 MPa. Minimise the sum of length times area. Revise from solved results and
           select the lightest feasible design actually solved. Ignore gravity and buckling.</blockquote>
         <figure>
-          <img loading="lazy" style="width:100%;max-width:1000px;height:auto" src="./assets/optical-support-study.svg"
-            alt="Trial six has two members. The thinner horizontal member in trial three led to excessive displacement."/>
+          <a href="./assets/optical-support-study.svg">
+            <img loading="lazy" src="./assets/optical-support-study.svg"
+              alt="Enlarge the comparison: trial 6 uses two members. The thinner horizontal member in trial 3 deflects too far."/>
+          </a>
           <figcaption>One observed path, not six preset choices. Each dot is a solve, not a model prediction.</figcaption>
         </figure>
-        <div style="overflow-x:auto" role="region" aria-label="Six solved designs" tabindex="0">
-          <table class="docs-table">
-            <thead><tr><th>Trial</th><th>h (mm)</th><th>Horizontal / diagonal (mm²)</th><th>Volume (cm³)</th><th>Peak (mm)</th><th>|σ| (MPa)</th><th>Nominal check</th></tr></thead>
+        <p id="trial-limits">Pass limits: peak displacement ≤ 0.45 mm and absolute axial stress ≤ 50 MPa.
+          On a narrow screen, scroll the table sideways for stress, mounting spacing and member areas.</p>
+        <div class="trials" role="region" aria-label="Six solved designs" tabindex="0">
+          <table aria-label="Optical target support trials" aria-describedby="trial-limits">
+            <thead>
+              <tr>
+                <th scope="col">Trial</th><th scope="col">Check</th><th scope="col">Peak (mm)</th>
+                <th scope="col">Volume (cm³)</th><th scope="col">|σ| (MPa)</th><th scope="col">h (mm)</th>
+                <th scope="col">Horizontal / diagonal (mm²)</th>
+              </tr>
+            </thead>
             <tbody>
-              <tr><th scope="row">1</th><td>190</td><td>10 / 10</td><td>6.92156</td><td>0.4168485</td><td>23.5046</td><td>Pass</td></tr>
-              <tr><th scope="row">2</th><td>190</td><td>10 / 9</td><td>6.54940</td><td>0.4437757</td><td>26.1162</td><td>Pass</td></tr>
-              <tr><th scope="row">3</th><td>190</td><td>9 / 9</td><td>6.22940</td><td>0.4631651</td><td>26.1162</td><td>Over displacement limit</td></tr>
-              <tr><th scope="row">4</th><td>190</td><td>9 / 10</td><td>6.60156</td><td>0.4363253</td><td>23.5046</td><td>Pass</td></tr>
-              <tr><th scope="row">5</th><td>188.25</td><td>10 / 9</td><td>6.54139</td><td>0.4499123</td><td>26.2959</td><td>Pass</td></tr>
-              <tr><th scope="row">6</th><td>188.226</td><td>10 / 9</td><td>6.54128</td><td>0.4499976</td><td>26.2984</td><td>Pass</td></tr>
+              <tr><th scope="row">1</th><td>Pass</td><td>0.4168485</td><td>6.92156</td><td>23.5046</td><td>190</td><td>10 / 10</td></tr>
+              <tr><th scope="row">2</th><td>Pass</td><td>0.4437757</td><td>6.54940</td><td>26.1162</td><td>190</td><td>10 / 9</td></tr>
+              <tr class="over-limit"><th scope="row">3</th><td>Fail</td><td>0.4631651</td><td>6.22940</td><td>26.1162</td><td>190</td><td>9 / 9</td></tr>
+              <tr><th scope="row">4</th><td>Pass</td><td>0.4363253</td><td>6.60156</td><td>23.5046</td><td>190</td><td>9 / 10</td></tr>
+              <tr><th scope="row">5</th><td>Pass</td><td>0.4499123</td><td>6.54139</td><td>26.2959</td><td>188.25</td><td>10 / 9</td></tr>
+              <tr class="chosen"><th scope="row">6</th><td>Pass</td><td>0.4499976</td><td>6.54128</td><td>26.2984</td><td>188.226</td><td>10 / 9</td></tr>
             </tbody>
           </table>
         </div>
@@ -176,6 +216,10 @@
 
       <section class="docs-card docs-section">
         <h2>Before starting a project in the editor</h2>
+        <p><strong>Just looking?</strong> The standalone browser editor at <code>/</code> can create
+          a default project if the library is empty. To explore samples without that automatic step,
+          open <code>/?newProject=manual</code> on your editor host. The embedded desktop editor
+          already waits for an explicit choice. This setting does not disable later saves or solves.</p>
         <p class="docs-note">The compact action bar above the model keeps <strong>Study, Model, Save, Run, and Result</strong> together. Save opens an inline checkpoint form without leaving the model; Result focuses the result inspector. Fullscreen modeling uses its existing tool rail instead of adding a second toolbar.</p>
         <ul class="docs-list">
           <li>Open Workbench through Hub or the installed Workbench shell.</li>

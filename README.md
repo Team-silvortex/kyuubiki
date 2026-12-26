@@ -28,6 +28,40 @@ Workbench read back the solved cases. [Inspect all six trials](docs/tutorial-fir
 or [review the four development runs](releases/snapshots/3.10.5.json).
 This is a linear truss calculation, not a check of buckling, joints or tolerances.
 
+<details>
+<summary><strong>Try the brief in Hub, or check the six results without an API</strong></summary>
+
+In **Hub → Home**, keep **Harness** selected. Paste the brief and choose **Review plan**.
+Check the model and limits before approving a potentially billable run.
+
+```text
+Design a planar pin-jointed aluminium support with E = 69 GPa.
+Fix both translations at (0, 0) and (0, -h) mm. Choose h from 90 to 190 mm.
+Apply 120 N downward at (320, 0) mm. Keep all joints within x = 0..320 mm,
+y = -190..0 mm. Choose the joints, connections and integer bar areas (4..40 mm²).
+Limit displacement magnitude to 0.45 mm and absolute axial stress to 50 MPa.
+Minimise total bar volume. Ignore gravity and buckling. Revise using solved
+results and report the lightest feasible design actually solved.
+```
+
+The model chose two bars in these trials. Areas are horizontal / diagonal.
+A new run can choose another layout or take a different number of steps.
+
+| Trial | h (mm) | Areas (mm²) | Volume (cm³) | Displacement (mm) | Stress (MPa) | Result |
+| ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| 1 | 190 | 10 / 10 | 6.92156 | 0.4168485 | 23.5046 | Pass |
+| 2 | 190 | 10 / 9 | 6.54940 | 0.4437757 | 26.1162 | Pass |
+| 3 | 190 | 9 / 9 | 6.22940 | **0.4631651** | 26.1162 | Over limit |
+| 4 | 190 | 9 / 10 | 6.60156 | 0.4363253 | 23.5046 | Pass |
+| 5 | 188.25 | 10 / 9 | 6.54139 | 0.4499123 | 26.2959 | Pass |
+| 6 | 188.226 | 10 / 9 | 6.54128 | 0.4499976 | 26.2984 | Pass |
+
+This example used a **3.10.4-based development build**, two Agents on one Mac,
+seven model calls and six solves. Use the unrounded displacement to judge trial 6:
+at three decimals it looks exactly on the limit.
+
+</details>
+
 ## Give the next person a working study
 
 [![Workbench: two face loads, a 3D displacement field and the support reaction](docs/assets/screenshots/workbench-workflow-run-solid.png)](docs/tutorial-composite-workflow.html#workflow-run-panel)
@@ -66,9 +100,10 @@ candidate before solving, not a cloud run.
 <details>
 <summary><strong>Three stands. Nine solves. One design passed.</strong></summary>
 
-**daji 3.10.3** · Start in **Hub → AI study → Lese**. Give the model the
-mounting points, loads and limits. It writes Lese for a blank project.
-Workbench shows each design as Rust Agents on a Mac and Ubuntu solve it.
+**daji 3.10.3 study** · The model wrote Lese for a blank project from the
+mounting points, loads and limits. Workbench displayed each design as Rust
+Agents on a Mac and Ubuntu solved it. To try this preset now, open **Hub →
+Home → Advanced → Study type**, select **Lese · 3D stand** and choose **Review plan**.
 
 [![The instrument stand in Workbench: design 1, load V2, axial stress, with three designs ranked below](docs/assets/screenshots/hub-lese-stand-review.png)](docs/tutorial-pwdt-automation.html#hub-lese-mission)
 
@@ -314,13 +349,15 @@ industrial certification, a public binary release or publication of the SDKs.
 <details>
 <summary>Installed builds, test coverage and open qualification work</summary>
 
-On December 24, 2026, all three **daji 3.10.4** macOS arm64 apps passed
-[installed startup checks](releases/usability-evidence/3.10.4/macos-installed-desktop-smoke.json).
-After restarting the runtime, we [verified the library copy](docs/data-lifecycle.html#sqlite-maintenance)
-against 3.10.2. All 192 saved jobs and 192 results matched in both directions.
-In Chromium, eight samples opened in the installed editor. Lese 0.5.1, PWDT
-and the GUI agreed on the empty project catalog. This is a local installation,
-not a public binary release. [Million-node qualification is still open](releases/usability-evidence/3.10.4/benchmark-1m-diagnostic.json).
+All three **daji 3.10.5** macOS arm64 apps passed [installed startup checks](releases/usability-evidence/3.10.5/macos-installed-desktop-smoke.json)
+on December 26, 2026. We kept the 3.10.4 runtime and library for rollback.
+After restart, [the new library](docs/data-lifecycle.html#sqlite-maintenance) matched
+all 192 completed jobs and 192 results. Both local Agents were ready.
+
+In a separate Chromium session, the installed editor opened eight built-in
+samples. The GUI, PWDT and Lese 0.5.1 agreed on the empty project catalog
+in manual and embedded modes. These checks did not run a paid model or
+submit a solve. [Million-node qualification is still open](releases/usability-evidence/3.10.4/benchmark-1m-diagnostic.json).
 The sealed [Workbench lab RC1](docs/lab-workbench-rc1-card.html) is **3.8.4**
 (build 3080401). Its lab qualification does not transfer to later builds. The development
 [edited-panel mesh check](docs/lab-first-pilot.html#edited-panel) is a local

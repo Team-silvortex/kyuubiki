@@ -55,7 +55,8 @@ the [operator tutorial](../../docs/tutorial-pwdt-automation.html).
 
 ### One connection, transferable work
 
-Under **Hub → AI study → Lese**, the default is **Primary only**. An optional
+Select a **Lese ·** preset under **Home → Advanced → Study type** and choose
+**Review plan**. The default is **Primary only**. An optional
 partner is a second model ID on the *same* connection. Hub remembers that
 preference for the selected protocol, endpoint and primary, not permission to
 run a study. A new study still needs approval. Changing the endpoint, protocol

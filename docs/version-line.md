@@ -11,8 +11,8 @@ The active product identity is defined by the
 - current development point: `daji 3.10.5`
 - current documentation target: `daji 3.10.x` line
 - source packaging target: `daji 3.10.5`; lab build configuration: 3080501, not an installed candidate
-- previous verified macOS installation: `daji 3.10.4`, verified December 24, 2026 in the [installation snapshot](../releases/snapshots/3.10.4.json); the previous active runtime `3.10.2` and its revision-4 library are retained for rollback
-- source base: `d4061289`; see the [3.10.5 snapshot](../releases/snapshots/3.10.5.json) for the Harness trials and reusable workflow panels
+- verified macOS installation: `daji 3.10.5`, December 26, 2026. See the [three startup receipts](../releases/usability-evidence/3.10.5/macos-installed-desktop-smoke.json). The previous `3.10.4` runtime and its revision-4 library are retained for rollback.
+- product commit: `de94a5ba`; see the [3.10.5 snapshot](../releases/snapshots/3.10.5.json) for the Harness trials and reusable workflow panels
 - sealed 3.8.4 candidate provenance: base `0e2ff1e4` plus lab version-alignment overlay, build 3080401
 - first version: `3.0.0`
 - terminal version: `3.20.9`

@@ -4,7 +4,7 @@
   "line": "3.x",
   "status": "current",
   "date": "2026-12-26",
-  "git_commit": "d4061289",
+  "git_commit": "de94a5ba",
   "summary": "Describe an engineering question in Hub. Harness plans against the available operators, Installer checks the Agents, and Workbench reads back each solve. Share a workflow with editable inputs and a result panel.",
   "docs": {
     "current_line": "docs/current-line.md",
@@ -15,7 +15,7 @@
     "handoff": "docs/tutorial-pwdt-automation.html#hub-lese-mission"
   },
   "verification": {
-    "source_revision_role": "Base revision before this source checkpoint, not a release tag.",
+    "source_revision_role": "Product revision used for the native build, not a release tag. The follow-up 49d84a8b changed only tests and evidence checks.",
     "leselang": {
       "version": "0.5.1",
       "lock": "config/leselang-test-lock.json",
@@ -56,6 +56,29 @@
     },
     "previous_installation_record": "releases/snapshots/3.10.4.json",
     "one_million_diagnostic": "releases/usability-evidence/3.10.4/benchmark-1m-diagnostic.json",
+    "desktop_packaging": {
+      "date": "2026-12-26",
+      "status": "built and installed",
+      "platform": "macos-aarch64",
+      "kind": "app",
+      "signing": "Local ad hoc signatures, verified before and after installation. Not a notarized distribution.",
+      "installed_startup": {
+        "passed": 3,
+        "failed": 0
+      },
+      "startup_report": "releases/usability-evidence/3.10.5/macos-installed-desktop-smoke.json"
+    },
+    "runtime_payload": {
+      "previous_active_version": "3.10.4",
+      "manifest_sha256": "e2ccde2ee8727df26d8cb906ff90eaffdf5e5ba6a7ccd272f14bec8401e2bdd7",
+      "installed_manifest_digest_comparison": "Matches the sealed payload; 1817 file digests verified.",
+      "served_frontend_brand_version": "3.10.5",
+      "orchestra_health": "Two local Agents available. No active jobs, queued requests, outstanding execution leases or tracked recoveries at verification.",
+      "state_policy": "SQLite snapshot to a separate revision-4 library. Retained the 3.10.4 runtime, original library and three verified application archives for rollback.",
+      "copy_check": "SQLite quick_check and foreign_key_check passed. Row counts and bidirectional comparisons matched across 17 tables before activation and 15 after restart, excluding changing leases and security events. This includes 192 completed jobs and 192 results.",
+      "live_ui_check": "The installed Hub showed the Harness prompt and Advanced disclosure. All 18 JS and CSS resources referenced by the served Harness page matched the package. In Chromium, manual and embedded editor views reported an empty catalog through the GUI and PWDT; Lese 0.5.1 independently read no active project. Eight samples exposed result, history and JSON/CSV controls in manual mode.",
+      "scope": "Interactive native startup and separate read-only editor checks, not a new three-window study, paid model call or solve. In an initial standalone browser probe the empty catalog triggered default-project requests, blocked before transmission. Both manual and embedded probes made zero write requests."
+    },
     "public_distribution": "not performed",
     "registry_publication": "not performed"
   }
