@@ -126,13 +126,18 @@ test("manual rail navigation during an assistant save is not part of the save", 
     const path = guardedAppendPath(before.selectedModelId, before.selectedVersionId);
     const held = await holdRequest(page, path, "POST");
     const response = page.waitForResponse(res => res.url().endsWith(path) && res.request().method() === "POST");
-    let stillRunning;
+    const stop = page.locator(".assistant-model-stop");
     try {
       await page.getByRole("button", { name: "Execute plan", exact: true }).click();
       await held.received;
+      await stop.waitFor({ state: "visible", timeout: 2000 });
       await page.getByLabel("workbench-rail:workflow").click();
       await page.locator('[data-workbench-section="workflow"]').waitFor();
-      stillRunning = await page.locator(".assistant-model-stop").count();
+      // The rail and the assistant subscribe separately. Prove the editor was
+      // released while the write is still held, not just after the rail painted.
+      await stop.waitFor({ state: "detached", timeout: 2000 });
+      await page.locator(".assistant-float-launcher:not(.assistant-model-stop)").waitFor({ timeout: 2000 });
+      assert.equal(library.versions.length, 1, "the save is still pending at handoff");
     } finally {
       held.release();
     }
@@ -140,7 +145,6 @@ test("manual rail navigation during an assistant save is not part of the save", 
     await page.waitForTimeout(850);
     const after = await state();
     assert.equal(solver.submissions.length, 0, "navigation must stop further dispatch");
-    assert.equal(stillRunning, 0, "navigation must release the editor before the POST returns");
     assert.equal(after.sidebarSection, "workflow");
     assert.equal(after.selectedVersionId, before.selectedVersionId);
     assert.equal(after.loadedModelName, before.loadedModelName);
