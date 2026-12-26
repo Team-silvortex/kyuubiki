@@ -12,9 +12,9 @@ run the same workflow again.
 
 ## How little aluminium can hold a 120 N load?
 
-> Support an optical target 320 mm from the wall. Keep peak displacement
-> within 0.45 mm and axial stress within 50 MPa. Choose the layout,
-> mounting spacing and bar sections. Use as little material as possible.
+> Support an optical target 320 mm from the wall under a 120 N downward load.
+> Maximum displacement ≤ 0.45 mm. Maximum axial stress ≤ 50 MPa.
+> Choose the layout, mounting spacing and bar sections to minimise volume.
 
 [![Six solver results for an optical target support. Trial 3 exceeds the displacement limit. Trial 6 uses 6.54128 cubic centimetres of aluminium.](docs/assets/optical-support-study.svg)](docs/tutorial-first-research.html#optical-support)
 
@@ -39,7 +39,8 @@ Design a planar pin-jointed aluminium support with E = 69 GPa.
 Fix both translations at (0, 0) and (0, -h) mm. Choose h from 90 to 190 mm.
 Apply 120 N downward at (320, 0) mm. Keep all joints within x = 0..320 mm,
 y = -190..0 mm. Choose the joints, connections and integer bar areas (4..40 mm²).
-Limit displacement magnitude to 0.45 mm and absolute axial stress to 50 MPa.
+Maximum displacement ≤ 0.45 mm. Maximum axial stress ≤ 50 MPa.
+Check the displacement magnitude and the absolute value of axial stress.
 Minimise total bar volume. Ignore gravity and buckling. Revise using solved
 results and report the lightest feasible design actually solved.
 ```

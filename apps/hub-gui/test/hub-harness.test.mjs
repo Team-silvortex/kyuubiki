@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createHarnessPlanner, harnessIssue, runHarness } from "../ui/hub-harness.js";
 import { harnessStatus } from "../ui/hub-harness-panel.js";
@@ -346,6 +347,33 @@ test("A peak overload disqualifies the nominal run, even after relabelling or re
   const body=harnessDocument({...result,selection:4},usage,"en",agents,shaftGoal);
   assert.ok(!body.includes(shaftGoal));
   assert.match(body,/Free-end rotation 2.6111111 > 2.4 mrad/);
+});
+
+test("Published optical support briefs activate both host limits before ranking a trial",()=>{
+  const input={tool:"solve_truss_2d",
+    nodes:[[0,0,true,true,0,0],[0,-0.19,true,true,0,0],[0.32,0,false,false,0,-120]],
+    members:[[0,2,9e-6,69e9],[1,2,9e-6,69e9]]};
+  const sample=(deflection,stress)=>({...row,input,metrics:{max_displacement:deflection,max_stress:stress}});
+  const expected=[
+    {metric:"max_displacement",limit:0.45,unit:"mm"},
+    {metric:"max_stress",limit:50,unit:"MPa",stress:"axial"},
+  ];
+  for(const path of ["README.md","docs/README.zh-CN.md","docs/tutorial-first-research.html"]) {
+    const doc=readFileSync(new URL("../../../"+path,import.meta.url),"utf8");
+    const briefs=path.endsWith(".html")
+      ? [doc.match(/id="optical-support"[^]*?<blockquote>([^]*?)<\/blockquote>/)?.[1]]
+      : [...doc.matchAll(/```text\r?\n([^]*?)\r?\n```/g)].map(m=>m[1]).filter(text=>text.includes("120 N")&&text.includes("320"));
+    assert.equal(briefs.length,1,path);
+    const goal=briefs[0]?.trim();
+    assert.ok(goal&&goal.length<=1000,path);
+    const rules=requirements(goal);
+    assert.deepEqual(rules.upper,expected,path);
+    const check=(d,s)=>selectionConflict([sample(d,s)],1,rules);
+    assert.equal(check(0.0004631651,26.1162e6),"limit_exceeded:1:max_displacement",path);
+    assert.equal(check(0.0004,50.1e6),"limit_exceeded:1:max_stress",path);
+    assert.equal(check(0.00045,50e6),undefined,path);
+    assert.equal(check(0.0004499976492859947,26.2984086e6),undefined,path);
+  }
 });
 
 test("Host computes member volume from SI geometry and checks only explicitly scoped quantities",()=>{
