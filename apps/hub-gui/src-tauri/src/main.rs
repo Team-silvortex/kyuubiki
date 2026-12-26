@@ -30,15 +30,16 @@ include!("hub_project_bundles.rs");
 include!("hub_path_picker.rs");
 mod beam_lese_report;
 mod field_lese_report;
+mod harness_report;
 #[path = "../../../desktop-shared/native/lese.rs"]
 mod lese;
 mod lese_evidence;
 mod model_credential;
 mod stand_lese_report;
+mod study_page;
 #[path = "../../../desktop-shared/native/study_pipe.rs"]
 mod study_pipe;
 mod study_window;
-mod study_page;
 mod truss_report;
 include!("hub_study_export.rs");
 include!("hub_commands.rs");

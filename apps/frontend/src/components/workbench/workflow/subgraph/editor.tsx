@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   WorkflowGraphDefinition as Graph, WorkflowGroupPort as Port, WorkflowSubgraph as Group,
 } from "@/lib/api/workflow-types";
-import { executionGraph } from "@/lib/workbench/workflow-executable";
 import { readJsonFile } from "../workbench-workflow-builder-import";
 import { hasValidCaseMaps } from "../workbench-workflow-case-map";
 import { subgraphLibrary } from "../workbench-workflow-package-adapter";
@@ -15,18 +14,20 @@ import { AssetPanel } from "./asset-panel";
 import { detach, resetDefaults } from "./definition";
 import { readLibrary } from "./asset-storage";
 import { InstancePanel, InterfaceForm } from "./inspector";
-import { indexGraph, setParameter, validSubgraphs } from "./model";
-import { connect, instantiate, prepareGroup, saveGroup, suggestName, ungroup } from "./operations";
+import { indexGraph, validSubgraphs } from "./model";
+import { applyParameterChange } from "./parameter-action";
+import { clearGroups, connect, instantiate, prepareGroup, saveGroup, suggestName, ungroup } from "./operations";
 import "./subgraph.css";
 
 type Props = {
   inputTexts?: Record<string, string>;
   language?: string;
+  unitLabel: string;
   source: Graph; labels: Labels; stale: boolean; onClose: () => void; onApply: (graph: Graph) => void;
 };
 type Snapshot = { graph: Graph; scope?: string; selected: string[] };
 
-export default function SubgraphEditor({ source, language = "en", labels, stale, onClose, onApply, inputTexts }: Props) {
+export default function SubgraphEditor({ source, language = "en", labels, unitLabel, stale, onClose, onApply, inputTexts }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const [graph, setGraph] = useState(source);
@@ -132,7 +133,7 @@ export default function SubgraphEditor({ source, language = "en", labels, stale,
       </header>
       {(stale || error || !index) && <div role="alert" className="sg-error">
         {stale ? labels.stale : labels[error || "invalid"]}
-        {!index && <button type="button" onClick={() => update(executionGraph(graph), [])}>{labels.reset}</button>}
+        {!index && <button type="button" onClick={() => update(clearGroups(graph), [])}>{labels.reset}</button>}
       </div>}
       {index && scene && <div className="sg-body">
         <div className="sg-stage">
@@ -164,7 +165,7 @@ export default function SubgraphEditor({ source, language = "en", labels, stale,
               update(next, id ? [id] : locked ? [] : selected);
               if (id || locked) setScope(undefined);
             }} />
-          : editing ? <InterfaceForm graph={graph} index={index} group={editing} labels={labels}
+          : editing ? <InterfaceForm graph={graph} index={index} group={editing} labels={labels} unitLabel={unitLabel}
             onCancel={() => { setEditing(null); setError(""); }}
             onSave={(definition) => attempt(() => update(saveGroup(graph, definition), [definition.id]))} />
           : library ? <>
@@ -176,6 +177,7 @@ export default function SubgraphEditor({ source, language = "en", labels, stale,
               </button>)}</div>
             <button type="button" onClick={() => setLibrary(null)}>{labels.back}</button>
           </> : group ? <InstancePanel graph={graph} group={group} labels={labels} locked={locked}
+            allowVisit={!stale && !armed}
             onAction={(action) => {
               if (action === "assets") setAssets(true);
               if (action === "detach") update(detach(graph, group.id), selected);
@@ -188,7 +190,7 @@ export default function SubgraphEditor({ source, language = "en", labels, stale,
               if (action === "reuse") reuse(graph, group.id);
               if (action === "break") attempt(() => update(ungroup(graph, group.id), group.members));
             }}
-            onParameter={(name, value) => attempt(() => update(setParameter(graph, group.id, name, value), selected))} />
+            onParameter={command => attempt(() => update(applyParameterChange(graph, command), selected))} />
           : <>
             <strong>{labels.selected} · {selected.length}</strong>
             <p>{labels.hint}</p>

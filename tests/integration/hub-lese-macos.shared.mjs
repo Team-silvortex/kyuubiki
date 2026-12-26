@@ -2,7 +2,7 @@
 // product, with separate application IDs, a disposable home and one rebound port.
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
-import { copyFile, cp, lstat, mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, cp, lstat, mkdir, readFile, rename, rmdir, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import path from "node:path";
@@ -40,16 +40,8 @@ async function installTrial(home, env, candidates) {
   return {version,payloadSha256,generation:1,installerSha256:createHash("sha256").update(await readFile(installer)).digest("hex")};
 }
 
-async function reboundViewer(ui, frontend, api, operator) {
+async function reboundViewer(ui, frontend, api) {
   const entry=path.join(ui,"app.js");
-  const bridges=["checkpoint-recovery"];
-  if (operator) bridges.push("store-download","direct-execution-journal");
-  for (const name of bridges) {
-    const bridge=path.join(ui,"shared",name+"-bridge.js");
-    const source=await read(bridge);
-    assert.equal(source.split(standard).length,2);
-    await writeFile(bridge,source.replace(standard,frontend));
-  }
   const body=await read(entry);
   const line='const environment = await invokeTauri("workbench_environment");';
   assert.equal(body.split(line).length,2);
@@ -63,7 +55,7 @@ async function reboundViewer(ui, frontend, api, operator) {
     .replaceAll(standard,frontend).replaceAll("http://127.0.0.1:4000",api));
 }
 
-async function candidate(home, product, frontend, env, reopenApi, operator) {
+async function candidate(home, product, frontend, env, reopenApi, operator, trialId) {
   const slug = product.toLowerCase();
   const location = path.join(ROOT,"apps",slug+"-gui");
   const name = "Kyuubiki "+product;
@@ -71,7 +63,7 @@ async function candidate(home, product, frontend, env, reopenApi, operator) {
   const contents = path.join(home,"Applications",name+".app","Contents");
   const exe = "kyuubiki-"+slug+"-gui";
   const destination = path.join(contents,"MacOS",exe);
-  const id = config.identifier+".trial"+path.basename(home).split("-").at(-1).toLowerCase();
+  const id = config.identifier+".trial"+(trialId??path.basename(home).split("-").at(-1).toLowerCase());
   const app = config.app;
   const main = app.windows[0];
   main.title = name+" Study Trial";
@@ -83,11 +75,17 @@ async function candidate(home, product, frontend, env, reopenApi, operator) {
     app.security.csp=app.security.csp.replaceAll(standard,frontend);
     const ui = path.join(home,slug+"-ui");
     await cp(path.join(location,"ui"),ui,{recursive:true,filter:async p=>!(await lstat(p)).isSymbolicLink()});
-    const channel = path.join(ui,"study-window.js");
-    const body = await read(channel);
-    assert.equal(body.split(standard).length,2);
-    await writeFile(channel,body.replace(standard,frontend));
-    if (reopenApi) await reboundViewer(ui,frontend,reopenApi,operator);
+    // Every study frame uses the native journal, even without a second,
+    // installed viewer. Bind both message receivers to the same single origin.
+    const receivers=["study-window.js","shared/checkpoint-recovery-bridge.js"];
+    if (operator) receivers.push("shared/store-download-bridge.js","shared/direct-execution-journal-bridge.js");
+    for (const receiver of receivers) {
+      const file=path.join(ui,receiver);
+      const source=await read(file);
+      assert.equal(source.split(standard).length,2,receiver);
+      await writeFile(file,source.replace(standard,frontend));
+    }
+    if (reopenApi) await reboundViewer(ui,frontend,reopenApi);
     options.build = {frontendDist:ui};
   }
   const target = path.join(ROOT,"target/desktop-cache/macos");
@@ -119,18 +117,53 @@ async function trialPids(destination) {
   } catch(e) { if (e.code===1) return []; throw e; }
 }
 
-export async function openTrial(home,{frontend,api,ports,replacement,installed},{install=false, checkpointOwner=false}={}) {
+// A normal sign-in session is opt-in for manual BYOK trials. Use only the
+// existing paired debug location so Hub never falls back to /Applications.
+async function stageLoginTrial(home,candidates) {
+  const folder=path.join(ROOT,"target/desktop-cache/macos/debug/bundle/macos");
+  const source=path.join(home,"Applications");
+  await mkdir(path.dirname(folder),{recursive:true});
+  await mkdir(folder,{mode:0o700}); // fail if any other build already owns it
+  const staged=[];
+  async function restore() {
+    for(const {product,destination} of staged) {
+      const name="Kyuubiki "+product+".app";
+      assert.deepEqual(await trialPids(destination),[]);
+      await rename(path.join(folder,name),path.join(source,name));
+    }
+    await rmdir(folder);
+  }
+  try {
+    for(const item of candidates) {
+      const name="Kyuubiki "+item.product+".app";
+      await rename(path.join(source,name),path.join(folder,name));
+      item.destination=path.join(folder,path.relative(source,item.destination));
+      staged.push(item);
+      assert.equal(createHash("sha256").update(await readFile(item.destination)).digest("hex"),item.sha256);
+    }
+  } catch(error) {await restore();throw error;}
+  return restore;
+}
+
+export async function openTrial(home,{frontend,api,ports,replacement,installed},
+  {install=false, checkpointOwner=false,loginSession=false,trialId}={}) {
   assert.equal(process.platform,"darwin");
   if (checkpointOwner) assert.ok(install && !installed && !replacement);
   const entry=installed || checkpointOwner ? "Workbench" : "Hub";
   if (installed) assert.ok(install && !replacement);
+  if (loginSession) assert.ok(!install && !replacement && !checkpointOwner && process.env.HOME && process.stdin.isTTY);
+  // Launch Services caches the bundle ID at the paired debug path. Rebuilds
+  // may keep a previous isolated trial identity, never a product identifier.
+  if (trialId!==undefined) assert.ok(loginSession && /^[a-z0-9]{6}$/.test(trialId));
   assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(frontend) && frontend!==standard);
+  const port=Number(new URL(frontend).port);
+  assert.ok(port>1024 && ![3000,4000,5001,5002].includes(port));
   const env = {HOME:home,LANG:"en_US.UTF-8",KYUUBIKI_DESKTOP_SOURCE_MODE:"1",
     KYUUBIKI_RUNTIME_STATE_ROOT:path.join(home,"state"),KYUUBIKI_AGENT_DISCOVERY:"static",
     KYUUBIKI_FRONTEND_PORT:new URL(frontend).port,KYUUBIKI_ORCHESTRATOR_PORT:new URL(api).port,
     KYUUBIKI_AGENT_ENDPOINTS:ports.map(port=>"127.0.0.1:"+port).join(",")};
   const candidates = [], children = [];
-  let installerEnv;
+  let installerEnv,restore;
   const windows=async()=>{
     const visible={};
     for (const {product,destination} of candidates) {
@@ -153,6 +186,11 @@ export async function openTrial(home,{frontend,api,ports,replacement,installed},
       const timer=setTimeout(()=>child.kill("SIGKILL"),5000);
       try {await end;} finally {clearTimeout(timer);}
     }
+    if (restore) {
+      for (let i=0;i<80 && Object.keys(await windows()).length;i++)
+        await new Promise(resolve=>setTimeout(resolve,50));
+      await restore();
+    }
   };
   try {
     for (const product of ["Installer","Workbench","Hub"]) {
@@ -162,8 +200,9 @@ export async function openTrial(home,{frontend,api,ports,replacement,installed},
         target={...env,KYUUBIKI_AGENT_ENDPOINTS:[ports[0],replacement.port].map(p=>"127.0.0.1:"+p).join(",")};
         installerEnv=target;
       }
-      candidates.push(await candidate(home,product,frontend,target,install?api:null,Boolean(installed)));
+      candidates.push(await candidate(home,product,frontend,target,install?api:null,Boolean(installed),trialId));
     }
+    if (loginSession) restore=await stageLoginTrial(home,candidates);
     const installation=install ? await installTrial(home,env,candidates) : undefined;
     // An app launched via 'open' can inherit the Hub's pool instead of the
     // bundle default. Exercise the real, already-open Installer case with an
@@ -178,7 +217,9 @@ export async function openTrial(home,{frontend,api,ports,replacement,installed},
     }
     for (const {destination,id,product} of candidates) {
       if (product!==entry) continue;
-      const child=spawn(destination,[],{cwd:home,stdio:"ignore",env:{...env,PATH:process.env.PATH}});
+      const entryEnv={...env,PATH:process.env.PATH};
+      if (loginSession) entryEnv.HOME=process.env.HOME;
+      const child=spawn(destination,[],{cwd:home,stdio:"ignore",env:entryEnv});
       children.push(child);
       await once(child,"spawn");
       console.log(id,child.pid);

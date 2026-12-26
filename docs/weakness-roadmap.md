@@ -75,7 +75,7 @@ roadmap. Run `make check-module-function-coverage-tensor` before claiming a
 roadmap area is closed.
 
 The active profile is `daji-3-10-automation`. The book and source packages
-target `3.10.4`. The [sealed Workbench candidate](current-line.md#version-and-evidence-ledger)
+target `3.10.5`. The [sealed Workbench candidate](current-line.md#version-and-evidence-ledger)
 is still `3.8.4`. The [December 23 review](../reports/tensor-recalibration-20261223.md)
 compares the same working tree before and after calibration. The
 [November 27 beam review](../reports/tensor-recalibration-20261127.md) and

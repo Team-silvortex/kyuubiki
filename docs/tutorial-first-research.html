@@ -24,6 +24,7 @@
         </div>
         <div class="docs-links">
           <a class="docs-link" href="./tutorials.html">Tutorial center</a>
+          <a class="docs-link" href="#study-request">Describe your study in Hub</a>
           <a class="docs-link" href="./tutorial-pwdt-automation.html">Automate the same loop</a>
           <a class="docs-link" href="./tutorial-recovery.html">Recovery guide</a>
           <a class="docs-link" href="./lab-first-pilot.html">实验室首轮试点：支架厚度盲测</a>
@@ -57,6 +58,120 @@
             <figcaption>Desktop test fixture with a missing Agent ID. Deploy navigates to the restart control; it does not restart services.</figcaption>
           </figure>
         </details>
+      </section>
+
+      <section class="docs-card docs-section" id="study-request">
+        <h2>Optional: describe your study in Hub</h2>
+        <p>Start in <strong>Hub → Home</strong>. The default <strong>Harness · Lese</strong>
+          plans from your request and the operators available on your local Agents.
+          For example, ask for a measurement followed by a conditional redesign:</p>
+        <blockquote>Two axial springs in series, joints at 0, 120 and 200 mm. Fix the left end and
+          pull the right with 12 N. The rates are 3000 and 6000 N/m. If the displacement exceeds
+          5 mm, double the first rate and solve again. Compare the tip displacements in mm.</blockquote>
+        <ol>
+          <li><strong>Review plan</strong> checks the request locally. Confirm the connection and limits.
+            Nothing is submitted until you approve. A blank request stays on Home.</li>
+          <li>On approval the model can choose a tool, geometry and revision. Installer checks the local
+            services. Workbench opens a blank project, stores a model per trial and reads back each job.
+            Pause or take control from the Workbench bar. Taking control does not cancel a job in flight.</li>
+          <li>Check the experiment log. For this example, the reference values from
+            <code>F(1/k1 + 1/k2)</code> are 6 mm and 4 mm. Expand a trial to inspect the actual inputs.
+            Save the numeric ledger as HTML or JSON. A model recommendation alone does not verify the goal.</li>
+        </ol>
+        <p>Missing information or unsupported physics can stop the run. Edit the request before approving
+          another. If delivery is unknown, check usage and any saved jobs before starting again.</p>
+        <h3>Reuse a preset instead</h3>
+        <p>Choose <strong>Advanced → Study type → Suggest from my request</strong> before trying this preset:</p>
+        <blockquote>Design a light 3D instrument stand: width 260 mm, depth 190 mm, height 215 mm. Apex downward load of 180 N.</blockquote>
+        <figure><img src="./assets/screenshots/hub-study-request.png" width="1032" height="274"
+          alt="Hub shows a plain text request, collapsed Advanced settings, Lese 3D stand and Review plan."/>
+          <figcaption>The suggested workflow is local. Nothing has been sent to a model or solver by Hub.</figcaption>
+        </figure>
+        <ol>
+          <li>Select <strong>Review plan</strong> or press Ctrl/Command + Enter. If the request is ambiguous,
+            select the specific preset in <strong>Advanced → Study type</strong>.
+            A preset can also be opened without a text request.</li>
+          <li>Check X, Y and Z in millimetres, then verify the single apex force <code>[0, 0, -180] N</code>.
+            Check the example material, limits and available areas. Three designs and one load mean three solves.
+            Additional vectors in newtons are separate cases, not forces to be added together.</li>
+          <li>Use <strong>Edit request</strong> or Escape to return to the text. Rewording the same stand request
+            keeps manual edits. Changing a declared dimension or set of loads replaces that input. An ambiguous,
+            duplicate or out-of-range load cannot reuse the previous preview. Correct it on Home.
+            An incomplete request needs a fresh check near the approval button after any change.</li>
+          <li>Only approve after checking the inputs, model, call limit and job count. The request is not executable code.
+            On workflows with a goal field it is a preference for the model, not an override of constraints.</li>
+        </ol>
+        <p>For a beam, try <q>Make a cantilever lighter with a 5 N downward tip load.</q> Check
+          <code>−5 N</code> in the preview. A load without a direction, an unsupported unit or a competing
+          condition requires manual review. If the form cannot represent the problem, close it without approving.</p>
+        <p>These are built-in study types. To package your own workflow with adjustable controls, use
+          <a href="./tutorial-composite-workflow.html#parameter-controls">the Workbench subgraph inspector</a>.
+          The Home request is a window-local draft, not the saved workflow.</p>
+        <details>
+          <summary>Using an input method such as Suzaku Map</summary>
+          <p>Compose or paste plain text. Accepting an input candidate does not approve a study.
+            Enter commits a composition or adds a line. With Suzaku on Linux IBus, use Alt + digit or the
+            numeric keypad to enter literal digits while composing. Check minus signs and units after insertion.</p>
+          <p>If you use a writing assistant, ask it to preserve the original numbers, signs, units, axes and
+            independent loads. Ask it to flag unknowns instead of supplying values. No integration plugin,
+            application control grant or shared model key is required. The input method has its own privacy
+            settings; Hub does not control what an external input provider sends.</p>
+        </details>
+        <p>For a first calculation without a model, choose
+          <a href="#local-first-study">First study</a> in the recent projects toolbar.<br/>
+          For model setup and the live handoff, see <a href="./tutorial-pwdt-automation.html#automatic-study">AI study</a>.</p>
+      </section>
+
+      <section class="docs-card docs-section" id="optical-support">
+        <h2>Read the six trials: an optical target support</h2>
+        <p>Start with the <a href="#study-request">Harness</a> and a blank project. Specify
+          the constraints, not the design. A model may choose a different topology or stop earlier.
+          You can inspect the numbers below without an API connection.</p>
+        <blockquote>Design a planar pin-jointed aluminium support. Fix both translations at
+          (0, 0) and (0, −h) mm. Choose h between 90 and 190 mm. Apply one downward 120 N
+          load at (320, 0) mm. Keep joints in x = 0…320 and y = −190…0 mm.
+          Choose the joints, connections and an integer area of 4…40 mm² per member.
+          With E = 69 GPa, limit maximum displacement to 0.45 mm and absolute axial stress
+          to 50 MPa. Minimise the sum of length times area. Revise from solved results and
+          select the lightest feasible design actually solved. Ignore gravity and buckling.</blockquote>
+        <figure>
+          <img loading="lazy" style="width:100%;max-width:1000px;height:auto" src="./assets/optical-support-study.svg"
+            alt="Trial six has two members. The thinner horizontal member in trial three led to excessive displacement."/>
+          <figcaption>One observed path, not six preset choices. Each dot is a solve, not a model prediction.</figcaption>
+        </figure>
+        <div style="overflow-x:auto" role="region" aria-label="Six solved designs" tabindex="0">
+          <table class="docs-table">
+            <thead><tr><th>Trial</th><th>h (mm)</th><th>Horizontal / diagonal (mm²)</th><th>Volume (cm³)</th><th>Peak (mm)</th><th>|σ| (MPa)</th><th>Nominal check</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">1</th><td>190</td><td>10 / 10</td><td>6.92156</td><td>0.4168485</td><td>23.5046</td><td>Pass</td></tr>
+              <tr><th scope="row">2</th><td>190</td><td>10 / 9</td><td>6.54940</td><td>0.4437757</td><td>26.1162</td><td>Pass</td></tr>
+              <tr><th scope="row">3</th><td>190</td><td>9 / 9</td><td>6.22940</td><td>0.4631651</td><td>26.1162</td><td>Over displacement limit</td></tr>
+              <tr><th scope="row">4</th><td>190</td><td>9 / 10</td><td>6.60156</td><td>0.4363253</td><td>23.5046</td><td>Pass</td></tr>
+              <tr><th scope="row">5</th><td>188.25</td><td>10 / 9</td><td>6.54139</td><td>0.4499123</td><td>26.2959</td><td>Pass</td></tr>
+              <tr><th scope="row">6</th><td>188.226</td><td>10 / 9</td><td>6.54128</td><td>0.4499976</td><td>26.2984</td><td>Pass</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p><strong>Check the decision.</strong> Trial 3 uses less material but fails.
+          For trial 6, (320 × 10 + √(320² + 188.226²) × 9) / 1000 = 6.54128 cm³.
+          Compare against the unrounded displacement before accepting a value displayed as 0.450 mm.
+          Trial 6 leaves about 2.35 nm of nominal margin. Trial 2 uses 0.124% more material
+          and leaves 6.22 µm. Neither result establishes manufacturing tolerance or stability.</p>
+        <details>
+          <summary>Check the displacement without a solver</summary>
+          <p>Use N and mm, so E = 69,000 N/mm². Put L = 320, P = 120 and
+            d = √(L² + h²). For the two bars in these trials, with tension positive,
+            joint equilibrium gives N₁ = PL/h and N₂ = −Pd/h. The horizontal and diagonal
+            areas are A₁ and A₂ in that order.</p>
+          <p>The tip moves by u = N₁L/(EA₁) horizontally and
+            v = (N₂d²/(EA₂) − Lu)/h vertically. Compare √(u² + v²), not |v| alone,
+            against the 0.45 mm limit. Compare max(|N₁|/A₁, |N₂|/A₂) against 50 MPa.</p>
+        </details>
+        <p><strong>Evidence.</strong> A native macOS development build based on 3.10.4,
+          two Rust Agents on the same Mac, seven model calls and six solves. Workbench read back
+          the jobs and the exported HTML was reopened offline.
+          <a href="../releases/snapshots/3.10.5.json">Trial scope and model IDs</a>.
+          The decision applies to the solved candidates, not every possible design.</p>
       </section>
 
       <section class="docs-card docs-section">

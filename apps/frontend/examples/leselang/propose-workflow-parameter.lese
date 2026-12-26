@@ -1,0 +1,11 @@
+// A native scalar in the declared unit. No operator paths or script interpolation.
+fn put(candidate: string) = bind(f: gui.find(name: "parameter"),
+  body: bind(s: gui.observe(target: f),
+    body: gui.set_text(target: f, expected_revision: field(value: s, name: "revision"), text: candidate)))
+fn preview() = bind(b: gui.find(name: "propose"),
+  body: bind(s: gui.observe(target: b),
+    body: gui.click(target: b, expected_revision: field(value: s, name: "revision"))))
+fn main(candidate: string) = bind(staged: put(candidate: candidate),
+  body: bind(sent: preview(),
+    body: bind(r: gui.find(name: "receipt"),
+      body: bind(s: gui.observe(target: r), body: field(value: s, name: "value")))))

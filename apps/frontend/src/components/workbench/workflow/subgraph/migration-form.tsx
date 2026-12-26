@@ -42,18 +42,18 @@ export function MappingForm({ base, next, rules, labels, onChange }: {
         const name = field.name, value = parameterValue(base, field);
         const rule = rules.parameters.get(name)!;
         const binding = target.parameters.find((p) => p.name === rule.target);
-        const allowed = binding ? modes(value, parameterValue(next, binding)) : [];
+        const allowed = binding ? modes(value, parameterValue(next, binding), field.numeric?.unit, binding.numeric?.unit) : [];
         const update = (patch: Partial<typeof rule>) => onChange({
           ...rules, parameters: new Map(rules.parameters).set(name, { ...rule, ...patch }),
         });
         return <div className="sg-rule" key={name}>
-          <span>{name}<small>{typeof value} · {JSON.stringify(value)}</small></span>
+          <span>{name}<small>{typeof value} · {JSON.stringify(value)} {field.numeric?.unit}</small></span>
           <span aria-hidden="true">→</span>
           <select data-map-field={name} aria-label={name} value={rule.target} onChange={(e) =>
             update({ target: e.target.value, mode: "inherit" })}>
             <option value="">{labels.mapSelect}</option>
             {target.parameters.map((p) => <option key={p.name} value={p.name}>
-              {p.name} · {typeof parameterValue(next, p)}
+              {p.name} · {typeof parameterValue(next, p)} {p.numeric?.unit}
             </option>)}
           </select>
           <div className="sg-rule-actions">

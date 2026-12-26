@@ -1,9 +1,12 @@
 # daji 3.x
 
 This is the active-status entrypoint, not an accumulated release diary.
-The current development point in this line is `daji 3.10.4`.
+The current development point in this line is `daji 3.10.5`.
 Read the [HTML chapter](book-ch02-version-line.html) for a WebView-friendly
 summary, or choose a task in the [documentation map](README.md).
+
+[Describe a study in Hub](tutorial-first-research.html#study-request), inspect the [six solved designs](tutorial-first-research.html#optical-support), or [run a packaged workflow](tutorial-composite-workflow.html#workflow-run-panel) without a model connection.
+[Define how the results appear](tutorial-composite-workflow.html#workflow-result-panel) and [preview changes to a workflow parameter](tutorial-composite-workflow.html#lese-parameters).
 
 [Start a Lese study in Hub](tutorial-pwdt-automation.html#hub-lese-mission), inspect the saved case behind a recommendation and [compare load cases in Workbench](tutorial-pwdt-automation.html#load-case-batches).
 The [instrument support trials](../releases/snapshots/3.10.3.json) show why a design that passes four loads can fail under reversed side loads.
@@ -23,15 +26,15 @@ they are not a claim that every screen has been translated.
 
 ## Version And Evidence Ledger
 
-Reviewed December 24, 2026. Distinguish these identities before reproducing a run:
+Reviewed December 26, 2026. Distinguish these identities before reproducing a run:
 
 | Identity | Recorded state | Authority |
 | --- | --- | --- |
 | Active product line | `daji 3.x`, calibration profile `daji-3-10-automation` | [Version policy](../config/version-line-policy.json), [brand](../assets/brand/brand.json) |
-| Development checkpoint | `3.10.4`, based on `81b0a622` | [Book manifest](book-manifest.json); not an immutable release tag |
-| Packaging and shipping baseline | `3.10.4` | [Release snapshot](../releases/snapshots/3.10.4.json) |
+| Development checkpoint | `3.10.5`, based on `d4061289` | [Book manifest](book-manifest.json); not an immutable release tag |
+| Packaging and shipping baseline | `3.10.5` | [Release snapshot](../releases/snapshots/3.10.5.json) |
 | Sealed lab candidate | `3.8.4`, RC1 build 3080401; new build configuration 3080501 has no installation evidence | [Operator card for the sealed build](lab-workbench-rc1-card.html) |
-| Last recorded macOS installation | `3.10.4`, three arm64 apps and matching runtime, verified December 24 | [Installation snapshot](../releases/snapshots/3.10.4.json), [installed startup receipts](../releases/usability-evidence/3.10.4/macos-installed-desktop-smoke.json) |
+| Previous macOS installation | `3.10.4`, three arm64 apps and matching runtime, verified December 24 | [Installation snapshot](../releases/snapshots/3.10.4.json), [installed startup receipts](../releases/usability-evidence/3.10.4/macos-installed-desktop-smoke.json) |
 | Previous runtime | `3.10.2` with its original revision-4 library retained for rollback | [Runtime switch record](../releases/snapshots/3.10.4.json); 192 completed jobs and 192 results matched in both directions |
 | GUI automation | [Lese 0.5.1](tutorial-pwdt-automation.html#leselang-compatibility), installed editor in Chromium | Lese, PWDT and GUI agreed on the empty catalog in manual and embedded modes. This did not exercise an entire native study. |
 | Sealed 3.8.4 candidate provenance | `0e2ff1e4` plus lab version-alignment changes | Working-tree build, not a clean release commit |
@@ -60,7 +63,7 @@ execution/publication in Engine and Agent; the GUI is not runtime authority.
 | PWDT package identity | Match recipe/runtime source and version exactly before using a stored script | Reject mismatched provenance rather than falling back to another catalog; PWDT remains GUI automation, not the Headless SDK |
 | Model API connection | Choose a provider and model. Use session credentials or explicitly save a protocol/endpoint-bound reference in supported native Hub builds. | Isolated storage and UI binding tests are not an installed Keychain relaunch. The earlier November 4 plan-only request does not qualify the [Lese journey](tutorial-pwdt-automation.html#hub-lese-mission). |
 | Model configuration and bounded research | Grouped service/model controls, collapsed details, searchable catalog, stale-response and locale-notice fixes; Rust SDK boundary-case identities and numerical-band classification | Production export checked at desktop/mobile widths; a separate 26-workflow synthetic research round passed deterministic gates and advisory review. Not general material qualification. [Research evidence](../reports/model-research-boundary-and-connection-20261104.md) |
-| Distribution alignment | Development documentation, package manifests, SDKs and language packs target 3.10.4 | No public binary publication is implied. The sealed RC1 is a fixed artifact. |
+| Distribution alignment | Development documentation, package manifests, SDKs and language packs target 3.10.5 | No public binary publication is implied. The sealed RC1 is a fixed artifact. |
 | Solid mesh refinement | Live, quiet, SDK export and the three-grid background study support Tet4 (default) or Tet10. [Reopen by study ID](tutorial-pwdt-automation.html#solid-background-order) to read the archived case and results. Tet10 can [resume completed grids on a matching Agent build](tutorial-pwdt-automation.html#solid-study-build-mismatch). It checks edge nodes, equilibrium and energy against external work; two width grids also have an [independent reference](tutorial-pwdt-automation.html#solid-pressure-width-reference). | The directional cantilever, support comparisons and analytical reference studies still use P1. Mesh stability is not a stress accuracy or laboratory validation claim. |
 | Editor mesh convergence | PWDT and Leselang reapply declared edges on rectangular plate meshes and read back the resultants at each level | [Three-grid local Agent run](lab-first-pilot.html#edited-panel): same coarse peak as ordinary solve, but the displacement was not stable. |
 | Harmonic assembly and arithmetic | Preserve coefficient/product tails, original-equation checks and checked complex ranges | Selected source kernels and manufactured/physical fixtures, not general physical qualification |

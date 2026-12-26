@@ -83,12 +83,23 @@ export function checkLeseReceipt({ report, trace }, readOnly) {
   return { receipt: JSON.parse(report.result.value), ops: body.map(t => [t.op, t.target]) };
 }
 
-async function executeBridge({ bridge, carrier, scope, program, beforeClick, afterClick }) {
+async function executeBridge(options) {
+  const { bridge } = options;
+  try {
+    return await executeBrowserLese(options);
+  } finally {
+    await bridge.evaluate(live => live.close());
+    await bridge.dispose();
+  }
+}
+
+// A Workbench-owned visit stays alive for host-side review after the worker exits.
+export async function executeBrowserLese({ bridge, carrier, scope, program, args = {}, beforeClick, afterClick }) {
   const trace = [];
   const controller = new AbortController();
   let transportError;
   try {
-    const raw = await carrier.execute({ scope, source: program, arguments: {}, onRequest(req) {
+    const raw = await carrier.execute({ scope, source: program, arguments: args, onRequest(req) {
       void Promise.resolve().then(async () => {
         if (req.operation === "gui.click") await beforeClick?.();
         const reply = await bridge.evaluate((live, req) => live.handle(req), req);
@@ -100,8 +111,5 @@ async function executeBridge({ bridge, carrier, scope, program, beforeClick, aft
     return { report: readLeseReport(scope.window, program, raw), trace };
   } catch (error) {
     throw transportError ?? error;
-  } finally {
-    await bridge.evaluate(live => live.close());
-    await bridge.dispose();
   }
 }

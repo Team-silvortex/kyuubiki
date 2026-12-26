@@ -144,7 +144,7 @@ function chosen(ports: { id: string }[], predicate: boolean) {
     ?? ports[predicate ? 0 : 1] ?? ports[0])?.id;
 }
 
-function inspect(graph: Graph, result: Result) {
+export function inspectWorkflowResult(graph: Graph, result: Result) {
   const completed = new Set(result.completed_nodes), skipped = new Set(result.skipped_nodes);
   const branches = new Map<string, string>();
   const artifacts = new Map<string, string>();
@@ -192,7 +192,7 @@ export function evaluateGate(program: GateProgram, before: Graph, after: Graph, 
     if (!Array.isArray(decisions) || decisions.some((d) => !d || typeof d.node_id !== "string" || !d.node_id))
       return [{ kind: "contract", field: "branch_decisions", pass: false }];
   }
-  const left = inspect(before, a), right = inspect(after, b);
+  const left = inspectWorkflowResult(before, a), right = inspectWorkflowResult(after, b);
   const checks = [...left.errors, ...right.errors];
   for (const rule of program.metrics) {
     const key = rule.artifact;

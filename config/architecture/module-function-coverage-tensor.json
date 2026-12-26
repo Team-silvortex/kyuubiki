@@ -166,7 +166,7 @@
   },
   "release_profile": {
     "id": "daji-3-10-automation",
-    "current_checkpoint": "daji 3.10.4",
+    "current_checkpoint": "daji 3.10.5",
     "target_release": "daji 3.10.x",
     "gate_mode": "advisory",
     "enforce_from": "explicit gate-mode decision",

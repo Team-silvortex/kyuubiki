@@ -147,6 +147,7 @@ export function buildWorkbenchSidebarMountProps(props: WorkbenchSidebarMountSour
         setWorkflowRuns={props.setWorkflowRuns}
         runWorkflowCatalogEntry={props.runWorkflowCatalogEntry}
         runWorkflowDraft={props.runWorkflowDraft}
+        workflowSession={props.workflowSession}
         openHistoryJob={props.openHistoryJob}
         setSystemAlerts={props.setSystemAlerts}
       />,

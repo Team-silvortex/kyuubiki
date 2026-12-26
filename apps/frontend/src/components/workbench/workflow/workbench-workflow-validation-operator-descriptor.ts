@@ -2,11 +2,60 @@
 
 import type {
   WorkflowGraphDefinition,
+  WorkflowGraphNode,
   WorkflowOperatorDescriptor,
 } from "@/lib/api";
 import type { WorkflowGraphValidationIssue } from "@/components/workbench/workflow/workbench-workflow-validation-types";
 import { usesSweepPorts } from "./workbench-workflow-case-map";
 import { fullyWiredNodes } from "./workbench-workflow-validation-graph";
+
+// Orchestra advertises a generic JSON palette template for built-in transforms.
+// For fully wired, typed SDK graphs the runtime contract is more specific than
+// the template. Never substitute these shapes for external operators or explicit datasets.
+function matchesRuntimePorts(node: WorkflowGraphNode, descriptor?: WorkflowOperatorDescriptor) {
+  const inputs = node.inputs ?? [], outputs = node.outputs ?? [];
+  if (!inputs.length || !outputs.length || [inputs, outputs].some(ports =>
+    new Set(ports.map(p => p.id)).size !== ports.length ||
+    ports.some(p => !p.id?.trim() || !p.artifact_type?.trim() || p.dataset_value != null))) return false;
+  const type = outputs[0].artifact_type;
+  if (node.kind === "condition" && node.operator_id === "condition.branch" && !descriptor) {
+    return inputs.length === 1 && outputs.length === 2 && outputs.every(p => p.artifact_type === inputs[0].artifact_type)
+      && outputs.some(p => ["true", "if_true"].includes(p.id)) && outputs.some(p => ["false", "if_false"].includes(p.id));
+  }
+  if (descriptor?.origin !== "built_in" || descriptor.outputs.length !== 1 ||
+      descriptor.inputs.length !== 1 || outputs.length !== 1) return false;
+  const [input] = descriptor.inputs, [output] = descriptor.outputs;
+  if (node.operator_id === "bridge.solid_tetra_face_loads" && node.kind === "transform" &&
+      descriptor.kind === "workflow_bridge") {
+    return inputs.length === 1 && inputs[0].id === input.id && inputs[0].artifact_type === input.artifact_type &&
+      outputs[0].id === output.id && type === output.artifact_type;
+  }
+  if (node.kind === "solve" && descriptor.kind === "solver") {
+    const domain = descriptor.id.slice("solve.".length);
+    return descriptor.id.startsWith("solve.") && inputs.length === 1 &&
+      inputs[0].id === input.id && outputs[0].id === output.id &&
+      input.artifact_type === "model/" + domain && output.artifact_type === "result/" + domain &&
+      (inputs[0].artifact_type === "study_model/" + domain || inputs[0].artifact_type === input.artifact_type) &&
+      type === output.artifact_type;
+  }
+  if (node.kind !== "transform" || descriptor.kind !== "transform" ||
+      input.id !== "value" || output.id !== "result" ||
+      input.artifact_type !== "artifact/json" || output.artifact_type !== "artifact/json") return false;
+  switch (node.operator_id) {
+    case "transform.normalize_summary_fields":
+      return inputs.length === 1 && inputs[0].artifact_type === type;
+    case "transform.merge_summary_pair":
+      return inputs.length === 2 && inputs.every(p => p.id === "left" || p.id === "right")
+        && (type === "artifact/pair" || type === "artifact/json");
+    case "transform.pass_when":
+      return inputs.length === 2 && inputs.some(p => p.id === "gate")
+        && inputs.some(p => p.id === "value" && p.artifact_type === type);
+    case "transform.first_available":
+      return inputs.every(p => p.artifact_type === type);
+    default:
+      return false;
+  }
+}
 
 export function validateOperatorDescriptorContracts(
   graph: WorkflowGraphDefinition,
@@ -17,11 +66,13 @@ export function validateOperatorDescriptorContracts(
   const descriptorMap = new Map(
     operatorDescriptors.map((descriptor) => [descriptor.id, descriptor] as const),
   );
+  const wired = fullyWiredNodes(graph);
 
   for (const node of graph.nodes) {
     const operatorId = node.operator_id?.trim();
     if (!operatorId) continue;
     const descriptor = descriptorMap.get(operatorId);
+    if (!graph.dataset_contract && wired.has(node.id) && matchesRuntimePorts(node, descriptor)) continue;
     if (!descriptor) {
       issues.push({
         id: `operator:missing:${node.id}:${operatorId}`,
@@ -107,7 +158,6 @@ export function validateOperatorDescriptorContracts(
     }
   }
 
-  const wired = fullyWiredNodes(graph);
   for (const issue of issues) {
     if (issue.locate?.kind === "node" && wired.has(issue.locate.nodeId)) delete issue.fix;
   }

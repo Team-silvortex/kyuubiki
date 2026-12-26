@@ -7,6 +7,7 @@ import type { SpatialObservation } from "./workbench-spatial-observation";
 import type { BeamEditor } from "@/lib/workbench/beam-editor";
 import type { ProjectionWorkspace } from "@/lib/scripting/leselang-projection";
 import type { StandEditor } from "@/lib/scripting/leselang-stand";
+import type { HarnessEditor } from "@/lib/scripting/harness-editor-session";
 import { installWorkbenchPwdtBrowserBridge, type WorkbenchScriptSnapshot } from "@/lib/scripting/workbench-script-runtime";
 import { installWorkbenchGuiHost } from "@/lib/scripting/workbench-gui-host";
 import { listenForProjectHandoff } from "@/lib/scripting/workbench-project-handoff";
@@ -14,6 +15,7 @@ import type { WorkbenchScriptInvoker } from "./workbench-script-commit-boundary"
 
 export type EditorFollowHandle = {
   stand: StandEditor;
+  harnessEditor(): HarnessEditor;
   projectionWorkspace: ProjectionWorkspace;
   editor: BeamEditor & { truss?: Truss2dJobInput };
   revealInspector(result: boolean): void;
@@ -62,6 +64,7 @@ export function useWorkbenchAutomationHost(ports: AutomationPorts, { follow, obs
     if (!follow) return;
     const handle = {
       get stand() { return standEditor(); },
+      harnessEditor: () => latest.current.harnessEditor(),
       get editor() { return latest.current.editor; },
       get projectionWorkspace() { return latest.current.projectionWorkspace; },
       invalidateSelection(reason) { latest.current.invalidateSelection(reason); },
@@ -82,6 +85,7 @@ export function useWorkbenchAutomationHost(ports: AutomationPorts, { follow, obs
         };
       },
       getSnapshot: () => latest.current.read(),
+      getProjectContext: () => latest.current.projectionWorkspace.projectContext,
       getBeamEditor: () => latest.current.editor,
       getStandEditor: standEditor,
       getSpatialEditor: () => ({

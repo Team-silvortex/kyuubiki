@@ -1,39 +1,61 @@
-import { beamMission, beamApprovalActive, validRounds, guidedBeam, leseBeam, isGuidedLoad } from "./shared/beam-mission.js";
-import { startResearchSession } from "./hub-research-session.js";
+import { beamMission, beamApprovalActive, guidedBeam, leseBeam, isGuidedLoad } from "./shared/beam-mission.js";
+import { studyPlan } from "./hub-study-plan.js";
 import { confirmHub } from "./hub-confirmation.js";
 import { createBeamAdvisor } from "./hub-beam-advisor.js";
 import { prepareResearchRuntime } from "./hub-study-runtime.js";
+import { bindStudyComposer } from "./hub-study-composer.js";
+import { bindStudyForms } from "./hub-study-forms.js";
+import { studyRoute } from "./hub-study-routes.js";
 import { missionLabels } from "./hub-research-copy.js";
 import { modelProtocol, modelProvider, modelRequestUrl, modelRoutePreview, studyConnection } from "./hub-model-protocol.js";
 import { studyFailureText } from "./shared/beam-study-diagnostics.js";
-import { fieldMission, fieldPlan, fieldStepTitle } from "./shared/field-mission.js";
+import { fieldMission, fieldStepTitle } from "./shared/field-mission.js";
 import { standMission, standSpec, standTitle, standButtons } from "./shared/stand-mission.js";
 import { standForm } from "./hub-stand-form.js";
 import { guidedCopy } from "./shared/beam-guided-copy.js";
 import { trussCopy } from "./shared/truss-study-copy.js";
 import { describeTruss, readTrussBrief } from "./hub-truss-form.js";
-import { startTrussSession } from "./hub-truss-session.js";
 import { createTrussAdvisor } from "./hub-truss-advisor.js";
-import { startGuidedSession } from "./hub-guided-beam.js";
-import { instrumentRack, trussLeseStudy } from "./shared/truss-study.js";
+import { instrumentRack } from "./shared/truss-study.js";
 import { describeLese, leseLabels, leseIssue, preflightIssue, scriptCorrection } from "./hub-lese-form.js";
 import { workbenchVisit } from "./hub-study-window.js";
+import { bindPlannerChoice } from "./hub-lese-choice.js";
+import { validModelPair } from "./hub-lese-planners.js";
+import { plannerTrace } from "./hub-study-usage.js";
+import { describeHarness, harnessPanel, harnessStatus } from "./hub-harness-panel.js";
 
-export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, syncAssistantSettingsFromInputs,
+export function renderStudyMeter(usage, row, running) {
+  usage.hidden = !row;
+  usage.toggleAttribute("data-handoff", !!row?.models);
+  usage.textContent = "";
+  if (usage.hidden) return;
+  const { tokens, ms, status } = row;
+  const service = row.protocol === "ollama" ? "Ollama" : "API";
+  usage.textContent = [row.count ? service + " × " + row.count : service, status && "HTTP " + status,
+    Number.isFinite(ms) && (ms / 1000).toFixed(2) + " s",
+    tokens ? "↑ " + tokens.input + " ↓ " + tokens.output + " tokens" : "tokens: ?",
+  ].filter(Boolean).join(" · ");
+  if (!running && row.models) {
+    const trace = document.createElement("span");
+    trace.textContent = row.models;
+    usage.prepend(trace);
+    if (trace.scrollHeight > trace.clientHeight) trace.tabIndex = 0;
+  }
+}
+
+export function bindResearch({ e, state, vault, picker, showStudyHome, setAssistantPanelOpen, syncAssistantSettingsFromInputs,
   show, active, start, finish, stops, clearStudyStatus, validateAssistantBaseUrl, ensureAssistantHostTrust,
   assistantHostRequiresTrust, invokeTauri, runActionWithOptions, rememberHubAssistantAudit }) {
   const byId = id => document.getElementById("mission-" + id);
-  const openStudy = document.getElementById("hub-mission-open");
   const room = byId("room"), stage = byId("stage"), brief = byId("brief");
   const goal = byId("goal"), limit = byId("rounds"), boot = byId("start-local");
+  const forms = bindStudyForms(guidedBeam, selectMode, () => standInputs());
   const force = byId("force");
   const nominalLoads = beamMission.nominalForcesN.join(" / ") + " N";
   const bands = byId("bands");
   const compact = byId("compact");
   bands.addEventListener("change", context);
   compact.addEventListener("change", context);
-  for (const n of guidedBeam.forcesN) force.add(new Option(n + " N", String(n)));
-  force.value = String(guidedBeam.defaultForceN);
   force.addEventListener("change", context);
   const settings = byId("connection");
   const inputs = [e.assistantModelPreset, e.assistantModelName, e.assistantBaseUrl, e.assistantApiKey];
@@ -41,25 +63,32 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
   const anchor = e.assistantPrompt.closest("label");
   let session, receipt, saving = false;
   let mode = "batch";
-  const following = () => mode !== "batch";
-  const truss = () => mode === "truss";
-  const authored = () => mode === "lese";
-  const beamScript = () => mode === "lese-beam";
-  const fieldScript = () => mode === "lese-field";
-  const standScript = () => mode === "lese-stand";
+  const route = () => studyRoute(mode);
+  const following = () => route().family !== "batch";
+  const free = () => mode==="harness";
+  const truss = () => route().procedure === "truss";
+  const authored = () => route().lese === "rack";
+  const beamScript = () => route().lese === "beam";
+  const fieldScript = () => route().lese === "field";
+  const standScript = () => route().lese === "stand";
   let standEditor;
   const standInputs=()=>standEditor??=standForm(byId,()=>{
+    composer.invalidate();
     context();
     if (room.open && !session && !receipt && !active()) feedback(copy().ready,"",false);
   });
   const bounded = () => fieldScript() || standScript();
-  const scripted = () => authored() || beamScript() || bounded();
+  const scripted = () => !!route().lese;
+  const planners = bindPlannerChoice(() => {
+    context();
+    if (room.open && !session && !receipt && !active()) feedback(copy().ready, "", false);
+  }, () => !!active() || !!receipt);
   const fixed=byId("fixed");
   const fieldGoal=()=>fixed.checked ? "prescribed_potentials" : "free_potential";
   fixed.addEventListener("change",context);
-  const modes = ["batch","follow","truss","lese","lese-beam","lese-field","lese-stand"];
+  const modes = forms.routes.map(studyRoute);
   const lc = () => leseLabels(state.language);
-  const editor = () => mode === "follow" || beamScript();
+  const editor = () => route().fields.includes("force");
   const actionTitle = name => (standScript() && Object.hasOwn(standButtons,name) &&
     standTitle(name,state.language.startsWith("zh"))) || (fieldScript() && fieldMission.programs.includes(name) &&
     !["inspect","read"].includes(name) && fieldStepTitle(name,state.language.startsWith("zh"))) ||
@@ -80,17 +109,7 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
     return { ...detail, field: "model", title: guided().decision, action: guided().rejected };
   }
   function meter() {
-    const row = session?.modelReceipt ?? receipt?.modelReceipt;
-    const usage = byId("usage");
-    usage.hidden = !row;
-    usage.textContent = "";
-    if (usage.hidden) return;
-    const { tokens, ms, status } = row;
-    const service = row.protocol === "ollama" ? "Ollama" : "API";
-    usage.textContent = [row.count ? service + " × " + row.count : service, status && "HTTP " + status,
-      Number.isFinite(ms) && (ms / 1000).toFixed(2) + " s",
-      tokens ? "↑ " + tokens.input + " ↓ " + tokens.output + " tokens" : "tokens: ?",
-    ].filter(Boolean).join(" · ");
+    renderStudyMeter(byId("usage"), session?.modelReceipt ?? receipt?.modelReceipt, !!session);
   }
   let visit = 0;
   const copy = () => missionLabels(state.language);
@@ -124,7 +143,7 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
       open() {
         if (!canOpen()) throw Error("Study not available");
         if (draft) fill(draft);
-        open();
+        openManual();
       },
       read() {
         const visible = room.open;
@@ -132,7 +151,8 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
           session?.waitingVisibility ? "waiting_visibility" : session?.paused ? "paused" : session?.phase) ??
           (!visible ? "idle" : settings.open ? "connection" : "review");
         return { visible, phase, round: receipt?.round ?? session?.round ?? 0,
-          jobs: receipt?.jobs ?? session?.jobs ?? 0, feasible: phase === "done" ? receipt.feasible : null,
+          jobs: receipt?.jobs ?? session?.jobs ?? 0, feasible: phase === "done" ? receipt.feasible ?? null : null,
+          handoff: receipt?.handoff ?? session?.handoff,
           failure: receipt?.failure };
       },
     };
@@ -141,6 +161,9 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
     const t = copy(), { model, baseUrl, protocol } = connection();
     const origin = baseUrl && new URL(baseUrl).origin;
     const provider = modelProvider(protocol, baseUrl);
+    planners.render(scripted() && !free(), {model, baseUrl, protocol}, provider?.models ?? [], lc());
+    const partner = planners.value();
+    const paired = validModelPair(model, partner);
     const route = byId("route");
     route.hidden = !origin;
     let path = "";
@@ -152,8 +175,15 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
     }
     // Show the selected wire route even while connection settings are collapsed.
     const routeHint = provider?.protocols.length === 1 ? "" : path;
-    byId("provider").textContent = origin && model
-      ? [t.connection, provider?.label ?? origin, routeHint, model].filter(Boolean).join(" · ") : t.setup;
+    const summary = byId("provider");
+    summary.textContent = origin && model
+      ? [t.connection, provider?.label ?? origin, routeHint, !paired && model].filter(Boolean).join(" · ") : t.setup;
+    if (paired) {
+      const pair = document.createElement("bdi");
+      pair.textContent = model + " ↔ " + partner;
+      pair.dir = "ltr";
+      summary.append(pair);
+    }
     byId("key-note").textContent = protocol === "responses"
       ? t.chatOnly + " " + t["key-note"] : t["key-note"];
     const rounds = Number(limit.value);
@@ -161,53 +191,61 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
     boot.parentElement.hidden = scripted();
     const budget=byId("stand-budget");
     budget.hidden=true;
+    if (free()) return describeHarness(byId,state.language,!!session || !!receipt,needsConnection());
     if (standScript()) {
-      const {brief:stand,jobs,error}=standInputs().render(state.language);
-      if (stand && !brief.hidden) {
+      const {brief:stand,goal,error}=standInputs().render(state.language);
+      const plan = error ? null : studyPlan(mode, {goal});
+      if (plan && !brief.hidden) {
         budget.hidden=false;
-        budget.textContent=tc().calls+" ≤ "+standMission.modelLimit+" · FEM "+stand.designs+" × "+stand.loadsN.length+" = "+jobs;
+        budget.textContent=tc().calls+" ≤ "+plan.calls+" · FEM "+stand.designs+" × "+stand.loadsN.length+" = "+plan.jobs;
       }
       byId("kicker").textContent="Hub / Installer / Workbench";
       byId("title").textContent=lc().standTitle;
       byId("intro").textContent=lc().standIntro;
       byId("spec").textContent=error||standSpec(stand);
       byId("bind-label").textContent=lc().bind;
-      byId("scope").textContent=error||[lc().fieldScope,tc().calls+" ≤ "+standMission.modelLimit,
-        tc().jobs+" ≤ "+jobs,lc().check,...(bind.checked?[lc().archive+" × "+standMission.programs.length]:[])].join(" · ");
+      byId("scope").textContent=error||[lc().fieldScope,tc().calls+" ≤ "+plan.calls,
+        tc().jobs+" ≤ "+plan.jobs,lc().check,...(bind.checked?[lc().archive+" × "+standMission.programs.length]:[])].join(" · ");
       return;
     }
     if (fieldScript()) {
-      const plan=fieldPlan(fieldGoal());
+      const plan=studyPlan(mode,{goal:fieldGoal()});
       byId("kicker").textContent="Hub / Installer / Workbench";
       byId("title").textContent=lc().fieldTitle;
       byId("intro").textContent=lc().fieldIntro;
       byId("spec").textContent=fixed.checked ? "E → T · 4/4" : "E → T → σ · 2/3";
       byId("fixed-label").textContent=lc().fixed;
       byId("bind-label").textContent=lc().bind;
-      byId("scope").textContent=[lc().fieldScope,tc().calls+" ≤ "+fieldMission.modelLimit,
-        tc().jobs+" ≤ "+plan.maxJobs,lc().check,...(bind.checked?[lc().archive+" × "+fieldMission.programs.length]:[])].join(" · ");
+      byId("scope").textContent=[lc().fieldScope,tc().calls+" ≤ "+plan.calls,
+        tc().jobs+" ≤ "+plan.jobs,lc().check,...(bind.checked?[lc().archive+" × "+fieldMission.programs.length]:[])].join(" · ");
       return;
     }
     if (authored()) return describeLese(byId,state.language,tc());
     if (truss()) return describeTruss(byId,state.language,t);
     if (editor()) byId("spec").textContent =
-      "200 × 12 × 4 mm · 69 GPa · " + force.value + " N · |Uy| ≤ 1 mm · σ ≤ 15 MPa · Δh = 0.1 mm";
+      "200 × 12 × 4 mm · 69 GPa · " + (force.value || "?") + " N · |Uy| ≤ 1 mm · σ ≤ 15 MPa · Δh = 0.1 mm";
     if (beamScript()) {
+      const plan = studyPlan(mode);
       byId("kicker").textContent = "Hub / Installer / Workbench";
       byId("title").textContent = lc().beamTitle;
       byId("intro").textContent = lc().beamIntro;
       byId("bind-label").textContent = lc().bind;
-      byId("scope").textContent = [lc().beamScope, tc().calls+" ≤ "+leseBeam.modelLimit,
-        tc().jobs+" ≤ 2", lc().check, ...(bind.checked ? [lc().archive+" × "+leseBeam.programs.length] : [])].join(" · ");
+      byId("scope").textContent = [lc().beamScope, tc().calls+" ≤ "+plan.calls,
+        tc().jobs+" ≤ "+plan.jobs, lc().check, ...(bind.checked ? [lc().archive+" × "+leseBeam.programs.length] : [])].join(" · ");
       return;
     }
-    byId("scope").textContent = editor() ? guided().scope + (boot.checked ? " · " + t["start-label"] : "") :
-      t.scope(rounds, rounds * beamMission.jobsPerRound, boot.checked) + (bands.checked ? " " + t.bands : "") +
-      (rounds > 1 && compact.checked ? " " + t.compact : "");
+    if (editor()) {
+      byId("scope").textContent = guided().scope + (boot.checked ? " · " + t["start-label"] : "");
+      return;
+    }
+    try {
+      const plan = studyPlan(mode,{rounds,boot:boot.checked});
+      byId("scope").textContent = t.scope(plan.calls, plan.jobs, plan.allowStart) + (bands.checked ? " " + t.bands : "") +
+        (rounds > 1 && compact.checked ? " " + t.compact : "");
+    } catch { byId("scope").textContent = t.invalid; }
   }
   function caption() {
     const t = copy();
-    openStudy.textContent = session || receipt ? t.return : t.open;
     for (const key of ["title", "kicker", "intro", "goal-label", "key-note", "settings", "spec",
       "rounds-label", "start-label", "start", "new", "stop", "report", "design"]) byId(key).textContent = t[key];
     const g = guided();
@@ -215,27 +253,19 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
     byId("follow").textContent = g.follow;
     byId("truss").textContent = tc().open;
     byId("lese").textContent = lc().open;
-    byId("lese-kinds").hidden = !scripted();
-    byId("lese-rack").textContent = lc().rack;
-    byId("lese-beam").textContent = lc().beam;
-    byId("lese-field").textContent = lc().field;
-    byId("lese-stand").textContent = lc().stand;
-    byId("stand-form").hidden = !standScript();
-    byId("fixed-field").hidden = !fieldScript();
-    byId("lese-rack").setAttribute("aria-pressed",String(authored()));
-    for (const item of modes) byId(item).setAttribute("aria-pressed",String(item==="lese" ? scripted() : item===mode));
+    room.toggleAttribute("data-harness",free());
+    byId("lese-kinds").hidden = !scripted() || free();
+    byId("lese").setAttribute("aria-pressed",String(scripted()));
+    for (const item of modes) {
+      if (item.lese) byId(item.button).textContent = lc()[item.lese];
+      byId(item.button).setAttribute("aria-pressed",String(item.mode === mode));
+    }
+    forms.show(mode);
     room.toggleAttribute("data-editor", following());
-    byId("force-field").hidden = !editor();
-    byId("truss-form").hidden = !truss();
-    byId("reverse-field").hidden = !authored();
-    byId("bind-field").hidden = !scripted();
     byId("force-label").textContent = g.load;
     byId("design").title = t.design + " · " + nominalLoads;
     byId("bands-label").textContent = t.bands;
     byId("compact-label").textContent = t.compact;
-    byId("bands-field").hidden = following();
-    limit.parentElement.hidden = following();
-    for (const field of [goal, byId("goal-label")]) field.hidden = editor() || bounded();
     if (following()) byId("stop").textContent = g.take;
     if (editor()) {
       byId("title").textContent = g.follow;
@@ -248,6 +278,7 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
     byId("hide").textContent = !session ? t.hide : session.paused ? g.stayPaused : t.background;
     goal.placeholder = t.hint;
     context();
+    composer.refresh(session || receipt ? t.return : t.open);
   }
   function feedback(message, tone = "", broadcast = true) {
     if (receipt && tone === receipt.phase) receipt.summary = message;
@@ -257,7 +288,8 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
     if (broadcast) show(message);
   }
   function needsConnection() {
-    return receipt?.phase === "failed" && ["credentials", "proposal"].includes(receipt.reason);
+    return receipt?.phase === "failed" && ["credentials", "proposal"].includes(receipt.reason) &&
+      (!free() || (receipt.jobs === 0 && !receipt.history?.length));
   }
   function invalid(field, message) {
     settings.open = true;
@@ -309,18 +341,29 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
       room.showModal();
     }
   }
+  function openManual() {
+    if (!room.open && !session && !receipt) composer.reset();
+    open();
+  }
   room.addEventListener("close", () => { if (!room.open) restore(); });
   const goals = {};
-  openStudy.addEventListener("click", open);
-  for (const button of [...modes,"lese-rack"]) byId(button).addEventListener("click", () => {
-    if (session || receipt || !room.open) return;
-    if (button==="lese" && scripted()) return;
-    const id = button==="lese-rack" ? "lese" : button;
+  function selectMode(id) {
     if (id === mode) return;
     goals[mode] = goal.value;
     mode = id;
     goal.value = goals[mode] ?? "";
     goal.removeAttribute("aria-invalid");
+  }
+  const composer=bindStudyComposer({
+    language:()=>state.language, live:()=>!!session || !!receipt, busy:()=>!!active(),
+    forms, open, showStudyHome, free:value=>selectMode(value?"harness":"batch"),
+  });
+  // "Lese" is a group toggle. Its default child is the rack, not another task.
+  for (const {button,mode:id} of [...modes,{button:"lese",mode:"lese"}]) byId(button).addEventListener("click", () => {
+    if (session || receipt || !room.open || room.hasAttribute("data-request")) return;
+    if (button==="lese" && scripted()) return;
+    if (id === mode) return;
+    selectMode(id);
     feedback(copy().ready,"",false);
     caption();
   });
@@ -370,7 +413,22 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
   byId("new").addEventListener("click", () => {
     if (session || saving || !receipt || !room.open) return;
     const edit = needsConnection();
+    if (free()) {
+      stage.replaceChildren();
+      stage.hidden=true;
+      if (!edit) {
+        receipt=null;
+        clearStudyStatus();
+        composer.reset();
+        layout();
+        room.close();
+        composer.focus();
+        return;
+      }
+    }
     const hint = diagnosis(receipt?.failure);
+    const editPartner = hint?.field === "model" && receipt.modelReceipt?.partner;
+    if (!edit && receipt.reason!=="runtime") composer.reset();
     receipt = null;
     clearStudyStatus();
     open();
@@ -378,7 +436,8 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
       settings.open = true;
       const fields = { key: e.assistantApiKey, protocol: e.assistantModelPreset,
         address: e.assistantBaseUrl, model: e.assistantModelName };
-      picker.visible(fields[hint?.field] ?? e.assistantModelName).focus();
+      if (editPartner) planners.selected().focus();
+      else picker.visible(fields[hint?.field] ?? e.assistantModelName).focus();
       if (hint) feedback(hint.action, "", false);
     }
   });
@@ -403,15 +462,15 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
   }
   byId("stop").addEventListener("click", stop);
   const audit = (status, note) => rememberHubAssistantAudit({
-    action: standScript() ? "workbench/standStudy" : fieldScript() ? "workbench/fieldTransfer" : truss() || authored() ? "workbench/trussStudy" : "workbench/beamMission", source: "hub", risk: "sensitive", status, note, sync: false,
+    action: route().action, source: "hub", risk: "sensitive", status, note, sync: false,
   });
   function complete(outcome,standJobs) {
     clearInterval(session.clock);
     // Drop any pending provider fetch if the Workbench disappeared first.
     session.controller.abort();
-    stage.replaceChildren();
-    stage.hidden = true;
-    receipt = { ...outcome, round: session.round, modelReceipt: session.modelReceipt };
+    if (free() && session.panel) session.panel.complete(outcome);
+    else { stage.replaceChildren(); stage.hidden = true; }
+    receipt = { ...outcome, round: session.round, modelReceipt: session.modelReceipt, handoff: session.handoff };
     session = null;
     finish();
     layout();
@@ -419,6 +478,11 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
     const reason = ["runtime", "disconnected", "expired", "credentials", "proposal", "mismatch", "unconfirmed"].includes(outcome.reason)
       ? outcome.reason : "unconfirmed";
     const hint = diagnosis(outcome.failure);
+    if (free()) {
+      feedback(hint ? [hint.evidence,hint.title,hint.action].filter(Boolean).join(" · ") : harnessStatus(state.language,outcome),outcome.phase);
+      audit(outcome.phase==="done" ? "completed" : outcome.phase, "checked="+outcome.jobs);
+      return;
+    }
     const trussStatus = outcome.reason === "rejected" ? tc().rejected + " · " + outcome.rejected :
       outcome.phase === "done" ? (outcome.duplicateSkipped ? tc().unchanged : tc().complete) + " · FEM " + outcome.jobs + " · " +
         (outcome.best ? tc().best + " #" + outcome.best : tc().noPass) +
@@ -432,40 +496,53 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
         leseIssue(state.language,outcome.leseIssue,outcome.code) :
       scripted() && outcome.leseStage && !hint
       ? actionTitle(outcome.leseStage) + " · " + lc().unavailable : "";
-    feedback((truss() || authored()) && trussStatus ? trussStatus : reason === "expired" ? guided().expired : hint ? [hint.evidence, hint.title, hint.action].join(" · ") : issue || editorStatus ||
+    const progress = scripted() && outcome.phase !== "done" && outcome.jobs > 0 ?
+      "FEM " + outcome.jobs + (standScript() ? "/" + standJobs : "") + " · " : "";
+    const diagnosisText = hint && [hint.field === "model" && receipt.modelReceipt?.partner && lc().partner,
+      hint.evidence, hint.title, hint.action].filter(Boolean).join(" · ");
+    const message = (truss() || authored()) && trussStatus ? trussStatus : reason === "expired" ? guided().expired : diagnosisText || issue || editorStatus ||
       (outcome.phase === "done" ? t.done(outcome.jobs, outcome.feasible) :
-        outcome.phase === "stopped" ? t.stopped : t[reason]), outcome.phase);
+        outcome.phase === "stopped" ? t.stopped : t[reason]);
+    feedback(progress + message, outcome.phase);
     audit(outcome.phase === "done" ? "completed" : outcome.phase,
       hint ? [reason, outcome.failure.code, outcome.failure.status].filter(Boolean).join(":") :
         outcome.phase === "failed" ? reason : "checked=" + outcome.jobs);
   }
   byId("start").addEventListener("click", async () => {
-    if (session || receipt || active() || !room.open) return;
+    if (session || receipt || active() || !room.open || !composer.canStart()) return;
     const stand=standScript()?standInputs().render(state.language):null;
     if (stand?.error) {
       standInputs().focus(stand.field);
       return feedback(stand.error,"failed",false);
     }
-    const standJobs=stand?.jobs;
-    const t = copy(), config = connection(), note = stand?.goal ?? (fieldScript() ? fieldGoal() : editor() ? "" : goal.value.trim());
+    const t = copy(), config = connection(), note = free() ? composer.goal :
+      stand?.goal ?? (fieldScript() ? fieldGoal() : editor() ? "" : goal.value.trim());
     const mirrored = authored() && reverse.checked;
-    const bindScripts = scripted() && bind.checked;
+    const bindScripts = scripted() && !free() && bind.checked;
+    const partner = scripted() && !free() ? planners.value() : undefined;
     const study = authored() ? instrumentRack(mirrored) : truss() && readTrussBrief(byId);
     if (truss() && (!study || !note)) {
       if (!note) goal.focus();
       return feedback(study ? tc().invalid : byId("scope").textContent,"failed",false);
     }
-    const rounds = standScript() ? standMission.modelLimit : fieldScript() ? fieldMission.modelLimit : beamScript() ? leseBeam.modelLimit : authored() ? trussLeseStudy.modelLimit(study.calls) :
-      study ? study.calls : editor() ? 1 : Number(limit.value);
-    const allowStart = !scripted() && boot.checked, language = state.language;
+    let plan;
+    try { plan = studyPlan(mode, {brief:study, goal:note, rounds:Number(limit.value), boot:boot.checked}); }
+    catch { return feedback(t.invalid, "failed", false); }
+    const { calls:rounds, allowStart } = plan, language = state.language;
     const forceN = editor() ? Number(force.value) : undefined;
     const stratified = !following() && bands.checked;
     const compactReview = !following() && rounds > 1 && compact.checked;
     if (editor() && !isGuidedLoad(forceN)) return feedback(t.invalid, "failed", false);
     if (state.isBusy) return feedback(t.busy, "", false);
     resetFields();
-    if (!config.model) return invalid(e.assistantModelName, t.missingModel);
+    if (!config.model || config.model.includes("://")) return invalid(e.assistantModelName, t.missingModel);
     if (!config.baseUrl) return invalid(e.assistantBaseUrl, t.missingServer);
+    if (partner !== undefined && !validModelPair(config.model,partner)) {
+      settings.open = true;
+      planners.selected().setAttribute("aria-invalid", "true");
+      planners.selected().focus();
+      return feedback(lc().invalidPartner,"failed",false);
+    }
     try { modelRequestUrl(config.protocol, config.baseUrl); }
     catch { return invalid(e.assistantBaseUrl, t.wrongProtocol); }
     const origin = new URL(config.baseUrl).origin;
@@ -473,13 +550,14 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
     const hasKey = !!(config.apiKey || config.savedRevision);
     if (modelProvider(config.protocol, config.baseUrl)?.base.startsWith("https:") && !hasKey)
       return invalid(e.assistantApiKey, t.missingKey);
-    if ((!following() && !validRounds(rounds)) || (typeof note==="string" && note.length > 1000) || !modelProtocol(config.protocol)) return feedback(t.invalid, "failed", false);
+    if ((typeof note==="string" && note.length > 1000) || !modelProtocol(config.protocol)) return feedback(t.invalid, "failed", false);
     const request = visit, scenario = mode;
     const unchanged = () => {
       const now = connection();
-      return scenario === mode && Object.keys(config).every(key => config[key] === now[key]) &&
-        (stand ? stand.unchanged() : fieldScript() ? fieldGoal()===note : editor() ? Number(force.value) === forceN : goal.value.trim() === note) &&
-        (scripted() ? (!authored() || reverse.checked === mirrored) && bind.checked === bindScripts : boot.checked === allowStart) &&
+      return composer.canStart() && scenario === mode && Object.keys(config).every(key => config[key] === now[key]) &&
+        (free() ? composer.goal===note : stand ? stand.unchanged() : fieldScript() ? fieldGoal()===note : editor() ? Number(force.value) === forceN : goal.value.trim() === note) &&
+        (free() || (scripted() ? (!authored() || reverse.checked === mirrored) && bind.checked === bindScripts &&
+          planners.value() === partner : boot.checked === allowStart)) &&
         (!truss() || JSON.stringify(readTrussBrief(byId)) === JSON.stringify(study)) &&
         (following() || (bands.checked === stratified && Number(limit.value) === rounds &&
           (rounds > 1 && compact.checked) === compactReview));
@@ -516,15 +594,16 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
     let outcome, boundary="flow";
     try {
       audit("approved", "calls≤" + rounds + "; local-start=" + allowStart +
-        (bounded() ? "; new-project; "+(stand?"minimum_volume; loads="+stand.brief.loadsN.length:note)+"; solves≤"+(standJobs??fieldPlan(note).maxJobs)+(bindScripts ? "; bind-scripts" : "") :
-          study ? "; new-project; solves≤" + study.calls * study.forcesN.length + (bindScripts ? "; bind-scripts" : "") :
-          editor() ? "; new-project; solves≤2; load=" + forceN + "N" + (bindScripts ? "; bind-scripts" : "") : ""));
+        (partner ? "; models=2" : "") +
+        (plan.route.family === "batch" ? "" : "; new-project" +
+          (bounded() ? "; "+(stand?"minimum_volume; loads="+stand.brief.loadsN.length:note) : "") +
+          "; solves≤"+plan.jobs + (editor() ? "; load="+forceN+"N" : "") + (bindScripts ? "; bind-scripts" : "")));
       // Lese never starts services. Inspect actual solver capability rather
       // than trusting local process counts, including for a forwarded peer.
       boundary="preflight";
-      const pool = scripted() ? await invokeTauri("check_study_pool",{kind:standScript() ? "stand" : fieldScript() ? "field" : beamScript() ? "beam" : "truss"}) : null;
+      const pool = plan.route.pool ? await invokeTauri("check_study_pool",{kind:plan.route.pool}) : null;
       boundary="approval";
-      const ready = scripted() ? !!pool?.members?.length : await prepareResearchRuntime({ signal, allowStart,
+      const ready = plan.route.pool ? !!pool?.members?.length : await prepareResearchRuntime({ signal, allowStart,
         approved: () => current() && beamApprovalActive(approvedAt),
         read: () => invokeTauri("service_status"),
         start: () => {
@@ -560,6 +639,16 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
       task.phase = "loading";
       feedback(t.loading);
       const usage = [];
+      function planning(round, model) {
+        Object.assign(task,{phase:"planning",round,explained:true,dispatched:false});
+        if (!partner) return "";
+        const lastPlanner = model === partner ? "partner" : "primary";
+        const previous = task.handoff;
+        const changed = previous && previous.lastPlanner !== lastPlanner;
+        task.handoff = {lastPlanner, remainingCalls:rounds-round,
+          transfers:(previous?.transfers ?? 0) + (changed ? 1 : 0)};
+        return changed ? " · "+lc().handedTo+" "+model+" · FEM ✓ "+(task.jobs ?? 0) : " · "+model;
+      }
       function record(entry) {
         usage.push(entry);
         if (task !== session || signal.aborted) return;
@@ -567,6 +656,8 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
         const input = sum("input"), output = sum("output");
         task.modelReceipt = {
           protocol: config.protocol, count: usage.length, status: entry.status,
+          partner: !!partner && entry.model === partner,
+          models: partner ? plannerTrace(usage) : undefined,
           review: compactReview && entry.round > 1,
           ms: usage.reduce((n, call) => n + call.ms, 0),
           // Missing provider usage isn't zero; never show a partial total.
@@ -574,21 +665,41 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
         };
         meter();
       }
-      if (study) {
+      const run = await plan.load();
+      if (!current()) return;
+      if (!beamApprovalActive(approvedAt)) {
+        outcome = { phase: "failed", reason:"expired", jobs:0 };
+        return;
+      }
+      if (free()) {
+        task.expires=approvedAt+beamMission.lifetimeMs;
+        task.panel=harnessPanel({stage,language,task,feedback,goal:note});
+        await task.panel.load();
+        if (!current()) return;
+        outcome=await run({pool,frame,language,signal,approvedAt,current,invoke:frame.invokeStudy,goal:note,
+          connection:config,record,notify:task.panel.notify});
+        if (usage.length) outcome.requestId=usage.at(-1).requestId;
+        if (outcome.phase==="done") {
+          try {
+            const {harnessDocument}=await import("./hub-harness-report.js");
+            outcome.documents={report:harnessDocument(outcome,usage,language,pool.members.map(m=>m.id),note)};
+          } catch { outcome.exportUnavailable=true; }
+        }
+        return;
+      }
+      if (plan.route.family === "truss") {
         let stepLabel = t.loading;
         const announce = () => feedback(task.waitingVisibility ? guided().hidden :
           (task.paused ? guided().paused + " · " : "") + stepLabel,task.paused ? "paused" : "");
-        const run = authored() ? (await import("./hub-lese-session.js")).startLeseStudy : startTrussSession;
-        if (!current()) return;
         boundary="unknown";
         outcome = await run({
           frame, language, brief:study, signal, current, usage, approvedAt, bindScripts,
           model:config.model, protocol:config.protocol,
-          connection:config,goal:note,invoke:frame.invokeStudy,record,pool,
+          connection:config,partner,goal:note,invoke:frame.invokeStudy,record,pool,
           status(name) { stepLabel=lc()[name]; announce(); },
-          onAttempt(round,name,repair) {
-            Object.assign(task,{phase:"planning",round,explained:true,dispatched:false});
-            stepLabel=(repair ? lc().repair+" · " : "")+lc()[name]+" · Lese "+round+"/"+rounds;
+          onAttempt(round,name,repair,issue,model) {
+            const routeLabel=planning(round,model);
+            stepLabel=(repair ? lc().repair+" · " : "")+lc()[name]+" · Lese "+round+"/"+rounds+routeLabel;
             announce();
           },
           decide:authored() ? undefined : createTrussAdvisor({connection:config, goal:note, brief:study, signal, current, record,
@@ -613,7 +724,7 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
         });
         return;
       }
-      if (editor() || bounded()) {
+      if (plan.route.family === "steps") {
         let stepLabel = t.loading, inFlight = false;
         const announce = () => {
           const pause = inFlight ? guided().pausing : guided().paused;
@@ -621,18 +732,16 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
           feedback(message, task.paused ? "paused" : "");
         };
         const label = name=>bounded() ? actionTitle(name) : (guided()[name] || lc()[name]);
-        const run = standScript() ? (await import("./hub-lese-stand.js")).startLeseStand :
-          fieldScript() ? (await import("./hub-lese-field.js")).startLeseField : beamScript() ? (await import("./hub-lese-beam.js")).startLeseBeam : startGuidedSession;
-        if (!current()) return;
         boundary="unknown";
         outcome = await run({
           frame, language, forceN, signal, current, usage, approvedAt, goal:note,
-          bindScripts, pool, invoke:frame.invokeStudy, connection:config, record,
+          bindScripts, pool, invoke:frame.invokeStudy, connection:config, partner, record,
           status(name) { stepLabel=lc()[name]; announce(); },
-          onAttempt(round,name,repair,issue) {
-            Object.assign(task,{phase:"planning",round,explained:true,dispatched:false});
+          onAttempt(round,name,repair,issue,model) {
+            const routeLabel=planning(round,model);
             inFlight=false;
-            stepLabel=(repair ? scriptCorrection(state.language,issue)+" · " : "")+label(name)+" · Lese "+round+"/"+rounds;
+            stepLabel=(repair ? scriptCorrection(state.language,issue)+" · " : "")+label(name)+" · Lese "+round+"/"+rounds+
+              routeLabel;
             announce();
           },
           decide: scripted() ? undefined : createBeamAdvisor({ connection: config, rounds, editor: true, forceN, signal, isCurrent: current,
@@ -655,13 +764,14 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
             }
             Object.assign(task, { phase: planning ? "planning" : "solving", round: scripted() ? usage.length : Number(step >= 8), jobs });
             inFlight = !confirmed;
-            stepLabel = label(name) + (confirmed ? " ✓" : "…") + " · FEM " + jobs + "/" + (standScript() ? standJobs : fieldScript() ? fieldPlan(note).maxJobs : 2);
+            stepLabel = label(name) + (confirmed ? " ✓" : "…") + " · FEM " + jobs + "/" + plan.jobs;
             announce();
           },
         });
         return;
       }
-      outcome = await startResearchSession({
+      if (plan.route.family !== "batch") throw Error("study:unknown_family");
+      outcome = await run({
         frame, language, rounds, signal, usage, stratified, compactReview, approvedAt,
         decide: createBeamAdvisor({ connection: config, rounds, goal: note, signal, isCurrent: current, stratified, compactReview,
           record }),
@@ -682,8 +792,8 @@ export function bindResearch({ e, state, vault, picker, setAssistantPanelOpen, s
         ...(boundary==="preflight" ? preflightIssue(error) : {leseIssue:boundary})};
     } finally {
       complete(outcome ?? { phase: signal.aborted ? "stopped" : "failed", jobs: 0,
-        reason: stage.hidden ? "runtime" : "disconnected" },standJobs);
+        reason: stage.hidden ? "runtime" : "disconnected" },plan.jobs);
     }
   });
-  return { stop, open, controls };
+  return { stop, open:composer.focus, controls };
 }

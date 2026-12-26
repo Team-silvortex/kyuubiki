@@ -1,5 +1,6 @@
 import { observation, navigation as navigate } from "./shared/leselang-gui-observation.js";
 import { runObservedLese, visitProgram } from "./shared/lese-visit.js";
+import { poolMethods } from "./shared/harness-channel.js";
 
 // Only the Installer chooses its controls. The mailbox carries no code. A slow
 // service check gets a fresh, read-only visit for the native receipt.
@@ -7,7 +8,7 @@ export const openInspection = visitProgram("current_page", "open_services");
 export const requestInspection = visitProgram("inspection_request", "inspect_solvers");
 export const readInspection = visitProgram("solver_receipt");
 
-const ticket=/^inspect-(truss|stand|beam|field)-[0-9a-f]{32}$/;
+const ticket=/^inspect-(truss|stand|beam|field|harness)-[0-9a-f]{32}$/;
 const fieldMethods=[
   "solve_electrostatic_plane_triangle_2d","solve_heat_plane_triangle_2d","solve_thermal_plane_triangle_2d",
   "solve_electrostatic_plane_quad_2d","solve_heat_plane_quad_2d",
@@ -17,6 +18,10 @@ export function checkedInspection(inspection, result) {
   if (!kind || result?.ticket!==inspection ||
       !Number.isSafeInteger(result.count) || result.count<1 || result.count>8)
     throw Error("inspection:changed");
+  if (kind==="harness") {
+    if (Object.hasOwn(result,"solver")) throw Error("inspection:changed");
+    return {solvers:poolMethods(result.solvers),count:result.count};
+  }
   if (kind==="field") {
     if (Object.hasOwn(result,"solver") || !Array.isArray(result.solvers) ||
         result.solvers.length!==fieldMethods.length || !fieldMethods.every((method,i)=>result.solvers[i]===method))
@@ -67,7 +72,10 @@ export async function inspectServices(invoke, navigation, visit, signal, availab
   const result = await invoke("inspect_claimed_study",{id});
   visible();
   const receipt = checkedInspection(inspection,result);
-  const value = JSON.stringify({nonce,...receipt});
+  // The verified native ticket binds the whole inventory. Never truncate a
+  // method list to fit a Lese text field or expose addresses to the UI.
+  const value = JSON.stringify(inspection.startsWith("inspect-harness-")
+    ? {nonce, count:receipt.count, available:receipt.solvers.length} : {nonce,...receipt});
   const read = await run(readInspection,{solver_receipt:observation("Verified solvers",()=>value)},
     visible,"solver_receipt");
   visible();

@@ -401,7 +401,7 @@
   }
 
   .workbench-shell[data-workbench-window-mode="ultranarrow"] .sidebar-header p,
-  .workbench-shell[data-workbench-window-mode="ultranarrow"] .card-copy {
+  .workbench-shell[data-workbench-window-mode="ultranarrow"] .card-copy:not(:where(.workbench-alert-strip__item)) {
     display: none;
   }
 

@@ -2,15 +2,53 @@
 
 # Kyuubiki
 
-**Programmable finite-element simulation.** Build a model in Workbench, compose
-operators into a graph, and run it on one Rust Agent or across a cluster.
-Automate studies from Rust, Python or Elixir without opening the editor.
+**Programmable finite-element simulation · daji 3.10.5**
 
-[Quick start](#quick-start) · [Workbench tour](#inside-workbench) · [SDKs](docs/headless-sdks.md) · [What's new](CHANGELOG.md) · [简体中文](docs/README.zh-CN.md)
+Describe the problem in Hub, build the model in Workbench or drive it from an SDK.
+Rust Agents solve the cases. You can inspect the inputs, change the design and
+run the same workflow again.
 
-## Take the controls while a study is running
+[Quick start](#quick-start) · [Try a study](docs/tutorial-first-research.html#study-request) · [Workbench tour](#inside-workbench) · [SDKs](docs/headless-sdks.md) · [Changes](CHANGELOG.md) · [简体中文](docs/README.zh-CN.md)
 
-**daji 3.10.4** · Start in **Hub → AI study → Lese**. Installer checks which Agents
+## How little aluminium can hold a 120 N load?
+
+> Support an optical target 320 mm from the wall. Keep peak displacement
+> within 0.45 mm and axial stress within 50 MPa. Choose the layout,
+> mounting spacing and bar sections. Use as little material as possible.
+
+[![Six solver results for an optical target support. Trial 3 exceeds the displacement limit. Trial 6 uses 6.54128 cubic centimetres of aluminium.](docs/assets/optical-support-study.svg)](docs/tutorial-first-research.html#optical-support)
+
+**The lightest design failed.** Trial 3 used just 6.229 cm³, but moved 0.463 mm.
+Trial 6 passed by only **2.35 nm**. Trial 2 used **0.12%** more aluminium
+than trial 6 and left **6.22 µm** of clearance. Which would you test next?
+
+The model started with a blank project, not a list of designs. Hub turned its
+choices into scoped Lese actions, Installer checked the Agent pool and
+Workbench read back the solved cases. [Inspect all six trials](docs/tutorial-first-research.html#optical-support)
+or [review the four development runs](releases/snapshots/3.10.5.json).
+This is a linear truss calculation, not a check of buckling, joints or tolerances.
+
+## Give the next person a working study
+
+[![Workbench: two face loads, a 3D displacement field and the support reaction](docs/assets/screenshots/workbench-workflow-run-solid.png)](docs/tutorial-composite-workflow.html#workflow-run-panel)
+
+A workflow can carry **its own controls and result panel**. Change a force,
+inspect the reaction and switch to a stress view without rebuilding the graph.
+The example magnifies the **display** by 10⁸. Peak displacement is **1.263372 nm**.
+
+| [Two materials, one temperature curve](docs/assets/workflows/conduction-two-sections.workflow-package.json) | [Two cross sections, one load](docs/assets/workflows/parallel-bars.workflow-package.json) |
+| --- | --- |
+| [![Temperature at the material boundary is 40 °C](docs/assets/screenshots/workbench-workflow-conduction.png)](docs/tutorial-composite-workflow.html#workflow-run-panel) | [![The thicker bar moves half as far](docs/assets/screenshots/workbench-workflow-run-parallel.png)](docs/tutorial-composite-workflow.html#workflow-run-panel) |
+
+**Try it:** save the [3D solid](docs/assets/workflows/solid-adjacent-faces.workflow-package.json)
+or the [conditional load ramp](docs/assets/workflows/bar-load-ramp.workflow-package.json) as JSON.
+Import it in **Workbench → Workflow → Builder → Run current draft…**.
+[Design the result panel](docs/tutorial-composite-workflow.html#workflow-result-panel) · [Preview a Lese edit](docs/tutorial-composite-workflow.html#lese-parameters)
+
+<details>
+<summary><strong>Take the controls while a study is running</strong></summary>
+
+In a Lese study, Installer checks which Agents
 will run the study. Workbench shows the model as it changes. Take over there to
 correct a load, even if the last save hasn't been acknowledged yet.
 
@@ -22,6 +60,8 @@ without submitting it twice. The screenshot shows the isolated 3.10.3 Mac
 candidate before solving, not a cloud run.
 
 [Try the handoff](docs/tutorial-pwdt-automation.html#hub-lese-mission) · [Check an uncertain save](docs/tutorial-pwdt-automation.html#checkpoint-retries) · [Inspect 24 solves on Mac and Ubuntu](reports/coverage-p0-3103-20261223.md#installer-inspected-target-to-dispatched-job)
+
+</details>
 
 <details>
 <summary><strong>Three stands. Nine solves. One design passed.</strong></summary>
@@ -256,7 +296,7 @@ and keep the earlier observations without assuming the clamp behaves identically
 
 ## Project Status
 
-Current development and packaging version: **daji 3.10.4**. See the [release snapshot](releases/snapshots/3.10.4.json) and [version and evidence ledger](docs/current-line.md#version-and-evidence-ledger).
+Current development and packaging version: **daji 3.10.5**. See the [release snapshot](releases/snapshots/3.10.5.json) and [version and evidence ledger](docs/current-line.md#version-and-evidence-ledger).
 
 **Would the lightest beam still pass in 3D?** [Compare designs in Workbench](docs/tutorial-first-research.html#beam-design-sweep) or [replay the stepped-beam study](docs/tutorial-headless-rust.html#coupled-step). Of 26 shortlisted designs, 11 exceeded the 1 mm limit in at least one of the sampled 3D checks. The remaining 15 are candidates for further testing, not qualified parts.
 

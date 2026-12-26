@@ -1,0 +1,178 @@
+{
+  "format": "kyuubiki.workflow-package",
+  "version": 1,
+  "package_id": "workflow.solid-tetra-adjacent-faces",
+  "name": "Solid tetrahedron mesh: adjacent exterior face resultants",
+  "summary": "",
+  "tags": [],
+  "package_version": "1.0.0",
+  "exported_at": "2026-12-24T10:47:47.561Z",
+  "search_index": {
+    "domains": [],
+    "capability_tags": ["3d","bridge","face","input","loads","output","solid","solve","tetra","transform"],
+    "operator_ids": ["bridge.solid_tetra_face_loads","solve.solid_tetra_3d"],
+    "entry_artifacts": ["study_model/solid_tetra_3d"],
+    "output_artifacts": ["result/solid_tetra_3d"]
+  },
+  "contract_manifest": {
+    "dataset_value_ids": [],
+    "entry_contracts": [{"node_id":"seed","artifact_type":"study_model/solid_tetra_3d","description":"model"}],
+    "output_contracts": [{"node_id":"output","artifact_type":"result/solid_tetra_3d","description":"result"}]
+  },
+  "runtime_manifest": {
+    "required_operator_ids": ["bridge.solid_tetra_face_loads","solve.solid_tetra_3d"],
+    "sample_input_node_ids": ["seed"],
+    "included_input_text_node_ids": ["seed"],
+    "bridge_seed_summaries": [],
+    "dispatch_policy": {
+      "authority_mode": "central_operator_library",
+      "agent_cache_policy": "ephemeral_fetch",
+      "missing_operator_behavior": "fetch_from_orchestra",
+      "agent_library_replication": "forbidden"
+    },
+    "operator_fetch_plan": [
+      {
+        "operator_id": "bridge.solid_tetra_face_loads",
+        "execution_mode": "orchestra_fetch",
+        "source_ref": "orchestra://operator/bridge.solid_tetra_face_loads",
+        "package_ref": "orchestra://operator-package/bridge.solid_tetra_face_loads",
+        "package_version": "library-managed",
+        "placement_tags": ["bridge"],
+        "required_capabilities": ["workflow_bridge_runtime"],
+        "cache_scope": "job"
+      },
+      {
+        "operator_id": "solve.solid_tetra_3d",
+        "execution_mode": "orchestra_fetch",
+        "source_ref": "orchestra://operator/solve.solid_tetra_3d",
+        "package_ref": "orchestra://operator-package/solve.solid_tetra_3d",
+        "package_version": "library-managed",
+        "placement_tags": [],
+        "required_capabilities": ["solver_rpc"],
+        "cache_scope": "job"
+      }
+    ]
+  },
+  "workflow": {
+    "id": "workflow.solid-tetra-adjacent-faces",
+    "source_workflow_id": "workflow.solid-tetra-adjacent-faces",
+    "source_workflow_name": "Solid tetrahedron mesh: adjacent exterior face resultants",
+    "graph": {
+      "schema_version": "kyuubiki.workflow-graph/v1",
+      "id": "workflow.solid-tetra-adjacent-faces",
+      "name": "Solid tetrahedron mesh: adjacent exterior face resultants",
+      "version": "1.0.0",
+      "entry_nodes": ["seed"],
+      "output_nodes": ["output"],
+      "defaults": {"cache_policy":"cached","orchestrated":false},
+      "nodes": [
+        {
+          "id": "seed",
+          "kind": "input",
+          "inputs": [],
+          "outputs": [{"id":"model","artifact_type":"study_model/solid_tetra_3d"}]
+        },
+        {
+          "id": "faces",
+          "kind": "transform",
+          "operator_id": "bridge.solid_tetra_face_loads",
+          "config": {"faces":[{"side":"x_max","total_force_n":[2,-4,3]},{"side":"z_max","total_force_n":[6,1,-2]}]},
+          "inputs": [{"id":"source","artifact_type":"study_model/solid_tetra_3d"}],
+          "outputs": [{"id":"bridged_model","artifact_type":"study_model/solid_tetra_3d"}]
+        },
+        {
+          "id": "solid",
+          "kind": "solve",
+          "operator_id": "solve.solid_tetra_3d",
+          "inputs": [{"id":"model","artifact_type":"study_model/solid_tetra_3d"}],
+          "outputs": [{"id":"result","artifact_type":"result/solid_tetra_3d"}]
+        },
+        {
+          "id": "output",
+          "kind": "output",
+          "inputs": [{"id":"result","artifact_type":"result/solid_tetra_3d"}],
+          "outputs": []
+        }
+      ],
+      "edges": [
+        {
+          "id": "seed_faces",
+          "from": {"node":"seed","port":"model"},
+          "to": {"node":"faces","port":"source"},
+          "artifact_type": "study_model/solid_tetra_3d"
+        },
+        {
+          "id": "faces_solid",
+          "from": {"node":"faces","port":"bridged_model"},
+          "to": {"node":"solid","port":"model"},
+          "artifact_type": "study_model/solid_tetra_3d"
+        },
+        {
+          "id": "solid_output",
+          "from": {"node":"solid","port":"result"},
+          "to": {"node":"output","port":"result"},
+          "artifact_type": "result/solid_tetra_3d"
+        }
+      ]
+    },
+    "editor_results": {
+      "version": 1,
+      "items": [
+        {"kind": "metric", "output": "output.result", "title": "Peak displacement", "source_unit": "m", "unit": "nm", "path": "/max_displacement"},
+        {"kind": "metric", "output": "output.result", "title": "Strain energy", "source_unit": "J", "unit": "nJ", "path": "/total_strain_energy"},
+        {"kind": "solid3d", "output": "output.result", "title": "Solid · P1", "field": "displacement", "unit": "nm", "deformation_scale": 100000000},
+        {"kind": "bars", "output": "output.result", "title": "Support reaction", "source_unit": "N", "unit": "N", "points": [{"label": "X", "path": "/equilibrium/reaction_force/0"}, {"label": "Y", "path": "/equilibrium/reaction_force/1"}, {"label": "Z", "path": "/equilibrium/reaction_force/2"}]}
+      ]
+    },
+    "editor_subgraphs": [
+      {
+        "id": "group_1",
+        "name": "Exterior faces",
+        "members": ["faces","solid"],
+        "inputs": [{"name":"source","node":"faces","port":"source"}],
+        "outputs": [{"name":"result","node":"solid","port":"result"}],
+        "parameters": [
+          {
+            "name": "x_max · FX",
+            "node": "faces",
+            "path": ["faces","0","total_force_n","0"],
+            "numeric": {"unit":"N","min":-25,"max":25}
+          },
+          {
+            "name": "x_max · FY",
+            "node": "faces",
+            "path": ["faces","0","total_force_n","1"],
+            "numeric": {"unit":"N","min":-25,"max":25}
+          },
+          {
+            "name": "x_max · FZ",
+            "node": "faces",
+            "path": ["faces","0","total_force_n","2"],
+            "numeric": {"unit":"N","min":-25,"max":25}
+          },
+          {
+            "name": "z_max · FX",
+            "node": "faces",
+            "path": ["faces","1","total_force_n","0"],
+            "numeric": {"unit":"N","min":-25,"max":25}
+          },
+          {
+            "name": "z_max · FY",
+            "node": "faces",
+            "path": ["faces","1","total_force_n","1"],
+            "numeric": {"unit":"N","min":-25,"max":25}
+          },
+          {
+            "name": "z_max · FZ",
+            "node": "faces",
+            "path": ["faces","1","total_force_n","2"],
+            "numeric": {"unit":"N","min":-25,"max":25}
+          }
+        ]
+      }
+    ],
+    "input_artifact_texts": {
+      "seed": "{\"nodes\":[{\"id\":\"A\",\"x\":0,\"y\":0,\"z\":0,\"fix_x\":true,\"fix_y\":true,\"fix_z\":true,\"load_x\":0,\"load_y\":0,\"load_z\":0},{\"id\":\"001\",\"x\":0,\"y\":0,\"z\":0.5,\"fix_x\":false,\"fix_y\":false,\"fix_z\":false,\"load_x\":0,\"load_y\":0,\"load_z\":0},{\"id\":\"C\",\"x\":0,\"y\":1,\"z\":0,\"fix_x\":false,\"fix_y\":false,\"fix_z\":true,\"load_x\":0,\"load_y\":0,\"load_z\":0},{\"id\":\"011\",\"x\":0,\"y\":1,\"z\":0.5,\"fix_x\":false,\"fix_y\":false,\"fix_z\":false,\"load_x\":0,\"load_y\":0,\"load_z\":0},{\"id\":\"B\",\"x\":2,\"y\":0,\"z\":0,\"fix_x\":false,\"fix_y\":true,\"fix_z\":true,\"load_x\":0,\"load_y\":0,\"load_z\":0},{\"id\":\"101\",\"x\":2,\"y\":0,\"z\":0.5,\"fix_x\":false,\"fix_y\":false,\"fix_z\":false,\"load_x\":0,\"load_y\":0,\"load_z\":0},{\"id\":\"110\",\"x\":2,\"y\":1,\"z\":0,\"fix_x\":false,\"fix_y\":false,\"fix_z\":false,\"load_x\":0,\"load_y\":0,\"load_z\":0},{\"id\":\"111\",\"x\":2,\"y\":1,\"z\":0.5,\"fix_x\":false,\"fix_y\":false,\"fix_z\":false,\"load_x\":0,\"load_y\":0,\"load_z\":0}],\"elements\":[{\"id\":\"t0\",\"node_a\":0,\"node_b\":4,\"node_c\":6,\"node_d\":7,\"youngs_modulus\":70000000000,\"poisson_ratio\":0.27},{\"id\":\"t1\",\"node_a\":0,\"node_b\":6,\"node_c\":2,\"node_d\":7,\"youngs_modulus\":70000000000,\"poisson_ratio\":0.27},{\"id\":\"t2\",\"node_a\":0,\"node_b\":2,\"node_c\":3,\"node_d\":7,\"youngs_modulus\":70000000000,\"poisson_ratio\":0.27},{\"id\":\"t3\",\"node_a\":0,\"node_b\":3,\"node_c\":1,\"node_d\":7,\"youngs_modulus\":70000000000,\"poisson_ratio\":0.27},{\"id\":\"t4\",\"node_a\":0,\"node_b\":1,\"node_c\":5,\"node_d\":7,\"youngs_modulus\":70000000000,\"poisson_ratio\":0.27},{\"id\":\"t5\",\"node_a\":0,\"node_b\":5,\"node_c\":4,\"node_d\":7,\"youngs_modulus\":70000000000,\"poisson_ratio\":0.27}]}"
+    }
+  }
+}

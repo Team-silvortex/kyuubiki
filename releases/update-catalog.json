@@ -1,7 +1,7 @@
 {
   "schema_version": "kyuubiki.update-catalog/v1",
-  "generated_at": "2026-12-24T00:52:50Z",
-  "shipping_version": "3.10.4",
+  "generated_at": "2026-12-26T06:35:16Z",
+  "shipping_version": "3.10.5",
   "default_channel": "stable",
   "line": "daji 3.x",
   "source": {
@@ -17,13 +17,13 @@
         "daji:latest",
         "daji:3",
         "daji:3.10",
-        "daji:3.10.4"
+        "daji:3.10.5"
       ],
       "line": "3.x",
       "status": "current",
-      "version": "3.10.4",
-      "summary": "Verify the Agent pool in Installer before a Lese study starts. Take over in Workbench, check uncertain saves without resubmitting, and reopen the exact saved model even when another window reuses its name.",
-      "date": "2026-12-24",
+      "version": "3.10.5",
+      "summary": "Describe an engineering question in Hub. Harness plans against the available operators, Installer checks the Agents, and Workbench reads back each solve. Share a workflow with editable inputs and a result panel.",
+      "date": "2026-12-26",
       "notes": [
         "Primary operator-facing update track for the current daji 3.x line.",
         "Targets standard installs that follow the visible installation contract."
@@ -65,14 +65,14 @@
         "managed_path_policy": "workspace_relative",
         "rollback": "same-channel reinstall"
       },
-      "snapshot_path": "releases/snapshots/3.10.4.json",
+      "snapshot_path": "releases/snapshots/3.10.5.json",
       "docs": {
         "current_line": "docs/current-line.md",
         "version_line": "docs/version-line.md",
-        "tutorial": "docs/tutorial-pwdt-automation.html#hub-lese-mission",
-        "data": "docs/data-lifecycle.html",
-        "automation": "reports/tensor-recalibration-20261223.md",
-        "recovery": "reports/coverage-p0-3103-20261223.md"
+        "study": "docs/tutorial-first-research.html#study-request",
+        "workflow": "docs/tutorial-composite-workflow.html#workflow-run-panel",
+        "results": "docs/tutorial-composite-workflow.html#workflow-result-panel",
+        "handoff": "docs/tutorial-pwdt-automation.html#hub-lese-mission"
       },
       "product_surfaces": {},
       "desktop_artifacts": []
@@ -80,12 +80,12 @@
   ],
   "versions": [
     {
-      "version": "3.10.4",
+      "version": "3.10.5",
       "line": "3.x",
       "status": "current",
-      "date": "2026-12-24",
-      "summary": "Verify the Agent pool in Installer before a Lese study starts. Take over in Workbench, check uncertain saves without resubmitting, and reopen the exact saved model even when another window reuses its name.",
-      "snapshot_path": "releases/snapshots/3.10.4.json",
+      "date": "2026-12-26",
+      "summary": "Describe an engineering question in Hub. Harness plans against the available operators, Installer checks the Agents, and Workbench reads back each solve. Share a workflow with editable inputs and a result panel.",
+      "snapshot_path": "releases/snapshots/3.10.5.json",
       "channels": [
         "stable"
       ],
@@ -94,8 +94,20 @@
         "daji:latest",
         "daji:3",
         "daji:3.10",
-        "daji:3.10.4"
+        "daji:3.10.5"
       ],
+      "product_surfaces": {},
+      "desktop_artifacts": []
+    },
+    {
+      "version": "3.10.4",
+      "line": "3.x",
+      "status": "archived",
+      "date": "2026-12-24",
+      "summary": "Verify the Agent pool in Installer before a Lese study starts. Take over in Workbench, check uncertain saves without resubmitting, and reopen the exact saved model even when another window reuses its name.",
+      "snapshot_path": "releases/snapshots/3.10.4.json",
+      "channels": [],
+      "tags": [],
       "product_surfaces": {},
       "desktop_artifacts": []
     },

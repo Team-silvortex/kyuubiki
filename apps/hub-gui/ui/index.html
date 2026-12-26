@@ -496,6 +496,10 @@
           <button id="mission-hide" type="button"></button>
         </header>
         <section id="mission-brief">
+          <div id="mission-request-review" hidden>
+            <bdi id="mission-request-text" dir="auto"></bdi>
+            <p id="mission-request-note"></p>
+          </div>
           <div id="mission-modes" role="group" aria-labelledby="mission-title">
             <button type="button" id="mission-batch" aria-pressed="true"></button>
             <button type="button" id="mission-follow" aria-pressed="false"></button>
@@ -526,22 +530,7 @@
               <button type="button" id="mission-stand-reset"></button>
             </div>
           </details>
-          <label id="mission-fixed-field" for="mission-fixed" hidden>
-            <input id="mission-fixed" type="checkbox" />
-            <span id="mission-fixed-label"></span>
-          </label>
-          <label id="mission-reverse-field" for="mission-reverse" hidden>
-            <input id="mission-reverse" type="checkbox" />
-            <span id="mission-reverse-label"></span>
-          </label>
-          <label id="mission-bind-field" for="mission-bind" hidden>
-            <input id="mission-bind" type="checkbox" />
-            <span id="mission-bind-label"></span>
-          </label>
-          <label id="mission-force-field" for="mission-force" hidden>
-            <span id="mission-force-label"></span>
-            <select id="mission-force" dir="ltr"></select>
-          </label>
+          <div id="mission-parameters"></div>
           <label for="mission-goal" id="mission-goal-label"></label>
           <textarea id="mission-goal" rows="2" maxlength="1000"></textarea>
           <div id="mission-truss-form" hidden>
@@ -566,6 +555,13 @@
           <details id="mission-connection">
             <summary id="mission-provider"></summary>
             <div id="mission-credentials"></div>
+            <div id="mission-partner-field" hidden>
+              <label for="mission-partner" id="mission-partner-label"></label>
+              <select id="mission-partner" dir="ltr" aria-describedby="mission-partner-note"></select>
+              <input id="mission-partner-name" dir="ltr" type="text" maxlength="128" spellcheck="false"
+                autocomplete="off" aria-labelledby="mission-partner-label" aria-describedby="mission-partner-note" hidden />
+              <small id="mission-partner-note"></small>
+            </div>
             <p id="mission-route" hidden></p>
             <p id="mission-key-note"></p>
           </details>
@@ -583,6 +579,10 @@
         </section>
         <div id="mission-stage" hidden></div>
         <footer>
+          <label id="mission-request-check" hidden>
+            <input type="checkbox" id="mission-request-reviewed" />
+            <span id="mission-request-ack"></span>
+          </label>
           <output id="mission-status" role="status" aria-live="polite"></output>
           <bdi id="mission-stand-budget" hidden></bdi>
           <bdi id="mission-usage" hidden></bdi>

@@ -1,10 +1,16 @@
 "use client";
-import { useDeferredValue, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
 import type { WorkbenchAlertItem } from "@/components/workbench/workbench-alert-strip";
 import { WorkbenchRouteJourney } from "@/components/workbench/workbench-route-journey";
 import { WorkbenchPanelPages } from "../workbench-panel-pages";
 import { resolveWorkflowRunStatusTone } from "@/lib/api";
-import type { JobState, ProtocolAgentDescriptor, WorkflowCatalogEntry, WorkflowGraphDefinition, WorkflowOperatorDescriptor, WorkflowOperatorModuleSummary } from "@/lib/api";
+import type { JobState, ProtocolAgentDescriptor, WorkflowCatalogEntry, WorkflowOperatorDescriptor, WorkflowOperatorModuleSummary } from "@/lib/api";
+import { canPresent, panelOutcome, type RunSource } from "./run-panel/model";
+import type { RunCheckpoint } from "./run-panel/journal";
+import type { WorkflowSession } from "./workspace";
+import "./run-panel/recall.css";
+import { catalogRunSource } from "./run-panel/catalog";
+import { subgraphLabels } from "./subgraph/copy";
 import type { HeatPlaneStudyJobInput, PlaneStudyJobInput, StudyKind } from "@/components/workbench/workbench-types";
 
 import { WorkbenchWorkflowBuilderCard } from "@/components/workbench/workflow/workbench-workflow-builder-card";
@@ -39,6 +45,7 @@ import {
 } from "@/components/workbench/workflow/workbench-workflow-run-complexity";
 import { WorkbenchWorkflowRunTraceCard } from "@/components/workbench/workflow/workbench-workflow-run-trace-card";
 import type {
+  WorkflowDraftRunner,
   WorkflowRunRecord,
   WorkflowCatalogFilter,
   WorkflowSidebarLabels,
@@ -49,6 +56,8 @@ import {
   WORKFLOW_RUN_RENDER_LIMIT,
   limitWorkflowCatalogGroups,
 } from "@/components/workbench/workflow/workbench-workflow-render-budget";
+
+const WorkflowRunPanel = lazy(() => import("./run-panel/panel"));
 
 type WorkbenchWorkflowSidebarProps = {
   surfaceTab: WorkflowSurfaceTab;
@@ -66,16 +75,13 @@ type WorkbenchWorkflowSidebarProps = {
   latestJob: JobState | null;
   latestWorkflowSummary: string | null;
   workflowRuns: WorkflowRunRecord[];
+  workflowSession: WorkflowSession;
   protocolAgents: ProtocolAgentDescriptor[];
   frontendRuntimeMode: "orchestrated_gui" | "direct_mesh_gui";
   onRefreshWorkflowCatalog: () => void;
   onSelectWorkflow: (workflowId: string) => void;
   onRunWorkflowCatalog: (workflowId: string) => void;
-  onRunWorkflowDraft: (
-    workflowId: string,
-    graph: WorkflowGraphDefinition,
-    inputArtifacts: Record<string, unknown>,
-  ) => void;
+  onRunWorkflowDraft: WorkflowDraftRunner;
   onOpenWorkflowRun: (jobId: string) => void;
   setSystemAlerts: Dispatch<SetStateAction<WorkbenchAlertItem[]>>;
 };
@@ -96,6 +102,7 @@ export function WorkbenchWorkflowSidebar({
   latestJob,
   latestWorkflowSummary,
   workflowRuns,
+  workflowSession,
   protocolAgents,
   frontendRuntimeMode,
   onRefreshWorkflowCatalog,
@@ -107,6 +114,32 @@ export function WorkbenchWorkflowSidebar({
 }: WorkbenchWorkflowSidebarProps) {
   const latestRun = workflowRuns[0] ?? null;
   const latestRunForSelectedWorkflow = selectedWorkflow ? workflowRuns.find((entry) => entry.workflowId === selectedWorkflow.id) ?? null : null;
+  const [visit, setVisit] = useState<{ source: RunSource; current(): boolean; restored?: RunCheckpoint } | null>(null);
+  const { journal: workflowJournal, openDraft } = workflowSession;
+  const last = useSyncExternalStore(workflowJournal.subscribe, workflowJournal.snapshot, () => null);
+  const panel = visit?.current() ? visit.source : null;
+  const copy = subgraphLabels(labels.language, labels.subgraphCopy);
+  const key = last?.key, attempt = last?.attempt;
+  const panelReceipt = useMemo(() => key && attempt ? { key, attempt, outcome: panelOutcome(attempt, workflowRuns) } : null,
+    [key, attempt, workflowRuns]);
+  const phase = panelReceipt?.outcome.phase;
+  function setPanel(source: RunSource | null) {
+    setVisit(source ? { source, current: workflowJournal.capture() } : null);
+  }
+  const [receiptId, setReceiptId] = useState<string>();
+  const receiptCard = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (surfaceTab !== "runs") { setReceiptId(undefined); return; }
+    if (!receiptId) return;
+    const frame = requestAnimationFrame(() => {
+      receiptCard.current?.focus({ preventScroll: true });
+      receiptCard.current?.scrollIntoView({ block: "nearest" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [surfaceTab, receiptId]);
+  const [panelDraft, setPanelDraft] = useState<RunSource | null>(null);
+  useEffect(() => { if (panelDraft) setPanelDraft(null); }, [panelDraft]);
+  useEffect(() => { setVisit(null); }, [surfaceTab]);
   const previousLatestRun = latestRun ? workflowRuns.find((entry, index) => index > 0 && entry.workflowId === latestRun.workflowId) ?? null : null;
   const latestRunWorkflow = latestRun ? workflowCatalogEntries.find((entry) => entry.id === latestRun.workflowId) ?? null : null;
   const [catalogFilter, setCatalogFilter] = useState<WorkflowCatalogFilter>("all");
@@ -259,9 +292,13 @@ export function WorkbenchWorkflowSidebar({
   );
   const renderedPinnedWorkflowCatalogEntries = pinnedWorkflowCatalogEntries.slice(0, WORKFLOW_CATALOG_RENDER_LIMIT);
   const renderedUnpinnedWorkflowGroups = limitWorkflowCatalogGroups(unpinnedWorkflowGroups, renderedPinnedWorkflowCatalogEntries);
-  const renderedWorkflowRuns = filteredWorkflowRuns.slice(0, WORKFLOW_RUN_RENDER_LIMIT);
+  const receipt = receiptId && filteredWorkflowRuns.find(run => run.jobId === receiptId);
+  const renderedWorkflowRuns = (receipt
+    ? [receipt, ...filteredWorkflowRuns.filter(run => run !== receipt)] : filteredWorkflowRuns
+  ).slice(0, WORKFLOW_RUN_RENDER_LIMIT);
 
   function renderWorkflowCard(workflow: WorkflowCatalogEntry) {
+    const publicGraph = canPresent(workflow.graph) ? workflow.graph : null;
     const contractHealth = elevateWorkflowContractHealthLabel(
       formatWorkflowContractHealthLabel(workflow.capability_tags ?? workflow.local?.tags),
       latestRunStatusByWorkflowId.get(workflow.id),
@@ -278,8 +315,13 @@ export function WorkbenchWorkflowSidebar({
         key={workflow.id}
         labels={labels}
         matchSummary={catalogSearchSuggestions.get(workflow.id)?.matchSummary}
+        panelLabel={publicGraph ? copy.runNow : undefined}
         onDelete={workflow.local ? () => deleteCatalogLocalWorkflow(workflow) : undefined}
         onRun={() => {
+          if (publicGraph) {
+            setPanel(catalogRunSource(workflow, publicGraph));
+            return;
+          }
           setCatalogMessage(
             buildWorkflowContractHealthRunFeedbackMessage(
               workflow.name,
@@ -313,6 +355,34 @@ export function WorkbenchWorkflowSidebar({
   }, [surfaceTab, latestRun?.jobId, filteredWorkflowCatalogEntries.length]);
 
   return (
+    <>
+    {visit && panel && <Suspense fallback={<div role="status">{labels.statusBusyLabel}…</div>}>
+      <WorkflowRunPanel source={panel} current={visit.current} restored={visit.restored} receipt={panelReceipt}
+        labels={labels} busy={workflowCatalogBusy} operators={workflowOperatorDescriptors}
+        submitRun={frame => workflowJournal.submit(frame, workflowRuns, onRunWorkflowDraft)}
+        present={workflowJournal.present}
+        stale={!workflowCatalogEntries.includes(panel.workflow) ||
+          (panel.origin === "draft" && panel.workflow !== selectedWorkflow)}
+        close={() => setPanel(null)}
+        history={id => {
+          setPanel(null);
+          setRunsFilter("all");
+          setReceiptId(id);
+          openSurfaceTab("runs");
+        }}
+        edit={(graph, texts) => {
+          if ((visit.restored || panel.origin === "catalog") && workflowSession.hasDraft() &&
+              !window.confirm(copy.replaceRunDraft)) return;
+          if (!visit.current()) return;
+          setBuilderTraceFocus(null);
+          setBuilderBranchFocus(null);
+          setBuilderDatasetFocus(null);
+          setPanelDraft({ ...panel, graph, texts });
+          setPanel(null);
+          onSelectWorkflow(panel.workflow.id);
+          openSurfaceTab("builder");
+        }} />
+    </Suspense>}
     <WorkbenchPanelPages
       data-workbench-workflow-surface={surfaceTab}
       data-workbench-workflow-runs-filter={runsFilter}
@@ -344,6 +414,17 @@ export function WorkbenchWorkflowSidebar({
           </button>
         </div>
       )}>
+      {last && phase && <button type="button" className="wr-recall" data-wr-resume="" data-phase={phase}
+        title={last.attempt.id} aria-haspopup="dialog" lang={labels.language}
+        dir={/^(ar|fa|he|ur)(?:[-_]|$)/i.test(labels.language ?? "") ? "rtl" : "ltr"}
+        onClick={() => {
+          if (workflowJournal.snapshot() === last)
+            setVisit({ source: last.source, current: last.current, restored: last });
+        }}>
+        <span>{copy.reopenRun}</span><bdi>{last.source.graph.name || last.source.workflow.name}</bdi>
+        <small>{{ pending: copy.trialProgress, completed: copy.trialDone, failed: copy.trialBad,
+          unconfirmed: copy.trialUnknown }[phase]}</small>
+      </button>}
       {surfaceTab === "overview" ? (
         <>
           <WorkbenchRouteJourney
@@ -465,8 +546,19 @@ export function WorkbenchWorkflowSidebar({
           recentRunStatus={selectedWorkflow ? latestRunStatusByWorkflowId.get(selectedWorkflow.id) ?? null : null}
           latestRun={latestRunForSelectedWorkflow}
           onRefreshWorkflowCatalog={onRefreshWorkflowCatalog}
-          onRunWorkflowCatalog={onRunWorkflowCatalog}
+          onRunWorkflowCatalog={id => {
+            if (selectedWorkflow?.id === id && canPresent(selectedWorkflow.graph)) {
+              setPanel(catalogRunSource(selectedWorkflow, selectedWorkflow.graph));
+            } else onRunWorkflowCatalog(id);
+          }}
           onRunWorkflowDraft={onRunWorkflowDraft}
+          openDraft={openDraft}
+          panelDraft={panelDraft}
+          onConfigureDraft={(graph, texts) => {
+            if (!selectedWorkflow || !canPresent(graph)) return false;
+            setPanel({ workflow: selectedWorkflow, graph, texts, origin: "draft" });
+            return true;
+          }}
           setSystemAlerts={setSystemAlerts}
           selectedWorkflow={selectedWorkflow}
           traceFocusNodeId={builderTraceFocus?.nodeId ?? null}
@@ -515,10 +607,15 @@ export function WorkbenchWorkflowSidebar({
                 data-workflow-run-id={run.jobId}
                 data-workflow-run-status={run.status}
                 data-workflow-run-workflow-id={run.workflowId}
+                ref={run === receipt ? receiptCard : undefined}
+                tabIndex={run === receipt ? -1 : undefined}
                 key={run.jobId}
               >
                 <div className="card-head">
-                  <h2>{run.workflowId}</h2>
+                  <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+                    <h2>{run.workflowId}</h2>
+                    <code dir="ltr">{run.jobId}</code>
+                  </div>
                   <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap", justifyContent: "flex-end" }}>
                     {describeWorkflowRunComplexity(run).map((tag) => (
                       <span className={`status-pill status-pill--${tag.tone}`} key={`${run.jobId}:${tag.label}`}>{tag.label}</span>
@@ -593,5 +690,6 @@ export function WorkbenchWorkflowSidebar({
         </section>
       ) : null}
     </WorkbenchPanelPages>
+    </>
   );
 }

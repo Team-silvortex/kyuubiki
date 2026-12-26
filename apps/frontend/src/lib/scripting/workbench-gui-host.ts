@@ -5,6 +5,8 @@ import { createLeselangEdgeControls } from "./leselang-panel-edge.ts";
 import { createSelectionSetControls } from "./leselang-selection-set.ts";
 import type { CaseSeries } from "../workbench/load-case-series";
 import { loadSweepVisit, type SweepGrant } from "./leselang-load-sweep.ts";
+import { workflowParameterHost } from "./workflow-parameter-port.ts";
+import type { WorkbenchProjectContext } from "../workbench/project-context";
 import type { caseReopenVisit, CaseWorkspace, ReopenGrant } from "./leselang-case-reopen";
 import type { caseApplyVisit, ApplyGrant } from "./leselang-case-apply";
 import { createLoadCaseControls, type LoadCaseGrant } from "./leselang-load-cases.ts";
@@ -45,6 +47,7 @@ declare global {
 
 export function installWorkbenchGuiHost(input: {
   getSnapshot: () => unknown;
+  getProjectContext?: () => WorkbenchProjectContext;
   getBeamEditor?: () => BeamEditor;
   getProjectionWorkspace?: () => ProjectionWorkspace;
   getCases?: () => CaseSeries | null;
@@ -82,8 +85,11 @@ export function installWorkbenchGuiHost(input: {
     document.addEventListener("visibilitychange",stop,{signal});
     const timer=window.setTimeout(stop,180_000);
     signal.addEventListener("abort",()=>window.clearTimeout(timer),{once:true});
-    return {stop,valid:()=>active && !signal.aborted && !document.hidden};
+    return {signal,stop,valid:()=>active && !signal.aborted && !document.hidden};
   }
+  const parameters = input.getProjectContext && workflowParameterHost(window,
+    input.getProjectContext, () => active, foreground);
+  if (parameters) window.__kyuubikiWorkflowParameterLese = parameters;
   const caseControls = async (grant: LoadCaseGrant) => {
     if (!active) throw Error("load_case:stale_model");
     if (grant?.action!=="preview" && grant?.action!=="review") return createLoadCaseControls(installation.host,grant);
@@ -197,6 +203,7 @@ export function installWorkbenchGuiHost(input: {
   return { host: installation.host, dispose() {
     active = false;
     foregroundController?.abort();
+    if (window.__kyuubikiWorkflowParameterLese === parameters) delete window.__kyuubikiWorkflowParameterLese;
     if (window.__kyuubikiLoadSweepLeseVisit === sweep) delete window.__kyuubikiLoadSweepLeseVisit;
     if (window.__kyuubikiReopenCasesLeseVisit === reopen) delete window.__kyuubikiReopenCasesLeseVisit;
     if (window.__kyuubikiApplyCaseLeseVisit === applyCase) delete window.__kyuubikiApplyCaseLeseVisit;

@@ -49,6 +49,7 @@ fn check(data: &Value) -> Option<bool> {
             || designs.len() != limit as usize
             || programs.len() != designs.len() + 3
             || data["lese"]["version"] != "0.5.1"
+            || !super::lese_evidence::planner_lineage(data)?
         {
             return None;
         }

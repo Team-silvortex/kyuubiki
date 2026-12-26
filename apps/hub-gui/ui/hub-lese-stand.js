@@ -50,7 +50,7 @@ export function standMessages({stage,brief,feedback,last,trials}) {
 
 function report(language,goal,records,usage,lese) {
   const brief=checkStandGoal(goal), zh=language.startsWith("zh");
-  const {modelCalls,ms,counts}=studyUsage(usage,Object.keys(corrections));
+  const {modelCalls,ms,counts,models}=studyUsage(usage,Object.keys(corrections),lese);
   const {trials,best,designs}=records;
   const rows=trials.flatMap(t=>t.proofs);
   studyScripts(lese.programs,standMission.programs);
@@ -81,7 +81,7 @@ function report(language,goal,records,usage,lese) {
         "Linear pin-jointed truss. Buckling, connection details and tolerances excluded. Not for fabrication.",
       facts:[...labels,...rows.map((r,i)=>["#"+(1+Math.floor(i/brief.loadsN.length))+" · ["+
         brief.loadsN[i%brief.loadsN.length].join(", ")+"] N",r.maxMm.toFixed(6)+" mm · "+r.peakMPa.toFixed(4)+" MPa · "+r.workerId+" / "+r.jobId])],
-      notes:[caption,"Lese "+lese.version+" · "+lese.model+" × "+modelCalls.length+" · "+ms+" ms"+
+      notes:[caption,"Lese "+lese.version+" · "+models+" · "+ms+" ms"+
         (counts?" · ↑ "+counts.input+" ↓ "+counts.output+" tokens":"")],
     },
   },null,2);

@@ -1,6 +1,12 @@
-import { caseLoads, instrumentRack, trussLeseStudy } from "./shared/truss-study.js";
+import { caseLoads, instrumentRack } from "./shared/truss-study.js";
+import { studyPlan } from "./hub-study-plan.js";
 
 const en={
+  partner:"Lese · Partner model", single:"Primary only", partnerId:"Custom model ID",
+  handedTo:"Handed off to",
+  partnerNote:"Optional. Use the same connection. The models can hand off at confirmed steps within this run’s call limit. Rates may differ.",
+  invalidPartner:"Choose another model on this connection, or use Primary only.",
+  modelHandoff:"Invalid model handoff. This step was not sent. Review the model pair and the last saved version.",
   open:"Lese", rack:"Instrument support", beam:"Cantilever", title:"Design an instrument support",
   beamTitle:"Size a cantilever from a blank project",
   stand:"3D stand",standTitle:"Find a lighter 3D instrument stand",
@@ -42,6 +48,11 @@ const en={
   unknown:"Execution not confirmed. Check the most recent saved project before retrying.",
 };
 const zh={
+  partner:"Lese · 协作模型", single:"仅主模型", partnerId:"自定义模型 ID",
+  handedTo:"已交接给",
+  partnerNote:"可选。使用同一连接，步骤确认后模型可自主交接。共享本次调用上限，不同模型的单价可能不同。",
+  invalidPartner:"请选择同一连接下的另一款模型，或选择「仅主模型」。",
+  modelHandoff:"交接请求无效，本步骤未下发。请核对模型组合和上次保存的版本。",
   open:"Lese",rack:"仪器支架",beam:"悬臂梁",title:"设计仪器支架",
   beamTitle:"从空白项目设计悬臂梁",
   stand:"三维支架",standTitle:"为仪器设计更轻的三维支架",
@@ -141,8 +152,9 @@ export function describeLese(byId,language,tc) {
   byId("intro").textContent=text.intro;
   byId("goal-label").textContent=text.goal;
   byId("goal").placeholder=text.hint;
-  byId("scope").textContent=[text.limit(brief.forcesN.length), tc.calls+" ≤ "+trussLeseStudy.modelLimit(brief.calls),
-    tc.jobs+" ≤ "+brief.forcesN.length*brief.calls, text.check,
+  const plan = studyPlan("lese", {brief});
+  byId("scope").textContent=[text.limit(brief.forcesN.length), tc.calls+" ≤ "+plan.calls,
+    tc.jobs+" ≤ "+plan.jobs, text.check,
     ...(byId("bind").checked ? [text.archive+" × "+(brief.calls+3)] : [])].join(" · ");
   const detail=byId("spec");
   detail.textContent="L = 1200 mm · E = 69 GPa · |u| ≤ 0.50 mm · |σ| ≤ 25 MPa";

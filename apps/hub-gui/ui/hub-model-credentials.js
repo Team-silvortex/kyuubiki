@@ -1,6 +1,7 @@
 import { credentialIssue, modelProvider, modelRequestUrl } from "./hub-model-protocol.js";
 import { confirmHub } from "./hub-confirmation.js";
 import { credentialCopy } from "./hub-credential-copy.js";
+import { publicModelId } from "./hub-lese-planners.js";
 
 const INDEX = "kyuubiki.hub.model-connections.v1";
 const revisionPattern = /^[0-9a-f]{32}$/;
@@ -16,15 +17,12 @@ export function credentialBinding(protocol, baseUrl) {
 
 const same = (a, b) => !!a && a.protocol === b?.protocol && a.endpoint === b.endpoint;
 const title = binding => [binding.model, binding.protocol, binding.endpoint].filter(Boolean).join(" · ");
-const publicModel = value => typeof value === "string" && /^[\w][\w./:@+-]{0,127}$/.test(value) &&
-  !/^(?:sk-|bearer|[a-f0-9]{32,}$)/i.test(value) ? value : "";
 
 export function connectionPreference(row) {
   const binding = credentialBinding(row?.protocol, row?.endpoint);
   if (!binding || !same(binding, row)) return;
-  const model = publicModel(row.model);
-  if (model) {
-    binding.model = model;
+  if (publicModelId(row.model)) {
+    binding.model = row.model;
     if (Number.isSafeInteger(row.repliedAt) && row.repliedAt > 0 && row.repliedAt <= Date.now())
       binding.repliedAt = row.repliedAt;
   }
@@ -43,7 +41,15 @@ function connections() {
 
 // Expose one operation to the model adapter, never the general desktop bridge.
 export function savedModelTransport(invokeTauri, recordReply) {
-  const send = payload => invokeTauri("model_completion", payload);
+  const send = (payload, onProgress) => {
+    const Channel = globalThis.window?.__TAURI__?.core?.Channel;
+    if (!onProgress || !Channel) return invokeTauri("model_completion", payload);
+    const progress = new Channel();
+    progress.onmessage = step => {
+      if (["connection", "request", "response"].includes(step)) onProgress(step);
+    };
+    return invokeTauri("model_completion", { ...payload, progress });
+  };
   send.recordReply = recordReply;
   return send;
 }
@@ -209,7 +215,7 @@ export function bindModelCredentials({ e, state, invokeTauri, active, invalidate
     render();
   }
   const completeSaved = savedModelTransport(invokeTauri, (binding, usedRevision, name) => {
-    if (!publicModel(name) || usedRevision !== savedRevision() || !same(binding, current()) ||
+    if (!publicModelId(name) || usedRevision !== savedRevision() || !same(binding, current()) ||
         name !== model.value.trim() || pending) return;
     remember(binding, true, {model:name, repliedAt:Date.now()});
     render();

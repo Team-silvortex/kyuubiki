@@ -80,6 +80,7 @@ export function useWorkbenchSessionComposition(
   });
 
   const workflowController = useWorkbenchWorkflowController({
+    projectContext: workspace.projectContext,
     labels: {
       workflowCatalogLoaded: shell.t.workflowCatalogLoaded,
       workflowCatalogUnsupported: shell.t.workflowCatalogUnsupported,

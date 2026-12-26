@@ -13,8 +13,8 @@ export function versionReport(language, forceN, versions, usage, script) {
   const [v1, v2] = versions;
   if (script ? usage.length < leseBeam.programs.length || usage.length > leseBeam.modelLimit : usage.length !== 1)
     throw Error("beam:missing_call");
-  const {modelCalls,ms,counts} = studyUsage(usage,script ?
-    ["clamp_end","load_end","changed_input","sizing","syntax","readback"] : undefined);
+  const {modelCalls,ms,counts,models} = studyUsage(usage,script ?
+    ["clamp_end","load_end","changed_input","sizing","syntax","readback"] : undefined,script);
   const facts = versions.flatMap(({ version, depthMm, tipMm, peakStressMPa, strainEnergyJ, jobId }) => [
     ["V" + version + " · " + t.section, widthMm + " × " + depthMm + " mm"],
     ["V" + version + " · " + t.result, "Uy = " + tipMm.toFixed(6) + " mm · σ = " +
@@ -30,7 +30,7 @@ export function versionReport(language, forceN, versions, usage, script) {
     progress: { phase: "done", jobs: 2 }, versions, modelCalls,
     readout: {
       language, title: t.done, caption: t.follow, facts, spec, details: t.result, caution: t.archive,
-      notes: [...(script ? ["Lese "+script.version+" · "+script.model+" × "+modelCalls.length,
+      notes: [...(script ? ["Lese "+script.version+" · "+models,
         ...versions.map(v=>"V"+v.version+" · "+v.workerId)] : []),
         t.decision + " · " + v1.depthMm + " → " + v2.depthMm + " mm · " + ms + " ms" +
         (counts ? " · ↑ " + counts.input + " ↓ " + counts.output + " tokens" : "")],

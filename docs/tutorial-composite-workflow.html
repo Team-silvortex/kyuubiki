@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="../apps/hub-gui/ui/docs/docs.css" />
   </head>
   <body>
-    <main class="docs-shell docs-stack">
+    <main class="docs-shell docs-stack docs-automation-tutorial">
       <section class="docs-hero">
         <div class="docs-kicker">Tutorial 02 · Workflow Builder</div>
         <h1>Turn operators into one traceable flow</h1>
@@ -89,6 +89,280 @@
           <figcaption>Two nested section solves, one comparison. The thin section exposes a scale of 0.5.</figcaption>
         </figure>
         <p class="docs-note"><strong>Independent copy</strong> never follows definition updates. New instances appear in the main pipeline. Copying a top-level group directly in its own graph retains incoming wires. For nested copies and groups inserted from a package or the library, reconnect the inputs as well as the outputs. No downstream connection is taken over.</p>
+        <h3 id="parameter-controls">Reuse the controls with the workflow</h3>
+        <ol class="docs-list">
+          <li>In <strong>Edit interface → Parameters</strong>, expose a number such as
+            <code>rules.0.scale</code> on the area transform. Name it <strong>Area factor</strong>.
+            Open <strong>Unit</strong> and enter <code>×</code>, <code>0.25</code> and <code>0.85</code>.
+            Both limits are inclusive. Leave a bound blank to omit it. The current value must fit.</li>
+          <li>Save the interface. Make an independent copy and enter <code>0.75</code> there.
+            The original remains at <code>0.5</code>. Entering <code>0.86</code> restores the last accepted value;
+            it does not silently clamp to the nearest bound.</li>
+          <li>Apply and export the workflow package. Import a group from that package in another workspace
+            to get the same controls and values on a new instance, not the original session's permissions.
+            A nested alias inherits the inner declaration. Change the bounds at the group that exposes the leaf.</li>
+        </ol>
+        <figure>
+          <img loading="lazy" style="max-width:100%;height:auto" src="./assets/screenshots/workbench-subgraph-parameters.png"
+            alt="Workbench inspector for a copied thin bar: Area factor is 0.75, within 0.25 to 0.85." />
+          <figcaption>The copy keeps the declared interval and has its own parameter value.</figcaption>
+        </figure>
+        <p>Units describe native values; they do not rescale a solver input. Changing units across revisions
+          requires an explicit migration decision. Check the operator's actual input semantics and rerun the
+          regression gate. These are editor bounds, not physical qualification or an Agent-side limit.</p>
+        <p>The host builds the inspector from public parameter bindings in <code>workflow.editor_subgraphs</code>.
+          It does not load UI code from the package, grant Lese commands or submit a job. Only the underlying
+          operator configuration goes into the executable graph.</p>
+        <h3 id="workflow-run-panel">Run a workflow without opening the node canvas</h3>
+        <p>Choose a package with synthetic inputs and an editable result panel. None contains saved results.</p>
+        <div class="docs-links">
+          <a class="docs-link" download target="_blank" rel="noopener"
+            href="./assets/workflows/bar-load-ramp.workflow-package.json">Download · Paired axial bars</a>
+          <a class="docs-link" download target="_blank" rel="noopener"
+            href="./assets/workflows/parallel-bars.workflow-package.json">Download · Parallel bar comparison</a>
+          <a class="docs-link" download target="_blank" rel="noopener"
+            href="./assets/workflows/solid-adjacent-faces.workflow-package.json">Download · Adjacent faces in 3D</a>
+          <a class="docs-link" download target="_blank" rel="noopener"
+            href="./assets/workflows/conduction-two-sections.workflow-package.json">Download · Two-section heat conductor</a>
+        </div>
+        <p>In Builder, import the downloaded JSON as a workflow, then choose <strong>Run current draft…</strong>.
+          Reading offline? Select the package directly in <code>docs/assets/workflows/</code>.
+          Only build the groups below if you start with the raw SDK graphs.</p>
+        <p>If a workflow exposes parameters or a <a href="#workflow-result-panel">result panel</a>, choose <strong>Run…</strong> in the catalog
+          or <strong>Run current draft…</strong> in Builder. This opens a form, not a job. Switch groups
+          to edit their public fields. Nested settings stay private unless the parent exposes them.
+          Workflows with neither keep their existing run action.</p>
+        <ol class="docs-list">
+          <li>Check <strong>Inputs</strong>. A sample is not your data. To replace it, select
+            <strong>Load inputs</strong> and choose a JSON object (up to 4 MiB) with one key per input
+            node. Missing, extra or invalid entries block the run instead of mixing datasets.
+            The local catalog stores the graph, not your raw input file.</li>
+          <li>Choose <strong>Run</strong> once. Check the job ID, branch decisions and final output ports.
+            Custom panels may convert units for display. Expand <strong>Original values</strong> to check
+            the native readings. Hover over a shortened number for its full value.
+            Changing parameters or inputs clears the previous result from this panel.</li>
+          <li>Close the panel, switch tools and return to <strong>Workflow → Reopen run</strong>.
+            Check that the job ID is unchanged. Closing neither cancels a job nor resubmits it.
+            If the receipt is <strong>Unconfirmed</strong>, check <strong>Runs</strong> before trying again.</li>
+          <li>Choose <strong>Apply to draft</strong> only to bring the displayed inputs and layout back
+            to Builder. Cancel the replacement to keep your current draft. For a new run from the
+            original package, use its regular run button instead.</li>
+        </ol>
+        <details>
+          <summary>What does Reopen run remember?</summary>
+          <p>The shortcut holds one submission in the active workspace: the submitted inputs, the selected
+            group and the last applied result layout. Closing the panel discards edits you have
+            neither submitted nor applied to Builder.
+            An existing job must still match the receipt in recent history. A new submission replaces
+            the shortcut. Changing the project, model, connection or document invalidates it.
+            This is not recovery across app restarts.</p>
+          <p>Builder keeps a separate working copy for the selected catalog entry. You can visit
+            <strong>Runs</strong> or switch tools without losing it. For example, run the paired bars
+            at <code>0.5</code>, then apply <code>0.65</code> to the draft without solving. Reopening the
+            job shows <code>0.5</code>; cancel the replacement and the draft still shows <code>0.65</code>.
+            Save or export it before changing entries or reloading the page.</p>
+          <p>Changing a chart does not run the solver. Editing a force or loading new inputs removes
+            the result from the edited form, even on undo. Reopening creates a new Lese visit:
+            an earlier parameter approval cannot be reused in it.</p>
+          <figure>
+            <img loading="lazy" style="max-width:100%;height:auto" src="./assets/screenshots/workbench-workflow-recall.png"
+              alt="Reopened solid job with the submitted face loads, cell stresses in Pa and the peak in kPa." />
+            <figcaption>Same job, different presentation: the cell legend peaks at 42.12837 Pa.
+              The added quantity reports 0.04212837 kPa, not a third solve.</figcaption>
+          </figure>
+        </details>
+        <details>
+          <summary>Reproduce the paired axial bar load ramp</summary>
+          <p>Use the graph from <code>sdks/rust/fixtures/load-ramp.workflow.json</code>. Group
+            <code>narrow</code> and <code>thin</code>. Expose only the first round's area factor
+            (<code>narrow → rules.0.scale</code>) as above. Load this input object:</p>
+          <pre><code>{"start":{"area":0.01,"elements":4,"length":1,"tip_force":160,"youngs_modulus":210000000000}}</code></pre>
+          <p>At <code>0.5</code>, the first doubled load (320 N) gives a thin-bar tip displacement
+            of 3.047619 × 10⁻⁷ m and 64,000 Pa. This exceeds the 3 × 10⁻⁷ m threshold.
+            At <code>0.75</code>, that round falls below threshold, so the workflow takes the false
+            branch. Round two still uses its own factor of <code>0.5</code> at 640 N. Check
+            <code>u = FL/(EA)</code> and <code>σ = F/A</code> with A = 0.005 m².
+            These are different final loads, not a fixed-load stiffness comparison.</p>
+        </details>
+        <figure>
+          <img loading="lazy" style="max-width:100%;height:auto" src="./assets/screenshots/workbench-workflow-run.png"
+            alt="The paired bar run shows both decisions, two comparison charts and displacement versus position." />
+          <figcaption>With the first factor at 0.75, the second round reaches the target. The thin bar
+            ends at 0.6095238 µm and 128 kPa. The curve uses each node's coordinate from the solved mesh.</figcaption>
+        </figure>
+        <details>
+          <summary>Run a 3D solid with two adjacent loaded faces</summary>
+          <p>In Builder import <code>sdks/rust/fixtures/solid-tetra-adjacent-faces.workflow.json</code>.
+            Group <code>faces</code> and <code>solid</code>. Expose the six components of
+            <code>faces.0.total_force_n</code> and <code>faces.1.total_force_n</code> on the
+            face-load node. Give each component its own name and a range of −25 to 25 N.</p>
+          <p>Choose <strong>Run current draft…</strong>. Use <strong>Load inputs</strong> with
+            a JSON object whose only key is <code>seed</code> and whose value is the contents of
+            <code>sdks/rust/fixtures/solid-tetra-unloaded-box.json</code>. The mesh enters through
+            this port, not through the six force controls.</p>
+          <p>Run with the original face forces [2, −4, 3] and [6, 1, −2] N. Then double all six
+            components and run again. The resultant changes from [8, −3, 1] to [16, −6, 2] N.
+            Check that the reaction cancels each component. For this linear fixture, doubling the
+            load doubles the peak displacement and quadruples the total strain energy.</p>
+          <figure>
+            <img loading="lazy" style="max-width:100%;height:auto" src="./assets/screenshots/workbench-workflow-run-solid.png"
+              alt="Six force controls with doubled loads and the solid response, including equal and opposite reactions." />
+            <figcaption>Peak displacement is 1.263372 nm and strain energy is 7.564234 nJ.
+              The exterior shows displacement magnitude. Only the displayed motion is magnified by 10⁸.</figcaption>
+          </figure>
+        </details>
+        <details>
+          <summary>Check a thermal profile without exposing any parameter controls</summary>
+          <p>Import <strong>Two-section heat conductor</strong> and run the supplied inputs.
+            Both ends of the 300 mm rod have fixed temperatures, 80 and 20 °C. The first 120 mm
+            conducts at 15 W/(m·K), the rest at 45 W/(m·K). The cross section is constant and
+            there are no internal sources. The steady heat flux is
+            <code>(80 − 20) / (0.12 / 15 + 0.18 / 45) = 5,000 W/m²</code>.</p>
+          <p>In <strong>Temperature</strong>, move the slider to point 5 of 8. It should read
+            <strong>120 mm, 40 °C</strong>. The stations are unevenly spaced. The slope changes at
+            the joint; the heat flux does not. Expand <strong>Original values</strong> to compare
+            the native flux with the 5 kW/m² shown above the curve.</p>
+          <figure>
+            <img loading="lazy" style="max-width:100%;height:auto" src="./assets/screenshots/workbench-workflow-conduction.png"
+              alt="Two-section conductor with a 40 °C reading at the change of slope, 120 mm from the hot end." />
+            <figcaption>The package defines two quantities and an XY curve, with no editable parameters.
+              The Workbench renders it from the confirmed thermal output.</figcaption>
+          </figure>
+        </details>
+        <details>
+          <summary>Verify the examples on local Agents</summary>
+          <p>Follow the <a href="./tutorial-pwdt-automation.html#leselang-compatibility">Lese host setup</a>,
+            then run <code>make test-integration-leselang-live</code>. The panel test reads back eight job IDs:
+            three load-ramp jobs (one, two and one rounds, including a late receipt), two parallel-bar
+            comparisons (pinned and portable), two solid jobs and one heat job. Compare these traces with the
+            Agent counters: twelve axial solves, two solid solves, one heat solve and two native face-load transforms.
+            That is 17 executions, of which 15 are physical solves.</p>
+          <p>Set <code>KYUUBIKI_WORKFLOW_STATIC=1</code> to use a fresh production frontend build.
+            Optionally set <code>KYUUBIKI_WORKFLOW_VIDEO</code> to a local output directory to record
+            the solid example with short presentation pauses. The browser test operates the isolated
+            workspace and confirms Lese proposals. This does not verify an installed desktop app or a model API.</p>
+        </details>
+        <h3 id="workflow-result-panel">Design the output a colleague will see</h3>
+        <p>Open <strong>Builder → Topology → Result panel</strong> before running to set the layout.
+          Or choose <strong>Result panel</strong> beside <strong>Final outputs</strong> after a run.
+          The latter previews the current job without submitting another one. A draft without a confirmed
+          job shows field definitions, not sample readings.</p>
+        <ol class="docs-list">
+          <li>Select an item type, choose <strong>Add</strong>, and bind it to a final
+            <code>node.port</code>. Set a unique title per output. Use the arrows to change reading order.
+            A skipped branch contributes no widgets; an output without a layout keeps its ordinary summary.</li>
+          <li>For a <strong>Quantity</strong>, select a field path from the current receipt or type a JSON
+            Pointer relative to the payload. For example, <code>/equilibrium/reaction_force/0</code>
+            addresses the first force component. The editor suggests known fields even before a solve
+            for 1D bars and beams, 2D and 3D trusses, linear tetrahedra and 1D heat conduction.
+            A known native unit is fixed. Pick a compatible display unit. For temperatures declare
+            whether the input used °C or K, consistently across the same output. For a custom quantity,
+            check the source unit against the operator contract. A wrong declaration can misrepresent
+            a value even if the units are compatible.</li>
+          <li>Use a <strong>Bar chart</strong> or <strong>Line chart</strong> for 2–12 named samples
+            with one unit, in declaration order. Use an <strong>XY curve</strong> for actual spacing.
+            In the bar example, bind <code>/thin_nodes</code>, X = <code>/x</code> (m to mm), and
+            Y = <code>/displacement</code> (m to µm). Hover or use the slider to inspect each node.
+            X must increase strictly over 2–4096 rows. Invalid rows are not dropped or interpolated.</li>
+          <li>For a <strong>3D field</strong>, choose a <code>result/solid_tetra_3d</code> port.
+            Compare nodal displacement magnitude with cellwise von Mises stress. Drag or use the arrow keys
+            to rotate; use +/− to zoom and <strong>Fit</strong> to reset. A deformation factor of 0 shows
+            input geometry, 1 shows true displacement, and larger values exaggerate shape only.
+            The legend gives the range of the whole field, including interior nodes or cells.</li>
+          <li>From the live preview, select <strong>Use layout → Apply to draft</strong>. In Builder,
+            save the draft, promote it to the local catalog or select <strong>… → Export Graph JSON</strong>.
+            Import the package in a fresh draft to reuse the layout. Remove all items to restore the automatic
+            summary. Changing the view never changes the solver inputs or stores a previous job in the layout.</li>
+        </ol>
+        <figure>
+          <img loading="lazy" style="max-width:100%;height:auto" src="./assets/screenshots/workbench-workflow-result-designer.png"
+            alt="The result editor lists four items, selects cell stress in Pa and previews the actual exterior mesh." />
+          <figcaption>The same doubled-load job, with undeformed geometry and cell stress selected.
+            The peak is 42.12837 Pa. Raw values remain available in the run panel.</figcaption>
+        </figure>
+        <details>
+          <summary>Compare two outputs without changing the solver graph</summary>
+          <p>Import the <strong>Parallel bar comparison</strong> package above. It contains the SDK's
+            parallel-bar graph and inputs without machine-specific placement tags. Run it and choose
+            <strong>Result panel</strong>. The bar chart uses <code>pair.thin</code> as its main artifact
+            and <code>pair.thick</code> for the second sample. Both read <code>/tip_displacement</code>.
+            The bar operator supplies metres; the chart displays µm. To share an empty template instead,
+            clear all input texts before exporting. The recipient must supply every input before running.</p>
+          <figure>
+            <img loading="lazy" style="max-width:100%;height:auto" src="./assets/screenshots/workbench-workflow-run-parallel.png"
+              alt="Independent thin and thick bar outputs feed a single chart of tip displacement in micrometres." />
+            <figcaption>Both bars carry 1,000 N. The bar with twice the area has half the tip
+              displacement. The two ports remain independently inspectable below the chart.</figcaption>
+          </figure>
+          <p>This is one item in the ordered list. The first sample inherits the chart’s output and source
+            unit. Each additional sample can supply its own output and source unit together. All samples must
+            convert to the same display unit. If the first output was skipped, the chart is hidden. A missing
+            comparison sample gives a warning, not a zero, a partial chart or an older job’s result.</p>
+          <pre><code>{
+  "kind": "bars", "title": "Parallel · tip displacement",
+  "output": "pair.thin", "source_unit": "m", "unit": "µm",
+  "points": [
+    {"label": "Thin", "path": "/tip_displacement"},
+    {"label": "Thick", "path": "/tip_displacement", "output": "pair.thick", "source_unit": "m"}
+  ]
+}</code></pre>
+        </details>
+        <details>
+          <summary>Package contract and display limits</summary>
+          <p>Place <code>editor_results</code> beside <code>graph</code> inside <code>workflow</code>.
+            Only the host interprets this ordered list. The four downloadable packages above contain complete
+            examples. A minimal layout for the solid is:</p>
+          <pre><code>{
+  "version": 1,
+  "items": [
+    {"kind": "metric", "output": "output.result", "title": "Peak displacement",
+     "path": "/max_displacement", "source_unit": "m", "unit": "nm"},
+    {"kind": "solid3d", "output": "output.result", "title": "Element stress",
+     "field": "von_mises_stress", "deformation_scale": 0, "unit": "Pa"}
+  ]
+}</code></pre>
+          <p>At most 16 items, including two 3D views. Only linear P1 tetrahedra are supported
+            (up to 16,384 nodes and 32,768 cells per preview). The renderer removes shared faces
+            and checks the mesh against its input. Unsupported meshes, inverted display geometry
+            or a raster budget overrun produce a warning rather than a partial picture.
+            A display warning is not a failed solve. Use <strong>Original values</strong> or inspect the job.
+            Paths use explicit keys and zero-based indices, not expressions or wildcards.
+            No UI scripts, Lese permissions or presentation fields go to the Agent.</p>
+        </details>
+        <h3 id="lese-parameters">Let Lese propose a change to the active copy</h3>
+        <p>Keep the copy selected and finish any manual edit. A trusted automation host can grant a script
+          access to one public parameter. The blue preview leaves the input untouched. After separate approval
+          the green status shows the value read back from the current canvas. Use <strong>Undo</strong> to revert.
+          Neither step saves, publishes, migrates or runs a workflow.</p>
+        <figure>
+          <img loading="lazy" style="max-width:100%;height:auto" src="./assets/screenshots/workbench-lese-parameter-preview.png"
+            alt="Lese preview: the Area factor field still reads 0.5 while the proposed value is 0.75." />
+          <img loading="lazy" style="max-width:100%;height:auto" src="./assets/screenshots/workbench-lese-parameter-draft.png"
+            alt="After approval, the same Area factor field reads 0.75 on the current canvas." />
+          <figcaption>One declared field, two states. A preview is not evidence of a write.</figcaption>
+        </figure>
+        <details>
+          <summary>Host integration and Lese 0.5.1 examples</summary>
+          <p>In Workbench, <code>window.__kyuubikiWorkflowParameterLese.describe()</code> returns the visible
+            instance, its public fields and a one-use binding, or <code>null</code> if unavailable. Check the
+            intended workflow and instance, then call <code>open({ binding, name: "Area factor", access: "propose" })</code>
+            on that host. Do not select a field by operator path or reuse a binding from another instance.</p>
+          <p>Run <code>apps/frontend/examples/leselang/propose-workflow-parameter.lese</code> with the visit's
+            <code>scope</code> and <code>handle</code>, passing <code>candidate: "0.75"</code> as a VM argument.
+            Do not append a unit. Boolean inputs take <code>true</code> or <code>false</code>; strings are single-line
+            text up to 512 UTF-8 bytes. For a read-only visit, use <code>access: "read"</code> and
+            <code>observe-workflow-parameter.lese</code> without arguments.</p>
+          <p>Pass the exact VM result string to <code>visit.verify</code>. Only <code>prepared</code> allows
+            the host to review and separately call <code>visit.confirm</code> with that same string, once.
+            Always call <code>visit.close()</code> in a finally block. A human taking over or changing the selection
+            cancels the proposal. On <code>parameter:unconfirmed_check_draft</code>, inspect the draft with a fresh
+            read before any further edit. Never replay the write.</p>
+          <p>With the <a href="./tutorial-pwdt-automation.html#leselang-compatibility">pinned test host</a>,
+            run <code>node --test tests/integration/workbench-ui-leselang-parameters.test.mjs</code> from the repository root.
+            The test supplies the host approval, not a model or a new permission bundled in the asset.
+            It closes the exporting page, imports the copy and original into a fresh browser context, rejects
+            the old binding and edits only the newly selected copy.</p>
+        </details>
       </section>
 
       <section class="docs-card docs-section" id="subgraph-library">
@@ -231,11 +505,17 @@
             Orchestra and Agents on temporary loopback ports. It does not update saved projects.</p>
           <pre><code>cargo test --locked --manifest-path workers/rust/Cargo.toml -p kyuubiki-cli --test headless_live \
   parallel_solves::workbench_lese_gate_readback -- --exact --ignored --nocapture</code></pre>
-          <p>This check uses a separate area-only change (0.50 to 0.75 of the original area).
-            Twelve starting loads from 100 to 210 N produce 24 receipts. The first ramp doubles the
-            force. The test compares both first-round displacements with FL/(EA), reads the report
-            without resubmitting, checks it against the UI export and verifies that the blocked migration
-            stays disabled. The ordinary browser fixture tests rejected jobs instead of solving.</p>
+          <p>This check uses the <a href="#lese-parameters">parameter visit</a> on a copy, reads it back
+            and publishes a second revision to the isolated local library. Only the first ramp's thin bar
+            changes (0.50 to 0.75 of the original area). Twelve starting loads from 100 to 210 N give
+            24 job receipts. The first ramp doubles the force. Its displacement FL/(EA) falls by one third.</p>
+          <p>Do not mistake that for the final response. At 100–150 N both versions take the second ramp
+            and end with the same displacement and stress. At 160–210 N the old version reaches 0.30 µm
+            on the first ramp, but the new version needs the second ramp, which doubles the force again
+            and still uses the original 0.50 factor. Final displacement and stress <strong>double</strong>.
+            The test checks both stages, both branch decisions and the exported report. The zero-tolerance
+            first-stage check blocks all twelve pairs and leaves the saved workflow unchanged.
+            The ordinary browser fixture tests rejected jobs instead of solving.</p>
         </details>
         <p>Compare rows by zero-based pair index, workflow ID and case name. Job IDs must be distinct but will differ across runs.
           At 160 N the final stress for B changes from 64,000 to 128,000 Pa and two conditions change.

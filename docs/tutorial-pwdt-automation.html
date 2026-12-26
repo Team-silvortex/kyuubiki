@@ -24,7 +24,7 @@
         </div>
         <div class="docs-links">
           <a class="docs-link" href="./tutorials.html">Tutorial center</a>
-          <a class="docs-link" href="#automatic-study">Start in Hub</a>
+          <a class="docs-link" href="./tutorial-first-research.html#study-request">Start in Hub</a>
           <a class="docs-link" href="#follow-a-beam">Watch and take over</a>
           <a class="docs-link" href="#study-model-card">Connect a new model</a>
           <a class="docs-link" href="#blank-project-truss">From a design brief</a>
@@ -42,7 +42,7 @@
           <strong>Scan designs</strong> to compare sections without creating a project, or
           <a href="#follow-a-beam">Follow in Workbench</a> to watch one editable model change.
           Use matching desktop builds. Hub opens a separate Workbench window; it does not embed an editor.
-          Use the same toolbar button, now <strong>View study</strong>, to return to a run without starting another one.</p>
+          Use <strong>View study</strong> in the toolbar to return to a run without starting another one.</p>
         <p>The scan compares two illustrative materials for a 200 mm cantilever with a rectangular
           cross section. Each section and material runs under three tip loads, each at nominal and
           adverse conditions. Four starting points seed combinations of widths and depths, not just
@@ -171,6 +171,11 @@
           <summary>Hub → Installer → Workbench: let the model write Lese from a blank project</summary>
           <p>Start solvers first. Choose <b>Hub → AI study → Lese</b>, select the model and review the limits in Hub.
             Use approved synthetic data only. The key stays in Hub. Neither of the other windows needs a second model connection.</p>
+          <p>Optional: under <b>Model connection</b>, choose a <b>Partner model</b> available on that same connection.
+            Hub remembers the pair, not your approval. Both models share the call limit and deadline; prices may differ.
+            Only an accepted step can change who writes the next script. Choose <b>Primary only</b> to turn this off.</p>
+          <figure><img loading="lazy" src="./assets/screenshots/hub-lese-handoff.png" width="650" height="214" alt="Hub shows a handoff to the partner for depth sizing after one confirmed solve. Take over remains available."/>
+            <figcaption>macOS development browser, scripted model replies and real local solves. At call 11 of 13, the partner uses the verified first result instead of rebuilding the beam. The report lists the requested models in order.</figcaption></figure>
           <p><b>Who does what?</b> Workbench opens a blank editor. Installer checks the running solvers in its own window;
             it cannot install, start or repair them during this check. Only after a matching receipt can Workbench execute the
             approved Lese steps, save and solve. Workbench confirms the result before Hub offers a successful report.</p>
@@ -735,17 +740,16 @@ cargo build --locked --manifest-path workers/rust/Cargo.toml -p kyuubiki-solver 
 export KYUUBIKI_LESELANG_ROOT="$PWD/../lese-test"
 export KYUUBIKI_LOAD_CASE_SOLVER="$PWD/workers/rust/target/debug/examples/workbench_load_case"
 make test-integration-leselang</code></pre>
-        <p>For live checks, install Web test dependencies, leave test ports unset and run
-          <code>NODE_DEBUG=kyuubiki-lese make test-integration-leselang-live</code>. After the browser suite,
-          isolated Orchestra and Rust Agents verify the <a href="./tutorial-composite-workflow.html#portable-gate">migration gate</a>
-          and a five-grid solid report through the multipart reader. Check navigation, rejection and interruption verdicts,
-          not just VM returns. Match the trace hashes to <code>apps/*/examples/leselang/*.lese</code>; values are omitted.</p>
+        <p>Install Web test dependencies, leave test ports unset and run <code>NODE_DEBUG=kyuubiki-lese make test-integration-leselang-live</code>.
+          Isolated Orchestra and Rust Agents verify the <a href="./tutorial-composite-workflow.html#portable-gate">migration gate</a>,
+          the multipart five-grid solid report and <a href="./tutorial-composite-workflow.html#workflow-run-panel">workflow panels</a>.
+          Check navigation, rejection and interruption verdicts, not just VM returns.
+          Match trace hashes to <code>apps/*/examples/leselang/*.lese</code>; values are omitted.</p>
         <p>The dedicated targets require both inputs above. They check the clean revision, metadata, worker lock,
           compiled bridge and <code>javascript.registered</code> catalog, and report the platform-specific worker hash.
           If set, <code>KYUUBIKI_LESELANG_BRIDGE_ENTRY</code> must point to that checkout's <code>packages/javascript/dist/bridge.js</code>.
           Rebuild the worker and bridge together. Ordinary preview tests may skip VM checks without a checkout.</p>
-        <p>Chromium tests simulate native commands. Hub and Installer link the registered Rust host directly;
-          the browser test bridge is not a Node runtime dependency of the desktop apps.</p>
+        <p>Chromium simulates native commands. Hub and Installer link the Rust host directly without a Node runtime.</p>
       </section>
       <section class="docs-card docs-section">
         <h2 id="load-case-batches">Run a load sweep without changing the working loads</h2>

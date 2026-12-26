@@ -30,6 +30,80 @@ pub(super) fn allowed_agents(lese: &Value) -> Option<HashSet<&str>> {
     Some(allowed)
 }
 
+fn public_model(value: &Value) -> Option<&str> {
+    let name = value.as_str()?;
+    if !(1..=128).contains(&name.len())
+        || name.contains("://")
+        || !name.bytes().enumerate().all(|(i, b)| {
+            b.is_ascii_alphanumeric() || b == b'_' || (i > 0 && b"./:@+-".contains(&b))
+        })
+        || (name.len() >= 32 && name.bytes().all(|b| b.is_ascii_hexdigit()))
+        || name.to_ascii_lowercase().starts_with("sk-")
+        || name.to_ascii_lowercase().starts_with("bearer")
+    {
+        return None;
+    }
+    Some(name)
+}
+
+// A model request is not a transfer of ownership. Only the call matching
+// the accepted script's round can select the author of the following card.
+pub(super) fn planner_lineage(data: &Value) -> Option<bool> {
+    let calls = data["modelCalls"].as_array()?;
+    let lese = &data["lese"];
+    let scripts = lese["programs"].as_array()?;
+    // Routing belongs to a live reply, never to reusable project source.
+    for script in scripts {
+        let source = script["source"].as_str()?;
+        if source
+            .split(['\n', '\r', '\u{2028}', '\u{2029}'])
+            .any(|line| {
+                line.trim_start()
+                    .strip_prefix("//")
+                    .and_then(|s| s.trim_start().get(.."@next-model".len()))
+                    .is_some_and(|prefix| prefix.eq_ignore_ascii_case("@next-model"))
+            })
+        {
+            return None;
+        }
+    }
+    let Some(partner) = lese.get("partner") else {
+        return Some(
+            calls
+                .iter()
+                .all(|c| c.get("model").is_none() && c.get("requestedNext").is_none()),
+        );
+    };
+    let primary = public_model(&lese["model"])?;
+    let partner = public_model(partner)?;
+    if primary == partner || data.get("planner").is_some_and(|p| p["model"] != primary) {
+        return None;
+    }
+    let mut owner = primary;
+    let mut accepted = 0;
+    for (i, call) in calls.iter().enumerate() {
+        let script = scripts.get(accepted)?;
+        if call["model"] != owner || call["stage"] != script["stage"] || call["round"] != i + 1 {
+            return None;
+        }
+        let next = match call.get("requestedNext") {
+            Some(value) => {
+                let name = value.as_str()?;
+                if ![primary, partner].contains(&name) || accepted + 1 >= scripts.len() {
+                    return None;
+                }
+                name
+            }
+            None => owner,
+        };
+        if call["round"] == script["round"] {
+            owner = next;
+            accepted += 1;
+        }
+    }
+    Some(accepted == scripts.len())
+}
+
 pub(super) fn programs(data: &Value, cards: &[&str]) -> Option<bool> {
     let calls = data["modelCalls"].as_array()?;
     let lese = &data["lese"];
@@ -38,6 +112,7 @@ pub(super) fn programs(data: &Value, cards: &[&str]) -> Option<bool> {
         || !(cards.len()..=cards.len() + 3).contains(&calls.len())
         || lese["version"] != "0.5.1"
         || lese["model"].as_str()?.trim().is_empty()
+        || !planner_lineage(data)?
     {
         return None;
     }

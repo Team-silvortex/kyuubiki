@@ -44,7 +44,9 @@ async function confirmsAgent(port, id, pinned, requiredSolver, observe = false, 
           assert.equal(result.deployment_readiness.agent_id, id);
           assert.equal(result.deployment_readiness.ready, true);
           const method = requiredSolver ?? "solve_truss_2d";
-          assert.ok(result.protocol.methods.includes(method), id + " lacks " + method);
+          for (const name of Array.isArray(method) ? method : [method]) {
+            assert.ok(result.protocol.methods.includes(name), id + " lacks " + name);
+          }
           assert.match(executable_sha256, /^[0-9a-f]{64}$/);
         }
         if (pinned) {

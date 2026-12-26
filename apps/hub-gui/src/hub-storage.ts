@@ -16,6 +16,7 @@ import {
   loadHubWorkloadLibrary as loadStoredHubWorkloadLibrary,
   persistHubWorkloadLibrary as persistStoredHubWorkloadLibrary,
 } from "./hub-workload-library.js";
+import { validModelPair } from "./hub-lese-planners.js";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -31,6 +32,7 @@ export type HubAssistantSettings = {
   baseUrl: string;
   protocol: "chat" | "ollama" | "responses";
   model: string;
+  lesePartner?: string;
 };
 
 export type HubHotLogSettings = {
@@ -101,6 +103,7 @@ export function loadHubAssistantSettings(): HubAssistantSettings {
       baseUrl: String(parsed.baseUrl || ""),
       protocol: parsed.protocol === "ollama" || parsed.protocol === "responses" ? parsed.protocol : "chat",
       model: String(parsed.model || ""),
+      ...(validModelPair(parsed.model, parsed.lesePartner) && { lesePartner: String(parsed.lesePartner) }),
     };
   } catch {
     return { mode: "local", baseUrl: "", protocol: "chat", model: "" };
@@ -108,7 +111,15 @@ export function loadHubAssistantSettings(): HubAssistantSettings {
 }
 
 export function persistHubAssistantSettings(settings: HubAssistantSettings): void {
-  window.localStorage.setItem(HUB_ASSISTANT_SETTINGS_KEY, JSON.stringify(settings));
+  const { mode, baseUrl, protocol, model } = settings;
+  const saved = loadHubAssistantSettings();
+  // A partner is a preference for this exact connection, not a standing grant.
+  // Editing the primary or changing routes detaches it. Empty means explicit opt-out.
+  const same = saved.baseUrl === baseUrl && saved.protocol === protocol && saved.model === model;
+  const lesePartner = settings.lesePartner ?? (same ? saved.lesePartner : undefined);
+  window.localStorage.setItem(HUB_ASSISTANT_SETTINGS_KEY, JSON.stringify({
+    mode, baseUrl, protocol, model, ...(validModelPair(model, lesePartner) && { lesePartner }),
+  }));
 }
 
 export function loadHubAssistantTrustedHosts(): Set<string> {

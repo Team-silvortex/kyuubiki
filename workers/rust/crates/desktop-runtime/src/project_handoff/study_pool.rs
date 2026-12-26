@@ -13,6 +13,7 @@ pub enum Study {
     Stand,
     Beam,
     Field,
+    Harness,
 }
 
 impl Study {
@@ -22,6 +23,7 @@ impl Study {
             Self::Stand => "inspect-stand-",
             Self::Beam => "inspect-beam-",
             Self::Field => "inspect-field-",
+            Self::Harness => "inspect-harness-",
         }
     }
 
@@ -30,6 +32,8 @@ impl Study {
             Self::Truss => &["solve_truss_2d"],
             Self::Stand => &["solve_truss_3d"],
             Self::Beam => &["solve_beam_1d"],
+            // Harness discovers the intersection; it has no mandatory example solver.
+            Self::Harness => &[],
             // The starter with four prescribed temperatures ends at heat.
             Self::Field => &[
                 "solve_electrostatic_plane_triangle_2d",
@@ -42,15 +46,21 @@ impl Study {
     }
 
     fn from_ticket(view: &str) -> Option<Self> {
-        [Self::Truss, Self::Stand, Self::Beam, Self::Field]
-            .into_iter()
-            .find(|kind| {
-                view.strip_prefix(kind.prefix()).is_some_and(|v| {
-                    v.len() == 32
-                        && v.bytes()
-                            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
-                })
+        [
+            Self::Truss,
+            Self::Stand,
+            Self::Beam,
+            Self::Field,
+            Self::Harness,
+        ]
+        .into_iter()
+        .find(|kind| {
+            view.strip_prefix(kind.prefix()).is_some_and(|v| {
+                v.len() == 32
+                    && v.bytes()
+                        .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
             })
+        })
     }
 }
 
@@ -62,6 +72,8 @@ pub(super) fn is_inspection(view: &str) -> bool {
 pub struct Pool {
     kind: Study,
     members: Vec<Member>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    solvers: Vec<String>,
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -87,6 +99,7 @@ fn observe(
     let mut pool = Pool {
         kind,
         members: vec![],
+        solvers: vec![],
     };
     let addresses = endpoints
         .split(',')
@@ -104,11 +117,41 @@ fn observe(
     }
     for addr in addresses {
         let desc = probe(addr)?;
-        let (first, rest) = kind.solvers().split_first().ok_or(BAD)?;
-        let id = first_research::check_solver(&desc, first)?;
-        for method in rest {
-            first_research::check_solver(&desc, method)?;
-        }
+        let id = if kind == Study::Harness {
+            let methods = desc["protocol"]["methods"].as_array().ok_or(BAD)?;
+            if pool.members.is_empty() {
+                pool.solvers = methods
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .filter(|name| {
+                        name.starts_with("solve_")
+                            && (7..=96).contains(&name.len())
+                            && name
+                                .bytes()
+                                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
+                    })
+                    .map(str::to_owned)
+                    .collect();
+                pool.solvers.sort_unstable();
+                pool.solvers.dedup();
+                if pool.solvers.len() > 512 {
+                    return Err(BAD.into());
+                }
+            } else {
+                pool.solvers
+                    .retain(|name| methods.iter().any(|method| method == name));
+            }
+            // Check identity, readiness, capacity and admission on every peer.
+            let method = pool.solvers.first().ok_or("study:capability")?;
+            first_research::check_solver(&desc, method)?
+        } else {
+            let (first, rest) = kind.solvers().split_first().ok_or(BAD)?;
+            let id = first_research::check_solver(&desc, first)?;
+            for method in rest {
+                first_research::check_solver(&desc, method)?;
+            }
+            id
+        };
         if pool
             .members
             .iter()
@@ -188,6 +231,7 @@ pub struct Inspection {
 enum Methods {
     Single { solver: &'static str },
     Chain { solvers: &'static [&'static str] },
+    Common { solvers: Vec<String> },
 }
 
 impl From<Study> for Methods {
@@ -236,7 +280,13 @@ fn inspect_at(
         Ok((
             Inspection {
                 ticket: target,
-                methods: kind.into(),
+                methods: if kind == Study::Harness {
+                    Methods::Common {
+                        solvers: pool.solvers,
+                    }
+                } else {
+                    kind.into()
+                },
                 count: pool.members.len(),
             },
             true,
@@ -247,7 +297,7 @@ fn inspect_at(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use Study::{Beam, Field, Stand, Truss};
+    use Study::{Beam, Field, Harness, Stand, Truss};
 
     #[test]
     #[ignore = "requires two isolated test workers and explicit endpoints"]
@@ -265,7 +315,7 @@ mod tests {
             crate::runtime_control::local_study_endpoints().unwrap(),
             endpoints
         );
-        for kind in [Truss, Stand, Beam, Field] {
+        for kind in [Truss, Stand, Beam, Field, Harness] {
             let pool = read_pool(kind).unwrap();
             assert_eq!(pool.members[0].id, "owned-live-agent");
             assert_eq!(pool.members[1].id, "owned-live-peer");
@@ -371,6 +421,37 @@ mod tests {
         for index in 0..Field.solvers().len() {
             assert!(test(Some(index)).is_err());
         }
+    }
+
+    #[test]
+    fn harness_inspection_pins_common_solver_evidence_not_a_demo_profile() {
+        let ticket = format!("inspect-harness-{}", "1".repeat(32));
+        assert_eq!(Study::from_ticket(&ticket), Some(Harness));
+        let inspect = |second: Value| {
+            observe(Harness, "127.0.0.1:18081,127.0.0.1:18082", |addr| {
+                let mut desc = fixture(&addr.port().to_string(), "a");
+                desc["protocol"]["methods"] = if addr.port() == 18081 {
+                    json!([
+                        "control",
+                        "solve_x",
+                        "solve_y",
+                        "solve_x",
+                        "solve_not/a/method"
+                    ])
+                } else {
+                    second.clone()
+                };
+                Ok(desc)
+            })
+        };
+        let a = inspect(json!(["solve_y", "solve_x", "control"])).unwrap();
+        let b = inspect(json!(["solve_x", "solve_y"])).unwrap();
+        assert_eq!(a.solvers, ["solve_x", "solve_y"]);
+        assert_eq!(a.evidence(), b.evidence());
+        let c = inspect(json!(["solve_y", "solve_z"])).unwrap();
+        assert_eq!(c.solvers, ["solve_y"]);
+        assert_ne!(a.evidence(), c.evidence());
+        assert!(inspect(json!(["solve_z", "control", "solve_not/a/method"])).is_err());
     }
 
     #[test]

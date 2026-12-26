@@ -4,6 +4,7 @@ import test from "node:test";
 import { launchIntegrationBrowser, pendingStep } from "./playwright-browser.shared.mjs";
 import { chromium, openQualificationBuilder, startIsolatedWorkbenchUiRuntime } from "./workbench-ui-isolated.shared.mjs";
 import { runPanelLese } from "./workbench-panel-leselang.shared.mjs";
+import { describe, parameterRunner } from "./workbench-leselang-parameter.shared.mjs";
 import { beamDraftWindow } from "./workbench-beam-handoff.shared.mjs";
 
 const root = process.env.KYUUBIKI_LESELANG_ROOT;
@@ -39,6 +40,8 @@ async function reviewedBatch() {
   const { graph } = await fixture("load-ramp.workflow.json");
   const gate = await fixture("load-ramp.gate.json");
   const group = prepareGroup(graph, ["narrow", "thin"], "Thin");
+  group.parameters = [{ name: "Area factor", node: "narrow", path: ["rules", "0", "scale"],
+    numeric: { unit: "×", min: 0.25, max: 0.85 } }];
   const original = saveGroup(graph, group);
   const revision = (graph, key) => ({ graph: definitionOf(graph, group.id), key: key.repeat(32) });
   // More than one VM string even if the backend rejects every job.
@@ -50,26 +53,96 @@ async function reviewedBatch() {
   gate.metrics[0].relativePercent = 0;
   const asset = { id: "a".repeat(32), versions: [revision(original, "1")], gate };
   const pinned = linkMatchingGroup(original, group.id, asset);
-  const next = structuredClone(original);
-  next.nodes.find(n => n.id === "narrow").config.rules[0].scale = 0.75;
-  asset.versions.push(revision(next, "2"));
   const record = { id: graph.id, name: graph.name, summary: "", version: graph.version, sourceWorkflowId: graph.id,
     promotedAt: "2026-12-01T12:00:00.000Z", graph: pinned };
   return { asset, record, assets: ASSET_LIBRARY, workflows: WORKBENCH_LOCAL_WORKFLOWS_KEY };
 }
 
+async function inspectFeedback(page, phase) {
+  const inspector = page.locator("dialog.sg-editor[open] aside");
+  const badge = inspector.locator('[data-sg-lese="' + phase + '"]');
+  await badge.waitFor({ state: "visible" });
+  assert.match(await badge.textContent(), /0\.5 → 0\.75 ×/);
+  if (process.env.KYUUBIKI_UPDATE_DOC_SCREENSHOTS !== "1") return;
+  const box = await inspector.boundingBox();
+  const fields = await inspector.locator(".sg-instance-fields fieldset:has([data-sg-lese])").boundingBox();
+  await page.screenshot({
+    path: "docs/assets/screenshots/workbench-lese-parameter-" + phase + ".png",
+    clip: { ...box, height: Math.min(box.height, fields.y + fields.height - box.y) },
+  });
+}
+
+async function prepareLocalRevision(page, seed) {
+  const runner = await parameterRunner(page, root);
+  await page.locator('[data-asset-action="copy"]').click();
+  const control = page.locator(".sg-param input[type=number]");
+  assert.equal(await control.inputValue(), "0.5");
+  await runner.visit("Area factor", "0.75", async (r, confirm) => {
+    assert.equal(r.phase, "prepared");
+    assert.equal(r.before, 0.5);
+    assert.equal(r.proposed, 0.75);
+    assert.deepEqual(r.numeric, { unit: "×", min: 0.25, max: 0.85 });
+    assert.equal(await control.inputValue(), "0.5");
+    await inspectFeedback(page, "preview");
+    assert.equal((await confirm()).actual, 0.75);
+    await inspectFeedback(page, "draft");
+    assert.equal(await control.inputValue(), "0.75");
+  });
+  await runner.visit("Area factor", undefined, r => {
+    assert.equal(r.phase, "observed");
+    assert.equal(r.before, 0.75);
+  });
+  // Publishing this local test revision is an independent user action, not
+  // part of either Lese grant. The saved workflow stays pinned to v1.
+  const library = () => page.evaluate(key => JSON.parse(localStorage.getItem(key))[0], seed.assets);
+  assert.deepEqual(await library(), seed.asset);
+  await page.locator("[data-subgraph-assets]").click();
+  assert.equal(await describe(page), null);
+  await page.locator("[data-asset-id]").click();
+  await page.locator('[data-asset-action="publish"]').click();
+  const review = page.locator('dialog[data-review="publish"][open]');
+  await review.locator("[data-review-confirm]").click();
+  const updated = await library();
+  assert.equal(updated.versions.length, 2);
+  assert.deepEqual(updated.versions[0], seed.asset.versions[0]);
+  assert.deepEqual(updated.versions.map(v => v.graph.nodes.find(n => n.kind === "transform").config.rules[0].scale),
+    [0.5, 0.75]);
+}
+
 function checkAxialSolution(rows, cases) {
+  const changed = [];
   for (const [i, row] of rows.entries()) {
     const { tip_force, area, length, youngs_modulus } = cases[i].inputs.start;
-    // The first ramp doubles the force. Only the thin bar's area factor changes.
-    const displacement = scale => (2 * tip_force * length) / (area * scale * youngs_modulus);
-    const metric = row.checks.find(c => c.field === "thin.result/tip_displacement");
-    assert.equal(metric?.kind, "metric");
-    assert.ok(Math.abs(metric.before / displacement(0.5) - 1) < 1e-10);
-    assert.ok(Math.abs(metric.after / displacement(0.75) - 1) < 1e-10);
-    assert.equal(metric.pass, false);
+    // Only the first thin section was exposed. The next ramp doubles the
+    // load again and uses its own, unchanged section, not the edited scale.
+    function axial(scale) {
+      const stress = 2 * tip_force / (area * scale);
+      const first = stress * length / youngs_modulus;
+      const advance = first < 3e-7;
+      const finalStress = advance ? 4 * tip_force / (area * 0.5) : stress;
+      const tip = finalStress * length / youngs_modulus;
+      assert.ok(tip >= 3e-7, "fixture should finish within two ramps");
+      return { first, advance, finalStress, tip };
+    }
+    const old = axial(0.5), next = axial(0.75);
+    function check(field, before, after, pass) {
+      const metric = row.checks.find(c => c.field === field);
+      assert.equal(metric?.kind, "metric");
+      assert.ok(Math.abs(metric.before / before - 1) < 1e-10, row.name + " before " + field);
+      assert.ok(Math.abs(metric.after / after - 1) < 1e-10, row.name + " after " + field);
+      assert.equal(metric.pass, pass);
+    }
+    const samePath = old.advance === next.advance;
+    check("thin.result/tip_displacement", old.first, next.first, false);
+    check("reached.pair/thin_tip_displacement", old.tip, next.tip, samePath);
+    check("reached.pair/thin_max_stress", old.finalStress, next.finalStress, samePath);
+    const branches = row.checks.filter(c => c.kind === "branch");
+    assert.deepEqual(branches.map(c => c.field).sort(), samePath ? [] : ["target", "target__r2"]);
+    assert.ok(branches.every(c => !c.pass));
+    if (!samePath) changed.push(tip_force);
     assert.equal(row.state, "blocked");
   }
+  assert.deepEqual(changed, [160, 170, 180, 190, 200, 210]);
 }
 
 async function captureJobs(page, posts, firstJob) {
@@ -116,6 +189,8 @@ test("Lese runs one reviewed migration, reconstructs the exported report and los
     await builder.locator('[data-workflow-subgraphs="open"]').click();
     await page.locator("[data-subgraph-assets]").click();
     await page.locator("[data-asset-id]").click();
+    await prepareLocalRevision(page, seed);
+    assert.equal(posts.length, 0);
     await page.locator("[data-workflow-target]").check();
     await page.locator('[data-asset-action="batch"]').click();
     const wizard = page.locator("dialog[data-migration][open]");
@@ -123,6 +198,8 @@ test("Lese runs one reviewed migration, reconstructs the exported report and los
     await wizard.locator("[data-migration-gate]").click();
     await page.waitForFunction(() => typeof window.__kyuubikiWorkflowGateLeseControls === "function");
     const grant = await page.evaluateHandle(() => window.__kyuubikiWorkflowGateLeseControls());
+    assert.deepEqual(await grant.evaluate(controls => Object.keys(controls).sort()),
+      ["gate_next", "gate_part", "gate_report", "gate_start"], "parameter declarations do not grant editing controls");
     const run = name => runPanelLese(page, root, name, null, undefined, grant);
     try {
       const start = await run("check-workflow-gate.lese");
@@ -156,6 +233,22 @@ test("Lese runs one reviewed migration, reconstructs the exported report and los
       if (live) checkAxialSolution(report.rows, seed.asset.gate.cases);
       assert.deepEqual(await run("check-workflow-gate.lese"), header);
       assert.equal(posts.length, receipts.length);
+      const submitted = posts.map(({ graph, input_artifacts }) => {
+        assert.equal(Object.hasOwn(graph, "editor_subgraphs"), false);
+        const narrow = graph.nodes.find(node => node.id === "narrow");
+        for (const id of ["narrow__r2", "narrow__r3"]) {
+          assert.equal(graph.nodes.find(node => node.id === id).config.rules[0].scale, 0.5);
+        }
+        return [input_artifacts.start.tip_force, narrow.config.rules[0].scale];
+      });
+      const expected = seed.asset.gate.cases.flatMap(({ inputs }) =>
+        [0.5, 0.75].map(scale => [inputs.start.tip_force, scale]));
+      assert.deepEqual(submitted.sort(), expected.sort(), "one old and one new solve for every load");
+      const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), seed.workflows);
+      assert.deepEqual(stored, [seed.record], "a blocked gate must not migrate the saved workflow");
+      if (live && process.env.KYUUBIKI_PANEL_SHOTS) {
+        await download.saveAs(process.env.KYUUBIKI_PANEL_SHOTS + "/area-factor-live-gate.json");
+      }
       t.diagnostic((live ? "Live" : "Fixture") + ": " + posts.length + " jobs, " + manifest.parts + " parts");
       await wizard.locator("[data-migration-back]").click();
       assert.equal(await wizard.locator("[data-migration-next]").isDisabled(), true);

@@ -1530,7 +1530,13 @@ Workbench  7ecd879fa120b1dd453d898f0007fd137c0fb651ed7c9560999aa233972093fd</cod
         <p>Hub、Workbench 和 Installer 共用<a href="./tutorial-pwdt-automation.html#leselang-compatibility">锁定的 Lese 0.5.1 宿主</a>。
           准备好宿主和原生求解器后，执行 <code>make test-integration-leselang</code> 检查三个界面。
           需要验证实际求解时，备好 Web 测试依赖，改用 <code>make test-integration-leselang-live</code>。
-          除界面测试外，它还会在临时本机端口启动 Orchestra 和 Rust Agent，核对迁移门禁与三维网格报告的分段回读。
+          除界面测试外，它还会在临时本机端口启动 Orchestra 和 Rust Agent，核对迁移门禁、三维网格报告的分段回读，
+          以及<a href="./tutorial-composite-workflow.html#workflow-run-panel">四个可直接导入的工作流面板</a>。
+          面板验收按八个任务 ID 回读执行记录：12 次轴杆求解、2 次三维求解、1 次稳态导热求解，加上
+          2 次面载荷转换，合计 15 次物理求解、17 次 Agent 执行。关闭面板后用“接着查看”核对同一任务 ID，
+          不能产生新作业。双杆算例用 160 N、首轮截面系数 0.5 提交，再把 0.65 应用到草稿，暂不重算。
+          切到运行记录或建模工具后返回，“接着查看”应显示 0.5 和原任务编号；取消替换，草稿仍为 0.65、160 N。
+          这只验证同一工作区、同一目录项内的恢复。切换目录项或重启前，请先保存或导出草稿。
           不能把未设置宿主时跳过的普通预览测试算作 Lese 验收。
           在每个次版本的首次候选验收、以及 GUI 适配层变更时随这条回归核对一次；
           记录本地版本、提交、协议和产物摘要。平时不轮询上游，不自动升级。维护方通知变更时提前复核。</p>

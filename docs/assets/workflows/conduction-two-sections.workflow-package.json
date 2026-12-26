@@ -1,0 +1,210 @@
+{
+  "format": "kyuubiki.workflow-package",
+  "version": 1,
+  "package_id": "conduction-two-sections",
+  "name": "Steady conduction · two sections",
+  "summary": "Synthetic 300 mm rod with an interface at 120 mm. Prescribed temperatures in °C, no internal heating or interface resistance.",
+  "tags": [
+    "thermal",
+    "heat_bar_1d"
+  ],
+  "package_version": "1.0.0",
+  "exported_at": "2026-12-26T02:35:00.164Z",
+  "search_index": {
+    "domains": [
+      "thermal"
+    ],
+    "capability_tags": [
+      "1d",
+      "bar",
+      "heat",
+      "heat_bar_1d",
+      "input",
+      "output",
+      "solve",
+      "thermal"
+    ],
+    "operator_ids": [
+      "solve.heat_bar_1d"
+    ],
+    "entry_artifacts": [
+      "study_model/heat_bar_1d"
+    ],
+    "output_artifacts": [
+      "result/heat_bar_1d"
+    ]
+  },
+  "contract_manifest": {
+    "dataset_value_ids": [],
+    "entry_contracts": [
+      {
+        "node_id": "rod",
+        "artifact_type": "study_model/heat_bar_1d",
+        "description": "model"
+      }
+    ],
+    "output_contracts": [
+      {
+        "node_id": "probe",
+        "artifact_type": "result/heat_bar_1d",
+        "description": "result"
+      }
+    ]
+  },
+  "runtime_manifest": {
+    "required_operator_ids": [
+      "solve.heat_bar_1d"
+    ],
+    "sample_input_node_ids": [
+      "rod"
+    ],
+    "included_input_text_node_ids": [
+      "rod"
+    ],
+    "bridge_seed_summaries": [],
+    "dispatch_policy": {
+      "authority_mode": "central_operator_library",
+      "agent_cache_policy": "ephemeral_fetch",
+      "missing_operator_behavior": "fetch_from_orchestra",
+      "agent_library_replication": "forbidden"
+    },
+    "operator_fetch_plan": [
+      {
+        "operator_id": "solve.heat_bar_1d",
+        "execution_mode": "orchestra_fetch",
+        "source_ref": "orchestra://operator/solve.heat_bar_1d",
+        "package_ref": "orchestra://operator-package/solve.heat_bar_1d",
+        "package_version": "library-managed",
+        "placement_tags": [
+          "thermal"
+        ],
+        "required_capabilities": [
+          "solver_rpc"
+        ],
+        "cache_scope": "job"
+      }
+    ]
+  },
+  "workflow": {
+    "id": "conduction-two-sections",
+    "source_workflow_id": "conduction-two-sections",
+    "source_workflow_name": "Steady conduction · two sections",
+    "graph": {
+      "schema_version": "kyuubiki.workflow-graph/v1",
+      "id": "conduction-two-sections",
+      "name": "Steady conduction · two sections",
+      "version": "1.0.0",
+      "entry_nodes": [
+        "rod"
+      ],
+      "output_nodes": [
+        "probe"
+      ],
+      "nodes": [
+        {
+          "id": "rod",
+          "kind": "input",
+          "inputs": [],
+          "outputs": [
+            {
+              "id": "model",
+              "artifact_type": "study_model/heat_bar_1d"
+            }
+          ]
+        },
+        {
+          "id": "conduction",
+          "kind": "solve",
+          "operator_id": "solve.heat_bar_1d",
+          "inputs": [
+            {
+              "id": "model",
+              "artifact_type": "study_model/heat_bar_1d"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "artifact_type": "result/heat_bar_1d"
+            }
+          ]
+        },
+        {
+          "id": "probe",
+          "kind": "output",
+          "inputs": [
+            {
+              "id": "result",
+              "artifact_type": "result/heat_bar_1d"
+            }
+          ],
+          "outputs": []
+        }
+      ],
+      "edges": [
+        {
+          "id": "thermal_model",
+          "from": {
+            "node": "rod",
+            "port": "model"
+          },
+          "to": {
+            "node": "conduction",
+            "port": "model"
+          },
+          "artifact_type": "study_model/heat_bar_1d"
+        },
+        {
+          "id": "read_temperature",
+          "from": {
+            "node": "conduction",
+            "port": "result"
+          },
+          "to": {
+            "node": "probe",
+            "port": "result"
+          },
+          "artifact_type": "result/heat_bar_1d"
+        }
+      ]
+    },
+    "editor_results": {
+      "version": 1,
+      "items": [
+        {
+          "kind": "metric",
+          "title": "Peak temperature",
+          "output": "probe.result",
+          "source_unit": "°C",
+          "unit": "°C",
+          "path": "/max_temperature"
+        },
+        {
+          "kind": "metric",
+          "title": "Heat flux magnitude",
+          "output": "probe.result",
+          "source_unit": "W/m²",
+          "unit": "kW/m²",
+          "path": "/max_heat_flux"
+        },
+        {
+          "kind": "xy",
+          "title": "Temperature",
+          "output": "probe.result",
+          "path": "/nodes",
+          "x_title": "Position",
+          "x_path": "/x",
+          "x_source_unit": "m",
+          "x_unit": "mm",
+          "y_path": "/temperature",
+          "source_unit": "°C",
+          "unit": "°C"
+        }
+      ]
+    },
+    "input_artifact_texts": {
+      "rod": "{\n  \"nodes\": [\n    {\n      \"id\": \"p0\",\n      \"x\": 0,\n      \"fix_temperature\": true,\n      \"temperature\": 80,\n      \"heat_load\": 0\n    },\n    {\n      \"id\": \"p1\",\n      \"x\": 0.02,\n      \"fix_temperature\": false,\n      \"temperature\": 0,\n      \"heat_load\": 0\n    },\n    {\n      \"id\": \"p2\",\n      \"x\": 0.05,\n      \"fix_temperature\": false,\n      \"temperature\": 0,\n      \"heat_load\": 0\n    },\n    {\n      \"id\": \"p3\",\n      \"x\": 0.09,\n      \"fix_temperature\": false,\n      \"temperature\": 0,\n      \"heat_load\": 0\n    },\n    {\n      \"id\": \"p4\",\n      \"x\": 0.12,\n      \"fix_temperature\": false,\n      \"temperature\": 0,\n      \"heat_load\": 0\n    },\n    {\n      \"id\": \"p5\",\n      \"x\": 0.16,\n      \"fix_temperature\": false,\n      \"temperature\": 0,\n      \"heat_load\": 0\n    },\n    {\n      \"id\": \"p6\",\n      \"x\": 0.225,\n      \"fix_temperature\": false,\n      \"temperature\": 0,\n      \"heat_load\": 0\n    },\n    {\n      \"id\": \"p7\",\n      \"x\": 0.3,\n      \"fix_temperature\": true,\n      \"temperature\": 20,\n      \"heat_load\": 0\n    }\n  ],\n  \"elements\": [\n    {\n      \"id\": \"e0\",\n      \"node_i\": 0,\n      \"node_j\": 1,\n      \"area\": 0.001,\n      \"conductivity\": 15\n    },\n    {\n      \"id\": \"e1\",\n      \"node_i\": 1,\n      \"node_j\": 2,\n      \"area\": 0.001,\n      \"conductivity\": 15\n    },\n    {\n      \"id\": \"e2\",\n      \"node_i\": 2,\n      \"node_j\": 3,\n      \"area\": 0.001,\n      \"conductivity\": 15\n    },\n    {\n      \"id\": \"e3\",\n      \"node_i\": 3,\n      \"node_j\": 4,\n      \"area\": 0.001,\n      \"conductivity\": 15\n    },\n    {\n      \"id\": \"e4\",\n      \"node_i\": 4,\n      \"node_j\": 5,\n      \"area\": 0.001,\n      \"conductivity\": 45\n    },\n    {\n      \"id\": \"e5\",\n      \"node_i\": 5,\n      \"node_j\": 6,\n      \"area\": 0.001,\n      \"conductivity\": 45\n    },\n    {\n      \"id\": \"e6\",\n      \"node_i\": 6,\n      \"node_j\": 7,\n      \"area\": 0.001,\n      \"conductivity\": 45\n    }\n  ]\n}"
+    },
+    "input_artifact_contract_warnings": {}
+  }
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { createWorkflowSession } from "@/components/workbench/workflow/workspace";
 import { WorkbenchWorkflowSectionMount } from "@/components/workbench/workbench-workflow-section-mount";
 import { buildWorkbenchWorkflowLabels } from "@/components/workbench/workbench-shell-copy-composition";
 import { copyByLanguage } from "@/components/workbench/workbench-copy";
@@ -336,6 +337,7 @@ export default function WorkflowBenchmarkPage() {
   );
   const workflowOperatorDescriptors = useMemo(() => buildSyntheticOperatorDescriptors(), []);
   const [surfaceTab, setSurfaceTab] = useState<WorkflowSurfaceTab>("overview");
+  const [workflowSession] = useState(() => createWorkflowSession(() => () => true));
   const [selectedWorkflowId, setSelectedWorkflowId] = useState<string | null>(primaryWorkflowId);
   const [workflowRuns, setWorkflowRuns] = useState<WorkflowRunRecord[]>(buildSyntheticRuns());
   const selectedWorkflow = workflowCatalogEntries.find((entry) => entry.id === selectedWorkflowId) ?? workflowCatalogEntries[0] ?? null;
@@ -364,6 +366,7 @@ export default function WorkflowBenchmarkPage() {
         setWorkflowRuns={setWorkflowRuns}
         runWorkflowCatalogEntry={() => {}}
         runWorkflowDraft={() => {}}
+        workflowSession={workflowSession}
         openHistoryJob={() => {}}
         setSystemAlerts={() => {}}
       />

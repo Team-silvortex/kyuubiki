@@ -20,6 +20,7 @@ import type {
   WorkflowValidationFixBatchResult,
 } from "@/components/workbench/workflow/workbench-workflow-validation-types";
 import { normalizeBridgeConfigWithSupport } from "@/lib/workbench/workflow-bridge-contract-support";
+import { validResultPanel } from "@/lib/workbench/workflow-result-panel";
 
 export type {
   WorkflowGraphValidationIssue,
@@ -31,9 +32,13 @@ export function validateWorkflowGraphDefinition(
   entryInputs: WorkflowCatalogEntryArtifact[],
   outputArtifacts: WorkflowCatalogEntryArtifact[],
   operatorDescriptors: WorkflowOperatorDescriptor[] = [],
+  invalidPanel = "Check the result panel's output bindings and units.",
 ): WorkflowGraphValidationIssue[] {
   if (!graph) return [];
   const issues: WorkflowGraphValidationIssue[] = [];
+  if (!validResultPanel(graph, graph.editor_results)) {
+    issues.push({ id: "editor-results", level: "warning", message: invalidPanel });
+  }
   const nodeMap = buildNodeMap(graph);
 
   for (const nodeId of graph.entry_nodes ?? []) {

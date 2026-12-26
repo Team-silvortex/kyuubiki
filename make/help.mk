@@ -263,7 +263,7 @@ help:
 	@echo "  make test-integration-direct-mesh Run the direct_mesh_gui LAN agent solve + chunk smoke test"
 	@echo "  make test-integration-desktop-gui Run Hub + Installer + Workbench desktop preview regression checks"
 	@echo "  make test-integration-leselang Run all three GUI hosts with pinned Lese and the native load-case solver"
-	@echo "  make test-integration-leselang-live Also verify migration and multipart solid reports on local Agents"
+	@echo "  make test-integration-leselang-live Also verify workflow panels, migration and multipart solid reports on local Agents"
 	@echo "  make test-integration-benchmark-profile-index Run benchmark profile index contract smoke tests"
 	@echo "  make test-integration-direct-mesh-docker Run the remote direct_mesh_gui Docker regression by default; use LOCAL_DOCKER=1 for local Docker"
 	@echo "  make test-integration-remote-ssh-fixture Run the explicit local Docker sshd fixture probe"

@@ -22,6 +22,9 @@ import type { WorkflowAuditNavigationTarget } from "@/components/workbench/workf
 export const EMPTY_PROTOCOL_AGENTS: ProtocolAgentDescriptor[] = [];
 
 export type WorkbenchWorkflowBuilderCardProps = {
+  onConfigureDraft?: (graph: WorkflowGraphDefinition, texts: Record<string, string>) => boolean;
+  panelDraft?: import("./run-panel/model").RunSource | null;
+  openDraft?: import("./workspace").WorkflowSession["openDraft"];
   labels: WorkflowSidebarLabels;
   selectedWorkflow: WorkflowCatalogEntry | null;
   operatorDescriptors?: WorkflowOperatorDescriptor[];

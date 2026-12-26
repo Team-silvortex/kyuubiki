@@ -115,7 +115,7 @@ For the three-app Lese 0.5.1 suite, follow the [host and solver setup](tutorial-
 and run `make test-integration-leselang`. Unlike the individual shell tests,
 this target fails if the host checkout or native load-case solver is missing.
 With Web test dependencies installed, use `make test-integration-leselang-live`
-to add two isolated checks against real Agents. Neither target qualifies native
+to add three isolated checks against real Agents. Neither target qualifies native
 desktop typography.
 
 ## Shipped support packs

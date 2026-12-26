@@ -627,7 +627,7 @@ function buildHubAppEventsContext() {
     setAssistantMode, setAssistantOutput, setAssistantPanelOpen,
     syncAssistantSettingsFromInputs, updateAssistantEndpointPolicy,
     research: { validateAssistantBaseUrl, ensureAssistantHostTrust, assistantHostRequiresTrust,
-      rememberHubAssistantAudit, invokeTauri, runActionWithOptions },
+      rememberHubAssistantAudit, invokeTauri, runActionWithOptions, showStudyHome },
     clearHubWorkloadLibrary, importHubWorkloadLibrary, renderHubWorkloadLibrary, setWorkloadLibraryOutput,
     fetchWorkflowCatalog, renderWorkflowCatalog, setWorkflowCatalogOutput,
     refreshDesktopStatusOutput, refreshHotRuntimeLog, refreshObserveRuntimeLog, refreshRuntimeStatus,
@@ -641,13 +641,15 @@ function buildHubAppEventsContext() {
   };
 }
 
+function showStudyHome() {
+  setSection("projects");
+  setProjectsPage("start");
+}
+
 const hubBundleCreation = bindHubBundleCreation({
   invokeTauri, runActionWithOptions, setProjectBundlePath,
   showBundleTools: () => setProjectsPage("bundles"),
-  showStudyHome: () => {
-    setSection("projects");
-    setProjectsPage("start");
-  },
+  showStudyHome,
   showLocalRuntime: (restart) => {
     const section = restart ? "deploy" : "runtimes";
     setSection(section);
@@ -707,7 +709,7 @@ mountShellPalette(guiShell.host, [
   ...elements.panelPageButtons.map(button => ({ button, page: button.dataset.panelPageGroup, tab: button.dataset.panelPage })),
 ], desktopSettings?.show, [
   { button: document.getElementById("model-control-open"), keywords: "model control assistant ai api llm", show: openModelControl },
-  { button: document.getElementById("hub-mission-open"), keywords: "study research ai beam cantilever 自动研究 悬臂梁", show: study.open },
+  { button: document.getElementById("hub-mission-open"), keywords: "study research ai harness lese beam cantilever 自主研究 自动研究 悬臂梁", show: study.open },
 ]);
 const shellVisit = bindShellVisits(() => state.projectRouteRevision, () => state.isBusy);
 export function createHubLeselangSessionControls(profile = "tools", modelProfile) {

@@ -152,6 +152,9 @@ export async function checkStudyAuthoring(t, { browser, carrier, dist, hubUrl })
     let intervened = false;
     const pending = runShellLese({ page, carrier, endpoint, sdk, program, profile: "study",
       async beforeClick() {
+        await page.locator("#home-study-settings").click();
+        await page.locator("#home-study-route").selectOption("");
+        await page.locator("#home-study-settings").click();
         await page.locator("#hub-mission-open").click();
         assert.equal(await room.isVisible(), true);
         await close();

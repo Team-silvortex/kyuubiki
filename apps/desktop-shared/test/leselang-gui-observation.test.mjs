@@ -4,9 +4,24 @@ import { pathToFileURL } from "node:url";
 import path from "node:path";
 import { installShellAutomation } from "../ui/gui-automation.js";
 import { createLeselangPageObservation } from "../ui/leselang-gui-observation.js";
-import { createLeselangHubControls } from "../ui/leselang-hub.js";
+import { createLeselangHubControls, createLeselangStudyControls } from "../ui/leselang-hub.js";
 import { createLeselangInstallerControls } from "../ui/leselang-installer.js";
 import { createRuntimeObservations } from "../ui/leselang-runtime.js";
+
+test("Lese study progress exposes only bounded handoff roles and counts",()=>{
+  const base={visible:true,phase:"planning",round:4,jobs:1,feasible:null};
+  const clean={lastPlanner:"partner",transfers:1,remainingCalls:2};
+  const data={...base,model:"private-profile",handoff:{...clean,endpoint:"private-url"}};
+  const controls=createLeselangStudyControls({surface:"hub",state(){}},
+    {read:()=>data,canOpen:()=>false,open:()=>assert.fail("not a navigation request")});
+  const read=()=>JSON.parse(controls.study_progress.read().value);
+  assert.deepEqual(read(),{...base,handoff:clean});
+  for (const invalid of [{lastPlanner:"model-name"},{lastPlanner:"primary"},{remainingCalls:-1},
+    {transfers:0},{transfers:4},{transfers:0.5}]) {
+    data.handoff={...clean,...invalid};
+    assert.deepEqual(read(),base);
+  }
+});
 
 test("Lese process grant is single-use, visit-bound and never a solver grant", async () => {
   const panel = createRuntimeObservations();

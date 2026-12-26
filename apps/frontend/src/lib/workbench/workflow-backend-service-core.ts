@@ -76,7 +76,7 @@ export function createWorkflowBackendService(
     preflightWorkflow(input) {
       const graph = input.workflow.graph;
       return transport.preflightWorkflow
-        ? transport.preflightWorkflow(graph?.editor_subgraphs
+        ? transport.preflightWorkflow(graph && ("editor_subgraphs" in graph || "editor_results" in graph)
           ? { ...input, workflow: { ...input.workflow, graph: executionGraph(graph) } }
           : input)
         : Promise.resolve(localUnsupportedPreflight(input.workflow.id));

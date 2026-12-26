@@ -220,11 +220,23 @@ pub(crate) async fn model_completion(
     binding: Binding,
     revision: String,
     body: String,
+    webview: tauri::Webview,
+    progress: Option<tauri::ipc::JavaScriptChannelId>,
 ) -> Result<request::Reply> {
+    let progress = progress.map(|id| id.channel_on(webview));
     tauri::async_runtime::spawn_blocking(move || {
         request::validate(&binding.protocol, &body)?;
+        let notify = |stage: &'static str| {
+            if let Some(channel) = &progress {
+                let _ = channel.send(stage);
+            }
+        };
+        notify("connection");
         let saved = with_store(&binding, |store| selected(store, &revision))?;
-        request::send(&binding.endpoint, saved.secret(), &body)
+        notify("request");
+        request::send(&binding.endpoint, saved.secret(), &body, || {
+            notify("response")
+        })
     })
     .await
     .map_err(|_| UNAVAILABLE)?

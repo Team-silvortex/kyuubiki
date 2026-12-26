@@ -1,0 +1,166 @@
+import { capabilityCards, experiment, harness, objectWith, toolFor, type Experiment } from "./harness-tools.ts";
+import { assess, requirements } from "./harness-assessment.ts";
+
+import { checkTemperature, conduction, expansion, thermalLimits, transferTemperature,
+  type TemperatureFrom, type ThermalLimits } from "./harness-thermal.ts";
+
+export type Trial = { input:Experiment; base:number; label:string; temperatureFrom?:TemperatureFrom };
+export type Outcome = {
+  trial:number; jobId:string; versionId:string; modelId:string; projectId:string; workerId:string;
+  metrics:Record<string,number>; readings:number[][];
+};
+export type RecordOfTrial = Trial & Outcome;
+export type Instruction = {action:"solve"; trial:Trial} |
+  {action:"finish"; selection:number; note:string} | {action:"ask" | "unsupported"; note:string};
+
+function integer(value:unknown, from:number, to:number, issue:string) {
+  if (typeof value!=="number" || !Number.isSafeInteger(value) || value<from || value>to)
+    throw Error("harness:"+issue);
+  return value;
+}
+
+export function shortText(value:unknown, limit=220) {
+  if (typeof value!=="string" || !value.trim() || value.length>limit ||
+    /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(value))
+    throw Error("harness:text");
+  return value.trim();
+}
+
+function revise(base:Experiment, changes:unknown) {
+  const next = structuredClone(base);
+  const tool = toolFor(next.tool,[next.tool]);
+  if (!Array.isArray(changes) || !changes.length || changes.length>128) throw Error("harness:edits");
+  const used = new Set<string>();
+  for (const change of changes) {
+    if (!Array.isArray(change) || change.length!==4) throw Error("harness:edit_shape");
+    const [section,index,key,value]=change;
+    if (section!=="nodes" && section!=="members") throw Error("harness:edit_section");
+    const table=next[section as "nodes"|"members"];
+    const row=table[integer(index,0,table.length-1,"edit_row")];
+    const fields=section==="nodes" ? tool.nodes.map(c=>c[0]) : ["node_i","node_j",...tool.members.map(c=>c[0])];
+    const column=fields.indexOf(key);
+    if (column<0) throw Error("harness:edit_column");
+    const cell=[section,index,key].join(":");
+    if (used.has(cell)) throw Error("harness:edit_duplicate");
+    used.add(cell);
+    row[column]=value;
+  }
+  return next;
+}
+
+function validateTrial(raw:unknown, methods:string[], history:RecordOfTrial[], limits:ThermalLimits,
+  complete:boolean):Trial {
+  const linked=raw!=null && Object.hasOwn(raw,"temperatureFrom");
+  const p=objectWith(raw,["input","base","label",...(linked?["temperatureFrom"]:[])]);
+  const base=integer(p.base,0,history.length,"origin");
+  const data=linked ? transferTemperature(p.input,p.temperatureFrom,methods,history,limits,complete)
+    : {input:experiment(p.input,methods)};
+  const {input}=data;
+  if (base && history[base-1].input.tool!==input.tool) throw Error("harness:origin");
+  if (base && history[base-1].temperatureFrom) {
+    const from=history[base-1].temperatureFrom!;
+    if (!("temperatureFrom" in data) || data.temperatureFrom.trial!==from.trial ||
+        data.temperatureFrom.referenceC!==from.referenceC) throw Error("harness:temperature_source");
+  }
+  if (input.tool===expansion && !linked && history.some(row=>row.input.tool===conduction))
+    throw Error("harness:temperature_from_required");
+  checkTemperature(input,limits);
+  const body=JSON.stringify(input);
+  if (body.length>3200) throw Error("harness:compact_input");
+  const duplicate=history.find(row=>JSON.stringify(row.input)===body);
+  if (duplicate) throw Error("harness:duplicate:"+duplicate.trial);
+  return {...data,base,label:shortText(p.label,100)};
+}
+
+// User and model prose are never parsed as actions, scripts, findings or permissions.
+export function instruction(raw:unknown, methods:string[], history:RecordOfTrial[], limits:ThermalLimits={}): Instruction {
+  const action=(raw as {action?:unknown}|null)?.action;
+  if (action==="ask" || action==="unsupported")
+    return {action,note:shortText(objectWith(raw,["action","note"]).note,600)};
+  if (action==="finish") {
+    const x=objectWith(raw,["action","selection","note"]);
+    return {action, selection:integer(x.selection,1,history.length,"missing_receipt"),note:shortText(x.note,800)};
+  }
+  if (action!=="solve" && action!=="revise") throw Error("harness:action");
+  if (history.length>=harness.maxSolves) throw Error("harness:solve_budget");
+  const fresh=action==="solve";
+  const linked=fresh && raw!=null && Object.hasOwn(raw,"temperatureFrom");
+  const d=objectWith(raw,fresh ? ["action","label","input",...(linked?["temperatureFrom"]:[])]
+    : ["action","label","base","changes"]);
+  const base=fresh ? 0 : integer(d.base,1,history.length,"missing_receipt");
+  const input=fresh ? d.input : revise(history[base-1].input,d.changes);
+  const link=linked ? {temperatureFrom:d.temperatureFrom} : base && history[base-1].temperatureFrom
+    ? {temperatureFrom:history[base-1].temperatureFrom} : {};
+  return {action:"solve",trial:validateTrial({input,base,label:d.label,...link},methods,history,limits,false)};
+}
+
+export function readTrial(raw:unknown, methods:string[], history:RecordOfTrial[], limits:ThermalLimits={}):Trial {
+  if (history.length>=harness.maxSolves) throw Error("harness:solve_budget");
+  return validateTrial(raw,methods,history,limits,true);
+}
+
+export function checkedOutcome(raw:unknown, trial:Trial, history:RecordOfTrial[], agents:string[]):RecordOfTrial {
+  const x=objectWith(raw,["trial","jobId","versionId","modelId","projectId","workerId","metrics","readings"]);
+  const ids=["jobId","versionId","modelId","projectId"] as const;
+  for (const name of ids) {
+    const id=x[name];
+    if (typeof id!=="string" || !/^[\w-]{1,128}$/.test(id) ||
+      (name==="projectId" ? history.some(r=>r.projectId!==id) : history.some(r=>r[name]===id)))
+      throw Error("harness:identity");
+  }
+  if (x.trial!==history.length+1 || !agents.some(a=>x.workerId==="rust-agent-rpc@"+a))
+    throw Error("harness:agent");
+  const tool=toolFor(trial.input.tool,[trial.input.tool]);
+  const names=Object.keys(tool.quantities);
+  const metrics=objectWith(x.metrics,names);
+  if (!names.every(k=>Number.isFinite(metrics[k])) ||
+      !Array.isArray(x.readings) || x.readings.length!==trial.input.nodes.length ||
+      !x.readings.every(row=>Array.isArray(row) && row.length===Object.keys(tool.probes).length &&
+        row.every(Number.isFinite))) throw Error("harness:values");
+  checkTemperature(trial.input,{},x.readings);
+  return {...trial,...(x as Outcome)};
+}
+
+export function prepareProof(trial:Trial, count:number) {
+  return {next:count+1,base:trial.base,input:trial.input,
+    ...(trial.temperatureFrom ? {temperatureFrom:trial.temperatureFrom} : {})};
+}
+
+export function harnessMessages(goal:string, methods:string[], history:RecordOfTrial[], remainingCalls:number,
+  feedback?:string) {
+  const limits=methods.includes(conduction) ? thermalLimits(goal) : {};
+  const rules=requirements(goal);
+  const hasHeat=history.some(r=>r.input.tool===conduction);
+  const system = [
+    "Kyuubiki research harness. Work only on the user's engineering goal. Choose the next action using only the available tools and verified results. No template or assumed geometry. Respond with exactly one JSON object.",
+    "New experiment: {action:'solve',label:string,input:{tool:string,nodes:array of rows,members:array of rows}}. Rows are arrays, not objects. Use card column order, SI values in listed units, booleans for fix flags. Members start with two zero-based node indices. Use a connected mesh, positive section and stiffness, distinct points and sufficient supports. For 1D point members in increasing x. Zero unused loads. Give no id fields.",
+    "Modify any verified experiment: {action:'revise',label:string,base:trialNumber,changes:[[section,rowIndex,fieldName,newValue],...]} where section is 'nodes' or 'members', rowIndex starts at 0 and fieldName has no unit suffix. Change each cell at most once. Do not repeat a solved input.",
+    "Finish only after verified results: {action:'finish',selection:trialNumber,note:string}. Select the most relevant verified trial, cite trial numbers, limits and units. If requirements cannot be met say so. Do not claim certification.",
+    "Missing essential information: {action:'ask',note:string}. Unsupported physics or process: {action:'unsupported',note:string}. Never substitute a different problem. No external actions. Labels <=100 characters and notes <=600 in the user's language.",
+    "Trials numbered from 1. Nodal readings use nodal property order. Values labelled verified are from the host, not predictions. Use a remaining call to finish; do not spend all calls on solves.",
+    ...(rules.upper.length ? [
+      "Host checks explicit upper bounds only. Use verified checks (in requested units); within=false disqualifies a selection, including any measured load for the same design when allLoads. Verify remaining requirements yourself. If no design fits, ask or report unsupported; never label an unmeasured case as passing.",
+    ] : []),
+    ...(history.some(row=>toolFor(row.input.tool,methods).members.some(([field])=>field==="area")) ? [
+      "volumeMm3 is the host sum of member length times area in cubic millimeters, not mass.",
+    ] : []),
+    ...(methods.includes(conduction) ? [
+      "Heat nodes: fixed temperature is absolute °C (never a rise); preserve prescribed temperatures. Free temperature column is 0.",
+    ] : []),
+    ...(hasHeat && methods.includes(expansion) ? [
+      "For solve_thermal_bar_1d after heat: send {action:'solve',label,temperatureFrom:{trial:heatTrialNumber,referenceC:number},input:{tool:'solve_thermal_bar_1d',nodes:[[x,fix_x,load_x],...],members:[...]}}. Match heat mesh and areas. Omit temperature_delta: host supplies each measured °C minus referenceC in K. New heat trial needs a new solve, not revise. Use these readings, not estimates.",
+    ] : []),
+  ].join("\n");
+  const context = {
+    goal, tools:capabilityCards(methods), limits:{nodes:harness.maxNodes,members:harness.maxMembers,
+      solvesLeft:harness.maxSolves-history.length,callsIncludingThis:remainingCalls},
+    ...(Object.keys(limits).length ? {temperatureConstraints:limits} : {}),
+    ...(rules.upper.length ? {requirements:rules} : {}),
+    verified:history.map(row=>{
+      const {trial,input,metrics,readings,temperatureFrom}=row;
+      return {trial,input,metrics,readings,temperatureFrom,...assess(row,rules)};
+    }),
+    ...(feedback ? {lastRejectedBeforeExecution:feedback} : {}),
+  };
+  return [{role:"system",content:system},{role:"user",content:JSON.stringify(context)}];
+}

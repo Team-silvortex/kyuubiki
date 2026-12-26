@@ -105,7 +105,12 @@ fn reply(status: u16, id: Option<&str>, bytes: &[u8], secret: &str) -> Result<Re
     })
 }
 
-pub(super) fn send(endpoint: &str, secret: &str, body: &str) -> Result<Reply> {
+pub(super) fn send(
+    endpoint: &str,
+    secret: &str,
+    body: &str,
+    on_headers: impl FnOnce(),
+) -> Result<Reply> {
     let client: ureq::Agent = ureq::Agent::config_builder()
         .https_only(true)
         .timeout_global(Some(Duration::from_secs(120)))
@@ -124,6 +129,7 @@ pub(super) fn send(endpoint: &str, secret: &str, body: &str) -> Result<Reply> {
             ureq::Error::Timeout(_) => "timeout",
             _ => NETWORK,
         })?;
+    on_headers();
     let (parts, mut response) = response.into_parts();
     let status = parts.status.as_u16();
     let id = parts

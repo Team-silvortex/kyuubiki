@@ -1,6 +1,110 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { bindInstallerActionHandlers } from "../ui/installer-event-bindings.js";
+import { bindServicesViewHandoff } from "../ui/services-view-handoff.js";
+
+const settle = () => new Promise(resolve => setImmediate(resolve));
+function handoff(t, claim) {
+  const saved = { window: globalThis.window, document: globalThis.document };
+  t.after(() => Object.assign(globalThis, saved));
+  const handlers = {}, queue = new Map(), replies = [];
+  const on = (type, fn) => { handlers[type] = fn; };
+  let page = "overview", revision = 0, calls = 0, focused = true;
+  globalThis.window = {
+    addEventListener: on,
+    setTimeout: (fn, ms) => { queue.set(ms, fn); return ms; },
+    clearTimeout: ms => queue.delete(ms),
+    setInterval: (fn, ms) => { assert.equal(ms, 5000); handlers.idle = fn; },
+  };
+  globalThis.document = { addEventListener: on, visibilityState:"visible", hasFocus: () => focused,
+    querySelector: () => page === "services" };
+  const navigation = { page: () => page, revision: () => revision, navigate: p => { revision++; page = p; } };
+  bindServicesViewHandoff(async (command, data) => {
+    if (command === "claim_services_view") return claim(++calls);
+    replies.push({command, data});
+  }, navigation);
+  return { queue, replies, handlers, navigation, calls: () => calls,
+    blur() { focused = false; handlers.blur(); },
+    focus() { focused = true; handlers.focus(); },
+    async step(ms) {
+      const fn = queue.get(ms);
+      assert.ok(fn);
+      queue.delete(ms);
+      fn();
+      await settle();
+    },
+  };
+}
+
+test("Installer coalesces activation while Hub publishes and claims exactly once", async t => {
+  let publish;
+  const probe = handoff(t, n => n === 1 ? new Promise(r => { publish = r; })
+    : {id:"visit", expires:Date.now()+10000});
+  probe.handlers.focus();
+  probe.handlers.visibilitychange();
+  assert.equal(probe.calls(), 1);
+  publish(null);
+  await settle();
+  await probe.step(120);
+  assert.equal(probe.calls(), 2);
+  assert.equal(probe.queue.size, 0);
+  assert.deepEqual(probe.replies, [{command:"finish_services_view", data:{id:"visit", visible:true}}]);
+});
+
+test("An empty activation burst ends; background checks retain the original frequency", async t => {
+  const probe = handoff(t, () => null);
+  await settle();
+  for (const ms of [120,360,900]) await probe.step(ms);
+  assert.equal(probe.calls(), 4);
+  assert.equal(probe.queue.size, 0);
+  probe.handlers.idle();
+  await settle();
+  assert.equal(probe.calls(), 5);
+  assert.equal(probe.queue.size, 0);
+  probe.handlers.focus();
+  await settle();
+  probe.blur();
+  assert.equal(probe.queue.size, 0);
+  probe.handlers.idle();
+  await settle();
+  assert.equal(probe.calls(), 6);
+});
+
+test("Showing a minimized Installer is not consent to claim until it is actually focused", async t => {
+  const probe = handoff(t, n => n === 1 ? null : {id:"restored", expires:Date.now()+10000});
+  await settle();
+  probe.blur();
+  document.visibilityState = "hidden";
+  probe.handlers.visibilitychange();
+  probe.handlers.idle();
+  await settle();
+  assert.equal(probe.queue.size, 0);
+  document.visibilityState = "visible";
+  probe.handlers.visibilitychange();
+  await settle();
+  await probe.step(120);
+  assert.equal(probe.calls(), 1);
+  assert.equal(probe.replies.length, 0);
+  probe.focus();
+  await settle();
+  assert.equal(probe.queue.size, 0);
+  assert.equal(probe.calls(), 2);
+  assert.deepEqual(probe.replies, [{command:"finish_services_view", data:{id:"restored", visible:true}}]);
+});
+
+test("A navigation while awaiting a claim is not overridden; an unknown reply is not retried", async t => {
+  let release;
+  const probe = handoff(t, n => n === 1 ? new Promise(r => { release = r; }) : undefined);
+  probe.navigation.navigate("settings");
+  release({id:"new", expires:Date.now()+10000});
+  await settle();
+  assert.equal(probe.navigation.page(), "settings");
+  assert.deepEqual(probe.replies, [{command:"finish_services_view", data:{id:"new", visible:false}}]);
+  probe.handlers.focus();
+  await settle();
+  assert.equal(probe.calls(), 2);
+  assert.equal(probe.queue.size, 0);
+});
 
 function fixture(t, handlers, onEvent = () => {}) {
   const previous = {

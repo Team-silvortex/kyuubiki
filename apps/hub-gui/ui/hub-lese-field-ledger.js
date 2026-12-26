@@ -60,7 +60,7 @@ export function fieldReport(language,goal,rows,usage,lese) {
   const plan=fieldPlan(goal);
   const held=plan.maxJobs===2;
   const zh=language.startsWith("zh");
-  const {modelCalls,ms,counts}=studyUsage(usage,corrections);
+  const {modelCalls,ms,counts,models}=studyUsage(usage,corrections,lese);
   studyScripts(lese.programs,fieldMission.programs,"project");
   let offset=0;
   for (const program of lese.programs) {
@@ -85,7 +85,7 @@ export function fieldReport(language,goal,rows,usage,lese) {
       facts:rows.flatMap((row,i)=>[
         ["#"+(i+1)+" · "+row.kind,fieldValue(row.reading)],[row.workerId,row.jobId],
       ]),
-      notes:[decision,"Lese "+lese.version+" · "+lese.model+" × "+modelCalls.length+" · "+ms+" ms"+
+      notes:[decision,"Lese "+lese.version+" · "+models+" · "+ms+" ms"+
         (counts?" · ↑ "+counts.input+" ↓ "+counts.output+" tokens":"")],
     },
   },null,2);

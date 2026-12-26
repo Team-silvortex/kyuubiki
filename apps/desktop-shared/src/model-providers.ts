@@ -22,7 +22,7 @@ const cloud: readonly ModelProvider[] = [
   { id: "moonshot", label: "Moonshot · Kimi", base: "https://api.moonshot.ai/v1",
     protocols: ["chat"], models: ["kimi-k3.1-pro", "kimi-k3.1-pro-highspeed"] },
   { id: "openai", label: "OpenAI", base: "https://api.openai.com/v1",
-    protocols: ["chat", "responses"], models: ["gpt-4.1-mini", "gpt-4.1", "gpt-4.1-nano", "gpt-5"] },
+    protocols: ["chat", "responses"], models: ["gpt-4.1-mini", "gpt-4.1", "gpt-4.1-nano", "gpt-5", "gpt-6.3-astra"] },
 ];
 
 export function providerDirectory(surface: "hub" | "workbench"): readonly ModelProvider[] {

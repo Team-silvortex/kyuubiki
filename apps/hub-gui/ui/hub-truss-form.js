@@ -1,5 +1,6 @@
 import { checkTrussBrief } from "./shared/truss-study.js";
 import { trussCopy } from "./shared/truss-study-copy.js";
+import { studyPlan } from "./hub-study-plan.js";
 
 export function readTrussBrief(byId, onError) {
   const value = id => byId("truss-" + id).value;
@@ -34,6 +35,7 @@ export function describeTruss(byId,language,common) {
   byId("truss-calls-label").textContent = common["rounds-label"];
   byId("truss-forces-label").textContent = t.forces;
   byId("spec").textContent = t.caution;
-  byId("scope").textContent = !b ? invalid : t.calls + " ≤ " + b.calls + " · " + t.jobs + " ≤ " +
-    b.calls * b.forcesN.length + " · " + t.scope + (byId("start-local").checked ? " · " + common["start-label"] : "");
+  const plan = b && studyPlan("truss", {brief:b,boot:byId("start-local").checked});
+  byId("scope").textContent = !plan ? invalid : t.calls + " ≤ " + plan.calls + " · " + t.jobs + " ≤ " +
+    plan.jobs + " · " + t.scope + (plan.allowStart ? " · " + common["start-label"] : "");
 }

@@ -12,6 +12,7 @@
     "hub.recent": { "source": "apps/hub-gui/ui/hub-home-copy.js", "entry": "recentProjectCopy" },
     "hub.assistant": { "source": "apps/hub-gui/ui/hub-assistant-runtime-copy.js", "entry": "assistantRuntimeCopy" },
     "hub.research": { "source": "apps/hub-gui/ui/hub-research-copy.js", "entry": "missionLabels" },
+    "hub.study-request": { "source": "apps/hub-gui/ui/hub-study-composer-copy.js", "entry": "studyComposerCopy" },
     "hub.credential": { "source": "apps/hub-gui/ui/hub-credential-copy.js", "entry": "credentialCopy" },
     "hub.create": { "source": "apps/hub-gui/ui/hub-bundle-creation-copy.js", "entry": "bundleCreationCopy" },
     "installer.shell": { "source": "apps/installer-gui/ui/installer-shell-copy.js", "adapter": "installer" },

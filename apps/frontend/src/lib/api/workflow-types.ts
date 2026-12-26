@@ -195,7 +195,11 @@ export type WorkflowDatasetContract = {
 
 // Authoring references point at stable, executable leaf IDs, even across nested groups.
 export type WorkflowGroupPort = { name: string; node: string; port: string };
-export type WorkflowGroupParameter = { name: string; node: string; path: string[] };
+// Optional authoring bounds in the leaf's native unit. No conversion or solver options.
+export type WorkflowParameterRange = { unit?: string; min?: number; max?: number };
+export type WorkflowGroupParameter = {
+  name: string; node: string; path: string[]; numeric?: WorkflowParameterRange;
+};
 export type WorkflowSubgraphReference = { asset: string; revision: number; key: string; overrides?: string[] };
 export type WorkflowSubgraph = {
   id: string;
@@ -207,8 +211,25 @@ export type WorkflowSubgraph = {
   parameters: WorkflowGroupParameter[];
 };
 
+// Workbench-only presentation. Paths address a final output's payload, never the job envelope.
+// The first mark uses the chart's port and source unit. Further marks may
+// reference other committed final outputs without adding a merge operator.
+export type WorkflowResultPoint = { label: string; path: string; output?: string; source_unit?: string };
+export type WorkflowResultSolid = {
+  kind: "solid3d"; field: "displacement" | "von_mises_stress"; deformation_scale: number;
+};
+export type WorkflowResultItem = { output: string; title: string; unit: string } & (
+  | { kind: "metric"; source_unit: string; path: string }
+  | { kind: "bars" | "line"; source_unit: string; points: WorkflowResultPoint[] }
+  | { kind: "xy"; path: string; x_title: string; x_path: string; x_source_unit: string; x_unit: string;
+      y_path: string; source_unit: string }
+  | WorkflowResultSolid
+);
+export type WorkflowResultPanel = { version: 1; items: WorkflowResultItem[] };
+
 export type WorkflowGraphDefinition = {
   editor_subgraphs?: WorkflowSubgraph[];
+  editor_results?: WorkflowResultPanel;
   schema_version: string;
   id: string;
   name?: string;

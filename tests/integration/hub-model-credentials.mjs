@@ -1,6 +1,6 @@
 // Real Hub controls, synthetic native store and completion. Never uses an OS credential.
 import assert from "node:assert/strict";
-import { launchStudyBrowser, missionBrowser, studyShellMock } from "./hub-research.shared.mjs";
+import { launchStudyBrowser, missionBrowser, mockModelCommands } from "./hub-research.shared.mjs";
 
 const browser = await launchStudyBrowser();
 const endpoint = "https://model.example/v1/chat/completions";
@@ -11,7 +11,7 @@ try {
   let locked = false, record, writes = 0;
   const slow = Promise.withResolvers(), started = Promise.withResolvers();
   const completions = [];
-  await page.exposeFunction("modelCommand", async (command, { binding, action, revision, body }) => {
+  await mockModelCommands(page, async (command, { binding, action, revision, body }) => {
     if (locked) return {failure:locked};
     if (binding?.endpoint === "https://api.mistral.ai/v1/chat/completions") {
       assert.deepEqual(action, {action:"status"});
@@ -39,16 +39,6 @@ try {
     }
     return {revision:record?.revision ?? null};
   });
-  await page.route("**/mock-tauri.js", route => route.fulfill({
-    contentType:"text/javascript", body: studyShellMock("en") + `
-    const previousCall = window.__TAURI__.core.invoke;
-    window.__TAURI__.core.invoke = async (command, payload) => {
-      if (command !== "model_credential" && command !== "model_completion") return previousCall(command, payload);
-      const value = await window.modelCommand(command, payload);
-      if (value.failure) throw value.failure;
-      return value;
-    };
-  ` }));
   const at = id => page.locator("#" + id);
   const key = at("assistant-api-key"), url = at("assistant-base-url"), model = at("assistant-model-name");
   const check = at("model-credential-check"), save = at("model-credential-save");
@@ -105,6 +95,7 @@ try {
   await status("Using the saved key");
   assert.equal(await key.inputValue(),"");
   await model.fill("second-model");
+  assert.doesNotMatch(await list.locator("option:checked").innerText(),/first-model/);
   await at("mission-hide").click();
   await at("model-control-open").click();
   await at("assistant-prompt").fill("Show my plan");

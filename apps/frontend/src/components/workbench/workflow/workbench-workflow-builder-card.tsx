@@ -1,8 +1,12 @@
 "use client";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useWorkflowBuilderDraft } from "./workbench-workflow-builder-source";
 import { executionGraph } from "@/lib/workbench/workflow-executable";
 import { subgraphLabels } from "./subgraph/copy";
 import { validSubgraphs } from "./subgraph/model";
+import { canPresent } from "./run-panel/model";
+import { ResultEditorButton } from "./run-panel/results/editor-button";
+import { withResultPanel } from "@/lib/workbench/workflow-result-panel";
 import { boundaryArtifacts } from "./workbench-workflow-boundary";
 import type { WorkbenchAlertItem } from "@/components/workbench/workbench-alert-strip";
 import { dismissWorkbenchNotice, type WorkbenchNoticeItem } from "@/components/workbench/workbench-notice-state";
@@ -10,7 +14,6 @@ import type { WorkflowCatalogEntryArtifact, WorkflowDatasetAxis, WorkflowDataset
 import { asWorkflowDatasetContract, countWorkflowBridgeNormalizationAdjustments, mergeDatasetContractIntoGraph, normalizeImportedWorkflowGraph, readJsonFile } from "@/components/workbench/workflow/workbench-workflow-builder-import";
 import { listStoredWorkflowDrafts, removeStoredWorkflowDraft, saveStoredWorkflowDraft, type StoredWorkflowDraft } from "@/components/workbench/workflow/workbench-workflow-draft-storage";
 import { duplicateStoredLocalWorkflow, removeStoredLocalWorkflow, renameStoredLocalWorkflow, saveStoredLocalWorkflow, updateStoredLocalWorkflowMetadata } from "@/components/workbench/workflow/workbench-workflow-local-storage";
-import { type WorkflowPackage } from "@/components/workbench/workflow/workbench-workflow-package";
 import { buildExportedWorkflowPackage, buildPromotedWorkflowParams, parseImportedWorkflowPayload, type WorkflowPackageImportDiagnostic } from "@/components/workbench/workflow/workbench-workflow-package-adapter";
 import { WorkbenchWorkflowDraftCard } from "@/components/workbench/workflow/workbench-workflow-draft-card"; import { WorkbenchWorkflowBuilderToolbar } from "@/components/workbench/workflow/workbench-workflow-builder-toolbar";
 import { buildWorkflowInputArtifactTexts, parseWorkflowInputArtifactTexts } from "@/components/workbench/workflow/workbench-workflow-input-artifacts";
@@ -52,7 +55,7 @@ export function WorkbenchWorkflowBuilderCard({
   frontendRuntimeMode,
   onRefreshWorkflowCatalog,
   onRunWorkflowCatalog,
-  onRunWorkflowDraft,
+  onRunWorkflowDraft, onConfigureDraft, panelDraft, openDraft,
   setSystemAlerts,
   traceFocusNodeId,
   traceFocusToken,
@@ -61,17 +64,25 @@ export function WorkbenchWorkflowBuilderCard({
   traceFocusBranchToken,
   traceFocusDatasetNodeId,
   traceFocusDatasetPortId, traceFocusDatasetToken, onLocateAuditTarget,
-}: WorkbenchWorkflowBuilderCardProps) { const [draftGraph, setDraftGraph] = useState<WorkflowGraphDefinition | null>(null), [draftInputTexts, setDraftInputTexts] = useState<Record<string, string>>({}), [selectedDatasetValueId, setSelectedDatasetValueId] = useState<string | null>(null);
-  const [importNotice, setImportNotice] = useState<WorkbenchNoticeItem | null>(null), [importDiagnostics, setImportDiagnostics] = useState<WorkflowPackageImportDiagnostic[]>([]), [savedDrafts, setSavedDrafts] = useState<StoredWorkflowDraft[]>([]), [savedSnapshots, setSavedSnapshots] = useState<StoredWorkflowSnapshotSummary[]>([]), [recentFixSummary, setRecentFixSummary] = useState<WorkflowValidationFixSummaryEntry[]>([]);
+}: WorkbenchWorkflowBuilderCardProps) {
+  const {
+    open: openSource, applyPanel, beginFileRead, draftGraph, setDraftGraph, draftInputTexts, setDraftInputTexts,
+    importedPackage, setImportedPackage, importDiagnostics, setImportDiagnostics,
+    selectedDatasetValueId, setSelectedDatasetValueId,
+  } = useWorkflowBuilderDraft();
+  const [importNotice, setImportNotice] = useState<WorkbenchNoticeItem | null>(null);
+  const [savedDrafts, setSavedDrafts] = useState<StoredWorkflowDraft[]>([]);
+  const [savedSnapshots, setSavedSnapshots] = useState<StoredWorkflowSnapshotSummary[]>([]);
+  const [recentFixSummary, setRecentFixSummary] = useState<WorkflowValidationFixSummaryEntry[]>([]);
   const [focusedNodeId, setFocusedNodeId] = useState<string | null>(null), [focusedEdgeId, setFocusedEdgeId] = useState<string | null>(null), [focusedArtifactKey, setFocusedArtifactKey] = useState<string | null>(null), [focusedDatasetValueId, setFocusedDatasetValueId] = useState<string | null>(null);
-  const [highlightedNodeIds, setHighlightedNodeIds] = useState<string[]>([]), [highlightedEdgeIds, setHighlightedEdgeIds] = useState<string[]>([]), [highlightedArtifactKeys, setHighlightedArtifactKeys] = useState<string[]>([]), [highlightedPortKeys, setHighlightedPortKeys] = useState<string[]>([]), [highlightDatasetEditor, setHighlightDatasetEditor] = useState(false), [importedPackage, setImportedPackage] = useState<WorkflowPackage | null>(null);
+  const [highlightedNodeIds, setHighlightedNodeIds] = useState<string[]>([]), [highlightedEdgeIds, setHighlightedEdgeIds] = useState<string[]>([]), [highlightedArtifactKeys, setHighlightedArtifactKeys] = useState<string[]>([]), [highlightedPortKeys, setHighlightedPortKeys] = useState<string[]>([]), [highlightDatasetEditor, setHighlightDatasetEditor] = useState(false);
   const graphInputRef = useRef<HTMLInputElement | null>(null), datasetInputRef = useRef<HTMLInputElement | null>(null), builderRootRef = useRef<HTMLElement | null>(null);
   const activeFocusTarget = useWorkflowBuilderFocus(builderRootRef);
   const { policyFeedback, setPolicyFeedback } = useWorkflowPolicyFeedback();
   const showDeferredPanels = useWorkflowBuilderDeferredPanels(selectedWorkflow?.id);
   const [builderStage, setBuilderStage] = useState<WorkflowBuilderStage>("topology");
   const [editingGraph, setEditingGraph] = useState<WorkflowGraphDefinition | null>(null);
-  const editorOwner = useRef<string | null>(null);
+  const editorOwner = useRef<{ id: string; session: typeof openDraft } | null>(null);
   const groupLabels = useMemo(() => subgraphLabels(labels.language, labels.subgraphCopy),
     [labels.language, labels.subgraphCopy]);
   const [contractView, setContractView] = useState<WorkflowContractView>("inputs");
@@ -169,34 +180,13 @@ export function WorkbenchWorkflowBuilderCard({
       }),
     );
   useEffect(() => {
-    // A batch may refresh the saved catalog entry while a different draft is open.
-    if (selectedWorkflow?.local && editorOwner.current === selectedWorkflow.id) return;
-    const normalizedSelectedGraph = normalizeImportedWorkflowGraph(
-      cloneWorkflowGraph(selectedWorkflow?.graph ?? null),
-      operatorDescriptors ?? [],
-    ).graph;
-    const nextDraft = cloneWorkflowGraph(normalizedSelectedGraph);
-    if (nextDraft) {
-      nextDraft.entry_inputs = selectedWorkflow?.entry_inputs
-        ? [...selectedWorkflow.entry_inputs]
-        : nextDraft.entry_inputs ?? [];
-      nextDraft.output_artifacts = selectedWorkflow?.output_artifacts
-        ? [...selectedWorkflow.output_artifacts]
-        : nextDraft.output_artifacts ?? [];
-    }
-    setDraftGraph(nextDraft);
-    setDraftInputTexts(
-      selectedWorkflow
-        ? selectedWorkflow.local?.input_artifact_texts ??
-          buildWorkflowInputArtifactTexts(
-            nextDraft?.entry_inputs ?? [],
-            builtInWorkflowSampleInputArtifacts(selectedWorkflow.local?.source_workflow_id ?? selectedWorkflow.id),
-          )
-        : {},
-    );
-    setSelectedDatasetValueId(nextDraft?.dataset_contract?.values?.[0]?.id ?? null);
-    dismissWorkbenchNotice(setImportNotice); setImportDiagnostics([]);
-    setImportedPackage(null);
+    // A local batch may refresh its saved catalog entry, but cannot travel across workspaces.
+    const owner = editorOwner.current;
+    if (owner && selectedWorkflow?.local && owner.id === selectedWorkflow.id && owner.session === openDraft) return;
+    editorOwner.current = null;
+    setEditingGraph(null);
+    openSource(selectedWorkflow, operatorDescriptors, openDraft);
+    dismissWorkbenchNotice(setImportNotice);
     setRecentFixSummary([]);
     setPolicyFeedback(null);
     setBuilderStage("topology");
@@ -205,7 +195,13 @@ export function WorkbenchWorkflowBuilderCard({
     resetBuilderFocus();
     setSavedDrafts(selectedWorkflow ? listStoredWorkflowDrafts(selectedWorkflow.id) : []);
     setSavedSnapshots(selectedWorkflow ? listStoredWorkflowSnapshots(selectedWorkflow.id) : []);
-  }, [operatorDescriptors, selectedWorkflow]);
+  }, [operatorDescriptors, selectedWorkflow, openDraft]);
+  // Only the explicit "Apply to draft" action carries a panel edit back.
+  useEffect(() => {
+    if (!panelDraft || panelDraft.workflow !== selectedWorkflow) return;
+    applyPanel(panelDraft);
+    resetBuilderFocus();
+  }, [panelDraft, selectedWorkflow]);
   useEffect(() => { if (!traceFocusNodeId) return; setBuilderStage("topology"); setFocusedNodeId(traceFocusNodeId); setFocusedEdgeId(null); setHighlightedNodeIds([traceFocusNodeId]); window.requestAnimationFrame(() => builderRootRef.current?.querySelector<HTMLElement>(`[data-workflow-node-id="${traceFocusNodeId}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" })); window.setTimeout(() => setHighlightedNodeIds((current) => (current[0] === traceFocusNodeId ? [] : current)), 2200); }, [traceFocusNodeId, traceFocusToken]);
   useEffect(() => { if (!traceFocusBranchNodeId || !traceFocusBranchOutputId) return; setBuilderStage("control"); const graph = draftGraph; const branchEdges = (graph?.edges ?? []).filter((edge) => edge.from.node === traceFocusBranchNodeId && edge.from.port === traceFocusBranchOutputId); const mergeNode = branchEdges.map((edge) => graph?.nodes.find((node) => node.id === edge.to.node && node.operator_id === "transform.first_available") ?? null).find(Boolean) ?? null; const downstreamEdgeIds = mergeNode ? (graph?.edges ?? []).filter((edge) => edge.from.node === mergeNode.id && edge.from.port === "merged").map((edge) => edge.id) : []; setFocusedNodeId(traceFocusBranchNodeId); setHighlightedNodeIds(mergeNode ? [traceFocusBranchNodeId, mergeNode.id] : [traceFocusBranchNodeId]); if (branchEdges.length + downstreamEdgeIds.length > 0) flashHighlightedEdges([...branchEdges.map((edge) => edge.id), ...downstreamEdgeIds]); }, [draftGraph, traceFocusBranchNodeId, traceFocusBranchOutputId, traceFocusBranchToken]);
   useEffect(() => { if (!traceFocusDatasetNodeId || !traceFocusDatasetPortId) return; const valueId = draftGraph?.nodes.find((node) => node.id === traceFocusDatasetNodeId)?.outputs?.find((port) => port.id === traceFocusDatasetPortId)?.dataset_value ?? null; if (!valueId) return; setBuilderStage("contracts"); setContractView("dataset"); const nodeIds = (draftGraph?.nodes ?? []).filter((node) => [...(node.inputs ?? []), ...(node.outputs ?? [])].some((port) => port.dataset_value === valueId)).map((node) => node.id); const edgeIds = (draftGraph?.edges ?? []).filter((edge) => edge.dataset_value === valueId).map((edge) => edge.id); setSelectedDatasetValueId(valueId); setFocusedDatasetValueId(valueId); setHighlightDatasetEditor(true); setHighlightedNodeIds(nodeIds); if (edgeIds.length > 0) setHighlightedEdgeIds(edgeIds); window.requestAnimationFrame(() => builderRootRef.current?.querySelector<HTMLElement>('[data-workflow-dataset-editor="editor"]')?.scrollIntoView({ block: "nearest", behavior: "smooth" })); window.setTimeout(() => { setHighlightDatasetEditor((current) => (current ? false : current)); setHighlightedNodeIds((current) => (current.join(",") === nodeIds.join(",") ? [] : current)); setHighlightedEdgeIds((current) => (current.join(",") === edgeIds.join(",") ? [] : current)); }, 2200); }, [draftGraph, traceFocusDatasetNodeId, traceFocusDatasetPortId, traceFocusDatasetToken]);
@@ -226,13 +222,17 @@ export function WorkbenchWorkflowBuilderCard({
   const parsedDraftInputs = useMemo(() => parseWorkflowInputArtifactTexts(draftInputTexts, selectedEntryInputs), [draftInputTexts, selectedEntryInputs]);
   const inputArtifactWarnings = useMemo(() => collectWorkflowInputArtifactContractWarnings({ entryInputs: selectedEntryInputs, inputArtifactTexts: draftInputTexts }), [selectedEntryInputs, draftInputTexts]);
   const inputArtifactWarningCount = useMemo(() => countWorkflowContractWarnings(inputArtifactWarnings), [inputArtifactWarnings]);
-  const validationIssues = useMemo(() => validateWorkflowGraphDefinition(selectedGraph, selectedEntryInputs, selectedOutputArtifacts, operatorDescriptors ?? []), [operatorDescriptors, selectedGraph, selectedEntryInputs, selectedOutputArtifacts]);
+  const validationIssues = useMemo(() => validateWorkflowGraphDefinition(selectedGraph, selectedEntryInputs, selectedOutputArtifacts,
+    operatorDescriptors, groupLabels.viewName + ": " + groupLabels.viewInvalid),
+    [operatorDescriptors, selectedGraph, selectedEntryInputs, selectedOutputArtifacts, groupLabels]);
   const integrityReport = useMemo(
     () => buildWorkflowIntegrityReport(selectedWorkflow, operatorDescriptors ?? [], selectedGraph),
     [operatorDescriptors, selectedGraph, selectedWorkflow],
   );
   const packageResiduals = useMemo(() => selectedWorkflow ? scanWorkflowPackageResiduals({ workflow: selectedWorkflow, importedPackage, integrityReport }) : [], [importedPackage, integrityReport, selectedWorkflow]);
   const draftBlockingIssueCount = validationIssues.length + parsedDraftInputs.invalidKeys.length, canRunDraft = Boolean(selectedGraph) && draftBlockingIssueCount === 0;
+  const presentsParameters = useMemo(() => canPresent(selectedGraph ?? undefined), [selectedGraph]);
+  const canConfigure = !!onConfigureDraft && validationIssues.length === 0 && presentsParameters;
   const draftBlockerMessage = parsedDraftInputs.invalidKeys.length > 0
     ? `${parsedDraftInputs.invalidKeys[0]}: ${labels.runDraftInvalidInputsLabel}`
     : validationIssues[0]?.message ?? null;
@@ -365,7 +365,8 @@ export function WorkbenchWorkflowBuilderCard({
       return;
     }
     const issue = validationIssues[0];
-    if (issue?.locate) locateBuilderIssue(issue.locate);
+    if (issue?.id === "editor-results") setBuilderStage("topology");
+    else if (issue?.locate) locateBuilderIssue(issue.locate);
     else setBuilderStage("validation");
   }
   function locateIntegrityIssue(issue: WorkflowIntegrityIssue) { if (issue.locate) locateBuilderIssue(issue.locate); }
@@ -451,8 +452,9 @@ export function WorkbenchWorkflowBuilderCard({
     );
   }
   function checkDraftGroups(graph: WorkflowGraphDefinition) {
-    if (validSubgraphs(graph)) return true;
-    showBuilderNotice("workflow-builder-subgraphs", groupLabels.open + ": " + groupLabels.invalid, "warning");
+    const invalid = validationIssues.find(issue => issue.id === "editor-results");
+    if (!invalid && validSubgraphs(graph)) return true;
+    showBuilderNotice("workflow-builder-subgraphs", invalid?.message ?? groupLabels.open + ": " + groupLabels.invalid, "warning");
     return false;
   }
   function exportDraftWorkflowGraph() {
@@ -488,6 +490,9 @@ export function WorkbenchWorkflowBuilderCard({
   function runCurrentDraft() {
     const workflowId = selectedWorkflow?.id;
     if (!workflowId || !selectedGraph) return;
+    // This opens an input form, not a submission. Promotion and direct runs
+    // must still pass the draft's complete input checks.
+    if (canConfigure && onConfigureDraft?.(selectedGraph, draftInputTexts)) return;
     if (parsedDraftInputs.invalidKeys.length > 0) {
       pushBuilderAlert("workflow-builder-draft-error", labels.runDraftInvalidInputsLabel, "warning");
       clearBuilderNotice();
@@ -613,8 +618,10 @@ export function WorkbenchWorkflowBuilderCard({
   function applyResidualRepair(kind: (typeof packageResiduals)[number]["kind"]) { if (!selectedWorkflow) return [] as string[]; if (kind === "orphan_snapshots") { if (!confirmWorkflowStorageWrite(removeStoredWorkflowSnapshotsByWorkflowId(selectedWorkflow.id))) return []; setSavedSnapshots(listStoredWorkflowSnapshots(selectedWorkflow.id)); return ["Removed orphan workflow snapshots for the current workflow."]; } if (kind === "summary_only_snapshots") { if (!confirmWorkflowStorageWrite(removeStoredWorkflowSummaryOnlySnapshots(selectedWorkflow.id))) return []; setSavedSnapshots(listStoredWorkflowSnapshots(selectedWorkflow.id)); return ["Removed summary-only snapshots that could not be restored."]; } if (kind === "package_override") { const nextGraph = cloneWorkflowGraph(selectedWorkflow.graph ?? null); setDraftGraph(nextGraph); setDraftInputTexts(selectedWorkflow.local?.input_artifact_texts ?? buildWorkflowInputArtifactTexts(nextGraph?.entry_inputs ?? [], builtInWorkflowSampleInputArtifacts(selectedWorkflow.local?.source_workflow_id ?? selectedWorkflow.id))); setImportedPackage(null); setSelectedDatasetValueId(nextGraph?.dataset_contract?.values?.[0]?.id ?? null); resetBuilderFocus(); return ["Discarded the draft package override and restored the mounted workflow state."]; } return []; }
   function repairPackageResidual(residualId: string) { const residual = packageResiduals.find((entry) => entry.id === residualId); if (!residual?.auto_fixable) { showBuilderNotice("workflow-builder-package-repair-unavailable", labels.packageInstallRulesRepairUnavailableLabel, "warning"); return []; } const receipt = applyResidualRepair(residual.kind); if (receipt.length > 0) { if (selectedWorkflow) appendWorkflowActivityLogEntry({ workflowId: selectedWorkflow.id, kind: "package_residual_repaired", message: "Applied workflow package residual repair.", detail: residual.message, count: 1 }); showBuilderNotice("workflow-builder-package-repaired", labels.packageInstallRulesRepairedLabel, "info"); } return receipt; }
   async function importWorkflowGraphFile(file: File) {
+    const current = beginFileRead();
     try {
       const json = await readJsonFile(file);
+      if (!current()) return;
       const importedPayload = parseImportedWorkflowPayload(json);
       if (!importedPayload) {
         pushBuilderAlert("workflow-builder-import-error", labels.importInvalidGraphLabel);
@@ -655,13 +662,16 @@ export function WorkbenchWorkflowBuilderCard({
       clearBuilderAlert("workflow-builder-import-error");
       showBuilderNotice("workflow-builder-import-success", buildImportedWorkflowContractHealthMessage({ importSuccessLabel: labels.importSuccessLabel, currentWarnings: inputArtifactWarnings, importedWarnings: nextImportedPackage?.workflow.input_artifact_contract_warnings, hasImportedPackage: Boolean(nextImportedPackage) }), "info");
     } catch {
+      if (!current()) return;
       pushBuilderAlert("workflow-builder-import-error", labels.importInvalidGraphLabel);
       clearBuilderNotice();
     }
   }
   async function importDatasetContractFile(file: File) {
+    const current = beginFileRead();
     try {
       const json = await readJsonFile(file);
+      if (!current()) return;
       const contract = asWorkflowDatasetContract(json);
       if (!contract) {
         pushBuilderAlert("workflow-builder-dataset-error", labels.importInvalidDatasetLabel);
@@ -673,6 +683,7 @@ export function WorkbenchWorkflowBuilderCard({
       clearBuilderAlert("workflow-builder-dataset-error");
       showBuilderNotice("workflow-builder-dataset-import-success", labels.importSuccessLabel, "info");
     } catch {
+      if (!current()) return;
       pushBuilderAlert("workflow-builder-dataset-error", labels.importInvalidDatasetLabel);
       clearBuilderNotice();
     }
@@ -705,7 +716,7 @@ export function WorkbenchWorkflowBuilderCard({
   return (
     <section className="sidebar-card sidebar-card--compact workflow-builder-shell" data-workflow-builder-shell="builder" data-workflow-builder-stage={builderStage} ref={builderRootRef}>
       <WorkbenchWorkflowFocusStrip activeTarget={activeFocusTarget} feedback={policyFeedback} labels={labels} />
-      <WorkbenchWorkflowBuilderToolbar canExportDataset={Boolean(selectedDatasetContract)} canRunDraft={canRunDraft} draftBlockingIssueCount={draftBlockingIssueCount} draftBlockerMessage={draftBlockerMessage} onLocateDraftBlocker={locateDraftBlocker} datasetInputRef={datasetInputRef} graphInputRef={graphInputRef} importNotice={importNotice} setImportNotice={setImportNotice} labels={labels} onDatasetFileChange={handleDatasetFileChange} onExportDataset={exportDraftDatasetContract} onDuplicateLocalWorkflow={duplicateCurrentLocalWorkflow} onExportGraph={exportDraftWorkflowGraph} onDeleteLocalWorkflow={deleteCurrentLocalWorkflow} onGraphFileChange={handleGraphFileChange} onPromoteDraft={promoteCurrentDraft} onRenameLocalWorkflow={renameCurrentLocalWorkflow} onRunCatalog={() => { const workflowId = selectedWorkflow?.id; if (!workflowId) return; onRunWorkflowCatalog(workflowId); }} onRunDraft={runCurrentDraft} onSaveDraft={saveCurrentDraft} selectedWorkflow={selectedWorkflow} />
+      <WorkbenchWorkflowBuilderToolbar canExportDataset={Boolean(selectedDatasetContract)} canConfigure={canConfigure} canRunDraft={canRunDraft} draftBlockingIssueCount={draftBlockingIssueCount} draftBlockerMessage={draftBlockerMessage} onLocateDraftBlocker={locateDraftBlocker} datasetInputRef={datasetInputRef} graphInputRef={graphInputRef} importNotice={importNotice} setImportNotice={setImportNotice} labels={labels} onDatasetFileChange={handleDatasetFileChange} onExportDataset={exportDraftDatasetContract} onDuplicateLocalWorkflow={duplicateCurrentLocalWorkflow} onExportGraph={exportDraftWorkflowGraph} onDeleteLocalWorkflow={deleteCurrentLocalWorkflow} onGraphFileChange={handleGraphFileChange} onPromoteDraft={promoteCurrentDraft} onRenameLocalWorkflow={renameCurrentLocalWorkflow} onRunCatalog={() => { const workflowId = selectedWorkflow?.id; if (!workflowId) return; onRunWorkflowCatalog(workflowId); }} onRunDraft={runCurrentDraft} onSaveDraft={saveCurrentDraft} selectedWorkflow={selectedWorkflow} />
       <nav aria-label={labels.builderPageLabel} className="workflow-builder-stage-tabs">
         {builderStages.map((stage, index) => (
           <button
@@ -722,14 +733,21 @@ export function WorkbenchWorkflowBuilderCard({
         ))}
       </nav>
       {builderStage === "topology" && selectedGraph ? (
-        <button type="button" data-workflow-subgraphs="open" aria-haspopup="dialog"
-          onClick={() => { editorOwner.current = selectedWorkflow?.id ?? null; setEditingGraph(selectedGraph); }}>
-          {groupLabels.open} · {selectedGraph.editor_subgraphs?.length ?? 0}
-        </button>
+        <div className="button-row">
+          <button type="button" data-workflow-subgraphs="open" aria-haspopup="dialog"
+            onClick={() => {
+              editorOwner.current = selectedWorkflow ? { id: selectedWorkflow.id, session: openDraft } : null;
+              setEditingGraph(selectedGraph);
+            }}>
+            {groupLabels.open} · {selectedGraph.editor_subgraphs?.length ?? 0}
+          </button>
+          <ResultEditorButton graph={selectedGraph} panel={selectedGraph.editor_results} language={labels.language}
+            labels={groupLabels} onEdit={panel => setDraftGraph(withResultPanel(selectedGraph, panel))} />
+        </div>
       ) : null}
       {editingGraph && (
         <Suspense fallback={<div role="status">{groupLabels.open}…</div>}>
-          <SubgraphEditor source={editingGraph} language={labels.language} labels={groupLabels}
+          <SubgraphEditor source={editingGraph} language={labels.language} labels={groupLabels} unitLabel={labels.datasetUnitLabel}
             stale={editingGraph !== selectedGraph} inputTexts={draftInputTexts}
             onClose={() => { editorOwner.current = null; setEditingGraph(null); }}
             onApply={(next) => { editorOwner.current = null; setDraftGraph(next); setEditingGraph(null); resetBuilderFocus(); }} />

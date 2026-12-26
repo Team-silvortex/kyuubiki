@@ -43,8 +43,10 @@ type WorkbenchVisualDerivedArgs = {
   frameModel: { materials?: any[] };
   thermalBeamModel: { materials?: any[] };
   thermalFrameModel: { materials?: any[] };
-  thermalTrussModel: { materials?: any[] };
-  thermalTruss3dModel: { materials?: any[] };
+  heatBarModel: { nodes: unknown[] };
+  thermalBarModel: { nodes: unknown[] };
+  thermalTrussModel: { materials?: any[]; nodes: unknown[] };
+  thermalTruss3dModel: { materials?: any[]; nodes: unknown[] };
   trussModel: { materials?: any[]; nodes: Array<Record<string, any>> };
   truss3dModel: { materials?: any[]; nodes: Array<Record<string, any>> };
   spring3dModel: { nodes: Array<Record<string, any>> };
@@ -70,8 +72,8 @@ type WorkbenchVisualDerivedArgs = {
   heatPlaneTriangleResult: { max_temperature: number } | null;
   heatPlaneQuadResult: { max_temperature: number } | null;
   electrostaticPlaneResult: { max_potential: number } | null;
-  heatBarResult: { max_temperature?: number } | null;
-  thermalBarResult: { max_displacement?: number; max_stress?: number } | null;
+  heatBarResult: { max_temperature?: number; nodes?: unknown[] } | null;
+  thermalBarResult: { max_displacement?: number; max_stress?: number; nodes?: unknown[] } | null;
   thermalBeamResult: { max_displacement?: number; max_stress?: number } | null;
   thermalFrameResult: { max_displacement?: number; max_stress?: number } | null;
   axialNodes: any[];
@@ -137,6 +139,8 @@ export function useWorkbenchVisualDerived({
   planeModel,
   beamModel,
   frameModel,
+  heatBarModel,
+  thermalBarModel,
   thermalBeamModel,
   thermalFrameModel,
   thermalTrussModel,
@@ -238,40 +242,24 @@ export function useWorkbenchVisualDerived({
     [activePlaneInputModel.elements, isHeatPlane, materialColorMap, planeModel.elements],
   );
 
-  const nodeCount =
-    isAxial
-      ? axialNodes.length
-      : activeResultWindow?.totalNodes ??
-        (isTruss
-          ? trussResult?.nodes.length
-          : isSpring3d
-            ? spring3dResult?.nodes.length
-            : isTruss3d
-              ? truss3dResult?.nodes.length
-              : isSpring
-                ? activeSpringResult?.nodes.length
-                : isBeam
-                  ? activeBeamLikeResult?.nodes.length
-                  : isTorsion
-                    ? torsionResult?.nodes?.length
-                    : isFrameLike
-                      ? activeFrameLikeResult?.nodes?.length
-                      : planeResult?.nodes.length) ??
-        (isTruss
-          ? trussModel.nodes.length
-          : isSpring3d
-            ? spring3dModel.nodes.length
-            : isTruss3d
-              ? truss3dModel.nodes.length
-              : isSpring
-                ? activeSpringModel.nodes.length
-                : isBeam
-                  ? activeBeamLikeModel.nodes.length
-                  : isTorsion
-                    ? torsionModel.nodes.length
-                    : isFrameLike
-                      ? activeFrameLikeModel.nodes.length
-                      : activePlaneInputModel.nodes.length);
+  function currentNodeCount(): number {
+    if (activeResultWindow) return activeResultWindow.totalNodes;
+    if (isAxial) return axialNodes.length;
+    if (isHeatBar) return heatBarResult?.nodes?.length ?? heatBarModel.nodes.length;
+    if (isThermalBar) return thermalBarResult?.nodes?.length ?? thermalBarModel.nodes.length;
+    // Thermal trusses also set their broader 2D or 3D truss flag.
+    if (isThermalTruss2d) return thermalTrussResult?.nodes.length ?? thermalTrussModel.nodes.length;
+    if (isThermalTruss3d) return thermalTruss3dResult?.nodes.length ?? thermalTruss3dModel.nodes.length;
+    if (isTruss) return trussResult?.nodes.length ?? trussModel.nodes.length;
+    if (isSpring3d) return spring3dResult?.nodes.length ?? spring3dModel.nodes.length;
+    if (isTruss3d) return truss3dResult?.nodes.length ?? truss3dModel.nodes.length;
+    if (isSpring) return activeSpringResult?.nodes.length ?? activeSpringModel.nodes.length;
+    if (isBeam) return activeBeamLikeResult?.nodes?.length ?? activeBeamLikeModel.nodes.length;
+    if (isTorsion) return torsionResult?.nodes?.length ?? torsionModel.nodes.length;
+    if (isFrameLike) return activeFrameLikeResult?.nodes?.length ?? activeFrameLikeModel.nodes.length;
+    return planeResult?.nodes.length ?? activePlaneInputModel.nodes.length;
+  }
+  const nodeCount = currentNodeCount();
 
   const activeResultWindowLimit = activeResultWindow?.limit ?? activeResultWindowLimitBase;
   const resultWindowStart = activeResultWindow ? Math.min(resultWindowOffset, Math.max(0, resultWindowMaxTotal - 1)) + 1 : 0;

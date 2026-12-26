@@ -8,7 +8,7 @@ import { asWorkflowGraphDefinition, normalizeImportedWorkflowGraph } from "../..
 import { buildWorkflowPackage, asWorkflowPackage } from "../../src/components/workbench/workflow/workbench-workflow-package.ts";
 import { buildExportedWorkflowPackage, parseImportedWorkflowPayload, subgraphLibrary } from "../../src/components/workbench/workflow/workbench-workflow-package-adapter.ts";
 import { boxSelection, layout, selectionRect } from "../../src/components/workbench/workflow/subgraph/canvas-layout.ts";
-import { indexGraph, interfaceOptions, parameterValue, setParameter, validSubgraphs } from "../../src/components/workbench/workflow/subgraph/model.ts";
+import { indexGraph, interfaceOptions, parameterValue, parseParameterNumber, setParameter, validSubgraphs } from "../../src/components/workbench/workflow/subgraph/model.ts";
 import { connect, instantiate, prepareGroup, saveGroup, ungroup } from "../../src/components/workbench/workflow/subgraph/operations.ts";
 
 const ramp = () => JSON.parse(readFileSync(new URL(
@@ -70,6 +70,53 @@ test("workflow package keeps nested interfaces, but the complete multi-Agent exe
   payload.workflow.editor_subgraphs[0].inputs = [];
   assert.equal(asWorkflowPackage(payload), null);
   assert.equal(parseImportedWorkflowPayload(payload), null);
+});
+
+test("numeric parameter controls survive aliases, workflow packages and copies without entering the solver graph", () => {
+  const { graph, child, parent } = nested();
+  const range = { unit: "×", min: 0.25, max: 0.85 };
+  const labelled = saveGroup(graph, { ...child, parameters: [{ ...child.parameters[0], numeric: range }] });
+  const payload = pack(labelled);
+  assert.deepEqual(payload.workflow.graph, ramp());
+  const restored = subgraphLibrary(payload)!;
+  assert.deepEqual(restored, labelled);
+  const alias = indexGraph(restored).groups.get(parent.id)!.parameters[0];
+  assert.deepEqual(alias.numeric, range);
+  const copy = instantiate(restored, restored, parent.id);
+  const local = indexGraph(copy.graph).groups.get(copy.id)!.parameters[0];
+  assert.deepEqual(local.numeric, range);
+  const changed = setParameter(copy.graph, copy.id, alias.name, 0.85);
+  assert.equal(parameterValue(changed, local), 0.85);
+  assert.equal(parameterValue(changed, alias), 0.5);
+  assert.throws(() => setParameter(changed, copy.id, alias.name, 0.86), /parameter/);
+  assert.throws(() => setParameter(restored, child.id, "Scale", 0.249), /parameter/);
+  assert.deepEqual(executionGraph(restored), ramp());
+  delete payload.workflow.editor_subgraphs[1].parameters[0].numeric;
+  assert.equal(asWorkflowPackage(payload), null, "an outer binding cannot strip the limits");
+});
+
+test("parameter decimals distinguish explicit zero from underflow and an unfinished field", () => {
+  for (const text of ["", " ", ".", "1e-", "0x10", "Infinity", "NaN", "1e309", "-1e-999", "1e-324"]) {
+    assert.ok(Number.isNaN(parseParameterNumber(text)), text);
+  }
+  assert.equal(parseParameterNumber(" 0.000e-999 "), 0);
+  assert.equal(parseParameterNumber("5e-324"), Number.MIN_VALUE);
+  assert.equal(parseParameterNumber("-.25E+2"), -25);
+});
+
+test("reject invalid declarations before showing an imported numeric control", () => {
+  const { graph } = nested();
+  for (const numeric of [null, [], {}, { min: "0" }, { max: Infinity }, { min: 1, max: -1 },
+    { min: 0.51 }, { max: 0.49 }, { unit: " " }, { unit: "mm\nN" }, { unit: "<img>" },
+    { unit: "mm", command: "submit" }]) {
+    const payload = pack(graph);
+    for (const group of payload.workflow.editor_subgraphs) group.parameters[0].numeric = numeric;
+    assert.equal(asWorkflowPackage(payload), null, JSON.stringify(numeric));
+  }
+  const payload = pack(graph);
+  for (const group of payload.workflow.editor_subgraphs)
+    Object.assign(group.parameters[0], { path: ["copy_unmapped"], numeric: { min: 0 } });
+  assert.equal(asWorkflowPackage(payload), null, "not a number");
 });
 
 test("instances preserve internal wires and Agent placement, never overwrite downstream inputs", () => {

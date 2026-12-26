@@ -73,7 +73,7 @@ export function inspectionIssue(error) {
 // specific operation; it cannot pick the executable, path, agent, or command.
 export async function inspectRoute({kind="truss",offer,pool,peers,author,invoke,check,signal,status}) {
   const target=readObjectReference(offer?.target);
-  if (!["truss","stand","beam","field"].includes(kind) || target.host!=="workbench" ||
+  if (!["truss","stand","beam","field","harness"].includes(kind) || target.host!=="workbench" ||
       target.object!=="blank_"+kind || target.revision!=="0" ||
       !validId(offer.id) || !validId(target.instance) || !validId(target.visit)) throw Error("lese:offer");
   const members=pool?.members;
@@ -85,7 +85,9 @@ export async function inspectRoute({kind="truss",offer,pool,peers,author,invoke,
   if (new Set(agents).size!==agents.length) throw Error("lese:pool");
   const verify=data=>{
     check();
-    if (data?.kind!==kind || data.members?.length!==members.length || !members.every(({id,address,build},i)=>
+    if (data?.kind!==kind || data.members?.length!==members.length ||
+        (kind==="harness" && JSON.stringify(data.solvers)!==JSON.stringify(pool.solvers)) ||
+        !members.every(({id,address,build},i)=>
         data.members[i]?.id===id && data.members[i]?.address===address && data.members[i]?.build===build))
       throw Error("lese:changed");
   };

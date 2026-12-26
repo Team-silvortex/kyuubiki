@@ -80,8 +80,10 @@ export function checkUpgradeContract(old: Graph, next: Graph) {
   for (const field of base.parameters) {
     const replacement = candidate.parameters.find((item) => item.name === field.name);
     const a = parameterValue(old, field), b = replacement && parameterValue(next, replacement);
-    if (!replacement || typeof a !== typeof b) {
-      issues.push({ kind: "parameter", name: field.name, before: typeof a, after: replacement && typeof b });
+    if (!replacement || typeof a !== typeof b || field.numeric?.unit !== replacement.numeric?.unit) {
+      const before = field.numeric?.unit ?? typeof a;
+      const after = replacement && (replacement.numeric?.unit ?? typeof b);
+      issues.push({ kind: "parameter", name: field.name, before, after });
     } else if (a !== b) defaults.push(field.name);
   }
   if (issues.length) throw new UpgradeConflict(issues);

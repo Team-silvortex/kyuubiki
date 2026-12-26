@@ -16,7 +16,7 @@ export function studyConnection(profile, validate) {
   if (!profile || typeof profile !== "object" || Array.isArray(profile)) return invalid();
   const keys = Object.keys(profile).sort().join(",");
   const { model } = profile;
-  if (typeof model !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9_./:@+-]{0,255}$/.test(model) ||
+  if (typeof model !== "string" || model.includes("://") || !/^[a-zA-Z0-9][a-zA-Z0-9_./:@+-]{0,255}$/.test(model) ||
       /^(?:sk-|bearer|[a-f0-9]{32,}$)/i.test(model)) return invalid();
   if (keys === "model,provider" || keys === "model,protocol,provider") {
     const preset = providers.find(item => item.id === profile.provider);
@@ -131,7 +131,7 @@ function readMessage(protocol, result) {
 
 // A saved binding never has a JS "get token" operation. Stopping an already
 // dispatched native request discards its reply; never try a second transport.
-async function savedCompletion({ completeSaved, protocol, endpoint, revision, body, signal, onResponse }) {
+async function savedCompletion({ completeSaved, protocol, endpoint, revision, body, signal, onResponse, onProgress }) {
   const stopped = () => new ModelRequestError("interrupted", "Model request stopped");
   if (signal?.aborted) throw stopped();
   let cancel;
@@ -140,7 +140,7 @@ async function savedCompletion({ completeSaved, protocol, endpoint, revision, bo
   try {
     const result = await Promise.race([completeSaved({
       binding: { protocol, endpoint: endpoint.href }, revision, body,
-    }), stop]);
+    }, onProgress), stop]);
     if (signal?.aborted) throw stopped();
     const { status, requestId } = result;
     if (!Number.isInteger(status) || status < 200 || status > 599) throw new ModelRequestError("envelope");
@@ -160,13 +160,13 @@ async function savedCompletion({ completeSaved, protocol, endpoint, revision, bo
 }
 
 export async function requestModelContent({ protocol, baseUrl, model, apiKey, savedRevision, completeSaved,
-  messages, signal, onUsage, onResponse, responseSchema, output:outputKind = "json" }) {
+  messages, signal, onUsage, onResponse, onProgress, responseSchema, output:outputKind = "json" }) {
   const endpoint = modelRequestUrl(protocol, baseUrl);
   if (apiKey && /[^\x21-\x7e]/u.test(apiKey)) throw new ModelRequestError("key_format", "Invalid API key format");
   if (savedRevision && (typeof completeSaved !== "function" || apiKey || endpoint.protocol !== "https:")) throw new ModelRequestError("credential");
   const body = JSON.stringify(requestBody(protocol, model, messages, responseSchema, outputKind, endpoint.href));
   const result = savedRevision
-    ? await savedCompletion({ completeSaved, protocol, endpoint, revision: savedRevision, body, signal, onResponse })
+    ? await savedCompletion({ completeSaved, protocol, endpoint, revision: savedRevision, body, signal, onResponse, onProgress })
     : await fetchCompletion({ apiKey, endpoint, body, signal, onResponse });
   const input = result?.usage?.input_tokens ?? result?.usage?.prompt_tokens ?? result?.prompt_eval_count;
   const output = result?.usage?.output_tokens ?? result?.usage?.completion_tokens ?? result?.eval_count;

@@ -17,9 +17,16 @@ export function createLeselangStudyControls(host, study) {
         throw new Error("Expected Hub GUI");
     const read = () => {
         host.state();
-        const { visible, phase, round, jobs, feasible, failure } = study.read();
+        const { visible, phase, round, jobs, feasible, failure, handoff } = study.read();
         const issue = phase === "failed" && readStudyFailure(failure);
+        // Role, not identity. The last planner is not authority to issue another request.
+        const relay = handoff && Number.isSafeInteger(round) &&
+            Number.isSafeInteger(handoff.transfers) && handoff.transfers >= 0 && handoff.transfers < round &&
+            handoff.lastPlanner === (handoff.transfers % 2 ? "partner" : "primary") &&
+            Number.isSafeInteger(handoff.remainingCalls) && handoff.remainingCalls >= 0;
         return { visible, phase, round, jobs, feasible,
+            ...(relay && { handoff: { lastPlanner: handoff.lastPlanner, transfers: handoff.transfers,
+                    remainingCalls: handoff.remainingCalls } }),
             ...(issue && { failure: { code: issue.code, status: issue.status,
                     ...(issue.providerCode && { providerCode: issue.providerCode }) } }) };
     };

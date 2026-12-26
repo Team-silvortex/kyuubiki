@@ -1,5 +1,6 @@
 import { HUB_ASSISTANT_AUDIT_KEY, HUB_ASSISTANT_AUDIT_LIMIT, HUB_ASSISTANT_LEGACY_SECRETS_KEY, HUB_ASSISTANT_SETTINGS_KEY, HUB_ASSISTANT_TRUSTED_HOSTS_KEY, HUB_DENSITY_DEFAULTS, HUB_DENSITY_SETTINGS_KEY, HUB_HOT_LOG_SETTINGS_KEY, HUB_RECENTS_KEY, HUB_RUNTIME_LOG_SETTINGS_KEY, HUB_WORKLOAD_LIBRARY_KEY, HUB_WORKLOAD_LIBRARY_LIMIT, } from "./hub-app-config.js";
 import { loadHubWorkloadLibrary as loadStoredHubWorkloadLibrary, persistHubWorkloadLibrary as persistStoredHubWorkloadLibrary, } from "./hub-workload-library.js";
+import { validModelPair } from "./hub-lese-planners.js";
 function parseStoredJson(storage, key, fallback) {
     const raw = storage.getItem(key);
     return raw ? JSON.parse(raw) : fallback;
@@ -49,6 +50,7 @@ export function loadHubAssistantSettings() {
             baseUrl: String(parsed.baseUrl || ""),
             protocol: parsed.protocol === "ollama" || parsed.protocol === "responses" ? parsed.protocol : "chat",
             model: String(parsed.model || ""),
+            ...(validModelPair(parsed.model, parsed.lesePartner) && { lesePartner: String(parsed.lesePartner) }),
         };
     }
     catch {
@@ -56,7 +58,15 @@ export function loadHubAssistantSettings() {
     }
 }
 export function persistHubAssistantSettings(settings) {
-    window.localStorage.setItem(HUB_ASSISTANT_SETTINGS_KEY, JSON.stringify(settings));
+    const { mode, baseUrl, protocol, model } = settings;
+    const saved = loadHubAssistantSettings();
+    // A partner is a preference for this exact connection, not a standing grant.
+    // Editing the primary or changing routes detaches it. Empty means explicit opt-out.
+    const same = saved.baseUrl === baseUrl && saved.protocol === protocol && saved.model === model;
+    const lesePartner = settings.lesePartner ?? (same ? saved.lesePartner : undefined);
+    window.localStorage.setItem(HUB_ASSISTANT_SETTINGS_KEY, JSON.stringify({
+        mode, baseUrl, protocol, model, ...(validModelPair(model, lesePartner) && { lesePartner }),
+    }));
 }
 export function loadHubAssistantTrustedHosts() {
     return loadHubTrustedHosts(HUB_ASSISTANT_TRUSTED_HOSTS_KEY);

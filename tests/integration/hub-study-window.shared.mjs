@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ROOT } from "./desktop-shell-regression.shared.mjs";
 import { pendingStep } from "./playwright-browser.shared.mjs";
+import { validateCheckpointIntent, validateCheckpointReservation } from "../../apps/desktop-shared/ui/checkpoint-recovery-bridge.js";
 
 // Only replace native process launch and Tauri channels. The second page loads
 // the same shell, grant checks, VM adapter and editor as the desktop program.
@@ -13,13 +14,18 @@ function mockPipe() {
   if (typeof window.studyPipe !== "function") return;
   const core = (window.__TAURI__ ??= { core: {} }).core;
   const original = core.invoke;
-  let events;
+  let events, visit;
   core.Channel = class {};
   window.receiveVisit = data => events.onmessage(data);
   core.invoke = async (name, args = {}) => {
     if (name === "open_study_window" || name === "attach_study_visit") events = args.events;
+    if (name === "attach_study_visit") {
+      visit = await window.studyPipe(name);
+      return visit;
+    }
+    if (name === "study_checkpoint" && visit) return window.studyPipe(name, visit, args.request);
     if (["open_study_window","write_study_window","close_study_visit",
-      "attach_study_visit","focus_study_visit","write_study_visit"].includes(name))
+      "focus_study_visit","write_study_visit"].includes(name))
       return window.studyPipe(name, args.id, args.data);
     return original(name, args);
   };
@@ -27,10 +33,35 @@ function mockPipe() {
 
 export const pipeScript = "\n(" + mockPipe.toString() + ")();";
 
+// Stand in for the native visit journal, not the editor's bridge or HTTP writes.
+function studyJournal() {
+  const pending = new Map(), completed = [];
+  function invoke(visit, { action, payload, key, requestId }) {
+    if (action === "list_checkpoint_intents")
+      return [...pending.values()].filter(row => row.visit === visit).map(row => row.intent);
+    if (action === "reserve_checkpoint_intent") {
+      const intent = validateCheckpointIntent(payload);
+      const previous = pending.get(intent.key);
+      if (previous && previous.visit !== visit) throw new Error("checkpoint:journal_busy");
+      const result = validateCheckpointReservation({ intent: previous?.intent ?? intent, isNew: !previous }, intent);
+      if (!previous) pending.set(intent.key, { visit, intent });
+      return result;
+    }
+    assert.equal(action, "remove_checkpoint_intent");
+    const row = pending.get(key);
+    assert.equal(row?.visit, visit);
+    assert.equal(row.intent.requestId, requestId);
+    completed.push(row.intent);
+    pending.delete(key);
+    return null;
+  }
+  return { invoke, pending, completed };
+}
+
 export async function studyWindows(page, errors) {
   const workbench = await page.context().newPage();
-  const state = { opened: 0, beforeOpen: undefined, beforeAttach: undefined };
-  let owner, attachment;
+  const state = { opened: 0, beforeOpen: undefined, beforeAttach: undefined, journal: studyJournal() };
+  let owner, attachment, attachedVisit;
   const config = JSON.parse(await readFile(path.join(root, "../src-tauri/tauri.conf.json"), "utf8"));
   workbench.setDefaultTimeout(16_000);
   workbench.on("pageerror", error => errors.push("Workbench: " + error.message.slice(0, 160)));
@@ -50,6 +81,13 @@ export async function studyWindows(page, errors) {
   });
   await workbench.exposeBinding("studyPipe", async ({ frame }, name, id, data) => {
     assert.equal(frame, workbench.mainFrame());
+    // Native study_checkpoint belongs to the attached Workbench window, not
+    // Hub's automation pipe. The operator can still save after close_study_visit.
+    if (name === "study_checkpoint") {
+      assert.ok(attachedVisit);
+      assert.equal(id, attachedVisit);
+      return state.journal.invoke(id, data);
+    }
     assert.ok(owner);
     if (name === "attach_study_visit") {
       const visit = owner, ready = attachment;
@@ -57,6 +95,7 @@ export async function studyWindows(page, errors) {
       attachment = undefined;
       if (state.beforeAttach) await state.beforeAttach(workbench);
       assert.equal(owner, visit);
+      attachedVisit = visit;
       ready.resolve(visit);
       return visit;
     }
@@ -70,6 +109,7 @@ export async function studyWindows(page, errors) {
     assert.match(id, /^[a-f0-9]{32}$/);
     if (name === "open_study_window") {
       assert.ok(!owner);
+      attachedVisit = undefined;
       owner = id;
       const ready = pendingStep();
       attachment = ready;

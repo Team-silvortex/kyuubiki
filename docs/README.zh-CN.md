@@ -2,19 +2,46 @@
 
 # Kyuubiki
 
-**可编程的有限元仿真系统。** 在 Workbench 里建模，把算子连成可复用的工作流，交给一台或多台 Rust Agent 计算。也可以不打开界面，用 Rust、Python 或 Elixir 编排研究。
+**可编程的有限元仿真系统 · daji 3.10.5**
 
-[快速开始](#快速开始) · [看算例](#走进工作台) · [无头 SDK](headless-sdks.md) · [更新记录](../CHANGELOG.md) · [English](../README.md)
+在 Hub 描述需求，在 Workbench 建模，或直接用 SDK 编排研究。把工况交给 Rust Agent 求解，随时查看实际输入、修改设计，或把整套工作流交给下一位使用者。
 
-## 自动建模途中，随时接回工作台
+[快速开始](#快速开始) · [试跑研究](tutorial-first-research.html#study-request) · [走进工作台](#走进工作台) · [无头 SDK](headless-sdks.md) · [更新记录](../CHANGELOG.md) · [English](../README.md)
 
-**daji 3.10.4** · 从 **Hub → AI study → Lese** 发起研究，Installer 核对将要执行任务的 Agent，Workbench 展示建模过程。发现载荷设错了？即使上一次保存还没收到回执，也可以直接接手修改。
+## 托住 120 N 的光学标靶，最少需要多少铝？
+
+> 标靶离墙 320 mm，最大位移不超过 0.45 mm，最大轴向应力不超过 50 MPa。支架怎么连、安装孔隔多远、每根杆用多大截面，由你设计。尽量省料。
+
+[![从空白工程开始的六轮求解：第三版位移超限，第六版用铝 6.54128 立方厘米。](assets/optical-support-study.svg)](tutorial-first-research.html#optical-support)
+
+**最省料的方案没有过关。** 第三版只用 6.229 cm³ 铝，位移却达到了 0.463 mm。第六版过了线，但余量只有 **2.35 纳米**。回看第二版，多用 **0.12%** 的铝，就有 **6.22 微米** 的余量。你会先打样哪一版？
+
+模型从空白工程提出方案，没有候选清单。Hub 把方案转成授权范围内的 Lese 操作，Installer 核对 Agent，Workbench 求解并回读每个工况。[查看六轮数据](tutorial-first-research.html#optical-support) · [查看四项开发版试算记录](../releases/snapshots/3.10.5.json)。这是线性桁架算例，尚未校核屈曲、接头和制造公差。
+
+## 把能直接使用的工作流交给下一位同事
+
+[![Workbench：同时调整相邻两面的力，查看三维位移场和支反力](assets/screenshots/workbench-workflow-run-solid.png)](tutorial-composite-workflow.html#workflow-run-panel)
+
+工作流可以自带**参数控件和结果面板**。改载荷、看支反力、切换应力场，都不必重画节点图。上图把变形**显示**放大了 10⁸ 倍，实际计算出的峰值位移是 **1.263372 nm**。
+
+| [两段导体，一条温度曲线](assets/workflows/conduction-two-sections.workflow-package.json) | [同样的力，两种截面](assets/workflows/parallel-bars.workflow-package.json) |
+| --- | --- |
+| [![两段导体交界处温度为 40 °C](assets/screenshots/workbench-workflow-conduction.png)](tutorial-composite-workflow.html#workflow-run-panel) | [![粗杆端部位移为细杆的一半](assets/screenshots/workbench-workflow-run-parallel.png)](tutorial-composite-workflow.html#workflow-run-panel) |
+
+**自己试一遍：** 获取[三维相邻面加载](assets/workflows/solid-adjacent-faces.workflow-package.json)或[按条件逐级加载](assets/workflows/bar-load-ramp.workflow-package.json)的 JSON，在 **Workbench → Workflow → Builder** 导入，选择 **Run current draft…**。[定义结果面板](tutorial-composite-workflow.html#workflow-result-panel) · [预览 Lese 修改](tutorial-composite-workflow.html#lese-parameters)
+
+<details>
+<summary><strong>自动建模途中，随时接回工作台</strong></summary>
+
+在 Lese 研究中，Installer 核对将要执行任务的 Agent，Workbench 展示建模过程。发现载荷设错了？即使上一次保存还没收到回执，也可以直接接手修改。
 
 [![接管后的 Workbench：旧回执已到，N2 的载荷仍是人工修改后的 −175 N](assets/screenshots/lese-installed-recovery-3103.png)](tutorial-pwdt-automation.html#checkpoint-retries)
 
 **旧版本是 −140 N，操作员改成了 −175 N。** 迟到的回执没有覆盖草稿。另一次测试中，强制退出再重开，Workbench 找回了原来的保存记录，没有重复提交。截图来自 3.10.3 的 Mac 隔离安装测试，尚未开始求解，也不是云模型实测。
 
 [试跑三端联动](tutorial-pwdt-automation.html#hub-lese-mission) · [核对未确认的保存](tutorial-pwdt-automation.html#checkpoint-retries) · [查看 Mac 与 Ubuntu 分担的 24 次求解](../reports/coverage-p0-3103-20261223.md#installer-inspected-target-to-dispatched-job)
+
+</details>
 
 <details>
 <summary><strong>三套支架，九次求解，只有一套达标</strong></summary>

@@ -4,8 +4,11 @@ import type {
   WorkflowGroupPort as Port, WorkflowSubgraph as Group,
 } from "@/lib/api/workflow-types";
 import type { Labels } from "./copy";
-import { interfaceOptions, paramKey, portKey, parameterValue, type Index, type Scalar } from "./model";
+import { interfaceOptions, paramKey, portKey, parameterValue, validRange, type Index } from "./model";
+import type { ParameterChange } from "./parameter-action";
+import { RangeFields, parseRange, rangeText, type RangeText } from "./parameter-controls";
 import { suggestName } from "./operations";
+import { ParameterFields } from "./parameter-fields";
 
 type Common = { graph: Graph; group: Group; labels: Labels };
 type Section = "inputs" | "outputs" | "parameters";
@@ -13,12 +16,22 @@ function keyOf(field: Port | Parameter) {
   return "path" in field ? paramKey(field) : portKey(field);
 }
 
-export function InterfaceForm({ graph, index, group, labels, onSave, onCancel }: Common & {
-  index: Index; onSave: (group: Group) => void; onCancel: () => void;
+export function InterfaceForm({ graph, index, group, labels, unitLabel, onSave, onCancel }: Common & {
+  index: Index; unitLabel: string; onSave: (group: Group) => void; onCancel: () => void;
 }) {
   const [draft, setDraft] = useState(group);
   const [query, setQuery] = useState("");
+  const [ranges, setRanges] = useState(new Map<string, RangeText>());
   const options = interfaceOptions(graph, index, draft.members);
+  const parameters = draft.parameters.map<Parameter>(field => {
+    const text = ranges.get(paramKey(field));
+    if (!text) return field;
+    const numeric = parseRange(text);
+    const { numeric: _old, ...base } = field;
+    return numeric ? { ...base, numeric } : base;
+  });
+  const invalid = parameters.find((field, i) =>
+    !validRange(field.numeric, parameterValue(graph, draft.parameters[i])));
 
   function section(kind: Section) {
     const fields = draft[kind];
@@ -41,6 +54,7 @@ export function InterfaceForm({ graph, index, group, labels, onSave, onCancel }:
         const key = keyOf(field), current = bindings.get(key);
         const locked = kind !== "parameters" && options.required[kind].has(key);
         const source = field.node + " · " + field.name;
+        const value = current && "path" in current ? parameterValue(graph, current) : undefined;
         return <div className="sg-field" key={key}>
           <label title={source}>
             <input type="checkbox" checked={Boolean(current)} disabled={locked}
@@ -49,6 +63,11 @@ export function InterfaceForm({ graph, index, group, labels, onSave, onCancel }:
           </label>
           {current && <input type="text" value={current.name} aria-label={labels.expose + ": " + source}
             maxLength={80} onChange={(event) => change(field, event.target.value)} />}
+          {current && "path" in current && typeof value === "number" &&
+            <RangeFields name={current.name} value={value} unitLabel={unitLabel}
+              inherited={!draft.members.includes(current.node)}
+              text={ranges.get(key) ?? rangeText(current.numeric)}
+              onChange={text => setRanges(previous => new Map(previous).set(key, text))} />}
         </div>;
       })}
     </fieldset>;
@@ -64,19 +83,34 @@ export function InterfaceForm({ graph, index, group, labels, onSave, onCancel }:
     </div>
     <div className="sg-fields">{section("inputs")}{section("outputs")}{section("parameters")}</div>
     <div className="sg-actions">
+      {invalid && <small role="alert">{labels.invalid} · {invalid.name}</small>}
       <button type="button" onClick={onCancel}>{labels.cancel}</button>
-      <button type="button" className="sg-primary" onClick={() => onSave(draft)}>{labels.save}</button>
+      <button type="button" className="sg-primary" disabled={!!invalid}
+        onClick={() => onSave({ ...draft, parameters })}>{labels.save}</button>
     </div>
   </>;
 }
 
-export function InstancePanel({ graph, group, labels, onAction, onParameter, locked }: Common & {
+export function InstancePanel({ graph, group, labels, onAction, onParameter, locked, allowVisit }: Common & {
+  allowVisit: boolean;
   locked: boolean;
   onAction: (action: "enter" | "edit" | "reuse" | "break" | "assets" | "detach" | "defaults") => void;
-  onParameter: (field: string, value: Scalar) => void;
+  onParameter: (command: ParameterChange) => void;
 }) {
   return <>
     <strong>{group.name}{group.reference && " · " + labels.linked + " v" + group.reference.revision}</strong>
+    <ParameterFields graph={graph} group={group} labels={labels} locked={locked}
+      allowVisit={allowVisit} onParameter={onParameter}>
+      {!!group.reference?.overrides?.length &&
+        <button type="button" data-group-action="defaults" onClick={() => onAction("defaults")}>{labels.defaults}</button>}
+      <p>{group.reference ? labels.linkedHint : labels.copyHint}</p>
+      {(["inputs", "outputs"] as const).map((kind) => group[kind].length > 0 && <fieldset key={kind}>
+        <legend>{labels[kind]}</legend>
+        {group[kind].map((field) => <div className="sg-port-info" key={portKey(field)}>
+          {field.name}<small>{field.node} · {field.port}</small>
+        </div>)}
+      </fieldset>)}
+    </ParameterFields>
     <div className="sg-commands">
       {(["enter", "assets", "reuse", "edit", "break", "detach"] as const).map((action) => {
         if ((action === "break" || action === "edit") && (group.reference || locked)) return null;
@@ -85,37 +119,6 @@ export function InstancePanel({ graph, group, labels, onAction, onParameter, loc
         <button type="button" data-group-action={action} key={action}
           onClick={() => onAction(action)}>{action === "reuse" ? labels.insertCopy : labels[action]}</button>);
       })}
-    </div>
-    <div className="sg-fields">
-      <p>{group.reference ? labels.linkedHint : labels.copyHint}</p>
-      {group.parameters.length > 0 && <fieldset disabled={locked}>
-        <legend>{labels.parameters}</legend>
-        {group.parameters.map((field) => {
-          const value = parameterValue(graph, field);
-          return <label className="sg-param" key={paramKey(field)}
-            title={field.node + " · " + field.path.join(".")}>
-            <span>{field.name}{group.reference?.overrides?.includes(field.name) && <small> · {labels.localValue}</small>}</span>
-            {typeof value === "boolean"
-              ? <input type="checkbox" checked={value} onChange={(event) => onParameter(field.name, event.target.checked)} />
-              : <input type={typeof value === "number" ? "number" : "text"} step="any"
-                  key={String(value)} defaultValue={value}
-                  onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }}
-                  onBlur={({ currentTarget: input }) => {
-                    const next = typeof value === "number" ? input.valueAsNumber : input.value;
-                    if (typeof next === "number" && !Number.isFinite(next)) input.value = String(value);
-                    if (next !== value) onParameter(field.name, next);
-                  }} />}
-          </label>;
-        })}
-      </fieldset>}
-      {!!group.reference?.overrides?.length &&
-        <button type="button" data-group-action="defaults" onClick={() => onAction("defaults")}>{labels.defaults}</button>}
-      {(["inputs", "outputs"] as const).map((kind) => group[kind].length > 0 && <fieldset key={kind}>
-        <legend>{labels[kind]}</legend>
-        {group[kind].map((field) => <div className="sg-port-info" key={portKey(field)}>
-          {field.name}<small>{field.node} · {field.port}</small>
-        </div>)}
-      </fieldset>)}
     </div>
   </>;
 }

@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 466" width="1000" height="466" role="img" aria-labelledby="title description">
+  <title id="title">A 120 N optical target support, from a blank design to six finite-element solves</title>
+  <desc id="description">Trial 3 uses the least material but exceeds the 0.45 mm limit. Trial 6 uses 6.54128 cubic centimetres and passes with just 2.35 nm nominal margin.</desc>
+  <defs>
+    <pattern id="grid" width="23" height="23" patternUnits="userSpaceOnUse">
+      <path d="M0 23V0H23" fill="none" stroke="#5482a1" stroke-opacity=".24"/>
+    </pattern>
+    <linearGradient id="bg" x2=".9" y2=".8">
+      <stop stop-color="#1d303e"/>
+      <stop offset="1" stop-color="#10161e"/>
+    </linearGradient>
+  </defs>
+  <rect width="1000" height="466" rx="14" fill="url(#bg)"/>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#f4f8fa">
+    <g font-size="14" letter-spacing="2" font-weight="bold" fill="#8cd2ff">
+      <text x="34" y="39">KYUUBIKI  /  STUDY 01</text>
+      <text x="966" y="39" text-anchor="end">LINEAR TRUSS   ·   120 N</text>
+    </g>
+    <path d="M34 57H966M470 79V436" stroke="#395063"/>
+    <g font-size="28" font-weight="bold">
+      <text x="34" y="104">The selected design</text>
+      <text x="500" y="104">Six solves, one limit to watch</text>
+    </g>
+    <rect x="34" y="127" width="405" height="244" rx="9" fill="#0c1923"/>
+    <rect x="34" y="127" width="405" height="244" rx="9" fill="url(#grid)"/>
+    <g fill="none" stroke-linecap="round">
+      <path d="M113 163V352" stroke="#607b8d" stroke-width="3" stroke-dasharray="4 5"/>
+      <path d="M105 179H82V339H105M113 166V152H385V166" stroke="#94b2c3"/>
+      <path d="M113 179H385" stroke="#81bdf1" stroke-width="8"/>
+      <path d="M113 338.99L385 179" stroke="#65e7c2" stroke-width="7"/>
+      <path d="M385 179V276M375 265L385 277L395 265" stroke="#ff956b" stroke-width="3.5"/>
+      <g fill="#101921" stroke="#e9f6ff" stroke-width="3">
+        <circle cx="113" cy="179" r="7"/>
+        <circle cx="113" cy="338.99" r="7"/>
+        <circle cx="385" cy="179" r="7"/>
+      </g>
+    </g>
+    <g text-anchor="middle">
+      <text x="249" y="145" fill="#bdd0df">320 mm</text>
+      <text transform="translate(71 259) rotate(-90)" fill="#bdd0df">188.226 mm</text>
+      <text x="225" y="207" fill="#a7d4fc">10 mm²</text>
+      <text x="263" y="285" fill="#65e7c2">9 mm²</text>
+      <text x="385" y="304" fill="#ffac88">120 N</text>
+    </g>
+    <g font-size="14" fill="#a4bacb">
+      <text x="34" y="401">VOLUME</text>
+      <text x="178" y="401" font-size="13">PEAK DISPLACEMENT</text>
+      <text x="338" y="401">STRESS</text>
+    </g>
+    <g font-weight="bold" font-size="18">
+      <text x="34" y="432" fill="#65e7c2">6.54128 cm³</text>
+      <text x="191" y="432">0.449998 mm</text>
+      <text x="338" y="432">26.30 MPa</text>
+    </g>
+    <text x="500" y="141" fill="#c6d8e7">Peak displacement (mm)</text>
+    <text x="966" y="141" text-anchor="end" fill="#ffad8b">03 exceeds 0.45</text>
+    <g transform="translate(0 -48)" text-anchor="middle" font-size="15" color="#9cb4c6">
+      <rect x="558" y="252" width="410" height="40" rx="3" fill="#ff8458" opacity=".09"/>
+      <path d="M558 252H968M558 332H968M558 372H968" stroke="#334756"/>
+      <path d="M558 292H968" stroke="#ffab84" stroke-dasharray="5 4"/>
+      <g fill="#a4bacb">
+        <text x="519" y="257">0.47</text>
+        <text x="519" y="297" fill="#ffad8b">0.45</text>
+        <text x="519" y="337">0.43</text>
+        <text x="519" y="377">0.41</text>
+        <text x="519" y="405">Trial</text>
+        <text x="519" y="435">cm³</text>
+      </g>
+    <g transform="translate(588 0)" fill="#80b9ed">
+      <title>Trial 1: 0.4168485 mm, 6.92156 cm³</title>
+      <path d="M0 358.30V372.00" stroke="currentColor" stroke-opacity=".27" stroke-width="2"/>
+      <circle cy="358.30" r="5.5" stroke="#101921" stroke-width="2"/>
+      <text y="405">01</text>
+      <text y="435" fill="#e5edf5">6.92156</text>
+    </g>
+    <g transform="translate(659 0)" fill="#80b9ed">
+      <title>Trial 2: 0.4437757 mm, 6.54940 cm³</title>
+      <path d="M0 304.45V372.00" stroke="currentColor" stroke-opacity=".27" stroke-width="2"/>
+      <circle cy="304.45" r="5.5" stroke="#101921" stroke-width="2"/>
+      <text y="405">02</text>
+      <text y="435" fill="#e5edf5">6.54940</text>
+    </g>
+    <g transform="translate(730 0)" fill="#ff956b">
+      <title>Trial 3: 0.4631651 mm, 6.22940 cm³</title>
+      <path d="M0 265.67V372.00" stroke="currentColor" stroke-opacity=".27" stroke-width="2"/>
+      <circle cy="265.67" r="5.5" stroke="#101921" stroke-width="2"/>
+      <text y="405">03</text>
+      <text y="435" fill="#e5edf5">6.22940</text>
+    </g>
+    <g transform="translate(801 0)" fill="#80b9ed">
+      <title>Trial 4: 0.4363253 mm, 6.60156 cm³</title>
+      <path d="M0 319.35V372.00" stroke="currentColor" stroke-opacity=".27" stroke-width="2"/>
+      <circle cy="319.35" r="5.5" stroke="#101921" stroke-width="2"/>
+      <text y="405">04</text>
+      <text y="435" fill="#e5edf5">6.60156</text>
+    </g>
+    <g transform="translate(872 0)" fill="#80b9ed">
+      <title>Trial 5: 0.4499123 mm, 6.54139 cm³</title>
+      <path d="M0 292.18V372.00" stroke="currentColor" stroke-opacity=".27" stroke-width="2"/>
+      <circle cy="292.18" r="5.5" stroke="#101921" stroke-width="2"/>
+      <text y="405">05</text>
+      <text y="435" fill="#e5edf5">6.54139</text>
+    </g>
+    <g transform="translate(943 0)" fill="#65e7c2">
+      <title>Trial 6: 0.4499976 mm, 6.54128 cm³</title>
+      <path d="M0 292.00V372.00" stroke="currentColor" stroke-opacity=".27" stroke-width="2"/>
+      <circle cy="292.00" r="7" stroke="#101921" stroke-width="2"/>
+      <text y="405">06</text>
+      <text y="435" fill="#e5edf5">6.54128</text>
+    </g>
+    </g>
+    <path d="M500 405H968" stroke="#395063"/>
+    <text x="500" y="434" font-size="17" fill="#65e7c2">06  /  2.35 nm nominal margin</text>
+  </g>
+</svg>

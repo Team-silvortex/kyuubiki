@@ -4,6 +4,7 @@ import test from "node:test";
 import { launchStudyBrowser, missionBrowser } from "./hub-research.shared.mjs";
 import { credentialCopy } from "../../apps/hub-gui/ui/hub-credential-copy.js";
 import { trussCopy } from "../../apps/hub-gui/ui/shared/truss-study-copy.js";
+import { studyComposerCopy } from "../../apps/hub-gui/ui/hub-study-composer-copy.js";
 
 const json = async path => JSON.parse(await readFile(new URL("../../" + path, import.meta.url), "utf8"));
 const { builtins, localeSource } = await json("config/localization/ui-copy-modules.json");
@@ -81,6 +82,137 @@ test("Hub stand: bounds, case count and consent follow the actual draft", {timeo
   assert.deepEqual(run.errors,[]);
 });
 
+test("Hub Lese: a partner survives reload only on its connection and cannot be changed during consent", {timeout:45_000}, async t=>{
+  const browser=await launchStudyBrowser();
+  t.after(()=>browser.close());
+  const run=await missionBrowser(browser,{width:440,height:680,language:"zh"});
+  t.after(()=>run.context.close());
+  const {page}=run;
+  const field=id=>page.locator("#"+id);
+  const pair=field("mission-partner"), name=field("mission-partner-name");
+  const open=async()=>{
+    await run.open();
+    assert.equal(await pair.isVisible(),false);
+    await field("mission-lese").click();
+    await field("mission-lese-beam").click();
+    if (!await field("mission-connection").evaluate(el=>el.open)) await field("mission-provider").click();
+  };
+  await open();
+  await field("assistant-provider").selectOption("openai");
+  const picker=field("assistant-model-picker");
+  await picker.selectOption("gpt-6.3-astra");
+  assert.equal(await pair.locator('option[value="gpt-6.3-astra"]').count(),0);
+  await picker.selectOption(":custom");
+  const custom=field("assistant-model-name");
+  await custom.fill("unlisted-project-model");
+  assert.equal(await custom.inputValue(),"unlisted-project-model");
+  await picker.selectOption("gpt-4.1-mini");
+  assert.equal(await custom.inputValue(),"gpt-4.1-mini");
+  assert.equal(await pair.inputValue(),"");
+  assert.equal(await pair.locator('option[value="gpt-4.1-mini"]').count(),0);
+  await pair.selectOption("gpt-4.1");
+  await visibleControls(page,["mission-partner","mission-partner-note","mission-start"],"partner on compact screen");
+  await open();
+  assert.equal(await pair.inputValue(),"gpt-4.1");
+  assert.equal(await field("assistant-api-key").inputValue(),"");
+  assert.equal(await field("mission-provider").locator("bdi").innerText(),"gpt-4.1-mini ↔ gpt-4.1");
+  await field("mission-follow").click();
+  assert.equal(await pair.isVisible(),false);
+  await field("mission-lese").click();
+  await field("mission-lese-stand").click();
+  assert.equal(await pair.inputValue(),"gpt-4.1");
+  await field("assistant-model-picker").selectOption("gpt-4.1-nano");
+  assert.equal(await pair.inputValue(),"");
+  await pair.selectOption("gpt-4.1-mini");
+  await field("assistant-provider").selectOption("mistral");
+  assert.equal(await pair.inputValue(),"");
+  assert.equal(await pair.locator('option[value="gpt-4.1-mini"]').count(),0);
+  await field("assistant-model-picker").selectOption("mistral-small-latest");
+  assert.deepEqual(await pair.locator("option").evaluateAll(rows=>rows.map(el=>el.value)),
+    ["","mistral-large-latest",":custom"]);
+  await run.configure();
+  await pair.selectOption(":custom");
+  await name.fill("design-model");
+  await run.start();
+  assert.equal(await name.getAttribute("aria-invalid"),"true");
+  assert.equal(await page.evaluate(()=>document.activeElement.id),"mission-partner-name");
+  assert.equal(run.confirmations.length,0);
+  await name.fill("https://another.test/v1");
+  await run.start();
+  assert.equal(await name.getAttribute("aria-invalid"),"true");
+  assert.equal(run.confirmations.length,0);
+  await name.fill("b".repeat(127)+"Z");
+  await visibleControls(page,["mission-partner","mission-partner-name","mission-start"],"custom model");
+  await name.fill("stand-reviewer");
+  await name.blur();
+  await open();
+  assert.equal(await pair.inputValue(),":custom");
+  assert.equal(await name.inputValue(),"stand-reviewer");
+  await field("assistant-api-key").fill("test-session-only");
+  await page.evaluate(()=>{
+    const original=window.confirm;
+    window.confirm=(...args)=>{
+      document.getElementById("mission-partner-name").value="unapproved-model";
+      return original(...args);
+    };
+  });
+  await run.start();
+  await page.locator('#mission-room[data-tone="stopped"]').waitFor({timeout:4000});
+  assert.equal(run.confirmations.length,1);
+  assert.equal(await page.evaluate(()=>window.__mockInvocations.some(x=>x.command==="check_study_pool")),false);
+  assert.deepEqual(run.requests,[]);
+  assert.deepEqual(run.submissions,[]);
+  assert.deepEqual(run.errors,[]);
+});
+
+test("Hub Lese: long planner traces never push take over or export off a compact screen", {timeout:30_000}, async t=>{
+  const browser=await launchStudyBrowser();
+  t.after(()=>browser.close());
+  const run=await missionBrowser(browser,{width:390,height:620,language:"en"});
+  t.after(()=>run.context.close());
+  await run.open();
+  const {page}=run;
+  await page.locator("#mission-lese").click();
+  await page.locator("#mission-lese-beam").click();
+  for (const running of [true,false]) {
+    const result=await page.evaluate(async running=>{
+      const {renderStudyMeter}=await import("./hub-research.js");
+      const {plannerTrace}=await import("./hub-study-usage.js");
+      const el=id=>document.getElementById("mission-"+id);
+      const calls=Array.from({length:13},(_,i)=>({model:(i%2?"partner-":"primary-")+"W".repeat(120)}));
+      const models=plannerTrace(calls);
+      el("brief").hidden=el("start").hidden=true;
+      el("stage").hidden=false;
+      el("stop").hidden=el("clock").hidden=!running;
+      el("save").hidden=el("new").hidden=running;
+      el("status").textContent=running?"Change depth · Lese 13/13 · Handed off to "+calls.at(-1).model+" · FEM ✓ 1":"FEM ✓ 2/2";
+      const usage=el("usage");
+      renderStudyMeter(usage,{protocol:"chat",models, count:13,ms:9400,status:200,
+        tokens:{input:16384,output:1024}},running);
+      await document.fonts.ready;
+      const room=el("room"), bounds=room.getBoundingClientRect();
+      const buttons=(running?["stop"]:["new","report","format"]).map(el);
+      const reachable=buttons.every(btn=>{
+        const rect=btn.getBoundingClientRect();
+        return rect.width>0 && rect.height>0 && rect.y>=bounds.top && rect.bottom<=bounds.bottom &&
+          btn.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));
+      });
+      return {reachable, fit:room.scrollHeight<=room.clientHeight+1 && room.scrollWidth<=room.clientWidth+1,
+        totals:usage.innerText.includes("API × 13"),trace:usage.innerText.includes(models)};
+    },running);
+    assert.deepEqual(result,{reachable:true,fit:true,totals:true,trace:!running});
+    if (!running) {
+      const trace=page.locator("#mission-usage > span");
+      assert.equal(await trace.getAttribute("tabindex"),"0");
+      assert.ok(await trace.evaluate(el=>{
+        el.scrollTop=el.scrollHeight;
+        return el.scrollTop>0 && el.scrollWidth<=el.clientWidth+1;
+      }));
+    }
+  }
+  assert.deepEqual(run.errors,[]);
+});
+
 async function providerGrid(page, language) {
   const fields = await page.locator("#assistant-connection").evaluate(el => {
     const rect = el.getBoundingClientRect();
@@ -96,12 +228,11 @@ async function providerGrid(page, language) {
   if (fields.length % 2) assert.ok(Math.abs(fields.at(-1).width - fields[0].total) <= 1,language+" orphan field");
 }
 
-async function visibleControls(page, ids, label) {
-  const issues = await page.evaluate(async ids => {
+async function visibleControls(page, ids, label, containers=["mission-room","mission-brief"]) {
+  const issues = await page.evaluate(async ({ids,containers}) => {
     await document.fonts.ready;
-    const box = document.getElementById("mission-room");
     const errors = [];
-    for (const el of [box, document.getElementById("mission-brief")]) {
+    for (const el of containers.map(id=>document.getElementById(id))) {
       if (el.scrollWidth > el.clientWidth + 1) errors.push([el.id, "overflow", el.scrollWidth - el.clientWidth]);
     }
     for (const id of ids) {
@@ -116,7 +247,7 @@ async function visibleControls(page, ids, label) {
           el.scrollHeight > el.clientHeight + 1)) errors.push([id, "text"]);
     }
     return errors;
-  }, ids);
+  }, {ids,containers});
   assert.deepEqual(issues, [], label);
 }
 
@@ -129,6 +260,19 @@ test("Hub keeps localized project inputs and device key actions reachable before
         await missionBrowser(browser, { language, width, height });
       try {
         await open(async () => {
+          const draft=page.locator("#home-study-request");
+          const t=studyComposerCopy(language);
+          assert.equal(await draft.getAttribute("placeholder"),t.prompt);
+          await draft.fill(t.example);
+          assert.equal(await page.locator("#home-study-hint").innerText(),"Harness · Lese");
+          await page.locator("#home-study-settings").click({timeout:3000});
+          await page.locator("#home-study-route").selectOption("");
+          assert.equal(await draft.getAttribute("placeholder"),t.example);
+          assert.equal(await page.locator("#home-study-hint").innerText(),"Lese · "+t.beam);
+          await visibleControls(page,["home-study-request","home-study-settings","home-study-route","hub-mission-open"],
+            language+" home",["home-study","home-study-advanced"]);
+          await page.locator("#home-study-settings").click({timeout:3000});
+          await draft.fill("");
           await page.locator("#model-control-open").click({ timeout: 3000 });
           await providerGrid(page,language+" model control");
           await page.locator("#hub-assistant-close").click({ timeout: 3000 });

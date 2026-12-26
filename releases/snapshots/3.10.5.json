@@ -1,0 +1,62 @@
+{
+  "version": "3.10.5",
+  "codename": "daji",
+  "line": "3.x",
+  "status": "current",
+  "date": "2026-12-26",
+  "git_commit": "d4061289",
+  "summary": "Describe an engineering question in Hub. Harness plans against the available operators, Installer checks the Agents, and Workbench reads back each solve. Share a workflow with editable inputs and a result panel.",
+  "docs": {
+    "current_line": "docs/current-line.md",
+    "version_line": "docs/version-line.md",
+    "study": "docs/tutorial-first-research.html#study-request",
+    "workflow": "docs/tutorial-composite-workflow.html#workflow-run-panel",
+    "results": "docs/tutorial-composite-workflow.html#workflow-result-panel",
+    "handoff": "docs/tutorial-pwdt-automation.html#hub-lese-mission"
+  },
+  "verification": {
+    "source_revision_role": "Base revision before this source checkpoint, not a release tag.",
+    "leselang": {
+      "version": "0.5.1",
+      "lock": "config/leselang-test-lock.json",
+      "revision": "4b6811bfbfe26633be40aa3574d4f8f59c853f05",
+      "scope": "Hub grant, scoped visits, Installer inspection and Workbench action readback are distinct."
+    },
+    "prior_trials": {
+      "version": "3.10.4",
+      "scope": "Local development builds before the version change, on one Mac with two Rust Agents. Selected completed studies only. Not installed 3.10.5 qualification or a model benchmark.",
+      "studies": [
+        {
+          "case": "optical-support-a",
+          "model": "gpt-6.3-astra",
+          "calls": 7,
+          "solves": 6
+        },
+        {
+          "case": "optical-support-b",
+          "model": "gpt-4.1",
+          "calls": 4,
+          "solves": 3
+        },
+        {
+          "case": "stepped-shaft",
+          "model": "gpt-4.1",
+          "calls": 6,
+          "solves": 5
+        },
+        {
+          "case": "thermal-expansion",
+          "model": "gpt-4.1",
+          "calls": 5,
+          "solves": 4,
+          "note": "Two load levels, two jobs per level: heat conduction then expansion."
+        }
+      ],
+      "report_review": "Four HTML reports reopened offline. Each study used its own approved limits."
+    },
+    "previous_installation_record": "releases/snapshots/3.10.4.json",
+    "one_million_diagnostic": "releases/usability-evidence/3.10.4/benchmark-1m-diagnostic.json",
+    "public_distribution": "not performed",
+    "registry_publication": "not performed"
+  }
+}

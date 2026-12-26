@@ -99,6 +99,7 @@
         "trustNotice", "unconfirmed", "waiting", "warning", "wrongProtocol"
       ]}
     ],
+    "hub.study-request": [],
     "hub.credential": [],
     "hub.create": [
       {"reason":"english","languages":["de"],"keys":["name"]}

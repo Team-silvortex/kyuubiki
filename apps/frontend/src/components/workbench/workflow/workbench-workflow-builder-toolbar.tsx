@@ -11,6 +11,7 @@ type WorkbenchWorkflowBuilderToolbarProps = {
   labels: WorkflowSidebarLabels;
   selectedWorkflow: WorkflowCatalogEntry;
   canRunDraft: boolean;
+  canConfigure?: boolean;
   canExportDataset: boolean;
   draftBlockingIssueCount: number;
   draftBlockerMessage: string | null;
@@ -36,6 +37,7 @@ export function WorkbenchWorkflowBuilderToolbar({
   labels,
   selectedWorkflow,
   canRunDraft,
+  canConfigure,
   canExportDataset,
   draftBlockingIssueCount,
   draftBlockerMessage,
@@ -137,7 +139,10 @@ export function WorkbenchWorkflowBuilderToolbar({
         </div>
       ) : null}
       <div className="button-row button-row--adaptive" data-workflow-builder-toolbar="actions">
-        <button aria-describedby={draftBlockerMessage ? blockerDescriptionId : undefined} data-workflow-builder-action="run-draft" disabled={!canRunDraft} onClick={onRunDraft} type="button">{labels.runDraftLabel}</button>
+        <button aria-describedby={draftBlockerMessage ? blockerDescriptionId : undefined} data-workflow-builder-action="run-draft"
+          disabled={!canRunDraft && !canConfigure} onClick={onRunDraft} type="button">
+          {labels.runDraftLabel}{canConfigure && "…"}
+        </button>
         <button data-workflow-builder-action="save-draft" onClick={onSaveDraft} type="button">{labels.saveDraftLabel}</button>
         <details data-action-menu="workflow" data-workflow-builder-tools="secondary" ref={menu}>
           <summary>···</summary>

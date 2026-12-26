@@ -2,6 +2,7 @@ import { beamApprovalActive, beamMission } from "./shared/beam-mission.js";
 import { caseLoads, checkTrussBrief, checkTrussProof, trussEnvelopeLabel, trussLeseStudy, trussStudy, trussSummary } from "./shared/truss-study.js";
 import { trussCopy } from "./shared/truss-study-copy.js";
 import { runStudyVisit } from "./hub-study-channel.js";
+import { plannerLedger } from "./hub-study-usage.js";
 
 export function trussReport({ language, brief, trials, usage, model, protocol, lese }) {
   const t = trussCopy(language);
@@ -14,12 +15,13 @@ export function trussReport({ language, brief, trials, usage, model, protocol, l
   const designs = trials.map((trial,i) => ({ ...trial, number:i+1, ...trussSummary(brief,trial) }));
   const best = designs.filter(d => d.pass).sort((a,b) => a.volumeCm3 - b.volumeCm3)[0];
   const metrics = d => d.volumeCm3.toFixed(3) + " cm³ · " + trussEnvelopeLabel(d);
+  const {modelCalls,models}=plannerLedger(lese,usage,usage.map(({round,ms,status,tokens,rejected,stage}) =>
+    ({round,ms,status,tokens,rejected,...(lese && {stage})})));
   return {
     format:lese ? trussLeseStudy.protocol : trussStudy.protocol,
     ...(lese && {lese}), jobGroup:versions[0].projectId, brief, designs, best:best?.number ?? null,
     progress:{phase:"done",jobs:versions.length,duplicateSkipped:duplicate},
-    modelCalls:usage.map(({round,ms,status,tokens,rejected,stage}) =>
-      ({round,ms,status,tokens,rejected,...(lese && {stage})})),
+    modelCalls,
     planner:{ model,protocol },
     readout:{ language, title:t.title, caption:duplicate ? t.unchanged : t.complete, details:t.detail, caution:t.caution,
       spec:"L = " + brief.spanMm + " mm · |u| ≤ " + brief.displacementMm + " mm · |σ| ≤ " + brief.stressMPa +
@@ -29,7 +31,7 @@ export function trussReport({ language, brief, trials, usage, model, protocol, l
           ? caseLoads(brief,designs[0].design.loadNode,i).map(([j,x,y])=>"N"+j+" ("+x+", "+y+")").join(" + ")
           : "(" + v.join(", ") + ")").join(" / "),
       facts:[[t.best,best ? "#" + best.number + " · " + metrics(best) : t.noPass],
-        [t.calls,model + " × " + usage.length], [t.jobs,String(versions.length)]],
+        [t.calls,models ?? model + " × " + usage.length], [t.jobs,String(versions.length)]],
       notes:designs.map(d => "#" + d.number + " · " + (d.pass ? t.pass : t.fail) + " · " + metrics(d) +
         " · E = " + d.design.modulusGPa + " GPa · P = (" + d.design.nodes[d.design.loadNode].join(", ") + ") mm" +
         " · " + d.results.map(r => "V" + r.version + ": " + r.energyJ.toPrecision(5) + " J").join(" / ")),

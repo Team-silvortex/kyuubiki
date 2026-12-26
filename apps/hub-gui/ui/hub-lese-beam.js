@@ -1,7 +1,7 @@
 import { beamApprovalActive,beamMission,checkedBeamIntent,checkedBeamReading,checkedGuidedProof,inspectBeamIntent,
   guidedBeam,isGuidedLoad,leseBeam } from "./shared/beam-mission.js";
 import { sameStudyHead,studyScripts } from "./shared/lese-study-assets.js";
-import { studyAuthor, StudyCorrectionStop, inspectionStop } from "./hub-lese-author.js";
+import { studyAuthor, StudyCorrectionStop, planningStop } from "./hub-lese-author.js";
 import { beamAuthorMessages } from "./hub-lese-beam-card.js";
 import { inspectRoute, inspectionIssue } from "./hub-lese-route.js";
 import { matchesRejection,studyTurns,verifyStudyArchive } from "./hub-lese-turn.js";
@@ -27,7 +27,7 @@ export function startLeseBeam(options) {
 // The model proposes a depth with its resize program, not an unbound number.
 // The same prepared receipt must survive both decision and resize. V2 reuses
 // three sources but must issue new observations on fresh one-use controls.
-export function bindLeseBeam({language,signal,current,approvedAt,forceN,connection,invoke,record,pool,
+export function bindLeseBeam({language,signal,current,approvedAt,forceN,connection,partner,invoke,record,pool,
   progress,onAttempt,onPause,status,usage,request,frame:carrier,bindScripts=false},{settle,choose,inactive}) {
   let phase="reserve", index=0, depth=guidedBeam.input.depthMm, result, route, archive, refusal;
   let ended=false, paused=false, inspecting=false;
@@ -37,8 +37,8 @@ export function bindLeseBeam({language,signal,current,approvedAt,forceN,connecti
   const active=()=>!ended && !inactive() && current() && beamApprovalActive(approvedAt);
   const check=()=>ensure(active());
   const send=choice=>{ check(); choose({choice}); };
-  const author=studyAuthor({connection,brief:forceN,signal,active,record,onAttempt,request},
-    beamAuthorMessages,leseBeam.modelLimit,leseBeam.reuse);
+  const author=studyAuthor({connection,brief:forceN,signal,active,record,onAttempt,request,
+    partner,verifiedJobs:()=>versions.length},beamAuthorMessages,leseBeam.modelLimit,leseBeam.reuse,leseBeam.programs);
   const waitVisible=async()=>{
     while (paused && active()) await new Promise(resolve=>setTimeout(resolve,60));
     check();
@@ -156,13 +156,13 @@ export function bindLeseBeam({language,signal,current,approvedAt,forceN,connecti
       } else if (phase==="end" && msg.type==="end" && msg.phase==="done" && !paused) {
         ensure(versions.length===2 && (!bindScripts || archive?.revision===1));
         studyScripts(author.programs,leseBeam.programs);
-        const report=versionReport(language,forceN,versions,usage,{version:"0.5.1",model:connection.model,
+        const report=versionReport(language,forceN,versions,usage,{version:"0.5.1",model:connection.model,partner,
           protocol:connection.protocol,programs:author.programs,agents:route.agents,...(archive && {archive})});
         finish("done","done",{documents:{report},savedScripts:archive?.scripts.length});
       } else ensure(false);
     } catch (error) {
       if (ended || signal.aborted) return;
-      const stopped=inspectionStop(error,phase,inspecting);
+      const stopped=planningStop(error,phase,inspecting);
       if (stopped) return finish("failed","unconfirmed",stopped);
       const exhausted=phase==="planning" && error instanceof StudyCorrectionStop;
       finish("failed",error?.failure ? "proposal" : inspecting ? "runtime" : "unconfirmed",{

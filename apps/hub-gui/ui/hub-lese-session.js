@@ -2,7 +2,7 @@ import { beamApprovalActive, beamMission } from "./shared/beam-mission.js";
 import { trussLeseStudy, checkTrussProof, trussChoice, trussSummary } from "./shared/truss-study.js";
 import { trussReport } from "./hub-truss-session.js";
 import { runStudyVisit } from "./hub-study-channel.js";
-import { createLeseAuthor, StudyCorrectionStop, inspectionStop } from "./hub-lese-author.js";
+import { createLeseAuthor, StudyCorrectionStop, planningStop } from "./hub-lese-author.js";
 import { trussRejection } from "./shared/truss-study-copy.js";
 import { inspectRoute, inspectionIssue } from "./hub-lese-route.js";
 import { rackProgramStages, sameStudyHead } from "./shared/lese-study-assets.js";
@@ -36,7 +36,7 @@ export function startLeseStudy(options) {
 
 // No access to a project, file, model transport or agent is delegated to Lese.
 // Each direction advances only on the expected read, intent or terminal proof.
-export function bindLeseStudy({language,brief,goal,signal,current,approvedAt,connection,invoke,record,pool,
+export function bindLeseStudy({language,brief,goal,signal,current,approvedAt,connection,partner,invoke,record,pool,
   progress,onAttempt,onPause,status,usage,request,frame:carrier,bindScripts=false},{settle,choose,inactive}) {
   let archive;
   let phase="reserve", stage="build", route, design, results, steps, best;
@@ -45,7 +45,8 @@ export function bindLeseStudy({language,brief,goal,signal,current,approvedAt,con
   const active=()=>!ended && !inactive() && current() && beamApprovalActive(approvedAt);
   const check=()=>{ if (!active()) throw Error("lese:inactive"); };
   const send=choice=>{ check(); choose({choice}); };
-  const author=createLeseAuthor({brief,goal,connection,signal,active,record,onAttempt,request});
+  const author=createLeseAuthor({brief,goal,connection,signal,active,record,onAttempt,request,
+    partner,verifiedJobs:()=>proofs.length});
   const finish=(outcome,reason,extra={})=>{
     if (ended) return;
     ended=true;
@@ -162,14 +163,14 @@ export function bindLeseStudy({language,brief,goal,signal,current,approvedAt,con
           !msg.superseded && ["archive","saving"].includes(phase) ? {leseIssue:"scripts"} : {});
       } else if (phase==="end" && msg.type==="end" && msg.phase==="done" && !paused) {
         const report=trussReport({language,brief,trials,usage,model:connection.model,protocol:connection.protocol,
-          lese:{version:"0.5.1",programs:author.programs,agents:route.agents,...(archive && {archive})}});
+          lese:{version:"0.5.1",model:connection.model,partner,programs:author.programs,agents:route.agents,...(archive && {archive})}});
         ensure((report.best??0)===best);
         finish("done","done",{best:report.best,feasible:best>0,savedScripts:archive?.scripts.length,
           documents:{report:JSON.stringify(report,null,2)}});
       } else ensure(false);
     } catch (error) {
       if (signal.aborted || ended) return;
-      const stopped=inspectionStop(error,phase,inspecting);
+      const stopped=planningStop(error,phase,inspecting);
       if (stopped) return finish("failed","unconfirmed",stopped);
       const code=typeof error==="string" ? error : error?.message;
       if (phase==="planning" && error instanceof StudyCorrectionStop && msg.feedback) {

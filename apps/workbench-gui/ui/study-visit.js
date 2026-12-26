@@ -4,7 +4,8 @@ import { standMission } from "./shared/stand-mission.js";
 import { fieldMission } from "./shared/field-mission.js";
 import { runNativeLese } from "./shared/lese-visit.js";
 
-const routes=[beamMission,guidedBeam,trussStudy,leseBeam,trussLeseStudy,standMission,fieldMission];
+import { harness } from "./shared/harness-channel.js";
+const routes=[beamMission,guidedBeam,trussStudy,leseBeam,trussLeseStudy,standMission,fieldMission,harness];
 const validId=id=>typeof id==="string" && /^[a-f0-9]{32}$/.test(id);
 const ensure=value=>{ if (!value) throw Error("study:invalid"); };
 

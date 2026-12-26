@@ -29,7 +29,7 @@ export function standForm(byId,changed) {
   const stock=byId("stand-stock"),loads=byId("stand-loads"),add=byId("stand-add"),reset=byId("stand-reset");
   const note=byId("stand-note"),summary=byId("stand-summary");
   const defaults=instrumentStand(), fields={},labels={};
-  let rows=[], t=en;
+  let rows=[], t=en, manual, proposed;
   for (const [key,[lo,hi]] of Object.entries(standBounds)) {
     const label=document.createElement("label");
     labels[key]=document.createElement("span");
@@ -74,11 +74,68 @@ export function standForm(byId,changed) {
     });
     add.disabled=rows.length>=standLimit.cases;
   }
-  function restore() {
-    for (const [key,field] of Object.entries(fields)) field.value=defaults[key];
-    stock.value=defaults.stockMm2.join(", ");
-    rows=defaults.loadsN.map(row);
+  function restore(brief=defaults) {
+    for (const [key,field] of Object.entries(fields)) field.value=brief[key];
+    stock.value=brief.stockMm2.join(", ");
+    rows=brief.loadsN.map(row);
     layout();
+  }
+  // Keep the unvalidated text too: a manual form may have a partially typed
+  // load or stock list when its owner tries a request from Home.
+  function capture() {
+    return {
+      values:Object.fromEntries(Object.entries(fields).map(([k,f])=>[k,f.value])),
+      stock:stock.value, loads:rows.map(inputs=>inputs.map(input=>input.value)), open:root.open,
+    };
+  }
+  function leavePreview() {
+    if (!manual) return;
+    for (const [k,f] of Object.entries(fields)) f.value=manual.values[k];
+    stock.value=manual.stock;
+    rows=manual.loads.map(row);
+    root.open=manual.open;
+    layout();
+    manual=proposed=undefined;
+  }
+  function explain(brief) {
+    const symbols={widthMm:"X",depthMm:"Y",heightMm:"Z",modulusGPa:"E",limitMm:"|u|",limitMPa:"|σ|"};
+    for (const [k,[min,max]] of Object.entries(standBounds)) {
+      if (!(brief[k]>=min && brief[k]<=max)) {
+        const unit=k==="modulusGPa"?"GPa":k==="limitMPa"?"MPa":"mm";
+        return symbols[k]+" ∈ ["+min+", "+max+"] "+unit;
+      }
+    }
+    if (brief.loadsN.length>standLimit.cases) return "[Fx, Fy, Fz] N × 1–"+standLimit.cases;
+    for (const [i,v] of brief.loadsN.entries()) {
+      const j=brief.loadsN.findIndex(prev=>prev.every((x,k)=>x===v[k]));
+      if (j<i) return "#"+(i+1)+" = #"+(j+1)+" · ["+v.join(", ")+"] N";
+      if (!standForceMinimum(v)) return "#"+(i+1)+" · |F| ≥ 1 N";
+      const axis=v.findIndex(x=>Math.abs(x)>standLimit.component);
+      if (axis>=0) return "#"+(i+1)+" · |"+axes[axis]+"| ≤ "+standLimit.component+" N";
+    }
+    return "[Fx, Fy, Fz] N";
+  }
+  function prefill(hint) {
+    if (!hint) return "X × Y × Z mm · [Fx, Fy, Fz] N";
+    const brief={...defaults,...hint};
+    try { standGoal(brief); } catch { return explain(brief); }
+    if (!manual) {
+      manual=capture();
+      restore(brief);
+    } else {
+      // Rewording a request is not a reset. Replace only changed declarations,
+      // comparing them with the previous text, not the current edited form.
+      for (const [key,field] of Object.entries(fields)) {
+        if (hint[key]!==proposed[key]) field.value=brief[key];
+      }
+      if (JSON.stringify(hint.loadsN)!==JSON.stringify(proposed.loadsN)) {
+        rows=brief.loadsN.map(row);
+        layout();
+      }
+    }
+    proposed=hint;
+    root.open=true;
+    return "";
   }
   restore();
   add.addEventListener("click",()=>{
@@ -119,7 +176,7 @@ export function standForm(byId,changed) {
       brief.loadsN.push(v);
     }
     const approved=snapshot();
-    return {brief,goal:standGoal(brief),jobs:brief.designs*brief.loadsN.length,unchanged:()=>snapshot()===approved};
+    return {brief,goal:standGoal(brief),unchanged:()=>snapshot()===approved};
   }
   function render(language) {
     const next=language.startsWith("zh")?zh:en;
@@ -138,5 +195,5 @@ export function standForm(byId,changed) {
     note.toggleAttribute("data-invalid",!!result.error);
     return result;
   }
-  return {render,focus(field){root.open=true;field.focus();}};
+  return {render,prefill,leavePreview,focus(field){root.open=true;field.focus();}};
 }

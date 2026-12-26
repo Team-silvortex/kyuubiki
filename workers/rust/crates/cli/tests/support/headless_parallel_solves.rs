@@ -64,6 +64,29 @@ fn workbench_lese_solid_mesh_readback() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+#[test]
+#[ignore = "requires the pinned Lese host, Chromium and Workbench test dependencies"]
+fn workbench_lese_run_panel_readback() -> Result<(), Box<dyn Error>> {
+    let (owner, peer) = run_lese_workbench(
+        "KYUUBIKI_TRIAL_LIVE_PORT",
+        &["tests/integration/workbench-ui-workflow-run-panel.test.mjs"],
+    )?;
+    // Compare the Agent watchdogs with the independently read node traces.
+    // Unlike the axial graph transforms, the face bridge is also Agent-native.
+    // Compare a pinned SDK pair and the same graph in a portable package.
+    let axial_solves = 2 * (1 + 2 + 1 + 1 + 1);
+    let solid_solves = 2;
+    let face_transforms = 2;
+    eprintln!("run panel: owner={owner} peer={peer}");
+    assert!(owner > 0 && peer > 0, "expected both Agents to participate");
+    let steady_heat_solves = 1;
+    assert_eq!(
+        owner + peer,
+        axial_solves + solid_solves + face_transforms + steady_heat_solves
+    );
+    Ok(())
+}
+
 fn run_lese_workbench(port_var: &str, args: &[&str]) -> Result<(u64, u64), Box<dyn Error>> {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..");
     let host = std::env::var("KYUUBIKI_LESELANG_ROOT")?;

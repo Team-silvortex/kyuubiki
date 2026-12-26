@@ -4,7 +4,7 @@ defmodule KyuubikiSdk.MixProject do
   def project do
     [
       app: :kyuubiki_sdk,
-      version: "3.10.4",
+      version: "3.10.5",
       description: "Headless study, workflow and control-plane client for Kyuubiki",
       package: [
         licenses: ["MIT"],

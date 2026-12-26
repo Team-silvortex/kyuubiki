@@ -147,7 +147,7 @@ test commands nor contract evidence are reported as `weak_evidence`, so a
 module cannot look healthy only because the two-dimensional matrix says it is
 covered.
 
-The active profile is `daji-3-10-automation` (tensor v5, daji 3.10.4).
+The active profile is `daji-3-10-automation` (tensor v5, daji 3.10.5).
 The [version ledger](current-line.md#version-and-evidence-ledger) separates
 source and retained installations. A registered command is a test plan, not
 evidence of execution. The coordinate grade is the

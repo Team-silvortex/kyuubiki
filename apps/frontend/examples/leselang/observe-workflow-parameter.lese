@@ -1,0 +1,3 @@
+// Host grants exactly one selected public parameter. No write permission.
+fn main() = bind(r: gui.find(name: "receipt"),
+  body: bind(s: gui.observe(target: r), body: field(value: s, name: "value")))

@@ -23,7 +23,7 @@ function resolveExportInputArtifactTexts(params: {
   workflow: WorkflowCatalogEntry;
   inputArtifactTexts?: Record<string, string>;
 }) {
-  if (params.inputArtifactTexts && Object.keys(params.inputArtifactTexts).length > 0) {
+  if (params.inputArtifactTexts !== undefined) {
     return params.inputArtifactTexts;
   }
 
@@ -64,14 +64,19 @@ export function buildExportedWorkflowPackage(params: {
 }) {
   const { graph, workflow } = params;
   const related = workflow.id === graph.id || workflow.graph?.id === graph.id;
-  const inputArtifactTexts = related ? resolveExportInputArtifactTexts(params) : params.inputArtifactTexts;
+  const texts = related ? resolveExportInputArtifactTexts(params) : params.inputArtifactTexts;
+  // An intentionally empty input boundary is a reusable template, not a
+  // broken dataset. Preserve {} so re-import cannot seed it with samples.
+  const template = !Object.values(texts ?? {}).some(value => value.trim().length > 0);
+  const inputArtifactTexts = template ? {} : texts;
   const entryInputs = related && !graph.entry_inputs && !graph.entry_nodes
     ? workflow.entry_inputs : boundaryArtifacts(graph, "input");
   return buildWorkflowPackage({
     ...params,
     inputArtifactTexts,
     inputArtifactSemanticTypes: related ? resolveExportInputArtifactSemanticTypes(params) : undefined,
-    inputArtifactContractWarnings: collectWorkflowInputArtifactContractWarnings({ entryInputs, inputArtifactTexts }),
+    inputArtifactContractWarnings: template ? undefined :
+      collectWorkflowInputArtifactContractWarnings({ entryInputs, inputArtifactTexts }),
   });
 }
 
@@ -114,9 +119,14 @@ export function subgraphLibrary(json: unknown): WorkflowGraphDefinition | null {
 export function parseImportedWorkflowPayload(json: unknown): ImportedWorkflowPayload | null {
   const importedPackage = asWorkflowPackage(json);
   const bundle = asWorkflowDraftBundle(json);
-  const graph = importedPackage?.workflow.editor_subgraphs
-    ? { ...importedPackage.workflow.graph, editor_subgraphs: importedPackage.workflow.editor_subgraphs }
-    : importedPackage?.workflow.graph ?? bundle?.graph ?? asWorkflowGraphDefinition(json);
+  if (!importedPackage && json && typeof json === "object" && "format" in json &&
+      json.format === "kyuubiki.workflow-package") return null;
+  const packaged = importedPackage?.workflow;
+  const graph = packaged ? {
+    ...packaged.graph,
+    ...(packaged.editor_subgraphs && { editor_subgraphs: packaged.editor_subgraphs }),
+    ...(packaged.editor_results && { editor_results: packaged.editor_results }),
+  } : bundle?.graph ?? asWorkflowGraphDefinition(json);
 
   if (!graph) return null;
   if (importedPackage) {

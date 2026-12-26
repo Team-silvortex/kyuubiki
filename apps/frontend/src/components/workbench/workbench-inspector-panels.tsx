@@ -183,7 +183,7 @@ export function WorkbenchInspectorResultPanels({
             <div><span>{t.progress}</span><strong>{typeof job?.progress === "number" ? `${Math.round(job.progress * 100)}%` : "--"}</strong></div>
             <div><span>{t.iteration}</span><strong>{job?.iteration ?? "--"}</strong></div>
             <div><span>{t.residual}</span><strong>{typeof job?.residual === "number" ? job.residual.toExponential(3) : "--"}</strong></div>
-            <div><span>{t.nodes}</span><strong>{nodeCount}</strong></div>
+            <div><span>{t.nodes}</span><strong data-workbench-node-count="">{nodeCount}</strong></div>
           </div>
         </section>
       ) : null}

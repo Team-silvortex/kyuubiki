@@ -66,19 +66,22 @@ export async function attach(page,root,windows,commands,invoke,trace) {
   };
 }
 
-export async function studyCarrier({hub,windows,installer,root,suite,inspect}) {
+export async function studyCarrier({hub,windows,installer,root,suite,inspect,kind="stand"}) {
   const trace=[], errors=[];
   let visit,finish,claimed=false,checked=false;
   const handoff=new Promise(resolve=>{finish=resolve;});
   const solver=suite.builds[0]?.verifiedSolver;
-  assert.ok(solver && suite.builds.every(b=>b.verifiedSolver===solver));
+  assert.ok(solver);
+  for (const build of suite.builds) assert.deepEqual(build.verifiedSolver,solver);
+  const methods=Array.isArray(solver)?{solvers:solver}:{solver};
+  const detail=Array.isArray(solver)?solver.length+(kind==="harness"?" (Harness)":" (E → T → σ)"):solver;
   async function pool() {
     const res=await fetch(suite.api+"/api/health",{signal:AbortSignal.timeout(3000),redirect:"error"});
     assert.equal(res.status,200);
     const {transport:{solver_agents:agents}}=await res.json();
     assert.equal(agents.length,suite.builds.length);
     assert.equal(new Set(agents.map(a=>a.id)).size,agents.length);
-    return {kind:"stand",members:agents.map(({host,port,id})=>{
+    return {kind,...(kind==="harness" && methods),members:agents.map(({host,port,id})=>{
       const index=suite.builds.findIndex(b=>b.id===id);
       assert.ok(index>=0 && host==="127.0.0.1" && String(port)===suite.ports[index]);
       return {id,address:host+":"+port,build:suite.builds[index].executable_sha256};
@@ -95,7 +98,7 @@ export async function studyCarrier({hub,windows,installer,root,suite,inspect}) {
       if (command==="inspect_claimed_study") {
         assert.ok(!checked);
         checked=true;
-        return {ticket:visit.inspection,solver,count:(await pool()).members.length};
+        return {ticket:visit.inspection,...methods,count:(await pool()).members.length};
       }
       finish(data);
     },trace);
@@ -107,13 +110,13 @@ export async function studyCarrier({hub,windows,installer,root,suite,inspect}) {
   const closeHub=await attach(hub,root,["hub"],["check_study_pool","inspect_study_pool"],
     async(command,data)=>{
       try {
-        assert.equal(data.kind,"stand");
+        assert.equal(data.kind,kind);
         if (command==="inspect_study_pool") {
           assert.ok(!visit && /^[a-f0-9]{32}$/.test(data.offer));
-          visit={id:randomUUID(),inspection:"inspect-stand-"+data.offer,expires:Date.now()+18000,modelStep:[1,2]};
+          visit={id:randomUUID(),inspection:"inspect-"+kind+"-"+data.offer,expires:Date.now()+18000,modelStep:[1,2]};
           await installer.bringToFront();
           await installer.locator('[data-panel="services"].panel-visible').waitFor({timeout:10000});
-          await installer.locator(".desktop-model-step").filter({hasText:solver}).waitFor({timeout:8000});
+          await installer.locator(".desktop-model-step").filter({hasText:detail}).waitFor({timeout:8000});
           await inspect();
           const receipt=await Promise.race([handoff,delay(6000,null,{ref:false})]);
           assert.ok(checked && receipt?.visible && !receipt.stopPlan);

@@ -1,10 +1,17 @@
 "use client";
 
-import type { JobStatusDetail, WorkflowGraphJobResult } from "@/lib/api";
+import type { JobStatusDetail, WorkflowGraphDefinition, WorkflowGraphJobResult } from "@/lib/api";
 import type { WorkflowRunPollingState, WorkflowRunStatus } from "@/lib/api";
 import type { WorkflowRunTraceSummary } from "@/components/workbench/workflow/workbench-workflow-run-trace-summary";
 
 export type WorkflowSurfaceTab = "overview" | "catalog" | "builder" | "runs";
+
+// The optional receipt sink keeps the user on the active run panel. Other
+// callers still open the ordinary history surface on submission.
+export type WorkflowDraftRunner = (
+  workflowId: string, graph: WorkflowGraphDefinition, inputArtifacts: Record<string, unknown>,
+  onSubmitted?: (jobId: string) => void,
+) => void | Promise<void>;
 export type WorkflowCatalogFilter = "all" | "local" | "variants" | "healthy" | "needs_review" | "bridge_aligned" | "bridge_drift" | "bridge_missing_runtime";
 
 export type WorkflowRunRecord = {

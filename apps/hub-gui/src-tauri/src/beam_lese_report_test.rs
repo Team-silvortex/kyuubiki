@@ -61,6 +61,61 @@ fn all_approved_loads_accept_repaired_plans_and_optional_bindings() {
 }
 
 #[test]
+fn routing_never_becomes_reusable_lese_source() {
+    let mut doc = example(-3., 4.9);
+    doc["lese"].as_object_mut().unwrap().remove("archive");
+    let source = &mut doc["lese"]["programs"][0]["source"];
+    *source = json!(format!("// measurement note\n{SOURCE}"));
+    assert!(is_editor_report(&doc));
+    for line in ["// @next-model partner", "  //  @Next-Model primary"] {
+        for sep in ["\r", "\n", "\r\n", "\u{2028}", "\u{2029}"] {
+            doc["lese"]["programs"][0]["source"] = json!(format!("{SOURCE}{sep}{line}"));
+            assert!(!is_editor_report(&doc));
+        }
+    }
+}
+
+#[test]
+fn only_an_accepted_program_can_hand_the_next_call_to_an_approved_model() {
+    let mut doc = example(-3., 4.9);
+    doc["lese"]["partner"] = json!("specialist");
+    for (i, call) in doc["modelCalls"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .enumerate()
+    {
+        call["model"] = json!(if i < 10 { "model" } else { "specialist" });
+    }
+    // The first load script was rejected; its correction stays with the primary.
+    doc["modelCalls"][5]["requestedNext"] = json!("specialist");
+    doc["modelCalls"][9]["requestedNext"] = json!("specialist");
+    assert!(is_editor_report(&doc));
+    let url = doc
+        .to_string()
+        .replace("specialist", "https://another.test");
+    assert!(!is_editor_report(&serde_json::from_str(&url).unwrap()));
+    for (pointer, value) in [
+        ("/modelCalls/0/model", json!("specialist")),
+        ("/modelCalls/6/model", json!("specialist")),
+        ("/modelCalls/5/requestedNext", json!("external")),
+        ("/modelCalls/9/requestedNext", Value::Null),
+        ("/modelCalls/10/model", json!("model")),
+        ("/modelCalls/10/model", json!("external")),
+        ("/lese/partner", json!("model")),
+        ("/lese/partner", json!("https://another.test")),
+    ] {
+        let mut changed = doc.clone();
+        *changed.pointer_mut(pointer).unwrap() = value;
+        assert!(!is_editor_report(&changed), "{pointer}");
+    }
+    doc["modelCalls"][10]["requestedNext"] = json!("model");
+    assert!(!is_editor_report(&doc));
+    doc["lese"].as_object_mut().unwrap().remove("partner");
+    assert!(!is_editor_report(&doc));
+}
+
+#[test]
 fn mismatches_block_a_completed_label() {
     let doc = example(-3., 4.9);
     assert!(is_editor_report(&doc));

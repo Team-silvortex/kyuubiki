@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
+import type { WorkflowSession } from "./workflow/workspace";
 import type { Dispatch, SetStateAction } from "react";
 import type { WorkbenchAlertItem } from "@/components/workbench/workbench-alert-strip";
 import type {
   JobState,
   ProtocolAgentDescriptor,
   WorkflowCatalogEntry,
-  WorkflowGraphDefinition,
   WorkflowOperatorDescriptor,
   WorkflowOperatorModuleSummary,
 } from "@/lib/api";
@@ -19,6 +19,7 @@ import {
   markWorkflowSurfaceIntent,
 } from "@/components/workbench/workflow/workbench-workflow-perf";
 import type {
+  WorkflowDraftRunner,
   WorkflowRunRecord,
   WorkflowSidebarLabels,
   WorkflowSurfaceTab,
@@ -40,17 +41,14 @@ type WorkbenchWorkflowSectionMountProps = {
   latestJob: JobState | null;
   latestWorkflowSummary: string | null;
   workflowRuns: WorkflowRunRecord[];
+  workflowSession: WorkflowSession;
   protocolAgents: ProtocolAgentDescriptor[];
   frontendRuntimeMode: "orchestrated_gui" | "direct_mesh_gui";
   refreshWorkflowCatalog: () => Promise<void>;
   setSelectedWorkflowId: (workflowId: string | null) => void;
   setWorkflowRuns: Dispatch<SetStateAction<WorkflowRunRecord[]>>;
   runWorkflowCatalogEntry: (workflowId: string) => void;
-  runWorkflowDraft: (
-    workflowId: string,
-    graph: WorkflowGraphDefinition,
-    inputArtifacts: Record<string, unknown>,
-  ) => void;
+  runWorkflowDraft: WorkflowDraftRunner;
   openHistoryJob: (jobId: string) => void;
   setSystemAlerts: Dispatch<SetStateAction<WorkbenchAlertItem[]>>;
 };
@@ -71,6 +69,7 @@ export function WorkbenchWorkflowSectionMount({
   latestJob,
   latestWorkflowSummary,
   workflowRuns,
+  workflowSession,
   protocolAgents,
   frontendRuntimeMode,
   refreshWorkflowCatalog,
@@ -115,6 +114,7 @@ export function WorkbenchWorkflowSectionMount({
       latestJob={latestJob}
       latestWorkflowSummary={latestWorkflowSummary}
       workflowRuns={workflowRuns}
+      workflowSession={workflowSession}
       protocolAgents={protocolAgents}
       frontendRuntimeMode={frontendRuntimeMode}
       onRefreshWorkflowCatalog={() => void refreshWorkflowCatalog()}

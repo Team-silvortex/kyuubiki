@@ -66,6 +66,13 @@ impl StudyDocument {
         let data: serde_json::Value =
             serde_json::from_str(&self.content).map_err(|_| "study_document:invalid")?;
         match self.kind {
+            StudyDocumentKind::Report | StudyDocumentKind::Page if harness_report::valid(&data) => {
+                Ok(if matches!(self.kind, StudyDocumentKind::Page) {
+                    "harness-study.html"
+                } else {
+                    "harness-study.json"
+                })
+            }
             StudyDocumentKind::Report | StudyDocumentKind::Page
                 if stand_lese_report::valid(&data) =>
             {
@@ -318,8 +325,11 @@ mod study_document_tests {
         let run = std::env::var("KYUUBIKI_STUDY_RUN").unwrap();
         let guided = run.starts_with("guided-beam-");
         let truss = run.starts_with("truss-study-");
-        let stand = run.starts_with("hub-lese-");
-        let prefix = if stand {
+        let harness = run.starts_with("harness-live-");
+        let lese = harness || run.starts_with("hub-lese-");
+        let prefix = if harness {
+            "harness-live-"
+        } else if lese {
             "hub-lese-"
         } else if truss {
             "truss-study-"
@@ -341,7 +351,16 @@ mod study_document_tests {
             ("report.json", StudyDocumentKind::Page),
             ("report.json", StudyDocumentKind::Report),
         ];
-        if guided {
+        if harness {
+            let case = std::env::var("KYUUBIKI_HARNESS_CASE").unwrap();
+            assert!((1..=32).contains(&case.len()));
+            assert!(
+                case.bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+            );
+            dir.push(case);
+            assert_eq!(dir.canonicalize().unwrap(), dir);
+        } else if guided {
             let case = std::env::var("KYUUBIKI_GUIDED_CASE").unwrap();
             assert!(matches!(
                 case.as_str(),
@@ -349,7 +368,7 @@ mod study_document_tests {
             ));
             dir.push(case);
             assert_eq!(dir.canonicalize().unwrap(), dir);
-        } else if !truss && !stand {
+        } else if !truss && !lese {
             let path = dir.join("report.json");
             let info = path.symlink_metadata().unwrap();
             assert!(info.is_file() && info.len() < 2 * 1024 * 1024);
@@ -379,8 +398,17 @@ mod study_document_tests {
                 kind,
                 content: fs::read_to_string(source).unwrap(),
             };
-            if stand {
-                assert!(doc.suggested_name().unwrap().starts_with("stand-study."));
+            if lese {
+                let data: serde_json::Value = serde_json::from_str(&doc.content).unwrap();
+                let stem = match data["format"].as_str().unwrap() {
+                    "kyuubiki.harness-lese/v1" if harness => "harness-study.",
+                    "kyuubiki.stand-lese/v1" => "stand-study.",
+                    "kyuubiki.beam-lese/v1" => "beam-editor.",
+                    "kyuubiki.field-lese/v1" => "field-transfer.",
+                    "kyuubiki.truss-lese/v1" => "truss-study.",
+                    other => panic!("unexpected Lese study {other}"),
+                };
+                assert!(doc.suggested_name().unwrap().starts_with(stem));
             }
             let path = dir.join(doc.suggested_name().unwrap());
             doc.save_new(&path).unwrap();

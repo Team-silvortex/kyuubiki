@@ -5,6 +5,7 @@ import { isSweepOperator } from "./workbench-workflow-case-map";
 
 const SUPPORTED_WORKFLOW_OPERATOR_IDS = new Set([
   "solve.bar_1d",
+  "solve.solid_tetra_3d",
   "solve.thermal_bar_1d",
   "solve.heat_bar_1d",
   "solve.electrostatic_bar_1d",
@@ -46,6 +47,7 @@ const SUPPORTED_WORKFLOW_OPERATOR_IDS = new Set([
   "solve.thermal_beam_1d",
   "solve.thermal_frame_2d",
   "bridge.temperature_field_to_thermo_quad_2d",
+  "bridge.solid_tetra_face_loads",
   "bridge.temperature_field_to_thermo_triangle_2d",
   "bridge.electrostatic_field_to_heat_quad_2d",
   "bridge.electrostatic_field_to_heat_triangle_2d",

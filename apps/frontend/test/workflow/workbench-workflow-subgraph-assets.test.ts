@@ -64,6 +64,35 @@ const save = (graph: Graph, name: string) => saveStoredLocalWorkflow({
   sourceWorkflowId: graph.id, workflowName: name, graph: { ...graph, name },
 })!.id;
 
+test("a pinned numeric control keeps its unit until migration explicitly scales or replaces its value", () => {
+  const { graph, group } = fixture();
+  const withUnits = (unit: string, max: number) =>
+    saveGroup(graph, { ...group, parameters: [{ ...group.parameters[0], numeric: { unit, min: 0, max } }] });
+  const original = withUnits("×", 1);
+  const { asset } = publish(readLibrary(), original, group.id, "Ratio");
+  const linked = linkMatchingGroup(original, group.id, asset);
+  const edited = setParameter(linked, group.id, "Area", 0.75);
+  for (const kind of ["copy", "reference"] as const) {
+    const added = insertAsset(graph, asset, kind);
+    const field = indexGraph(added.graph).groups.get(added.id)!.parameters[0];
+    assert.deepEqual(field.numeric, { unit: "×", min: 0, max: 1 });
+    assert.throws(() => setParameter(added.graph, added.id, field.name, 2), /parameter/);
+  }
+  const newer = setParameter(withUnits("%", 100), group.id, "Area", 50);
+  const next = publish(readLibrary(), newer, group.id, "Ratio", asset.id).asset;
+  assert.throws(() => updateReferences(edited, next), UpgradeConflict);
+  const rules = initialRules(latest(asset).graph, latest(next).graph);
+  const preview = () => previewMigration(edited, next, new Map([[1, rules]]), "Units");
+  assert.throws(preview, /mapType/);
+  rules.parameters.set("Area", { target: "Area", mode: "scale", factor: "1000" });
+  assert.throws(preview, /parameter/);
+  rules.parameters.set("Area", { target: "Area", mode: "scale", factor: "100" });
+  const { after: migrated } = preview();
+  assert.equal(root(migrated).parameters[0].numeric?.unit, "%");
+  assert.equal(parameterValue(migrated, root(migrated).parameters[0]), 75);
+  assert.equal(parameterValue(edited, root(edited).parameters[0]), 0.75);
+});
+
 test("mapping retargets real incoming and outgoing edges, aliases and overrides through a nested instance", () => {
   const { graph, group, pinned, revise, asset } = fixture();
   const parent = prepareGroup(pinned, [group.id], "Parent");

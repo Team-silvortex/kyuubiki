@@ -3,6 +3,8 @@ import { readStudyFailure } from "./shared/study-model-evidence.js";
 import { trussSummary, trussLeseStudy, trussStudy, caseLoads, trussMountConstraints, trussReachMenu } from "./shared/truss-study.js";
 import { trussRejection } from "./shared/truss-study-copy.js";
 import { lesePrimer } from "./shared/lese-primer.js";
+import { PlannerHandoffError, splitPlannerReply, studyPlanners } from "./hub-lese-planners.js";
+import { rackProgramStages } from "./shared/lese-study-assets.js";
 
 // Raised only at the local decision boundary, never by the transport or VM.
 export class StudyCorrectionStop extends Error {
@@ -17,6 +19,11 @@ export class StudyCorrectionStop extends Error {
 export function inspectionStop(error,phase,inspecting) {
   if (phase!=="pairing" || inspecting || !(error instanceof StudyCorrectionStop)) return;
   return {leseStage:"inspect",leseIssue:"inspectionRejected",code:"correction:"+error.reason};
+}
+
+export function planningStop(error,phase,inspecting) {
+  if (error instanceof PlannerHandoffError) return {leseIssue:"modelHandoff"};
+  return inspectionStop(error,phase,inspecting);
 }
 
 const rounds = (brief,trials) => trials.map((trial,i) => ({
@@ -221,17 +228,19 @@ export function authorMessages({stage,brief,goal,trials,feedback,last}) {
 }
 
 export function createLeseAuthor(options) {
-  return studyAuthor(options,authorMessages,trussLeseStudy.modelLimit(options.brief.calls),["read"]);
+  return studyAuthor(options,authorMessages,trussLeseStudy.modelLimit(options.brief.calls),["read"],
+    rackProgramStages(options.brief.calls));
 }
 
-export function studyAuthor({brief,connection,goal,signal,active,record,onAttempt,request = requestModelContent},
-  cards,limit,reusable) {
-  let count=0, repairs=0, last="", lastStage;
+export function studyAuthor({brief,connection,goal,signal,active,record,onAttempt,request = requestModelContent,
+  partner,verifiedJobs},cards,limit,reusable,stages) {
+  let count=0, repairs=0, last="", lastStage, writing=false;
+  const planners=partner ? studyPlanners({primary:connection.model,partner,stages,verifiedJobs}) : null;
   const cached = new Map();
   const sent = new Set();
   const programs = [];
   const live = () => { if (signal.aborted || !active()) throw Error("lese:closed"); };
-  async function write(stage,trials,feedback) {
+  async function draft(stage,trials,feedback) {
     live();
     if (cached.has(stage)) {
       if (feedback) throw new StudyCorrectionStop("replay_rejected");
@@ -242,25 +251,35 @@ export function studyAuthor({brief,connection,goal,signal,active,record,onAttemp
     const messages = cards({stage,brief,goal,trials,feedback,last});
     const fingerprint=JSON.stringify(messages);
     if (sent.has(fingerprint)) throw new StudyCorrectionStop("repeat");
+    // The diminishing budget itself must not turn a duplicate into a fresh request.
+    if (planners) messages[0].content+=planners.card(stage,limit-count,!!feedback);
     sent.add(fingerprint);
     const round=++count;
     lastStage=stage;
-    onAttempt(round,stage,!!feedback,feedback?.issue);
+    const model=planners?.model() ?? connection.model;
+    onAttempt(round,stage,!!feedback,feedback?.issue,planners ? model : undefined);
+    live();
     const controller=new AbortController(), stop=()=>controller.abort();
     signal.addEventListener("abort",stop,{once:true});
     const timer=setTimeout(stop,120_000), at=performance.now();
-    const entry={round,stage,...(feedback && {repair:feedback.issue})};
+    const entry={round,stage,...(feedback && {repair:feedback.issue}),...(planners && {model})};
     try {
-      const response = await request({...connection,signal:controller.signal,messages,output:"lese",
+      const response = await request({...connection,model,signal:controller.signal,messages,output:"lese",
         onResponse(status,id){ entry.status=status; entry.requestId=id; },onUsage(tokens){ entry.tokens=tokens; }});
       live();
       if (controller.signal.aborted) throw Error("timeout");
       if (response.length>8192 || new TextEncoder().encode(response).length>8192)
         throw new ModelRequestError("proposal_size");
-      last=response.trim().replace(/^```(?:lese)?\s*\n([\s\S]*?)\n```$/i,"$1").trim();
-      return {round,source:last,stage};
+      const text=response.trim().replace(/^```(?:lese)?\s*\n([\s\S]*?)\n```$/i,"$1").trim();
+      const {source,requested}=splitPlannerReply(text,!!planners);
+      const program=Object.freeze({round,source,stage});
+      const next=planners?.propose(program,requested);
+      if (next) entry.requestedNext=next;
+      last=source;
+      return program;
     } catch (err) {
       live();
+      if (err instanceof PlannerHandoffError) throw err;
       const code=controller.signal.aborted ? "timeout" : err instanceof ModelRequestError ? err.code : "transport";
       const failure=readStudyFailure({protocol:connection.protocol,status:entry.status,providerCode:err.providerCode,code});
       throw Object.assign(Error("lese:provider"),{failure});
@@ -270,11 +289,20 @@ export function studyAuthor({brief,connection,goal,signal,active,record,onAttemp
       record({...entry,ms:Math.round(performance.now()-at)});
     }
   }
+  async function write(stage,trials,feedback) {
+    if (writing) throw Error("lese:unconfirmed");
+    writing=true;
+    try { return await draft(stage,trials,feedback); }
+    finally { writing=false; }
+  }
   return {write,programs, accept(program) {
+    live();
+    if (writing) throw Error("lese:unconfirmed");
     if (cached.has(program.stage)) {
       if (program!==cached.get(program.stage)) throw Error("lese:wrong_program");
       return;
     }
+    planners?.accept(program);
     if (reusable.includes(program.stage)) cached.set(program.stage,program);
     programs.push(program);
   }};

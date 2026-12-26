@@ -15,7 +15,7 @@ function requireEvidence(value: unknown, code: string): asserts value {
 
 // Compare the complete cell and node records (including the boundary masks).
 // The library also stores UI metadata, which is not a solver input.
-function sameRecords(a:unknown,b:unknown): boolean {
+export function sameRecords(a:unknown,b:unknown): boolean {
   if (typeof a==="number") return Number.isFinite(a) && a===b;
   if (Array.isArray(a)) return Array.isArray(b) && a.length===b.length && a.every((v,i)=>sameRecords(v,b[i]));
   if (!a || typeof a!=="object") return a===b;

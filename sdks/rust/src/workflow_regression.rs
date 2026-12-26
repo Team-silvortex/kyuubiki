@@ -152,7 +152,7 @@ impl GateProgram {
 }
 
 fn parse_graph(raw: &Value) -> SdkResult<Graph> {
-    if raw.get("editor_subgraphs").is_some() {
+    if raw.get("editor_subgraphs").is_some() || raw.get("editor_results").is_some() {
         return Err(invalid("expected an execution graph"));
     }
     let graph: Graph = serde_json::from_value(raw.clone())?;

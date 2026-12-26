@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { createWorkbenchAssistantActions, useWorkbenchAssistantSession } from "./workbench-assistant-execution";
 import { bindWorkbenchBeamEditor } from "./workbench-beam-editor";
+import { bindHarnessEditor } from "./workbench-harness-editor";
 import { defaultAxial, defaultElectrostaticPlaneQuad, defaultElectrostaticPlaneTriangle, defaultPlaneTriangle,
   defaultHeatPlaneTriangle, defaultTruss3d } from "./workbench-defaults";
 import type { ModelBatchDraftCache } from "./model/workbench-model-batch-draft";
@@ -151,6 +152,7 @@ export function useWorkbenchMainComposition({
     onEditIntent: assistantSession.takeOver,
     automation: {
       cases: flowControllers.cases?.series ?? null,
+      harnessEditor: () => bindHarnessEditor(workspace, () => recordHistory(shell.t.importAction)),
       truss3d: workspace.truss3dModel,
       pristineTruss3d: workspace.truss3dModel===defaultTruss3d,
       projectionWorkspace: {

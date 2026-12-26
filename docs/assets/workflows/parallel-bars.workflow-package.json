@@ -1,0 +1,267 @@
+{
+  "format": "kyuubiki.workflow-package",
+  "version": 1,
+  "package_id": "parallel-bars",
+  "name": "Axial bars with two cross sections",
+  "summary": "Compare axial tip displacement from two independent solve outputs. Synthetic SI inputs, no machine-specific assignments.",
+  "tags": [
+    "mechanics",
+    "bar_1d"
+  ],
+  "package_version": "1.0.0",
+  "exported_at": "2026-12-26T01:45:08.860Z",
+  "search_index": {
+    "domains": [],
+    "capability_tags": [
+      "1d",
+      "bar",
+      "bar_1d",
+      "input",
+      "mechanics",
+      "output",
+      "solve"
+    ],
+    "operator_ids": [
+      "solve.bar_1d"
+    ],
+    "entry_artifacts": [
+      "study_model/bar_1d"
+    ],
+    "output_artifacts": [
+      "result/bar_1d"
+    ]
+  },
+  "contract_manifest": {
+    "dataset_value_ids": [],
+    "entry_contracts": [
+      {
+        "node_id": "thin",
+        "artifact_type": "study_model/bar_1d",
+        "description": "model"
+      },
+      {
+        "node_id": "thick",
+        "artifact_type": "study_model/bar_1d",
+        "description": "model"
+      }
+    ],
+    "output_contracts": [
+      {
+        "node_id": "pair",
+        "artifact_type": "result/bar_1d",
+        "description": "thin"
+      },
+      {
+        "node_id": "pair",
+        "artifact_type": "result/bar_1d",
+        "description": "thick"
+      }
+    ]
+  },
+  "runtime_manifest": {
+    "required_operator_ids": [
+      "solve.bar_1d"
+    ],
+    "sample_input_node_ids": [
+      "thick",
+      "thin"
+    ],
+    "included_input_text_node_ids": [
+      "thick",
+      "thin"
+    ],
+    "bridge_seed_summaries": [],
+    "dispatch_policy": {
+      "authority_mode": "central_operator_library",
+      "agent_cache_policy": "ephemeral_fetch",
+      "missing_operator_behavior": "fetch_from_orchestra",
+      "agent_library_replication": "forbidden"
+    },
+    "operator_fetch_plan": [
+      {
+        "operator_id": "solve.bar_1d",
+        "execution_mode": "orchestra_fetch",
+        "source_ref": "orchestra://operator/solve.bar_1d",
+        "package_ref": "orchestra://operator-package/solve.bar_1d",
+        "package_version": "library-managed",
+        "placement_tags": [],
+        "required_capabilities": [
+          "solver_rpc"
+        ],
+        "cache_scope": "job"
+      }
+    ]
+  },
+  "workflow": {
+    "id": "parallel-bars",
+    "source_workflow_id": "parallel-bars",
+    "source_workflow_name": "Axial bars with two cross sections",
+    "graph": {
+      "schema_version": "kyuubiki.workflow-graph/v1",
+      "id": "parallel-bars",
+      "name": "Axial bars with two cross sections",
+      "version": "1.0.0",
+      "defaults": {
+        "max_parallel_solves": 2
+      },
+      "entry_nodes": [
+        "thin",
+        "thick"
+      ],
+      "output_nodes": [
+        "pair"
+      ],
+      "nodes": [
+        {
+          "id": "thin",
+          "kind": "input",
+          "inputs": [],
+          "outputs": [
+            {
+              "id": "model",
+              "artifact_type": "study_model/bar_1d"
+            }
+          ]
+        },
+        {
+          "id": "thick",
+          "kind": "input",
+          "inputs": [],
+          "outputs": [
+            {
+              "id": "model",
+              "artifact_type": "study_model/bar_1d"
+            }
+          ]
+        },
+        {
+          "id": "solve_thin",
+          "kind": "solve",
+          "operator_id": "solve.bar_1d",
+          "inputs": [
+            {
+              "id": "model",
+              "artifact_type": "study_model/bar_1d"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "artifact_type": "result/bar_1d"
+            }
+          ]
+        },
+        {
+          "id": "solve_thick",
+          "kind": "solve",
+          "operator_id": "solve.bar_1d",
+          "inputs": [
+            {
+              "id": "model",
+              "artifact_type": "study_model/bar_1d"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "artifact_type": "result/bar_1d"
+            }
+          ]
+        },
+        {
+          "id": "pair",
+          "kind": "output",
+          "inputs": [
+            {
+              "id": "thin",
+              "artifact_type": "result/bar_1d"
+            },
+            {
+              "id": "thick",
+              "artifact_type": "result/bar_1d"
+            }
+          ],
+          "outputs": []
+        }
+      ],
+      "edges": [
+        {
+          "id": "a",
+          "from": {
+            "node": "thin",
+            "port": "model"
+          },
+          "to": {
+            "node": "solve_thin",
+            "port": "model"
+          },
+          "artifact_type": "study_model/bar_1d"
+        },
+        {
+          "id": "b",
+          "from": {
+            "node": "thick",
+            "port": "model"
+          },
+          "to": {
+            "node": "solve_thick",
+            "port": "model"
+          },
+          "artifact_type": "study_model/bar_1d"
+        },
+        {
+          "id": "c",
+          "from": {
+            "node": "solve_thin",
+            "port": "result"
+          },
+          "to": {
+            "node": "pair",
+            "port": "thin"
+          },
+          "artifact_type": "result/bar_1d"
+        },
+        {
+          "id": "d",
+          "from": {
+            "node": "solve_thick",
+            "port": "result"
+          },
+          "to": {
+            "node": "pair",
+            "port": "thick"
+          },
+          "artifact_type": "result/bar_1d"
+        }
+      ]
+    },
+    "editor_results": {
+      "version": 1,
+      "items": [
+        {
+          "kind": "bars",
+          "title": "Parallel · tip displacement",
+          "output": "pair.thin",
+          "source_unit": "m",
+          "unit": "µm",
+          "points": [
+            {
+              "label": "Thin",
+              "path": "/tip_displacement"
+            },
+            {
+              "label": "Thick",
+              "path": "/tip_displacement",
+              "output": "pair.thick",
+              "source_unit": "m"
+            }
+          ]
+        }
+      ]
+    },
+    "input_artifact_texts": {
+      "thin": "{\"length\":1,\"area\":0.01,\"youngs_modulus\":210000000000,\"elements\":4,\"tip_force\":1000}",
+      "thick": "{\"length\":1,\"area\":0.02,\"youngs_modulus\":210000000000,\"elements\":4,\"tip_force\":1000}"
+    }
+  }
+}

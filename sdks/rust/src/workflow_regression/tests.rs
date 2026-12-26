@@ -33,6 +33,8 @@ fn reject_ambiguous_rules_and_a_bad_last_pair_before_any_submission() {
     reject(|s| s.program.allow_branch_changes = vec!["unknown".into()]);
     reject(|s| s.program.allow_branch_changes = vec!["*".into()]);
     reject(|s| s.workflows.resize(43, s.workflows[0].clone()));
+    reject(|s| s.workflows[0].before["editor_subgraphs"] = json!([]));
+    reject(|s| s.workflows[0].after["editor_results"] = json!({"version": 1}));
     reject(|s| {
         s.workflows.push(s.workflows[0].clone());
         s.workflows[1].after["id"] = json!("other");

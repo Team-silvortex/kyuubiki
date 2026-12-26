@@ -41,6 +41,7 @@ test("Lese and the form resolve every provider and protocol to the same endpoint
   }
   const custom = {protocol:"chat", baseUrl:target, model:"custom"};
   assert.deepEqual(studyConnection(custom, validate),custom);
+  assert.throws(() => studyConnection({ ...custom, model:"https://another.test" },validate), /Invalid non-secret/);
   assert.throws(() => studyConnection({ ...custom,baseUrl:target + "/responses" },validate));
 });
 

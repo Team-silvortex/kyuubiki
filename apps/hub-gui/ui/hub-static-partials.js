@@ -13,6 +13,25 @@
 
           <div class="hub-projects-pane" data-projects-pane="start">
             <div class="hub-start-layout hub-start-layout--orientation">
+              <section id="home-study" aria-labelledby="home-study-label" hidden>
+                <div class="study-composer">
+                  <label for="home-study-request" id="home-study-label"></label>
+                  <div class="study-composer__editor">
+                    <textarea id="home-study-request" rows="3" dir="auto" autocomplete="off"
+                      spellcheck="false" aria-describedby="home-study-hint" aria-keyshortcuts="Control+Enter Meta+Enter"></textarea>
+                    <div class="study-composer__actions">
+                      <details id="home-study-advanced">
+                        <summary id="home-study-settings"></summary>
+                        <label for="home-study-route" id="home-study-route-label"></label>
+                        <select id="home-study-route"></select>
+                        <p id="home-study-help"></p>
+                      </details>
+                      <output id="home-study-hint" for="home-study-request home-study-route"></output>
+                      <div id="home-study-action"></div>
+                    </div>
+                  </div>
+                </div>
+              </section>
               <section class="home-recents" aria-labelledby="home-recents-label">
                 <div class="hub-project-launch" id="home-project-launch">
                   <div class="home-recent-heading">

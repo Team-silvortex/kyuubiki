@@ -1,6 +1,6 @@
 import type {
   WorkflowGraphDefinition as Graph, WorkflowGraphNode, WorkflowGroupParameter as Parameter,
-  WorkflowGroupPort as Port, WorkflowSubgraph as Group,
+  WorkflowGroupPort as Port, WorkflowSubgraph as Group, WorkflowParameterRange,
 } from "@/lib/api/workflow-types";
 
 export type Direction = "inputs" | "outputs";
@@ -14,6 +14,29 @@ export const paramKey = (p: Parameter) => JSON.stringify([p.node, p.path]);
 const scalar = (x: unknown): x is Scalar =>
   typeof x === "string" || typeof x === "boolean" || (typeof x === "number" && Number.isFinite(x));
 
+// Editor fields and migration rules must agree even when a browser accepts
+// a nonzero decimal as zero. NaN keeps an invalid entry distinct from a blank bound.
+export function parseParameterNumber(raw: string): number {
+  const text = raw.trim();
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) return NaN;
+  const value = Number(text);
+  if (!Number.isFinite(value) || (value === 0 && /[1-9]/.test(text.split(/[eE]/)[0]))) return NaN;
+  return value;
+}
+
+export function validRange(range: WorkflowParameterRange | undefined, value: Scalar) {
+  if (range === undefined) return true;
+  if (typeof value !== "number" || !Number.isFinite(value) || !range || typeof range !== "object"
+      || Array.isArray(range) || !Object.keys(range).length
+      || Object.keys(range).some(key => !["unit", "min", "max"].includes(key))) return false;
+  const { unit, min, max } = range;
+  if (unit === undefined && min === undefined && max === undefined) return false;
+  return (unit === undefined || (typeof unit === "string" && unit === unit.trim()
+      && /^[\p{L}\p{N} °%‰×·⋅/^()⁻+\-]{1,32}$/u.test(unit)))
+    && (min === undefined || (Number.isFinite(min) && value >= min))
+    && (max === undefined || (Number.isFinite(max) && value <= max));
+}
+
 function child(obj: unknown, key: string): unknown {
   if (obj === null || typeof obj !== "object" || banned.has(key) || !Object.hasOwn(obj, key)
       || (Array.isArray(obj) && !/^(0|[1-9]\d*)$/.test(key))) throw Error("parameter");
@@ -25,13 +48,14 @@ export function parameterValue(graph: Graph, binding: Parameter): Scalar {
     || !binding.path.every(nameOK)) throw Error("parameter");
   let value: unknown = graph.nodes.find((n) => n.id === binding.node)?.config;
   for (const part of binding.path) value = child(value, part);
-  if (!scalar(value)) throw Error("parameter");
+  if (!scalar(value) || !validRange(binding.numeric, value)) throw Error("parameter");
   return value;
 }
 
 export function setParameter(graph: Graph, groupId: string, name: string, value: Scalar): Graph {
   const binding = graph.editor_subgraphs?.find((g) => g.id === groupId)?.parameters.find((p) => p.name === name);
-  if (!binding || !scalar(value) || typeof value !== typeof parameterValue(graph, binding)) throw Error("parameter");
+  if (!binding || !scalar(value) || typeof value !== typeof parameterValue(graph, binding)
+      || !validRange(binding.numeric, value)) throw Error("parameter");
   const nodes = graph.nodes.map((node) => {
     if (node.id !== binding.node) return node;
     const copy = structuredClone(node);
@@ -160,6 +184,7 @@ function checkBindings<T extends { name: string }>(bindings: T[], options: T[], 
 // collapsed DAG as well as the leaves: A -> B -> C cannot hide A and C together.
 export function checkSubgraphs(graph: Graph): Graph {
   const index = indexGraph(graph);
+  const ranges = new Map<string, WorkflowParameterRange | undefined>();
   for (const g of index.groups.values()) {
     const options = interfaceOptions(graph, index, g.members);
     for (const d of directions) checkBindings(g[d], options[d], portKey, options.required[d]);
@@ -168,7 +193,16 @@ export function checkSubgraphs(graph: Graph): Graph {
     if (overrides !== undefined && (!Array.isArray(overrides) || overrides.length > g.parameters.length
       || new Set(overrides).size !== overrides.length
       || overrides.some((name) => !g.parameters.some((field) => field.name === name)))) throw Error("parameter");
-    for (const binding of g.parameters) parameterValue(graph, binding);
+    for (const binding of g.parameters) {
+      parameterValue(graph, binding);
+      // A public alias is the same physical value, not another chance to
+      // relabel units or to bypass the inner group's limits.
+      const key = paramKey(binding), range = binding.numeric;
+      const previous = ranges.get(key);
+      if (ranges.has(key) && (previous?.unit !== range?.unit || previous?.min !== range?.min
+          || previous?.max !== range?.max)) throw Error("parameter");
+      ranges.set(key, range);
+    }
   }
   const next = new Map<string, string[]>();
   const degrees = new Map<string, number>();

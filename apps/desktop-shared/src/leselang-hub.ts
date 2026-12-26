@@ -18,16 +18,24 @@ export function createLeselangLibraryLookup(host: ReturnType<typeof installGuiAu
 // The embedder may pre-bind a model profile. Lese sees only a destination and
 // counters and coarse failure codes, never a connection, approval or prompt.
 export function createLeselangStudyControls(host: ReturnType<typeof installGuiAutomation>["host"], study: {
-  read(): { visible: boolean; phase: string; round: number; jobs: number; feasible: boolean | null; failure?: unknown };
+  read(): { visible: boolean; phase: string; round: number; jobs: number; feasible: boolean | null; failure?: unknown;
+    handoff?: { lastPlanner: "primary" | "partner"; transfers: number; remainingCalls: number } };
   open(): void;
   canOpen(): boolean;
 }) {
   if (host.surface !== "hub") throw new Error("Expected Hub GUI");
   const read = () => {
     host.state();
-    const { visible, phase, round, jobs, feasible, failure } = study.read();
+    const { visible, phase, round, jobs, feasible, failure, handoff } = study.read();
     const issue = phase === "failed" && readStudyFailure(failure);
+    // Role, not identity. The last planner is not authority to issue another request.
+    const relay = handoff && Number.isSafeInteger(round) &&
+      Number.isSafeInteger(handoff.transfers) && handoff.transfers >= 0 && handoff.transfers < round &&
+      handoff.lastPlanner === (handoff.transfers % 2 ? "partner" : "primary") &&
+      Number.isSafeInteger(handoff.remainingCalls) && handoff.remainingCalls >= 0;
     return { visible, phase, round, jobs, feasible,
+      ...(relay && { handoff: { lastPlanner: handoff.lastPlanner, transfers: handoff.transfers,
+        remainingCalls: handoff.remainingCalls } }),
       ...(issue && { failure: { code: issue.code, status: issue.status,
         ...(issue.providerCode && { providerCode: issue.providerCode }) } }) };
   };

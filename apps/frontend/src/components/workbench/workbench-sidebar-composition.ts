@@ -102,6 +102,7 @@ export function buildWorkbenchSidebarComposition(props: WorkbenchSidebarComposit
     setWorkflowRuns: workflowController.setWorkflowRuns,
     runWorkflowCatalogEntry: workflowController.runWorkflowCatalogEntry,
     runWorkflowDraft: workflowController.runWorkflowDraft,
+    workflowSession: workflowController.workflowSession,
     openHistoryJob: primaryActionsController.openHistoryJob,
     setSystemAlerts: workspaceState.setSystemAlerts,
     libraryTab: workspaceState.libraryTab,

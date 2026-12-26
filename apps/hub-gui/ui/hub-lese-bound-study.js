@@ -1,6 +1,6 @@
 import { beamApprovalActive, beamMission } from "./shared/beam-mission.js";
 import { sameStudyHead } from "./shared/lese-study-assets.js";
-import { studyAuthor, StudyCorrectionStop, inspectionStop } from "./hub-lese-author.js";
+import { studyAuthor, StudyCorrectionStop, planningStop } from "./hub-lese-author.js";
 import { studyTurns, verifyStudyArchive } from "./hub-lese-turn.js";
 import { inspectRoute, inspectionIssue } from "./hub-lese-route.js";
 import { runStudyVisit } from "./hub-study-channel.js";
@@ -19,7 +19,7 @@ export function startBoundStudy(profile,options) {
   },port=>bindStudy(profile,options,port));
 }
 
-export function bindStudy(profile,{language,goal,approvedAt,signal,current,connection,pool,invoke,record,
+export function bindStudy(profile,{language,goal,approvedAt,signal,current,connection,partner,pool,invoke,record,
   progress,onAttempt,onPause,status,usage,request,frame:carrier,bindScripts=false},{settle,choose,inactive}) {
   const {mission,kind,messages}=profile;
   const ledger=profile.ledger(goal,progress);
@@ -31,8 +31,8 @@ export function bindStudy(profile,{language,goal,approvedAt,signal,current,conne
     while (paused && active()) await new Promise(r=>setTimeout(r,60));
     check();
   };
-  const author=studyAuthor({connection,brief:goal,signal,active,record,onAttempt,request},
-    messages,mission.modelLimit,mission.reuse);
+  const author=studyAuthor({connection,brief:goal,signal,active,record,onAttempt,request,
+    partner,verifiedJobs:ledger.count},messages,mission.modelLimit,mission.reuse,mission.programs);
   const turns=studyTurns({author,carrier,check,waitVisible,send});
   function finish(phase,reason,extra={}) {
     if (ended) return;
@@ -95,13 +95,13 @@ export function bindStudy(profile,{language,goal,approvedAt,signal,current,conne
           !msg.superseded && ["archive","saving"].includes(phase) ? {leseIssue:"scripts"} : {leseStage:ledger.stage()});
       } else if (phase==="end" && msg.type==="end" && msg.phase==="done" && !paused) {
         ensure(ledger.complete() && (!bindScripts || archive?.revision===1));
-        const report=profile.report(language,goal,ledger.records(),usage,{version:"0.5.1",model:connection.model,
+        const report=profile.report(language,goal,ledger.records(),usage,{version:"0.5.1",model:connection.model,partner,
           protocol:connection.protocol,programs:author.programs,agents:route.agents,...(archive && {archive})});
         finish("done","done",{documents:{report},savedScripts:archive?.scripts.length});
       } else ensure(false);
     } catch (error) {
       if (ended || signal.aborted) return;
-      const stopped=inspectionStop(error,phase,inspecting);
+      const stopped=planningStop(error,phase,inspecting);
       if (stopped) return finish("failed","unconfirmed",stopped);
       finish("failed",error?.failure ? "proposal" : inspecting ? "runtime" : "unconfirmed",{
         failure:error?.failure,leseStage:inspecting ? "installer" : phase==="pairing" ? "inspect" : ledger.stage(),

@@ -28,7 +28,7 @@ async function observePool(control:Controls) {
 
 // Reserve in the editor, *before* the paired Hub invokes Installer. A source
 // delivery is distinct from the one-shot claim on the already-private port.
-export async function pairStudy(control:Controls, kind:"truss" | "stand" | "beam" | "field" = "truss") {
+export async function pairStudy(control:Controls, kind:"truss" | "stand" | "beam" | "field" | "harness" = "truss") {
   const task="build_"+kind;
   const target = {host:"workbench",instance:random(),object:"blank_"+kind,visit:random(),revision:"0"};
   const receiver = createHandoffReceiver({id:random(),currentTarget:()=>target,authorized:control.valid});

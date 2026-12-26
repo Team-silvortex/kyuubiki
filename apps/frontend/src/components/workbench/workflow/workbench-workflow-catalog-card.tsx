@@ -55,6 +55,7 @@ export function WorkbenchWorkflowCatalogCard(props: {
   searchScore?: number | null;
   onDelete?: () => void;
   onRun: () => void;
+  panelLabel?: string;
   onSelectForBuilder: () => void;
   workflow: WorkflowCatalogEntry;
 }) {
@@ -162,7 +163,7 @@ export function WorkbenchWorkflowCatalogCard(props: {
           {labels.selectForBuilderLabel}
         </button>
         <button data-workflow-catalog-action="run" onClick={onRun} type="button">
-          {labels.runLabel}
+          {props.panelLabel ? props.panelLabel + "…" : labels.runLabel}
         </button>
         {onDelete ? (
           <button onClick={onDelete} type="button">

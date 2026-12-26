@@ -3,6 +3,7 @@
 import type { WorkflowCatalogEntry, WorkflowCatalogEntryArtifact, WorkflowGraphDefinition } from "@/lib/api";
 import { asWorkflowGraphDefinition } from "@/components/workbench/workflow/workbench-workflow-builder-import";
 import { validSubgraphs } from "./subgraph/model";
+import { validResultPanel } from "@/lib/workbench/workflow-result-panel";
 import { boundaryArtifacts, boundaryPorts } from "./workbench-workflow-boundary";
 import { executionGraph } from "@/lib/workbench/workflow-executable";
 import type { WorkflowTemplateChainPreferenceSnapshot } from "@/components/workbench/workflow/workbench-workflow-template-chain-storage";
@@ -89,6 +90,7 @@ export type WorkflowPackage = {
     notes?: string;
     graph: WorkflowGraphDefinition;
     editor_subgraphs?: WorkflowGraphDefinition["editor_subgraphs"];
+    editor_results?: WorkflowGraphDefinition["editor_results"];
     input_artifact_texts?: Record<string, string>;
     input_artifact_semantic_types?: Record<string, string>;
     input_artifact_contract_warnings?: Record<string, string[]>;
@@ -241,6 +243,11 @@ export function buildWorkflowPackageRuntimeManifest(params: {
   const bridgeSeedSummaries = params.graph.nodes.flatMap((node) => {
     if (!node.operator_id?.startsWith("bridge.")) return [];
     const config = asNodeRecord(node.config);
+    // Face loads use the upstream mesh, not an embedded seed in the bridge.
+    if (
+      node.operator_id === "bridge.solid_tetra_face_loads" &&
+      !["seed_model", "nodes", "elements"].some((key) => config && Object.hasOwn(config, key))
+    ) return [];
     const seedModel = config?.seed_model
       ? asNodeRecord(config.seed_model)
       : config;
@@ -316,6 +323,7 @@ export function buildWorkflowPackage(params: {
   inputArtifactContractWarnings?: Record<string, string[]>;
   templateChainPreferences?: WorkflowTemplateChainPreferenceSnapshot;
 }): WorkflowPackage {
+  if (!validResultPanel(params.graph, params.graph.editor_results)) throw Error("Invalid workflow result panel");
   const tags = params.workflow.local?.tags ?? params.workflow.capability_tags ?? [];
 
   const packageValue: WorkflowPackage = {
@@ -330,7 +338,7 @@ export function buildWorkflowPackage(params: {
     exported_at: new Date().toISOString(),
     search_index: buildWorkflowPackageSearchIndex({
       workflow: params.workflow,
-      graph: params.graph,
+      graph: executionGraph(params.graph),
       tags,
     }),
     contract_manifest: buildWorkflowPackageContractManifest(params.graph),
@@ -349,6 +357,7 @@ export function buildWorkflowPackage(params: {
       notes: params.workflow.local?.notes,
       graph: executionGraph(params.graph),
       ...(params.graph.editor_subgraphs && { editor_subgraphs: params.graph.editor_subgraphs }),
+      ...(params.graph.editor_results && { editor_results: params.graph.editor_results }),
       input_artifact_texts: params.inputArtifactTexts,
       input_artifact_semantic_types: params.inputArtifactSemanticTypes,
       input_artifact_contract_warnings: params.inputArtifactContractWarnings,
@@ -488,7 +497,9 @@ export function asWorkflowPackage(value: unknown): WorkflowPackage | null {
   const graph = asWorkflowGraphDefinition(value.workflow.graph);
   if (!searchIndex || !contractManifest || !runtimeManifest || !graph || !isNonEmptyString(value.workflow.id)) return null;
   const groups = value.workflow.editor_subgraphs as WorkflowGraphDefinition["editor_subgraphs"];
-  if (graph.editor_subgraphs !== undefined || !validSubgraphs({ ...graph, editor_subgraphs: groups })) return null;
+  const results = value.workflow.editor_results;
+  if (graph.editor_subgraphs !== undefined || graph.editor_results !== undefined ||
+      !validSubgraphs({ ...graph, editor_subgraphs: groups }) || !validResultPanel(graph, results)) return null;
   if (!isOptionalString(value.workflow.source_workflow_id) || !isOptionalString(value.workflow.source_workflow_name) || !isOptionalString(value.workflow.variant_of_workflow_id) || !isOptionalString(value.workflow.variant_of_workflow_name) || !isOptionalString(value.workflow.notes)) return null;
 
   const inputArtifactTexts = value.workflow.input_artifact_texts === undefined ? undefined : asStringRecord(value.workflow.input_artifact_texts);
@@ -518,6 +529,7 @@ export function asWorkflowPackage(value: unknown): WorkflowPackage | null {
       notes: value.workflow.notes,
       graph,
       ...(groups && { editor_subgraphs: groups }),
+      ...(results && { editor_results: results }),
       input_artifact_texts: inputArtifactTexts,
       input_artifact_semantic_types: inputArtifactSemanticTypes,
       input_artifact_contract_warnings: inputArtifactContractWarnings,

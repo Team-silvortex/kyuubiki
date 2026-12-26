@@ -1,5 +1,13 @@
 # Changelog
 
+## daji 3.10.5
+
+- [Describe a study in Hub](docs/tutorial-first-research.html#study-request). Review the selected connection, tools and limits before approving. Harness can revise a model after a solve; Workbench reads back the submitted inputs and results. [See the six-trial optical support](docs/tutorial-first-research.html#optical-support).
+- [Run a shared workflow](docs/tutorial-composite-workflow.html#workflow-run-panel) without editing its graph. Four importable packages cover stepped loads, parallel bars, adjacent 3D face loads and steady heat conduction.
+- [Design a result panel](docs/tutorial-composite-workflow.html#workflow-result-panel) with quantities, units, curves, comparisons and a 3D field. Reopen confirmed output to change its presentation without another solve.
+- [Review a Lese parameter edit](docs/tutorial-composite-workflow.html#lese-parameters) before applying it to the active copy. A preview does not change the shared definition.
+- [Hand off between two configured models](docs/tutorial-pwdt-automation.html#hub-lese-mission) at an accepted step, within the original call and time limits. Installer checks the Agent pool in its own window. Human takeover blocks remaining automation, not a solve already in flight.
+
 ## daji 3.10.4
 
 - [Start a Lese study in Hub](docs/tutorial-pwdt-automation.html#hub-lese-mission). Choose a model provider from presets or a custom endpoint. Installer checks that the available Agents match the approved pool before Workbench starts a study.

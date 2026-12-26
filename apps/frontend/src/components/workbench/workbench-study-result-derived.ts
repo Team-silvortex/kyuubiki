@@ -278,6 +278,8 @@ export function useWorkbenchStudyResultDerived(props: Record<string, any>) {
     planeModel: props.planeModel,
     beamModel: props.beamModel,
     frameModel: props.frameModel,
+    heatBarModel: props.heatBarModel,
+    thermalBarModel: props.thermalBarModel,
     thermalBeamModel: props.thermalBeamModel,
     thermalFrameModel: props.thermalFrameModel,
     thermalTrussModel: props.thermalTrussModel,

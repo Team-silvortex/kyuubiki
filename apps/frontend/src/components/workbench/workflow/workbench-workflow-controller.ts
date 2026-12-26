@@ -1,6 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { createWorkflowSession } from "./workspace";
+import type { WorkbenchProjectContext } from "@/lib/workbench/project-context";
+
+import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { observeWorkflow, type WorkbenchStudyObserver } from "@/lib/workbench/study-observation";
 import type { WorkbenchAlertItem } from "@/components/workbench/workbench-alert-state";
 import { dismissWorkbenchAlert, upsertWorkbenchAlert } from "@/components/workbench/workbench-alert-state";
 import {
@@ -48,8 +52,9 @@ type WorkflowControllerLabels = {
 };
 
 type UseWorkbenchWorkflowControllerArgs = {
+  projectContext: WorkbenchProjectContext;
   labels: WorkflowControllerLabels;
-  jobPollTokenRef: MutableRefObject<number>;
+  jobPollTokenRef: WorkbenchStudyObserver;
   refreshJobHistory: () => Promise<void>;
   setRuntimeRecovery: Dispatch<SetStateAction<WorkbenchRuntimeRecoveryState>>;
   setJob: Dispatch<SetStateAction<JobEnvelope["job"] | null>>;
@@ -79,6 +84,7 @@ export function upsertWorkflowRunRecord(current: WorkflowRunRecord[], next: Work
 }
 
 export function useWorkbenchWorkflowController({
+  projectContext,
   labels,
   jobPollTokenRef,
   refreshJobHistory,
@@ -89,6 +95,12 @@ export function useWorkbenchWorkflowController({
   openWorkflowRunsSurface,
   workflowBackendService = orchestratedWorkflowBackendService,
 }: UseWorkbenchWorkflowControllerArgs) {
+  const newSession = () => createWorkflowSession(() => {
+    const project = projectContext.captureBinding(), target = jobPollTokenRef.captureBinding();
+    return () => project() && target();
+  });
+  const [workflowSession, setWorkflowSession] = useState(newSession);
+  const { journal: workflowJournal } = workflowSession;
   const [workflowCatalog, setWorkflowCatalog] = useState<WorkflowCatalogEntry[]>([]);
   useEffect(() => subscribeLocalWorkflowChanges((entries) => {
     const changed = new Map(entries.map((entry) => [entry.id, entry]));
@@ -150,7 +162,10 @@ export function useWorkbenchWorkflowController({
     displayWorkflowId: string;
     graph?: WorkflowGraphDefinition;
     inputArtifacts?: Record<string, unknown>;
+    onSubmitted?: (jobId: string) => void;
   }) => {
+    const observation = observeWorkflow(jobPollTokenRef, workflowJournal.capture(), !!params.onSubmitted);
+    if (!observation.tracking()) return;
     const inputArtifacts =
       params.inputArtifacts ?? builtInWorkflowSampleInputArtifacts(params.sourceWorkflowId);
     if (!inputArtifacts) {
@@ -172,15 +187,20 @@ export function useWorkbenchWorkflowController({
         inputArtifacts,
         workflowId: params.sourceWorkflowId,
       });
+      if (!observation.tracking()) return;
       const activeJobId = payload.job.job_id;
+      if (typeof activeJobId !== "string" || !activeJobId.trim()) throw Error(labels.workflowCatalogFailed);
       const initialStatusContractValid = isWorkflowJobStatusContractValid({
         status: payload.job.status,
         progress: payload.job.progress,
         statusDetail: payload.job.status_detail,
       });
-      setWorkflowPanelTab("runs");
-      openWorkflowRunsSurface(params.displayWorkflowId);
-      setJob(payload.job);
+      if (params.onSubmitted) params.onSubmitted(activeJobId);
+      else if (observation.claimDisplay()) {
+        setWorkflowPanelTab("runs");
+        openWorkflowRunsSurface(params.displayWorkflowId);
+        setJob(payload.job);
+      }
       setWorkflowRuns((current) =>
         upsertWorkflowRunRecord(current, {
           jobId: activeJobId,
@@ -194,7 +214,9 @@ export function useWorkbenchWorkflowController({
         }),
       );
       await refreshJobHistory();
+      if (!observation.tracking()) return;
       if (!initialStatusContractValid) {
+        if (!observation.ownsFeedback()) return;
         upsertWorkbenchAlert(setSystemAlerts, {
           id: "workflow-run-error",
           message: `${labels.workflowCatalogFailed}: ${String(payload.job.status)}`,
@@ -203,15 +225,19 @@ export function useWorkbenchWorkflowController({
         setMessage(labels.workflowCatalogFailed);
         return;
       }
-      setMessage(`${labels.workflowCatalogQueued}: ${params.displayWorkflowId}`);
-
-      const pollToken = ++jobPollTokenRef.current;
+      if (observation.ownsFeedback()) setMessage(`${labels.workflowCatalogQueued}: ${params.displayWorkflowId}`);
 
       for (let attempt = 0; attempt < 80; attempt += 1) {
-        if (pollToken !== jobPollTokenRef.current) return;
+        if (!observation.tracking()) return;
 
         const next = await workflowBackendService.fetchJob<WorkflowGraphJobResult>(payload.job.job_id);
-        if (pollToken !== jobPollTokenRef.current) return;
+        if (!observation.tracking()) return;
+        if (next.job.job_id !== activeJobId ||
+            (params.onSubmitted && next.result && next.result.workflow_id !== params.graph?.id)) {
+          setWorkflowRuns(current => current.map(run => run.jobId === activeJobId
+            ? { ...run, pollingState: "detached" } : run));
+          throw Error(labels.pollingDetached);
+        }
         const workflowResult = next.result && isWorkflowGraphResult(next.result) ? next.result : null;
         const statusContractValid = isWorkflowJobStatusContractValid({
           status: next.job.status,
@@ -222,7 +248,7 @@ export function useWorkbenchWorkflowController({
           ? resolveWorkflowRunPollDisposition(next.job.status, next.job.status_detail, Boolean(workflowResult))
           : "invalid";
 
-        setJob(next.job);
+        if (!params.onSubmitted) setJob(next.job);
         setWorkflowRuns((current) =>
           upsertWorkflowRunRecord(current, {
             jobId: next.job.job_id,
@@ -248,6 +274,7 @@ export function useWorkbenchWorkflowController({
 
         if (pollDisposition === "invalid") {
           await refreshJobHistory();
+          if (!observation.ownsFeedback()) return;
           upsertWorkbenchAlert(setSystemAlerts, {
             id: "workflow-run-error",
             message: `${labels.workflowCatalogFailed}: ${String(next.job.status)}`,
@@ -259,6 +286,7 @@ export function useWorkbenchWorkflowController({
 
         if (pollDisposition === "completed" && workflowResult) {
           await refreshJobHistory();
+          if (!observation.ownsFeedback()) return;
           const summary = summarizeWorkflowArtifacts(workflowResult);
           dismissWorkbenchAlert(setSystemAlerts, "workflow-run-error");
           setMessage(
@@ -271,6 +299,7 @@ export function useWorkbenchWorkflowController({
 
         if (pollDisposition === "failure") {
           await refreshJobHistory();
+          if (!observation.ownsFeedback()) return;
           upsertWorkbenchAlert(setSystemAlerts, {
             id: "workflow-run-error",
             message: labels.workflowCatalogFailed,
@@ -283,6 +312,7 @@ export function useWorkbenchWorkflowController({
         await new Promise((resolve) => window.setTimeout(resolve, 350));
       }
 
+      if (!observation.tracking()) return;
       setWorkflowRuns((current) =>
         current.map((entry) =>
           entry.jobId === activeJobId
@@ -295,8 +325,9 @@ export function useWorkbenchWorkflowController({
         ),
       );
       await refreshJobHistory();
-      setMessage(labels.pollingDetached);
+      if (observation.ownsFeedback()) setMessage(labels.pollingDetached);
     } catch (error) {
+      if (!observation.ownsFeedback()) return;
       const message = error instanceof Error ? error.message : labels.initialFailed;
       upsertWorkbenchAlert(setSystemAlerts, {
         id: "workflow-run-error",
@@ -309,6 +340,7 @@ export function useWorkbenchWorkflowController({
     }
   }, [
     jobPollTokenRef,
+    workflowJournal,
     labels.initialFailed,
     labels.pollingDetached,
     labels.workflowCatalogCompleted,
@@ -357,12 +389,14 @@ export function useWorkbenchWorkflowController({
       workflowId: string,
       graph: WorkflowGraphDefinition,
       inputArtifacts: Record<string, unknown>,
+      onSubmitted?: (jobId: string) => void,
     ) =>
       runWorkflowJob({
         sourceWorkflowId: workflowId,
         displayWorkflowId: graph.id || workflowId,
         graph,
         inputArtifacts,
+        onSubmitted,
       }),
     [runWorkflowJob],
   );
@@ -371,6 +405,9 @@ export function useWorkbenchWorkflowController({
     () => workflowCatalog.find((entry) => entry.id === selectedWorkflowId) ?? workflowCatalog[0] ?? null,
     [selectedWorkflowId, workflowCatalog],
   );
+  useEffect(() => {
+    if (workflowSession.retire(selectedWorkflow)) setWorkflowSession(newSession());
+  });
   const latestWorkflowRun = workflowRuns[0] ?? null;
   const latestWorkflowSummary = latestWorkflowRun?.summary ?? null;
 
@@ -378,6 +415,7 @@ export function useWorkbenchWorkflowController({
     workflowCatalog,
     workflowOperatorDescriptors,
     workflowOperatorModules,
+    workflowSession,
     workflowCatalogBusy,
     workflowPanelTab,
     setWorkflowPanelTab,

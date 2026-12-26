@@ -7,7 +7,7 @@ import { once } from "node:events";
 const edges = [[0,3],[3,4],[4,5],[5,6],[6,1],[1,10],[10,9],[9,2],[2,8],[8,7],[7,0],[7,3],[3,8],[8,4],[4,2],[2,5],[5,9],[9,6],[6,10]];
 const stock = [16,60,40,32,30,25];
 
-export function fixtureProgram(stage, content, broken = false, full = false) {
+function fixtureProgram(stage, content, broken = false, full = false, decision) {
   const syntax = content.split("\n").filter(s=>s.startsWith("fn ") && !s.startsWith("fn main"));
   const fn = name => syntax.find(s=>s.startsWith("fn "+name+"("));
   const [put,press,get,submit] = ["put","press","get","submit"].map(fn);
@@ -20,7 +20,7 @@ export function fixtureProgram(stage, content, broken = false, full = false) {
   const values = first ? [
     ["nodes_mm",broken ? [] : [[0,0],[1200,0],...rackNodes]],
     ["boundary",[0,1,2,69]], ["chains_mm2",edges.map(([i,j])=>[stock[0],i,j])],
-  ] : last ? [["winner",full ? 4 : 5]] : stage==="1" ? [["uniform_mm2",stock[1]]] :
+  ] : decision ? [decision] : last ? [["winner",full ? 4 : 5]] : stage==="1" ? [["uniform_mm2",stock[1]]] :
     [["areas_mm2",edges.map(()=>stock[Number(stage)])]];
   const action = 'submit(button: "'+(last?"finish":"run_cases")+'", result: "receipt")';
   const body = values.reduceRight((s,[key,v],i)=>{
@@ -33,18 +33,51 @@ import { instrumentRack } from "../../apps/desktop-shared/ui/truss-study.js";
 const rack = instrumentRack();
 const rackNodes = [rack.loadPointMm,...rack.otherJointsMm];
 
+// A cold planner for the compact sizing cards. No remembered topology, past
+// scripts or hidden FEM data: the next edit comes from this turn's card.
+function rackChoice(stage,messages) {
+  const note=messages[2].content, task=messages[1].content;
+  const data=JSON.parse(note.split("Verified FEM observations: ")[1]);
+  if (stage==="select") {
+    const best=data.filter(r=>r.pass).sort((a,b)=>a.volumeCm3-b.volumeCm3 || a.round-b.round)[0];
+    return ["winner",best?.round??0];
+  }
+  const {prior}=data;
+  if (task.includes("uniform_mm2")) {
+    assert.ok(prior.every(r=>!r.pass));
+    const row=prior.at(-1);
+    const factor=Math.max(row.maxMm/rack.displacementMm,row.peakMPa/rack.stressMPa);
+    const area=rack.sectionStockMm2.find(v=>v>=factor*row.uniformAreaMm2);
+    assert.ok(area && note.includes("stock (mm2):"));
+    return ["uniform_mm2",area];
+  }
+  assert.match(task,/edits_mm2/);
+  const [,number,values]=note.match(/Round (\d+) bar measurements .*?: (\[\[.*\]\])/);
+  const ref=prior[Number(number)-1], table=JSON.parse(values);
+  assert.ok(ref.pass && table.every(([i,a])=>a===(ref.uniformAreaMm2??ref.areasMm2[i])));
+  const candidates=table.filter(([,area])=>area>16).sort((a,b)=>a[2]-b[2]);
+  for (const [i] of candidates) {
+    const sizes=table.map(([j,a])=>j===i?16:a);
+    if (!prior.some(r=>sizes.every((a,k)=>a===(r.uniformAreaMm2??r.areasMm2[k]))))
+      return ["edits_mm2",[ref.round,i,16]];
+  }
+  assert.fail("no fresh edit");
+}
+
 const beamStages=["inspect","project","section","geometry","support","load","load","save","solve","result","resize","resize"];
-function beamProgram(messages,stage,n) {
+function beamProgram(messages,stage,n,force) {
   const card=JSON.parse(messages[1].content);
   assert.equal(card.stage,stage);
   const template=messages[0].content.split("\n").filter(s=>s.startsWith("fn ")&&!s.startsWith("fn main"));
   if (n===6 || n===11) assert.match(messages.at(-1).content,/Nothing was committed/);
   if (stage==="resize") {
-    assert.ok(Math.abs(card.measured.tipMm+1.811594)<1e-5);
-    assert.ok(Math.abs(card.measured.peakStressMPa-18.75)<1e-6);
+    assert.ok(Math.abs(card.measured.tipMm-(force===-5?-3.019324:-1.811594))<1e-5);
+    assert.ok(Math.abs(card.measured.peakStressMPa-(force===-5?31.25:18.75))<1e-6);
   } else assert.equal(card.measured,undefined);
-  const data={project_name:"Fixture Cantilever",width_mm:12,depth_mm:stage!=="resize" ? 4 : n===10 ? 5.1 : 4.9,
-    modulus_gpa:69,span_mm:200,end:stage==="support"?"left":"right",fix_y:"yes",fix_rz:"yes",force_n:n===5?-5:-3};
+  const thickness=force===-5?5.8:4.9;
+  const data={project_name:"Fixture Cantilever",width_mm:12,depth_mm:stage!=="resize" ? 4 : n===10 ? 5.1 : thickness,
+    modulus_gpa:69,span_mm:200,end:stage==="support"?"left":"right",fix_y:"yes",fix_rz:"yes",
+    force_n:n===5?(force===-5?-3:-5):force};
   const action=card.button ? 'submit(button: "'+card.button+'", result: "receipt")' : 'get(key: "receipt")';
   const body=card.writable.reduceRight((s,k,i)=>{
     assert.ok(Object.hasOwn(data,k));
@@ -99,10 +132,69 @@ export function standProgram(messages,n,expected) {
     '"), body: submit(button: "'+button+'", result: "receipt"))'].join("\n");
 }
 
-export async function fixtureAuthor(api, full = false, beam = false, origin = "tauri://localhost",field,stand=false,envelope,beforeSend) {
+export function fixtureCards(api,{full=false,beam=false,beamForce=-3,field,stand=false,envelope,delegateAfter}={}) {
   const count=full ? 8 : 4;
   const calls=[], errors=[];
   const stages = stand ? standStages : field ? fieldStages : beam ? beamStages : ["inspect","build","build","read","1","2","3","4","5","select"];
+  async function respond(body) {
+    const {model,messages}=JSON.parse(body);
+    const delegated=delegateAfter && calls.length>=delegateAfter;
+    assert.equal(model,delegated?"design-fixture":"offline-fixture");
+    assert.ok(!/job_id|worker_id|model_version_id|project(Id|_id)/.test(body));
+    const n=calls.length, stage=stages[n];
+    assert.ok(stage);
+    const request=messages[1].content;
+    const sizing=/^\d$/.test(stage);
+    if (!beam && !field && !stand && !sizing) assert.ok(request.includes(({inspect:"inspect_services",
+      build:"chains_mm2",read:"read-only",select:"winner"})[stage]));
+    if (stage==="build") {
+      const spec=messages[2].content.split("\n").find(line=>line.startsWith('{"nodes_mm"'));
+      const sweep=instrumentRack(full);
+      assert.deepEqual(JSON.parse(spec).cases,sweep.forcesN.map(([x,y],i)=>[[2,x,y],...sweep.additionalLoadsN[i]]));
+    } else if (sizing) {
+      const received=JSON.parse(messages[2].content.split("Verified FEM observations: ")[1]);
+      assert.equal(received.memberOrder,undefined);
+      assert.equal(received.prior.length,+stage);
+      assert.equal(received.prior[0].uniformAreaMm2,stock[0]);
+      assert.equal(received.prior[0].areasMm2,undefined);
+      if (!delegated) {
+        assert.ok(request.includes(stage==="1"?"uniform_mm2":"edits_mm2"));
+        assert.deepEqual(received.prior.map(r=>r.uniformAreaMm2),stock.slice(0,Number(stage)));
+      }
+      assert.doesNotMatch(messages[2].content,/nodes_mm|clearance_mm/);
+    }
+    const get=async name=>{
+      const r=await fetch(api+"/api/v1/"+name,{redirect:"error",signal:AbortSignal.timeout(5000)});
+      assert.equal(r.status,200);
+      return (await r.json())[name].length;
+    };
+    const saved = await get("projects"), jobs = await get("jobs");
+    assert.equal(saved, n<(stand?4:field?5:beam?2:3) ? 0:1);
+    assert.equal(jobs,stand ? (n<7?0:n===9?2:1)*(envelope?.loadsN.length??3) : field ? Math.max(0,n-6) : beam ? Number(n>=9) : n<3 ? 0:count*Math.max(1,n-3));
+    if (!beam && !field && !stand && n===2) assert.ok(messages.at(-1).content.includes("Rejected before project writes"));
+    const decision=delegated && (sizing||stage==="select") ? rackChoice(stage,messages) : undefined;
+    const content=stand ? standProgram(messages,n,envelope) : field ? fieldProgram(messages,field,n) :
+      beam ? beamProgram(messages,stage,n,beamForce) : fixtureProgram(stage,messages[0].content,n===1,full,decision);
+    if (delegateAfter) {
+      const checkpoint=JSON.parse(messages[0].content.split("Hub handoff (outside Lese): ")[1].split("\n")[0]);
+      assert.equal(checkpoint.role,delegated?"partner":"primary");
+      assert.equal(checkpoint.remainingCallsIncludingThis,(beam?13:field?11:12)-n);
+      if (delegated) assert.equal(checkpoint.verifiedJobs,jobs);
+      if (n===delegateAfter) {
+        assert.ok(checkpoint.acceptedPrograms.length>0);
+        assert.ok(messages.every(m=>m.role!=="assistant"));
+        assert.ok(!body.includes("@next-model partner\\nfn"));
+      }
+    }
+    calls.push({stage,saved,jobs,...(delegateAfter && {model})});
+    console.log("fixture",n+1,stage,{saved,jobs});
+    return (n+1===delegateAfter ? "// @next-model partner\n" : "")+content;
+  }
+  return {calls,errors,respond};
+}
+
+export async function fixtureAuthor(api, full = false, beam = false, origin = "tauri://localhost",field,stand=false,envelope,beforeSend) {
+  const {calls,errors,respond}=fixtureCards(api,{full,beam,field,stand,envelope});
   const server = createServer(async (req,res)=>{
     if (req.headers.origin!==origin || req.url!=="/v1/chat/completions" || req.headers.authorization ||
         !["POST","OPTIONS"].includes(req.method)) return res.writeHead(403).end();
@@ -115,37 +207,8 @@ export async function fixtureAuthor(api, full = false, beam = false, origin = "t
         body+=part;
         assert.ok(body.length<=120000);
       }
-      const {model,messages}=JSON.parse(body);
-      assert.equal(model,"offline-fixture");
-      assert.ok(!/job_id|worker_id|model_version_id|project(Id|_id)/.test(body));
-      const n=calls.length, stage=stages[n];
-      assert.ok(stage);
-      const request=messages[1].content;
-      if (!beam && !field && !stand) assert.ok(request.includes(({inspect:"inspect_services",build:"chains_mm2",read:"read-only","1":"uniform_mm2",
-        select:"winner"})[stage] ?? "edits_mm2"));
-      if (stage==="build") {
-        const spec=messages[2].content.split("\n").find(line=>line.startsWith('{"nodes_mm"'));
-        const sweep=instrumentRack(full);
-        assert.deepEqual(JSON.parse(spec).cases,sweep.forcesN.map(([x,y],i)=>[[2,x,y],...sweep.additionalLoadsN[i]]));
-      } else if (/^\d$/.test(stage)) {
-        const received=JSON.parse(messages[2].content.split("Verified FEM observations: ")[1]);
-        assert.deepEqual(received.memberOrder,edges);
-        assert.equal(received.prior.length,+stage);
-        assert.equal(received.prior.at(-1).areasMm2[0],stock[Number(stage)-1]);
-        assert.doesNotMatch(messages[2].content,/nodes_mm|clearance_mm/);
-      }
-      const get=async name=>{
-        const r=await fetch(api+"/api/v1/"+name,{redirect:"error",signal:AbortSignal.timeout(5000)});
-        assert.equal(r.status,200);
-        return (await r.json())[name].length;
-      };
-      const saved = await get("projects"), jobs = await get("jobs");
-      assert.equal(saved, n<(stand?4:field?5:beam?2:3) ? 0:1);
-      assert.equal(jobs,stand ? (n<7?0:n===9?2:1)*(envelope?.loadsN.length??3) : field ? Math.max(0,n-6) : beam ? Number(n>=9) : n<3 ? 0:count*Math.max(1,n-3));
-      if (!beam && !field && !stand && n===2) assert.ok(messages.at(-1).content.includes("Rejected before project writes"));
-      const content=stand ? standProgram(messages,n,envelope) : field ? fieldProgram(messages,field,n) : beam ? beamProgram(messages,stage,n) : fixtureProgram(stage,messages[0].content,n===1,full);
-      calls.push({stage,saved,jobs});
-      console.log("fixture",n+1,stage,{saved,jobs});
+      const n=calls.length;
+      const content=await respond(body);
       if (beforeSend) await beforeSend(n, res);
       res.writeHead(200,headers).end(JSON.stringify({choices:[{message:{role:"assistant",content},finish_reason:"stop"}]}));
     } catch(e) {

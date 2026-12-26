@@ -73,7 +73,7 @@ export function isEditorStudy(host: Window, path: string) {
 
 export function listenForStudyTakeover(host: Window, signal: AbortSignal, take: () => void) {
   function manual(event: Event) {
-    if (event.target instanceof Element && event.target.closest("[data-beam-follow],[data-truss-follow],[data-field-follow],[data-stand-follow]")) {
+    if (event.target instanceof Element && event.target.closest("[data-beam-follow],[data-truss-follow],[data-field-follow],[data-stand-follow],[data-harness-follow]")) {
       if ((event as KeyboardEvent).key !== "Escape") return;
     }
     if (event.type === "keydown" && ["Shift", "Alt", "Meta", "Control", "Tab"].includes((event as KeyboardEvent).key)) return;

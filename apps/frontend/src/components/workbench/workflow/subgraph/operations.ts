@@ -36,9 +36,11 @@ export function prepareGroup(graph: Graph, members: string[], name: string): Gro
   // Forward existing parent exports even when their ports have no external wire yet.
   const parent = index.groups.get(index.parent.get(members[0]) ?? "");
   const parameters: Group["parameters"] = [];
-  const publicFields = new Set(parent?.parameters.map(paramKey));
+  const publicFields = new Map(parent?.parameters.map(item => [paramKey(item), item]));
   for (const item of options.parameters) {
-    if (publicFields.has(paramKey(item))) parameters.push({ ...item, name: suggestName(item.name, parameters) });
+    const exposed = publicFields.get(paramKey(item));
+    if (exposed) parameters.push({ ...item, ...(exposed.numeric && { numeric: { ...exposed.numeric } }),
+      name: suggestName(item.name, parameters) });
   }
   for (const d of ["inputs", "outputs"] as const) {
     for (const item of parent?.[d] ?? []) options.required[d].add(portKey(item));
@@ -64,7 +66,23 @@ export function saveGroup(graph: Graph, group: Group): Graph {
     }
     index.groups.set(group.id, copy);
   }
+  // Keep local names while relaying the leaf declaration through enclosing groups.
+  const bindings = new Map(copy.parameters.map(p => [paramKey(p), p]));
+  for (let id = index.parent.get(copy.members[0]); id; id = index.parent.get(id)) {
+    if (id === copy.id) continue;
+    const outer = index.groups.get(id)!;
+    index.groups.set(id, { ...outer, parameters: outer.parameters.map(p => {
+      const source = bindings.get(paramKey(p));
+      return source ? { ...source, name: p.name } : p;
+    }) });
+  }
   return checkSubgraphs({ ...graph, editor_subgraphs: [...index.groups.values()] });
+}
+
+// Recovery must work even when the group index cannot be built.
+export function clearGroups(graph: Graph): Graph {
+  const { editor_subgraphs: _groups, ...rest } = graph;
+  return rest;
 }
 
 export function ungroup(graph: Graph, id: string): Graph {

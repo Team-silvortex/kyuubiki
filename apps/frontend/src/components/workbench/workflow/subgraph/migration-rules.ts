@@ -1,5 +1,5 @@
 import type { WorkflowGraphDefinition as Graph, WorkflowGroupPort as Port } from "@/lib/api/workflow-types";
-import { directions, parameterValue, setParameter, type Direction, type Scalar } from "./model";
+import { directions, parameterValue, parseParameterNumber, setParameter, type Direction, type Scalar } from "./model";
 
 export type ParameterMode = "inherit" | "keep" | "convert" | "scale" | "useDefault" | "retire";
 export type ParameterRule = { target: string; mode: ParameterMode; factor?: string };
@@ -68,23 +68,25 @@ export function checkMapping(base: Graph, next: Graph, rules: MigrationRules) {
     if (assigned.has(dest.name)) throw new MappingError("mapDuplicate", dest.name);
     assigned.add(dest.name);
     const a = parameterValue(base, field), b = parameterValue(next, dest);
-    if (!modes(a, b).includes(rule.mode)) throw new MappingError("mapType", field.name);
+    if (!modes(a, b, field.numeric?.unit, dest.numeric?.unit).includes(rule.mode))
+      throw new MappingError("mapType", field.name);
   }
 }
 
-export function modes(from: Scalar, to: Scalar): ParameterMode[] {
+export function modes(from: Scalar, to: Scalar, fromUnit?: string, toUnit?: string): ParameterMode[] {
   const options: ParameterMode[] = [];
-  if (typeof from === typeof to) options.push("inherit", "keep");
-  else if (typeof from === "string" || typeof to === "string") options.push("convert");
+  // Renaming a field is not unit conversion. Never guess a scale factor.
+  if (fromUnit === toUnit) {
+    if (typeof from === typeof to) options.push("inherit", "keep");
+    else if (typeof from === "string" || typeof to === "string") options.push("convert");
+  }
   if (typeof from === "number" && typeof to === "number") options.push("scale");
   return [...options, "useDefault"];
 }
 
 function decimal(text: string, field: string) {
-  const value = Number(text);
-  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text.trim())
-    || !Number.isFinite(value) || (value === 0 && /[1-9]/.test(text.split(/[eE]/)[0])))
-    throw new MappingError("mapConversion", field);
+  const value = parseParameterNumber(text);
+  if (!Number.isFinite(value)) throw new MappingError("mapConversion", field);
   return value;
 }
 

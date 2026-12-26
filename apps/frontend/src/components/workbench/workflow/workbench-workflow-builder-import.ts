@@ -19,6 +19,7 @@ import { normalizeBridgeConfigWithSupport } from "@/lib/workbench/workflow-bridg
 import { hasValidCaseMaps, usesSweepPorts } from "./workbench-workflow-case-map";
 import { fullyWiredNodes } from "./workbench-workflow-validation-graph";
 import { validSubgraphs } from "./subgraph/model";
+import { validResultPanel } from "@/lib/workbench/workflow-result-panel";
 
 export { countWorkflowBridgeNormalizationAdjustments };
 
@@ -164,7 +165,7 @@ export function asWorkflowGraphFragment(value: unknown): WorkflowGraphDefinition
   if (value.placement_tags !== undefined && !isStringList(value.placement_tags)) return null;
   if (value.required_capabilities !== undefined && !isStringList(value.required_capabilities)) return null;
   const graph = value as WorkflowGraphDefinition;
-  return validSubgraphs(graph) ? graph : null;
+  return validSubgraphs(graph) && validResultPanel(graph, graph.editor_results) ? graph : null;
 }
 
 export function asWorkflowDatasetContract(value: unknown): WorkflowDatasetContract | null {

@@ -61,6 +61,21 @@ export function studyShellMock(language, boot = "running", servicesView = "servi
   ` + pipeScript;
 }
 
+// Narrow browser stand-in: no OS credential or network request.
+export async function mockModelCommands(page,handle) {
+  await page.exposeFunction("modelCommand",handle);
+  await page.route("**/mock-tauri.js", route => route.fulfill({
+    contentType:"text/javascript", body: studyShellMock("en") + `
+    const previousCall = window.__TAURI__.core.invoke;
+    window.__TAURI__.core.invoke = async (command, payload) => {
+      if (command !== "model_credential" && command !== "model_completion") return previousCall(command, payload);
+      const value = await window.modelCommand(command, payload);
+      if (value.failure) throw value.failure;
+      return value;
+    };
+  ` }));
+}
+
 export async function missionBrowser(browser, { frontend, language = "en", width = 1280, height = 800,
   advise = async round => round === 1 ? initial : { finish: true }, intercept, boot = "running",
   confirm = () => true, provider, servicesView = "services", openAISetup = false, recordVideo } = {}) {
@@ -165,7 +180,13 @@ export async function missionBrowser(browser, { frontend, language = "en", width
   const open = async (activate) => {
     await page.goto(hub, { waitUntil: "networkidle" });
     if (activate) await activate(page);
-    else await page.locator("#hub-mission-open").click();
+    else {
+      // Existing guided-study suites explicitly opt into the presets.
+      await page.locator("#home-study-settings").click();
+      await page.locator("#home-study-route").selectOption("");
+      await page.locator("#home-study-settings").click();
+      await page.locator("#hub-mission-open").click();
+    }
     await page.locator("#mission-room[open]").waitFor();
   };
   const configure = async (protocol = "chat") => {

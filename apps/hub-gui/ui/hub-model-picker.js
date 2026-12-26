@@ -33,7 +33,8 @@ export function bindModelPicker({ e, state, profiles, active }) {
       const preset = modelProvider(row.protocol, row.endpoint);
       const primary = preset && (preset === provider ? row === explicit : !matched.has(preset.id));
       const id = primary ? preset.id : "saved:" + choices.size;
-      const label = [preset?.label ?? row.endpoint, row.model, row.protocol].filter(Boolean).join(" · ");
+      // The selected model is editable independently of a saved connection.
+      const label = [preset?.label ?? row.endpoint, row.protocol].filter(Boolean).join(" · ");
       if (primary) matched.add(preset.id);
       if (protocol.value === row.protocol && (preset ? preset === provider : address.value === row.endpoint))
         selected = id;

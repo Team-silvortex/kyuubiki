@@ -140,6 +140,8 @@ async function checkFixtures(controls, read) {
 try {
   const app = await import("./app.js");
   await wait(() => window.__kyuubikiHubAppReadyAt, "Hub bootstrap");
+  element("home-study-route").value = "";
+  element("home-study-route").dispatchEvent(new Event("change"));
   element("hub-mission-open").click();
   await wait(() => element("mission-room").open, "Hub visibility");
   const controls = app.createHubLeselangSessionControls("study-read");
