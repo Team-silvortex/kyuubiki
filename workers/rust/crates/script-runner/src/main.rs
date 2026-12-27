@@ -701,7 +701,6 @@ fn run_python_script(root: &Path, script: &str, rest: Vec<OsString>) -> RunnerRe
     )
 }
 
-
 fn run_command<I>(cwd: &Path, program: &str, args: I) -> RunnerResult<u8>
 where
     I: IntoIterator<Item = OsString>,

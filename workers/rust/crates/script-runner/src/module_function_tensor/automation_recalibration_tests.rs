@@ -298,7 +298,40 @@ fn revoking_local_proofs_reopens_only_their_scoped_obligations() {
         }
         assert_eq!(scenario(&tensor, owner, paradigm, id)["met"], false);
     }
-    // A pending model response and a held write are independent recovery paths.
+    // Other runs still cover the dimension, but cannot satisfy the revoked scope.
+    // Isolate the held-write candidate even as more independent runs are registered.
+    let independent = build_tensor_report(&root, &tensor, &topology, &matrix).unwrap();
+    let candidate = "workbench-lese-held-write-candidate";
+    let has = |row: &Value, field: &str, value: &str| {
+        row[field].as_array().unwrap().iter().any(|v| v == value)
+    };
+    for (paradigm, dimension, proof) in [
+        (GUI, "recovery", "workbench-harness-optical-continuity"),
+        (
+            "sdk_headless",
+            "execution",
+            "workbench-four-client-receipts",
+        ),
+    ] {
+        let evidence = &independent["cells"]["workbench-shell"][paradigm]["maturity_evidence"];
+        assert!(
+            has(evidence, "present_dimensions", dimension),
+            "{dimension}"
+        );
+        let mut found = false;
+        for claim in tensor["evidence_claims"].as_array_mut().unwrap() {
+            if claim["status"] == "proven"
+                && claim["id"] != candidate
+                && has(claim, "modules", "workbench-shell")
+                && has(claim, "paradigms", paradigm)
+                && has(claim, "dimensions", dimension)
+            {
+                found |= claim["id"] == proof;
+                claim["status"] = json!("partial");
+            }
+        }
+        assert!(found, "missing independent proof {proof}");
+    }
     let with_write = build_tensor_report(&root, &tensor, &topology, &matrix).unwrap();
     let missing =
         &with_write["cells"]["workbench-shell"][GUI]["maturity_evidence"]["missing_dimensions"];
@@ -317,7 +350,7 @@ fn revoking_local_proofs_reopens_only_their_scoped_obligations() {
         .as_array_mut()
         .unwrap()
         .iter_mut()
-        .find(|claim| claim["id"] == "workbench-lese-held-write-candidate")
+        .find(|claim| claim["id"] == candidate)
         .unwrap()["status"] = json!("partial");
     let report = build_tensor_report(&root, &tensor, &topology, &matrix).unwrap();
     for (owner, paradigm, _, dimension) in proofs {
