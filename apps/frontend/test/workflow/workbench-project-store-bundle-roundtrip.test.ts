@@ -566,6 +566,43 @@ test("project import validates the workspace payload before creating persistent 
   assert.notEqual(state.messages.at(-1), "project imported");
 });
 
+test("a stored kind is enough for SDK payloads and conflicts do not displace the current model", async () => {
+  const { effects, bundle } = modelImportFixture(async () => {});
+  const version = bundle.model_versions[0];
+  const id = version.version_id;
+  const payload = {
+    nodes: [{id:"a", x:0, y:0}, {id:"b", x:1, y:0}, {id:"c", x:0, y:1}],
+    elements: [{id:"t", node_i:0, node_j:1, node_k:2, conductivity:1, thickness:0.002}],
+  };
+  const actions: string[] = [];
+  effects.recordHistory = () => actions.push("history");
+  effects.setStudyKind = kind => actions.push(kind);
+  effects.setSelectedVersionId = v => { if (v) actions.push(v); };
+  effects.refreshVersions = async () => {};
+  effects.fetchModelVersion = async () => ({ version: { ...version, kind:"heat_plane_triangle_2d", payload } });
+  assert.deepEqual(await openPersistedWorkbenchVersionById(id, effects), { ok:true });
+  assert.deepEqual(actions, ["history", "heat_plane_triangle_2d", id]);
+
+  actions.length = 0;
+  effects.fetchModelVersion = async () => ({ version: { ...version, kind:"heat_plane_quad_2d",
+    payload:{ ...payload, kind:"heat_plane_triangle_2d" } } });
+  assert.equal((await openPersistedWorkbenchVersionById(id, effects)).ok, false);
+  assert.deepEqual(actions, []);
+});
+
+test("invalid heat interfaces in an inactive version fail before project creation", async () => {
+  const { effects, bundle, state, file } = modelImportFixture(async () => {});
+  let creations = 0;
+  effects.createProject = async () => { creations++; throw Error("unexpected write"); };
+  const first = bundle.model_versions[0];
+  first.payload = { ...first.payload, contact_interfaces: [{ id:"broken" }] };
+  await importWorkbenchProjectBundle(file, effects);
+  assert.match(state.messages.at(-1) ?? "", /contact_interfaces/);
+  assert.equal(creations, 0);
+  assert.equal(state.selectedProjectId, "existing-project");
+  assert.ok(state.alerts.some(alert => alert.id === "project-import-error"));
+});
+
 test("persisted version loading remains awaitable across a React transition", async () => {
   let release!: () => void;
   let settled = false;

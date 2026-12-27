@@ -54,10 +54,14 @@ export function buildWorkbenchResultDerivedData(props: Record<string, any>) {
 
   const planeResultFieldMax = planeFieldMax(planeElements, planeResultField);
 
-  const frameResultFieldMax = Math.max(
-    ...displayTrussElements.map((element: any) => lineResultFieldValue(element, activeLineResultField)),
-    0,
-  );
+  const beam = isThermalBeam ? thermalBeamResult : beamResult;
+  // The colour scale is the same on the clamped and free-end pages.
+  const reference = activeLineResultField === "max_bending_stress" ? beam?.max_stress
+    : activeLineResultField === "moment" ? beam?.max_moment : 0;
+  let frameResultFieldMax = isBeam && Number.isFinite(reference) ? Math.abs(reference) : 0;
+  for (const element of displayTrussElements) {
+    frameResultFieldMax = Math.max(frameResultFieldMax, lineResultFieldValue(element, activeLineResultField));
+  }
 
   const planeResultFieldLabel = planeFieldLabel(t, planeResultField);
   const planeLegendText = planeFieldLegend(t, planeResultField);
@@ -117,8 +121,6 @@ export function buildWorkbenchResultDerivedData(props: Record<string, any>) {
     planeThermalRows,
     frameHotspotElements,
     frameForceRows,
-    frameMaxAxialForce,
-    frameMaxShearForce,
   } = buildWorkbenchHotspotData({
     isHeatPlane,
     isThermalFrame,
@@ -184,8 +186,6 @@ export function buildWorkbenchResultDerivedData(props: Record<string, any>) {
     planeThermalRows,
     frameHotspotElements,
     frameForceRows,
-    frameMaxAxialForce,
-    frameMaxShearForce,
     ...selectionData,
     selectedNodeIssues,
     securityUi,

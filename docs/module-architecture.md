@@ -147,7 +147,7 @@ test commands nor contract evidence are reported as `weak_evidence`, so a
 module cannot look healthy only because the two-dimensional matrix says it is
 covered.
 
-The active profile is `daji-3-10-automation` (tensor v5, daji 3.10.5).
+The active profile is `daji-3-10-automation` (tensor v5, daji 3.10.6).
 The [version ledger](current-line.md#version-and-evidence-ledger) separates
 source and retained installations. A registered command is a test plan, not
 evidence of execution. The coordinate grade is the
@@ -499,6 +499,13 @@ Responsibilities:
 - runtime posture and health visibility
 - docs shelf and operator shell
 - navigation into Workbench and Installer
+- local study preview, approval, model choice and budget accounting
+
+[Harness](hub-architecture.md) connects a request to tools the editor and
+Agent pool actually support. An approved model can propose a trial, but its
+proposal is neither a solver call nor a receipt. Follow the
+[desktop study path](book-ch03-architecture-boundaries.html#study-ownership)
+to locate the check on either side of each handoff.
 
 Hub should not own workflow semantics, solver execution, or deployment
 internals. It is the operator's system shell.
@@ -515,6 +522,7 @@ Responsibilities:
 - deterministic mirrors for Hub, Workbench, and Installer local WebView assets
 - shared language-pack and brand mirror validation
 - stable cross-shell automation anchors
+- shared descriptions of Lese visits, tools and checked proposals
 
 This module does not own a Tauri application or a backend API. Each desktop
 application remains independently packaged and owns its local `ui/` mirror;
@@ -534,6 +542,7 @@ Responsibilities:
 - study setup
 - result inspection
 - browser automation and stable UI surfaces
+- project-bound scripts, input versions, job matching and result readback
 - WebView/mobile-compatible frontend behavior
 
 Workbench should not own runtime installation, agent topology, or solver
@@ -633,6 +642,12 @@ Headless SDKs are clients of stable contracts and must not become alternate
 engines or duplicate GUI-only assumptions. The Operator SDK is a separate
 Rust-only extension surface consumed by Engine and Installer; it must not be
 reported as Headless SDK parity.
+
+[Native study control](book-ch06-sdk-surfaces.html#choose-control) must work
+without a desktop or VM. A Rust callback can drive a direct Agent loop or a
+control-plane study. The [optional Lese adapter](../sdks/rust/adapters/lese/)
+uses an existing study handle, not a second queue. Changing controllers does
+not renew the solve budget or authorize resubmission.
 
 ## Contract Layer
 
@@ -785,6 +800,9 @@ That pattern should be reused for other operators that become workflow-critical.
 When adding a capability:
 
 - UI interaction goes to Workbench, Hub, or Installer according to product role.
+  Keep Lese bindings with the host that checks the action. Share the protocol
+  across shells, not their editable state. A workflow graph and TaskIR belong
+  to the calculation, not to the choice of GUI automation language.
 - Control-plane scheduling, persistence, or workflow catalog work goes to
   `apps/web`.
 - Agent execution, solver kernels, package preflight, or runtime protocol work

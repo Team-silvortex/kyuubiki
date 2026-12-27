@@ -321,6 +321,30 @@ html[data-theme="graphite"], html:not([data-theme]) {
 [data-workbench-model="panel"] .model-tree-connectivity :is(.table-like__head, .table-like__row) {
   grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
 }
+[data-workbench-model="panel"] .model-tree-axial :is(.table-like__head, .table-like__row) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+}
+.model-tree-node-values {
+  container: node-values / inline-size;
+}
+@container node-values (max-width: 280px) {
+  .model-tree-node-values .table-like__head { display: none; }
+  [data-workbench-model="panel"] .model-tree-node-values .table-like__row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    row-gap: 0;
+  }
+  .model-tree-node-values [data-node-value]:last-child {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .model-tree-node-values [data-node-value]::before {
+    content: attr(data-node-value);
+    margin-inline-end: 4px;
+    color: var(--muted);
+    font-size: 11px;
+  }
+}
 /* Keep the visual stride equal to the virtualizer's row pitch. */
 [data-workbench-model="panel"] .table-like .virtual-list__row {
   margin-top: 0;

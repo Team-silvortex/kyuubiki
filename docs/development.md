@@ -80,7 +80,9 @@ variable debug information. Third-party dependency debug information is omitted.
 Test builds disable incremental compilation, since the many integration test
 executables otherwise retain separate object caches. Ordinary development
 builds still use incremental compilation. Release profiles are unchanged.
-The standalone Rust SDK uses the same development/test defaults.
+The standalone Rust SDK and its optional Lese controller use separate targets.
+Both are on the cleanup allowlist; this does not make the VM a dependency
+of the native SDK.
 
 Use `make disk-usage` to preview regenerable caches, and `make clean-dev-cache`
 to remove them after builds and frontend development servers have stopped.
@@ -112,21 +114,22 @@ This includes current variants, not just obsolete versions. Do not add it to
 the cleanup estimate. Libraries without version evidence are counted only
 when the source and artifacts match; they cannot authorize version cleanup.
 
-After switching versions, preview a separate, narrower alternative to rebuilding
-dependencies from scratch:
+After switching versions, keep **all Release variants** warm by selecting
+only superseded **debug** libraries. Preview first, then apply the same scope
+after reviewing the plan and stopping builds and tests:
 
 ```text
-./scripts/kyuubiki dev-disk --superseded --inventory
-./scripts/kyuubiki dev-disk --superseded --apply
+./scripts/kyuubiki dev-disk --superseded=debug --inventory
+./scripts/kyuubiki dev-disk --superseded=debug --apply
 ```
 
-This mode only selects complete older Kyuubiki library intermediates
-(`.rlib`, `.rmeta`, dep-info and matching Cargo fingerprint) in managed
-debug and release profiles. It requires explicit version and source evidence.
-It keeps all variants of the newest complete version per library and profile;
-ambiguous records are skipped. Switching back to an older version may recompile
-it. This mode does not run through `make clean-dev-cache` or combine with
-`--test-binaries` or `--cold-debug`.
+Plain `--superseded` instead includes **both debug and release** profiles.
+Both selectors require complete older Kyuubiki library intermediates
+(`.rlib`, `.rmeta`, dep-info and matching Cargo fingerprint) plus explicit
+version and source evidence. Both keep all variants of the newest complete
+version per library and profile; ambiguous records are skipped. Switching
+back to an older version may recompile it. Neither selector runs through
+`make clean-dev-cache` or combines with `--test-binaries` or `--cold-debug`.
 
 If still short of space, preview `./scripts/kyuubiki dev-disk --cold-debug`.
 Adding `--apply` after builds, tests and frontend servers stop also removes hashed

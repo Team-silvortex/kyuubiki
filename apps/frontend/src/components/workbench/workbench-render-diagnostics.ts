@@ -1,5 +1,7 @@
 "use client";
 
+import { isSpatialStudy } from "@/lib/workbench/study-flags";
+
 export type ViewportRenderMode = "axial" | "line" | "plane" | "space";
 export type ViewportRenderStrategy = "auto" | "full" | "progressive" | "focus";
 export type ViewportLodDiagnostics = { active: boolean; nodeBudget: number; elementBudget: number };
@@ -87,8 +89,16 @@ type BuildViewportRenderDiagnosticsArgs = {
   planeProgressiveActive: boolean;
 };
 
+export function viewportRenderMode(studyKind: string): ViewportRenderMode {
+  if (studyKind === "axial_bar_1d") return "axial";
+  if (isSpatialStudy(studyKind)) return "space";
+  if (studyKind.includes("plane_")) return "plane";
+  return "line";
+}
+
 export function buildViewportRenderDiagnostics(args: BuildViewportRenderDiagnosticsArgs): ViewportRenderDiagnostics {
-  if (args.studyKind === "axial_bar_1d") {
+  const mode = viewportRenderMode(args.studyKind);
+  if (mode === "axial") {
     return {
       mode: "axial",
       strategy: args.strategy,
@@ -101,7 +111,7 @@ export function buildViewportRenderDiagnostics(args: BuildViewportRenderDiagnost
     };
   }
 
-  if (args.studyKind === "truss_3d" || args.studyKind === "thermal_truss_3d" || args.studyKind === "spring_3d") {
+  if (mode === "space") {
     return {
       mode: "space",
       strategy: args.strategy,
@@ -118,7 +128,7 @@ export function buildViewportRenderDiagnostics(args: BuildViewportRenderDiagnost
     };
   }
 
-  if (args.studyKind.includes("plane_")) {
+  if (mode === "plane") {
     return {
       mode: "plane",
       strategy: args.strategy,

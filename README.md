@@ -2,7 +2,7 @@
 
 # Kyuubiki
 
-**Programmable finite-element simulation · daji 3.10.5**
+**Programmable finite-element simulation · daji 3.10.6**
 
 Describe the problem in Hub, build the model in Workbench or drive it from an SDK.
 Rust Agents solve the cases. You can inspect the inputs, change the design and
@@ -27,6 +27,11 @@ choices into scoped Lese actions, Installer checked the Agent pool and
 Workbench read back the solved cases. [Inspect all six trials](docs/tutorial-first-research.html#optical-support)
 or [review the four development runs](releases/snapshots/3.10.5.json).
 This is a linear truss calculation, not a check of buckling, joints or tolerances.
+
+**What if the load rises by just 0.1%?** On the installed Mac apps, we held
+the six designs fixed and changed 120 N to 120.12 N. Trials 5 and 6 crossed
+the displacement limit. Workbench returned to trial 2.
+[Compare all 12 solves and the independent check](reports/installed-optical-3106.md#two-loads-six-fixed-designs).
 
 <details>
 <summary><strong>Try the brief in Hub, or check the six results without an API</strong></summary>
@@ -332,7 +337,7 @@ and keep the earlier observations without assuming the clamp behaves identically
 
 ## Project Status
 
-Current development and packaging version: **daji 3.10.5**. See the [release snapshot](releases/snapshots/3.10.5.json) and [version and evidence ledger](docs/current-line.md#version-and-evidence-ledger).
+Current development and packaging version: **daji 3.10.6**. See the [release snapshot](releases/snapshots/3.10.6.json) and [version and evidence ledger](docs/current-line.md#version-and-evidence-ledger).
 
 **Would the lightest beam still pass in 3D?** [Compare designs in Workbench](docs/tutorial-first-research.html#beam-design-sweep) or [replay the stepped-beam study](docs/tutorial-headless-rust.html#coupled-step). Of 26 shortlisted designs, 11 exceeded the 1 mm limit in at least one of the sampled 3D checks. The remaining 15 are candidates for further testing, not qualified parts.
 
@@ -350,11 +355,20 @@ industrial certification, a public binary release or publication of the SDKs.
 <details>
 <summary>Installed builds, test coverage and open qualification work</summary>
 
-All three **daji 3.10.5** macOS arm64 apps passed [installed startup checks](releases/usability-evidence/3.10.5/macos-installed-desktop-smoke.json)
-on December 26, 2026. We kept the 3.10.4 runtime and library for rollback.
-After restart, [the new library](docs/data-lifecycle.html#sqlite-maintenance) matched
-all 192 completed jobs and 192 results. Both local Agents were ready.
+On December 27, all three **daji 3.10.6** macOS arm64 apps passed
+[installed startup checks](releases/usability-evidence/3.10.6/macos-installed-desktop-smoke-atomic.json).
+The copied revision-4 library had the same 246 jobs and 246 results before
+the new studies. The original 3.10.5 runtime and library are retained for rollback.
 
+In a separate **two-sensor** study, the model wrote Lese in Hub. Installer
+checked two Agents on one Mac. Workbench solved three sections (8, 6 and 4 mm²)
+and focused the loaded joints in three views. The 4 mm² trial halved member
+volume relative to the first. Its peak displacement was 0.07247 mm against
+a 0.10 mm limit. [See the inputs, checks and limitations](reports/installed-optical-3106.md).
+
+![Installed Workbench with two loaded nodes selected in the first three-dimensional stand trial](docs/assets/screenshots/optical-stand-native-3106.png)
+
+**Previous 3.10.5 editor checks.**
 In a separate Chromium session, the installed editor opened eight built-in
 samples. The GUI, PWDT and Lese 0.5.1 agreed on the empty project catalog
 in manual and embedded modes. These checks did not run a paid model or

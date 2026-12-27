@@ -22,10 +22,12 @@ mod model_research_validation;
 mod model_task_completion;
 mod operator_tasks;
 mod session;
+mod solver_catalog;
 mod solver_rpc;
 mod solver_rpc_json;
 mod solver_rpc_transport;
 mod solver_rpc_wire;
+mod study_control;
 mod workflow_builders;
 mod workflow_contract_validation;
 mod workflow_contracts;
@@ -107,6 +109,7 @@ pub use operator_tasks::{
 pub use session::{JobRequest, JobWaitOutcome, KyuubikiSession};
 pub use solver_rpc::{RpcCallOutcome, SolverRpcClient, SolverRpcSession};
 pub use solver_rpc_transport::SolverRpcLimits;
+pub use study_control::{ControlledStudy, StudyCheckpoint, StudyStage};
 pub use workflow_builders::{
     workflow_axis, workflow_dataset_contract, workflow_dataset_value, workflow_defaults,
     workflow_edge, workflow_graph, workflow_node, workflow_operator_fetch_entry, workflow_port,

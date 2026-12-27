@@ -1,5 +1,4 @@
-import { requestJson } from "./core.ts";
-import type { JobEnvelope } from "./fem-shared.ts";
+import { studySubmitter } from "./fem-submit.ts";
 import type {
   HeatPlaneTriangle2dJobInput,
   HeatPlaneQuad2dJobInput,
@@ -220,82 +219,16 @@ export type ThermalPlaneQuad2dResult = {
   input: ThermalPlaneQuad2dJobInput;
 };
 
-export function createHeatPlaneTriangle2dJob(
-  input: HeatPlaneTriangle2dJobInput,
-): Promise<JobEnvelope<HeatPlaneTriangle2dResult>> {
-  return requestJson<JobEnvelope<HeatPlaneTriangle2dResult>>("/api/v1/fem/heat-plane-triangle-2d/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
-
-export function createHeatPlaneQuad2dJob(
-  input: HeatPlaneQuad2dJobInput,
-): Promise<JobEnvelope<HeatPlaneQuad2dResult>> {
-  return requestJson<JobEnvelope<HeatPlaneQuad2dResult>>("/api/v1/fem/heat-plane-quad-2d/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
-
-export function createElectrostaticPlaneTriangle2dJob(
-  input: ElectrostaticPlaneTriangle2dJobInput,
-): Promise<JobEnvelope<ElectrostaticPlaneTriangle2dResult>> {
-  return requestJson<JobEnvelope<ElectrostaticPlaneTriangle2dResult>>("/api/v1/fem/electrostatic-plane-triangle-2d/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
-
-export function createElectrostaticPlaneQuad2dJob(
-  input: ElectrostaticPlaneQuad2dJobInput,
-): Promise<JobEnvelope<ElectrostaticPlaneQuad2dResult>> {
-  return requestJson<JobEnvelope<ElectrostaticPlaneQuad2dResult>>("/api/v1/fem/electrostatic-plane-quad-2d/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
-
-export function createPlaneTriangle2dJob(
-  input: PlaneTriangle2dJobInput,
-): Promise<JobEnvelope<PlaneTriangle2dResult>> {
-  return requestJson<JobEnvelope<PlaneTriangle2dResult>>("/api/v1/fem/plane-triangle-2d/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
-
-export function createThermalPlaneTriangle2dJob(
-  input: ThermalPlaneTriangle2dJobInput,
-): Promise<JobEnvelope<ThermalPlaneTriangle2dResult>> {
-  return requestJson<JobEnvelope<ThermalPlaneTriangle2dResult>>("/api/v1/fem/thermal-plane-triangle-2d/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
-
-export function createPlaneQuad2dJob(
-  input: PlaneQuad2dJobInput,
-): Promise<JobEnvelope<PlaneQuad2dResult>> {
-  return requestJson<JobEnvelope<PlaneQuad2dResult>>("/api/v1/fem/plane-quad-2d/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
-
-export function createThermalPlaneQuad2dJob(
-  input: ThermalPlaneQuad2dJobInput,
-): Promise<JobEnvelope<ThermalPlaneQuad2dResult>> {
-  return requestJson<JobEnvelope<ThermalPlaneQuad2dResult>>("/api/v1/fem/thermal-plane-quad-2d/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
+export const createHeatPlaneTriangle2dJob =
+  studySubmitter<HeatPlaneTriangle2dJobInput, HeatPlaneTriangle2dResult>("heat_plane_triangle_2d");
+export const createHeatPlaneQuad2dJob = studySubmitter<HeatPlaneQuad2dJobInput, HeatPlaneQuad2dResult>("heat_plane_quad_2d");
+export const createElectrostaticPlaneTriangle2dJob =
+  studySubmitter<ElectrostaticPlaneTriangle2dJobInput, ElectrostaticPlaneTriangle2dResult>("electrostatic_plane_triangle_2d");
+export const createElectrostaticPlaneQuad2dJob =
+  studySubmitter<ElectrostaticPlaneQuad2dJobInput, ElectrostaticPlaneQuad2dResult>("electrostatic_plane_quad_2d");
+export const createPlaneTriangle2dJob = studySubmitter<PlaneTriangle2dJobInput, PlaneTriangle2dResult>("plane_triangle_2d");
+export const createThermalPlaneTriangle2dJob =
+  studySubmitter<ThermalPlaneTriangle2dJobInput, ThermalPlaneTriangle2dResult>("thermal_plane_triangle_2d");
+export const createPlaneQuad2dJob = studySubmitter<PlaneQuad2dJobInput, PlaneQuad2dResult>("plane_quad_2d");
+export const createThermalPlaneQuad2dJob =
+  studySubmitter<ThermalPlaneQuad2dJobInput, ThermalPlaneQuad2dResult>("thermal_plane_quad_2d");

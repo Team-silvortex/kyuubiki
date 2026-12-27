@@ -10,8 +10,10 @@ try {
   const { page, open, errors, requests, context } = await missionBrowser(browser, { width: 1100, height: 760 });
   let locked = false, record, writes = 0;
   const slow = Promise.withResolvers(), started = Promise.withResolvers();
-  const completions = [];
-  await mockModelCommands(page, async (command, { binding, action, revision, body }) => {
+  const completions = [], lookups = [];
+  await mockModelCommands(page, async (command, { binding, action, revision, body, resume }) => {
+    if (action?.action === "status") lookups.push(resume === true);
+    else assert.equal(resume, undefined);
     if (locked) return {failure:locked};
     if (binding?.endpoint === "https://api.mistral.ai/v1/chat/completions") {
       assert.deepEqual(action, {action:"status"});
@@ -89,15 +91,39 @@ try {
   assert.equal(record.token,first);
   assert.equal(await key.inputValue(),"");
   await noSecrets();
+  // Restoring a connection preference must not unlock a device for non-AI work.
+  const beforeRestart = lookups.length;
+  await page.reload({ waitUntil: "networkidle" });
+  assert.equal(await model.inputValue(), "first-model");
+  assert.equal(lookups.length, beforeRestart, "opening the Hub home page never reads the keychain");
+  await at("hub-assistant-fab").click();
+  assert.equal(await at("assistant-mode-local").getAttribute("aria-pressed"), "true");
+  assert.equal(lookups.length, beforeRestart, "local guidance does not need an API key");
+  await at("assistant-mode-llm").click();
+  await status("Using the saved key");
+  assert.equal(lookups.length, beforeRestart + 1, "opening an AI surface resolves the saved connection once");
+  await at("hub-assistant-close").click();
+  await page.reload({ waitUntil: "networkidle" });
+  assert.equal(lookups.length, beforeRestart + 1, "restoring the last AI mode does not unlock a hidden panel");
+  await at("model-control-open").click();
+  await status("Using the saved key");
+  assert.equal(lookups.length, beforeRestart + 2, "direct model control also resolves a saved connection");
+  await noSecrets();
   await page.evaluate(() => localStorage.removeItem("kyuubiki.hub.model-connections.v1"));
   await open();
   await openSettings();
   await status("Using the saved key");
   assert.equal(await key.inputValue(),"");
+  assert.equal(lookups.at(-1),true,"automatic status can resume the native unlock");
+  await check.click();
+  await status("Using the saved key");
+  assert.equal(lookups.at(-1),false,"the check button always revalidates the store");
   await model.fill("second-model");
   assert.doesNotMatch(await list.locator("option:checked").innerText(),/first-model/);
+  const afterCheck = lookups.length;
   await at("mission-hide").click();
   await at("model-control-open").click();
+  assert.equal(lookups.length, afterCheck, "switching AI surfaces reuses the connection");
   await at("assistant-prompt").fill("Show my plan");
   await at("assistant-request-plan").click();
   await at("model-run-status").filter({hasText:"Review complete"}).waitFor({timeout:3500});
@@ -133,6 +159,13 @@ try {
     locked = issue;
     await check.click();
     await status(hint);
+    if (issue === "credential_denied") {
+      const denied = lookups.length;
+      await at("hub-assistant-close").click();
+      await at("model-control-open").click();
+      assert.equal(lookups.length, denied, "reopening after denial cannot trigger another unlock");
+      await status(hint);
+    }
     assert.ok(!(await note.textContent()).includes("do-not-echo"));
     await at("assistant-request-plan").click();
     assert.deepEqual(completions,["second-model"]);
@@ -153,7 +186,7 @@ try {
   assert.deepEqual(requests,[]);
   assert.deepEqual(errors,[]);
   await context.close();
-  console.log("Hub BYOK UI: save, reload, shared assistant, override, rotation, scope, lock, deletion passed");
+  console.log("Hub BYOK UI: save, lazy unlock, local guide, shared assistant, denial, rotation, scope, deletion passed");
 } finally {
   await browser.close();
 }

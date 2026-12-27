@@ -1,7 +1,7 @@
 "use client";
 
 import type { MutableRefObject, PointerEvent as ReactPointerEvent } from "react";
-import { fromSvgPoint } from "@/components/workbench/workbench-truss-helpers";
+import { fromSvgPoint, pointerToViewport } from "@/lib/workbench/viewport-space";
 import { updateFrame2dNode } from "@/lib/workbench/frame2d-commands";
 import { toggleDraftSelection } from "@/lib/workbench/truss2d-commands";
 import {
@@ -208,9 +208,8 @@ export function createWorkbenchTrussGestureController({
       recordHistory(labels.dragNodeAction);
       dragHistoryCapturedRef.current = true;
     }
-    const rect = event.currentTarget.getBoundingClientRect();
-    const position = fromSvgPoint(event.clientX, event.clientY, rect, viewBounds, roundValue);
-    pendingDragPointRef.current = position;
+    const point = fromSvgPoint(pointerToViewport(event), viewBounds);
+    pendingDragPointRef.current = { x: roundValue(point.x), y: roundValue(point.y) };
 
     if (dragFrameRef.current !== null) {
       return;

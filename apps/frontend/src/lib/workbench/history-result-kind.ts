@@ -6,8 +6,10 @@ const isRecord = (value: unknown): value is RecordValue =>
 const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 const INDEX_KEYS = ["node_i", "node_j", "node_k", "node_l"] as const;
 
+export class InvalidStudyResult extends Error {}
+
 export function invalidHistoryResult(reason: string): never {
-  throw new Error(`HISTORY_RESULT_INVALID: ${reason}`);
+  throw new InvalidStudyResult(`HISTORY_RESULT_INVALID: ${reason}`);
 }
 
 function elementKind(element: RecordValue, dimension: number, arity: number): WorkbenchStudyKind {
@@ -45,7 +47,7 @@ export function resolveHistoryResultStudyKind(value: unknown): WorkbenchStudyKin
   if (!isRecord(value) || !isRecord(value.input)) invalidHistoryResult("A solved input is required.");
   const input = value.input;
   if (finite(input.elements)) {
-    if (!Number.isInteger(input.elements) || input.elements < 1 ||
+    if ("nodes" in input || !Number.isSafeInteger(input.elements) || input.elements < 1 ||
       ![input.length, input.area, input.youngs_modulus].every((entry) => finite(entry) && entry > 0) ||
       !finite(input.tip_force) || !finite(value.tip_displacement)) invalidHistoryResult("Invalid axial result.");
     return "axial_bar_1d";

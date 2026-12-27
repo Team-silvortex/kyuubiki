@@ -11,9 +11,9 @@ const scales = new Map([
   ["rad",1],["mrad",1000],["Pa",1],["kPa",1e-3],["MPa",1e-6],["GPa",1e-9],
 ]);
 const expressions: [Metric,RegExp,RegExp][] = [
-  ["max_displacement", /最大位移|\b(?:maximum|max|peak) displacement\b/gi, /^(?:m|mm|[µμu]m)$/],
-  ["max_stress", /最大(?:剪切?|轴向)?应力|\b(?:maximum|max|peak) (?:(?:shear|axial) )?stress\b/gi, /^(?:k|M|G)?Pa$/],
-  ["max_rotation", /最大转角|\b(?:maximum|max|peak) rotation\b/gi, /^m?rad$/],
+  ["max_displacement", /(?:最大|峰值)位移|\b(?:maximum|max|peak) displacement\b/gi, /^(?:m|mm|[µμu]m)$/],
+  ["max_stress", /(?:最大|峰值)(?:剪切?|轴向)?应力|\b(?:maximum|max|peak) (?:(?:shear|axial) )?stress\b/gi, /^(?:k|M|G)?Pa$/],
+  ["max_rotation", /(?:最大|峰值)转角|\b(?:maximum|max|peak) rotation\b/gi, /^m?rad$/],
   ["end_rotation", /(?:自由端|端部)转角|\b(?:tip|free[- ]end|end) rotation\b/gi, /^m?rad$/],
 ];
 
@@ -109,11 +109,14 @@ export function selectionConflict(history:Sample[], selection:number, rules:Requ
   for (const row of rules.allLoads?history:[chosen]) {
     const id=identities(row.input);
     if (id.design!==key) continue;
-    const {checks}=assess(row,rules);
-    if (!checks) continue;
+    const {checks=[]}=assess(row,rules);
     const failure=checks.find(c=>!c.within);
     if (failure) return "limit_exceeded:"+row.trial+":"+failure.metric;
+    // Intermediate fields are valid evidence, but cannot stand in for a
+    // selected design's missing or inapplicable measurement.
+    const missing=rules.upper.find(bound=>!checks.some(check=>check.metric===bound.metric));
+    if (missing) return "unmeasured_limit:"+row.trial+":"+missing.metric;
     seen.add(id.loads);
   }
-  if (seen.size>0 && seen.size<rules.minLoads) return "missing_load_case:"+selection;
+  if (seen.size<rules.minLoads) return "missing_load_case:"+selection;
 }

@@ -1,7 +1,7 @@
 # Current Architecture Map
 
 This is the compact navigation map for the current `daji 3.x` line.
-The workspace and topology were reconciled on December 21, 2026.
+Workspace topology and desktop ownership reviewed December 26, 2026.
 It describes ownership and call paths, not installed qualification.
 Version declarations belong to the manifests and [current line](current-line.md),
 not a second release timeline in this navigation map.
@@ -17,8 +17,9 @@ flowchart LR
   Hub["Hub: entry and workload routing"]
   UI["Workbench: authoring and visualization"]
   Installer["Installer: deployment and integrity"]
-  GUI["Fixed GUI actions: PWDT / scoped Leselang clients"]
+  GUI["GUI automation: scoped Lese visits / Workbench PWDT"]
   SDK["Headless SDKs: Rust / Python / Elixir"]
+  Lese["Optional Rust SDK Lese adapter"]
   Control["Orchestra: scheduling and persistence"]
   Agent["Rust Agent: admission, Mesh and receipts"]
   NativeHost["Agent-owned child: external native operators"]
@@ -31,7 +32,10 @@ flowchart LR
 
   Hub --> UI
   Hub --> Installer
+  GUI --> Hub
+  GUI --> Installer
   GUI --> UI
+  Lese -->|host-prepared study| SDK
   UI --> Control
   UI -->|direct gateway| Agent
   SDK --> Control
@@ -75,9 +79,9 @@ a receipt of work performed by an Agent.
 
 | Surface | Owns | Does not own |
 | --- | --- | --- |
-| Hub | Entry, project routing, runtime posture, documentation | Workflow editing or numerical execution |
-| Workbench | Modeling, operator graphs, research workflow, visualization | Runtime installation or solver internals |
-| Installer | Deployment, repair, updates, credentials and component integrity | Engineering project authoring |
+| Hub | Entry, project handoff, model connection and approved study coordination | Workflow editing or numerical execution |
+| Workbench | Modeling, operator graphs, project assets, visualization and independent job readback | Runtime installation or solver internals |
+| Installer | Deployment, peer inspection, repair, updates and component integrity | Project authoring or Hub's model credential |
 | Shared desktop UI | Shared assets, bridge helpers and stable automation anchors | A fourth shell or runtime service |
 
 The three native desktop shells remain independent applications. Share native
@@ -87,18 +91,28 @@ Orchestra deployment. See [app-runtime-boundaries.md](app-runtime-boundaries.md)
 
 ### Approved study path
 
-Hub combines three independent operations in [the study panel](../apps/hub-gui/ui/hub-research.js).
-[Runtime preflight](../apps/hub-gui/ui/hub-study-runtime.js) checks that the grant is still current before and after reading service state.
-[The advisor](../apps/hub-gui/ui/hub-beam-advisor.js) requests a bounded proposal; it cannot start services or dispatch jobs.
-[The study channel](../apps/hub-gui/ui/hub-study-channel.js) transfers one port to the expected editor frame and owns heartbeat, stop and cleanup.
-Hub records `approvedAt` only when the user approves. The guided editor and
-batch sweep require that same timestamp, including for a single round. A
-missing, malformed, future or expired timestamp cannot start a session.
-Arrival at the frame, reload and retries never renew approval. The two paths
-decide separately what counts as a complete result.
+Follow [one request from Home](hub-architecture.md#from-home-to-a-checked-result).
+A suggested preset is not a general-purpose planner. In a blank-project
+[Harness study](../apps/hub-gui/ui/hub-harness.js), tool availability is the
+intersection of the host's contracts and the checked Agent pool.
+
+- **Before approval:** the [plan](../apps/hub-gui/ui/hub-study-plan.js) contains
+  route data, call and job limits and a service-start flag. The [view](../apps/hub-gui/ui/hub-study-view.js)
+  needs no model transport, credential store or executable runner.
+- **At approval:** the [controller](../apps/hub-gui/ui/hub-research.js) checks
+  the current visit and inputs after any trust prompt. It owns the approved
+  session and resolves the route to a bundled implementation. The model
+  cannot supply a module path. An expired or stale grant cannot be renewed
+  by a view refresh or a reply.
+- **During a visit:** [preflight](../apps/hub-gui/ui/hub-study-runtime.js)
+  and [peer inspection](../apps/hub-gui/ui/hub-lese-route.js) serve distinct
+  routes. A model can propose a design but cannot attest that a peer is
+  ready. The [study channel](../apps/hub-gui/ui/hub-study-channel.js)
+  owns the port, heartbeat, stop and cleanup, not the engineering verdict.
 
 | Workbench path | Owns | Evidence required |
 | --- | --- | --- |
+| [Blank-project Harness](../apps/frontend/src/lib/scripting/harness-editor-session.ts) | Project creation, one saved model per trial, solve and guarded history | Match the version, submitted physical input and completed job. A requested but unconfirmed viewport change is a separate failure. |
 | [Guided authoring](../apps/frontend/src/lib/scripting/beam-authoring-session.ts) | One complete editor step at a time, shared with the [Lese adapter](../apps/frontend/src/lib/scripting/leselang-beam-authoring.ts) | Confirmed project, model version and job. Only a script grant may hand off or restore a checkpoint. |
 | [Batch sweep](../apps/frontend/src/lib/workbench/beam-mission-run.ts) | Plan, admission, progress and settlement, independently of rendering | [Re-read the governing job](../apps/frontend/src/lib/workbench/beam-mission-receipt.ts) and match its saved input and result before offering a winner. |
 
@@ -120,6 +134,28 @@ settings, including type-only references. These checks do not certify a running
 Agent, a model provider or an installed application.
 
 ### Workbench modeling path
+
+For editor studies, follow the data rather than adding a handler to each UI:
+
+1. [Study kinds](../apps/frontend/src/lib/api/study-types.ts) define the editor's
+   supported names, job URLs and direct methods. A shared SDK binding alone
+   never enables a study in the editor.
+2. [Active model selection](../apps/frontend/src/lib/models/study-snapshot.ts)
+   reads one editor slot. [Save and download](../apps/frontend/src/lib/models/modeler-export.ts)
+   serialize that selection as a project document, including editable data.
+3. [Solver inputs](../apps/frontend/src/lib/api/fem-study-input.ts) resolve
+   materials and physical fields without HTTP, editor state or credentials.
+   Orchestra submits the axial form in GPa; the direct Agent takes Pa.
+   [Execution](../apps/frontend/src/lib/workbench/study-run-backend-service-core.ts)
+   attaches the current project/version only for Orchestra. A direct snapshot
+   belongs to its Agent store, not to the project's job history.
+4. [Archive readback](../apps/frontend/src/lib/workbench/project-archive-records.ts)
+   reads project records and job details from the bound services, not the
+   visible page of results. Changing the project source invalidates the read.
+   [Focused checks](../CONTRIBUTING.md#changing-a-study) include both routes
+   and a separate save/reopen/export run.
+
+**Separate solid and panel workflows.**
 
 The GUI and its language adapters share project commands. For the 3D reference
 box the [project boundary](../apps/frontend/src/lib/workbench/solid-face-workspace.ts)
@@ -344,8 +380,18 @@ not durable process-restart or host-power-loss evidence.
 
 ## SDK And Extension Surfaces
 
+[Shared FEM bindings](../sdks/fem-solvers.json) describe the intersection of
+the three headless clients. [The generator](../workers/rust/crates/script-runner/src/sdk_bindings.rs)
+builds their native tables at development time. A client does not ship the
+other SDKs, the generator or a dependency on Workbench. See
+[changing a shared FEM binding](../sdks/README.md#changing-a-shared-fem-binding).
+
 - Headless SDKs are Rust/Python/Elixir control clients. The official CLI is a
   consumer, not a mandatory gateway for users writing their own applications.
+  [Native Rust control](../sdks/rust/src/study_control.rs) has no VM dependency.
+  An [optional Lese adapter](../sdks/rust/adapters/lese/src/lib.rs) can drive
+  the same live control-plane handle within its grants. A direct Agent callback
+  is a separate path, not a durable control-plane checkpoint.
 - Worker / Operator SDK is Rust-only and extends executable operators. It does
   not install arbitrary frontend UI or replace the Headless SDK.
 - Workbench hosts the PWDT Python WASM console. Hub and Installer expose
@@ -447,8 +493,8 @@ Agent, Engine, SDK and desktop shells merely to reduce build artifacts.
   by a broad Agent/BEAM process-name match. Installed and unrelated services stay running.
 - `tmp/` is mixed: reports can be temporary, but journals, SQLite files and
   execution receipts are state. Ignored by Git does not mean safe to delete.
-- Installed Apps, runtime versions, credentials and server storage are separate
-  scopes managed through Installer, not blanket repository cleanup.
+- Installed Apps, runtime versions, credentials and server storage have separate
+  owners and are outside repository cleanup.
 
 See [project-architecture-organization.md](project-architecture-organization.md)
 for the storage policy and [repository-structure.md](repository-structure.md)

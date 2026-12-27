@@ -537,6 +537,7 @@ fn run_self_test() -> RunnerResult<()> {
         "apps/workbench-gui/package-lock.json",
         "workers/rust/Cargo.lock",
         "sdks/rust/Cargo.lock",
+        "sdks/rust/adapters/lese/Cargo.lock",
         "apps/hub-gui/src-tauri/Cargo.lock",
         "apps/installer-gui/src-tauri/Cargo.lock",
         "apps/workbench-gui/src-tauri/Cargo.lock",
@@ -563,7 +564,7 @@ fn run_self_test() -> RunnerResult<()> {
     if !ok.is_empty() {
         return Err("self-test expected ok lockfile to pass".to_string());
     }
-    if expected_lockfiles.len() != 9 {
+    if expected_lockfiles.len() != 10 {
         return Err("self-test lockfile fixture drifted".to_string());
     }
     let clean_paths = vec![

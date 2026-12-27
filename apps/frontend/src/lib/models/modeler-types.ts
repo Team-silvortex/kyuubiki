@@ -1,3 +1,4 @@
+import type { StudyKind } from "../api/study-types";
 import type {
   Beam1dJobInput,
   ElectrostaticPlaneQuad2dJobInput,
@@ -18,6 +19,9 @@ import type {
   ThermalPlaneTriangle2dJobInput,
   ThermalTruss2dJobInput,
   ThermalTruss3dJobInput,
+  Torsion1dJobInput,
+  Truss2dJobInput,
+  Truss3dJobInput,
 } from "@/lib/api";
 
 export type ParametricTrussConfig = {
@@ -74,3 +78,26 @@ export type ThermalTruss3dStudyJobInput = ThermalTruss3dJobInput;
 export type SpringStudyJobInput = Spring1dJobInput;
 export type Spring2dStudyJobInput = Spring2dJobInput;
 export type Spring3dStudyJobInput = Spring3dJobInput;
+
+// The editable slots are shared by save and solve. Runtime routing and UI
+// actions are deliberately not part of the model contract.
+export type StudyModelInputs = {
+  axialForm: AxialFormState;
+  beamModel: BeamStudyJobInput;
+  frameModel: FrameStudyJobInput;
+  heatBarModel: HeatBarStudyJobInput;
+  heatPlaneModel: HeatPlaneStudyJobInput;
+  planeModel: PlaneStudyJobInput;
+  spring2dModel: Spring2dStudyJobInput;
+  spring3dModel: Spring3dStudyJobInput;
+  springModel: SpringStudyJobInput;
+  studyKind: StudyKind;
+  thermalBarModel: ThermalBarStudyJobInput;
+  thermalBeamModel: ThermalBeamStudyJobInput;
+  thermalFrameModel: ThermalFrameStudyJobInput;
+  thermalTruss3dModel: ThermalTruss3dStudyJobInput;
+  thermalTrussModel: ThermalTruss2dStudyJobInput;
+  torsionModel: Torsion1dJobInput;
+  truss3dModel: Truss3dJobInput;
+  trussModel: Truss2dJobInput;
+};

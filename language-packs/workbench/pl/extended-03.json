@@ -27,7 +27,7 @@
     "projectDescriptionField": "Opis",
     "projectEmpty": "Brak projektów.",
     "projectExported": "Wyeksportowano pakiet projektu.",
-    "projectExportedPartial": "Wyeksportowano pakiet projektu z częściowymi danymi.",
+    "projectExportedPartial": "Pakiet projektu wyeksportowano częściowo. Pominięto modele lub wyniki, których nie udało się odczytać lub zweryfikować.",
     "projectHeatToThermo": "Użyj temperatur w badaniu termicznym",
     "projectHeatToThermoAction": "Zmapowano wynik cieplny do badania termomechanicznego",
     "projectImported": "Zaimportowano pakiet projektu.",

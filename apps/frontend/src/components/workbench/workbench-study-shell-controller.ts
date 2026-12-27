@@ -18,7 +18,6 @@ import {
 
 import { hasQuadCells, isElectrostaticPanel } from "@/lib/models/panel-input-kind";
 import { localMaterialLabel } from "./workbench-result-helpers";
-import { fixed } from "@/lib/workbench/helpers";
 import type { StudyPanelTab } from "./workbench-types";
 import type { WorkbenchRootState } from "./workbench-root-state";
 import type { useWorkbenchStudyResultDerived } from "./workbench-study-result-derived";
@@ -50,7 +49,6 @@ export function useWorkbenchStudyShellController(props: StudyShellProps) {
       loadedModelName: props.workspaceState.loadedModelName,
       activeMaterial: props.workspaceState.activeMaterial,
       localMaterialLabel,
-      fixed,
       isAxial: props.studyResultDerived.isAxial,
       isSpring: props.studyResultDerived.isSpring,
       isSpring1d: props.studyResultDerived.isSpring1d,

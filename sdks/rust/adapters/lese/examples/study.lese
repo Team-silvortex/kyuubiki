@@ -1,0 +1,4 @@
+fn wait_and_read() = bind(done: study.wait(),
+    body: choose(when: done, then: study.read_result(), otherwise: false))
+
+fn main() = bind(accepted: study.submit(), body: wait_and_read())

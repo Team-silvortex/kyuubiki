@@ -206,7 +206,7 @@ export const copyZhExtended = {
     projectDeleted: "项目已删除。",
     projectRequired: "保存模型前请先创建或选择一个项目。",
     projectExported: "项目包已导出。",
-    projectExportedPartial: "项目包已导出，但只包含部分数据；有些模型或结果未能及时读取。",
+    projectExportedPartial: "项目包已部分导出。无法读取或核对的模型或结果未包含在内。",
     databaseExported: "数据库快照已导出。",
     projectImported: "项目包已导入。",
     modelSaved: "已保存新模型版本。",

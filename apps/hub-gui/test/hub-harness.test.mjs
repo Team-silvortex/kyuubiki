@@ -4,11 +4,13 @@ import test from "node:test";
 import { createHarnessPlanner, harnessIssue, runHarness } from "../ui/hub-harness.js";
 import { harnessStatus } from "../ui/hub-harness-panel.js";
 import { harnessDocument, trialFacts } from "../ui/hub-harness-report.js";
+import { proposalCard } from "../ui/hub-harness-cards.js";
 import { assess, memberVolumeMm3, requirements, selectionConflict } from "../ui/shared/harness-assessment.js";
+import { metricLabel } from "../ui/shared/harness-readout.js";
 import { savedModelTransport } from "../ui/hub-model-credentials.js";
 import { ModelRequestError } from "../ui/hub-model-protocol.js";
 import { availableTools, experiment, harness, solverInput } from "../ui/shared/harness-tools.js";
-import { checkedOutcome, harnessMessages, instruction, prepareProof, readTrial } from "../ui/shared/harness-decision.js";
+import { checkInspection, checkedOutcome, harnessMessages, instruction, prepareProof, readTrial } from "../ui/shared/harness-decision.js";
 import { readThermalLimits, thermalLimits } from "../ui/shared/harness-thermal.js";
 
 const tool="solve_spring_1d";
@@ -109,6 +111,14 @@ test("Inspection and recheck failures cannot be misreported as malformed model J
   assert.equal(harnessIssue("study:blocked","pairing"),"pool_blocked");
   assert.match(message("pairing","untrusted detail"),/Installer inspection incomplete.*No project created/);
   assert.match(message("checking","untrusted detail"),/pending Workbench jobs/);
+  assert.match(message("visible","untrusted detail"),/Result verified.*3D view not confirmed.*do not resubmit/);
+  assert.doesNotMatch(message("viewport_observed","harness:unconfirmed"),/Installer|No project created/);
+  assert.match(harnessStatus("en",{phase:"failed",issue:"superseded"}),/latest version in the library/);
+  assert.match(harnessStatus("en",{phase:"failed",issue:"result_mismatch"}),/Invalid or inconsistent.*saved version and job history; do not resubmit/);
+  assert.match(harnessStatus("zh-CN",{phase:"failed",issue:"result_mismatch"}),/结果无效或与回读记录不一致.*勿重复提交/);
+  for (const stage of ["selection","selection_observed"])
+    assert.match(message(stage,"untrusted detail"),/Selected trial not confirmed.*saved jobs.*do not resubmit/);
+  assert.match(harnessStatus("zh-CN",{phase:"failed",issue:"selection_unconfirmed"}),/所选方案.*勿重复提交/);
   assert.doesNotMatch(message("read","untrusted detail"),/JSON|untrusted|No project created/);
 });
 
@@ -145,6 +155,58 @@ test("Ask, unsupported, missing capabilities and stale permission perform no wri
     if(stale==="unsupported") s.options.pool.solvers=["solve_unregistered"];
     assert.notEqual((await runHarness(s.options)).phase,"done");
     assert.deepEqual(s.requests,[]);
+  }
+});
+
+test("Optional 3D review is bound to this trial, never a submit or handoff capability",()=>{
+  const spatial="solve_truss_3d", cohort=[spatial];
+  const mesh={tool:spatial,nodes:[
+    [0,0,0,true,true,true,0,0,0],[.2,0,0,false,true,true,0,0,0],[.4,0,0,false,true,true,50,0,0],
+  ],members:[[0,1,.001,7e10],[1,2,.001,7e10]]};
+  const inspect=["view_top","select_loads","focus"];
+  const decide=(plan,input=mesh)=>instruction({...proposal,input,inspect:plan},cohort,[]).trial;
+  const reviewed=decide(inspect);
+  assert.deepEqual(prepareProof(reviewed,0).inspect,inspect);
+  assert.deepEqual(readTrial(reviewed,cohort,[]),reviewed);
+  const feedback=extra=>JSON.parse(harnessMessages("Study",cohort,[{...outcome,...reviewed,...extra}],2)[1].content).verified[0];
+  assert.equal(Object.hasOwn(feedback({}),"inspected"),false);
+  assert.deepEqual(feedback({inspected:["view_top"]}).inspected,["view_top"]);
+  assert.equal(Object.hasOwn(solverInput(reviewed.input),"inspect"),false);
+  for (const card of [harnessMessages,proposalCard]) {
+    const prompt=card("Study",cohort,[],3)[0].content;
+    assert.match(prompt,/view_front shows XZ, view_right YZ, view_top XY/);
+    assert.match(prompt,/select_supports means any restrained axis/);
+    assert.doesNotMatch(card("Study",methods,[],3)[0].content,/view_top/);
+  }
+  const saved={...outcome,...reviewed,readings:[[0,0,0],[1e-7,0,0],[2e-7,0,0]],
+    metrics:{max_displacement:2e-7,max_stress:50000}};
+  const usage=[1,2].map(round=>({model:"test-model",round,status:200,ms:1}));
+  const exported=changes=>harnessDocument({history:[{...saved,...changes}],phase:"done",selection:1,jobs:1},
+    usage,"en",agents);
+  const confirmed=JSON.parse(exported({inspected:[...inspect]}));
+  assert.ok(confirmed.readout.facts[0][1].endsWith("Confirmed views: "+inspect.join(" → ")));
+  for (const inspected of [undefined,null,inspect.slice(1),[...inspect].reverse(),[...inspect,"focus"],["private"]])
+    assert.throws(()=>exported({inspected}),/viewport_unconfirmed/);
+  assert.throws(()=>exported({inspect:undefined,inspected:inspect}),/viewport_unconfirmed/);
+  assert.throws(()=>exported({inspect:["private"],inspected:["private"]}),/inspection/);
+  assert.doesNotMatch(harnessMessages("Study",methods,[],3)[0].content,/select_loads/);
+  assert.throws(()=>instruction({...proposal,inspect},methods,[]),/inspection/);
+  for (const bad of [[],null,"view_front",["prepare_headless"],["open_truss_3d"],["job/run"],
+    ["__proto__"],["view_iso","view_iso"],["select_loads","focus"],["focus",...inspect],
+    ["select_loads","view_top","reset","focus"],[...inspect,"view_front","reset"]]) {
+    assert.throws(()=>decide(bad),/harness:/);
+    assert.throws(()=>readTrial({...reviewed,inspect:bad},cohort,[]),/harness:/);
+  }
+  const unloaded=structuredClone(mesh);
+  unloaded.nodes[2][6]=0;
+  assert.throws(()=>decide(inspect,unloaded),/empty_selection/);
+  const receipt={phase:"confirmed",step:"focus",choice:"focus",selected:1,centered:true,
+    nonce:"5568b743-6f20-4658-abbb-b0374e4bb288",orientation:"top",projection:"ortho",remaining:0};
+  assert.equal(checkInspection(reviewed,2,receipt,true),receipt.nonce);
+  assert.throws(()=>checkInspection(reviewed,2,receipt,false),/unconfirmed/);
+  for (const wrong of [{choice:"reset"},{nonce:""},{selected:0},{phase:"prepared"},
+    {orientation:"front"},{projection:"persp"},{remaining:1},{centered:false}]) {
+    assert.throws(()=>checkInspection(reviewed,2,{...receipt,...wrong},true),/unconfirmed/);
   }
 });
 
@@ -273,6 +335,34 @@ test("A wrong absolute temperature gets one pre-write correction, not a solve",a
   }
 });
 
+test("A missing measurement cannot pass a recognized bound, even if another metric passed",async()=>{
+  const goal="Peak displacement ≤ 0.05 mm";
+  const rules=requirements(goal);
+  const error="unmeasured_limit:1:max_displacement";
+  assert.equal(selectionConflict(coupledHistory,1,rules),error);
+  assert.equal(selectionConflict(coupledHistory,1,requirements("Check temperatures.")),undefined);
+  const both=requirements("Maximum displacement ≤ 20 mm, maximum axial stress ≤ 1 MPa");
+  assert.equal(assess(row,both).checks[0].within,true);
+  assert.equal(selectionConflict([row],1,both),"unmeasured_limit:1:max_stress");
+  const mixed={...row,input:{tool:"solve_truss_2d",
+    nodes:[[0,0,true,true,0,0],[1,0,false,true,1,0]],members:[[0,1,.01,70e9]]},
+    metrics:{max_displacement:.001,max_stress:100}};
+  assert.equal(selectionConflict([mixed],1,both),undefined);
+  assert.equal(selectionConflict([mixed],1,requirements("Maximum shear stress ≤ 1 MPa")),
+    "unmeasured_limit:1:max_stress");
+  const usage=[1,2].map(round=>({round,status:200,model:"test-model",ms:1}));
+  const record={history:coupledHistory,phase:"done",selection:1,jobs:1};
+  assert.throws(()=>harnessDocument(record,usage,"en",agents,goal),/unmeasured_limit:1:max_displacement/);
+  const s=session(n=>JSON.stringify(n===1?{action:"finish",selection:1,note:"Only temperatures"}:barDecision));
+  const plan=createHarnessPlanner({...s.options,goal},thermalMethods,()=>{});
+  const chosen=await plan(coupledHistory,()=>{});
+  assert.equal(chosen.action,"solve");
+  assert.equal(chosen.trial.input.tool,bar.tool);
+  assert.equal(s.requests[1].lastRejectedBeforeExecution,error);
+  assert.equal(s.requests.length,2);
+  assert.match(harnessStatus("en",{phase:"failed",issue:error}),/trial #1.*not measured/i);
+});
+
 test("Cross-trial temperatures come from the measured field by coordinate, not from the model",()=>{
   const pick=instruction(barDecision,thermalMethods,coupledHistory,limits).trial;
   assert.deepEqual(pick.input.nodes,[[0.16,false,0,24],[0,true,0,0]]);
@@ -396,6 +486,34 @@ test("Host computes member volume from SI geometry and checks only explicitly sc
   assert.equal(assess(row,requirements("maximum displacement ≤ 20000 µm")).checks[0].within,true);
   assert.equal(assess(boundary,requirements("maximum displacement ≤ 20 mm")).checks[0].within,false);
   assert.match(trialFacts(boundary,"en","peak displacement ≤ 20 mm").at(-1).value,/^20\.0.* > 20 mm/);
+});
+
+test("Workbench and Hub display engineering units without overflowing or zeroing a measurement",()=>{
+  assert.deepEqual(metricLabel("max_displacement","m",0.00045044764693528,"zh"),["最大位移","0.4504476 mm"]);
+  assert.deepEqual(metricLabel("max_stress","Pa",26.3247071e6,"en"),["Peak stress","26.32471 MPa"]);
+  assert.deepEqual(metricLabel("max_rotation","rad",0.0025,"en"),["Peak rotation","2.5 mrad"]);
+  assert.deepEqual(metricLabel("max_temperature","°C",0,"zh"),["最高温度","0 °C"]);
+  assert.equal(metricLabel("max_stress","Pa",Number.MIN_VALUE,"en")[1],"5e-324 Pa");
+  assert.equal(metricLabel("max_displacement","m",Number.MAX_VALUE,"en")[1],Number.MAX_VALUE+" m");
+});
+
+test("Chinese peak limits match the English study and reject a marginally oversized displacement",()=>{
+  const goal="对比六组 XY 平面支架。载荷 120.12 N，峰值位移不超过 0.45 mm，峰值应力不超过 50 MPa，选杆件体积最小的可行方案。";
+  const rules=requirements(goal);
+  assert.deepEqual(rules,requirements("Peak displacement ≤ 0.45 mm. Peak stress ≤ 50 MPa."));
+  assert.deepEqual(rules.upper,[
+    {metric:"max_displacement",unit:"mm",limit:0.45},
+    {metric:"max_stress",unit:"MPa",limit:50},
+  ]);
+  const history=[0.44421951,0.45044765].map((u,i)=>({...row,trial:i+1,
+    metrics:{max_displacement:u/1000,max_stress:26.4e6}}));
+  assert.equal(selectionConflict(history,1,rules),undefined);
+  assert.equal(selectionConflict(history,2,rules),"limit_exceeded:2:max_displacement");
+  assert.deepEqual(requirements("峰值转角不得超过 2 mrad，峰值剪切应力不超过 3 MPa"),
+    requirements("peak rotation ≤ 2 mrad, peak shear stress ≤ 3 MPa"));
+  assert.deepEqual(requirements("峰值轴向应力不超过 50 MPa"),requirements("最大轴向应力不超过 50 MPa"));
+  for(const text of ["峰值位移 0.45 mm","峰值位移不超过 0.45 mm/s","峰值应力不超过 50",
+    "峰值位移不超过 0.45 mm，最大位移不超过 1 mm"]) assert.deepEqual(requirements(text).upper,[]);
 });
 
 test("A late solve decision after stop and provider failures must not be reissued",async()=>{

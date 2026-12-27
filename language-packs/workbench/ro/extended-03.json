@@ -27,7 +27,7 @@
     "projectDescriptionField": "Descriere",
     "projectEmpty": "Nu există încă proiecte.",
     "projectExported": "Pachetul proiectului a fost exportat.",
-    "projectExportedPartial": "Pachetul proiectului a fost exportat cu date parțiale. Unele modele sau rezultate nu au putut fi obținute la timp.",
+    "projectExportedPartial": "Pachetul proiectului a fost exportat parțial. Modelele sau rezultatele care nu au putut fi citite sau verificate au fost omise.",
     "projectHeatToThermo": "Folosește temperaturile în studiul termic",
     "projectHeatToThermoAction": "Rezultat termic transferat în studiul termic",
     "projectImported": "Pachetul proiectului a fost importat.",

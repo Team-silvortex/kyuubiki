@@ -46,6 +46,25 @@ export function createWorkbenchModelBatchController(deps: BatchControllerDeps) {
     else deps.setTrussModel(next);
   }
 
+  function planSelection3d(query: BatchQuery) {
+    if (!model || !spatial) throw new ModelBatchError("unsupported_study");
+    if (committed) throw new ModelBatchError("stale_model");
+    const indices = selectBatchNodes(model, query, selection);
+    return {
+      anchor: indices[0] ?? null,
+      apply() {
+        if (committed) throw new ModelBatchError("stale_model");
+        // Selection changes neither model history nor solver observations.
+        committed = true;
+        deps.setSelectedTruss3dNodes(indices);
+        deps.setSelectedNode(indices[0] ?? null);
+        deps.setSelectedElement(null);
+        deps.setMemberDraftNodes([]);
+        return { selectedNodes: indices.length };
+      },
+    };
+  }
+
   return {
     model, spatial, frame, selection, studyKind: deps.studyKind,
     // Beams have no axial DOF. Share cases without enabling truss-only batch commands.
@@ -64,18 +83,8 @@ export function createWorkbenchModelBatchController(deps: BatchControllerDeps) {
       if (next !== model) commit(next, edit.op !== "apply");
       return next !== model;
     },
-    select3d: (query: BatchQuery) => {
-      if (!model || !spatial) throw new ModelBatchError("unsupported_study");
-      if (committed) throw new ModelBatchError("stale_model");
-      const indices = selectBatchNodes(model, query, selection);
-      // Selection changes neither model history nor solver observations.
-      committed = true;
-      deps.setSelectedTruss3dNodes(indices);
-      deps.setSelectedNode(indices[0] ?? null);
-      deps.setSelectedElement(null);
-      deps.setMemberDraftNodes([]);
-      return { selectedNodes: indices.length };
-    },
+    planSelection3d,
+    select3d: (query: BatchQuery) => planSelection3d(query).apply(),
     inspect: (query: BatchQuery) => {
       if (!model) throw new ModelBatchError("unsupported_study");
       if (committed) throw new ModelBatchError("stale_model");

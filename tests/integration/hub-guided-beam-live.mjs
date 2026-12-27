@@ -7,7 +7,7 @@ import { ROOT } from "./desktop-shell-regression.shared.mjs";
 import { launchStudyBrowser, missionBrowser } from "./hub-research.shared.mjs";
 import { withStudyServices } from "./hub-research-live.shared.mjs";
 import { observeStudyProgress } from "./hub-leselang-authoring.shared.mjs";
-import { compareBeamResult, compareInput } from "./workbench-beam-authoring-check.shared.mjs";
+import { analytical, compareBeamResult, compareInput } from "./workbench-beam-authoring-check.shared.mjs";
 import { checkGuidedDocuments, lightest, readGuidedVersions } from "./hub-guided-check.shared.mjs";
 import { conflictCases, conflictProbe } from "./hub-guided-conflicts.shared.mjs";
 
@@ -118,7 +118,7 @@ async function trial(browser, { frontend, api }, scenario, forceN = -3) {
   const hold = scenario === "save" || scenario === "solve" || scenario === "decision";
   const pauseAt = /^(?:pause|resume)-(solve|save)-check$/.exec(scenario)?.[1];
   const quickResume = pauseAt && scenario.startsWith("resume-");
-  let checkedModel = "", resumeReads = 0;
+  let checkedModel = "", resumeReads = 0, heldId;
   const deferred = () => {
     let resolve;
     const promise = new Promise(done => { resolve = done; });
@@ -148,6 +148,9 @@ async function trial(browser, { frontend, api }, scenario, forceN = -3) {
       assert.equal(body.model, local ? model : "design-model");
       assert.equal(body.messages.length, 2);
       assert.match(body.messages[1].content, /depth_mm/);
+      const initial = analytical(4, forceN);
+      assert.ok(body.messages[1].content.includes(Math.abs(initial.tipMm).toFixed(5) + " mm"));
+      assert.ok(body.messages[1].content.includes(initial.peakStressMPa.toFixed(2) + " MPa"));
       assert.doesNotMatch(req.postData(), /test-session-only|job_id|worker_id|model_version_id|Cantilever [a-f0-9]{8}|project(Id|_id)/);
       assert.equal(calls.length, 0);
       assert.equal(writes.length, 3);
@@ -226,6 +229,9 @@ async function trial(browser, { frontend, api }, scenario, forceN = -3) {
         if (url.pathname === "/api/v1/projects" && req.method() === "GET") catalog.resolve();
         if (late) {
           assert.ok(response.ok());
+          const { model, job } = await response.json();
+          heldId = scenario === "save" ? model.model_id : job.job_id;
+          assert.match(heldId, /^[\w-]+$/);
           await delay();
         }
         if (!response.ok() && url.pathname.startsWith("/api/")) mark("http", { path: url.pathname, status: response.status() });
@@ -392,6 +398,13 @@ async function trial(browser, { frontend, api }, scenario, forceN = -3) {
       const released = away ? "failed" : "manual";
       await frame.locator('[data-editor-mode="' + released + '"]').waitFor();
       mark("edited", { before, forceN: -5 });
+      const warning = bar.locator("[data-write-unconfirmed]");
+      if (scenario === "save" || scenario === "solve") {
+        assert.ok(await warning.isVisible());
+        assert.equal(await warning.getAttribute("data-write-unconfirmed"), scenario);
+        assert.match(await warning.innerText(), /未完成核对.*项目库或任务历史/);
+        mark("unconfirmed", { kind: scenario });
+      }
       allow.resolve();
       if (!takeover) await Promise.race([delivered.promise, new Promise((_, reject) =>
         AbortSignal.timeout(12000).addEventListener("abort", () => reject(Error("Receipt not released")), { once: true }))]);
@@ -406,7 +419,40 @@ async function trial(browser, { frontend, api }, scenario, forceN = -3) {
       assert.equal(await bar.locator("[data-live-job], [data-verified-version]").count(), 0);
       assert.doesNotMatch(await bar.innerText(), /[−-]3 N|1\.8116/);
       if (scenario === "save") assert.ok(!live.version);
-      if (scenario === "save" || scenario === "solve") assert.match(await bar.innerText(), /仍在执行/);
+      if (scenario === "save" || scenario === "solve") {
+        // A matching save receipt confirms the write. A job ID alone cannot confirm its result.
+        if (scenario === "save") await warning.waitFor({ state: "detached", timeout: 5000 });
+        else assert.equal(await warning.getAttribute("data-write-unconfirmed"), "solve");
+        const kind = scenario === "save" ? "models" : "jobs";
+        const inspect = async () => {
+          const lookup = await page.request.get(api + "/api/v1/" + kind + "/" + heldId,
+            { maxRedirects: 0, timeout: 5000 });
+          assert.equal(lookup.status(), 200);
+          return lookup.json();
+        };
+        const deadline = performance.now() + 15_000;
+        let stored = await inspect();
+        while (scenario === "solve" && !["completed", "failed", "cancelled"].includes(stored.job.status)
+            && performance.now() < deadline) {
+          await page.waitForTimeout(150);
+          stored = await inspect();
+        }
+        const { model, job, result } = stored;
+        if (scenario === "save") {
+          assert.equal(model.model_id, heldId);
+          compareInput(model.payload, 4, forceN);
+        } else {
+          assert.equal(job.job_id, heldId);
+          assert.equal(job.model_version_id, writes[2].body.model_version_id);
+          assert.equal(job.status, "completed");
+          compareInput(result.input, 4, forceN);
+          compareBeamResult(result, 4, forceN);
+        }
+        assert.equal(await load.inputValue(), "-5");
+        assert.equal(await bar.locator("[data-live-job], [data-verified-version]").count(), 0);
+        assert.equal(await warning.count(), scenario === "save" ? 0 : 1);
+        mark("read-committed", { kind, id: heldId, original: forceN, draft: -5, unconfirmed: await warning.count() });
+      }
       assert.equal(await frame.locator("[data-verified-version='2']").count(), 0);
       assert.ok(await page.locator("#mission-save").isHidden());
       assert.equal(writes.length, before);

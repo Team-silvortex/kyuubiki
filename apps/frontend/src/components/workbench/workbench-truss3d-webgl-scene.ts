@@ -1,6 +1,6 @@
 "use client";
 
-import type { DisplayTruss3dElement, DisplayTruss3dNode } from "@/components/workbench/workbench-viewport-core";
+import { displacedTruss3dPoint, type DisplayTruss3dElement, type DisplayTruss3dNode } from "./workbench-viewport-core";
 
 export type DeformationViewMode = "overlay" | "original" | "deformed";
 
@@ -133,12 +133,12 @@ export function computeTruss3dSceneBounds(nodes: Array<{ x: number; y: number; z
   };
 }
 
-export function resolveDeformationScale(nodes: DisplayTruss3dNode[], enabled: boolean) {
+export function resolveDeformationScale(nodes: DisplayTruss3dNode[], enabled: boolean, scene?: Truss3dSceneBounds) {
   if (!enabled || nodes.length === 0) return 1;
   let maxDisplacement = 0;
   for (const node of nodes) maxDisplacement = Math.max(maxDisplacement, Math.hypot(node.ux, node.uy, node.uz));
   if (maxDisplacement <= 1.0e-9) return 1;
-  const bounds = computeTruss3dSceneBounds(nodes);
+  const bounds = scene ?? computeTruss3dSceneBounds(nodes);
   const span = Math.max(bounds.spanX, bounds.spanY, bounds.spanZ, 1);
   return Math.min(24, Math.max(1, (span * 0.18) / maxDisplacement));
 }
@@ -236,8 +236,8 @@ export function buildTruss3dSceneBuffers(args: Truss3dSceneBuildArgs): SceneBuff
       pushSegment(linePositions, lineColors, start, end, color);
     }
     if (showDeformed) {
-      const deformedStart = { x: start.x + start.ux * deformationScale, y: start.y + start.uy * deformationScale, z: start.z + start.uz * deformationScale };
-      const deformedEnd = { x: end.x + end.ux * deformationScale, y: end.y + end.uy * deformationScale, z: end.z + end.uz * deformationScale };
+      const deformedStart = displacedTruss3dPoint(start, deformationScale);
+      const deformedEnd = displacedTruss3dPoint(end, deformationScale);
       const color = selected ? selectedColor : base;
       pushSegment(deformedLinePositions, deformedLineColors, deformedStart, deformedEnd,
         start.deltaColor ? parseCssColor(start.deltaColor, color) : color,
@@ -255,7 +255,8 @@ export function buildTruss3dSceneBuffers(args: Truss3dSceneBuildArgs): SceneBuff
         nodeColors.push(...(isSelected ? selectedColor : isDraft ? draftColor : args.truss3dLinkMode ? hiddenNodeColor : showDeformed ? withAlpha(nodeColor, 0.35) : nodeColor));
       }
       if (showDeformed) {
-        deformedNodePositions.push(node.x + node.ux * deformationScale, node.y + node.uy * deformationScale, node.z + node.uz * deformationScale);
+        const moved = displacedTruss3dPoint(node, deformationScale);
+        deformedNodePositions.push(moved.x, moved.y, moved.z);
         deformedNodeColors.push(...(node.deltaColor ? parseCssColor(node.deltaColor, nodeColor)
           : isSelected ? selectedColor : isDraft ? draftColor : nodeColor));
       }

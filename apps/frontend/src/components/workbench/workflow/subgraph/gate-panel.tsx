@@ -52,6 +52,7 @@ export function GatePanel({ labels: l, items, program, open, running, stale, set
   const [report, setReport] = useState<RegressionReport>();
   const epoch = useRef(0);
   const pending = useRef<AbortController | null>(null);
+  const [stopRequested, setStopRequested] = useState(false);
   const [error, setError] = useState<keyof Labels | "">("");
   useEffect(() => () => pending.current?.abort(), [stale, open, items, program]);
   const total = items.length * program.cases.length;
@@ -67,14 +68,17 @@ export function GatePanel({ labels: l, items, program, open, running, stale, set
     if (!open || stale || invalid) return;
     const owns = captureWorkbenchApiAuthority("/api/v1/workflows/graph/jobs", "/api/v1/jobs");
     let active = true;
+    // One reviewed panel owns a single grant, even if Lese reconnects to read it.
+    let revision = epoch.current;
+    const controls = workflowGateControls(() => active && revision === epoch.current && owns(), () => {
+      const task = start();
+      revision = epoch.current;
+      return task;
+    });
     const grant = () => {
       if (pending.current) throw Error("Already running.");
-      let revision = epoch.current;
-      return workflowGateControls(() => active && revision === epoch.current && owns(), () => {
-        const task = start();
-        revision = epoch.current;
-        return task;
-      });
+      if (!active || revision !== epoch.current || !owns()) throw Error("Workflow gate grant is stale.");
+      return controls;
     };
     window.__kyuubikiWorkflowGateLeseControls = grant;
     return () => {
@@ -95,6 +99,7 @@ export function GatePanel({ labels: l, items, program, open, running, stale, set
     pending.current = controller;
     epoch.current++;
     setReport(undefined);
+    setStopRequested(false);
     setPassed(false);
     setRunning(true);
     setRows([]);
@@ -118,42 +123,78 @@ export function GatePanel({ labels: l, items, program, open, running, stale, set
     }
   }
 
-  return <div className="sg-trials sg-gate" data-gate-running={running}>
-    <section className="sg-trial-form">
-      <strong>{l.gate} · {counts.passed}/{total}</strong>
-      <p>{l.gateInputHint}</p>
-      {program.metrics.map((rule, i) => <div key={i} className="sg-gate-limit">
-        <code>{rule.artifact}{rule.path}</code>
-        <small>{l.gateAbsolute}: {rule.absolute} · {l.gateRelative}: {rule.relativePercent}</small>
-      </div>)}
-      <p>{l.gateBranches}: {program.allowBranchChanges.join(", ") || l.empty}</p>
-      {program.cases.map((c) => <details key={c.name}><summary>{c.name}</summary><pre>{JSON.stringify(c.inputs, null, 2)}</pre></details>)}
-      <div className="sg-trial-actions">
-        {running ? <button type="button" data-gate-stop="" onClick={() => pending.current?.abort()}>{l.trialStop}</button>
-          : <button type="button" disabled={stale || !!invalid} data-gate-run="" className="sg-primary" onClick={() => void start().catch(() => {})}>
-            {l.gateRun} · {total * 2} {l.gateJobs}</button>}
-        <button type="button" disabled={stale || !!invalid} data-gate-suite=""
-          onClick={() => downloadGate("suite", regressionSuite(items, program))}>{l.gateSuite}</button>
-        {report && !stale && <button type="button" data-gate-report=""
-          onClick={() => downloadGate("report", report)}>{l.gateReport}</button>}
+  const last = rows.at(-1);
+  const active = running && last?.state === "pending" ? last : null;
+  const stopped = !running && last?.state === "stopped";
+  const step = stopped ? last : active;
+  const receipt = step?.receipts.at(-1);
+  const firstBlocked = rows.find(row => row.state === "blocked");
+  const settled = rows.reduce((sum, row) => sum + row.receipts.filter(r =>
+    r.status === "completed" || r.status === "failed").length, 0);
+
+  return <div className="sg-gate" data-gate-running={running}>
+    {(running || stopped) && <div className="sg-gate-stage">
+      <div role="status" aria-atomic="true" data-gate-current={running ? "" : undefined}
+        data-gate-stopped={stopped ? "" : undefined}>
+        <span className="sg-gate-step">{stopped ? l.gateStopped : stopRequested ? l.trialUnknown
+          : (settled + Number(receipt?.status === "pending")) + " / " + total * 2}</span>
+        {step && receipt ? <>
+          {items.length > 1 && <span className="sg-gate-workflow">{items[step.index]?.label || l.draft}</span>}
+          <strong>{step.name}</strong>
+          <span>{receipt.side === "before" ? l.trialBefore : l.trialAfter}</span>
+          <code dir="ltr" title={receipt.id}>{receipt.id || (stopped ? l.trialUnknown : l.trialProgress)}</code>
+          {stopped && receipt.id && receipt.status === "unconfirmed" && <span>{l.trialUnknown}</span>}
+        </> : <span>{l.trialProgress}</span>}
       </div>
-      {running && <p>{l.trialStopHint}</p>}
-      {(invalid || error) && <p role="alert" className="sg-warning">{invalid || (error && l[error])}</p>}
-    </section>
-    <section className="sg-trial-report" aria-live="polite">
-      <h3 data-gate-counts="">{l.gatePassed} {counts.passed} · {l.gateBlocked} {counts.blocked} · {l.gatePending} {counts.pending}
-        {counts.stopped > 0 && " · " + l.gateStopped + " " + counts.stopped}</h3>
-      {items.map((item, index) => <section key={index}>
-        <h4>{item.label || l.draft}</h4>
-        {program.cases.map((c) => {
-          const row = rows.find((r) => r.index === index && r.name === c.name);
-          const state = row?.state ?? "pending";
-          return <details data-gate-row={state} key={c.name} open={state === "blocked" || state === "stopped"}>
-            <summary>{c.name}<b>{status[state]}</b></summary>
-            {row && <Evidence row={row} labels={l} />}
-          </details>;
-        })}
-      </section>)}
-    </section>
+      {running && <button type="button" data-gate-stop="" title={l.trialStopHint} disabled={stopRequested}
+        onClick={() => { pending.current?.abort(); setStopRequested(true); }}>{l.trialStop}</button>}
+      {running && !stopRequested
+        ? <progress value={settled} max={total * 2} aria-label={l.gateJobs} />
+        : <div role="alert" className="sg-gate-note">{stopped ? l.trialUncertain : l.trialStopHint}</div>}
+    </div>}
+    <div className="sg-trials">
+      <section className="sg-trial-form">
+        <h3 data-gate-counts="" aria-live="polite">
+          <span>{l.gatePassed} {counts.passed}</span>
+          <span data-blocked={counts.blocked > 0}>{l.gateBlocked} {counts.blocked}</span>
+          <span>{l.gatePending} {counts.pending}</span>
+          {counts.stopped > 0 && <span>{l.gateStopped} {counts.stopped}</span>}
+        </h3>
+        <div className="sg-trial-actions">
+          {report && !stale && <button type="button" data-gate-report="" className="sg-primary"
+            onClick={() => downloadGate("report", report)}>{l.gateReport}</button>}
+          {!running && <button type="button" disabled={stale || !!invalid} data-gate-run=""
+            className={report || stopped ? undefined : "sg-primary"} onClick={() => void start().catch(() => {})}>
+            {l.gateRun} · {total * 2} {l.gateJobs}</button>}
+          <button type="button" disabled={stale || !!invalid} data-gate-suite=""
+            onClick={() => downloadGate("suite", regressionSuite(items, program))}>{l.gateSuite}</button>
+        </div>
+        {running && !stopRequested && <p>{l.trialStopHint}</p>}
+        {(invalid || (error && !stopped)) && <p role="alert" className="sg-warning">{invalid || (error && l[error])}</p>}
+        <strong>{l.gateLimits}</strong>
+        <p>{l.gateInputHint}</p>
+        {program.metrics.map((rule, i) => <div key={i} className="sg-gate-limit">
+          <code>{rule.artifact}{rule.path}</code>
+          <small>{l.gateAbsolute}: {rule.absolute} · {l.gateRelative}: {rule.relativePercent}</small>
+        </div>)}
+        <p>{l.gateBranches}: {program.allowBranchChanges.join(", ") || l.empty}</p>
+        {program.cases.map((c) => <details key={c.name}><summary>{c.name}</summary><pre>{JSON.stringify(c.inputs, null, 2)}</pre></details>)}
+      </section>
+      <section className="sg-trial-report">
+        {items.map((item, index) => <section key={index}>
+          <h4>{item.label || l.draft}</h4>
+          {program.cases.map((c) => {
+            const row = rows.find((r) => r.index === index && r.name === c.name);
+            const state = row?.state ?? "pending";
+            const current = row === active;
+            return <details data-gate-row={state} key={c.name} aria-current={current ? "step" : undefined}
+              open={state === "stopped" || (!running && !!firstBlocked && row === firstBlocked)}>
+              <summary>{c.name}<b>{current ? l.trialProgress : status[state]}</b></summary>
+              {row && <Evidence row={row} labels={l} />}
+            </details>;
+          })}
+        </section>)}
+      </section>
+    </div>
   </div>;
 }

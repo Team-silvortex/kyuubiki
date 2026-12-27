@@ -1,91 +1,7 @@
-use crate::error::{SdkError, SdkResult};
+use crate::error::SdkResult;
+use crate::solver_catalog::rpc_method;
 use crate::{SolverRpcLimits, solver_rpc_transport};
 use serde_json::{Value, json};
-
-const SOLVER_METHODS: &[(&str, &str)] = &[
-    ("bar_1d", "solve_bar_1d"),
-    ("thermal_bar_1d", "solve_thermal_bar_1d"),
-    (
-        "advection_diffusion_bar_1d",
-        "solve_advection_diffusion_bar_1d",
-    ),
-    ("heat_bar_1d", "solve_heat_bar_1d"),
-    ("transient_heat_bar_1d", "solve_transient_heat_bar_1d"),
-    ("electrostatic_bar_1d", "solve_electrostatic_bar_1d"),
-    ("magnetostatic_bar_1d", "solve_magnetostatic_bar_1d"),
-    (
-        "magnetostatic_plane_triangle_2d",
-        "solve_magnetostatic_plane_triangle_2d",
-    ),
-    (
-        "magnetostatic_plane_quad_2d",
-        "solve_magnetostatic_plane_quad_2d",
-    ),
-    ("acoustic_bar_1d", "solve_acoustic_bar_1d"),
-    ("beam_1d", "solve_beam_1d"),
-    ("thermal_beam_1d", "solve_thermal_beam_1d"),
-    ("torsion_1d", "solve_torsion_1d"),
-    ("spring_1d", "solve_spring_1d"),
-    ("transient_spring_1d", "solve_transient_spring_1d"),
-    ("harmonic_spring_1d", "solve_harmonic_spring_1d"),
-    ("nonlinear_spring_1d", "solve_nonlinear_spring_1d"),
-    ("contact_gap_1d", "solve_contact_gap_1d"),
-    ("spring_2d", "solve_spring_2d"),
-    ("spring_3d", "solve_spring_3d"),
-    ("truss_2d", "solve_truss_2d"),
-    ("thermal_truss_2d", "solve_thermal_truss_2d"),
-    ("frame_2d", "solve_frame_2d"),
-    ("modal_frame_2d", "solve_modal_frame_2d"),
-    ("buckling_beam_1d", "solve_buckling_beam_1d"),
-    ("buckling_frame_2d", "solve_buckling_frame_2d"),
-    ("frame_2d_p_delta", "solve_frame_2d_p_delta"),
-    (
-        "frame_2d_material_p_delta",
-        "solve_frame_2d_material_p_delta",
-    ),
-    ("thermal_frame_2d", "solve_thermal_frame_2d"),
-    ("plane_triangle_2d", "solve_plane_triangle_2d"),
-    ("heat_plane_triangle_2d", "solve_heat_plane_triangle_2d"),
-    (
-        "thermal_plane_triangle_2d",
-        "solve_thermal_plane_triangle_2d",
-    ),
-    (
-        "electrostatic_plane_triangle_2d",
-        "solve_electrostatic_plane_triangle_2d",
-    ),
-    ("plane_quad_2d", "solve_plane_quad_2d"),
-    ("heat_plane_quad_2d", "solve_heat_plane_quad_2d"),
-    ("thermal_plane_quad_2d", "solve_thermal_plane_quad_2d"),
-    (
-        "electrostatic_plane_quad_2d",
-        "solve_electrostatic_plane_quad_2d",
-    ),
-    (
-        "electric_conduction_plane_quad_2d",
-        "solve_electric_conduction_plane_quad_2d",
-    ),
-    (
-        "stokes_flow_triangle_2d",
-        "solve_stokes_flow_plane_triangle_2d",
-    ),
-    (
-        "stokes_flow_plane_triangle_2d",
-        "solve_stokes_flow_plane_triangle_2d",
-    ),
-    ("stokes_flow_quad_2d", "solve_stokes_flow_plane_quad_2d"),
-    (
-        "stokes_flow_plane_quad_2d",
-        "solve_stokes_flow_plane_quad_2d",
-    ),
-    ("truss_3d", "solve_truss_3d"),
-    ("thermal_truss_3d", "solve_thermal_truss_3d"),
-    ("frame_3d", "solve_frame_3d"),
-    ("solid_tetra_3d", "solve_solid_tetra_3d"),
-    ("solid_tetra_p2", "solve_solid_tetra_p2"),
-    ("modal_frame_3d", "solve_modal_frame_3d"),
-    ("thermal_frame_3d", "solve_thermal_frame_3d"),
-];
 
 pub struct SolverRpcClient {
     host: String,
@@ -208,7 +124,7 @@ impl SolverRpcClient {
     }
 
     pub fn solve_study(&self, solve_kind: &str, payload: Value) -> SdkResult<RpcCallOutcome> {
-        self.call(solve_method(solve_kind)?, payload)
+        self.call(rpc_method(solve_kind)?, payload)
     }
 
     /// Explicit short-lived, serial reuse for high-throughput checks on one
@@ -252,19 +168,6 @@ impl SolverRpcClient {
     }
 }
 
-fn solve_method(solve_kind: &str) -> SdkResult<&'static str> {
-    let normalized = normalize_solve_kind(solve_kind);
-    SOLVER_METHODS
-        .iter()
-        .find_map(|(kind, method)| (*kind == normalized).then_some(*method))
-        .ok_or_else(|| SdkError::Rpc {
-            message: format!("unsupported solve kind: {solve_kind}"),
-            code: None,
-            request_id: None,
-            details: None,
-        })
-}
-
 /// A failure terminates the session. In particular a timeout is not evidence
 /// that the previous solve was never dispatched.
 pub struct SolverRpcSession<'a> {
@@ -275,7 +178,7 @@ pub struct SolverRpcSession<'a> {
 
 impl SolverRpcSession<'_> {
     pub fn solve_study(&mut self, solve_kind: &str, payload: Value) -> SdkResult<RpcCallOutcome> {
-        self.call(solve_method(solve_kind)?, payload)
+        self.call(rpc_method(solve_kind)?, payload)
     }
 
     pub fn call(&mut self, method: &str, params: Value) -> SdkResult<RpcCallOutcome> {
@@ -299,14 +202,5 @@ impl SolverRpcSession<'_> {
             self.failed = true;
         }
         result.map(|(_, outcome)| outcome)
-    }
-}
-
-fn normalize_solve_kind(kind: &str) -> &str {
-    match kind {
-        "axial_bar_1d" => "bar_1d",
-        "stokes_flow_plane_triangle_2d" => "stokes_flow_triangle_2d",
-        "stokes_flow_plane_quad_2d" => "stokes_flow_quad_2d",
-        other => other,
     }
 }

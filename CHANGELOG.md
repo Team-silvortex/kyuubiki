@@ -1,5 +1,13 @@
 # Changelog
 
+## daji 3.10.6
+
+- [Edit a signed load after takeover](reports/installed-optical-3106.md#retest-after-the-signed-entry-repair). A partial minus no longer writes zero, abandoning it keeps the previous result, and Escape returns focus to Save after a version is recorded.
+- [Follow the six optical support cases](docs/tutorial-first-research.html#optical-support) in Workbench and check the saved study after a manual handoff. A result belongs to its submitted inputs, not the most recently edited model.
+- Export project history from all pages and keep numeric columns for all 23 supported study kinds in CSV. Direct execution receipts remain bound to their Agent store.
+- [Check an installed model-authored study](reports/installed-optical-3106.md). Hub explains invalid trailing Lese output without rewriting the model's program. Desktop shells publish a startup receipt only after the complete record has been written and synced.
+- [Verify both execution routes](CONTRIBUTING.md#changing-a-study). A durable axial-bar run no longer converts Young's modulus twice. The three headless SDKs now check their shared FEM bindings against [one catalog](sdks/fem-solvers.json).
+
 ## daji 3.10.5
 
 - [Describe a study in Hub](docs/tutorial-first-research.html#study-request). Review the selected connection, tools and limits before approving. Harness can revise a model after a solve; Workbench reads back the submitted inputs and results. [See the six-trial optical support](docs/tutorial-first-research.html#optical-support).

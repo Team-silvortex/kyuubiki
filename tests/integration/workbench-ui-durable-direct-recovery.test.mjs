@@ -85,6 +85,9 @@ test("ordinary PWDT run uses durable single-Agent submission and applies a termi
     state.status = "completed";
     const result = await invoke(page, "job/run");
     assert.equal(result.ok, true); assert.equal(result.completion, "terminal");
+    const submitted = calls.find(call => call.path.endsWith("/tasks")).body.input;
+    assert.equal(submitted.youngs_modulus, 210e9);
+    assert.equal("youngs_modulus_gpa" in submitted, false);
     assert.equal(await page.evaluate(() => window.__kyuubikiPwdt.state().hasResult), true);
     assert.deepEqual((await invoke(page, "directExecution/pending", { endpoint })).handles, []);
     assert.equal(calls.filter(call => call.path.endsWith("/tasks")).length, 1);

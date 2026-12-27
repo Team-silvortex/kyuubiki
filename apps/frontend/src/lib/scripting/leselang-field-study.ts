@@ -1,7 +1,8 @@
 import { captureWorkbenchDocumentAuthority } from "../api/authority-document-lifecycle.ts";
 import { fieldEntries } from "./leselang-field-entry.ts";
 import { projectionVisits, type ProjectionHost, type ProjectionWorkspace, type ProjectionGrant } from "./leselang-projection.ts";
-import { sameFieldInput, verifyFieldVersion, verifyFieldResult, type FieldReads, type FieldVersion } from "./field-study-proof.ts";
+import { sameFieldInput } from "../models/field-input.ts";
+import { verifyFieldVersion, verifyFieldResult, type FieldReads, type FieldVersion } from "./field-study-proof.ts";
 import type { WorkbenchScriptSnapshot } from "./workbench-script-runtime-types";
 
 type Entry = ReturnType<ReturnType<typeof fieldEntries>>;

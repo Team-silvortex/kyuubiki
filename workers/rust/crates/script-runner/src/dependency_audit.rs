@@ -451,6 +451,7 @@ fn run_self_test(contract: &AuditContract) -> RunnerResult<()> {
         &[
             "workers/rust",
             "sdks/rust",
+            "sdks/rust/adapters/lese",
             "apps/hub-gui/src-tauri",
             "apps/installer-gui/src-tauri",
             "apps/workbench-gui/src-tauri",
@@ -487,6 +488,7 @@ fn run_self_test(contract: &AuditContract) -> RunnerResult<()> {
         &[
             "workers/rust/Cargo.lock",
             "sdks/rust/Cargo.lock",
+            "sdks/rust/adapters/lese/Cargo.lock",
             "apps/hub-gui/src-tauri/Cargo.lock",
             "apps/installer-gui/src-tauri/Cargo.lock",
             "apps/workbench-gui/src-tauri/Cargo.lock",

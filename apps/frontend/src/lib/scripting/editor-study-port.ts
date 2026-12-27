@@ -29,7 +29,7 @@ export type StudyControls<P,E> = ReturnType<typeof guidedReads> & {
   pending(write: Write): void;
   show(progress: P): void;
   send(message: object): void;
-  decide(request?: object): Promise<unknown>;
+  decide(request?: { type: string; [key: string]: unknown }): Promise<unknown>;
   studyPool?(): Promise<unknown[]>;
   checkpoint(ms: number): Promise<void>;
   superseded(): void;
@@ -213,13 +213,17 @@ export function mountEditorStudy<P,E,I>(host: Window, view: EditorStudyView<P,E>
         view.invalidateSelection("superseded");
         refresh({ superseded: true });
       },
-      async checkpoint(dwell) {
-        // Readability only. A delay never substitutes for an action receipt.
-        const at = performance.now();
-        while (paused || host.document.hidden || performance.now() - at < dwell) {
-          requireActive();
-          await wait(60);
-        }
+      checkpoint(dwell) {
+        // A paused or hidden interval is not viewing time. Reuse the foreground
+        // guard to repeat only the dwell, never the action or its receipt.
+        return beforeDispatch(async () => {
+          const revision = pauseRevision;
+          const until = performance.now() + dwell;
+          while (revision === pauseRevision && performance.now() < until) {
+            await wait(60);
+            requireActive();
+          }
+        });
       },
       decide(request) {
         return new Promise(resolve => {
@@ -236,7 +240,11 @@ export function mountEditorStudy<P,E,I>(host: Window, view: EditorStudyView<P,E>
 
   function receive({ data }: MessageEvent) {
     if (signal.aborted) return;
-    if (data?.type === "stop") { take(); return; }
+    if (data?.type === "stop") {
+      if (data.reason === "disconnected") finish("failed");
+      else take();
+      return;
+    }
     if (!deadline()) { finish("failed"); return; }
     if (data?.type === "pulse") {
       pulse = Date.now();

@@ -25,6 +25,7 @@
         <div class="docs-links">
           <a class="docs-link" href="./tutorials.html">Tutorial center</a>
           <a class="docs-link" href="./headless-sdks.md">Headless SDK reference</a>
+          <a class="docs-link" href="#study-control">Native or Lese control</a>
           <a class="docs-link" href="#robust-workflow">Robust design workflows</a>
           <a class="docs-link" href="#coupled-step">Thermal, static and modal checks</a>
           <a class="docs-link" href="./automated-material-research-example.md">Material research example</a>
@@ -104,6 +105,52 @@
           <li>Research posture accepts the service executor and rejects mock-capable research claims.</li>
           <li>A timeout override changes this client wait budget, not server execution policy or the source workflow.</li>
         </ul>
+      </section>
+
+      <section class="docs-card docs-section" id="study-control">
+        <h2>Run the same truss with or without Lese</h2>
+        <p class="docs-copy">Start from the <a href="../sdks/rust/examples/controlled_study/truss.json">standalone JobRequest</a>.
+          It carries the solver kind and SI input, not a target, program, key or permission to run.
+          No desktop is required. The native SDK and Agent do not depend on a scripting VM.</p>
+        <p class="docs-note">Choose one command. Each command starts a real solve. These examples assume an
+          isolated, unauthenticated loopback test instance. Replace 5001 with the test Agent port or 4000 with
+          the test control-plane port. Do not disable authentication to run them.</p>
+        <pre class="docs-code">cargo run --locked --manifest-path sdks/rust/Cargo.toml \
+  --example controlled_study -- --direct-agent 5001 \
+  &lt; sdks/rust/examples/controlled_study/truss.json
+
+cargo run --locked --manifest-path sdks/rust/Cargo.toml \
+  --example controlled_study -- --execute 4000 \
+  &lt; sdks/rust/examples/controlled_study/truss.json
+
+cargo run --locked --manifest-path sdks/rust/adapters/lese/Cargo.toml \
+  --example managed_study -- --execute 4000 \
+  &lt; sdks/rust/examples/controlled_study/truss.json</pre>
+        <ul class="docs-list">
+          <li><strong>Direct.</strong> Only the Agent is needed. In <code>drive_direct</code>, inspect the result
+            and remaining solves. Return <code>Break(value)</code> to finish or <code>Continue(next_request)</code>
+            for a new solve. A callback error or spent allowance stops the loop. There is no server-side job ID.</li>
+          <li><strong>Native callback.</strong> With a control plane, <code>prepare_study</code> binds the input.
+            The example yields after Submit and resumes Wait and ReadResult with the same job ID. Breaking
+            pauses the caller between steps. It neither cancels the solver nor provides crash recovery.</li>
+          <li><strong>Optional Lese.</strong> The <a href="../sdks/rust/adapters/lese/examples/study.lese">controller</a>
+            requests explicitly granted transitions on that same kind of handle. It can neither replace the
+            input nor run a shell. The host checks the step limit, stage and job receipts, not a script's claim of success.</li>
+        </ul>
+        <p>A lost submission acknowledgement means <code>Reconcile</code>. Do not start another submission.
+          For a read error keep the handle and retry only the outstanding read. Finished may mean a failed or
+          cancelled job: require a completed status and a matching result. Only a separate execution grant
+          permits a <a href="./tutorial-pwdt-automation.html#spatial-handoff">Workbench snapshot</a> to run.</p>
+        <p>Check this example independently: the applied 1500 N resolves into 650, 400 and 450 N vertical
+          components. The initial maximum is about 1.288616 µm. The separate native feedback test rounds
+          the common area up to the next 0.001 m² for a 1 µm target, then checks the second solve.
+          The <a href="../tests/integration/spatial-tetrahedron.shared.mjs">independent check</a> reconstructs support reactions
+          from signed member forces and checks net force, moment, all three apex displacement components and strain energy.
+          These are synthetic linear truss checks, not design allowables.</p>
+        <pre class="docs-code">cargo build --locked --release --manifest-path workers/rust/Cargo.toml -p kyuubiki-cli --bin kyuubiki-cli
+KYUUBIKI_TEST_AGENT_BINARY="$PWD/workers/rust/target/release/kyuubiki-cli" \
+  cargo test --locked --manifest-path sdks/rust/Cargo.toml --test direct_study_live \
+  -- --include-ignored --test-threads=1 --nocapture</pre>
       </section>
 
       <section class="docs-card docs-section" id="robust-workflow">

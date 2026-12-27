@@ -74,14 +74,23 @@ export function installWorkbenchGuiHost(input: {
   if (projection) window.__kyuubikiProjectionLeseVisit = projection;
   let active = true;
   let foregroundController:AbortController|undefined;
-  function foreground() {
+  function foreground(inspection = false) {
     foregroundController?.abort();
     const controller=new AbortController();
     foregroundController=controller;
     const {signal}=controller;
     const stop=()=>controller.abort();
+    const interrupt = (event: Event) => {
+      // Only the live inspector's own pause control suspends a spatial visit.
+      // Editing, takeover, loss of visibility and the original expiry still revoke it.
+      if (inspection && event.isTrusted && event.target instanceof HTMLButtonElement &&
+          event.target.matches('[data-editor-mode="live"] [data-harness-follow][data-phase="inspect"] button[data-follow-pause]') &&
+          ((event instanceof MouseEvent && (event.type === "pointerdown" || event.type === "click") && event.button === 0) ||
+            (event instanceof KeyboardEvent && (event.key === "Enter" || event.key === " ")))) return;
+      stop();
+    };
     for (const type of ["pointerdown","wheel","keydown","beforeinput","click","pagehide"])
-      window.addEventListener(type,stop,{signal,capture:true});
+      window.addEventListener(type,interrupt,{signal,capture:true});
     document.addEventListener("visibilitychange",stop,{signal});
     const timer=window.setTimeout(stop,180_000);
     signal.addEventListener("abort",()=>window.clearTimeout(timer),{once:true});
@@ -137,7 +146,7 @@ export function installWorkbenchGuiHost(input: {
   if (input.getCaseWorkspace) window.__kyuubikiApplyCaseLeseVisit = applyCase;
   const spatial=async(grant:SpatialGrant)=>{
     if (!active || !input.getSpatialEditor || document.hidden) throw Error("spatial:unavailable");
-    const {stop,valid}=foreground();
+    const {stop,valid}=foreground(true);
     try {
       const visit=await spatialVisit(installation.host,input.getSpatialEditor,grant,valid);
       return {...visit,close(){stop();visit.close();}};

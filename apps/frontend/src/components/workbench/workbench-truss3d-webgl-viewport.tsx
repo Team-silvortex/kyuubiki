@@ -1,10 +1,10 @@
 "use client";
 
 import { useMemo, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
-import { lineInsideViewport, pointInsideViewport, projectTruss3dPoint, type CameraState, type DisplayTruss3dElement, type DisplayTruss3dNode, type ProjectionMode, type ViewPreset, VIEWPORT_CLIP } from "@/components/workbench/workbench-viewport-core";
+import { displacedTruss3dPoint, lineInsideViewport, pointInsideViewport, projectTruss3dPoint, type CameraState, type DisplayTruss3dElement, type DisplayTruss3dNode, type ProjectionMode, type ViewPreset, VIEWPORT_CLIP } from "@/components/workbench/workbench-viewport-core";
 import { buildTruss3dSceneBuffers, type Truss3dSceneBounds, type DeformationViewMode } from "@/components/workbench/workbench-truss3d-webgl-scene";
 import type { queryTruss3dLod, Truss3dLodView } from "./workbench-truss3d-lod";
-import { buildElementReadout, buildNodeReadout, buildSelectionSummary, type Truss3dReadoutStudyKind } from "@/components/workbench/workbench-truss3d-readout";
+import { buildElementReadout, buildNodeReadout, buildSelectionSummary, placeTruss3dLabels, placeTruss3dReadout, type Truss3dLabel, type Truss3dReadoutStudyKind } from "@/components/workbench/workbench-truss3d-readout";
 import { useTruss3dCanvas } from "@/components/workbench/use-truss3d-canvas";
 import type { WorkbenchViewportProps } from "./workbench-viewport-core";
 import { CasePeakGlyph } from "./workbench-viewport-glyphs";
@@ -18,6 +18,7 @@ type Props = {
   sceneBounds: Truss3dSceneBounds;
   deformationScale: number;
   casePreview?: boolean;
+  hasResult: boolean;
   caseDifference?: boolean;
   casePeak?: WorkbenchViewportProps["casePeak"];
   peer?: boolean;
@@ -79,6 +80,9 @@ export function WorkbenchTruss3dWebglViewport(props: Props) {
   const [hover, setHover] = useState<{ kind: "node" | "element"; index: number } | null>(null);
   const [requestedMode, setDeformationViewMode] = useState<DeformationViewMode>("overlay");
   const deformationViewMode = props.casePreview ? "overlay" : requestedMode;
+  // In overlay the original geometry remains selectable. In deformed-only
+  // mode every marker and member endpoint must follow the displayed mesh.
+  const pickScale = hasDeformation && deformationViewMode === "deformed" ? deformationScale : 0;
   const selectedNodes = useMemo(() => new Set(props.selectedTruss3dNodeIndices), [props.selectedTruss3dNodeIndices]);
   const scene = useMemo(() => buildTruss3dSceneBuffers({ ...props, deformationViewMode, selectedNodeSet: selectedNodes, hasDeformation,
     elementColorByIndex: (index) => props.truss3dElementColors[props.elementOffsetByIndex(index)],
@@ -101,17 +105,38 @@ export function WorkbenchTruss3dWebglViewport(props: Props) {
   );
   const sceneBounds = props.sceneBounds;
   const spatialSummary = `span ${sceneBounds.spanX.toFixed(2)} x ${sceneBounds.spanY.toFixed(2)} x ${sceneBounds.spanZ.toFixed(2)} · diag ${sceneBounds.diagonal.toFixed(2)}`;
-  const persistentReadout = useMemo(() =>
-    selectedElementData ? buildElementReadout(props.studyKind, selectedElementData) : selectedNodeGroup.length > 1 ? buildSelectionSummary(props.studyKind, selectedNodeGroup) : props.selected3dNodeData ? buildNodeReadout(props.studyKind, props.selected3dNodeData) : null,
-    [selectedElementData, selectedNodeGroup, props.selected3dNodeData, props.studyKind]);
+  // Draft geometry uses zero-filled buffers for projection, not as measured data.
+  const { studyKind, hasResult } = props;
+  const persistentReadout = useMemo(() => {
+    if (selectedElementData) return buildElementReadout(studyKind, selectedElementData, hasResult);
+    if (selectedNodeGroup.length > 1) return buildSelectionSummary(studyKind, selectedNodeGroup, hasResult);
+    return props.selected3dNodeData ? buildNodeReadout(studyKind, props.selected3dNodeData, hasResult) : null;
+  }, [selectedElementData, selectedNodeGroup, props.selected3dNodeData, studyKind, hasResult]);
   // Keyboard and automation can change fields without moving the pointer.
   const hoveredElement = hover?.kind === "element" && props.elementByIndex(hover.index);
   const hoveredNode = hover?.kind === "node" && props.nodeByIndex(hover.index);
-  const activeReadout = persistentReadout ?? (hoveredElement ? buildElementReadout(props.studyKind, hoveredElement)
-    : hoveredNode ? buildNodeReadout(props.studyKind, hoveredNode) : null);
+  const activeReadout = persistentReadout ?? (hoveredElement ? buildElementReadout(studyKind, hoveredElement, hasResult)
+    : hoveredNode ? buildNodeReadout(studyKind, hoveredNode, hasResult) : null);
 
 
-  const projectedNodes = useMemo(() => props.visibleTruss3dNodes.map((node, index) => ({ index, point: projectTruss3dPoint(node, props.projected3d, props.camera, props.projectionMode) })), [props.visibleTruss3dNodes, props.projected3d, props.camera, props.projectionMode]);
+  const { projectedNodes, candidates } = useMemo(() => {
+    const candidates: Truss3dLabel[] = [];
+    const projectedNodes = props.visibleTruss3dNodes.map((node, index) => {
+      const point = projectTruss3dPoint(displacedTruss3dPoint(node, pickScale), props.projected3d, props.camera, props.projectionMode);
+      const active = props.selectedTruss3dNode === node.index;
+      if (props.showLabels && (active || index % props.truss3dLabelStep === 0) && pointInsideViewport(point, 0)) {
+        const label = { index: node.index, id: node.id, x: point.x, y: point.y };
+        if (active) candidates.unshift(label);
+        else candidates.push(label);
+      }
+      return { index: node.index, point };
+    });
+    return { projectedNodes, candidates };
+  }, [props.visibleTruss3dNodes, props.projected3d, props.camera, props.projectionMode,
+    props.selectedTruss3dNode, props.showLabels, props.truss3dLabelStep, pickScale]);
+  const readout = activeReadout ? placeTruss3dReadout(projectedNodes, VIEWPORT_CLIP, activeReadout.lines.length,
+    selectedNodes, props.selectedTruss3dNode ?? (hoveredNode ? hoveredNode.index : null)) : undefined;
+  const labels = placeTruss3dLabels(candidates, VIEWPORT_CLIP, readout);
 
   return (
     <div className="viewport-3d-shell" data-lod-active={props.lod.limited} data-lod-nodes={props.visibleTruss3dNodes.length}
@@ -157,8 +182,8 @@ export function WorkbenchTruss3dWebglViewport(props: Props) {
             if (element.material_id && props.hiddenTruss3dMaterialIds.includes(element.material_id)) return null;
             const startNode = props.nodeByIndex(element.node_i), endNode = props.nodeByIndex(element.node_j);
             if (!startNode || !endNode) return null;
-            const start = projectTruss3dPoint(startNode, props.projected3d, props.camera, props.projectionMode);
-            const end = projectTruss3dPoint(endNode, props.projected3d, props.camera, props.projectionMode);
+            const start = projectTruss3dPoint(displacedTruss3dPoint(startNode, pickScale), props.projected3d, props.camera, props.projectionMode);
+            const end = projectTruss3dPoint(displacedTruss3dPoint(endNode, pickScale), props.projected3d, props.camera, props.projectionMode);
             if (!lineInsideViewport(start, end, 36)) return null;
             return (
               <line
@@ -197,7 +222,7 @@ export function WorkbenchTruss3dWebglViewport(props: Props) {
             if (!pointInsideViewport(point, 24)) return null;
             const node = props.visibleTruss3dNodes[index];
             const absoluteIndex = node.index;
-            const showLabel = index % props.truss3dLabelStep === 0;
+            const label = labels.get(absoluteIndex);
             const isSelected =
               selectedNodes.has(absoluteIndex) || props.selectedTruss3dNode === absoluteIndex;
             return (
@@ -228,8 +253,9 @@ export function WorkbenchTruss3dWebglViewport(props: Props) {
                     }
                   }}
                 />
-                {props.showLabels && (showLabel || props.selectedTruss3dNode === absoluteIndex) ? (
-                  <text x={point.x + 10} y={point.y - 10} className="node-label">{node.id}</text>
+                {label ? (
+                  <text x={label.x} y={label.y} textAnchor={label.anchor} pointerEvents="none"
+                    data-truss3d-label={absoluteIndex} className="node-label">{node.id}</text>
                 ) : null}
               </g>
             );
@@ -271,7 +297,7 @@ export function WorkbenchTruss3dWebglViewport(props: Props) {
             preset {props.activeViewPreset}
           </text>
           {hasDeformation ? (
-            <text x="510" y="428" className="svg-copy svg-copy--muted">
+            <text x="510" y="428" className="svg-copy svg-copy--muted" data-deformation-view={deformationViewMode}>
               deformed x{deformationScale.toFixed(1)}
             </text>
           ) : null}
@@ -285,9 +311,9 @@ export function WorkbenchTruss3dWebglViewport(props: Props) {
               <text x="10" y="12.5" className="svg-copy svg-copy--muted">{entry.label}</text>
             </g>
           )) : null}
-          {activeReadout ? (
-            <g data-workbench-3d-readout="true" transform={`translate(690 ${VIEWPORT_CLIP.y + VIEWPORT_CLIP.height - 36 - activeReadout.lines.length * 14})`}>
-              <rect width="222" height={28 + activeReadout.lines.length * 14} rx="12" fill={persistentReadout ? "rgba(8, 20, 30, 0.94)" : "rgba(11, 16, 24, 0.88)"} stroke={persistentReadout ? "rgba(93, 217, 255, 0.34)" : "rgba(148, 163, 184, 0.24)"} />
+          {activeReadout && readout ? (
+            <g data-workbench-3d-readout="true" pointerEvents="none" transform={`translate(${readout.x} ${readout.y})`}>
+              <rect width={readout.width} height={readout.height} rx="12" fill={persistentReadout ? "rgba(8, 20, 30, 0.94)" : "rgba(11, 16, 24, 0.88)"} stroke={persistentReadout ? "rgba(93, 217, 255, 0.34)" : "rgba(148, 163, 184, 0.24)"} />
               <text x="12" y="18" className="svg-copy">{props.caseDifference ? "Δ (B − A) · " : ""}{activeReadout.title}</text>
               {activeReadout.lines.map((line, index) => (
                 <text key={`${activeReadout.title}-${index}`} x="12" y={34 + index * 14} className="svg-copy svg-copy--muted">{line}</text>

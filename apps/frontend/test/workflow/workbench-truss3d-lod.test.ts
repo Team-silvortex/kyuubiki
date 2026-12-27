@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildTruss3dLodIndex, queryTruss3dLod, truss3dLodBudget, type Truss3dLodIndex } from "../../src/components/workbench/workbench-truss3d-lod";
+import { buildTruss3dLodIndex, pinSelectedNodes, spatialResultFrame, queryTruss3dLod, truss3dLodBudget, type Truss3dLodIndex } from "../../src/components/workbench/workbench-truss3d-lod";
 import { buildProjectedBounds, cameraForPreset, projectTruss3dPoint, type CameraState } from "../../src/components/workbench/workbench-viewport-core";
 import { buildTruss3dSceneBuffers } from "../../src/components/workbench/workbench-truss3d-webgl-scene";
 import { focusTruss3d } from "../../src/components/workbench/workbench-truss3d-camera";
@@ -16,6 +16,28 @@ function grid(count: number) {
 function view(index: Truss3dLodIndex, camera: CameraState = cameraForPreset("front")) {
   return { camera, projected3d: buildProjectedBounds(index.corners, camera), projectionMode: "ortho" as const };
 }
+
+test("pages share world bounds and deformation; a group pins only a bounded number of extra points", () => {
+  const { displayTruss3dNodes: nodes } = grid(501);
+  nodes[0].ux = 0;
+  nodes[0].uy = 20;
+  const frame = spatialResultFrame(nodes);
+  const last = nodes.slice(261);
+  const pins = pinSelectedNodes(last, frame, [499, 0, 0, 23, 100], 4);
+  assert.deepEqual(pins.slice(-2), [nodes[0], nodes[23]]);
+  assert.equal(last.length, 240);
+  assert.equal(frame.nodeAt(100), nodes[100]);
+  assert.equal(pinSelectedNodes(last, frame, [499, 400], 100), last);
+  const a = buildTruss3dLodIndex(nodes.slice(0, 240), [], [], true, undefined, frame);
+  const b = buildTruss3dLodIndex(last, [], [], true, undefined, frame);
+  assert.deepEqual(a.corners, b.corners);
+  assert.equal(b.bounds.spanX, 500);
+  assert.equal(a.deformationScale, 4.5);
+  assert.equal(b.deformationScale, a.deformationScale);
+  assert.equal(buildTruss3dLodIndex(last, [], [], true, 2, frame).deformationScale, 2);
+  assert.equal(b.nodeAt(0), undefined);
+  assert.equal(frame.nodeAt(501), undefined);
+});
 
 test("small models retain all original identities; LOD never mutates nodes or connectivity", () => {
   const args = grid(101), before = structuredClone(args);

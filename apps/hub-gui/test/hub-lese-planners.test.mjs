@@ -8,11 +8,33 @@ import { standMission } from "../ui/shared/stand-mission.js";
 import { instrumentRack, trussLeseStudy } from "../ui/shared/truss-study.js";
 import { rackProgramStages } from "../ui/shared/lese-study-assets.js";
 import { PlannerHandoffError, splitPlannerReply, studyPlanners, validModelPair } from "../ui/hub-lese-planners.js";
-import { studyUsage } from "../ui/hub-study-usage.js";
+import { studyUsage, studyMeterRow } from "../ui/hub-study-usage.js";
 import { loadHubAssistantSettings, persistHubAssistantSettings } from "../ui/hub-storage.js";
 import { savedModelTransport, credentialBinding } from "../ui/hub-model-credentials.js";
 
 const primary="family/fast:v1", partner="family/detail+2";
+
+test("the live meter and exported ledger agree on complete and incomplete token counts", () => {
+  const calls = [
+    {model:primary, round:1, status:200, ms:750, tokens:{input:20,output:7}},
+    {model:partner, round:2, status:200, ms:250, tokens:{input:10,output:5}},
+  ];
+  const options = {protocol:"chat", partner, compactReview:true};
+  assert.deepEqual(studyMeterRow(calls, options), {
+    protocol:"chat", count:2, status:200, partner:true, review:true,
+    models:primary+" × 1 → "+partner+" × 1", ms:1000, tokens:{input:30,output:12},
+  });
+  for (const tokens of [undefined, {input:2}, {input:-1,output:3}, {input:Number.MAX_SAFE_INTEGER,output:1}]) {
+    const partial = [{...calls[0], tokens}, calls[1]];
+    assert.equal(studyMeterRow(partial, options).tokens, undefined);
+    assert.equal(studyUsage(partial).counts, undefined);
+  }
+  const rejected = studyMeterRow([{...calls[0], status:429, tokens:undefined}], {protocol:"chat"});
+  assert.equal(rejected.status, 429);
+  assert.equal(rejected.tokens, undefined);
+  assert.equal(rejected.models, undefined);
+  assert.equal(rejected.review, false);
+});
 const source="fn main() = true";
 const delegate="// @next-model partner\n";
 const handBack="// @next-model primary\n";

@@ -4,6 +4,34 @@ import { createWorkbenchProjectContext } from "../../src/lib/workbench/project-c
 
 const original = { projectId: "a", modelId: "model-a", versionId: "version-a" };
 
+test("edits retire pending editor adoption, not the persisted binding or catalog", () => {
+  const context = createWorkbenchProjectContext(original);
+  const bound = context.captureBinding();
+  const save = context.beginDraftAction();
+  const catalog = context.capture();
+  context.update(original);
+  assert.ok(save());
+  context.draftChanged();
+  context.draftChanged(); // e.g. edit and undo
+  assert.equal(save(), false);
+  assert.ok(catalog());
+  assert.ok(bound());
+  for (const kind of ["model", "version"] as const) {
+    const opening = context.beginOpen(kind, kind + "-b");
+    assert.ok(opening.isCurrent());
+    context.draftChanged();
+    assert.equal(opening.isCurrent(), false);
+    opening.finish();
+    assert.equal(context.navigation.current(), null);
+    assert.deepEqual(context.current(), original);
+  }
+  const next = context.beginDraftAction();
+  assert.ok(next());
+  context.dispose();
+  context.mount();
+  assert.equal(next(), false);
+});
+
 test("project context rejects an old request even after navigating away and back", () => {
   const context = createWorkbenchProjectContext(original);
   const current = context.capture();

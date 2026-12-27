@@ -366,7 +366,9 @@ test("a 2D truss edit in the inspector reaches the saved model, not just the dis
     await invoke(page, "selection/set", { nodeIndex, elementIndex: null });
     await page.locator('[data-model-node-page="load"]').click();
     const field = page.locator('[data-model-node] [data-model-field="load_y"]');
-    await field.fill("-275");
+    await field.selectText();
+    await field.pressSequentially("-2.75e2");
+    assert.equal(Number(await field.inputValue()), -275);
     await field.press("Tab");
     const saved = await invoke(page, "model/save");
     const after = library.versions.find(v => v.version_id === saved.versionId).payload;
@@ -432,7 +434,9 @@ test("research toolbar completes setup, inline checkpoint, run and result withou
     assert.equal(library.versions.length, 1);
     const version = library.versions[0].version_id;
     await page.waitForFunction(() => !document.querySelector('[data-workbench-research="save"] input')?.disabled);
-    await save.locator("input").press("Escape");
+    await save.locator('[data-workbench-immersive-save="panel"][aria-busy="false"]').waitFor();
+    assert.ok(await save.evaluate(panel => panel.contains(document.activeElement)));
+    await page.keyboard.press("Escape");
     await save.waitFor({ state: "detached" });
     assert.equal(await save.count(), 0);
     assert.equal(await action(page, "save").evaluate((button) => button === document.activeElement), true);

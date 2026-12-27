@@ -91,13 +91,8 @@ defmodule KyuubikiWeb.Orchestra.OperatorExecutionProgram do
   end
 
   defp solver_method(operator_id) do
-    case WorkflowSolverRegistry.fetch(operator_id) do
-      {:ok, %{method: method}} ->
-        Atom.to_string(method)
-
-      :error ->
-        operator_id |> String.replace_prefix("solve.", "solve_") |> String.replace(".", "_")
-    end
+    WorkflowSolverRegistry.rpc_method(operator_id) ||
+      operator_id |> String.replace_prefix("solve.", "solve_") |> String.replace(".", "_")
   end
 
   defp bindings do

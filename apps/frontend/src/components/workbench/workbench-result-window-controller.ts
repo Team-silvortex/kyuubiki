@@ -17,14 +17,13 @@ import {
 import {
   type ResultWindowState,
   clampChunkOffset,
-  chunkCacheKey,
+  loadResultWindow,
   computeResultWindowSize,
   computeVisibleResultWindowOffset,
-  readChunkCache,
   RESULT_WINDOW_BASE_SIZE,
   RESULT_WINDOW_THRESHOLD,
-  writeChunkCache,
 } from "@/lib/workbench/result-window";
+import { resultPageSize } from "@/lib/workbench/result-backend-service-core";
 
 type UseWorkbenchResultWindowControllerArgs = {
   canvasStageRef: RefObject<HTMLDivElement | null>;
@@ -33,6 +32,8 @@ type UseWorkbenchResultWindowControllerArgs = {
   guards: ResultWindowGuards;
   jobId: string | null;
   requestTimedOutLabel: string;
+  pageFailedLabel: string;
+  pageRangeLabel: string;
   result: unknown;
   resultWindow: ResultWindowState | null;
   resultWindowLimit: number;
@@ -56,6 +57,8 @@ export function useWorkbenchResultWindowController({
   guards,
   jobId,
   requestTimedOutLabel,
+  pageFailedLabel,
+  pageRangeLabel,
   result,
   resultWindow,
   resultWindowLimit,
@@ -96,16 +99,28 @@ export function useWorkbenchResultWindowController({
   const chunkScrollLeftRef = useRef(0);
   const chunkScrollDirectionRef = useRef<-1 | 0 | 1>(0);
   const chunkCacheRef = useRef<Map<string, ResultChunkPayload<Record<string, unknown>>>>(new Map());
+  const confirmedPage = useRef<ResultWindowState | null>(null);
+  const failedNotice = useRef<string | null>(null);
 
   useEffect(() => {
     setResultWindow(null);
     setResultWindowOffset(0);
     setResultWindowLimit(strategyResultWindowLimit(RESULT_WINDOW_BASE_SIZE, renderStrategy));
     chunkCacheRef.current.clear();
+    confirmedPage.current = null;
+    const notice = failedNotice.current;
+    if (notice !== null) {
+      failedNotice.current = null;
+      dismissWorkbenchAlert(setSystemAlerts, "result-window-timeout");
+      setMessage(current => current === notice ? "" : current);
+    }
   }, [
     jobId,
+    result,
     renderStrategy,
     resultBackendService.backendId,
+    setMessage,
+    setSystemAlerts,
     setResultWindow,
     setResultWindowLimit,
     setResultWindowOffset,
@@ -153,15 +168,11 @@ export function useWorkbenchResultWindowController({
       return;
     }
 
-    const limit = strategyResultWindowLimit(
+    const limit = resultPageSize(resultBackendService, strategyResultWindowLimit(
       computeResultWindowSize(totalItems, canvasViewportWidth),
       renderStrategy,
       totalItems,
-    );
-    if (resultWindowLimit !== limit) {
-      setResultWindowLimit(limit);
-    }
-
+    ));
     const nextStudyKind = resolveResultWindowStudyKind(result, studyKind, {
       isAxialResult,
       isTrussResult,
@@ -185,55 +196,31 @@ export function useWorkbenchResultWindowController({
     });
     let cancelled = false;
 
+    const safeOffset = clampChunkOffset(resultWindowOffset, totalItems, limit);
+    // Reverting a failed navigation must not hide the warning or prefetch the failed page again.
+    const confirmed = confirmedPage.current;
+    if (safeOffset !== resultWindowOffset) {
+      setResultWindowOffset(safeOffset);
+      return;
+    }
+    if (confirmed?.offset === safeOffset && confirmed.limit === limit) return;
+    const read = (offset: number) => loadResultWindow(resultBackendService, chunkCacheRef.current,
+      { jobId, offset, limit, totalNodes, totalElements, studyKind: nextStudyKind }, () => !cancelled,
+      result as Pick<ResultWindowState, "nodes" | "elements">);
     (async () => {
       try {
-        const safeOffset = clampChunkOffset(resultWindowOffset, totalItems, limit);
-        const fetchChunk = async (kind: "nodes" | "elements", offset: number) => {
-          const key = chunkCacheKey(resultBackendService.backendId, jobId, kind, offset, limit);
-          const cached = readChunkCache(chunkCacheRef.current, key);
-          if (cached) return cached;
-
-          const chunk = await resultBackendService.fetchChunk({ jobId, kind, offset, limit });
-          if (!cancelled) {
-            writeChunkCache(chunkCacheRef.current, key, chunk as ResultChunkPayload<Record<string, unknown>>);
-          }
-          return chunk;
-        };
-
-        const nodesKey = chunkCacheKey(resultBackendService.backendId, jobId, "nodes", safeOffset, limit);
-        const elementsKey = chunkCacheKey(resultBackendService.backendId, jobId, "elements", safeOffset, limit);
-        const cachedNodes = readChunkCache(chunkCacheRef.current, nodesKey);
-        const cachedElements = readChunkCache(chunkCacheRef.current, elementsKey);
-
-        if (cachedNodes && cachedElements) {
-          setResultWindow({
-            jobId,
-            studyKind: nextStudyKind,
-            nodes: cachedNodes.items,
-            elements: cachedElements.items,
-            totalNodes: cachedNodes.total,
-            totalElements: cachedElements.total,
-            limit,
-          });
-        }
-
-        const [nodesChunk, elementsChunk] = await Promise.all([
-          fetchChunk("nodes", safeOffset),
-          fetchChunk("elements", safeOffset),
-        ]);
-
-        if (cancelled) return;
-
+        const page = await read(safeOffset);
+        if (!page || cancelled) return;
+        confirmedPage.current = page;
+        setResultWindowLimit(page.limit);
         dismissWorkbenchAlert(setSystemAlerts, "result-window-timeout");
-        setResultWindow({
-          jobId,
-          studyKind: nextStudyKind,
-          nodes: nodesChunk.items,
-          elements: elementsChunk.items,
-          totalNodes: nodesChunk.total,
-          totalElements: elementsChunk.total,
-          limit,
-        });
+        setResultWindow(page);
+        const notice = failedNotice.current;
+        if (notice !== null) {
+          failedNotice.current = null;
+          const range = `${pageRangeLabel}: ${safeOffset + 1}-${Math.min(totalItems, safeOffset + limit)}`;
+          setMessage(current => current === notice ? range : current);
+        }
 
         const directionalOffsets =
           chunkScrollDirectionRef.current > 0
@@ -246,21 +233,16 @@ export function useWorkbenchResultWindowController({
           .map((offset) => clampChunkOffset(offset, totalItems, limit))
           .filter((offset, index, values) => offset !== safeOffset && values.indexOf(offset) === index);
 
-        void Promise.all(
-          prefetchOffsets.flatMap((offset) => [
-            fetchChunk("nodes", offset),
-            fetchChunk("elements", offset),
-          ]),
-        ).catch(() => undefined);
+        void Promise.all(prefetchOffsets.map(read)).catch(() => undefined);
       } catch (error) {
-        if (!cancelled && error instanceof Error && error.message.startsWith("request timed out:")) {
-          upsertWorkbenchAlert(setSystemAlerts, {
-            id: "result-window-timeout",
-            message: requestTimedOutLabel,
-            tone: "warning",
-          });
-          setMessage(requestTimedOutLabel);
-        }
+        if (cancelled) return;
+        const reason = error instanceof Error && error.message.startsWith("request timed out:")
+          ? requestTimedOutLabel : pageFailedLabel;
+        const message = `${reason} · ${safeOffset + 1}-${Math.min(totalItems, safeOffset + limit)}`;
+        failedNotice.current = message;
+        upsertWorkbenchAlert(setSystemAlerts, { id: "result-window-timeout", message, tone: "warning" });
+        setMessage(message);
+        if (confirmed && confirmed.limit === limit) setResultWindowOffset(confirmed.offset);
       }
     })();
 
@@ -291,8 +273,9 @@ export function useWorkbenchResultWindowController({
     isTruss3dResult,
     isTrussResult,
     requestTimedOutLabel,
+    pageFailedLabel,
+    pageRangeLabel,
     result,
-    resultWindowLimit,
     renderStrategy,
     resultWindowOffset,
     resultBackendService,
@@ -300,19 +283,9 @@ export function useWorkbenchResultWindowController({
     setSystemAlerts,
     setResultWindow,
     setResultWindowLimit,
+    setResultWindowOffset,
     studyKind,
   ]);
-
-  useEffect(() => {
-    if (!resultWindow) return;
-
-    const totalItems = Math.max(resultWindow.totalNodes, resultWindow.totalElements);
-    const nextOffset = clampChunkOffset(resultWindowOffset, totalItems, resultWindowLimit);
-
-    if (nextOffset !== resultWindowOffset) {
-      setResultWindowOffset(nextOffset);
-    }
-  }, [resultWindow, resultWindowLimit, resultWindowOffset, setResultWindowOffset]);
 
   const handleCanvasStageScroll = (event: ReactUIEvent<HTMLDivElement>) => {
     if (!resultWindow) return;

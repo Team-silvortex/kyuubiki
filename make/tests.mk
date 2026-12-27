@@ -34,6 +34,16 @@ test: test-web test-rust test-frontend test-sdk test-playground
 test-web:
 	@cd apps/web && mix test
 
+.PHONY: test-operator-task-web test-operator-task-rpc test-operator-task-live
+test-operator-task-web:
+	@cd apps/web && mix test test/kyuubiki_web/api/operator_task_api_test.exs test/kyuubiki_web/orchestra/operator_task_executor_test.exs test/kyuubiki_web/orchestra/operator_task_ir_test.exs
+
+test-operator-task-rpc:
+	@cd workers/rust && cargo test -p kyuubiki-cli --bin kyuubiki-cli operator_task_ir_rpc
+
+test-operator-task-live:
+	@cd workers/rust && cargo test -p kyuubiki-cli --test operator_task_live
+
 test-workflow-reporting-contract:
 	@cd apps/web && mix test --no-start test/kyuubiki_web/workflow_field_bundle_contract_test.exs test/kyuubiki_web/workflow_reporting_integrity_test.exs test/kyuubiki_web/workflow_operator_summary_runtime_test.exs test/kyuubiki_web/workflow_diagnostics_bundle_runtime_test.exs test/kyuubiki_web/workflow_diagnostics_bundle_guard_runtime_test.exs test/kyuubiki_web/workflow_diagnostics_bundle_export_runtime_test.exs test/kyuubiki_web/workflow_diagnostics_report_payload_runtime_test.exs
 

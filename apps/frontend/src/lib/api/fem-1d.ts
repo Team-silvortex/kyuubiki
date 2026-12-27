@@ -1,16 +1,10 @@
+import { studySubmitter } from "./fem-submit.ts";
 import { requestJson } from "./core.ts";
 import type { JobEnvelope, ModelMaterial } from "./fem-shared.ts";
-import { resolveMaterialLookup, resolveMemberJobInput } from "./fem-shared.ts";
+import { resolveMemberJobInput, resolvePlainMeshJobInput } from "./fem-shared.ts";
 
-export type AxialBarJobInput = {
-  length: number;
-  area: number;
-  elements: number;
-  tip_force: number;
-  youngs_modulus_gpa: number;
-  project_id?: string;
-  model_version_id?: string;
-};
+import type { AxialBarJobInput } from "./fem-study-input.ts";
+export { resolveAxialBarJobInput, type AxialBarJobInput } from "./fem-study-input.ts";
 
 export type ThermalBar1dNodeInput = {
   id: string;
@@ -345,43 +339,18 @@ export type Spring1dResult = {
   input: Spring1dJobInput;
 };
 
-export function resolveAxialBarJobInput(input: AxialBarJobInput) {
-  return {
-    length: input.length,
-    area: input.area,
-    elements: input.elements,
-    tip_force: input.tip_force,
-    youngs_modulus: input.youngs_modulus_gpa * 1.0e9,
-  };
-}
-
 export function resolveThermalBar1dJobInput(input: ThermalBar1dJobInput): ThermalBar1dJobInput {
-  return {
-    nodes: input.nodes,
-    elements: input.elements,
-    ...(input.project_id ? { project_id: input.project_id } : {}),
-    ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
-  };
+  return resolvePlainMeshJobInput(input);
 }
 
 export function resolveHeatBar1dJobInput(input: HeatBar1dJobInput): HeatBar1dJobInput {
-  return {
-    nodes: input.nodes,
-    elements: input.elements,
-    ...(input.project_id ? { project_id: input.project_id } : {}),
-    ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
-  };
+  return resolvePlainMeshJobInput(input);
 }
 
 export function resolveElectrostaticBar1dJobInput(
   input: ElectrostaticBar1dJobInput,
 ): ElectrostaticBar1dJobInput {
-  return {
-    nodes: input.nodes,
-    elements: input.elements,
-    ...(input.project_id ? { project_id: input.project_id } : {}),
-    ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
-  };
+  return resolvePlainMeshJobInput(input);
 }
 
 export function resolveBeam1dJobInput(input: Beam1dJobInput): Omit<Beam1dJobInput, "materials"> {
@@ -391,61 +360,20 @@ export function resolveBeam1dJobInput(input: Beam1dJobInput): Omit<Beam1dJobInpu
 export function resolveThermalBeam1dJobInput(
   input: ThermalBeam1dJobInput,
 ): Omit<ThermalBeam1dJobInput, "materials"> {
-  const materials = resolveMaterialLookup(input.materials);
-  return {
-    nodes: input.nodes,
-    elements: input.elements.map(({ material_id, ...element }) => ({
-      ...element,
-      youngs_modulus: material_id ? materials.get(material_id)?.youngs_modulus ?? element.youngs_modulus : element.youngs_modulus,
-    })),
-    ...(input.project_id ? { project_id: input.project_id } : {}),
-    ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
-  };
+  return resolveMemberJobInput(input);
 }
 
 export function resolveTorsion1dJobInput(input: Torsion1dJobInput): Torsion1dJobInput {
-  return {
-    nodes: input.nodes,
-    elements: input.elements,
-    ...(input.project_id ? { project_id: input.project_id } : {}),
-    ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
-  };
+  return resolvePlainMeshJobInput(input);
 }
 
 export function resolveSpring1dJobInput(input: Spring1dJobInput): Spring1dJobInput {
-  return {
-    nodes: input.nodes,
-    elements: input.elements,
-    ...(input.project_id ? { project_id: input.project_id } : {}),
-    ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
-  };
+  return resolvePlainMeshJobInput(input);
 }
 
-export function createAxialBarJob(input: AxialBarJobInput): Promise<JobEnvelope<AxialBarResult>> {
-  return requestJson<JobEnvelope<AxialBarResult>>("/api/v1/fem/axial-bar/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
-
-export function createThermalBar1dJob(
-  input: ThermalBar1dJobInput,
-): Promise<JobEnvelope<ThermalBar1dResult>> {
-  return requestJson<JobEnvelope<ThermalBar1dResult>>("/api/v1/fem/thermal-bar-1d/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
-
-export function createHeatBar1dJob(input: HeatBar1dJobInput): Promise<JobEnvelope<HeatBar1dResult>> {
-  return requestJson<JobEnvelope<HeatBar1dResult>>("/api/v1/fem/heat-bar-1d/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
+export const createAxialBarJob = studySubmitter<AxialBarJobInput, AxialBarResult>("axial_bar_1d");
+export const createThermalBar1dJob = studySubmitter<ThermalBar1dJobInput, ThermalBar1dResult>("thermal_bar_1d");
+export const createHeatBar1dJob = studySubmitter<HeatBar1dJobInput, HeatBar1dResult>("heat_bar_1d");
 
 export function createElectrostaticBar1dJob(
   input: ElectrostaticBar1dJobInput,
@@ -457,36 +385,7 @@ export function createElectrostaticBar1dJob(
   });
 }
 
-export function createBeam1dJob(input: Beam1dJobInput): Promise<JobEnvelope<Beam1dResult>> {
-  return requestJson<JobEnvelope<Beam1dResult>>("/api/v1/fem/beam-1d/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
-
-export function createThermalBeam1dJob(
-  input: ThermalBeam1dJobInput,
-): Promise<JobEnvelope<ThermalBeam1dResult>> {
-  return requestJson<JobEnvelope<ThermalBeam1dResult>>("/api/v1/fem/thermal-beam-1d/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
-
-export function createTorsion1dJob(input: Torsion1dJobInput): Promise<JobEnvelope<Torsion1dResult>> {
-  return requestJson<JobEnvelope<Torsion1dResult>>("/api/v1/fem/torsion-1d/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
-
-export function createSpring1dJob(input: Spring1dJobInput): Promise<JobEnvelope<Spring1dResult>> {
-  return requestJson<JobEnvelope<Spring1dResult>>("/api/v1/fem/spring-1d/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
+export const createBeam1dJob = studySubmitter<Beam1dJobInput, Beam1dResult>("beam_1d");
+export const createThermalBeam1dJob = studySubmitter<ThermalBeam1dJobInput, ThermalBeam1dResult>("thermal_beam_1d");
+export const createTorsion1dJob = studySubmitter<Torsion1dJobInput, Torsion1dResult>("torsion_1d");
+export const createSpring1dJob = studySubmitter<Spring1dJobInput, Spring1dResult>("spring_1d");

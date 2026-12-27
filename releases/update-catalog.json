@@ -1,7 +1,7 @@
 {
   "schema_version": "kyuubiki.update-catalog/v1",
-  "generated_at": "2026-12-26T06:35:16Z",
-  "shipping_version": "3.10.5",
+  "generated_at": "2026-12-27T08:55:01Z",
+  "shipping_version": "3.10.6",
   "default_channel": "stable",
   "line": "daji 3.x",
   "source": {
@@ -17,13 +17,13 @@
         "daji:latest",
         "daji:3",
         "daji:3.10",
-        "daji:3.10.5"
+        "daji:3.10.6"
       ],
       "line": "3.x",
       "status": "current",
-      "version": "3.10.5",
-      "summary": "Describe an engineering question in Hub. Harness plans against the available operators, Installer checks the Agents, and Workbench reads back each solve. Share a workflow with editable inputs and a result panel.",
-      "date": "2026-12-26",
+      "version": "3.10.6",
+      "summary": "Follow a study across Hub, Installer and Workbench, take control and inspect the saved model and its results. Compare direct and orchestrated execution using the same physical inputs.",
+      "date": "2026-12-27",
       "notes": [
         "Primary operator-facing update track for the current daji 3.x line.",
         "Targets standard installs that follow the visible installation contract."
@@ -65,14 +65,13 @@
         "managed_path_policy": "workspace_relative",
         "rollback": "same-channel reinstall"
       },
-      "snapshot_path": "releases/snapshots/3.10.5.json",
+      "snapshot_path": "releases/snapshots/3.10.6.json",
       "docs": {
         "current_line": "docs/current-line.md",
         "version_line": "docs/version-line.md",
-        "study": "docs/tutorial-first-research.html#study-request",
-        "workflow": "docs/tutorial-composite-workflow.html#workflow-run-panel",
-        "results": "docs/tutorial-composite-workflow.html#workflow-result-panel",
-        "handoff": "docs/tutorial-pwdt-automation.html#hub-lese-mission"
+        "study": "docs/tutorial-first-research.html#optical-support",
+        "architecture": "docs/current-architecture-map.md#workbench-modeling-path",
+        "reproduction": "CONTRIBUTING.md#changing-a-study"
       },
       "product_surfaces": {},
       "desktop_artifacts": []
@@ -80,12 +79,12 @@
   ],
   "versions": [
     {
-      "version": "3.10.5",
+      "version": "3.10.6",
       "line": "3.x",
       "status": "current",
-      "date": "2026-12-26",
-      "summary": "Describe an engineering question in Hub. Harness plans against the available operators, Installer checks the Agents, and Workbench reads back each solve. Share a workflow with editable inputs and a result panel.",
-      "snapshot_path": "releases/snapshots/3.10.5.json",
+      "date": "2026-12-27",
+      "summary": "Follow a study across Hub, Installer and Workbench, take control and inspect the saved model and its results. Compare direct and orchestrated execution using the same physical inputs.",
+      "snapshot_path": "releases/snapshots/3.10.6.json",
       "channels": [
         "stable"
       ],
@@ -94,8 +93,20 @@
         "daji:latest",
         "daji:3",
         "daji:3.10",
-        "daji:3.10.5"
+        "daji:3.10.6"
       ],
+      "product_surfaces": {},
+      "desktop_artifacts": []
+    },
+    {
+      "version": "3.10.5",
+      "line": "3.x",
+      "status": "archived",
+      "date": "2026-12-26",
+      "summary": "Describe an engineering question in Hub. Harness plans against the available operators, Installer checks the Agents, and Workbench reads back each solve. Share a workflow with editable inputs and a result panel.",
+      "snapshot_path": "releases/snapshots/3.10.5.json",
+      "channels": [],
+      "tags": [],
       "product_surfaces": {},
       "desktop_artifacts": []
     },

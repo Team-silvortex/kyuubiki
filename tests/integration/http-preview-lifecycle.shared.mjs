@@ -13,6 +13,28 @@ const MIME_TYPES = {
   ".svg": "image/svg+xml; charset=utf-8",
 };
 
+export async function waitForFrontend(url, child, readLog, timeoutMs = 150_000) {
+  const signal = AbortSignal.timeout(timeoutMs);
+  let serverErrorCount = 0;
+  while (!signal.aborted) {
+    if (child.exitCode != null || child.signalCode != null) {
+      throw new Error(`isolated Next process exited with ${child.exitCode ?? child.signalCode}\n${readLog()}`);
+    }
+    // The port may not be listening yet. Do not catch our own server diagnostics.
+    const response = await fetch(url, { signal }).catch(() => null);
+    if (response) {
+      await response.body?.cancel().catch(() => {});
+      if (response.ok) return;
+      serverErrorCount = response.status >= 500 ? serverErrorCount + 1 : 0;
+      if (serverErrorCount >= 3) {
+        throw new Error(`isolated Workbench returned ${response.status}\n${readLog()}`);
+      }
+    }
+    if (!signal.aborted) await new Promise(resolve => setTimeout(resolve, 350));
+  }
+  throw new Error(`timed out waiting for isolated Workbench at ${url}\n${readLog()}`);
+}
+
 export async function serveDirectory(rootDir) {
   const server = createServer(async (request, response) => {
     try {

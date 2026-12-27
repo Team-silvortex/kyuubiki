@@ -18,11 +18,10 @@ function receipt(input, n) {
 }
 
 test("Hub study: visible consent, isolated Workbench, grants, supervision and stops", { timeout: 180_000 }, async t => {
-  const frontend = await startIsolatedWorkbenchUiRuntime({ frontendOnly: true });
+  const frontend = await startIsolatedWorkbenchUiRuntime({ frontendOnly: true, readyPath: "/research/beam" });
   t.after(() => frontend.stop());
   const browser = await launchStudyBrowser();
   t.after(() => browser.close());
-  await fetch(frontend.frontendUrl + "/research/beam");
   async function setup(ctx, { alter, savedJob, healthy = true, ...options } = {}) {
     const run = await missionBrowser(browser, { frontend: frontend.frontendUrl, ...options,
       async intercept({ url, req, route, submissions }) {

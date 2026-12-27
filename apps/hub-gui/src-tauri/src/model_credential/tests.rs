@@ -1,6 +1,11 @@
 use super::*;
 use std::cell::RefCell;
 
+fn change(store: &dyn Store, action: Change) -> Result<Status> {
+    let mut session = session::Session::new();
+    session.change("isolated", store, action, false)
+}
+
 #[derive(Default)]
 struct Memory(RefCell<Option<Vec<u8>>>);
 

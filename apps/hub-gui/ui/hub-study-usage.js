@@ -32,6 +32,31 @@ export function plannerLedger(lese, usage, modelCalls) {
   return {modelCalls:reviewed,models:plannerTrace(reviewed)};
 }
 
+// No partial totals: a missing provider count is unknown, not zero.
+function tokenTotal(calls) {
+  let input = 0, output = 0;
+  for (const {tokens} of calls) {
+    if (!tokens || ![tokens.input, tokens.output].every(n => Number.isSafeInteger(n) && n >= 0)) return;
+    input += tokens.input;
+    output += tokens.output;
+  }
+  if (Number.isSafeInteger(input) && Number.isSafeInteger(output)) return {input, output};
+}
+
+// The live meter also shows rejected calls. Only studyUsage admits a final ledger.
+export function studyMeterRow(calls, {protocol, partner, compactReview}) {
+  const last = calls.at(-1);
+  if (!last) return;
+  return {
+    protocol, count: calls.length, status: last.status,
+    partner: !!partner && last.model === partner,
+    models: partner ? plannerTrace(calls) : undefined,
+    review: !!compactReview && last.round > 1,
+    ms: calls.reduce((n, call) => n + call.ms, 0),
+    tokens: tokenTotal(calls),
+  };
+}
+
 // Build a sanitized call ledger; never serialize endpoints or provider payloads.
 export function studyUsage(usage,repairs,lese) {
   const modelCalls = usage.map(({round,ms,status,stage,tokens,repair},i) => {
@@ -45,8 +70,5 @@ export function studyUsage(usage,repairs,lese) {
     return {round,ms,status,tokens:counts,...(repairs && {stage,...(repair && {repair})})};
   });
   const ms=modelCalls.reduce((sum,c)=>sum+c.ms,0);
-  const counts=modelCalls.every(c=>c.tokens) ? modelCalls.reduce((all,{tokens})=>({
-    input:all.input+tokens.input,output:all.output+tokens.output,
-  }),{input:0,output:0}) : undefined;
-  return {...plannerLedger(lese,usage,modelCalls),ms,counts};
+  return {...plannerLedger(lese,usage,modelCalls),ms,counts:tokenTotal(modelCalls)};
 }

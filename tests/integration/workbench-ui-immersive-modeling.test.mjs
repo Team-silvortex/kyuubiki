@@ -156,7 +156,10 @@ test("fullscreen quick edits stay in the active thermal truss or spring and neve
       await invoke(page, "selection/set3d", { nodeIndices: [1], anchorNodeIndex: 1 });
       await page.waitForFunction(() => document.querySelector('[data-workbench-immersive-panel="props"] input[step="0.1"]'));
       assert.equal(await quick.locator('input[step="100"]').last().inputValue(), "-345");
-      await quick.locator('input[step="100"]').last().fill("-123");
+      const zLoad = quick.locator('input[step="100"]').last();
+      await zLoad.selectText();
+      await zLoad.pressSequentially("-123");
+      assert.equal(await zLoad.inputValue(), "-123");
       const after = await savedPayload(page, library, studyKind + "-edited");
       assert.equal(after.kind, studyKind);
       assert.deepEqual(after.elements, before.elements);

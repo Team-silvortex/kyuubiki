@@ -1,13 +1,14 @@
 "use client";
 
-import type { JobEnvelope } from "@/lib/api/fem-shared";
+import { detachStudyInput, type JobEnvelope } from "@/lib/api/fem-shared";
 import type { WorkflowGraphJobResult } from "@/lib/api/workflow-types";
 import { resolveJobStatusDetailLabel } from "@/lib/api/job-status";
 import type { WorkbenchStudyResult } from "@/lib/workbench/study-run-backend-service-core";
 import type { WorkbenchStudyKind } from "@/lib/workbench/history";
 import { summarizeWorkflowResultArtifacts } from "@/components/workbench/workflow/workbench-workflow-summary-contract";
 import type { WorkflowRunRecord } from "@/components/workbench/workflow/workbench-workflow-types";
-import { resolveHistoryResultStudyKind } from "@/lib/workbench/history-result-kind";
+import { invalidHistoryResult } from "@/lib/workbench/history-result-kind";
+import { checkedStudyResult } from "@/lib/workbench/study-result-records";
 
 type HistoryOpenEffects = {
   activeMaterial: string;
@@ -61,7 +62,9 @@ export function applyHistoryJobPayload(
 ) {
   const { activeMaterial, copy, recordHistory, openWorkspaceStudy, setMessage } = effects;
   const workflowResult = isWorkflowGraphResult(payload.result) ? payload.result : null;
-  const kind = payload.result && !workflowResult ? resolveHistoryResultStudyKind(payload.result) : null;
+  if (payload.job.has_result === true && payload.result == null) invalidHistoryResult("Missing stored result.");
+  const study = payload.result != null && !workflowResult
+    ? checkedStudyResult(payload.job, payload.result as WorkbenchStudyResult) : null;
   // Finish validation and summary construction before any state mutation.
   const summary = workflowResult ? summarizeWorkflowResultArtifacts(workflowResult) : null;
   effects.commitObservation();
@@ -84,10 +87,9 @@ export function applyHistoryJobPayload(
     return;
   }
 
-  if (kind && payload.result) {
-    const result = payload.result as WorkbenchStudyResult;
-    const { project_id: _project, model_version_id: _version, ...input } = result.input as
-      WorkbenchStudyResult["input"] & { project_id?: string; model_version_id?: string };
+  if (study) {
+    const { kind, result } = study;
+    const input = detachStudyInput(result.input);
     recordHistory(copy.historyAction);
     effects.detachSavedModel();
     effects.setStudyKind(kind);
@@ -116,7 +118,7 @@ export function applyHistoryJobPayload(
     openWorkspaceStudy("controls");
   }
   effects.setJob(payload.job);
-  effects.setResult(payload.result ?? null);
+  effects.setResult(study?.result ?? null);
   setMessage(payload.job.status === "failed"
     ? payload.job.message ?? resolveJobStatusDetailLabel(payload.job.status_detail) ?? copy.historyLoaded
     : copy.historyLoaded);

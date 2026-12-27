@@ -180,22 +180,11 @@ export function buildWorkbenchHotspotData({
     momentJ: scientific(element.moment_j),
   }));
 
-  const frameMaxAxialForce = Math.max(
-    ...displayTrussElements.map((element) => Math.max(Math.abs(element.axial_force_i ?? 0), Math.abs(element.axial_force_j ?? 0))),
-    0,
-  );
-  const frameMaxShearForce = Math.max(
-    ...displayTrussElements.map((element) => Math.max(Math.abs(element.shear_force_i ?? 0), Math.abs(element.shear_force_j ?? 0))),
-    0,
-  );
-
   return {
     planeHotspotElements,
     planeThermalRows,
     frameHotspotElements,
     frameForceRows,
-    frameMaxAxialForce,
-    frameMaxShearForce,
   };
 }
 
@@ -248,9 +237,9 @@ export function buildWorkbenchSelectionData({
   torsionModel: { nodes: Array<{ id: string; x: number; torque_z: number; fix_rz: boolean }>; elements: Array<{ id: string; node_i: number; node_j: number; shear_modulus: number; polar_moment: number; section_modulus: number }> };
   torsionResult: { nodes?: Array<{ rz?: number }>; elements?: Array<{ shear_stress?: number; torque?: number }> } | null;
   isHeatBar: boolean;
-  heatBarModel: { nodes: Array<{ id: string; x: number; heat_load?: number; temperature?: number; fix_temperature?: boolean }>; elements: Array<{ area: number; conductivity: number }> };
+  heatBarModel: { nodes: Array<{ id: string; x: number; heat_load?: number; temperature?: number; fix_temperature?: boolean }>; elements: Array<{ id?: string; node_i?: number; node_j?: number; area: number; conductivity: number }> };
   heatBarResult: { nodes?: Array<{ temperature?: number }>; elements?: Array<{ average_temperature?: number; temperature_gradient?: number; heat_flux?: number }> } | null;
-  thermalBarModel: { nodes: Array<{ id: string; x: number; load_x: number; fix_x: boolean }>; elements: Array<{ area: number; youngs_modulus: number }> };
+  thermalBarModel: { nodes: Array<{ id: string; x: number; load_x: number; fix_x: boolean }>; elements: Array<{ id?: string; node_i?: number; node_j?: number; area: number; youngs_modulus: number }> };
   thermalBarResult: { nodes?: Array<{ ux?: number }> } | null;
   activeSpringModel: { elements: Array<Record<string, unknown>> };
 }) {
@@ -398,6 +387,10 @@ export function buildWorkbenchSelectionData({
           moment_j: torsionResult?.elements?.[selectedElement]?.torque,
         }
       : null;
+  const heatRow = isHeatBar && selectedElement !== null ? heatBarResult?.elements?.[selectedElement] : undefined;
+  const bar = selectedElement === null ? undefined :
+    (isHeatBar ? heatBarModel : thermalBarModel).elements[selectedElement];
+  const barMotion = !isHeatBar && selectedNode !== null ? thermalBarResult?.nodes?.[selectedNode]?.ux : undefined;
   const selectedThermalNodeData =
     selectedNode !== null && (isHeatBar ? heatBarModel.nodes[selectedNode] : thermalBarModel.nodes[selectedNode])
       ? {
@@ -410,7 +403,8 @@ export function buildWorkbenchSelectionData({
           fix_y: true,
           moment_z: 0,
           fix_rz: true,
-          displacement_magnitude: Math.abs(isHeatBar ? heatBarResult?.nodes?.[selectedNode]?.temperature ?? 0 : thermalBarResult?.nodes?.[selectedNode]?.ux ?? 0),
+          displacement_magnitude: barMotion === undefined ? undefined : Math.abs(barMotion),
+          solved_temperature: isHeatBar ? heatBarResult?.nodes?.[selectedNode]?.temperature : undefined,
           rz: 0,
           temperature: isHeatBar ? heatBarModel.nodes[selectedNode].temperature ?? 0 : undefined,
           heat_load: isHeatBar ? heatBarModel.nodes[selectedNode].heat_load ?? 0 : undefined,
@@ -418,27 +412,27 @@ export function buildWorkbenchSelectionData({
         }
       : null;
   const selectedThermalElementData =
-    selectedElement !== null && (isHeatBar ? heatBarModel.elements[selectedElement] : thermalBarModel.elements[selectedElement])
+    selectedElement !== null && bar
       ? {
           index: selectedElement,
-          ...(isHeatBar ? heatBarModel.elements[selectedElement] : thermalBarModel.elements[selectedElement]),
-          id: `thermal-${selectedElement}`,
-          node_i: selectedElement,
-          node_j: selectedElement + 1,
+          ...bar,
+          id: bar.id ?? member?.id ?? `thermal-${selectedElement}`,
+          node_i: bar.node_i ?? member?.node_i ?? selectedElement,
+          node_j: bar.node_j ?? member?.node_j ?? selectedElement + 1,
           area: isHeatBar ? heatBarModel.elements[selectedElement].area : thermalBarModel.elements[selectedElement].area,
           youngs_modulus: isHeatBar ? heatBarModel.elements[selectedElement].conductivity : thermalBarModel.elements[selectedElement].youngs_modulus,
           moment_of_inertia: 0,
           section_modulus: 0,
-          axial_stress: displayTrussElements[selectedElement]?.axial_stress,
-          average_temperature: isHeatBar ? heatBarResult?.elements?.[selectedElement]?.average_temperature ?? 0 : undefined,
-          temperature_gradient_x: isHeatBar ? heatBarResult?.elements?.[selectedElement]?.temperature_gradient ?? 0 : undefined,
-          heat_flux_x: isHeatBar ? heatBarResult?.elements?.[selectedElement]?.heat_flux ?? 0 : undefined,
-          heat_flux_y: isHeatBar ? 0 : undefined,
-          heat_flux_magnitude: isHeatBar ? Math.abs(heatBarResult?.elements?.[selectedElement]?.heat_flux ?? 0) : undefined,
-          axial_force_i: displayTrussElements[selectedElement]?.axial_force_i,
+          axial_stress: member?.axial_stress,
+          average_temperature: heatRow?.average_temperature,
+          temperature_gradient_x: heatRow?.temperature_gradient,
+          heat_flux_x: heatRow?.heat_flux,
+          heat_flux_y: heatRow?.heat_flux === undefined ? undefined : 0,
+          heat_flux_magnitude: heatRow?.heat_flux === undefined ? undefined : Math.abs(heatRow.heat_flux),
+          axial_force_i: member?.axial_force_i,
           shear_force_i: 0,
           moment_i: 0,
-          axial_force_j: displayTrussElements[selectedElement]?.axial_force_j,
+          axial_force_j: member?.axial_force_j,
           shear_force_j: 0,
           moment_j: 0,
         }
@@ -455,11 +449,11 @@ export function buildWorkbenchSelectionData({
           youngs_modulus: 0,
           moment_of_inertia: 0,
           section_modulus: 0,
-          axial_stress: displayTrussElements[selectedElement]?.axial_stress,
-          axial_force_i: displayTrussElements[selectedElement]?.axial_force_i,
+          axial_stress: member?.axial_stress,
+          axial_force_i: member?.axial_force_i,
           shear_force_i: 0,
           moment_i: 0,
-          axial_force_j: displayTrussElements[selectedElement]?.axial_force_j,
+          axial_force_j: member?.axial_force_j,
           shear_force_j: 0,
           moment_j: 0,
         }

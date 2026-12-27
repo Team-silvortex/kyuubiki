@@ -27,7 +27,7 @@
     "projectDescriptionField": "Kuvaus",
     "projectEmpty": "Ei vielä projekteja.",
     "projectExported": "Projektipaketti viety.",
-    "projectExportedPartial": "Projektipaketti vietiin osittaisilla tiedoilla. Joitakin malleja tai tuloksia ei saatu haettua ajoissa.",
+    "projectExportedPartial": "Projektipaketti vietiin osittain. Paketista puuttuvat mallit tai tulokset, joita ei voitu lukea tai varmentaa.",
     "projectHeatToThermo": "Käytä lämpötiloja lämpötutkimuksessa",
     "projectHeatToThermoAction": "Lämpötulos siirretty lämpötutkimukseen",
     "projectImported": "Projektipaketti tuotu.",

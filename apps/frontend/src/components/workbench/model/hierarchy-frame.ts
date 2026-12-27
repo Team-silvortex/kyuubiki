@@ -1,4 +1,4 @@
-import type { Bounds } from "../workbench-viewport-core";
+import type { Bounds } from "@/lib/workbench/viewport-space";
 import type { ViewTarget } from "./hierarchy-selection";
 
 type Connectivity = { node_i: number; node_j: number; node_k?: number; node_l?: number };

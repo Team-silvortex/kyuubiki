@@ -80,15 +80,17 @@ checks; neither is a solver-performance or full-density frame-rate claim.
   installer `tests.rs` as a module index. The Make target runs the audit
   script self-test before scanning the repository.
 - `make architecture-check`
-  Lightweight architecture guard for the `daji 3.x` line. It runs the
-  organization audit self-test and scan, version-line checks, UI automation
-  contract checks, materialization plan contract checks, material exploration
-  chain contract checks, retained material research bundle and bundle-index
-  contract checks, TaskIR mirror and digest contract checks, traditional
-  code-coverage posture checks, dependency audits, external operator package
-  preflight, external operator dynamic host smoke, docs book manifest
-  validation, focused Operator TaskIR control-plane tests, and the Rust live
-  operator task path.
+  Runs the architecture gates in order and stops on the first failure. This
+  includes the organization audit, module and coverage maps, version and API
+  contracts, research and TaskIR contracts, retained qualification reports,
+  dependency checks, native package smoke, book manifest and content checks,
+  and Web, Rust RPC and live operator tests. It needs the development toolchains
+  and local test ports. It does not regenerate missing benchmark evidence.
+- `make -k architecture-check`
+  Use for a full inventory. The same list runs serially, continuing with
+  independent targets after a failure. A failed target still yields a nonzero
+  exit status. For example, a missing retained 1M case must not hide the
+  results of later book or live TaskIR checks, or count as a pass.
 - `make check-materialization-plan-contract`
   Shared materialized-candidate contract guard. It checks the materialization
   plan schema, fixture, and SDK documentation links before agent/lab output is

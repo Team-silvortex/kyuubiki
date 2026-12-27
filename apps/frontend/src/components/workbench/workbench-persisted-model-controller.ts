@@ -15,7 +15,7 @@ import type { CheckpointVersionGuard } from "@/lib/workbench/checkpoint-recovery
 import { captureWorkbenchApiAuthority } from "@/lib/api/auth-context";
 import { getWorkbenchLibraryMutations, runWorkbenchLibraryTransition, WorkbenchLibraryWritePendingError } from "./workbench-library-mutations";
 import { getWorkbenchLibraryMutationPendingLabel } from "./workbench-library-mutation-copy";
-import { parsePlaygroundModel } from "@/lib/models/model-import";
+import { parseModelPayload } from "@/lib/models/model-import";
 import { solidFaceSlot } from "@/lib/workbench/solid-face-workspace";
 import { saveWorkbenchMacroPreset, saveWorkbenchSnippetPreset } from "@/lib/scripting/workbench-script-runtime";
 import { isSensitivePresetSaveError } from "@/lib/scripting/workbench-script-preset-security";
@@ -105,14 +105,11 @@ type ModelMutationInput = {
   payload: Record<string, unknown>;
 };
 
-export function applyPersistedWorkbenchPayload(
-  payload: Record<string, unknown>,
-  fallbackName: string | undefined,
-  effects: PersistedModelControllerDeps,
-) {
-  const imported = parsePlaygroundModel(JSON.stringify(payload));
+function applyPersistedWorkbenchPayload(record: ModelMutationInput, effects: PersistedModelControllerDeps) {
+  const imported = parseModelPayload(record.payload, record.kind);
+  effects.recordHistory(effects.historyActionLabel);
   applyImportedWorkbenchModel(imported, effects);
-  effects.setLoadedModelName(fallbackName ?? imported.name);
+  effects.setLoadedModelName(record.name ?? imported.name);
   effects.setActiveMaterial("material" in imported ? imported.material : effects.activeMaterial);
   effects.resetActiveResult();
 }
@@ -150,7 +147,8 @@ async function importProjectBundleInScope(file: File, effects: ProjectImportDeps
     const activeModel = bundle.models.find((model) => model.model_id === bundle.active_model_id) ?? bundle.models[0];
     const activeVersion = bundle.model_versions.find((version) =>
       version.version_id === bundle.active_version_id && version.model_id === activeModel?.model_id);
-    const workspacePayload = bundle.workspace_snapshot ?? activeVersion?.payload ?? activeModel?.payload;
+    const activeRecord = activeVersion ?? activeModel;
+    const workspacePayload = bundle.workspace_snapshot ?? activeRecord?.payload;
     if (!workspacePayload && !bundle.models.length && !bundle.solid_face_case &&
         !bundle.lese?.scripts.length && !bundle.store_manifest && !bundle.automation_presets?.length && !bundle.snippet_presets?.length &&
         (bundle.results?.length || bundle.jobs?.length)) {
@@ -158,11 +156,14 @@ async function importProjectBundleInScope(file: File, effects: ProjectImportDeps
       throw new Error(reviewCopy(effects.language).resultsOnly);
     }
     // Validate the payload before creating persistent records or changing the active workspace.
-    const importedWorkspace = workspacePayload ? parsePlaygroundModel(JSON.stringify(workspacePayload)) : null;
+    const importedWorkspace = workspacePayload
+      ? parseModelPayload(workspacePayload, bundle.workspace_snapshot ? undefined : activeRecord?.kind)
+      : null;
     // A bad declaration in an inactive version must not be committed behind a valid workspace.
-    for (const records of [bundle.models, bundle.model_versions]) for (const { payload } of records) {
-      if (payload !== workspacePayload && payload && Object.hasOwn(payload, "panel_edge_conditions")) {
-        parsePlaygroundModel(JSON.stringify(payload));
+    for (const records of [bundle.models, bundle.model_versions]) for (const { payload, kind } of records) {
+      if (payload !== workspacePayload && payload &&
+          (Object.hasOwn(payload, "panel_edge_conditions") || Object.hasOwn(payload, "contact_interfaces"))) {
+        parseModelPayload(payload, kind);
       }
     }
     if (!isCurrent() || !ownsSource()) return;
@@ -374,8 +375,7 @@ export function openPersistedWorkbenchModel(model: ModelRecord, effects: Persist
           || !payload.model.latest_version_id.trim()))) {
         throw new Error("WORKBENCH_SAVED_MODEL_INVALID: the returned model does not match the selected saved record.");
       }
-      effects.recordHistory(effects.historyActionLabel);
-      applyPersistedWorkbenchPayload(payload.model.payload, payload.model.name, effects);
+      applyPersistedWorkbenchPayload(payload.model, effects);
       isCurrent = effects.projectContext.update({ projectId: payload.model.project_id, modelId: payload.model.model_id,
         versionId: payload.model.latest_version_id ?? null });
       effects.setSelectedProjectId(payload.model.project_id);
@@ -444,8 +444,7 @@ export function openPersistedWorkbenchVersionById(versionId: string, effects: Pe
         || !payload.version.project_id.trim()) {
         throw new Error("WORKBENCH_SAVED_VERSION_INVALID: expected the requested version with identified model and project.");
       }
-      effects.recordHistory(effects.historyActionLabel);
-      applyPersistedWorkbenchPayload(payload.version.payload, payload.version.name, effects);
+      applyPersistedWorkbenchPayload(payload.version, effects);
       isCurrent = effects.projectContext.update({ projectId: payload.version.project_id, modelId: payload.version.model_id,
         versionId: payload.version.version_id });
       effects.setSelectedModelId(payload.version.model_id);

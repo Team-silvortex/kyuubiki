@@ -102,7 +102,9 @@
         <p class="docs-copy">Desktop Hub separately offers <strong>Save on device</strong> for model
           keys. A saved key is scoped to the exact HTTPS completion URL and protocol, and sent
           by the native Hub only. It is not inherited by a browser, Agent or Workbench. Changing
-          or removing the key invalidates older references. Stop discards outstanding replies;
+          or removing the key in Hub invalidates older references. The native unlock is reused for
+          up to 15 idle minutes or one hour total. After rotating a key elsewhere, use
+          <strong>Check saved key</strong> to refresh. Stop discards outstanding replies;
           it cannot withdraw a provider request already sent.</p>
         <p class="docs-copy">This Workbench path currently uses Chat Completions, not every provider's
           proprietary API. Hub and Installer assistant parity, installed WebView acceptance and broader

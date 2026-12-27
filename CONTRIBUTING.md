@@ -59,6 +59,51 @@ rewrite. See the [data lifecycle policy](docs/data-lifecycle.html#development-re
 - `make benchmark-report PROFILE=10k`
 - `cd apps/frontend && npm run typecheck`
 
+## Changing a study
+
+Start from the [modeling path](docs/current-architecture-map.md#workbench-modeling-path).
+For shared SDK changes, follow [the binding checklist](sdks/README.md#changing-a-shared-fem-binding);
+`./scripts/kyuubiki sync-sdk-solvers --check` detects stale client tables without writing them.
+
+From the repository root, start with the smallest relevant group:
+
+```sh
+./scripts/kyuubiki frontend-unit-test workbench-active-study workbench-heat-plane-contract workbench-viewport-space
+./scripts/kyuubiki frontend-unit-test durable-direct-run workbench-study-run-backend-service workbench-script-nav-controller
+./scripts/kyuubiki frontend-unit-test workbench-project-storage-controller workbench-project-analysis-reader workbench-job-history-controller
+```
+
+For a local UI loop, after installing frontend dependencies and the Playwright
+browser, use the short names of suites that call `installProjectWorkbenchTestHooks()`:
+
+```sh
+node tests/integration/workbench-ui-quick.mjs load-cases archive-reopen viewport-priority
+```
+
+This compiles one fresh, temporary editor for the batch. Each file still runs
+in its own process with its own mock backend and browser. It stops on the first
+failed file. Reproduce failures independently with e.g.
+`node tests/integration/workbench-ui-load-cases.test.mjs`. The quick path is
+not a solver test and does not replace the isolated CI runs.
+
+For a routing or persistence change, also exercise the **built** Workbench.
+Use a fresh frontend export (`npm run build` in `apps/frontend`), the release
+`kyuubiki-cli` and `kyuubiki-runtime` binaries in `workers/rust/target/release`,
+compiled `MIX_ENV=test` dependencies and app in `apps/web`, and a Playwright
+browser. From the root:
+
+```sh
+node tests/integration/workbench-direct-study-live.mjs
+node tests/integration/workbench-history-live.mjs
+```
+
+Each command runs disposable local Agents, a test Orchestra and a temporary
+SQLite library. The first checks refusal across clusters and compares the same
+model through both routes on a single cluster. The second reopens saved jobs
+and checks the project export without resubmitting. Both print their evidence
+directory under `outputs/`. These are not installed desktop or remote-host
+tests and do not replace the full regression suite.
+
 ## PostgreSQL Mode
 
 The Elixir orchestrator can run against PostgreSQL for durable job/result

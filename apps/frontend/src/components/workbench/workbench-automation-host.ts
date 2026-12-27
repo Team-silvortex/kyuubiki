@@ -24,12 +24,14 @@ export type EditorFollowHandle = {
 
 export type EditorObservation = Pick<BeamEditor, "beam" | "job" | "result"> & {
   projectId: string | null;
+  modelId: string | null;
   versionId: string | null;
 };
 
 export type WorkbenchFollowProps = {
   follow?: RefObject<EditorFollowHandle | null>;
   observe?: (state: EditorObservation) => void;
+  reviewSpatialResult?: boolean;
 };
 
 type AutomationPorts = Omit<EditorFollowHandle,"stand"> & {
@@ -38,6 +40,7 @@ type AutomationPorts = Omit<EditorFollowHandle,"stand"> & {
   pristineTruss3d: boolean;
   spatial: RefObject<SpatialObservation|null>;
   projectId: string | null;
+  modelId: string | null;
   versionId: string | null;
   read(): WorkbenchScriptSnapshot;
   invoke: WorkbenchScriptInvoker;
@@ -49,21 +52,21 @@ type AutomationPorts = Omit<EditorFollowHandle,"stand"> & {
 export function useWorkbenchAutomationHost(ports: AutomationPorts, { follow, observe }: WorkbenchFollowProps) {
   const latest = useRef(ports);
   useLayoutEffect(() => { latest.current = ports; });
-  function standEditor():StandEditor {
+  function trussEditor():StandEditor {
     const {projectionWorkspace:p,truss3d,pristineTruss3d}=latest.current;
     return {context:p.projectContext,pristine:!!p.starter?.pristine && pristineTruss3d,
       history:p.history!,model:truss3d,job:p.job,result:p.result};
   }
 
-  const { projectId, versionId, editor: { beam, job, result } } = ports;
+  const { projectId, modelId, versionId, editor: { beam, job, result } } = ports;
   useLayoutEffect(() => {
-    observe?.({ beam, job, result, projectId, versionId });
-  }, [observe, beam, job, result, projectId, versionId]);
+    observe?.({ beam, job, result, projectId, modelId, versionId });
+  }, [observe, beam, job, result, projectId, modelId, versionId]);
 
   useLayoutEffect(() => {
     if (!follow) return;
     const handle = {
-      get stand() { return standEditor(); },
+      get stand() { return trussEditor(); },
       harnessEditor: () => latest.current.harnessEditor(),
       get editor() { return latest.current.editor; },
       get projectionWorkspace() { return latest.current.projectionWorkspace; },
@@ -87,10 +90,9 @@ export function useWorkbenchAutomationHost(ports: AutomationPorts, { follow, obs
       getSnapshot: () => latest.current.read(),
       getProjectContext: () => latest.current.projectionWorkspace.projectContext,
       getBeamEditor: () => latest.current.editor,
-      getStandEditor: standEditor,
+      getStandEditor: trussEditor,
       getSpatialEditor: () => ({
-        model:latest.current.truss3d, scene:latest.current.spatial.current,
-        context:latest.current.projectionWorkspace.projectContext,
+        ...trussEditor(), scene: latest.current.spatial.current,
       }),
       getProjectionWorkspace: () => latest.current.projectionWorkspace,
       invokeAction: async (action, payload, source, note) => {

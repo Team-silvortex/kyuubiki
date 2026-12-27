@@ -52,9 +52,15 @@ export type TrussIdentity = Pick<TrussProof,"projectId"|"modelId"|"versionId"|"v
 // Reconstruct members from returned nodal motion, not from a summary metric.
 // All calculations here are SI. Only the final receipt uses mm and MPa.
 export function trussProof(ids: TrussIdentity, input: Truss2dJobInput | Truss3dJobInput, envelope: JobEnvelope): TrussProof {
-  const {job} = envelope, r = envelope.result as (Truss2dResult | Truss3dResult) & {total_strain_energy?:number};
+  const {job} = envelope;
   assert(job?.job_id === ids.jobId && job.worker_id && job.status === "completed" && job.has_result !== false &&
     job.project_id === ids.projectId && job.model_version_id === ids.versionId);
+  return { ...ids, workerId:job.worker_id, ...trussReading(input, envelope.result) };
+}
+
+// A direct solve has no project identity. Share the physical checks, not a fabricated identity.
+export function trussReading(input: Truss2dJobInput | Truss3dJobInput, result: unknown) {
+  const r = result as (Truss2dResult | Truss3dResult) & {total_strain_energy?:number};
   assert(sameTrussInput(r?.input,input) && Array.isArray(r.nodes) && Array.isArray(r.elements) &&
     r.nodes.length === input.nodes.length && r.elements.length === input.elements.length);
   // The approved input decides the dimension, never the returned envelope.
@@ -109,6 +115,6 @@ export function trussProof(ids: TrussIdentity, input: Truss2dJobInput | Truss3dJ
   assert(close(energyJ,work/2,0) && energyJ > 0 && close(max,r.max_displacement,0) &&
     close(peakMPa * 1e6, r.max_stress,0));
   if (r.total_strain_energy !== undefined) assert(close(energyJ,r.total_strain_energy,0));
-  return { ...ids, workerId:job.worker_id, maxMm:max*1000, peakMPa, energyJ, stressesMPa,
+  return { maxMm:max*1000, peakMPa, energyJ, stressesMPa,
     criticalBar:stressesMPa.findIndex(s => Math.abs(s) === peakMPa) };
 }

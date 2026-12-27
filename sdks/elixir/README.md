@@ -77,6 +77,9 @@ session =
 {:ok, submitted} = KyuubikiSdk.Session.submit_job(session, "truss_2d", %{"model" => %{}, "case" => %{}})
 {:ok, bundle} = KyuubikiSdk.AgentClient.run_study(session, "truss_2d", %{"model" => %{}, "case" => %{}}, timeout: 60_000)
 {:ok, nodes_page} = KyuubikiSdk.AgentClient.browse_result_chunks(session, bundle.terminal["job"]["job_id"], "nodes", offset: 0, limit: 250)
+# Alternative to run_study, not a resume operation: each call submits once.
+# Only status/result reads share the retry budget. Reconcile a missing submit
+# receipt before starting a new call; never replay an uncertain write.
 {:ok, retried} = KyuubikiSdk.AgentClient.run_study_with_retry(session, "truss_2d", %{"model" => %{}, "case" => %{}}, max_attempts: 3)
 {:ok, workflow_run} = KyuubikiSdk.AgentClient.run_workflow_catalog(session, "workflow.heat-to-thermo-quad-2d", %{"thermal_case" => %{"loadcase" => "baseline"}}, timeout: 60_000)
 workflow_runtime = workflow_run.workflow_runtime

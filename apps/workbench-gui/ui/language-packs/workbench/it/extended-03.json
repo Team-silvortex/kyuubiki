@@ -27,7 +27,7 @@
     "projectDescriptionField": "Descrizione",
     "projectEmpty": "Nessun progetto ancora",
     "projectExported": "Pacchetto di progetti esportato.",
-    "projectExportedPartial": "Pacchetto di progetti esportato con dati parziali. Non è stato possibile recuperare alcuni modelli o risultati in tempo.",
+    "projectExportedPartial": "Esportazione parziale del progetto. Il pacchetto non include i modelli o i risultati che non è stato possibile leggere o verificare.",
     "projectHeatToThermo": "Utilizzare le temperature nello studio termico",
     "projectHeatToThermoAction": "Risultato del calore mappato nello studio termico",
     "projectImported": "Pacchetto di progetti importato.",

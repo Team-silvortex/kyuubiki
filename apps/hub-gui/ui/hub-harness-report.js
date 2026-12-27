@@ -3,22 +3,7 @@ import { checkedOutcome, readTrial } from "./shared/harness-decision.js";
 import { assess, requirements, selectionConflict } from "./shared/harness-assessment.js";
 import { publicModelId } from "./hub-lese-planners.js";
 import { studyUsage } from "./hub-study-usage.js";
-
-const titles={
-  end_rotation:["Free-end rotation","自由端转角"],
-  max_displacement:["Peak displacement","最大位移"], max_stress:["Peak stress","最大应力"],
-  max_axial_force:["Peak axial force","最大轴力"],max_force:["Peak force","最大力"],
-  max_rotation:["Peak rotation","最大转角"],max_moment:["Peak moment","最大弯矩"],
-  max_heat_flux:["Peak heat flux","最大热流密度"],max_temperature:["Peak temperature","最高温度"],
-  max_torque:["Peak torque","最大扭矩"],max_temperature_gradient:["Peak gradient","最大温度梯度"],
-};
-export function metricLabel(key,unit,value,language) {
-  const name=titles[key]?.[Number(language.startsWith("zh"))]??key;
-  const [scale,display]=({m:[1000,"mm"],Pa:[1e-6,"MPa"],rad:[1000,"mrad"]})[unit]??[1,unit];
-  const converted=value*scale;
-  const valid=Number.isFinite(converted) && (converted!==0 || value===0);
-  return [name,Number((valid?converted:value).toPrecision(7))+" "+(valid?display:unit)];
-}
+import { metricLabel, metricName } from "./shared/harness-readout.js";
 
 // One rendering for the live panel and the offline record. Never use rounded
 // display values to decide whether a selection is eligible.
@@ -31,13 +16,13 @@ export function trialFacts(row,language,goal) {
     return {name,value,detail:key+" · "+row.metrics[key]+" "+unit};
   });
   for (const c of checks) {
-    const name=titles[c.metric][Number(zh)];
+    const name=metricName(c.metric,language);
     const gap=c.limit-c.value;
     const short=Number(c.value.toPrecision(8));
     const reading=short===c.limit && gap!==0 ? c.value : short;
     const value=reading+(c.within?" ≤ ":" > ")+c.limit+" "+c.unit;
     const detail=(zh?"余量 ":"Margin ")+Number(gap.toPrecision(6))+" "+c.unit;
-    facts.push({name,value,detail,within:c.within});
+    facts.push({name,value,detail,within:c.within,metric:c.metric});
   }
   if (volumeMm3!==undefined) facts.push({name:zh?"杆件体积":"Member volume",
     value:Number(volumeMm3.toPrecision(8))+" mm³",detail:"Σ A·L = "+volumeMm3+" mm³"});
@@ -57,15 +42,23 @@ export function harnessDocument({history,selection,phase,jobs},usage,language,ag
     const {trial,projectId,modelId,versionId,jobId,workerId,metrics,readings}=item;
     const source=item.temperatureFrom;
     const provenance=source===undefined ? {} : {temperatureFrom:source};
-    const checked=readTrial({input:item.input,base:item.base,label:"trial",...provenance},[item.input.tool],trials);
+    const plan=item.inspect===undefined ? {} : {inspect:item.inspect};
+    const checked=readTrial({input:item.input,base:item.base,label:"trial",...provenance,...plan},[item.input.tool],trials);
+    // A planned view is not evidence. Only include the bounded vocabulary
+    // after all corresponding Workbench acknowledgements arrived in order.
+    const {inspect}=checked;
+    if (inspect ? !Array.isArray(item.inspected) || item.inspected.length!==inspect.length ||
+        inspect.some((step,index)=>item.inspected[index]!==step) : item.inspected!==undefined)
+      throw Error("harness:viewport_unconfirmed");
     const proof={trial,projectId,modelId,versionId,jobId,workerId,metrics,readings};
     checkedOutcome(proof,checked,trials,agents);
     const {input,base}=checked;
     const tool=toolFor(input.tool,[input.tool]);
     trials.push({...proof,input,base,...provenance});
     const field=source?" · ΔT ← #"+source.trial+" ("+(zh?"基准 ":"ref. ")+source.referenceC+" °C)":"";
-    facts.push(["#"+trial+" · "+tool.kind+(base?" ← #"+base:"")+field,
-      trialFacts(trials.at(-1),language,goal).map(f=>f.name+" "+f.value).join(" · ")]);
+    const values=trialFacts(trials.at(-1),language,goal).map(f=>f.name+" "+f.value);
+    if (inspect) values.push((zh?"已确认视图：":"Confirmed views: ")+inspect.join(" → "));
+    facts.push(["#"+trial+" · "+tool.kind+(base?" ← #"+base:"")+field,values.join(" · ")]);
   }
   const conflict=selectionConflict(trials,selection,requirements(goal));
   if (conflict) throw Error("harness:"+conflict);

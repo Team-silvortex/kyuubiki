@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { WorkbenchCopy } from "./workbench-copy";
 import { WorkbenchImmersiveSave, type useWorkbenchImmersiveSave } from "./workbench-immersive-save";
 import type { JobState } from "@/lib/api/fem-shared";
@@ -64,6 +64,15 @@ export function WorkbenchResearchActions({ t, save, execution, activePage,
   jobActive, job, preview, hasResult, onStudy, onModel, onResult }: Props) {
   const [saveOpen, setSaveOpen] = useState(false);
   const panelId = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const root = panel.current;
+    if (!root || !saveOpen) return;
+    // Saving disables the focused button. Keep Escape in this panel, not the viewport.
+    if (save.busy && (document.activeElement === document.body || root.contains(document.activeElement))) {
+      root.focus({ preventScroll: true });
+    }
+  }, [save.busy, saveOpen]);
   const { busy, awaitingReceipt, cancelling, error, run } = execution;
   return <section className="research-actions" data-workbench-research="toolbar" aria-label={t.actions}>
     <WorkbenchRunPreview preview={preview} t={t} onStudy={onStudy} />
@@ -93,9 +102,11 @@ export function WorkbenchResearchActions({ t, save, execution, activePage,
         : job ? <>{t.status}: <b>{job.status}</b> · <bdi>{job.job_id}</bdi>{job.worker_id && <> · {t.worker}: <bdi>{job.worker_id}</bdi></>}</> : null}
     </div>
     {error ? <p className="research-actions__feedback" role="alert">{error}</p> : null}
-    {saveOpen ? <div id={panelId} className="research-actions__save"
+    {saveOpen ? <div id={panelId} ref={panel} tabIndex={-1} className="research-actions__save"
       data-workbench-research="save" onKeyDown={(event) => {
-        if (event.key === "Escape") {
+        if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          event.stopPropagation();
           setSaveOpen(false);
           event.currentTarget.closest(".research-actions")?.querySelector<HTMLButtonElement>(
             '[data-workbench-research-action="save"]')?.focus();

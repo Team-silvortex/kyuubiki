@@ -45,14 +45,10 @@ export async function runGate(service: Service, items: MigrationPreview[], progr
         await runTrial(service, item, c.inputs, owns, (trial) => {
           row.receipts = trial.receipts;
           publish({ ...row });
-        }, { pollMs, inspectPair(a, b) {
+        }, { pollMs, jobIds: jobs, inspectPair(a, b) {
           row.checks = evaluateGate(policy, item.before, item.after, a, b);
         } });
         if (!owns()) throw Error("interrupted");
-        for (const receipt of row.receipts) {
-          if (!receipt.id || jobs.has(receipt.id)) throw Error("receipt");
-          jobs.add(receipt.id);
-        }
         const ok = row.receipts.length === 2 && row.receipts.every((r) => r.status === "completed") &&
           row.checks.length > 0 && row.checks.every((check) => check.pass);
         row.state = ok ? "passed" : "blocked";

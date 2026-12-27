@@ -144,7 +144,7 @@ async function executeWorkbenchScriptProjectModelAction({
       if (action === "model/checkPendingSave") return { ok: true, action, checkpoint: await checkpointRecovery.check(key) };
       if (action === "model/acknowledgeSave") return { ok: true, action, checkpoint: await checkpointRecovery.acknowledge(key) };
       if (!openModelVersionById) throw new Error("checkpoint:recovery_unavailable");
-      const isCurrent = whileOwned(projectContext.begin());
+      const isCurrent = whileOwned(projectContext.beginDraftAction());
       return { ok: true, action, checkpoint: await checkpointRecovery.open(key, async (id, guard, owner) => {
         if (!isCurrent()) throw new Error("checkpoint:context_changed");
         // A different window may have added this model. Project export uses the
@@ -357,7 +357,7 @@ async function executeWorkbenchScriptProjectModelAction({
       const material = typeof payload.material === "string" ? payload.material.trim() :
         typeof serialized.material === "string" ? serialized.material : activeMaterial;
       const ownsSource = captureWriteSource(!selectedModelId || action === "model/saveAs" ? "project" : "model");
-      let isCurrent = whileOwned(projectContext.begin());
+      let isCurrent = whileOwned(projectContext.beginDraftAction());
       const payloadModel: Record<string, unknown> = { ...serialized, name, material };
       const modelPayload: WorkbenchModelCreateInput = {
         ...(typeof payload.request_id === "string" ? { request_id: payload.request_id } : {}),

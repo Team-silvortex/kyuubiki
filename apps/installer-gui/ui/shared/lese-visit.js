@@ -1,15 +1,30 @@
 import { Bridge, guardBindings } from "./lese-bridge.js";
+// Admission is the only correctable native failure. Do not carry a VM
+// message, source or error object across the boundary to the planner.
+function nativeFailure(error, untouched) {
+    const message = error instanceof Error ? error.message : error;
+    if (untouched && typeof message === "string") {
+        if (message === "lese:admission")
+            return Error(message);
+        const match = /^lese:admission:(syntax|control|operation|binding|operand|helper|complexity|result|entry|lse\d{4}:([1-9]\d{0,3}):([1-9]\d{0,3}))$/.exec(message);
+        if (match && (!match[2] || (Number(match[2]) <= 8193 && Number(match[3]) <= 8193))) {
+            return Object.assign(Error("lese:admission"), { diagnostic: match[1] });
+        }
+    }
+    return Error("lese:transport");
+}
 // Only desktop shells own a carrier. Workbench uses an already paired private port.
 export async function runNativeLese(invoke, scope, source, exchange, signal, args = {}) {
     const Channel = window.__TAURI__?.core?.Channel;
     if (!Channel || signal.aborted)
         throw Error("lese:unavailable");
     const effects = new Channel();
-    let closed = false, failure = false;
+    let closed = false, started = false;
     const reply = (reply) => invoke("lese_reply", { session: scope.session, reply });
     const cancel = () => { closed = true; void reply(null).catch(() => { }); };
     signal.addEventListener("abort", cancel, { once: true });
     effects.onmessage = async (request) => {
+        started = true;
         try {
             if (closed || request.window !== scope.window || request.epoch !== scope.epoch ||
                 request.session !== scope.session)
@@ -19,15 +34,30 @@ export async function runNativeLese(invoke, scope, source, exchange, signal, arg
                 await reply(response);
         }
         catch {
-            failure = true;
             cancel();
         }
     };
     try {
-        const raw = await invoke("lese_execute", { scope, source, arguments: args, effects });
-        if (closed || failure || typeof raw !== "string")
+        let raw;
+        try {
+            raw = await invoke("lese_execute", { scope, source, arguments: args, effects });
+        }
+        catch (error) {
+            throw nativeFailure(error, !started && !closed && !signal.aborted);
+        }
+        if (closed || typeof raw !== "string")
             throw Error("lese:transport");
-        return JSON.parse(raw);
+        let report;
+        try {
+            report = JSON.parse(raw);
+        }
+        catch {
+            throw Error("lese:transport");
+        }
+        if (!report?.result || report.possible_partial_effects || report.execution_failure ||
+            report.status === "failed" || report.status === "cancelled")
+            throw Error("lese:transport");
+        return report;
     }
     finally {
         signal.removeEventListener("abort", cancel);
@@ -51,10 +81,12 @@ export function visitProgram(output, action) {
   ${read})))` : `fn main() =
   ${read}`;
 }
-export async function runObservedLese({ invoke, scope, source, signal, controls, check, output, action }) {
+export async function runObservedLese({ invoke, scope, source, signal, controls, check, output, action, control }) {
+    if (control !== undefined && (control !== action || !Object.hasOwn(controls, control)))
+        throw Error("lese:control");
     const visit = registeredVisit(scope, controls, check);
     try {
-        const raw = await runNativeLese(invoke, scope, source, visit.handle, signal);
+        const raw = await runNativeLese(invoke, scope, source, visit.handle, signal, control ? { control } : {});
         check();
         const result = raw?.result;
         if (result?.type !== "string" || typeof result.value !== "string")

@@ -10,11 +10,11 @@ import { ModelSelectionStrip, WorkbenchModelToolsCard } from "@/components/workb
 import { WorkbenchParametricCard } from "@/components/workbench/model/workbench-parametric-card";
 import { WorkbenchPanelConvergence } from "@/components/workbench/model/workbench-panel-convergence";
 import { WorkbenchPanelEdge } from "@/components/workbench/model/workbench-panel-edge";
-import { WorkbenchHierarchy } from "./model/workbench-hierarchy";
+import { NodeValue, WorkbenchHierarchy } from "./model/workbench-hierarchy";
 import type { AxialDisplayNode } from "./workbench-viewport-core";
 import { WorkbenchTruss3dTreeCard } from "@/components/workbench/model/workbench-truss3d-tree-card";
 import { MATERIAL_PRESETS } from "@/lib/materials";
-import { fixed, scientific } from "@/lib/workbench/helpers";
+import { compactStudyNumber, scientific } from "@/lib/workbench/helpers";
 import { classifyStudyKindDomain } from "@/lib/workbench/view-models";
 
 const WorkbenchModelBatchCard = dynamic(() => import("./model/workbench-model-batch-card").then((module) => module.WorkbenchModelBatchCard));
@@ -368,7 +368,8 @@ export function buildWorkbenchModelContent(props: Record<string, any>) {
         rows: axialPoints.map(({ index, x }) => ({ index, x, id: "N" + index })),
         onPick: index => { setSelectedNode(index); setSelectedElement(null); },
         columns: <><span>ID</span><span>X (m)</span></>,
-        render: node => <><strong>{node.id}</strong><span>{fixed(node.x, 3)}</span></>,
+        layout: "model-tree-axial",
+        render: node => <><strong>{node.id}</strong><NodeValue axis="X" value={node.x} /></>,
       }}
       members={{
         label: t.totalElements,
@@ -395,7 +396,7 @@ export function buildWorkbenchModelContent(props: Record<string, any>) {
         ...element,
         property: isSpring3d
           ? scientific(spring3dModel.elements[element.index]?.stiffness)
-          : fixed(activeTruss3dModel.elements[element.index]?.area, 4),
+          : compactStudyNumber(activeTruss3dModel.elements[element.index]?.area),
       }))}
       onSelectNode={props.handleTruss3dNodePick}
       onSelectElement={(index) => {

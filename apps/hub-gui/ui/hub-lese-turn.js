@@ -25,7 +25,7 @@ export function studyTurns({author,carrier,check,waitVisible,send}) {
     program=await author.write(stage,trials,msg.feedback);
     await waitVisible();
     onExecute();
-    observed=await carrier.run(msg.scope,program.source);
+    observed=await carrier.run(msg.scope,program.source,program.control);
     check();
     afterExecute();
     send(observed===null ? {op:"rejected"} : {op:"observed",result:observed});

@@ -1,12 +1,16 @@
 import { solverInput, toolFor, type Experiment } from "../../../../desktop-shared/src/harness-tools.ts";
 import { checkedOutcome, type RecordOfTrial, type Trial } from "../../../../desktop-shared/src/harness-decision.ts";
 import type { JobState } from "../api/fem-shared";
+import type { ModelVersionRecord } from "../api/project-types";
+import type { WorkbenchStudyResult } from "../workbench/study-run-backend-service-core";
+import { InvalidStudyResult } from "../workbench/history-result-kind";
+import { checkedStudyResult } from "../workbench/study-result-records";
 import type { ImportedModel } from "../models/model-import-types";
 import type { WorkbenchProjectContext } from "../workbench/project-context";
-import { parsePlaygroundModel } from "../models/model-import";
+import { parseModelPayload } from "../models/model-import";
 import { captureWorkbenchDocumentAuthority } from "../api/authority-document-lifecycle.ts";
 import type { StudyControls } from "./editor-study-port";
-import { sameRecords } from "./field-study-proof";
+import { sameRecords } from "../workbench/same-records.ts";
 
 function ensure(condition:unknown, code="changed"):asserts condition {
   if (!condition) throw Error("harness:"+code);
@@ -40,23 +44,32 @@ export function prepareImport(input:Experiment,name:string) {
   const kind=toolFor(input.tool,[input.tool]).kind;
   const gpa=Number(payload.elements[0].youngs_modulus)/1e9;
   const material=Number.isFinite(gpa) ? {material:String(gpa),youngs_modulus_gpa:gpa} : {};
-  const parsed=parsePlaygroundModel(JSON.stringify({kind,name,...material,...payload}));
+  const parsed=parseModelPayload({kind,name,...material,...payload});
   ensure(parsed.kind===kind && "model" in parsed && matchesExperiment(input,parsed.model),"import");
   return parsed;
 }
+
+type SavedTrial = {
+  version: ModelVersionRecord;
+  modelName: string;
+  job: JobState;
+  result: WorkbenchStudyResult;
+};
 
 // The session compares editor snapshots by identity across each asynchronous step.
 export type HarnessEditor = {
   readonly context: WorkbenchProjectContext;
   readonly history: readonly unknown[];
   readonly pristine: boolean;
-  readonly result: unknown;
+  readonly result: WorkbenchStudyResult | null;
   readonly job: JobState | null;
   mesh(): unknown;
-  importModel(parsed: ImportedModel): void;
+  resetActiveResult(): void;
+  importModel(parsed: ImportedModel, saved?: SavedTrial): void;
 };
 
 type Controls=StudyControls<unknown,HarnessEditor>;
+export type SolveRevision=Pick<RecordOfTrial,"modelId"|"versionId"|"projectId">;
 type Phase="project"|"preview"|"save"|"solve"|"verify";
 type Receipt={ok?:boolean;action?:string;contextChanged?:boolean;projectId?:string;modelId?:string;
   jobId?:string;status?:string;completion?:string};
@@ -88,25 +101,47 @@ export function harnessEditorSession(c:Controls, verifyPool:()=>Promise<void>, a
     bound=next.context.capture();
   }
   const history:RecordOfTrial[]=[];
-  async function verifyVersion(ref:Pick<RecordOfTrial,"modelId"|"versionId"|"projectId"|"input">) {
+  // Keep the already verified editor values local to this bounded session.
+  // A model chooses an ordinal, never a project, job ID or result payload.
+  const results:WorkbenchStudyResult[]=[];
+  type SavedInput=SolveRevision & {input:Experiment};
+  function rejectRecord(ref:SavedInput, code:string):never {
+    // The editor may have displayed a terminal poll before independent
+    // readback. Retract only that display, never an unrelated trial or edit.
+    if (before.job && before.project===ref.projectId && before.model===ref.modelId && before.version===ref.versionId) {
+      guard();
+      c.editor().resetActiveResult();
+      throw Error("harness:result_mismatch");
+    }
+    throw Error("harness:"+code);
+  }
+  function verifyRecord(ref:SavedInput, matches:unknown, code:string):asserts matches {
+    if (!matches) rejectRecord(ref,code);
+  }
+  async function verifyVersion(ref:SavedInput) {
     guard();
     const kind=toolFor(ref.input.tool,[ref.input.tool]).kind;
     const {version}=await c.readVersion(ref.versionId);
     guard();
-    ensure(version?.version_id===ref.versionId && version.version_number===1 &&
+    verifyRecord(ref,version?.version_id===ref.versionId && version.version_number===1 &&
       version.project_id===ref.projectId && version.model_id===ref.modelId && version.kind===kind &&
       matchesExperiment(ref.input,version.payload),"version");
     const {model}=await c.readModel(ref.modelId);
     guard();
-    if (model?.latest_version_id!==ref.versionId) {
-      c.superseded();
+    verifyRecord(ref,model?.project_id===ref.projectId && model.model_id===ref.modelId && model.kind===kind,"model");
+    if (model.latest_version_id!==ref.versionId) {
+      // Invalidating another trial must not clear the current editor's result.
+      if (before.model===ref.modelId) c.superseded();
       throw Error("harness:superseded");
     }
-    ensure(model.project_id===ref.projectId && model.model_id===ref.modelId && model.kind===kind,"model");
+    return {version,modelName:model.name};
   }
   async function verifyHistory() {
     guard();
-    for (const row of history) await verifyVersion(row);
+    // Read the visible model last, including after a switch to an earlier trial.
+    const current=history.find(row=>row.modelId===before.model);
+    for (const row of history) if (row!==current) await verifyVersion(row);
+    if (current) await verifyVersion(current);
     guard();
   }
   async function invoke(action:string,payload?:Record<string,unknown>) {
@@ -116,7 +151,7 @@ export function harnessEditorSession(c:Controls, verifyPool:()=>Promise<void>, a
     ensure(result?.ok && result.action===action && !result.contextChanged,"unconfirmed");
     return result;
   }
-  async function execute(trial:Trial, phase:(step:Phase)=>void) {
+  async function execute(trial:Trial, phase:(step:Phase,solve?:SolveRevision)=>void) {
     const ordinal=history.length+1, title=name+" · "+ordinal;
     const parsed=prepareImport(trial.input,title);
     const check=async()=>{
@@ -146,7 +181,6 @@ export function harnessEditorSession(c:Controls, verifyPool:()=>Promise<void>, a
       accept(next);
       c.pending(null);
     }
-    phase("preview");
     await c.beforeDispatch(verifyHistory);
     guard();
     c.editor().importModel(parsed);
@@ -155,6 +189,9 @@ export function harnessEditorSession(c:Controls, verifyPool:()=>Promise<void>, a
       !drafted.result && drafted.history!==before.history && drafted.kind===parsed.kind &&
       matchesExperiment(trial.input,drafted.mesh),"preview");
     accept(drafted);
+    // History checks can take several frames. Never announce a new preview
+    // while the previous solved mesh and its selection are still on screen.
+    phase("preview");
     await c.checkpoint(550);
     phase("save");
     await c.beforeDispatch(check);
@@ -170,7 +207,7 @@ export function harnessEditorSession(c:Controls, verifyPool:()=>Promise<void>, a
     accept(stored);
     await verifyVersion(ref);
     c.pending(null);
-    phase("solve");
+    phase("solve",{projectId:ref.projectId,modelId:ref.modelId,versionId:ref.versionId});
     await c.beforeDispatch(async()=>{await check();await verifyVersion(ref);});
     guard();
     ensure(matchesExperiment(trial.input,before.mesh),"draft");
@@ -186,21 +223,64 @@ export function harnessEditorSession(c:Controls, verifyPool:()=>Promise<void>, a
     const {job,result:raw}=await c.readJob(jobId);
     await verifyVersion(ref);
     const reading=raw as unknown as Data;
-    ensure(job?.status==="completed" && job.job_id===jobId && job.project_id===ref.projectId &&
+    verifyRecord(ref,job?.status==="completed" && job.job_id===jobId && job.project_id===ref.projectId &&
       job.model_version_id===ref.versionId && job.worker_id===solved.job.worker_id && job.has_result!==false &&
       matchesExperiment(trial.input,reading?.input) && sameRecords(reading,solved.result),"readback");
     const tool=toolFor(trial.input.tool,[trial.input.tool]);
     const metrics=Object.fromEntries(Object.keys(tool.quantities).map(k=>[k,reading[k]]));
-    ensure(Array.isArray(reading.nodes),"nodes");
-    const readings=reading.nodes.map((node,index)=>{
-      ensure(node?.index===index && node.id==="n"+index,"node");
-      return Object.keys(tool.probes).map(k=>node[k]);
-    });
+    const nodes=reading.nodes;
+    verifyRecord(ref,Array.isArray(nodes) && nodes.every((node,index)=>
+      node?.index===index && node.id==="n"+index),"nodes");
+    const readings=nodes.map(node=>Object.keys(tool.probes).map(k=>node[k]));
     const outcome={trial:ordinal,projectId:ref.projectId,modelId:ref.modelId,versionId:ref.versionId,
       jobId,workerId:job.worker_id,metrics,readings};
-    history.push(checkedOutcome(outcome,trial,history,agents));
+    // Matching responses can still share an invalid reading. Only commit a
+    // trial after the existing worker, quantity and boundary checks succeed.
+    let verified:RecordOfTrial;
+    try {
+      const checked=checkedStudyResult(job,solved.result);
+      // Do not silently reorder a result already rendered by the live editor.
+      ensure(checked.kind===tool.kind && checked.result===solved.result,"readback");
+      verified=checkedOutcome(outcome,trial,history,agents);
+    } catch (error) {
+      if (!(error instanceof InvalidStudyResult) && !(error instanceof Error && error.message.startsWith("harness:"))) throw error;
+      rejectRecord(ref,"readback");
+    }
+    history.push(verified);
+    results.push(solved.result);
     c.pending(null);
     return outcome;
   }
-  return {guard,execute,verifyHistory,history};
+  async function select(ordinal:number) {
+    const row=history[ordinal-1], result=results[ordinal-1];
+    ensure(row && result && row.trial===ordinal,"selection_unconfirmed");
+    let saved:SavedTrial | undefined;
+    await c.beforeDispatch(async()=>{
+      guard();
+      const {job,result:raw}=await c.readJob(row.jobId);
+      guard();
+      verifyRecord(row,job?.status==="completed" && job.job_id===row.jobId && job.worker_id===row.workerId &&
+        job.project_id===row.projectId && job.model_version_id===row.versionId && job.has_result!==false &&
+        sameRecords(raw,result),"selection_unconfirmed");
+      // Read the chosen version last, after checking every earlier receipt.
+      for (const other of history) if (other!==row) await verifyVersion(other);
+      const source=await verifyVersion(row);
+      saved={...source,job,result};
+    });
+    guard();
+    ensure(saved,"selection_unconfirmed");
+    if (ordinal!==history.length) {
+      c.editor().importModel(prepareImport(row.input,saved.modelName),saved);
+      const restored=capture();
+      ensure(restored.context===before.context && restored.history!==before.history,"selection_unconfirmed");
+      accept(restored);
+    }
+    ensure(before.project===row.projectId && before.model===row.modelId && before.version===row.versionId &&
+      before.job?.job_id===row.jobId && before.job.status==="completed" && before.job.worker_id===row.workerId &&
+      before.result===result && matchesExperiment(row.input,before.mesh) && c.snapshot().hasResult,
+      "selection_unconfirmed");
+    return {trial:ordinal,projectId:before.project,modelId:before.model,versionId:before.version,
+      jobId:before.job.job_id,workerId:before.job.worker_id};
+  }
+  return {guard,execute,verifyHistory,history,select};
 }

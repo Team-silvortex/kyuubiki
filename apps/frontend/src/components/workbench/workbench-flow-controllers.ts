@@ -12,8 +12,9 @@ import { useWorkbenchAssistantController } from "@/components/workbench/workbenc
 import { createWorkbenchPrimaryActionsController } from "@/components/workbench/workbench-primary-actions-controller";
 import { createWorkbenchScriptInvoker } from "@/components/workbench/workbench-script-invoker";
 import { useWorkbenchScriptCommitBoundary, type WorkbenchScriptInvoker } from "@/components/workbench/workbench-script-commit-boundary";
+import { useResultSelection } from "./workbench-result-selection";
 import { buildWorkbenchUxGuardrailSummary } from "@/components/workbench/workbench-ux-guardrails";
-import { serializeCurrentModel } from "@/lib/workbench/helpers";
+import { serializeCurrentModel } from "@/lib/models/modeler-export";
 import { createWorkbenchModelBatchController } from "./workbench-model-batch-controller";
 import { useLoadCaseController } from "./workbench-load-cases";
 
@@ -210,8 +211,10 @@ export function useWorkbenchFlowControllers(props: ReturnType<typeof buildWorkbe
     cancelRoute.current = route;
     return () => route.abort();
   }, [props.directMeshEndpointsText, props.directMeshApiToken, props.frontendRuntimeMode, props.selectedProjectId]);
+  const prepareResultSelection = useResultSelection(props.selectionView);
   const invokeScriptAction: WorkbenchScriptInvoker = useWorkbenchScriptCommitBoundary(createWorkbenchScriptInvoker({
     cancelRoute,
+    prepareResultSelection,
     cases,
     selectionController: props.selectionController,
     batchModelController,
@@ -221,6 +224,7 @@ export function useWorkbenchFlowControllers(props: ReturnType<typeof buildWorkbe
     language: props.language,
     frontendRuntimeMode: props.frontendRuntimeMode,
     directMeshEndpointsText: props.directMeshEndpointsText,
+    getDirectRuntimeConflict: props.getDirectRuntimeConflict,
     uxGuardrailSummary: buildWorkbenchUxGuardrailSummary({
       frontendRuntimeMode: props.frontendRuntimeMode === "direct_mesh_gui" ? "direct_mesh_gui" : "orchestrated_gui",
       healthStatus: props.health?.status,
@@ -293,31 +297,7 @@ export function useWorkbenchFlowControllers(props: ReturnType<typeof buildWorkbe
       void completion.catch(() => {});
       return structuredClone(panelSession.getSnapshot());
     },
-    serializeCurrentModel: () =>
-      serializeCurrentModel(
-        props.studyKind,
-        props.loadedModelName,
-        props.activeMaterial,
-        props.axialForm,
-        props.heatBarModel,
-        props.heatPlaneModel,
-        props.thermalBarModel,
-        props.thermalBeamModel,
-        props.thermalFrameModel,
-        props.thermalTrussModel,
-        props.trussModel,
-        props.thermalTruss3dModel,
-        props.truss3dModel,
-        props.planeModel,
-        props.frameModel,
-        props.beamModel,
-        props.torsionModel,
-        props.springModel,
-        props.spring2dModel,
-        props.spring3dModel,
-        props.parametric,
-        props.round,
-      ),
+    serializeCurrentModel: () => serializeCurrentModel(props, props.round),
     projectLibraryBackendService: props.projectLibraryBackendService,
     projectRequiredLabel: props.t.projectRequired,
     defaultProjectLabel: props.t.defaultProject,

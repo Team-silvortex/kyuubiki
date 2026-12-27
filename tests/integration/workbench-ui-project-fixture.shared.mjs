@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { after, before } from "node:test";
 
 import { launchIntegrationBrowser } from "./playwright-browser.shared.mjs";
-import { chromium, startIsolatedWorkbenchUiRuntime, workbenchUrl } from "./workbench-ui-isolated.shared.mjs";
+import { chromium, startProjectTestRuntime, workbenchUrl } from "./workbench-ui-isolated.shared.mjs";
 
 export const PROJECT_ID = "qualification-project";
 export let runtime;
@@ -12,7 +12,7 @@ export let initialProject;
 
 export function installProjectWorkbenchTestHooks() {
   before(async () => {
-    runtime = await startIsolatedWorkbenchUiRuntime();
+    runtime = await startProjectTestRuntime();
     initialProject = structuredClone(runtime.state.projects[0]);
     browser = await launchIntegrationBrowser(chromium);
   }, { timeout: 180_000 });

@@ -1,6 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { launchIntegrationBrowser } from "./playwright-browser.shared.mjs";
+import { waitForFrontend } from "./http-preview-lifecycle.shared.mjs";
+
+test("editor startup reports three successive server failures without waiting for the outer timeout", async t => {
+  const statuses = [503, 404, 500, 502, 503];
+  let attempts = 0;
+  t.mock.method(globalThis, "fetch", async () => new Response(null, { status: statuses[attempts++] ?? 200 }));
+  await assert.rejects(
+    waitForFrontend("http://127.0.0.1:12345", { exitCode: null }, () => "compile diagnostic", 5000),
+    /returned 503\ncompile diagnostic/,
+  );
+  assert.equal(attempts, statuses.length);
+});
+
+test("editor startup reports a killed compiler even with no exit code", async t => {
+  t.mock.method(globalThis, "fetch", () => assert.fail("contacted a dead compiler"));
+  await assert.rejects(
+    waitForFrontend("http://127.0.0.1:12345", { exitCode: null, signalCode: "SIGTERM" }, () => "stopped"),
+    /exited with SIGTERM\nstopped/,
+  );
+});
 
 test("browser launch retries one pre-page libdbus crash without changing options", async (t) => {
   t.mock.method(console, "warn", () => {});

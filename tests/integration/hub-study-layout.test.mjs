@@ -11,6 +11,36 @@ const { builtins, localeSource } = await json("config/localization/ui-copy-modul
 const languages = [...builtins, ...(await json(localeSource)).locales.map(row => row.language)];
 const { minWidth: width, minHeight: height } = (await json("apps/hub-gui/src-tauri/tauri.conf.json")).app.windows[0];
 
+test("Hub: previewing research limits updates the budget without reading the key field", async t => {
+  const browser = await launchStudyBrowser();
+  t.after(() => browser.close());
+  const run = await missionBrowser(browser, {width:980, height:800, language:"en"});
+  t.after(() => run.context.close());
+  await run.open();
+  const {scope, reads} = await run.page.evaluate(() => {
+    const key = document.getElementById("assistant-api-key");
+    const rounds = document.getElementById("mission-rounds");
+    const scope = document.getElementById("mission-scope");
+    let reads = 0;
+    Object.defineProperty(key, "value", {configurable:true, get() { reads++; return ""; }});
+    try {
+      const budgets = ["1", "2"].map(value => {
+        rounds.value = value;
+        rounds.dispatchEvent(new Event("input", {bubbles:true}));
+        return scope.textContent;
+      });
+      return {scope:budgets, reads};
+    } finally {
+      delete key.value;
+    }
+  });
+  assert.notEqual(scope[0], scope[1]);
+  assert.equal(reads, 0);
+  assert.deepEqual(run.requests, []);
+  assert.deepEqual(run.submissions, []);
+  assert.deepEqual(run.errors, []);
+});
+
 test("Hub stand: bounds, case count and consent follow the actual draft", {timeout:45_000}, async t=>{
   const browser=await launchStudyBrowser();
   t.after(()=>browser.close());
@@ -176,7 +206,7 @@ test("Hub Lese: long planner traces never push take over or export off a compact
   await page.locator("#mission-lese-beam").click();
   for (const running of [true,false]) {
     const result=await page.evaluate(async running=>{
-      const {renderStudyMeter}=await import("./hub-research.js");
+      const {renderStudyMeter}=await import("./hub-study-view.js");
       const {plannerTrace}=await import("./hub-study-usage.js");
       const el=id=>document.getElementById("mission-"+id);
       const calls=Array.from({length:13},(_,i)=>({model:(i%2?"partner-":"primary-")+"W".repeat(120)}));

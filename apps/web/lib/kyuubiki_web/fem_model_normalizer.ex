@@ -86,17 +86,15 @@ defmodule KyuubikiWeb.FemModelNormalizer do
   def normalize_nonlinear_spring_1d(params),
     do: normalize_graph_model(params, :invalid_nonlinear_spring_model)
 
-  def normalize_contact_gap_1d(%{
-        "nodes" => nodes,
-        "elements" => elements,
-        "contacts" => contacts
-      })
-      when is_list(nodes) and is_list(elements) and is_list(contacts),
-      do: {:ok, %{"nodes" => nodes, "elements" => elements, "contacts" => contacts}}
+  def normalize_contact_gap_1d(%{"contacts" => contacts} = params) when is_list(contacts),
+    do: normalize_graph_model(params, :invalid_contact_gap_model)
 
-  def normalize_contact_gap_1d(%{nodes: nodes, elements: elements, contacts: contacts})
-      when is_list(nodes) and is_list(elements) and is_list(contacts),
-      do: {:ok, %{"nodes" => nodes, "elements" => elements, "contacts" => contacts}}
+  def normalize_contact_gap_1d(%{contacts: contacts} = params) when is_list(contacts) do
+    params
+    |> Map.delete(:contacts)
+    |> Map.put("contacts", contacts)
+    |> normalize_graph_model(:invalid_contact_gap_model)
+  end
 
   def normalize_contact_gap_1d(_params), do: {:error, :invalid_contact_gap_model}
 

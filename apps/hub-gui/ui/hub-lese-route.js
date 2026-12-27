@@ -12,7 +12,7 @@ const validId=id=>typeof id==="string" && /^[a-f0-9]{32}$/.test(id);
 
 // A click only prepares this visit. No long-running native work or modal
 // confirmation is allowed inside the VM's short effect deadline.
-async function claim({invoke,signal,check,epoch,action,title,source}) {
+async function claim({invoke,signal,check,epoch,action,title,source,control}) {
   let receipt="ready";
   const read=observation("Action request",()=>receipt);
   const controls={
@@ -20,7 +20,7 @@ async function claim({invoke,signal,check,epoch,action,title,source}) {
     [action]:navigation(title,read,(p,n)=>p==="ready" && n===0,()=>{receipt=uuid();}),
   };
   const value=await runObservedLese({invoke,signal,check,scope:{window:"hub",epoch,session:uuid()},
-    controls,source,output:"receipt",action});
+    controls,source,output:"receipt",action,control});
   if (!validId(receipt) || value!==receipt) throw Error("lese:readback");
   return receipt;
 }
@@ -99,7 +99,7 @@ export async function inspectRoute({kind="truss",offer,pool,peers,author,invoke,
     check();
     try {
       await claim({invoke,signal,check,epoch:instance,action:"inspect_services",
-        title:"Inspect running solvers",source:program.source});
+        title:"Inspect running solvers",source:program.source,control:program.control});
       check();
       author.accept(program);
       break;

@@ -38,13 +38,37 @@
         </p>
       </section>
 
-      <section class="docs-card docs-section">
-        <h2>Design rule</h2>
+      <section class="docs-card docs-section" id="choose-control">
+        <h2>Choose the controller, not a different solver</h2>
         <p class="docs-copy">
-          Mixing these surfaces makes boundaries fuzzy and introduces accidental
-          coupling. Keeping them distinct lets the project harden both frontend
-          automation and runtime automation safely.
+          Use the same truss input to learn the difference between a fresh solve,
+          a controller handoff and a retry. These interfaces have different
+          persistence guarantees.
         </p>
+        <ul class="docs-list">
+          <li><strong>Direct Agent, no VM.</strong> In Rust,
+            <code>KyuubikiSession::drive_direct</code> gives the caller the
+            measured result and remaining solves. Return a new input or stop.
+            This loop does not save a project in Orchestra.</li>
+          <li><strong>Control plane, native callback.</strong> Keep the
+            <code>ControlledStudy</code> handle. A callback may yield between
+            submission, waiting and reading the result. Pausing does not cancel
+            a submitted job. A terminal state may be failure or cancellation.</li>
+          <li><strong>Same handle, optional Lese.</strong> The separate Rust
+            adapter binds only the granted subset of <code>study.submit</code>,
+            <code>study.wait</code> and <code>study.read_result</code>.
+            A handoff does not grant a second submission. If submission is
+            uncertain, reconcile before creating a new study.</li>
+          <li><strong>Visible desktop.</strong> Use host-approved controls to
+            operate Hub, Installer and Workbench. The editor owns project
+            versions and independent readback. A script is neither a saved
+            credential nor a durable job journal.</li>
+        </ul>
+        <div class="docs-links">
+          <a class="docs-link" href="./tutorial-headless-rust.html#study-control">Run the truss example</a>
+          <a class="docs-link" href="./book-ch03-architecture-boundaries.html#study-ownership">Trace a desktop study</a>
+          <a class="docs-link" href="./tutorial-pwdt-automation.html#gui-language-contract">Compare GUI controls</a>
+        </div>
       </section>
 
       <section class="docs-card docs-section">

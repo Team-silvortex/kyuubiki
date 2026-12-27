@@ -21,6 +21,16 @@ function selectionController(count = 6, studyKind = "truss_3d") {
   return { controller, events };
 }
 
+test("planning an off-page spatial query neither commits nor overrides another pick", () => {
+  const { controller, events } = selectionController();
+  const plan = controller.planSelection3d({ kind: "indices", indices: [3, 5] });
+  assert.equal(plan.anchor, 3);
+  assert.deepEqual(events, []);
+  controller.select3d({ kind: "indices", indices: [4] });
+  assert.throws(() => plan.apply(), /stale_model/);
+  assert.deepEqual(events, [["nodes", [4]], ["anchor", 4], ["element", null], ["draft", []]]);
+});
+
 test("query selection updates actual 3D nodes without touching models, topology, results or history", () => {
   const { controller, events } = selectionController();
   assert.deepEqual(controller.select3d({ kind: "range", axis: "x", min: 1, max: 3 }), { selectedNodes: 3 });

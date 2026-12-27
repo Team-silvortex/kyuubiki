@@ -2,9 +2,9 @@
 
 import { useMemo } from "react";
 import { materialModelKey } from "./model/material-model-key";
-import { lineResultFieldValue, planeStressFill } from "@/components/workbench/workbench-result-helpers";
+import { lineResultFieldValue, planeStressFill, spatialFieldPeak } from "@/components/workbench/workbench-result-helpers";
 import { parseDirectMeshEndpoints } from "@/lib/workbench/helpers";
-import { clampChunkOffset } from "@/lib/workbench/result-window";
+import { resultWindowJumps as buildResultWindowJumps } from "@/lib/workbench/result-window";
 
 type WorkbenchVisualDerivedArgs = {
   studyKind: string;
@@ -22,10 +22,9 @@ type WorkbenchVisualDerivedArgs = {
   isTorsion: boolean;
   isTruss: boolean;
   isTruss3d: boolean;
-  activeResultWindow: { totalNodes: number; limit: number } | null;
+  activeResultWindow: { totalNodes: number; limit: number; offset: number } | null;
   activeResultWindowLimitBase: number;
   resultWindowMaxTotal: number;
-  resultWindowOffset: number;
   directMeshEndpointsText: string;
   immersiveViewport: boolean;
   immersiveToolDrawerOpen: boolean;
@@ -60,11 +59,11 @@ type WorkbenchVisualDerivedArgs = {
   axialResult: { tip_displacement?: number; max_stress?: number; reaction_force?: number } | null;
   trussResult: { nodes: any[]; max_stress?: number; max_displacement?: number } | null;
   thermalTrussResult: { nodes: any[]; max_stress?: number; max_displacement?: number } | null;
-  thermalTruss3dResult: { nodes: any[]; max_stress?: number; max_displacement?: number } | null;
-  truss3dResult: { nodes: any[]; max_stress?: number; max_displacement?: number } | null;
+  thermalTruss3dResult: { nodes: any[]; elements?: { stress: number }[]; max_stress?: number; max_displacement?: number } | null;
+  truss3dResult: { nodes: any[]; elements?: { stress: number }[]; max_stress?: number; max_displacement?: number } | null;
   springResult: { nodes: any[]; max_force?: number; max_displacement?: number } | null;
   spring2dResult: { nodes: any[]; max_force?: number; max_displacement?: number } | null;
-  spring3dResult: { nodes: any[]; max_force?: number; max_displacement?: number } | null;
+  spring3dResult: { nodes: any[]; elements?: { axial_force: number }[]; max_force?: number; max_displacement?: number } | null;
   activeSpringResult: { nodes: any[]; max_force?: number; max_displacement?: number } | null;
   beamResult: { nodes: any[]; max_stress?: number; max_rotation?: number; max_displacement?: number } | null;
   frameResult: { nodes: any[]; max_stress?: number; max_rotation?: number; max_displacement?: number } | null;
@@ -72,7 +71,7 @@ type WorkbenchVisualDerivedArgs = {
   heatPlaneTriangleResult: { max_temperature: number } | null;
   heatPlaneQuadResult: { max_temperature: number } | null;
   electrostaticPlaneResult: { max_potential: number } | null;
-  heatBarResult: { max_temperature?: number; nodes?: unknown[] } | null;
+  heatBarResult: { max_temperature?: number; max_heat_flux?: number; nodes?: unknown[] } | null;
   thermalBarResult: { max_displacement?: number; max_stress?: number; nodes?: unknown[] } | null;
   thermalBeamResult: { max_displacement?: number; max_stress?: number } | null;
   thermalFrameResult: { max_displacement?: number; max_stress?: number } | null;
@@ -123,7 +122,6 @@ export function useWorkbenchVisualDerived({
   activeResultWindow,
   activeResultWindowLimitBase,
   resultWindowMaxTotal,
-  resultWindowOffset,
   directMeshEndpointsText,
   immersiveViewport,
   immersiveToolDrawerOpen,
@@ -180,15 +178,19 @@ export function useWorkbenchVisualDerived({
   const trussElementColors = useMemo(
     () =>
       displayTrussElements.map((element) =>
-        (isFrameLike && activeFrameLikeResult) || (isBeam && activeBeamLikeResult) || (isTorsion && torsionResult)
-          ? planeStressFill(lineResultFieldValue(element, activeLineResultField), frameResultFieldMax)
-          : materialColorMap.get(element.material_id ?? "") ?? "#1677a3",
+        isHeatBar && heatBarResult
+          ? planeStressFill(Math.abs(element.stress), heatBarResult.max_heat_flux ?? 0)
+          : (isFrameLike && activeFrameLikeResult) || (isBeam && activeBeamLikeResult) || (isTorsion && torsionResult)
+            ? planeStressFill(lineResultFieldValue(element, activeLineResultField), frameResultFieldMax)
+            : materialColorMap.get(element.material_id ?? "") ?? "#1677a3",
       ),
     [
       activeBeamLikeResult,
       activeFrameLikeResult,
       activeLineResultField,
       displayTrussElements,
+      heatBarResult,
+      isHeatBar,
       frameResultFieldMax,
       isBeam,
       isFrameLike,
@@ -197,22 +199,17 @@ export function useWorkbenchVisualDerived({
       torsionResult,
     ],
   );
-
-  const hasTruss3dResult = Boolean(
-    (isSpring3d && spring3dResult) ||
-      (isThermalTruss3d && thermalTruss3dResult) ||
-      (isTruss3d && truss3dResult),
-  );
-
+  const spatialTrussResult = isThermalTruss3d ? thermalTruss3dResult : truss3dResult;
+  const spatialResult = isSpring3d ? spring3dResult : spatialTrussResult;
+  const hasTruss3dResult = isTruss3d && Boolean(spatialResult);
+  const spatialPeak = isSpring3d ? spring3dResult?.max_force : spatialTrussResult?.max_stress;
   const truss3dResultFieldMax = useMemo(
-    () =>
-      Math.max(
-        ...displayTruss3dElements.map((element) =>
-          Math.abs(isSpring3d ? element.axial_force : element.stress),
-        ),
-        0,
-      ),
-    [displayTruss3dElements, isSpring3d],
+    () => spatialFieldPeak(
+      spatialPeak,
+      spatialResult?.elements ?? displayTruss3dElements,
+      isSpring3d ? "axial_force" : "stress",
+    ),
+    [displayTruss3dElements, isSpring3d, spatialPeak, spatialResult],
   );
 
   const truss3dElementColors = useMemo(
@@ -262,22 +259,17 @@ export function useWorkbenchVisualDerived({
   const nodeCount = currentNodeCount();
 
   const activeResultWindowLimit = activeResultWindow?.limit ?? activeResultWindowLimitBase;
+  const resultWindowOffset = activeResultWindow?.offset ?? 0;
   const resultWindowStart = activeResultWindow ? Math.min(resultWindowOffset, Math.max(0, resultWindowMaxTotal - 1)) + 1 : 0;
   const resultWindowEnd = activeResultWindow ? Math.min(resultWindowOffset + activeResultWindowLimit, resultWindowMaxTotal) : 0;
   const resultWindowJumps = activeResultWindow
-    ? [
-        { label: t.jumpStart, offset: 0 },
-        { label: t.jumpQuarter, offset: clampChunkOffset(resultWindowMaxTotal * 0.25, resultWindowMaxTotal, activeResultWindowLimit) },
-        { label: t.jumpMid, offset: clampChunkOffset(resultWindowMaxTotal * 0.5, resultWindowMaxTotal, activeResultWindowLimit) },
-        { label: t.jumpThreeQuarter, offset: clampChunkOffset(resultWindowMaxTotal * 0.75, resultWindowMaxTotal, activeResultWindowLimit) },
-        { label: t.jumpEnd, offset: clampChunkOffset(Math.max(0, resultWindowMaxTotal - activeResultWindowLimit), resultWindowMaxTotal, activeResultWindowLimit) },
-      ].filter((jump, index, jumps) => jumps.findIndex((candidate) => candidate.offset === jump.offset) === index)
+    ? buildResultWindowJumps(resultWindowMaxTotal, activeResultWindowLimit, t)
     : [];
 
   const hasViewportDock = isTruss3d && ((immersiveViewport && immersiveToolDrawerOpen) || (showShortcutHints && immersiveHelpDrawerOpen));
   const showViewportToolStrip = isTruss3d && immersiveToolDrawerOpen;
   const shouldStretchSpaceViewport = isTruss3d && !hasViewportDock && !activeResultWindow;
-  const viewportPixelWidth = activeResultWindow
+  const viewportPixelWidth = activeResultWindow && !isHeatBar && !isBeam && !isTruss3d
     ? Math.min(3200, 980 + Math.ceil(resultWindowMaxTotal / activeResultWindowLimit) * 180)
     : undefined;
 

@@ -8,7 +8,13 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from kyuubiki_sdk import KyuubikiAgentClient, KyuubikiSession
+from kyuubiki_sdk import (
+    KyuubikiAgentClient,
+    KyuubikiHttpError,
+    KyuubikiRetryPolicy,
+    KyuubikiRpcError,
+    KyuubikiSession,
+)
 
 
 class _SmokeHandler(BaseHTTPRequestHandler):
@@ -85,6 +91,18 @@ class _SmokeHandler(BaseHTTPRequestHandler):
     }
 
     def do_POST(self) -> None:
+        if self.path == "/api/v1/fem/heat-bar-1d/jobs":
+            self.server.retry_calls.append("submit")
+            self._respond(202, {"job": {"job_id": "empty", "status": "queued"}})
+            return
+        if self.path == "/api/v1/fem/truss-3d/jobs":
+            self.server.retry_calls.append("submit")
+            self._respond(202, {"job": {"job_id": "two-errors", "status": "queued"}})
+            return
+        if self.path == "/api/v1/fem/beam-1d/jobs":
+            self.server.retry_calls.append("uncertain")
+            self._respond(503, {"error": "outcome unknown"})
+            return
         if self.path == "/api/v1/fem/axial-bar/jobs":
             self._respond(202, {"job": {"job_id": "job-axial", "status": "queued"}})
             return
@@ -92,10 +110,14 @@ class _SmokeHandler(BaseHTTPRequestHandler):
             self._respond(202, {"job": {"job_id": "job-thermal-frame-3d", "status": "queued"}})
             return
         if self.path == "/api/v1/fem/advection-diffusion-bar-1d/jobs":
+            self.server.retry_calls.append("submit")
             self._respond(202, {"job": {"job_id": "job-transport", "status": "queued"}})
             return
         if self.path == "/api/v1/fem/truss-2d/jobs":
             self._respond(202, {"job": {"job_id": "job-smoke", "status": "queued"}})
+            return
+        if self.path == "/api/v1/workflows/catalog/missing-id/jobs":
+            self._respond(202, {"job": {"status": "queued"}})
             return
         if self.path == "/api/v1/workflows/catalog/workflow.test-graph/jobs":
             self._respond(202, {"job": {"job_id": "workflow-catalog-job", "status": "queued"}})
@@ -107,6 +129,28 @@ class _SmokeHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
+        if parsed.path == "/api/v1/jobs/two-errors":
+            self.server.retry_calls.append("status")
+            if self.server.retry_calls.count("status") == 1:
+                self._respond(503, {"error": "status unavailable"})
+            else:
+                self._respond(200, {"job": {"job_id": "two-errors", "status": "completed"}})
+            return
+        if parsed.path == "/api/v1/results/two-errors":
+            self.server.retry_calls.append("result")
+            self._respond(503, {"error": "result unavailable"})
+            return
+        if parsed.path == "/api/v1/jobs/job-transport":
+            self.server.retry_calls.append("status")
+            self._respond(200, {"job": {"job_id": "job-transport", "status": "completed"}})
+            return
+        if parsed.path == "/api/v1/results/job-transport":
+            self.server.retry_calls.append("result")
+            if self.server.retry_calls.count("result") == 1:
+                self._respond(503, {"error": "temporary"})
+            else:
+                self._respond(200, {"job_id": "job-transport", "result": {"max_stress": 70000}})
+            return
 
         if parsed.path == "/api/v1/workflows/catalog":
             self._respond(200, self.workflow_catalog_payload)
@@ -143,6 +187,35 @@ class _SmokeHandler(BaseHTTPRequestHandler):
             return
         if parsed.path == "/api/v1/operators/solver.truss_2d":
             self._respond(200, {"operator": self.operator_catalog_payload["operators"][0]})
+            return
+        if parsed.path in ("/api/v1/jobs/wrong-terminal", "/api/v1/jobs/wrong-running", "/api/v1/jobs/missing-id"):
+            job = {"status": "running" if parsed.path.endswith("running") else "completed"}
+            if not parsed.path.endswith("missing-id"):
+                job["job_id"] = "previous"
+            self._respond(200, {"job": job})
+            return
+        if parsed.path == "/api/v1/jobs/empty":
+            self.server.retry_calls.append("status")
+            self._respond(200, {"job": {"job_id": "empty", "status": "completed"}})
+            return
+        if parsed.path == "/api/v1/results/empty":
+            self.server.retry_calls.append("result")
+            self._respond(200, {"job_id": "empty", "result": None})
+            return
+        if parsed.path == "/api/v1/results/absent":
+            self._respond(200, {"job_id": "absent"})
+            return
+        if parsed.path == "/api/v1/results/array":
+            self._respond(200, {"job_id": "array", "result": []})
+            return
+        if parsed.path == "/api/v1/jobs/known-failure":
+            self._respond(200, {"job": {"job_id": "known-failure", "status": "failed"}})
+            return
+        if parsed.path == "/api/v1/jobs/job-axial":
+            self._respond(200, {"job": {"job_id": "job-axial", "status": "completed"}})
+            return
+        if parsed.path in ("/api/v1/results/job-axial", "/api/v1/results/job-axial/chunks/nodes"):
+            self._respond(200, {"job_id": "previous", "result": {}, "kind": "nodes", "items": []})
             return
         if parsed.path == "/api/v1/jobs/job-smoke":
             self._respond(200, self.job_payload)
@@ -194,6 +267,23 @@ class _SmokeHandler(BaseHTTPRequestHandler):
                 },
             )
             return
+        if parsed.path.endswith("/chunks/nodes"):
+            job = parsed.path.split("/")[4]
+            if job in ("replay", "changed", "other-kind", "short", "past-end"):
+                page = dict(job_id=job, kind="nodes", offset=0, limit=2, returned=2, total=3, items=[0, 1])
+                if job == "past-end":
+                    page.update(offset=3, limit=1, returned=0, items=[])
+                elif parse_qs(parsed.query).get("offset") == ["2"] and job != "replay":
+                    page.update(offset=2, returned=1, items=[2])
+                    if job == "changed":
+                        page.update(total=4, returned=2, items=[2, 3])
+                    if job == "other-kind":
+                        page.update(kind="elements")
+                    if job == "short":
+                        page.update(items=[])
+                self._respond(200, page)
+                return
+
         if parsed.path == "/api/v1/results/job-smoke/chunks/nodes":
             self._respond(
                 200,
@@ -226,6 +316,7 @@ class SmokeTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.server = ThreadingHTTPServer(("127.0.0.1", 0), _SmokeHandler)
+        cls.server.retry_calls = []
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
         host, port = cls.server.server_address
@@ -236,6 +327,88 @@ class SmokeTest(unittest.TestCase):
         cls.server.shutdown()
         cls.server.server_close()
         cls.thread.join(timeout=1)
+
+    def test_retry_after_result_error_never_resubmits_or_polls_again(self) -> None:
+        agent = KyuubikiAgentClient(KyuubikiSession.from_control_plane(self.base_url))
+        policy = KyuubikiRetryPolicy(max_attempts=2, retry_on=("server",), backoff_s=0)
+        self.server.retry_calls.clear()
+        run = agent.run_study_with_retry("advection_diffusion_bar_1d", {}, retry_policy=policy)
+        self.assertEqual(run["attempt_count"], 2)
+        self.assertEqual(run["attempts"][0]["classification"], "server")
+        self.assertEqual(run["result"]["result"]["max_stress"], 70000)
+        self.assertEqual(self.server.retry_calls, ["submit", "status", "result", "result"])
+
+    def test_retry_budget_counts_status_and_result_errors_together(self) -> None:
+        agent = KyuubikiAgentClient(KyuubikiSession.from_control_plane(self.base_url))
+        self.server.retry_calls.clear()
+        with self.assertRaises(ValueError):
+            agent.run_study_with_retry("truss_3d", {}, retry_policy=KyuubikiRetryPolicy(max_attempts=0))
+        self.assertEqual(self.server.retry_calls, [])
+        policy = KyuubikiRetryPolicy(max_attempts=2, retry_on=("server",), backoff_s=0)
+        with self.assertRaises(KyuubikiHttpError) as exc:
+            agent.run_study_with_retry("truss_3d", {}, retry_policy=policy)
+        self.assertIn("result unavailable", exc.exception.body)
+        self.assertEqual(self.server.retry_calls, ["submit", "status", "status", "result"])
+
+    def test_retry_does_not_replay_an_uncertain_submission(self) -> None:
+        agent = KyuubikiAgentClient(KyuubikiSession.from_control_plane(self.base_url))
+        policy = KyuubikiRetryPolicy(max_attempts=2, retry_on=("server",), backoff_s=0)
+        self.server.retry_calls.clear()
+        with self.assertRaises(KyuubikiHttpError) as exc:
+            agent.run_study_with_retry("beam_1d", {}, retry_policy=policy)
+        self.assertEqual(exc.exception.status_code, 503)
+        self.assertEqual(self.server.retry_calls, ["uncertain"])
+
+    def test_completed_job_needs_a_matching_result_body_unless_only_status_is_requested(self) -> None:
+        session = KyuubikiSession.from_control_plane(self.base_url)
+        agent = KyuubikiAgentClient(session)
+        policy = KyuubikiRetryPolicy(max_attempts=2, retry_on=("rpc",), backoff_s=0)
+        self.server.retry_calls.clear()
+        with self.assertRaises(KyuubikiRpcError) as exc:
+            agent.run_study_with_retry("heat_bar_1d", {}, retry_policy=policy)
+        self.assertEqual(exc.exception.code, "result_shape")
+        self.assertEqual(self.server.retry_calls, ["submit", "status", "result"])
+        for job_id in ("absent", "array"):
+            with self.assertRaises(KyuubikiRpcError) as exc:
+                session.control_plane.fetch_result(job_id)
+            self.assertEqual(exc.exception.code, "result_shape")
+        self.assertIsNone(agent.fetch_job_bundle("empty", include_result=False)["result"])
+        self.assertEqual(self.server.retry_calls[-1], "status")
+
+    def test_indeterminate_receipts_do_not_become_success_or_solver_failure(self) -> None:
+        session = KyuubikiSession.from_control_plane(self.base_url)
+        agent = KyuubikiAgentClient(session)
+        for job_id in ("wrong-terminal", "wrong-running", "missing-id"):
+            with self.subTest(job_id=job_id):
+                with self.assertRaises(KyuubikiRpcError) as exc:
+                    session.wait_for_job(job_id, poll_interval_s=0.05, timeout_s=0.3)
+                self.assertEqual(exc.exception.code, "job_identity")
+        failure = session.wait_for_job("known-failure")
+        self.assertEqual(failure["terminal"]["job"]["status"], "failed")
+
+        for operation in (
+            lambda: session.submit_workflow_catalog_and_wait("missing-id"),
+            lambda: agent.run_study("bar_1d", {}),
+            lambda: agent.fetch_job_bundle("job-axial"),
+            lambda: agent.browse_result_chunks("job-axial", "nodes"),
+        ):
+            with self.assertRaises(KyuubikiRpcError) as exc:
+                operation()
+            self.assertEqual(exc.exception.code, "job_identity")
+        self.assertIsNone(agent.fetch_job_bundle("job-axial", include_result=False)["result"])
+
+    def test_chunk_scan_rejects_duplicate_and_inconsistent_pages(self) -> None:
+        agent = KyuubikiAgentClient(KyuubikiSession.from_control_plane(self.base_url))
+        for job in ("replay", "changed", "other-kind", "short"):
+            with self.subTest(job=job):
+                pages = agent.iter_result_chunks(job, "nodes", page_size=2)
+                self.assertEqual(next(pages)["items"], [0, 1])
+                with self.assertRaises(KyuubikiRpcError) as exc:
+                    next(pages)
+                self.assertEqual(exc.exception.code, "result_shape")
+                self.assertIsNone(next(pages, None))
+        self.assertEqual(agent.browse_result_chunks("past-end", "nodes", offset=5, limit=0)["items"], [])
+        self.assertEqual(list(agent.iter_result_chunks("job-smoke", "nodes", max_pages=0)), [])
 
     def test_agent_client_run_study_and_chunk_browse(self) -> None:
         session = KyuubikiSession.from_control_plane(self.base_url)

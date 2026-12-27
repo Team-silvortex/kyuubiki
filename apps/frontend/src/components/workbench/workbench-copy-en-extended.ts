@@ -208,7 +208,7 @@ export const copyEnExtended = {
     projectDeleted: "Project deleted.",
     projectRequired: "Create or select a project before saving models.",
     projectExported: "Project bundle exported.",
-    projectExportedPartial: "Project bundle exported with partial data. Some models or results could not be fetched in time.",
+    projectExportedPartial: "Partial export. The bundle omits models or results that could not be read or verified.",
     databaseExported: "Database snapshot exported.",
     projectImported: "Project bundle imported.",
     modelSaved: "Saved a new model version.",

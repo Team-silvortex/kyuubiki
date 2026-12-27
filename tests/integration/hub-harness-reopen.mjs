@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { ROOT } from "./desktop-shell-regression.shared.mjs";
 import { launchStudyBrowser } from "./hub-research.shared.mjs";
 import { physicalInput } from "./hub-harness-readback.shared.mjs";
+import { checkSpatialTrial } from "./hub-harness-spatial-audit.shared.mjs";
 
 const [folder,snapshot,name="harness-study.html"]=process.argv.slice(2);
 const native=/^outputs\/native-harness-[a-zA-Z0-9]{6}$/.test(folder);
@@ -40,13 +41,18 @@ try {
   assert.equal(report.format,"kyuubiki.harness-lese/v1");
   assert.deepEqual(report.progress,{phase:"done",jobs:report.trials.length});
   assert.ok(report.trials[report.selection-1] && report.trials.length>0);
+  const title=await page.locator("h1").textContent();
+  assert.equal(title,report.readout.title);
+  assert.equal(await page.title(),"Kyuubiki · "+title);
+  assert.equal(await page.locator("header span").textContent(),"Harness / Lese");
+  assert.ok(title.endsWith("#"+report.selection),"Visible report title must identify the selected trial");
   assert.ok(report.modelCalls.length>report.trials.length && report.modelCalls.length<=10);
   assert.ok(report.modelCalls.every((call,i)=>call.round===i+1 && call.status>=200 && call.status<300));
   assert.equal(await page.locator("dl dd").count(),report.trials.length);
   assert.equal(await page.locator("footer code").textContent(),report.jobGroup);
   const same=rows.filter(r=>r.job.project_id===report.jobGroup);
   assert.equal(same.length,report.trials.length);
-  const visited=new Set();
+  const visited=new Set(),spatial=[];
   for (const [i,row] of report.trials.entries()) {
     assert.equal(row.trial,i+1);
     assert.ok(!visited.has(row.jobId));
@@ -70,6 +76,7 @@ try {
     assert.deepEqual(Object.keys(row.metrics).sort(),Object.keys(spec.results).sort());
     for (const [k,value] of Object.entries(row.metrics)) assert.equal(value,result[k]);
     assert.deepEqual(row.readings,table(result.nodes,Object.keys(spec.nodal)));
+    if (row.input.tool==="solve_truss_3d") spatial.push({trial:row.trial,...checkSpatialTrial(row,result)});
     if (row.input.tool==="solve_thermal_bar_1d" && report.trials.slice(0,i).some(r=>r.input.tool==="solve_heat_bar_1d")) {
       const {trial,referenceC}=row.temperatureFrom;
       assert.ok(Number.isInteger(trial) && trial>=1 && trial<=i && Number.isFinite(referenceC));
@@ -85,8 +92,11 @@ try {
   const verified={source:native?"native-candidate":"fixture-planner",file:name,readback:path.basename(proof),
     htmlSha256:createHash("sha256").update(await readFile(file)).digest("hex"),
     engine:browser.browserType().name(),project:report.jobGroup,selection:report.selection,
-    verifiedJobs:visited.size,planner:report.planner,modelCalls:report.modelCalls};
-  await writeFile(path.join(dir,name+".verified.json"),JSON.stringify(verified,null,2)+"\n",{flag:"wx"});
-  await page.screenshot({path:path.join(dir,name+".png")});
+    verifiedJobs:visited.size,planner:report.planner,modelCalls:report.modelCalls,
+    ...(spatial.length?{spatial}:{})};
+  // Preserve the original Chromium evidence when cross-checking the same export on WebKit.
+  const stem=verified.engine==="chromium" ? name : name+"."+verified.engine;
+  await writeFile(path.join(dir,stem+".verified.json"),JSON.stringify(verified,null,2)+"\n",{flag:"wx"});
+  await page.screenshot({path:path.join(dir,stem+".png")});
   console.log(folder,verified);
 } finally { await browser.close(); }

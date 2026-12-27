@@ -340,6 +340,21 @@ export function isPlaneResult(
   );
 }
 
+// Windows and levels of detail must use the same scale for the same result.
+export function spatialFieldPeak(
+  reported: number | undefined,
+  elements: readonly { axial_force?: number; stress?: number }[],
+  field: "axial_force" | "stress",
+): number {
+  if (reported !== undefined && Number.isFinite(reported) && reported >= 0) return reported;
+  let peak = 0;
+  for (const element of elements) {
+    const value = element[field];
+    if (value != null && Number.isFinite(value)) peak = Math.max(peak, Math.abs(value));
+  }
+  return peak;
+}
+
 export function planeStressFill(value: number, maxValue: number): string {
   const normalized = maxValue > 0 ? Math.max(0, Math.min(1, value / maxValue)) : 0;
   const hue = 205 - normalized * 180;

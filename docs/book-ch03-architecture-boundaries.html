@@ -35,13 +35,41 @@
         </ul>
       </section>
 
-      <section class="docs-card docs-section">
-        <h2>Why these boundaries exist</h2>
+      <section class="docs-card docs-section" id="study-ownership">
+        <h2>Trace a design from request to receipt</h2>
+        <figure>
+          <a href="./assets/screenshots/hub-study-request.png">
+            <img src="./assets/screenshots/hub-study-request.png" width="1032" height="274"
+              alt="Hub Home with a 180 N stand request, a suggested Lese preset and Review plan."/>
+          </a>
+          <figcaption>This is a local preview of a preset. It is not a model call,
+            a solve or proof of an autonomous design.</figcaption>
+        </figure>
+        <ol class="docs-list">
+          <li><strong>Review in Hub.</strong> The default Harness starts from a goal.
+            A preset instead fixes a procedure. Both display limits before approval.
+            A plan describes the work; it cannot submit a job.</li>
+          <li><strong>Check the route.</strong> A model may propose a trial.
+            Installer can inspect the relevant peers. Process counts alone cannot
+            confirm a compatible solver. The host controls which actions a Lese
+            visit may perform.</li>
+          <li><strong>Watch Workbench.</strong> In a blank-project Harness study,
+            each trial has its own saved model. Compare its physical inputs with
+            the completed job and read back the result before selecting a design.</li>
+          <li><strong>Handle interruptions.</strong> Returning control to a person
+            is different from cancelling a solver job. A late reply must not replace
+            manual edits. Reconcile a missing write receipt before resubmitting.</li>
+        </ol>
         <p class="docs-copy">
-          Once roles blur, automation, deployment, and distributed execution all
-          get harder to reason about. The system becomes easier to extend when
-          ownership and authority stay visible.
+          Keep three records distinct: the operator graph describes the calculation,
+          a Lese script describes the interaction, and a job receipt records the
+          execution. Reusing the first two does not grant permission or prove the third.
         </p>
+        <div class="docs-links">
+          <a class="docs-link" href="./tutorial-first-research.html#study-request">Start in Hub</a>
+          <a class="docs-link" href="./book-ch06-sdk-surfaces.html#choose-control">Choose a control path</a>
+          <a class="docs-link" href="./tutorial-recovery.html">Recover a study</a>
+        </div>
       </section>
 
       <section class="docs-card docs-section" id="source-ownership">
@@ -175,13 +203,17 @@
           libraries, top-level tools, release packages and runtime data. Test
           executables may need relinking afterwards; hard links mean the logical
           preview is not an exact prediction of freed disk space.
+          To keep all Release caches after a version change, preview
+          <code>dev-disk --superseded=debug --inventory</code> separately.
+          <a href="./development.md#development-disk-use">Check the cleanup scope</a>
+          before applying it.
         </p>
         <p class="docs-copy">
           Do not delete <code>tmp/</code> wholesale: it mixes disposable reports
           with databases, journals, execution receipts and process ownership
           records. Git ignore status is not a retention policy. Installed Apps,
-          credentials and server storage belong to separate Installer-managed
-          lifecycles, not repository cache cleanup.
+          model credentials and server storage have separate owners. None
+          belongs to repository cache cleanup.
         </p>
       </section>
 

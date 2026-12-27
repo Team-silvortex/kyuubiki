@@ -27,7 +27,7 @@
     "projectDescriptionField": "Perihalan",
     "projectEmpty": "Belum ada projek.",
     "projectExported": "Pakej projek dieksport.",
-    "projectExportedPartial": "Pakej projek dieksport dengan data separa. Sesetengah model atau keputusan tidak dapat diperoleh tepat pada masanya.",
+    "projectExportedPartial": "Pakej projek hanya dieksport sebahagiannya. Model atau hasil yang tidak dapat dibaca atau disahkan tidak disertakan.",
     "projectHeatToThermo": "Gunakan suhu dalam kajian terma",
     "projectHeatToThermoAction": "Keputusan haba dipetakan kepada kajian terma",
     "projectImported": "Pakej projek diimport.",

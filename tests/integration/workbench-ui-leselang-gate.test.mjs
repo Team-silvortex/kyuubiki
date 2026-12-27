@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import test from "node:test";
 import { launchIntegrationBrowser, pendingStep } from "./playwright-browser.shared.mjs";
 import { chromium, openQualificationBuilder, startIsolatedWorkbenchUiRuntime } from "./workbench-ui-isolated.shared.mjs";
@@ -145,7 +145,7 @@ function checkAxialSolution(rows, cases) {
   assert.deepEqual(changed, [160, 170, 180, 190, 200, 210]);
 }
 
-async function captureJobs(page, posts, firstJob) {
+async function captureJobs(page, posts, firstJob, onTerminal) {
   if (live) assert.ok(/^\d+$/.test(live) && +live > 0 && +live < 65536);
   await page.route("**/api/v1/**", async route => {
     const request = route.request();
@@ -160,52 +160,102 @@ async function captureJobs(page, posts, firstJob) {
     }
     if (live) {
       const response = await route.fetch({ url: "http://127.0.0.1:" + live + path, maxRedirects: 0 });
+      if (onTerminal && !submit) {
+        const { job } = await response.json();
+        if (job.status === "completed" || job.status === "failed") await onTerminal(job);
+      }
       return route.fulfill({ response });
     }
     // The ordinary UI fixture deliberately fails, exercising fail-closed readback.
     const job_id = submit ? "fixture-" + posts.length : path.split("/").pop();
-    await route.fulfill({ status: submit ? 202 : 200, json: { job: {
-      job_id, status: submit ? "queued" : "failed", progress: 0, message: "test rejection",
-    } } });
+    const job = { job_id, status: submit ? "queued" : "failed", progress: 0, message: "test rejection" };
+    if (onTerminal && !submit) await onTerminal(job);
+    await route.fulfill({ status: submit ? 202 : 200, json: { job } });
   });
+}
+
+// Observe the actual scrollport after layout. Do not scroll, focus, or open a row
+// for the application: a matching id in a collapsed detail is not visible progress.
+function observeProgress(panel) {
+  const frames = new Map();
+  const visible = node => {
+    if (!node) return false;
+    const box = node.getBoundingClientRect();
+    return box.width > 0 && box.height > 0 &&
+      node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+  };
+  function sample() {
+    const rows = [...panel.querySelectorAll("[data-gate-row]")];
+    for (const [index, row] of rows.entries()) {
+      const code = row.querySelector('.sg-receipt[data-status="pending"] code');
+      if (!code?.textContent || frames.has(code.textContent)) continue;
+      const summary = row.querySelector("summary");
+      const current = panel.querySelector("[data-gate-current]");
+      const task = current?.querySelector("code");
+      const meter = panel.querySelector(".sg-gate-stage progress");
+      frames.set(code.textContent, {
+        id: code.textContent, index, row: visible(summary), receipt: visible(code),
+        visible: visible(task), selected: row.getAttribute("aria-current"),
+        current: task?.textContent, name: current?.querySelector("strong")?.textContent,
+        side: current?.querySelector("strong + span")?.textContent,
+        expectedSide: code.closest(".sg-receipt").querySelector("b").textContent,
+        step: current?.querySelector(".sg-gate-step")?.textContent,
+        settled: meter?.value, total: meter?.max, stop: visible(panel.querySelector("[data-gate-stop]")),
+      });
+    }
+  }
+  const observer = new MutationObserver(() => requestAnimationFrame(sample));
+  observer.observe(panel, { subtree: true, childList: true, characterData: true, attributes: true });
+  return { frames, finish() { observer.disconnect(); return [...frames.values()]; } };
+}
+
+async function openGate(t, onTerminal) {
+  const seed = await reviewedBatch();
+  const runtime = await startIsolatedWorkbenchUiRuntime();
+  t.after(() => runtime.stop());
+  const browser = await launchIntegrationBrowser(chromium);
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const posts = [];
+  const firstJob = pendingStep();
+  await captureJobs(page, posts, firstJob.promise, onTerminal);
+  const builder = await openQualificationBuilder(page, runtime);
+  await page.evaluate(({ asset, record, assets, workflows }) => {
+    localStorage.setItem(assets, JSON.stringify([asset]));
+    localStorage.setItem(workflows, JSON.stringify([record]));
+  }, seed);
+  await builder.locator('[data-workflow-subgraphs="open"]').click();
+  await page.locator("[data-subgraph-assets]").click();
+  await page.locator("[data-asset-id]").click();
+  await prepareLocalRevision(page, seed);
+  assert.equal(posts.length, 0);
+  await page.locator("[data-workflow-target]").check();
+  await page.locator('[data-asset-action="batch"]').click();
+  const wizard = page.locator("dialog[data-migration][open]");
+  await wizard.locator("[data-migration-next]").click();
+  await wizard.locator("[data-migration-gate]").click();
+  await page.waitForFunction(() => typeof window.__kyuubikiWorkflowGateLeseControls === "function");
+  const grant = await page.evaluateHandle(() => window.__kyuubikiWorkflowGateLeseControls());
+  assert.deepEqual(await grant.evaluate(controls => Object.keys(controls).sort()),
+    ["gate_next", "gate_part", "gate_report", "gate_start"], "parameter declarations do not grant editing controls");
+  const run = name => runPanelLese(page, root, name, null, undefined, grant);
+  return { page, wizard, grant, posts, firstJob, seed, run };
 }
 
 test("Lese runs one reviewed migration, reconstructs the exported report and loses stale access",
   { skip: !root, timeout: 240_000 }, async t => {
-    const seed = await reviewedBatch();
-    const runtime = await startIsolatedWorkbenchUiRuntime();
-    t.after(() => runtime.stop());
-    const browser = await launchIntegrationBrowser(chromium);
-    t.after(() => browser.close());
-    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-    const posts = [];
-    const firstJob = pendingStep();
-    await captureJobs(page, posts, firstJob.promise);
-    const builder = await openQualificationBuilder(page, runtime);
-    await page.evaluate(({ asset, record, assets, workflows }) => {
-      localStorage.setItem(assets, JSON.stringify([asset]));
-      localStorage.setItem(workflows, JSON.stringify([record]));
-    }, seed);
-    await builder.locator('[data-workflow-subgraphs="open"]').click();
-    await page.locator("[data-subgraph-assets]").click();
-    await page.locator("[data-asset-id]").click();
-    await prepareLocalRevision(page, seed);
-    assert.equal(posts.length, 0);
-    await page.locator("[data-workflow-target]").check();
-    await page.locator('[data-asset-action="batch"]').click();
-    const wizard = page.locator("dialog[data-migration][open]");
-    await wizard.locator("[data-migration-next]").click();
-    await wizard.locator("[data-migration-gate]").click();
-    await page.waitForFunction(() => typeof window.__kyuubikiWorkflowGateLeseControls === "function");
-    const grant = await page.evaluateHandle(() => window.__kyuubikiWorkflowGateLeseControls());
-    assert.deepEqual(await grant.evaluate(controls => Object.keys(controls).sort()),
-      ["gate_next", "gate_part", "gate_report", "gate_start"], "parameter declarations do not grant editing controls");
-    const run = name => runPanelLese(page, root, name, null, undefined, grant);
+    const { page, wizard, grant, posts, firstJob, seed, run } = await openGate(t);
+    const monitor = live ? await wizard.locator(".sg-gate").evaluateHandle(observeProgress) : null;
+    const folder = live && process.env.KYUUBIKI_PANEL_SHOTS;
     try {
       const start = await run("check-workflow-gate.lese");
       assert.deepEqual(start, { clicks: 1, value: '{"status":"running"}' });
       assert.deepEqual(await run("check-workflow-gate.lese"), { clicks: 0, value: start.value });
       firstJob.resolve();
+      if (folder) {
+        await page.waitForFunction(m => m.frames.size >= 15, monitor, { timeout: 90_000 });
+        await page.screenshot({ path: folder + "/area-factor-progress.png" });
+      }
       const button = wizard.locator("[data-gate-report]");
       await button.waitFor({ state: "visible", timeout: 90_000 });
       const header = await run("check-workflow-gate.lese");
@@ -222,6 +272,12 @@ test("Lese runs one reviewed migration, reconstructs the exported report and los
       }
       assert.equal(Buffer.byteLength(payload), manifest.bytes);
       const report = JSON.parse(payload);
+      const reconnected = await page.evaluate(() => {
+        const controls = window.__kyuubikiWorkflowGateLeseControls();
+        return { enabled: controls.gate_start.read().enabled, report: controls.gate_report.read().value };
+      });
+      assert.deepEqual(reconnected, { enabled: false, report: header.value },
+        "reconnect to the reviewed result, not a second run");
       const [download] = await Promise.all([page.waitForEvent("download"), button.click()]);
       assert.deepEqual(report, JSON.parse(await readFile(await download.path(), "utf8")));
       assert.equal(report.passed, false);
@@ -246,16 +302,126 @@ test("Lese runs one reviewed migration, reconstructs the exported report and los
       assert.deepEqual(submitted.sort(), expected.sort(), "one old and one new solve for every load");
       const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), seed.workflows);
       assert.deepEqual(stored, [seed.record], "a blocked gate must not migrate the saved workflow");
-      if (live && process.env.KYUUBIKI_PANEL_SHOTS) {
-        await download.saveAs(process.env.KYUUBIKI_PANEL_SHOTS + "/area-factor-live-gate.json");
+      const displayed = await wizard.locator("[data-gate-row]").evaluateAll(details => details.map(row => ({
+        state: row.dataset.gateRow,
+        ids: [...row.querySelectorAll(".sg-receipt code")].map(node => node.textContent),
+      })));
+      assert.deepEqual(displayed, report.rows.map(row => ({ state: row.state, ids: row.receipts.map(r => r.id) })));
+      if (monitor) {
+        const frames = await monitor.evaluate(m => m.finish());
+        if (folder) {
+          await download.saveAs(folder + "/area-factor-live-gate.json");
+          await writeFile(folder + "/area-factor-progress.json", JSON.stringify(frames));
+          await page.screenshot({ path: folder + "/area-factor-finished.png" });
+        }
+        t.diagnostic("Rendered: " + frames.length + ", rows in view: " + frames.filter(f => f.row).length +
+          ", live ids in header: " + frames.filter(f => f.visible && f.current === f.id).length);
+        assert.deepEqual(frames.map(f => f.id), receipts.map(r => r.id));
+        for (const [i, frame] of frames.entries()) {
+          assert.ok(frame.visible && frame.stop, "visible job and stop control: " + frame.id);
+          assert.equal(frame.selected, "step");
+          assert.equal(frame.current, frame.id);
+          assert.equal(frame.name, report.rows[Math.floor(i / 2)].name);
+          assert.equal(frame.side, frame.expectedSide);
+          assert.deepEqual([frame.settled, frame.total, frame.step],
+            [i, receipts.length, (i + 1) + " / " + receipts.length]);
+        }
+        assert.equal(await wizard.locator("[data-gate-current]").count(), 0);
+        assert.equal(await wizard.locator("[data-gate-row][open]").count(), 1);
       }
       t.diagnostic((live ? "Live" : "Fixture") + ": " + posts.length + " jobs, " + manifest.parts + " parts");
+      await page.setViewportSize({ width: 390, height: 730 });
+      assert.ok(await wizard.evaluate(async dialog => {
+        await new Promise(requestAnimationFrame);
+        if (!dialog.querySelector("[data-gate-report].sg-primary") || dialog.querySelector("[data-gate-run].sg-primary")) return false;
+        return ["[data-gate-counts] [data-blocked=true]", "[data-gate-run]", "[data-gate-suite]", "[data-gate-report]"].every(selector => {
+          const node = dialog.querySelector(selector);
+          const box = node.getBoundingClientRect();
+          return node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+        });
+      }), "on a narrow screen the report must not be below all twelve cases");
+      if (folder) await page.screenshot({ path: folder + "/area-factor-mobile.png" });
       await wizard.locator("[data-migration-back]").click();
       assert.equal(await wizard.locator("[data-migration-next]").isDisabled(), true);
       await page.waitForFunction(() => !window.__kyuubikiWorkflowGateLeseControls);
       await assert.rejects(grant.evaluate(c => c.gate_report.read()), /stale/);
     } finally {
       firstJob.resolve();
+      await monitor?.dispose();
+      await grant.dispose();
+    }
+  });
+
+test("operator stops the visible Lese gate before a late terminal receipt; no paired write or release",
+  { skip: !root, timeout: 180_000 }, async t => {
+    const held = pendingStep(), release = pendingStep();
+    const { page, wizard, grant, posts, firstJob, seed, run } = await openGate(t, async job => {
+      held.resolve(job);
+      await release.promise;
+    });
+    const folder = live && process.env.KYUUBIKI_PANEL_SHOTS;
+    const check = () => run("check-workflow-gate.lese");
+    try {
+      assert.deepEqual(await check(), { clicks: 1, value: '{"status":"running"}' });
+      firstJob.resolve();
+      const job = await held.wait("first terminal reply");
+      assert.equal(job.status, live ? "completed" : "failed");
+      assert.equal(posts.length, 1);
+      const stop = wizard.locator("[data-gate-stop]");
+      for (const [width, height] of [[1280, 720], [768, 650], [390, 730]]) {
+        await page.setViewportSize({ width, height });
+        const view = await wizard.evaluate(async panel => {
+          await new Promise(requestAnimationFrame);
+          const visible = node => {
+            const rect = node.getBoundingClientRect();
+            return rect.width > 0 && rect.height > 0 &&
+              node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+          };
+          const code = panel.querySelector("[data-gate-current] code");
+          const stop = panel.querySelector("[data-gate-stop]");
+          return { id: code.textContent, stop: visible(stop), receipt: visible(code),
+            unclipped: code.scrollWidth <= code.clientWidth, fits: panel.scrollWidth <= panel.clientWidth };
+        });
+        assert.deepEqual(view, { id: job.job_id, stop: true, receipt: true, unclipped: true, fits: true }, String(width));
+      }
+      await stop.click();
+      if (folder) await page.screenshot({ path: folder + "/area-factor-stop-pending.png" });
+      const acknowledged = await stop.isDisabled();
+      assert.equal(await wizard.locator("[data-gate-current] code").textContent(), job.job_id);
+      assert.equal(await wizard.locator("[data-gate-report]").count(), 0);
+      assert.equal(await wizard.locator("[data-migration-back]").isDisabled(), true);
+      release.resolve();
+      await wizard.locator('[data-gate-row="stopped"]').waitFor({ state: "attached" });
+      assert.deepEqual(await check(), { clicks: 0, value: '{"status":"stopped"}' });
+      assert.equal(await wizard.locator('.sg-receipt[data-status="unconfirmed"] code').textContent(), job.job_id);
+      const fresh = await page.evaluateHandle(() => window.__kyuubikiWorkflowGateLeseControls());
+      try {
+        assert.equal(await fresh.evaluate(c => c.gate_start.read().enabled), false,
+          "reacquiring controls must not create a second execution grant");
+        assert.deepEqual(await runPanelLese(page, root, "check-workflow-gate.lese", null, undefined, fresh),
+          { clicks: 0, value: '{"status":"stopped"}' });
+      } finally {
+        await fresh.dispose();
+      }
+      const stopped = wizard.locator("[data-gate-stopped] code");
+      assert.equal(await stopped.textContent(), job.job_id);
+      assert.ok(await stopped.evaluate(node => {
+        const box = node.getBoundingClientRect();
+        return node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      }), "show unconfirmed id above the scrolling settings");
+      assert.equal(await wizard.locator("[data-gate-report]").count(), 0);
+      assert.equal(await wizard.locator("[data-gate-current]").count(), 0);
+      assert.equal(posts.length, 1);
+      assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), seed.workflows), [seed.record]);
+      if (folder) await page.screenshot({ path: folder + "/area-factor-stopped.png" });
+      await wizard.locator("[data-migration-back]").click();
+      assert.equal(await wizard.locator("[data-migration-next]").isDisabled(), true);
+      await assert.rejects(grant.evaluate(c => c.gate_report.read()), /stale/);
+      t.diagnostic("Stop: " + job.job_id + " · backend " + job.status + " · 1 post · no paired write or release");
+      assert.ok(acknowledged, "acknowledge the stop while the last receipt is still withheld");
+    } finally {
+      firstJob.resolve();
+      release.resolve();
       await grant.dispose();
     }
   });

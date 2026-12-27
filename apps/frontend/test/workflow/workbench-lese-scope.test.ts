@@ -68,6 +68,8 @@ test("Workbench Lese: distinguish adapter references, gaps and separate-approval
   t.diagnostic("Source references only. Not model, VM, desktop or physical coverage.");
   for (const [key,ids] of Object.entries(groups)) t.diagnostic(key+" "+ids.length+"/"+catalog.size+": "+ids.sort().join(" "));
   assert.ok(!invoked.has("macro/run"),"a nested arbitrary dispatcher is not a scoped action");
+  assert.ok(invoked.get("nav/setStudyKind")?.has("leselang-spatial.ts"),
+    "3D inspection must not depend on a human or another adapter opening the viewport");
   for (const id of ["nav/setStudyKind","project/create","project/listScripts","job/run","model/save","model/readSolidStudy","model/inspectPanelEdge",
       "state/replaceTruss2dModel","state/replaceTruss3dModel","state/replaceBeamModel","selection/inspectSet","state/planBeamDesignSweep",
       "state/inspectModelBatch","selection/query3d","viewport/set3dView","viewport/focus3d","viewport/reset3d",

@@ -20,6 +20,8 @@ import type {
 } from "./workflow-types.ts";
 import type { JobEnvelope, JobHistoryPayload, JobState } from "./fem-shared.ts";
 import { requestJson } from "./core.ts";
+import { submitStudy } from "./fem-submit.ts";
+import type { StudyKind } from "./study-types.ts";
 import { createDurableDirectApiClient } from "./durable-direct-client.ts";
 import { createDurableDirectControlClient } from "./durable-direct-controls.ts";
 import {
@@ -179,6 +181,9 @@ export function createRuntimeApiClient(request: RuntimeRequestJson) {
   return {
     ...createDurableDirectApiClient(request),
     ...createDurableDirectControlClient(request),
+    submitStudyJob<TResult>(kind: StudyKind, input: Record<string, unknown>) {
+      return submitStudy<TResult>(request, kind, input);
+    },
     fetchJobStatus<TResult>(jobId: string) {
       return request<JobEnvelope<TResult>>(`/api/v1/jobs/${jobId}`, { method: "GET", cache: "no-store" });
     },

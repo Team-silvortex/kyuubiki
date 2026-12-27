@@ -1,4 +1,7 @@
 import { resolveMaterialLookup, type ModelMaterial } from "./fem-shared.ts";
+import { heatPlaneContacts, type HeatPlaneContactInput } from "./heat-plane-contacts.ts";
+
+export type { HeatPlaneContactInput } from "./heat-plane-contacts.ts";
 
 export type HeatPlaneNodeInput = {
   id: string;
@@ -33,33 +36,19 @@ export type HeatPlaneTriangleElementInput = {
   material_id?: string;
 };
 
-export type HeatPlaneTriangle2dJobInput = {
+export type HeatPlaneQuadElementInput = HeatPlaneTriangleElementInput & { node_l: number };
+
+type HeatPlaneJobInput<Element> = {
   nodes: HeatPlaneNodeInput[];
-  elements: HeatPlaneTriangleElementInput[];
+  elements: Element[];
+  contact_interfaces?: HeatPlaneContactInput[];
   materials?: ModelMaterial[];
   project_id?: string;
   model_version_id?: string;
 };
 
-export type HeatPlaneQuadElementInput = {
-  id: string;
-  node_i: number;
-  node_j: number;
-  node_k: number;
-  node_l: number;
-  thickness: number;
-  conductivity: number;
-  material_id?: string;
-};
-
-export type HeatPlaneQuad2dJobInput = {
-  nodes: HeatPlaneNodeInput[];
-  elements: HeatPlaneQuadElementInput[];
-  materials?: ModelMaterial[];
-  project_id?: string;
-  model_version_id?: string;
-};
-
+export type HeatPlaneTriangle2dJobInput = HeatPlaneJobInput<HeatPlaneTriangleElementInput>;
+export type HeatPlaneQuad2dJobInput = HeatPlaneJobInput<HeatPlaneQuadElementInput>;
 export type ElectrostaticPlaneNodeInput = {
   id: string;
   x: number;
@@ -169,39 +158,44 @@ export type ThermalPlaneQuad2dJobInput = {
   model_version_id?: string;
 };
 
-// Use the same wire format for submission and independent readback, without
-// pulling in an HTTP client or any connection profile.
-export function resolveSurfaceInput(kind:string,input:unknown) {
-  switch (kind) {
-    case "heat_plane_triangle_2d": return resolveHeatPlaneTriangle2dJobInput(input as HeatPlaneTriangle2dJobInput);
-    case "heat_plane_quad_2d": return resolveHeatPlaneQuad2dJobInput(input as HeatPlaneQuad2dJobInput);
-    case "electrostatic_plane_triangle_2d": return resolveElectrostaticPlaneTriangle2dJobInput(input as ElectrostaticPlaneTriangle2dJobInput);
-    case "electrostatic_plane_quad_2d": return resolveElectrostaticPlaneQuad2dJobInput(input as ElectrostaticPlaneQuad2dJobInput);
-    case "plane_triangle_2d": return resolvePlaneTriangle2dJobInput(input as PlaneTriangle2dJobInput);
-    case "thermal_plane_triangle_2d": return resolveThermalPlaneTriangle2dJobInput(input as ThermalPlaneTriangle2dJobInput);
-    case "plane_quad_2d": return resolvePlaneQuad2dJobInput(input as PlaneQuad2dJobInput);
-    case "thermal_plane_quad_2d": return resolveThermalPlaneQuad2dJobInput(input as ThermalPlaneQuad2dJobInput);
-    default: throw Error("surface:unsupported_kind");
-  }
-}
-
-export function resolveHeatPlaneTriangle2dJobInput(
-  input: HeatPlaneTriangle2dJobInput,
-): Omit<HeatPlaneTriangle2dJobInput, "materials"> {
+function resolveHeatPlaneInput<Element extends HeatPlaneTriangleElementInput>(input: HeatPlaneJobInput<Element>) {
   return {
-    nodes: input.nodes.map((node) => ({ ...node, temperature: node.temperature ?? 0, heat_load: node.heat_load ?? 0 })),
-    elements: input.elements.map(({ material_id, ...element }) => ({ ...element })),
+    nodes: input.nodes.map(node => ({ ...node, temperature: node.temperature ?? 0, heat_load: node.heat_load ?? 0 })),
+    elements: input.elements.map(({ material_id, ...element }) => element),
+    ...heatPlaneContacts(input.contact_interfaces, input.nodes.length),
     ...(input.project_id ? { project_id: input.project_id } : {}),
     ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
   };
 }
 
-export function resolveHeatPlaneQuad2dJobInput(
-  input: HeatPlaneQuad2dJobInput,
-): Omit<HeatPlaneQuad2dJobInput, "materials"> {
+export const resolveHeatPlaneTriangle2dJobInput = resolveHeatPlaneInput<HeatPlaneTriangleElementInput>;
+export const resolveHeatPlaneQuad2dJobInput = resolveHeatPlaneInput<HeatPlaneQuadElementInput>;
+
+function resolveElectrostaticInput<E extends ElectrostaticPlaneTriangleElementInput>(
+  input: { nodes: ElectrostaticPlaneNodeInput[]; elements: E[]; project_id?: string; model_version_id?: string },
+) {
   return {
-    nodes: input.nodes.map((node) => ({ ...node, temperature: node.temperature ?? 0, heat_load: node.heat_load ?? 0 })),
-    elements: input.elements.map(({ material_id, ...element }) => ({ ...element })),
+    nodes: input.nodes.map(node => ({ ...node, potential: node.potential ?? 0, charge_density: node.charge_density ?? 0 })),
+    elements: input.elements.map(({ material_id, ...element }) => element),
+    ...(input.project_id ? { project_id: input.project_id } : {}),
+    ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
+  };
+}
+
+function resolveElasticInput<N extends PlaneNodeInput, E extends PlaneTriangleElementInput>(
+  input: { nodes: N[]; elements: E[]; materials?: ModelMaterial[]; project_id?: string; model_version_id?: string },
+) {
+  const materials = resolveMaterialLookup(input.materials);
+  return {
+    nodes: input.nodes,
+    elements: input.elements.map(({ material_id, ...element }) => {
+      const material = material_id ? materials.get(material_id) : undefined;
+      return {
+        ...element,
+        youngs_modulus: material?.youngs_modulus ?? element.youngs_modulus,
+        poisson_ratio: material?.poisson_ratio ?? element.poisson_ratio,
+      };
+    }),
     ...(input.project_id ? { project_id: input.project_id } : {}),
     ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
   };
@@ -210,109 +204,59 @@ export function resolveHeatPlaneQuad2dJobInput(
 export function resolveElectrostaticPlaneTriangle2dJobInput(
   input: ElectrostaticPlaneTriangle2dJobInput,
 ): Omit<ElectrostaticPlaneTriangle2dJobInput, "materials"> {
-  return {
-    nodes: input.nodes.map((node) => ({ ...node, potential: node.potential ?? 0, charge_density: node.charge_density ?? 0 })),
-    elements: input.elements.map(({ material_id, ...element }) => ({ ...element })),
-    ...(input.project_id ? { project_id: input.project_id } : {}),
-    ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
-  };
+  return resolveElectrostaticInput(input);
 }
 
 export function resolveElectrostaticPlaneQuad2dJobInput(
   input: ElectrostaticPlaneQuad2dJobInput,
 ): Omit<ElectrostaticPlaneQuad2dJobInput, "materials"> {
-  return {
-    nodes: input.nodes.map((node) => ({ ...node, potential: node.potential ?? 0, charge_density: node.charge_density ?? 0 })),
-    elements: input.elements.map(({ material_id, ...element }) => ({ ...element })),
-    ...(input.project_id ? { project_id: input.project_id } : {}),
-    ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
-  };
+  return resolveElectrostaticInput(input);
 }
 
 export function resolvePlaneTriangle2dJobInput(
   input: PlaneTriangle2dJobInput,
 ): Omit<PlaneTriangle2dJobInput, "materials"> {
-  const materials = resolveMaterialLookup(input.materials);
-  return {
-    nodes: input.nodes,
-    elements: input.elements.map(({ material_id, ...element }) => {
-      const material = material_id ? materials.get(material_id) : null;
-      return {
-        ...element,
-        youngs_modulus: material?.youngs_modulus ?? element.youngs_modulus,
-        poisson_ratio:
-          material?.poisson_ratio === null || material?.poisson_ratio === undefined
-            ? element.poisson_ratio
-            : material.poisson_ratio,
-      };
-    }),
-    ...(input.project_id ? { project_id: input.project_id } : {}),
-    ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
-  };
+  return resolveElasticInput(input);
 }
 
 export function resolveThermalPlaneTriangle2dJobInput(
   input: ThermalPlaneTriangle2dJobInput,
 ): Omit<ThermalPlaneTriangle2dJobInput, "materials"> {
-  const materials = resolveMaterialLookup(input.materials);
-  return {
-    nodes: input.nodes.map((node) => ({ ...node, temperature_delta: node.temperature_delta ?? 0 })),
-    elements: input.elements.map(({ material_id, ...element }) => {
-      const material = material_id ? materials.get(material_id) : null;
-      return {
-        ...element,
-        youngs_modulus: material?.youngs_modulus ?? element.youngs_modulus,
-        poisson_ratio:
-          material?.poisson_ratio === null || material?.poisson_ratio === undefined
-            ? element.poisson_ratio
-            : material.poisson_ratio,
-      };
-    }),
-    ...(input.project_id ? { project_id: input.project_id } : {}),
-    ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
-  };
+  return resolveElasticInput({
+    ...input,
+    nodes: input.nodes.map(node => ({ ...node, temperature_delta: node.temperature_delta ?? 0 })),
+  });
 }
 
 export function resolvePlaneQuad2dJobInput(
   input: PlaneQuad2dJobInput,
 ): Omit<PlaneQuad2dJobInput, "materials"> {
-  const materials = resolveMaterialLookup(input.materials);
-  return {
-    nodes: input.nodes,
-    elements: input.elements.map(({ material_id, ...element }) => {
-      const material = material_id ? materials.get(material_id) : null;
-      return {
-        ...element,
-        youngs_modulus: material?.youngs_modulus ?? element.youngs_modulus,
-        poisson_ratio:
-          material?.poisson_ratio === null || material?.poisson_ratio === undefined
-            ? element.poisson_ratio
-            : material.poisson_ratio,
-      };
-    }),
-    ...(input.project_id ? { project_id: input.project_id } : {}),
-    ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
-  };
+  return resolveElasticInput(input);
 }
 
 export function resolveThermalPlaneQuad2dJobInput(
   input: ThermalPlaneQuad2dJobInput,
 ): Omit<ThermalPlaneQuad2dJobInput, "materials"> {
-  const materials = resolveMaterialLookup(input.materials);
-  return {
-    nodes: input.nodes.map((node) => ({ ...node, temperature_delta: node.temperature_delta ?? 0 })),
-    elements: input.elements.map(({ material_id, ...element }) => {
-      const material = material_id ? materials.get(material_id) : null;
-      return {
-        ...element,
-        youngs_modulus: material?.youngs_modulus ?? element.youngs_modulus,
-        poisson_ratio:
-          material?.poisson_ratio === null || material?.poisson_ratio === undefined
-            ? element.poisson_ratio
-            : material.poisson_ratio,
-      };
-    }),
-    ...(input.project_id ? { project_id: input.project_id } : {}),
-    ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
-  };
+  return resolveElasticInput({
+    ...input,
+    nodes: input.nodes.map(node => ({ ...node, temperature_delta: node.temperature_delta ?? 0 })),
+  });
+}
+
+// Independent field readback uses the same adapters without loading a transport.
+export const surfaceInputResolvers = Object.freeze({
+  heat_plane_triangle_2d: resolveHeatPlaneTriangle2dJobInput,
+  heat_plane_quad_2d: resolveHeatPlaneQuad2dJobInput,
+  electrostatic_plane_triangle_2d: resolveElectrostaticPlaneTriangle2dJobInput,
+  electrostatic_plane_quad_2d: resolveElectrostaticPlaneQuad2dJobInput,
+  plane_triangle_2d: resolvePlaneTriangle2dJobInput,
+  thermal_plane_triangle_2d: resolveThermalPlaneTriangle2dJobInput,
+  plane_quad_2d: resolvePlaneQuad2dJobInput,
+  thermal_plane_quad_2d: resolveThermalPlaneQuad2dJobInput,
+});
+
+export function resolveSurfaceInput(kind: string, input: unknown) {
+  if (!Object.hasOwn(surfaceInputResolvers, kind)) throw Error("surface:unsupported_kind");
+  const resolve = surfaceInputResolvers[kind as keyof typeof surfaceInputResolvers];
+  return (resolve as (source: unknown) => ReturnType<typeof resolve>)(input);
 }

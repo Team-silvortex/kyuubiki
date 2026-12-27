@@ -10,7 +10,7 @@ import { workbenchCheckpointRecovery } from "@/lib/workbench/project-library-bac
 
 export function createWorkbenchScriptInvoker(options: Record<string, any> & Pick<
   Parameters<typeof handleWorkbenchScriptProjectModelAction>[0], "projects" | "modelVersions" | "projectContext"
->) {
+> & Pick<Parameters<typeof handleWorkbenchScriptNavAction>[0], "getDirectRuntimeConflict">) {
   return async (
     action: string,
     payload: Record<string, unknown> = {},
@@ -59,6 +59,7 @@ export function createWorkbenchScriptInvoker(options: Record<string, any> & Pick
         handleLanguageChange: options.handleLanguageChange,
         setTheme: options.setTheme,
         currentFrontendRuntimeMode: options.frontendRuntimeMode,
+        getDirectRuntimeConflict: options.getDirectRuntimeConflict,
         setFrontendRuntimeMode: options.setFrontendRuntimeMode,
         currentDirectMeshEndpointsText: options.directMeshEndpointsText,
         setDirectMeshEndpointsText: options.setDirectMeshEndpointsText,
@@ -130,6 +131,9 @@ export function createWorkbenchScriptInvoker(options: Record<string, any> & Pick
         downloadTextFile: options.downloadTextFile,
       },
       stateArgs: {
+        prepareResultSelection: options.prepareResultSelection,
+        selectionSignal: signal,
+        selectionRoute: options.cancelRoute?.current?.signal,
         selectionController: options.selectionController,
         cases: options.cases,
         durableDirectActions: options.durableDirectActions,

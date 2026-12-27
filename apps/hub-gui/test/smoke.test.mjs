@@ -8,6 +8,7 @@ import "./hub-runtime-snapshot.test.mjs";
 import "./hub-model-control.test.mjs";
 import "./hub-model-credentials.test.mjs";
 import "./hub-harness.test.mjs";
+import "./hub-harness-author.test.mjs";
 import "./hub-research.test.mjs";
 import "./hub-truss-advisor.test.mjs";
 import "./hub-guided-beam.test.mjs";

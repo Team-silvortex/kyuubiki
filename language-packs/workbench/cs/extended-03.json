@@ -27,7 +27,7 @@
     "projectDescriptionField": "Popis",
     "projectEmpty": "Zatím žádné projekty.",
     "projectExported": "Balíček projektu exportován.",
-    "projectExportedPartial": "Balíček projektu byl exportován s neúplnými daty. Některé modely nebo výsledky se nepodařilo načíst včas.",
+    "projectExportedPartial": "Balíček projektu byl exportován jen částečně. Modely nebo výsledky, které se nepodařilo přečíst nebo ověřit, byly vynechány.",
     "projectHeatToThermo": "Použít teploty v tepelné studii",
     "projectHeatToThermoAction": "Tepelný výsledek převeden do tepelné studie",
     "projectImported": "Balíček projektu importován.",

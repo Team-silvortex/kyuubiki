@@ -2,7 +2,7 @@
   "version": "3.10.5",
   "codename": "daji",
   "line": "3.x",
-  "status": "current",
+  "status": "archived",
   "date": "2026-12-26",
   "git_commit": "de94a5ba",
   "summary": "Describe an engineering question in Hub. Harness plans against the available operators, Installer checks the Agents, and Workbench reads back each solve. Share a workflow with editable inputs and a result panel.",

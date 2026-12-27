@@ -27,7 +27,7 @@
     "projectDescriptionField": "Beschreibung",
     "projectEmpty": "Noch keine Projekte.",
     "projectExported": "Projektpaket exportiert.",
-    "projectExportedPartial": "Projektpaket mit Teildaten exportiert. Einige Modelle oder Ergebnisse konnten nicht rechtzeitig abgerufen werden.",
+    "projectExportedPartial": "Projektpaket teilweise exportiert. Nicht lesbare oder nicht überprüfbare Modelle oder Ergebnisse wurden ausgelassen.",
     "projectHeatToThermo": "Temperaturen in Thermostudie verwenden",
     "projectHeatToThermoAction": "Wärmeergebnis der Thermostudie zugeordnet",
     "projectImported": "Projektpaket importiert.",

@@ -27,7 +27,7 @@
     "projectDescriptionField": "Maelezo",
     "projectEmpty": "Bado hakuna miradi.",
     "projectExported": "Kifurushi cha mradi kimesafirishwa.",
-    "projectExportedPartial": "Kifurushi cha mradi kimesafirishwa kikiwa na data isiyokamilika. Baadhi ya modeli au matokeo hayakuweza kupatikana kwa wakati.",
+    "projectExportedPartial": "Kifurushi cha mradi kimesafirishwa kwa sehemu. Miundo au matokeo ambayo hayakuweza kusomwa au kuthibitishwa hayakujumuishwa.",
     "projectHeatToThermo": "Tumia halijoto katika utafiti wa joto",
     "projectHeatToThermoAction": "Matokeo ya joto yamehamishiwa kwenye utafiti wa joto",
     "projectImported": "Kifurushi cha mradi kimeingizwa.",

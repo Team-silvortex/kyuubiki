@@ -136,10 +136,10 @@ body:has(#mission-room[open]) #model-run-strip[data-owner="study"] { display: no
   display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block: 10px;
 }
 #mission-room #mission-force { width: 9em; flex: none; }
-#mission-room :is(#mission-reverse-field,#mission-bind-field,#mission-fixed-field):not([hidden]) {
+#mission-room :is(#mission-reverse-field,#mission-bind-field,#mission-fixed-field,#mission-author-field):not([hidden]) {
   display: flex; align-items: center; gap: 8px; margin-bottom: 12px; cursor: pointer;
 }
-#mission-room :is(#mission-reverse,#mission-bind,#mission-fixed) { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--dock-blue); }
+#mission-room :is(#mission-reverse,#mission-bind,#mission-fixed,#mission-author) { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--dock-blue); }
 #mission-modes, #mission-lese-kinds:not([hidden]) { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; margin-bottom: 12px; }
 @media (max-width: 760px) {
   #mission-modes, #mission-lese-kinds:not([hidden]) { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -231,7 +231,8 @@ body:has(#mission-room[open]) #model-run-strip[data-owner="study"] { display: no
 #mission-stage summary { cursor: pointer; color: var(--dock-blue); padding: 5px 0; }
 #mission-stage summary bdi { color: var(--dock-text); margin-inline-start: .75em; }
 #mission-stage :is(code,pre,small) { font: 12px/1.55 ui-monospace, monospace; user-select: text; }
-#mission-stage pre { white-space: pre-wrap; padding: 6px; background: var(--dock-header); margin: 6px 0; }
+#mission-stage pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 6px; background: var(--dock-header); margin: 6px 0; }
+#mission-stage .harness-source pre { max-height: 16em; overflow: auto; }
 #mission-stage small { color: var(--dock-label); display:block; margin-block-end:6px; }
 #mission-stage:not([hidden]) { display: flex; justify-content: flex-start; padding: 2px 14px 10px; }
 #mission-room[data-tone="failed"] #mission-status { color: #ffac9a; }

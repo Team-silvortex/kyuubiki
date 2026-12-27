@@ -22,6 +22,7 @@ export function createWorkbenchProjectContext(initial: WorkbenchProjectSelection
   let selection = { ...initial };
   let revision = 0;
   let bindingRevision = 0;
+  let draftRevision = 0;
   let mounted = true;
   let opening: WorkbenchOpening | null = null;
   const listeners = new Set<() => void>();
@@ -35,8 +36,25 @@ export function createWorkbenchProjectContext(initial: WorkbenchProjectSelection
     return () => mounted && captured === revision;
   };
 
+  // An outstanding save/open can still describe the right project and the
+  // wrong editor contents. Retire only its right to apply, not the receipt.
+  const captureDraft = () => {
+    const ownsIntent = capture();
+    const atStart = draftRevision;
+    return () => ownsIntent() && atStart === draftRevision;
+  };
+  const begin = () => {
+    revision += 1;
+    setOpening(null);
+  };
+
   return {
     capture,
+    draftChanged() { draftRevision += 1; },
+    beginDraftAction() {
+      begin();
+      return captureDraft();
+    },
     navigation: {
       current: () => opening,
       subscribe(notify: () => void) {
@@ -49,7 +67,7 @@ export function createWorkbenchProjectContext(initial: WorkbenchProjectSelection
     beginOpen(kind: WorkbenchOpening["kind"], id: string) {
       const target = { kind, id };
       revision += 1;
-      const isCurrent = capture();
+      const isCurrent = captureDraft();
       if (mounted) setOpening(target);
       return { isCurrent, finish: () => { if (opening === target) setOpening(null); } };
     },
@@ -75,8 +93,7 @@ export function createWorkbenchProjectContext(initial: WorkbenchProjectSelection
     },
     begin: () => {
       // The latest load/save intent wins even before its selection has committed.
-      revision += 1;
-      setOpening(null);
+      begin();
       return capture();
     },
     update: (next: WorkbenchProjectSelection) => {
@@ -92,7 +109,7 @@ export function createWorkbenchProjectContext(initial: WorkbenchProjectSelection
       return capture();
     },
     mount: () => { mounted = true; },
-    dispose: () => { mounted = false; revision += 1; bindingRevision += 1; setOpening(null); },
+    dispose: () => { mounted = false; revision += 1; bindingRevision += 1; draftRevision += 1; setOpening(null); },
   };
 }
 

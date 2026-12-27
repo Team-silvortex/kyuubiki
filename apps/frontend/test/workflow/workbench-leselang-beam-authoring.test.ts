@@ -4,7 +4,7 @@ import { guidedBeam } from "../../../desktop-shared/src/beam-mission.ts";
 import type { BeamEditor } from "../../src/lib/workbench/beam-editor.ts";
 import { createGuidedBeamAuthoring, type BeamStage } from "../../src/lib/scripting/beam-authoring-session.ts";
 import { createBeamAuthoring } from "../../src/lib/scripting/leselang-beam-authoring.ts";
-import { currentBeamReadout } from "../../src/lib/scripting/guided-beam-run.ts";
+import { currentBeamReadout, driveBeamEditor } from "../../src/lib/scripting/guided-beam-run.ts";
 import { beamMeasurements, beamScalar, matchesRectangularBeam, rectangularBeamInput } from "../../src/lib/models/beam-authoring.ts";
 
 const commit = { commit: (fn: () => void) => fn() };
@@ -152,6 +152,54 @@ test("guided authoring exposes no script handoff or preparable writes, and follo
   assert.equal(session.isCurrent(), false);
   await assert.rejects(session.commit("project", { project_name: "Duplicate" }), /stale_stage/);
   assert.equal(f.calls.filter(id => id === "project/create").length, 1);
+});
+
+test("guided V1 sends the confirmed reading once, then requests a decision without resending the payload", async () => {
+  const { state, editor, host, calls } = fixture();
+  const invoke = host.invoke;
+  const revisions = new Map<string, Record<string, unknown>>();
+  host.invoke = async (id, payload) => {
+    const reply = await invoke(id, payload);
+    if (id === "model/save") revisions.set(state.selectedVersionId, structuredClone({ ...editor.beam }));
+    if (id === "job/run") {
+      const depth = state.selectedVersionId === "v1" ? 4 : 4.9;
+      const uy = -3 * 200 ** 3 / (3 * 69000 * depth ** 3) / 1000;
+      editor.result = { input: structuredClone(editor.beam), nodes: [{}, {}, { id: "right", uy }],
+        elements: [{}, {}], max_stress: 300e6 / depth ** 2, total_strain_energy: -1.5 * uy };
+    }
+    return reply;
+  };
+  const record = () => ({ project_id: "p", model_id: "m", name: "Beam", kind: "beam_1d",
+    inserted_at: "", updated_at: "", model_schema_version: "1", payload: revisions.get(state.selectedVersionId)! });
+  const confirmed: string[] = [];
+  const rows = await driveBeamEditor({
+    forceN: -3, host, editor: () => editor, valid: () => true,
+    async readModel() { return { model: { ...record(), latest_version_id: state.selectedVersionId } }; },
+    async readVersion(id) {
+      assert.equal(id, state.selectedVersionId);
+      return { version: { ...record(), version_id: id, version_number: Number(id.slice(1)) } };
+    },
+    async readJob(id) {
+      assert.ok(editor.job);
+      assert.equal(id, editor.job.job_id);
+      return { job: editor.job, result: editor.result };
+    },
+    async focus() {}, async checkpoint() {}, pending() {},
+    async beforeDispatch(check) { await check?.(); },
+    show(progress) {
+      if (progress.step === "result" && progress.phase === "confirmed") {
+        confirmed.push(progress.readings.at(-1)!.jobId);
+      }
+    },
+    async decide(...args: unknown[]) {
+      assert.deepEqual(confirmed, ["job1"]);
+      assert.deepEqual(args, [], "the default editor port sends a typed decide message, not raw readings");
+      return { depth_mm: 4.9 };
+    },
+  });
+  assert.deepEqual(confirmed, ["job1", "job2"]);
+  assert.deepEqual(rows.map(r => [r.versionId, r.depthMm]), [["v1", 4], ["v2", 4.9]]);
+  assert.equal(calls.filter(id => id === "job/run").length, 2);
 });
 
 test("manual handback never labels an old result as the new load or a different project version", async () => {

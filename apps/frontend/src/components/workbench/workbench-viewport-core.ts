@@ -2,6 +2,11 @@
 
 import type { PointerEvent as ReactPointerEvent } from "react";
 import type { StudyKind } from "@/lib/api/study-types";
+import { toSvgX, VIEWPORT_CLIP, type Bounds } from "../../lib/workbench/viewport-space.ts";
+export {
+  equalAxisBounds, fitBeamViewport, fitTrussResult, lineDeformationScale, pointerToViewport, toSvgPoint,
+  VIEWPORT_CLIP, type Bounds,
+} from "../../lib/workbench/viewport-space.ts";
 import type { ViewportRenderDiagnostics, ViewportRenderStrategy } from "./workbench-render-diagnostics";
 
 import type { CameraState, ProjectionMode, ViewPreset } from "@/lib/workbench/spatial-observation";
@@ -141,14 +146,6 @@ export type PlaneElement = {
 
 export type AxialDisplayNode = { index: number; x: number; displacement?: number };
 
-export type Bounds = {
-  minX: number;
-  maxX: number;
-  minY: number;
-  maxY: number;
-  width: number;
-  height: number;
-};
 
 export type WorkbenchViewportProps = {
   /** Undefined for ordinary studies; zero shows the undeformed stress field. */
@@ -175,6 +172,7 @@ export type WorkbenchViewportProps = {
   hiddenTrussMaterialIds: string[];
   trussBounds: Bounds;
   trussResult: boolean;
+  beamPeak?: number;
   frameResultField: LineResultField;
   frameResultFieldMax: number;
   focusedFrameElement: number | null;
@@ -188,6 +186,7 @@ export type WorkbenchViewportProps = {
   onSelectTrussElement: (index: number) => void;
   onStartTrussNodeDrag: (index: number) => void;
   displayTruss3dNodes: DisplayTruss3dNode[];
+  spatialResultNodes?: DisplayTruss3dNode[];
   displayTruss3dElements: DisplayTruss3dElement[];
   truss3dElementColors: string[];
   hiddenTruss3dMaterialIds: string[];
@@ -206,9 +205,9 @@ export type WorkbenchViewportProps = {
   selectedTruss3dNode: number | null;
   selectedTruss3dNodeIndices: number[];
   selectedTruss3dElement: number | null;
-  onSelectTruss3dNode: (index: number) => void;
+  onSelectTruss3dNode: (index: number, inspectOnly?: boolean) => void;
   onSelectTruss3dNodes: (indices: number[], append: boolean) => void;
-  onSelectTruss3dElement: (index: number) => void;
+  onSelectTruss3dElement: (index: number, inspectOnly?: boolean) => void;
   onUpdateTruss3dNodePosition: (index: number, position: { x: number; y: number; z: number }) => void;
   onBeginTruss3dNodeDrag: () => void;
   onEndTruss3dNodeDrag: () => void;
@@ -236,59 +235,37 @@ export type WorkbenchViewportProps = {
   renderStrategy?: ViewportRenderStrategy;
 };
 
-export const VIEWPORT_CLIP = { x: 48, y: 76, width: 884, height: 340 };
 
-const paddingX = 120, paddingY = 80;
-const usableWidth = 980 - paddingX * 2, usableHeight = 460 - paddingY * 2;
-
-// A displacement vector must not change direction to fill a wide or tall viewport.
-export function equalAxisBounds(left: number, right: number, bottom: number, top: number, pad: number): Bounds {
-  const dx = right - left, dy = top - bottom;
-  const unit = Math.max((dx + 2 * pad) / usableWidth, (dy + 2 * pad) / usableHeight) || 1;
-  const width = usableWidth * unit, height = usableHeight * unit;
-  const minX = left + (dx - width) / 2, minY = bottom + (dy - height) / 2;
-  return { minX, minY, maxX: minX + width, maxY: minY + height, width, height };
-}
-
-export function lineDeformationScale(span: number, peak: number) {
-  const scale = peak > 0 ? span * 0.075 / peak : 1;
-  return Number.isFinite(scale) && scale > 0 ? scale : 1;
-}
-
-// Unlike a drafting grid, a beam has no minimum 1 m extent or fixed origin.
-export function fitBeamViewport(nodes: readonly Pick<DisplayTrussNode, "x" | "uy">[]) {
-  let left = Infinity, right = -Infinity, peak = 0;
-  for (const node of nodes) {
-    left = Math.min(left, node.x);
-    right = Math.max(right, node.x);
-    peak = Math.max(peak, Math.abs(node.uy));
-  }
-  const span = right - left;
-  if (!(span > 0) || !Number.isFinite(span)) return null;
-  return { bounds: equalAxisBounds(left, right, 0, 0, span * 0.1), scale: lineDeformationScale(span, peak) };
-}
-
-// Reserve room on every side for the largest displacement, including lateral motion.
-export function fitTrussResult(nodes: readonly Pick<DisplayTrussNode, "x" | "y" | "ux" | "uy">[]) {
-  let left = Infinity, right = -Infinity, bottom = Infinity, top = -Infinity, peak = 0;
-  for (const node of nodes) {
-    left = Math.min(left, node.x);
-    right = Math.max(right, node.x);
-    bottom = Math.min(bottom, node.y);
-    top = Math.max(top, node.y);
-    peak = Math.max(peak, Math.hypot(node.ux, node.uy));
-  }
-  const span = Math.max(right - left, top - bottom);
-  if (!(span > 0) || !Number.isFinite(span) || !Number.isFinite(peak)) return null;
-  return { bounds: equalAxisBounds(left, right, bottom, top, span * 0.1), scale: lineDeformationScale(span, peak) };
-}
-
-export function toSvgPoint(node: { x: number; y: number }, bounds: Bounds) {
-  return {
-    x: paddingX + ((node.x - bounds.minX) / bounds.width) * usableWidth,
-    y: 460 - paddingY - ((node.y - bounds.minY) / bounds.height) * usableHeight,
+// Labels on a collinear mesh share a single baseline. Keep selections and
+// endpoints first, then fill the gaps without scanning all pairs of nodes.
+export function linePageLabels(
+  nodes: readonly Pick<DisplayTrussNode, "index" | "x" | "id">[],
+  bounds: Bounds,
+  selected: number | null,
+  drafts: readonly number[],
+) {
+  const labels = new Set<number>();
+  const occupied: [number, number][] = [];
+  const place = (node: typeof nodes[number]) => {
+    const x = toSvgX(node.x, bounds);
+    if (!Number.isFinite(x) || x < VIEWPORT_CLIP.x || x > VIEWPORT_CLIP.x + VIEWPORT_CLIP.width) return;
+    const half = Math.max(25, 5 * node.id.length + 7);
+    if (occupied.some(([lo, hi]) => x + half >= lo && x - half <= hi)) return;
+    occupied.push([x - half, x + half]);
+    labels.add(node.index);
   };
+  if (selected !== null || drafts.length) {
+    for (const node of nodes) if (selected === node.index || drafts.includes(node.index)) place(node);
+  }
+  if (nodes.length) {
+    place(nodes[0]);
+    place(nodes[nodes.length - 1]);
+    const step = Math.max(1, Math.round((nodes.length - 1) / 10));
+    for (let i = step; i < nodes.length - 1; i += step) place(nodes[i]);
+  }
+  return labels;
 }
+
 
 export function rotatePoint(node: { x: number; y: number; z: number }, camera: CameraState) {
   const cy = Math.cos(camera.yaw);
@@ -356,11 +333,14 @@ export function truss3dProjectionScale(bounds: { width: number; height: number }
   return Math.min(TRUSS3D_PROJECTION.width / bounds.width, TRUSS3D_PROJECTION.height / bounds.height);
 }
 
-export function pointerToViewport(event: { currentTarget: SVGSVGElement; clientX: number; clientY: number }) {
-  const rect = event.currentTarget.getBoundingClientRect();
+
+// Keep WebGL vertices, culling and the SVG pick surface in the same coordinates.
+export function displacedTruss3dPoint(node: DisplayTruss3dNode, scale: number) {
+  if (!scale) return node;
   return {
-    x: ((event.clientX - rect.left) / rect.width) * 980,
-    y: ((event.clientY - rect.top) / rect.height) * 460,
+    x: node.x + node.ux * scale,
+    y: node.y + node.uy * scale,
+    z: node.z + node.uz * scale,
   };
 }
 

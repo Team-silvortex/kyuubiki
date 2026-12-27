@@ -2,23 +2,24 @@
 # explicitly isolated live test process loads this file or receives a gate.
 defmodule KyuubikiWeb.TestSupport.InstalledCheckpointCut do
   @moduledoc false
-  alias KyuubikiWeb.Storage
+  alias KyuubikiWeb.{SqliteRepo, Storage}
 
   def arm!(mode) do
     root = System.fetch_env!("TMPDIR")
-    repo = Storage.repo_module!()
     database = Path.join(root, "research.sqlite3")
     true = Mix.env() == :test and Storage.sqlite?()
+    SqliteRepo = Storage.repo_module!()
     true = Regex.match?(~r/\Akyuubiki-study-[A-Za-z0-9]{6}\z/, Path.basename(root))
     true = database == System.fetch_env!("SQLITE_DATABASE_PATH")
-    true = Path.expand(repo.config()[:database]) == Path.expand(database)
+    config = SqliteRepo.config()
+    true = Path.expand(Keyword.fetch!(config, :database)) == Path.expand(database)
     marker = Path.join(root, "receipt-in-transaction.json")
 
     case mode do
       "pause" ->
         false = File.exists?(marker)
-        event = Keyword.fetch!(repo.config(), :telemetry_prefix) ++ [:query]
-        :ok = :telemetry.attach(__MODULE__, event, &__MODULE__.observe/4, {repo, marker})
+        event = Keyword.fetch!(config, :telemetry_prefix) ++ [:query]
+        :ok = :telemetry.attach(__MODULE__, event, &__MODULE__.observe/4, {SqliteRepo, marker})
         0
 
       "resume" ->

@@ -8,11 +8,11 @@ The active product identity is defined by the
 
 - codename: `daji`
 - active line: `3.x`
-- current development point: `daji 3.10.5`
+- current development point: `daji 3.10.6`
 - current documentation target: `daji 3.10.x` line
-- source packaging target: `daji 3.10.5`; lab build configuration: 3080501, not an installed candidate
-- verified macOS installation: `daji 3.10.5`, December 26, 2026. See the [three startup receipts](../releases/usability-evidence/3.10.5/macos-installed-desktop-smoke.json). The previous `3.10.4` runtime and its revision-4 library are retained for rollback.
-- product commit: `de94a5ba`; see the [3.10.5 snapshot](../releases/snapshots/3.10.5.json) for the Harness trials and reusable workflow panels
+- source packaging target: `daji 3.10.6`; lab build configuration: 3080501, not an installed candidate
+- verified macOS installation: `daji 3.10.6`, December 27, 2026. See the [three startup receipts](../releases/usability-evidence/3.10.6/macos-installed-desktop-smoke-atomic.json). The previous `3.10.5` runtime and its revision-4 library are retained for rollback.
+- source base: `0bd353a2` plus working-tree changes. The [3.10.6 snapshot](../releases/snapshots/3.10.6.json) is not an immutable release commit.
 - sealed 3.8.4 candidate provenance: base `0e2ff1e4` plus lab version-alignment overlay, build 3080401
 - first version: `3.0.0`
 - terminal version: `3.20.9`
@@ -28,13 +28,14 @@ the active Daji line. This transition does not assert that every planned moxi
 patch was shipped.
 
 Current development documentation follows `docs/book-manifest.json` and is
-aligned on `3.10.5`. Desktop/runtime manifests, first-party SDK package metadata,
-brand mirrors, the repository update catalog, and language-pack targets also use `3.10.5`.
+aligned on `3.10.6`. Desktop/runtime manifests, first-party SDK package metadata,
+brand mirrors, the repository update catalog, and language-pack targets also use `3.10.6`.
 Workbench's development server displays the book's development version. Ordinary
 packaged builds use their package version; the fixed lab build uses its candidate
 configuration. A change to the development badge does not retarget language packs.
-The macOS checks cover native startup and a separate read-only browser session
-with the installed editor. They do not qualify other builds or platforms.
+The macOS checks cover native startup, a separate read-only browser session
+and [installed model-authored studies](../reports/installed-optical-3106.md).
+Results are scoped to the builds and inputs recorded there, not other platforms.
 Registry publication and public binary distribution are separate actions.
 Protocol/schema versions and persistent storage identifiers do not follow
 product SemVer mechanically.

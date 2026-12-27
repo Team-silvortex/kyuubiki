@@ -19,12 +19,33 @@ export async function openSaved(page,frontend,{projectId,name,versionId,modelId}
   if (modelId) assert.match(modelId,/^[a-zA-Z0-9_-]+$/);
   const selector = modelId ? 'button.history-item[data-workbench-saved-model="'+modelId+'"]' : "button.history-item";
   await page.locator(selector).filter({hasText:name}).click();
+  // The payload becomes visible before its version catalogue is ready. Use
+  // the same navigation signal as the Library's export and script controls.
+  await page.locator(selector+'[aria-current="true"][aria-busy="false"]').filter({hasText:name}).waitFor();
   await waitVersion(page,versionId);
 }
 
+async function downloadProject(page,partial=false) {
+  let confirmed=false;
+  const approve=async dialog=>{
+    if (!confirmed && dialog.type()==="confirm" && dialog.message().startsWith("The action project/exportJson is high risk ")) {
+      confirmed=true;
+      await dialog.accept();
+    } else await dialog.dismiss();
+  };
+  page.on("dialog",approve);
+  try {
+    const [download,exported]=await Promise.all([page.waitForEvent("download"),invoke(page,"project/exportJson")]);
+    assert.ok(confirmed && exported.ok);
+    assert.equal(exported.partial,partial);
+    const bytes=await readFile(await download.path());
+    return {bytes,local:JSON.parse(bytes),sha256:createHash("sha256").update(bytes).digest("hex")};
+  } finally {page.off("dialog",approve);}
+}
+
 // A separate browser has no session, selection, checkpoint journal or user data
-// from the desktop trial. No network mocking and no project writes on reopen.
-async function readbackEdit(frontend,bundle,checkWorkspace,modelId) {
+// from the desktop trial. Complete the clean export before any negative control.
+async function readbackEdit(frontend,bundle,checkWorkspace,modelId,afterClean) {
   const origin=new URL(frontend);
   assert.equal(frontend,"http://127.0.0.1:"+origin.port);
   assert.ok(Number(origin.port)>1024 && ![3000,4000,5001,5002].includes(Number(origin.port)));
@@ -45,17 +66,7 @@ async function readbackEdit(frontend,bundle,checkWorkspace,modelId) {
         !["GET","OPTIONS","HEAD"].includes(r.method())) writes.push(url.pathname);
     });
     await openSaved(page,frontend,{projectId:model.project_id,versionId:version.version_id,name:model.name,modelId});
-    let confirmed=false;
-    page.on("dialog",async dialog=>{
-      if (!confirmed && dialog.type()==="confirm" && dialog.message().startsWith("The action project/exportJson is high risk ")) {
-        confirmed=true;
-        await dialog.accept();
-      } else await dialog.dismiss();
-    });
-    const [download,exported]=await Promise.all([page.waitForEvent("download"),invoke(page,"project/exportJson")]);
-    assert.ok(confirmed && exported.ok && !exported.partial);
-    const bytes=await readFile(await download.path());
-    const local=JSON.parse(bytes);
+    const {bytes,local,sha256}=await downloadProject(page);
     assert.equal(local.project.project_id,model.project_id);
     assert.equal(local.active_model_id,version.model_id);
     assert.equal(local.active_version_id,version.version_id);
@@ -66,13 +77,32 @@ async function readbackEdit(frontend,bundle,checkWorkspace,modelId) {
       assert.equal(saved.model_id,v.model_id);
       assert.deepEqual(saved.payload,v.payload);
     }
-    const details=checkWorkspace(local.workspace_snapshot,version);
+    const details=checkWorkspace(local.workspace_snapshot,version,local);
+    const extra=await afterClean?.({page,bytes,local,download:partial=>downloadProject(page,partial)});
     assert.deepEqual(errors,[]);
     assert.deepEqual(writes,[]);
     return {method:"fresh-editor-library-export",project:model.project_id,model:model.model_id,
       latest:version.version_id,versionCount:local.model_versions.length,...details,writes:writes.length,
-      sha256:createHash("sha256").update(bytes).digest("hex")};
+      sha256,...extra};
   } finally {await browser.close();}
+}
+
+export function readbackSpatialRevisions(frontend,bundle,afterClean) {
+  return readbackEdit(frontend,bundle,({nodes,elements},version,local)=>{
+    assert.deepEqual(nodes,version.payload.nodes);
+    assert.deepEqual(elements,version.payload.elements);
+    assert.equal(local.jobs.length,2);
+    assert.equal(local.results.length,2);
+    const versions=bundle.model_versions.map(v=>{
+      const job=bundle.jobs.find(j=>j.model_version_id===v.version_id);
+      const saved=local.jobs.find(j=>j.job_id===job.job_id);
+      assert.equal(saved.model_version_id,v.version_id);
+      const result=bundle.results.find(r=>r.job_id===job.job_id).result;
+      assert.deepEqual(local.results.find(r=>r.job_id===job.job_id).result,result);
+      return {version:v.version_id,job:job.job_id};
+    });
+    return {versions};
+  },undefined,afterClean);
 }
 
 export function readbackTrussEdit(frontend,bundle) {

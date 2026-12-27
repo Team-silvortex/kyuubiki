@@ -1,3 +1,4 @@
+import { heatPlaneContacts } from "../api/heat-plane-contacts.ts";
 import type {
   ElectrostaticPlaneQuad2dJobInput,
   ElectrostaticPlaneTriangle2dJobInput,
@@ -190,14 +191,14 @@ export function parseHeatPlaneTriangle2dV1(raw: Record<string, unknown>): Import
   const elements = Array.isArray(raw.elements) ? raw.elements.map(parseHeatPlaneTriangleElement) : [];
   if (nodes.length < 3) throw new Error("nodes must contain at least three entries");
   if (elements.length < 1) throw new Error("elements must contain at least one entry");
-  return { kind: "heat_plane_triangle_2d", name: typeof raw.name === "string" ? raw.name : "imported-heat-plane", model: { nodes, elements } };
+  return { kind: "heat_plane_triangle_2d", name: typeof raw.name === "string" ? raw.name : "imported-heat-plane", model: { nodes, elements, ...heatPlaneContacts(raw.contact_interfaces, nodes.length) } };
 }
 export function parseHeatPlaneQuad2dV1(raw: Record<string, unknown>): ImportedHeatPlaneQuad2dModel {
   const nodes = Array.isArray(raw.nodes) ? raw.nodes.map(parseHeatPlaneNode) : [];
   const elements = Array.isArray(raw.elements) ? raw.elements.map(parseHeatPlaneQuadElement) : [];
   if (nodes.length < 4) throw new Error("nodes must contain at least four entries");
   if (elements.length < 1) throw new Error("elements must contain at least one entry");
-  return { kind: "heat_plane_quad_2d", name: typeof raw.name === "string" ? raw.name : "imported-heat-plane-quad", model: { nodes, elements } };
+  return { kind: "heat_plane_quad_2d", name: typeof raw.name === "string" ? raw.name : "imported-heat-plane-quad", model: { nodes, elements, ...heatPlaneContacts(raw.contact_interfaces, nodes.length) } };
 }
 export function parseElectrostaticPlaneTriangle2dV1(raw: Record<string, unknown>): ImportedElectrostaticPlaneTriangle2dModel {
   const material = normalizeMaterial(raw.material);

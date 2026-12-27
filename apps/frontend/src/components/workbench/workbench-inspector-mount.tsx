@@ -1,6 +1,6 @@
 "use client";
 
-import { scientific, formatTime } from "@/lib/workbench/helpers";
+import { formatTime } from "@/lib/workbench/helpers";
 import { getWorkbenchMaterialCopy } from "./workbench-extended-language-copy";
 import { WorkbenchInspector } from "./workbench-inspector";
 import type { WorkbenchInspectorProps } from "./workbench-inspector-types";
@@ -22,7 +22,6 @@ type InspectorMountProps = {
   language: string;
   isPending: boolean;
   isFrameLike: boolean;
-  isThermalFrame: boolean;
   isBeam: boolean;
   isTorsion: boolean;
   isHeatBar: boolean;
@@ -63,16 +62,7 @@ type InspectorMountProps = {
   redoStack: WorkbenchInspectorProps["redoStack"];
   job: WorkbenchInspectorProps["job"];
   nodeCount: number;
-  tipDisplacement: string;
-  maxStressValue: string;
-  frameMaxAxialForce?: number;
-  frameMaxShearForce?: number;
-  reactionValue: string;
-  frameMaxRotationValue?: string;
-  thermalFrameMaxTemperatureDelta?: number;
-  thermalFrameMaxTemperatureGradient?: number;
-  thermalBeamMaxTemperatureGradient?: number;
-  thermalPlaneMaxTemperatureDelta?: number;
+  metrics: WorkbenchInspectorProps["metrics"];
   planeHotspotFieldLabel?: string;
   planeHotspotElements: WorkbenchInspectorProps["planeHotspotElements"];
   planeThermalRows: WorkbenchInspectorProps["planeThermalRows"];
@@ -84,7 +74,6 @@ type InspectorMountProps = {
   heartbeatTone: WorkbenchInspectorProps["heartbeatTone"];
   translatedFailureReason?: string | null;
   jobIsActive: boolean;
-  activeFrameLikeResult?: { max_rotation?: number } | null;
   activeBeamLikeResult?: { max_rotation?: number } | null;
   torsionResult?: { max_rotation?: number } | null;
   activePlaneInputModel: { elements: PlaneElementInput[] };
@@ -138,7 +127,6 @@ export function WorkbenchInspectorMount(props: InspectorMountProps) {
     language,
     isPending,
     isFrameLike,
-    isThermalFrame,
     isBeam,
     isTorsion,
     isHeatBar,
@@ -177,16 +165,7 @@ export function WorkbenchInspectorMount(props: InspectorMountProps) {
     redoStack,
     job,
     nodeCount,
-    tipDisplacement,
-    maxStressValue,
-    frameMaxAxialForce,
-    frameMaxShearForce,
-    reactionValue,
-    frameMaxRotationValue,
-    thermalFrameMaxTemperatureDelta,
-    thermalFrameMaxTemperatureGradient,
-    thermalBeamMaxTemperatureGradient,
-    thermalPlaneMaxTemperatureDelta,
+    metrics,
     planeHotspotFieldLabel,
     planeHotspotElements,
     planeThermalRows,
@@ -198,7 +177,6 @@ export function WorkbenchInspectorMount(props: InspectorMountProps) {
     heartbeatTone,
     translatedFailureReason,
     jobIsActive,
-    activeFrameLikeResult,
     activeBeamLikeResult,
     torsionResult,
     activePlaneInputModel,
@@ -300,16 +278,7 @@ export function WorkbenchInspectorMount(props: InspectorMountProps) {
       onRedo={handleRedo}
       job={job}
       nodeCount={nodeCount}
-      tipDisplacement={tipDisplacement}
-      maxStressValue={maxStressValue}
-      frameMaxAxialForceValue={isFrameLike || isSpring || isHeatBar || isThermalBar || isThermalTruss2d || isThermalTruss3d ? scientific(frameMaxAxialForce) : undefined}
-      frameMaxShearForceValue={isFrameLike || isBeam ? scientific(frameMaxShearForce) : undefined}
-      reactionValue={reactionValue}
-      frameMaxRotationValue={frameMaxRotationValue ?? (isFrameLike ? scientific(activeFrameLikeResult?.max_rotation) : isBeam ? scientific(activeBeamLikeResult?.max_rotation) : isTorsion ? scientific(torsionResult?.max_rotation) : undefined)}
-      thermalPlaneMaxTemperatureDeltaValue={isThermalPlaneTriangle || isThermalPlaneQuad ? scientific(thermalPlaneMaxTemperatureDelta) : undefined}
-      thermalFrameMaxTemperatureDeltaValue={isThermalFrame ? scientific(thermalFrameMaxTemperatureDelta) : undefined}
-      thermalFrameMaxTemperatureGradientValue={isThermalFrame ? scientific(thermalFrameMaxTemperatureGradient) : undefined}
-      thermalBeamMaxTemperatureGradientValue={isBeam ? scientific(thermalBeamMaxTemperatureGradient) : undefined}
+      metrics={metrics}
       planeHotspotFieldLabel={isHeatPlane || isThermalPlaneTriangle || isThermalPlaneQuad || studyKind === "plane_triangle_2d" || studyKind === "plane_quad_2d" ? planeHotspotFieldLabel : undefined}
       planeHotspotElements={isHeatPlane || isThermalPlaneTriangle || isThermalPlaneQuad || studyKind === "plane_triangle_2d" || studyKind === "plane_quad_2d" ? planeHotspotElements : []}
       planeThermalRows={isHeatPlane ? planeThermalRows : []}

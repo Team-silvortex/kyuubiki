@@ -33,13 +33,15 @@ export function editorVisit({invoke,send,post,describe,execute=runNativeLese}) {
   function leave() {
     if (signal.aborted) return;
     stop();
-    post({type:"stop"});
+    post({type:"stop",reason:"disconnected"});
     describe("disconnected");
   }
   async function program(msg) {
     const target=scope;
     ensure(live() && !running && !end && target && target.session===msg.scope?.session &&
       target.epoch===msg.scope.epoch && msg.scope.window==="workbench" && typeof msg.source==="string");
+    const {control}=msg;
+    ensure(control===undefined || (typeof control==="string" && /^[a-z][a-z0-9_]{0,63}$/.test(control)));
     running=true;
     scope=undefined;
     const {session,epoch}=target;
@@ -50,7 +52,7 @@ export function editorVisit({invoke,send,post,describe,execute=runNativeLese}) {
         ensure(live() && !debt && request.window==="workbench" && request.session===session && request.epoch===epoch);
         debt={id:request.request_id,session,epoch,resolve,reject};
         post({type:"choice",choice:{op:"effect",request}});
-      }),signal);
+      }),signal,control ? {control} : {});
       result={value:raw?.result?.type==="string" ? raw.result.value : null};
     } catch(error) {
       if (signal.aborted || stopped) return;

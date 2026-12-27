@@ -77,6 +77,28 @@ test("a project switch during discovery prevents operator dispatch",async()=>{
   await assert.rejects(f.service.submit("operator_task",{mode:"execute",task_ir:{schema_version:"kyuubiki.operator-task-ir/v1"}},endpoint,()=>current),/authority_changed/);
   assert.equal(f.entries.length,0);assert.equal(f.calls.length,0);
 });
+test("durable dispatch converts editor GPa exactly once and preserves a canonical Pa input", async () => {
+  const { youngs_modulus, ...rest } = input;
+  for (const candidate of [{ ...rest, youngs_modulus_gpa: 200 }, input]) {
+    const f = fixture();
+    await f.service.submit("axial_bar_1d", candidate, endpoint);
+    assert.deepEqual(f.order, ["save", "http"]);
+    assert.deepEqual(f.calls[0].body.input, input);
+  }
+});
+
+test("invalid or ambiguous axial stiffness cannot create a pending execution", async () => {
+  const { youngs_modulus, ...rest } = input;
+  for (const candidate of [rest, { ...input, youngs_modulus_gpa: 210 },
+    { ...rest, youngs_modulus_gpa: Number.MAX_VALUE }, { ...rest, youngs_modulus_gpa: "200" },
+    { ...rest, youngs_modulus: NaN }, { ...rest, youngs_modulus: 0 }]) {
+    const f = fixture();
+    await assert.rejects(f.service.submit("axial_bar_1d", candidate, endpoint), /youngs_modulus/);
+    assert.deepEqual(f.order, []);
+    assert.deepEqual(f.entries, []);
+  }
+});
+
 test("default durable run saves only bounded identity metadata before dispatch and cleans after a terminal receipt", async () => {
   const f = fixture();
   const submitted = await f.service.submit("axial_bar_1d", input, endpoint);

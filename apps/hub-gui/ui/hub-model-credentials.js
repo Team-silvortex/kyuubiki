@@ -65,7 +65,7 @@ export function bindModelCredentials({ e, state, invokeTauri, active, invalidate
   const native = !!window.__TAURI__?.core?.invoke;
   let rows = connections(), epoch = 0, pending = false, selected, revision, warning, checked = false;
 
-  let diagnostic;
+  let diagnostic, deferred;
   function savedRevision() {
     if (!key.value.trim() && same(selected, current())) return revision;
   }
@@ -117,7 +117,7 @@ export function bindModelCredentials({ e, state, invokeTauri, active, invalidate
     key.dispatchEvent(new Event("hub-connections-changed"));
   }
 
-  async function operate(action) {
+  async function operate(action, resume = false) {
     const binding = current();
     if (!native || !binding || active() || pending) return;
     const token = key.value.trim();
@@ -134,12 +134,13 @@ export function bindModelCredentials({ e, state, invokeTauri, active, invalidate
     }
     const input = action === "status" ? { action } :
       action === "delete" ? { action, expected: revision } : { action, expected: revision ?? null, token };
+    deferred = undefined;
     const ticket = ++epoch, chosenModel = model.value.trim();
     pending = true;
     warning = diagnostic = undefined;
     render();
     try {
-      const status = await invokeTauri("model_credential", { binding, action: input });
+      const status = await invokeTauri("model_credential", { binding, action: input, ...(resume && { resume: true }) });
       if (!(status?.revision === null || (typeof status?.revision === "string" && revisionPattern.test(status.revision))) ||
           (action === "save" && !status.revision) || (action === "delete" && status.revision)) {
         diagnostic = "RECEIPT";
@@ -179,8 +180,15 @@ export function bindModelCredentials({ e, state, invokeTauri, active, invalidate
     epoch++;
     pending = false;
     checked = false;
-    selected = revision = warning = diagnostic = undefined;
+    deferred = selected = revision = warning = diagnostic = undefined;
     render();
+  }
+  function activate() {
+    // Home, local study and the local guide do not need a device unlock.
+    // Retire the deferred lookup before invoking native code, even on denial.
+    if (deferred && same(deferred, current()) && !key.value.trim() && !active() && !pending) {
+      void operate("status", true);
+    } else render();
   }
   function refresh(event) {
     if (active()) return;
@@ -193,10 +201,14 @@ export function bindModelCredentials({ e, state, invokeTauri, active, invalidate
       key.dispatchEvent(new Event("hub-profile-applied"));
       model.dispatchEvent(new Event("input", { bubbles: true }));
     }
-    // A saved provider can be rediscovered even after losing the local index.
-    if (profile || (binding && (event?.type === "hub-credential-ready" ||
-        (event?.target === protocol && modelProvider(binding.protocol, binding.endpoint)))))
-      void operate("status");
+    // Restore nonsecret preferences immediately, even if the picker index was lost.
+    if (event?.type === "hub-credential-ready") {
+      deferred = binding;
+      if ((state.assistantOpen && state.assistantMode === "llm") || document.getElementById("mission-room")?.open)
+        activate();
+    } else if (profile || (binding && event?.target === protocol && modelProvider(binding.protocol, binding.endpoint))) {
+      void operate("status", true);
+    }
   }
   if (native) {
     address.addEventListener("input", reset);
@@ -206,7 +218,7 @@ export function bindModelCredentials({ e, state, invokeTauri, active, invalidate
     key.addEventListener("hub-credential-ready", refresh);
     key.addEventListener("input", () => {
       if (warning === "invalid") warning = undefined;
-      render();
+      activate();
     });
     check.onclick = () => void operate("status");
     save.onclick = () => void operate("save");
@@ -224,5 +236,5 @@ export function bindModelCredentials({ e, state, invokeTauri, active, invalidate
     const saved = savedRevision();
     return { savedRevision: saved, completeSaved: saved ? completeSaved : undefined };
   };
-  return { connection, blocked, render, profiles: () => native ? rows : [] };
+  return { connection, blocked, render, activate, profiles: () => native ? rows : [] };
 }

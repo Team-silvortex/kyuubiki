@@ -7,7 +7,6 @@ import type {
   Spring1dResult,
   ThermalBar1dResult,
   ThermalBeam1dResult,
-  Torsion1dJobInput,
   Torsion1dResult,
 } from "@/lib/api/fem-1d";
 import type {
@@ -15,7 +14,6 @@ import type {
   Spring2dResult,
   ThermalFrame2dResult,
   ThermalTruss2dResult,
-  Truss2dJobInput,
   Truss2dResult,
 } from "@/lib/api/fem-2d-line";
 import type {
@@ -30,7 +28,6 @@ import type {
 } from "@/lib/api/fem-2d-surface";
 import type {
   Spring3dResult,
-  Truss3dJobInput,
   Truss3dResult,
   ThermalTruss3dResult,
 } from "@/lib/api/fem-3d";
@@ -40,23 +37,7 @@ import type {
   DirectMeshSolveEnvelope,
   FrontendRuntimeMode,
 } from "@/lib/api/runtime-types";
-import type {
-  AxialFormState,
-  BeamStudyJobInput,
-  FrameStudyJobInput,
-  HeatBarStudyJobInput,
-  HeatPlaneStudyJobInput,
-  PlaneStudyJobInput,
-  Spring2dStudyJobInput,
-  Spring3dStudyJobInput,
-  SpringStudyJobInput,
-  StudyKind,
-  ThermalBarStudyJobInput,
-  ThermalBeamStudyJobInput,
-  ThermalFrameStudyJobInput,
-  ThermalTruss2dStudyJobInput,
-  ThermalTruss3dStudyJobInput,
-} from "@/lib/models/modeler-types";
+import type { StudyKind, StudyModelInputs } from "@/lib/models/modeler-types";
 import { validateWorkbenchExecutionGovernance } from "@/lib/workbench/governance";
 import { parseDirectMeshEndpoints } from "@/lib/workbench/helpers";
 import type { DurableDirectRunService } from "./durable-direct-run";
@@ -88,32 +69,13 @@ export type WorkbenchStudyResult =
   | PlaneTriangle2dResult
   | PlaneQuad2dResult;
 
-export type WorkbenchStudyRunInput = {
-  axialForm: AxialFormState;
-  beamModel: BeamStudyJobInput;
+export type WorkbenchStudyRunInput = StudyModelInputs & {
   directMeshEndpointsText: string;
   directMeshSelectionMode: DirectMeshSelectionMode;
   frontendRuntimeMode: FrontendRuntimeMode;
-  frameModel: FrameStudyJobInput;
-  heatBarModel: HeatBarStudyJobInput;
-  heatPlaneModel: HeatPlaneStudyJobInput;
-  planeModel: PlaneStudyJobInput;
   selectedProjectId: string | null;
   selectedVersionId: string | null;
-  spring2dModel: Spring2dStudyJobInput;
-  spring3dModel: Spring3dStudyJobInput;
-  springModel: SpringStudyJobInput;
-  studyKind: StudyKind;
-  thermalBarModel: ThermalBarStudyJobInput;
-  thermalBeamModel: ThermalBeamStudyJobInput;
-  thermalFrameModel: ThermalFrameStudyJobInput;
-  thermalTruss3dModel: ThermalTruss3dStudyJobInput;
-  thermalTrussModel: ThermalTruss2dStudyJobInput;
-  torsionModel: Torsion1dJobInput;
-  truss3dModel: Truss3dJobInput;
-  trussModel: Truss2dJobInput;
 };
-
 export type WorkbenchStudyRunCreated =
   | { backend: "durable_direct"; handle: DurableDirectRecoveryHandle; envelope: DurableDirectEnvelope<WorkbenchStudyResult> }
   | { backend: "orchestrated"; envelope: JobEnvelope<WorkbenchStudyResult> }

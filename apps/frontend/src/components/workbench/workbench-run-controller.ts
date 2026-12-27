@@ -5,36 +5,15 @@ import { dismissWorkbenchAlert, upsertWorkbenchAlert } from "@/components/workbe
 import {
   isWorkflowRunFailureStatus,
   isWorkflowRunTerminalStatus,
-  type DirectMeshSelectionMode,
-  type FrontendRuntimeMode,
   type JobEnvelope,
   type JobState,
-  type Torsion1dJobInput,
-  type Truss2dJobInput,
-  type Truss3dJobInput,
 } from "@/lib/api";
 import type {
-  AxialFormState,
   DirectMeshExecutionState,
   TrussDiagnostics,
 } from "@/components/workbench/workbench-defaults";
 import { formatJobMessage } from "@/components/workbench/workbench-result-helpers";
-import type {
-  BeamStudyJobInput,
-  FrameStudyJobInput,
-  HeatBarStudyJobInput,
-  HeatPlaneStudyJobInput,
-  PlaneStudyJobInput,
-  StudyKind,
-  ThermalBarStudyJobInput,
-  ThermalBeamStudyJobInput,
-  ThermalFrameStudyJobInput,
-  ThermalTruss2dStudyJobInput,
-  ThermalTruss3dStudyJobInput,
-  SpringStudyJobInput,
-  Spring2dStudyJobInput,
-  Spring3dStudyJobInput,
-} from "@/components/workbench/workbench-types";
+import type { StudyKind } from "@/lib/models/modeler-types";
 import type { WorkbenchCopy } from "@/components/workbench/workbench-copy";
 import {
   workbenchStudyRunBackendService,
@@ -42,6 +21,7 @@ import {
 import type {
   WorkbenchStudyResult,
   WorkbenchStudyRunBackendService,
+  WorkbenchStudyRunInput,
 } from "@/lib/workbench/study-run-backend-service-core";
 import {
   workbenchOperationFailure,
@@ -71,41 +51,18 @@ type WorkbenchRunLabels = Pick<
   | "pollingDetached"
 >;
 
-export type RunWorkbenchAnalysisArgs = {
+export type RunWorkbenchAnalysisArgs = WorkbenchStudyRunInput & {
   isCurrent: () => boolean;
-  axialForm: AxialFormState;
-  beamModel: BeamStudyJobInput;
-  directMeshEndpointsText: string;
-  directMeshSelectionMode: DirectMeshSelectionMode;
-  frontendRuntimeMode: FrontendRuntimeMode;
-  frameModel: FrameStudyJobInput;
-  heatBarModel: HeatBarStudyJobInput;
-  heatPlaneModel: HeatPlaneStudyJobInput;
   copy: WorkbenchCopy;
   labels: WorkbenchRunLabels;
-  planeModel: PlaneStudyJobInput;
   refreshJobHistory: () => Promise<void>;
   runBackendService?: WorkbenchStudyRunBackendService;
-  selectedProjectId: string | null;
-  selectedVersionId: string | null;
   setDirectMeshExecution: (value: DirectMeshExecutionState | null) => void;
   setJob: (value: JobEnvelope["job"] | null) => void;
-  setMessage: (value: string) => void;
+  setMessage: (value: string, source?: "study") => void;
   setSystemAlerts: (value: WorkbenchAlertItem[] | ((current: WorkbenchAlertItem[]) => WorkbenchAlertItem[])) => void;
   setResult: (value: WorkbenchStudyResult | null) => void;
-  spring2dModel: Spring2dStudyJobInput;
-  spring3dModel: Spring3dStudyJobInput;
-  springModel: SpringStudyJobInput;
-  studyKind: StudyKind;
-  thermalBarModel: ThermalBarStudyJobInput;
-  thermalBeamModel: ThermalBeamStudyJobInput;
-  thermalFrameModel: ThermalFrameStudyJobInput;
-  thermalTruss3dModel: ThermalTruss3dStudyJobInput;
-  thermalTrussModel: ThermalTruss2dStudyJobInput;
-  torsionModel: Torsion1dJobInput;
-  truss3dModel: Truss3dJobInput;
   trussDiagnostics: TrussDiagnostics | null;
-  trussModel: Truss2dJobInput;
 };
 
 async function pollWorkbenchJob({
@@ -237,7 +194,8 @@ export async function runWorkbenchAnalysis({
   }
 
   dismissWorkbenchAlert(setSystemAlerts, "precheck-blocking");
-  setMessage(frontendRuntimeMode === "direct_mesh_gui" ? `${copy.frontendModes?.direct_mesh_gui ?? "Direct mesh"} …` : labels.dispatching);
+  const publishStatus = (value: string) => setMessage(value, "study");
+  publishStatus(frontendRuntimeMode === "direct_mesh_gui" ? `${copy.frontendModes?.direct_mesh_gui ?? "Direct mesh"} …` : labels.dispatching);
   setResult(null);
   setJob(null);
   setDirectMeshExecution(null);
@@ -278,7 +236,7 @@ export async function runWorkbenchAnalysis({
     if (!ownsDirectRun()) throw new Error(`Direct execution observation was superseded: ${created.handle.execution_id}`);
     setDirectMeshExecution({ endpoint: created.handle.endpoint, strategy: "first_reachable", at: new Date().toISOString() });
     return observeWorkbenchDurableRun({ ...created, service: runBackendService.durableDirect,
-      isCurrent: ownsDirectRun, setJob, setResult, setMessage });
+      isCurrent: ownsDirectRun, setJob, setResult, setMessage: publishStatus });
   }
   if (!isCurrent()) throw new Error(`Job observation was superseded: ${created.envelope.job.job_id}`);
   setJob(created.envelope.job);
@@ -299,7 +257,7 @@ export async function runWorkbenchAnalysis({
       throw new Error(`Completed job did not include a result: ${created.envelope.job.job_id}`);
     }
     setResult(created.envelope.result);
-    setMessage(`${labels.directMeshCompleted}: ${created.envelope.job.worker_id ?? "direct-mesh"}`);
+    publishStatus(`${labels.directMeshCompleted}: ${created.envelope.job.worker_id ?? "direct-mesh"}`);
     return {
       ok: true,
       backend: "direct_mesh",
@@ -309,7 +267,7 @@ export async function runWorkbenchAnalysis({
     };
   }
 
-  setMessage(formatJobMessage(created.envelope.job, labels.dispatching, copy));
+  publishStatus(formatJobMessage(created.envelope.job, labels.dispatching, copy));
   await refreshJobHistory();
   if (!isCurrent()) throw new Error(`Job observation was superseded: ${created.envelope.job.job_id}`);
   const outcome = await pollWorkbenchJob({
@@ -319,7 +277,7 @@ export async function runWorkbenchAnalysis({
     refreshJobHistory,
     runBackendService,
     setJob,
-    setMessage,
+    setMessage: publishStatus,
     setResult,
     copy,
     labels,

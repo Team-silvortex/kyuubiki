@@ -6,7 +6,7 @@ status/start/stop/restart/export-db/hot-status\n  \
 doctor validate-env install package cross-platform-audit\n  \
 check-elixir-self-host\n  \
 audit-version-line\n  \
-dev-disk [--inventory | --apply] [--test-binaries | --cold-debug | --superseded]\n  \
+dev-disk [--inventory | --apply] [--test-binaries | --cold-debug | --superseded[=debug]]\n  \
 create-release-snapshot\n  \
 operator-package-preflight\n  \
 operator-package-dynamic-smoke\n  \
@@ -48,7 +48,7 @@ generate-desktop-icon-variants\n  \
 lab remote-ssh-fixture\n  \
   web-test rust-test rust-line-audit frontend-test headless-test\n  \
   rust-coverage\n  \
-  headless-live-test headless-rust-live-test sdk-smoke workflow-preflight\n  \
+  headless-live-test headless-rust-live-test sync-sdk-solvers sdk-smoke workflow-preflight\n  \
   check-make-modules\n  \
   check-doc-book\n  \
   check-doc-inventory\n  \

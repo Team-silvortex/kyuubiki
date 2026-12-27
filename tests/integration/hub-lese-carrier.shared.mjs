@@ -7,7 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { leseWorker } from "./leselang-version.shared.mjs";
 
-export async function attach(page,root,windows,commands,invoke,trace) {
+export async function attach(page,root,windows,commands,invoke,trace,dropReceipt) {
   const { createNodeAgentTransport }=await import(pathToFileURL(path.resolve(root,"packages/javascript/dist/node/index.js")));
   const endpoints=new Map();
   const controller=new AbortController();
@@ -23,6 +23,13 @@ export async function attach(page,root,windows,commands,invoke,trace) {
     assert.equal(command,"lese_execute");
     const {scope,source}=data;
     assert.ok(!active && windows.includes(scope.window) && !seen.has(scope.session));
+    // Disposable Hub drafts use independent epochs. Never send a new draft
+    // over a worker pinned to another endpoint, or relax its scope checks.
+    const previous=endpoints.get(scope.window);
+    if (scope.window==="hub" && previous && previous.scope.epoch!==scope.epoch) {
+      await previous.carrier.close(previous.scope);
+      endpoints.delete(scope.window);
+    }
     if (!endpoints.has(scope.window)) endpoints.set(scope.window,{
       scope,carrier:createNodeAgentTransport({executable:leseWorker(root),catalog:raw=>raw}),
     });
@@ -32,11 +39,29 @@ export async function attach(page,root,windows,commands,invoke,trace) {
     const visit={window:scope.window,effects:0};
     trace.push(visit);
     try {
-      return await carrier.execute({scope,source,arguments:{},onRequest(request) {
+      const raw=await carrier.execute({scope,source,arguments:data.arguments??{},onRequest(request) {
         visit.effects++;
         void page.evaluate(req=>window.__studyEffect(req),request).catch(()=>controller.abort());
       }},controller.signal);
+      const report=JSON.parse(raw);
+      if (report.execution_failure) visit.failure=report.execution_failure.code;
+      // Inject loss only at the return boundary, after the real VM finished.
+      if (dropReceipt?.(raw)) {
+        visit.dropped=true;
+        return null;
+      }
+      return raw;
     } catch(e) {
+      // Only exact pre-inventory errors from the pinned worker may be corrected.
+      // Unlike Tauri, the stdio transport does not supply syntax spans.
+      if (!visit.effects && scope.window==="hub") {
+        const admission=e.message==="node_worker_failed: catalog expression control source rejected" ? "control" :
+          e.message==="node_worker_failed: syntax rejected" ? "syntax" : null;
+        if (admission) {
+          visit.rejected=admission;
+          return {admission};
+        }
+      }
       visit.error=e.code??e.name;
       throw e;
     } finally { active=undefined; }
@@ -49,7 +74,11 @@ export async function attach(page,root,windows,commands,invoke,trace) {
       if (command==="lese_execute") {
         const {effects,scope,source}=data;
         window.__studyEffect=request=>effects.onmessage(request);
-        try { return await window.__studyTransport(command,{scope,source}); }
+        try {
+          const raw=await window.__studyTransport(command,{scope,source,arguments:data.arguments});
+          if (raw?.admission==="control" || raw?.admission==="syntax") throw "lese:admission:"+raw.admission;
+          return raw;
+        }
         finally { delete window.__studyEffect; }
       }
       if (command==="lese_reply" || names.includes(command)) return window.__studyTransport(command,data);
@@ -66,7 +95,7 @@ export async function attach(page,root,windows,commands,invoke,trace) {
   };
 }
 
-export async function studyCarrier({hub,windows,installer,root,suite,inspect,kind="stand"}) {
+export async function studyCarrier({hub,windows,installer,root,suite,inspect,kind="stand",dropReceipt}) {
   const trace=[], errors=[];
   let visit,finish,claimed=false,checked=false;
   const handoff=new Promise(resolve=>{finish=resolve;});
@@ -105,7 +134,7 @@ export async function studyCarrier({hub,windows,installer,root,suite,inspect,kin
   let closeEditor;
   windows.beforeOpen=async editor=>{
     assert.equal(closeEditor,undefined);
-    closeEditor=await attach(editor,root,["workbench"],[],()=>assert.fail("unexpected command"),trace);
+    closeEditor=await attach(editor,root,["workbench"],[],()=>assert.fail("unexpected command"),trace,dropReceipt);
   };
   const closeHub=await attach(hub,root,["hub"],["check_study_pool","inspect_study_pool"],
     async(command,data)=>{

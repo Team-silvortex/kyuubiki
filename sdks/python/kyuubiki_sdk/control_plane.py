@@ -8,57 +8,8 @@ from typing import Any
 from urllib.error import HTTPError, URLError
 
 from .auth import KyuubikiAuth
-from .errors import KyuubikiHttpError, KyuubikiTransportError
-
-_FEM_JOB_PATHS: dict[str, str] = {
-    "bar_1d": "/api/v1/fem/axial-bar/jobs",
-    "thermal_bar_1d": "/api/v1/fem/thermal-bar-1d/jobs",
-    "advection_diffusion_bar_1d": "/api/v1/fem/advection-diffusion-bar-1d/jobs",
-    "heat_bar_1d": "/api/v1/fem/heat-bar-1d/jobs",
-    "transient_heat_bar_1d": "/api/v1/fem/transient-heat-bar-1d/jobs",
-    "electrostatic_bar_1d": "/api/v1/fem/electrostatic-bar-1d/jobs",
-    "magnetostatic_bar_1d": "/api/v1/fem/magnetostatic-bar-1d/jobs",
-    "beam_1d": "/api/v1/fem/beam-1d/jobs",
-    "thermal_beam_1d": "/api/v1/fem/thermal-beam-1d/jobs",
-    "torsion_1d": "/api/v1/fem/torsion-1d/jobs",
-    "spring_1d": "/api/v1/fem/spring-1d/jobs",
-    "transient_spring_1d": "/api/v1/fem/transient-spring-1d/jobs",
-    "harmonic_spring_1d": "/api/v1/fem/harmonic-spring-1d/jobs",
-    "spring_2d": "/api/v1/fem/spring-2d/jobs",
-    "spring_3d": "/api/v1/fem/spring-3d/jobs",
-    "truss_2d": "/api/v1/fem/truss-2d/jobs",
-    "thermal_truss_2d": "/api/v1/fem/thermal-truss-2d/jobs",
-    "frame_2d": "/api/v1/fem/frame-2d/jobs",
-    "buckling_beam_1d": "/api/v1/fem/buckling-beam-1d/jobs",
-    "buckling_frame_2d": "/api/v1/fem/buckling-frame-2d/jobs",
-    "frame_2d_p_delta": "/api/v1/fem/frame-2d-p-delta/jobs",
-    "frame_2d_material_p_delta": "/api/v1/fem/frame-2d-material-p-delta/jobs",
-    "thermal_frame_2d": "/api/v1/fem/thermal-frame-2d/jobs",
-    "plane_triangle_2d": "/api/v1/fem/plane-triangle-2d/jobs",
-    "heat_plane_triangle_2d": "/api/v1/fem/heat-plane-triangle-2d/jobs",
-    "thermal_plane_triangle_2d": "/api/v1/fem/thermal-plane-triangle-2d/jobs",
-    "electrostatic_plane_triangle_2d": "/api/v1/fem/electrostatic-plane-triangle-2d/jobs",
-    "plane_quad_2d": "/api/v1/fem/plane-quad-2d/jobs",
-    "heat_plane_quad_2d": "/api/v1/fem/heat-plane-quad-2d/jobs",
-    "thermal_plane_quad_2d": "/api/v1/fem/thermal-plane-quad-2d/jobs",
-    "electrostatic_plane_quad_2d": "/api/v1/fem/electrostatic-plane-quad-2d/jobs",
-    "electric_conduction_plane_quad_2d": "/api/v1/fem/electric-conduction-plane-quad-2d/jobs",
-    "stokes_flow_triangle_2d": "/api/v1/fem/stokes-flow-plane-triangle-2d/jobs",
-    "stokes_flow_plane_triangle_2d": "/api/v1/fem/stokes-flow-plane-triangle-2d/jobs",
-    "stokes_flow_quad_2d": "/api/v1/fem/stokes-flow-plane-quad-2d/jobs",
-    "stokes_flow_plane_quad_2d": "/api/v1/fem/stokes-flow-plane-quad-2d/jobs",
-    "truss_3d": "/api/v1/fem/truss-3d/jobs",
-    "thermal_truss_3d": "/api/v1/fem/thermal-truss-3d/jobs",
-    "frame_3d": "/api/v1/fem/frame-3d/jobs",
-    "solid_tetra_3d": "/api/v1/fem/solid-tetra-3d/jobs",
-    "thermal_frame_3d": "/api/v1/fem/thermal-frame-3d/jobs",
-}
-
-_SOLVE_KIND_ALIASES: dict[str, str] = {
-    "axial_bar_1d": "bar_1d",
-    "stokes_flow_plane_triangle_2d": "stokes_flow_triangle_2d",
-    "stokes_flow_plane_quad_2d": "stokes_flow_quad_2d",
-}
+from .errors import KyuubikiHttpError, KyuubikiRpcError, KyuubikiTransportError
+from .solver_catalog import JOB_PATHS as _FEM_JOB_PATHS, normalize_solve_kind
 
 
 def _library_id(value: str, *, request: bool = False) -> str:
@@ -73,6 +24,26 @@ def _checkpoint_body(payload: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("expected a library record")
     _library_id(payload.get("request_id", ""), request=True)
     return payload
+
+
+def _job_id(value: Any) -> str:
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,256}", value):
+        raise KyuubikiRpcError("missing or invalid job identifier", "job_identity")
+    return value
+
+
+def _job_reply(reply: dict[str, Any], expected: str | None = None) -> dict[str, Any]:
+    job = reply.get("job") if isinstance(reply, dict) else None
+    actual = _job_id(job.get("job_id") if isinstance(job, dict) else None)
+    if expected is not None and actual != expected:
+        raise KyuubikiRpcError("job receipt does not match the request", "job_identity")
+    return reply
+
+
+def _result_reply(reply: dict[str, Any], expected: str) -> dict[str, Any]:
+    if not isinstance(reply, dict) or reply.get("job_id") != expected:
+        raise KyuubikiRpcError("result receipt does not match the request", "job_identity")
+    return reply
 
 
 class ControlPlaneClient:
@@ -106,11 +77,11 @@ class ControlPlaneClient:
             with urllib.request.urlopen(request) as response:
                 return json.loads(response.read().decode("utf-8"))
         except HTTPError as error:
-            body_text = error.read().decode("utf-8", errors="replace")
+            with error:
+                body_text = error.read().decode("utf-8", errors="replace")
             raise KyuubikiHttpError(error.code, body_text) from error
         except URLError as error:
             raise KyuubikiTransportError(str(error.reason)) from error
-
     def health(self) -> dict[str, Any]:
         return self._request("/api/health")
 
@@ -227,7 +198,7 @@ class ControlPlaneClient:
         path = _FEM_JOB_PATHS.get(normalized)
         if path is None:
             raise ValueError(f"unsupported solve kind: {solve_kind}")
-        return self._request(path, "POST", payload)
+        return _job_reply(self._request(path, "POST", payload))
 
     def create_axial_bar_job(self, payload: dict[str, Any]) -> dict[str, Any]:
         return self.submit_fem_job("bar_1d", payload)
@@ -246,25 +217,27 @@ class ControlPlaneClient:
         workflow_id: str,
         input_artifacts: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        return self._request(
+        reply = self._request(
             f"/api/v1/workflows/catalog/{workflow_id}/jobs",
             "POST",
             {"input_artifacts": input_artifacts or {}},
         )
+        return _job_reply(reply)
 
     def submit_workflow_graph_job(
         self,
         graph: dict[str, Any],
         input_artifacts: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        return self._request(
+        reply = self._request(
             "/api/v1/workflows/graph/jobs",
             "POST",
             {"graph": graph, "input_artifacts": input_artifacts or {}},
         )
+        return _job_reply(reply)
 
     def fetch_job(self, job_id: str) -> dict[str, Any]:
-        return self._request(f"/api/v1/jobs/{job_id}")
+        return _job_reply(self._request(f"/api/v1/jobs/{_job_id(job_id)}"), job_id)
 
     def list_jobs(self) -> dict[str, Any]:
         return self._request("/api/v1/jobs")
@@ -282,7 +255,10 @@ class ControlPlaneClient:
         return self._request("/api/v1/results")
 
     def fetch_result(self, job_id: str) -> dict[str, Any]:
-        return self._request(f"/api/v1/results/{job_id}")
+        reply = _result_reply(self._request(f"/api/v1/results/{_job_id(job_id)}"), job_id)
+        if not isinstance(reply.get("result"), dict):
+            raise KyuubikiRpcError("missing or invalid result object", "result_shape")
+        return reply
 
     def fetch_result_chunk(
         self,
@@ -297,7 +273,24 @@ class ControlPlaneClient:
             query["offset"] = offset
         if limit is not None:
             query["limit"] = limit
-        return self._request(f"/api/v1/results/{job_id}/chunks/{kind}", query=query or None)
+        reply = self._request(f"/api/v1/results/{_job_id(job_id)}/chunks/{kind}", query=query or None)
+        _result_reply(reply, job_id)
+        total = reply.get("total")
+        items = reply.get("items")
+        size = max(1, 200 if limit is None else limit)
+        start = offset if offset is not None else 0
+        if (
+            reply.get("kind") != kind
+            or any(type(reply.get(key)) is not int for key in ("offset", "limit", "total", "returned"))
+            or not isinstance(items, list)
+            or total < 0
+            or reply["offset"] != min(start, total)
+            or reply["limit"] != size
+            or reply["returned"] != len(items)
+            or len(items) != min(size, total - reply["offset"])
+        ):
+            raise KyuubikiRpcError("inconsistent result page", "result_shape")
+        return reply
 
     def update_result(self, job_id: str, result: dict[str, Any]) -> dict[str, Any]:
         return self._request(f"/api/v1/results/{job_id}", "PATCH", {"result": result})
@@ -325,12 +318,8 @@ class ControlPlaneClient:
             with urllib.request.urlopen(request) as response:
                 return response.read().decode("utf-8")
         except HTTPError as error:
-            body_text = error.read().decode("utf-8", errors="replace")
+            with error:
+                body_text = error.read().decode("utf-8", errors="replace")
             raise KyuubikiHttpError(error.code, body_text) from error
         except URLError as error:
             raise KyuubikiTransportError(str(error.reason)) from error
-
-
-def normalize_solve_kind(solve_kind: str) -> str:
-    normalized = solve_kind.strip().lower()
-    return _SOLVE_KIND_ALIASES.get(normalized, normalized)

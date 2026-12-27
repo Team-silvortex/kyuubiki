@@ -1,5 +1,3 @@
-import type { StudyKind } from "@/lib/models/modeler-types";
-import { buildStudyModelPayload } from "@/lib/models/modeler";
 import { KYUUBIKI_PRODUCT_VERSION } from "@/lib/product-version";
 import { trackWorkbenchApiConfigurationChange } from "@/lib/api/auth-context";
 import { validateAssistantEndpoint } from "@/lib/assistant/model-connection";
@@ -16,33 +14,7 @@ import {
   writeInMemoryWorkbenchSecrets,
   type StoredWorkbenchSecrets,
 } from "@/lib/workbench/workbench-secrets";
-import type {
-  AxialBarJobInput,
-  Beam1dJobInput,
-  ElectrostaticPlaneQuad2dJobInput,
-  ElectrostaticPlaneTriangle2dJobInput,
-  Frame2dJobInput,
-  FrontendRuntimeMode,
-  HeatBar1dJobInput,
-  HeatPlaneQuad2dJobInput,
-  HeatPlaneTriangle2dJobInput,
-  PlaneQuad2dJobInput,
-  PlaneTriangle2dJobInput,
-  ThermalPlaneQuad2dJobInput,
-  ThermalPlaneTriangle2dJobInput,
-  ThermalBeam1dJobInput,
-  ThermalBar1dJobInput,
-  ThermalFrame2dJobInput,
-  ThermalTruss2dJobInput,
-  ThermalTruss3dJobInput,
-  Spring1dJobInput,
-  Spring2dJobInput,
-  Spring3dJobInput,
-  Torsion1dJobInput,
-  Truss2dJobInput,
-  Truss3dJobInput,
-} from "@/lib/api";
-
+import type { FrontendRuntimeMode } from "@/lib/api";
 export const WORKBENCH_SETTINGS_KEY = "kyuubiki-workbench-settings";
 export const WORKBENCH_LANGUAGE_PACKS_KEY = "kyuubiki-workbench-language-packs";
 export const WORKBENCH_LANGUAGE_PACK_SCHEMA_VERSION = "kyuubiki.language-pack/v1";
@@ -155,17 +127,6 @@ const retiredPreferenceKeys = [
   "controlPlaneApiToken", "clusterApiToken", "directMeshApiToken", "assistantApiKey",
 ] as const satisfies readonly (keyof StoredWorkbenchSecrets)[];
 
-type AxialFormLike = {
-  length: number;
-  area: number;
-  elements: number;
-  tipForce: number;
-  youngsModulusGpa: number;
-};
-
-type ParametricLike = {
-  youngsModulusGpa: number;
-};
 
 export function safeStorageGetResult(): WorkbenchSettingsReadResult {
   if (typeof window === "undefined") return { settings: {}, readable: false };
@@ -366,145 +327,47 @@ export function parseDirectMeshEndpoints(value: string) {
   return [...new Set(value.split(/[\n,]+/).map((entry) => entry.trim()).filter(Boolean))];
 }
 
-export function toAxialInput(form: AxialFormLike): AxialBarJobInput {
-  return {
-    length: form.length,
-    area: form.area,
-    elements: form.elements,
-    tip_force: form.tipForce,
-    youngs_modulus_gpa: form.youngsModulusGpa,
-  };
-}
-
-export function serializeCurrentModel(
-  studyKind: StudyKind,
-  loadedModelName: string,
-  activeMaterial: string,
-  axialForm: AxialFormLike,
-  heatBarModel: HeatBar1dJobInput,
-  heatPlaneModel: HeatPlaneTriangle2dJobInput | HeatPlaneQuad2dJobInput,
-  thermalBarModel: ThermalBar1dJobInput,
-  thermalBeamModel: ThermalBeam1dJobInput,
-  thermalFrameModel: ThermalFrame2dJobInput,
-  thermalTrussModel: ThermalTruss2dJobInput,
-  trussModel: Truss2dJobInput,
-  thermalTruss3dModel: ThermalTruss3dJobInput,
-  truss3dModel: Truss3dJobInput,
-  planeModel:
-    | ElectrostaticPlaneTriangle2dJobInput
-    | ElectrostaticPlaneQuad2dJobInput
-    | PlaneTriangle2dJobInput
-    | PlaneQuad2dJobInput
-    | ThermalPlaneTriangle2dJobInput
-    | ThermalPlaneQuad2dJobInput,
-  frameModel: Frame2dJobInput,
-  beamModel: Beam1dJobInput,
-  torsionModel: Torsion1dJobInput,
-  springModel: Spring1dJobInput,
-  spring2dModel: Spring2dJobInput,
-  spring3dModel: Spring3dJobInput,
-  parametric: ParametricLike,
-  round: (value: number) => number,
-): Record<string, unknown> {
-  return buildStudyModelPayload(studyKind, {
-    name: loadedModelName,
-    material: activeMaterial,
-    youngsModulusGpa:
-      studyKind === "axial_bar_1d"
-        ? axialForm.youngsModulusGpa
-        : studyKind === "heat_bar_1d"
-          ? 0
-        : studyKind === "electrostatic_plane_triangle_2d" || studyKind === "electrostatic_plane_quad_2d"
-          ? 0
-        : studyKind === "heat_plane_triangle_2d" || studyKind === "heat_plane_quad_2d"
-          ? 0
-        : studyKind === "thermal_bar_1d"
-          ? round((thermalBarModel.elements[0]?.youngs_modulus ?? 0) / 1.0e9)
-        : studyKind === "thermal_beam_1d"
-          ? round((thermalBeamModel.elements[0]?.youngs_modulus ?? 0) / 1.0e9)
-        : studyKind === "thermal_frame_2d"
-          ? round((thermalFrameModel.elements[0]?.youngs_modulus ?? 0) / 1.0e9)
-        : studyKind === "thermal_truss_2d"
-          ? round((thermalTrussModel.elements[0]?.youngs_modulus ?? 0) / 1.0e9)
-        : studyKind === "truss_2d"
-          ? (trussModel.elements[0] ? trussModel.elements[0].youngs_modulus / 1e9 : parametric.youngsModulusGpa)
-          : studyKind === "plane_triangle_2d" || studyKind === "plane_quad_2d"
-            ? ((planeModel.elements[0] as { youngs_modulus?: number } | undefined)?.youngs_modulus ?? 0) / 1e9
-          : studyKind === "thermal_truss_3d"
-            ? round((thermalTruss3dModel.elements[0]?.youngs_modulus ?? 0) / 1.0e9)
-          : studyKind === "truss_3d"
-            ? round((truss3dModel.elements[0]?.youngs_modulus ?? 0) / 1.0e9)
-            : studyKind === "beam_1d"
-              ? round((beamModel.elements[0]?.youngs_modulus ?? 0) / 1.0e9)
-            : studyKind === "torsion_1d"
-            ? 0
-            : studyKind === "frame_2d"
-              ? round((frameModel.elements[0]?.youngs_modulus ?? 0) / 1.0e9)
-            : round((((planeModel.elements[0] as { youngs_modulus?: number } | undefined)?.youngs_modulus ?? 0)) / 1.0e9),
-    materials:
-      studyKind === "truss_2d"
-        ? trussModel.materials
-        : studyKind === "thermal_truss_2d"
-          ? thermalTrussModel.materials
-        : studyKind === "thermal_beam_1d"
-          ? thermalBeamModel.materials
-        : studyKind === "thermal_frame_2d"
-          ? thermalFrameModel.materials
-        : studyKind === "truss_3d"
-          ? truss3dModel.materials
-          : studyKind === "thermal_truss_3d"
-            ? thermalTruss3dModel.materials
-          : studyKind === "spring_1d" || studyKind === "spring_2d" || studyKind === "spring_3d"
-            ? undefined
-          : studyKind === "beam_1d"
-            ? beamModel.materials
-          : studyKind === "torsion_1d"
-            ? undefined
-          : studyKind === "frame_2d"
-            ? frameModel.materials
-          : studyKind === "heat_plane_triangle_2d" || studyKind === "heat_plane_quad_2d"
-            ? heatPlaneModel.materials
-          : studyKind === "electrostatic_plane_triangle_2d" || studyKind === "electrostatic_plane_quad_2d"
-            ? planeModel.materials
-          : studyKind === "plane_triangle_2d" ||
-            studyKind === "plane_quad_2d" ||
-            studyKind === "thermal_plane_triangle_2d" ||
-            studyKind === "thermal_plane_quad_2d"
-            ? planeModel.materials
-            : undefined,
-    axial: studyKind === "axial_bar_1d" ? toAxialInput(axialForm) : undefined,
-    truss: studyKind === "truss_2d" ? trussModel : undefined,
-    thermalTruss: studyKind === "thermal_truss_2d" ? thermalTrussModel : undefined,
-    truss3d: studyKind === "truss_3d" ? truss3dModel : undefined,
-    thermalTruss3d: studyKind === "thermal_truss_3d" ? thermalTruss3dModel : undefined,
-    plane:
-      studyKind === "heat_plane_triangle_2d" ||
-      studyKind === "heat_plane_quad_2d"
-        ? heatPlaneModel
-      : studyKind === "electrostatic_plane_triangle_2d" ||
-        studyKind === "electrostatic_plane_quad_2d"
-        ? planeModel
-      : studyKind === "plane_triangle_2d" ||
-      studyKind === "plane_quad_2d" ||
-      studyKind === "thermal_plane_triangle_2d" ||
-      studyKind === "thermal_plane_quad_2d"
-        ? planeModel
-        : undefined,
-    frame: studyKind === "frame_2d" ? frameModel : undefined,
-    thermalFrame: studyKind === "thermal_frame_2d" ? thermalFrameModel : undefined,
-    beam: studyKind === "beam_1d" ? beamModel : undefined,
-    thermalBeam: studyKind === "thermal_beam_1d" ? thermalBeamModel : undefined,
-    torsion: studyKind === "torsion_1d" ? torsionModel : undefined,
-    heatBar: studyKind === "heat_bar_1d" ? heatBarModel : undefined,
-    thermalBar: studyKind === "thermal_bar_1d" ? thermalBarModel : undefined,
-    spring: studyKind === "spring_1d" ? springModel : undefined,
-    spring2d: studyKind === "spring_2d" ? spring2dModel : undefined,
-    spring3d: studyKind === "spring_3d" ? spring3dModel : undefined,
-  });
-}
 
 export function scientific(value: number | null | undefined, digits = 3): string {
   return typeof value === "number" ? value.toExponential(digits) : "--";
+}
+
+// Decimal-place rounding can turn a real load or cross-section into zero.
+export function compactStudyNumber(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return "--";
+  const exact = String(value);
+  if (exact.length <= 10) return exact;
+  const rounded = String(Number(value.toPrecision(7)));
+  return rounded.length <= 10 ? rounded : value.toExponential(3);
+}
+
+type NodalLoad = { load_x?: number; load_y?: number; load_z?: number };
+
+export function formatNodalLoads(nodes: readonly NodalLoad[]): string {
+  const totals = ["x", "y", "z"].map(axis => ({ axis, sum: 0, correction: 0, absolute: 0 }));
+  function add(total: typeof totals[number], value = 0) {
+    if (value === 0) return;
+    // Opposing loads can leave a small, physically significant resultant.
+    const sum = total.sum;
+    const next = sum + value;
+    total.correction += Math.abs(sum) >= Math.abs(value) ? (sum - next) + value : (value - next) + sum;
+    total.sum = next;
+    total.absolute += Math.abs(value);
+  }
+  for (const node of nodes) {
+    add(totals[0], node.load_x);
+    add(totals[1], node.load_y);
+    add(totals[2], node.load_z);
+  }
+  const parts: string[] = [];
+  for (const { axis, sum, correction, absolute } of totals) {
+    if (absolute === 0) continue;
+    const force = sum + correction;
+    if (!Number.isFinite(force)) return "--";
+    parts.push(`ΣF${axis} ${compactStudyNumber(force)} N`);
+    if (force === 0) parts.push(`Σ|F${axis}| ${compactStudyNumber(absolute)} N`);
+  }
+  return parts.join(" · ") || "0 N";
 }
 
 export function fixed(value: number | null | undefined, digits = 2): string {

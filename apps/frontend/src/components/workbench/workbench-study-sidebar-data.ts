@@ -1,6 +1,7 @@
 import type { WorkbenchCopy, WorkbenchLanguage } from "@/components/workbench/workbench-copy";
 import type { DisplayTruss3dElement } from "@/components/workbench/workbench-defaults";
 import type { StudyKind } from "@/components/workbench/workbench-types";
+import { compactStudyNumber, formatNodalLoads } from "@/lib/workbench/helpers";
 import {
   buildStudyControlsRows,
   buildStudySummaryRows,
@@ -24,7 +25,6 @@ type StudySidebarDataArgs = {
   loadedModelName: string;
   activeMaterial: string;
   localMaterialLabel: (materialId: string, language: WorkbenchLanguage) => string;
-  fixed: (value: number | undefined, decimals?: number) => string;
   isAxial: boolean;
   isSpring: boolean;
   isSpring1d: boolean;
@@ -61,7 +61,7 @@ type StudySidebarDataArgs = {
   spring3dModel: { nodes: Truss3dNode[]; elements: unknown[] };
   beamModel: { nodes: BeamNode[]; elements: Array<{ distributed_load_y?: number }> };
   torsionModel: { nodes: TorsionNode[]; elements: unknown[] };
-  trussModel: { nodes: Array<{ load_y: number }>; elements: unknown[] };
+  trussModel: { nodes: Array<{ load_x?: number; load_y: number }>; elements: unknown[] };
   truss3dModel: { nodes: Truss3dNode[]; elements: Array<{ area?: number }> };
   frameModel: { nodes: FrameLikeNode[]; elements: unknown[] };
   activePlaneInputModel: { nodes: Array<ThermalPlaneNode | HeatNode>; elements: PlaneElement[] };
@@ -80,7 +80,6 @@ export function buildWorkbenchStudySidebarData(args: StudySidebarDataArgs) {
     loadedModelName,
     activeMaterial,
     localMaterialLabel,
-    fixed,
     isAxial,
     isSpring,
     isSpring1d,
@@ -128,6 +127,8 @@ export function buildWorkbenchStudySidebarData(args: StudySidebarDataArgs) {
     memberDraftNodes,
   } = args;
 
+  const spatialModel = isSpring3d ? spring3dModel : studyKind === "thermal_truss_3d" ? thermalTruss3dModel : truss3dModel;
+  const spatialLoad = isTruss3d ? formatNodalLoads(spatialModel.nodes) : "0 N";
   const joinThermalIntent = (...parts: Array<string | null | undefined | false>) => parts.filter(Boolean).join(" + ");
   const countRestrainedFrameLikeNodes = (nodes: FrameLikeNode[]) =>
     nodes.reduce((sum, node) => sum + (node.fix_x || node.fix_y || node.fix_rz ? 1 : 0), 0);
@@ -240,36 +241,36 @@ export function buildWorkbenchStudySidebarData(args: StudySidebarDataArgs) {
                               : activePlaneInputModel.elements.length,
     loadValue:
       studyKind === "axial_bar_1d"
-        ? `${fixed(axialForm.tipForce, 0)} N`
+        ? `${compactStudyNumber(axialForm.tipForce)} N`
         : isHeatBar
-          ? `${fixed(heatBarModel.nodes.reduce((sum, node) => sum + (node.heat_load ?? 0), 0), 0)} W · T ${fixed(heatBarModel.nodes.reduce((max, node) => Math.max(max, node.temperature ?? 0), 0), 1)} °`
+          ? `${compactStudyNumber(heatBarModel.nodes.reduce((sum, node) => sum + (node.heat_load ?? 0), 0))} W · T ${compactStudyNumber(heatBarModel.nodes.reduce((max, node) => Math.max(max, node.temperature ?? 0), 0))} °`
           : isThermalBar
-            ? `${fixed(thermalBarModel.nodes.reduce((sum, node) => sum + node.load_x, 0), 0)} N · ΔT ${fixed(thermalBarModel.nodes.reduce((sum, node) => sum + Math.abs(node.temperature_delta), 0), 1)} °`
+            ? `${compactStudyNumber(thermalBarModel.nodes.reduce((sum, node) => sum + node.load_x, 0))} N · ΔT ${compactStudyNumber(thermalBarModel.nodes.reduce((sum, node) => sum + Math.abs(node.temperature_delta), 0))} °`
             : isThermalBeam
-              ? `${fixed(thermalBeamModel.nodes.reduce((sum, node) => sum + node.load_y, 0), 0)} N · ${fixed(thermalBeamModel.nodes.reduce((sum, node) => sum + node.moment_z, 0), 0)} N·m · q ${fixed(thermalBeamModel.elements.reduce((sum, element) => sum + Math.abs(element.distributed_load_y ?? 0), 0), 0)} N/m · ΔTy ${fixed(thermalBeamModel.elements.reduce((sum, element) => sum + Math.abs(element.temperature_gradient_y ?? 0), 0), 1)} °`
+              ? `${compactStudyNumber(thermalBeamModel.nodes.reduce((sum, node) => sum + node.load_y, 0))} N · ${compactStudyNumber(thermalBeamModel.nodes.reduce((sum, node) => sum + node.moment_z, 0))} N·m · q ${compactStudyNumber(thermalBeamModel.elements.reduce((sum, element) => sum + Math.abs(element.distributed_load_y ?? 0), 0))} N/m · ΔTy ${compactStudyNumber(thermalBeamModel.elements.reduce((sum, element) => sum + Math.abs(element.temperature_gradient_y ?? 0), 0))} °`
               : isThermalTruss2d
-                ? `${fixed(thermalTrussModel.nodes.reduce((sum, node) => sum + Math.hypot(node.load_x ?? 0, node.load_y ?? 0), 0), 0)} N · ΔT ${fixed(thermalTrussModel.nodes.reduce((sum, node) => sum + Math.abs(node.temperature_delta ?? 0), 0), 1)} °`
+                ? `${formatNodalLoads(thermalTrussModel.nodes)} · ΔT ${compactStudyNumber(thermalTrussModel.nodes.reduce((sum, node) => sum + Math.abs(node.temperature_delta ?? 0), 0))} °`
                 : isSpring1d
-                  ? `${fixed(springModel.nodes.reduce((sum, node) => sum + node.load_x, 0), 0)} N`
+                  ? `${compactStudyNumber(springModel.nodes.reduce((sum, node) => sum + node.load_x, 0))} N`
                   : isSpring2d
-                    ? `${fixed(spring2dModel.nodes.reduce((sum, node) => sum + Math.hypot(node.load_x, node.load_y), 0), 0)} N`
+                    ? formatNodalLoads(spring2dModel.nodes)
                     : isSpring3d
-                      ? `${fixed(spring3dModel.nodes.reduce((sum, node) => sum + Math.hypot(node.load_x, node.load_y, node.load_z), 0), 0)} N`
+                      ? spatialLoad
                       : isBeam
-                        ? `${fixed(beamModel.nodes.reduce((sum, node) => sum + node.load_y, 0), 0)} N · ${fixed(beamModel.nodes.reduce((sum, node) => sum + node.moment_z, 0), 0)} N·m · ${fixed(beamModel.elements.reduce((sum, element) => sum + Math.abs(element.distributed_load_y ?? 0), 0), 0)} N/m`
+                        ? `${compactStudyNumber(beamModel.nodes.reduce((sum, node) => sum + node.load_y, 0))} N · ${compactStudyNumber(beamModel.nodes.reduce((sum, node) => sum + node.moment_z, 0))} N·m · ${compactStudyNumber(beamModel.elements.reduce((sum, element) => sum + Math.abs(element.distributed_load_y ?? 0), 0))} N/m`
                         : isTorsion
-                          ? `${fixed(torsionModel.nodes.reduce((sum, node) => sum + Math.abs(node.torque_z), 0), 0)} N·m`
+                          ? `${compactStudyNumber(torsionModel.nodes.reduce((sum, node) => sum + Math.abs(node.torque_z), 0))} N·m`
                           : isTruss
-                            ? `${fixed(trussModel.nodes.reduce((sum, node) => sum + node.load_y, 0), 0)} N`
+                            ? formatNodalLoads(trussModel.nodes)
                             : isTruss3d
                               ? studyKind === "thermal_truss_3d"
-                                ? `${fixed(thermalTruss3dModel.nodes.reduce((sum, node) => sum + Math.hypot(node.load_x ?? 0, node.load_y ?? 0, node.load_z ?? 0), 0), 0)} N · ΔT ${fixed(thermalTruss3dModel.nodes.reduce((sum, node) => sum + Math.abs(node.temperature_delta ?? 0), 0), 1)} °`
-                                : `${fixed(truss3dModel.nodes.reduce((sum, node) => sum + (node.load_z ?? 0), 0), 0)} N`
+                                ? `${spatialLoad} · ΔT ${compactStudyNumber(thermalTruss3dModel.nodes.reduce((sum, node) => sum + Math.abs(node.temperature_delta ?? 0), 0))} °`
+                                : spatialLoad
                               : isFrame
-                                ? `${fixed(frameModel.nodes.reduce((sum, node) => sum + (node.load_y ?? 0), 0), 0)} N · ${fixed(frameModel.nodes.reduce((sum, node) => sum + (node.moment_z ?? 0), 0), 0)} N·m`
+                                ? `${compactStudyNumber(frameModel.nodes.reduce((sum, node) => sum + (node.load_y ?? 0), 0))} N · ${compactStudyNumber(frameModel.nodes.reduce((sum, node) => sum + (node.moment_z ?? 0), 0))} N·m`
                                 : isHeatPlane
-                                  ? `${fixed(activePlaneInputModel.nodes.reduce((sum, node) => sum + ("heat_load" in node ? ((node as HeatNode).heat_load ?? 0) : 0), 0), 0)} W · T ${fixed(activePlaneInputModel.nodes.reduce((max, node) => Math.max(max, "temperature" in node ? ((node as HeatNode).temperature ?? 0) : 0), 0), 1)} °`
-                                  : `${fixed(activePlaneInputModel.nodes.reduce((sum, node) => sum + ((node as ThermalPlaneNode).load_y ?? 0), 0), 0)} N`,
+                                  ? `${compactStudyNumber(activePlaneInputModel.nodes.reduce((sum, node) => sum + ("heat_load" in node ? ((node as HeatNode).heat_load ?? 0) : 0), 0))} W · T ${compactStudyNumber(activePlaneInputModel.nodes.reduce((max, node) => Math.max(max, "temperature" in node ? ((node as HeatNode).temperature ?? 0) : 0), 0))} °`
+                                  : `${compactStudyNumber(activePlaneInputModel.nodes.reduce((sum, node) => sum + ((node as ThermalPlaneNode).load_y ?? 0), 0))} N`,
     supportValue:
       studyKind === "axial_bar_1d"
         ? "Node 0"
@@ -298,7 +299,13 @@ export function buildWorkbenchStudySidebarData(args: StudySidebarDataArgs) {
                               : "Pinned base",
   });
 
-  const spatialModel = isSpring3d ? spring3dModel : studyKind === "thermal_truss_3d" ? thermalTruss3dModel : truss3dModel;
+  const planarModels: Partial<Record<StudyKind, { nodes: unknown[]; elements: unknown[] }>> = {
+    frame_2d: activeFrameLikeModel, thermal_frame_2d: activeFrameLikeModel,
+    beam_1d: beamModel, thermal_beam_1d: thermalBeamModel, torsion_1d: torsionModel,
+    heat_bar_1d: heatBarModel, thermal_bar_1d: thermalBarModel,
+    spring_1d: springModel, spring_2d: spring2dModel, spring_3d: spring3dModel,
+  };
+  const countedModel = planarModels[studyKind] ?? activePlaneInputModel;
   const studyControlsRows = buildStudyControlsRows({
     labels: {
       nodes: t.nodes,
@@ -308,7 +315,7 @@ export function buildWorkbenchStudySidebarData(args: StudySidebarDataArgs) {
       spatialTrussElements: t.spatialTrussElements,
       load: t.load,
       planeElements: t.planeElements,
-      frameElements: t.frameElements,
+      frameElements: isHeatBar ? t.totalElements : t.frameElements,
       thickness: t.thickness,
       thermalIntent: t.thermalIntent,
       thermalBoundary: t.thermalBoundary,
@@ -320,47 +327,9 @@ export function buildWorkbenchStudySidebarData(args: StudySidebarDataArgs) {
     trussElementCount: isFrameLike ? activeFrameLikeModel.elements.length : trussModel.elements.length,
     truss3dNodeCount: spatialModel.nodes.length,
     truss3dElementCount: spatialModel.elements.length,
-    truss3dLoadValue: isSpring3d
-      ? `${fixed(spring3dModel.nodes.reduce((sum, node) => sum + Math.hypot(node.load_x, node.load_y, node.load_z), 0), 0)} N`
-      : `${fixed(spatialModel.nodes.reduce((sum, node) => sum + (node.load_z ?? 0), 0), 0)} N`,
-    planeNodeCount:
-      studyKind === "frame_2d" || studyKind === "thermal_frame_2d"
-        ? activeFrameLikeModel.nodes.length
-        : studyKind === "beam_1d"
-          ? beamModel.nodes.length
-          : studyKind === "thermal_beam_1d"
-            ? thermalBeamModel.nodes.length
-            : studyKind === "torsion_1d"
-              ? torsionModel.nodes.length
-              : studyKind === "thermal_bar_1d"
-                ? thermalBarModel.nodes.length
-                : studyKind === "spring_1d"
-                  ? springModel.nodes.length
-                  : studyKind === "spring_2d"
-                    ? spring2dModel.nodes.length
-                    : studyKind === "spring_3d"
-                      ? spring3dModel.nodes.length
-                      : activePlaneInputModel.nodes.length,
-    planeElementCount:
-      studyKind === "frame_2d" || studyKind === "thermal_frame_2d"
-        ? activeFrameLikeModel.elements.length
-        : studyKind === "beam_1d"
-          ? beamModel.elements.length
-          : studyKind === "thermal_beam_1d"
-            ? thermalBeamModel.elements.length
-            : studyKind === "torsion_1d"
-              ? torsionModel.elements.length
-              : studyKind === "heat_bar_1d"
-                ? heatBarModel.elements.length
-                : studyKind === "thermal_bar_1d"
-                  ? thermalBarModel.elements.length
-                  : studyKind === "spring_1d"
-                    ? springModel.elements.length
-                    : studyKind === "spring_2d"
-                      ? spring2dModel.elements.length
-                      : studyKind === "spring_3d"
-                        ? spring3dModel.elements.length
-                        : activePlaneInputModel.elements.length,
+    truss3dLoadValue: spatialLoad,
+    planeNodeCount: countedModel.nodes.length,
+    planeElementCount: countedModel.elements.length,
     planeThicknessValue:
       studyKind === "frame_2d" ||
       studyKind === "thermal_frame_2d" ||
@@ -373,7 +342,7 @@ export function buildWorkbenchStudySidebarData(args: StudySidebarDataArgs) {
       studyKind === "spring_2d" ||
       studyKind === "spring_3d"
         ? "--"
-        : fixed(activePlaneInputModel.elements[0]?.thickness, 3),
+        : compactStudyNumber(activePlaneInputModel.elements[0]?.thickness),
     thermalIntentValue,
     thermalBoundaryValue,
   });
@@ -384,7 +353,6 @@ export function buildWorkbenchStudySidebarData(args: StudySidebarDataArgs) {
     selectedNode,
     selectedTruss3dNodes,
     memberDraftNodes,
-    fixed,
   });
 
   return {

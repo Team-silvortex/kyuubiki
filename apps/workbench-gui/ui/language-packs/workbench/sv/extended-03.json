@@ -27,7 +27,7 @@
     "projectDescriptionField": "Beskrivning",
     "projectEmpty": "Inga projekt än.",
     "projectExported": "Projektpaket exporterat.",
-    "projectExportedPartial": "Projektpaket med partiella data exporterades. Vissa modeller eller resultat kunde inte hämtas i tid.",
+    "projectExportedPartial": "Projektpaketet exporterades delvis. Modeller eller resultat som inte kunde läsas eller verifieras utelämnades.",
     "projectHeatToThermo": "Använd temperaturer i termostudie",
     "projectHeatToThermoAction": "Termiska resultat från värmestudie har tilldelats",
     "projectImported": "Projektpaket importerat.",

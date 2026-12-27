@@ -1,33 +1,10 @@
+import { heatPlaneContacts } from "../api/heat-plane-contacts.ts";
 import type {
-  AxialBarJobInput,
-  Beam1dJobInput,
-  ElectrostaticPlaneQuad2dJobInput,
-  ElectrostaticPlaneTriangle2dJobInput,
-  Frame2dJobInput,
-  HeatBar1dJobInput,
-  HeatPlaneQuad2dJobInput,
-  HeatPlaneTriangle2dJobInput,
   JobResultRecord,
   JobState,
   ModelMaterial,
   ModelRecord,
   ModelVersionRecord,
-  PlaneQuad2dJobInput,
-  PlaneTriangle2dJobInput,
-  ResultRecord,
-  Spring1dJobInput,
-  Spring2dJobInput,
-  Spring3dJobInput,
-  ThermalBar1dJobInput,
-  ThermalBeam1dJobInput,
-  ThermalFrame2dJobInput,
-  ThermalPlaneQuad2dJobInput,
-  ThermalPlaneTriangle2dJobInput,
-  ThermalTruss2dJobInput,
-  ThermalTruss3dJobInput,
-  Torsion1dJobInput,
-  Truss2dJobInput,
-  Truss3dJobInput,
   ProjectRecord,
 } from "@/lib/api";
 import type { WorkbenchMacroPresetRecord, WorkbenchScriptSnippetPresetRecord } from "@/lib/scripting/workbench-script-runtime";
@@ -46,117 +23,113 @@ import { savedPanelEdges } from "./panel-edge.ts";
 import { savedSections } from "../workbench/section-library.ts";
 import { savedSelectionSets, type SetMesh } from "../workbench/selection-sets.ts";
 import { savedLoadCases } from "../workbench/load-cases.ts";
-import { MODEL_SCHEMA_VERSION, type StudyKind } from "@/lib/models/modeler-types";
+import { MODEL_SCHEMA_VERSION, type StudyKind, type StudyModelInputs } from "@/lib/models/modeler-types";
+import { selectStudyModel } from "./study-snapshot.ts";
 
 type ExportStudyPayload = {
   name: string;
   material: string;
   youngsModulusGpa: number;
   materials?: ModelMaterial[];
-  axial?: AxialBarJobInput;
-  truss?: Truss2dJobInput;
-  truss3d?: Truss3dJobInput;
-  thermalTruss?: ThermalTruss2dJobInput;
-  thermalTruss3d?: ThermalTruss3dJobInput;
-  plane?:
-    | ElectrostaticPlaneTriangle2dJobInput
-    | ElectrostaticPlaneQuad2dJobInput
-    | PlaneTriangle2dJobInput
-    | PlaneQuad2dJobInput
-    | ThermalPlaneTriangle2dJobInput
-    | ThermalPlaneQuad2dJobInput
-    | HeatPlaneTriangle2dJobInput
-    | HeatPlaneQuad2dJobInput;
-  frame?: Frame2dJobInput;
-  thermalFrame?: ThermalFrame2dJobInput;
-  beam?: Beam1dJobInput;
-  thermalBeam?: ThermalBeam1dJobInput;
-  torsion?: Torsion1dJobInput;
-  heatBar?: HeatBar1dJobInput;
-  thermalBar?: ThermalBar1dJobInput;
-  spring?: Spring1dJobInput;
-  spring2d?: Spring2dJobInput;
-  spring3d?: Spring3dJobInput;
+} & {
+  [Study in ReturnType<typeof selectStudyModel> as Study["slot"]]?: Study["model"];
 };
 
 function savedMemberData(mesh: SetMesh & Parameters<typeof savedSections>[0]) {
   return { ...savedSections(mesh), ...savedSelectionSets(mesh), ...savedLoadCases(mesh) };
 }
 
-export function exportStudyModel(kind: StudyKind, payload: ExportStudyPayload): string {
+function studyDocument(kind: StudyKind, payload: ExportStudyPayload) {
   const members = kind === "beam_1d" ? payload.beam : kind === "frame_2d" ? payload.frame :
     kind === "truss_2d" ? payload.truss : kind === "truss_3d" ? payload.truss3d :
     kind === "thermal_beam_1d" ? payload.thermalBeam : kind === "thermal_frame_2d" ? payload.thermalFrame :
     kind === "thermal_truss_2d" ? payload.thermalTruss : kind === "thermal_truss_3d" ? payload.thermalTruss3d : null;
+  const header = { kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name };
+  // Beam v1 carries its analysis in the member data, not the metadata field.
+  const metadata = kind === "beam_1d" || kind === "thermal_beam_1d"
+    ? {} : { analysis_metadata: buildAnalysisMetadata(kind, payload) };
   if (members) {
-    const stamp = memberMaterialStamp(payload.material, payload.youngsModulusGpa, members.elements,
-      members.materials ?? payload.materials);
-    payload = { ...payload, ...stamp };
+    const materials = members.materials ?? payload.materials;
+    const stamp = memberMaterialStamp(payload.material, payload.youngsModulusGpa, members.elements, materials);
+    return {
+      ...header,
+      ...metadata,
+      material: stamp.material,
+      youngs_modulus_gpa: stamp.youngsModulusGpa,
+      materials,
+      nodes: members.nodes,
+      elements: members.elements,
+      ...savedMemberData(members),
+    };
   }
-  if (kind === "spring_1d" && payload.spring) {
-    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), nodes: payload.spring.nodes, elements: payload.spring.elements }, null, 2);
+  if (kind === "axial_bar_1d" && payload.axial) {
+    const { length, area, elements, tip_force } = payload.axial;
+    return {
+      ...header, ...metadata, material: payload.material, length, area, elements, tip_force,
+      youngs_modulus_gpa: payload.youngsModulusGpa,
+    };
   }
-  if (kind === "spring_2d" && payload.spring2d) {
-    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), nodes: payload.spring2d.nodes, elements: payload.spring2d.elements }, null, 2);
+  const simple = kind === "spring_1d" ? payload.spring :
+    kind === "spring_2d" ? payload.spring2d : kind === "spring_3d" ? payload.spring3d :
+    kind === "heat_bar_1d" ? payload.heatBar : kind === "thermal_bar_1d" ? payload.thermalBar :
+    kind === "torsion_1d" ? payload.torsion : null;
+  if (simple) {
+    return { ...header, ...metadata, nodes: simple.nodes, elements: simple.elements };
   }
-  if (kind === "spring_3d" && payload.spring3d) {
-    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), nodes: payload.spring3d.nodes, elements: payload.spring3d.elements }, null, 2);
+  const plane = payload.plane;
+  const heat = kind === "heat_plane_triangle_2d" || kind === "heat_plane_quad_2d";
+  const structural = kind === "plane_quad_2d" || kind === "plane_triangle_2d";
+  if (plane && (heat || structural || kind === "thermal_plane_triangle_2d" || kind === "thermal_plane_quad_2d" ||
+      kind === "electrostatic_plane_triangle_2d" || kind === "electrostatic_plane_quad_2d")) {
+    return {
+      ...header, ...metadata,
+      ...(heat
+        ? heatPlaneContacts("contact_interfaces" in plane ? plane.contact_interfaces : undefined, plane.nodes.length)
+        : { material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: plane.materials ?? payload.materials }),
+      nodes: plane.nodes,
+      elements: plane.elements,
+      ...(structural ? { ...savedPanelEdges(plane), ...savedSelectionSets(plane) } : {}),
+    };
   }
-  if (kind === "heat_bar_1d" && payload.heatBar) {
-    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), nodes: payload.heatBar.nodes, elements: payload.heatBar.elements }, null, 2);
-  }
-  if ((kind === "heat_plane_triangle_2d" || kind === "heat_plane_quad_2d" || kind === "electrostatic_plane_triangle_2d" || kind === "electrostatic_plane_quad_2d" || kind === "plane_triangle_2d" || kind === "plane_quad_2d" || kind === "thermal_plane_triangle_2d" || kind === "thermal_plane_quad_2d") && payload.plane) {
-    return JSON.stringify({
-      kind,
-      model_schema_version: MODEL_SCHEMA_VERSION,
-      name: payload.name,
-      analysis_metadata: buildAnalysisMetadata(kind, payload),
-      ...((kind === "heat_plane_triangle_2d" || kind === "heat_plane_quad_2d")
-        ? {}
-        : { material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.plane.materials ?? payload.materials }),
-      nodes: payload.plane.nodes,
-      elements: payload.plane.elements,
-      ...((kind === "plane_quad_2d" || kind === "plane_triangle_2d") ? { ...savedPanelEdges(payload.plane), ...savedSelectionSets(payload.plane) } : {}),
-    }, null, 2);
-  }
-  if (kind === "truss_2d" && payload.truss) {
-    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.truss.materials ?? payload.materials, nodes: payload.truss.nodes, elements: payload.truss.elements, ...savedMemberData(payload.truss) }, null, 2);
-  }
-  if (kind === "thermal_truss_2d" && payload.thermalTruss) {
-    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.thermalTruss.materials ?? payload.materials, nodes: payload.thermalTruss.nodes, elements: payload.thermalTruss.elements, ...savedMemberData(payload.thermalTruss) }, null, 2);
-  }
-  if (kind === "truss_3d" && payload.truss3d) {
-    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.truss3d.materials ?? payload.materials, nodes: payload.truss3d.nodes, elements: payload.truss3d.elements, ...savedMemberData(payload.truss3d) }, null, 2);
-  }
-  if (kind === "thermal_truss_3d" && payload.thermalTruss3d) {
-    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.thermalTruss3d.materials ?? payload.materials, nodes: payload.thermalTruss3d.nodes, elements: payload.thermalTruss3d.elements, ...savedMemberData(payload.thermalTruss3d) }, null, 2);
-  }
-  if (kind === "frame_2d" && payload.frame) {
-    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.frame.materials ?? payload.materials, nodes: payload.frame.nodes, elements: payload.frame.elements, ...savedMemberData(payload.frame) }, null, 2);
-  }
-  if (kind === "thermal_frame_2d" && payload.thermalFrame) {
-    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.thermalFrame.materials ?? payload.materials, nodes: payload.thermalFrame.nodes, elements: payload.thermalFrame.elements, ...savedMemberData(payload.thermalFrame) }, null, 2);
-  }
-  if (kind === "beam_1d" && payload.beam) {
-    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.beam.materials ?? payload.materials, nodes: payload.beam.nodes, elements: payload.beam.elements, ...savedMemberData(payload.beam) }, null, 2);
-  }
-  if (kind === "thermal_beam_1d" && payload.thermalBeam) {
-    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, material: payload.material, youngs_modulus_gpa: payload.youngsModulusGpa, materials: payload.thermalBeam.materials ?? payload.materials, nodes: payload.thermalBeam.nodes, elements: payload.thermalBeam.elements, ...savedMemberData(payload.thermalBeam) }, null, 2);
-  }
-  if (kind === "torsion_1d" && payload.torsion) {
-    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), nodes: payload.torsion.nodes, elements: payload.torsion.elements }, null, 2);
-  }
-  if (kind === "thermal_bar_1d" && payload.thermalBar) {
-    return JSON.stringify({ kind, model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata(kind, payload), nodes: payload.thermalBar.nodes, elements: payload.thermalBar.elements }, null, 2);
-  }
-  if (payload.axial) {
-    return JSON.stringify({ kind: "axial_bar_1d", model_schema_version: MODEL_SCHEMA_VERSION, name: payload.name, analysis_metadata: buildAnalysisMetadata("axial_bar_1d", payload), material: payload.material, length: payload.axial.length, area: payload.axial.area, elements: payload.axial.elements, tip_force: payload.axial.tip_force, youngs_modulus_gpa: payload.youngsModulusGpa }, null, 2);
-  }
-  return JSON.stringify({}, null, 2);
+  throw new Error("Missing model input for " + kind);
+}
+
+export function exportStudyModel(kind: StudyKind, payload: ExportStudyPayload): string {
+  return JSON.stringify(studyDocument(kind, payload), null, 2);
 }
 
 export function buildStudyModelPayload(kind: StudyKind, payload: ExportStudyPayload): Record<string, unknown> {
-  return JSON.parse(exportStudyModel(kind, payload)) as Record<string, unknown>;
+  // Snapshot only JSON fields. Do not allocate an indented download for an in-memory save.
+  return JSON.parse(JSON.stringify(studyDocument(kind, payload))) as Record<string, unknown>;
+}
+
+type EditorSnapshot = StudyModelInputs & {
+  loadedModelName: string;
+  activeMaterial: string;
+  parametric: { youngsModulusGpa: number };
+};
+
+export function serializeCurrentModel(source: EditorSnapshot, round: (value: number) => number): Record<string, unknown> {
+  const { kind, slot, model } = selectStudyModel(source);
+  let youngsModulusGpa = 0;
+  if (kind === "axial_bar_1d") {
+    youngsModulusGpa = model.youngs_modulus_gpa;
+  } else {
+    const first = model.elements[0];
+    if (first && "youngs_modulus" in first) {
+      const gpa = first.youngs_modulus / 1e9;
+      youngsModulusGpa = kind === "truss_2d" || kind === "plane_triangle_2d" || kind === "plane_quad_2d"
+        ? gpa : round(gpa);
+    } else if (kind === "truss_2d") {
+      youngsModulusGpa = source.parametric.youngsModulusGpa;
+    }
+  }
+  return buildStudyModelPayload(kind, {
+    name: source.loadedModelName,
+    material: source.activeMaterial,
+    youngsModulusGpa,
+    [slot]: model,
+  });
 }
 
 export function exportProjectBundle(payload: {

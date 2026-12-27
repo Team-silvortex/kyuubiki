@@ -12,6 +12,7 @@ metadata, the last recorded installation, Git checkpoints and source follow-ups.
 | Goal | Start here | Continue with |
 | --- | --- | --- |
 | Understand the product | [Book chapter 1](book-ch01-what-is-kyuubiki.html) | [Current architecture](current-architecture-map.md) |
+| Follow a study across applications | [From request to receipt](book-ch03-architecture-boundaries.html#study-ownership) | [Hub design and recovery](hub-architecture.md), [callback or Lese](book-ch06-sdk-surfaces.html#choose-control) |
 | Finish a first study | [First research tutorial](tutorial-first-research.html) | [Failure and recovery](tutorial-recovery.html) |
 | Review a model-led study | [Write a request](tutorial-first-research.html#study-request) | [Check six solved designs](tutorial-first-research.html#optical-support) |
 | Share a workflow | [Import one of four packages](tutorial-composite-workflow.html#workflow-run-panel) | [Edit the result panel](tutorial-composite-workflow.html#workflow-result-panel) |

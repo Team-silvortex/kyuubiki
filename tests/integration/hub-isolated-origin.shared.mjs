@@ -29,7 +29,7 @@ export async function bindEditorOrigin(temp, assets, frontend) {
   return root;
 }
 
-async function editorFingerprint(root) {
+export async function editorFingerprint(root) {
   const hash = createHash("sha256");
   const files = (await readdir(root, { recursive: true, withFileTypes: true }))
     .filter(entry => entry.isFile() && /\.(?:html|css|js)$/.test(entry.name))

@@ -26,7 +26,7 @@ mod recovery;
 #[derive(Clone)]
 pub(crate) struct DirectMeshGateway {
     config: Arc<GatewayConfig>,
-    results: Arc<Mutex<VecDeque<StoredResult>>>,
+    results: Arc<Mutex<VecDeque<Arc<StoredResult>>>>,
 }
 
 #[derive(Clone, Debug)]
@@ -37,7 +37,7 @@ struct GatewayConfig {
     allow_request_endpoints: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 struct StoredResult {
     job_id: String,
     study_kind: String,
@@ -312,15 +312,7 @@ impl DirectMeshGateway {
             Utc::now().timestamp_millis().unsigned_abs(),
             NEXT_JOB_ID.fetch_add(1, Ordering::Relaxed)
         );
-        self.store_result(StoredResult {
-            job_id: job_id.clone(),
-            study_kind: study_kind.to_string(),
-            result: solved.result.clone(),
-            endpoint: solved.endpoint.clone(),
-            stored_at: completed_at.clone(),
-            stored: Instant::now(),
-        });
-        json_response(
+        let response = json_response(
             200,
             json!({
                 "job": {
@@ -344,7 +336,16 @@ impl DirectMeshGateway {
                 "gateway_contract": "kyuubiki.frontend-runtime-gateway/direct-mesh-v1",
                 "gateway_runtime": "rust-native",
             }),
-        )
+        );
+        self.store_result(StoredResult {
+            job_id,
+            study_kind: study_kind.to_string(),
+            result: solved.result,
+            endpoint: solved.endpoint,
+            stored_at: completed_at,
+            stored: Instant::now(),
+        });
+        response
     }
 
     fn fetch_result(&self, request: &HttpRequest) -> HttpResponse {
@@ -376,19 +377,15 @@ impl DirectMeshGateway {
         }
         let offset = parse_query_usize(&request.target, "offset", 0, usize::MAX);
         let limit = parse_query_usize(&request.target, "limit", 200, MAX_CHUNK_LIMIT).max(1);
+        // Keep this snapshot alive outside the cache lock, copying only the requested page.
         let collection = result
             .result
             .get(parts[2])
             .and_then(Value::as_array)
-            .cloned()
+            .map(Vec::as_slice)
             .unwrap_or_default();
         let offset = offset.min(collection.len());
-        let items = collection
-            .iter()
-            .skip(offset)
-            .take(limit)
-            .cloned()
-            .collect::<Vec<_>>();
+        let items = &collection[offset..(offset + limit).min(collection.len())];
         json_response(
             200,
             json!({
@@ -445,11 +442,11 @@ impl DirectMeshGateway {
     fn store_result(&self, result: StoredResult) {
         let mut results = self.results.lock().unwrap_or_else(|lock| lock.into_inner());
         prune_results(&mut results);
-        results.push_front(result);
+        results.push_front(Arc::new(result));
         results.truncate(MAX_RESULTS);
     }
 
-    fn get_result(&self, job_id: &str) -> Option<StoredResult> {
+    fn get_result(&self, job_id: &str) -> Option<Arc<StoredResult>> {
         let mut results = self.results.lock().unwrap_or_else(|lock| lock.into_inner());
         prune_results(&mut results);
         results
@@ -656,7 +653,7 @@ pub(crate) fn method_for_study(kind: &str) -> Option<&'static str> {
     })
 }
 
-fn prune_results(results: &mut VecDeque<StoredResult>) {
+fn prune_results(results: &mut VecDeque<Arc<StoredResult>>) {
     results.retain(|result| result.stored.elapsed() <= RESULT_TTL);
 }
 

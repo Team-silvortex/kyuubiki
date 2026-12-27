@@ -319,6 +319,40 @@ test("task layouts reveal built-in tools and store without replaying actions on 
   });
 });
 
+test("model tree preserves fractional loads in a compact or expanded sidebar", { timeout: 90_000 }, async () => {
+  await usingWorkbench(async page => {
+    await page.setViewportSize({ width: 1320, height: 920 });
+    await openWorkbench(page);
+    await page.evaluate(() => window.__kyuubikiPwdt.buildParametricTruss2d({ bays: 4, span: 12, height: 2 }));
+    await page.evaluate(() => window.__kyuubikiPwdt.openSidebar("model"));
+    await page.locator('.panel-tab[data-workbench-model-tab="tree"]').click();
+    const row = page.locator('[data-model-tree-node="2"]');
+    await row.click();
+    await page.locator('[data-model-inspect="load"]').click();
+    const field = page.locator('[data-model-field="load_y"]');
+    await field.fill("-120.12");
+    await field.blur();
+    const verify = async compact => {
+      await settle(page);
+      const value = row.locator('[data-node-value="Fy"]');
+      assert.equal(await value.textContent(), "-120.12");
+      assert.equal(await field.inputValue(), "-120.12");
+      assert.equal(await row.getAttribute("aria-pressed"), "true");
+      const box = await row.boundingBox();
+      assert.equal(box.height, 40);
+      assert.equal(box.width < 280, compact);
+      assert.equal(await row.evaluate(el => [...el.children].every(cell =>
+        cell.scrollWidth <= cell.clientWidth + 1 && cell.scrollHeight <= cell.clientHeight + 1)), true);
+    };
+    await verify(true);
+    await page.setViewportSize({ width: 1660, height: 940 });
+    await settle(page);
+    await beginDrag(page, "sidebar", 185);
+    await page.mouse.up();
+    await verify(false);
+  });
+});
+
 test("all three panel splitters resize real surfaces, persist on release and restore on reload", { timeout: 90_000 }, async () => {
   await usingWorkbench(async page => {
     await page.setViewportSize({ width: 1470, height: 900 });

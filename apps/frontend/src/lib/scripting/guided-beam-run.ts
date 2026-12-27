@@ -33,7 +33,7 @@ type Runner = {
   focus(step: FollowStep): Promise<void>;
   checkpoint(): Promise<void>;
   beforeDispatch(readOnlyCheck?: () => Promise<void>): Promise<void>;
-  decide(reading: BeamReading): Promise<unknown>;
+  decide(): Promise<unknown>;
   author?: ReturnType<typeof createLeseBeamAuthor>;
   verifyWorker?(id: string): void;
   recheck?(): Promise<void>;
@@ -134,7 +134,8 @@ export async function driveBeamEditor(r: Runner) {
       if (step === "decision") {
         const { tipMm, peakStressMPa } = readings[0];
         const reading = { tipMm, peakStressMPa };
-        const proposal = r.author ? {depth_mm:await r.author.prepare("resize",reading)} : await r.decide(reading);
+        // The guided Hub already checked the reading and proof on the confirmed result step.
+        const proposal = r.author ? { depth_mm: await r.author.prepare("resize", reading) } : await r.decide();
         guard();
         depthMm = checkedGuidedDepth(proposal, reading, forceN);
       } else {

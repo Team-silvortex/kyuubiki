@@ -16,6 +16,10 @@
 .PHONY: audit-dependencies check-system-security-qualification check-agent-control-link-operational-qualification check-operator-package-acquisition-operational-qualification check-agent-solver-operational-qualification check-orchestra-takeover-operational-qualification check-orchestra-network-partition-operational-qualification check-orchestra-long-workflow-takeover-operational-qualification check-orchestra-installed-takeover-operational-qualification check-orchestra-workflow-operational-qualification check-installed-runtime-operational-qualification qualify-installed-runtime-operational-remote check-installed-runtime-macos-operational-qualification qualify-installed-runtime-operational-macos check-installed-runtime-power-loss-qualification qualify-installed-runtime-power-loss-remote check-persistence-provenance-qualification check-runtime-api-verification check-benchmark-qualification check-orchestra-benchmark-qualification fuzz-smoke check-minimal-industrial-closure architecture-check verify
 .PHONY: check-distributed-task-recovery-operational-qualification check-fleet-scheduling-operational-qualification
 
+.PHONY: check-doc-manifest
+check-doc-manifest:
+	@jq empty docs/book-manifest.json
+
 check-doc-book:
 	@$(ENTRYPOINT) check-doc-book
 
@@ -602,68 +606,45 @@ fuzz-smoke:
 	@cd workers/rust && cargo test -p kyuubiki-script-runner --bin kyuubiki-script-runner central_readiness_report_fuzz_smoke -- --nocapture
 	@cd workers/rust && cargo test -p kyuubiki-script-runner --bin kyuubiki-script-runner language_pack_fuzz_smoke -- --nocapture
 
+# Keep one serial list: by default stop on failure; make -k visits independent gates.
 architecture-check:
-	@$(MAKE) audit-project-organization
-	@$(MAKE) check-make-modules
-	@$(MAKE) check-module-topology
-	@$(MAKE) check-module-function-matrix
-	@$(MAKE) check-module-function-coverage-tensor
-	@$(MAKE) check-test-coverage-posture
-	@$(MAKE) check-module-extension-standard
-	@$(MAKE) check-contracts-runtime-api-surface
-	@$(MAKE) check-runtime-api-verification
-	@$(MAKE) check-benchmark-qualification
-	@$(MAKE) check-orchestra-benchmark-qualification
-	@$(MAKE) check-verification-evidence-surface
-	@$(MAKE) check-central-store-contract
-	@$(MAKE) check-central-database-readiness
-	@$(MAKE) build-central-readiness-report
-	@$(MAKE) test-runtime-surfaces
-	@$(MAKE) check-native-script-audit
-	@$(MAKE) check-version-line
-	@$(MAKE) check-workflow-dataset-contract
-	@$(MAKE) check-material-score-contract
-	@$(MAKE) check-materialization-plan-contract
-	@$(MAKE) check-material-study-execution-plan-contract
-	@$(MAKE) check-material-exploration-chain-contract
-	@$(MAKE) check-material-research-bundle-contract
-	@$(MAKE) check-material-research-bundle-index-contract
-	@$(MAKE) check-material-study-sdk-examples
-	@$(MAKE) check-operator-task-ir-contract
-	@$(MAKE) check-operator-package-dynamic-smoke-contract
-	@$(MAKE) check-operator-sdk-performance-qualification
-	@$(MAKE) check-operator-sdk-windows-operational-qualification
-	@$(MAKE) check-operator-reliability
-	@$(MAKE) check-operator-validation
-	@$(MAKE) check-commercial-readiness
-	@$(MAKE) check-install-update-disk-hygiene
-	@$(MAKE) check-component-integrity-protocol
-	@$(MAKE) check-ui-automation-contract
-	@$(MAKE) check-gui-runtime-capability-contract
-	@$(MAKE) check-contracts-validation-qualification
-	@$(MAKE) check-desktop-ui-validation
-	@$(MAKE) check-workbench-validation-qualification
-	@$(MAKE) check-system-security-qualification
-	@$(MAKE) check-agent-control-link-operational-qualification
-	@$(MAKE) check-operator-package-acquisition-operational-qualification
-	@$(MAKE) check-orchestra-takeover-operational-qualification
-	@$(MAKE) check-orchestra-installed-takeover-operational-qualification
-	@$(MAKE) check-distributed-task-recovery-operational-qualification
-	@$(MAKE) check-agent-solver-operational-qualification
-	@$(MAKE) check-agent-update-operational-qualification
-	@$(MAKE) check-runtime-payload-operational-qualification
-	@$(MAKE) check-installed-runtime-operational-qualification
-	@$(MAKE) check-installed-runtime-macos-operational-qualification
-	@$(MAKE) check-persistence-provenance-qualification
-	@$(MAKE) check-usability-release-gate
-	@$(MAKE) audit-dependencies
-	@$(MAKE) operator-package-preflight
-	@$(MAKE) operator-package-dynamic-smoke
-	@jq empty docs/book-manifest.json
-	@$(MAKE) check-minimal-industrial-closure
-	@cd apps/web && mix test test/kyuubiki_web/api/operator_task_api_test.exs test/kyuubiki_web/orchestra/operator_task_executor_test.exs test/kyuubiki_web/orchestra/operator_task_ir_test.exs
-	@cd workers/rust && cargo test -p kyuubiki-cli --bin kyuubiki-cli operator_task_ir_rpc
-	@cd workers/rust && cargo test -p kyuubiki-cli --test operator_task_live
+	@$(MAKE) -j1 \
+		audit-project-organization check-make-modules \
+		check-module-topology check-module-function-matrix check-module-function-coverage-tensor \
+		check-test-coverage-posture check-module-extension-standard \
+		check-contracts-runtime-api-surface check-runtime-api-verification \
+		check-benchmark-qualification check-orchestra-benchmark-qualification \
+		check-verification-evidence-surface \
+		check-central-store-contract check-central-database-readiness build-central-readiness-report \
+		test-runtime-surfaces check-native-script-audit check-version-line \
+		check-workflow-dataset-contract check-material-score-contract \
+		check-materialization-plan-contract check-material-study-execution-plan-contract \
+		check-material-exploration-chain-contract \
+		check-material-research-bundle-contract check-material-research-bundle-index-contract \
+		check-material-study-sdk-examples \
+		check-operator-task-ir-contract check-operator-package-dynamic-smoke-contract \
+		check-operator-sdk-performance-qualification check-operator-sdk-windows-operational-qualification \
+		check-operator-reliability check-operator-validation check-commercial-readiness \
+		check-install-update-disk-hygiene check-component-integrity-protocol \
+		check-ui-automation-contract check-gui-runtime-capability-contract \
+		check-contracts-validation-qualification check-desktop-ui-validation \
+		check-workbench-validation-qualification check-system-security-qualification \
+		check-agent-control-link-operational-qualification \
+		check-operator-package-acquisition-operational-qualification \
+		check-orchestra-takeover-operational-qualification \
+		check-orchestra-installed-takeover-operational-qualification \
+		check-distributed-task-recovery-operational-qualification \
+		check-agent-solver-operational-qualification \
+		check-agent-update-operational-qualification \
+		check-runtime-payload-operational-qualification \
+		check-installed-runtime-operational-qualification \
+		check-installed-runtime-macos-operational-qualification \
+		check-persistence-provenance-qualification \
+		check-usability-release-gate audit-dependencies \
+		operator-package-preflight operator-package-dynamic-smoke \
+		check-doc-manifest check-doc-book check-doc-inventory \
+		check-minimal-industrial-closure \
+		test-operator-task-web test-operator-task-rpc test-operator-task-live
 
 verify:
 	@$(MAKE) check-toolchains

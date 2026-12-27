@@ -5,7 +5,7 @@ import type {
   TrussSuggestion,
 } from "@/components/workbench/workbench-defaults";
 import type { Truss2dJobInput } from "@/lib/api";
-import { getTrussBounds } from "@/lib/workbench/model-geometry";
+
 
 export { getTrussBounds, findNearestConnectableNode } from "@/lib/workbench/model-geometry";
 
@@ -37,43 +37,6 @@ export function summarizeTrussStability(
   return { score, tone: "risk", hotspotNodes };
 }
 
-export function toSvgPoint(
-  node: { x: number; y: number },
-  bounds: ReturnType<typeof getTrussBounds>,
-) {
-  const paddingX = 120;
-  const paddingY = 80;
-  const usableWidth = 980 - paddingX * 2;
-  const usableHeight = 460 - paddingY * 2;
-
-  return {
-    x: paddingX + ((node.x - bounds.minX) / bounds.width) * usableWidth,
-    y: 460 - paddingY - ((node.y - bounds.minY) / bounds.height) * usableHeight,
-  };
-}
-
-export function fromSvgPoint(
-  clientX: number,
-  clientY: number,
-  rect: DOMRect,
-  bounds: ReturnType<typeof getTrussBounds>,
-  round: (value: number) => number,
-) {
-  const paddingX = 120;
-  const paddingY = 80;
-  const usableWidth = 980 - paddingX * 2;
-  const usableHeight = 460 - paddingY * 2;
-  const x = ((clientX - rect.left) / rect.width) * 980;
-  const y = ((clientY - rect.top) / rect.height) * 460;
-
-  const normalizedX = Math.min(Math.max((x - paddingX) / usableWidth, 0), 1);
-  const normalizedY = Math.min(Math.max((460 - paddingY - y) / usableHeight, 0), 1);
-
-  return {
-    x: round(bounds.minX + normalizedX * bounds.width),
-    y: round(bounds.minY + normalizedY * bounds.height),
-  };
-}
 
 export function round(value: number): number {
   return Math.round(value * 1000) / 1000;

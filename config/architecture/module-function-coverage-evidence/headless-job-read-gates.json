@@ -2,6 +2,28 @@
   "$schema": "../../../schemas/module-function-coverage-evidence.schema.json",
   "schema_version": "kyuubiki.module-function-coverage-evidence/v2",
   "summary": "Native job waiting and result reading enforce exact request aliases, boolean result preferences and optional caller association constraints. Combined saved-version solve/wait retains the selected version through reading. Local real Orchestra/Agent evidence demonstrates rejection and successful rereads without reexecution; this is verified source scope, not full provenance, installed or scientific qualification.",
+  "paradigm_contract_evidence": {
+    "validation": [
+      {
+        "id": "headless-study-controller-boundaries",
+        "modules": ["sdk-headless"],
+        "files": [
+          "sdks/rust/src/study_control.rs",
+          "sdks/rust/tests/study_control.rs",
+          "sdks/rust/tests/direct_study_live.rs",
+          "sdks/rust/adapters/lese/src/lib.rs",
+          "sdks/rust/adapters/lese/tests/control.rs",
+          "tests/integration/workbench-headless-control.shared.mjs",
+          "tests/integration/spatial-tetrahedron.shared.mjs"
+        ],
+        "required_text": [
+          "drive_direct", "prepare_study", "StudyStage::Reconcile", "measured_displacement_drives_the_second_section_without_a_vm",
+          "timed_out_submission_must_be_reconciled_and_timed_out_reads_may_only_resume",
+          "native_and_lese_can_alternate_at_the_same_checkpoint", "compareHeadless", "checkTetrahedron", "tetrahedron equilibrium"
+        ]
+      }
+    ]
+  },
   "evidence_claims": [
     {
       "id": "native-job-result-read-options-and-association-gate",

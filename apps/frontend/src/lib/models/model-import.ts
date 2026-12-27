@@ -106,7 +106,12 @@ export class ReportInsteadOfModel extends Error {
 }
 
 export function parsePlaygroundModel(text: string): ImportedModel {
-  const parsed: unknown = JSON.parse(text);
+  return parseModelPayload(JSON.parse(text));
+}
+
+// SDK records can carry kind on the envelope only. File imports may omit it
+// for legacy axial/truss models, but two explicit declarations must agree.
+export function parseModelPayload(parsed: unknown, recordKind?: string): ImportedModel {
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
     throw new Error("model payload must be an object");
   }
@@ -121,11 +126,15 @@ export function parsePlaygroundModel(text: string): ImportedModel {
   if (hasExplicitKind && (typeof raw.kind !== "string" || raw.kind.trim().length === 0)) {
     throw new Error("kind must be a non-empty string");
   }
-  const kind = hasExplicitKind
-    ? (raw.kind as string)
-    : Array.isArray(raw.nodes) || Array.isArray(raw.elements)
-      ? "truss_2d"
-      : "axial_bar_1d";
+  if (recordKind !== undefined) {
+    if (typeof recordKind !== "string" || !recordKind.trim()) throw new Error("invalid model record kind");
+    if (hasExplicitKind && recordKind !== raw.kind) throw new Error("model record kind conflicts with payload kind");
+  }
+  const kind = recordKind ?? (hasExplicitKind ? raw.kind as string :
+    Array.isArray(raw.nodes) || Array.isArray(raw.elements) ? "truss_2d" : "axial_bar_1d");
+  if (raw.contact_interfaces !== undefined && kind !== "heat_plane_triangle_2d" && kind !== "heat_plane_quad_2d") {
+    throw new Error("contact_interfaces require a heat plane model");
+  }
 
   const imported = assertImportedModelIntegrity(parseModelByKind(raw, kind));
   if (imported.kind === "beam_1d" || imported.kind === "frame_2d" || imported.kind === "truss_2d" ||

@@ -69,7 +69,8 @@ async function confirmsAgent(port, id, pinned, requiredSolver, observe = false, 
   return false;
 }
 
-export async function withStudyServices(use, { library, prepareAssets, peer, requiredSolver, onSaveHeld, changedInstallerPool, transactionCut, managedOperator } = {}) {
+export async function withStudyServices(use, { library, prepareAssets, peer, requiredSolver, onSaveHeld, changedInstallerPool, transactionCut, managedOperator, directStudy } = {}) {
+  if (directStudy) assert.ok(!peer && !managedOperator, "direct study trials require owned local Agents");
   if (transactionCut) assert.ok(!library && !peer && !onSaveHeld && !changedInstallerPool);
   if (managedOperator) assert.ok(process.platform==="darwin" && !library &&
     !onSaveHeld && !changedInstallerPool && !transactionCut);
@@ -81,7 +82,7 @@ export async function withStudyServices(use, { library, prepareAssets, peer, req
     assert.match(relative, /^outputs\/lese-beam-loop\.[a-zA-Z0-9]+\/session-[a-zA-Z0-9]{6}\/study-db$/);
     assert.equal(await realpath(library), path.resolve(await realpath(ROOT), relative));
   }
-  return serveStudy(use, { library, prepareAssets, peer, requiredSolver, onSaveHeld, changedInstallerPool, transactionCut, managedOperator });
+  return serveStudy(use, { library, prepareAssets, peer, requiredSolver, onSaveHeld, changedInstallerPool, transactionCut, managedOperator, directStudy });
 }
 
 // Retain only this run's private test database across two disjoint service lifetimes.
@@ -95,7 +96,7 @@ export async function withStudyRestart(before, after, { peer, prepareAssets } = 
   }
 }
 
-async function serveStudy(use, { library, prepareAssets, peer, requiredSolver, onSaveHeld, changedInstallerPool, transactionCut, managedOperator }) {
+async function serveStudy(use, { library, prepareAssets, peer, requiredSolver, onSaveHeld, changedInstallerPool, transactionCut, managedOperator, directStudy }) {
   const assets = path.join(ROOT, "apps/frontend/out");
   await access(path.join(assets, "research/beam.html"));
   await access(binary("kyuubiki-cli"));
@@ -146,7 +147,10 @@ async function serveStudy(use, { library, prepareAssets, peer, requiredSolver, o
     // Installer sees this replacement; the intended job pool stays unchanged.
     if (changedInstallerPool) assert.ok(peer && requiredSolver);
     const replacement = changedInstallerPool ? await localAgent("owned-inspection-alternate") : undefined;
-    function clusterFor(id) { return managedOperator ? "owned-operator-trial" : id; }
+    function clusterFor(id) {
+      if (directStudy) return "owned-study-trial";
+      return managedOperator ? "owned-operator-trial" : id;
+    }
     async function localAgent(id) {
       const dir = path.join(root, id);
       await mkdir(dir);
@@ -197,7 +201,7 @@ async function serveStudy(use, { library, prepareAssets, peer, requiredSolver, o
     async function startGateway() {
       await launch(binary("kyuubiki-runtime"), ["serve-frontend", "--host", host, "--port", port, "--root", served,
         "--orchestrator-url", transit?.url ?? api], root,
-        installed ? {KYUUBIKI_DIRECT_MESH_ENDPOINTS:host+":"+trialPorts[peer ? 1 : 0]} : {}, /native frontend listening/);
+        installed || directStudy ? {KYUUBIKI_DIRECT_MESH_ENDPOINTS:host+":"+trialPorts[peer ? 1 : 0]} : {}, /native frontend listening/);
       return owned.at(-1);
     }
     let gateway = await startGateway();

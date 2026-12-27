@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { ROOT } from "./desktop-shell-regression.shared.mjs";
 import { withStudyServices } from "./hub-research-live.shared.mjs";
-import { isolatedEditor } from "./hub-isolated-origin.shared.mjs";
+import { isolatedEditor, editorFingerprint } from "./hub-isolated-origin.shared.mjs";
 import { openTrial } from "./hub-lese-macos.shared.mjs";
 import { physicalInput, sampleTrial } from "./hub-harness-readback.shared.mjs";
 
@@ -16,7 +16,8 @@ const loginSession=process.argv[2]==="--manual-login";
 assert.ok(process.argv[2]==="--manual" || loginSession);
 const out=path.join(ROOT,"outputs");
 await mkdir(out,{recursive:true});
-let trialId;
+let trialId, trace;
+const watchFrames=process.env.KYUUBIKI_HARNESS_TRACE==="1";
 const rebuild=process.argv[3];
 if (rebuild!==undefined) {
   assert.ok(loginSession);
@@ -38,7 +39,7 @@ const save=(key,data)=>writeFile(path.join(evidence,key+".json"),JSON.stringify(
   {mode:0o600,flag:"wx"});
 console.log("Evidence:",path.relative(ROOT,evidence));
 
-async function observe({api,builds}) {
+async function observe({api,builds,observeAgents}) {
   const get=async suffix=>{
     const res=await fetch(api+"/api/v1/"+suffix,{redirect:"error",signal:AbortSignal.timeout(6000)});
     assert.equal(res.status,200);
@@ -66,7 +67,7 @@ async function observe({api,builds}) {
   for(const {version,result} of rows) {
     console.log(version.kind,Object.fromEntries(Object.entries(result).filter(([,v])=>Number.isFinite(v))));
   }
-  return {projects:projects.map(p=>p.project_id),catalog:projects.map(p=>({
+  return {agents:await observeAgents(),projects:projects.map(p=>p.project_id),catalog:projects.map(p=>({
     projectId:p.project_id,models:p.models.map(m=>({modelId:m.model_id,latestVersion:m.latest_version_id})),
   })),jobs:jobs.map(j=>[j.job_id,j.status]),rows};
 }
@@ -78,18 +79,39 @@ try {
       await save("build",{...proof,agents:suite.builds,candidates:trial.builds,rebuild});
       console.log("Trial Hub:",loginSession?"paired debug bundles":home,
         "· type check for independent readback; stop to close only this trial.");
-      let turn=0;
+      let turn=0, checkpoint=0;
+      if (trace) console.log("Workbench frame sampling on. Type frames to persist a snapshot.");
       for await(const action of terminal) {
         if(action==="stop") break;
+        if(action==="frames" && trace) {
+          const last=trace.batches.at(-1);
+          if (!last) console.log("No editor frames yet.");
+          else {
+            const name="frames-"+(++checkpoint);
+            await save(name,trace.batches);
+            console.log("Saved",name,trace.batches.length,"batches; visit frame",last.frames,"errors",last.errors);
+          }
+          continue;
+        }
         if(action!=="check") continue;
         const sample=await sampleTrial({trial,observe:()=>observe(suite),save,turn:++turn});
         if (sample.ok) console.log("Saved readback-"+turn,sample.windows);
         else console.error("Unconfirmed sample; trial still running.",sample.failure);
       }
     } finally {await trial.close();}
-  },{prepareAssets:(assets,origin)=>isolatedEditor(home,assets,origin,proof),
-     requiredSolver:["solve_spring_1d","solve_torsion_1d"]});
+  },{prepareAssets:async(assets,origin)=>{
+       const root=await isolatedEditor(home,assets,origin,proof);
+       if (watchFrames) {
+         const { traceEditor }=await import("./hub-harness-frame-trace.shared.mjs");
+         trace=await traceEditor(root,origin);
+         proof.editor={...proof.editor,unobserved:proof.editor.served,
+           observer:trace.sha256,served:await editorFingerprint(root)};
+       }
+       return root;
+     },
+     requiredSolver:["solve_spring_1d","solve_torsion_1d","solve_truss_3d"]});
 } finally {
+  trace?.close();
   terminal.close();
   await rm(home,{recursive:true,force:true});
 }

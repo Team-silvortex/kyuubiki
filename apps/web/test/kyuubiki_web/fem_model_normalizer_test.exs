@@ -18,6 +18,44 @@ defmodule KyuubikiWeb.FemModelNormalizerTest do
     assert normalized["history_stride"] == 4
   end
 
+  test "contact gap keeps continuation controls in both dispatch and version comparison" do
+    opts = %{"load_steps" => 4, "max_iterations" => 16, "tolerance" => 1.0e-10}
+
+    input =
+      Map.merge(opts, %{
+        "nodes" => [%{"id" => "fixed"}, %{"id" => "tip"}],
+        "elements" => [%{"id" => "spring", "node_i" => 0, "node_j" => 1}],
+        "contacts" => [%{"id" => "c0", "node" => 1, "gap" => 0.01, "normal_stiffness" => 1.0e5}]
+      })
+
+    normalize = &FemModelNormalizer.normalize_contact_gap_1d/1
+    assert {:ok, ^input} = normalize.(input)
+    version = %{"kind" => "contact_gap_1d", "payload" => input}
+
+    for {key, value} <- opts do
+      assert {:ok, changed} = normalize.(Map.put(input, key, value * 2))
+
+      assert {:error, :model_version_input_mismatch} =
+               KyuubikiWeb.SolverVersionBinding.verify(
+                 version,
+                 "solve_contact_gap_1d",
+                 changed,
+                 normalize
+               )
+    end
+
+    assert {:error, :invalid_contact_gap_model} = normalize.(Map.delete(input, "contacts"))
+    assert {:error, :invalid_contact_gap_model} = normalize.(%{input | "contacts" => nil})
+  end
+
+  test "atom contact graph keys are normalized without dropping solver controls" do
+    input = %{nodes: [%{}], elements: [], contacts: [%{node: 0}], load_steps: 2}
+    assert {:ok, normalized} = FemModelNormalizer.normalize_contact_gap_1d(input)
+    assert normalized["contacts"] == input.contacts
+    assert normalized["nodes"] == [%{"id" => "n0"}]
+    assert normalized[:load_steps] == 2
+  end
+
   test "preserves harmonic frequency sweep controls" do
     params = %{
       nodes: [%{id: "fixed"}, %{id: "tip"}],

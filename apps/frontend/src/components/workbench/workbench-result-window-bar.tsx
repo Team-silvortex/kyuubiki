@@ -1,7 +1,7 @@
 "use client";
 
 import { planeFieldLabel } from "./workbench-plane-field";
-import { clampChunkOffset, type ResultWindowState } from "@/lib/workbench/result-window";
+import { clampChunkOffset, previousChunkOffset, type ResultWindowState } from "@/lib/workbench/result-window";
 import type { WorkbenchCopy } from "./workbench-copy";
 import type { PlaneResultField } from "./workbench-defaults";
 import type { ViewportRenderStrategy } from "./workbench-render-diagnostics";
@@ -198,7 +198,7 @@ export function WorkbenchResultWindowBar({
           disabled={resultWindowOffset <= 0}
           onClick={() =>
             setResultWindowOffset((current) =>
-              clampChunkOffset(current - activeResultWindowLimit, resultWindowMaxTotal, activeResultWindowLimit),
+              previousChunkOffset(current, resultWindowMaxTotal, activeResultWindowLimit),
             )
           }
           type="button"

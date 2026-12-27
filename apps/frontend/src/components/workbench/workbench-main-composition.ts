@@ -152,7 +152,7 @@ export function useWorkbenchMainComposition({
     onEditIntent: assistantSession.takeOver,
     automation: {
       cases: flowControllers.cases?.series ?? null,
-      harnessEditor: () => bindHarnessEditor(workspace, () => recordHistory(shell.t.importAction)),
+      harnessEditor: () => bindHarnessEditor(workspace, () => recordHistory(shell.t.importAction), shell),
       truss3d: workspace.truss3dModel,
       pristineTruss3d: workspace.truss3dModel===defaultTruss3d,
       projectionWorkspace: {
@@ -171,6 +171,7 @@ export function useWorkbenchMainComposition({
         openVersion: openModelVersionById,
       }),
       projectId: workspace.selectedProjectId,
+      modelId: workspace.selectedModelId,
       versionId: workspace.selectedVersionId,
       read: flowControllers.readAutomationSnapshot,
       invoke: flowControllers.invokeScriptAction,

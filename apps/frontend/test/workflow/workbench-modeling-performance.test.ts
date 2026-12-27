@@ -128,7 +128,7 @@ test("200k-node bounds, deformation, selection, and grid avoid argument-stack ov
   assert.equal(computeTruss3dSceneBounds(nodes).spanZ, 399_998);
   assert.equal(buildProjectedBounds(nodes, cameraForPreset("front")).maxZ, 399_998);
   assert.equal(resolveDeformationScale(nodes, true), 24);
-  assert.match(buildSelectionSummary("truss_3d", nodes)!.title, /200000/);
+  assert.match(buildSelectionSummary("truss_3d", nodes, true)!.title, /200000/);
   const grid = buildTruss3dGrid(nodes);
   assert.ok(grid.extent * 2 / grid.step <= 128);
   assert.deepEqual(buildTruss3dGrid([]), { extent: 2, step: 1 });

@@ -42,7 +42,11 @@ export function WorkbenchArchiveReader({ labels, language }: { labels: LibraryLa
       if (input.current) input.current.value = "";
     }
   };
-  const displacements = smallNodalDisplacements(archive?.jobs.get(jobId), archive?.results.get(jobId));
+  const selected = archive?.jobs.get(jobId);
+  const versionId = selected?.model_version_id;
+  const version = typeof versionId === "string" ? archive?.versions.get(versionId) : undefined;
+  const truss = version?.kind === "truss_2d" || version?.kind === "truss_3d";
+  const displacements = smallNodalDisplacements(selected, archive?.results.get(jobId));
   return <section className="project-archive-reader">
     <label className="import-box">
       <span>{labels.tabs.results} · {labels.workflowPackageInstallRulesReadonlyLabel}</span>
@@ -65,15 +69,27 @@ export function WorkbenchArchiveReader({ labels, language }: { labels: LibraryLa
       {archive.jobs.size > 0 && <label>
         <span>{labels.tabs.jobs}</span>
         <select value={jobId} data-workbench-archive="job" onChange={(event) => setJobId(event.target.value)}>
-          {Array.from(archive.jobs, ([id, job]) => <option key={id} value={id}>
-            {typeof job.simulation_case_id === "string" ? job.simulation_case_id + " · " : ""}{id}
-          </option>)}
+          {Array.from(archive.jobs, ([id, job]) => {
+            const ref = typeof job.model_version_id === "string" ? archive.versions.get(job.model_version_id) : undefined;
+            const revision = ref && Number.isSafeInteger(ref.version_number) ? `v${ref.version_number} · ` : "";
+            const label = revision + (typeof job.simulation_case_id === "string" ? job.simulation_case_id + " · " : "") + id;
+            return <option key={id} value={id} title={label}>{label}</option>;
+          })}
         </select>
       </label>}
       {jobId && <div key={jobId}>
         {displacements && <table data-workbench-archive="displacements">
           <thead><tr><th scope="col">{labels.nodes}</th><th scope="col" style={{ textTransform: "none" }}>uy ({displacements.unit})</th></tr></thead>
-          <tbody>{displacements.values.map(({ id, uy }) => <tr key={id}><th scope="row" style={{ textTransform: "none" }}>{id}</th><td>{uy}</td></tr>)}</tbody>
+          <tbody>{displacements.values.map(({ id, uy }) => {
+            const raw = String(uy);
+            const exact = `${raw} ${displacements.unit}`;
+            return <tr key={id}>
+              <th scope="row" style={{ textTransform: "none" }}>{id}</th>
+              <td><data value={raw} title={exact} aria-label={exact}>
+                {truss && raw.length > 12 ? uy.toExponential(5) : raw}
+              </data></td>
+            </tr>;
+          })}</tbody>
         </table>}
         <ArchiveDetails label={labels.tabs.jobs} data={archive.jobs.get(jobId)} />
         {archive.results.has(jobId)

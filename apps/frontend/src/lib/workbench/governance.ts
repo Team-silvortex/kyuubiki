@@ -141,6 +141,14 @@ export function buildWorkbenchGovernedAuthHeaders(input: {
   return {};
 }
 
+export function workbenchRuntimeScope(agents: readonly ProtocolAgentDescriptor[]) {
+  const visibleClusterIds = uniqueNonEmpty(agents.map(agent => agent.descriptor?.runtime.cluster_id));
+  const visibleRuntimeModes = uniqueNonEmpty(agents.map(agent => agent.descriptor?.runtime.runtime_mode));
+  const conflict = visibleClusterIds.length > 1 ? "multi-cluster exposure"
+    : visibleRuntimeModes.length > 1 ? "mixed runtime modes" : null;
+  return { visibleClusterIds, visibleRuntimeModes, conflict } as const;
+}
+
 export function buildWorkbenchGovernanceRuntimeDiagnostics(input: {
   frontendRuntimeMode: FrontendRuntimeMode;
   directMeshEndpointsText: string;
@@ -153,10 +161,7 @@ export function buildWorkbenchGovernanceRuntimeDiagnostics(input: {
     frontendRuntimeMode: input.frontendRuntimeMode,
     directMeshEndpointsText: input.directMeshEndpointsText,
   });
-  const visibleClusterIds = uniqueNonEmpty(input.protocolAgents.map((agent) => agent.descriptor?.runtime.cluster_id));
-  const visibleRuntimeModes = uniqueNonEmpty(
-    input.protocolAgents.map((agent) => agent.descriptor?.runtime.runtime_mode),
-  );
+  const { visibleClusterIds, visibleRuntimeModes, conflict } = workbenchRuntimeScope(input.protocolAgents);
   const visibleAuthorityModes = uniqueNonEmpty(
     input.protocolAgents.map((agent) => agent.descriptor?.authority?.authority_mode),
   );
@@ -180,20 +185,13 @@ export function buildWorkbenchGovernanceRuntimeDiagnostics(input: {
     visibleClusterIds.length <= 1
       ? visibleClusterIds[0] ?? "single cluster scope"
       : `${visibleClusterIds.length} clusters visible`;
-  const driftSources = [
-    normalized.violation === "direct_mesh_requires_declared_endpoints" ? "direct mesh missing endpoints" : null,
-    visibleClusterIds.length > 1 ? "multi-cluster exposure" : null,
-    visibleRuntimeModes.length > 1 ? "mixed runtime modes" : null,
-  ].filter(Boolean);
+  const drift = normalized.violation ? "direct mesh missing endpoints" : conflict;
 
   return {
     authorityLabel,
     exposureLabel,
-    driftLabel: driftSources[0] ?? "aligned",
-    hasViolation:
-      normalized.violation !== null ||
-      visibleClusterIds.length > 1 ||
-      visibleRuntimeModes.length > 1,
+    driftLabel: drift ?? "aligned",
+    hasViolation: drift !== null,
     visibleClusterIds,
     visibleRuntimeModes,
     visibleAuthorityModes,

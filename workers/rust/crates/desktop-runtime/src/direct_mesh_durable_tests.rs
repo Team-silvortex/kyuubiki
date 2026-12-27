@@ -1,6 +1,8 @@
 use super::*;
 #[path = "direct_mesh_owner_tests.rs"]
 mod owner_tests;
+#[path = "direct_mesh_result_tests.rs"]
+mod result_tests;
 #[path = "direct_mesh_submission_tests.rs"]
 mod submission_tests;
 use std::io::{Read, Write};

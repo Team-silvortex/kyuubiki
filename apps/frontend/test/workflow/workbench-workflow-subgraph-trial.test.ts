@@ -158,6 +158,39 @@ test("unexpected receipts, cancellation, timeout and lost authority stop subsequ
   }
 });
 
+test("a foreign or recycled submission id stops at that receipt before any new poll or paired write", async () => {
+  for (const bad of ["first", "bad/id", " ", "x".repeat(257)]) {
+    const submitted: string[] = [], polled: string[] = [], rows: GateRow[] = [];
+    const items = [preview("B")], policy = limits();
+    let reports = 0;
+    await assert.rejects(runGate({
+      async submitWorkflow() {
+        const id = ["first", "paired", bad, "must-not-submit"][submitted.length] ?? "unexpected";
+        submitted.push(id);
+        return { job: job(id, "queued") };
+      },
+      async fetchJob<T>(id: string) {
+        polled.push(id);
+        return { job: job(id, "completed"), result: result() } as JobEnvelope<T>;
+      },
+    }, items, policy, current, (row) => rows.push(row), 1, () => { reports++; }), /receipt/);
+    assert.deepEqual(submitted, ["first", "paired", bad]);
+    assert.deepEqual(polled, ["first", "paired"]);
+    assert.equal(rows.at(-1)?.state, "stopped");
+    assert.equal(rows.at(-1)?.receipts.length, 1);
+    assert.equal(rows.at(-1)?.receipts[0].status, "unconfirmed");
+    assert.equal(reports, 0);
+    assert.equal(gatePassed(items, policy), false);
+  }
+});
+
+test("a takeover during the pending notification cancels the write before it leaves Workbench", async () => {
+  const { backend, calls } = service(assert.fail);
+  let live = true;
+  await assert.rejects(runTrial(backend, preview("B"), inputs, () => live, () => { live = false; }), /interrupted/);
+  assert.equal(calls.length, 0);
+});
+
 function limits(): GateProgram {
   return checkProgram(JSON.parse(readFileSync(new URL("../../../../sdks/rust/fixtures/load-ramp.gate.json", import.meta.url), "utf8")));
 }
@@ -262,11 +295,11 @@ test("a named branch exception does not waive missing or duplicate receipts or o
 
 // Explicit opt-in only: use the ephemeral port printed by headless_live_server.exs (real_agent).
 const port = process.env.KYUUBIKI_TRIAL_LIVE_PORT;
-function liveBackend() {
+function liveBackend(runtimePort = port) {
   return import("../../src/lib/api/runtime-client.ts").then(({ createRuntimeApiClient }) => {
-    assert.match(port!, /^\d{1,5}$/);
+    assert.match(runtimePort!, /^\d{1,5}$/);
     const client = createRuntimeApiClient(async <T>(path: string, init?: RequestInit) => {
-      const response = await fetch("http://127.0.0.1:" + port + path,
+      const response = await fetch("http://127.0.0.1:" + runtimePort + path,
         { ...init, redirect: "error", signal: AbortSignal.timeout(10000) });
       assert.ok(response.ok, path + " " + response.status);
       return await response.json() as T;
@@ -282,7 +315,9 @@ test("portable regression live: Workbench and public Rust SDK compare every outc
   { skip: process.env.KYUUBIKI_GATE_PARITY !== "1", timeout: 150000 }, async () => {
     const service = await liveBackend();
     const executable = fileURLToPath(new URL("../../../../sdks/rust/target/debug/examples/workflow_gate", import.meta.url));
-    const policy = limits(), jobs = new Set<string>();
+    const policy = limits(), jobs = new Set<string>(), extraJobs = new Set<string>();
+    const extended = process.env.KYUUBIKI_GATE_SDK_PARITY === "1"
+      ? await import("../support/portable-gate-receipts.ts") : null;
     const sdk = (suite: unknown, code: number) => {
       const call = spawnSync(executable, ["http://127.0.0.1:" + port, "-"],
         { input: JSON.stringify(suite), encoding: "utf8", timeout: 60000 });
@@ -304,6 +339,7 @@ test("portable regression live: Workbench and public Rust SDK compare every outc
       assert.equal(report.passed, pass);
       const native = JSON.parse(sdk(suite, pass ? 0 : 2));
       assert.deepEqual(normalize(native), normalize(report));
+      if (extended) await extended.compareSavedJobs(port!, suite, report, native, extraJobs);
       return report;
     };
     const blocked = await run([preview("B"), preview("C")], false);
@@ -319,6 +355,31 @@ test("portable regression live: Workbench and public Rust SDK compare every outc
     const passed = await run([preview("B", "1.1")], true);
     assert.ok(passed.rows.every((r) => r.state === "passed"));
     assert.equal(jobs.size, 36);
+    if (extended) {
+      assert.equal(extraJobs.size, 36);
+      const unique = new Set([...jobs, ...extraJobs]);
+      assert.equal(unique.size, 72);
+      const items = [preview("B")], suite = regressionSuite(items, policy);
+      const previous = blocked.rows[0].receipts[0].id!;
+      for (const language of ["workbench", "rust", "python", "elixir"] as const) {
+        const probe = await extended.staleReceipt(port!, suite, previous, async (testPort) => {
+          if (language !== "workbench") {
+            await extended.invokeSdk(language, suite, testPort, 1);
+            return;
+          }
+          const rows: GateRow[] = [];
+          await assert.rejects(runGate(await liveBackend(testPort), items, policy, current,
+            row => rows.push(row), 10, () => assert.fail("indeterminate gate must not publish")), /receipt/);
+          assert.equal(rows.at(-1)?.state, "stopped");
+          assert.equal(rows.at(-1)?.receipts[0].status, "unconfirmed");
+          assert.equal(gatePassed(items, policy), false);
+        });
+        assert.ok(!unique.has(probe.id));
+        unique.add(probe.id);
+        console.log("portable-stale " + JSON.stringify({ language, ...probe }));
+      }
+      assert.equal(unique.size, 76);
+    }
     const invalid = regressionSuite([preview("B")], policy);
     invalid.program.metrics[0].absolute = -1;
     assert.equal(sdk(invalid, 1), "");

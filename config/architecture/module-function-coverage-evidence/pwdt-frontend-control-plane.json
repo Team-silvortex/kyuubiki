@@ -188,12 +188,18 @@
         "modules": ["workbench-shell"],
         "files": [
           "apps/frontend/src/lib/scripting/leselang-spatial.ts",
+          "apps/frontend/src/lib/scripting/leselang-spatial-actions.ts",
+          "apps/frontend/src/lib/scripting/workbench-study-request.ts",
+          "apps/desktop-shared/src/harness-decision.ts",
+          "apps/hub-gui/ui/hub-harness.js",
+          "apps/frontend/src/lib/scripting/harness-run.ts",
+          "tests/integration/hub-harness-live.mjs",
           "apps/frontend/src/lib/workbench/spatial-observation.ts",
           "apps/frontend/src/components/workbench/workbench-spatial-observation.ts",
           "apps/frontend/test/workflow/workbench-lese-spatial.test.ts",
           "tests/integration/workbench-leselang-spatial-live.mjs"
         ],
-        "required_text": ["spatialVisit", "spatialCard", "state/inspectModelBatch", "selection/query3d", "viewport/set3dView", "viewport/focus3d", "viewport/reset3d", "scene.centered", "spatial:unconfirmed", "checkLeseReceipt"]
+        "required_text": ["spatialVisit", "spatialCard", "open_truss_3d", "prepare_headless", "readback_required", "checkInspection", "inspectResult", "spatial-takeover", "spatial-lost-receipt", "state/inspectModelBatch", "selection/query3d", "viewport/set3dView", "viewport/focus3d", "viewport/reset3d", "scene.centered", "spatial:unconfirmed", "checkLeseReceipt"]
       },
       {
         "id": "workbench-leselang-granted-field-transfer",

@@ -21,6 +21,10 @@ defmodule KyuubikiWeb.TestRuntimeIsolationTest do
     :ok
   end
 
+  test "ordinary ExUnit runs do not load the live checkpoint interruption hook" do
+    refute :code.is_loaded(KyuubikiWeb.TestSupport.InstalledCheckpointCut)
+  end
+
   test "default test runtime owns a fresh temporary SQLite directory" do
     config = read_runtime(:test)
     root = config[:test_database_root]

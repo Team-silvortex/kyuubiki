@@ -7,6 +7,7 @@ use uuid::Uuid;
 use zeroize::Zeroizing;
 
 mod request;
+mod session;
 #[cfg(test)]
 mod tests;
 
@@ -21,7 +22,7 @@ const KEY_LIMIT: usize = 2400;
 
 // Platform credential stores may not support concurrent access. Never hold this
 // across a network call, and never hold up Tauri's UI thread for an OS prompt.
-static ACCESS: Mutex<()> = Mutex::new(());
+static ACCESS: Mutex<session::Session> = Mutex::new(session::Session::new());
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -103,13 +104,19 @@ impl Store for keyring::Entry {
     }
 }
 
-fn with_store<T>(binding: &Binding, operation: impl FnOnce(&dyn Store) -> Result<T>) -> Result<T> {
+fn with_store<T>(
+    binding: &Binding,
+    operation: impl FnOnce(&mut session::Session, &str, &dyn Store) -> Result<T>,
+) -> Result<T> {
     let account = binding.account()?;
-    let _lock = ACCESS.lock().map_err(|_| UNAVAILABLE)?;
+    let mut session = ACCESS.lock().map_err(|_| UNAVAILABLE)?;
+    session.bind(&account);
     #[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
     {
         let entry = keyring::Entry::new(SERVICE, &account).map_err(storage_failure)?;
-        operation(&entry)
+        let value = operation(&mut session, &account, &entry);
+        session.arm_timer();
+        value
     }
     #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
     {
@@ -166,13 +173,11 @@ pub(crate) struct Status {
     revision: Option<String>,
 }
 
-fn change(store: &dyn Store, action: Change) -> Result<Status> {
+fn apply_change(store: &dyn Store, action: Change) -> Result<Option<Record>> {
     let current = Record::read(store)?;
     let revision = current.as_ref().map(Record::revision);
     match action {
-        Change::Status {} => Ok(Status {
-            revision: revision.map(str::to_owned),
-        }),
+        Change::Status {} => Ok(current),
         Change::Save { expected, token } => {
             let token = Zeroizing::new(token);
             if revision != expected.as_deref() {
@@ -186,16 +191,14 @@ fn change(store: &dyn Store, action: Change) -> Result<Status> {
             bytes.extend_from_slice(revision.as_bytes());
             bytes.extend_from_slice(token.as_bytes());
             store.save(&bytes)?;
-            Ok(Status {
-                revision: Some(revision),
-            })
+            Ok(Some(Record(bytes)))
         }
         Change::Delete { expected } => {
             if revision != Some(expected.as_str()) {
                 return Err(CHANGED);
             }
             store.remove()?;
-            Ok(Status { revision: None })
+            Ok(None)
         }
     }
 }
@@ -207,9 +210,15 @@ fn selected(store: &dyn Store, revision: &str) -> Result<Record> {
 }
 
 #[tauri::command]
-pub(crate) async fn model_credential(binding: Binding, action: Change) -> Result<Status> {
+pub(crate) async fn model_credential(
+    binding: Binding,
+    action: Change,
+    resume: Option<bool>,
+) -> Result<Status> {
     tauri::async_runtime::spawn_blocking(move || {
-        with_store(&binding, |store| change(store, action))
+        with_store(&binding, |session, account, store| {
+            session.change(account, store, action, resume.unwrap_or(false))
+        })
     })
     .await
     .map_err(|_| UNAVAILABLE)?
@@ -232,11 +241,19 @@ pub(crate) async fn model_completion(
             }
         };
         notify("connection");
-        let saved = with_store(&binding, |store| selected(store, &revision))?;
+        let saved = with_store(&binding, |session, account, store| {
+            session.select(account, store, &revision)
+        })?;
         notify("request");
-        request::send(&binding.endpoint, saved.secret(), &body, || {
+        let reply = request::send(&binding.endpoint, saved.secret(), &body, || {
             notify("response")
-        })
+        });
+        if matches!(&reply, Ok(r) if matches!(r.status, 401 | 403))
+            && let Ok(mut session) = ACCESS.lock()
+        {
+            session.reject(&saved);
+        }
+        reply
     })
     .await
     .map_err(|_| UNAVAILABLE)?

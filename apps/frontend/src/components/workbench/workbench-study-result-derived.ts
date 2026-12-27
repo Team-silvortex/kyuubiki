@@ -1,6 +1,7 @@
 "use client";
 
 import { buildWorkbenchStudyFlags } from "@/lib/workbench/study-flags";
+import { truss3dLodBudget } from "./workbench-truss3d-lod";
 import { buildWorkbenchActiveResultState } from "@/components/workbench/workbench-active-result-state";
 import { humanizeSolverFailure } from "@/components/workbench/workbench-copy";
 import { buildWorkbenchResultDerivedData } from "@/components/workbench/workbench-result-derived";
@@ -45,6 +46,8 @@ export function useWorkbenchStudyResultDerived(props: Record<string, any>) {
     resultWindow: props.resultWindow,
     t: props.t,
     selectedNode: props.selectedNode,
+    selectedTruss3dNodes: props.selectedTruss3dNodes,
+    spatialBudget: truss3dLodBudget(props.renderStrategy),
     axialForm: props.axialForm,
     heatBarModel: props.heatBarModel,
     heatPlaneModel: props.heatPlaneModel,
@@ -185,16 +188,6 @@ export function useWorkbenchStudyResultDerived(props: Record<string, any>) {
     },
   };
 
-  const thermalFrameMaxTemperatureDelta = studyFlags.isThermalFrame
-    ? activeResultState.thermalFrameResult?.max_temperature_delta ?? 0
-    : 0;
-  const thermalFrameMaxTemperatureGradient = studyFlags.isThermalFrame
-    ? activeResultState.thermalFrameResult?.max_temperature_gradient ?? 0
-    : 0;
-  const thermalBeamMaxTemperatureGradient = studyFlags.isThermalBeam
-    ? activeResultState.thermalBeamResult?.max_temperature_gradient ?? 0
-    : 0;
-
   const heartbeatStatusValue = heartbeatStatus(props.job, props.t);
   const heartbeatToneValue = heartbeatTone(props.job);
   const translatedFailureReason = humanizeSolverFailure(props.job?.message, props.t);
@@ -262,7 +255,6 @@ export function useWorkbenchStudyResultDerived(props: Record<string, any>) {
     activeResultWindow: activeResultState.activeResultWindow,
     activeResultWindowLimitBase: props.resultWindowLimit,
     resultWindowMaxTotal: props.resultWindowMaxTotal,
-    resultWindowOffset: props.resultWindowOffset,
     directMeshEndpointsText: props.directMeshEndpointsText,
     immersiveViewport: props.immersiveViewport,
     immersiveToolDrawerOpen: props.immersiveToolDrawerOpen,
@@ -322,9 +314,6 @@ export function useWorkbenchStudyResultDerived(props: Record<string, any>) {
     ...activeResultState,
     activeLineResultField,
     resultExportEffects,
-    thermalFrameMaxTemperatureDelta,
-    thermalFrameMaxTemperatureGradient,
-    thermalBeamMaxTemperatureGradient,
     heartbeatStatusValue,
     heartbeatToneValue,
     translatedFailureReason,

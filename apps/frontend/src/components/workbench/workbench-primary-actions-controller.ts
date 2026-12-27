@@ -32,7 +32,8 @@ import {
 import { workbenchProjectContextChangedError } from "@/lib/workbench/project-context";
 import { invalidHistoryResult } from "@/lib/workbench/history-result-kind";
 import { dismissWorkbenchAlert, upsertWorkbenchAlert } from "@/components/workbench/workbench-alert-state";
-import { scientific, serializeCurrentModel } from "@/lib/workbench/helpers";
+import { scientific } from "@/lib/workbench/helpers";
+import { serializeCurrentModel } from "@/lib/models/modeler-export";
 import type {
   WorkbenchAdminDataBackendService,
 } from "@/lib/workbench/admin-data-backend-service-core";
@@ -331,34 +332,7 @@ export function createWorkbenchPrimaryActionsController(deps: PrimaryActionsCont
   };
 
   const downloadModel = () => {
-    const contents = JSON.stringify(
-      serializeCurrentModel(
-        deps.studyKind,
-        deps.loadedModelName,
-        deps.activeMaterial,
-        deps.axialForm,
-        deps.heatBarModel,
-        deps.heatPlaneModel,
-        deps.thermalBarModel,
-        deps.thermalBeamModel,
-        deps.thermalFrameModel,
-        deps.thermalTrussModel,
-        deps.trussModel,
-        deps.thermalTruss3dModel,
-        deps.truss3dModel,
-        deps.planeModel,
-        deps.frameModel,
-        deps.beamModel,
-        deps.torsionModel,
-        deps.springModel,
-        deps.spring2dModel,
-        deps.spring3dModel,
-        deps.parametric,
-        deps.round,
-      ),
-      null,
-      2,
-    );
+    const contents = JSON.stringify(serializeCurrentModel(deps, deps.round), null, 2);
 
     deps.downloadTextFile(`${deps.loadedModelName || "kyuubiki-model"}.json`, contents);
     deps.setMessage(deps.t.modelDownloaded);

@@ -11,7 +11,7 @@ import type { useWorkbenchFlowControllers } from "./workbench-flow-controllers";
 import type { useWorkbenchStudyShellController } from "./workbench-study-shell-controller";
 import type { useWorkbenchStudyResultDerived } from "./workbench-study-result-derived";
 import type { useWorkbenchResultWindowController } from "./workbench-result-window-controller";
-import { buildWorkbenchMainShellSummaryProps } from "./workbench-shell-copy-composition";
+import { resultMetrics } from "./workbench-result-metrics";
 
 export type WorkbenchDownloads = {
   downloadResultJson: () => Promise<void>;
@@ -287,12 +287,7 @@ export function buildWorkbenchMainShellComposition(props: WorkbenchMainShellComp
     selectedSpringElementData: studyResultDerived.selectedSpringElementData,
     materialOptions: studyResultDerived.materialOptions,
     nodeCount: studyResultDerived.nodeCount,
-    ...buildWorkbenchMainShellSummaryProps({ studyResultDerived, workspaceState }),
-    frameMaxAxialForce: studyResultDerived.frameMaxAxialForce,
-    frameMaxShearForce: studyResultDerived.frameMaxShearForce,
-    thermalFrameMaxTemperatureDelta: studyResultDerived.thermalFrameMaxTemperatureDelta,
-    thermalFrameMaxTemperatureGradient: studyResultDerived.thermalFrameMaxTemperatureGradient,
-    thermalBeamMaxTemperatureGradient: studyResultDerived.thermalBeamMaxTemperatureGradient,
+    metrics: resultMetrics(workspaceState.studyKind, studyResultDerived),
     planeHotspotFieldLabel: studyResultDerived.planeResultFieldLabel,
     planeHotspotElements: studyResultDerived.planeHotspotElements,
     planeThermalRows: studyResultDerived.planeThermalRows,

@@ -1,6 +1,6 @@
-import { requestJson } from "./core.ts";
-import type { JobEnvelope, ModelMaterial } from "./fem-shared.ts";
-import { resolveMaterialLookup, resolveMemberJobInput } from "./fem-shared.ts";
+import { studySubmitter } from "./fem-submit.ts";
+import type { ModelMaterial } from "./fem-shared.ts";
+import { resolveMemberJobInput, resolvePlainMeshJobInput } from "./fem-shared.ts";
 
 export type Truss3dNodeInput = {
   id: string;
@@ -153,49 +153,13 @@ export function resolveTruss3dJobInput(input: Truss3dJobInput): Omit<Truss3dJobI
 export function resolveThermalTruss3dJobInput(
   input: ThermalTruss3dJobInput,
 ): Omit<ThermalTruss3dJobInput, "materials"> {
-  const materials = resolveMaterialLookup(input.materials);
-  return {
-    nodes: input.nodes,
-    elements: input.elements.map(({ material_id, ...element }) => ({
-      ...element,
-      youngs_modulus: material_id ? materials.get(material_id)?.youngs_modulus ?? element.youngs_modulus : element.youngs_modulus,
-    })),
-    ...(input.project_id ? { project_id: input.project_id } : {}),
-    ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
-  };
+  return resolveMemberJobInput(input);
 }
 
 export function resolveSpring3dJobInput(input: Spring3dJobInput): Spring3dJobInput {
-  return {
-    nodes: input.nodes,
-    elements: input.elements,
-    ...(input.project_id ? { project_id: input.project_id } : {}),
-    ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
-  };
+  return resolvePlainMeshJobInput(input);
 }
 
-export function createTruss3dJob(input: Truss3dJobInput): Promise<JobEnvelope<Truss3dResult>> {
-  return requestJson<JobEnvelope<Truss3dResult>>("/api/v1/fem/truss-3d/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
-
-export function createThermalTruss3dJob(
-  input: ThermalTruss3dJobInput,
-): Promise<JobEnvelope<ThermalTruss3dResult>> {
-  return requestJson<JobEnvelope<ThermalTruss3dResult>>("/api/v1/fem/thermal-truss-3d/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
-
-export function createSpring3dJob(input: Spring3dJobInput): Promise<JobEnvelope<Spring3dResult>> {
-  return requestJson<JobEnvelope<Spring3dResult>>("/api/v1/fem/spring-3d/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
+export const createTruss3dJob = studySubmitter<Truss3dJobInput, Truss3dResult>("truss_3d");
+export const createThermalTruss3dJob = studySubmitter<ThermalTruss3dJobInput, ThermalTruss3dResult>("thermal_truss_3d");
+export const createSpring3dJob = studySubmitter<Spring3dJobInput, Spring3dResult>("spring_3d");

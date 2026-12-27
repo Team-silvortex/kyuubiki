@@ -214,6 +214,14 @@ defmodule KyuubikiWeb.WorkflowSolverRegistry do
   def fetch(operator_id) when is_binary(operator_id), do: Map.fetch(@solver_by_id, operator_id)
   def fetch(_operator_id), do: :error
 
+  # The public solver family and the Agent wire name need not be identical.
+  def rpc_method(operator_id) do
+    case fetch(operator_id) do
+      {:ok, %{method: method}} -> Atom.to_string(method)
+      :error -> nil
+    end
+  end
+
   def descriptor(%{
         id: id,
         domain: domain,

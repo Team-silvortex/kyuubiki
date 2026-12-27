@@ -1,4 +1,5 @@
 import { execFile, spawn } from "node:child_process";
+import { once } from "node:events";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
@@ -7,7 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { closeHttpPreview, serveDirectory } from "./http-preview-lifecycle.shared.mjs";
+import { closeHttpPreview, serveDirectory, waitForFrontend } from "./http-preview-lifecycle.shared.mjs";
 import { clickIntegrationControl as click } from "./playwright-browser.shared.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -351,6 +352,26 @@ async function startMockBackend() {
   };
 }
 
+export async function startProjectTestRuntime() {
+  if (process.argv[2] !== "--workbench-quick") return startIsolatedWorkbenchUiRuntime();
+  if (!process.send) throw new Error("Quick trials require the editor launcher");
+  let origin;
+  try {
+    const incoming = once(process, "message", { signal: AbortSignal.timeout(10_000) });
+    process.send("project-editor");
+    [origin] = await incoming;
+  } finally {
+    if (process.connected) process.disconnect();
+  }
+  const url = new URL(origin);
+  if (url.origin !== origin || url.protocol !== "http:" || url.hostname !== "127.0.0.1" ||
+      Number(url.port) <= 1024 || [3000, 4000, 5001, 5002].includes(Number(url.port))) {
+    throw new Error("Expected a temporary loopback editor");
+  }
+  const backend = await startMockBackend();
+  return { frontendUrl: origin, backendUrl: backend.url, state: backend.state, stop: backend.stop };
+}
+
 async function reservePort() {
   const server = net.createServer();
   await new Promise((resolve, reject) => {
@@ -374,34 +395,16 @@ function collectProcessLog(child) {
   return () => log;
 }
 
-async function waitForFrontend(url, child, readLog, timeoutMs = 150_000) {
-  const deadline = Date.now() + timeoutMs;
-  let serverErrorCount = 0;
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null) {
-      throw new Error(`isolated Next process exited with ${child.exitCode}\n${readLog()}`);
-    }
-    try {
-      const response = await fetch(url);
-      if (response.ok) return;
-      serverErrorCount = response.status >= 500 ? serverErrorCount + 1 : 0;
-      if (serverErrorCount >= 3) {
-        throw new Error(`isolated Workbench returned ${response.status}\n${readLog()}`);
-      }
-    } catch {}
-    await new Promise((resolve) => setTimeout(resolve, 350));
-  }
-  throw new Error(`timed out waiting for isolated Workbench at ${url}\n${readLog()}`);
-}
-
 async function stopChild(child) {
-  if (child.exitCode !== null) return;
-  child.kill("SIGTERM");
-  await Promise.race([
-    new Promise((resolve) => child.once("exit", resolve)),
-    new Promise((resolve) => setTimeout(resolve, 5_000)),
-  ]);
-  if (child.exitCode === null) child.kill("SIGKILL");
+  if (!child.pid || child.exitCode != null || child.signalCode != null) return;
+  const exited = new Promise(resolve => child.once("exit", resolve));
+  const timeout = setTimeout(() => child.kill("SIGKILL"), 5_000);
+  try {
+    child.kill("SIGTERM");
+    await exited;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 function createIsolatedFrontendWorkspace() {
@@ -444,7 +447,8 @@ function createIsolatedFrontendWorkspace() {
   }
 }
 
-export async function startIsolatedWorkbenchUiRuntime({ frontendOnly = false, staticExport = false } = {}) {
+export async function startIsolatedWorkbenchUiRuntime({ frontendOnly = false, staticExport = false, readyPath = "/" } = {}) {
+  if (!/^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?$/.test(readyPath)) throw new Error("Expected a local editor route");
   const { workspaceBase, workspaceRoot } = createIsolatedFrontendWorkspace();
   let backend;
   let child;
@@ -476,7 +480,8 @@ export async function startIsolatedWorkbenchUiRuntime({ frontendOnly = false, st
     });
     const readLog = collectProcessLog(child);
     const frontendUrl = `http://127.0.0.1:${port}`;
-    await waitForFrontend(frontendUrl, child, readLog);
+    // Next compiles routes on demand. Warm the editor under test, not an unrelated workspace.
+    await waitForFrontend(frontendUrl + readyPath, child, readLog);
     return {
       backendUrl: backend?.url,
       frontendUrl,

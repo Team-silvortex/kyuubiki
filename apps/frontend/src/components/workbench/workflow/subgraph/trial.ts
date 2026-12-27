@@ -43,7 +43,8 @@ export function convertedReference(item: MigrationPreview) {
 export async function runTrial(
   service: Service, item: MigrationPreview, inputs: Record<string, unknown>,
   current: () => boolean, update: (trial: Trial) => void,
-  options: { reference?: boolean; timeoutMs?: number; pollMs?: number; inspectPair?: (a: Result, b: Result) => void } = {},
+  options: { reference?: boolean; timeoutMs?: number; pollMs?: number; jobIds?: Set<string>;
+    inspectPair?: (a: Result, b: Result) => void } = {},
 ): Promise<Trial> {
   const required = trialInputs(item.before);
   if (inputContract(item.before) !== inputContract(item.after) ||
@@ -51,6 +52,7 @@ export async function runTrial(
     throw Error("inputs");
   const snapshot = structuredClone(inputs);
   const receipts: Receipt[] = [];
+  const jobIds = options.jobIds ?? new Set<string>();
   const reference = options.reference ? convertedReference(item) : null;
   if (reference && !reference.changes.length) throw Error("parameter");
   const baseline = reference?.graph ?? item.before;
@@ -65,14 +67,18 @@ export async function runTrial(
       update(progress());
     }
     emit({ status: "pending" });
+    check(); // Publishing the pending row can hand control back to the operator.
     let id: string | undefined;
     try {
       const deadline = Date.now() + (options.timeoutMs ?? 120000);
       const submitted = await service.submitWorkflow({ graph, workflowId: graph.id, inputArtifacts: structuredClone(snapshot),
         responseOptions: { include_artifacts: true, include_node_runs: false, include_branch_decisions: true,
           include_dataset_lineage: false, include_artifact_lineage: false } });
-      id = submitted.job.job_id;
-      if (typeof id !== "string" || !id || receipts.some((r) => r.id === id)) throw Error("receipt");
+      const received = submitted?.job?.job_id;
+      if (typeof received !== "string" || !/^[A-Za-z0-9_-]{1,256}$/.test(received) || jobIds.has(received))
+        throw Error("receipt");
+      jobIds.add(received);
+      id = received;
       emit({ id, status: "pending" });
       for (;;) {
         check();

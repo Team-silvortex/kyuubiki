@@ -29,11 +29,39 @@ export const historyInputs = {
 // Shape fixtures exercise archive routing, not numerical accuracy.
 export function historyResult(kind: keyof typeof historyInputs): any {
   const input: any = structuredClone(historyInputs[kind]);
-  if (kind === "axial_bar_1d") return { input, tip_displacement: 0, reaction_force: 0,
-    max_displacement: 0, max_stress: 0, nodes: [{ index: 0, x: 0, displacement: 0 }], elements: [] };
+  if (kind === "axial_bar_1d") {
+    const dx = input.length / input.elements;
+    const stress = input.tip_force / input.area;
+    const strain = stress / input.youngs_modulus;
+    const tip = strain * input.length;
+    return {
+      input, tip_displacement: tip, reaction_force: -input.tip_force, max_displacement: Math.abs(tip), max_stress: Math.abs(stress),
+      nodes: Array.from({ length: input.elements + 1 }, (_, index) => ({ index, x: index * dx, displacement: strain * index * dx })),
+      elements: Array.from({ length: input.elements }, (_, index) => ({
+        index, x1: index * dx, x2: (index + 1) * dx, strain, stress, axial_force: input.tip_force,
+      })),
+    };
+  }
   const result: any = { input,
-    nodes: input.nodes.map((node: any, index: number) => ({ ...node, index })),
-    elements: input.elements.map((element: any, index: number) => ({ ...element, index })),
+    nodes: input.nodes.map((node: any, index: number) => ({
+      ...node, index, ux: 0, uy: 0, uz: 0, rz: 0, displacement_magnitude: 0,
+      temperature: 0, temperature_delta: 0, heat_load: 0, potential: 0, charge_density: 0,
+    })),
+    elements: input.elements.map((element: any, index: number) => ({
+      ...element, index, length: 1, area: 1, extension: 0, force: 0, torque: 0, twist: 0, shear_stress: 0,
+      stress: 0, axial_force: 0, strain: 0, average_temperature: 0, average_temperature_delta: 0,
+      temperature_gradient: 0, temperature_gradient_x: 0, temperature_gradient_y: 0, thermal_curvature: 0,
+      heat_flux: 0, heat_flux_x: 0, heat_flux_y: 0, heat_flux_magnitude: 0,
+      average_potential: 0, potential_gradient_x: 0, potential_gradient_y: 0, electric_field_x: 0,
+      electric_field_y: 0, electric_field_magnitude: 0, electric_flux_density_x: 0,
+      electric_flux_density_y: 0, electric_flux_density_magnitude: 0,
+      thermal_strain: 0, mechanical_strain: 0, total_strain: 0,
+      shear_force_i: 0, shear_force_j: 0, moment_i: 0, moment_j: 0, max_bending_stress: 0,
+      axial_force_i: 0, axial_force_j: 0, axial_stress: 0, max_combined_stress: 0,
+      strain_x: 0, strain_y: 0, mechanical_strain_x: 0, mechanical_strain_y: 0, total_strain_x: 0, total_strain_y: 0,
+      gamma_xy: 0, stress_x: 0, stress_y: 0, tau_xy: 0, principal_stress_1: 0, principal_stress_2: 0,
+      max_in_plane_shear: 0, von_mises: 0,
+    })),
   };
   if (kind.startsWith("heat_")) Object.assign(result, { max_temperature: 100, max_heat_flux: 1 });
   else if (kind.startsWith("electrostatic_")) Object.assign(result, { max_potential: 1, max_electric_field: 1, max_flux_density: 1 });

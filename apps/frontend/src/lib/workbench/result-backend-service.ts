@@ -22,6 +22,8 @@ export const orchestratedResultBackendService = createResultBackendService({
 
 export const directMeshResultBackendService = createResultBackendService({
   backendId: "direct_mesh_gui",
+  // The native DirectMeshGateway caps both nodes and elements at MAX_CHUNK_LIMIT.
+  maxChunkSize: 1000,
   fetchChunk: defaultSecurityResultsApiClient.fetchDirectMeshResultChunk,
 });
 

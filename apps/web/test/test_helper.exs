@@ -5,7 +5,8 @@ ExUnit.start()
 
 Path.wildcard(Path.join(__DIR__, "support/**/*.exs"))
 |> Enum.reject(fn path ->
-  Path.basename(path) in ["headless_live_server.exs", "headless_result_fixtures.exs"]
+  # The opt-in server owns its data seeding and transaction interruption hooks.
+  Path.basename(path) in ~w(headless_live_server.exs headless_result_fixtures.exs installed_checkpoint_cut.exs)
 end)
 |> Enum.each(&Code.require_file/1)
 

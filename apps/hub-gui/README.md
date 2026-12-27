@@ -19,6 +19,14 @@ revise a verified trial, choose an earlier result, ask for missing data or
 stop as unsupported. The host turns a checked action into a scoped Lese
 visit. It does **not** run arbitrary source from the prompt.
 
+In the development tree, **Let the model write Lese scripts** asks for
+[bounded drivers and proposals](ui/hub-harness-lese.js) instead of using
+only host-generated visits. It does not change the caller's authority.
+[Preview](ui/hub-study-view.js) and [plan](ui/hub-study-plan.js) stay
+separate from the [controller](ui/hub-research.js): a preview needs
+neither model transport nor the credential field. See the
+[design and recovery guide](../../docs/hub-architecture.md).
+
 Workbench starts blank. It saves each trial as a separate model in the same
 new project, checks the submitted input against the saved version and reads
 the completed job before another planning turn. At most six solves and ten

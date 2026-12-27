@@ -83,7 +83,30 @@ export function useWorkbenchWorkspaceState(params: {
   useEffect(() => { feedback.mount(); return () => feedback.dispose(); }, [feedback]);
   const inputs = useWorkbenchStudyInputs(feedback);
   const project = useWorkbenchProjectState(feedback, params);
-  const results = useWorkbenchResultState();
+  // Track editor inputs by identity, not by serializing large meshes on every render.
+  // Camera, selection, progress and catalog refreshes do not change the draft.
+  const { projectContext } = project;
+  useLayoutEffect(() => {
+    projectContext.draftChanged();
+  }, [projectContext, project.loadedModelName, inputs.studyKind, inputs.activeMaterial, inputs.axialForm,
+    inputs.heatBarModel, inputs.heatPlaneModel, inputs.thermalBarModel, inputs.thermalBeamModel,
+    inputs.thermalFrameModel, inputs.thermalTrussModel, inputs.trussModel, inputs.thermalTruss3dModel,
+    inputs.truss3dModel, inputs.planeModel, inputs.frameModel, inputs.beamModel, inputs.torsionModel,
+    inputs.springModel, inputs.spring2dModel, inputs.spring3dModel, inputs.parametric, inputs.panelParametric]);
+  // Only status published by the active solve expires with its result. A
+  // later save notice or an unrelated error still belongs to the workspace.
+  const [notice, setNotice] = useState({ text: params.defaultMessage, study: false });
+  const [setMessage] = useState(() => (value: SetStateAction<string>, source?: "study") => {
+    feedback.invalidate();
+    setNotice(previous => ({
+      text: typeof value === "function" ? value(previous.text) : value,
+      study: source === "study",
+    }));
+  });
+  const [clearStudyMessage] = useState(() => () => {
+    setNotice(previous => previous.study ? { text: "", study: false } : previous);
+  });
+  const results = useWorkbenchResultState(clearStudyMessage);
   const selection = useWorkspaceSelection(inputs, project);
   const [requestedPlaneField, setPlaneResultField] = useState<PlaneResultField>("von_mises");
   const planeResultField = compatiblePlaneField(inputs.studyKind, requestedPlaneField);
@@ -94,8 +117,7 @@ export function useWorkbenchWorkspaceState(params: {
   const [focusedPlaneElement, setFocusedPlaneElement] = useState<number | null>(null);
   const [focusedFrameElement, setFocusedFrameElement] = useState<number | null>(null);
   const [canvasViewportWidth, setCanvasViewportWidth] = useState(980);
-  const [message, setRawMessage] = useState(params.defaultMessage);
-  const [setMessage] = useState(() => withWorkbenchFeedbackInvalidation(feedback, setRawMessage));
+
   const [importNotice, setImportNotice] = useState<WorkbenchNoticeItem | null>(null);
   const [systemAlerts, setSystemAlerts] = useState<WorkbenchAlertItem[]>([]);
   const [hiddenMaterials, setHiddenMaterials] = useState<Record<StudyKind, string[]>>({
@@ -150,7 +172,7 @@ export function useWorkbenchWorkspaceState(params: {
     renderStrategy, setRenderStrategy,
     focusedPlaneElement, setFocusedPlaneElement,
     focusedFrameElement, setFocusedFrameElement,
-    message, setMessage,
+    message: notice.text, setMessage,
     importNotice, setImportNotice,
     systemAlerts, setSystemAlerts,
     hiddenMaterials, setHiddenMaterials,

@@ -1,6 +1,6 @@
 import { beamApprovalActive } from "./shared/beam-mission.js";
-import { availableTools, harness } from "./shared/harness-tools.js";
-import { checkedOutcome, harnessMessages, instruction, prepareProof, shortText } from "./shared/harness-decision.js";
+import { availableTools, harness, objectWith } from "./shared/harness-tools.js";
+import { checkInspection, checkedOutcome, harnessMessages, instruction, prepareProof, shortText } from "./shared/harness-decision.js";
 import { thermalLimits } from "./shared/harness-thermal.js";
 import { requirements, selectionConflict } from "./shared/harness-assessment.js";
 import { decode } from "./shared/lese-json.js";
@@ -22,17 +22,19 @@ export function harnessIssue(error,phase) {
     return inspectionIssue(error)==="poolMismatch" ? "pool_changed" : "inspection_failed";
   }
   if (phase==="checking") return "pool_recheck";
+  if (phase==="selection" || phase==="selection_observed") return "selection_unconfirmed";
+  if (["viewport","viewport_observed","visible","visible_observed"].includes(phase)) return "viewport_unconfirmed";
   if (/^harness:[a-z_]+(?::[a-z0-9_]+){0,4}$/.test(error?.message)) return error.message.slice(8);
   return phase==="decode" ? "invalid_json" : "unconfirmed";
 }
 
-export function createHarnessPlanner({connection,goal,signal,record,notify,request=requestModelContent},methods,check) {
+export function createHarnessPlanner({connection,goal,signal,record,notify,invoke,authoredLese=false,
+  request=requestModelContent},methods,check) {
   let calls=0;
   const rules=requirements(goal);
-  async function call(history,feedback) {
+  async function call(messages,feedback,output) {
     check();
     if (calls>=harness.maxCalls) throw Error("harness:call_budget");
-    const messages=harnessMessages(goal,methods,history,harness.maxCalls-calls,feedback);
     const entry={round:++calls,model:connection.model};
     const controller=new AbortController(), stop=()=>controller.abort();
     // Saved connections wait up to 120 s in the native HTTP client. Leave
@@ -44,7 +46,7 @@ export function createHarnessPlanner({connection,goal,signal,record,notify,reque
     try {
       notify({phase:"planning",round:calls,feedback});
       check();
-      const reply=await request({...connection,messages,signal:controller.signal,
+      const reply=await request({...connection,messages,output,signal:controller.signal,
         onProgress(step) {
           if (active && !controller.signal.aborted && ["connection","request","response"].includes(step))
             notify({phase:"planning",round:calls,feedback,step});
@@ -65,31 +67,78 @@ export function createHarnessPlanner({connection,goal,signal,record,notify,reque
       record({...entry,ms:Math.round(performance.now()-at)});
     }
   }
-  return async function next(history,ready) {
-    let feedback;
+  // This budget includes driver authoring and local syntax corrections. A
+  // provider, transport or live write failure is never an invitation to retry.
+  async function propose(ready,messages,validate,output) {
+    let feedback,last;
     for (let attempt=0;attempt<2;attempt++) {
       await ready();
-      const content=await call(history,feedback);
+      const content=await call(messages(feedback,last),feedback,output);
       check();
       try {
         if (typeof content!=="string") throw Error("harness:invalid_json");
-        // Reject duplicate keys and oversized/deep payloads before conversion to JS numbers.
-        decode(content,16384,1000);
-        const decision=instruction(JSON.parse(content),methods,history,thermalLimits(goal));
-        if (decision.action==="finish") {
-          const conflict=selectionConflict(history,decision.selection,rules);
-          if (conflict) throw Error("harness:"+conflict);
-        }
-        if (decision.action==="solve" && calls>=harness.maxCalls) throw Error("harness:call_budget");
-        return decision;
+        return await validate(content);
       } catch (error) {
+        check();
         const issue=harnessIssue(error,"decode");
-        if (issue===feedback || issue==="call_budget" || attempt===1 || calls>=harness.maxCalls)
-          throw Error("harness:"+issue);
+        if (authoredLese && error?.rejected) notify({phase:"rejected",round:calls,issue,...error.rejected});
+        if (issue===feedback || ["call_budget","unconfirmed","lese_transport"].includes(issue) ||
+            attempt===1 || calls>=harness.maxCalls) throw Error("harness:"+issue);
         feedback=issue;
+        if (content.length<=8192) last=content;
       }
     }
+  }
+
+  let drivers;
+  const env={invoke,signal,check};
+  async function next(history,ready) {
+    if (authoredLese && !drivers) {
+      const {driverCard,correctedCard}=await import("./hub-harness-cards.js");
+      const {checkDrivers}=await import("./hub-harness-lese.js");
+      drivers=await propose(ready,(issue,last)=>correctedCard(driverCard(),last,issue),
+        content=>checkDrivers(content,env),"json");
+      check();
+      notify({phase:"drivers",round:calls,drivers});
+    }
+    const cards=authoredLese && await import("./hub-harness-cards.js");
+    const compiler=authoredLese && await import("./hub-harness-lese.js");
+    return propose(ready,(issue,last)=>{
+      const remaining=harness.maxCalls-calls;
+      return cards ? cards.correctedCard(cards.proposalCard(goal,methods,history,remaining,issue),last,issue) :
+        harnessMessages(goal,methods,history,remaining,issue);
+    },async content=>{
+      let proposal;
+      if (compiler) {
+        proposal=await compiler.runProposal(content,methods,history,env);
+        check();
+      } else {
+        decode(content,16384,1000);
+      }
+      const decision=instruction(proposal ? proposal.raw : JSON.parse(content),methods,history,thermalLimits(goal));
+      if (decision.action==="finish") {
+        const conflict=selectionConflict(history,decision.selection,rules);
+        if (conflict) {
+          const error=Error("harness:"+conflict);
+          // The draft was read back, but it must not move the editor to an ineligible result.
+          if (proposal) error.rejected={stage:"proposal",source:proposal.source};
+          throw error;
+        }
+      }
+      if (decision.action==="solve" && calls>=harness.maxCalls) throw Error("harness:call_budget");
+      if (proposal) {
+        const {source,fields,button}=proposal;
+        notify({phase:"program",round:calls,source,fields,button});
+      }
+      return decision;
+    },authoredLese?"lese":"json");
+  }
+  next.visit=(stage,control)=>{
+    if (!authoredLese) return {stage,source:visitProgram("receipt",control)};
+    ensure(drivers);
+    return control ? {stage,source:drivers.activate,control} : {stage,source:drivers.observe};
   };
+  return next;
 }
 
 export async function runHarness(options) {
@@ -118,17 +167,31 @@ export async function runHarness(options) {
     if (first.action!=="solve") return blocked(first);
     notify({phase:"proposal",trial:first.trial,index:1});
   } catch (error) { return failed(error); }
+  let handingBack=false;
   const result=await runStudyVisit({
     frame,signal,current,protocol:harness.protocol,approved,
     begin:{language,methods,approvedAt,observePause:true,thermal:thermalLimits(options.goal)},
     accepts:data=>data?.verifiedVersions===true,pulseDue:elapsed=>elapsed>2000,stopWaitMs:5000,
-  },port=>bindHarness({options,check,plan,first,history,blocked,failed},port));
+  },port=>bindHarness({options,check,plan,first,history,blocked,failed,
+    onHandoff:()=>{handingBack=true;}},port));
+  // The native window can disappear before the editor reports its issue.
+  // Only a checked result with outstanding views distinguishes this from an
+  // unknown write. Never infer a committed job from a requested trial.
+  if (result.phase==="failed" && result.reason==="disconnected" && handingBack)
+    return {...result,history,issue:"selection_unconfirmed"};
+  const last=history.at(-1);
+  if (result.phase==="failed" && result.reason==="disconnected" &&
+      last?.inspect && (last.inspected?.length??0)<last.inspect.length) {
+    return {...result,history,issue:"viewport_unconfirmed"};
+  }
   return {...result,history};
 }
 
-function bindHarness({options,check,plan,first,history,blocked,failed},{choose,settle,inactive}) {
+function bindHarness({options,check,plan,first,history,blocked,failed,onHandoff},{choose,settle,inactive}) {
   const {notify,signal,frame,invoke,pool}=options;
   let phase="reserve",ended=false,paused=false,route,decision,issue;
+  let viewIndex=0;
+  const receipts=new Set();
   const live=()=>{check();ensure(!ended && !inactive());};
   const send=choice=>{live();choose({choice});};
   const finish=(status,reason,outcome={})=>{
@@ -143,13 +206,14 @@ function bindHarness({options,check,plan,first,history,blocked,failed},{choose,s
     }
     live();
   }
-  // Compile model tool choices to a scoped visit. Numeric operands are
-  // exchanged as checked data. No prompt, labels or model code in the VM.
+  // Every visit exposes one requested control or only its receipt. Never
+  // interpolate the action name into a model-authored program.
   const author={
     write(stage) {
       const action=stage==="inspect" ? "inspect_services" :
-        stage==="prepare" ? decision.trial.input.tool : undefined;
-      return {stage,source:visitProgram("receipt",action)};
+        stage==="prepare" ? decision.trial.input.tool :
+        stage==="viewport" ? decision.trial.inspect[viewIndex] : undefined;
+      return plan.visit(stage,action);
     },
     accept() {},
   };
@@ -183,10 +247,12 @@ function bindHarness({options,check,plan,first,history,blocked,failed},{choose,s
         if (decision.action==="solve") {
           if (history.length) notify({phase:"proposal",trial:decision.trial,index:history.length+1});
           phase="prepare";
-        } else if (decision.action==="finish") phase="end";
-        else return finish("stopped",decision.action,blocked(decision));
+        } else if (decision.action==="finish") {
+          onHandoff();
+          phase=decision.selection===history.length?"end":"selection";
+        } else return finish("stopped",decision.action,blocked(decision));
         send(decision);
-      } else if (msg.type==="script" && (phase==="prepare" || phase==="read")) {
+      } else if (msg.type==="script" && ["prepare","read","viewport","visible","selection"].includes(phase)) {
         const stage=phase;
         phase="script";
         ensure(!msg.feedback);
@@ -209,7 +275,33 @@ function bindHarness({options,check,plan,first,history,blocked,failed},{choose,s
         const row=checkedOutcome(turns.read(msg,"read"),decision.trial,history,route.agents);
         history.push(row);
         notify({phase:"verified",row});
-        phase="next";
+        viewIndex=0;
+        phase=decision.trial.inspect ? "viewport" : "next";
+        turns.accept();
+      } else if (msg.type==="authorize" && phase==="selection_observed") {
+        const fields=["trial","projectId","modelId","versionId","jobId","workerId"];
+        const proof=objectWith(turns.read(msg,"selection"),fields);
+        const row=history[decision.selection-1];
+        ensure(row && fields.every(key=>proof[key]===row[key]));
+        await waitVisible();
+        phase="end";
+        turns.accept();
+      } else if (msg.type==="authorize" && (phase==="viewport_observed" || phase==="visible_observed")) {
+        const committed=phase==="visible_observed";
+        const proof=turns.read(msg,committed?"visible":"viewport");
+        const nonce=checkInspection(decision.trial,viewIndex,proof,committed);
+        ensure(!receipts.has(nonce));
+        receipts.add(nonce);
+        await waitVisible();
+        if (committed) {
+          // Report only actions independently observed in the editor, never the requested plan.
+          const row=history.at(-1);
+          const inspected=[...(row.inspected??[]),proof.choice];
+          history[history.length-1]={...row,inspected};
+          viewIndex=inspected.length;
+          phase=viewIndex===decision.trial.inspect.length ? "next" : "viewport";
+          notify({phase:"viewport",index:row.trial,completed:viewIndex,total:decision.trial.inspect.length,choice:proof.choice});
+        } else phase="visible";
         turns.accept();
       } else if (msg.type==="issue" && /^[a-z_]{1,36}$/.test(msg.issue)) {
         issue=msg.issue;

@@ -27,7 +27,7 @@
     "projectDescriptionField": "Beschrijving",
     "projectEmpty": "Nog geen projecten.",
     "projectExported": "Projectbundel geëxporteerd.",
-    "projectExportedPartial": "Projectbundel met gedeeltelijke gegevens geëxporteerd.",
+    "projectExportedPartial": "Projectpakket gedeeltelijk geëxporteerd. Modellen of resultaten die niet konden worden gelezen of geverifieerd, zijn weggelaten.",
     "projectHeatToThermo": "Temperaturen gebruiken in thermomechanische studie",
     "projectHeatToThermoAction": "Warmteresultaat toegewezen aan thermomechanische studie",
     "projectImported": "Projectbundel geïmporteerd.",

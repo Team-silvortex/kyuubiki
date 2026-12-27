@@ -170,6 +170,7 @@ export function buildDisplayThermalTruss3dNodes(
       ux: node.ux,
       uy: node.uy,
       uz: node.uz,
+      temperature_delta: node.temperature_delta,
     }));
   }
 
@@ -182,6 +183,7 @@ export function buildDisplayThermalTruss3dNodes(
     ux: 0,
     uy: 0,
     uz: 0,
+    temperature_delta: node.temperature_delta,
   }));
 }
 

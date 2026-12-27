@@ -27,7 +27,7 @@
     "projectDescriptionField": "Açıklama",
     "projectEmpty": "Henüz proje yok.",
     "projectExported": "Proje paketi dışa aktarıldı.",
-    "projectExportedPartial": "Kısmi verilerle proje paketi dışa aktarıldı.",
+    "projectExportedPartial": "Proje paketi kısmen dışa aktarıldı. Okunamayan veya doğrulanamayan modeller ya da sonuçlar pakete eklenmedi.",
     "projectHeatToThermo": "Termal çalışmada sıcaklıkları kullan",
     "projectHeatToThermoAction": "Isı sonucu termal çalışmaya eşlendi",
     "projectImported": "Proje paketi içe aktarıldı.",

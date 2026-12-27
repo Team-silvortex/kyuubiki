@@ -33,6 +33,7 @@ fn development_cleanup_preview_and_apply_preserve_sources_libraries_tools_and_re
         "workers/rust/target/debug/deps/test-ab0123456789abcd.xyz.rcgu.o",
         "workers/rust/target/debug/deps/test-ab0123456789abcd",
         "sdks/rust/target/debug/incremental/sdk/session/work.o",
+        "sdks/rust/adapters/lese/target/debug/incremental/adapter/session/work.o",
         "workers/rust/templates/operator-crate-template/target/debug/incremental/template/work.o",
         "apps/frontend/.next/cache/compiler/cache",
     ]
@@ -48,6 +49,9 @@ fn development_cleanup_preview_and_apply_preserve_sources_libraries_tools_and_re
         "workers/rust/target/release/deps/release-ab0123456789abcd",
         "workers/rust/crates/solver/src/lib.rs",
         "workers/rust/templates/operator-crate-template/target/release/operator.so",
+        "sdks/rust/adapters/lese/examples/study.lese",
+        "sdks/rust/adapters/lese/target/release/examples/managed_study",
+        "sdks/rust/adapters/unmanaged/target/debug/incremental/untouched.o",
         "tmp/data/model.json",
         "reports/research.md",
         "dist/macos/bin/kyuubiki-cli",

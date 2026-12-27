@@ -1,9 +1,6 @@
 "use client";
 
-import { scientific } from "@/lib/workbench/helpers";
-
 import type { WorkbenchRootState } from "./workbench-root-state";
-import type { useWorkbenchStudyResultDerived } from "./workbench-study-result-derived";
 
 export function buildWorkbenchWorkflowLabels(t: WorkbenchRootState["shellState"]["t"] & { workflowSubgraph?: unknown }) {
   const bridgeWorkflowLabels = {
@@ -301,106 +298,5 @@ export function buildWorkbenchWorkflowLabels(t: WorkbenchRootState["shellState"]
     selectForBuilderLabel: t.workflowSelectForBuilder,
     statusReadyLabel: t.ready,
     statusBusyLabel: t.busy,
-  };
-}
-
-export function buildWorkbenchMainShellSummaryProps(props: {
-  studyResultDerived: ReturnType<typeof useWorkbenchStudyResultDerived>;
-  workspaceState: Pick<WorkbenchRootState["workspaceState"], "studyKind">;
-}) {
-  const { studyResultDerived, workspaceState } = props;
-  return {
-    tipDisplacement: studyResultDerived.isAxial
-      ? scientific(studyResultDerived.axialResult?.tip_displacement)
-      : studyResultDerived.isHeatBar
-        ? scientific(studyResultDerived.heatBarResult?.max_temperature)
-        : studyResultDerived.isHeatPlane
-          ? scientific(
-              studyResultDerived.isHeatPlaneTriangle
-                ? studyResultDerived.heatPlaneTriangleResult?.max_temperature
-                : studyResultDerived.heatPlaneQuadResult?.max_temperature,
-            )
-          : studyResultDerived.isThermalTruss2d
-            ? scientific(studyResultDerived.thermalTrussResult?.max_displacement)
-            : workspaceState.studyKind === "thermal_truss_3d"
-              ? scientific(studyResultDerived.thermalTruss3dResult?.max_displacement)
-              : studyResultDerived.isTruss
-                ? scientific(studyResultDerived.trussResult?.max_displacement)
-                : studyResultDerived.isSpring3d
-                  ? scientific(studyResultDerived.spring3dResult?.max_displacement)
-                  : workspaceState.studyKind === "truss_3d"
-                    ? scientific(studyResultDerived.truss3dResult?.max_displacement)
-                    : studyResultDerived.isThermalBar
-                      ? scientific(studyResultDerived.thermalBarResult?.max_displacement)
-                      : studyResultDerived.isSpring
-                        ? scientific(studyResultDerived.activeSpringResult?.max_displacement)
-                        : studyResultDerived.isBeam
-                          ? scientific(studyResultDerived.activeBeamLikeResult?.max_displacement)
-                          : studyResultDerived.isTorsion
-                            ? scientific(studyResultDerived.torsionResult?.max_rotation)
-                            : studyResultDerived.isFrameLike
-                              ? scientific(studyResultDerived.activeFrameLikeResult?.max_displacement)
-                              : scientific(studyResultDerived.planeResult?.max_displacement),
-    maxStressValue: scientific(
-      studyResultDerived.isAxial
-        ? studyResultDerived.axialResult?.max_stress
-        : studyResultDerived.isHeatBar
-          ? studyResultDerived.heatBarResult?.max_heat_flux
-          : studyResultDerived.isHeatPlane
-            ? studyResultDerived.isHeatPlaneTriangle
-              ? studyResultDerived.heatPlaneTriangleResult?.max_heat_flux
-              : studyResultDerived.heatPlaneQuadResult?.max_heat_flux
-            : studyResultDerived.isThermalTruss2d
-              ? studyResultDerived.thermalTrussResult?.max_stress
-              : workspaceState.studyKind === "thermal_truss_3d"
-                ? studyResultDerived.thermalTruss3dResult?.max_stress
-                : studyResultDerived.isTruss
-                  ? studyResultDerived.trussResult?.max_stress
-                  : studyResultDerived.isSpring3d
-                    ? studyResultDerived.spring3dResult?.max_force
-                    : workspaceState.studyKind === "truss_3d"
-                      ? studyResultDerived.truss3dResult?.max_stress
-                      : studyResultDerived.isThermalBar
-                        ? studyResultDerived.thermalBarResult?.max_stress
-                        : studyResultDerived.isSpring
-                          ? studyResultDerived.activeSpringResult?.max_force
-                          : studyResultDerived.isBeam
-                            ? studyResultDerived.activeBeamLikeResult?.max_stress
-                            : studyResultDerived.isTorsion
-                              ? studyResultDerived.torsionResult?.max_stress
-                              : studyResultDerived.isFrameLike
-                                ? studyResultDerived.activeFrameLikeResult?.max_stress
-                                : studyResultDerived.planeResult?.max_stress,
-    ),
-    reactionValue: studyResultDerived.isAxial
-      ? scientific(studyResultDerived.axialResult?.reaction_force)
-      : studyResultDerived.isHeatBar
-        ? scientific(studyResultDerived.heatBarResult?.max_heat_flux)
-        : studyResultDerived.isThermalBar
-          ? scientific(studyResultDerived.thermalBarResult?.max_axial_force)
-          : studyResultDerived.isThermalTruss2d
-            ? scientific(studyResultDerived.thermalTrussResult?.max_axial_force)
-            : studyResultDerived.isThermalTruss3d
-              ? scientific(studyResultDerived.thermalTruss3dResult?.max_axial_force)
-              : studyResultDerived.isSpring
-                ? scientific(studyResultDerived.activeSpringResult?.max_force)
-                : studyResultDerived.isTorsion
-                  ? scientific(studyResultDerived.torsionResult?.max_torque)
-                  : studyResultDerived.isFrameLike
-                    ? scientific(studyResultDerived.activeFrameLikeResult?.max_moment)
-                    : studyResultDerived.isBeam
-                      ? scientific(studyResultDerived.activeBeamLikeResult?.max_moment)
-                      : "--",
-    frameMaxRotationValue: studyResultDerived.isFrameLike
-      ? scientific(studyResultDerived.activeFrameLikeResult?.max_rotation)
-      : studyResultDerived.isBeam
-        ? scientific(studyResultDerived.activeBeamLikeResult?.max_rotation)
-        : studyResultDerived.isTorsion
-          ? scientific(studyResultDerived.torsionResult?.max_rotation)
-          : undefined,
-    thermalPlaneMaxTemperatureDelta:
-      studyResultDerived.planeResult && "max_temperature_delta" in studyResultDerived.planeResult
-        ? studyResultDerived.planeResult.max_temperature_delta
-        : undefined,
   };
 }

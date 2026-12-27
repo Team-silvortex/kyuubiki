@@ -16,6 +16,7 @@ const CARGO_ROOTS: &[&str] = &[
     "workers/rust/target",
     "workers/rust/templates/operator-crate-template/target",
     "sdks/rust/target",
+    "sdks/rust/adapters/lese/target",
     "target/desktop-cache/macos",
     "target/desktop-cache/linux",
     "target/desktop-cache/windows",
@@ -26,13 +27,26 @@ const CARGO_ROOTS: &[&str] = &[
 const FRONTEND_CACHE: &str = "apps/frontend/.next/cache";
 const COLD_DEBUG_DIRS: &[&str] = &["deps", ".fingerprint", "build"];
 
+#[derive(Clone, Copy, PartialEq)]
+enum Superseded {
+    Debug,
+    All,
+}
+
 #[derive(Default)]
 struct Options {
     apply: bool,
     inventory: bool,
     test_binaries: bool,
     cold_debug: bool,
-    superseded: bool,
+    superseded: Option<Superseded>,
+}
+
+impl Options {
+    // Lock, plan and check Git ownership for exactly the same profiles.
+    fn selected_profiles(&self) -> impl Iterator<Item = PathBuf> {
+        profiles(self.superseded == Some(Superseded::All))
+    }
 }
 
 #[derive(Debug)]
@@ -51,12 +65,13 @@ enum Kind {
 pub fn run(root: &Path, args: Vec<OsString>) -> Result<u8> {
     if args.iter().any(|arg| arg == "--help" || arg == "-h") {
         println!(
-            "usage: dev-disk [--inventory | --apply] [--test-binaries | --cold-debug | --superseded]\n\
+            "usage: dev-disk [--inventory | --apply] [--test-binaries | --cold-debug | --superseded[=debug]]\n\
             Preview regenerable incremental, Rust object and frontend build caches.\n\
             --inventory also lists retained Cargo debug and release footprints (preview only).\n\
             --apply removes the previewed caches; --test-binaries also removes hashed Cargo executables in deps and examples.\n\
             --cold-debug also drops debug dependency libraries, fingerprints and build script output.\n\
             --superseded instead selects older verified Kyuubiki library intermediates in debug and release.\n\
+            --superseded=debug limits that selection to debug and never cleans release.\n\
             Top-level tools, release bundles, exports and installed apps are retained."
         );
         return Ok(0);
@@ -87,9 +102,13 @@ pub fn run(root: &Path, args: Vec<OsString>) -> Result<u8> {
     if options.inventory {
         usage::report_retained(&root, &candidates)?;
     }
-    if options.superseded {
+    if let Some(scope) = options.superseded {
+        let profiles = match scope {
+            Superseded::Debug => "debug only",
+            Superseded::All => "debug and release",
+        };
         println!(
-            "Scope: superseded Kyuubiki library builds only (debug and release); newest complete version per profile retained."
+            "Scope: superseded Kyuubiki library builds only ({profiles}); newest complete version per profile retained."
         );
         return Ok(0);
     }
@@ -114,7 +133,17 @@ fn parse_options(args: &[OsString]) -> Result<Options> {
             Some("--inventory") => options.inventory = true,
             Some("--test-binaries") => options.test_binaries = true,
             Some("--cold-debug") => options.cold_debug = true,
-            Some("--superseded") => options.superseded = true,
+            Some(flag @ ("--superseded" | "--superseded=debug")) => {
+                let scope = if flag == "--superseded" {
+                    Superseded::All
+                } else {
+                    Superseded::Debug
+                };
+                if options.superseded.is_some_and(|previous| previous != scope) {
+                    return Err("choose either --superseded or --superseded=debug".into());
+                }
+                options.superseded = Some(scope);
+            }
             _ => {
                 return Err(format!(
                     "unsupported dev-disk option: {}",
@@ -126,7 +155,7 @@ fn parse_options(args: &[OsString]) -> Result<Options> {
     if options.apply && options.inventory {
         return Err("--inventory is preview only; do not combine it with --apply".into());
     }
-    if options.superseded && (options.cold_debug || options.test_binaries) {
+    if options.superseded.is_some() && (options.cold_debug || options.test_binaries) {
         return Err("--superseded is separate from debug cache cleanup".into());
     }
     Ok(options)
@@ -141,7 +170,7 @@ fn profiles(include_release: bool) -> impl Iterator<Item = PathBuf> {
 
 fn lock_builds(root: &Path, options: &Options) -> Result<Vec<File>> {
     let mut locks = Vec::new();
-    for relative in profiles(options.superseded) {
+    for relative in options.selected_profiles() {
         let profile = root.join(&relative);
         if !checked_exists(root, &profile)? {
             continue;
@@ -168,12 +197,12 @@ fn lock_builds(root: &Path, options: &Options) -> Result<Vec<File>> {
 
 fn plan(root: &Path, options: &Options) -> Result<Vec<Candidate>> {
     let mut candidates = Vec::new();
-    for relative in profiles(options.superseded) {
+    for relative in options.selected_profiles() {
         let profile = root.join(relative);
         if !checked_exists(root, &profile)? {
             continue;
         }
-        if options.superseded {
+        if options.superseded.is_some() {
             superseded::collect(root, &profile, &mut candidates)?;
             continue;
         }
@@ -191,7 +220,7 @@ fn plan(root: &Path, options: &Options) -> Result<Vec<Candidate>> {
             collect_artifacts(root, &profile.join("deps"), options, &mut candidates)?;
         }
     }
-    if !options.superseded {
+    if options.superseded.is_none() {
         add_directory(root, root.join(FRONTEND_CACHE), &mut candidates)?;
     }
     Ok(candidates)
@@ -294,8 +323,8 @@ fn ensure_no_tracked_outputs(root: &Path, options: &Options) -> Result<()> {
     command
         .current_dir(root)
         .args(["ls-files", "--cached", "-z", "--"]);
-    command.args(profiles(options.superseded));
-    if !options.superseded {
+    command.args(options.selected_profiles());
+    if options.superseded.is_none() {
         command.arg(FRONTEND_CACHE);
     }
     let output = command

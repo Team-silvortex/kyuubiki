@@ -476,23 +476,21 @@ export function buildTruss3dTreeRows({
   selectedNode,
   selectedTruss3dNodes,
   memberDraftNodes,
-  fixed,
 }: {
   nodes: Truss3dNodeInput[];
   elements: Array<{ index?: number; id: string; node_i: number; node_j: number }>;
   selectedNode: number | null;
   selectedTruss3dNodes: number[];
   memberDraftNodes: number[];
-  fixed: (value: number, decimals?: number) => string;
 }) {
   const selected = new Set(selectedTruss3dNodes);
   return {
     nodes: nodes.map((node, index) => ({
       index,
       id: node.id,
-      x: fixed(node.x, 2),
-      y: fixed(node.y, 2),
-      z: fixed(node.z, 2),
+      x: node.x,
+      y: node.y,
+      z: node.z,
       active: selected.has(index) || selectedNode === index,
       draft: memberDraftNodes.includes(index),
     })),

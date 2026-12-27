@@ -124,6 +124,12 @@ test("Hub study sessions do not load provider or service adapters, even transiti
   for (const session of ["hub-research-session.js", "hub-guided-beam.js", "hub-truss-session.js"]) {
     assert.deepEqual(dependencies(session).filter(name => blocked.includes(name)), [], session);
   }
+  const execution = new Set([...blocked, "hub-model-credentials.js", "hub-research.js", "hub-study-channel.js",
+    "hub-harness.js", "hub-lese-stand.js", "hub-lese-field.js", "hub-lese-session.js", "hub-lese-beam.js",
+    "hub-guided-beam.js", "hub-truss-session.js", "hub-research-session.js"]);
+  for (const preview of ["hub-study-plan.js", "hub-study-view.js", "hub-study-usage.js"]) {
+    assert.deepEqual(dependencies(preview).filter(name => execution.has(name)), [], preview);
+  }
   assert.deepEqual(dependencies("hub-study-channel.js"), []);
   assert.deepEqual(dependencies("hub-study-runtime.js"), ["hub-runtime-snapshot.js"]);
   assert.deepEqual(dependencies("hub-model-protocol.js"), ["study-model-evidence.js", "model-providers.js"]);

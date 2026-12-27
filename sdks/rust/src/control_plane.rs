@@ -1,122 +1,48 @@
 use crate::auth::KyuubikiAuth;
 use crate::error::{SdkError, SdkResult};
+use crate::workflow_job::valid_job_id;
 use serde_json::Value;
-use std::io::{Read, Write};
-use std::net::TcpStream;
-
-const FEM_JOB_PATHS: &[(&str, &str)] = &[
-    ("bar_1d", "/api/v1/fem/axial-bar/jobs"),
-    ("thermal_bar_1d", "/api/v1/fem/thermal-bar-1d/jobs"),
-    (
-        "advection_diffusion_bar_1d",
-        "/api/v1/fem/advection-diffusion-bar-1d/jobs",
-    ),
-    ("heat_bar_1d", "/api/v1/fem/heat-bar-1d/jobs"),
-    (
-        "transient_heat_bar_1d",
-        "/api/v1/fem/transient-heat-bar-1d/jobs",
-    ),
-    (
-        "electrostatic_bar_1d",
-        "/api/v1/fem/electrostatic-bar-1d/jobs",
-    ),
-    (
-        "magnetostatic_bar_1d",
-        "/api/v1/fem/magnetostatic-bar-1d/jobs",
-    ),
-    (
-        "magnetostatic_plane_triangle_2d",
-        "/api/v1/fem/magnetostatic-plane-triangle-2d/jobs",
-    ),
-    (
-        "magnetostatic_plane_quad_2d",
-        "/api/v1/fem/magnetostatic-plane-quad-2d/jobs",
-    ),
-    ("acoustic_bar_1d", "/api/v1/fem/acoustic-bar-1d/jobs"),
-    ("beam_1d", "/api/v1/fem/beam-1d/jobs"),
-    ("thermal_beam_1d", "/api/v1/fem/thermal-beam-1d/jobs"),
-    ("torsion_1d", "/api/v1/fem/torsion-1d/jobs"),
-    ("spring_1d", "/api/v1/fem/spring-1d/jobs"),
-    (
-        "transient_spring_1d",
-        "/api/v1/fem/transient-spring-1d/jobs",
-    ),
-    ("harmonic_spring_1d", "/api/v1/fem/harmonic-spring-1d/jobs"),
-    (
-        "nonlinear_spring_1d",
-        "/api/v1/fem/nonlinear-spring-1d/jobs",
-    ),
-    ("contact_gap_1d", "/api/v1/fem/contact-gap-1d/jobs"),
-    ("spring_2d", "/api/v1/fem/spring-2d/jobs"),
-    ("spring_3d", "/api/v1/fem/spring-3d/jobs"),
-    ("truss_2d", "/api/v1/fem/truss-2d/jobs"),
-    ("thermal_truss_2d", "/api/v1/fem/thermal-truss-2d/jobs"),
-    ("frame_2d", "/api/v1/fem/frame-2d/jobs"),
-    ("modal_frame_2d", "/api/v1/fem/modal-frame-2d/jobs"),
-    ("buckling_beam_1d", "/api/v1/fem/buckling-beam-1d/jobs"),
-    ("buckling_frame_2d", "/api/v1/fem/buckling-frame-2d/jobs"),
-    ("frame_2d_p_delta", "/api/v1/fem/frame-2d-p-delta/jobs"),
-    (
-        "frame_2d_material_p_delta",
-        "/api/v1/fem/frame-2d-material-p-delta/jobs",
-    ),
-    ("thermal_frame_2d", "/api/v1/fem/thermal-frame-2d/jobs"),
-    ("plane_triangle_2d", "/api/v1/fem/plane-triangle-2d/jobs"),
-    (
-        "heat_plane_triangle_2d",
-        "/api/v1/fem/heat-plane-triangle-2d/jobs",
-    ),
-    (
-        "thermal_plane_triangle_2d",
-        "/api/v1/fem/thermal-plane-triangle-2d/jobs",
-    ),
-    (
-        "electrostatic_plane_triangle_2d",
-        "/api/v1/fem/electrostatic-plane-triangle-2d/jobs",
-    ),
-    ("plane_quad_2d", "/api/v1/fem/plane-quad-2d/jobs"),
-    ("heat_plane_quad_2d", "/api/v1/fem/heat-plane-quad-2d/jobs"),
-    (
-        "thermal_plane_quad_2d",
-        "/api/v1/fem/thermal-plane-quad-2d/jobs",
-    ),
-    (
-        "electrostatic_plane_quad_2d",
-        "/api/v1/fem/electrostatic-plane-quad-2d/jobs",
-    ),
-    (
-        "electric_conduction_plane_quad_2d",
-        "/api/v1/fem/electric-conduction-plane-quad-2d/jobs",
-    ),
-    ("truss_3d", "/api/v1/fem/truss-3d/jobs"),
-    ("thermal_truss_3d", "/api/v1/fem/thermal-truss-3d/jobs"),
-    ("frame_3d", "/api/v1/fem/frame-3d/jobs"),
-    ("solid_tetra_3d", "/api/v1/fem/solid-tetra-3d/jobs"),
-    ("modal_frame_3d", "/api/v1/fem/modal-frame-3d/jobs"),
-    ("thermal_frame_3d", "/api/v1/fem/thermal-frame-3d/jobs"),
-    (
-        "stokes_flow_triangle_2d",
-        "/api/v1/fem/stokes-flow-plane-triangle-2d/jobs",
-    ),
-    (
-        "stokes_flow_plane_triangle_2d",
-        "/api/v1/fem/stokes-flow-plane-triangle-2d/jobs",
-    ),
-    (
-        "stokes_flow_quad_2d",
-        "/api/v1/fem/stokes-flow-plane-quad-2d/jobs",
-    ),
-    (
-        "stokes_flow_plane_quad_2d",
-        "/api/v1/fem/stokes-flow-plane-quad-2d/jobs",
-    ),
-];
+use std::io::{self, Read, Write};
+use std::net::{TcpStream, ToSocketAddrs};
+use std::time::{Duration, Instant};
 
 pub struct ControlPlaneClient {
     host: String,
     port: u16,
     base_path: String,
     auth: Option<KyuubikiAuth>,
+}
+
+fn job_identity_error() -> SdkError {
+    SdkError::Validation {
+        errors: vec!["missing or mismatched job identifier".to_owned()],
+    }
+}
+
+fn check_job_id(id: &str) -> SdkResult<()> {
+    if valid_job_id(id) {
+        Ok(())
+    } else {
+        Err(job_identity_error())
+    }
+}
+
+fn checked_job(reply: Value, expected: Option<&str>) -> SdkResult<Value> {
+    let id = reply["job"]["job_id"]
+        .as_str()
+        .ok_or_else(job_identity_error)?;
+    check_job_id(id)?;
+    if expected.is_some_and(|value| value != id) {
+        return Err(job_identity_error());
+    }
+    Ok(reply)
+}
+
+fn checked_result(reply: Value, id: &str) -> SdkResult<Value> {
+    if reply["job_id"] != id {
+        return Err(job_identity_error());
+    }
+    Ok(reply)
 }
 
 impl ControlPlaneClient {
@@ -282,7 +208,18 @@ impl ControlPlaneClient {
     }
 
     pub fn fetch_job(&self, job_id: &str) -> SdkResult<Value> {
-        self.request_json("GET", &format!("/api/v1/jobs/{job_id}"), None)
+        self.fetch_job_bounded(job_id, None)
+    }
+
+    pub(crate) fn fetch_job_bounded(
+        &self,
+        job_id: &str,
+        timeout: Option<Duration>,
+    ) -> SdkResult<Value> {
+        check_job_id(job_id)?;
+        let reply =
+            self.request_json_bounded("GET", &format!("/api/v1/jobs/{job_id}"), None, timeout)?;
+        checked_job(reply, Some(job_id))
     }
 
     pub fn update_job(&self, job_id: &str, payload: &Value) -> SdkResult<Value> {
@@ -314,17 +251,12 @@ impl ControlPlaneClient {
     }
 
     pub fn submit_fem_job(&self, solve_kind: &str, payload: &Value) -> SdkResult<Value> {
-        let normalized = normalize_solve_kind(solve_kind);
-        let path = FEM_JOB_PATHS
-            .iter()
-            .find_map(|(kind, path)| (*kind == normalized).then_some(*path))
-            .ok_or_else(|| SdkError::Rpc {
-                message: format!("unsupported solve kind: {solve_kind}"),
-                code: None,
-                request_id: None,
-                details: None,
-            })?;
-        self.request_json("POST", path, Some(payload))
+        let reply = self.request_json(
+            "POST",
+            crate::solver_catalog::job_path(solve_kind)?,
+            Some(payload),
+        )?;
+        checked_job(reply, None)
     }
 
     pub fn submit_workflow_catalog_job(
@@ -332,11 +264,12 @@ impl ControlPlaneClient {
         workflow_id: &str,
         input_artifacts: &Value,
     ) -> SdkResult<Value> {
-        self.request_json(
+        let reply = self.request_json(
             "POST",
             &format!("/api/v1/workflows/catalog/{workflow_id}/jobs"),
             Some(&serde_json::json!({ "input_artifacts": input_artifacts })),
-        )
+        )?;
+        checked_job(reply, None)
     }
 
     pub fn submit_workflow_graph_job(
@@ -344,11 +277,12 @@ impl ControlPlaneClient {
         graph: &Value,
         input_artifacts: &Value,
     ) -> SdkResult<Value> {
-        self.request_json(
+        let reply = self.request_json(
             "POST",
             "/api/v1/workflows/graph/jobs",
             Some(&serde_json::json!({ "graph": graph, "input_artifacts": input_artifacts })),
-        )
+        )?;
+        checked_job(reply, None)
     }
 
     pub fn list_results(&self) -> SdkResult<Value> {
@@ -356,7 +290,24 @@ impl ControlPlaneClient {
     }
 
     pub fn fetch_result(&self, job_id: &str) -> SdkResult<Value> {
-        self.request_json("GET", &format!("/api/v1/results/{job_id}"), None)
+        self.fetch_result_bounded(job_id, None)
+    }
+
+    pub(crate) fn fetch_result_bounded(
+        &self,
+        job_id: &str,
+        timeout: Option<Duration>,
+    ) -> SdkResult<Value> {
+        check_job_id(job_id)?;
+        let reply =
+            self.request_json_bounded("GET", &format!("/api/v1/results/{job_id}"), None, timeout)?;
+        let reply = checked_result(reply, job_id)?;
+        if !reply["result"].is_object() {
+            return Err(SdkError::Validation {
+                errors: vec!["missing or invalid result object".into()],
+            });
+        }
+        Ok(reply)
     }
 
     pub fn fetch_result_chunk(
@@ -366,6 +317,7 @@ impl ControlPlaneClient {
         offset: Option<usize>,
         limit: Option<usize>,
     ) -> SdkResult<Value> {
+        check_job_id(job_id)?;
         let mut path = format!("/api/v1/results/{job_id}/chunks/{kind}");
         let mut query = Vec::new();
         if let Some(offset) = offset {
@@ -378,7 +330,26 @@ impl ControlPlaneClient {
             path.push('?');
             path.push_str(&query.join("&"));
         }
-        self.request_json("GET", &path, None)
+        let page = checked_result(self.request_json("GET", &path, None)?, job_id)?;
+        let invalid = || SdkError::Validation {
+            errors: vec!["inconsistent result page".into()],
+        };
+        let total = page["total"]
+            .as_u64()
+            .and_then(|n| usize::try_from(n).ok())
+            .ok_or_else(invalid)?;
+        let start = offset.unwrap_or(0).min(total);
+        let size = limit.unwrap_or(200).max(1);
+        let returned = size.min(total - start);
+        if page["kind"] != kind
+            || page["offset"] != start
+            || page["limit"] != size
+            || page["returned"] != returned
+            || page["items"].as_array().map(Vec::len) != Some(returned)
+        {
+            return Err(invalid());
+        }
+        Ok(page)
     }
 
     pub fn update_result(&self, job_id: &str, result: &Value) -> SdkResult<Value> {
@@ -419,8 +390,9 @@ impl ControlPlaneClient {
         method: &str,
         path: &str,
         payload: Option<&Value>,
-        timeout: Option<std::time::Duration>,
+        timeout: Option<Duration>,
     ) -> SdkResult<Value> {
+        let started = Instant::now();
         let request_path = format!("{}{}", self.base_path, path);
         let body = payload
             .map(serde_json::to_vec)
@@ -437,18 +409,22 @@ impl ControlPlaneClient {
         }
         request.push_str("\r\n");
 
-        let mut stream = TcpStream::connect((self.host.as_str(), self.port))?;
-        if let Some(limit) = timeout {
-            stream.set_read_timeout(Some(limit))?;
-            stream.set_write_timeout(Some(limit))?;
-        }
-        stream.write_all(request.as_bytes())?;
-        if !body.is_empty() {
+        let response = if let Some(limit) = timeout {
+            timed_exchange(
+                (&self.host, self.port),
+                request.as_bytes(),
+                &body,
+                started,
+                limit,
+            )?
+        } else {
+            let mut stream = TcpStream::connect((self.host.as_str(), self.port))?;
+            stream.write_all(request.as_bytes())?;
             stream.write_all(&body)?;
-        }
-
-        let mut response = String::new();
-        stream.read_to_string(&mut response)?;
+            let mut response = String::new();
+            stream.read_to_string(&mut response)?;
+            response
+        };
         let (headers, body) = response
             .split_once("\r\n\r\n")
             .ok_or_else(|| SdkError::Transport("invalid HTTP response".into()))?;
@@ -522,14 +498,6 @@ fn append_query(path: &str, query: Option<&[(&str, String)]>) -> String {
     built
 }
 
-fn normalize_solve_kind(kind: &str) -> &str {
-    match kind {
-        "axial_bar_1d" => "bar_1d",
-        "stokes_flow_plane_quad_2d" => "stokes_flow_quad_2d",
-        other => other,
-    }
-}
-
 fn percent_encode(value: &str) -> String {
     let mut encoded = String::new();
     for byte in value.bytes() {
@@ -541,4 +509,67 @@ fn percent_encode(value: &str) -> String {
         }
     }
     encoded
+}
+
+// One budget for a whole HTTP exchange. Neither the next address nor a slow
+// series of partial reads can restart the clock. As with native RPC, standard
+// DNS resolution is synchronous; the elapsed time still counts.
+fn timed_exchange(
+    endpoint: (&str, u16),
+    headers: &[u8],
+    body: &[u8],
+    started: Instant,
+    limit: Duration,
+) -> SdkResult<String> {
+    let expired =
+        || SdkError::Timeout("control plane request timed out; check the study checkpoint".into());
+    let remaining = || {
+        limit
+            .checked_sub(started.elapsed())
+            .filter(|t| !t.is_zero())
+            .ok_or_else(expired)
+    };
+    let transport = |e: io::Error| match e.kind() {
+        io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock => expired(),
+        _ => SdkError::from(e),
+    };
+    let mut last = None;
+    let mut connected = None;
+    for address in endpoint.to_socket_addrs()? {
+        match TcpStream::connect_timeout(&address, remaining()?) {
+            Ok(stream) => {
+                connected = Some(stream);
+                break;
+            }
+            Err(e) => last = Some(e),
+        }
+    }
+    let mut stream = connected.ok_or_else(|| {
+        last.map(transport)
+            .unwrap_or_else(|| SdkError::Transport("control plane host has no addresses".into()))
+    })?;
+    for mut bytes in [headers, body] {
+        while !bytes.is_empty() {
+            stream.set_write_timeout(Some(remaining()?))?;
+            match stream.write(bytes) {
+                Ok(0) => return Err(io::Error::from(io::ErrorKind::WriteZero).into()),
+                Ok(n) => bytes = &bytes[n..],
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                Err(e) => return Err(transport(e)),
+            }
+        }
+    }
+    let mut bytes = Vec::new();
+    let mut block = [0; 8192];
+    loop {
+        stream.set_read_timeout(Some(remaining()?))?;
+        match stream.read(&mut block) {
+            Ok(0) => break,
+            Ok(n) => bytes.extend_from_slice(&block[..n]),
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(transport(e)),
+        }
+    }
+    remaining()?;
+    String::from_utf8(bytes).map_err(|_| SdkError::Transport("invalid HTTP response".into()))
 }

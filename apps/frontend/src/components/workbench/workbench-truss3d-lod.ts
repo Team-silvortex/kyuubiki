@@ -1,5 +1,5 @@
 import {
-  buildProjectedBounds, lineInsideViewport, pointInsideViewport, projectTruss3dPoint,
+  buildProjectedBounds, displacedTruss3dPoint, lineInsideViewport, pointInsideViewport, projectTruss3dPoint,
   rotatePoint, type CameraState, type DisplayTruss3dElement, type DisplayTruss3dNode, type ProjectionMode,
 } from "./workbench-viewport-core";
 import { computeTruss3dSceneBounds, resolveDeformationScale } from "./workbench-truss3d-webgl-scene";
@@ -66,10 +66,39 @@ function buildTree(length: number, read: ReadBox): Tree {
   return { order: order.subarray(0, count), cells, read };
 }
 
-export function buildTruss3dLodIndex(nodes: DisplayTruss3dNode[], elements: DisplayTruss3dElement[],
-  hiddenMaterials: readonly string[] = [], results = false, sharedScale?: number) {
+// A page changes which rows are drawn, not the physical frame of the job.
+export function spatialResultFrame(nodes: DisplayTruss3dNode[]) {
   const bounds = computeTruss3dSceneBounds(nodes);
-  const deformationScale = sharedScale ?? resolveDeformationScale(nodes, results);
+  return {
+    bounds, deformationScale: resolveDeformationScale(nodes, true, bounds),
+    nodeAt: (index: number) => nodes[index]?.index === index ? nodes[index] : undefined,
+  };
+}
+
+type ResultFrame = ReturnType<typeof spatialResultFrame>;
+
+export function pinSelectedNodes(
+  page: DisplayTruss3dNode[], frame: ResultFrame | undefined, indices: readonly number[], budget: number,
+) {
+  if (!frame || indices.length < 2) return page;
+  const present = new Set(page.map(node => node.index));
+  const extra: DisplayTruss3dNode[] = [];
+  for (let i = 0; i < Math.min(indices.length, budget); i++) {
+    const index = indices[i];
+    if (present.has(index)) continue;
+    const node = frame.nodeAt(index);
+    if (node) {
+      extra.push(node);
+      present.add(index);
+    }
+  }
+  return extra.length ? page.concat(extra) : page;
+}
+
+export function buildTruss3dLodIndex(nodes: DisplayTruss3dNode[], elements: DisplayTruss3dElement[],
+  hiddenMaterials: readonly string[] = [], results = false, sharedScale?: number, frame?: ResultFrame) {
+  const bounds = frame?.bounds ?? computeTruss3dSceneBounds(nodes);
+  const deformationScale = sharedScale ?? (results ? frame?.deformationScale : undefined) ?? resolveDeformationScale(nodes, results, bounds);
   const hidden = new Set(hiddenMaterials);
   // Result windows carry global IDs; only dense modeling arrays can use IDs as array offsets.
   const nodePositions = nodes.some((node, i) => node.index !== i) ? new Map(nodes.map((node, i) => [node.index, i])) : null;
@@ -192,10 +221,9 @@ function queryTree(tree: Tree, view: Truss3dLodView, budget: number, pins: reado
 
 export function queryTruss3dLod(index: Truss3dLodIndex, view: Truss3dLodView,
   budget: Truss3dLodBudget, selected: { node?: number | null; element?: number | null; nodes?: readonly number[]; elements?: readonly number[]; draft?: readonly number[] } = {}) {
-  const project = (node: DisplayTruss3dNode, deformed: boolean) => projectTruss3dPoint(deformed ? {
-    x: node.x + node.ux * index.deformationScale, y: node.y + node.uy * index.deformationScale,
-    z: node.z + node.uz * index.deformationScale,
-  } : node, view.projected3d, view.camera, view.projectionMode);
+  const project = (node: DisplayTruss3dNode, deformed: boolean) => projectTruss3dPoint(
+    displacedTruss3dPoint(node, deformed ? index.deformationScale : 0),
+    view.projected3d, view.camera, view.projectionMode);
   const pinNodes: number[] = [];
   if (selected.node != null) pinNodes.push(selected.node);
   if (selected.element != null) {

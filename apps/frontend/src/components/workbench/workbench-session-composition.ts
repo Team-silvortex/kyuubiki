@@ -18,7 +18,7 @@ import {
 import type { WorkbenchRootState } from "./workbench-root-state";
 import type { WorkbenchServices } from "./workbench-controller-services";
 import { SECURITY_EVENT_WINDOW_MS } from "./workbench-types";
-import { serializeCurrentModel } from "@/lib/workbench/helpers";
+import { serializeCurrentModel } from "@/lib/models/modeler-export";
 import { round } from "./workbench-truss-helpers";
 
 type SessionState = Pick<WorkbenchRootState,
@@ -227,50 +227,8 @@ export function useWorkbenchSessionComposition(
     projectDescriptionDraft: workspace.projectDescriptionDraft,
     loadedModelName: workspace.loadedModelName,
     studyKind: workspace.studyKind,
-    axialForm: workspace.axialForm,
-    heatBarModel: workspace.heatBarModel,
-    heatPlaneModel: workspace.heatPlaneModel,
-    thermalBarModel: workspace.thermalBarModel,
-    thermalBeamModel: workspace.thermalBeamModel,
-    thermalFrameModel: workspace.thermalFrameModel,
-    thermalTrussModel: workspace.thermalTrussModel,
-    trussModel: workspace.trussModel,
-    thermalTruss3dModel: workspace.thermalTruss3dModel,
-    truss3dModel: workspace.truss3dModel,
-    planeModel: workspace.planeModel,
-    frameModel: workspace.frameModel,
-    beamModel: workspace.beamModel,
-    torsionModel: workspace.torsionModel,
-    springModel: workspace.springModel,
-    spring2dModel: workspace.spring2dModel,
-    spring3dModel: workspace.spring3dModel,
-    parametric: workspace.parametric,
-    round,
-    serializeCurrentModel: () =>
-      serializeCurrentModel(
-        workspace.studyKind,
-        workspace.loadedModelName,
-        workspace.activeMaterial,
-        workspace.axialForm,
-        workspace.heatBarModel,
-        workspace.heatPlaneModel,
-        workspace.thermalBarModel,
-        workspace.thermalBeamModel,
-        workspace.thermalFrameModel,
-        workspace.thermalTrussModel,
-        workspace.trussModel,
-        workspace.thermalTruss3dModel,
-        workspace.truss3dModel,
-        workspace.planeModel,
-        workspace.frameModel,
-        workspace.beamModel,
-        workspace.torsionModel,
-        workspace.springModel,
-        workspace.spring2dModel,
-        workspace.spring3dModel,
-        workspace.parametric,
-        round,
-      ),
+    fetchJobHistory: jobHistoryController.fetchJobHistory,
+    serializeCurrentModel: () => serializeCurrentModel(workspace, round),
   });
 
   return {

@@ -52,17 +52,17 @@ type WorkbenchViewportMountProps = {
   trussBounds: { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number };
   planeBounds: { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number };
   trussResult: unknown;
-  truss3dResult: unknown;
+  truss3dResult: { nodes: DisplayTruss3dNode[] } | null;
   thermalTrussResult: unknown;
   activeFrameLikeResult: unknown;
-  activeBeamLikeResult: unknown;
+  activeBeamLikeResult: { max_displacement: number } | null;
   torsionResult: unknown;
   heatBarResult: unknown;
   thermalBarResult: unknown;
-  thermalTruss3dResult: unknown;
+  thermalTruss3dResult: { nodes: DisplayTruss3dNode[] } | null;
   springResult: unknown;
   spring2dResult: unknown;
-  spring3dResult: unknown;
+  spring3dResult: { nodes: DisplayTruss3dNode[] } | null;
   heatPlaneQuadResult: unknown;
   heatPlaneTriangleResult: unknown;
   planeResult: unknown;
@@ -219,6 +219,7 @@ export function WorkbenchViewportMount({
   onRenderDiagnosticsChange,
   renderStrategy,
 }: WorkbenchViewportMountProps) {
+  const solvedNodes = (isSpring3d ? spring3dResult : isThermalTruss3d ? thermalTruss3dResult : truss3dResult)?.nodes;
   return (
     <WorkbenchViewport
       studyKind={studyKind as React.ComponentProps<typeof WorkbenchViewport>["studyKind"]}
@@ -250,11 +251,10 @@ export function WorkbenchViewportMount({
                               : "truss_2d"
         ]
       }
-      trussLegend={
+      trussLegend={isHeatBar && heatBarResult ? t.heatFluxX :
         (isFrameLike && activeFrameLikeResult) ||
         (isBeam && activeBeamLikeResult) ||
         (isTorsion && torsionResult) ||
-        (isHeatBar && heatBarResult) ||
         (isThermalBar && thermalBarResult) ||
         (isThermalTruss2d && thermalTrussResult) ||
         (isThermalTruss3d && thermalTruss3dResult) ||
@@ -280,7 +280,8 @@ export function WorkbenchViewportMount({
       trussElementColors={trussElementColors}
       hiddenTrussMaterialIds={isTruss || isFrameLike || isBeam || isSpring || isThermal ? hiddenMaterialIds : []}
       trussBounds={trussBounds}
-      trussResult={Boolean(trussResult || thermalTrussResult || activeFrameLikeResult || activeBeamLikeResult || torsionResult || heatBarResult || thermalBarResult || thermalTruss3dResult || springResult || spring2dResult || spring3dResult)}
+      beamPeak={activeBeamLikeResult?.max_displacement}
+      trussResult={Boolean(trussResult || truss3dResult || thermalTrussResult || activeFrameLikeResult || activeBeamLikeResult || torsionResult || heatBarResult || thermalBarResult || thermalTruss3dResult || springResult || spring2dResult || spring3dResult)}
       frameResultField={activeLineResultField}
       frameResultFieldMax={frameResultFieldMax}
       focusedFrameElement={focusedFrameElement}
@@ -301,6 +302,7 @@ export function WorkbenchViewportMount({
         startTrussNodeDrag(index);
       }}
       displayTruss3dNodes={displayTruss3dNodes}
+      spatialResultNodes={!caseView && solvedNodes && displayTruss3dNodes.length < solvedNodes.length ? solvedNodes : undefined}
       displayTruss3dElements={displayTruss3dElements}
       truss3dElementColors={truss3dElementColors}
       hiddenTruss3dMaterialIds={isTruss3d ? hiddenMaterialIds : []}
@@ -324,14 +326,18 @@ export function WorkbenchViewportMount({
       }}
       selectedTruss3dNode={selectedNode}
       selectedTruss3dElement={selectedElement}
-      onSelectTruss3dNode={(index) => {
-        handleTruss3dNodePick(index);
+      onSelectTruss3dNode={(index, inspectOnly) => {
+        if (!inspectOnly) return handleTruss3dNodePick(index);
+        // Looking at a solved node must not start, complete or erase an edit.
+        setSelectedNode(index);
+        setSelectedTruss3dNodes([index]);
+        setSelectedElement(null);
       }}
-      onSelectTruss3dElement={(index) => {
+      onSelectTruss3dElement={(index, inspectOnly) => {
         setSelectedElement(index);
         setSelectedNode(null);
         setSelectedTruss3dNodes([]);
-        setMemberDraftNodes([]);
+        if (!inspectOnly) setMemberDraftNodes([]);
       }}
       onUpdateTruss3dNodePosition={updateTruss3dNodePosition}
       onBeginTruss3dNodeDrag={() => {

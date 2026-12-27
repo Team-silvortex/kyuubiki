@@ -113,6 +113,9 @@ print(jobs)
 agent = KyuubikiAgentClient(session)
 bundle = agent.run_study("truss_2d", {"model": {}, "case": {}}, timeout_s=60.0)
 nodes_page = agent.browse_result_chunks(bundle["terminal"]["job"]["job_id"], "nodes", offset=0, limit=250)
+# Alternative to run_study, not a resume operation: each call submits once.
+# Only status/result reads share the retry budget. Reconcile a missing submit
+# receipt before starting a new call; never replay an uncertain write.
 retry_bundle = agent.run_study_with_retry(
     "truss_2d",
     {"model": {}, "case": {}},

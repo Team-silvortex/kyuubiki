@@ -132,19 +132,32 @@ impl KyuubikiAgentClient {
         include_result: bool,
         workflow_graph: Option<&Value>,
     ) -> SdkResult<StudyRunOutcome> {
-        let result = if include_result {
-            match waited
-                .terminal
-                .get("job")
-                .and_then(|job| job.get("status"))
-                .and_then(Value::as_str)
-            {
-                Some("completed") => self.fetch_result_optional(job_id)?,
-                _ => None,
-            }
+        let result = self.read_completed_result(job_id, &waited.terminal, include_result)?;
+        Self::assemble_outcome(submitted, waited, result, workflow_graph)
+    }
+
+    fn read_completed_result(
+        &self,
+        job_id: &str,
+        terminal: &Value,
+        include_result: bool,
+    ) -> SdkResult<Option<Value>> {
+        if include_result && terminal["job"]["status"] == "completed" {
+            let plane = self.session.control_plane.as_ref().ok_or_else(|| {
+                SdkError::Transport("control plane client is not configured".into())
+            })?;
+            plane.fetch_result(job_id).map(Some)
         } else {
-            None
-        };
+            Ok(None)
+        }
+    }
+
+    pub(crate) fn assemble_outcome(
+        submitted: Value,
+        waited: crate::session::JobWaitOutcome,
+        result: Option<Value>,
+        workflow_graph: Option<&Value>,
+    ) -> SdkResult<StudyRunOutcome> {
         let workflow_runtime = match result.as_ref() {
             Some(result) => Some(normalize_workflow_runtime(result)?),
             None => None,
@@ -186,7 +199,13 @@ impl KyuubikiAgentClient {
             })?;
         let job = control_plane.fetch_job(job_id)?;
         let result = if include_result {
-            self.fetch_result_optional(job_id)?
+            match control_plane.fetch_result(job_id) {
+                Ok(result) => Some(result),
+                Err(SdkError::HttpStatus {
+                    status_code: 404, ..
+                }) if job["job"]["status"] != "completed" => None,
+                Err(error) => return Err(error),
+            }
         } else {
             None
         };
@@ -222,11 +241,13 @@ impl KyuubikiAgentClient {
             offset: start_offset,
             limit: page_size,
             max_pages,
+            total: None,
             pages: 0,
             done: false,
         }
     }
 
+    /// Submit once. The status and result reads share one retry budget.
     pub fn run_study_with_retry(
         &self,
         solve_kind: &str,
@@ -236,34 +257,61 @@ impl KyuubikiAgentClient {
         include_result: bool,
         policy: &RetryPolicy,
     ) -> SdkResult<RetriedStudyRunOutcome> {
+        if policy.max_attempts == 0 {
+            return Err(SdkError::Validation {
+                errors: vec!["max_attempts must be positive".to_owned()],
+            });
+        }
+        let submitted = self.session.submit_job(solve_kind, payload)?;
+        let id = submitted["job"]["job_id"]
+            .as_str()
+            .ok_or_else(|| SdkError::Validation {
+                errors: vec!["missing job receipt".to_owned()],
+            })?;
         let mut attempts = Vec::new();
         let mut backoff = policy.backoff;
+        let waited = Self::retry_read(policy, &mut attempts, &mut backoff, || {
+            self.session.wait_for_job(id, poll_interval, timeout)
+        })?;
+        let result = Self::retry_read(policy, &mut attempts, &mut backoff, || {
+            self.read_completed_result(id, &waited.terminal, include_result)
+        })?;
+        Ok(RetriedStudyRunOutcome {
+            outcome: Self::assemble_outcome(submitted, waited, result, None)?,
+            attempt_count: attempts.len() + 1,
+            attempts,
+        })
+    }
 
-        for attempt in 1..=policy.max_attempts {
-            match self.run_study(solve_kind, payload, poll_interval, timeout, include_result) {
-                Ok(outcome) => {
-                    return Ok(RetriedStudyRunOutcome {
-                        outcome,
-                        attempt_count: attempt,
-                        attempts,
-                    });
-                }
-                Err(error) => {
-                    let class = Self::classify_error(&error);
-                    let message = error.to_string();
-                    let retryable = policy.retry_on.contains(&class);
-                    attempts.push((attempt, class.clone(), message));
-                    if attempt >= policy.max_attempts || !retryable {
-                        return Err(error);
-                    }
-                    std::thread::sleep(backoff);
-                    backoff =
-                        Duration::from_secs_f32(backoff.as_secs_f32() * policy.backoff_multiplier);
-                }
+    fn retry_read<T>(
+        policy: &RetryPolicy,
+        attempts: &mut Vec<(usize, FailureClass, String)>,
+        backoff: &mut Duration,
+        mut read: impl FnMut() -> SdkResult<T>,
+    ) -> SdkResult<T> {
+        loop {
+            let error = match read() {
+                Ok(value) => return Ok(value),
+                Err(error) => error,
+            };
+            let class = Self::classify_error(&error);
+            let attempt = attempts.len() + 1;
+            if matches!(error, SdkError::Validation { .. })
+                || attempt >= policy.max_attempts
+                || !policy.retry_on.contains(&class)
+            {
+                return Err(error);
+            }
+            attempts.push((attempt, class, error.to_string()));
+            std::thread::sleep(*backoff);
+            if attempt + 1 < policy.max_attempts {
+                *backoff =
+                    Duration::try_from_secs_f32(backoff.as_secs_f32() * policy.backoff_multiplier)
+                        .map_err(|_| SdkError::Validation {
+                            errors: vec!["invalid retry backoff".to_owned()],
+                        })?;
             }
         }
-
-        Err(SdkError::Transport("retry loop exited unexpectedly".into()))
     }
 
     pub fn classify_error(error: &SdkError) -> FailureClass {
@@ -298,21 +346,6 @@ impl KyuubikiAgentClient {
         }
     }
 
-    fn fetch_result_optional(&self, job_id: &str) -> SdkResult<Option<Value>> {
-        let control_plane = match self.session.control_plane.as_ref() {
-            Some(client) => client,
-            None => return Ok(None),
-        };
-
-        match control_plane.fetch_result(job_id) {
-            Ok(value) => Ok(Some(value)),
-            Err(SdkError::HttpStatus {
-                status_code: 404, ..
-            }) => Ok(None),
-            Err(error) => Err(error),
-        }
-    }
-
     fn fetch_workflow_catalog_graph(&self, workflow_id: &str) -> SdkResult<Option<Value>> {
         let control_plane = match self.session.control_plane.as_ref() {
             Some(client) => client,
@@ -344,6 +377,7 @@ pub struct ResultChunkIter<'a> {
     offset: usize,
     limit: usize,
     max_pages: Option<usize>,
+    total: Option<usize>,
     pages: usize,
     done: bool,
 }
@@ -369,9 +403,16 @@ impl<'a> Iterator for ResultChunkIter<'a> {
 
         match page {
             Ok(payload) => {
-                let returned =
-                    payload.get("returned").and_then(Value::as_u64).unwrap_or(0) as usize;
-                let total = payload.get("total").and_then(Value::as_u64).unwrap_or(0) as usize;
+                // The transport checked these counters and the requested offset.
+                let total = payload["total"].as_u64().unwrap_or(0) as usize;
+                let returned = payload["returned"].as_u64().unwrap_or(0) as usize;
+                if self.total.is_some_and(|previous| previous != total) {
+                    self.done = true;
+                    return Some(Err(SdkError::Validation {
+                        errors: vec!["result total changed during scan".into()],
+                    }));
+                }
+                self.total = Some(total);
                 self.pages += 1;
                 if returned == 0 || self.offset + returned >= total {
                     self.done = true;

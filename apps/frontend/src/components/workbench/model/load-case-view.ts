@@ -1,7 +1,8 @@
 import { applyLoadCase, type LoadCaseModel, type LoadStudy } from "@/lib/workbench/load-cases";
 import type { CaseSeries } from "@/lib/workbench/load-case-series";
 import type { CaseDifference, CaseFields } from "@/lib/workbench/load-case-fields";
-import { equalAxisBounds, lineDeformationScale, type WorkbenchViewportProps } from "../workbench-viewport-core";
+import { equalAxisBounds, lineDeformationScale } from "@/lib/workbench/viewport-space";
+import type { WorkbenchViewportProps } from "../workbench-viewport-core";
 
 export const stressRamp = ["#4999ff", "#e3ecf4", "#ff792c"];
 const neutral = "#419fc5";

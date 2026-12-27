@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { routes, studyRoute, suggestStudy } from "../ui/hub-study-intent.js";
 import { studyPlan } from "../ui/hub-study-plan.js";
+import { loadStudyRunner } from "../ui/hub-research.js";
 import { instrumentRack } from "../ui/shared/truss-study.js";
 import { instrumentStand } from "../ui/shared/stand-mission.js";
 import { readFile } from "node:fs/promises";
@@ -104,8 +105,17 @@ test("every suggested task has one reviewed field set, compatible pool, budget a
     assert.equal(preview.allowStart,false);
     assert.equal(plan.allowStart,pool===undefined);
     assert.ok([plan,plan.route,plan.route.fields].every(Object.isFrozen));
-    assert.equal((await plan.load()).name,runner);
+    assert.deepEqual(structuredClone(preview), preview, "the preview must be plain data");
+    assert.equal((await loadStudyRunner(plan.route.mode)).name,runner);
   }
+});
+
+test("free-form Harness stays separate from the preset list and has a host runner", async () => {
+  const preview = studyPlan("harness", {goal:"design a bracket", boot:true});
+  assert.deepEqual(structuredClone(preview), preview);
+  assert.equal(preview.allowStart, false);
+  assert.equal((await loadStudyRunner(preview.route.mode)).name, "runHarness");
+  await assert.rejects(loadStudyRunner("not-a-mode"), /unknown_route/);
 });
 
 test("a mission cannot inherit another route's service grant or limits", () => {

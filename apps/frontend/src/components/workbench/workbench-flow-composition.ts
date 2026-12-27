@@ -1,6 +1,7 @@
 "use client";
 
 import { readWorkbenchScriptSnapshot } from "./workbench-script-snapshot";
+import { workbenchRuntimeScope } from "@/lib/workbench/governance";
 import type { WorkbenchWorkspaceState } from "./workbench-workspace-state";
 import type { useWorkbenchShellState } from "./workbench-shell-state";
 import type { useWorkbenchInteractionControllers } from "./workbench-interaction-controllers";
@@ -99,6 +100,16 @@ export function buildWorkbenchFlowComposition(props: FlowComposition) {
     torsionModel: workspaceState.torsionModel,
     trussModel: workspaceState.trussModel,
     selectedNode: workspaceState.selectedNode,
+    selectionView: {
+      modelToken: props.selectionController?.token,
+      page: studyResultDerived.activeResultWindow,
+      result: workspaceState.result,
+      offset: workspaceState.resultWindowOffset,
+      setOffset: workspaceState.setResultWindowOffset,
+      node: workspaceState.selectedNode,
+      member: workspaceState.selectedElement,
+      group: workspaceState.selectedTruss3dNodes,
+    },
     selectedTruss3dNodes: workspaceState.selectedTruss3dNodes,
     planarNodeRange: workspaceState.hierarchyRange?.kind === "node" ? workspaceState.hierarchyRange.indices : undefined,
     truss3dModel: workspaceState.truss3dModel,
@@ -158,6 +169,7 @@ export function buildWorkbenchFlowComposition(props: FlowComposition) {
     language: shellState.language,
     directMeshEndpoints: studyResultDerived.directMeshEndpoints,
     health: runtime.health,
+    getDirectRuntimeConflict: () => workbenchRuntimeScope(runtime.protocolAgents).conflict,
     jobIsActive: runtime.jobIsActive,
     isTruss: studyResultDerived.isTruss,
     isTruss3d: studyResultDerived.isTruss3d,

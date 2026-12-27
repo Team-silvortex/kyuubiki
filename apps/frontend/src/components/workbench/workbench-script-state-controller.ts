@@ -15,6 +15,9 @@ type ScriptStateControllerDeps = {
   selectionController?: import("./workbench-selection-sets").SelectionController;
   durableDirectActions?: typeof workbenchDurableDirectActions;
   cancellationCurrent?: () => boolean;
+  prepareResultSelection?: ReturnType<typeof import("./workbench-result-selection").useResultSelection>;
+  selectionSignal?: AbortSignal;
+  selectionRoute?: AbortSignal;
   batchModelController?: WorkbenchModelBatchController;
   action: string;
   payload: Record<string, unknown>;
@@ -69,6 +72,9 @@ export async function handleWorkbenchScriptStateAction({
   cases,
   durableDirectActions = workbenchDurableDirectActions,
   cancellationCurrent,
+  prepareResultSelection,
+  selectionSignal,
+  selectionRoute,
   batchModelController,
   action,
   payload,
@@ -118,6 +124,11 @@ export async function handleWorkbenchScriptStateAction({
   setTruss3dProjectionMode,
 }: ScriptStateControllerDeps): Promise<Record<string, unknown> | null> {
   if (action.startsWith("directExecution/")) return durableDirectActions(action, payload, cancellationCurrent);
+  if (action === "selection/set" || action === "selection/set3d") {
+    const ready = prepareResultSelection?.(action, payload, selectionSignal, selectionRoute);
+    if (ready) await ready;
+    if (selectionSignal?.aborted || selectionRoute?.aborted) throw new Error("selection:interrupted");
+  }
   switch (action) {
     case "state/planBeamDesignSweep":
     case "state/runBeamDesignSweep":
@@ -155,7 +166,11 @@ export async function handleWorkbenchScriptStateAction({
         throw new Error("selection_set:stale_model");
       }
       if (action === "selection/query3d") {
-        return { ok: true, action, ...batchModelController.select3d(payload.query as BatchQuery) };
+        const plan = batchModelController.planSelection3d(payload.query as BatchQuery);
+        const ready = prepareResultSelection?.("selection/set3d", { anchorNodeIndex: plan.anchor }, selectionSignal, selectionRoute);
+        if (ready) await ready;
+        if (selectionSignal?.aborted || selectionRoute?.aborted) throw new Error("selection:interrupted");
+        return { ok: true, action, ...plan.apply() };
       }
       if (action === "state/inspectModelBatch") {
         return { ok: true, action, ...batchModelController.inspect(payload.query as BatchQuery) };
@@ -240,6 +255,7 @@ export async function handleWorkbenchScriptStateAction({
       return { ok: true, action, studyKind: "beam_1d" };
     }
     case "selection/set": {
+      if (typeof payload.elementIndex === "number" || typeof payload.nodeIndex === "number") setSelectedTruss3dNodes([]);
       setSelectedNode(typeof payload.nodeIndex === "number" ? payload.nodeIndex : null);
       setSelectedElement(typeof payload.elementIndex === "number" ? payload.elementIndex : null);
       return { ok: true, action };
@@ -250,6 +266,7 @@ export async function handleWorkbenchScriptStateAction({
       }
       if (typeof payload.anchorNodeIndex === "number" || payload.anchorNodeIndex === null) {
         setSelectedNode(typeof payload.anchorNodeIndex === "number" ? payload.anchorNodeIndex : null);
+        if (typeof payload.anchorNodeIndex === "number") setSelectedElement(null);
       }
       if (Array.isArray(payload.memberDraftNodeIndices)) {
         setMemberDraftNodes(payload.memberDraftNodeIndices.filter((entry): entry is number => typeof entry === "number"));

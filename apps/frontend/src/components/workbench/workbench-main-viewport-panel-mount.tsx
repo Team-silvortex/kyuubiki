@@ -172,7 +172,7 @@ export function WorkbenchMainViewportPanelMount(props: WorkbenchMainViewportPane
       }
       isTruss3d={props.isTruss3d}
       shouldStretchSpaceViewport={props.shouldStretchSpaceViewport}
-      windowedViewport={!previewing && Boolean(props.activeResultWindow)}
+      windowedViewport={!previewing && Boolean(props.viewportPixelWidth)}
       onCanvasStageScroll={props.onCanvasStageScroll}
       canvasStageRef={props.canvasStageRef}
       viewportContent={

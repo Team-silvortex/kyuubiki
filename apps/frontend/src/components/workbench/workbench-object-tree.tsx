@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useState } from "react";
-import { WorkbenchHierarchy } from "./model/workbench-hierarchy";
+import { NodeValue, WorkbenchHierarchy } from "./model/workbench-hierarchy";
 
 type NodeRow = {
   index: number;
@@ -78,6 +78,7 @@ function WorkbenchObjectTreeInner({
     nodes={{
       label: nodeLabel,
       rows: nodeRows,
+      layout: isTruss ? "model-tree-node-values" : undefined,
       onPick: onSelectNode,
       columns: <>
         <span>ID</span><span>X</span><span>Y</span>
@@ -90,9 +91,9 @@ function WorkbenchObjectTreeInner({
             <span className="issue-badge" title={diagnosticsLabel}>{nodeIssueCounts[node.index]}</span>}
           {node.id}
         </strong>
-        <span>{node.x.toFixed(2)}</span>
-        <span>{node.y.toFixed(2)}</span>
-        <span title={String(node.load_y)}>{node.load_y.toFixed(0)}</span>
+        <NodeValue axis="X" value={node.x} />
+        <NodeValue axis="Y" value={node.y} />
+        <NodeValue axis={isTruss ? "Fy" : loadCaseLabel} value={node.load_y} />
       </>,
     }}
     members={{

@@ -8,6 +8,8 @@ pub struct KyuubikiSession {
     pub solver_rpc: Option<SolverRpcClient>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct JobRequest {
     pub solve_kind: String,
     pub payload: Value,
@@ -111,13 +113,27 @@ impl KyuubikiSession {
             .as_ref()
             .ok_or_else(|| SdkError::Transport("control plane client is not configured".into()))?;
 
-        let deadline = Instant::now() + timeout;
+        Self::poll_job(job_id, poll_interval, timeout, |remaining| {
+            control_plane.fetch_job_bounded(job_id, Some(remaining))
+        })
+    }
+
+    pub(crate) fn poll_job(
+        job_id: &str,
+        poll_interval: Duration,
+        timeout: Duration,
+        mut fetch: impl FnMut(Duration) -> SdkResult<Value>,
+    ) -> SdkResult<JobWaitOutcome> {
+        let started = Instant::now();
         let mut history = Vec::new();
         let mut last_status: Option<String> = None;
         let mut last_progress: Option<Value> = None;
 
-        while Instant::now() <= deadline {
-            let payload = control_plane.fetch_job(job_id)?;
+        while let Some(remaining) = timeout
+            .checked_sub(started.elapsed())
+            .filter(|t| !t.is_zero())
+        {
+            let payload = fetch(remaining)?;
             let job = payload.get("job").and_then(Value::as_object);
             let status = job
                 .and_then(|job| job.get("status"))
@@ -138,7 +154,7 @@ impl KyuubikiSession {
                         history,
                     });
                 }
-                _ => thread::sleep(poll_interval),
+                _ => thread::sleep(poll_interval.min(timeout.saturating_sub(started.elapsed()))),
             }
         }
 

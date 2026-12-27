@@ -11,23 +11,24 @@ import type {
   ResultPage,
   StudyKind,
 } from "./workbench-inspector-types";
+import { scientific } from "@/lib/workbench/helpers";
+import type { ResultMetrics } from "./workbench-result-metrics";
+
+function StudyMetrics({ t, metrics }: { t: InspectorLabels; metrics: ResultMetrics }) {
+  return metrics.map(({ field, label, unit, peak, value }) => (
+    <div key={field} data-workbench-metric={field}>
+      <span>{peak ? `${peak} ` : ""}{t[label]}{unit ? ` (${unit})` : ""}</span>
+      <strong>{scientific(value)}</strong>
+    </div>
+  ));
+}
 
 type ResultPanelsProps = {
   t: InspectorLabels;
   resultPage: ResultPage;
-  studyKind: StudyKind;
   job: JobLike | null;
   nodeCount: number;
-  tipDisplacement: string;
-  maxStressValue: string;
-  frameMaxAxialForceValue?: string;
-  frameMaxShearForceValue?: string;
-  reactionValue: string;
-  frameMaxRotationValue?: string;
-  thermalFrameMaxTemperatureDeltaValue?: string;
-  thermalFrameMaxTemperatureGradientValue?: string;
-  thermalBeamMaxTemperatureGradientValue?: string;
-  thermalPlaneMaxTemperatureDeltaValue?: string;
+  metrics: ResultMetrics;
   reportScopeLabel?: string;
   reportScopeHint?: string;
 };
@@ -37,16 +38,7 @@ type ActionsExportPanelProps = {
   actionsPage: ActionsPage;
   studyKind: StudyKind;
   job: JobLike | null;
-  tipDisplacement: string;
-  maxStressValue: string;
-  frameMaxAxialForceValue?: string;
-  frameMaxShearForceValue?: string;
-  reactionValue: string;
-  frameMaxRotationValue?: string;
-  thermalFrameMaxTemperatureDeltaValue?: string;
-  thermalFrameMaxTemperatureGradientValue?: string;
-  thermalBeamMaxTemperatureGradientValue?: string;
-  thermalPlaneMaxTemperatureDeltaValue?: string;
+  metrics: ResultMetrics;
   reportScopeLabel?: string;
   reportScopeHint?: string;
   createdAtValue: string;
@@ -148,30 +140,12 @@ function isPlaneLikeStudy(kind: StudyKind) {
 export function WorkbenchInspectorResultPanels({
   t,
   resultPage,
-  studyKind,
   job,
   nodeCount,
-  tipDisplacement,
-  maxStressValue,
-  frameMaxAxialForceValue,
-  frameMaxShearForceValue,
-  reactionValue,
-  frameMaxRotationValue,
-  thermalFrameMaxTemperatureDeltaValue,
-  thermalFrameMaxTemperatureGradientValue,
-  thermalBeamMaxTemperatureGradientValue,
-  thermalPlaneMaxTemperatureDeltaValue,
+  metrics,
   reportScopeLabel,
   reportScopeHint,
 }: ResultPanelsProps) {
-  const isHeatPlane = isHeatPlaneStudy(studyKind);
-  const isHeatBar = studyKind === "heat_bar_1d";
-  const isFrame = isFrameStudy(studyKind);
-  const isSpring = isSpringStudy(studyKind);
-  const isBeam = isBeamStudy(studyKind);
-  const isTorsion = isTorsionStudy(studyKind);
-  const isThermal = isThermalAxialStudy(studyKind);
-
   return (
     <>
       {resultPage === "summary" ? (
@@ -196,17 +170,7 @@ export function WorkbenchInspectorResultPanels({
             </p>
           ) : null}
           <div className="metric-grid">
-            <div><span>{isHeatPlane ? t.maxTemperature : t.tipDisp}</span><strong>{tipDisplacement}</strong></div>
-            <div><span>{isHeatPlane ? t.maxHeatFlux : t.maxStress}</span><strong>{maxStressValue}</strong></div>
-            {isThermalPlaneStudy(studyKind) ? <div><span>{t.temperatureDelta}</span><strong>{thermalPlaneMaxTemperatureDeltaValue ?? "--"}</strong></div> : null}
-            {isHeatBar ? <div><span>{t.maxTemperature}</span><strong>{tipDisplacement}</strong></div> : null}
-            {isFrame || isSpring || studyKind === "thermal_bar_1d" || studyKind === "thermal_truss_2d" || studyKind === "thermal_truss_3d" ? <div><span>{t.maxAxialForce}</span><strong>{frameMaxAxialForceValue ?? "--"}</strong></div> : null}
-            {isFrame || isBeam ? <div><span>{t.maxShearForce}</span><strong>{frameMaxShearForceValue ?? "--"}</strong></div> : null}
-            {studyKind === "thermal_frame_2d" ? <div><span>{t.temperatureDelta}</span><strong>{thermalFrameMaxTemperatureDeltaValue ?? "--"}</strong></div> : null}
-            {studyKind === "thermal_frame_2d" ? <div><span>{t.temperatureGradientY}</span><strong>{thermalFrameMaxTemperatureGradientValue ?? "--"}</strong></div> : null}
-            {studyKind === "thermal_beam_1d" ? <div><span>{t.temperatureGradientY}</span><strong>{thermalBeamMaxTemperatureGradientValue ?? "--"}</strong></div> : null}
-            <div><span>{isHeatBar ? t.maxHeatFlux : t.reaction}</span><strong>{reactionValue}</strong></div>
-            {isFrame || isBeam || isTorsion ? <div><span>{t.maxRotation}</span><strong>{frameMaxRotationValue ?? "--"}</strong></div> : null}
+            <StudyMetrics t={t} metrics={metrics} />
           </div>
         </section>
       ) : null}
@@ -219,16 +183,7 @@ export function WorkbenchInspectorActionsExportPanel({
   actionsPage,
   studyKind,
   job,
-  tipDisplacement,
-  maxStressValue,
-  frameMaxAxialForceValue,
-  frameMaxShearForceValue,
-  reactionValue,
-  frameMaxRotationValue,
-  thermalFrameMaxTemperatureDeltaValue,
-  thermalFrameMaxTemperatureGradientValue,
-  thermalBeamMaxTemperatureGradientValue,
-  thermalPlaneMaxTemperatureDeltaValue,
+  metrics,
   reportScopeLabel,
   reportScopeHint,
   createdAtValue,
@@ -267,9 +222,7 @@ export function WorkbenchInspectorActionsExportPanel({
   }
 
   const isHeatPlane = isHeatPlaneStudy(studyKind);
-  const isThermalPlane = isThermalPlaneStudy(studyKind);
   const isPlane = isPlaneLikeStudy(studyKind);
-  const isHeatBar = studyKind === "heat_bar_1d";
   const isFrame = isFrameStudy(studyKind);
   const isSpring = isSpringStudy(studyKind);
   const isBeam = isBeamStudy(studyKind);
@@ -311,17 +264,7 @@ export function WorkbenchInspectorActionsExportPanel({
       <div className="metric-grid">
         <div><span>{t.status}</span><strong>{job?.status ?? "--"}</strong></div>
         <div><span>{t.worker}</span><strong>{job?.worker_id ?? "--"}</strong></div>
-        <div><span>{isHeatPlane ? t.maxTemperature : t.tipDisp}</span><strong>{tipDisplacement}</strong></div>
-        <div><span>{isHeatPlane ? t.maxHeatFlux : t.maxStress}</span><strong>{maxStressValue}</strong></div>
-        {isThermalPlane ? <div><span>{t.temperatureDelta}</span><strong>{thermalPlaneMaxTemperatureDeltaValue ?? "--"}</strong></div> : null}
-        {isHeatBar ? <div><span>{t.maxTemperature}</span><strong>{tipDisplacement}</strong></div> : null}
-        {isFrame || isSpring || studyKind === "thermal_bar_1d" || studyKind === "thermal_truss_2d" || studyKind === "thermal_truss_3d" ? <div><span>{t.maxAxialForce}</span><strong>{frameMaxAxialForceValue ?? "--"}</strong></div> : null}
-        {isFrame || isBeam ? <div><span>{t.maxShearForce}</span><strong>{frameMaxShearForceValue ?? "--"}</strong></div> : null}
-        {studyKind === "thermal_frame_2d" ? <div><span>{t.temperatureDelta}</span><strong>{thermalFrameMaxTemperatureDeltaValue ?? "--"}</strong></div> : null}
-        {studyKind === "thermal_frame_2d" ? <div><span>{t.temperatureGradientY}</span><strong>{thermalFrameMaxTemperatureGradientValue ?? "--"}</strong></div> : null}
-        {studyKind === "thermal_beam_1d" ? <div><span>{t.temperatureGradientY}</span><strong>{thermalBeamMaxTemperatureGradientValue ?? "--"}</strong></div> : null}
-        <div><span>{isHeatBar ? t.maxHeatFlux : t.reaction}</span><strong>{reactionValue}</strong></div>
-        {isFrame || isBeam || isTorsion ? <div><span>{t.maxRotation}</span><strong>{frameMaxRotationValue ?? "--"}</strong></div> : null}
+        <StudyMetrics t={t} metrics={metrics} />
         <div><span>{t.createdAt}</span><strong>{createdAtValue}</strong></div>
         <div><span>{t.updatedAt}</span><strong>{updatedAtValue}</strong></div>
         <div><span>{t.lastHeartbeat}</span><strong>{updatedAtValue}</strong></div>

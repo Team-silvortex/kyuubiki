@@ -27,7 +27,7 @@
     "projectDescriptionField": "توضیحات",
     "projectEmpty": "هنوز پروژه‌ای وجود ندارد.",
     "projectExported": "بسته پروژه صادر شد.",
-    "projectExportedPartial": "بسته پروژه با داده‌های ناقص صادر شد. برخی مدل‌ها یا نتایج در زمان مقرر دریافت نشدند.",
+    "projectExportedPartial": "بستهٔ پروژه به‌صورت ناقص صادر شد. مدل‌ها یا نتایجی که خواندن یا تأیید آن‌ها ممکن نبود در بسته قرار نگرفتند.",
     "projectHeatToThermo": "استفاده از دماها در مطالعه حرارتی",
     "projectHeatToThermoAction": "نتیجه حرارتی به مطالعه حرارتی نگاشت شد",
     "projectImported": "بسته پروژه وارد شد.",

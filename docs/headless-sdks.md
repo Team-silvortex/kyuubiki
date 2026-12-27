@@ -1,7 +1,7 @@
 # Headless SDKs
 
 Kyuubiki now ships a dedicated `sdks/` top-level directory for protocol-first,
-headless integrations.
+headless integrations. [Compare callbacks and optional Lese](book-ch06-sdk-surfaces.html#choose-control).
 
 ## Why these SDKs exist
 

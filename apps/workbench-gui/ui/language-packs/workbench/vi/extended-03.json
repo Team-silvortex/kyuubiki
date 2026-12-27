@@ -27,7 +27,7 @@
     "projectDescriptionField": "Mô tả",
     "projectEmpty": "Chưa có dự án nào.",
     "projectExported": "Đã xuất gói dự án.",
-    "projectExportedPartial": "Gói dự án được xuất với một phần dữ liệu. Một số mô hình hoặc kết quả không thể được tìm nạp kịp thời.",
+    "projectExportedPartial": "Chỉ xuất được một phần gói dự án. Các mô hình hoặc kết quả không đọc được hoặc không xác minh được đã bị loại khỏi gói.",
     "projectHeatToThermo": "Sử dụng nhiệt độ trong nghiên cứu nhiệt",
     "projectHeatToThermoAction": "Ánh xạ kết quả nhiệt vào nghiên cứu nhiệt",
     "projectImported": "Đã nhập gói dự án.",

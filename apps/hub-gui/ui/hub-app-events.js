@@ -169,6 +169,7 @@ export function bindHubAppEvents({
   
   elements.assistantFab?.addEventListener("click", () => {
     setAssistantPanelOpen(!state.assistantOpen);
+    if (state.assistantOpen && state.assistantMode === "llm") controls.resumeModelConnection();
     announcePage(state.assistantOpen ? hubDynamic("assistantPanelOpened") : hubDynamic("assistantPanelClosed"));
   });
   
@@ -206,6 +207,7 @@ export function bindHubAppEvents({
   elements.assistantModeButtons.forEach((button) => {
     button.addEventListener("click", () => {
       setAssistantMode(button.dataset.assistantMode || "local");
+      if (state.assistantOpen && state.assistantMode === "llm") controls.resumeModelConnection();
     });
   });
   

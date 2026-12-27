@@ -257,6 +257,36 @@
       ]
     },
     {
+      "id": "workbench-multiwindow-draft-adoption",
+      "status": "proven",
+      "grade": "verified",
+      "modules": ["workbench-shell"],
+      "paradigms": ["persistence_provenance"],
+      "dimensions": ["recovery"],
+      "files": [
+        "apps/frontend/src/lib/workbench/project-context.ts",
+        "apps/frontend/src/components/workbench/workbench-workspace-state.ts",
+        "apps/frontend/src/components/workbench/workbench-project-storage-controller.ts",
+        "apps/frontend/src/components/workbench/workbench-script-project-model-controller.ts",
+        "apps/frontend/test/workflow/workbench-project-context.test.ts",
+        "apps/frontend/test/workflow/workbench-project-storage-controller.test.ts",
+        "apps/frontend/test/workflow/workbench-script-project-model-controller.test.ts",
+        "tests/integration/workbench-checkpoint-multiwindow-live.mjs",
+        "reports/workbench-optical-handoff-20261227.md"
+      ],
+      "required_text": [
+        "beginDraftAction()",
+        "edits retire pending editor adoption, not the persisted binding or catalog",
+        "delayed Save As must not rename the operator draft",
+        "recovery replaced a newer draft during ",
+        "the commit is not a binding for the new geometry",
+        "assert.deepEqual(paths, [[\"POST\", create], [\"POST\", create]])",
+        "assert.equal(evidence.totalWrites, 8)",
+        "Multiwindow receipt check",
+        "checkpoint-windows-7gti7q"
+      ]
+    },
+    {
       "id": "workbench-installed-checkpoint-owner-3103",
       "status": "proven",
       "grade": "verified",

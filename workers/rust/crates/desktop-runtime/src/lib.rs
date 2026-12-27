@@ -184,21 +184,28 @@ pub fn report_packaged_boot_ready(surface: &str) -> Result<String, String> {
         "version": env!("CARGO_PKG_VERSION"),
         "pid": std::process::id(),
     });
+    publish_boot_receipt(&path, |file| writeln!(file, "{receipt}"))?;
+    Ok(format!("packaged boot ready: {surface}"))
+}
+
+fn publish_boot_receipt(
+    path: &Path,
+    write_receipt: impl FnOnce(&mut fs::File) -> std::io::Result<()>,
+) -> Result<(), String> {
+    // Both launchers treat the final name as readiness. Publish only a complete,
+    // synced file, without replacing a receipt from a concurrent launch.
+    let pending = path.with_extension(format!("{}.pending", std::process::id()));
     let mut file = OpenOptions::new()
         .write(true)
         .create_new(true)
-        .open(&path)
-        .map_err(|error| format!("failed to create {}: {error}", path.display()))?;
-    writeln!(
-        file,
-        "{}",
-        serde_json::to_string(&receipt)
-            .map_err(|error| format!("failed to serialize boot receipt: {error}"))?
-    )
-    .map_err(|error| format!("failed to write {}: {error}", path.display()))?;
-    file.sync_all()
-        .map_err(|error| format!("failed to sync {}: {error}", path.display()))?;
-    Ok(format!("packaged boot ready: {surface}"))
+        .open(&pending)
+        .map_err(|error| format!("failed to stage {}: {error}", pending.display()))?;
+    let written = write_receipt(&mut file).and_then(|()| file.sync_all());
+    drop(file);
+    let published = written.and_then(|()| fs::hard_link(&pending, path));
+    let cleanup = fs::remove_file(&pending);
+    published.map_err(|error| format!("failed to publish {}: {error}", path.display()))?;
+    cleanup.map_err(|error| format!("failed to clean {}: {error}", pending.display()))
 }
 
 fn validated_boot_receipt_path(path: &Path, temp_root: &Path) -> Result<PathBuf, String> {
@@ -406,6 +413,32 @@ mod tests {
         let temp = std::env::temp_dir();
         let outside = workspace_root().join("receipt.json");
         assert!(validated_boot_receipt_path(&outside, &temp).is_err());
+    }
+
+    #[test]
+    fn packaged_boot_receipt_is_complete_at_first_visibility_and_never_overwritten() {
+        use std::{fs, io::Write};
+        let root = std::env::temp_dir().join(format!("kyuubiki-boot-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let path = root.join("workbench.json");
+        let failed = super::publish_boot_receipt(&path, |file| {
+            file.write_all(b"{")?;
+            assert!(!path.exists());
+            Err(std::io::Error::other("interrupted"))
+        });
+        assert!(failed.is_err());
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 0);
+        super::publish_boot_receipt(&path, |file| {
+            file.write_all(b"{")?;
+            assert!(!path.exists());
+            file.write_all(b"\"ready\":true}")
+        })
+        .unwrap();
+        assert!(super::publish_boot_receipt(&path, |file| file.write_all(b"{}")).is_err());
+        assert_eq!(fs::read(&path).unwrap(), br#"{"ready":true}"#);
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
+        fs::remove_file(path).unwrap();
+        fs::remove_dir(root).unwrap();
     }
 
     #[test]

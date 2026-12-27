@@ -2,11 +2,16 @@
 
 import { useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { VirtualList } from "@/components/ui/virtual-list";
+import { compactStudyNumber } from "@/lib/workbench/helpers";
 import { extendSelection, filterObjects, type HierarchyRow, type ObjectKind } from "./hierarchy-selection";
 import { useFrameCommand, useModelInspection } from "./workbench-model-inspection";
 import styles from "./workbench-hierarchy.module.css";
 import { HierarchySets } from "./workbench-selection-sets";
 import { HierarchyCases } from "./workbench-load-cases";
+
+export function NodeValue({ axis, value }: { axis: string; value: number }) {
+  return <span data-node-value={axis} title={String(value)}>{compactStudyNumber(value)}</span>;
+}
 
 type Group<T extends HierarchyRow> = {
   label: string;

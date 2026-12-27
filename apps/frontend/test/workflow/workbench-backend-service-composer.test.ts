@@ -6,6 +6,7 @@ import type { RuntimeApiClient } from "@/lib/api/runtime-client";
 
 function createFakeRuntimeClient(calls: string[]): RuntimeApiClient {
   return {
+    submitStudyJob: async () => { throw new Error("unexpected study submission"); },
     submitDurableDirectStudy: async () => { throw new Error("unexpected durable submission"); },
     inspectDurableDirectExecution: async () => { throw new Error("unexpected durable inspection"); },
     listDurableDirectExecutions: async () => { throw new Error("unexpected durable index"); },

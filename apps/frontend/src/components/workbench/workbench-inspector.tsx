@@ -2,6 +2,7 @@
 
 import { memo, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { SavedCasePreview } from "./model/workbench-case-viewport";
+import { ModelNumberField } from "./model/model-number-field";
 import { caseViewCopy } from "./model/load-case-view-copy";
 import { HierarchyFocusActions } from "./model/workbench-hierarchy";
 import { useModelInspection } from "./model/workbench-model-inspection";
@@ -34,20 +35,6 @@ function formatInspectorMetric(value: number | undefined) {
   return typeof value === "number" ? value.toExponential(3) : "--";
 }
 
-function BeamPointLoad({ value, update }: {
-  value: number;
-  update: WorkbenchInspectorProps["onUpdateSelectedFrameNode"];
-}) {
-  // Keep a partial sign/exponent editable without ever dispatching it as a zero load.
-  const [partial, setPartial] = useState(false);
-  return <input data-model-field="load_y" type="number" step="any" value={partial ? "" : value}
-    onBlur={() => setPartial(false)}
-    onChange={({ currentTarget }) => {
-      const next = currentTarget.valueAsNumber;
-      setPartial(!Number.isFinite(next));
-      if (Number.isFinite(next) && next !== value) update("load_y", next);
-    }} />;
-}
 
 function WorkbenchInspectorInner({
   inspectorRequest,
@@ -101,16 +88,7 @@ function WorkbenchInspectorInner({
   onRedo,
   job,
   nodeCount,
-  tipDisplacement,
-  maxStressValue,
-  frameMaxAxialForceValue,
-  frameMaxShearForceValue,
-  reactionValue,
-  frameMaxRotationValue,
-  thermalFrameMaxTemperatureDeltaValue,
-  thermalFrameMaxTemperatureGradientValue,
-  thermalBeamMaxTemperatureGradientValue,
-  thermalPlaneMaxTemperatureDeltaValue,
+  metrics,
   planeHotspotFieldLabel,
   planeHotspotElements,
   planeThermalRows,
@@ -264,30 +242,30 @@ function WorkbenchInspectorInner({
                 materialOptions={materialOptions} assign={onAssignSelectedTruss3dElementMaterial}
                 update={onUpdateSelectedTruss3dElement} />
             ) : isPlane && selectedPlaneNodeData ? (
-              <div className="form-grid compact">
+              <div key={studyKind + ":" + selectedPlaneNodeData.id} className="form-grid compact">
                 <label><span>{t.dragNode}</span><input value={selectedPlaneNodeData.id} readOnly /></label>
-                <label><span>{t.nodeX}</span><input type="number" step={0.1} value={selectedPlaneNodeData.x} onChange={(event) => onUpdateSelectedPlaneNode("x", Number(event.target.value))} /></label>
-                <label><span>{t.nodeY}</span><input type="number" step={0.1} value={selectedPlaneNodeData.y} onChange={(event) => onUpdateSelectedPlaneNode("y", Number(event.target.value))} /></label>
+                <label><span>{t.nodeX}</span><ModelNumberField step={0.1} value={selectedPlaneNodeData.x} onValue={next => onUpdateSelectedPlaneNode("x", next)} /></label>
+                <label><span>{t.nodeY}</span><ModelNumberField step={0.1} value={selectedPlaneNodeData.y} onValue={next => onUpdateSelectedPlaneNode("y", next)} /></label>
                 {isHeatPlane ? (
                   <>
-                    <label><span>{t.temperature}</span><input type="number" step={1} value={selectedPlaneNodeData.temperature ?? 0} onChange={(event) => onUpdateSelectedPlaneNode("temperature", Number(event.target.value))} /></label>
-                    <label><span>{t.heatLoad}</span><input type="number" step={1} value={selectedPlaneNodeData.heat_load ?? 0} onChange={(event) => onUpdateSelectedPlaneNode("heat_load", Number(event.target.value))} /></label>
+                    <label><span>{t.temperature}</span><ModelNumberField step={1} value={selectedPlaneNodeData.temperature ?? 0} onValue={next => onUpdateSelectedPlaneNode("temperature", next)} /></label>
+                    <label><span>{t.heatLoad}</span><ModelNumberField step={1} value={selectedPlaneNodeData.heat_load ?? 0} onValue={next => onUpdateSelectedPlaneNode("heat_load", next)} /></label>
                     <label className="toggle-row"><span>{t.fixTemperature}</span><input type="checkbox" checked={selectedPlaneNodeData.fix_temperature ?? false} onChange={(event) => onUpdateSelectedPlaneNode("fix_temperature", event.target.checked)} /></label>
                   </>
                 ) : isElectrostaticPlane ? (
                   <>
-                    <label><span>{t.potential}</span><input type="number" step={0.1} value={selectedPlaneNodeData.potential ?? 0} onChange={(event) => onUpdateSelectedPlaneNode("potential", Number(event.target.value))} /></label>
-                    <label><span>{t.chargeDensity}</span><input type="number" step={0.1} value={selectedPlaneNodeData.charge_density ?? 0} onChange={(event) => onUpdateSelectedPlaneNode("charge_density", Number(event.target.value))} /></label>
+                    <label><span>{t.potential}</span><ModelNumberField step={0.1} value={selectedPlaneNodeData.potential ?? 0} onValue={next => onUpdateSelectedPlaneNode("potential", next)} /></label>
+                    <label><span>{t.chargeDensity}</span><ModelNumberField step={0.1} value={selectedPlaneNodeData.charge_density ?? 0} onValue={next => onUpdateSelectedPlaneNode("charge_density", next)} /></label>
                     <label className="toggle-row"><span>{t.fixPotential}</span><input type="checkbox" checked={selectedPlaneNodeData.fix_potential ?? false} onChange={(event) => onUpdateSelectedPlaneNode("fix_potential", event.target.checked)} /></label>
                   </>
                 ) : (
                   <>
-                    <label><span>{t.loadX}</span><input type="number" step={100} value={selectedPlaneNodeData.load_x} onChange={(event) => onUpdateSelectedPlaneNode("load_x", Number(event.target.value))} /></label>
-                    <label><span>{t.loadY}</span><input type="number" step={100} value={selectedPlaneNodeData.load_y} onChange={(event) => onUpdateSelectedPlaneNode("load_y", Number(event.target.value))} /></label>
+                    <label><span>{t.loadX}</span><ModelNumberField step={100} value={selectedPlaneNodeData.load_x} onValue={next => onUpdateSelectedPlaneNode("load_x", next)} /></label>
+                    <label><span>{t.loadY}</span><ModelNumberField step={100} value={selectedPlaneNodeData.load_y} onValue={next => onUpdateSelectedPlaneNode("load_y", next)} /></label>
                   </>
                 )}
                 {!isHeatPlane && "temperature_delta" in selectedPlaneNodeData ? (
-                  <label><span>{t.temperatureDelta}</span><input type="number" step={1} value={selectedPlaneNodeData.temperature_delta ?? 0} onChange={(event) => onUpdateSelectedPlaneNode("temperature_delta", Number(event.target.value))} /></label>
+                  <label><span>{t.temperatureDelta}</span><ModelNumberField step={1} value={selectedPlaneNodeData.temperature_delta ?? 0} onValue={next => onUpdateSelectedPlaneNode("temperature_delta", next)} /></label>
                 ) : null}
                 {hasPlaneElectrostaticNode && !isElectrostaticPlane ? <label><span>{t.potential}</span><input value={formatInspectorMetric(selectedPlaneNodeData.potential)} readOnly /></label> : null}
                 {hasPlaneElectrostaticNode && !isElectrostaticPlane ? <label><span>{t.chargeDensity}</span><input value={formatInspectorMetric(selectedPlaneNodeData.charge_density)} readOnly /></label> : null}
@@ -361,12 +339,12 @@ function WorkbenchInspectorInner({
                 {!isHeatPlane ? <label><span>{t.maxInPlaneShear}</span><input value={typeof selectedPlaneElementData.max_in_plane_shear === "number" ? selectedPlaneElementData.max_in_plane_shear.toExponential(3) : "--"} readOnly /></label> : null}
               </div>
             ) : isBeam && selectedFrameNodeData ? (
-              <div className="form-grid compact">
+              <div key={studyKind + ":" + selectedFrameNodeData.id} className="form-grid compact">
                 <label><span>{t.dragNode}</span><input value={selectedFrameNodeData.id} readOnly /></label>
                 <label><span>{t.nodeX}</span><input value={selectedFrameNodeData.x} readOnly /></label>
                 <label><span>{t.nodeY}</span><input value={selectedFrameNodeData.y} readOnly /></label>
-                <label><span>{t.loadY} (N)</span><BeamPointLoad key={studyKind + ":" + selectedFrameNodeData.id}
-                  value={selectedFrameNodeData.load_y} update={onUpdateSelectedFrameNode} /></label>
+                <label><span>{t.loadY} (N)</span><ModelNumberField field="load_y" step="any"
+                  value={selectedFrameNodeData.load_y} onValue={next => onUpdateSelectedFrameNode("load_y", next)} /></label>
                 <label><span>{t.momentZ}</span><input value={selectedFrameNodeData.moment_z} readOnly /></label>
                 <label><span>{t.displacementMagnitude}</span><input value={typeof selectedFrameNodeData.displacement_magnitude === "number" ? selectedFrameNodeData.displacement_magnitude.toExponential(3) : "--"} readOnly /></label>
                 <label><span>{t.rotationZ}</span><input value={typeof selectedFrameNodeData.rz === "number" ? selectedFrameNodeData.rz.toExponential(3) : "--"} readOnly /></label>
@@ -374,33 +352,33 @@ function WorkbenchInspectorInner({
                 <label className="toggle-row"><span>{t.fixRz}</span><input type="checkbox" checked={selectedFrameNodeData.fix_rz} readOnly /></label>
               </div>
             ) : isHeatBar && selectedFrameNodeData ? (
-              <div className="form-grid compact">
+              <div key={studyKind + ":" + selectedFrameNodeData.id} className="form-grid compact">
                 <label><span>{t.dragNode}</span><input value={selectedFrameNodeData.id} readOnly /></label>
-                <label><span>{t.nodeX}</span><input type="number" step={0.1} value={selectedFrameNodeData.x} onChange={(event) => onUpdateSelectedFrameNode("x", Number(event.target.value))} /></label>
-                <label><span>{t.temperature}</span><input type="number" step={1} value={selectedFrameNodeData.temperature ?? 0} onChange={(event) => onUpdateSelectedFrameNode("temperature_delta", Number(event.target.value))} /></label>
-                <label><span>{t.heatLoad}</span><input type="number" step={1} value={selectedFrameNodeData.heat_load ?? selectedFrameNodeData.load_x ?? 0} onChange={(event) => onUpdateSelectedFrameNode("load_x", Number(event.target.value))} /></label>
-                <label><span>{t.maxTemperature}</span><input value={typeof selectedFrameNodeData.displacement_magnitude === "number" ? selectedFrameNodeData.displacement_magnitude.toExponential(3) : "--"} readOnly /></label>
+                <label><span>{t.nodeX}</span><ModelNumberField step={0.1} value={selectedFrameNodeData.x} onValue={next => onUpdateSelectedFrameNode("x", next)} /></label>
+                <label><span>{t.temperature}</span><ModelNumberField step={1} value={selectedFrameNodeData.temperature ?? 0} onValue={next => onUpdateSelectedFrameNode("temperature_delta", next)} /></label>
+                <label><span>{t.heatLoad}</span><ModelNumberField step={1} value={selectedFrameNodeData.heat_load ?? selectedFrameNodeData.load_x ?? 0} onValue={next => onUpdateSelectedFrameNode("load_x", next)} /></label>
+                <label><span>{t.result} · {t.temperature}</span><input value={typeof selectedFrameNodeData.solved_temperature === "number" ? selectedFrameNodeData.solved_temperature.toExponential(3) : "--"} readOnly /></label>
                 <label className="toggle-row"><span>{t.fixTemperature}</span><input type="checkbox" checked={selectedFrameNodeData.fix_temperature ?? selectedFrameNodeData.fix_x} onChange={(event) => onUpdateSelectedFrameNode("fix_x", event.target.checked)} /></label>
               </div>
             ) : isTorsion && selectedFrameNodeData ? (
-              <div className="form-grid compact">
+              <div key={studyKind + ":" + selectedFrameNodeData.id} className="form-grid compact">
                 <label><span>{t.dragNode}</span><input value={selectedFrameNodeData.id} readOnly /></label>
-                <label><span>{t.nodeX}</span><input type="number" step={0.1} value={selectedFrameNodeData.x} onChange={(event) => onUpdateSelectedFrameNode("x", Number(event.target.value))} /></label>
-                <label><span>{t.torqueZ}</span><input type="number" step={100} value={selectedFrameNodeData.moment_z} onChange={(event) => onUpdateSelectedFrameNode("moment_z", Number(event.target.value))} /></label>
+                <label><span>{t.nodeX}</span><ModelNumberField step={0.1} value={selectedFrameNodeData.x} onValue={next => onUpdateSelectedFrameNode("x", next)} /></label>
+                <label><span>{t.torqueZ}</span><ModelNumberField step={100} value={selectedFrameNodeData.moment_z} onValue={next => onUpdateSelectedFrameNode("moment_z", next)} /></label>
                 <label><span>{t.rotationZ}</span><input value={typeof selectedFrameNodeData.rz === "number" ? selectedFrameNodeData.rz.toExponential(3) : "--"} readOnly /></label>
                 <label><span>{t.displacementMagnitude}</span><input value={typeof selectedFrameNodeData.displacement_magnitude === "number" ? selectedFrameNodeData.displacement_magnitude.toExponential(3) : "--"} readOnly /></label>
                 <label className="toggle-row"><span>{t.fixRz}</span><input type="checkbox" checked={selectedFrameNodeData.fix_rz} onChange={(event) => onUpdateSelectedFrameNode("fix_rz", event.target.checked)} /></label>
               </div>
             ) : isFrame && selectedFrameNodeData ? (
-              <div className="form-grid compact">
+              <div key={studyKind + ":" + selectedFrameNodeData.id} className="form-grid compact">
                 <label><span>{t.dragNode}</span><input value={selectedFrameNodeData.id} readOnly /></label>
-                <label><span>{t.nodeX}</span><input data-model-field="x" type="number" step={0.1} value={selectedFrameNodeData.x} onChange={(event) => onUpdateSelectedFrameNode("x", Number(event.target.value))} /></label>
-                <label><span>{t.nodeY}</span><input type="number" step={0.1} value={selectedFrameNodeData.y} onChange={(event) => onUpdateSelectedFrameNode("y", Number(event.target.value))} /></label>
-                <label><span>{t.loadX}</span><input data-model-field="load_x" type="number" step={100} value={selectedFrameNodeData.load_x} onChange={(event) => onUpdateSelectedFrameNode("load_x", Number(event.target.value))} /></label>
-                <label><span>{t.loadY}</span><input type="number" step={100} value={selectedFrameNodeData.load_y} onChange={(event) => onUpdateSelectedFrameNode("load_y", Number(event.target.value))} /></label>
-                <label><span>{t.momentZ}</span><input type="number" step={100} value={selectedFrameNodeData.moment_z} onChange={(event) => onUpdateSelectedFrameNode("moment_z", Number(event.target.value))} /></label>
+                <label><span>{t.nodeX}</span><ModelNumberField field="x" step={0.1} value={selectedFrameNodeData.x} onValue={next => onUpdateSelectedFrameNode("x", next)} /></label>
+                <label><span>{t.nodeY}</span><ModelNumberField step={0.1} value={selectedFrameNodeData.y} onValue={next => onUpdateSelectedFrameNode("y", next)} /></label>
+                <label><span>{t.loadX}</span><ModelNumberField field="load_x" step={100} value={selectedFrameNodeData.load_x} onValue={next => onUpdateSelectedFrameNode("load_x", next)} /></label>
+                <label><span>{t.loadY}</span><ModelNumberField step={100} value={selectedFrameNodeData.load_y} onValue={next => onUpdateSelectedFrameNode("load_y", next)} /></label>
+                <label><span>{t.momentZ}</span><ModelNumberField step={100} value={selectedFrameNodeData.moment_z} onValue={next => onUpdateSelectedFrameNode("moment_z", next)} /></label>
                 {studyKind === "thermal_frame_2d" ? (
-                  <label><span>{t.temperatureDelta}</span><input type="number" step={1} value={selectedFrameNodeData.temperature_delta ?? 0} onChange={(event) => onUpdateSelectedFrameNode("temperature_delta", Number(event.target.value))} /></label>
+                  <label><span>{t.temperatureDelta}</span><ModelNumberField step={1} value={selectedFrameNodeData.temperature_delta ?? 0} onValue={next => onUpdateSelectedFrameNode("temperature_delta", next)} /></label>
                 ) : null}
                 <label><span>{t.displacementMagnitude}</span><input value={typeof selectedFrameNodeData.displacement_magnitude === "number" ? selectedFrameNodeData.displacement_magnitude.toExponential(3) : "--"} readOnly /></label>
                 <label><span>{t.rotationZ}</span><input value={typeof selectedFrameNodeData.rz === "number" ? selectedFrameNodeData.rz.toExponential(3) : "--"} readOnly /></label>
@@ -522,19 +500,9 @@ function WorkbenchInspectorInner({
           <WorkbenchInspectorResultPanels
             t={t}
             resultPage={resultPage}
-            studyKind={studyKind}
             job={job}
             nodeCount={nodeCount}
-            tipDisplacement={tipDisplacement}
-            maxStressValue={maxStressValue}
-            frameMaxAxialForceValue={frameMaxAxialForceValue}
-            frameMaxShearForceValue={frameMaxShearForceValue}
-            reactionValue={reactionValue}
-            frameMaxRotationValue={frameMaxRotationValue}
-            thermalFrameMaxTemperatureDeltaValue={thermalFrameMaxTemperatureDeltaValue}
-            thermalFrameMaxTemperatureGradientValue={thermalFrameMaxTemperatureGradientValue}
-            thermalBeamMaxTemperatureGradientValue={thermalBeamMaxTemperatureGradientValue}
-            thermalPlaneMaxTemperatureDeltaValue={thermalPlaneMaxTemperatureDeltaValue}
+            metrics={metrics}
             reportScopeLabel={reportScopeLabel}
             reportScopeHint={reportScopeHint}
           />
@@ -546,16 +514,7 @@ function WorkbenchInspectorInner({
             actionsPage={actionsPage}
             studyKind={studyKind}
             job={job}
-            tipDisplacement={tipDisplacement}
-            maxStressValue={maxStressValue}
-            frameMaxAxialForceValue={frameMaxAxialForceValue}
-            frameMaxShearForceValue={frameMaxShearForceValue}
-            reactionValue={reactionValue}
-            frameMaxRotationValue={frameMaxRotationValue}
-            thermalFrameMaxTemperatureDeltaValue={thermalFrameMaxTemperatureDeltaValue}
-            thermalFrameMaxTemperatureGradientValue={thermalFrameMaxTemperatureGradientValue}
-            thermalBeamMaxTemperatureGradientValue={thermalBeamMaxTemperatureGradientValue}
-            thermalPlaneMaxTemperatureDeltaValue={thermalPlaneMaxTemperatureDeltaValue}
+            metrics={metrics}
             reportScopeLabel={reportScopeLabel}
             reportScopeHint={reportScopeHint}
             createdAtValue={createdAtValue}

@@ -27,7 +27,7 @@
     "projectDescriptionField": "الوصف",
     "projectEmpty": "لا توجد مشاريع بعد.",
     "projectExported": "تم تصدير حزمة المشروع.",
-    "projectExportedPartial": "تم تصدير حزمة المشروع ببيانات جزئية. تعذر جلب بعض النماذج أو النتائج في الوقت المحدد.",
+    "projectExportedPartial": "تم تصدير حزمة المشروع جزئيًا. لم تُدرج النماذج أو النتائج التي تعذّرت قراءتها أو التحقق منها.",
     "projectHeatToThermo": "استخدام درجات الحرارة في الدراسة الحرارية",
     "projectHeatToThermoAction": "تم نقل النتائج الحرارية إلى الدراسة الحرارية",
     "projectImported": "تم استيراد حزمة المشروع.",

@@ -27,7 +27,7 @@
     "projectDescriptionField": "Deskripsi",
     "projectEmpty": "Belum ada proyek.",
     "projectExported": "Paket proyek diekspor.",
-    "projectExportedPartial": "Paket proyek diekspor dengan data sebagian. Beberapa model atau hasil tidak dapat diambil tepat waktu.",
+    "projectExportedPartial": "Paket proyek hanya diekspor sebagian. Model atau hasil yang tidak dapat dibaca atau diverifikasi tidak disertakan.",
     "projectHeatToThermo": "Gunakan suhu dalam studi termal",
     "projectHeatToThermoAction": "Hasil panas dipetakan ke studi termal",
     "projectImported": "Paket proyek diimpor.",

@@ -62,6 +62,32 @@ Smoke tests now live at:
 - [sdks/elixir/test/smoke_test.exs](elixir/test/smoke_test.exs)
 - [sdks/rust/tests/smoke.rs](rust/tests/smoke.rs)
 
+### Changing a shared FEM binding
+
+[The solver list](fem-solvers.json) is the allowlist for jobs that **all three**
+clients support through both project HTTP and direct Agent RPC. It is not an
+Agent permission list or a list of every workflow operator.
+
+1. Verify the Agent RPC and Web submission route already exist. Add a `kind`
+   to the list. The defaults are `solve_<kind>` and the RPC suffix with hyphens
+   in `/api/v1/fem/<slug>/jobs`. Use `method`, `slug` or `alias` only for exceptions.
+2. Add a runnable [minimal input](python/kyuubiki_sdk/solver_fixtures.py). Run
+   `./scripts/kyuubiki sync-sdk-solvers` from the repo root. Commit the generated
+   tables with the list; each client ships its own table, without runtime codegen.
+3. Run `./scripts/kyuubiki sdk-smoke` and, in `apps/web`, run
+   `mix test test/kyuubiki_web/fem_submit_routes_test.exs`. The first checks
+   for stale tables and invalid RPC names. The second checks route registration
+   and version binding. Neither replaces numerical validation.
+4. Compare a saved model submission with a direct solve using the same input,
+   including controls, convergence history and returned units. Reopen the project
+   and check the job and model version before using its results.
+
+`./scripts/kyuubiki sync-sdk-solvers --check` only checks the tables. Keep
+single-transport capabilities such as Rust direct `solid_tetra_p2` out of this
+list. A missing job path must never silently fall back to an unrecorded solve.
+
+### Client responsibilities
+
 Each SDK follows the same split:
 
 - `ControlPlaneClient`

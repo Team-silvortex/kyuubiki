@@ -100,6 +100,24 @@ document is good; it ensures no document is invisible.
 6. Avoid absolute local paths, machine-specific commands, or chat-only context
    in source docs.
 
+### Keep the design book current
+
+When a change moves responsibility between applications, introduces a control
+path or changes what proves completion, update the owning source first.
+Trace one user action through its owner, authority, durable record and
+failure behavior. A new test count by itself is not a design change.
+
+- Align the relevant [book](book.html) chapter, task links in [the map](README.md)
+  and chapter summary in [the manifest](book-manifest.json). Link to existing
+  evidence rather than copying a whole release log.
+- In a companion design review, separate the shipped build, development
+  candidate and next acceptance step. Keep historical records dated. Use a
+  source revision and shareable figure; never depend on a private workspace
+  URL or a developer's filesystem in this repository.
+- Run `make check-doc-book check-doc-inventory check-version-line`. Open the
+  changed chapter offline and follow the cross-links. A review date is not
+  a new package version or an installation record.
+
 ### Screenshots for user-facing changes
 
 When a documented GUI action, layout or visible result changes, include a

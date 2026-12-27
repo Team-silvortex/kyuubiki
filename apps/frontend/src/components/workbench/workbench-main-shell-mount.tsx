@@ -345,7 +345,6 @@ export function WorkbenchMainShellMount(props: WorkbenchMainShellMountProps) {
         language={props.language}
         isPending={props.isPending}
         isFrameLike={props.isFrameLike}
-        isThermalFrame={props.isThermalFrame}
         isBeam={props.isBeam}
         isTorsion={props.isTorsion}
         isHeatBar={props.isHeatBar}
@@ -384,16 +383,7 @@ export function WorkbenchMainShellMount(props: WorkbenchMainShellMountProps) {
         redoStack={props.redoStack}
         job={props.job}
         nodeCount={props.nodeCount}
-        tipDisplacement={props.tipDisplacement}
-        maxStressValue={props.maxStressValue}
-        frameMaxAxialForce={props.frameMaxAxialForce}
-        frameMaxShearForce={props.frameMaxShearForce}
-        reactionValue={props.reactionValue}
-        frameMaxRotationValue={props.frameMaxRotationValue}
-        thermalPlaneMaxTemperatureDelta={props.thermalPlaneMaxTemperatureDelta}
-        thermalFrameMaxTemperatureDelta={props.thermalFrameMaxTemperatureDelta}
-        thermalFrameMaxTemperatureGradient={props.thermalFrameMaxTemperatureGradient}
-        thermalBeamMaxTemperatureGradient={props.thermalBeamMaxTemperatureGradient}
+        metrics={props.metrics}
         planeHotspotFieldLabel={props.planeHotspotFieldLabel}
         planeHotspotElements={props.planeHotspotElements}
         planeThermalRows={props.planeThermalRows}
@@ -405,7 +395,6 @@ export function WorkbenchMainShellMount(props: WorkbenchMainShellMountProps) {
         heartbeatTone={props.heartbeatToneValue}
         translatedFailureReason={props.translatedFailureReason}
         jobIsActive={props.jobIsActive}
-        activeFrameLikeResult={props.activeFrameLikeResult}
         activeBeamLikeResult={props.activeBeamLikeResult}
         torsionResult={props.torsionResult}
         activePlaneInputModel={props.activePlaneInputModel}

@@ -1,5 +1,6 @@
 "use client";
 
+import { spatialSelectionGeometry } from "@/lib/workbench/result-window";
 import {
   analyzeTrussModel,
   getTrussBounds,
@@ -119,6 +120,7 @@ export function buildWorkbenchActiveResultState(props: Record<string, any>) {
   const activePlaneInputModel = isHeatPlane ? heatPlaneModel : planeModel;
   const activeResultWindow =
     resultWindow && job?.job_id === resultWindow.jobId && studyKind === resultWindow.studyKind ? resultWindow : null;
+  const geometryNodes = activeResultWindow?.geometryNodes ?? activeResultWindow?.nodes;
   const trussDiagnostics = mergeWorkbenchDiagnostics(
     isTruss ? analyzeTrussModel(trussModel, t, selectedNode) : null,
     analyzeWorkbenchComponentIntegrity({
@@ -163,7 +165,7 @@ export function buildWorkbenchActiveResultState(props: Record<string, any>) {
     activeResultWindow?.studyKind === "plane_quad_2d" ||
     activeResultWindow?.studyKind === "thermal_plane_triangle_2d" ||
     activeResultWindow?.studyKind === "thermal_plane_quad_2d"
-      ? activeResultWindow.nodes
+      ? geometryNodes
       : undefined;
   const planeWindowElements =
     activeResultWindow?.studyKind === "heat_plane_triangle_2d" ||
@@ -176,17 +178,17 @@ export function buildWorkbenchActiveResultState(props: Record<string, any>) {
     activeResultWindow?.studyKind === "thermal_plane_quad_2d"
       ? activeResultWindow.elements
       : undefined;
-  const trussWindowNodes = activeResultWindow?.studyKind === "truss_2d" ? activeResultWindow.nodes : undefined;
+  const trussWindowNodes = activeResultWindow?.studyKind === "truss_2d" ? geometryNodes : undefined;
   const trussWindowElements = activeResultWindow?.studyKind === "truss_2d" ? activeResultWindow.elements : undefined;
   const thermalTrussWindowNodes =
-    activeResultWindow?.studyKind === "thermal_truss_2d" ? activeResultWindow.nodes : undefined;
+    activeResultWindow?.studyKind === "thermal_truss_2d" ? geometryNodes : undefined;
   const thermalTrussWindowElements =
     activeResultWindow?.studyKind === "thermal_truss_2d" ? activeResultWindow.elements : undefined;
   const truss3dWindowNodes =
     activeResultWindow?.studyKind === "truss_3d" ||
     activeResultWindow?.studyKind === "thermal_truss_3d" ||
     activeResultWindow?.studyKind === "spring_3d"
-      ? activeResultWindow.nodes
+      ? geometryNodes
       : undefined;
   const truss3dWindowElements =
     activeResultWindow?.studyKind === "truss_3d" ||
@@ -194,36 +196,36 @@ export function buildWorkbenchActiveResultState(props: Record<string, any>) {
     activeResultWindow?.studyKind === "spring_3d"
       ? activeResultWindow.elements
       : undefined;
-  const beamWindowNodes = activeResultWindow?.studyKind === "beam_1d" ? activeResultWindow.nodes : undefined;
+  const beamWindowNodes = activeResultWindow?.studyKind === "beam_1d" ? geometryNodes : undefined;
   const beamWindowElements = activeResultWindow?.studyKind === "beam_1d" ? activeResultWindow.elements : undefined;
   const thermalBeamWindowNodes =
-    activeResultWindow?.studyKind === "thermal_beam_1d" ? activeResultWindow.nodes : undefined;
+    activeResultWindow?.studyKind === "thermal_beam_1d" ? geometryNodes : undefined;
   const thermalBeamWindowElements =
     activeResultWindow?.studyKind === "thermal_beam_1d" ? activeResultWindow.elements : undefined;
-  const torsionWindowNodes = activeResultWindow?.studyKind === "torsion_1d" ? activeResultWindow.nodes : undefined;
+  const torsionWindowNodes = activeResultWindow?.studyKind === "torsion_1d" ? geometryNodes : undefined;
   const torsionWindowElements =
     activeResultWindow?.studyKind === "torsion_1d" ? activeResultWindow.elements : undefined;
-  const heatBarWindowNodes = activeResultWindow?.studyKind === "heat_bar_1d" ? activeResultWindow.nodes : undefined;
+  const heatBarWindowNodes = activeResultWindow?.studyKind === "heat_bar_1d" ? geometryNodes : undefined;
   const heatBarWindowElements =
     activeResultWindow?.studyKind === "heat_bar_1d" ? activeResultWindow.elements : undefined;
   const thermalWindowNodes =
-    activeResultWindow?.studyKind === "thermal_bar_1d" ? activeResultWindow.nodes : undefined;
+    activeResultWindow?.studyKind === "thermal_bar_1d" ? geometryNodes : undefined;
   const thermalWindowElements =
     activeResultWindow?.studyKind === "thermal_bar_1d" ? activeResultWindow.elements : undefined;
-  const springWindowNodes = activeResultWindow?.studyKind === "spring_1d" ? activeResultWindow.nodes : undefined;
+  const springWindowNodes = activeResultWindow?.studyKind === "spring_1d" ? geometryNodes : undefined;
   const springWindowElements =
     activeResultWindow?.studyKind === "spring_1d" ? activeResultWindow.elements : undefined;
-  const spring2dWindowNodes = activeResultWindow?.studyKind === "spring_2d" ? activeResultWindow.nodes : undefined;
+  const spring2dWindowNodes = activeResultWindow?.studyKind === "spring_2d" ? geometryNodes : undefined;
   const spring2dWindowElements =
     activeResultWindow?.studyKind === "spring_2d" ? activeResultWindow.elements : undefined;
-  const spring3dWindowNodes = activeResultWindow?.studyKind === "spring_3d" ? activeResultWindow.nodes : undefined;
+  const spring3dWindowNodes = activeResultWindow?.studyKind === "spring_3d" ? geometryNodes : undefined;
   const spring3dWindowElements =
     activeResultWindow?.studyKind === "spring_3d" ? activeResultWindow.elements : undefined;
-  const frameWindowNodes = activeResultWindow?.studyKind === "frame_2d" ? activeResultWindow.nodes : undefined;
+  const frameWindowNodes = activeResultWindow?.studyKind === "frame_2d" ? geometryNodes : undefined;
   const frameWindowElements =
     activeResultWindow?.studyKind === "frame_2d" ? activeResultWindow.elements : undefined;
   const thermalFrameWindowNodes =
-    activeResultWindow?.studyKind === "thermal_frame_2d" ? activeResultWindow.nodes : undefined;
+    activeResultWindow?.studyKind === "thermal_frame_2d" ? geometryNodes : undefined;
   const thermalFrameWindowElements =
     activeResultWindow?.studyKind === "thermal_frame_2d" ? activeResultWindow.elements : undefined;
 
@@ -271,16 +273,25 @@ export function buildWorkbenchActiveResultState(props: Record<string, any>) {
                       : buildDisplayTrussElements(trussModel, trussResult, trussWindowElements);
   const trussBounds = getTrussBounds(nextDisplayTrussNodes);
 
+  const spatialResult = spring3dResult ?? thermalTruss3dResult ?? truss3dResult;
+  const context = activeResultWindow && spatialResult && props.spatialBudget
+    ? spatialSelectionGeometry(activeResultWindow, spatialResult,
+      props.selectedTruss3dNodes?.length ? props.selectedTruss3dNodes : selectedNode == null ? [] : [selectedNode],
+      props.spatialBudget)
+    : undefined;
+  // Only the renderer gets these adjacent members; keep raw page rows for exports and counts.
+  const spatialNodes = context?.nodes ?? truss3dWindowNodes;
+  const spatialElements = context?.elements ?? truss3dWindowElements;
   const displayTruss3dNodes = isSpring3d
-    ? buildDisplaySpring3dNodes(spring3dModel, spring3dResult, spring3dWindowNodes)
+    ? buildDisplaySpring3dNodes(spring3dModel, spring3dResult, spatialNodes)
     : isThermalTruss3d
-      ? buildDisplayThermalTruss3dNodes(thermalTruss3dModel, thermalTruss3dResult, truss3dWindowNodes)
-      : buildDisplayTruss3dNodes(truss3dModel, truss3dResult, truss3dWindowNodes);
+      ? buildDisplayThermalTruss3dNodes(thermalTruss3dModel, thermalTruss3dResult, spatialNodes)
+      : buildDisplayTruss3dNodes(truss3dModel, truss3dResult, spatialNodes);
   const displayTruss3dElements = isSpring3d
-    ? buildDisplaySpring3dElements(spring3dModel, spring3dResult, spring3dWindowElements)
+    ? buildDisplaySpring3dElements(spring3dModel, spring3dResult, spatialElements)
     : isThermalTruss3d
-      ? buildDisplayThermalTruss3dElements(thermalTruss3dModel, thermalTruss3dResult, truss3dWindowElements)
-      : buildDisplayTruss3dElements(truss3dModel, truss3dResult, truss3dWindowElements);
+      ? buildDisplayThermalTruss3dElements(thermalTruss3dModel, thermalTruss3dResult, spatialElements)
+      : buildDisplayTruss3dElements(truss3dModel, truss3dResult, spatialElements);
 
   const activePlaneResult = isHeatPlane
     ? (isHeatPlaneTriangle ? heatPlaneTriangleResult : heatPlaneQuadResult)

@@ -3,7 +3,7 @@
 import { applyStudyKindSelection, isWorkbenchStudyKind } from "@/components/workbench/workbench-study-kind-controller";
 import type { SidebarSection, WorkflowPanelTab } from "@/components/workbench/workbench-types";
 import type { WorkbenchStudyKind } from "@/lib/workbench/history";
-import { applyWorkbenchGovernancePatch } from "@/lib/workbench/governance";
+import { applyWorkbenchGovernancePatch, type workbenchRuntimeScope } from "@/lib/workbench/governance";
 
 const SIDEBAR_SECTIONS = ["study", "model", "workflow", "store", "library", "system"] as const;
 const STUDY_TABS = ["summary", "controls"] as const;
@@ -58,6 +58,7 @@ type ScriptNavControllerDeps = {
   handleLanguageChange: (value: string) => void;
   setTheme: (value: "linen" | "marine" | "graphite") => void;
   currentFrontendRuntimeMode: "orchestrated_gui" | "direct_mesh_gui";
+  getDirectRuntimeConflict: () => ReturnType<typeof workbenchRuntimeScope>["conflict"];
   setFrontendRuntimeMode: (value: "orchestrated_gui" | "direct_mesh_gui") => void;
   currentDirectMeshEndpointsText: string;
   setDirectMeshEndpointsText: (value: string) => void;
@@ -90,6 +91,7 @@ export async function handleWorkbenchScriptNavAction({
   handleLanguageChange,
   setTheme,
   currentFrontendRuntimeMode,
+  getDirectRuntimeConflict,
   setFrontendRuntimeMode,
   currentDirectMeshEndpointsText,
   setDirectMeshEndpointsText,
@@ -151,22 +153,25 @@ export async function handleWorkbenchScriptNavAction({
       return { ok: true, action, tabs };
     }
     case "settings/patch": {
+      const nextFrontendRuntimeMode = optionalChoice(payload, "frontendRuntimeMode", ["orchestrated_gui", "direct_mesh_gui"]);
+      const governedPatch = applyWorkbenchGovernancePatch({
+        currentFrontendRuntimeMode,
+        currentDirectMeshEndpointsText,
+        nextFrontendRuntimeMode,
+        nextDirectMeshEndpointsText:
+          typeof payload.directMeshEndpointsText === "string" ? payload.directMeshEndpointsText : undefined,
+      });
+      // Reject an impossible route before committing any part of the settings patch.
+      if (nextFrontendRuntimeMode === "direct_mesh_gui") {
+        const conflict = governedPatch.violation ?? getDirectRuntimeConflict();
+        if (conflict) throw new Error(`Cannot switch to direct_mesh_gui: ${conflict}`);
+      }
       if (typeof payload.language === "string" && payload.language.trim()) {
         handleLanguageChange(payload.language.trim());
       }
       if (payload.theme === "linen" || payload.theme === "marine" || payload.theme === "graphite") {
         setTheme(payload.theme);
       }
-      const governedPatch = applyWorkbenchGovernancePatch({
-        currentFrontendRuntimeMode,
-        currentDirectMeshEndpointsText,
-        nextFrontendRuntimeMode:
-          payload.frontendRuntimeMode === "orchestrated_gui" || payload.frontendRuntimeMode === "direct_mesh_gui"
-            ? payload.frontendRuntimeMode
-            : undefined,
-        nextDirectMeshEndpointsText:
-          typeof payload.directMeshEndpointsText === "string" ? payload.directMeshEndpointsText : undefined,
-      });
       if (typeof payload.directMeshEndpointsText === "string") setDirectMeshEndpointsText(governedPatch.directMeshEndpointsText);
       setFrontendRuntimeMode(governedPatch.frontendRuntimeMode);
       if (payload.directMeshSelectionMode === "healthiest" || payload.directMeshSelectionMode === "first_reachable") {

@@ -200,6 +200,7 @@ test("scripted version precondition is bound to the active model and only used f
 test("PWDT invoker preserves the canonical version history for real version write admission", async () => {
   const calls: string[] = [], args = baseArgs(calls);
   const invoke = createWorkbenchScriptInvoker({ ...args, selectedProjectId: "project-a", selectedModelId: "model-a",
+    getDirectRuntimeConflict: () => null,
     selectedVersionId: "version-a", recordSecurityAuditEvent: () => {}, appendScriptActionLog: () => {} });
   assert.equal((await invoke("model/renameSelectedVersion")).ok, true);
   assert.deepEqual(calls, ["update-version:version-a:model-a", "refresh-versions:model-a", "message:version renamed"]);
@@ -485,14 +486,15 @@ test("script save-as restores the newly created model after refreshing an existi
   assert.deepEqual(calls.filter((entry) => entry.startsWith("set-model:")), ["set-model:old-model", "set-model:model-created"]);
 });
 
-for (const action of ["model/save", "model/saveAs"]) {
-  test(`script ${action} reports a completed write without applying it to a changed workspace`, async () => {
+for (const action of ["model/save", "model/saveAs"]) for (const change of ["project", "draft"]) {
+  test(`script ${action} reports a completed write without applying it after a ${change} change`, async () => {
     const calls: string[] = [];
     const args = baseArgs(calls);
     const result = await handleWorkbenchScriptProjectModelAction({
       ...args, action, selectedProjectId: "project-a", selectedModelId: "model-a",
       refreshProjects: async (_bootstrap, _preferred, options) => {
         assert.equal(options?.preserveSelection, true);
+        if (change === "draft") return args.projectContext.draftChanged();
         args.projectContext.update({ projectId: "project-b", modelId: null, versionId: null });
       },
     });

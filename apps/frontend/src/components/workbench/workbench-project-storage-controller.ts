@@ -11,9 +11,11 @@ import {
   openPersistedWorkbenchVersion,
   openPersistedWorkbenchVersionById,
 } from "@/components/workbench/workbench-persisted-model-controller";
-import type { JobResultRecord, JobState } from "@/lib/api/fem-shared";
+import { captureWorkbenchApiAuthority } from "@/lib/api/auth-context";
 import { exportProjectBundle } from "@/lib/models/modeler";
+import { readProjectArchiveRecords } from "@/lib/workbench/project-archive-records";
 import { listWorkbenchMacroPresets, listWorkbenchSnippetPresets } from "@/lib/scripting/workbench-script-runtime";
+import type { WorkbenchJobHistoryBackendService } from "@/lib/workbench/job-history-backend-service-core";
 import { readWorkspaceStoreManifest } from "@/lib/workbench/store-manifest";
 import { solidFaceSlot } from "@/lib/workbench/solid-face-workspace";
 import type { WorkbenchProjectContext, WorkbenchProjectRefresh } from "@/lib/workbench/project-context";
@@ -53,26 +55,7 @@ type ProjectStorageControllerDeps = {
   loadedModelName: string;
   activeMaterial: string;
   studyKind: string;
-  jobHistory: JobState[];
-  axialForm: any;
-  heatBarModel: any;
-  heatPlaneModel: any;
-  thermalBarModel: any;
-  thermalBeamModel: any;
-  thermalFrameModel: any;
-  thermalTrussModel: any;
-  trussModel: any;
-  thermalTruss3dModel: any;
-  truss3dModel: any;
-  planeModel: any;
-  frameModel: any;
-  beamModel: any;
-  torsionModel: any;
-  springModel: any;
-  spring2dModel: any;
-  spring3dModel: any;
-  parametric: any;
-  round: (value: number, digits?: number) => number;
+  fetchJobHistory: WorkbenchJobHistoryBackendService["fetchHistory"];
   startTransition: (callback: () => void) => void;
   setMessage: (value: string) => void;
   setSelectedProjectId: (value: string | null) => void;
@@ -106,26 +89,7 @@ export function createWorkbenchProjectStorageController({
   loadedModelName,
   activeMaterial,
   studyKind,
-  jobHistory,
-  axialForm,
-  heatBarModel,
-  heatPlaneModel,
-  thermalBarModel,
-  thermalBeamModel,
-  thermalFrameModel,
-  thermalTrussModel,
-  trussModel,
-  thermalTruss3dModel,
-  truss3dModel,
-  planeModel,
-  frameModel,
-  beamModel,
-  torsionModel,
-  springModel,
-  spring2dModel,
-  spring3dModel,
-  parametric,
-  round,
+  fetchJobHistory,
   startTransition,
   setMessage,
   setSelectedProjectId,
@@ -183,69 +147,28 @@ export function createWorkbenchProjectStorageController({
     const ownsBinding = projectContext.captureBinding();
     const session = projectLibraryBackendService.scripts ? openProjectScripts() : null;
     const solidFaceCase = solidFaceSlot(projectContext, selectedProject.project_id).snapshot();
-    const modelDetailsSettled = await Promise.allSettled(
-      selectedProjectModels.map(async (model) => {
-        const modelEnvelope = await projectLibraryBackendService.fetchModel(model.model_id);
-        const versionsEnvelope = await projectLibraryBackendService.fetchModelVersions(model.model_id);
-        return {
-          model: modelEnvelope.model,
-          versions: versionsEnvelope.versions,
-        };
-      }),
-    );
-
-    // Read failures can be reported as partial. Successful but mismatched reads are never portable.
-    const modelIds = new Set<string>(), versionIds = new Set<string>();
-    const modelDetails = modelDetailsSettled.flatMap((entry, index) => {
-      if (entry.status !== "fulfilled") return [];
-      const { model, versions } = entry.value;
-      if (!model || model.project_id !== selectedProjectId || model.model_id !== selectedProjectModels[index].model_id ||
-          modelIds.has(model.model_id) || !Array.isArray(versions)) throw new Error(sourceChangedLabel);
-      modelIds.add(model.model_id);
-      for (const version of versions) {
-        if (!version?.version_id || version.project_id !== selectedProjectId || version.model_id !== model.model_id ||
-            versionIds.has(version.version_id)) throw new Error(sourceChangedLabel);
-        versionIds.add(version.version_id);
-      }
-      if (model.latest_version_id && !versions.some(v => v.version_id === model.latest_version_id)) throw new Error(sourceChangedLabel);
-      return [entry.value];
+    const ownsSource = captureWorkbenchApiAuthority("/api/v1/jobs", "/api/v1/models", "/api/v1/projects");
+    const assertCurrent = () => {
+      if (!ownsBinding() || !ownsSource() || projectContext.navigation.current()) throw new Error(sourceChangedLabel);
+    };
+    const archive = await readProjectArchiveRecords({
+      projectId: selectedProject.project_id, models: selectedProjectModels,
+      library: projectLibraryBackendService, fetchJobHistory,
+      fetchJob: id => adminDataBackendService.fetchJob(id), assertCurrent, sourceChangedLabel,
     });
-
-    // Runtime history is global; a project bundle must never include another project's results.
-    const projectJobs = jobHistory.filter((entry) => entry.project_id === selectedProject.project_id);
-    const resultJobs = projectJobs.filter((entry) => entry.has_result);
-    const resultCandidatesSettled = await Promise.allSettled(
-      resultJobs.map(async (historyJob): Promise<JobResultRecord | null> => {
-        const payload = await adminDataBackendService.fetchJob(historyJob.job_id);
-        if (payload.result === undefined || payload.result === null ||
-            payload.job.job_id !== historyJob.job_id ||
-            payload.job.project_id !== selectedProject.project_id) return null;
-        return {
-          job_id: historyJob.job_id,
-          status: payload.job.status,
-          worker_id: payload.job.worker_id,
-          result: payload.result,
-        };
-      }),
-    );
-    const results = resultCandidatesSettled.flatMap((entry) =>
-      entry.status === "fulfilled" && entry.value !== null ? [entry.value] : [],
-    );
     const assets = await session?.read();
-    if (!ownsBinding() || projectContext.navigation.current() || (assets && (assets.project_id !== selectedProjectId ||
-        assets.lese.bindings.some(link => link.model_id !== null && !modelIds.has(link.model_id))))) {
+    assertCurrent();
+    if (assets && (assets.project_id !== selectedProjectId ||
+        assets.lese.bindings.some(link => link.model_id !== null && !archive.modelIds.has(link.model_id)))) {
       throw new Error(sourceChangedLabel);
     }
-    const partial =
-      modelDetails.length !== selectedProjectModels.length ||
-      results.length !== resultJobs.length;
 
     return {
       bundle: exportProjectBundle({
         project: selectedProject,
         lese: assets?.lese,
-        models: modelDetails.map((entry) => entry.model),
-        modelVersions: modelDetails.flatMap((entry) => entry.versions),
+        models: archive.models,
+        modelVersions: archive.modelVersions,
         activeModelId: selectedModelId,
         activeVersionId: selectedVersionId,
         workspaceSnapshot: serializeCurrentModel(),
@@ -253,13 +176,12 @@ export function createWorkbenchProjectStorageController({
         automationPresets: listWorkbenchMacroPresets(selectedProject.project_id),
         snippetPresets: listWorkbenchSnippetPresets(selectedProject.project_id),
         storeManifest: readWorkspaceStoreManifest(selectedProject.project_id),
-        jobs: projectJobs,
-        results,
+        jobs: archive.jobs,
+        results: archive.results,
       }, format),
-      partial,
+      partial: archive.partial,
     };
   };
-
   const downloadProjectBundleJson = async () => {
     const selectedProject = getSelectedProject();
     return downloadWorkbenchProjectBundleJson({
@@ -385,7 +307,7 @@ export function createWorkbenchProjectStorageController({
       return;
     }
 
-    let isCurrent = projectContext.begin();
+    let isCurrent = projectContext.beginDraftAction();
     let ownsSource = () => false;
 
     return runWorkbenchLibraryTransition(startTransition, async () => {

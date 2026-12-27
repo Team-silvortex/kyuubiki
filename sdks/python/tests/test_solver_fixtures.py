@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import unittest
+from unittest.mock import patch
+
+from kyuubiki_sdk.control_plane import ControlPlaneClient
 
 from kyuubiki_sdk.solver_fixtures import (
     minimal_solver_payloads,
@@ -39,6 +42,17 @@ class SolverFixturesTest(unittest.TestCase):
         self.assertEqual(payloads["transient_heat_bar_1d"]["history_stride"], 2)
         self.assertGreaterEqual(len(payloads), 40)
 
+    def test_p_delta_pin_column_can_deflect_between_its_supports(self) -> None:
+        payload = minimal_solver_payloads()["frame_2d_p_delta"]
+        frame = payload["buckling"]["frame"]
+        nodes = frame["nodes"]
+        self.assertTrue(nodes[0]["fix_x"] and nodes[-1]["fix_x"])
+        self.assertTrue(any(not n["fix_x"] for n in nodes[1:-1]))
+        self.assertEqual(
+            [(e["node_i"], e["node_j"]) for e in frame["elements"]],
+            [(i, i + 1) for i in range(len(nodes) - 1)],
+        )
+
     def test_material_frame_fixture_exercises_the_fiber_section_contract(self) -> None:
         payload = minimal_solver_payloads()["frame_2d_material_p_delta"]
 
@@ -53,6 +67,34 @@ class SolverFixturesTest(unittest.TestCase):
                 sum(fiber["area"] for fiber in material["section_fibers"]),
                 0.01,
             )
+
+    def test_fixture_solvers_submit_to_their_own_project_routes(self) -> None:
+        client = ControlPlaneClient("http://127.0.0.1")
+        payloads = minimal_solver_payloads()
+        reply = {"job": {"job_id": "example"}}
+        with patch.object(client, "_request", return_value=reply) as request:
+            for method, kind in solver_fixture_rpc_methods().items():
+                slug = "axial-bar" if kind == "bar_1d" else method.removeprefix("solve_").replace("_", "-")
+                with self.subTest(kind=kind):
+                    request.reset_mock()
+                    self.assertIs(client.submit_fem_job(kind, payloads[kind]), reply)
+                    request.assert_called_once_with(f"/api/v1/fem/{slug}/jobs", "POST", payloads[kind])
+
+    def test_solver_aliases_are_not_open_ended_routes(self) -> None:
+        client = ControlPlaneClient("http://127.0.0.1")
+        with patch.object(client, "_request", return_value={"job": {"job_id": "example"}}) as request:
+            for alias, slug in [
+                (" AXIAL_BAR_1D ", "axial-bar"),
+                ("stokes_flow_plane_quad_2d", "stokes-flow-plane-quad-2d"),
+                ("stokes_flow_plane_triangle_2d", "stokes-flow-plane-triangle-2d"),
+            ]:
+                client.submit_fem_job(alias, {})
+                request.assert_called_with(f"/api/v1/fem/{slug}/jobs", "POST", {})
+            request.reset_mock()
+            for kind in ["solid_tetra_p2", "bogus_frame_4d", "bar_1d/jobs"]:
+                with self.assertRaisesRegex(ValueError, "unsupported solve kind"):
+                    client.submit_fem_job(kind, {})
+            request.assert_not_called()
 
     def test_covers_python_solver_rpc_table(self) -> None:
         payloads = minimal_solver_payloads()

@@ -57,6 +57,16 @@ test("the VM runs at the editor; widget requests and replies never leave Workben
   assert.deepEqual(upstream.at(-1),{type:"ack",phase:"done"});
 });
 
+test("a broken window channel stops the editor without impersonating a human takeover",()=>{
+  const {visit,editor,status,upstream}=local();
+  visit.leave();
+  visit.leave();
+  assert.deepEqual(editor,[{type:"stop",reason:"disconnected"}]);
+  assert.equal(status.at(-1),"disconnected");
+  assert.deepEqual(upstream,[]);
+  assert.equal(visit.closed(),true);
+});
+
 test("manual takeover cancels outstanding effects and rejects old visits without undo",async()=>{
   let release;
   const {visit,editor,upstream,status}=local(()=>new Promise(r=>{release=r;}));

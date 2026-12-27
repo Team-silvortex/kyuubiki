@@ -65,6 +65,7 @@ export function bindModelControl({ elements: e, state, research, hubDynamic: t, 
   });
   function openModelControl() {
     setAssistantPanelOpen(true); setAssistantMode("llm");
+    vault.activate();
     (run ? stops.at(-1) : !e.assistantBaseUrl.value ? picker.visible(e.assistantBaseUrl)
       : !e.assistantModelName.value ? picker.visible(e.assistantModelName) : e.assistantPrompt).focus();
   }
@@ -124,5 +125,5 @@ export function bindModelControl({ elements: e, state, research, hubDynamic: t, 
       e.assistantApprovePlan.checked = false; finish();
     }
   }
-  return { openModelControl, study };
+  return { openModelControl, study, resumeModelConnection: vault.activate };
 }

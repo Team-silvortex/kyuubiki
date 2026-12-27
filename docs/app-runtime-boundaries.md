@@ -21,6 +21,19 @@ The hard rule is:
 If we keep this split clean, the product can grow without turning the frontend
 into a hidden runtime controller or turning runtimes into UI-specific code.
 
+## One study across roles
+
+Automation does not transfer ownership. In a [Hub-led study](hub-architecture.md),
+Hub owns the connection and approved scope, Installer inspects the selected
+runtime, Workbench guards edits and verifies the saved inputs and results, and
+the Agent executes the task. No script inherits a model credential. Taking
+back the editor, asking the solver to stop and deciding whether a result
+still belongs to the current revision are separate operations.
+
+The [headless alternative](book-ch06-sdk-surfaces.html#choose-control) uses
+runtime contracts directly. It does not need a hidden Workbench, a bundled
+model provider or an interpreter in the engine.
+
 ## Four Product Roles
 
 ### `Hub`

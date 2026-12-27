@@ -50,6 +50,12 @@ pub(super) fn render(json: &str) -> Result<String, String> {
     if !valid_rows || r.notes.len() > 10 {
         return Err("study_document:readout".into());
     }
+    // Some reports already include the brand in their caption. Keep the
+    // selected trial visible in the tab without changing the saved readout.
+    let (tab, caption) = match r.caption.strip_prefix("Kyuubiki · ") {
+        Some(label) => (r.title.as_str(), label),
+        None => (r.caption.as_str(), r.caption.as_str()),
+    };
     let facts = r
         .facts
         .iter()
@@ -95,8 +101,8 @@ summary{{cursor:pointer;color:#0b6666;padding:16px 0}}pre{{font-size:13px;white-
 <details><summary>{} · JSON</summary><pre>{}</pre></details>
 </body></html>"#,
         text(&r.language),
-        text(&r.caption),
-        text(&r.caption),
+        text(tab),
+        text(caption),
         text(&r.title),
         text(&r.spec),
         text(&group),
@@ -131,6 +137,23 @@ mod tests {
     }
 
     #[test]
+    fn branded_study_uses_the_trial_title_and_a_single_brand() {
+        let raw = serde_json::json!({
+            "jobGroup": "p1",
+            "readout": {
+                "language": "en", "caption": "Kyuubiki · Harness / Lese",
+                "title": "Trial <A> & B #1", "details": "Data",
+                "notes": [], "spec": "Project", "facts": [["#1", "1 N"]]
+            }
+        })
+        .to_string();
+        let html = render(&raw).unwrap();
+        assert!(html.contains("<title>Kyuubiki · Trial &lt;A&gt; &amp; B #1</title>"));
+        assert!(html.contains("<b>KYUUBIKI</b><span>Harness / Lese</span>"));
+        assert!(html.contains(&format!("<pre>{}</pre>", text(&raw))));
+    }
+
+    #[test]
     fn offline_report_only_renders_text_and_keeps_the_original_record() {
         let raw = serde_json::json!({
             "jobGroup": "beam-study-1",
@@ -142,6 +165,7 @@ mod tests {
         })
         .to_string();
         let html = render(&raw).unwrap();
+        assert!(html.contains("<title>Kyuubiki · Cantilever</title>"));
         assert!(html.contains("A &amp; B") && html.contains("default-src 'none'"));
         assert!(!html.contains("<img") && !html.contains("<script"));
         assert!(html.contains(&format!("<pre>{}</pre>", text(&raw))));

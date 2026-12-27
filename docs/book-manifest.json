@@ -1,8 +1,8 @@
 {
   "schema_version": "kyuubiki.docs-book/v1",
   "title": "Kyuubiki Book",
-  "version_line": "daji 3.10.5",
-  "current_development_version": "3.10.5",
+  "version_line": "daji 3.10.6",
+  "current_development_version": "3.10.6",
   "formal_release_target": "daji 3.0.0",
   "entry_html": "docs/book.html",
   "tutorial_entry_html": "docs/tutorials.html",
@@ -37,7 +37,7 @@
       "id": "architecture-boundaries",
       "title": "Hard architecture boundaries",
       "chapter_page": "docs/book-ch03-architecture-boundaries.html",
-      "summary": "Role split, authority boundaries and scope-aware tensor recalibration across shells, orchestrator, agents and SDKs.",
+      "summary": "Trace a study from Hub approval through Installer and Workbench to a checked Agent result. Separate execution, takeover and evidence in the coverage tensor.",
       "sources": [
         "docs/current-architecture-map.md",
         "docs/module-architecture.md",
@@ -78,7 +78,7 @@
       "id": "sdk-surfaces",
       "title": "SDK and automation surfaces",
       "chapter_page": "docs/book-ch06-sdk-surfaces.html",
-      "summary": "Rust operator SDK, headless SDKs, and frontend-owned automation contract.",
+      "summary": "Rust operator development, headless control by native callback or optional Lese adapter, model collaboration and desktop automation.",
       "sources": [
         "docs/operator-sdk.md",
         "docs/headless-sdks.md",

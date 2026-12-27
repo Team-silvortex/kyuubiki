@@ -14,7 +14,8 @@ export function zoomTruss3dAt(camera: CameraState, anchor: { x: number; y: numbe
 }
 
 export function focusTruss3d(camera: CameraState, bounds: ReturnType<typeof buildProjectedBounds>,
-  projection: ProjectionMode, nodes: readonly Pick<DisplayTruss3dNode, "x" | "y" | "z">[]) {
+  projection: ProjectionMode, nodes: readonly Pick<DisplayTruss3dNode, "x" | "y" | "z">[],
+  context: readonly Pick<DisplayTruss3dNode, "x" | "y" | "z">[] = []) {
   if (!nodes.length) return { ...camera, zoom: 1, panX: 0, panY: 0 };
   const fit = { ...camera, zoom: 1, panX: 0, panY: 0 };
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -23,7 +24,18 @@ export function focusTruss3d(camera: CameraState, bounds: ReturnType<typeof buil
     minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
     maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y);
   }
-  const zoom = nodes.length === 1 ? Math.max(8, camera.zoom) : clampZoom(Math.min(600 / Math.max(maxX - minX, 1e-6), 220 / Math.max(maxY - minY, 1e-6)));
+  let zoom = nodes.length === 1 ? Math.max(8, camera.zoom) : clampZoom(Math.min(600 / Math.max(maxX - minX, 1e-6), 220 / Math.max(maxY - minY, 1e-6)));
+  // A lone joint has zero extent. For compact structures fit the surrounding
+  // frame about that joint rather than magnifying it until all supports vanish.
+  if (nodes.length === 1 && context.length && context.length <= 32) {
+    const {width,height} = TRUSS3D_PROJECTION;
+    for (const node of context) {
+      const p = projectTruss3dPoint(node,bounds,fit,projection);
+      zoom = Math.min(zoom, width*0.48/Math.max(Math.abs(p.x-minX),1e-6),
+        height*0.48/Math.max(Math.abs(p.y-minY),1e-6));
+    }
+    zoom = clampZoom(zoom);
+  }
   return { ...camera, zoom, panX: (TRUSS3D_PROJECTION.centerX - (minX + maxX) / 2) * zoom,
     panY: (TRUSS3D_PROJECTION.centerY - (minY + maxY) / 2) * zoom };
 }

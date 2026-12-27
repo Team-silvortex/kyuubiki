@@ -18,7 +18,7 @@ defmodule KyuubikiSdk.AgentClient do
              poll_interval: poll_interval,
              timeout: timeout
            ) do
-      {:ok, build_run_outcome(session, outcome, include_result)}
+      build_run_outcome(session, outcome, include_result)
     end
   end
 
@@ -36,7 +36,7 @@ defmodule KyuubikiSdk.AgentClient do
              poll_interval: poll_interval,
              timeout: timeout
            ) do
-      {:ok, build_run_outcome(session, outcome, include_result, graph)}
+      build_run_outcome(session, outcome, include_result, graph)
     end
   end
 
@@ -53,7 +53,7 @@ defmodule KyuubikiSdk.AgentClient do
              poll_interval: poll_interval,
              timeout: timeout
            ) do
-      {:ok, build_run_outcome(session, outcome, include_result, graph)}
+      build_run_outcome(session, outcome, include_result, graph)
     end
   end
 
@@ -61,15 +61,8 @@ defmodule KyuubikiSdk.AgentClient do
     include_result = Keyword.get(opts, :include_result, true)
 
     with {:ok, client} <- fetch_control_plane(session),
-         {:ok, job} <- KyuubikiSdk.ControlPlaneClient.fetch_job(client, job_id) do
-      result =
-        if include_result do
-          case KyuubikiSdk.ControlPlaneClient.fetch_result(client, job_id) do
-            {:ok, payload} -> payload
-            _ -> nil
-          end
-        end
-
+         {:ok, job} <- KyuubikiSdk.ControlPlaneClient.fetch_job(client, job_id),
+         {:ok, result} <- read_result(client, job_id, include_result) do
       {:ok, %{job: job, result: result}}
     end
   end
@@ -92,7 +85,7 @@ defmodule KyuubikiSdk.AgentClient do
     max_pages = Keyword.get(opts, :max_pages)
 
     Stream.resource(
-      fn -> %{offset: start_offset, pages: 0, done: false} end,
+      fn -> %{offset: start_offset, total: nil, pages: 0, done: is_integer(max_pages) and max_pages <= 0} end,
       fn
         %{done: true} = state ->
           {:halt, state}
@@ -102,15 +95,19 @@ defmodule KyuubikiSdk.AgentClient do
 
           case browse_result_chunks(session, job_id, kind, page_opts) do
             {:ok, page} ->
-              returned = page["returned"] || 0
-              total = page["total"] || 0
+              returned = page["returned"]
+              total = page["total"]
+
+              if state.total != nil and total != state.total do
+                raise Error.rpc("result total changed during scan", code: "result_shape")
+              end
               next_pages = pages + 1
 
               done =
                 returned <= 0 or offset + returned >= total or
                   (is_integer(max_pages) and next_pages >= max_pages)
 
-              {[page], %{state | offset: offset + returned, pages: next_pages, done: done}}
+              {[page], %{state | offset: offset + returned, total: total, pages: next_pages, done: done}}
 
             {:error, reason} ->
               raise reason
@@ -121,12 +118,29 @@ defmodule KyuubikiSdk.AgentClient do
   end
 
   def run_study_with_retry(session, solve_kind, payload, opts \\ []) do
-    max_attempts = Keyword.get(opts, :max_attempts, 3)
-    retry_on = MapSet.new(Keyword.get(opts, :retry_on, [:timeout, :transport]))
-    backoff = Keyword.get(opts, :backoff, 1_000)
-    backoff_multiplier = Keyword.get(opts, :backoff_multiplier, 2.0)
-    run_opts = Keyword.take(opts, [:poll_interval, :timeout, :include_result])
-    do_run_study_with_retry(session, solve_kind, payload, max_attempts, retry_on, backoff, backoff_multiplier, run_opts, 1, [])
+    policy = %{
+      max_attempts: Keyword.get(opts, :max_attempts, 3),
+      retry_on: MapSet.new(Keyword.get(opts, :retry_on, [:timeout, :transport])),
+      backoff: Keyword.get(opts, :backoff, 1_000),
+      multiplier: Keyword.get(opts, :backoff_multiplier, 2.0)
+    }
+
+    wait_opts = Keyword.take(opts, [:poll_interval, :timeout])
+
+    if is_integer(policy.max_attempts) and policy.max_attempts > 0 do
+      with {:ok, submitted} <- Session.submit_job(session, solve_kind, payload),
+           {:ok, waited, retry} <-
+             retry_read(fn -> Session.wait_for_job(session, submitted["job"]["job_id"], wait_opts) end,
+                        {policy, 1, []}),
+           outcome = Map.put(waited, :submitted, submitted),
+           include_result = Keyword.get(opts, :include_result, true),
+           {:ok, result, {_, attempt, errors}} <-
+             retry_read(fn -> build_run_outcome(session, outcome, include_result) end, retry) do
+        {:ok, Map.merge(result, %{attempt_count: attempt, attempts: Enum.reverse(errors)})}
+      end
+    else
+      {:error, %Error{type: :validation, message: "max_attempts must be positive"}}
+    end
   end
 
   def classify_failure(opts) when is_list(opts) do
@@ -147,26 +161,21 @@ defmodule KyuubikiSdk.AgentClient do
     end
   end
 
-  defp maybe_fetch_result(session, %{"job" => %{"job_id" => job_id, "status" => "completed"}}, true) do
-    case fetch_control_plane(session) do
-      {:ok, client} ->
-        case KyuubikiSdk.ControlPlaneClient.fetch_result(client, job_id) do
-          {:ok, result} -> result
-          _ -> nil
-        end
+  defp read_result(client, job_id, true), do: KyuubikiSdk.ControlPlaneClient.fetch_result(client, job_id)
+  defp read_result(_client, _job_id, false), do: {:ok, nil}
 
-      _ ->
-        nil
+  defp build_run_outcome(session, outcome, include_result, workflow_graph \\ nil) do
+    job = outcome.terminal["job"]
+    with {:ok, client} <- fetch_control_plane(session),
+         {:ok, result} <- read_result(client, job["job_id"], include_result and job["status"] == "completed") do
+      {:ok, run_outcome(outcome, result, workflow_graph)}
     end
   end
 
-  defp maybe_fetch_result(_session, _terminal, _include_result), do: nil
-
-  defp build_run_outcome(session, outcome, include_result, workflow_graph \\ nil) do
+  defp run_outcome(outcome, result, workflow_graph) do
     terminal = outcome[:terminal]
     submitted = outcome[:submitted]
     history = outcome[:history]
-    result = maybe_fetch_result(session, terminal, include_result)
 
     {output_manifest, validated_outputs} =
       case {workflow_graph, result} do
@@ -226,36 +235,25 @@ defmodule KyuubikiSdk.AgentClient do
     end
   end
 
-  defp do_run_study_with_retry(session, solve_kind, payload, max_attempts, retry_on, backoff, backoff_multiplier, run_opts, attempt, attempts) do
-    case run_study(session, solve_kind, payload, run_opts) do
-      {:ok, outcome} ->
-        {:ok, Map.merge(outcome, %{attempt_count: attempt, attempts: Enum.reverse(attempts)})}
+  # A lost submit acknowledgement cannot prove that the job was never queued.
+  defp retry_read(read, {policy, attempt, errors} = retry) do
+    case read.() do
+      {:ok, value} ->
+        {:ok, value, retry}
 
-      {:error, reason} ->
+      {:error, %Error{code: code}} = error when code in ["job_identity", "result_shape"] ->
+        error
+
+      {:error, reason} = error ->
         classification = classify_error(reason)
 
-        next_attempts = [
-          %{attempt: attempt, classification: classification, message: Exception.message(reason)}
-          | attempts
-        ]
-
-        if attempt >= max_attempts or not MapSet.member?(retry_on, classification) do
-          {:error, reason}
+        if attempt < policy.max_attempts and MapSet.member?(policy.retry_on, classification) do
+          failure = %{attempt: attempt, classification: classification, message: Exception.message(reason)}
+          Process.sleep(policy.backoff)
+          next = %{policy | backoff: round(policy.backoff * policy.multiplier)}
+          retry_read(read, {next, attempt + 1, [failure | errors]})
         else
-          Process.sleep(backoff)
-
-          do_run_study_with_retry(
-            session,
-            solve_kind,
-            payload,
-            max_attempts,
-            retry_on,
-            round(backoff * backoff_multiplier),
-            backoff_multiplier,
-            run_opts,
-            attempt + 1,
-            next_attempts
-          )
+          error
         end
     end
   end

@@ -31,12 +31,19 @@ Platform credential backends are intentionally different:
   uses the native credential service (Keychain on macOS, Credential Manager on
   Windows, Secret Service on Linux) under `com.kyuubiki.hub.model.v1`. The
   account is scoped to a protocol and a digest of the exact HTTPS completion
-  URL. The public connection picker retains only the URL and protocol, not
-  a token, token fingerprint or access grant. Never put secrets in an address.
-  The native layer uses a random revision to reject stale updates and requests;
-  it does not return stored keys to the WebView. A manually typed key stays a
-  session override unless explicitly saved. Removing a local key is **not**
-  provider revocation. No plaintext fallback exists when the vault is locked.
+  URL. Picker preferences can also include a model ID and last response time,
+  never a token, token fingerprint or credential revision. Never put secrets in
+  an address. A typed key overrides the saved one for the session unless saved.
+- Hub restores the picker on startup without unlocking the vault. Opening
+  model controls or reviewing an AI study can trigger an OS prompt. Only the
+  native Hub holds the unlocked saved record. It checks a random revision and
+  reuses one connection for up to 15 idle minutes or one hour total. A new
+  binding, explicit device check, replace, delete, or a matching HTTP 401/403
+  invalidates that unlock. An in-flight request can still finish.
+- After changes outside this Hub process, use **Check saved key** to refresh
+  immediately; an already unlocked copy can otherwise remain valid until
+  expiry. Revoke at the provider to invalidate a key, not just on this device.
+  No plaintext fallback exists when the vault is locked.
 - browser shells use in-memory or remote-session state and must not persist
   private keys locally
 - mobile WebView shells use platform secure storage through the native shell,

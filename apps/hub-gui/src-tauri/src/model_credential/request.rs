@@ -44,7 +44,7 @@ pub(super) fn validate(protocol: &str, body: &str) -> Result<()> {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Reply {
-    status: u16,
+    pub(super) status: u16,
     request_id: Option<String>,
     body: Value,
 }

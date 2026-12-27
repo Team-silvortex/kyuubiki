@@ -1,8 +1,10 @@
 "use client";
 
+import { viewportViewBox } from "@/lib/workbench/viewport-space";
 import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent, KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   lineInsideViewport,
+  linePageLabels,
   planeStressFill,
   pointInsideViewport,
   projectTruss3dPoint,
@@ -21,6 +23,7 @@ import {
 } from "@/components/workbench/workbench-viewport-core";
 
 import { CasePeakGlyph, renderLoadGlyph, renderSupportGlyph, Viewport2dClip } from "./workbench-viewport-glyphs";
+import { buildPlaneNodeIndex } from "./workbench-plane-topology";
 
 export function renderAxialViewport({
   axialLength,
@@ -48,7 +51,7 @@ export function renderAxialViewport({
     : 80 + (x / axialLength) * 800;
   const solved = axialNodes.every(node => Number.isFinite(node.displacement));
   return (
-    <svg viewBox="0 0 980 460" className="viewport-svg" aria-label="Axial bar response">
+    <svg viewBox={viewportViewBox} className="viewport-svg" aria-label="Axial bar response">
       <defs>
         <linearGradient id="beamGradient" x1="0%" y1="0%" x2="100%" y2="0%">
           <stop offset="0%" stopColor="var(--accent-cool)" />
@@ -166,18 +169,24 @@ export function renderLineViewport({
   svgStyle?: { width: string; minWidth: string };
 }) {
   const isTruss = studyKind === "truss_2d" || studyKind === "thermal_truss_2d";
+  const heatBar = studyKind === "heat_bar_1d";
+  const dense = (heatBar || studyKind === "beam_1d" || studyKind === "thermal_beam_1d") && visibleTrussNodes.length > 12;
+  const pageLabels = dense ? linePageLabels(visibleTrussNodes, trussBounds, selectedNode, memberDraftNodes) : null;
+  // Element endpoints are global node indices, not offsets within this page.
+  const nodes = buildPlaneNodeIndex(displayTrussNodes);
   const scale = caseScale ?? lineScale ?? (isTruss ? 1 : 10000);
   const clip = peer ? "viewportClipTrussB" : "viewportClipTruss";
   const prefix = caseDifference ? "Δ" : "";
   const peakPoint = casePeak && toSvgPoint(casePeak, trussBounds);
   return (
     <svg
-      viewBox="0 0 980 460"
+      viewBox={viewportViewBox}
       className="viewport-svg"
       style={svgStyle}
       aria-label="2d line response"
-      data-line-scale={trussResult ? scale : undefined}
+      data-line-scale={trussResult && !heatBar ? scale : undefined}
       onPointerLeave={onStopDraggingNode}
+      onPointerCancel={onStopDraggingNode}
       onPointerMove={onTrussPointerMove}
       onPointerUp={onStopDraggingNode}
     >
@@ -197,23 +206,26 @@ export function renderLineViewport({
         </tspan>}
       </text> : null}
       <g clipPath={"url(#" + clip + ")"}>
-        {visibleTrussElements.map((element) => {
+        {visibleTrussElements.map((element, position) => {
           if (element.material_id && hiddenTrussMaterialIds.includes(element.material_id)) return null;
-          const start = toSvgPoint(displayTrussNodes[element.node_i], trussBounds);
-          const end = toSvgPoint(displayTrussNodes[element.node_j], trussBounds);
+          const a = nodes.get(element.node_i), b = nodes.get(element.node_j);
+          if (!a || !b) return null;
+          const start = toSvgPoint(a, trussBounds);
+          const end = toSvgPoint(b, trussBounds);
           if (!lineInsideViewport(start, end)) return null;
           const active = selectedElement === element.index || selectedMemberSet?.has(element.index);
 
           return (
             <line
               key={`base-${element.id}`}
+              data-line-element={element.index}
               x1={start.x}
               y1={start.y}
               x2={end.x}
               y2={end.y}
               className={`bar bar--base${active ? " bar--selected" : ""}${focusedFrameElement === element.index ? " bar--focused" : ""}`}
               style={{
-                stroke: caseScale !== undefined ? trussElementColors[element.index] : active ? "var(--accent)" :
+                stroke: caseScale !== undefined ? trussElementColors[position] : active ? "var(--accent)" :
                   (studyKind === "thermal_frame_2d" || studyKind === "frame_2d" || studyKind === "beam_1d" || studyKind === "thermal_beam_1d" || studyKind === "torsion_1d" || studyKind === "spring_1d" || studyKind === "spring_2d") && trussResult
                     ? planeStressFill(
                         frameResultField === "axial_stress"
@@ -233,7 +245,7 @@ export function renderLineViewport({
                                         : Math.abs(element.max_combined_stress ?? 0),
                         frameResultFieldMax,
                       )
-                    : trussElementColors[element.index],
+                    : trussElementColors[position],
               }}
               onPointerDown={(event) => {
                 if (isModelMode) {
@@ -242,30 +254,33 @@ export function renderLineViewport({
                 }
               }}
             >
-              {caseScale !== undefined && <title>{element.id} · {prefix}{studyKind === "frame_2d" || studyKind === "beam_1d" ? "σₘₐₓ" : "σ"} {element.stress.toExponential(4)} Pa</title>}
+              {heatBar && trussResult && <title>{element.id} · {trussLegend}: {element.stress.toExponential(4)} W/m²</title>}
+              {caseScale !== undefined && !heatBar && <title>{element.id} · {prefix}{studyKind === "frame_2d" || studyKind === "beam_1d" ? "σₘₐₓ" : "σ"} {element.stress.toExponential(4)} Pa</title>}
             </line>
           );
         })}
 
-        {trussResult
+        {trussResult && !heatBar
           ? visibleTrussElements.flatMap((element, index) => {
               if (element.material_id && hiddenTrussMaterialIds.includes(element.material_id)) return [];
               if (index % trussDeformedStep !== 0) return [];
-              const start = toSvgPoint({ x: displayTrussNodes[element.node_i].x + displayTrussNodes[element.node_i].ux * scale, y: displayTrussNodes[element.node_i].y + displayTrussNodes[element.node_i].uy * scale }, trussBounds);
-              const end = toSvgPoint({ x: displayTrussNodes[element.node_j].x + displayTrussNodes[element.node_j].ux * scale, y: displayTrussNodes[element.node_j].y + displayTrussNodes[element.node_j].uy * scale }, trussBounds);
+              const a = nodes.get(element.node_i), b = nodes.get(element.node_j);
+              if (!a || !b) return [];
+              const start = toSvgPoint({ x: a.x + a.ux * scale, y: a.y + a.uy * scale }, trussBounds);
+              const end = toSvgPoint({ x: b.x + b.ux * scale, y: b.y + b.uy * scale }, trussBounds);
               if (!lineInsideViewport(start, end, 80)) return [];
               if (caseDifference) {
                 const id = "caseMovement-" + element.index;
                 return <g key={id}>
                   <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={start.x} y1={start.y} x2={end.x} y2={end.y}>
-                    <stop offset="0%" stopColor={displayTrussNodes[element.node_i].deltaColor} />
-                    <stop offset="100%" stopColor={displayTrussNodes[element.node_j].deltaColor} />
+                    <stop offset="0%" stopColor={a.deltaColor} />
+                    <stop offset="100%" stopColor={b.deltaColor} />
                   </linearGradient>
                   <line x1={start.x} y1={start.y} x2={end.x} y2={end.y}
                     className="bar bar--deformed-truss" style={{ stroke: "url(#" + id + ")" }} />
                 </g>;
               }
-              return <line key={`def-${element.id}`} x1={start.x} y1={start.y} x2={end.x} y2={end.y}
+              return <line key={`def-${element.id}`} data-line-deformed={element.index} x1={start.x} y1={start.y} x2={end.x} y2={end.y}
                 className="bar bar--deformed-truss" style={caseScale !== undefined ? { stroke: "var(--accent)" } : undefined} />;
             })
           : null}
@@ -274,19 +289,21 @@ export function renderLineViewport({
           const point = toSvgPoint(node, trussBounds);
           if (!pointInsideViewport(point, 26)) return [];
           const active = selectedNode === node.index || selectedNodeSet?.has(node.index);
-          const showLabel = index % trussLabelStep === 0 || selectedNode === node.index || memberDraftNodes.includes(node.index);
-          const showMarker = index % trussMarkerStep === 0 || showLabel || active || (trussNodeIssues[node.index] ?? []).length > 0;
+          const showLabel = pageLabels ? pageLabels.has(node.index)
+            : index % trussLabelStep === 0 || selectedNode === node.index || memberDraftNodes.includes(node.index);
+          const showMarker = (dense ? node.load_y !== 0 || node.fix_x || (!heatBar && node.fix_y) : index % trussMarkerStep === 0)
+            || showLabel || active || (trussNodeIssues[node.index] ?? []).length > 0;
           if (!showMarker) return [];
           const deformed = toSvgPoint({ x: node.x + node.ux * scale, y: node.y + node.uy * scale }, trussBounds);
           return (
-            <g key={node.id}>
-              {!caseDifference && renderSupportGlyph(point, node, `support-${node.id}`)}
-              {!caseDifference && renderLoadGlyph(point, node, `load-${node.id}`)}
+            <g key={node.id} data-line-node={node.index}>
+              {!caseDifference && !heatBar && renderSupportGlyph(point, node, `support-${node.id}`)}
+              {!caseDifference && !heatBar && renderLoadGlyph(point, node, `load-${node.id}`)}
               {trussHotspotNodes.includes(node.index) ? <circle cx={point.x} cy={point.y} r={isModelMode ? 16 : 12} className="node-hotspot-ring" /> : null}
               <circle
                 cx={point.x}
                 cy={point.y}
-                r={isModelMode ? 10 : 7}
+                r={dense && !active ? 3 : isModelMode ? 10 : 7}
                 className={`node-base${active ? " node-base--active" : ""}${memberDraftNodes.includes(node.index) ? " node-base--draft" : ""}${(trussNodeIssues[node.index] ?? []).length > 0 ? " node-base--warning" : ""}`}
                 onPointerDown={() => {
                   if (isModelMode) onStartTrussNodeDrag(node.index);
@@ -295,8 +312,8 @@ export function renderLineViewport({
                 {caseScale !== undefined && <title>{node.id} · |{prefix}u| {Math.hypot(node.ux, node.uy).toExponential(4)} m · {prefix}ux {node.ux.toExponential(4)} · {prefix}uy {node.uy.toExponential(4)} m</title>}
               </circle>
               {showLabel && (!peakPoint || Math.abs(point.x - peakPoint.x) > 70 || Math.abs(point.y - peakPoint.y) > 45)
-                ? <text x={point.x + 12} y={point.y - 10} className="node-label">{node.id}</text> : null}
-              {trussResult && pointInsideViewport(deformed, 80) ? <circle cx={deformed.x} cy={deformed.y} r={5}
+                ? <text x={point.x + (dense ? 0 : 12)} y={point.y - 10} textAnchor={dense ? "middle" : "start"} className="node-label">{node.id}</text> : null}
+              {trussResult && !heatBar && pointInsideViewport(deformed, 80) ? <circle cx={deformed.x} cy={deformed.y} r={dense ? 3 : 5}
                 className="node-deformed" style={node.deltaColor ? { fill: node.deltaColor } : undefined}>
                 {caseDifference && <title>{node.id} · |Δu| {Math.hypot(node.ux, node.uy).toExponential(4)} m</title>}
               </circle> : null}
@@ -401,7 +418,7 @@ export function renderTruss3dViewport({
 }) {
   return (
     <svg
-      viewBox="0 0 980 460"
+      viewBox={viewportViewBox}
       className="viewport-svg"
       style={svgStyle}
       aria-label="3d truss response"

@@ -75,14 +75,14 @@ export function workbenchVisit(invoke, Channel = window.__TAURI__?.core?.Channel
   }
   // The Hub authors and checks decisions. Workbench owns its own VM and
   // effect registry; no per-widget remote commands cross this boundary.
-  async function run(scope,source) {
+  async function run(scope,source,control) {
     if (scope?.window!=="workbench" || !live || pending || closed || complete) throw Error("lese:scope");
     let timer;
     try {
       return await new Promise((resolve,reject)=>{
         pending={session:scope.session,epoch:scope.epoch,resolve,reject};
         timer=setTimeout(lost,18_000);
-        void send({type:"program",scope,source});
+        void send({type:"program",scope,source,...(control!==undefined && {control})});
       });
     } finally { clearTimeout(timer); }
   }

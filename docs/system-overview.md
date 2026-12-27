@@ -1,96 +1,44 @@
 # System Overview
 
-Kyuubiki is now best understood as three cooperating programs with a shared
-contract surface:
-
-- `Frontend GUI`
-  The browser workbench and installer GUI.
-- `Control plane`
-  The Elixir/Plug orchestration layer, served through Bandit.
-- `Solver data plane`
-  Rust engine crates and headless Rust agents.
-
-In the `daji 3.x` line, those programs now carry a broader operator
-family than the early truss-only baseline. The shared stack spans:
-
-- axial and thermal bars
-- spring studies in `1D / 2D / 3D`
-- beams, torsion shafts, and `2D` frames
-- truss studies in `2D / 3D`
-- plane studies with triangle and quad elements
-
-On the desktop product side, Kyuubiki also now needs three cooperating GUI
-surfaces:
-
-- `Hub`
-  desktop entrypoint, runtime launcher, and operator shell
-- `Workbench`
-  focused modeling and analysis surface
-- `Installer`
-  bootstrap and heavier deployment setup surface
-
-Those GUI surfaces and runtime layers are intentionally not the same thing.
-
-- `Hub` is the system entrypoint, not the control plane
-- `Workbench` is the engineering workflow surface, not the runtime fleet manager
-- `Installer` is the deployment/lifecycle surface, not the modeling surface
-- `agent` and `runtime` layers are execution peers, not frontend submodules
-
-## Repository anchor
-
-Those runtime layers map cleanly onto the monorepo:
-
-- `apps/frontend`
-  browser workbench and UI state
-- `apps/web`
-  control-plane API and persistence
-- `workers/rust`
-  solver kernels, engine crates, agents, and CLI runtime
-
-See [repository-structure.md](repository-structure.md)
-for the fuller directory map.
-
-For the stricter runtime-side split between Rust agents, Elixir orchestration,
-and product shells, see
-[agent-orchestrator-boundary.md](agent-orchestrator-boundary.md).
-
-The relationship between `Hub` and `control plane` is intentional:
-
-- the Hub is not the control plane
-- the control plane is one runtime workload the Hub can manage
-- a local orchestrator is only the default managed target, not the only one
-
-That design keeps the desktop entrypoint compatible with:
-
-- local single-machine stacks
-- remote control planes
-- several control-plane targets in one operator session
-- local bundle and packaging work even when no control plane is running
-
-See [app-runtime-boundaries.md](app-runtime-boundaries.md)
-for the stricter role split.
+Kyuubiki is a programmable FEM system. The same engineering problem can
+start as a human edit, an approved model proposal in Hub, or a headless
+program. The solver still receives typed inputs. Neither a model's answer
+nor a green dashboard is evidence that a particular design was solved.
 
 ## Product boundary
 
-Use this file for the whole-system picture, not for the full product-role rule
-book.
+| Question | Owner | What crosses the boundary |
+| --- | --- | --- |
+| What is the goal, and what did the operator approve? | [Hub](hub-architecture.md) | Request, selected route, limits and a scoped visit; not the provider key |
+| What can actually run here? | [Installer](installer-remote-control.md) and the runtime | Deployment state, checked peers and capabilities; not authority to edit the project |
+| What exactly changed? | [Workbench](current-architecture-map.md#approved-study-path) | Project, model version, inputs with units, job and verified result |
+| Where is the job run and retained? | [Orchestra or direct Agent](agent-orchestrator-boundary.md) | A control-plane record or a direct solver reply, not interchangeable persistence |
+| What computation happens? | Rust Agent, engine and operators | Accepted task, numerical result and diagnostics |
 
-The short version is:
+These are responsibilities, not a requirement to run every process.
+[Headless clients](book-ch06-sdk-surfaces.html) do not need a desktop,
+a language model or a Lese interpreter. The Rust Worker SDK adds operators,
+not GUI controls. See [application boundaries](app-runtime-boundaries.md)
+and the [source map](repository-structure.md).
 
-- `Hub` owns the desktop entry and workload shell
-- `Workbench` owns engineering workflow interaction
-- `Installer` owns deployment, integrity, update, and remote-node lifecycle
-- `Runtime / agents` own protocol-driven execution
+## From a request to a result
 
-The deeper role split lives in
-[app-runtime-boundaries.md](app-runtime-boundaries.md).
-The Installer-owned remote node surface is described in
-[installer-remote-control.md](installer-remote-control.md).
+1. **Describe or build.** From [Hub Home](tutorial-first-research.html#study-request),
+   review a request before approving it. A preset, a blank-project Harness
+   study and an editable [operator graph](workflow-graph.md) are different
+   starting points.
+2. **Check the actual route.** In a desktop study, match the requested
+   operation to the editor and available Agents. A running process alone
+   is not sufficient. The model proposes; the host decides what may execute.
+3. **Keep evidence with the right version.** In the Harness workflow,
+   Workbench compares the saved model to the submitted inputs and reads
+   the completed job independently before another trial. A missing write
+   receipt calls for [reconciliation](tutorial-recovery.html), not a new submission.
 
-Those boundaries exist to prevent two common failures:
-
-- frontend code quietly becoming the runtime architecture
-- runtime code quietly absorbing UI-specific assumptions
+A project stores editable intent. An operator graph describes **what to
+compute**. A Lese program describes **how to operate granted controls**.
+A job receipt records **what happened**. Sharing a project or a script
+does not transfer approval, sign-in state or an active run.
 
 ## Runtime split
 
@@ -112,10 +60,10 @@ This mode is the best fit for:
 
 ### `direct_mesh_gui`
 
-A lighter path where the GUI talks directly to LAN agents:
+A lighter path where the GUI uses a direct gateway to reach Agents:
 
 - browser workbench
-- Next.js direct-mesh routes
+- A direct-mesh gateway suited to the selected deployment
 - one or more headless Rust agents
 
 This mode is the best fit for:
@@ -126,11 +74,9 @@ This mode is the best fit for:
 
 ### `headless peer mesh`
 
-Rust agents can now run without a GUI or orchestrator in:
-
-- standalone
-- orchestrated
-- peer mesh
+A Rust Agent can run without any GUI. Standalone and peer Mesh do not
+require Orchestra; an orchestrated Agent is bound to a control plane.
+A direct connection does not silently change that authority.
 
 For authority rules around peer mesh versus orchestrator-managed nodes, use:
 

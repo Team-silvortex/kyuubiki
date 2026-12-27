@@ -1,5 +1,7 @@
 "use client";
 
+import type { JobState } from "@/lib/api/fem-shared";
+import type { StudyKind } from "@/lib/api/study-types";
 import { serializeResultCsv } from "@/lib/workbench/result-csv";
 
 type HotspotRow = {
@@ -22,9 +24,9 @@ type ForceRow = {
 
 type WorkbenchResultExportDeps = {
   result: unknown | null;
-  studyKind: any;
+  studyKind: StudyKind;
   loadedModelName: string;
-  job: any;
+  job: JobState | null;
   isPlane: boolean;
   isFrameLike: boolean;
   isBeam: boolean;
@@ -81,13 +83,12 @@ export function downloadWorkbenchResultCsv({
   downloadTextFile,
   setMessage,
   labels,
-}: WorkbenchResultExportDeps) {
-  if (!result) {
+}: Pick<WorkbenchResultExportDeps, "result" | "studyKind" | "loadedModelName" | "job" | "downloadTextFile" | "setMessage" | "labels">) {
+  const csv = serializeResultCsv(studyKind, job, result);
+  if (!csv) {
     setMessage(labels.noResultToExport);
     return;
   }
-
-  const csv = serializeResultCsv(studyKind, job, result as any);
   downloadTextFile(`${loadedModelName || "kyuubiki-study"}-result.csv`, csv);
   setMessage(labels.resultCsvDownloaded);
 }

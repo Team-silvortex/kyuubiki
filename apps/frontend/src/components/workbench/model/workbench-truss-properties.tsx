@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ModelNumberField } from "./model-number-field";
 import type {
   InspectorLabels, TrussNodeSelection, Truss3dNodeSelection, TrussElementSelection, WorkbenchInspectorProps,
 } from "../workbench-inspector-types";
@@ -27,8 +28,8 @@ export function WorkbenchNodeProperties(props: NodeProps) {
       <span>{label}{page === "geometry" ? " (m)" : page === "load" ? " (N)" : null}</span>
       {typeof value === "boolean"
         ? <input data-model-field={name} type="checkbox" checked={value} onChange={event => change(event.target.checked)} />
-        : <input data-model-field={name} type="number" step={page === "geometry" ? 0.1 : 100}
-            value={value} onChange={event => change(Number(event.target.value))} />}
+        : <ModelNumberField field={name} step={page === "geometry" ? 0.1 : 100}
+            value={value} onValue={change} />}
     </label>;
   }
   const pages = ["geometry", "load", "support"] as const;

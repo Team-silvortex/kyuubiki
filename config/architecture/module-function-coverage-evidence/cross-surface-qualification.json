@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/module-function-coverage-evidence.schema.json",
   "schema_version": "kyuubiki.module-function-coverage-evidence/v2",
-  "summary": "Bounded evidence for provider binding in Hub, packaged solver protocol admission and Workbench parity with the Rust headless SDK. Current SDK and benchmark scopes require distinct evidence; historical grades do not transfer.",
+  "summary": "Bounded evidence for Hub provider binding, packaged solver admission, native Workbench/Rust gate parity and independent execution receipts from four clients. Python and Elixir use the Workbench policy evaluator here. Historical grades do not transfer.",
   "evidence_claims": [
     {
       "id": "headless-runtime-api-live-3103",
@@ -131,6 +131,81 @@
         "assert.ok(!stored.includes(value))",
         "assert.ok(!body.includes(record.token))"
       ]
+    },
+    {
+      "id": "workbench-result-window-spatial-readback",
+      "status": "proven",
+      "grade": "verified",
+      "modules": [
+        "workbench-shell"
+      ],
+      "paradigms": [
+        "validation"
+      ],
+      "dimensions": [
+        "contract",
+        "recovery",
+        "ux_closure"
+      ],
+      "files": [
+        "apps/frontend/src/lib/workbench/result-window.ts",
+        "apps/frontend/src/components/workbench/workbench-result-selection.ts",
+        "tests/integration/workbench-optical-window-live.mjs",
+        "tests/integration/workbench-result-window-live.mjs",
+        "tests/integration/workbench-result-window-readback.rs",
+        "tests/integration/workbench-result-window-readback.py",
+        "tests/integration/workbench-result-window-readback.exs",
+        "reports/workflow-receipt-parity-20261227.md"
+      ],
+      "required_text": [
+        "spatialSelectionGeometry(",
+        "!sameRecords(original, row)",
+        "selection:page_unavailable",
+        "assert.deepEqual(first.moved.slice(-48 * 6)",
+        "assert.deepEqual(members, input.elements.map",
+        "assert.deepEqual(repeated, manual)",
+        "assert.deepEqual(report.lese.covered, [])",
+        "assert.deepEqual(row, rows[offset + index]",
+        "12,012 row comparisons"
+      ]
+    },
+    {
+      "id": "workbench-four-client-receipts",
+      "status": "proven",
+      "grade": "verified",
+      "modules": [
+        "workbench-shell"
+      ],
+      "paradigms": [
+        "sdk_headless"
+      ],
+      "dimensions": [
+        "execution",
+        "contract",
+        "sdk_parity"
+      ],
+      "files": [
+        "apps/frontend/test/workflow/workbench-workflow-subgraph-trial.test.ts",
+        "apps/frontend/test/support/portable-gate-receipts.ts",
+        "tests/integration/portable-gate-receipts.py",
+        "tests/integration/portable-gate-receipts.exs",
+        "tests/integration/workbench-ui-leselang-gate.test.mjs",
+        "reports/workflow-receipt-parity-20261227.md"
+      ],
+      "required_text": [
+        "KYUUBIKI_GATE_SDK_PARITY",
+        "assert.equal(unique.size, 76)",
+        "assert.deepEqual(trace, observations",
+        "checkLoadRamp(",
+        "assert.deepEqual([posts, reads], [1, 1])",
+        "session.submit_workflow_graph_job",
+        "session.wait_for_job",
+        "Session.submit_workflow_graph_job",
+        "Session.wait_for_job",
+        "assert.deepEqual(frames.map(f => f.id), receipts.map(r => r.id))",
+        "reacquiring controls must not create a second execution grant",
+        "not four native policy evaluators"
+      ]
     }
   ],
   "qualification_requirements": [
@@ -221,7 +296,8 @@
       "claims": [],
       "basis": [
         "docs/module-architecture.md",
-        "reports/tensor-recalibration-20261223.md"
+        "reports/tensor-recalibration-20261223.md",
+        "reports/workflow-receipt-parity-20261227.md"
       ],
       "acceptance": "Run the same portable regression policy and cases through Workbench, Rust, Python and Elixir. Match physical values, branch outcomes and indeterminate versus blocked decisions with separate receipts. General SDK parity is insufficient."
     },

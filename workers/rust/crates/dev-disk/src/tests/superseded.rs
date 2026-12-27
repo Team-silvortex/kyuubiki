@@ -36,6 +36,36 @@ fn library(f: &Fixture, profile: &str, hash: &str, version: &str) -> PathBuf {
 }
 
 #[test]
+fn debug_only_pruning_keeps_old_release_builds_and_does_not_lock_them() {
+    let f = Fixture::new();
+    let debug = "workers/rust/target/debug";
+    let old = library(&f, debug, "1111111111111111", "2.9.0");
+    let keep = [
+        library(&f, debug, "2222222222222222", "2.10.0"),
+        library(&f, PROFILE, "1111111111111111", "2.9.0"),
+        library(&f, PROFILE, "2222222222222222", "2.10.0"),
+        f.write("workers/rust/target/debug/incremental/current/session.o"),
+        f.write("apps/frontend/.next/cache/keep"),
+    ];
+    let args = ["--superseded=debug".into()];
+    let opts = parse_options(&args).unwrap();
+    let _locks = lock_builds(&f.0, &opts).unwrap();
+    assert!(!f.0.join(PROFILE).join(".cargo-lock").exists());
+    let candidates = plan(&f.0, &opts).unwrap();
+    assert_eq!(candidates.len(), 4);
+    assert!(old.exists());
+    apply(&f.0, &candidates).unwrap();
+    assert!(!old.exists());
+    assert!(keep.iter().all(|p| p.exists()));
+    assert!(plan(&f.0, &opts).unwrap().is_empty());
+    assert_eq!(plan(&f.0, &options()).unwrap().len(), 4);
+    for arg in ["--cold-debug", "--test-binaries", "--superseded"] {
+        assert!(parse_options(&[arg.into(), args[0].clone()]).is_err());
+        assert!(parse_options(&[args[0].clone(), arg.into()]).is_err());
+    }
+}
+
+#[test]
 fn superseded_keeps_each_profiles_latest_variants_and_other_cache_classes() {
     let f = Fixture::new();
     let old = library(&f, PROFILE, "1111111111111111", "2.9.9");

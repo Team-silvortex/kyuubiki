@@ -110,7 +110,7 @@ See also:
 - system entrypoint and workload shell
 - project launch surface
 - runtime target overview and operator visibility
-- intended to sit above installer and workbench in the desktop product split
+- model connection and [approved study handoff](hub-architecture.md) to Installer and Workbench
 
 ### `apps/workbench-gui`
 
@@ -133,7 +133,8 @@ See also:
 ### `sdks/rust`
 
 - native Rust SDK for embedding control-plane and solver-RPC access into tools
-- intended for headless agents, CLIs, and engine-adjacent services
+- [native callback control](../sdks/rust/src/study_control.rs) for headless agents, CLIs and engine-adjacent services
+- [optional Lese controller](../sdks/rust/adapters/lese) with its own Cargo manifest and target, not an engine or base SDK dependency
 
 ## Compute Layer
 

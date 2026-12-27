@@ -1,13 +1,13 @@
 "use client";
 
-import { WorkbenchHierarchy } from "./workbench-hierarchy";
+import { NodeValue, WorkbenchHierarchy } from "./workbench-hierarchy";
 
 type Truss3dTreeNodeRow = {
   index: number;
   id: string;
-  x: string;
-  y: string;
-  z: string;
+  x: number;
+  y: number;
+  z: number;
   draft: boolean;
 };
 
@@ -52,10 +52,16 @@ export function WorkbenchTruss3dTreeCard({
     nodes={{
       label: nodeLabel,
       rows: nodes,
+      layout: "model-tree-node-values",
       onPick: onSelectNode,
       columns: <><span>ID</span><span>X</span><span>Y</span><span>Z</span></>,
       rowClass: node => node.draft ? "table-like__row--draft" : "",
-      render: node => <><strong>{node.id}</strong><span>{node.x}</span><span>{node.y}</span><span>{node.z}</span></>,
+      render: node => <>
+        <strong title={node.id}>{node.id}</strong>
+        <NodeValue axis="X" value={node.x} />
+        <NodeValue axis="Y" value={node.y} />
+        <NodeValue axis="Z" value={node.z} />
+      </>,
     }}
     members={{
       label: memberLabel,

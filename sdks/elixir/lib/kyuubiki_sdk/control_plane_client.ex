@@ -3,50 +3,7 @@ defmodule KyuubikiSdk.ControlPlaneClient do
 
   alias KyuubikiSdk.Auth
   alias KyuubikiSdk.Error
-
-  @fem_job_paths %{
-    "bar_1d" => "/api/v1/fem/axial-bar/jobs",
-    "thermal_bar_1d" => "/api/v1/fem/thermal-bar-1d/jobs",
-    "advection_diffusion_bar_1d" => "/api/v1/fem/advection-diffusion-bar-1d/jobs",
-    "heat_bar_1d" => "/api/v1/fem/heat-bar-1d/jobs",
-    "transient_heat_bar_1d" => "/api/v1/fem/transient-heat-bar-1d/jobs",
-    "electrostatic_bar_1d" => "/api/v1/fem/electrostatic-bar-1d/jobs",
-    "magnetostatic_bar_1d" => "/api/v1/fem/magnetostatic-bar-1d/jobs",
-    "beam_1d" => "/api/v1/fem/beam-1d/jobs",
-    "thermal_beam_1d" => "/api/v1/fem/thermal-beam-1d/jobs",
-    "torsion_1d" => "/api/v1/fem/torsion-1d/jobs",
-    "spring_1d" => "/api/v1/fem/spring-1d/jobs",
-    "transient_spring_1d" => "/api/v1/fem/transient-spring-1d/jobs",
-    "harmonic_spring_1d" => "/api/v1/fem/harmonic-spring-1d/jobs",
-    "spring_2d" => "/api/v1/fem/spring-2d/jobs",
-    "spring_3d" => "/api/v1/fem/spring-3d/jobs",
-    "truss_2d" => "/api/v1/fem/truss-2d/jobs",
-    "thermal_truss_2d" => "/api/v1/fem/thermal-truss-2d/jobs",
-    "frame_2d" => "/api/v1/fem/frame-2d/jobs",
-    "buckling_beam_1d" => "/api/v1/fem/buckling-beam-1d/jobs",
-    "buckling_frame_2d" => "/api/v1/fem/buckling-frame-2d/jobs",
-    "frame_2d_p_delta" => "/api/v1/fem/frame-2d-p-delta/jobs",
-    "frame_2d_material_p_delta" => "/api/v1/fem/frame-2d-material-p-delta/jobs",
-    "thermal_frame_2d" => "/api/v1/fem/thermal-frame-2d/jobs",
-    "plane_triangle_2d" => "/api/v1/fem/plane-triangle-2d/jobs",
-    "heat_plane_triangle_2d" => "/api/v1/fem/heat-plane-triangle-2d/jobs",
-    "thermal_plane_triangle_2d" => "/api/v1/fem/thermal-plane-triangle-2d/jobs",
-    "electrostatic_plane_triangle_2d" => "/api/v1/fem/electrostatic-plane-triangle-2d/jobs",
-    "plane_quad_2d" => "/api/v1/fem/plane-quad-2d/jobs",
-    "heat_plane_quad_2d" => "/api/v1/fem/heat-plane-quad-2d/jobs",
-    "thermal_plane_quad_2d" => "/api/v1/fem/thermal-plane-quad-2d/jobs",
-    "electrostatic_plane_quad_2d" => "/api/v1/fem/electrostatic-plane-quad-2d/jobs",
-    "electric_conduction_plane_quad_2d" => "/api/v1/fem/electric-conduction-plane-quad-2d/jobs",
-    "stokes_flow_triangle_2d" => "/api/v1/fem/stokes-flow-plane-triangle-2d/jobs",
-    "stokes_flow_plane_triangle_2d" => "/api/v1/fem/stokes-flow-plane-triangle-2d/jobs",
-    "stokes_flow_quad_2d" => "/api/v1/fem/stokes-flow-plane-quad-2d/jobs",
-    "stokes_flow_plane_quad_2d" => "/api/v1/fem/stokes-flow-plane-quad-2d/jobs",
-    "truss_3d" => "/api/v1/fem/truss-3d/jobs",
-    "thermal_truss_3d" => "/api/v1/fem/thermal-truss-3d/jobs",
-    "frame_3d" => "/api/v1/fem/frame-3d/jobs",
-    "solid_tetra_3d" => "/api/v1/fem/solid-tetra-3d/jobs",
-    "thermal_frame_3d" => "/api/v1/fem/thermal-frame-3d/jobs"
-  }
+  alias KyuubikiSdk.SolverCatalog
 
   defstruct [:base_url, :auth]
 
@@ -161,7 +118,11 @@ defmodule KyuubikiSdk.ControlPlaneClient do
   end
 
   def list_jobs(client), do: request(client, :get, "/api/v1/jobs")
-  def fetch_job(client, job_id), do: request(client, :get, "/api/v1/jobs/#{job_id}")
+  def fetch_job(client, job_id) do
+    with :ok <- valid_job_id(job_id) do
+      client |> request(:get, "/api/v1/jobs/#{job_id}") |> job_reply(job_id)
+    end
+  end
 
   def update_job(client, job_id, payload),
     do: request(client, :patch, "/api/v1/jobs/#{job_id}", payload)
@@ -176,36 +137,41 @@ defmodule KyuubikiSdk.ControlPlaneClient do
     do: submit_fem_job(client, "plane_triangle_2d", payload)
 
   def submit_fem_job(client, solve_kind, payload) do
-    case Map.fetch(@fem_job_paths, normalize_solve_kind(solve_kind)) do
-      {:ok, path} -> request(client, :post, path, payload)
+    case SolverCatalog.lookup(solve_kind) do
+      {:ok, %{path: path}} -> client |> request(:post, path, payload) |> job_reply()
       :error -> {:error, Error.rpc("unsupported solve kind: #{solve_kind}")}
     end
   end
 
-  def submit_workflow_catalog_job(client, workflow_id, input_artifacts \\ %{}),
-    do:
-      request(client, :post, "/api/v1/workflows/catalog/#{workflow_id}/jobs", %{
-        "input_artifacts" => input_artifacts
-      })
+  def submit_workflow_catalog_job(client, workflow_id, input_artifacts \\ %{}) do
+    client
+    |> request(:post, "/api/v1/workflows/catalog/#{workflow_id}/jobs", %{"input_artifacts" => input_artifacts})
+    |> job_reply()
+  end
 
-  def submit_workflow_graph_job(client, graph, input_artifacts \\ %{}),
-    do:
-      request(client, :post, "/api/v1/workflows/graph/jobs", %{
-        "graph" => graph,
-        "input_artifacts" => input_artifacts
-      })
+  def submit_workflow_graph_job(client, graph, input_artifacts \\ %{}) do
+    client
+    |> request(:post, "/api/v1/workflows/graph/jobs", %{"graph" => graph, "input_artifacts" => input_artifacts})
+    |> job_reply()
+  end
 
   def list_results(client), do: request(client, :get, "/api/v1/results")
-  def fetch_result(client, job_id), do: request(client, :get, "/api/v1/results/#{job_id}")
+  def fetch_result(client, job_id) do
+    with :ok <- valid_job_id(job_id),
+         {:ok, reply} <- read_result(client, "/api/v1/results/#{job_id}", job_id) do
+      if is_map(reply["result"]),
+        do: {:ok, reply},
+        else: {:error, Error.rpc("missing or invalid result object", code: "result_shape")}
+    end
+  end
 
   def fetch_result_chunk(client, job_id, kind, opts \\ []) do
-    query =
-      opts
-      |> Enum.filter(fn {_key, value} -> not is_nil(value) end)
-      |> Enum.map(fn {key, value} -> {to_string(key), to_string(value)} end)
-
-    path = "/api/v1/results/#{job_id}/chunks/#{kind}"
-    request(client, :get, path <> if(query == [], do: "", else: "?" <> URI.encode_query(query)))
+    with :ok <- valid_job_id(job_id) do
+      path = "/api/v1/results/#{job_id}/chunks/#{kind}"
+      with {:ok, page} <- read_result(client, append_query(path, opts), job_id) do
+        check_page(page, to_string(kind), Keyword.get(opts, :offset) || 0, max(Keyword.get(opts, :limit) || 200, 1))
+      end
+    end
   end
 
   def update_result(client, job_id, result),
@@ -319,6 +285,46 @@ defmodule KyuubikiSdk.ControlPlaneClient do
 
   defp invalid_library(message), do: {:error, %Error{type: :validation, message: message}}
 
+  defp valid_job_id(id) do
+    if is_binary(id) and Regex.match?(~r/\A[A-Za-z0-9_-]{1,256}\z/, id), do: :ok, else: identity_error()
+  end
+
+  defp job_reply(reply, expected \\ nil)
+
+  defp job_reply({:ok, %{"job" => %{"job_id" => id}}} = reply, expected)
+       when is_nil(expected) or id == expected do
+    with :ok <- valid_job_id(id), do: reply
+  end
+
+  defp job_reply({:ok, _}, _), do: identity_error()
+  defp job_reply({:error, _} = error, _), do: error
+
+  defp read_result(client, path, id) do
+    case request(client, :get, path) do
+      {:ok, %{"job_id" => ^id}} = reply -> reply
+      {:ok, _} -> identity_error()
+      {:error, _} = error -> error
+    end
+  end
+
+  defp check_page(page, kind, offset, limit) do
+    total = page["total"]
+    items = page["items"]
+
+    if page["kind"] == kind and is_integer(total) and total >= 0 and
+         page["offset"] === min(offset, total) and page["limit"] === limit and
+         is_list(items) and page["returned"] === length(items) and
+         page["returned"] == min(limit, total - page["offset"]) do
+      {:ok, page}
+    else
+      {:error, Error.rpc("inconsistent result page", code: "result_shape")}
+    end
+  end
+
+  defp identity_error do
+    {:error, Error.rpc("missing or mismatched job identifier", code: "job_identity")}
+  end
+
   defp validate_auth(auth) do
     case Auth.validate(auth) do
       :ok -> :ok
@@ -337,10 +343,4 @@ defmodule KyuubikiSdk.ControlPlaneClient do
 
   defp maybe_put_payload(payload, _key, nil), do: payload
   defp maybe_put_payload(payload, key, value), do: Map.put(payload, key, value)
-
-  defp normalize_solve_kind(kind) when is_atom(kind),
-    do: normalize_solve_kind(Atom.to_string(kind))
-
-  defp normalize_solve_kind("axial_bar_1d"), do: "bar_1d"
-  defp normalize_solve_kind(kind) when is_binary(kind), do: String.downcase(kind)
 end

@@ -27,7 +27,7 @@
     "projectDescriptionField": "Beskrivelse",
     "projectEmpty": "Ingen prosjekter ennå.",
     "projectExported": "Prosjektpakke eksportert.",
-    "projectExportedPartial": "Prosjektpakken ble eksportert med ufullstendige data. Noen modeller eller resultater kunne ikke hentes i tide.",
+    "projectExportedPartial": "Prosjektpakken ble delvis eksportert. Modeller eller resultater som ikke kunne leses eller verifiseres, ble utelatt.",
     "projectHeatToThermo": "Bruk temperaturer i termisk studie",
     "projectHeatToThermoAction": "Varmeresultat overført til termisk studie",
     "projectImported": "Prosjektpakke importert.",

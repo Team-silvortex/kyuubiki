@@ -1,4 +1,5 @@
 import { harness } from "./shared/harness-channel.js";
+import { guidedCopy } from "./shared/beam-guided-copy.js";
 
 const words=(language,zh,en)=>language.startsWith("zh") ? zh : en;
 const tag=(name,value)=>{ const el=document.createElement(name); el.textContent=value; return el; };
@@ -19,6 +20,7 @@ const phases={
 export function describeHarness(byId,language,live,reviewConnection) {
   const t=(zh,en)=>words(language,zh,en);
   byId("kicker").textContent="Harness  /  Lese";
+  byId("author-label").textContent=t("让模型编写 Lese 脚本","Let the model write Lese scripts");
   byId("title").textContent=live ? t("试算记录","Experiment log") : t("从空白工程开始","Start from a blank project");
   byId("intro").textContent=t("按当前可用算子规划。每次读回真实结果后再决定下一步，条件不足会停下询问。",
     "Plan with available operators. After each verified result, adapt the design or stop. Missing inputs stop the run.");
@@ -27,9 +29,57 @@ export function describeHarness(byId,language,live,reviewConnection) {
   byId("scope").textContent=[
     t("最多 "+harness.maxCalls+" 次模型调用 · "+harness.maxSolves+" 次求解",
       "Up to "+harness.maxCalls+" model calls · "+harness.maxSolves+" solves"),
-    t("将需求、算子说明、试算参数和数值发给所选模型。Installer 只读检查，Workbench 只新建本地工程和模型。不会启动服务。",
-      "Shares your request, tool cards, trial inputs and numbers with the selected model. Installer only checks services. Workbench creates a new local project and models. No service startup."),
+    ...(byId("author").checked ? [t("仅可操作本次试算的控件。脚本编写与纠错计入调用上限，不合规则暂停，不回退到模板。",
+      "Only this study’s controls. Authoring and corrections count toward the limit. No template fallback.")] : []),
+    t("向模型发送需求、算子说明、试算参数、数值和已确认的视图操作。Installer 只检查服务，不启动。Workbench 在新工程内建模、求解，可选点和切换三维视角。",
+      "Shares your request, tool cards, inputs, results and confirmed view actions with the model. Installer checks services without starting them. Workbench models and solves in a new local project and may select nodes and change 3D views."),
   ].join("\n");
+}
+
+function scriptRejection(t,issue) {
+  const match=/^lese_(driver_activate|driver_observe|proposal)_(syntax|admission)(?::([a-z0-9_]+))?(?::([1-9]\d{0,3})(?::([1-9]\d{0,3}))?)?$/.exec(issue);
+  if (!match) return "";
+  const [,stage,type,code,line,column]=match;
+  const label=stage==="driver_activate" ? t("操作脚本","Action script") :
+    stage==="driver_observe" ? t("回读脚本","Readback script") : t("方案脚本","Proposal script");
+  if (type==="syntax" && line) {
+    if (/^lse\d{4}$/.test(code) && column) {
+      const hint={
+        lse1006:t("函数结束后有多余内容，请检查末尾的计数或括号","Unexpected text after a function. Check for a trailing count or extra parenthesis."),
+        lse1105:t("缺少参数名","Missing argument name"),
+        lse1106:t("参数名后缺少冒号","Expected a colon after the argument name"),
+        lse1107:t("缺少右括号","Expected a closing parenthesis"),
+        lse1110:t("调用嵌套太深，请拆分表达式","Reduce nested calls in this expression"),
+      }[code];
+      const location=t("第 "+line+" 行，第 "+column+" 列","line "+line+", column "+column);
+      return [label,code.toUpperCase(),location,hint].filter(Boolean).join(" · ");
+    }
+    // The stdio fallback reports a function index, not a VM source location.
+    const fn=label+" · "+t("第 "+line+" 个函数","In function #"+line);
+    if (code==="positional" && !column)
+      return fn+t("，bind 参数名后应使用冒号。",", use a colon after the bind argument name.");
+    if (code==="extra_close" && !column)
+      return fn+t("，多了右括号。",", remove the extra closing parenthesis.");
+    if (code==="missing_close" && column)
+      return fn+t("，缺少 "+column+" 个右括号。",", missing closing parentheses: "+column+".");
+    return "";
+  }
+  if (line) return "";
+  if (stage==="proposal" && code==="control")
+    return t("检查方案中的变量作用域与调用数，最多写入 3 个字段","Check proposal bindings and call count. Write at most 3 fields.");
+  return label+" · "+(type==="syntax"?t("语法错误","Syntax error"):t("未通过编译","Not admitted"))+(code?" · "+code:"");
+}
+
+function selectionRejection(t,issue) {
+  const limit=/^limit_exceeded:(\d+):/.exec(issue);
+  if (limit) return t("试算 #"+limit[1]+" 超限",
+    "Trial #"+limit[1]+" exceeded a limit");
+  const missing=/^unmeasured_limit:(\d+):([a-z_]+)$/.exec(issue);
+  if (missing) return t("试算 #"+missing[1]+" 缺少限值所需的读数，请核对所选方案和算子。",
+    "Trial #"+missing[1]+" has a limit that was not measured. Check the selected trial and operator.")+" · "+missing[2];
+  if (/^missing_load_case:/.test(issue)) return t("该方案缺少第二档载荷结果。",
+    "A second load case is missing for this design.");
+  return "";
 }
 
 export function harnessStatus(language,outcome) {
@@ -42,6 +92,16 @@ export function harnessStatus(language,outcome) {
   if (outcome.reason==="runtime") return t("请先在 Installer 检查本地服务和可用算子","Check local services and available operators in Installer");
   if (outcome.issue==="inspection_stopped") return t("已在 Installer 停止，未创建工程。","Stopped in Installer. No project created.");
   if (outcome.reason==="manual") return t("已交回工作台","Workbench handed back");
+  if (outcome.issue==="superseded" || outcome.reason==="superseded") return guidedCopy(language).superseded;
+  if (outcome.issue==="result_mismatch") return t(
+    "工作台结果无效或与回读记录不一致。请核对版本和任务历史，勿重复提交。",
+    "Invalid or inconsistent Workbench result. Check the saved version and job history; do not resubmit.");
+  if (outcome.issue==="selection_unconfirmed") return t(
+    "结果已保存，工作台显示的所选方案未确认。请核对记录，勿重复提交。",
+    "Selected trial not confirmed in Workbench. Review the saved jobs; do not resubmit.");
+  if (outcome.issue==="viewport_unconfirmed") return t(
+    "求解结果已核对，但三维视图未确认。自动操作已停止，请在 Workbench 查看已保存结果，勿重复提交。",
+    "Result verified, but 3D view not confirmed. Automation stopped. Review the saved result in Workbench; do not resubmit.");
   if (outcome.issue==="inspection_unconfirmed") return t(
     "Installer 未确认核验页面，未创建工程。重试时请将服务页保持在前台，直到自动切回 Workbench。",
     "Installer view not confirmed. No project created. On retry, keep Services in front until Workbench returns.");
@@ -57,13 +117,16 @@ export function harnessStatus(language,outcome) {
     "Installer inspection incomplete. No project created. Check services and confirm Installer can open.");
   if (outcome.issue==="pool_recheck") return t("无法再次确认求解服务。先在 Workbench 核对在途任务，勿重复提交。",
     "Unable to recheck solver services. Check pending Workbench jobs before resubmitting.");
+  if (outcome.issue==="lese_transport") return t("Lese 执行未确认，已停止。先在 Workbench 核对进度，勿重复提交。",
+    "Lese execution unconfirmed. Check Workbench before retrying.");
+  const rejected=scriptRejection(t,outcome.issue);
+  if (rejected) return t("本轮未提交求解","No solve submitted this round")+" · "+rejected;
+  if (outcome.issue?.startsWith("lese_")) return t("模型脚本未通过核对。请检查最后一次已保存的试算。",
+    "Model script not confirmed. Review the last saved trial.")+" · "+outcome.issue;
   if (outcome.issue==="invalid_json") return t("模型未返回有效的 JSON 决策。请确认所选模型支持结构化回复。",
     "Invalid model JSON. Check that the selected model supports structured replies.");
-  const limit=/^limit_exceeded:(\d+):/.exec(outcome.issue);
-  if (limit) return t("推荐方案在试算 #"+limit[1]+" 超限，未接受本次选择。请核对各工况。",
-    "Selection rejected: trial #"+limit[1]+" exceeded a limit. Review the load cases.");
-  if (/^missing_load_case:/.test(outcome.issue)) return t("该方案缺少第二档载荷结果，未接受本次选择。",
-    "Selection rejected: a second load case is missing for this design.");
+  const conflict=selectionRejection(t,outcome.issue);
+  if (conflict) return t("已拒绝本次选择","Selection rejected")+" · "+conflict;
   if (/^fixed_(temperature|readback)/.test(outcome.issue))
     return t("恒温端与指定温度不符。请检查边界条件和摄氏温度。","Fixed temperature mismatch. Review boundary conditions in °C.");
   if (/^temperature_/.test(outcome.issue))
@@ -87,8 +150,10 @@ export function harnessPanel({stage,language,task,feedback,goal}) {
   top.append(text,focus);
   const list=tag("ol","");
   stage.replaceChildren(top,list);
-  const entries=new Map();
-  let keys,trialFacts;
+  const entries=new Map(), limitReadouts=new Map();
+  const reason=issue=>[scriptRejection(t,issue)||selectionRejection(t,issue)||issue,limitReadouts.get(issue)]
+    .filter(Boolean).join(" · ");
+  let keys,trialFacts,scripts;
   async function load() {
     const {toolFor}=await import("./shared/harness-tools.js");
     ({trialFacts}=await import("./hub-harness-report.js"));
@@ -101,6 +166,23 @@ export function harnessPanel({stage,language,task,feedback,goal}) {
       inventory.append(tag("summary",t("可用算子","Available operators")+" · "+event.methods.length),
         tag("code",event.methods.map(s=>s.slice(6)).join(" · ")));
       top.after(inventory);
+      return;
+    }
+    if (["drivers","program","rejected"].includes(event.phase)) {
+      if (!scripts) {
+        scripts=tag("details","");
+        scripts.className="harness-source";
+        scripts.append(tag("summary",t("查看模型编写的 Lese","View model-authored Lese")));
+        list.before(scripts);
+      }
+      const title=event.phase==="rejected" ? t("已拒绝","Rejected")+" · "+reason(event.issue) :
+        event.drivers ? t("操作与回读","Action and readback") : event.button+" · "+event.fields.join(", ");
+      scripts.append(tag("small","API #"+event.round+" · "+title));
+      for (const source of event.drivers ? [event.drivers.activate,event.drivers.observe] : [event.source]) {
+        const pre=tag("pre",source);
+        pre.dir="ltr";
+        scripts.append(pre);
+      }
       return;
     }
     if (event.phase==="pause") {
@@ -147,9 +229,15 @@ export function harnessPanel({stage,language,task,feedback,goal}) {
       const body=entry.querySelector("details");
       body.append(tag("pre",Object.entries(tool.probes).map(([key,u])=>key+" ["+u+"]").join(" | ")+"\n"+
         row.readings.map((r,i)=>"n"+i+": "+r.join(" | ")).join("\n")));
+      if (row.inspect) {
+        const progress=tag("small",t("三维视图已确认 ","3D views confirmed ")+"0/"+row.inspect.length);
+        progress.dataset.viewProgress="";
+        body.append(progress);
+      }
       body.append(tag("small",row.workerId+" · "+row.projectId+" / "+row.modelId+" / "+row.versionId+" / "+row.jobId));
       const facts=tag("div","");
-      for (const {name,value,detail,within} of trialFacts(row,language,goal)) {
+      for (const {name,value,detail,within,metric:key} of trialFacts(row,language,goal)) {
+        if (within===false) limitReadouts.set("limit_exceeded:"+row.trial+":"+key,name+" "+value);
         const metric=tag("span",name+" ");
         metric.title=detail;
         if (within!==undefined) metric.dataset.within=String(within);
@@ -159,8 +247,25 @@ export function harnessPanel({stage,language,task,feedback,goal}) {
       entry.append(facts);
       task.jobs=row.trial;
     }
+    if (phase==="viewport") {
+      const progress=t("三维视图已确认 ","3D views confirmed ")+event.completed+"/"+event.total;
+      const status=entries.get(index).querySelector("[data-view-progress]");
+      status.textContent=progress;
+      if (event.choice) {
+        let actions=status.parentElement.querySelector("[data-view-actions]");
+        if (!actions) {
+          actions=tag("small","");
+          actions.dataset.viewActions="";
+          actions.dir="ltr";
+          status.after(actions);
+        }
+        actions.textContent=[actions.textContent,event.choice].filter(Boolean).join(" → ");
+      }
+      if (!task.paused) feedback("#"+index+" · "+progress,"",false);
+    }
     const title=(planningStages[event.step]??phases[phase])?.[Number(language.startsWith("zh"))];
-    if (title && !task.paused) feedback([title,event.round && event.round+"/"+harness.maxCalls,event.feedback].filter(Boolean).join(" · "));
+    if (title && !task.paused) feedback([title,event.round && event.round+"/"+harness.maxCalls,
+      reason(event.feedback)].filter(Boolean).join(" · "));
     if (autoScroll) stage.scrollTop=stage.scrollHeight;
   }
   function complete(outcome) {

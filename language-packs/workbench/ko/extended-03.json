@@ -27,7 +27,7 @@
     "projectDescriptionField": "설명",
     "projectEmpty": "아직 프로젝트가 없습니다.",
     "projectExported": "프로젝트 번들을 내보냈습니다.",
-    "projectExportedPartial": "부분 데이터로 프로젝트 번들을 내보냈습니다.",
+    "projectExportedPartial": "프로젝트 패키지를 일부만 내보냈습니다. 읽거나 확인할 수 없는 모델 또는 결과는 제외되었습니다.",
     "projectHeatToThermo": "열기계 연구에서 온도 사용",
     "projectHeatToThermoAction": "열 결과를 열기계 연구로 매핑했습니다",
     "projectImported": "프로젝트 번들을 가져왔습니다.",

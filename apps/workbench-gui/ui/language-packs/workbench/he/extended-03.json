@@ -27,7 +27,7 @@
     "projectDescriptionField": "תיאור",
     "projectEmpty": "אין עדיין פרויקטים.",
     "projectExported": "חבילת הפרויקט יוצאה.",
-    "projectExportedPartial": "חבילת הפרויקט יוצאה עם נתונים חלקיים. חלק מהמודלים או התוצאות לא התקבלו בזמן.",
+    "projectExportedPartial": "חבילת הפרויקט יוצאה באופן חלקי. מודלים או תוצאות שלא ניתן היה לקרוא או לאמת לא נכללו בחבילה.",
     "projectHeatToThermo": "שימוש בטמפרטורות במחקר תרמי",
     "projectHeatToThermoAction": "תוצאת החום מופתה למחקר תרמי",
     "projectImported": "חבילת הפרויקט יובאה.",

@@ -206,7 +206,16 @@ test("Hierarchy frames 3D selections and skips filtered nodes without running li
     const search = page.locator("[data-hierarchy-search]");
     await search.fill("node-");
     await search.press("Enter");
-    await page.locator('.viewport-3d-shell[data-camera-zoom="8"]').waitFor({ timeout: 5000 });
+    // On a compact truss the camera fits the surrounding frame, not a fixed 8x zoom.
+    await page.waitForFunction(() => {
+      const viewport = document.querySelector(".viewport-3d-shell");
+      const joint = viewport?.querySelector('[data-truss3d-node="0"].node-base--active');
+      if (!joint || Math.abs(joint.cx.baseVal.value - 490) > 0.01 || Math.abs(joint.cy.baseVal.value - 256) > 0.01) return false;
+      return [0, 1, 2].every(index => {
+        const node = viewport.querySelector(`[data-truss3d-node="${index}"]`);
+        return node && Math.abs(node.cx.baseVal.value - 490) < 370 && Math.abs(node.cy.baseVal.value - 256) < 140;
+      });
+    }, null, { timeout: 5000 });
     await tree(page, "node", 0).press("Shift+ArrowDown");
     assert.deepEqual(await page.evaluate(() => window.__kyuubikiPwdt.state().selectedTruss3dNodeIndices), [0, 2]);
     await search.press("Escape");

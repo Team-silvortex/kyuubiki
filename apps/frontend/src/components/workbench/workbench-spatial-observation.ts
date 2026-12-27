@@ -11,6 +11,7 @@ import type { SpatialObservation } from "@/lib/workbench/spatial-observation";
 export type { SpatialObservation } from "@/lib/workbench/spatial-observation";
 
 export const SpatialObserver = createContext<RefObject<SpatialObservation | null> | null>(null);
+export const SpatialResultInspection = createContext(false);
 
 type Scene = {
   camera: CameraState;

@@ -1,7 +1,7 @@
 defmodule KyuubikiWeb.SolverVersionBinding do
   @moduledoc false
 
-  alias KyuubikiWeb.ModelArtifactStore
+  alias KyuubikiWeb.{ModelArtifactStore, WorkflowSolverRegistry}
 
   @context ~w(project_id model_version_id simulation_case_id job_id control_mode orch_id
               orch_session_id cluster_id requested_agent_id requested_capability tags)
@@ -35,7 +35,9 @@ defmodule KyuubikiWeb.SolverVersionBinding do
   def verify(_, _, _, _), do: @mismatch
 
   defp solver_method("axial_bar_1d"), do: "solve_bar_1d"
-  defp solver_method(kind), do: "solve_" <> kind
+
+  defp solver_method(kind),
+    do: WorkflowSolverRegistry.rpc_method("solve." <> kind) || "solve_" <> kind
 
   defp normalize_saved(payload, normalize) do
     case ModelArtifactStore.prepare_agent_params(payload) do

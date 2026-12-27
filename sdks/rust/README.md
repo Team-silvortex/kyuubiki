@@ -9,6 +9,32 @@ installer tooling, local automation, and high-confidence reference runners. It
 shares the same headless contracts as the Python and Elixir SDKs; Rust CLIs are
 packaged examples over those contracts rather than the only supported entry.
 
+## Callback control without a scripting runtime
+
+The [portable truss](examples/controlled_study/truss.json) is a strict
+`JobRequest` (solve kind and SI payload). It contains no endpoint or authority.
+The [runnable comparison](../../docs/tutorial-headless-rust.html#study-control)
+shows three mutually independent entry points. Choose one, not all three,
+unless you explicitly want three separate solves.
+
+- With only an Agent, use `KyuubikiSession::drive_direct`. Each successful
+  solve gives the callback the remaining count and an owned result. Return
+  `ControlFlow::Break(value)` or `ControlFlow::Continue(next_job)`. No retries
+  are implicit. See the [two-step feedback test](tests/direct_study_live.rs).
+- With a control plane, use `KyuubikiAgentClient::prepare_study` and keep
+  that handle. [Native control](examples/controlled_study.rs) can yield
+  before Submit, Wait or ReadResult. Changes of caller do not replay Submit.
+- [The optional Lese adapter](adapters/lese/src/lib.rs) is a separate
+  consumer, not a feature required to build this crate. Give it a bounded
+  subset of stages on the same handle. A script never selects the endpoint.
+
+`drive` yields between operations, not inside a blocking poll. A pause is
+neither cancellation nor persistence. After an uncertain submission, stop
+at `Reconcile`; use external evidence before deciding about another study.
+An observation failure leaves the reading stage intact. An unsuccessful
+terminal status never fabricates a result. The timeout applies per operation;
+synchronous DNS can consume the budget before the first socket is opened.
+
 ## Native Agent API Security
 
 `SolverRpcClient` can use verified TLS 1.3 and a connection-scoped Agent API token.
@@ -706,6 +732,9 @@ let nodes_page = agent.browse_result_chunks(
     0,
     250,
 )?;
+// Alternative to run_study, not a resume operation: each call submits once.
+// Only status/result reads share the retry budget. Reconcile a missing submit
+// receipt before starting a new call; never replay an uncertain write.
 let retried = agent.run_study_with_retry(
     "truss_2d",
     &serde_json::json!({"model": {}, "case": {}}),

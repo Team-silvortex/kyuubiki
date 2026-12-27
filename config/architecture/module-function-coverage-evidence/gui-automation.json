@@ -207,6 +207,62 @@
       ]
     },
     {
+      "id": "workbench-harness-optical-continuity",
+      "status": "proven",
+      "grade": "verified",
+      "modules": [
+        "workbench-shell"
+      ],
+      "paradigms": [
+        "gui_automation"
+      ],
+      "dimensions": [
+        "recovery",
+        "execution",
+        "ux_closure"
+      ],
+      "files": [
+        "tests/integration/hub-harness-optical-follow.mjs",
+        "tests/integration/hub-lese-carrier.shared.mjs",
+        "apps/hub-gui/ui/hub-harness-panel.js",
+        "apps/hub-gui/test/hub-harness-author.test.mjs",
+        "tests/integration/hub-harness-optical-takeover.shared.mjs",
+        "tests/integration/hub-harness-frame-trace.shared.mjs",
+        "tests/integration/hub-harness-live.mjs",
+        "apps/frontend/src/lib/scripting/editor-study-port.ts",
+        "apps/frontend/src/lib/scripting/workbench-gui-host.ts",
+        "apps/frontend/src/lib/projects/project-analysis-reader.ts",
+        "apps/frontend/test/workflow/workbench-project-analysis-reader.test.ts",
+        "apps/frontend/src/app/research/harness/page.tsx",
+        "apps/frontend/src/app/research/harness/status.ts",
+        "apps/frontend/test/workflow/workbench-harness-solve-status.test.ts",
+        "reports/workbench-optical-handoff-20261227.md"
+      ],
+      "required_text": [
+        "assert.deepEqual(feasible(\"v2\"),[1,2,4]);",
+        "assert.deepEqual(partial.local.results,[older]);",
+        "assert.match(await alert.innerText(),/missing model version/);",
+        "a missing checkpoint cannot downgrade a versioned result to a summary",
+        "await emptyHistory();",
+        "assert.deepEqual(frame.active,frame.selection",
+        "assert.deepEqual({observed,verified:card.verified},priorToError);",
+        "assert.equal(submitted.length,3);",
+        "planInterrupted",
+        "Fallback syntax positions describe functions",
+        "9b101438f31a5cbd93e7b5d2f1b15f4005f8fea5c3409be4b27a1b2ec95e2786",
+        "data-harness-viewing",
+        "r.at<=frame.observedAt",
+        "assert.ok(visibleMs>=350",
+        "assert.deepEqual([calls.length,writes.length],counts);",
+        "spatial-paused-takeover",
+        "pauseRevision",
+        "9b2179f00e09e33938c1daa2cdaea08a4c36ff087b6982d29465469aa5d2abbd",
+        "a71fa79097f66292564fa8faf2e0d1ac26db9e7639eadee1a22b9cf7e630ef78",
+        "f0f5503c01694c742f5550c443f9a840dc69de67fd02dddfaddc4a916b01f68f",
+        "8f08cdfa2b851588002b2431fd6e88e599531252e4f565fab9eef0429ceedd91"
+      ]
+    },
+    {
       "id": "workbench-lese-held-write-candidate",
       "status": "proven",
       "grade": "verified",

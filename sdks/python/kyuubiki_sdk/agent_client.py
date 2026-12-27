@@ -4,7 +4,7 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
-from .errors import KyuubikiSdkError, classify_error
+from .errors import KyuubikiRpcError, KyuubikiSdkError, classify_error
 from .session import KyuubikiSession
 from .workflow_results import (
     build_workflow_output_manifest,
@@ -142,25 +142,33 @@ class KyuubikiAgentClient:
         timeout_s: float = 300.0,
         include_result: bool = True,
     ) -> dict[str, Any]:
+        """Submit once. Only reads of the confirmed job share the retry budget."""
         policy = retry_policy or KyuubikiRetryPolicy()
+        if not isinstance(policy.max_attempts, int) or policy.max_attempts < 1:
+            raise ValueError("max_attempts must be positive")
         attempts: list[dict[str, Any]] = []
         delay_s = policy.backoff_s
+        submitted = self.session.submit_job(solve_kind, payload)
+        job_id = submitted["job"]["job_id"]
+        waited = None
 
         for attempt_index in range(1, policy.max_attempts + 1):
             try:
-                outcome = self.run_study(
-                    solve_kind,
-                    payload,
-                    poll_interval_s=poll_interval_s,
-                    timeout_s=timeout_s,
-                    include_result=include_result,
+                if waited is None:
+                    waited = self.session.wait_for_job(
+                        job_id, poll_interval_s=poll_interval_s, timeout_s=timeout_s
+                    )
+                outcome = self._build_run_outcome(
+                    {**waited, "submitted": submitted}, include_result=include_result
                 )
                 return {
                     **outcome,
                     "attempt_count": attempt_index,
                     "attempts": attempts,
                 }
-            except Exception as error:
+            except KyuubikiSdkError as error:
+                if isinstance(error, KyuubikiRpcError) and error.code in ("job_identity", "result_shape"):
+                    raise
                 classification = self.classify_failure(error=error)
                 attempts.append(
                     {
@@ -204,19 +212,17 @@ class KyuubikiAgentClient:
     ):
         offset = start_offset
         pages = 0
-
-        while True:
+        total = None
+        while max_pages is None or pages < max_pages:
             page = self.browse_result_chunks(job_id, kind, offset=offset, limit=page_size)
-            yield page
+            if total is not None and page["total"] != total:
+                raise KyuubikiRpcError("result total changed during scan", "result_shape")
+            total = page["total"]
+            offset += page["returned"]
             pages += 1
-
-            returned = int(page.get("returned", 0))
-            total = int(page.get("total", 0))
-            if returned <= 0 or offset + returned >= total:
+            yield page
+            if offset >= total:
                 return
-            if max_pages is not None and pages >= max_pages:
-                return
-            offset += returned
 
     def classify_failure(
         self,

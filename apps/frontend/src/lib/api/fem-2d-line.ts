@@ -1,6 +1,6 @@
-import { requestJson } from "./core.ts";
-import type { JobEnvelope, ModelMaterial } from "./fem-shared.ts";
-import { resolveMaterialLookup, resolveMemberJobInput } from "./fem-shared.ts";
+import { studySubmitter } from "./fem-submit.ts";
+import type { ModelMaterial } from "./fem-shared.ts";
+import { resolveMemberJobInput, resolvePlainMeshJobInput } from "./fem-shared.ts";
 
 export type ThermalTruss2dNodeInput = {
   id: string;
@@ -265,16 +265,7 @@ export type Spring2dResult = {
 export function resolveThermalTruss2dJobInput(
   input: ThermalTruss2dJobInput,
 ): Omit<ThermalTruss2dJobInput, "materials"> {
-  const materials = resolveMaterialLookup(input.materials);
-  return {
-    nodes: input.nodes,
-    elements: input.elements.map(({ material_id, ...element }) => ({
-      ...element,
-      youngs_modulus: material_id ? materials.get(material_id)?.youngs_modulus ?? element.youngs_modulus : element.youngs_modulus,
-    })),
-    ...(input.project_id ? { project_id: input.project_id } : {}),
-    ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
-  };
+  return resolveMemberJobInput(input);
 }
 
 export function resolveTruss2dJobInput(input: Truss2dJobInput): Omit<Truss2dJobInput, "materials"> {
@@ -288,67 +279,15 @@ export function resolveFrame2dJobInput(input: Frame2dJobInput): Omit<Frame2dJobI
 export function resolveThermalFrame2dJobInput(
   input: ThermalFrame2dJobInput,
 ): Omit<ThermalFrame2dJobInput, "materials"> {
-  const materials = resolveMaterialLookup(input.materials);
-  return {
-    nodes: input.nodes,
-    elements: input.elements.map(({ material_id, ...element }) => ({
-      ...element,
-      youngs_modulus: material_id ? materials.get(material_id)?.youngs_modulus ?? element.youngs_modulus : element.youngs_modulus,
-    })),
-    ...(input.project_id ? { project_id: input.project_id } : {}),
-    ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
-  };
+  return resolveMemberJobInput(input);
 }
 
 export function resolveSpring2dJobInput(input: Spring2dJobInput): Spring2dJobInput {
-  return {
-    nodes: input.nodes,
-    elements: input.elements,
-    ...(input.project_id ? { project_id: input.project_id } : {}),
-    ...(input.model_version_id ? { model_version_id: input.model_version_id } : {}),
-  };
+  return resolvePlainMeshJobInput(input);
 }
 
-export function createThermalTruss2dJob(
-  input: ThermalTruss2dJobInput,
-): Promise<JobEnvelope<ThermalTruss2dResult>> {
-  return requestJson<JobEnvelope<ThermalTruss2dResult>>("/api/v1/fem/thermal-truss-2d/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
-
-export function createTruss2dJob(input: Truss2dJobInput): Promise<JobEnvelope<Truss2dResult>> {
-  return requestJson<JobEnvelope<Truss2dResult>>("/api/v1/fem/truss-2d/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
-
-export function createFrame2dJob(input: Frame2dJobInput): Promise<JobEnvelope<Frame2dResult>> {
-  return requestJson<JobEnvelope<Frame2dResult>>("/api/v1/fem/frame-2d/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
-
-export function createThermalFrame2dJob(
-  input: ThermalFrame2dJobInput,
-): Promise<JobEnvelope<ThermalFrame2dResult>> {
-  return requestJson<JobEnvelope<ThermalFrame2dResult>>("/api/v1/fem/thermal-frame-2d/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
-
-export function createSpring2dJob(input: Spring2dJobInput): Promise<JobEnvelope<Spring2dResult>> {
-  return requestJson<JobEnvelope<Spring2dResult>>("/api/v1/fem/spring-2d/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
+export const createThermalTruss2dJob = studySubmitter<ThermalTruss2dJobInput, ThermalTruss2dResult>("thermal_truss_2d");
+export const createTruss2dJob = studySubmitter<Truss2dJobInput, Truss2dResult>("truss_2d");
+export const createFrame2dJob = studySubmitter<Frame2dJobInput, Frame2dResult>("frame_2d");
+export const createThermalFrame2dJob = studySubmitter<ThermalFrame2dJobInput, ThermalFrame2dResult>("thermal_frame_2d");
+export const createSpring2dJob = studySubmitter<Spring2dJobInput, Spring2dResult>("spring_2d");

@@ -2,7 +2,7 @@
 
 # Kyuubiki
 
-**可编程的有限元仿真系统 · daji 3.10.5**
+**可编程的有限元仿真系统 · daji 3.10.6**
 
 在 Hub 描述需求，在 Workbench 建模，或直接用 SDK 编排研究。把工况交给 Rust Agent 求解，随时查看实际输入、修改设计，或把整套工作流交给下一位使用者。
 
@@ -17,6 +17,8 @@
 **最省料的方案没有过关。** 第三版只用 6.229 cm³ 铝，位移却达到了 0.463 mm。第六版过了线，但余量只有 **2.35 纳米**。回看第二版，多用 **0.12%** 的铝，就有 **6.22 微米** 的余量。你会先打样哪一版？
 
 模型从空白工程提出方案，没有候选清单。Hub 把方案转成授权范围内的 Lese 操作，Installer 核对 Agent，Workbench 求解并回读每个工况。[查看解析复核方法](tutorial-first-research.html#optical-support) · [查看四项开发版试算记录](../releases/snapshots/3.10.5.json)。这是线性桁架算例，尚未校核屈曲、接头和制造公差。
+
+**只把载荷增加 0.1%，还会选第 6 组吗？** 在 Mac 安装版中固定六组尺寸，把 120 N 改为 120.12 N，第 5、6 组位移都超限了，Workbench 回到第 2 组。[对照 12 次求解和独立复算](../reports/installed-optical-3106.md#two-loads-six-fixed-designs)。
 
 <details>
 <summary><strong>复制研究题目，不用 API 也能核对六轮结果</strong></summary>
@@ -188,8 +190,13 @@ cargo run --locked --manifest-path sdks/rust/Cargo.toml --example workflow_itera
 
 以上均为模拟算例。源码、安装验收、实验室候选包各有自己的[版本和证据记录](current-line.md#version-and-evidence-ledger)，不能据此推定实物性能或工业认证。
 
-**本机验收（2026 年 12 月 26 日）**：[三款 3.10.5 macOS 应用均已通过启动检查](../releases/usability-evidence/3.10.5/macos-installed-desktop-smoke.json)。保留 3.10.4 运行时与原库。重启后[核对研究库副本](data-lifecycle.html#sqlite-maintenance)，192 项已完成任务和 192 份结果双向比对一致，本机两个 Agent 均就绪。
+**本机验收（2026 年 12 月 27 日）**：[三款 3.10.6 macOS 应用均通过启动检查](../releases/usability-evidence/3.10.6/macos-installed-desktop-smoke-atomic.json)。新实验开始前，[研究库副本](data-lifecycle.html#sqlite-maintenance)与原库的任务数和结果数分别相同，均为 246。保留 3.10.5 运行时和原库用于回退。
 
+**另一道题：双传感器三维支架。** 模型在 Hub 自己编写 Lese，Installer 检查同一台 Mac 的两个 Agent。Workbench 依次求解 8、6、4 mm² 三种截面，选中受力节点并切换视角。第三组比首组少用一半杆材，峰值位移 0.07247 mm，低于 0.10 mm 上限。[查看实际输入、独立复核和适用边界](../reports/installed-optical-3106.md)。
+
+![实机 Workbench：三维支架第一组求解后，两个加载节点在等轴视图中高亮](assets/screenshots/optical-stand-native-3106.png)
+
+**上版 3.10.5 的编辑器检查：**
 另用 Chromium 打开安装版编辑器的 8 个内置样例。手动和内嵌两种入口下，界面、PWDT 和 Lese 0.5.1 对空项目库的回读一致。安装验收没有调用付费模型或提交求解，也未公开分发安装包。[百万节点验收仍有缺口](../releases/usability-evidence/3.10.4/benchmark-1m-diagnostic.json)。
 
 **daji 3.10.0：最轻的梁，换成三维模型还能过关吗？** 从 [Workbench 多工况筛选](tutorial-first-research.html#beam-design-sweep)到[阶梯梁三维复核](tutorial-headless-rust.html#coupled-step)，26 个候选中有 11 个在至少一项三维抽样中超过了 1 mm 的位移限值。其余 15 个值得继续验证，不代表已经通过制造验收。

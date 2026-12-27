@@ -1,5 +1,6 @@
 "use client";
 
+import { viewportViewBox } from "@/lib/workbench/viewport-space";
 import { useMemo, useState } from "react";
 import {
   planeStressFill,
@@ -61,7 +62,7 @@ export function WorkbenchPlaneViewport(props: WorkbenchPlaneViewportProps) {
 
   return (
     <svg
-      viewBox="0 0 980 460"
+      viewBox={viewportViewBox}
       className="viewport-svg"
       style={props.svgStyle}
       aria-label={props.planeTitle}

@@ -178,7 +178,8 @@ export async function missionBrowser(browser, { frontend, language = "en", width
     await route.abort().catch(() => {});
   });
   const open = async (activate) => {
-    await page.goto(hub, { waitUntil: "networkidle" });
+    await page.goto(hub, { waitUntil: "domcontentloaded" });
+    await page.locator('html[data-hub-ready="true"]').waitFor({ state: "attached" });
     if (activate) await activate(page);
     else {
       // Existing guided-study suites explicitly opt into the presets.

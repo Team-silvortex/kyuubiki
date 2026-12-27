@@ -1,6 +1,7 @@
 "use client";
 
 import type { WorkbenchStudyKind } from "@/lib/workbench/history";
+import { STUDY_KINDS } from "@/lib/api/study-types";
 import {
   defaultPlaneQuad, defaultElectrostaticPlaneQuad, defaultThermalPlaneQuad,
   defaultPlaneTriangle, defaultElectrostaticPlaneTriangle, defaultThermalPlaneTriangle,
@@ -10,31 +11,7 @@ import {
 } from "./workbench-defaults";
 import { ensureBeamModelMaterials, ensureFrameModelMaterials, ensurePlaneModelMaterials } from "@/lib/workbench/material-commands";
 
-export const WORKBENCH_STUDY_KINDS = [
-  "axial_bar_1d",
-  "heat_bar_1d",
-  "electrostatic_plane_triangle_2d",
-  "electrostatic_plane_quad_2d",
-  "heat_plane_triangle_2d",
-  "heat_plane_quad_2d",
-  "thermal_bar_1d",
-  "thermal_beam_1d",
-  "thermal_frame_2d",
-  "thermal_truss_2d",
-  "thermal_truss_3d",
-  "thermal_plane_triangle_2d",
-  "thermal_plane_quad_2d",
-  "spring_1d",
-  "spring_2d",
-  "spring_3d",
-  "beam_1d",
-  "torsion_1d",
-  "truss_2d",
-  "truss_3d",
-  "plane_triangle_2d",
-  "plane_quad_2d",
-  "frame_2d",
-] as const satisfies readonly WorkbenchStudyKind[];
+export const WORKBENCH_STUDY_KINDS = STUDY_KINDS;
 
 type StudyKindResetFactoryArgs = {
   activeMaterial: string;

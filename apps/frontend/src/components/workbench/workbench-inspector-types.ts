@@ -1,6 +1,7 @@
 "use client";
 
 import type { SidebarSection, StudyKind } from "@/components/workbench/workbench-types";
+import type { ResultMetrics } from "./workbench-result-metrics";
 
 export type { SidebarSection } from "./workbench-types";
 export type { StudyKind };
@@ -130,6 +131,7 @@ export type FrameNodeSelection = {
   rz?: number;
   temperature_delta?: number;
   temperature?: number;
+  solved_temperature?: number;
   heat_load?: number;
   fix_temperature?: boolean;
 };
@@ -365,16 +367,7 @@ export type WorkbenchInspectorProps = {
   onRedo: () => void;
   job: JobLike | null;
   nodeCount: number;
-  tipDisplacement: string;
-  maxStressValue: string;
-  frameMaxAxialForceValue?: string;
-  frameMaxShearForceValue?: string;
-  reactionValue: string;
-  frameMaxRotationValue?: string;
-  thermalFrameMaxTemperatureDeltaValue?: string;
-  thermalFrameMaxTemperatureGradientValue?: string;
-  thermalBeamMaxTemperatureGradientValue?: string;
-  thermalPlaneMaxTemperatureDeltaValue?: string;
+  metrics: ResultMetrics;
   planeHotspotFieldLabel?: string;
   planeHotspotElements: Array<{ id: string; value: string; index: number; active?: boolean; summary?: string }>;
   planeThermalRows: Array<{

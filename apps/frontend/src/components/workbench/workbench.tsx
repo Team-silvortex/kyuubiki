@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { SpatialObserver, type SpatialObservation } from "./workbench-spatial-observation";
+import { SpatialObserver, SpatialResultInspection, type SpatialObservation } from "./workbench-spatial-observation";
 import { useWorkbenchAutomationHost, type WorkbenchFollowProps } from "./workbench-automation-host";
 import { arrange, DOCK_LAYOUT_KEY, presetState, readArrangement, reveal, type DockPreset, type DockState } from "./workbench-dock-layout";
 
@@ -57,12 +57,17 @@ export function Workbench(host: WorkbenchFollowProps = {}) {
     },
   }, host);
 
+  const inspecting = host.reviewSpatialResult === true && inspectorRequest?.page === "result";
+  // Study and Studio share a workspace rail, but only Studio is a geometry editor.
+  const reviewingStudy = mainShellMountProps.modelTab === "tools" &&
+    mainShellMountProps.modelToolsPage === "study" && !mainShellMountProps.immersiveViewport;
   function openPreset(task: DockPreset) {
     commitDocks(presetState(task));
     if (task === "result") {
       setInspectorRequest({ page: "result" });
       return;
     }
+    if (task === "model" && inspecting) setInspectorRequest({ page: "properties" });
     sidebarMountProps.onSidebarSectionChange(task);
     if (task === "model") mainShellMountProps.setModelToolsPage("studio");
   }
@@ -96,6 +101,7 @@ export function Workbench(host: WorkbenchFollowProps = {}) {
           sidebarSection={sidebarMountProps.sidebarSection}
           onSidebarSectionChange={section => {
             revealTools();
+            if (section === "model" && inspecting) setInspectorRequest({ page: "properties" });
             sidebarMountProps.onSidebarSectionChange(section);
           }}
         />
@@ -116,14 +122,18 @@ export function Workbench(host: WorkbenchFollowProps = {}) {
           systemSection={sidebarMountProps.systemSection}
         />
       }
-      workspace={<SpatialObserver.Provider value={spatial}><WorkbenchMainShellMount {...mainShellMountProps}
-        standalone={standalone}
-        inspectorRequest={inspectorRequest}
-        onRevealTools={revealTools}
-        onRevealInspector={() => {
-          setDocks(current => reveal(current, "inspector"));
-          setInspectorRequest({ page: "result" });
-        }} /></SpatialObserver.Provider>}
+      workspace={<SpatialObserver.Provider value={spatial}>
+        <SpatialResultInspection.Provider value={inspecting || reviewingStudy}>
+          <WorkbenchMainShellMount {...mainShellMountProps}
+            standalone={standalone}
+            inspectorRequest={inspectorRequest}
+            onRevealTools={revealTools}
+            onRevealInspector={() => {
+              setDocks(current => reveal(current, "inspector"));
+              setInspectorRequest({ page: "result" });
+            }} />
+        </SpatialResultInspection.Provider>
+      </SpatialObserver.Provider>}
     />
     </ModelInspectionProvider>
   );

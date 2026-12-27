@@ -10,28 +10,29 @@ import type { useWorkbenchProjectState } from "./workbench-project-state";
 import type { useWorkbenchShellState } from "./workbench-shell-state";
 
 type StudyBinding = Pick<ReturnType<typeof useWorkbenchProjectState>, "selectedProjectId" | "selectedModelId" | "selectedVersionId"> &
-  Pick<ReturnType<typeof useWorkbenchResultState>, "jobPollTokenRef" | "setJob" | "setResult">;
+  Pick<ReturnType<typeof useWorkbenchResultState>, "jobPollTokenRef" | "setJob" | "setResult" | "clearStudyMessage">;
 type StudyTarget = Pick<ReturnType<typeof useWorkbenchShellState>,
   "frontendRuntimeMode" | "directMeshSelectionMode" | "directMeshEndpointsText" |
   "controlPlaneApiToken" | "clusterApiToken" | "directMeshApiToken"
 >;
 
 export function useWorkbenchResultBinding(workspace: StudyBinding, target: StudyTarget) {
-  const { selectedProjectId, selectedModelId, selectedVersionId, jobPollTokenRef, setJob, setResult } = workspace;
+  const { selectedProjectId, selectedModelId, selectedVersionId, jobPollTokenRef, setJob, setResult, clearStudyMessage } = workspace;
   const direct = target.frontendRuntimeMode === "direct_mesh_gui";
   useLayoutEffect(() => {
     if (jobPollTokenRef.detachBinding()) {
       setJob(null);
       setResult(null);
+      clearStudyMessage();
     }
   }, [
-    selectedProjectId, selectedModelId, selectedVersionId, jobPollTokenRef, setJob, setResult,
+    selectedProjectId, selectedModelId, selectedVersionId, jobPollTokenRef, setJob, setResult, clearStudyMessage,
     direct, direct && target.directMeshSelectionMode, direct && target.directMeshEndpointsText,
     direct && target.directMeshApiToken, target.controlPlaneApiToken, target.clusterApiToken,
   ]);
 }
 
-export function useWorkbenchResultState() {
+export function useWorkbenchResultState(clearStudyMessage: () => void) {
   const [jobPollTokenRef] = useState(createWorkbenchStudyObserver);
   const resultRefreshSeqRef = useRef(0);
   const [result, setResult] = useState<WorkbenchStudyResult | null>(null);
@@ -47,6 +48,7 @@ export function useWorkbenchResultState() {
     job: JobEnvelope["job"] | null, result: WorkbenchStudyResult | null,
   ) => {
     jobPollTokenRef.current += 1;
+    clearStudyMessage();
     setResult(result);
     setJob(job);
   });
@@ -58,7 +60,7 @@ export function useWorkbenchResultState() {
   }, [jobPollTokenRef]);
 
   return {
-    jobPollTokenRef, resultRefreshSeqRef, replaceActiveResult, resetActiveResult,
+    jobPollTokenRef, resultRefreshSeqRef, replaceActiveResult, resetActiveResult, clearStudyMessage,
     result, setResult,
     resultWindow, setResultWindow,
     resultWindowOffset, setResultWindowOffset,

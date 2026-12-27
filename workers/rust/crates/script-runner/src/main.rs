@@ -134,6 +134,7 @@ mod runtime_commands;
 mod runtime_payload_operational_qualification;
 mod runtime_recovery_fault_injection;
 mod rust_line_counts;
+mod sdk_bindings;
 mod standard_benchmark_index;
 mod standard_benchmark_remote;
 mod standard_benchmark_report;
@@ -470,7 +471,8 @@ fn run() -> RunnerResult<u8> {
         "headless-live-test" | "headless-rust-live-test" | "frontend-unit-headless-live-test" => {
             run_command(&paths.rust, "cargo", headless_live_test_args(rest))
         }
-        "sdk-smoke" => run_sdk_smoke(&paths),
+        "sync-sdk-solvers" => sdk_bindings::sync(&paths.root, rest),
+        "sdk-smoke" => sdk_bindings::smoke(&paths),
         "workflow-preflight" => {
             let unit =
                 node_tests::run_frontend_unit_test(&paths.frontend, &["workflow"], Vec::new())?;
@@ -699,32 +701,6 @@ fn run_python_script(root: &Path, script: &str, rest: Vec<OsString>) -> RunnerRe
     )
 }
 
-fn run_sdk_smoke(paths: &RepoPaths) -> RunnerResult<u8> {
-    let python = run_with_env(
-        &paths.root,
-        "python3",
-        ["-m", "unittest", "discover", "-s", "sdks/python/tests"].map(OsString::from),
-        &[("PYTHONPATH", "sdks/python")],
-    )?;
-    if python != 0 {
-        return Ok(python);
-    }
-
-    let elixir = run_command(
-        &paths.root.join("sdks/elixir"),
-        "mix",
-        ["test"].map(OsString::from),
-    )?;
-    if elixir != 0 {
-        return Ok(elixir);
-    }
-
-    run_command(
-        &paths.root,
-        "cargo",
-        ["test", "--manifest-path", "sdks/rust/Cargo.toml"].map(OsString::from),
-    )
-}
 
 fn run_command<I>(cwd: &Path, program: &str, args: I) -> RunnerResult<u8>
 where

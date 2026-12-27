@@ -3,6 +3,8 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
+from .solver_catalog import RPC_METHODS
+
 
 def minimal_solver_payloads() -> dict[str, dict[str, Any]]:
     """Return small stable solver inputs keyed by Python SDK solve kind."""
@@ -11,15 +13,7 @@ def minimal_solver_payloads() -> dict[str, dict[str, Any]]:
 
 def solver_fixture_rpc_methods() -> dict[str, str]:
     """Return RPC method to solve-kind mappings for available fixtures."""
-    return {
-        "solve_stokes_flow_plane_quad_2d": "stokes_flow_quad_2d",
-        "solve_stokes_flow_plane_triangle_2d": "stokes_flow_triangle_2d",
-        **{
-            f"solve_{kind}": kind
-            for kind in _PAYLOADS
-            if kind not in {"stokes_flow_quad_2d", "stokes_flow_triangle_2d"}
-        },
-    }
+    return {RPC_METHODS[kind]: kind for kind in _PAYLOADS}
 
 
 _BAR_1D = {
@@ -226,6 +220,20 @@ _BUCKLING_FRAME_2D = {
     ],
 }
 
+# A single pin-ended element can buckle by rotation only. Keep the same column
+# and supports but give the imperfection mode a lateral midspan degree of freedom.
+_P_DELTA_FRAME_2D = {
+    "nodes": [
+        _BUCKLING_FRAME_2D["nodes"][0].copy(),
+        {**_BUCKLING_FRAME_2D["nodes"][0], "id": "bf_mid", "y": 1.0, "fix_x": False, "fix_y": False},
+        _BUCKLING_FRAME_2D["nodes"][1].copy(),
+    ],
+    "elements": [
+        {**_BUCKLING_FRAME_2D["elements"][0], "id": f"bfe{i}", "node_i": i, "node_j": i + 1}
+        for i in range(2)
+    ],
+}
+
 _MATERIAL_P_DELTA_FRAME_2D = {
     "nodes": [
         {"id": "mp0", "x": 0.0, "y": 0.0, "fix_x": True, "fix_y": True, "fix_rz": False, "load_x": 0.0, "load_y": 0.0, "moment_z": 0.0},
@@ -354,7 +362,7 @@ _PAYLOADS = {
     },
     "frame_2d_p_delta": {
         "buckling": {
-            "frame": _BUCKLING_FRAME_2D,
+            "frame": _P_DELTA_FRAME_2D,
             "mode_count": 1,
         },
         "imperfection_amplitude": 0.001,

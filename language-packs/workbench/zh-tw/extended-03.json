@@ -27,7 +27,7 @@
     "projectDescriptionField": "說明",
     "projectEmpty": "尚無專案。",
     "projectExported": "已匯出專案套件。",
-    "projectExportedPartial": "已匯出部分資料的專案套件。有些模型或結果未能及時取得。",
+    "projectExportedPartial": "專案套件僅匯出部分資料。無法讀取或核對的模型或結果未納入套件。",
     "projectHeatToThermo": "在熱機械研究中使用溫度",
     "projectHeatToThermoAction": "已將熱結果對映至熱機械研究",
     "projectImported": "已匯入專案套件。",

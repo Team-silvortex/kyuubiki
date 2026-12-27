@@ -80,6 +80,7 @@ impl Drop for Visit {
 struct Wire<F> {
     visit: Visit,
     dispatch: F,
+    started: bool,
 }
 
 impl<F: Fn(&Value) -> Result<(), String>> Transport for Wire<F> {
@@ -88,6 +89,7 @@ impl<F: Fn(&Value) -> Result<(), String>> Transport for Wire<F> {
     }
 
     fn exchange(&mut self, request: Value) -> Result<Value, String> {
+        self.started = true;
         if !self.is_live() || request["session"] != self.visit.session {
             return Err(CLOSED.into());
         }
@@ -132,30 +134,81 @@ fn deliver(session: &str, reply: Option<Value>) -> Result<(), &'static str> {
     run.sender.try_send(reply).map_err(|_| CLOSED)
 }
 
+// Only an admission failure before the very first exchange is safe to correct.
+// VM text (including source fragments, names and argument values) stays private.
+fn rejection(source: &str, message: &str, started: bool) -> String {
+    if started {
+        return "lese:transport".into();
+    }
+    let reason = match message {
+        "syntax rejected" => {
+            // Use the VM's own pinned grammar only on the error path. Spans are
+            // byte offsets; the editor and the model need 1-based characters.
+            let tree = leselang_syntax::parse(source);
+            if let Some(first) = tree.diagnostics.first()
+                && let Some(prefix) = source.get(..first.span.start)
+                && let Some(code) = first.code.strip_prefix("LSE")
+                && code.len() == 4
+                && code.bytes().all(|b| b.is_ascii_digit())
+            {
+                let line = prefix.bytes().filter(|&b| b == b'\n').count() + 1;
+                let column = prefix.rsplit('\n').next().unwrap_or("").chars().count() + 1;
+                return format!("lese:admission:lse{code}:{line}:{column}");
+            }
+            "syntax"
+        }
+        "catalog expression control source rejected" => "control",
+        "catalog expression operation signature rejected" => "operation",
+        "catalog expression local is not bound" => "binding",
+        "catalog expression scalar source rejected"
+        | "catalog expression bound projection rejected"
+        | "catalog expression operand must be pure and scalar"
+        | "catalog expression whole cold type admission rejected" => "operand",
+        "catalog program helper named signature rejected"
+        | "catalog program pure scalar helper operands rejected"
+        | "catalog program helper dependencies rejected"
+        | "function declaration name is reserved"
+        | "function declaration name is duplicated" => "helper",
+        "catalog program compilation work limit exceeded"
+        | "catalog program expansion nesting limit exceeded" => "complexity",
+        "task result must be scalar; native identities cannot leave the worker" => "result",
+        "task entry requires zero or one named string parameter"
+        | "designated entry declaration is missing"
+        | "missing required named argument"
+        | "unknown named argument key"
+        | "named argument count exceeds parameter count" => "entry",
+        _ => return "lese:transport".into(),
+    };
+    format!("lese:admission:{reason}")
+}
+
 fn execute(
     scope: Value,
     source: String,
     arguments: Value,
     dispatch: impl Fn(&Value) -> Result<(), String>,
-) -> Result<String, &'static str> {
+) -> Result<String, String> {
     if scope["window"].as_str() != Some(host_binding()?.1)
         || scope.to_string().len() > 512
         || source.len() > 8192
         || arguments.to_string().len() > 8192
     {
-        return Err("lese:input");
+        return Err("lese:input".into());
     }
     let visit = Visit::open(scope["session"].as_str().ok_or("lese:scope")?)?;
     let start = json!({"agent_worker_version":3,"kind":"start","input_mode":"single_string",
         "scope":scope,"source":source,"arguments":arguments})
     .to_string();
-    let mut wire = Wire { visit, dispatch };
+    let mut wire = Wire {
+        visit,
+        dispatch,
+        started: false,
+    };
     let result = run_registered_v3(&mut wire, start.as_bytes());
     if !wire.is_live() {
-        return Err(CLOSED);
+        return Err(CLOSED.into());
     }
-    // A compiler diagnostic may contain untrusted source. Never echo it to a log.
-    result.map_err(|_| "lese:admission")
+    result.map_err(|message| rejection(&source, &message, wire.started))
 }
 
 // Hub and Installer both use a "main" webview. The native binary, not
@@ -176,9 +229,9 @@ pub(crate) async fn lese_execute(
     source: String,
     arguments: Value,
     effects: Channel<Value>,
-) -> Result<String, &'static str> {
+) -> Result<String, String> {
     if window.label() != host_binding()?.0 {
-        return Err(CLOSED);
+        return Err(CLOSED.into());
     }
     tauri::async_runtime::spawn_blocking(move || {
         execute(scope, source, arguments, |request| {
@@ -215,14 +268,90 @@ mod tests {
                 let scope = json!({"window":peer,"epoch":"epoch","session":"other"});
                 assert_eq!(
                     execute(scope, "fn main() = true".into(), json!({}), |_| panic!()),
-                    Err("lese:input")
+                    Err("lese:input".into())
                 );
             }
         }
     }
 
+    static VM: Mutex<()> = Mutex::new(());
+
+    #[test]
+    fn admission_errors_are_bounded_and_only_before_the_first_exchange() {
+        let _guard = VM.lock().unwrap_or_else(|e| e.into_inner());
+        let (_, host) = host_binding().unwrap();
+        let scope = json!({"window":host,"epoch":"epoch","session":"admission"});
+        let reject = |source: &str| {
+            execute(scope.clone(), source.into(), json!({}), |_| {
+                panic!("invalid source reached the GUI")
+            })
+            .unwrap_err()
+        };
+        let invalid = "fn main() =\n  gui.find(name: \"梁\", unexpected)";
+        assert_eq!(
+            reject(invalid),
+            format!(
+                "lese:admission:lse1106:2:{}",
+                "  gui.find(name: \"梁\", unexpected)".chars().count()
+            )
+        );
+        let deep = format!(
+            "fn main() = {}true{}",
+            "bind(x: true, body: ".repeat(20),
+            ")".repeat(20)
+        );
+        assert!(reject(&deep).starts_with("lese:admission:lse1110:1:"));
+        assert_eq!(reject("fn main() = missing"), "lese:admission:control");
+        // Four field writes followed by a click and receipt require 17 GUI
+        // operations. The pinned worker rejects this before dispatch.
+        let over_limit = r#"fn write(k: string, v: string) =
+            bind(h: gui.find(name: k), body:
+            bind(r: gui.observe(target: h), body:
+            gui.set_text(target: h, expected_revision: field(value: r, name: "revision"), text: v)))
+        fn main() =
+            bind(x0: write(k: "nodes", v: "[]"), body:
+            bind(x1: write(k: "members", v: "[]"), body:
+            bind(x2: write(k: "inspect", v: "focus"), body:
+            bind(x3: write(k: "label", v: "Design"), body:
+            bind(b: gui.find(name: "solve"), body:
+            bind(s: gui.observe(target: b), body:
+            bind(sent: gui.click(target: b, expected_revision: field(value: s, name: "revision")), body:
+            bind(p: gui.find(name: "receipt"), body:
+            bind(v: gui.observe(target: p), body:
+            field(value: v, name: "value"))))))))))"#;
+        assert_eq!(reject(over_limit), "lese:admission:control");
+        assert_eq!(
+            reject("fn main() = gui.find(handle: \"private\")"),
+            "lese:admission:operation"
+        );
+        assert_eq!(
+            reject("fn main(foo: string) = true"),
+            "lese:admission:entry"
+        );
+        assert_eq!(
+            reject("fn main() = gui.find(name: \"private\")"),
+            "lese:admission:result"
+        );
+        assert_eq!(
+            rejection(invalid, "syntax rejected: private", false),
+            "lese:transport"
+        );
+        assert_eq!(
+            rejection(invalid, "syntax rejected", true),
+            "lese:transport"
+        );
+        let report = execute(scope, "fn main() = true".into(), json!({}), |_| {
+            Err("syntax rejected".into())
+        })
+        .unwrap();
+        let failure: Value = serde_json::from_str(&report).unwrap();
+        assert_eq!(failure["status"], "failed");
+        assert_eq!(failure["possible_partial_effects"], true);
+    }
+
     #[test]
     fn isolated_vm_rejects_stale_duplicate_and_late_replies() {
+        let _guard = VM.lock().unwrap_or_else(|e| e.into_inner());
         let (_, host) = host_binding().unwrap();
         let scope = json!({"window":host,"epoch":"epoch","session":"visit_1"});
         let result = execute(scope.clone(), "fn main() = true".into(), json!({}), |req| {
