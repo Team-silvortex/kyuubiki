@@ -6,10 +6,16 @@ const browser = await launchStudyBrowser();
 const endpoint = "https://model.example/v1/chat/completions";
 const first = "synthetic-session-one", second = "synthetic-session-two";
 
+function deferred() {
+  let resolve;
+  const promise = new Promise(done => { resolve = done; });
+  return { promise, resolve };
+}
+
 try {
   const { page, open, errors, requests, context } = await missionBrowser(browser, { width: 1100, height: 760 });
   let locked = false, record, writes = 0;
-  const slow = Promise.withResolvers(), started = Promise.withResolvers();
+  const slow = deferred(), started = deferred();
   const completions = [], lookups = [];
   await mockModelCommands(page, async (command, { binding, action, revision, body, resume }) => {
     if (action?.action === "status") lookups.push(resume === true);
