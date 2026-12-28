@@ -105,7 +105,7 @@ impl LiveAgent {
         shutdown_timeout_ms: &str,
         capacity: &str,
     ) -> Result<Self, Box<dyn Error>> {
-        Self::start_configured(reply_timeout_ms, shutdown_timeout_ms, capacity, None)
+        Self::unstarted(reply_timeout_ms, shutdown_timeout_ms, capacity, None)?.start_new()
     }
 
     pub(crate) fn start_with_solver_hold(
@@ -113,15 +113,11 @@ impl LiveAgent {
         method: &str,
         capacity: &str,
     ) -> Result<Self, Box<dyn Error>> {
-        Self::start_configured(
-            "10000",
-            "30000",
-            capacity,
-            Some((stage.into(), method.into())),
-        )
+        let hold = Some((stage.into(), method.into()));
+        Self::unstarted("10000", "30000", capacity, hold)?.start_new()
     }
 
-    fn start_configured(
+    fn unstarted(
         reply_timeout_ms: &str,
         shutdown_timeout_ms: &str,
         capacity: &str,
@@ -137,7 +133,7 @@ impl LiveAgent {
         fs::create_dir(&root)?;
         let log_path = root.join("agent.log");
         let hold_path = root.join("execution.hold");
-        let mut agent = Self {
+        Ok(Self {
             child: None,
             root,
             log_path,
@@ -159,9 +155,46 @@ impl LiveAgent {
             trusted_lan_control: None,
             wildcard_bind: false,
             api_security: None,
+        })
+    }
+
+    fn start_new(mut self) -> Result<Self, Box<dyn Error>> {
+        if let Err(error) = self.start_process() {
+            // An unrelated process can claim the port between release and bind.
+            // Only a fresh, unpublished fixture can move, and only once.
+            if !self.lost_initial_bind() {
+                return Err(error);
+            }
+            self.child = None; // try_wait has already reaped this child.
+            self.port = 0;
+            self.start_process()?;
+            let mut owners = STARTUP.lock().map_err(|_| "Agent startup lock poisoned")?;
+            owners.retain(|port, id| *port == self.port || *id != self.agent_id);
+        }
+        Ok(self)
+    }
+
+    fn lost_initial_bind(&mut self) -> bool {
+        let status = self
+            .child
+            .as_mut()
+            .and_then(|c| c.try_wait().ok().flatten());
+        if status.and_then(|s| s.code()) != Some(1) {
+            return false;
+        }
+        let log = fs::read_to_string(&self.log_path).unwrap_or_default();
+        let line = log.trim_end();
+        let Some(code) = line
+            .strip_suffix(')')
+            .and_then(|s| s.rsplit_once("(os error "))
+            .and_then(|(_, n)| n.parse().ok())
+        else {
+            return false;
         };
-        agent.start_process()?;
-        Ok(agent)
+        let error = std::io::Error::from_raw_os_error(code);
+        let port = self.port;
+        error.kind() == std::io::ErrorKind::AddrInUse
+            && line == format!("agent error: failed to bind 127.0.0.1:{port}: {error}")
     }
 
     pub(crate) fn start_process(&mut self) -> Result<(), Box<dyn Error>> {
@@ -698,6 +731,27 @@ mod readiness_tests {
         let identities: std::collections::BTreeSet<_> =
             (0..100).map(|_| agent_run_id(123)).collect();
         assert_eq!(identities.len(), 100);
+    }
+
+    #[test]
+    fn only_an_unpublished_agent_can_move_after_a_bind_collision() -> Result<(), Box<dyn Error>> {
+        let owner = LiveAgent::start()?;
+        let mut candidate = LiveAgent::unstarted("10000", "30000", "1", None)?;
+        candidate.port = owner.port;
+        let mut agent = candidate.start_new()?;
+        assert_ne!(agent.port, owner.port);
+        let original = agent.port;
+        agent.stop_process()?;
+        agent.port = owner.port;
+        let error = agent
+            .start_process()
+            .expect_err("restart moved a published endpoint");
+        assert!(error.to_string().contains("failed to bind"));
+        assert_eq!(agent.port, owner.port);
+        let owners = STARTUP.lock().unwrap().clone();
+        assert_eq!(owners[&original], agent.agent_id);
+        assert_eq!(owners[&owner.port], owner.agent_id);
+        Ok(())
     }
 
     #[test]
