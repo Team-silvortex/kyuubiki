@@ -15,6 +15,35 @@ fn diagonal() -> ReducedSparseModalSystem {
     reduce_sparse_modal_system(&stiffness, &[1.0; 129], &[]).unwrap()
 }
 
+#[test]
+fn long_chain_with_a_full_end_mass_resolves_its_own_first_mode() {
+    // Full mass at the tip, not the half-mass convention of the uniform
+    // shortcut. The free boundary is at the last half-interval.
+    let n = 65_536;
+    let mut stiffness = SparseMatrix::new(n);
+    for i in 0..n {
+        add_at(&mut stiffness, i, i, if i + 1 == n { 1.0 } else { 2.0 });
+        if i != 0 {
+            add_at(&mut stiffness, i, i - 1, -1.0);
+            add_at(&mut stiffness, i - 1, i, -1.0);
+        }
+    }
+    let system = reduce_sparse_modal_system(&stiffness, &vec![1.0; n], &[]).unwrap();
+    let spectrum = frame_eigenpairs(&system, Some(1)).unwrap();
+    let (value, vector) = &spectrum.pairs[0];
+    let angle = std::f64::consts::PI / (2 * n + 1) as f64;
+    let expected = 4.0 * (angle * 0.5).sin().powi(2);
+    assert!(
+        (value / expected - 1.0).abs() < 1e-11,
+        "{value} vs {expected}"
+    );
+    let scale = 2.0 / ((2 * n + 1) as f64).sqrt();
+    for (index, component) in vector.iter().enumerate() {
+        let reference = ((index + 1) as f64 * angle).sin() * scale;
+        assert!((component.abs() - reference).abs() < scale * 1e-10);
+    }
+}
+
 fn check(spectrum: &FrameSpectrum) {
     assert_eq!(spectrum.residual_tolerance, 1e-8);
     assert_eq!(spectrum.pairs.len(), 3);

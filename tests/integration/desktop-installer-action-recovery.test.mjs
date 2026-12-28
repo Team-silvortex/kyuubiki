@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  assertLanguageChange,
   assertNoPageErrors,
   chromium,
   createDesktopShellRegressionEnvironment,
@@ -132,6 +133,10 @@ test("Installer idle replies preserve edited fields, newer records and unavailab
   await page.goto(environment.installerUrl);
   await page.waitForFunction(() => Object.keys(window.pendingReads ?? {}).length === 3
     && document.querySelector("#regression-gate-status")?.textContent === "unavailable");
+  for (const id of ["summary", "reasons", "catalog-path"]) {
+    assert.ok(await page.locator("#regression-gate-" + id).evaluate(el => el.hidden));
+  }
+  assert.equal(await page.locator("#regression-gate-catalog-path").textContent(), "");
   const navigate = tab => page.locator(`button.sidebar-tab[data-tab="${tab}"]`).click();
   await navigate("updates");
   await page.locator('[data-installer-section-target="source"]').click();
@@ -153,6 +158,89 @@ test("Installer idle replies preserve edited fields, newer records and unavailab
   assert.equal(await page.locator("#downloaded-update-output").textContent(), "newer record");
   await page.locator('[data-action="refresh-remote-policy"]').click();
   await page.waitForFunction(() => document.querySelector("#remote-policy-allowed-hosts").value === "solver-a");
+  await assertNoPageErrors(page);
+});
+
+test("Installer never reports a pass or a sample path when a failed check has no reasons", async t => {
+  const environment = await createDesktopShellRegressionEnvironment();
+  t.after(() => environment.cleanup());
+  const browser = await launchIntegrationBrowser(chromium);
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 720 } });
+  page.setDefaultTimeout(10_000);
+  await page.route("**/mock-tauri.js", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: await response.text() + `
+      ;(() => {
+        const invoke = window.__TAURI__.core.invoke;
+        window.__TAURI__.core.invoke = async (cmd, args) => cmd === "regression_gate_report"
+          ? { overall_gate_status: "fail", lanes: [{ title: "fixture", gate_status: "fail" }] }
+          : invoke(cmd, args);
+      })();
+    ` });
+  });
+  await page.goto(environment.installerUrl, { waitUntil: "networkidle" });
+  const banner = page.locator("#completion-banner");
+  await banner.filter({ hasText: "Regression checks failed." }).waitFor();
+  assert.equal(await banner.getAttribute("data-severity"), "error");
+  assert.doesNotMatch(await banner.innerText(), /ready|updated/i);
+  assert.equal(await page.locator("#regression-gate-failing-count").textContent(), "1");
+  for (const id of ["reasons", "catalog-path"]) {
+    const field = page.locator("#regression-gate-" + id);
+    assert.equal(await field.textContent(), "");
+    assert.ok(await field.evaluate(el => el.hidden));
+  }
+  assert.ok(await banner.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  const reserved = await page.locator(".hero, #completion-banner").evaluateAll(nodes =>
+    nodes.reduce((sum, el) => sum + el.getBoundingClientRect().height, 0),
+  );
+  assert.ok(reserved < 180, "The alert and header should leave most of a small window for the work area");
+  await assertNoPageErrors(page);
+});
+
+test("Installer reports a lost service read without taking over the output disclosure", async t => {
+  const environment = await createDesktopShellRegressionEnvironment();
+  t.after(() => environment.cleanup());
+  const browser = await launchIntegrationBrowser(chromium);
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 720 } });
+  page.setDefaultTimeout(6_000);
+  await page.goto(environment.installerUrl, { waitUntil: "networkidle" });
+  await page.locator('.sidebar-tab[data-tab="services"]').click();
+  await page.evaluate(() => {
+    const invoke = window.__TAURI__.core.invoke;
+    window.__TAURI__.core.invoke = async (command, ...args) => {
+      if (command === "service_status" && window.rejectServiceRead) throw Error("status unavailable");
+      return invoke(command, ...args);
+    };
+  });
+  const refresh = async reject => {
+    await page.evaluate(value => { window.rejectServiceRead = value; }, reject);
+    await page.locator('[data-panel="services"] [data-action="service-status"]').click();
+  };
+  const agent = page.locator('#service-status-plane [data-runtime-detail="runtime:local:agent-a"]');
+  const output = page.locator("#service-status");
+  const unavailable = page.locator("#service-status-unavailable");
+  for (const expanded of [false, true]) {
+    if (expanded) await page.locator("#service-report-label").press("Enter");
+    assert.equal(await output.isVisible(), expanded);
+    await agent.press("Enter");
+    await page.locator("#service-status-plane .desktop-runtime-detail").waitFor();
+    await refresh(true);
+    await unavailable.waitFor();
+    assert.equal(await agent.count(), 0);
+    assert.equal(await output.textContent(), "");
+    assert.equal(await page.locator("#service-report-label").isVisible(), false);
+    if (!expanded) {
+      await assertLanguageChange(page, "zh");
+      await unavailable.filter({ hasText: "无法读取" }).waitFor();
+    }
+    await refresh(false);
+    await agent.waitFor();
+    assert.equal(await unavailable.isVisible(), false);
+    assert.equal(await page.locator("#service-status-plane .desktop-runtime-detail").count(), 0);
+    assert.equal(await output.isVisible(), expanded);
+  }
   await assertNoPageErrors(page);
 });
 
@@ -270,7 +358,7 @@ test("Installer mock-IPC mutations reject overlap and recover after failure with
     browser = await launchIntegrationBrowser(chromium);
     const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
     await page.goto(environment.installerUrl, { waitUntil: "networkidle", timeout: 60_000 });
-    await page.waitForFunction(() => /Unified regression gate is warn/.test(
+    await page.waitForFunction(() => /Regression checks raised a warning/.test(
       document.querySelector("#completion-message")?.textContent || "",
     ));
     await page.evaluate(() => {
@@ -296,7 +384,8 @@ test("Installer mock-IPC mutations reject overlap and recover after failure with
     await page.locator('[data-action="doctor"]:visible').first().click();
     await page.waitForFunction(() => window.__kyuubikiInstallerLastCompletedAction === "doctor");
     const completedAt = await page.evaluate(() => window.__kyuubikiInstallerActionCompletedAt);
-    const bootstrap = page.locator('[data-action="bootstrap"]:visible').first();
+    await page.locator('.sidebar-tab[data-tab="setup"]').click();
+    const bootstrap = page.locator('[data-panel="setup"] [data-action="bootstrap"]');
     await bootstrap.click();
     await page.waitForFunction(() => window.__installerRecoveryRequests.length === 1);
     assert.equal(await bootstrap.getAttribute("aria-busy"), "true");

@@ -181,6 +181,7 @@ function WorkbenchInspectorInner({
       ref={panelRef}
       tabIndex={-1}
       className="workspace-inspector panel"
+      aria-busy={isPending}
       data-workbench-panel="inspector"
       data-workbench-surface="built-in"
       data-workbench-inspector-tab={inspectorTab}
@@ -192,7 +193,7 @@ function WorkbenchInspectorInner({
         <h2 data-case-source={previewing ? "model" : undefined}>
           {previewing ? caseViewCopy(inspection.language).model : t.overview}
         </h2>
-        <span>{isPending ? t.busy : t.ready}</span>
+        {isPending && <span role="status">{t.busy}</span>}
       </div>
       <WorkbenchPanelPages contentClassName="inspector-stack"
         pageKey={`${inspectorTab}:${statusPage}:${actionsPage}:${resultPage}`} navigation={<>
@@ -213,8 +214,7 @@ function WorkbenchInspectorInner({
         />
         </>}>
         {sidebarSection === "model" && inspectorTab === "status" && statusPage === "properties" ? (
-          <section className="info-card">
-            <h3>{t.properties}</h3>
+          <section className="info-card" aria-label={t.properties}>
             <HierarchyFocusActions />
             <SingleSectionPages t={t}>
             {inspection.selection.kind === "multiple" ? (

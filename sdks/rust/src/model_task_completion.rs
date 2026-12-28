@@ -64,6 +64,18 @@ fn verify_identity(task: &Value, receipt: &Value, require_program: bool) -> SdkR
             }
         }
     }
+    if let Some(report) = receipt.get("admission_report") {
+        if report.get("accepted") != Some(&Value::Bool(true))
+            || !report
+                .get("violations")
+                .and_then(Value::as_array)
+                .is_some_and(Vec::is_empty)
+            || report.get("operator_id") != receipt.get("operator_id")
+            || report.get("task_id") != receipt.get("task_id")
+        {
+            return Err(invalid("admission_report does not admit this task"));
+        }
+    }
     Ok(())
 }
 
@@ -89,11 +101,18 @@ fn verify_completion(
         _ => return Err(invalid(format!("missing or unknown {status_field}"))),
     }
     verify_success_gates(receipt)?;
+    if (success == "ok" || status_field == "operator_task_ir_status")
+        && receipt.get("execution_readiness").is_none()
+    {
+        return Err(invalid("missing execution_readiness"));
+    }
     let result = receipt
         .get("result")
-        .filter(|value| !value.is_null())
-        .ok_or_else(|| invalid("success receipt has no published result"))?;
-    if result.get("operator_task_ir_status").is_some() {
+        .filter(|value| value.is_object())
+        .ok_or_else(|| invalid("success receipt has no result object"))?;
+    if result.get("operator_task_ir_status").is_some()
+        || result.get("execution_runtime_status").is_some()
+    {
         verify_identity(task, result, true)?;
         verify_completion(task, result, "operator_task_ir_status", "executed")?;
     }
@@ -101,8 +120,29 @@ fn verify_completion(
 }
 
 fn verify_success_gates(receipt: &Value) -> SdkResult<()> {
+    if receipt
+        .get("requested_mode")
+        .is_some_and(|mode| mode != "execute")
+    {
+        return Err(invalid("success receipt is not for execution"));
+    }
+    if let Some(runtime) = receipt.get("execution_runtime_status") {
+        if !matches!(
+            runtime.as_str(),
+            Some(
+                "agent_native_builtin_executed"
+                    | "agent_engine_solver_executed"
+                    | "external_operator_package_executed"
+            )
+        ) {
+            return Err(invalid("runtime does not report execution"));
+        }
+    }
     if receipt.get("ok").is_some_and(|value| value != true)
         || receipt.get("error").is_some_and(|value| !value.is_null())
+        || receipt
+            .get("error_code")
+            .is_some_and(|value| !value.is_null())
         || receipt
             .get("failure_receipt")
             .is_some_and(|value| !value.is_null())
@@ -118,7 +158,18 @@ fn verify_success_gates(receipt: &Value) -> SdkResult<()> {
             Some("executed") if readiness.get("ready_to_dispatch") == Some(&Value::Bool(true)) => {}
             _ => return Err(invalid("malformed or contradictory execution_readiness")),
         }
-        for field in ["blocking_stage", "blocking_reason", "required_action"] {
+        if readiness
+            .get("requested_mode")
+            .is_some_and(|mode| mode != "execute")
+        {
+            return Err(invalid("execution_readiness is not for execution"));
+        }
+        for field in [
+            "blocking_stage",
+            "blocking_reason",
+            "blocking_owner",
+            "required_action",
+        ] {
             if readiness.get(field).is_some_and(|value| !value.is_null()) {
                 return Err(invalid(format!(
                     "executed readiness still declares {field}"
@@ -163,12 +214,32 @@ fn verify_batch(payload: &Value, receipt: &Value) -> SdkResult<()> {
     {
         return Err(invalid("submitted batch task_count disagrees with tasks"));
     }
+    // Same projection as Orchestra.OperatorTaskBatchRun, including the
+    // evidence carried with quality sweeps but not run-specific metadata.
     let fields: Map<_, _> = [
         "quality_execution_batch_contract",
         "operator_id",
         "task_count",
         "case_index",
         "tasks",
+        "source_plan_contract",
+        "coupled_readiness",
+        "optimization_hint",
+        "repair_strategy",
+        "repair_focus",
+        "sweep_enabled",
+        "sweep_action",
+        "sweep_blocking_reason",
+        "source_ranking_complete",
+        "source_rejected_candidates",
+        "selected_candidate_ready",
+        "sweep_budget",
+        "converged",
+        "stability_result",
+        "expansion_enabled",
+        "expansion_budget_ready",
+        "metadata",
+        "case_metadata",
     ]
     .into_iter()
     .filter_map(|key| batch.get(key).map(|value| (key.into(), value.clone())))
@@ -177,21 +248,47 @@ fn verify_batch(payload: &Value, receipt: &Value) -> SdkResult<()> {
     if receipt.get("batch_digest").and_then(Value::as_str) != digest.strip_prefix("sha256:") {
         return Err(invalid("batch_digest does not match submitted batch"));
     }
-    if receipt.get("status").and_then(Value::as_str) != Some("executed") {
-        return Err(invalid("batch does not report executed status"));
+    if receipt["run_phase"] != "execute" || receipt["digest_algorithm"] != "sha256" {
+        return Err(invalid("wrong batch phase or digest algorithm"));
+    }
+    match receipt.get("status").and_then(Value::as_str) {
+        Some("executed") => {}
+        Some("blocked") => return Err(blocked()),
+        Some("partial") => {
+            return Err(validation(
+                "operator_task_execution_partial: reconcile retained cases before resuming",
+            ));
+        }
+        Some("failed") => {
+            return Err(validation(
+                "operator_task_execution_failed: inspect retained task receipt",
+            ));
+        }
+        _ => return Err(invalid("batch does not report executed status")),
     }
     verify_success_gates(receipt)?;
     for (field, expected) in [
         ("task_count", count),
+        ("attempted_count", count),
         ("executed_count", count),
         ("ok_count", count),
         ("error_count", 0),
+        ("blocked_count", 0),
+        ("skipped_count", 0),
     ] {
         if receipt.get(field).and_then(Value::as_u64) != Some(expected) {
             return Err(invalid(format!(
                 "incomplete or contradictory batch {field}"
             )));
         }
+    }
+    if receipt["readiness_counts"]
+        .as_object()
+        .is_none_or(|counts| {
+            counts.len() != 1 || counts.get("executed").and_then(Value::as_u64) != Some(count)
+        })
+    {
+        return Err(invalid("incomplete batch readiness_counts"));
     }
     let results = receipt
         .get("results")
@@ -221,17 +318,25 @@ fn verify_batch(payload: &Value, receipt: &Value) -> SdkResult<()> {
         verify_identity(task, result, false)?;
         verify_completion(task, result, "status", "ok")?;
     }
-    for field in ["error_codes", "failure_receipts", "failed_case_ids"] {
-        if receipt
-            .get(field)
-            .is_some_and(|value| value.as_array().is_none_or(|items| !items.is_empty()))
+    for field in [
+        "error_codes",
+        "failure_receipts",
+        "failed_case_ids",
+        "skipped_case_ids",
+    ] {
+        if field == "failure_receipts" && receipt.get(field).is_none() {
+            continue;
+        }
+        if receipt[field]
+            .as_array()
+            .is_none_or(|items| !items.is_empty())
         {
-            return Err(invalid(format!("completed batch contains {field}")));
+            return Err(invalid(format!("completed batch requires empty {field}")));
         }
     }
     if receipt
         .get("error_code_counts")
-        .is_some_and(|value| value.as_object().is_none_or(|counts| !counts.is_empty()))
+        .is_none_or(|value| value.as_object().is_none_or(|counts| !counts.is_empty()))
     {
         return Err(invalid("completed batch contains error_code_counts"));
     }

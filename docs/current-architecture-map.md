@@ -267,11 +267,16 @@ Use [Cargo.toml](../workers/rust/Cargo.toml), not a prose count, when building.
    migration to another peer.
 
 TaskIR solver capability is narrower than the complete direct-RPC solver catalog.
-The current native solver adapter admits `solve.bar_1d`, `solve.modal_frame_2d`
-and `solve.modal_frame_3d`. Other native built-ins and external packages have
-their own gates. Neither an operator name nor a successful preflight proves a
-completed solve or production qualification. Source anchors:
+The native solver adapter in this tree admits `solve.bar_1d`, `solve.beam_1d`,
+`solve.thermal_beam_1d`, `solve.nonlinear_spring_1d`, `solve.modal_frame_2d` and
+`solve.modal_frame_3d`. Check the connected Agent's advertised capability; a
+previous installation may support fewer. Other built-ins and external packages
+have separate gates. A partial nonlinear path is diagnostic output for direct
+solves, not a completed TaskIR action. Neither preflight nor RPC delivery grants
+permission to advance an automated plan. See the [local checks and limits](../reports/solver-taskir-completion-20261228.md).
+Source anchors:
 
+- [Native solver ID and RPC pairs](../workers/rust/crates/protocol/src/solver_execution_capability.rs)
 - [TaskIR dispatch](../workers/rust/crates/cli/src/operator_task_runtime.rs)
 - [Engine solver adapter](../workers/rust/crates/cli/src/operator_task_runtime/engine_solver.rs)
 - [Runtime and recovery book](book-ch04-runtime-modes.html)

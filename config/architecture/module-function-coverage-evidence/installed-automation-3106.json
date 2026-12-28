@@ -1,0 +1,149 @@
+{
+  "$schema": "../../../schemas/module-function-coverage-evidence.schema.json",
+  "schema_version": "kyuubiki.module-function-coverage-evidence/v2",
+  "summary": "Post-3.10.6 calibration separates model-driven execution, manual continuation, recovery after lost acknowledgement, and cross-client execution from policy parity.",
+  "evidence_claims": [
+    {
+      "id": "hub-installed-lese-provider-3106",
+      "status": "proven",
+      "grade": "qualified",
+      "modules": [
+        "hub-shell"
+      ],
+      "paradigms": [
+        "gui_automation"
+      ],
+      "dimensions": [
+        "execution"
+      ],
+      "retained_receipt": {
+        "path": "releases/usability-evidence/3.10.6/installed-lese-provider.json",
+        "sha256": "5d09111752328f969d33ae0ecce478e69f24eb25e1d5bfd419c534328eacc27f"
+      },
+      "files": [
+        "releases/usability-evidence/3.10.6/installed-lese-provider.json",
+        "reports/installed-optical-3106.md",
+        "releases/usability-evidence/3.10.6/macos-installed-desktop-smoke-atomic.json",
+        "releases/usability-evidence/3.10.6/macos-installed-desktop-smoke.json",
+        "apps/hub-gui/ui/hub-harness-cards.js",
+        "apps/hub-gui/ui/hub-harness.js",
+        "apps/hub-gui/ui/hub-harness-report.js",
+        "apps/hub-gui/ui/hub-lese-route.js",
+        "apps/installer-gui/ui/lese-inspection.js",
+        "tests/integration/hub-harness-spatial-audit.shared.mjs"
+      ],
+      "required_text": [
+        "export function driverCard()",
+        "export function proposalCard(",
+        "verify(await invoke(\"inspect_study_pool\"",
+        "export function checkedInspection",
+        "accepts:data=>data?.verifiedVersions===true",
+        "const row=checkedOutcome(turns.read(msg,\"read\")",
+        "item.inspected[index]!==step",
+        "export function checkSpatialTrial",
+        "export function checkOpticalSolution",
+        "Python SDK client read each job"
+      ]
+    },
+    {
+      "id": "workbench-installed-lese-signed-takeover-3106",
+      "status": "proven",
+      "grade": "qualified",
+      "modules": [
+        "workbench-shell"
+      ],
+      "paradigms": [
+        "gui_automation"
+      ],
+      "dimensions": [
+        "ux_closure"
+      ],
+      "retained_receipt": {
+        "path": "releases/usability-evidence/3.10.6/installed-lese-takeover.json",
+        "sha256": "1d8ef597763fa1e5fdd81fb4d68ff7c076a6bb5322ec7ec98f64cef451404992"
+      },
+      "files": [
+        "releases/usability-evidence/3.10.6/installed-lese-takeover.json",
+        "reports/installed-optical-3106.md",
+        "apps/frontend/src/components/workbench/model/model-number-field.tsx",
+        "apps/hub-gui/ui/hub-harness.js",
+        "tests/integration/hub-harness-spatial-audit.shared.mjs"
+      ],
+      "required_text": [
+        "onBlur={() => setPartial(false)}",
+        "Number.isFinite(next) && next !== value",
+        "return finish(\"stopped\",\"manual\")",
+        "The operator entered a minus and tabbed away",
+        "The last edit doubled",
+        "export function checkSpatialTrial"
+      ]
+    }
+  ],
+  "qualification_requirements": [
+    {
+      "id": "workbench-lese-signed-takeover",
+      "module_id": "workbench-shell",
+      "paradigm": "gui_automation",
+      "dimension": "ux_closure",
+      "target": "qualified",
+      "scope": "installed/manual-takeover/signed-draft/save-then-solve",
+      "claims": [
+        "workbench-installed-lese-signed-takeover-3106"
+      ],
+      "basis": [
+        "reports/installed-optical-3106.md",
+        "releases/usability-evidence/3.10.6/installed-lese-takeover.json"
+      ],
+      "acceptance": "After the installed editor checks a model-authored solve, take over at the actual confirmed trial. Blur an incomplete signed edit without changing the load, type a complete negative load, clear the stale result, save a distinct version and run once. Independently read both inputs, the new result and the active version again after view changes. This is not restart or in-flight write recovery."
+    },
+    {
+      "id": "installer-lese-inspection-retry",
+      "module_id": "installer-shell",
+      "paradigm": "gui_automation",
+      "dimension": "recovery",
+      "target": "qualified",
+      "scope": "installed/inspection/lost-focus/late-receipt/explicit-retry",
+      "claims": [],
+      "basis": [
+        "reports/installed-optical-3106.md",
+        "apps/installer-gui/ui/lese-inspection.js",
+        "apps/hub-gui/ui/hub-lese-route.js"
+      ],
+      "acceptance": "In an installed session deliberately lose focus before Installer confirms readiness. Retain the failed visit and show no project write or job, then explicitly retry for the same intent. Deliver the old acknowledgement late; only the new inspection may authorize one handoff. A new study succeeding does not prove recovery."
+    },
+    {
+      "id": "hub-lese-cold-model-resume",
+      "module_id": "hub-shell",
+      "paradigm": "gui_automation",
+      "dimension": "recovery",
+      "target": "qualified",
+      "scope": "installed/blank-project/restart/new-model/checkpoint-and-job",
+      "claims": [],
+      "basis": [
+        "docs/tutorial-pwdt-automation.html",
+        "tests/integration/workbench-beam-authoring-live.mjs",
+        "reports/coverage-p0-3103-20261223.md",
+        "reports/installed-optical-cold-resume-3106.md",
+        "tests/integration/hub-harness-cold-resume.mjs",
+        "tests/integration/hub-harness-cold-audit.shared.mjs"
+      ],
+      "acceptance": "After a committed solve close the installed hosts and retire the author. On a fresh grant let a context-free replacement model use the bound Lese checkpoint and an independently verified project head. Continue from the confirmed job without resubmitting it, reject a superseded checkpoint without writes and reconcile any unknown effect before continuing. A source-only restart or an offline export is insufficient."
+    },
+    {
+      "id": "workbench-four-client-execution",
+      "module_id": "workbench-shell",
+      "paradigm": "sdk_headless",
+      "dimension": "execution",
+      "target": "verified",
+      "scope": "source/workbench-rust-python-elixir/live-receipts/stale-first-read",
+      "claims": [
+        "workbench-four-client-receipts"
+      ],
+      "basis": [
+        "reports/workflow-receipt-parity-20261227.md",
+        "apps/frontend/test/support/portable-gate-receipts.ts"
+      ],
+      "acceptance": "Submit and read the same migration cases through four clients against real Agents. Compare successful physical results and failed baselines. A stale first read must stop the caller without a second write, then be independently reconciled. Client execution is not independent native policy evaluation."
+    }
+  ]
+}

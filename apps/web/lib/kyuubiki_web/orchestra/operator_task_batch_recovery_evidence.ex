@@ -10,6 +10,19 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskBatchRecoveryEvidence do
   @readiness_fields ~w(status ready_to_dispatch required_action)
 
   def build(batch, raw, summary, completion) do
+    # These fields are deliberately absent from the compact checkpoint. Verify
+    # the raw envelope before dropping them, including on an empty batch.
+    equal(raw["digest_algorithm"], "sha256", "digest_algorithm")
+
+    equal(
+      raw["operator_task_batch_execution_contract"],
+      "kyuubiki.operator_task_batch_execution/v1",
+      "operator_task_batch_execution_contract"
+    )
+
+    if raw["status"] == "executed" and not OperatorTaskCompletion.success_envelope?(raw),
+      do: invalid("execution envelope")
+
     known = identities(batch)
     rows = array(raw["results"], "results")
 

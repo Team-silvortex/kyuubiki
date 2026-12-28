@@ -151,8 +151,33 @@ pub(super) fn render(report: &Value) -> String {
         )
         .unwrap();
     }
+    let mut breakdown = String::new();
+    for (name, counts) in cal["by_dimension"].as_object().into_iter().flatten() {
+        let ratio = |total: &str, open: &str| {
+            let n = counts[total].as_u64().unwrap_or(0);
+            let missing = counts[open].as_u64().unwrap_or(0);
+            if n == 0 {
+                return "Not required".to_string();
+            }
+            let class = if missing > 0 { "incomplete" } else { "pass" };
+            format!(
+                "<span class={class}>{}/{n}</span>",
+                n.saturating_sub(missing)
+            )
+        };
+        write!(
+            breakdown,
+            "<tr><th scope=row>{}</th><td>{}</td><td>{}</td></tr>",
+            escape(name),
+            ratio("required_cell_count", "below_target_count"),
+            ratio("scope_requirement_count", "scope_requirement_gap_count")
+        )
+        .unwrap();
+    }
     let scopes = cal["scope_requirement_count"].as_u64().unwrap_or(0);
     let open = cal["scope_requirement_gap_count"].as_u64().unwrap_or(0);
+    let dimensions = cal["required_dimension_count"].as_u64().unwrap_or(0);
+    let shortfalls = cal["dimension_gap_count"].as_u64().unwrap_or(0);
     format!(
         r##"<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -164,15 +189,20 @@ pub(super) fn render(report: &Value) -> String {
 </style></head><body><main>
 <header><div><b>KYUUBIKI &nbsp; / &nbsp; {line}</b><h1>Coverage tensor</h1></div>
 <div class=metrics><div><b>Targets met</b><p>{met}<small> / {required}</small></p></div>
+<div><b>Dimension grades met</b><p>{reached}<small> / {dimensions}</small></p></div>
 <div><b>Scenarios met</b><p>{passed}<small> / {scopes}</small></p></div>
 <div><b>Open P0 cells</b><p>{p0}</p></div></div></header>
-<div class="gate line"><strong>Release: {decision}</strong>{gates}</div>
+<div class="gate line"><strong>Release: {decision}</strong><span>Modules with open targets: {open_modules}/{required_modules}</span>{gates}</div>
 <div class=workspace>
-<section><div class="line legend"><strong class=met>OK &nbsp; Met</strong><strong class=scope>S &nbsp; Scenario</strong><strong class=grade>G &nbsp; Grade</strong><strong class=both>G+S &nbsp; Both</strong><span>&middot; &nbsp; Not required</span></div>
+<section><div class="line legend"><strong class=met>OK &nbsp; Met {met}</strong><strong class=scope>S &nbsp; Scenario only {scope_only}</strong><strong class=grade>G &nbsp; Grade only {grade_only}</strong><strong class=both>G+S &nbsp; Both {both}</strong>{unready}<span>&middot; &nbsp; Not required</span></div>
 <p class=hint>Scroll across for more columns.</p>
 <div class=scroll role=region aria-label="Coverage matrix" tabindex="0">
 <table aria-label="Required module and paradigm targets">{grid}</tbody></table></div>
-<p class=note>Select a cell to inspect its evidence and acceptance conditions. The external gate is separate from the P0 cell count.</p></section>
+<p class=note>Select a cell to inspect its evidence and acceptance conditions. The external gate is separate from the P0 cell count.</p>
+<details class=breakdown><summary>Evidence by dimension</summary>
+<p>Each cell needs every required grade and every named scenario. A strong grade cannot fill in a missing scenario.</p>
+<table aria-label="Evidence by dimension"><thead><tr><th scope=col>Dimension</th><th scope=col>Grades met</th><th scope=col>Scenarios met</th></tr></thead><tbody>{breakdown}</tbody></table>
+</details></section>
 <aside aria-label="Selected coordinate">{panels}</aside></div>
 <footer>Retained evidence, not live test status or code coverage. &nbsp; {profile} / {mode}</footer>
 </main></body></html>
@@ -180,24 +210,42 @@ pub(super) fn render(report: &Value) -> String {
         line = field(release, "current_checkpoint"),
         met = cal["target_met_count"],
         required = cal["required_cell_count"],
+        reached = dimensions.saturating_sub(shortfalls),
+        scope_only = cal["scope_only_gap_count"],
+        grade_only = cal["grade_only_gap_count"],
+        both = cal["combined_gap_count"],
+        unready = match cal["not_ready_count"].as_u64() {
+            Some(n) if n > 0 => format!("<strong class=other>? &nbsp; Not ready {n}</strong>"),
+            _ => String::new(),
+        },
         passed = scopes.saturating_sub(open),
         p0 = release["p0_coordinate_gap_count"],
         decision = field(release, "status"),
+        open_modules = cal["open_module_count"],
+        required_modules = cal["required_module_count"],
         profile = field(release, "profile_id"),
         mode = field(release, "gate_mode")
     )
 }
 
 fn render_evidence(html: &mut String, grade: &Value) {
-    write!(
-        html,
-        "<p>Cell: <strong>{}</strong> &nbsp; Target: <strong>{}</strong></p>",
-        field(grade, "achieved_grade"),
-        field(grade, "target_grade")
-    )
-    .unwrap();
     let requirements = items(grade, "qualification_requirements");
     let open = items(grade, "qualification_gaps").len();
+    let achieved = field(grade, "achieved_grade");
+    if status(grade).0 == "scope" {
+        write!(
+            html,
+            "<p>Evidence grade met: <strong>{achieved}</strong>. Acceptance still pending.</p>"
+        )
+        .unwrap();
+    } else {
+        write!(
+            html,
+            "<p>Evidence: <strong>{achieved}</strong> &nbsp; Required: <strong>{}</strong></p>",
+            field(grade, "target_grade")
+        )
+        .unwrap();
+    }
     if !requirements.is_empty() {
         write!(
             html,
@@ -214,11 +262,25 @@ fn render_evidence(html: &mut String, grade: &Value) {
     } else {
         html.push_str("<p>No named scenarios registered.</p>");
     }
-    html.push_str("<h3>Cell evidence by dimension</h3>");
+    let shortfalls = items(grade, "below_target_dimensions");
+    write!(
+        html,
+        "<h3>Dimension grades &nbsp; {} below target</h3>",
+        shortfalls.len()
+    )
+    .unwrap();
     for d in items(grade, "dimension_grades") {
+        let (mark, goal) = if shortfalls.contains(&d["dimension"]) {
+            (
+                " shortfall",
+                format!(" &rarr; {}", field(grade, "target_grade")),
+            )
+        } else {
+            ("", String::new())
+        };
         write!(
             html,
-            "<div class=\"line dimension\"><code>{}</code><strong>{}</strong></div>",
+            "<div class=\"line dimension{mark}\"><code>{}</code><span><strong>{}</strong>{goal}</span></div>",
             field(d, "dimension"),
             field(d, "grade")
         )
@@ -276,6 +338,10 @@ fn render_scenario(html: &mut String, item: &Value, passed: bool) {
             write!(html, "<li>{}</li>", escape(&id)).unwrap();
         }
         html.push_str("</ul></div>");
+    }
+    for receipt in items(item, "retained_receipts") {
+        write!(html, "<div class=receipt>Retained record &middot; {}<br><code>{}</code><br>SHA-256 <code>{}</code></div>",
+            field(receipt, "claim_id"), field(receipt, "path"), field(receipt, "sha256")).unwrap();
     }
     html.push_str("</details>");
 }
@@ -335,6 +401,12 @@ summary b{font-size:10px;letter-spacing:.04em;margin-right:5px}
 code{color:#bfced8}
 details,.dimension{border-top:1px solid var(--rule)}
 details[open]{padding-bottom:12px}
+.breakdown{margin:10px 4px 0;color:var(--dim);padding-bottom:0}
+.breakdown summary{font-weight:600;color:var(--accent)}
+.breakdown table{min-width:0;width:100%}
+.breakdown th:first-child{position:static;width:44%}
+.breakdown td{overflow-wrap:anywhere;background:#1d2730}
+.breakdown .incomplete{color:#ffcf7d}
 details p{margin:0 0 9px;font-size:13px}
 .scenario-grade,.scenario-links{font-size:12px;gap:6px;color:var(--dim)}
 .scenario-grade{margin:5px 0 8px}
@@ -343,6 +415,9 @@ details p{margin:0 0 9px;font-size:13px}
 .scenario-links ul{margin:3px 0 0}
 ul{padding-left:18px;font-size:12px}
 .dimension{padding:6px 0;gap:3px;font-size:12px}
+.dimension.shortfall>span{color:#ffcf7d}
+.receipt{color:var(--dim);margin-top:9px;padding-left:10px;border-left:2px solid var(--rule);font-size:12px}
+.receipt code{user-select:all}
 .back{display:inline-block;margin-top:10px;font-size:13px}
 :focus-visible{outline:2px solid white;outline-offset:1px}
 @media(min-width:1251px){.panel{max-height:max(410px,calc(100vh - 200px));overflow:auto}}
@@ -351,7 +426,7 @@ ul{padding-left:18px;font-size:12px}
 @media(max-width:930px){.hint{display:block;margin:0 0 5px 4px;color:var(--dim);font-size:12px}}
 @media(max-width:650px){
 main{padding:10px}section{padding:7px}header{align-items:start}
-.metrics{width:100%;gap:6px}.metrics b{font-size:10px}.metrics p{font-size:22px}
+.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:8px}.metrics b{font-size:10px}.metrics p{font-size:22px}
 .gate{gap:4px;font-size:12px}.legend{gap:5px}.legend strong{padding:4px 6px}
 th:first-child{width:113px;font-size:11px}.scroll{scroll-padding-left:120px}
 td a{line-height:39px}.panel{padding:13px}
@@ -372,12 +447,18 @@ mod tests {
             "scope": "old & new", "claims": ["owner<1>"]
         });
         let cell = serde_json::json!({
+            "state": "below_target", "gap_steps": 0,
             "achieved_grade": "verified", "target_grade": "verified",
             "qualification_requirements": [scenario], "qualification_gaps": [scenario],
             "dimension_grades": [{"dimension": "recovery", "grade": "qualified"}],
             "claims": [{"id":"another-journey", "grade":"qualified", "status":"proven"}]
         });
         render_evidence(&mut html, &cell);
+        assert!(
+            html.contains(
+                "Evidence grade met: <strong>verified</strong>. Acceptance still pending."
+            )
+        );
         let detail = html
             .split_once("<details>")
             .unwrap()
@@ -407,6 +488,10 @@ mod tests {
             ("id=\"item-", "required_cell_count"),
             ("<a class=\"met", "target_met_count"),
             ("<a class=\"scope", "scope_only_gap_count"),
+            ("Acceptance still pending.", "scope_only_gap_count"),
+            ("<a class=\"grade", "grade_only_gap_count"),
+            ("<a class=\"both", "combined_gap_count"),
+            ("class=\"line dimension shortfall\"", "dimension_gap_count"),
             ("class=pending>", "scope_requirement_gap_count"),
             ("class=\"line scenario-grade\"", "scope_requirement_count"),
             ("class=scenario-links>", "scope_requirement_count"),

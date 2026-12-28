@@ -13,7 +13,7 @@
   max-width: calc(100vw - 32px);
   padding: 5px 6px 5px 14px;
   border: 1px solid #72baf5;
-  border-radius: 9px;
+  border-radius: var(--desktop-radius-pill);
   background: #202934;
   color: #e8f2ff;
   box-shadow: 0 6px 20px #0005;
@@ -41,15 +41,18 @@
 #desktop-settings[open] { display: grid; grid-template-columns: minmax(0, 1fr); }
 #desktop-settings header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 6px 12px;
   padding: 10px 16px;
   background: var(--dock-header);
   border-bottom: 1px solid var(--dock-border);
 }
-#desktop-settings h2 { font: 600 16px/1.4 var(--dock-font); margin: 0; }
+#desktop-settings h2 { font: 600 16px/1.4 var(--dock-font); margin: 0; overflow-wrap: anywhere; }
+#desktop-settings [data-desktop-version] { font-size: 12px; color: var(--dock-label); overflow-wrap: anywhere; }
+#desktop-settings [data-desktop-version]:empty { display: none; }
 #desktop-settings kbd {
+  margin-inline-start: auto;
   color: var(--dock-label);
   font: 12px var(--desktop-mono-font-family);
   border: 1px solid var(--dock-rule);
@@ -293,129 +296,93 @@ button {
   min-width: 0;
 }
 
+.desktop-runtime-plane__card,
+.desktop-runtime-plane__mesh-panel,
+.desktop-runtime-detail,
+.desktop-mesh-topology__section {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 10px 12px;
+  border: 1px solid var(--dock-rule);
+  border-radius: var(--desktop-radius-card);
+  background: var(--dock-header);
+}
+
 .desktop-runtime-plane__card {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-width: 0;
-  padding: 10px 12px;
-  overflow-wrap: anywhere;
-  border-radius: 14px;
-  border: 1px solid rgba(96, 112, 128, 0.28);
-  background:
-    linear-gradient(180deg, rgba(70, 76, 84, 0.94), rgba(34, 38, 44, 0.96)),
-    linear-gradient(135deg, rgba(84, 148, 202, 0.12), transparent 55%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
   overflow: hidden;
-  transform: translateY(0);
-  transition:
-    transform 180ms ease,
-    border-color 180ms ease,
-    box-shadow 180ms ease,
-    background 220ms ease;
-  animation: desktop-runtime-plane-enter 220ms ease both;
 }
 
 .desktop-runtime-plane__card::before {
   content: "";
   position: absolute;
-  inset: 0 auto 0 0;
+  inset-block: 0;
+  inset-inline-start: 0;
   width: 3px;
-  background: rgba(125, 140, 156, 0.42);
-  transition: background 180ms ease;
+  background: var(--dock-rule);
 }
 
-.desktop-runtime-plane__card:hover {
-  transform: translateY(-1px);
-  border-color: rgba(128, 146, 166, 0.3);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.04),
-    0 10px 22px rgba(0, 0, 0, 0.16);
+.desktop-runtime-plane [data-runtime-detail]:hover {
+  border-color: var(--dock-label);
 }
 
-.desktop-runtime-plane__label {
-  color: var(--muted, #68819a);
-  font-size: 11px;
-  letter-spacing: 0.08em;
+.desktop-runtime-plane__label,
+.desktop-mesh-topology__eyebrow,
+.desktop-mesh-topology__stat-label,
+.desktop-runtime-plane__mesh-label,
+.desktop-runtime-detail__eyebrow,
+.desktop-runtime-detail__label {
+  color: var(--dock-label);
+  font: 600 11px/1.3 var(--dock-font);
+  letter-spacing: .06em;
   text-transform: uppercase;
 }
 
 .desktop-runtime-plane__value {
-  color: var(--text, #e6ebf2);
-  font-size: 15px;
-  font-weight: 700;
+  color: var(--dock-text);
+  font-size: 14px;
   line-height: 1.3;
 }
 
 .desktop-runtime-plane__note {
-  color: var(--muted, #68819a);
-  font-size: 11px;
-  line-height: 1.45;
+  color: var(--dock-label);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.desktop-runtime-plane__badge,
+.desktop-runtime-plane__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  max-width: 100%;
+  min-height: 20px;
+  padding: 1px 6px;
+  border-radius: var(--desktop-radius-pill);
+  background: var(--dock-raised);
+  color: var(--dock-text);
+  font: 500 11px/1.3 var(--dock-font);
 }
 
 .desktop-runtime-plane__badge {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  min-height: 20px;
-  padding: 0 8px;
-  border-radius: 999px;
-  border: 1px solid rgba(120, 134, 148, 0.24);
-  background: rgba(22, 25, 30, 0.44);
-  color: #c6d0dd;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: .04em;
   text-transform: uppercase;
-}
-
-.desktop-runtime-plane__value.desktop-shell-state--healthy {
-  color: var(--ok, #7fca9a);
-}
-
-.desktop-runtime-plane__value.desktop-shell-state--warning {
-  color: var(--warn, #e3aa5d);
-}
-
-.desktop-runtime-plane__value.desktop-shell-state--danger {
-  color: #d88080;
-}
-
-.desktop-runtime-plane__card--deployment-local {
-  background:
-    linear-gradient(180deg, rgba(63, 80, 98, 0.94), rgba(34, 38, 44, 0.96)),
-    linear-gradient(135deg, rgba(84, 148, 202, 0.24), transparent 55%);
 }
 
 .desktop-runtime-plane__card--deployment-local::before {
   background: #74a8d2;
 }
 
-.desktop-runtime-plane__card--deployment-cloud {
-  background:
-    linear-gradient(180deg, rgba(67, 82, 94, 0.94), rgba(34, 38, 44, 0.96)),
-    linear-gradient(135deg, rgba(88, 175, 178, 0.22), transparent 55%);
-}
-
 .desktop-runtime-plane__card--deployment-cloud::before {
   background: #63b7b0;
 }
 
-.desktop-runtime-plane__card--deployment-distributed {
-  background:
-    linear-gradient(180deg, rgba(78, 78, 92, 0.94), rgba(34, 38, 44, 0.96)),
-    linear-gradient(135deg, rgba(214, 152, 77, 0.24), transparent 55%);
-}
-
 .desktop-runtime-plane__card--deployment-distributed::before {
   background: #d6984d;
-}
-
-.desktop-runtime-plane__card--type-agent {
-  background:
-    linear-gradient(180deg, rgba(68, 82, 87, 0.94), rgba(34, 38, 44, 0.96)),
-    linear-gradient(135deg, rgba(86, 186, 153, 0.18), transparent 55%);
 }
 
 .desktop-runtime-plane__card--type-agent::before {
@@ -434,58 +401,35 @@ button {
   background: #63b7b0;
 }
 
-.desktop-runtime-plane__card--state-running,
-.desktop-runtime-plane__card--state-ready,
-.desktop-runtime-plane__card--state-idle {
-  border-color: rgba(102, 186, 140, 0.28);
+/* The leading rule identifies the service; only its state carries health color. */
+.desktop-runtime-plane__value:is(.desktop-shell-state--healthy, .desktop-shell-state--running,
+    .desktop-shell-state--ready, .desktop-shell-state--idle) {
+  color: var(--ok);
 }
 
-.desktop-runtime-plane__card--state-running .desktop-runtime-plane__badge,
-.desktop-runtime-plane__card--state-ready .desktop-runtime-plane__badge,
-.desktop-runtime-plane__card--state-idle .desktop-runtime-plane__badge {
-  border-color: rgba(102, 186, 140, 0.3);
-  color: #90d6aa;
+.desktop-runtime-plane__value:is(.desktop-shell-state--warning, .desktop-shell-state--starting,
+    .desktop-shell-state--degraded) {
+  color: var(--dock-warning);
 }
 
-.desktop-runtime-plane__card--state-starting,
-.desktop-runtime-plane__card--state-degraded {
-  border-color: rgba(211, 162, 88, 0.3);
+.desktop-runtime-plane__value:is(.desktop-shell-state--danger, .desktop-shell-state--failed,
+    .desktop-shell-state--offline) {
+  color: var(--dock-danger);
 }
 
-.desktop-runtime-plane__card--state-starting .desktop-runtime-plane__badge,
-.desktop-runtime-plane__card--state-degraded .desktop-runtime-plane__badge {
-  border-color: rgba(211, 162, 88, 0.3);
-  color: #f0bd72;
-}
-
-.desktop-runtime-plane__card--state-failed,
-.desktop-runtime-plane__card--state-stopped,
-.desktop-runtime-plane__card--state-offline {
-  border-color: rgba(191, 104, 104, 0.32);
-}
-
-.desktop-runtime-plane__card--state-failed .desktop-runtime-plane__badge,
-.desktop-runtime-plane__card--state-stopped .desktop-runtime-plane__badge,
-.desktop-runtime-plane__card--state-offline .desktop-runtime-plane__badge {
-  border-color: rgba(191, 104, 104, 0.28);
-  color: #e2a0a0;
+.desktop-runtime-plane__value:is(.desktop-shell-state--stopped, .desktop-shell-state--unknown) {
+  color: var(--dock-label);
 }
 
 .desktop-mesh-topology {
   display: grid;
-  gap: 12px;
-  margin-top: 14px;
+  gap: 10px;
+  margin-top: 10px;
 }
 
 .desktop-mesh-topology__section {
   display: grid;
   gap: 10px;
-  padding: 14px;
-  border-radius: 16px;
-  border: 1px solid rgba(94, 108, 124, 0.24);
-  background:
-    linear-gradient(180deg, rgba(44, 48, 56, 0.96), rgba(27, 30, 36, 0.98)),
-    linear-gradient(135deg, rgba(76, 132, 192, 0.08), transparent 60%);
 }
 
 .desktop-mesh-topology__header {
@@ -494,13 +438,6 @@ button {
   gap: 10px;
   align-items: flex-start;
   flex-wrap: wrap;
-}
-
-.desktop-mesh-topology__eyebrow {
-  color: var(--muted, #68819a);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .desktop-mesh-topology__title {
@@ -522,20 +459,21 @@ button {
   gap: 10px;
 }
 
-.desktop-mesh-topology__stat {
-  display: grid;
-  gap: 4px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid rgba(97, 109, 123, 0.2);
-  background: rgba(17, 20, 25, 0.42);
+.desktop-mesh-topology__stat,
+.desktop-mesh-topology__item,
+.desktop-runtime-plane__mesh-item,
+.desktop-runtime-detail__field {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--dock-rule);
+  border-radius: var(--desktop-radius-card);
+  background: var(--dock-field);
 }
 
-.desktop-mesh-topology__stat-label {
-  color: var(--muted, #68819a);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+.desktop-mesh-topology__stat,
+.desktop-runtime-detail__field {
+  display: grid;
+  gap: 4px;
 }
 
 .desktop-mesh-topology__stat-value {
@@ -552,10 +490,6 @@ button {
 .desktop-mesh-topology__item {
   display: grid;
   gap: 8px;
-  padding: 12px;
-  border-radius: 12px;
-  border: 1px solid rgba(95, 108, 121, 0.2);
-  background: rgba(18, 21, 26, 0.45);
 }
 
 .desktop-mesh-topology__item-head {
@@ -602,23 +536,10 @@ button {
   margin-top: 10px;
 }
 
-.desktop-runtime-plane__filter {
-  min-height: 28px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(106, 113, 124, 0.28);
-  background: rgba(43, 47, 53, 0.88);
-  color: var(--muted, #9eacbc);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.desktop-runtime-plane__filter.is-active {
-  border-color: rgba(102, 165, 214, 0.34);
-  background: rgba(54, 79, 104, 0.9);
-  color: var(--text, #eef3f8);
+.desktop-runtime-plane button.desktop-runtime-plane__filter.is-active {
+  border-color: var(--dock-blue);
+  background: var(--dock-selected);
+  color: white;
 }
 
 @media (max-width: 900px) {
@@ -629,9 +550,4 @@ button {
   .desktop-mesh-topology__stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-
-.desktop-shell-button-primary {
-  background: linear-gradient(180deg, rgba(255, 174, 72, 0.28), rgba(79, 84, 93, 0.96));
-  border-color: rgba(255, 174, 72, 0.34);
 }

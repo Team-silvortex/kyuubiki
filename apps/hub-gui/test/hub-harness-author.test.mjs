@@ -56,6 +56,9 @@ test("Hints describe the rejected function without copying literals into diagnos
   assert.equal(syntaxHint("fn main() = bind(h, true, h)"),"positional:1");
   assert.equal(syntaxHint('fn main() = "READ; (foo"'),"");
   assert.equal(syntaxHint("fn main() = gui.click(handle: x)"),"target");
+  const retry=correctedCard([],malformed,"lese_proposal_syntax:lse1107:14:56");
+  assert.match(retry.at(-1).content,/LSE1107 at line 14, column 56.*Function #2 has 2 more/);
+  assert.doesNotMatch(retry.at(-1).content,/private/);
 });
 
 function setup(request,invoke) {

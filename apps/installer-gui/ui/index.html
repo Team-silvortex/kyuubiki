@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title id="brand-page-title">Kyuubiki Installer</title>
+    <title>Kyuubiki Installer</title>
     <link rel="stylesheet" href="./styles.css" />
     <link rel="stylesheet" href="./shared/editor-chrome.css" />
     <link rel="stylesheet" href="./installer-docks.css" />
@@ -21,7 +21,7 @@
               <div class="desktop-shell-action-row">
                 <p class="hero-brand__sub" id="brand-engine-tagline">Engine-first FEM workstation and control plane</p>
                 <span class="desktop-shell-chip desktop-shell-chip--shell" id="brand-installer-role-chip">Bootstrap shell</span>
-                <span class="desktop-shell-chip" id="brand-installer-version">daji</span>
+                <span hidden data-desktop-version id="brand-installer-version" dir="ltr"></span>
               </div>
             </div>
           </div>
@@ -32,26 +32,6 @@
           <p class="lede lede--subtle" id="brand-installer-pwdt-status">
             Pwdt is Workbench-first; Installer keeps only restricted diagnostics.
           </p>
-          <div class="hero-actions desktop-shell-action-row">
-            <button class="primary desktop-shell-button-primary" data-action="doctor">Run doctor</button>
-            <button data-action="bootstrap">Bootstrap workspace</button>
-            <button data-action="service-status">Check services</button>
-          </div>
-        </div>
-
-        <div class="hero-visual" aria-hidden="true">
-          <img src="./assets/kyuubiki-app.png" alt="" class="hero-visual__logo" />
-          <img src="./assets/kyuubiki-dock.png" alt="" class="hero-visual__dock" />
-          <div class="hero-orbit hero-orbit--large"></div>
-          <div class="hero-orbit hero-orbit--medium"></div>
-          <div class="hero-orbit hero-orbit--small"></div>
-          <div class="hero-node hero-node--core"></div>
-          <div class="hero-node hero-node--a"></div>
-          <div class="hero-node hero-node--b"></div>
-          <div class="hero-node hero-node--c"></div>
-          <div class="hero-chip hero-chip--sqlite desktop-shell-chip">SQLite local</div>
-          <div class="hero-chip hero-chip--postgres desktop-shell-chip">PostgreSQL cloud</div>
-          <div class="hero-chip hero-chip--agents desktop-shell-chip">Rust agents x2</div>
         </div>
 
         <div class="hero-meta">
@@ -67,24 +47,23 @@
             </select>
             </label>
           </div>
-          <div class="meta-card desktop-shell-surface-card">
-            <span>Platform</span>
+          <div data-desktop-settings-field hidden>
+            <span id="installer-platform-label">Platform</span>
             <strong id="platform-label">platform</strong>
           </div>
-          <div class="meta-card desktop-shell-surface-card">
-            <span>Workspace</span>
-            <strong id="workspace-label">workspace</strong>
+          <div data-desktop-settings-field hidden>
+            <span id="installer-workspace-label">Workspace</span>
+            <strong id="workspace-label" dir="auto">workspace</strong>
           </div>
           <div class="meta-card desktop-shell-surface-card">
-            <span>Current mode</span>
-            <strong class="desktop-shell-state" data-desktop-state="activity" id="current-mode-label">local</strong>
+            <span id="installer-mode-label">Current mode</span>
+            <strong id="current-mode-label">Local</strong>
           </div>
         </div>
       </section>
 
-      <section class="completion-banner" id="completion-banner" hidden>
-        <strong>Setup flow updated.</strong>
-        <span id="completion-message">Ready for the next step.</span>
+      <section class="completion-banner" id="completion-banner" role="status" hidden>
+        <span id="completion-message"></span>
       </section>
 
       <section class="workspace">
@@ -111,6 +90,7 @@
           <section class="panel panel-visible" data-panel="overview" aria-labelledby="inventory-title">
             <header class="inventory-toolbar">
               <h2 id="inventory-title" data-overview-copy="overview">Overview</h2>
+              <button type="button" data-action="doctor">Run doctor</button>
               <button type="button" data-action="refresh-inventory" data-overview-copy="refresh">Refresh</button>
               <button type="button" class="primary" data-overview-page="wizard">Wizard</button>
             </header>
@@ -123,7 +103,6 @@
                     <button type="button" data-overview-page="updates" data-update-section="runtime" data-overview-copy="manage">Manage</button>
                   </header>
                   <div id="inventory-runtimes" aria-live="polite"></div>
-                  <code id="inventory-root" dir="ltr" hidden></code>
                 </section>
                 <section class="inventory-group" aria-labelledby="packages-title">
                   <header>
@@ -135,7 +114,7 @@
                   <div id="inventory-packages" aria-live="polite"></div>
                 </section>
               </div>
-              <section class="inventory-group inventory-tasks" aria-labelledby="tasks-title">
+              <section class="inventory-group inventory-tasks" aria-labelledby="tasks-title" hidden>
                 <header>
                   <h3 id="tasks-title" data-overview-copy="tasks">Session tasks</h3>
                   <button type="button" data-overview-page="output">Output</button>
@@ -251,12 +230,8 @@
               <summary data-installer-setup-copy="fastPath">Quick start</summary>
               <div class="completion-shell">
               <article class="completion-card">
-                <p class="section-eyebrow desktop-shell-eyebrow" data-installer-setup-copy="welcome">Welcome</p>
-                <h3 data-installer-setup-copy="fastPath">Quick start</h3>
-                <div class="completion-brand">
-                  <img src="./assets/kyuubiki-app.png" alt="Kyuubiki app icon" class="completion-brand__icon" />
-                  <p data-installer-setup-copy="welcomeHelp">Use the same installer for local workstation setup and distributed deployment.</p>
-                </div>
+                <h3 data-installer-setup-copy="welcome">Welcome</h3>
+                <p data-installer-setup-copy="welcomeHelp">Use the same installer for local workstation setup and distributed deployment.</p>
                 <ol class="completion-list">
                   <li data-installer-setup-copy="welcomeLocal">Choose SQLite workstation for single-machine work.</li>
                   <li data-installer-setup-copy="welcomeEnvironment">Save the environment, then validate it.</li>
@@ -266,37 +241,22 @@
               <article class="completion-card completion-card--accent">
                 <p class="section-eyebrow desktop-shell-eyebrow" data-installer-setup-copy="completionLabel">Completion</p>
                 <h3 data-installer-setup-copy="afterSetup">After setup</h3>
-                <div class="completion-brand completion-brand--dock">
-                  <img src="./assets/kyuubiki-dock.png" alt="Kyuubiki dock icon" class="completion-brand__icon completion-brand__icon--dock" />
-                  <p data-installer-setup-copy="afterSetupHelp">Once services are healthy, use this installer to inspect logs, prepare releases, and deploy to remote nodes.</p>
-                </div>
+                <p data-installer-setup-copy="afterSetupHelp">Once services are healthy, use this installer to inspect logs, prepare releases, and deploy to remote nodes.</p>
                 <p id="completion-guide" data-installer-setup-ready-copy="completionGuide">
                   Check logs in Services, then prepare a release directory or build the installer package.
                 </p>
               </article>
               <article class="completion-card">
-                <p class="section-eyebrow desktop-shell-eyebrow">Regression gate</p>
-                <h3 id="regression-gate-title">Unified lane posture</h3>
-                <p id="regression-gate-copy">
-                  Surface the nightly benchmark and workflow gate here so packaging decisions stay tied to the latest measured drift.
-                </p>
-                <div class="hub-metrics">
-                  <div class="desktop-shell-metric-row"><span>Status</span><strong class="desktop-shell-state" data-desktop-state="activity" id="regression-gate-status">loading</strong></div>
-                  <div class="desktop-shell-metric-row"><span>Warnings</span><strong id="regression-gate-warning-count">0</strong></div>
-                  <div class="desktop-shell-metric-row"><span>Failures</span><strong id="regression-gate-failing-count">0</strong></div>
+                <div class="desktop-shell-metric-row">
+                  <h3 id="regression-gate-title">Regression checks</h3>
+                  <strong class="desktop-shell-state" data-desktop-state="activity" id="regression-gate-status"></strong>
                 </div>
-                <div class="hub-stack">
-                  <div>
-                    <div class="hub-card__eyebrow">Catalog</div>
-                    <div class="desktop-shell-note" id="regression-gate-catalog-path">tmp/regression-lane-catalog.json</div>
-                  </div>
-                  <div>
-                    <div class="hub-card__eyebrow">Lane summary</div>
-                    <div class="desktop-shell-note" id="regression-gate-summary">Waiting for the latest gate report.</div>
-                  </div>
+                <div id="regression-gate-summary" class="hub-metrics" hidden>
+                  <div class="desktop-shell-metric-row"><span id="regression-gate-warnings">Warnings</span><strong id="regression-gate-warning-count"></strong></div>
+                  <div class="desktop-shell-metric-row"><span id="regression-gate-failures">Failures</span><strong id="regression-gate-failing-count"></strong></div>
                 </div>
-                <div class="hub-card__eyebrow">Top reasons</div>
-                <div class="desktop-shell-note" id="regression-gate-reasons">No unified gate report loaded yet.</div>
+                <div class="desktop-shell-note" id="regression-gate-reasons" hidden></div>
+                <code id="regression-gate-catalog-path" dir="ltr" hidden></code>
               </article>
               </div>
             </details>
@@ -308,6 +268,7 @@
                 <p class="section-eyebrow desktop-shell-eyebrow" data-installer-setup-copy="databaseProfile">Database profile</p>
                 <h2>Choose your deployment mode</h2>
               </div>
+              <button type="button" data-action="bootstrap">Bootstrap workspace</button>
             </div>
 
             <div class="mode-grid">
@@ -512,10 +473,7 @@
 
           <section class="panel" data-panel="services">
             <div class="section-header desktop-shell-section-header">
-              <div>
-                <p class="section-eyebrow desktop-shell-eyebrow" data-installer-setup-copy="serviceControl">Service control</p>
-                <h2>Run the whole stack</h2>
-              </div>
+              <h2 data-installer-setup-copy="serviceControl">Service control</h2>
               <button data-action="service-status">Refresh status</button>
             </div>
 
@@ -555,10 +513,13 @@
             <div class="status-shell desktop-shell-surface-card">
               <div class="panel-header desktop-shell-section-header">
                 <h2>Current service status</h2>
-                <span class="status-pill desktop-shell-chip desktop-shell-state" data-desktop-state="activity" id="service-mode-pill">unknown</span>
+                <span id="service-status-unavailable" role="status" data-overview-copy="unavailable" hidden>Unavailable</span>
               </div>
               <div class="desktop-runtime-plane" id="service-status-plane"></div>
-              <pre id="service-status"></pre>
+              <details class="service-report" hidden>
+                <summary id="service-report-label">Output</summary>
+                <pre id="service-status"></pre>
+              </details>
             </div>
 
             <div class="log-shell desktop-shell-surface-card">

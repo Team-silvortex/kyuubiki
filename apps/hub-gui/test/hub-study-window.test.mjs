@@ -57,6 +57,24 @@ test("the VM runs at the editor; widget requests and replies never leave Workben
   assert.deepEqual(upstream.at(-1),{type:"ack",phase:"done"});
 });
 
+test("the shell calls a confirmed checkpoint saved, never complete or ready to export",()=>{
+  const {visit,status}=local();
+  visit.fromEditor({type:"saved",ref:{projectId:"study"}});
+  assert.equal(status.at(-1),"archive");
+  visit.fromEditor({type:"end",phase:"done"});
+  visit.fromHub({type:"settled",phase:"done"});
+  assert.equal(status.at(-1),"archive");
+  visit.fromEditor({type:"committed",phase:"done"});
+  assert.equal(status.at(-1),"checkpoint");
+  assert.ok(!status.includes("done"));
+  const done=local();
+  done.visit.fromEditor({type:"finalArchive"});
+  done.visit.fromEditor({type:"end",phase:"done"});
+  done.visit.fromHub({type:"settled",phase:"done"});
+  done.visit.fromEditor({type:"committed",phase:"done"});
+  assert.equal(done.status.at(-1),"done");
+});
+
 test("a broken window channel stops the editor without impersonating a human takeover",()=>{
   const {visit,editor,status,upstream}=local();
   visit.leave();

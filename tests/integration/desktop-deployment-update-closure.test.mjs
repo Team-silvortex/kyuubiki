@@ -132,6 +132,9 @@ test("Installer overview distinguishes installed versions, packages and failed r
   const tasks = page.locator("#inventory-tasks .inventory-row");
   await overview.locator('[data-state="active"]').waitFor();
   await page.locator("#inventory-packages [data-state=empty]").waitFor();
+  assert.equal(await page.locator("#inventory-package-count").textContent(), "");
+  assert.equal(await overview.locator(".inventory-tasks").isVisible(), false);
+  assert.equal(await page.locator('[data-action="bootstrap"]:visible').count(), 0);
   await page.locator("#doctor-grid").getByText(/Unavailable/).waitFor({ state: "attached" });
   assert.equal(await page.locator("#platform-label").textContent(), "--");
   await page.evaluate(() => {
@@ -159,6 +162,18 @@ test("Installer overview distinguishes installed versions, packages and failed r
   await tasks.first().getByText("Completed").waitFor();
   assert.deepEqual(await page.locator("#inventory-runtimes strong").allTextContents(),
     ["Kyuubiki 3.9.2", "Kyuubiki 3.9.1", "Kyuubiki 3.8.8"]);
+  const history = overview.locator("#inventory-runtimes summary");
+  const oldVersion = overview.getByText("Kyuubiki 3.8.8");
+  assert.equal(await oldVersion.isVisible(), false);
+  assert.equal(await history.textContent(), "Other versions (1)");
+  assert.equal(await page.locator("#inventory-runtime-count").textContent(), "3");
+  assert.equal(await overview.getByText(/long-folder/).count(), 0);
+  await history.press("Enter");
+  await oldVersion.waitFor();
+  await assertLanguageChange(page, "zh");
+  assert.equal(await history.textContent(), "其他版本 (1)");
+  assert.equal(await oldVersion.isVisible(), true);
+  await assertLanguageChange(page, "en");
   assert.deepEqual(await page.locator("#inventory-packages .inventory-row > span").allTextContents(),
     ["File present", "Listed only"]);
   for (const width of [1366, 875, 390, 320]) {
@@ -170,6 +185,7 @@ test("Installer overview distinguishes installed versions, packages and failed r
     await overview.locator(`[data-update-section="${section}"]`).click();
     await page.locator(`[data-installer-section="${section}"] ${target}`).waitFor();
     assert.equal(await page.locator("#runtime-payload-active").textContent(), "3.9.2");
+    if (section === "runtime") assert.match(await page.locator("#runtime-payload-store").textContent(), /long-folder/);
     await home.click();
   }
   await page.evaluate(() => { window.__breakInventory = true; });
@@ -191,7 +207,7 @@ test("Installer overview distinguishes installed versions, packages and failed r
   assert.ok(await page.evaluate(() => window.__mockInvocations.every(call => call.command !== "guarded_mutation_action")));
   await page.setViewportSize({ width: 1366, height: 820 });
   await page.evaluate(() => { window.__installerDoctorUnavailable = false; });
-  await page.locator('.hero-actions [data-action="doctor"]').click();
+  await overview.locator('[data-action="doctor"]').click();
   await tasks.first().getByText("Completed").waitFor();
   assert.equal(await page.locator("#platform-label").textContent(), "macOS");
   assert.ok(await page.locator("#doctor-grid .doctor-card").count() > 0);

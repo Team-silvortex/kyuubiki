@@ -1,14 +1,27 @@
+.hub-log--compact:empty,
+#assistant-plan-actions:has(> .hub-recent-empty:only-child),
+.hub-recent-panel:has(> #assistant-audit-list > .hub-recent-empty:only-child),
+#library-task-browse:has(#workload-library-list[data-empty="true"]) .hub-history-section > :is(.hub-stack, .hub-filter-stack),
+.hub-card--library:has(#library-task-browse:not([hidden]) #workload-library-list[data-empty="true"]) #library-intro-copy,
 .hub-card--library:has(#library-task-workflows:not([hidden])) #workload-library-output {
   display: none;
 }
 
 .hub-card--library .hub-log--compact {
-  min-height: 0;
   padding: .55rem .8rem;
+}
+
+.hub-workflow-catalog-search:has(input:placeholder-shown) + :is(#library-search-clear, #workflow-catalog-search-clear) {
+  visibility: hidden;
 }
 
 .hub-card--library .hub-stack:has(.hub-workflow-catalog-search) {
   align-items: end;
+}
+
+.hub-card--library .hub-workflow-catalog-search {
+  flex: 1 1 18rem;
+  min-width: min(100%, 18rem);
 }
 
 .hub-panel-pane.hidden {
@@ -70,6 +83,76 @@
   gap: 0.85rem;
   align-items: start;
 }
+
+.hub-guide-links .hub-card h2 {
+  margin: 0 0 .6rem;
+  font-size: 1rem;
+}
+
+.hub-guide-links .hub-action-clusters {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.hub-guide-links .hub-cluster-card {
+  display: grid;
+  grid-template-columns: minmax(7rem, 31%) minmax(0, 1fr);
+  align-items: center;
+  text-align: start;
+  gap: .65rem;
+  padding: .55rem .7rem;
+  overflow-wrap: anywhere;
+}
+
+.hub-guide-links .hub-cluster-card .desktop-shell-note {
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+@media (max-width: 580px) {
+  .hub-guide-links .hub-cluster-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .18rem;
+  }
+}
+
+.hub-guide-tools {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.hub-guide-tools details {
+  min-width: 0;
+  background: var(--dock-body);
+  overflow-wrap: anywhere;
+}
+
+.hub-guide-tools summary {
+  padding: .55rem .75rem;
+  cursor: pointer;
+  font-size: .9rem;
+  font-weight: 600;
+}
+
+.hub-guide-tools summary:hover,
+.hub-guide-tools summary:focus-visible { background: var(--dock-raised); }
+
+.hub-guide-tools summary > strong { margin-inline-start: .6rem; }
+.hub-guide-tools details > :not(summary) { margin: 0 .75rem .75rem; }
+.hub-guide-tools code { display: block; font-size: .78rem; color: var(--muted); }
+#guides-gate-status-value[data-verdict="warn"] { color: #fbbf24; }
+#guides-gate-status-value[data-verdict="fail"] { color: #ff9292; }
+#guides-gate:not([open]) #guides-gate-lane-count,
+.hub-guide-tools .desktop-shell-metric-row:has(strong:empty),
+.hub-guide-tools .hub-metrics:not(:has(strong:not(:empty))),
+.hub-guide-tools .hub-stack > div:has(.desktop-shell-note:empty),
+.hub-guide-tools .desktop-shell-note:empty,
+.hub-guide-tools code:empty,
+.hub-guide-tools strong:empty { display: none; }
+
+.hub-guide-body { display: grid; gap: .55rem; }
+#guides-gate-lane-count { color: var(--muted); margin-inline-start: .4rem; }
 
 .hub-start-layout--orientation {
   grid-template-columns: 1fr;
@@ -184,7 +267,6 @@
 }
 
 .hub-assistant-section .hub-log--compact {
-  min-height: 86px;
   max-height: 130px;
 }
 

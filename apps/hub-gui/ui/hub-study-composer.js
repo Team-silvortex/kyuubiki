@@ -17,6 +17,7 @@ export function bindStudyComposer(host) {
     const copy = () => studyComposerCopy(host.language());
     let rejection = "";
     let goal = "";
+    let resuming = false;
     const free = () => type.value === "harness";
     let needsChoice = false;
     let composing = false;
@@ -31,7 +32,7 @@ export function bindStudyComposer(host) {
         const match = free() ? null : forms.suggest(text, type.value);
         const tooLong = text.length > 1000;
         const message = tooLong ? t.length : rejection ? t.blocked + " " + rejection :
-            free() ? "Harness · Lese" : match ? forms.label(match.mode, t) : needsChoice ? t.choose : "";
+            free() ? (text ? "Harness · Lese" : "") : match ? forms.label(match.mode, t) : needsChoice ? t.choose : "";
         if (hint.textContent !== message)
             hint.textContent = message;
         hint.toggleAttribute("data-warning", tooLong || !!rejection || needsChoice);
@@ -51,6 +52,8 @@ export function bindStudyComposer(host) {
         propose();
     }
     function canStart() {
+        if (resuming)
+            return Boolean(goal);
         return goal ? free() && request.value.trim() === goal : !forms.missing() && (!forms.draft?.check || reviewed.checked);
     }
     function reviewCopy() {
@@ -99,6 +102,7 @@ export function bindStudyComposer(host) {
     function reset() {
         if (goal)
             host.free(false);
+        resuming = false;
         goal = "";
         forms.reset();
         reviewed.checked = false;
@@ -208,5 +212,15 @@ export function bindStudyComposer(host) {
         if (target)
             navigation.observe(target, { attributes: true, attributeFilter: ["class", "hidden"] });
     }
-    return { refresh, canStart, reset, invalidate, focus, get goal() { return goal; } };
+    function resume(label) {
+        if (room.open || host.live() || host.busy())
+            return;
+        reset();
+        resuming = true;
+        goal = label;
+        host.free(true);
+        host.open();
+    }
+    return { refresh, canStart, reset, invalidate, focus, resume, get resuming() { return resuming; },
+        get goal() { return goal; } };
 }

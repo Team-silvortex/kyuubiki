@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="../apps/hub-gui/ui/docs/docs.css" />
   </head>
   <body>
-    <main class="docs-shell docs-stack">
+    <main class="docs-shell docs-stack docs-automation-tutorial">
       <section class="docs-hero">
         <div class="docs-kicker">Tutorial 06 · Recovery</div>
         <h1>Recover without hiding partial work</h1>
@@ -23,10 +23,57 @@
           <span class="docs-chip">No destructive cleanup by default</span>
         </div>
         <div class="docs-links">
+          <a class="docs-link" href="#unconfirmed-saves">Did my save finish?</a>
           <a class="docs-link" href="./tutorials.html">Tutorial center</a>
           <a class="docs-link" href="./security.md">Security policy</a>
           <a class="docs-link" href="./operations.md">Operations guide</a>
         </div>
+      </section>
+
+      <section class="docs-card docs-section" id="unconfirmed-saves">
+        <h2>Did my save finish?</h2>
+        <p class="docs-copy">If a save lost its reply, <strong>do not save again to find out</strong>.
+          Return to the original library and account. In Workbench, open
+          <strong>Library → Models → Unconfirmed saves</strong>. A pending entry is a local reference,
+          not a copy of your draft or proof that the library accepted it.</p>
+        <div class="docs-panel-grid">
+          <figure>
+            <img src="./assets/screenshots/checkpoint-document-offline.png" width="337" height="277"
+              alt="Offline: the new-model request shows its target project. Only Refresh is enabled." />
+            <figcaption><strong>1. Find the request.</strong> Compare the UTC time, short reference and full target ID.
+              New model points to a project. New version points to an existing model.
+              Offline, <strong>Refresh</strong> checks connectivity only.</figcaption>
+          </figure>
+          <figure>
+            <img src="./assets/screenshots/checkpoint-document-checked.png" width="337" height="341"
+              alt="After checking the same request, the receipt identifies article-17 and draft-08-A." />
+            <figcaption><strong>2. Check receipt.</strong> Once online, check the selected request.
+              Here the library confirms <code>article-17</code>, version <code>draft-08-A</code>.
+              Checking alone does not open that version or change your draft.</figcaption>
+          </figure>
+        </div>
+        <ul class="docs-list">
+          <li><strong>Not checked yet:</strong> select the right record, then check it. Switching records does not transfer confirmation.</li>
+          <li><strong>Checking receipt:</strong> no save is being sent. If Workbench closes here, reopen the same
+            library, select the original entry and check it again. An interrupted check does not clear the entry.
+            Only entries you have not cleared should reappear.</li>
+          <li><strong>Receipt does not match the original save:</strong> keep the entry, even on the first check.
+            Compare its target and UTC time with the history in the original library. A newer revision is
+            not a substitute for the one you saved. Do not save again to resolve the conflict.</li>
+          <li><strong>Missing or invalid version evidence:</strong> keep the entry and check that the library
+            service supports receipt verification. Check again with a matching service. Neither a conflict
+            nor missing evidence lets you open a version or clear the entry.</li>
+          <li><strong>Saved:</strong> compare all three IDs. Open saved version replaces the current draft (Undo is available).
+            Clear confirmed receipt removes the local entry, not the saved content.</li>
+          <li><strong>Saved version deleted:</strong> the receipt records an earlier save. You can clear it, but cannot open the deleted version.</li>
+          <li><strong>Not yet confirmed or check failed:</strong> keep the entry and check again later. A missing reply does not prove a failed write.
+            A count of <strong>?/64</strong> means the local list was unreadable, not empty. Refresh the list first.</li>
+        </ul>
+        <p class="docs-note">These screenshots use two synthetic document records in an isolated browser and a simulated library reply.
+          The recovery panel and IndexedDB journal are real. An exported HTML report can be read offline,
+          but cannot verify the current library state or resume a session. If it lists model calls,
+          count each recorded round once, not once per saved copy. Token counts are not a bill.
+          See <a href="./tutorial-pwdt-automation.html#checkpoint-retries">how automation uses the full recovery key</a>.</p>
       </section>
 
       <section class="docs-card docs-section">
@@ -34,7 +81,7 @@
         <table class="docs-table">
           <thead><tr><th>Stage</th><th>Typical signal</th><th>Retain</th><th>Bounded next action</th></tr></thead>
           <tbody>
-            <tr><td>Project/model storage</td><td>Create, save, reopen, or import fails</td><td>Project/model id, storage error, active path policy</td><td>Inspect storage ownership and retry only the failed write/read</td></tr>
+            <tr><td>Project/model storage</td><td>Create, save, reopen, or import fails</td><td>Project/model id, storage error, active path policy</td><td>Check ownership and the original receipt before considering another write</td></tr>
             <tr><td>Graph/parameter validation</td><td>Run is rejected before dispatch</td><td>Input, validation report, parameter-patch receipt</td><td>Correct the named contract issue and validate again</td></tr>
             <tr><td>Dispatch/authority</td><td>No accepted job id or authorization rejection</td><td>Plan digest, target, authority/confirmation result</td><td>Resolve target or authority; do not pretend a job exists</td></tr>
             <tr><td>Runtime execution</td><td>Queued/running job times out, cancels, or fails</td><td>Job id, worker, phase, watchdog reason, timestamps</td><td>Query terminal state; resume or retry only if policy permits</td></tr>

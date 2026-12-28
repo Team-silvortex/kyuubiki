@@ -33,6 +33,7 @@ import {
   desktopReleaseRootPattern,
   normalizeDesktopPlatform,
   populateDesktopPlatformSelect,
+  productDisplayVersion,
   syncDesktopReleaseTargetInput,
 } from "./shared/platform.js";
 import {
@@ -49,6 +50,7 @@ import {
 } from "./installer-workflows.js";
 import { mountCertificatePanel } from "./certificate-panel.js";
 import { renderRegressionGateReport } from "./regression-gate-panel.js";
+import { regressionReportCopy } from "./shared/regression-report.js";
 import { mountRemotePanel } from "./remote-panel.js";
 import { mountRemoteNodePanel } from "./remote-node-panel.js";
 import { createRuntimeLogController } from "./runtime-log-panel.js";
@@ -75,7 +77,7 @@ import {
   resetUpdatePreview,
   selectedUpdateChannel,
 } from "./update-panel.js";
-import { formatRuntimeStatusReport, renderRuntimeStatusPlane } from "./shared/runtime-status-summary.js";
+import { createRuntimeStatusView, formatRuntimeStatusReport } from "./shared/runtime-status-summary.js";
 import { renderInstallerSetupCopy } from "./installer-setup-copy.js";
 import { inventoryReader, mountInstallerOverview, packageInventory, runtimeInventory } from "./installer-overview.js";
 import { installerOverviewCopy } from "./installer-overview-copy.js";
@@ -89,6 +91,7 @@ const guiShell = (function () {
     output: ids("output"),
     serviceStatus: ids("service-status"),
     serviceStatusPlane: ids("service-status-plane"),
+    serviceStatusUnavailable: ids("service-status-unavailable"),
     runtimeLog: ids("runtime-log"),
     completionBanner: ids("completion-banner"),
     completionMessage: ids("completion-message"),
@@ -99,15 +102,14 @@ const guiShell = (function () {
     workspaceLabel: ids("workspace-label"),
     currentModeLabel: ids("current-mode-label"),
     languageLabel: ids("shell-language-label"), languageSelect: ids("shell-language-select"),
-    serviceModePill: ids("service-mode-pill"), completionGuide: ids("completion-guide"),
-    regressionGateTitle: ids("regression-gate-title"), regressionGateCopy: ids("regression-gate-copy"),
+    completionGuide: ids("completion-guide"),
     regressionGateStatus: ids("regression-gate-status"), regressionGateWarningCount: ids("regression-gate-warning-count"),
     regressionGateFailingCount: ids("regression-gate-failing-count"), regressionGateCatalogPath: ids("regression-gate-catalog-path"),
     regressionGateSummary: ids("regression-gate-summary"), regressionGateReasons: ids("regression-gate-reasons"),
     liveTailToggle: ids("log-autorefresh"), logServiceSelect: ids("log-service"),
   };
-  let brandConfig = null;
   let currentLanguage = "en";
+  const services = createRuntimeStatusView(ui.serviceStatusPlane);
   let completionSource = null;
   const setupCopy = () => installerShellCopyFor(currentLanguage).setup;
 
@@ -125,16 +127,12 @@ const guiShell = (function () {
   const wizard = mountInstallerWizard({ navigation, currentMode, hydrateEnv });
   wizard.localize(currentLanguage, installerShellCopyFor(currentLanguage));
 
-  const releaseLabel = () => {
-    const version = String(brandConfig?.releaseVersion || "").replace(/^v/u, "");
-    const codename = String(brandConfig?.releaseCodename || "").trim();
-    return [codename, version].filter(Boolean).join(" ") ? `Kyuubiki Installer · ${[codename, version].filter(Boolean).join(" ")}` : "Kyuubiki Installer";
-  };
-
   const renderDesktopLanguagePreference = () => {
     const copy = installerShellCopyFor(currentLanguage);
+    services.localize(currentLanguage);
     renderInstallerSetupCopy(document, copy.setup, { hasCompletionResult: Boolean(completionSource) });
     document.documentElement.lang = currentLanguage;
+    setModeCard(currentMode());
     setText(ui.languageLabel, copy.language);
     populateInstallerLanguageSelect(ui.languageSelect, currentLanguage);
     setText("brand-installer-role-chip", copy.roleChip);
@@ -142,17 +140,20 @@ const guiShell = (function () {
     setText("brand-installer-console", copy.headings.output);
     setText("brand-installer-description", copy.description);
     setText("brand-installer-pwdt-status", copy.pwdtStatus);
-    setText(document.querySelector(".hero-meta .meta-card:nth-child(2) > span"), copy.platform);
-    setText(document.querySelector(".hero-meta .meta-card:nth-child(3) > span"), copy.workspace);
-    setText(document.querySelector(".hero-meta .meta-card:nth-child(4) > span"), copy.currentMode);
-    setText(document.querySelector(".completion-banner strong"), copy.completion);
-    if (!completionSource) setText("completion-message", copy.ready);
+    setText("installer-platform-label", copy.platform);
+    setText("installer-workspace-label", copy.workspace);
+    setText("installer-mode-label", copy.currentMode);
+    const labels = regressionReportCopy(currentLanguage);
+    setText("regression-gate-title", labels.title);
+    setText("regression-gate-warnings", labels.warnings);
+    setText("regression-gate-failures", labels.failures);
+    if (completionSource === "startup") showGateNotice(ui.completionBanner.dataset.severity);
     setText(document.querySelector('[data-panel="wizard"] h2'), copy.headings.wizard);
     setText(document.querySelector('[data-panel="setup"] .section-header h2'), copy.headings.setup);
     setText(document.querySelector(".form-shell .panel-header h2"), copy.headings.environment);
     setText(document.querySelector(".doctor-shell .panel-header h2"), copy.headings.doctor);
-    setText(document.querySelector('[data-panel="services"] .section-header h2'), copy.headings.services);
     setText(document.querySelector(".status-shell .panel-header h2"), copy.headings.status);
+    setText("service-report-label", copy.headings.output);
     setText(document.querySelector(".log-shell .panel-header h2"), copy.headings.logs);
     setText(document.querySelector('[data-panel="release"] .section-header h2'), copy.headings.release);
     setText("release-platform-label", copy.platform);
@@ -170,14 +171,12 @@ const guiShell = (function () {
   };
 
   const applyBrandConfig = (brand) => {
-    brandConfig = brand;
+    const version = productDisplayVersion(brand);
+    const codename = String(brand?.releaseCodename || "").trim();
+    const tag = [codename, version].filter(Boolean).join(" ");
     if (brand?.installerName) {
-      const version = String(brand.releaseVersion || "").replace(/^v/u, "");
-      const codename = String(brand.releaseCodename || "").trim();
-      const tag = [codename, version].filter(Boolean).join(" ");
       document.title = tag ? `${brand.installerName} · ${tag}` : brand.installerName;
     }
-    setText("brand-page-title", brand?.installerName);
     setText("brand-desktop-setup", brand?.desktopSetupLabel);
     setText("brand-engine-tagline", brand?.engineTagline);
     setText("brand-installer-role-chip", brand?.shellRoleLabel);
@@ -185,11 +184,7 @@ const guiShell = (function () {
     setText("brand-installer-description", brand?.installerDescription);
     setText("brand-product-name", brand?.installerShortName || "Installer");
     setText("brand-installer-console", brand?.installerConsoleName);
-    if (brand?.releaseVersion || brand?.releaseCodename) {
-      const tag = [
-        String(brand.releaseCodename || "").trim(),
-        String(brand.releaseVersion || "").replace(/^v/u, ""),
-      ].filter(Boolean).join(" ");
+    if (tag) {
       setText("brand-installer-version", tag);
     }
     renderDesktopLanguagePreference();
@@ -211,6 +206,11 @@ const guiShell = (function () {
     ui.completionMessage.textContent = message;
     ui.completionBanner.hidden = false;
     if (ui.completionGuide) ui.completionGuide.textContent = message;
+  };
+
+  const showGateNotice = (severity) => {
+    const copy = regressionReportCopy(currentLanguage);
+    showCompletion(severity === "error" ? copy.failure : copy.warning, severity, "startup");
   };
 
   const highImpactGuardedActions = new Set([
@@ -245,12 +245,11 @@ const guiShell = (function () {
   let processRevision = 0;
   const renderServiceStatus = (report) => {
     wizard.renderServices(report?.summary ?? null);
-    renderRuntimeStatusPlane(ui.serviceStatusPlane, report?.summary);
-    ui.serviceStatus.textContent = formatRuntimeStatusReport({
-      title: releaseLabel(),
-      rendered: report?.rendered,
-      summary: report?.summary,
-    });
+    services.show(report?.summary);
+    const available = ui.serviceStatusPlane.childElementCount > 0;
+    ui.serviceStatusUnavailable.hidden = available;
+    ui.serviceStatus.parentElement.hidden = !available;
+    ui.serviceStatus.textContent = available ? formatRuntimeStatusReport(report?.summary) : "";
     processes.presented(processRevision, report?.summary);
   };
 
@@ -703,9 +702,11 @@ const guiShell = (function () {
     renderRuntimeLog,
     liveTailToggle: ui.liveTailToggle,
     startRuntimeLogStream,
-    renderRegressionGateReport: (report) => renderRegressionGateReport(ui, report),
-    showCompletion: (message, severity) => showCompletion(message, severity, "startup"),
-    brandConfigName: () => brandConfig?.installerName || "Installer GUI",
+    renderRegressionGateReport: (report) => {
+      renderRegressionGateReport(ui, report);
+      const gate = report?.overall_gate_status;
+      if (gate && gate !== "pass") showGateNotice(gate === "fail" ? "error" : "warning");
+    },
   });
   const visit = bindShellVisits(navigation.revision, () => window.__kyuubikiInstallerActiveAction);
   const panels = { host, openPage:viewOnly(shell.openPage) };

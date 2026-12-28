@@ -60,6 +60,9 @@ export type ModelVersionListPayload = {
   versions: ModelVersionRecord[];
 };
 
+// Write identity is transport evidence; never expose it as a recovered document ID.
+export type CheckpointLookupReceipt = CheckpointReceipt & { write_identity?: string };
+
 export type CheckpointReceipt = { status: "unknown" } | {
   status: "committed" | "deleted";
   project_id: string;

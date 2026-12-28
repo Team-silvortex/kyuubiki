@@ -53,7 +53,15 @@ export async function assertHubTranslatedRecovery(page, url) {
   const note = row.getByRole("status");
   await change(page, "de");
   await row.locator(".hub-history-item__summary").click();
-  assert.ok((await page.locator("#workload-library-output").textContent()).includes(selection));
+  const output = page.locator("#workload-library-output");
+  const receipt = await output.innerText();
+  assert.ok(receipt.includes(selection));
+  await change(page, "fr");
+  assert.equal(await output.innerText(), receipt);
+  await page.locator("#library-filter-mechanical").click();
+  await page.locator("#library-filter-all").click();
+  assert.equal(await output.innerText(), receipt);
+  await change(page, "de");
   await button(de.handoffLaunch).click();
   await page.waitForFunction(() => typeof window.releaseCatalog === "function");
   await change(page, "fr");
@@ -146,8 +154,12 @@ async function verifyLibraryGuards(page) {
   await page.locator("#workload-library-search").fill("no such workload");
   await list.locator(".hub-history-item").waitFor({ state: "hidden" });
   assert.ok((await list.textContent()).includes(dynamic.managedWorkloadsLoadFailed));
-  await page.locator("#library-search-clear").click();
+  assert.equal(await list.getAttribute("data-empty"), "false");
+  assert.ok(await page.locator("#library-search-clear").isVisible());
+  await page.locator("#library-search-clear").press("Enter");
   await list.locator(".hub-history-item").nth(1).waitFor();
+  assert.ok(await page.locator("#workload-library-search").evaluate(el => el === document.activeElement));
+  assert.equal(await page.locator("#library-search-clear").isVisible(), false);
   assert.equal(await saved(), initial);
 }
 

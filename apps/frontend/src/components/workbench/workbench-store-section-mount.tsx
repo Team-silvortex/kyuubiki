@@ -275,7 +275,7 @@ export function WorkbenchStoreSectionMount({
               value={query}
             />
           </label>
-          <div className="panel-tabs panel-tabs--wrap" role="group" aria-label={copy.entries}>
+          <div className="panel-tabs" data-peer-choices={KIND_FILTERS.length} role="group" aria-label={copy.entries}>
             {KIND_FILTERS.map((filter) => (
               <button
                 className={kind === filter.kind ? "active" : ""}
@@ -293,7 +293,7 @@ export function WorkbenchStoreSectionMount({
               </button>
             ))}
           </div>
-          <details>
+          <details className="store-filters">
             <summary>{workspaceCopy.filters}</summary>
             <div className="store-filter-grid">
               <label className="form-field"><span>{workspaceCopy.source}</span>

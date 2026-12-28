@@ -101,6 +101,10 @@ fn completed_batch(batch: &Value) -> Value {
         "operator_task_batch_execution_contract": "kyuubiki.operator_task_batch_execution/v1",
         "batch_digest": format!("{digest:x}"),
         "task_count": 2, "executed_count": 2, "ok_count": 2, "error_count": 0,
+        "run_id":"test-run", "run_phase":"execute","digest_algorithm":"sha256",
+        "attempted_count":2, "blocked_count":0, "skipped_count":0, "skipped_case_ids":[],
+        "failed_case_ids":[], "error_codes":[], "error_code_counts":{},
+        "readiness_counts":{"executed":2},
         "results": batch["tasks"].as_array().unwrap().iter().map(|entry| {
             let mut result = executed(&entry["task_ir"]);
             result["case_id"] = entry["case_id"].clone();
@@ -199,6 +203,9 @@ fn run(action: &str, payload: Value, output: Value) -> ModelResearchExecutionRec
     }
     receipt
 }
+
+#[path = "support/model_task_interop.rs"]
+mod interop;
 
 #[test]
 fn pending_or_failed_task_receipts_stop_model_research_before_downstream_actions() {

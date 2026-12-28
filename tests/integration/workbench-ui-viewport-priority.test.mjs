@@ -5,6 +5,58 @@ import { installProjectWorkbenchTestHooks, usingWorkbench, openWorkbench, invoke
 
 installProjectWorkbenchTestHooks();
 
+test("solid load fields adapt to the dock without hiding a pending edit", { timeout: 90_000 }, async () => {
+  await usingWorkbench(async page => {
+    await page.setViewportSize({ width: 1366, height: 820 });
+    await openWorkbench(page);
+    await page.evaluate(() => window.__kyuubikiPwdt.openSidebar("model"));
+    await page.evaluate(() => window.__kyuubikiPwdt.openTabs({ modelTab: "tools", modelToolsPage: "generate" }));
+    const card = page.locator("[data-solid-face-card]");
+    const header = card.locator(":scope > summary");
+    await header.press("Enter");
+    const kind = card.getByLabel("Load type");
+    const geometry = () => card.locator("form").evaluate(form => ({
+      width: form.clientWidth,
+      overflow: form.scrollWidth - form.clientWidth,
+      rows: [...form.querySelectorAll("input")].map(input => {
+        const { y, width } = input.getBoundingClientRect();
+        return { y, width };
+      }),
+    }));
+    await kind.waitFor();
+    const action = locator => locator.evaluate(button => {
+      const { backgroundColor, backgroundImage, color } = getComputedStyle(button);
+      return { backgroundColor, backgroundImage, color };
+    });
+    const primary = await action(page.locator('[data-workbench-research-action="run"]'));
+    assert.equal(primary.backgroundImage, "none");
+    assert.notEqual(primary.backgroundColor, "rgba(0, 0, 0, 0)");
+    assert.deepEqual(await action(card.locator("form button[type=submit]")), primary);
+    const narrow = await geometry();
+    assert.ok(narrow.overflow <= 1);
+    assert.equal(new Set(narrow.rows.map(row => row.y)).size, 3);
+    assert.ok(narrow.rows.every(row => row.width > narrow.width / 2));
+    await kind.selectOption("pressure");
+    const pressure = card.getByRole("spinbutton", { name: "Normal pressure (Pa)" });
+    await pressure.fill("700");
+    const single = await geometry();
+    assert.equal(single.rows.length, 1);
+    assert.ok(single.rows[0].width >= single.width - 1);
+    assert.ok(await kind.isDisabled());
+    await page.setViewportSize({ width: 390, height: 820 });
+    assert.equal(await pressure.inputValue(), "700");
+    assert.ok((await geometry()).overflow <= 1);
+    await card.getByRole("button", { name: "Discard edit" }).click();
+    assert.equal(await kind.inputValue(), "force");
+    const stacked = await geometry();
+    assert.equal(stacked.rows.length, 3);
+    assert.equal(new Set(stacked.rows.map(row => row.y)).size, 1);
+    assert.ok(stacked.overflow <= 1);
+    await card.locator("[data-solid-automation] > summary").press("Enter");
+    assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  });
+});
+
 test("module strip reclaims horizontal space; dock switches preserve editor state and picking geometry", { timeout: 90_000 }, async () => {
   await usingWorkbench(async page => {
     await page.setViewportSize({ width: 1366, height: 820 });
@@ -107,10 +159,18 @@ for (const [width, height] of [[1470, 820], [1280, 720], [1100, 620], [900, 900]
       await report.click();
       const diagnostics = page.locator('[data-workbench-render-details="true"]');
       assert.equal(await diagnostics.getAttribute("open"), null);
-      await diagnostics.locator("summary").click();
+      assert.ok(await diagnostics.evaluate(el => el.parentElement.classList.contains("panel-head")));
+      assert.doesNotMatch(await diagnostics.locator("summary").innerText(), /stable|\d+\s*\/\s*\d+/i);
+      assert.equal(await page.locator(".canvas-panel > .panel-head").getByText("ready", { exact: true }).count(), 0);
+      assert.equal(await page.locator(".workspace-inspector > .panel-head").getByText("ready", { exact: true }).count(), 0);
+      await diagnostics.locator("summary").press("Enter");
+      await diagnostics.locator(".viewport-render-bar__meta").waitFor();
+      assert.match(await diagnostics.locator(".viewport-render-bar__meta").innerText(), /\d+\s*\/\s*\d+/);
       await assertPeerChoices(diagnostics.locator(".button-row"), 4);
       await diagnostics.getByRole("button", { name: "Full", exact: true }).click();
-      await checkViewport(page, `${width} diagnostics open`);
+      const open = await checkViewport(page, `${width} diagnostics open`);
+      const region = await diagnostics.boundingBox();
+      assert.ok(region && region.y + region.height <= open.stage.y + 1, "diagnostics must not cover the view");
       await diagnostics.locator("summary").click();
       const primaryTab = page.locator('[data-workbench-inspector-tab-target="status"]');
       if (await primaryTab.isVisible()) {

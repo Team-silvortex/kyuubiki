@@ -9,7 +9,7 @@ pub(super) struct BeamElement<'a> {
     pub stiffness: [[f64; 4]; 4],
     pub load: [f64; 4],
     pub thermal_curvature: f64,
-    flexural: f64,
+    pub flexural: f64,
     distributed_load: f64,
     reversed: bool,
 }
@@ -130,7 +130,7 @@ impl<'a> BeamElement<'a> {
     ) -> Result<BeamRecovery, String> {
         let local = self.dofs.map(|dof| displacements[dof]);
         finite_fields(self.id, "displacements", &local)?;
-        let mut forces: [f64; 4] = std::array::from_fn(|row| {
+        let forces: [f64; 4] = std::array::from_fn(|row| {
             self.stiffness[row]
                 .iter()
                 .zip(local)
@@ -138,6 +138,14 @@ impl<'a> BeamElement<'a> {
                 .sum::<f64>()
                 - self.load[row]
         });
+        self.recover_actions(forces, section_modulus)
+    }
+
+    pub fn recover_actions(
+        &self,
+        mut forces: [f64; 4],
+        section_modulus: f64,
+    ) -> Result<BeamRecovery, String> {
         finite_fields(self.id, "end forces", &forces)?;
 
         // M(t) interpolates end moments plus the uniform-load particular solution.

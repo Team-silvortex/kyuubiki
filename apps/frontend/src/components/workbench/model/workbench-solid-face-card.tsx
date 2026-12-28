@@ -10,6 +10,7 @@ import { solidMeshSession, checkSolidMeshes, type SolidReference, type SolidStud
 import { modelingActive,solidAutomation } from "@/lib/workbench/solid-modeling-automation";
 import { SolidAutomationControls } from "./solid-automation-controls";
 import { SolidBackgroundStudy } from "./solid-background-study";
+import styles from "./workbench-solid-face-card.module.css";
 
 type Props = {ctx:WorkbenchProjectContext; id:string | null; language:string; mode:string};
 const copy = {
@@ -81,7 +82,7 @@ const copy = {
 
 export function SolidFaceCard(props:Props) {
   const c = props.language.startsWith("zh") ? copy.zh : copy.en;
-  return <details className="panel" data-solid-face-card><summary>{c.title}</summary>
+  return <details className={`panel ${styles.card}`} data-solid-face-card><summary>{c.title}</summary>
     {props.id ? <Editor key={props.id} {...props} id={props.id} c={c}/> : <p>{c.select}</p>}</details>;
 }
 
@@ -147,7 +148,7 @@ function Editor({ctx,id,mode,c,language}:Props & {id:string;c:typeof copy.en}) {
   }
   const controls=<SolidAutomationControls ctx={ctx} id={id} language={language} frame={frame} order={order} setOrder={setOrder}
     empty={!faces.length} locked={locked} orchestrated={mode==="orchestrated_gui"} clamped={support!=="three_points"}/>;
-  return <div>{controls}{!quiet && <><p>{c.hint}</p>
+  return <div className={styles.body}>{controls}{!quiet && <><p>{c.hint}</p>
     {frame.preview ? <svg data-solid-mesh-preview={frame.preview.nodes} viewBox="16 2 172 110"
       style={{width:"100%",maxHeight:180}} aria-label={c.grid+": "+frame.preview.nodes+" / "+frame.preview.elements}>
       <path d={frame.preview.path} fill="none" stroke="currentColor" strokeWidth="0.8"/></svg> :
@@ -160,7 +161,7 @@ function Editor({ctx,id,mode,c,language}:Props & {id:string;c:typeof copy.en}) {
           stroke="currentColor" strokeWidth="1"><title>{s}</title></polygon>;
       })}
     </svg>}
-    <div className="button-row"><button type="button" disabled={locked} onClick={()=>select(solidSides[solidSides.indexOf(side)^1])}>{c.view}</button>
+    <div className={styles.face}><button type="button" disabled={locked} onClick={()=>select(solidSides[solidSides.indexOf(side)^1])}>{c.view}</button>
       <label>{c.face} <select disabled={locked} value={side} onChange={e=>select(e.target.value as SolidSide)}>
         {solidSides.map(s=><option key={s}>{s}</option>)}</select></label></div>
     <label>{c.loadKind} <select value={pressure?"pressure":"force"} disabled={locked} onChange={e=>{
@@ -252,8 +253,8 @@ function percent(change:number|null) { return change===null ? "" : `(${(100*chan
 function ForceForm({c,values,set,discard,dirty,busy,applied,apply,pressure}:{c:typeof copy.en;values:string[];set:(v:string[])=>void;
   discard:()=>void;dirty:boolean;busy:boolean;applied:boolean;pressure:boolean;apply:(f:number[]|null)=>void}) {
   return <form onSubmit={e=>{e.preventDefault();apply(values.map(Number));}}>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:6}}>
-      {values.map((v,i)=><label key={i}>{pressure?c.pressure:`F${"xyz"[i]} (N)`}<input style={{width:"100%",minWidth:0}} type="number"
+    <div className={styles.components}>
+      {values.map((v,i)=><label key={i}>{pressure?c.pressure:`F${"xyz"[i]} (N)`}<input type="number"
         required disabled={busy} step="any" value={v} onChange={e=>set(values.map((n,j)=>i===j?e.target.value:n))}/></label>)}</div>
     <div className="button-row"><button type="submit" disabled={busy}>{pressure?c.applyPressure:c.apply}</button>
       {dirty && <button type="button" onClick={discard}>{c.discard}</button>}

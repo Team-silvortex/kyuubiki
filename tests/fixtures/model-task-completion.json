@@ -1,0 +1,303 @@
+{
+  "description": "Synthetic completion envelopes, not executable models. The digest binds the batch including metadata. Match cases by ID, not position.",
+  "batch": {
+    "quality_execution_batch_contract": "kyuubiki.quality_execution_batch/v1",
+    "operator_id": "solve.beam_1d",
+    "task_count": 2,
+    "metadata": {
+      "label": "对照",
+      "notes": [],
+      "options": {},
+      "target": 0.125
+    },
+    "case_metadata": {
+      "unit": "m"
+    },
+    "tasks": [
+      {
+        "case_id": "case-a",
+        "task_ir": {
+          "schema_version": "kyuubiki.operator-task-ir/v1",
+          "task_id": "task-a",
+          "integrity": {
+            "task_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "operator": {
+            "id": "solve.beam_1d"
+          },
+          "execution_program": {
+            "program_id": "program-a"
+          }
+        }
+      },
+      {
+        "case_id": "case-b",
+        "task_ir": {
+          "schema_version": "kyuubiki.operator-task-ir/v1",
+          "task_id": "task-b",
+          "integrity": {
+            "task_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "operator": {
+            "id": "solve.beam_1d"
+          },
+          "execution_program": {
+            "program_id": "program-b"
+          }
+        }
+      }
+    ]
+  },
+  "single": {
+    "status": "executed",
+    "task_id": "task-a",
+    "task_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "operator_id": "solve.beam_1d",
+    "program_id": "program-a",
+    "execution_readiness": {
+      "status": "executed",
+      "ready_to_dispatch": true
+    },
+    "result": {
+      "task_id": "task-a",
+      "task_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "operator_id": "solve.beam_1d",
+      "program_id": "program-a",
+      "operator_task_ir_status": "executed",
+      "requested_mode": "execute",
+      "execution_runtime_status": "agent_engine_solver_executed",
+      "admission_report": {
+        "accepted": true,
+        "task_id": "task-a",
+        "operator_id": "solve.beam_1d",
+        "violations": []
+      },
+      "validation_receipt": {
+        "digest_verified": true
+      },
+      "result": {
+        "example": 1
+      },
+      "execution_readiness": {
+        "status": "executed",
+        "ready_to_dispatch": true,
+        "requested_mode": "execute",
+        "current_stage": "publish_result",
+        "required_action": null
+      }
+    }
+  },
+  "execution": {
+    "operator_task_batch_execution_contract": "kyuubiki.operator_task_batch_execution/v1",
+    "status": "executed",
+    "batch_digest": "73b5a02f56cf49494293f94040e6fb14b8c5e827383e828fd5abdd709958b1b8",
+    "task_count": 2,
+    "executed_count": 2,
+    "ok_count": 2,
+    "error_count": 0,
+    "results": [
+      {
+        "case_id": "case-b",
+        "status": "ok",
+        "task_id": "task-b",
+        "task_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "operator_id": "solve.beam_1d",
+        "program_id": "program-b",
+        "result": {
+          "example": 2
+        },
+        "execution_readiness": {
+          "status": "executed",
+          "ready_to_dispatch": true,
+          "requested_mode": "execute",
+          "current_stage": "publish_result",
+          "required_action": null
+        }
+      },
+      {
+        "case_id": "case-a",
+        "status": "ok",
+        "task_id": "task-a",
+        "task_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "operator_id": "solve.beam_1d",
+        "result": {
+          "task_id": "task-a",
+          "task_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "operator_id": "solve.beam_1d",
+          "program_id": "program-a",
+          "operator_task_ir_status": "executed",
+          "validation_receipt": {
+            "digest_verified": true
+          },
+          "result": {
+            "example": 1
+          },
+          "execution_readiness": {
+            "status": "executed",
+            "ready_to_dispatch": true,
+            "requested_mode": "execute",
+            "current_stage": "publish_result",
+            "required_action": null
+          }
+        },
+        "execution_readiness": {
+          "status": "executed",
+          "ready_to_dispatch": true,
+          "requested_mode": "execute",
+          "current_stage": "publish_result",
+          "required_action": null
+        }
+      }
+    ],
+    "run_id": "example-complete",
+    "run_phase": "execute",
+    "digest_algorithm": "sha256",
+    "started_at": "2026-12-27T00:00:00Z",
+    "finished_at": "2026-12-27T00:00:01Z",
+    "attempted_count": 2,
+    "blocked_count": 0,
+    "skipped_count": 0,
+    "skipped_case_ids": [],
+    "failed_case_ids": [],
+    "error_codes": [],
+    "error_code_counts": {},
+    "readiness_counts": {
+      "executed": 2
+    }
+  },
+  "invalid_batch_success": [
+    {
+      "attempted_count": 1
+    },
+    {
+      "blocked_count": 1
+    },
+    {
+      "skipped_count": 1
+    },
+    {
+      "skipped_case_ids": [
+        "case-a"
+      ]
+    },
+    {
+      "run_phase": "prepare"
+    },
+    {
+      "digest_algorithm": "other"
+    },
+    {
+      "readiness_counts": {
+        "executed": 1,
+        "blocked": 1
+      }
+    },
+    {
+      "readiness_counts": {
+        "executed": 2,
+        "other": 1
+      }
+    },
+    {
+      "error_code": "failed"
+    },
+    {
+      "blocked_count": null
+    }
+  ],
+  "invalid_agent_success": [
+    {
+      "result": []
+    },
+    {
+      "result": null
+    },
+    {
+      "operator_task_ir_status": "blocked"
+    },
+    {
+      "operator_task_ir_status": "verified_pending_execution"
+    },
+    {
+      "operator_task_ir_status": "failed"
+    },
+    {
+      "error_code": "rejected"
+    },
+    {
+      "execution_readiness": {
+        "status": "executed",
+        "ready_to_dispatch": false
+      }
+    },
+    {
+      "task_digest": "stale"
+    },
+    {
+      "program_id": "other"
+    },
+    {
+      "failure_receipt": {}
+    },
+    {
+      "validation_receipt": {
+        "digest_verified": 1
+      }
+    },
+    {
+      "provenance_receipt": {
+        "task_id": "other"
+      }
+    },
+    {
+      "requested_mode": "preflight"
+    },
+    {
+      "ok": 1
+    },
+    {
+      "operator_task_failure_receipt": {}
+    },
+    {
+      "execution_runtime_status": "operator_package_runtime_attached_pending_package_fetch"
+    },
+    {
+      "execution_readiness": {
+        "status": "executed",
+        "ready_to_dispatch": true,
+        "requested_mode": "preflight"
+      }
+    },
+    {
+      "execution_readiness": {
+        "status": "executed",
+        "ready_to_dispatch": true,
+        "blocking_owner": "operator_package_runtime"
+      }
+    },
+    {
+      "admission_report": {
+        "accepted": false,
+        "task_id": "task-a",
+        "operator_id": "solve.beam_1d",
+        "violations": []
+      }
+    },
+    {
+      "admission_report": {
+        "accepted": true,
+        "task_id": "task-b",
+        "operator_id": "solve.beam_1d",
+        "violations": []
+      }
+    },
+    {
+      "admission_report": {
+        "accepted": true,
+        "task_id": "task-a",
+        "operator_id": "solve.beam_1d",
+        "violations": [{"code": "unexpected"}]
+      }
+    }
+  ]
+}

@@ -63,8 +63,6 @@ export function createHubAssistantPanel(context) {
     context.state.assistantMode = mode === "llm" ? "llm" : "local";
     context.elements.assistantModeButtons.forEach((button) => {
       const active = button.dataset.assistantMode === context.state.assistantMode;
-      button.classList.toggle("desktop-shell-button-primary", active);
-      button.classList.toggle("desktop-shell-button-ghost", !active);
       button.setAttribute("aria-pressed", String(active));
     });
     context.elements.assistantLocalPanel?.classList.toggle("hidden", context.state.assistantMode !== "local");

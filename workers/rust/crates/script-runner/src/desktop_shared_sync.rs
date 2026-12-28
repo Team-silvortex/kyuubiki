@@ -2,7 +2,7 @@ use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use self::asset_io::{SyncStats, copy_changed, mirror_tree, prune_entries, write_changed};
+use self::asset_io::{SyncStats, copy_changed, mirror_tree, prune_entries};
 use crate::RunnerResult;
 
 #[path = "desktop_asset_io.rs"]
@@ -44,6 +44,7 @@ const SHARED_UI_FILES: &[(&str, &[&str])] = &[
     ("harness-assessment.js", &[HUB]),
     ("harness-readout.js", &[HUB]),
     ("harness-decision.js", &[HUB]),
+    ("harness-checkpoint.js", &[HUB]),
     ("gui-command-panel.js", &[HUB, INSTALLER]),
     ("installer-report-counts.js", &[INSTALLER]),
     ("journal-session-client.js", &[WORKBENCH]),
@@ -63,6 +64,8 @@ const SHARED_UI_FILES: &[(&str, &[&str])] = &[
     ("model-providers.js", &[HUB]),
     ("peer-choices.css", ALL),
     ("platform.js", ALL),
+    ("regression-report.js", &[HUB, INSTALLER]),
+    ("runtime-status-copy.js", ALL),
     ("runtime-status-model.js", ALL),
     ("runtime-status-summary.js", ALL),
     ("store-account-bridge.js", &[WORKBENCH]),
@@ -88,8 +91,6 @@ fn shell_files(app: &str) -> Vec<&'static str> {
         .filter_map(|&(file, targets)| targets.contains(&app).then_some(file))
         .collect()
 }
-
-const INSTALLER_PRIMARY_BUTTON_CSS: &str = "\n.desktop-shell-button-primary {\n  background: linear-gradient(180deg, rgba(255, 174, 72, 0.28), rgba(79, 84, 93, 0.96));\n  border-color: rgba(255, 174, 72, 0.34);\n}\n";
 
 pub(crate) fn run_sync_desktop_shared(root: &Path) -> RunnerResult<u8> {
     let stats = with_generated_ui(root, |generated| {
@@ -204,14 +205,7 @@ fn verify_app_shared_assets(
     for file in files {
         let source = shared_ui_dir.join(file);
         let target = shared_target_dir.join(file);
-        if app == INSTALLER && file == "desktop-shell.css" {
-            let mut expected = fs::read(&source)
-                .map_err(|error| format!("failed to read {}: {error}", source.display()))?;
-            expected.extend_from_slice(INSTALLER_PRIMARY_BUTTON_CSS.as_bytes());
-            assert_file_bytes(&target, &expected, "installer shared stylesheet")?;
-        } else {
-            assert_same_file(&source, &target, "desktop shared mirror")?;
-        }
+        assert_same_file(&source, &target, "desktop shared mirror")?;
     }
     assert_same_file(
         brand_source,
@@ -272,18 +266,11 @@ fn sync_shared_assets(root: &Path, stats: &mut SyncStats) -> RunnerResult<()> {
         let shared_target_dir = root.join("apps").join(app).join("ui/shared");
         let files = shell_files(app);
         for &file in &files {
-            if app == INSTALLER && file == "desktop-shell.css" {
-                let mut bytes = fs::read(shared_ui_dir.join(file))
-                    .map_err(|error| format!("read shared stylesheet: {error}"))?;
-                bytes.extend_from_slice(INSTALLER_PRIMARY_BUTTON_CSS.as_bytes());
-                write_changed(&shared_target_dir.join(file), &bytes, stats)?;
-            } else {
-                copy_changed(
-                    &shared_ui_dir.join(file),
-                    &shared_target_dir.join(file),
-                    stats,
-                )?;
-            }
+            copy_changed(
+                &shared_ui_dir.join(file),
+                &shared_target_dir.join(file),
+                stats,
+            )?;
         }
         prune_entries(
             &shared_target_dir,

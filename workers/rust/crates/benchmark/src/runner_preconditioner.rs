@@ -67,6 +67,7 @@ pub(crate) fn effective_preconditioner<'a>(case: &BenchmarkCase, requested: &'a 
     }
 
     match case.workload {
+        BenchmarkWorkload::Beam1d(_) | BenchmarkWorkload::ThermalBeam1d(_) => "none",
         BenchmarkWorkload::ThermalPlaneTriangle2d(_) => "ic0",
         BenchmarkWorkload::ThermalTruss3d(ref request)
             if request.nodes.len() >= THERMAL_TRUSS_3D_IC0_NODE_THRESHOLD =>
@@ -139,6 +140,7 @@ pub(crate) fn preconditioner_selection_reason(
         return "explicit-request";
     }
     match case.workload {
+        BenchmarkWorkload::Beam1d(_) | BenchmarkWorkload::ThermalBeam1d(_) => "auto-beam-direct",
         BenchmarkWorkload::ThermalPlaneTriangle2d(_) => "auto-thermal-plane-triangle-ic0",
         BenchmarkWorkload::ThermalTruss3d(ref request)
             if request.nodes.len() >= THERMAL_TRUSS_3D_IC0_NODE_THRESHOLD =>

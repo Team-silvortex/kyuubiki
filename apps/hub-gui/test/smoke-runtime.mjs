@@ -125,7 +125,10 @@ test("hub shell registers section switching behavior", () => {
     appEvents,
     /closest\?\.\("\[data-action\]"\)[\s\S]*?await runAction\(action\);[\s\S]*?true,\s*\);/,
   );
-  assert.match(read("ui/hub-bundles-copy.js"), /!elements\.projectBundleOutput\.textContent\?\.trim/);
+  for (const module of ["hub-bundles-copy", "hub-library-copy", "hub-assistant-shell"]) {
+    assert.doesNotMatch(read(`ui/${module}.js`), /\b\w+Output\.textContent\s*=/,
+      "localization must never replace an action receipt");
+  }
   assert.doesNotMatch(appEvents, /Language changed to/);
   assertMatches(bridge, HUB_MODULE_PATTERNS.bridge);
   assertMatches(projectBundles, HUB_MODULE_PATTERNS.projectBundles);

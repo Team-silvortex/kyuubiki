@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, before } from "node:test";
 
+import { checkpointReply } from "./checkpoint-receipt.shared.mjs";
 import { launchIntegrationBrowser } from "./playwright-browser.shared.mjs";
 import { chromium, startProjectTestRuntime, workbenchUrl } from "./workbench-ui-isolated.shared.mjs";
 
@@ -131,10 +132,10 @@ async function mockModelLibrary(page) {
       const versionId = saved?.latest_version_id ?? saved?.version_id;
       const exists = library.models.some((entry) => entry.model_id === saved?.model_id)
         && library.versions.some((entry) => entry.version_id === versionId);
-      return route.fulfill({ json: { checkpoint: saved ? {
+      return route.fulfill({ json: { checkpoint: saved ? checkpointReply(operation, parent, id, {
         status: exists ? "committed" : "deleted", project_id: saved.project_id,
         model_id: saved.model_id, version_id: versionId,
-      } : { status: "unknown" } } });
+      }) : { status: "unknown" } } });
     }
     const create = pathname.match(/^\/api\/v1\/projects\/([^/]+)\/models$/u);
     const modelPath = pathname.match(/^\/api\/v1\/models\/([^/]+)(\/versions(?:\/after\/([A-Za-z0-9_-]+))?)?$/u);
@@ -273,7 +274,10 @@ export async function openProjectManager(page) {
 }
 
 export async function waitForGuiTransition(page, pending = false) {
-  await page.waitForFunction((expected) =>
-    document.querySelector('[data-workbench-panel="inspector"] > .panel-head > span')?.textContent === expected,
-  pending ? "busy" : "ready", { timeout: 15_000 });
+  await page.waitForFunction((expected) => {
+    const panel = document.querySelector('[data-workbench-panel="inspector"]');
+    if (panel?.getAttribute("aria-busy") !== String(expected)) return false;
+    const status = panel.querySelector(':scope > .panel-head > [role="status"]');
+    return expected ? Boolean(status?.textContent?.trim()) : !status;
+  }, pending, { timeout: 15_000 });
 }

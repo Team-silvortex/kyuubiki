@@ -66,12 +66,18 @@ from the repository root, or use `make test-integration-desktop-gui` for the ful
 - `src/runtime-status-model.ts`
   TypeScript source for the shared runtime/mesh status model, filters, and
   detail selection contract used by the desktop status plane.
+- `src/runtime-status-copy.ts`
+  Localizes service cards, not IDs, filter keys, diagnostics or saved reports.
+  Keep its compact label rows in sync with the Hub packs. The desktop shell
+  regression checks all selectable languages against Hub's label projection.
 - `src/runtime-status-summary.ts`
   TypeScript source for formatting and rendering the shared runtime status
-  plane from the typed model contract.
+  plane from the typed model contract. Installer and Workbench use
+  `createRuntimeStatusView` to change language without fetching new observations.
 - `ui/desktop-shell.css`
   Shared desktop shell tokens plus runtime status, mesh topology, and shell
-  surface styles used across the desktop app family.
+  surface styles. All three shells get the identical file. Keep app-specific
+  layout rules in the app, not in the asset sync step.
 - `ui/desktop-shell-runtime-mesh.css`
   Runtime mesh, filter, and topology presentation layer imported by the shared
   desktop shell stylesheet.
@@ -88,7 +94,7 @@ from the repository root, or use `make test-integration-desktop-gui` for the ful
   language packs, and the canonical brand manifest into each desktop app.
 - `make check-desktop-shared`
   Uses the native Rust runner and a temporary compile directory to verify
-  generated files, app-local mirrors, language packs, installer styling, and
+  generated files, app-local mirrors, language packs, shared stylesheets, and
   stale mirror entries without writing product assets.
 
 Language resources are mirrored by the surface each shell actually consumes:

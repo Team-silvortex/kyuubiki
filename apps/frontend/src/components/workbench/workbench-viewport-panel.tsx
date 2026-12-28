@@ -50,7 +50,7 @@ export function WorkbenchViewportPanel({
   immersiveDrawer,
 }: WorkbenchViewportPanelProps) {
   const pending=useContext(PendingViewport);
-  const hasChrome = !pending && Boolean(resultWindowBar || diagnosticsBar);
+  const hasChrome = !pending && Boolean(resultWindowBar);
   const layoutRef = useRef<HTMLDivElement>(null), resizeRef = useRef<HTMLDivElement>(null);
   const dockPreferences = useRef<ImmersiveDockPreferences>({});
   const resizable = immersiveViewport && hasViewportDock;
@@ -74,6 +74,7 @@ export function WorkbenchViewportPanel({
       <div className="panel-head">
         <h2>{pending?.title ?? title}</h2>
         {!pending && <div className="panel-head__actions">{headActions}</div>}
+        {!pending && diagnosticsBar}
       </div>
       <div ref={layoutRef} className={`canvas-layout${hasViewportDock ? " canvas-layout--split" : ""}`} data-immersive-resizable={resizable || undefined}>
         {hasViewportDock ? (
@@ -89,7 +90,6 @@ export function WorkbenchViewportPanel({
           {hasChrome ? (
             <div className="canvas-layout__chrome">
               {resultWindowBar}
-              {diagnosticsBar}
             </div>
           ) : null}
           <div className="canvas-layout__viewport">

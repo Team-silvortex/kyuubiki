@@ -1,0 +1,102 @@
+import { harness, objectWith } from "./harness-tools.js";
+import { readTrial, checkedOutcome, shortText } from "./harness-decision.js";
+import { thermalLimits } from "./harness-thermal.js";
+// A bookmark identifies the archive, never grants permission to open a study.
+// Keep transferable data separate from transport, native sessions and prompts.
+export const handoffAt = 3;
+const schema = "kyuubiki.harness-checkpoint/v1";
+const entry = "fn main() = ";
+const encoder = new TextEncoder();
+function check(ok) {
+    if (!ok)
+        throw Error("harness:checkpoint_invalid");
+}
+export function bookmark(value) {
+    const { projectId, digest } = objectWith(value, ["projectId", "digest"]);
+    check(typeof projectId === "string" && /^[\w-]{1,128}$/.test(projectId) &&
+        typeof digest === "string" && /^[0-9a-f]{64}$/.test(digest));
+    return { projectId, digest };
+}
+export function handoffMode(raw) {
+    if (raw === undefined)
+        return;
+    if (raw && Object.hasOwn(raw, "resume"))
+        return { resume: bookmark(objectWith(raw, ["resume"]).resume) };
+    check(objectWith(raw, ["stopAfter"]).stopAfter === handoffAt);
+    return { stopAfter: handoffAt };
+}
+function ledger(raw, index) {
+    const withTokens = raw != null && Object.hasOwn(raw, "tokens");
+    const fields = objectWith(raw, ["round", "ms", "status", ...(withTokens ? ["tokens"] : [])]);
+    function integer(value) {
+        return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+    }
+    const { round, ms, status } = fields;
+    check(round === index + 1 && integer(ms) && integer(status) && status >= 200 && status < 300);
+    if (!withTokens)
+        return { round, ms, status };
+    const { input, output } = objectWith(fields.tokens, ["input", "output"]);
+    check(integer(input) && integer(output));
+    return { round, ms, status, tokens: { input, output } };
+}
+function readCheckpoint(raw, methods, agents) {
+    const p = objectWith(raw, ["schema", "goal", "model", "history", "usage"]);
+    const goal = shortText(p.goal, 1000), model = shortText(p.model, 128);
+    check(p.schema === schema && Array.isArray(p.history) && p.history.length === handoffAt &&
+        Array.isArray(p.usage) && p.usage.length >= handoffAt + 1 && p.usage.length <= harness.maxCalls - 3);
+    const history = [];
+    for (const item of p.history) {
+        const { trial, jobId, versionId, modelId, projectId, workerId, metrics, readings, inspected, ...recipe } = item;
+        const input = readTrial(recipe, methods, history, thermalLimits(goal));
+        const row = checkedOutcome({ trial, jobId, versionId, modelId, projectId, workerId, metrics, readings }, input, history, agents);
+        check(JSON.stringify(input.inspect) === JSON.stringify(inspected));
+        if (input.inspect)
+            row.inspected = input.inspect.slice();
+        history.push(row);
+    }
+    return { goal, model, history, usage: p.usage.map(ledger) };
+}
+// A literal-only Lese program is portable in the existing project format.
+// Never execute archived code to discover or restore a checkpoint.
+export function dataProgram(name, value) {
+    return { name, source: entry + JSON.stringify(JSON.stringify(value)) };
+}
+export function checkpointPrograms(data, drivers, trials) {
+    check(trials.length === handoffAt);
+    return [
+        dataProgram("Study-checkpoint.lese", { schema, ...data }),
+        { name: "Study-activate.lese", source: drivers.activate },
+        { name: "Study-observe.lese", source: drivers.observe },
+        ...trials.map((source, i) => ({ name: "Study-trial-" + (i + 1) + ".lese", source })),
+    ];
+}
+export async function inspectCheckpoint(raw, methods, agents, expected) {
+    try {
+        check(Array.isArray(raw) && raw.length === handoffAt + 3);
+        const programs = raw.map((item, i) => {
+            const { name, source } = objectWith(item, ["name", "source"]);
+            check(typeof name === "string" && typeof source === "string" && source.trim() &&
+                encoder.encode(source).length <= (i === 0 ? 65536 : 8192));
+            return { name, source };
+        });
+        const bytes = encoder.encode(JSON.stringify(programs));
+        const hash = await crypto.subtle.digest("SHA-256", bytes);
+        const digest = Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, "0")).join("");
+        if (expected)
+            check(digest === expected.digest);
+        const literal = programs[0].source;
+        check(literal.startsWith(entry));
+        const json = JSON.parse(literal.slice(entry.length));
+        check(typeof json === "string" && entry + JSON.stringify(json) === literal);
+        const data = readCheckpoint(JSON.parse(json), methods, agents);
+        const names = checkpointPrograms(data, { activate: "", observe: "" }, data.history.map(() => ""));
+        check(programs.every((s, i) => s.name === names[i].name));
+        const projectId = data.history[0].projectId;
+        if (expected)
+            check(projectId === expected.projectId);
+        return { programs, data, ref: { projectId, digest } };
+    }
+    catch {
+        throw Error("harness:checkpoint_invalid");
+    }
+}

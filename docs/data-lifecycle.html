@@ -981,7 +981,7 @@
       <section class="docs-card docs-section" id="checkpoint-recovery-storage">
         <h2>Bounded desktop checkpoint recovery metadata</h2>
         <p>The Workbench native host owns <code>desktop-checkpoint-recovery.json</code> under the
-          platform's Kyuubiki desktop-preferences root. Its version-1 record permits only 64 entries
+          platform's Kyuubiki desktop-preferences root. The file permits only 64 pending entries
           and 64 KiB total serialized data. Entries contain a content/scope digest, operation,
           parent ID, request ID and creation time, never credentials, backend URLs, model names or
           geometry. This is not a snapshot, backup or unsaved-draft archive.</p>
@@ -991,7 +991,7 @@
           mode 0600. Unsafe file types/symlinks, corruption and full capacity fail closed rather
           than resetting the record or evicting uncertain saves. Stale staging is reused only
           under the lock after regular-file validation; there is no growing backup series.</p>
-        <p>The embedded page can invoke only list, reserve and conditional remove through a
+        <p>The embedded page can invoke only list, reserve, bind receipt and conditional remove through a
           source-and-origin-pinned bridge, with a bounded queue and field validation on both sides.
           It cannot provide a filesystem path or arbitrary native command. The recovery UI uses
           read-only <code>GET /api/v1/checkpoints/:operation/:parent_id/:request_id</code> with the
@@ -1004,7 +1004,22 @@
           Browser metadata is snapshotted before opening IndexedDB. Conflicts abort the
           transaction and block the save before POST, without deleting or overwriting the
           stored record. Invalid adapter replies cannot rebind the save to another identity.
-          These checks do not change the version-1 file format or add automatic repair.</p>
+          There is no automatic repair.</p>
+        <p>On the first check the library compares the receipt index with the original save response
+          metadata and the owners of surviving records in one read snapshot. It never substitutes the
+          latest version. Workbench checks <code>write_identity</code> against the pending request and
+          returned IDs before recording or displaying a confirmed result. Older services without this
+          field cannot confirm a pending save. Conflicts or missing evidence leave the entry intact.</p>
+        <p>Before displaying a verified committed or deleted result, Workbench stores a digest of its
+          recovery reference and project, model and version IDs. Later replies may report deletion of
+          that version, not replace it. An unknown reply cannot create or erase a binding. Checking never
+          sends another save. These checks detect inconsistent records or misdirected replies, not a
+          consistently incorrect library or changes to text under the same version ID.</p>
+        <p>The host reads existing version-1 records without conversion. Only while there are
+          bindings does it write version 2, with one digest per bound entry. Removing a pending entry
+          also removes its binding in the same write. Older hosts cannot read version 2: reconcile
+          pending entries in the matching Workbench before downgrading. Browser IndexedDB keeps the
+          digest on the corresponding row. Neither journal lists nor exported references include it.</p>
         <p>Checkpoint saves, receipt checks, recovered-version opens and acknowledgements
           retain their original API-authority guard across asynchronous work. Managed
           connection/credential changes and pagehide invalidate that guard even if the
@@ -1024,8 +1039,11 @@
           <code>kyuubiki-checkpoint-recovery</code>; desktop host failure never falls back to it.
           Entries from a different backend/authentication scope remain isolated and still count
           toward capacity. Do not delete the journal as routine cache cleanup: reconcile against
-          the original authority first. Current native evidence verifies clean macOS process exit,
-          not hard power loss, concurrent-window end-to-end reconciliation or all-platform storage.
+          the original authority first. An isolated macOS Workbench test terminates the native process
+          three times against a synthetic document library: twice with receipt reads pending and once
+          after binding but before displaying the result. It compares journal bytes,
+          request counts and reopened versions. This is not installed-app, device power-loss,
+          concurrent-window end-to-end or all-platform qualification.
           See the <a href="./tutorial-pwdt-automation.html#checkpoint-retries">PWDT recovery tutorial</a>.</p>
         <p>Local Chromium tests cover retired saves, read-only receipt recovery, aborted
           IndexedDB cleanup and same-key reservation conflicts that must send no POST,

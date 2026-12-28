@@ -1,6 +1,6 @@
 import { renderBundleCreationCopy } from "./hub-bundle-creation.js";
 export function renderHubBundlesCopy(params) {
-    const { elements, copy, isBusy, setText } = params;
+    const { elements, copy, setText } = params;
     setText(elements.bundlesIntroLabel, copy.bundles.introLabel);
     setText(elements.bundlesIntroTitle, copy.bundles.introTitle);
     setText(elements.bundlesIntroCopy, copy.bundles.introCopy);
@@ -32,8 +32,5 @@ export function renderHubBundlesCopy(params) {
     setText(elements.bundlesHistoryClear, copy.bundles.clear);
     setText(elements.bundlesFavoritesLabel, copy.bundles.favorites);
     setText(elements.bundlesRecentLabel, copy.bundles.recent);
-    if (elements.projectBundleOutput && !isBusy && !elements.projectBundleOutput.textContent?.trim()) {
-        elements.projectBundleOutput.textContent = copy.bundles.ready;
-    }
     renderBundleCreationCopy(document.documentElement.lang);
 }

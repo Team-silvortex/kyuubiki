@@ -5,6 +5,15 @@ pub(super) fn render_markdown(report: &Value) -> String {
     let mut lines = vec![
         "# Module Function Coverage Tensor".to_string(),
         String::new(),
+        format!("**{}**", acceptance_summary(report)),
+        String::new(),
+        target_progress(report),
+        String::new(),
+    ];
+    render_open_modules(report, &mut lines);
+    lines.extend([
+        "## Registry checks (not acceptance)".to_string(),
+        String::new(),
         format!("- Source: `{TENSOR_PATH}`"),
         format!("- Topology: `{TOPOLOGY_PATH}`"),
         format!("- Matrix: `{MATRIX_PATH}`"),
@@ -59,14 +68,14 @@ pub(super) fn render_markdown(report: &Value) -> String {
             string_array(report.pointer("/axes").unwrap_or(&Value::Null), "depth").join("`, `")
         ),
         format!(
-            "- Blocking gaps: `{}`",
+            "- Structural blockers: `{}`",
             report
                 .get("blocking_gap_count")
                 .and_then(Value::as_u64)
                 .unwrap_or(0)
         ),
         format!(
-            "- Maturity gaps: `{}`",
+            "- Covered cells missing required evidence dimensions: `{}`",
             report
                 .get("maturity_gap_count")
                 .and_then(Value::as_u64)
@@ -86,7 +95,6 @@ pub(super) fn render_markdown(report: &Value) -> String {
                 .and_then(Value::as_str)
                 .unwrap_or("advisory")
         ),
-        format!("- {}", target_progress(report)),
         format!(
             "- Average required-cell evidence score: `{:.1}`",
             report
@@ -115,7 +123,7 @@ pub(super) fn render_markdown(report: &Value) -> String {
         String::new(),
         "| Module | Layer | Targets | Scopes | Scope only | OK | Weak | Weak Evidence | Watch | Planned | Required Gap | Missing | N/A |".to_string(),
         "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |".to_string(),
-    ];
+    ]);
     for module_id in axis_values(report, "modules") {
         if let Some(summary) = report.pointer(&format!("/module_summary/{module_id}")) {
             let counts = summary.get("counts").unwrap_or(&Value::Null);
@@ -135,6 +143,7 @@ pub(super) fn render_markdown(report: &Value) -> String {
         }
     }
     render_paradigm_summary(report, &mut lines);
+    render_dimension_gaps(report, &mut lines);
     render_evidence_grades(report, &mut lines);
     render_qualifications(report, &mut lines);
     render_release_readiness(report, &mut lines);
@@ -142,6 +151,31 @@ pub(super) fn render_markdown(report: &Value) -> String {
     render_thin_points(report, &mut lines);
     render_gaps(report, &mut lines);
     format!("{}\n", lines.join("\n").trim_end())
+}
+
+fn render_dimension_gaps(report: &Value, lines: &mut Vec<String>) {
+    let cal = &report["evidence_grade_calibration"];
+    lines.extend([
+        String::new(),
+        "## Required Dimension Grades".into(),
+        String::new(),
+        format!("{} of {} required dimension grades are below target. A cell needs every grade and every named scenario.",
+            count(cal, "dimension_gap_count"), count(cal, "required_dimension_count")),
+        format!("Open cells: {} grade only, {} scenario only, {} both, {} not ready.",
+            count(cal,"grade_only_gap_count"), count(cal,"scope_only_gap_count"),
+            count(cal,"combined_gap_count"), count(cal,"not_ready_count")),
+        String::new(),
+        "| Dimension | Required grades | Below target | Named scenarios met |".into(),
+        "| --- | ---: | ---: | ---: |".into(),
+    ]);
+    for (name, row) in object_entries(cal, "by_dimension") {
+        lines.push(format!(
+            "| `{name}` | {} | {} | {} |",
+            count(row, "required_cell_count"),
+            count(row, "below_target_count"),
+            scope_progress(row)
+        ));
+    }
 }
 
 fn render_qualifications(report: &Value, lines: &mut Vec<String>) {
@@ -257,15 +291,23 @@ fn render_release_readiness(report: &Value, lines: &mut Vec<String>) {
     if blockers.is_empty() {
         lines.push("No P0 coordinate gaps.".to_string());
     } else {
-        lines.push("| Module | Paradigm | Achieved | Target | Next Action |".to_string());
-        lines.push("| --- | --- | --- | --- | --- |".to_string());
+        lines.push("| Module | Paradigm | Achieved | Target | Grades below target | Open scenarios | Next Action |".to_string());
+        lines.push("| --- | --- | --- | --- | --- | --- | --- |".to_string());
         for blocker in blockers {
+            let scopes = blocker["qualification_gaps"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|r| string_field(r, "id").map(str::to_owned))
+                .collect::<Vec<_>>();
             lines.push(format!(
-                "| `{}` | `{}` | `{}` | `{}` | `{}` |",
+                "| `{}` | `{}` | `{}` | `{}` | `{}` | `{}` | `{}` |",
                 string_field(&blocker, "module_id").unwrap_or_default(),
                 string_field(&blocker, "paradigm").unwrap_or_default(),
                 string_field(&blocker, "achieved_grade").unwrap_or_default(),
                 string_field(&blocker, "target_grade").unwrap_or_default(),
+                joined_or_dash(&string_array(&blocker, "below_target_dimensions")),
+                joined_or_dash(&scopes),
                 string_field(&blocker, "recommended_action").unwrap_or_default()
             ));
         }
@@ -348,22 +390,12 @@ fn render_evidence_grades(report: &Value, lines: &mut Vec<String>) {
         return;
     }
     lines.push(
-        "| Priority | Module | Paradigm | Achieved | Target | Limiting Dimensions | Steps | Next | Recommended Action |"
+        "| Priority | Module | Paradigm | Achieved | Target | Grades below target | Steps | Next | Recommended Action |"
             .to_string(),
     );
     lines.push("| ---: | --- | --- | --- | --- | --- | ---: | --- | --- |".to_string());
     for point in points {
-        let limiting = point
-            .get("dimension_grades")
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter(|dimension| {
-                dimension.get("grade") == point.get("achieved_grade")
-                    && count(&point, "gap_steps") > 0
-            })
-            .filter_map(|dimension| string_field(dimension, "dimension").map(str::to_string))
-            .collect::<Vec<_>>();
+        let limiting = string_array(&point, "below_target_dimensions");
         lines.push(format!(
             "| {} | `{}` | `{}` | `{}` | `{}` | `{}` | {} | `{}` | `{}` |",
             point
@@ -382,15 +414,69 @@ fn render_evidence_grades(report: &Value, lines: &mut Vec<String>) {
     }
 }
 
+pub(super) fn acceptance_summary(report: &Value) -> String {
+    let cal = &report["evidence_grade_calibration"];
+    let release = &report["release_readiness"];
+    format!(
+        "Release: {}. Modules with open targets: {}/{}. P0 gaps: coordinates={}, external gates={}.",
+        string_field(release, "status").unwrap_or("unknown"),
+        count(cal, "open_module_count"),
+        count(cal, "required_module_count"),
+        count(release, "p0_coordinate_gap_count"),
+        count(release, "p0_external_gate_gap_count"),
+    )
+}
+
+fn render_open_modules(report: &Value, lines: &mut Vec<String>) {
+    let cal = &report["evidence_grade_calibration"];
+    let Some(gaps) = cal["gaps"].as_array().filter(|rows| !rows.is_empty()) else {
+        return;
+    };
+    lines.extend([
+        "## Open targets by module".into(),
+        String::new(),
+        "Based on retained evidence. A scenario may keep a target open even when all its dimension grades pass.".into(),
+        String::new(),
+        "| Module | Open / required | Open scenarios | Unmet paradigms |".into(),
+        "| --- | ---: | ---: | --- |".into(),
+    ]);
+    let mut owners = object_entries(cal, "by_module");
+    let open = |row: &Value| {
+        count(row, "required_cell_count").saturating_sub(count(row, "target_met_count"))
+    };
+    owners.sort_by_key(|(_, row)| std::cmp::Reverse(open(row)));
+    for (owner, row) in owners {
+        if open(row) == 0 {
+            continue;
+        }
+        let pending = gaps
+            .iter()
+            .filter(|gap| string_field(gap, "module_id") == Some(owner.as_str()))
+            .filter_map(|gap| string_field(gap, "paradigm"))
+            .collect::<Vec<_>>();
+        lines.push(format!(
+            "| `{owner}` | {}/{} | {} | `{}` |",
+            open(row),
+            count(row, "required_cell_count"),
+            count(row, "scope_requirement_gap_count"),
+            pending.join("`, `")
+        ));
+    }
+    lines.push(String::new());
+}
+
 pub(super) fn target_progress(report: &Value) -> String {
     let counts = &report["evidence_grade_calibration"];
     format!(
-        "Targets met: {}/{}, named scenarios met: {}, coordinate gaps: {} ({} scope only)",
+        "Targets met: {}/{}, named scenarios met: {}, coordinate gaps: {} ({} scope only), dimension grades met: {}/{}",
         count(counts, "target_met_count"),
         count(counts, "required_cell_count"),
         scope_progress(counts),
         count(counts, "gap_count"),
         count(counts, "scope_only_gap_count"),
+        count(counts, "required_dimension_count")
+            .saturating_sub(count(counts, "dimension_gap_count")),
+        count(counts, "required_dimension_count"),
     )
 }
 

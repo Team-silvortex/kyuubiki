@@ -273,14 +273,11 @@ defmodule KyuubikiWeb.Library.PostgresBackend do
   end
 
   def get_checkpoint(operation, parent, id) do
-    receipt =
-      repo_get(CheckpointRequestRecord, CheckpointRequest.lookup_key(operation, parent, id))
-
-    exists? =
-      receipt && repo_get(ModelRecord, receipt.model_id) != nil &&
-        repo_get(ModelVersionRecord, receipt.version_id) != nil
-
-    CheckpointRequest.status(receipt, exists?)
+    CheckpointRequest.lookup(operation, parent, id, fn
+      :receipt, key -> repo_get(CheckpointRequestRecord, key)
+      :model, key -> repo_get(ModelRecord, key)
+      :version, key -> repo_get(ModelVersionRecord, key)
+    end)
   end
 
   defp checkpoint(operation, attrs, write) do

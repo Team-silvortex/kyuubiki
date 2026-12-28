@@ -15,9 +15,9 @@ export function mountIntegrityPanel() {
         <button data-action="repair-installation" disabled>Repair installation</button>
       </div>
     </div>
-    <div class="integrity-subnav">
-      <button class="integrity-subtab integrity-subtab--active" type="button" data-integrity-tab="overview">Overview</button>
-      <button class="integrity-subtab" type="button" data-integrity-tab="details">Detailed contract</button>
+    <div class="integrity-subnav" data-peer-choices="2">
+      <button class="integrity-subtab integrity-subtab--active" type="button" data-integrity-tab="overview" aria-pressed="true">Overview</button>
+      <button class="integrity-subtab" type="button" data-integrity-tab="details" aria-pressed="false">Detailed contract</button>
     </div>
     <section class="integrity-subview integrity-subview--active" data-integrity-view="overview">
       <div class="integrity-summary-grid">
@@ -84,6 +84,7 @@ function bindIntegritySubviewTabs(root) {
       const selected = tab.dataset.integrityTab;
       tabs.forEach((item) => {
         item.classList.toggle("integrity-subtab--active", item === tab);
+        item.setAttribute("aria-pressed", String(item === tab));
       });
       views.forEach((view) => {
         view.classList.toggle("integrity-subview--active", view.dataset.integrityView === selected);

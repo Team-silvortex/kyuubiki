@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { assistantRuntimeModel } from "../ui/hub-assistant-runtime.js";
-import { assistantRuntimeCopy, ASSISTANT_RUNTIME_TRANSLATIONS } from "../ui/hub-assistant-runtime-copy.js";
+import { assistantRuntimeCopy, ASSISTANT_RUNTIME_TRANSLATIONS } from "../ui/shared/runtime-status-copy.js";
 import { DESKTOP_LANGUAGE_LABELS } from "../../desktop-shared/ui/language-pack-loader.js";
 import { refreshRuntimeStatusPanel } from "../ui/hub-runtime-helpers.js";
 import { buildHubAssistantLocalCards, buildLocalGuideContext } from "../ui/hub-assistant-local.js";

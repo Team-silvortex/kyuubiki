@@ -1,6 +1,7 @@
 use crate::beam_1d_element::{BeamElement, finite_fields};
 use crate::beam_1d_system::solve_system;
 use crate::beam_1d_validation::{validate_beam_1d_request, validate_thermal_beam_1d_request};
+use crate::linear_compensated::Sum;
 use crate::linear_solver_profile::SpdSolveOptions;
 use crate::solver_control::SolverStage;
 use crate::solver_postprocess::{fold_results, max_results, try_collect_results};
@@ -12,26 +13,26 @@ use kyuubiki_protocol::{
 use std::borrow::Cow;
 
 pub fn solve_beam_1d(request: &SolveBeam1dRequest) -> Result<SolveBeam1dResult, String> {
-    solve_beam_1d_internal(Cow::Borrowed(request), SpdSolveOptions::default())
+    solve_beam_1d_internal(Cow::Borrowed(request), None)
 }
 
 pub fn solve_beam_1d_owned(request: SolveBeam1dRequest) -> Result<SolveBeam1dResult, String> {
-    solve_beam_1d_internal(Cow::Owned(request), SpdSolveOptions::default())
+    solve_beam_1d_internal(Cow::Owned(request), None)
 }
 
 pub fn solve_beam_1d_with_options(
     request: &SolveBeam1dRequest,
     options: SpdSolveOptions,
 ) -> Result<SolveBeam1dResult, String> {
-    solve_beam_1d_internal(Cow::Borrowed(request), options)
+    solve_beam_1d_internal(Cow::Borrowed(request), Some(options))
 }
 
 fn solve_beam_1d_internal(
     request: Cow<'_, SolveBeam1dRequest>,
-    options: SpdSolveOptions,
+    options: Option<SpdSolveOptions>,
 ) -> Result<SolveBeam1dResult, String> {
     validate_beam_1d_request(request.as_ref())?;
-    let displacements = solve_system(
+    let solution = solve_system(
         request
             .nodes
             .iter()
@@ -45,8 +46,8 @@ fn solve_beam_1d_internal(
     let nodes = try_collect_results(
         SolverStage::ResultNodes,
         request.nodes.iter().enumerate().map(|(index, node)| {
-            let uy = displacements[index * 2];
-            let rz = displacements[index * 2 + 1];
+            let uy = solution.displacements[index * 2];
+            let rz = solution.displacements[index * 2 + 1];
             finite_fields(&node.id, "displacements", &[uy, rz])?;
             Ok(Beam1dNodeResult {
                 index,
@@ -63,7 +64,7 @@ fn solve_beam_1d_internal(
         SolverStage::ResultElements,
         request.elements.iter().enumerate().map(|(index, element)| {
             let kernel = BeamElement::mechanical(&request, element)?;
-            let recovered = kernel.recover(&displacements, element.section_modulus)?;
+            let recovered = solution.recover(index, &kernel, element.section_modulus)?;
             max_moment = max_moment.max(recovered.max_moment);
             Ok(Beam1dElementResult {
                 index,
@@ -103,28 +104,28 @@ fn solve_beam_1d_internal(
 pub fn solve_thermal_beam_1d(
     request: &SolveThermalBeam1dRequest,
 ) -> Result<SolveThermalBeam1dResult, String> {
-    solve_thermal_beam_1d_internal(Cow::Borrowed(request), SpdSolveOptions::default())
+    solve_thermal_beam_1d_internal(Cow::Borrowed(request), None)
 }
 
 pub fn solve_thermal_beam_1d_owned(
     request: SolveThermalBeam1dRequest,
 ) -> Result<SolveThermalBeam1dResult, String> {
-    solve_thermal_beam_1d_internal(Cow::Owned(request), SpdSolveOptions::default())
+    solve_thermal_beam_1d_internal(Cow::Owned(request), None)
 }
 
 pub fn solve_thermal_beam_1d_with_options(
     request: &SolveThermalBeam1dRequest,
     options: SpdSolveOptions,
 ) -> Result<SolveThermalBeam1dResult, String> {
-    solve_thermal_beam_1d_internal(Cow::Borrowed(request), options)
+    solve_thermal_beam_1d_internal(Cow::Borrowed(request), Some(options))
 }
 
 fn solve_thermal_beam_1d_internal(
     request: Cow<'_, SolveThermalBeam1dRequest>,
-    options: SpdSolveOptions,
+    options: Option<SpdSolveOptions>,
 ) -> Result<SolveThermalBeam1dResult, String> {
     validate_thermal_beam_1d_request(request.as_ref())?;
-    let displacements = solve_system(
+    let solution = solve_system(
         request
             .nodes
             .iter()
@@ -138,8 +139,8 @@ fn solve_thermal_beam_1d_internal(
     let nodes = try_collect_results(
         SolverStage::ResultNodes,
         request.nodes.iter().enumerate().map(|(index, node)| {
-            let uy = displacements[index * 2];
-            let rz = displacements[index * 2 + 1];
+            let uy = solution.displacements[index * 2];
+            let rz = solution.displacements[index * 2 + 1];
             finite_fields(&node.id, "displacements", &[uy, rz])?;
             Ok(ThermalBeam1dNodeResult {
                 index,
@@ -156,7 +157,7 @@ fn solve_thermal_beam_1d_internal(
         SolverStage::ResultElements,
         request.elements.iter().enumerate().map(|(index, element)| {
             let kernel = BeamElement::thermal(&request, element)?;
-            let recovered = kernel.recover(&displacements, element.section_modulus)?;
+            let recovered = solution.recover(index, &kernel, element.section_modulus)?;
             max_moment = max_moment.max(recovered.max_moment);
             Ok(ThermalBeam1dElementResult {
                 index,
@@ -201,9 +202,16 @@ fn solve_thermal_beam_1d_internal(
 }
 
 fn total_energy(values: impl ExactSizeIterator<Item = f64>) -> Result<f64, String> {
-    let total = fold_results(SolverStage::ResultTotals, values, 0.0, |sum, value| {
-        sum + value
-    })?;
+    let total = fold_results(
+        SolverStage::ResultTotals,
+        values,
+        Sum::default(),
+        |mut sum, value| {
+            sum.add(value);
+            sum
+        },
+    )?
+    .value();
     finite_fields("summary", "total strain energy", &[total])?;
     Ok(total)
 }

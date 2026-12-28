@@ -60,12 +60,16 @@ mod model_artifact;
 mod model_reference_gates;
 #[path = "support/headless_model_source.rs"]
 mod model_source;
+#[path = "support/headless_model_task_clients.rs"]
+mod model_task_clients;
 #[path = "support/headless_native_invocation_identity.rs"]
 mod native_invocation_identity;
 #[path = "support/headless_orchestra_cancel_routing.rs"]
 mod orchestra_cancel_routing;
 #[path = "support/headless_orchestra_cancellation.rs"]
 mod orchestra_cancellation;
+#[path = "support/headless_orchestra_chains.rs"]
+mod orchestra_chains;
 #[path = "support/headless_orchestra_completion.rs"]
 mod orchestra_completion;
 #[path = "support/headless_orchestra_dispatch_inspection.rs"]

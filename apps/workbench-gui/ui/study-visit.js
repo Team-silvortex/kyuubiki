@@ -21,7 +21,7 @@ export function editorVisit({invoke,send,post,describe,execute=runNativeLese}) {
   const owner=new AbortController();
   const {signal}=owner;
   let scope, debt, running=false, stopped=false, end, settling=false;
-  let approval;
+  let approval, checkpointSaved=false;
   const live=()=>!signal.aborted && !stopped && beamApprovalActive(approval);
   function stop() {
     if (signal.aborted) return;
@@ -68,7 +68,7 @@ export function editorVisit({invoke,send,post,describe,execute=runNativeLese}) {
       ensure(settling && end==="done" && data.phase==="done" && live());
       send({type:"ack",phase:"done"});
       stop();
-      describe("done");
+      describe(checkpointSaved?"checkpoint":"done");
       return;
     }
     if (data?.type==="reply") {
@@ -95,7 +95,11 @@ export function editorVisit({invoke,send,post,describe,execute=runNativeLese}) {
     } else if (data?.type==="end") {
       ensure(!end);
       end=data.phase;
-    } else if (data?.type==="reserve") describe("inspection");
+    } else if (data?.type==="saved") {
+      checkpointSaved=true;
+      describe("archive");
+    } else if (data?.type==="trialArchive" || data?.type==="finalArchive") describe("archive");
+    else if (data?.type==="reserve") describe("inspection");
     else if (data?.type==="pause") describe(data.paused || data.hidden ? "paused" : "workbench");
     else if (data?.type==="archive") describe("archive");
     else if (data?.type==="decide") describe("model");

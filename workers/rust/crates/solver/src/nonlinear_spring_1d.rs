@@ -2,6 +2,7 @@ use crate::linear_algebra::{
     PrescribedSystemValidator, SparseMatrix, add_at, reduce_sparse_system, solve_spd_system,
     solve_tridiagonal_system,
 };
+use crate::linear_compensated::Sum;
 use crate::nonlinear_spring_1d_validation::{validate_contact_request, validate_request};
 use crate::solver_control::{SolverStage, check_cancellation, checkpoint, checkpoint_chunk};
 use kyuubiki_protocol::{
@@ -135,8 +136,36 @@ fn solve_validated_contact_gap_1d(
     })
 }
 
+// Keep the low words through accepted steps and rejected line searches. Rounding
+// before taking a local difference can make the requested force tolerance
+// unattainable even when the total displacement is accurate to one ulp.
+struct Displacements {
+    high: Vec<f64>,
+    low: Vec<f64>,
+}
+
+impl Displacements {
+    fn zeros(size: usize) -> Self {
+        Self {
+            high: vec![0.0; size],
+            low: vec![0.0; size],
+        }
+    }
+
+    fn at(&self, index: usize) -> Sum {
+        Sum {
+            high: self.high[index],
+            low: self.low[index],
+        }
+    }
+
+    fn extension(&self, element: &NonlinearSpring1dElementInput) -> f64 {
+        self.at(element.node_j).difference(self.at(element.node_i))
+    }
+}
+
 struct SpringLoadPath {
-    displacement: Vec<f64>,
+    displacement: Displacements,
     steps: Vec<NonlinearSpring1dStepResult>,
     achieved_load_factor: f64,
     residual_norm: f64,
@@ -193,7 +222,7 @@ const MAX_BACKTRACKS: usize = 32;
 const SUFFICIENT_DECREASE: f64 = 1e-4;
 
 impl SpringStep<'_> {
-    fn evaluate(&self, displacement: &[f64]) -> Result<SpringEquilibrium, String> {
+    fn evaluate(&self, displacement: &Displacements) -> Result<SpringEquilibrium, String> {
         self.validate_state(displacement)?;
         let (tangent, internal) = assemble_tangent_and_internal(
             self.nodes.len(),
@@ -210,18 +239,20 @@ impl SpringStep<'_> {
         })
     }
 
-    fn validate_state(&self, displacement: &[f64]) -> Result<(), String> {
+    fn validate_state(&self, displacement: &Displacements) -> Result<(), String> {
         checkpoint(SolverStage::StabilityRecovery, 0)?;
-        if displacement.len() != self.nodes.len() {
+        if displacement.high.len() != self.nodes.len() || displacement.low.len() != self.nodes.len()
+        {
             return Err("nonlinear spring original state dimensions must match".into());
         }
-        for (index, (node, &value)) in self.nodes.iter().zip(displacement).enumerate() {
-            if !value.is_finite() {
+        for (index, node) in self.nodes.iter().enumerate() {
+            let value = displacement.at(index);
+            if !value.value().is_finite() {
                 return Err(format!(
                     "nonlinear spring original state has non-finite displacement at node {index}"
                 ));
             }
-            if node.fix_x && value != 0.0 {
+            if node.fix_x && (value.high != 0.0 || value.low != 0.0) {
                 return Err(format!(
                     "nonlinear spring original state fixed value changed at node {index}"
                 ));
@@ -233,8 +264,8 @@ impl SpringStep<'_> {
 
     fn correct(
         &self,
-        base: &[f64],
-        candidate: &mut [f64],
+        base: &Displacements,
+        candidate: &mut Displacements,
         free: &[usize],
         delta: &[f64],
         initial_norm: f64,
@@ -278,13 +309,13 @@ fn solve_load_path(
         .filter_map(|(index, node)| node.fix_x.then_some(index))
         .collect::<Vec<_>>();
     let mut path = SpringLoadPath {
-        displacement: vec![0.0; nodes.len()],
+        displacement: Displacements::zeros(nodes.len()),
         steps: Vec::with_capacity(load_steps),
         achieved_load_factor: 0.0,
         residual_norm: 0.0,
     };
-    let mut trial = vec![0.0; nodes.len()];
-    let mut candidate = vec![0.0; nodes.len()];
+    let mut trial = Displacements::zeros(nodes.len());
+    let mut candidate = Displacements::zeros(nodes.len());
 
     for step in 1..=load_steps {
         checkpoint(SolverStage::StabilityStep, step)?;
@@ -312,7 +343,7 @@ fn solve_load_path(
             drop(reduced_residual);
             // Admit the full undamped Newton increment, not K_t times the nonlinear state.
             // The line search overwrites this same scratch buffer after validation.
-            state.validate_increment(&constrained, &free, &delta, &mut candidate)?;
+            state.validate_increment(&constrained, &free, &delta, &mut candidate.high)?;
             iterations += 1;
             let norm = state.norm;
             drop(state);
@@ -354,14 +385,14 @@ fn assemble_tangent_and_internal(
     node_count: usize,
     elements: &[NonlinearSpring1dElementInput],
     contacts: &[ContactGap1dContactInput],
-    displacement: &[f64],
+    displacement: &Displacements,
 ) -> Result<(SparseMatrix, Vec<f64>), String> {
     checkpoint(SolverStage::ElementAssembly, 0)?;
     let mut tangent = SparseMatrix::new(node_count);
     let mut internal_force = vec![0.0; node_count];
 
     for (index, element) in elements.iter().enumerate() {
-        let extension = displacement[element.node_j] - displacement[element.node_i];
+        let extension = displacement.extension(element);
         let (force, tangent_stiffness) = spring_response(index, element, extension)?;
         let map = [element.node_i, element.node_j];
         let local = [
@@ -381,7 +412,7 @@ fn assemble_tangent_and_internal(
     }
 
     for (index, contact) in contacts.iter().enumerate() {
-        let (penetration, force) = contact_response(index, contact, displacement[contact.node])?;
+        let (penetration, force) = contact_response(index, contact, displacement.at(contact.node))?;
         if penetration > 0.0 {
             internal_force[contact.node] += force;
             add_at(
@@ -443,15 +474,20 @@ fn spring_response(
 fn contact_response(
     index: usize,
     contact: &ContactGap1dContactInput,
-    displacement: f64,
+    displacement: Sum,
 ) -> Result<(f64, f64), String> {
-    let penetration = if displacement <= contact.gap {
+    let penetration = if displacement.high < contact.gap
+        || (displacement.high == contact.gap && displacement.low <= 0.0)
+    {
         0.0
     } else {
-        displacement - contact.gap
+        displacement.difference(Sum {
+            high: contact.gap,
+            low: 0.0,
+        })
     };
     let force = contact.normal_stiffness * penetration;
-    if !(displacement.is_finite() && penetration.is_finite() && force.is_finite()) {
+    if !(displacement.value().is_finite() && penetration.is_finite() && force.is_finite()) {
         return Err(format!(
             "contact gap {index} ({}) has non-finite displacement, penetration or force",
             contact.id,
@@ -508,37 +544,40 @@ fn checked_max_abs(
 }
 
 fn update_displacement(
-    base: &[f64],
-    displacement: &mut [f64],
+    base: &Displacements,
+    displacement: &mut Displacements,
     free: &[usize],
     delta: &[f64],
     scale: f64,
 ) -> Result<(), String> {
     checkpoint(SolverStage::PcgVectorUpdate, 0)?;
     for (index, &dof) in free.iter().enumerate() {
-        let value = base[dof] + scale * delta[index];
-        if !value.is_finite() {
+        let mut value = base.at(dof);
+        value.add(scale * delta[index]);
+        if !value.value().is_finite() {
             return Err(format!(
                 "nonlinear spring displacement at node {dof} is non-finite"
             ));
         }
-        displacement[dof] = value;
+        displacement.high[dof] = value.high;
+        displacement.low[dof] = value.low;
         checkpoint_chunk(SolverStage::PcgVectorUpdate, index + 1, free.len())?;
     }
     Ok(())
 }
 
-fn copy_displacement(base: &[f64], target: &mut [f64]) -> Result<(), String> {
-    for (index, (&value, output)) in base.iter().zip(target).enumerate() {
-        *output = value;
-        checkpoint_chunk(SolverStage::StabilityRecovery, index + 1, base.len())?;
+fn copy_displacement(base: &Displacements, target: &mut Displacements) -> Result<(), String> {
+    for index in 0..base.high.len() {
+        target.high[index] = base.high[index];
+        target.low[index] = base.low[index];
+        checkpoint_chunk(SolverStage::StabilityRecovery, index + 1, base.high.len())?;
     }
     Ok(())
 }
 
 fn nonlinear_nodes(
     nodes: &[kyuubiki_protocol::NonlinearSpring1dNodeInput],
-    displacement: &[f64],
+    displacement: &Displacements,
 ) -> Result<Vec<NonlinearSpring1dNodeResult>, String> {
     checkpoint(SolverStage::ResultNodes, 0)?;
     nodes
@@ -550,7 +589,7 @@ fn nonlinear_nodes(
                 index,
                 id: node.id.clone(),
                 x: node.x,
-                ux: displacement[index],
+                ux: displacement.at(index).value(),
             })
         })
         .collect()
@@ -559,14 +598,14 @@ fn nonlinear_nodes(
 fn nonlinear_elements(
     nodes: &[kyuubiki_protocol::NonlinearSpring1dNodeInput],
     elements: &[kyuubiki_protocol::NonlinearSpring1dElementInput],
-    displacement: &[f64],
+    displacement: &Displacements,
 ) -> Result<Vec<NonlinearSpring1dElementResult>, String> {
     checkpoint(SolverStage::ResultElements, 0)?;
     elements
         .iter()
         .enumerate()
         .map(|(index, element)| {
-            let extension = displacement[element.node_j] - displacement[element.node_i];
+            let extension = displacement.extension(element);
             let (force, tangent_stiffness) = spring_response(index, element, extension)?;
             checkpoint_chunk(SolverStage::ResultElements, index + 1, elements.len())?;
 
@@ -586,7 +625,7 @@ fn nonlinear_elements(
 
 fn contact_results(
     request: &SolveContactGap1dRequest,
-    displacement: &[f64],
+    displacement: &Displacements,
 ) -> Result<Vec<ContactGap1dContactResult>, String> {
     checkpoint(SolverStage::ResultElements, 0)?;
     request
@@ -595,7 +634,7 @@ fn contact_results(
         .enumerate()
         .map(|(index, contact)| {
             let (penetration, force) =
-                contact_response(index, contact, displacement[contact.node])?;
+                contact_response(index, contact, displacement.at(contact.node))?;
             checkpoint_chunk(
                 SolverStage::ResultElements,
                 index + 1,

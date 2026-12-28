@@ -5,19 +5,39 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-pub const AGENT_BUILTIN_SOLVER_OPERATOR_IDS: &[&str] = &[
-    "solve.bar_1d",
-    "solve.modal_frame_2d",
-    "solve.modal_frame_3d",
-];
+// Task IR intentionally supports a subset of RPC. A new entry must also have
+// an exhaustive typed dispatch arm in the Agent; never admit by prefix alone.
+macro_rules! builtin_solvers {
+    ($($variant:ident => $name:literal),+ $(,)?) => {
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub enum AgentBuiltinSolver { $($variant),+ }
 
-pub(crate) fn agent_builtin_solver_method(operator_id: &str) -> Option<&'static str> {
-    match operator_id {
-        "solve.bar_1d" => Some("solve_bar_1d"),
-        "solve.modal_frame_2d" => Some("solve_modal_frame_2d"),
-        "solve.modal_frame_3d" => Some("solve_modal_frame_3d"),
-        _ => None,
-    }
+        pub const AGENT_BUILTIN_SOLVER_OPERATOR_IDS: &[&str] = &[$(concat!("solve.", $name)),+];
+
+        impl AgentBuiltinSolver {
+            pub fn from_operator_id(id: &str) -> Option<Self> {
+                match id {
+                    $(concat!("solve.", $name) => Some(Self::$variant),)+
+                    _ => None,
+                }
+            }
+
+            pub fn rpc_name(self) -> &'static str {
+                match self {
+                    $(Self::$variant => concat!("solve_", $name),)+
+                }
+            }
+        }
+    };
+}
+
+builtin_solvers! {
+    Bar1d => "bar_1d",
+    ModalFrame2d => "modal_frame_2d",
+    ModalFrame3d => "modal_frame_3d",
+    Beam1d => "beam_1d",
+    ThermalBeam1d => "thermal_beam_1d",
+    NonlinearSpring1d => "nonlinear_spring_1d",
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

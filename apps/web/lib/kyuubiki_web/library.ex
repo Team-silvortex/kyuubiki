@@ -110,7 +110,7 @@ defmodule KyuubikiWeb.Library do
       when operation in [:model, :version] and is_binary(parent) and byte_size(parent) in 1..128 do
     with {:ok, id} when is_binary(id) <-
            KyuubikiWeb.Library.CheckpointRequest.normalize(%{"request_id" => request_id}) do
-      read(fn -> {:ok, backend().get_checkpoint(operation, parent, id)} end, true)
+      read(fn -> backend().get_checkpoint(operation, parent, id) end, true)
     else
       _ -> {:error, :invalid_checkpoint_request_id}
     end

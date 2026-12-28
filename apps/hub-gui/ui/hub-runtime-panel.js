@@ -1,5 +1,6 @@
 import { controlPlaneMetrics, localServices } from "./hub-runtime-snapshot.js";
-import { runtimeCardPresenter } from "./hub-runtime-cards.js";
+import { hubRuntimeLabels } from "./hub-runtime-cards.js";
+import { runtimeCardPresenter } from "./shared/runtime-status-copy.js";
 import { createRuntimeObservations } from "./shared/leselang-runtime.js";
 import { renderRuntimeStatusPlane } from "./shared/runtime-status-summary.js";
 import {
@@ -9,10 +10,7 @@ import {
   refreshRuntimeLogPanel,
   refreshRuntimeStatusPanel,
 } from "./hub-runtime-helpers.js";
-import {
-  renderDirectMeshRegressionLoadError,
-  renderDirectMeshRegressionSnapshot,
-} from "./hub-guides-panel.js";
+import { renderDirectMeshRegressionSnapshot } from "./hub-guides-panel.js";
 import {
   normalizeDesktopPlatform,
   populateDesktopPlatformSelect,
@@ -48,24 +46,21 @@ export function createHubRuntimePanel(context) {
   }
 
   async function loadDirectMeshRegressionSnapshot() {
+    const { state, applyDesktopState, elements } = context;
     try {
-      context.state.directMeshRegressionSnapshot = await context.invokeTauri("hub_direct_mesh_regression_snapshot");
-      renderDirectMeshRegressionSnapshot({
-        elements: context.elements,
-        snapshot: context.state.directMeshRegressionSnapshot,
-        copy: context.hubCopy(),
-        regressionGateReport: context.state.regressionGateReport,
-        applyDesktopState: context.applyDesktopState,
-      });
+      state.directMeshRegressionSnapshot = await context.invokeTauri("hub_direct_mesh_regression_snapshot");
+      state.directMeshRegressionError = null;
     } catch (error) {
-      renderDirectMeshRegressionLoadError({
-        elements: context.elements,
-        copy: context.hubCopy(),
-        error,
-        applyDesktopState: context.applyDesktopState,
-        formatHubOperatorError: context.formatHubOperatorError,
+      state.directMeshRegressionSnapshot = null;
+      state.directMeshRegressionError = context.formatHubOperatorError(error, {
+        actionLabel: context.hubCopy().guides.regressionTitle,
       });
     }
+    renderDirectMeshRegressionSnapshot({
+      elements, applyDesktopState, copy: context.hubCopy(),
+      snapshot: state.directMeshRegressionSnapshot,
+      loadError: state.directMeshRegressionError,
+    });
   }
 
   const processes = createRuntimeObservations();
@@ -79,7 +74,7 @@ export function createHubRuntimePanel(context) {
     const report = context.state.assistantRuntimeReport;
     renderRuntimeStatusPlane(target, report?.summary, {
       healthPayload: latestHealth,
-      present: runtimeCardPresenter(context.hubCopy(), context.state.language, localServices(report).counts),
+      present: runtimeCardPresenter(context.state.language, hubRuntimeLabels(context.hubCopy()), localServices(report).counts),
     });
   }
 

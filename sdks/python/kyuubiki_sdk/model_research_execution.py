@@ -10,6 +10,7 @@ from .model_plan_approval import (
     MODEL_PLAN_APPROVAL_SCHEMA_VERSION,
     compute_model_headless_plan_digest,
 )
+from .model_task_completion import task_completion_error
 from .session import KyuubikiSession
 
 
@@ -128,7 +129,9 @@ def execute_model_headless_plan(
     for step in execution_plan["steps"]:
         job_id = _action_job_id(step["action"], step["payload"])
         try:
-            dispatched = dispatcher.dispatch_model_action(step["action"], step["payload"])
+            # A custom dispatcher must not change the identity we approved.
+            dispatched = dispatcher.dispatch_model_action(step["action"], copy.deepcopy(step["payload"]))
+            error_detail = task_completion_error(step["action"], step["payload"], dispatched["output"])
             records.append(
                 {
                     "index": step["index"],
@@ -136,9 +139,13 @@ def execute_model_headless_plan(
                     "job_id": job_id,
                     "authority": dispatched["authority"],
                     "output": dispatched["output"],
-                    "error": None,
+                    "error": error_detail,
                 }
             )
+            if error_detail is not None:
+                return _receipt(
+                    execution_plan, plan_digest, approval, "failed", step["index"], records
+                )
         except Exception as error:
             records.append(
                 {

@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { checkpointReply } from "../support/checkpoint-receipt.ts";
 import { createCheckpointRecovery } from "../../src/lib/workbench/checkpoint-recovery.ts";
 import { createCheckpointRetry } from "../../src/lib/workbench/checkpoint-retry.ts";
-import { checkpointDigest, type CheckpointIntent, type CheckpointJournal } from "../../src/lib/workbench/checkpoint-journal.ts";
+import { checkpointDigest, type CheckpointIntent, type CheckpointRecoveryJournal } from "../../src/lib/workbench/checkpoint-journal.ts";
 import type { ModelVersionRecord } from "../../src/lib/api/project-types.ts";
 
 const receipt = { status: "committed", project_id: "project", model_id: "model", version_id: "version" } as const;
@@ -10,14 +11,24 @@ const input = { payload: { length: 1 }, request_id: undefined as string | undefi
 async function fixture() {
   let generation = 0;
   const entries = new Map<string, CheckpointIntent>();
-  const journal: CheckpointJournal = {
+  const digests = new Map<string, string>();
+  const journal: CheckpointRecoveryJournal = {
+    async bindReceipt(intent, digest, check) {
+      check?.();
+      const previous = digests.get(intent.key);
+      if (previous && previous !== digest) throw new Error("checkpoint:receipt_changed");
+      digests.set(intent.key, digest);
+    },
     list: async () => [...entries.values()],
     async reserve(intent) {
       const previous = entries.get(intent.key);
       if (previous) return { intent: previous, isNew: false };
       entries.set(intent.key, intent); return { intent, isNew: true };
     },
-    async remove(key, id, check) { check?.(); if (entries.get(key)?.requestId === id) entries.delete(key); },
+    async remove(key, id, check) {
+      check?.();
+      if (entries.get(key)?.requestId === id) { entries.delete(key); digests.delete(key); }
+    },
   };
   const options = { journal, scope: () => "same-scope", captureAuthority: () => {
     const original = generation; return () => original === generation;
@@ -31,7 +42,7 @@ for (const action of ["check", "acknowledge", "open"] as const) {
   test(`checkpoint ${action} rejects a restored authority before publishing or deleting`, async () => {
     const f = await fixture(); f.entries.set(f.intent.key, f.intent);
     const recovery = createCheckpointRecovery({ ...f.options, lookup: async () => {
-      f.retire(); return { checkpoint: receipt };
+      f.retire(); return checkpointReply(f.intent, receipt);
     } });
     let opens = 0;
     const [{key}] = await recovery.list();
@@ -40,7 +51,34 @@ for (const action of ["check", "acknowledge", "open"] as const) {
     }) : recovery[action](key);
     await assert.rejects(outcome, /context_changed/);
     assert.equal(opens, 0); assert.equal(f.entries.size, 1);
-    const fresh = createCheckpointRecovery({ ...f.options, lookup: async () => ({ checkpoint: receipt }) });
+    const fresh = createCheckpointRecovery({ ...f.options, lookup: async () => checkpointReply(f.intent, receipt) });
+    assert.deepEqual(await fresh.acknowledge(key), receipt);
+    assert.equal(f.entries.size, 0);
+  });
+}
+
+for (const action of ["check", "acknowledge", "open"] as const) {
+  test(`checkpoint ${action} cannot continue after retirement during receipt binding`, async () => {
+    const f = await fixture();
+    f.entries.set(f.intent.key, f.intent);
+    const lookup = async () => checkpointReply(f.intent, receipt);
+    const old = createCheckpointRecovery({ ...f.options, lookup,
+      journal: { ...f.journal, async bindReceipt(intent, digest, check) {
+        await f.journal.bindReceipt(intent, digest, check);
+        f.retire(); // The native write succeeded, but its reply reached a retired document.
+      } },
+    });
+    const [{ key }] = await old.list();
+    const attempt = action === "open"
+      ? old.open(key, async () => assert.fail("retired document must not fetch another version"))
+      : old[action](key);
+    await assert.rejects(attempt, /checkpoint:context_changed/);
+    assert.deepEqual([...f.entries.values()], [f.intent]);
+
+    const stale = createCheckpointRecovery({ ...f.options, lookup: async () =>
+      checkpointReply(f.intent, { ...receipt, version_id: "different" }) });
+    await assert.rejects(stale.acknowledge(key), /checkpoint:receipt_changed/);
+    const fresh = createCheckpointRecovery({ ...f.options, lookup });
     assert.deepEqual(await fresh.acknowledge(key), receipt);
     assert.equal(f.entries.size, 0);
   });
@@ -48,7 +86,7 @@ for (const action of ["check", "acknowledge", "open"] as const) {
 
 test("checkpoint open carries its original guard through the version fetch", async () => {
   const f = await fixture(); f.entries.set(f.intent.key, f.intent);
-  const recovery = createCheckpointRecovery({ ...f.options, lookup: async () => ({ checkpoint: receipt }) });
+  const recovery = createCheckpointRecovery({ ...f.options, lookup: async () => checkpointReply(f.intent, receipt) });
   let applied = false;
   const [{key}] = await recovery.list();
   await assert.rejects(recovery.open(key, async (_id, validate) => {
@@ -60,7 +98,7 @@ test("checkpoint open carries its original guard through the version fetch", asy
 for (const afterCommit of [false, true]) {
   test(`checkpoint acknowledgement retains its owner through journal cleanup; afterCommit=${afterCommit}`, async () => {
     const f = await fixture(); f.entries.set(f.intent.key, f.intent);
-    const recovery = createCheckpointRecovery({ ...f.options, lookup: async () => ({ checkpoint: receipt }),
+    const recovery = createCheckpointRecovery({ ...f.options, lookup: async () => checkpointReply(f.intent, receipt),
       journal: { ...f.journal, async remove(key, id, check) {
         if (afterCommit) await f.journal.remove(key, id, check);
         f.retire();
@@ -132,7 +170,7 @@ for (const replacement of ["removed", "different request", "different reservatio
     let applied = false;
     const recovery = createCheckpointRecovery({ ...f.options, lookup: async () => {
       lookups++;
-      return { checkpoint: receipt };
+      return checkpointReply(f.intent, receipt);
     } });
     const [{ key }] = await recovery.list();
     await assert.rejects(recovery.open(key, async (_id, validate) => {
@@ -154,7 +192,7 @@ for (const replacement of ["removed", "different request", "different reservatio
 test("a later change of authority during final journal read prevents applying the version", async () => {
   const f = await fixture();
   f.entries.set(f.intent.key, f.intent);
-  const recovery = createCheckpointRecovery({ ...f.options, lookup: async () => ({ checkpoint: receipt }) });
+  const recovery = createCheckpointRecovery({ ...f.options, lookup: async () => checkpointReply(f.intent, receipt) });
   const [{ key }] = await recovery.list();
   let applied = false;
   await assert.rejects(recovery.open(key, async (_id, validate) => {

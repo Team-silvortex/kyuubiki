@@ -42,6 +42,7 @@ export type HubState = {
   releaseCodename: string;
   language: string;
   directMeshRegressionSnapshot: unknown | null;
+  directMeshRegressionError: string | null;
   regressionGateReport: unknown | null;
   assistantApiKey: string;
   assistantTrustedHosts: Set<string>;
@@ -80,6 +81,7 @@ export function createHubState(): HubState {
     releaseCodename: "",
     language: "en",
     directMeshRegressionSnapshot: null,
+    directMeshRegressionError: null,
     regressionGateReport: null,
     assistantApiKey: "",
     assistantTrustedHosts: loadHubAssistantTrustedHosts(),

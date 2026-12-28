@@ -28,9 +28,9 @@ type HubLocalizedShellElements = Record<string, any> & {
 type HubLocalizedShellState = {
   language: string;
   isBusy: boolean;
-  workflowCatalogBusy: boolean;
   activeSection: string;
   directMeshRegressionSnapshot?: unknown;
+  directMeshRegressionError?: string | null;
   regressionGateReport?: unknown;
 };
 
@@ -162,38 +162,24 @@ export function createHubLocalizedShell(context: HubLocalizedShellContext): HubL
     }
 
     renderHubHomeCopy({ elements: context.elements, copy, setText: context.setText });
-    renderHubLibraryCopy({
-      elements: context.elements,
-      copy,
-      isBusy: context.state.isBusy,
-      workflowCatalogBusy: context.state.workflowCatalogBusy,
-      setText: context.setText,
-    });
-    renderHubBundlesCopy({
-      elements: context.elements,
-      copy,
-      isBusy: context.state.isBusy,
-      setText: context.setText,
-    });
+    renderHubLibraryCopy({ elements: context.elements, copy, setText: context.setText });
+    renderHubBundlesCopy({ elements: context.elements, copy, setText: context.setText });
     renderGuidesPanelCopy({
       elements: context.elements,
       copy,
       activeLanguage: context.state.language,
+      report: context.state.regressionGateReport,
+      applyDesktopState: context.applyDesktopState,
       setText: context.setText,
     });
     renderDirectMeshRegressionSnapshot({
       elements: context.elements,
       snapshot: context.state.directMeshRegressionSnapshot,
+      loadError: context.state.directMeshRegressionError,
       copy,
-      regressionGateReport: context.state.regressionGateReport,
       applyDesktopState: context.applyDesktopState,
     });
-    renderAssistantShellCopy({
-      elements: context.elements,
-      copy,
-      isBusy: context.state.isBusy,
-      setText: context.setText,
-    });
+    renderAssistantShellCopy({ elements: context.elements, copy, setText: context.setText });
     renderPanelLanguage(copy);
     context.renderHubDensityToggles();
     context.renderRuntimeMetrics();

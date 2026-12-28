@@ -9,10 +9,11 @@ The active product identity is defined by the
 - codename: `daji`
 - active line: `3.x`
 - current development point: `daji 3.10.6`
+- current source revision: `daji 3.10.6.a`
 - current documentation target: `daji 3.10.x` line
 - source packaging target: `daji 3.10.6`; lab build configuration: 3080501, not an installed candidate
 - verified macOS installation: `daji 3.10.6`, December 27, 2026. See the [three startup receipts](../releases/usability-evidence/3.10.6/macos-installed-desktop-smoke-atomic.json). The previous `3.10.5` runtime and its revision-4 library are retained for rollback.
-- source base: `0bd353a2` plus working-tree changes. The [3.10.6 snapshot](../releases/snapshots/3.10.6.json) is not an immutable release commit.
+- source revision base: `0bbdf813`. The [3.10.6 packaging snapshot](../releases/snapshots/3.10.6.json) records the earlier baseline.
 - sealed 3.8.4 candidate provenance: base `0e2ff1e4` plus lab version-alignment overlay, build 3080401
 - first version: `3.0.0`
 - terminal version: `3.20.9`
@@ -30,11 +31,24 @@ patch was shipped.
 Current development documentation follows `docs/book-manifest.json` and is
 aligned on `3.10.6`. Desktop/runtime manifests, first-party SDK package metadata,
 brand mirrors, the repository update catalog, and language-pack targets also use `3.10.6`.
-Workbench's development server displays the book's development version. Ordinary
-packaged builds use their package version; the fixed lab build uses its candidate
-configuration. A change to the development badge does not retarget language packs.
+The fixed lab build uses its candidate version even when built from a newer source revision.
 The macOS checks cover native startup, a separate read-only browser session
 and [installed model-authored studies](../reports/installed-optical-3106.md).
+
+## Source revisions
+
+Use a single lowercase letter for a small follow-up to an existing patch:
+`3.10.6` → `3.10.6.a` → `3.10.6.b`, up to `.e` only if needed. Go directly
+to the next numeric patch for a separately installable update. A revision is
+not a prerelease, a new compatibility target or proof of an installed build.
+
+Set `current_source_revision` in the [book manifest](book-manifest.json) and
+`sourceRevision` in the [brand](../assets/brand/brand.json) and its
+[web copy](../apps/frontend/public/brand.json). Add a matching entry to the
+[changelog](../CHANGELOG.md). Remove both fields for a fresh numeric patch.
+Run `make sync-desktop-shared` and `make check-version-line`. Only matching
+display labels inherit the suffix. Keep the numeric version for packages,
+language packs, update ordering and the research library.
 Results are scoped to the builds and inputs recorded there, not other platforms.
 Registry publication and public binary distribution are separate actions.
 Protocol/schema versions and persistent storage identifiers do not follow

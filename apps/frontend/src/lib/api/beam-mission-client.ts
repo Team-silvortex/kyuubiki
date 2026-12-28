@@ -22,6 +22,11 @@ export function guidedReads(signal: AbortSignal) {
   };
 }
 
+export function readStudyBundle(projectId: string) {
+  if (!/^[\w-]{1,128}$/.test(projectId)) throw Error("harness:identity");
+  return request<unknown>("/api/v1/projects/" + projectId + "/bundle");
+}
+
 export function localStudyScripts() {
   return createProjectScriptService(request, captureWorkbenchApiAuthority);
 }

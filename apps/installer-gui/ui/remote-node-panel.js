@@ -117,8 +117,8 @@ export function mountRemoteNodePanel({
     host.innerHTML = "";
     meshController.renderMeshDiagnostics(lastNodes);
     certificateController.renderCertificateHealth(lastNodes);
-    timelineController.renderTimeline();
     const filteredNodes = visibleNodes(lastNodes);
+    timelineController.renderTimeline(filteredNodes);
     if (lastNodes.length === 0) {
       host.innerHTML = `<article class="remote-node-card"><strong>No registered nodes</strong><span>Save JSON nodes above to get one-click remote actions here.</span></article>`;
       return;
@@ -137,6 +137,17 @@ export function mountRemoteNodePanel({
       timeLabel,
       certificateStatusFor: certificateController.certificateStatusFor,
     });
+    markTimelineSelection();
+  }
+
+  function markTimelineSelection() {
+    const index = timelineController.selectedIndex();
+    for (const title of host.querySelectorAll(".remote-node-card__title")) {
+      const card = title.closest("[data-remote-node-card-index]");
+      const selected = Number(card.dataset.remoteNodeCardIndex) === index;
+      title.setAttribute("aria-expanded", String(selected));
+      card.toggleAttribute("data-current", selected);
+    }
   }
 
   const executor = createRemoteNodeExecutor({
@@ -193,6 +204,7 @@ export function mountRemoteNodePanel({
     const card = event.target.closest("[data-remote-node-card-index]");
     if (card?.dataset.remoteNodeCardIndex) {
       timelineController.selectNode(Number(card.dataset.remoteNodeCardIndex));
+      markTimelineSelection();
     }
     const target = event.target.closest("[data-remote-node-action]");
     if (!target) return;

@@ -43,8 +43,9 @@ fn thermal_beam_1d_review_bundle_checks_free_thermal_curvature_response() {
     assert_close(result.max_displacement, expected_tip_uy);
     assert_close(result.max_rotation, expected_tip_rotation);
     assert_close(result.max_temperature_gradient, temperature_gradient_y);
-    assert_close(result.max_moment, 7.275_957_614_183_426e-12);
-    assert_close(result.max_stress, 6.614_506_921_984_932e-9);
+    // The free tip can take the full thermal curvature without elastic bending.
+    assert_close(result.max_moment, 0.0);
+    assert_close(result.max_stress, 0.0);
     assert!(result.total_strain_energy.abs() < 1.0e-12);
 
     let element = &result.elements[0];
@@ -54,8 +55,8 @@ fn thermal_beam_1d_review_bundle_checks_free_thermal_curvature_response() {
     assert_close(element.shear_force_i, 0.0);
     assert_close(element.shear_force_j, 0.0);
     assert_close(element.moment_i, 0.0);
-    assert_close(element.moment_j, 7.275_957_614_183_426e-12);
-    assert_close(element.max_bending_stress, 6.614_506_921_984_932e-9);
+    assert_close(element.moment_j, 0.0);
+    assert_close(element.max_bending_stress, 0.0);
     assert!(element.strain_energy.abs() < 1.0e-12);
 }
 

@@ -10,7 +10,7 @@ const random = () => crypto.randomUUID().replaceAll("-","");
 type Packet = { op?:string; request?:Request; result?:string; issue?:string };
 const packet = (raw:unknown) => raw as Packet | undefined;
 
-async function observePool(control:Controls) {
+export async function observePool(control:Controls) {
   const members = await control.studyPool?.();
   control.requireActive();
   if (!members || members.length < 1 || members.length > 8) throw Error("study:pool");

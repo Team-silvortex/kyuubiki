@@ -35,7 +35,7 @@ async function assertServiceAction(page, action, nativeAction, mode, expected) {
 
 export async function assertInstallerServiceLanguageMatrix(page) {
   await page.waitForFunction(() =>
-    /Unified regression gate is warn/.test(document.querySelector("#completion-message")?.textContent || ""));
+    /Regression checks raised a warning/.test(document.querySelector("#completion-message")?.textContent || ""));
   await page.evaluate(() => {
     const invoke = window.__TAURI__.core.invoke;
     window.__serviceLocaleFixture = { raw: "", failStream: false };
@@ -50,11 +50,17 @@ export async function assertInstallerServiceLanguageMatrix(page) {
   });
   await page.locator('.sidebar-tab[data-tab="services"]').click();
   await page.locator("#log-service").selectOption("frontend");
+  let previousReceipt;
   for (const language of [...languages, "es", "ja", "en", "zh"]) {
     const copy = await selectLanguage(page, language);
+    if (previousReceipt) {
+      assert.equal(await page.locator("#completion-message").textContent(), previousReceipt, language);
+      assert.equal(await page.locator("#completion-guide").textContent(), previousReceipt, language);
+    }
     for (const [action, nativeAction, mode, resultKey] of serviceActions) {
       await assertServiceAction(page, action, nativeAction, mode, copy[resultKey]);
     }
+    previousReceipt = copy.allStopped;
     await assertActionInvokes(page, "load-log", "read_runtime_log");
     assert.equal(await page.locator("#runtime-log").textContent(), format(copy, "logEmpty"), language);
     assert.ok((await page.locator("#output").textContent()).endsWith(format(copy, "logLoaded")), language);

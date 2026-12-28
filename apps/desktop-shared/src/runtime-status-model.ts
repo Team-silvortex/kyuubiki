@@ -1,4 +1,4 @@
-import type { DetailField, Filterable, MeshPanel, RuntimeEntry, RuntimeFilter, RuntimeSelection, RuntimeStatusModel, TopologySection, UnknownRecord } from "./runtime-status-types.js";
+import type { DetailField, Filterable, MeshPanel, RuntimeEntry, RuntimeFilter, RuntimeStatusModel, TopologySection, UnknownRecord } from "./runtime-status-types.js";
 
 export type { RuntimeStatusModel } from "./runtime-status-types.js";
 
@@ -58,23 +58,61 @@ function compactDetails(entries: Array<DetailField | null>): DetailField[] {
   return entries.filter(Boolean) as DetailField[];
 }
 
+// Index the entire snapshot before slicing previews or applying filters. An
+// off-screen duplicate must not let a visible row inherit another's selection.
+function uniqueKeys(rows: UnknownRecord[], identify: (row: UnknownRecord) => string) {
+  const keys = rows.map(identify);
+  const first = new Map<string, number>();
+  keys.forEach((key, index) => {
+    if (!key) return;
+    const previous = first.get(key);
+    if (previous === undefined) first.set(key, index);
+    else keys[previous] = keys[index] = "";
+  });
+  return (index: number, prefix: string) => keys[index] ? prefix + keys[index] : "";
+}
+
+function agentKey(agent: UnknownRecord, scope: "local" | "mesh"): string {
+  if (typeof agent.id === "string" && agent.id.trim()) return `${scope}:${agent.id}`;
+  // Native service summaries identify local endpoints by label (e.g. agent[5001]).
+  if (scope === "local") {
+    return typeof agent.label === "string" && agent.label.trim() ? `local-label:${agent.label}` : "";
+  }
+  return agent.host && agent.port ? `mesh-endpoint:${agent.host}:${agent.port}` : "";
+}
+
+function indexMesh(health: UnknownRecord | null) {
+  const solverAgents = asArray(health?.solver_agents);
+  const authorityGroups = asArray(health?.remote_solver_registry?.authority_groups);
+  return {
+    solverAgents,
+    authorityGroups,
+    solverKey: uniqueKeys(solverAgents, agent => agentKey(agent, "mesh")),
+    authorityKey: uniqueKeys(authorityGroups, group => group.orch_id || group.control_mode
+      ? JSON.stringify([group.orch_id, group.orch_session_id, group.control_mode]) : ""),
+  };
+}
+
+type MeshIndex = ReturnType<typeof indexMesh>;
+
 function buildLocalRuntimeEntries(summary: UnknownRecord | null): RuntimeEntry[] {
   if (!summary) return [];
   const entries: RuntimeEntry[] = [
     {
       id: "frontend",
+      selectionKey: "runtime:frontend",
       label: "Frontend",
       status: summary.frontend_status || "unknown",
       deployment: summary.deployment_mode || "local",
       type: "frontend",
       authority: summary.authority_mode || summary.control_mode || "",
-      note: `GUI mode · ${normalizeMetric(summary.control_mode, "single shell")}`,
+      note: "",
       badge: summary.deployment_mode || "local",
       filterTags: ["all", "local", "frontend"],
       detail: {
         title: "Frontend runtime",
         eyebrow: "Local shell",
-        copy: "Desktop frontend shell state stays visible here so GUI/runtime coupling is explicit.",
+        copy: "",
         fields: compactDetails([
           makeDetailEntry("Status", summary.frontend_status || "unknown", "status"),
           makeDetailEntry("Deployment", summary.deployment_mode || "local", "deployment"),
@@ -85,12 +123,13 @@ function buildLocalRuntimeEntries(summary: UnknownRecord | null): RuntimeEntry[]
     },
     {
       id: "orchestrator",
+      selectionKey: "runtime:orchestrator",
       label: "Orchestrator",
       status: summary.orchestrator_status || "unknown",
       deployment: summary.deployment_mode || "local",
       type: "orchestrator",
       authority: summary.authority_mode || summary.control_mode || "",
-      note: `Authority · ${normalizeMetric(summary.authority_mode, "unknown")}`,
+      note: "",
       badge: summary.control_mode || "orchestrated",
       filterTags: uniqueValues([
         "all",
@@ -102,7 +141,7 @@ function buildLocalRuntimeEntries(summary: UnknownRecord | null): RuntimeEntry[]
       detail: {
         title: "Orchestrator runtime",
         eyebrow: "Authority",
-        copy: "Control ownership and orchestration posture stay visible here before you leave the desktop shell.",
+        copy: "",
         fields: compactDetails([
           makeDetailEntry("Status", summary.orchestrator_status || "unknown", "status"),
           makeDetailEntry("Control", summary.control_mode || "unknown", "control"),
@@ -114,15 +153,17 @@ function buildLocalRuntimeEntries(summary: UnknownRecord | null): RuntimeEntry[]
     },
   ];
   const agents = asArray(summary.agents);
+  const localKey = uniqueKeys(agents, agent => agentKey(agent, "local"));
   for (const [index, agent] of agents.entries()) {
     entries.push({
       id: agent.id || agent.label || `local-agent-${index + 1}`,
+      selectionKey: localKey(index, "runtime:"),
       label: agent.label || agent.id || `Agent ${index + 1}`,
       status: agent.status || "unknown",
       deployment: summary.deployment_mode || "local",
       type: "agent",
       authority: summary.authority_mode || summary.control_mode || "",
-      note: "Local runtime summary",
+      note: "",
       badge: "local",
       filterTags: uniqueValues([
         "all",
@@ -136,7 +177,7 @@ function buildLocalRuntimeEntries(summary: UnknownRecord | null): RuntimeEntry[]
       detail: {
         title: agent.label || agent.id || `Agent ${index + 1}`,
         eyebrow: "Local agent",
-        copy: "This entry comes from the local desktop runtime summary.",
+        copy: "",
         fields: compactDetails([
           makeDetailEntry("Status", agent.status || "unknown", "status"),
           makeDetailEntry("Deployment", summary.deployment_mode || "local", "deployment"),
@@ -149,14 +190,14 @@ function buildLocalRuntimeEntries(summary: UnknownRecord | null): RuntimeEntry[]
   return entries;
 }
 
-function buildMeshRuntimeEntries(healthPayload: UnknownRecord | null): RuntimeEntry[] {
+function buildMeshRuntimeEntries(healthPayload: UnknownRecord | null, mesh: MeshIndex): RuntimeEntry[] {
   if (!healthPayload) return [];
-  const solverAgents = asArray(healthPayload.solver_agents);
-  return solverAgents.map((agent, index) => {
+  return mesh.solverAgents.map((agent, index) => {
     const sessionState = agent.session_state || agent.control_mode || "unknown";
     const healthSummary = summarizeAgentHealth(agent);
     return {
       id: agent.id || (agent.host && agent.port ? `${agent.host}:${agent.port}` : `mesh-agent-${index + 1}`),
+      selectionKey: mesh.solverKey(index, "runtime:"),
       label: agent.id || `${agent.host || "agent"}:${agent.port || "?"}`,
       status:
         typeof agent.cooldown_remaining_ms === "number" && agent.cooldown_remaining_ms > 0
@@ -186,7 +227,7 @@ function buildMeshRuntimeEntries(healthPayload: UnknownRecord | null): RuntimeEn
       detail: {
         title: agent.id || `Mesh agent ${index + 1}`,
         eyebrow: sentenceCase(agent.control_mode || "mesh"),
-        copy: "Direct mesh runtime state, endpoint identity, and cooldown health all land here together.",
+        copy: "",
         fields: compactDetails([
           makeDetailEntry("Endpoint", [agent.host, agent.port].filter(Boolean).join(":"), "endpoint"),
           makeDetailEntry("Session state", sessionState, "status"),
@@ -208,17 +249,18 @@ function buildMeshRuntimeEntries(healthPayload: UnknownRecord | null): RuntimeEn
 function buildMeshPanels(
   summary: UnknownRecord | null,
   healthPayload: UnknownRecord | null,
+  mesh: MeshIndex,
 ): MeshPanel[] {
   if (!healthPayload) return [];
   const deployment = asRecord(healthPayload.deployment) || {};
   const registry = asRecord(healthPayload.remote_solver_registry) || {};
   const transport = asRecord(healthPayload.transport) || {};
-  const solverAgents = asArray(healthPayload.solver_agents);
+  const { solverAgents, authorityGroups } = mesh;
   const managedGroups = asArray(registry.mesh_topology?.managed_orchestrators);
   const offlineMesh = asRecord(registry.mesh_topology?.offline_mesh) || {};
-  const authorityGroups = asArray(registry.authority_groups);
   return [
     {
+      selectionKey: "panel:deployment",
       label: "Deployment",
       title: sentenceCase(deployment.mode || summary?.deployment_mode || "unknown"),
       pills: [
@@ -250,6 +292,7 @@ function buildMeshPanels(
       },
     },
     {
+      selectionKey: "panel:registry",
       label: "Registry",
       title: `${normalizeMetric(registry.active_agents, 0)} active / ${normalizeMetric(
         registry.total_agents,
@@ -260,7 +303,8 @@ function buildMeshPanels(
         { label: "Offline", value: normalizeMetric(registry.control_modes?.offline_mesh, 0) },
         { label: "Stale", value: normalizeMetric(registry.stale_agents, 0) },
       ],
-      items: authorityGroups.slice(0, 4).map((group) => ({
+      items: authorityGroups.slice(0, 4).map((group, index) => ({
+        selectionKey: mesh.authorityKey(index, "panel-item:authority:"),
         title: group.orch_id || group.control_mode || "authority group",
         meta: `${normalizeMetric(group.agent_count, 0)} agents`,
         copy: [
@@ -305,6 +349,7 @@ function buildMeshPanels(
       },
     },
     {
+      selectionKey: "panel:transport",
       label: "Transport",
       title: `${normalizeMetric(transport.http, 4000)} / ${normalizeMetric(
         transport.solver_agent_tcp,
@@ -315,7 +360,8 @@ function buildMeshPanels(
         { label: "Offline mesh", value: normalizeMetric(offlineMesh.agent_count, 0) },
         { label: "Agents", value: String(solverAgents.length) },
       ],
-      items: solverAgents.slice(0, 4).map((agent) => ({
+      items: solverAgents.slice(0, 4).map((agent, index) => ({
+        selectionKey: mesh.solverKey(index, "panel-item:"),
         title: agent.id || [agent.host, agent.port].filter(Boolean).join(":"),
         meta: agent.control_mode || "mesh",
         copy: [
@@ -366,13 +412,16 @@ function buildMeshPanels(
   ].filter((panel) => panel.items.length > 0 || panel.pills.length > 0);
 }
 
-function buildTopologySections(healthPayload: UnknownRecord | null): TopologySection[] {
+function buildTopologySections(healthPayload: UnknownRecord | null, mesh: MeshIndex): TopologySection[] {
   if (!healthPayload) return [];
   const registry = asRecord(healthPayload.remote_solver_registry) || {};
   const meshTopology = asRecord(registry.mesh_topology) || {};
   const managedGroups = asArray(meshTopology.managed_orchestrators);
-  const authorityGroups = asArray(registry.authority_groups);
+  const { authorityGroups } = mesh;
   const transitions = asArray(registry.recent_session_transitions);
+  const managedKey = uniqueKeys(managedGroups, group => group.orch_id || "");
+  const transitionKey = uniqueKeys(transitions, event => event.agent_id && event.at
+    ? JSON.stringify([event.agent_id, event.at, event.from, event.to]) : "");
   const offlineMesh = asRecord(meshTopology.offline_mesh) || {};
   return [
     {
@@ -383,7 +432,8 @@ function buildTopologySections(healthPayload: UnknownRecord | null): TopologySec
         { label: "Groups", value: String(managedGroups.length) },
         { label: "Offline", value: normalizeMetric(offlineMesh.agent_count, 0) },
       ],
-      items: managedGroups.map((group) => ({
+      items: managedGroups.map((group, index) => ({
+        selectionKey: managedKey(index, "topology-item:managed:"),
         title: group.orch_id || "orchestrator",
         copy: Array.isArray(group.agent_ids) ? group.agent_ids.join(", ") : "",
         meta: [
@@ -423,7 +473,8 @@ function buildTopologySections(healthPayload: UnknownRecord | null): TopologySec
         { label: "Groups", value: String(authorityGroups.length) },
         { label: "Transitions", value: String(transitions.length) },
       ],
-      items: authorityGroups.slice(0, 6).map((group) => ({
+      items: authorityGroups.slice(0, 6).map((group, index) => ({
+        selectionKey: mesh.authorityKey(index, "topology-item:authority:"),
         title: group.orch_id || sentenceCase(group.control_mode || "group"),
         copy: Array.isArray(group.agent_ids) ? group.agent_ids.join(", ") : "",
         meta: [
@@ -458,7 +509,8 @@ function buildTopologySections(healthPayload: UnknownRecord | null): TopologySec
         { label: "Recent", value: String(transitions.length) },
         { label: "Stale after", value: `${normalizeMetric(registry.stale_after_ms, 0)} ms` },
       ],
-      items: transitions.slice(0, 6).map((event) => ({
+      items: transitions.slice(0, 6).map((event, index) => ({
+        selectionKey: transitionKey(index, "topology-item:transition:"),
         title: event.agent_id || "agent",
         copy: [event.from ? `${event.from} -> ${event.to}` : event.to, event.reason, event.source]
           .filter(Boolean)
@@ -488,19 +540,19 @@ function buildTopologySections(healthPayload: UnknownRecord | null): TopologySec
   ].filter((section) => section.items.length > 0 || section.stats.length > 0);
 }
 
-function buildRuntimeFilters(meshHealth: UnknownRecord | null): RuntimeFilter[] {
+function buildRuntimeFilters(meshHealth: UnknownRecord | null, mesh: MeshIndex): RuntimeFilter[] {
   if (!meshHealth) return [];
   const registry = asRecord(meshHealth.remote_solver_registry) || {};
   const offlineCount =
     registry.control_modes?.offline_mesh || registry.mesh_topology?.offline_mesh?.agent_count || 0;
   const managedCount = registry.control_modes?.orch_managed || 0;
-  const degradedCount = asArray(meshHealth.solver_agents).filter(
+  const degraded = mesh.solverAgents.some(
     (agent) => typeof agent.cooldown_remaining_ms === "number" && agent.cooldown_remaining_ms > 0,
-  ).length;
+  );
   const filters: RuntimeFilter[] = [{ value: "all", label: "All" }];
   if (managedCount > 0) filters.push({ value: "orch-managed", label: "Managed" });
   if (offlineCount > 0) filters.push({ value: "offline-mesh", label: "Offline mesh" });
-  if (degradedCount > 0) filters.push({ value: "degraded", label: "Degraded" });
+  if (degraded) filters.push({ value: "degraded", label: "Degraded" });
   return filters;
 }
 
@@ -535,7 +587,8 @@ export function buildRuntimeStatusModel(
 ): RuntimeStatusModel {
   const runtimeSummary = asRecord(summaryPayload);
   const meshHealth = asRecord(healthPayload);
-  const meshRuntimes = buildMeshRuntimeEntries(meshHealth);
+  const mesh = indexMesh(meshHealth);
+  const meshRuntimes = buildMeshRuntimeEntries(meshHealth, mesh);
   const deploymentMode = runtimeSummary?.deployment_mode || meshHealth?.deployment?.mode || "unknown";
   const totalMeshAgents =
     meshHealth?.remote_solver_registry?.total_agents ??
@@ -548,9 +601,9 @@ export function buildRuntimeStatusModel(
         ? `Runtime ${deploymentMode} · local agents ${normalizeMetric(runtimeSummary.agent_count, 0)}`
         : "No runtime status available.",
     runtimes: [...buildLocalRuntimeEntries(runtimeSummary), ...meshRuntimes],
-    meshPanels: buildMeshPanels(runtimeSummary, meshHealth),
-    topology: buildTopologySections(meshHealth),
-    filters: buildRuntimeFilters(meshHealth),
+    meshPanels: buildMeshPanels(runtimeSummary, meshHealth, mesh),
+    topology: buildTopologySections(meshHealth, mesh),
+    filters: buildRuntimeFilters(meshHealth, mesh),
     selectedFilter: "all",
     detailSelection: null,
   };
@@ -560,42 +613,29 @@ export function selectRuntimeStatusModelFilter(
   model: RuntimeStatusModel,
   filterValue: string,
 ): RuntimeStatusModel {
-  return applyModelFilter(model, filterValue);
+  const filtered = applyModelFilter(model, filterValue);
+  return model.detailSelection ? selectRuntimeStatusModelDetail(filtered, model.detailSelection.key) : filtered;
 }
 
-// Local and mesh agents may share a name with each other or with the frontend.
-export function runtimeSelectionKey(entry: RuntimeEntry): string {
-  const scope = entry.type !== "agent" ? "" : entry.filterTags?.includes("mesh") ? "mesh:" : "local:";
-  return `runtime:${scope}${entry.id}`;
-}
-
-function collectSelectableEntries(model: RuntimeStatusModel): RuntimeSelection[] {
-  return [
-    ...model.runtimes.map((entry) => ({ key: runtimeSelectionKey(entry), detail: entry.detail })),
-    ...model.meshPanels.flatMap((panel, index) => [
-      ...(panel.detail ? [{ key: `panel:${index}`, detail: panel.detail }] : []),
-      ...panel.items.map((item, itemIndex) => ({
-        key: `panel-item:${index}:${itemIndex}:${item.title || item.id || itemIndex}`,
-        detail: item.detail,
-      })),
-    ]),
-    ...model.topology.flatMap((section, index) =>
-      section.items.map((item, itemIndex) => ({
-        key: `topology-item:${index}:${itemIndex}:${item.title || item.id || itemIndex}`,
-        detail: item.detail,
-      })),
-    ),
-  ].filter((entry): entry is RuntimeSelection => Boolean(entry.detail));
+function* detailTargets(model: RuntimeStatusModel) {
+  yield* model.runtimes;
+  for (const panel of model.meshPanels) {
+    yield panel;
+    yield* panel.items ?? [];
+  }
+  for (const section of model.topology) yield* section.items ?? [];
 }
 
 export function selectRuntimeStatusModelDetail(
   model: RuntimeStatusModel,
   selectionKey: string,
 ): RuntimeStatusModel {
-  const selectable = collectSelectableEntries(model);
-  const selected = selectable.find((entry) => entry.key === selectionKey) || selectable[0] || null;
-  return {
-    ...model,
-    detailSelection: selected ? { key: selected.key, detail: selected.detail } : null,
-  };
+  if (selectionKey) {
+    for (const item of detailTargets(model)) {
+      if (item.selectionKey === selectionKey && item.detail) {
+        return { ...model, detailSelection: { key: selectionKey, detail: item.detail } };
+      }
+    }
+  }
+  return { ...model, detailSelection: null };
 }

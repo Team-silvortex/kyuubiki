@@ -1,0 +1,70 @@
+{
+  "schema_version": "kyuubiki.scoped-evidence/v1",
+  "checkpoint": "daji 3.10.6",
+  "platform": "macos-arm64",
+  "paradigm": "gui_automation",
+  "grade": "qualified",
+  "observed_on": "2026-12-27",
+  "record": "reports/installed-optical-3106.md",
+  "qualification_id": "workbench-lese-signed-takeover",
+  "claim_id": "workbench-installed-lese-signed-takeover-3106",
+  "scope": "installed/manual-takeover/signed-draft/save-then-solve",
+  "module_id": "workbench-shell",
+  "dimension": "ux_closure",
+  "observation": "The UI test driver took over via the native controls after two of four planned trials. A lone minus followed by blur retained the old value. Complete signed typing cleared the stale result. Saving and running produced one distinct manual job.",
+  "readback": "The SDK read the project, versions, jobs and results twice. The manual model version remained active through camera changes. The last edit changed only the tip Z load; nodes, topology, section, supports and material stayed fixed.",
+  "hub_sha256_prefix": "d728262413",
+  "runtime_manifest_sha256_prefix": "434fc71356bc",
+  "counts": {
+    "model_calls": 4,
+    "planned_automatic_solves": 4,
+    "automatic_solves": 2,
+    "manual_solves": 1
+  },
+  "runs": [
+    {
+      "project": "c339626147877e39",
+      "active_version": "86afc776c20a0a28",
+      "local_sdk_record_sha256": "708a8c472c6c8dd4b5b98dd81b39fa9fe5d4064847dbcb567f68acf3055a757f",
+      "jobs": [
+        {
+          "job": "1240073c2fe5c54d",
+          "version": "e14cb13ec95f5a42",
+          "displacement_mm": 0.027496654616860745,
+          "stress_mpa": 3.938192619697306,
+          "energy_j": 0.001374832730843037,
+          "volume_mm3": 29767.838917428606,
+          "owner": "model",
+          "tip_z_n": -100,
+          "area_mm2": 8
+        },
+        {
+          "job": "0fe2b81f23cadaa1",
+          "version": "860eaf76e2cab7ba",
+          "displacement_mm": 0.03666220615581432,
+          "stress_mpa": 5.250923492929742,
+          "energy_j": 0.0018331103077907159,
+          "volume_mm3": 22325.879188071456,
+          "owner": "model",
+          "tip_z_n": -100,
+          "area_mm2": 6
+        },
+        {
+          "job": "ba08a39c63c0f556",
+          "version": "86afc776c20a0a28",
+          "displacement_mm": 0.07332441231162865,
+          "stress_mpa": 10.501846985859483,
+          "energy_j": 0.0073324412311628635,
+          "volume_mm3": 22325.879188071456,
+          "owner": "operator",
+          "tip_z_n": -200,
+          "area_mm2": 6
+        }
+      ]
+    }
+  ],
+  "limits": [
+    "Not completion or export of the interrupted automation, not a human usability study and not an unknown-write recovery test.",
+    "A separate stopped attempt saw no Installer confirmation; starting a new approved project is not proof of recovery."
+  ]
+}

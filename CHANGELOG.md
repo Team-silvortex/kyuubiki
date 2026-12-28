@@ -1,5 +1,13 @@
 # Changelog
 
+## daji 3.10.6.a
+
+- [Resume a study from its project](reports/installed-optical-cold-resume-3106.md). Hub and Workbench reconcile saved Lese steps with the original inputs and receipts before a new model continues. An uncertain write is not permission to repeat it.
+- [Check a pending save](docs/tutorial-recovery.html) after going offline or reopening Workbench. A receipt for another version cannot confirm the selected draft.
+- Keep the selected Agent when the list reorders. Close its details when the target disappears or becomes ambiguous, instead of selecting a different Agent. The desktop shells share status wording, visual states and compact controls.
+- [Review the solver and SDK checks](reports/solver-taskir-completion-20261228.md) for beam, nonlinear spring and modal chains. Rust, Python and Elixir clients distinguish partial solver work from a completed task.
+- This is a [source revision](docs/version-line.md#source-revisions) of 3.10.6. Package versions, update channels and existing installation receipts have not been renumbered.
+
 ## daji 3.10.6
 
 - [Edit a signed load after takeover](reports/installed-optical-3106.md#retest-after-the-signed-entry-repair). A partial minus no longer writes zero, abandoning it keeps the previous result, and Escape returns focus to Save after a version is recorded.

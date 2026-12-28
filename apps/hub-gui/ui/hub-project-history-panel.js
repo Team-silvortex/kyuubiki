@@ -24,9 +24,8 @@ function bindHomeProjects({ elements, selectRecentBundle, state }) {
     const query = searchKey(search.value);
     const matches = projects.filter(path => searchKey(path).includes(query));
     count.value = query ? `${matches.length} / ${projects.length}` : String(projects.length);
-    empty.hidden = matches.length !== 0;
-    const copy = recentProjectCopy(state.language);
-    empty.textContent = matches.length ? "" : projects.length ? copy.noMatch : copy.empty;
+    empty.hidden = !projects.length || matches.length !== 0;
+    empty.textContent = empty.hidden ? "" : recentProjectCopy(state.language).noMatch;
     list.replaceChildren(...matches.map(path => {
       const button = document.createElement("button");
       button.type = "button";

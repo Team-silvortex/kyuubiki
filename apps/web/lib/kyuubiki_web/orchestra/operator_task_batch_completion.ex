@@ -61,10 +61,7 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskBatchCompletion do
       "program_id" => get_in(task, ["execution_program", "program_id"])
     }
 
-    Enum.all?(~w(task_id task_digest operator_id), &(row[&1] == expected[&1])) and
-      Map.get(row, "program_id", expected["program_id"]) == expected["program_id"] and
-      is_nil(row["error"]) and is_nil(row["error_code"]) and is_nil(row["failure_receipt"]) and
-      OperatorTaskCompletion.executed_readiness?(row["execution_readiness"]) and
+    OperatorTaskCompletion.completed_batch_row?(expected, row) and
       completed_result?(expected, result)
   end
 
@@ -77,5 +74,6 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskBatchCompletion do
     end
   end
 
+  defp completed_result?(_expected, %{"execution_runtime_status" => _}), do: false
   defp completed_result?(_expected, _result), do: true
 end

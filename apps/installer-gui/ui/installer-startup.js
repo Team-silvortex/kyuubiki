@@ -86,8 +86,6 @@ export function runInstallerStartup({
   renderRegressionGateReport,
   liveTailToggle,
   startRuntimeLogStream,
-  showCompletion,
-  brandConfigName,
 }) {
   syncDesktopStates();
   void settleInstallerStartup("language", loadLanguage);
@@ -108,11 +106,6 @@ export function runInstallerStartup({
       "regression-gate": async () => {
         const report = await invoke("regression_gate_report").catch(() => null);
         renderRegressionGateReport(report);
-        const gate = report?.overall_gate_status;
-        if (gate && gate !== "pass") {
-          showCompletion(`${brandConfigName()} ready. Unified regression gate is ${gate}; review benchmark or workflow drift before packaging or rollout.`,
-            gate === "fail" ? "error" : "warning");
-        }
       },
       "update-source": refreshUpdateSourceConfig,
       "downloaded-update": refreshLatestDownloadedUpdate,

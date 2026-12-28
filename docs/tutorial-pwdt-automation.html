@@ -1883,23 +1883,17 @@ ky.log(receipt["projectId"], receipt["sourceId"], receipt["version"])</pre>
         <p>Start with <strong>Library → Models → Unconfirmed saves → Check receipt</strong>.
           This reads the original request without saving again. See the
           <a href="../reports/coverage-p0-3103-20261223.md#installed-workbench-kill-and-handback-at-the-write-boundary">installed handoff trials</a>.</p>
-        <p>GUI Save/Save As and PWDT share the checkpoint retry service. During the current WebView
-          session, retrying unchanged content after a lost response reuses the request ID. Concurrent
-          identical submissions share one in-flight write. A valid success receipt completes that
-          attempt; a later intentional save then receives a new ID. A malformed success response
-          does not complete the attempt.</p>
-        <p>The retry key is scoped to the backend, authentication context, operation, parent and
-          request content. Only digests and request IDs are retained, not credentials or mesh copies.
-          A bounded journal holds up to 64 unresolved requests and refuses new ones rather than
-          silently forgetting uncertain writes. It requires WebCrypto in an HTTPS/localhost context.
-          Desktop uses a dedicated native metadata journal; a normal browser uses IndexedDB.
-          Reservation must finish before the write is sent. There is no background write retry
-          or persistent draft archive. A missing or incompatible desktop bridge blocks the save
-          instead of falling back to potentially ephemeral browser storage.</p>
-        <p>After reopening, select the same backend and authentication context. Open saved version
-          appears only after a confirmed commit and replaces the working draft through undoable
-          history. Clear confirmed receipt removes only the recovery entry, not the saved model.
-          Both actions recheck the receipt; unknown, offline and malformed outcomes stay pending.</p>
+        <p>GUI Save/Save As and PWDT share one retry service. Concurrent identical saves share a write.
+          A retry after a lost response reuses the request ID for the same backend, account, operation,
+          parent and content. Only a valid receipt ends the attempt; the next save gets a new ID.</p>
+        <p>Before sending, Workbench reserves one of 64 journal slots using WebCrypto (HTTPS or localhost).
+          A full journal blocks new saves; it never evicts an uncertain write. Desktop requires the native
+          bridge; browsers use IndexedDB. The journal stores IDs and digests, not credentials or drafts.
+          There is no automatic retry or desktop fallback to browser storage.</p>
+        <p>Reopen the same account and backend. <a href="./tutorial-recovery.html#unconfirmed-saves">Refresh, then check the receipt online</a>.
+          Open saved version replaces the draft with undo available. Clear confirmed receipt removes only
+          the journal entry. Both require a confirmed commit and recheck the receipt; offline, unknown
+          or malformed results stay pending.</p>
         <p>Use the full opaque <code>key</code> from <code>model/listPendingSaves</code>, not the short label.
           It survives restart for that reservation only. After <code>checkpoint:pending_not_found</code>,
           list again and explicitly review the new receipt, even for an identical Save As. Never retry by row number.</p>
@@ -1931,7 +1925,8 @@ if saved.get("contextChanged"):
           <code>checkpoint_request_conflict</code>. Deleting the saved result leaves a tombstone
           receipt until project deletion; an old retry returns <code>checkpoint_result_deleted</code>
           instead of recreating it. Replay never rewinds a newer latest-version pointer.</p>
-        <p>Use a checkpoint-capable backend with receipt lookup. The
+        <p>Use a backend with <code>write_identity</code> on confirmed receipt lookups. On missing or
+          conflicting evidence, <a href="./tutorial-recovery.html#unconfirmed-saves">keep the entry</a>. The
           <a href="./acceptance-immersive-modeling.html#macos-checkpoint-reopen">macOS acceptance report</a>
           covers the revision 1 to 2 migration and PWDT replay after restarting Orchestra and the WebView.
           The <a href="../tests/manual/pwdt-checkpoint-retry-acceptance.py">native test</a> checks key reuse and conflicts.

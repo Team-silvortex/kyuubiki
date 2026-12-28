@@ -26,6 +26,7 @@ type ConsoleMountProps = {
   sidebarSection: SidebarSection;
   t: Pick<
     WorkbenchCopy,
+    | "initialLoaded"
     | "nodeTable"
     | "report"
     | "dragNode"
@@ -253,7 +254,7 @@ export function WorkbenchConsoleMount({
         language={language}
         sidebarSection={sidebarSection}
         title={sidebarSection === "model" ? t.nodeTable : t.report}
-        subtitle={message}
+        subtitle={message === t.initialLoaded ? "" : message}
         modelMessageTitle={t.dragNode}
         reportMessageTitle={t.messages}
         message={message}

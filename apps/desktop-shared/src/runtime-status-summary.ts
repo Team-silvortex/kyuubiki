@@ -1,10 +1,10 @@
 import {
   buildRuntimeStatusModel,
-  runtimeSelectionKey,
   selectRuntimeStatusModelDetail,
   selectRuntimeStatusModelFilter,
 } from "./runtime-status-model.js";
 import type { RuntimeStatusModel, UnknownRecord } from "./runtime-status-types.js";
+import { runtimeCardPresenter } from "./runtime-status-copy.js";
 
 type RenderOptions = {
   healthPayload?: unknown;
@@ -12,12 +12,6 @@ type RenderOptions = {
   selectedDetail?: string;
   onFilterChange?: (filter: string) => void;
   present?: (model: RuntimeStatusModel) => RuntimeStatusModel;
-};
-
-type DecoratedRuntimeStatusModel = RuntimeStatusModel & {
-  runtimes: Array<UnknownRecord>;
-  meshPanels: Array<UnknownRecord>;
-  topology: Array<UnknownRecord>;
 };
 
 function isRecord(value: unknown): value is UnknownRecord {
@@ -53,11 +47,11 @@ function buildRuntimeStateCard(runtime: UnknownRecord): string {
   const deployment = String(runtime.deployment || runtime.mode || "local").toLowerCase();
   const runtimeType = String(runtime.type || runtime.kind || "runtime").toLowerCase();
   const authority = String(runtime.authority || runtime.controlMode || "").toLowerCase();
-  const note = normalizeMetric(runtime.note || runtime.summary || runtime.endpoint, "No details available.");
-  const badge = runtime.badgeLabel ?? sentenceCase(runtime.badge || state);
+  const note = normalizeMetric(runtime.note || runtime.summary || runtime.endpoint, "");
+  const badge = runtime.badgeLabel ?? (runtime.badge ? sentenceCase(runtime.badge) : "");
   const selectionKey = normalizeMetric(runtime.selectionKey, "");
   return `
-    <article class="desktop-runtime-plane__card ${runtime.isSelected ? "desktop-runtime-plane__card--selected" : ""} desktop-runtime-plane__card--deployment-${escapeHtml(
+    <article class="desktop-runtime-plane__card desktop-runtime-plane__card--deployment-${escapeHtml(
       deployment,
     )} desktop-runtime-plane__card--type-${escapeHtml(runtimeType)} desktop-runtime-plane__card--state-${escapeHtml(
       state,
@@ -68,8 +62,8 @@ function buildRuntimeStateCard(runtime: UnknownRecord): string {
       <strong class="desktop-runtime-plane__value desktop-shell-state desktop-shell-state--${escapeHtml(state)}">${escapeHtml(
         runtime.statusLabel ?? sentenceCase(state),
       )}</strong>
-      <span class="desktop-runtime-plane__badge">${escapeHtml(badge)}</span>
-      <span class="desktop-runtime-plane__note">${escapeHtml(note)}</span>
+      ${badge ? `<span class="desktop-runtime-plane__badge">${escapeHtml(badge)}</span>` : ""}
+      ${note ? `<span class="desktop-runtime-plane__note">${escapeHtml(note)}</span>` : ""}
     </article>
   `;
 }
@@ -89,7 +83,7 @@ function buildTopologyItem(item: UnknownRecord): string {
   const meta = Array.isArray(item.meta) ? item.meta : [];
   const selectionKey = normalizeMetric(item.selectionKey, "");
   return `
-    <div class="desktop-mesh-topology__item ${item.isSelected ? "desktop-mesh-topology__item--selected" : ""}" ${
+    <div class="desktop-mesh-topology__item" ${
       selectionKey ? `data-runtime-detail="${escapeHtml(selectionKey)}"` : ""
     } tabindex="${selectionKey ? "0" : "-1"}">
       <div class="desktop-mesh-topology__item-head">
@@ -143,7 +137,7 @@ function buildMeshPanel(panel: UnknownRecord): string {
   if (panel.wide) classes.push("desktop-runtime-plane__mesh-panel--wide");
   const selectionKey = normalizeMetric(panel.selectionKey, "");
   return `
-    <section class="${classes.join(" ")} ${panel.isSelected ? "desktop-runtime-plane__mesh-panel--selected" : ""}" ${
+    <section class="${classes.join(" ")}" ${
       selectionKey ? `data-runtime-detail="${escapeHtml(selectionKey)}"` : ""
     } tabindex="${selectionKey ? "0" : "-1"}">
       <span class="desktop-runtime-plane__mesh-label">${escapeHtml(normalizeMetric(panel.label, "Mesh panel"))}</span>
@@ -165,7 +159,7 @@ function buildMeshPanel(panel: UnknownRecord): string {
           ? `<div class="desktop-runtime-plane__mesh-list">${items
               .map(
                 (item) => `
-                  <article class="desktop-runtime-plane__mesh-item ${item.isSelected ? "desktop-runtime-plane__mesh-item--selected" : ""}" ${
+                  <article class="desktop-runtime-plane__mesh-item" ${
                     item.selectionKey ? `data-runtime-detail="${escapeHtml(item.selectionKey)}"` : ""
                   } tabindex="${item.selectionKey ? "0" : "-1"}">
                     <div class="desktop-runtime-plane__mesh-head">
@@ -224,34 +218,6 @@ function normalizePayload(payload: unknown): RuntimeStatusModel {
   };
 }
 
-function applySelectionDecorators(model: RuntimeStatusModel): DecoratedRuntimeStatusModel {
-  const selectedKey = model.detailSelection?.key || "";
-  return {
-    ...model,
-    runtimes: model.runtimes.map((runtime) => ({
-      ...runtime,
-      selectionKey: runtimeSelectionKey(runtime),
-      isSelected: selectedKey === runtimeSelectionKey(runtime),
-    })),
-    meshPanels: model.meshPanels.map((panel, panelIndex) => ({
-      ...panel,
-      selectionKey: panel.detail ? `panel:${panelIndex}` : "",
-      isSelected: selectedKey === `panel:${panelIndex}`,
-      items: panel.items.map((item, itemIndex) => {
-        const selectionKey = `panel-item:${panelIndex}:${itemIndex}:${item.title || item.id || itemIndex}`;
-        return { ...item, selectionKey, isSelected: selectedKey === selectionKey };
-      }),
-    })),
-    topology: model.topology.map((section, sectionIndex) => ({
-      ...section,
-      items: section.items.map((item, itemIndex) => {
-        const selectionKey = `topology-item:${sectionIndex}:${itemIndex}:${item.title || item.id || itemIndex}`;
-        return { ...item, selectionKey, isSelected: selectedKey === selectionKey };
-      }),
-    })),
-  };
-}
-
 function buildDetailPane(detailSelection: RuntimeStatusModel["detailSelection"]): string {
   const detail = detailSelection?.detail;
   if (!detail) return "";
@@ -297,7 +263,7 @@ function isMeshHealthPayload(value: unknown): boolean {
 function normalizeRenderInputs(
   payload: unknown,
   options: unknown = {},
-): { model: DecoratedRuntimeStatusModel; options: RenderOptions } {
+): { model: RuntimeStatusModel; options: RenderOptions } {
   const renderOptions = normalizeRenderOptions(options);
   const nestedSummary = isRecord(payload) && isRecord(payload.summary) ? payload.summary : null;
   const healthPayload = isMeshHealthPayload(renderOptions.healthPayload) ? renderOptions.healthPayload : null;
@@ -319,13 +285,14 @@ function normalizeRenderInputs(
     const selectedDetail = typeof renderOptions.selectedDetail === "string" ? renderOptions.selectedDetail : "";
     const filteredModel = selectRuntimeStatusModelFilter(model, selectedFilter);
     return {
-      model: applySelectionDecorators(selectRuntimeStatusModelDetail(filteredModel, selectedDetail)),
+      model: selectRuntimeStatusModelDetail(filteredModel, selectedDetail),
       options: renderOptions,
     };
   }
 
+  const model = normalizePayload(payload);
   return {
-    model: normalizePayload(payload) as DecoratedRuntimeStatusModel,
+    model: selectRuntimeStatusModelDetail(model, renderOptions.selectedDetail ?? model.detailSelection?.key ?? ""),
     options: renderOptions,
   };
 }
@@ -340,6 +307,29 @@ export function formatRuntimeStatusReport(payload: unknown, options: unknown = {
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+// Changing language is a display operation, never a fresh service observation.
+export function createRuntimeStatusView(target: HTMLElement | null) {
+  let language = "en";
+  let snapshot: { summary: unknown; healthPayload: unknown } | undefined;
+  function render() {
+    renderRuntimeStatusPlane(target, snapshot?.summary, {
+      healthPayload: snapshot?.healthPayload,
+      present: runtimeCardPresenter(language),
+    });
+  }
+  return {
+    show(summary: unknown, healthPayload?: unknown) {
+      snapshot = summary || healthPayload ? { summary, healthPayload } : undefined;
+      render();
+    },
+    localize(next: string) {
+      if (language === next) return;
+      language = next;
+      if (snapshot) render();
+    },
+  };
 }
 
 export function renderRuntimeStatusPlane(
@@ -382,22 +372,27 @@ export function renderRuntimeStatusPlane(
 
   target.querySelectorAll<HTMLElement>("[data-runtime-detail]").forEach((node) => {
     const key = node.dataset.runtimeDetail;
-    node.setAttribute("aria-current", String(key === model.detailSelection?.key));
+    const selected = key === model.detailSelection?.key;
+    node.setAttribute("aria-current", String(selected));
+    node.setAttribute("aria-expanded", String(selected));
+    if (!node.classList.contains("desktop-runtime-plane__mesh-panel")) node.setAttribute("role", "button");
     if (focused?.runtimeDetail === key) node.focus({ preventScroll: true });
     const applySelection = () => {
       renderRuntimeStatusPlane(target, payload, {
         ...resolvedOptions,
         selectedFilter: model.selectedFilter,
-        selectedDetail: node.getAttribute("data-runtime-detail") || "",
+        selectedDetail: selected ? "" : key,
       });
     };
     // Some mesh entries are nested in a selectable panel. Only the nearest one owns the event.
-    const owns = (event: Event) => event.target instanceof Element && event.target.closest("[data-runtime-detail]") === node;
+    const owns = (event: Event) => event.target instanceof Element &&
+      event.target.closest("[data-runtime-detail], .desktop-runtime-plane__mesh-item") === node;
     node.addEventListener("click", event => { if (owns(event)) applySelection(); });
     node.addEventListener("keydown", (event) => {
-      if (owns(event) && (event.key === "Enter" || event.key === " ")) {
+      if (!owns(event)) return;
+      if (event.key === "Enter" || event.key === " " || (selected && event.key === "Escape")) {
         event.preventDefault();
-        applySelection();
+        if (!event.repeat) applySelection();
       }
     });
   });

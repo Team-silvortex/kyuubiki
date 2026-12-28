@@ -221,6 +221,57 @@ fn omitted_tolerance_retains_the_documented_default() {
 }
 
 #[test]
+fn local_extensions_survive_large_accumulated_displacements_at_every_load_step() {
+    let count = 128;
+    let tolerance = 1.0e-12;
+    let input = SolveNonlinearSpring1dRequest {
+        nodes: (0..=count)
+            .map(|i| NonlinearSpring1dNodeInput {
+                id: format!("n{i}"),
+                x: i as f64,
+                fix_x: i == 0,
+                load_x: if i == count { 350.0 } else { 0.0 },
+            })
+            .collect(),
+        elements: (0..count)
+            .map(|i| NonlinearSpring1dElementInput {
+                id: format!("e{i}"),
+                node_i: i,
+                node_j: i + 1,
+                stiffness: 25_000.0,
+                cubic_stiffness: 1_200.0,
+            })
+            .collect(),
+        load_steps: Some(4),
+        max_iterations: Some(24),
+        tolerance: Some(tolerance),
+    };
+    for sign in [1.0, -1.0] {
+        let mut request = input.clone();
+        request.nodes[count].load_x *= sign;
+        let result = solve_nonlinear_spring_1d(&request).unwrap();
+        assert!(result.converged, "{:?}", result.steps);
+        assert_eq!(result.steps.len(), 4);
+        for step in &result.steps {
+            assert!(step.converged && step.residual_norm <= tolerance);
+        }
+        let mut position = 0.0;
+        let mut residual = 0.0_f64;
+        for (i, element) in result.elements.iter().enumerate() {
+            let u = element.extension;
+            close(element.force, 25_000.0 * u + 1_200.0 * u.powi(3));
+            close(element.force, sign * 350.0);
+            position += u;
+            close(result.nodes[i + 1].ux, position);
+            let next = result.elements.get(i + 1).map_or(sign * 350.0, |e| e.force);
+            residual = residual.max((element.force - next).abs());
+        }
+        assert_eq!(residual, result.residual_norm);
+        assert!(residual <= tolerance);
+    }
+}
+
+#[test]
 fn floating_point_precision_limits_never_relax_the_requested_tolerance() {
     let tolerance = f64::from_bits(1);
     let mut failures = 0;

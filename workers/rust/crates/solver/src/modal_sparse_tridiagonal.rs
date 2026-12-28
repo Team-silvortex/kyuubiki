@@ -1,25 +1,45 @@
-use super::{SparseEigenpair, SparseMassNormalizedOperator, approximately_equal, l2_norm};
+use super::{
+    ReducedSparseModalSystem, SparseEigenpair, SparseMassNormalizedOperator, approximately_equal,
+    l2_norm,
+};
 use crate::linear_algebra::stable_l2_norm;
 use crate::modal_tridiagonal::smallest_tridiagonal_eigenpair;
 use crate::solver_control::{SolverStage, checkpoint, checkpoint_chunk};
+
+#[path = "modal_axial_pencil.rs"]
+mod axial;
 
 struct TridiagonalStiffness {
     diagonal: Vec<f64>,
     upper: Vec<f64>,
 }
 
+impl ReducedSparseModalSystem {
+    pub(crate) fn first_frame_chain_mode(
+        &self,
+        tolerance: f64,
+    ) -> Option<Result<SparseEigenpair, String>> {
+        self.operator
+            .prepare_tridiagonal_eigenpair(tolerance, Some(&self.mass))
+            .transpose()
+    }
+}
+
 impl SparseMassNormalizedOperator {
     /// Decline unsupported topology, but propagate range errors and cancellation.
+    #[cfg(test)]
     pub(crate) fn smallest_tridiagonal_eigenpair(
         &self,
         tolerance: f64,
     ) -> Option<Result<SparseEigenpair, String>> {
-        self.prepare_tridiagonal_eigenpair(tolerance).transpose()
+        self.prepare_tridiagonal_eigenpair(tolerance, None)
+            .transpose()
     }
 
     fn prepare_tridiagonal_eigenpair(
         &self,
         tolerance: f64,
+        physical_mass: Option<&[f64]>,
     ) -> Result<Option<SparseEigenpair>, String> {
         if !tolerance.is_finite() || tolerance <= 0.0 {
             return Err("tridiagonal modal tolerance must be finite and positive".into());
@@ -29,6 +49,13 @@ impl SparseMassNormalizedOperator {
         };
         if let Some(pair) = self.uniform_chain_from(&coefficients, tolerance)? {
             return Ok(Some(pair));
+        }
+        if let Some(mass) = physical_mass {
+            if let Some(mode) = axial::first_mode(&coefficients, mass, tolerance)? {
+                return self
+                    .checked_chain_mode(mode.value, mode.vector, mode.iterations, tolerance)
+                    .map(Some);
+            }
         }
         let TridiagonalStiffness {
             mut diagonal,
@@ -164,6 +191,17 @@ impl SparseMassNormalizedOperator {
             *value /= norm;
             checkpoint_chunk(SolverStage::ResultTotals, index + 1, size)?;
         }
+        self.checked_chain_mode(eigenvalue, vector, 0, tolerance)
+            .map(Some)
+    }
+
+    fn checked_chain_mode(
+        &self,
+        eigenvalue: f64,
+        vector: Vec<f64>,
+        iterations: usize,
+        tolerance: f64,
+    ) -> Result<SparseEigenpair, String> {
         let applied = self.apply(&vector)?;
         let mut residual_norm = 0.0_f64;
         let mut applied_norm = 0.0_f64;
@@ -178,21 +216,21 @@ impl SparseMassNormalizedOperator {
             checkpoint(SolverStage::ResidualValidate, block * 64 + values.len())?;
         }
         let residual_scale = applied_norm.max(eigenvalue.abs());
-        // Preserve the existing bounded f64 floor for cancellation in long uniform chains.
+        // The public f64 vector is checked separately from the unrounded mode.
         let relative_floor = 2.0e-4;
         if !(residual_norm.is_finite() && residual_scale.is_finite() && residual_scale > 0.0)
             || residual_norm > tolerance.max(relative_floor) * residual_scale
         {
             return Err(format!(
-                "uniform axial modal residual is too large ({residual_norm:.6e})"
+                "axial modal residual is too large ({residual_norm:.6e})"
             ));
         }
-        Ok(Some(SparseEigenpair {
+        Ok(SparseEigenpair {
             eigenvalue,
-            iterations: 0,
+            iterations,
             residual_norm,
             vector,
-        }))
+        })
     }
 }
 

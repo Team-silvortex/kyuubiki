@@ -54,7 +54,14 @@ function mount(field) {
     const header = document.createElement("header");
     const shortcut = document.createElement("kbd");
     shortcut.textContent = detectDesktopPlatform() === "macos" ? "⌘ ," : "Ctrl + ,";
-    header.append(title, shortcut);
+    header.append(title);
+    // Keep the original node so a late host version read also updates Settings.
+    const version = document.querySelector("[data-desktop-version]");
+    if (version) {
+        header.append(version);
+        version.hidden = false;
+    }
+    header.append(shortcut);
     const close = document.createElement("button");
     close.type = "button";
     const open = document.createElement("button");

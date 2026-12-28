@@ -95,8 +95,8 @@ pub use operator_task_ir::{
     summarize_operator_task_execution_checked, verify_operator_task_digest,
 };
 pub use solver_execution_capability::{
-    AGENT_BUILTIN_SOLVER_OPERATOR_IDS, SolverExecutionCapability, SolverExecutionCapabilityReport,
-    check_operator_task_execution_capability,
+    AGENT_BUILTIN_SOLVER_OPERATOR_IDS, AgentBuiltinSolver, SolverExecutionCapability,
+    SolverExecutionCapabilityReport, check_operator_task_execution_capability,
 };
 pub use task_digest_v2::{TASK_DIGEST_FIXED15_V1, TASK_DIGEST_TYPED_V2};
 pub use types::acoustic::*;

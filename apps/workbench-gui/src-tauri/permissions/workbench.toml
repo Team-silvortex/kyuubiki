@@ -51,7 +51,7 @@ commands.allow = ["set_workbench_panel_layout"]
 [[permission]]
 identifier = "allow-checkpoint-recovery"
 description = "Manage only bounded checkpoint identity metadata in a fixed application-owned journal; no paths, payloads or credentials."
-commands.allow = ["list_checkpoint_intents", "reserve_checkpoint_intent", "remove_checkpoint_intent"]
+commands.allow = ["list_checkpoint_intents", "reserve_checkpoint_intent", "bind_checkpoint_receipt", "remove_checkpoint_intent"]
 
 [[permission]]
 identifier = "allow-direct-execution-journal"

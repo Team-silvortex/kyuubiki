@@ -7,6 +7,9 @@ pub(crate) fn print_human_report(report: &Value) {
         field(report, "expected"),
         field(report, "current_development_version")
     );
+    if let Some(revision) = report["current_source_revision"].as_str() {
+        println!("Source revision: {revision}");
+    }
     println!();
     let exact = array(report, "exact_checks");
     let failed = exact

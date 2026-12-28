@@ -245,7 +245,7 @@ html[data-theme="graphite"], html:not([data-theme]) {
 }
 .workbench-shell .canvas-panel:not(.canvas-panel--immersive) .canvas-layout { padding: 0; }
 .workbench-shell .canvas-layout__main, .workbench-shell .canvas-layout__chrome { gap: 1px; }
-.workbench-shell[data-workbench-window-mode] .canvas-layout :is(.viewport-render-bar,.viewport-window-bar) {
+.workbench-shell[data-workbench-window-mode] .canvas-layout .viewport-window-bar {
   margin: 0;
   border: 0;
   border-radius: 0;
@@ -372,9 +372,6 @@ html[data-theme="graphite"], html:not([data-theme]) {
   grid-column: span 3;
 }
 
-@media (max-width: 1160px) {
-  .workbench-shell .rail-brand span { display: none; }
-}
 @media (max-width: 980px) {
   .workbench-shell[data-workbench-stack-panels="true"] .app-rail { flex-wrap: nowrap; gap: 6px; }
   .workbench-shell .rail-button { flex: 1; }

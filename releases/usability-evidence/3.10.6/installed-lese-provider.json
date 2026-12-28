@@ -1,0 +1,232 @@
+{
+  "schema_version": "kyuubiki.scoped-evidence/v1",
+  "checkpoint": "daji 3.10.6",
+  "platform": "macos-arm64",
+  "paradigm": "gui_automation",
+  "grade": "qualified",
+  "observed_on": "2026-12-27",
+  "record": "reports/installed-optical-3106.md",
+  "qualification_id": "hub-lese-installed-provider",
+  "claim_id": "hub-installed-lese-provider-3106",
+  "scope": "installed/cloud-model/blank-project/three-shells/reopen",
+  "module_id": "hub-shell",
+  "dimension": "execution",
+  "observation": "Installed Hub approved one blank-project visit per run. The cloud provider authored Lese, Installer inspected the pool and Workbench solved and confirmed the selected trial. These facts are from the observed sessions, not implied by a startup receipt or an HTML file.",
+  "readback": "Independent Python SDK job, version and result per trial. Compared inputs, nodal readings and metrics with each local Hub export; reassembled stiffness and checked equilibrium. Offline Chromium reopened the exact HTML with JavaScript disabled and zero external requests.",
+  "provider_transport": "OpenAI Chat Completions",
+  "versions": {
+    "lese": "0.5.1",
+    "agent_hosts": 1
+  },
+  "offline_widths_px": [
+    320,
+    390,
+    768,
+    1080,
+    1600
+  ],
+  "counts": {
+    "studies": 3,
+    "model_calls": 21,
+    "automatic_solves": 15,
+    "sdk_reads": 45,
+    "html_reopens": 3
+  },
+  "runs": [
+    {
+      "hub_sha256_prefix": "dbe4331633",
+      "startup_record": "releases/usability-evidence/3.10.6/macos-installed-desktop-smoke.json",
+      "project": "dabf14935ca4da3b",
+      "html_sha256": "3f78cceaee3348651a27168a1323688b3602f7b8bd586f516e8dfa8050da40fd",
+      "agent_count": 2,
+      "model": "gpt-6.3-astra",
+      "calls": 5,
+      "model_ms": 26770,
+      "jobs": [
+        {
+          "job": "aaaa1a6a0fd9ee7e",
+          "version": "12705aaf6514f04f",
+          "displacement_mm": 0.03623450839547245,
+          "stress_mpa": 8.948813535666535,
+          "energy_j": 0.003661671095479224,
+          "volume_mm3": 13002.891371671407,
+          "view": "iso"
+        },
+        {
+          "job": "38bd4f002e81b9e4",
+          "version": "4f7138d15a2ebb37",
+          "displacement_mm": 0.04831267786062994,
+          "stress_mpa": 11.931751380888713,
+          "energy_j": 0.004882228127305633,
+          "volume_mm3": 9752.168528753555,
+          "view": "top"
+        },
+        {
+          "job": "44b780acb5d66625",
+          "version": "227d364c0545919f",
+          "displacement_mm": 0.0724690167909449,
+          "stress_mpa": 17.89762707133307,
+          "energy_j": 0.007323342190958448,
+          "volume_mm3": 6501.445685835703,
+          "view": "front"
+        }
+      ],
+      "passed": [
+        1,
+        2,
+        3
+      ],
+      "selected": 3
+    },
+    {
+      "hub_sha256_prefix": "d728262413",
+      "startup_record": "releases/usability-evidence/3.10.6/macos-installed-desktop-smoke-atomic.json",
+      "project": "438918df916f24ad",
+      "html_sha256": "156f868014e47ede96fbba3599d2914138219e08161d75a64157d62eee9b8417",
+      "agent_count": 2,
+      "model": "gpt-6.3-astra",
+      "calls": 8,
+      "model_ms": 39294,
+      "jobs": [
+        {
+          "job": "7ca384ce13f4f148",
+          "version": "9db13688270b816a",
+          "displacement_mm": 0.4168485469283647,
+          "stress_mpa": 23.504581978014816,
+          "energy_j": 0.02437044621826954,
+          "volume_mm3": 6921.55881318568,
+          "view": "top"
+        },
+        {
+          "job": "cdaa6642ea9caf04",
+          "version": "3e0c491d1fa0f06f",
+          "displacement_mm": 0.44377573618076804,
+          "stress_mpa": 26.11620219779423,
+          "energy_j": 0.02602586681524641,
+          "volume_mm3": 6549.402931867112,
+          "view": "iso"
+        },
+        {
+          "job": "98897cda90e97158",
+          "version": "410de7d185abbc2b",
+          "displacement_mm": 0.46316505214262743,
+          "stress_mpa": 26.11620219779423,
+          "energy_j": 0.027078273575855037,
+          "volume_mm3": 6229.402931867111,
+          "view": "top"
+        },
+        {
+          "job": "133ad42b753a0000",
+          "version": "ab204fd90cd5ae32",
+          "displacement_mm": 0.4363253340339518,
+          "stress_mpa": 23.504581978014812,
+          "energy_j": 0.025422852978878148,
+          "volume_mm3": 6601.558813185679,
+          "view": "iso"
+        },
+        {
+          "job": "d6538f70df444006",
+          "version": "3326e9f670e42086",
+          "displacement_mm": 0.4499122757278232,
+          "stress_mpa": 26.295917690477165,
+          "energy_j": 0.026391247341596414,
+          "volume_mm3": 6541.389391031821,
+          "view": "top"
+        },
+        {
+          "job": "5843875eec9c05f1",
+          "version": "2233e6b7ee578695",
+          "displacement_mm": 0.4499976492859947,
+          "stress_mpa": 26.298408599551433,
+          "energy_j": 0.026396331230016244,
+          "volume_mm3": 6541.279873514939,
+          "view": "iso"
+        }
+      ],
+      "passed": [
+        1,
+        2,
+        4,
+        5,
+        6
+      ],
+      "selected": 6
+    },
+    {
+      "hub_sha256_prefix": "d728262413",
+      "startup_record": "releases/usability-evidence/3.10.6/macos-installed-desktop-smoke-atomic.json",
+      "project": "f0d61d00dd928b62",
+      "html_sha256": "db2f6bd9753f8a650cae0035e3c52ba21afcc172bf066b0ebf144727f877eafa",
+      "agent_count": 2,
+      "model": "gpt-6.3-astra",
+      "calls": 8,
+      "model_ms": 37887,
+      "jobs": [
+        {
+          "job": "c29a963db6eab80c",
+          "version": "adb5b01df35f4c03",
+          "displacement_mm": 0.417265395475293,
+          "stress_mpa": 23.528086559992822,
+          "energy_j": 0.02441921148115228,
+          "volume_mm3": 6921.55881318568,
+          "view": "top"
+        },
+        {
+          "job": "fe24a5d6e44ba29b",
+          "version": "dcfbc8fbc26396a0",
+          "displacement_mm": 0.44421951191694886,
+          "stress_mpa": 26.142318399992025,
+          "energy_j": 0.02607794457474373,
+          "volume_mm3": 6549.402931867112,
+          "view": "iso"
+        },
+        {
+          "job": "01659e8bfcfdb6a9",
+          "version": "c2da37807b5f24b8",
+          "displacement_mm": 0.4636282171947701,
+          "stress_mpa": 26.14231839999203,
+          "energy_j": 0.02713245720128033,
+          "volume_mm3": 6229.402931867111,
+          "view": "top"
+        },
+        {
+          "job": "b33dec35bbcb93b3",
+          "version": "0fd291f571f15800",
+          "displacement_mm": 0.4367616593679858,
+          "stress_mpa": 23.52808655999283,
+          "energy_j": 0.025473724107688896,
+          "volume_mm3": 6601.558813185679,
+          "view": "iso"
+        },
+        {
+          "job": "34dff3c77e84611b",
+          "version": "a585dcee36162f14",
+          "displacement_mm": 0.45036218800355104,
+          "stress_mpa": 26.32221360816764,
+          "energy_j": 0.026444056227526942,
+          "volume_mm3": 6541.389391031821,
+          "view": "top"
+        },
+        {
+          "job": "be2342e40ae67dce",
+          "version": "349e742cc020580a",
+          "displacement_mm": 0.4504476469352807,
+          "stress_mpa": 26.32470700815099,
+          "energy_j": 0.026449150288807514,
+          "volume_mm3": 6541.279873514939,
+          "view": "iso"
+        }
+      ],
+      "passed": [
+        1,
+        2,
+        4
+      ],
+      "selected": 2
+    }
+  ],
+  "limits": [
+    "No provider-side billing audit or raw grants in the record. Local exports are identified by SHA-256, not published.",
+    "Only three completed synthetic runs, not a success rate. One host and two local Agents; no remote execution, restart, model replacement or operator handback is qualified here."
+  ]
+}

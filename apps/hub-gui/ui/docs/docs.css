@@ -194,6 +194,11 @@ h3 {
   overflow-wrap: anywhere;
 }
 
+.docs-automation-tutorial p a:not(.docs-link) {
+  color: #a9d6ff;
+  text-underline-offset: 0.15em;
+}
+
 .docs-automation-tutorial pre,
 .docs-automation-tutorial details {
   overflow-x: auto;

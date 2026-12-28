@@ -284,6 +284,51 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskCheckpointEvidenceTest do
     assert corrected_plan["recovery_actions"] == ["rebuild_task_ir_and_recompute_digest"]
   end
 
+  test "lossy checkpoint summaries cannot turn contradictory success into permission to archive" do
+    good = batch()
+    assert {:ok, execution} = Executor.execute_batch(good)
+
+    for {key, value} <- [
+          {"digest_algorithm", "other"},
+          {"operator_task_batch_execution_contract", "other"},
+          {"ok", false},
+          {"error_code", "unconfirmed"},
+          {"requested_mode", "preflight"}
+        ] do
+      assert {:ok, checkpoint} =
+               Run.checkpoint_checked(good, execution: Map.put(execution, key, value))
+
+      assert {:ok, plan} = Run.resume_plan(good, Jason.decode!(Jason.encode!(checkpoint)))
+      assert plan["next_action"] == "resolve_incomplete_cases", key
+      assert plan["target_case_ids"] == ~w(case-a case-b)
+      assert plan["automatic_replay_allowed"] == false
+    end
+  end
+
+  test "contradictory completed rows preserve only the other case after JSON reopen" do
+    good = batch()
+    assert {:ok, execution} = Executor.execute_batch(good)
+
+    for {key, value} <- [
+          {"ok", false},
+          {"requested_mode", "preflight"},
+          {"blocked_stage", "fetch_package"},
+          {"provenance_receipt", %{"task_id" => "task-b"}},
+          {"validation_receipt", %{"digest_verified" => false}},
+          {"result", %{"execution_runtime_status" => "agent_engine_solver_executed"}}
+        ] do
+      changed = put_in(execution, ["results", Access.at(0), key], value)
+      assert {:ok, checkpoint} = Run.checkpoint_checked(good, execution: changed)
+      assert {:ok, plan} = Run.resume_plan(good, Jason.decode!(Jason.encode!(checkpoint)))
+      assert plan["next_action"] == "resolve_incomplete_cases", key
+      assert plan["target_case_ids"] == ["case-a"]
+      assert plan["automatic_replay_allowed"] == false
+
+      assert [%{"case_id" => "case-b"}] =
+               checkpoint["execution"]["completion_evidence"]["completed_tasks"]
+    end
+  end
+
   defp batch do
     tasks =
       for id <- ~w(a b) do

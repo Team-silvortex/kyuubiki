@@ -42,16 +42,75 @@ defmodule KyuubikiWeb.Library.CheckpointRequest do
 
   # A read-only receipt lookup never needs or returns the submitted mesh payload.
   # Unknown means not observed yet, not permission to submit a replacement write.
-  def status(nil, _exists?), do: %{"status" => "unknown"}
+  def lookup(operation, parent, id, get) do
+    key = lookup_key(operation, parent, id)
 
-  def status(receipt, exists?) do
-    %{
-      "status" => if(exists?, do: "committed", else: "deleted"),
-      "project_id" => receipt.project_id,
-      "model_id" => receipt.model_id,
-      "version_id" => receipt.version_id
-    }
+    case get.(:receipt, key) do
+      nil ->
+        {:ok, %{"status" => "unknown"}}
+
+      %{request_key: ^key} = receipt ->
+        # The separate write-time response, not today's head or a second lookup
+        # of the same index, identifies the version even after it was deleted.
+        with {:ok, {project, model, version}} <- original_ids(receipt, operation, parent),
+             {:ok, status} <- availability(get.(:model, model), get.(:version, version), receipt) do
+          {:ok,
+           %{
+             "status" => status,
+             "project_id" => project,
+             "model_id" => model,
+             "version_id" => version,
+             "write_identity" =>
+               digest(["checkpoint-origin/v1", key, project, model, version, status])
+           }}
+        end
+
+      _ ->
+        {:error, :checkpoint_receipt_mismatch}
+    end
   end
+
+  defp original_ids(receipt, operation, parent) do
+    version_field = if operation == :model, do: "latest_version_id", else: "version_id"
+    parent_field = if operation == :model, do: "project_id", else: "model_id"
+
+    with %{response_meta: %{"project_id" => project, "model_id" => model} = meta} <- receipt,
+         ^parent <- meta[parent_field],
+         version when is_binary(version) and version != "" <- meta[version_field],
+         true <- is_binary(model) and model != "" and is_binary(project) and project != "",
+         %{project_id: ^project, model_id: ^model, version_id: ^version} <- receipt do
+      {:ok, {project, model, version}}
+    else
+      _ -> {:error, :checkpoint_receipt_mismatch}
+    end
+  end
+
+  defp availability(model, version, receipt) do
+    cond do
+      is_nil(model) and is_nil(version) ->
+        {:ok, "deleted"}
+
+      not same_owner?(model, receipt) ->
+        {:error, :checkpoint_receipt_mismatch}
+
+      is_nil(version) ->
+        {:ok, "deleted"}
+
+      same_owner?(version, receipt) and field(version, :version_id) == receipt.version_id ->
+        {:ok, "committed"}
+
+      true ->
+        {:error, :checkpoint_receipt_mismatch}
+    end
+  end
+
+  defp same_owner?(row, receipt) do
+    is_map(row) and field(row, :project_id) == receipt.project_id and
+      field(row, :model_id) == receipt.model_id
+  end
+
+  # Ecto fields are atoms; the memory store uses the wire representation.
+  defp field(row, name), do: Map.get(row, name, Map.get(row, Atom.to_string(name)))
 
   def receipt(identity, response, operation) do
     version_id =

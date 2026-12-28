@@ -396,14 +396,14 @@ export const HUB_I18N_EN = {
     guides: {
       overviewTroubleshootingTitle: "Find the shortest path",
       overviewTroubleshootingCopy: "Use the first-line support notes before you dive into deeper runtime or packaging details.",
-      operationsCopy: "Use this when you need the runtime, stack, or operator path explained as a coherent workflow.",
-      troubleshootingCopy: "Use the shortest failure path before you dig into full logs or packaging output.",
+      operationsCopy: "Learn how services and operators work together.",
+      troubleshootingCopy: "Check settings, service status and logs by symptom.",
       accuracyTitle: "Read the trust story",
       accuracyCopy: "These are the documents that explain what the current line is trying to verify and why that matters before daji.",
       accuracyPlanTitle: "Accuracy plan",
-      accuracyPlanCopy: "See the long-line plan for verified baselines, benchmark expansion, and solver trust.",
+      accuracyPlanCopy: "Review the solver verification plan.",
       accuracyBaselinesTitle: "Accuracy baselines",
-      accuracyBaselinesCopy: "Read which benchmark families are already locked into regression and which are still next.",
+      accuracyBaselinesCopy: "Check which benchmarks are covered by regression tests.",
     },
     assistant: {
       close: "Close",

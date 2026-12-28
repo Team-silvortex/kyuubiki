@@ -31,12 +31,18 @@ export function trialFacts(row,language,goal) {
 
 // The export contains checked inputs, outputs and a minimal usage ledger.
 // Free-form prompts, provider bodies, labels, notes and credentials stay out.
-export function harnessDocument({history,selection,phase,jobs},usage,language,agents,goal="") {
+export function harnessDocument({history,selection,phase,jobs,previous},usage,language,agents,goal="") {
+  if (previous) {
+    if (!publicModelId(previous.model) || !publicModelId(usage[0]?.model) || previous.count>=jobs)
+      throw Error("harness:incomplete");
+    goal=previous.goal;
+    usage=[...previous.usage.map(entry=>({...entry,model:previous.model})),...usage];
+  }
   if (phase!=="done" || history.length!==jobs || !Number.isInteger(selection) || !history[selection-1] ||
       usage.length<=jobs || usage.length>harness.maxCalls) throw Error("harness:incomplete");
   const zh=language.startsWith("zh");
   const {modelCalls,ms,counts}=studyUsage(usage);
-  const planner=usage[0].model;
+  const planner=previous ? undefined : usage[0].model;
   const trials=[],facts=[];
   for (const item of history) {
     const {trial,projectId,modelId,versionId,jobId,workerId,metrics,readings}=item;
@@ -63,14 +69,18 @@ export function harnessDocument({history,selection,phase,jobs},usage,language,ag
   const conflict=selectionConflict(trials,selection,requirements(goal));
   if (conflict) throw Error("harness:"+conflict);
   const tools=capabilityCards([...new Set(trials.map(row=>row.input.tool))].sort());
-  const calls=[publicModelId(planner) && planner,"API × "+modelCalls.length,(ms/1000).toFixed(2)+" s",
+  const trail=previous && [previous.model+" × "+previous.usage.length,
+    usage.at(-1).model+" × "+(usage.length-previous.usage.length)].join(" → ");
+  const calls=[trail || (publicModelId(planner) && planner),"API × "+modelCalls.length,(ms/1000).toFixed(2)+" s",
     counts && "↑ "+counts.input+" ↓ "+counts.output+" tokens"].filter(Boolean).join(" · ");
   return JSON.stringify({
     format:harness.protocol,jobGroup:trials[0].projectId,progress:{phase,jobs},selection,
     trials,tools,modelCalls,...(publicModelId(planner) && {planner}),
     readout:{language,caption:"Kyuubiki · Harness / Lese",
       title:(zh?"试算记录 · 模型选择 #":"Trial record · model selection #")+selection,facts,
-      notes:[calls,zh?"明细列出各次输入、节点读数、版本与任务编号。":"Details include each input, nodal readings, version and job IDs."],
+      notes:[calls,...(previous?[zh?"工程回读 "+previous.count+" 组 · 接续新算 "+(jobs-previous.count)+" 组" :
+        previous.count+" read back from project · "+(jobs-previous.count)+" new solves"]:[]),
+        zh?"明细列出各次输入、节点读数、版本与任务编号。":"Details include each input, nodal readings, version and job IDs."],
       caution:zh?"选中方案由模型建议。已核对保存的计算结果，未验证设计满足工程要求。":
         "Selection is the model’s recommendation. Stored results were checked, not design suitability.",
       spec:zh?"项目":"Project",details:zh?"完整数值记录":"Full numeric record"},

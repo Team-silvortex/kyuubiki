@@ -4,7 +4,9 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskCompletion do
   @identity_fields ~w(task_id task_digest operator_id program_id)
   @pending_states ~w(verified_pending_execution verified_pending_engine_execution ready_for_package_resolution blocked)
   @failure_states ~w(failed error cancelled)
-  @blocking_fields ~w(blocking_stage blocking_reason required_action)
+  @blocking_fields ~w(blocking_stage blocking_reason blocking_owner required_action)
+  @executed_runtimes ~w(agent_native_builtin_executed agent_engine_solver_executed external_operator_package_executed)
+  @failure_fields ~w(error error_code failure_receipt operator_task_failure_receipt blocked_stage)
   alias KyuubikiWeb.Orchestra.OperatorTaskFailure
 
   @spec agent_receipt(map(), term()) :: {:ok, map()} | {:error, term()}
@@ -75,11 +77,27 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskCompletion do
     end)
   end
 
+  def success_envelope?(result) do
+    Map.get(result, "ok", true) === true and Enum.all?(@failure_fields, &is_nil(result[&1])) and
+      Map.get(result, "requested_mode", "execute") == "execute" and
+      (not Map.has_key?(result, "execution_runtime_status") or
+         result["execution_runtime_status"] in @executed_runtimes)
+  end
+
+  def completed_batch_row?(expected, row) do
+    Enum.all?(~w(task_id task_digest operator_id), &(row[&1] == expected[&1])) and
+      Map.get(row, "program_id", expected["program_id"]) == expected["program_id"] and
+      validate_mirrors(expected, row) == :ok and success_envelope?(row) and admitted?(row) and
+      executed_readiness?(row["execution_readiness"])
+  end
+
   defp execution_status(%{"operator_task_ir_status" => "executed"} = result) do
     cond do
-      result["ok"] == false or not is_nil(result["error"]) or
-        not is_nil(result["failure_receipt"]) or not is_nil(result["blocked_stage"]) ->
+      not success_envelope?(result) ->
         invalid("completion")
+
+      not admitted?(result) ->
+        invalid("admission_report")
 
       not is_map(result["result"]) ->
         invalid("result")
@@ -114,8 +132,17 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskCompletion do
 
   defp execution_status(_result), do: invalid("operator_task_ir_status")
 
-  def executed_readiness?(%{"status" => "executed", "ready_to_dispatch" => true} = readiness),
-    do: Enum.all?(@blocking_fields, &is_nil(readiness[&1]))
+  defp admitted?(%{"admission_report" => report} = result) do
+    is_map(report) and report["accepted"] === true and report["violations"] == [] and
+      report["operator_id"] == result["operator_id"] and report["task_id"] == result["task_id"]
+  end
+
+  defp admitted?(_), do: true
+
+  def executed_readiness?(%{"status" => "executed", "ready_to_dispatch" => true} = readiness) do
+    Map.get(readiness, "requested_mode", "execute") == "execute" and
+      Enum.all?(@blocking_fields, &is_nil(readiness[&1]))
+  end
 
   def executed_readiness?(_readiness), do: false
 

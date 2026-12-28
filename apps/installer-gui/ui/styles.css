@@ -13,9 +13,8 @@
   --line: rgba(108, 115, 126, 0.34);
   --text: #e8edf5;
   --muted: #9da7b6;
-  --accent: #f5a623;
-  --accent-soft: rgba(245, 166, 35, 0.16);
-  --accent-strong: rgba(245, 166, 35, 0.28);
+  --accent: var(--dock-blue);
+  --accent-soft: var(--dock-selected);
   --ok: #1f7a4c;
   --warn: #bf6b18;
   --shadow: var(--desktop-shadow-strong);
@@ -26,10 +25,7 @@ body {
   min-height: 100vh;
   font-family: var(--desktop-font-family);
   color: var(--text);
-  background:
-    radial-gradient(circle at top left, rgba(245, 166, 35, 0.14), transparent 26%),
-    radial-gradient(circle at bottom right, rgba(111, 167, 255, 0.08), transparent 24%),
-    linear-gradient(180deg, #202329 0%, var(--bg) 100%);
+  background: var(--dock-base);
 }
 
 .shell {
@@ -57,12 +53,6 @@ body {
   text-transform: uppercase;
   color: var(--muted);
   font-size: 0.78rem;
-}
-
-.desktop-shell-chip--shell {
-  background: linear-gradient(180deg, rgba(245, 166, 35, 0.22), rgba(73, 78, 87, 0.94));
-  border-color: rgba(245, 166, 35, 0.3);
-  color: #ffd596;
 }
 
 h1,
@@ -109,10 +99,9 @@ h3 {
 
 .completion-banner {
   grid-area: status;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  display: flex;
   align-items: center;
-  gap: 10px;
+  overflow-wrap: anywhere;
   min-height: 44px;
   margin: 0;
   padding: 9px 14px;
@@ -130,19 +119,9 @@ h3 {
   display: none;
 }
 
-@media (max-width: 720px) {
-  .shell {
-    padding: 18px;
-  }
-
-  .completion-banner {
-    grid-template-columns: 1fr;
-  }
-}
-
 @media (max-width: 840px) {
   .shell {
-    grid-template-rows: auto auto auto;
+    grid-template-rows: auto 1fr auto;
     height: auto;
     min-height: 100vh;
     overflow: visible;

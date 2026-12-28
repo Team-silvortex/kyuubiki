@@ -33,10 +33,9 @@ export function WorkbenchAppRail({
 }: WorkbenchAppRailProps) {
   return (
     <aside className="app-rail panel">
-      <div className="rail-brand">
+      <div className="rail-brand" title={`${shortTitle} · ${KYUUBIKI_DISPLAY_VERSION_LABEL}`}>
         <img alt={`${shortTitle} mark`} className="rail-brand__mark" src="/kyuubiki.png" />
         <strong>{shortTitle}</strong>
-        <span>{KYUUBIKI_DISPLAY_VERSION_LABEL}</span>
       </div>
       <div className="rail-nav">
         {railItems.map((item) => (

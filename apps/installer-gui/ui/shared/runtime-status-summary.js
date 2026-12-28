@@ -1,4 +1,5 @@
-import { buildRuntimeStatusModel, runtimeSelectionKey, selectRuntimeStatusModelDetail, selectRuntimeStatusModelFilter, } from "./runtime-status-model.js";
+import { buildRuntimeStatusModel, selectRuntimeStatusModelDetail, selectRuntimeStatusModelFilter, } from "./runtime-status-model.js";
+import { runtimeCardPresenter } from "./runtime-status-copy.js";
 function isRecord(value) {
     return Boolean(value && typeof value === "object");
 }
@@ -32,15 +33,15 @@ function buildRuntimeStateCard(runtime) {
     const deployment = String(runtime.deployment || runtime.mode || "local").toLowerCase();
     const runtimeType = String(runtime.type || runtime.kind || "runtime").toLowerCase();
     const authority = String(runtime.authority || runtime.controlMode || "").toLowerCase();
-    const note = normalizeMetric(runtime.note || runtime.summary || runtime.endpoint, "No details available.");
-    const badge = runtime.badgeLabel ?? sentenceCase(runtime.badge || state);
+    const note = normalizeMetric(runtime.note || runtime.summary || runtime.endpoint, "");
+    const badge = runtime.badgeLabel ?? (runtime.badge ? sentenceCase(runtime.badge) : "");
     const selectionKey = normalizeMetric(runtime.selectionKey, "");
     return `
-    <article class="desktop-runtime-plane__card ${runtime.isSelected ? "desktop-runtime-plane__card--selected" : ""} desktop-runtime-plane__card--deployment-${escapeHtml(deployment)} desktop-runtime-plane__card--type-${escapeHtml(runtimeType)} desktop-runtime-plane__card--state-${escapeHtml(state)} ${authority ? `desktop-runtime-plane__card--authority-${escapeHtml(authority)}` : ""}" ${selectionKey ? `data-runtime-detail="${escapeHtml(selectionKey)}"` : ""} tabindex="${selectionKey ? "0" : "-1"}">
+    <article class="desktop-runtime-plane__card desktop-runtime-plane__card--deployment-${escapeHtml(deployment)} desktop-runtime-plane__card--type-${escapeHtml(runtimeType)} desktop-runtime-plane__card--state-${escapeHtml(state)} ${authority ? `desktop-runtime-plane__card--authority-${escapeHtml(authority)}` : ""}" ${selectionKey ? `data-runtime-detail="${escapeHtml(selectionKey)}"` : ""} tabindex="${selectionKey ? "0" : "-1"}">
       <span class="desktop-runtime-plane__label">${escapeHtml(label)}</span>
       <strong class="desktop-runtime-plane__value desktop-shell-state desktop-shell-state--${escapeHtml(state)}">${escapeHtml(runtime.statusLabel ?? sentenceCase(state))}</strong>
-      <span class="desktop-runtime-plane__badge">${escapeHtml(badge)}</span>
-      <span class="desktop-runtime-plane__note">${escapeHtml(note)}</span>
+      ${badge ? `<span class="desktop-runtime-plane__badge">${escapeHtml(badge)}</span>` : ""}
+      ${note ? `<span class="desktop-runtime-plane__note">${escapeHtml(note)}</span>` : ""}
     </article>
   `;
 }
@@ -58,7 +59,7 @@ function buildTopologyItem(item) {
     const meta = Array.isArray(item.meta) ? item.meta : [];
     const selectionKey = normalizeMetric(item.selectionKey, "");
     return `
-    <div class="desktop-mesh-topology__item ${item.isSelected ? "desktop-mesh-topology__item--selected" : ""}" ${selectionKey ? `data-runtime-detail="${escapeHtml(selectionKey)}"` : ""} tabindex="${selectionKey ? "0" : "-1"}">
+    <div class="desktop-mesh-topology__item" ${selectionKey ? `data-runtime-detail="${escapeHtml(selectionKey)}"` : ""} tabindex="${selectionKey ? "0" : "-1"}">
       <div class="desktop-mesh-topology__item-head">
         <strong class="desktop-mesh-topology__item-title">${escapeHtml(title)}</strong>
         <div class="desktop-mesh-topology__item-meta">
@@ -100,7 +101,7 @@ function buildMeshPanel(panel) {
         classes.push("desktop-runtime-plane__mesh-panel--wide");
     const selectionKey = normalizeMetric(panel.selectionKey, "");
     return `
-    <section class="${classes.join(" ")} ${panel.isSelected ? "desktop-runtime-plane__mesh-panel--selected" : ""}" ${selectionKey ? `data-runtime-detail="${escapeHtml(selectionKey)}"` : ""} tabindex="${selectionKey ? "0" : "-1"}">
+    <section class="${classes.join(" ")}" ${selectionKey ? `data-runtime-detail="${escapeHtml(selectionKey)}"` : ""} tabindex="${selectionKey ? "0" : "-1"}">
       <span class="desktop-runtime-plane__mesh-label">${escapeHtml(normalizeMetric(panel.label, "Mesh panel"))}</span>
       <strong class="desktop-runtime-plane__mesh-title">${escapeHtml(normalizeMetric(panel.title, "Untitled"))}</strong>
       ${pills.length
@@ -111,7 +112,7 @@ function buildMeshPanel(panel) {
       ${items.length
         ? `<div class="desktop-runtime-plane__mesh-list">${items
             .map((item) => `
-                  <article class="desktop-runtime-plane__mesh-item ${item.isSelected ? "desktop-runtime-plane__mesh-item--selected" : ""}" ${item.selectionKey ? `data-runtime-detail="${escapeHtml(item.selectionKey)}"` : ""} tabindex="${item.selectionKey ? "0" : "-1"}">
+                  <article class="desktop-runtime-plane__mesh-item" ${item.selectionKey ? `data-runtime-detail="${escapeHtml(item.selectionKey)}"` : ""} tabindex="${item.selectionKey ? "0" : "-1"}">
                     <div class="desktop-runtime-plane__mesh-head">
                       <strong>${escapeHtml(normalizeMetric(item.title, item.id, "Item"))}</strong>
                       <span>${escapeHtml(normalizeMetric(item.meta, ""))}</span>
@@ -159,33 +160,6 @@ function normalizePayload(payload) {
         filters: Array.isArray(payload.filters) ? payload.filters : [],
         selectedFilter: normalizeMetric(payload.selectedFilter, ""),
         detailSelection: payload.detailSelection || null,
-    };
-}
-function applySelectionDecorators(model) {
-    const selectedKey = model.detailSelection?.key || "";
-    return {
-        ...model,
-        runtimes: model.runtimes.map((runtime) => ({
-            ...runtime,
-            selectionKey: runtimeSelectionKey(runtime),
-            isSelected: selectedKey === runtimeSelectionKey(runtime),
-        })),
-        meshPanels: model.meshPanels.map((panel, panelIndex) => ({
-            ...panel,
-            selectionKey: panel.detail ? `panel:${panelIndex}` : "",
-            isSelected: selectedKey === `panel:${panelIndex}`,
-            items: panel.items.map((item, itemIndex) => {
-                const selectionKey = `panel-item:${panelIndex}:${itemIndex}:${item.title || item.id || itemIndex}`;
-                return { ...item, selectionKey, isSelected: selectedKey === selectionKey };
-            }),
-        })),
-        topology: model.topology.map((section, sectionIndex) => ({
-            ...section,
-            items: section.items.map((item, itemIndex) => {
-                const selectionKey = `topology-item:${sectionIndex}:${itemIndex}:${item.title || item.id || itemIndex}`;
-                return { ...item, selectionKey, isSelected: selectedKey === selectionKey };
-            }),
-        })),
     };
 }
 function buildDetailPane(detailSelection) {
@@ -246,12 +220,13 @@ function normalizeRenderInputs(payload, options = {}) {
         const selectedDetail = typeof renderOptions.selectedDetail === "string" ? renderOptions.selectedDetail : "";
         const filteredModel = selectRuntimeStatusModelFilter(model, selectedFilter);
         return {
-            model: applySelectionDecorators(selectRuntimeStatusModelDetail(filteredModel, selectedDetail)),
+            model: selectRuntimeStatusModelDetail(filteredModel, selectedDetail),
             options: renderOptions,
         };
     }
+    const model = normalizePayload(payload);
     return {
-        model: normalizePayload(payload),
+        model: selectRuntimeStatusModelDetail(model, renderOptions.selectedDetail ?? model.detailSelection?.key ?? ""),
         options: renderOptions,
     };
 }
@@ -265,6 +240,30 @@ export function formatRuntimeStatusReport(payload, options = {}) {
     ]
         .filter(Boolean)
         .join("\n");
+}
+// Changing language is a display operation, never a fresh service observation.
+export function createRuntimeStatusView(target) {
+    let language = "en";
+    let snapshot;
+    function render() {
+        renderRuntimeStatusPlane(target, snapshot?.summary, {
+            healthPayload: snapshot?.healthPayload,
+            present: runtimeCardPresenter(language),
+        });
+    }
+    return {
+        show(summary, healthPayload) {
+            snapshot = summary || healthPayload ? { summary, healthPayload } : undefined;
+            render();
+        },
+        localize(next) {
+            if (language === next)
+                return;
+            language = next;
+            if (snapshot)
+                render();
+        },
+    };
 }
 export function renderRuntimeStatusPlane(target, payload, options = {}) {
     if (!target)
@@ -301,24 +300,32 @@ export function renderRuntimeStatusPlane(target, payload, options = {}) {
     });
     target.querySelectorAll("[data-runtime-detail]").forEach((node) => {
         const key = node.dataset.runtimeDetail;
-        node.setAttribute("aria-current", String(key === model.detailSelection?.key));
+        const selected = key === model.detailSelection?.key;
+        node.setAttribute("aria-current", String(selected));
+        node.setAttribute("aria-expanded", String(selected));
+        if (!node.classList.contains("desktop-runtime-plane__mesh-panel"))
+            node.setAttribute("role", "button");
         if (focused?.runtimeDetail === key)
             node.focus({ preventScroll: true });
         const applySelection = () => {
             renderRuntimeStatusPlane(target, payload, {
                 ...resolvedOptions,
                 selectedFilter: model.selectedFilter,
-                selectedDetail: node.getAttribute("data-runtime-detail") || "",
+                selectedDetail: selected ? "" : key,
             });
         };
         // Some mesh entries are nested in a selectable panel. Only the nearest one owns the event.
-        const owns = (event) => event.target instanceof Element && event.target.closest("[data-runtime-detail]") === node;
+        const owns = (event) => event.target instanceof Element &&
+            event.target.closest("[data-runtime-detail], .desktop-runtime-plane__mesh-item") === node;
         node.addEventListener("click", event => { if (owns(event))
             applySelection(); });
         node.addEventListener("keydown", (event) => {
-            if (owns(event) && (event.key === "Enter" || event.key === " ")) {
+            if (!owns(event))
+                return;
+            if (event.key === "Enter" || event.key === " " || (selected && event.key === "Escape")) {
                 event.preventDefault();
-                applySelection();
+                if (!event.repeat)
+                    applySelection();
             }
         });
     });

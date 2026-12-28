@@ -17,6 +17,8 @@ const phases={
   preview:["Building the model","建立模型"], save:["Saving a new model","保存新模型"],
   solve:["Preparing to solve","准备求解"], verify:["Reading back the saved job","回读计算记录"],
   inspect:["Inspecting the solved model","查看已求解模型"],
+  restore:["Rechecking the project and saved jobs","核对原工程和已保存任务"],
+  archive:["Saving and verifying project scripts","保存并回读工程脚本"],
   finish:["Verifying the handoff","核对交接"],
 };
 
@@ -49,7 +51,8 @@ export default function HarnessStudy() {
   // but its measurements must not be attributed to the new input.
   const visible=p?.rows.find(matchesEditor);
   const displayed=row && (!p?.trial || p.trial.input===row.input) && visible===row;
-  const verified=view.mode==="done" && p?.selected && displayed;
+  const parked=view.mode==="done" && p?.phase==="archive" && displayed;
+  const verified=view.mode==="done" && (parked || (p?.selected && displayed));
   const ordinal=p?.trial ? (p.trial.input===row?.input ? row.trial : p.rows.length+1) : undefined;
   const running=view.mode==="checking" || view.mode==="live";
   const reviewSpatialResult=!!((running || verified) && visible);
@@ -66,6 +69,7 @@ export default function HarnessStudy() {
   const waiting=solving && view.pending==="solve" ? (zh ? "等待求解回执" : "Awaiting solve receipt") : null;
   const title=view.expired ? t.expired : superseded ? t.superseded :
     running ? receipt?.label ?? waiting ?? phases[p?.phase??"pair"][Number(zh)] :
+    parked ? (zh ? "已存档 · 回 Hub 选择模型接续" : "Saved · Resume with a model in Hub") :
     verified ? (zh ? "正在显示所选方案" : "Viewing the selected trial") :
     lostView ? (zh ? "结果已核对 · 三维检查中断" : "Result verified · 3D inspection interrupted") :
     planInterrupted ? (zh ? "下一步规划中断，未选定最终方案。请查看 Hub。" :
@@ -93,6 +97,9 @@ export default function HarnessStudy() {
         </small> : issue && !superseded && <small>{issue==="journal_unavailable"
           ? (zh ? "保存日志不可用，未创建工程。请重新连接工作台。" :
             "Save journal unavailable. No project created. Reconnect Workbench.")
+          : issue.startsWith("checkpoint_")
+            ? (zh ? "存档、版本或回执未核对通过。请先检查工程记录，勿重复提交。" :
+              "Checkpoint not confirmed. Check project versions and jobs before resubmitting.")
           : issue==="selection_unconfirmed"
             ? (zh ? "结果已保存，所选方案未确认。请核对记录，勿重复提交。" :
               "Selected trial not confirmed. Review the saved jobs; do not resubmit.")

@@ -117,6 +117,7 @@ export function createHubWorkloadPanel(context) {
         const list = context.elements.workloadLibraryList;
         if (list) {
             list.dataset.loadState = status;
+            list.dataset.empty = String(status === "ready" && entries.length === 0);
             list.setAttribute("aria-busy", String(status === "loading"));
         }
         const loadError = status === "load_failed"

@@ -1,6 +1,6 @@
 import { createHubStreamingRuntime } from "./hub-streaming-runtime.js";
-export function setupHubStreamingRuntime({ elements, fetchWorkflowCatalog, refreshHotRuntimeLog, refreshObserveRuntimeLog, setEventMessage, state, }) {
-    const runtime = createHubStreamingRuntime({ setEventMessage });
+export function setupHubStreamingRuntime({ elements, fetchWorkflowCatalog, refreshHotRuntimeLog, refreshObserveRuntimeLog, state, }) {
+    const runtime = createHubStreamingRuntime();
     elements.panels.forEach((panel) => {
         const section = panel.id?.replace(/-panel$/, "");
         if (!section) {

@@ -1,15 +1,4 @@
 (function () {
-  function targetLabel(target) {
-    if (!target) {
-      return "unknown";
-    }
-    const element = target.closest?.("[data-action], button, select, input, textarea, a") || target;
-    const action = element.dataset?.action;
-    const id = element.id;
-    const text = element.textContent?.trim()?.replace(/\s+/g, " ")?.slice(0, 64);
-    return action || id || text || element.tagName || "unknown";
-  }
-
   const severities = new Map([
     ["language:missing", "warning"], ["language:failed", "error"],
     ["runtime:unavailable", "error"], ["runtime:incomplete", "warning"],
@@ -19,25 +8,25 @@
   ]);
   function write(message, meta, severity = severities.get(meta) || "normal") {
     const bar = document.getElementById("hub-event-bar");
-    if (bar && bar.dataset.severity !== "normal" && /^(stream:|target:|boot-probe:app-handled$)/.test(meta)) return;
-    if (bar) bar.dataset.severity = severity;
+    // A late background notification must not replace the result of a user action.
+    if (/^(stream:|target:|boot-probe:app-handled$)/.test(meta)) return;
+    if (bar) {
+      const previous = bar.dataset.eventCode;
+      const ready = meta === "app:ready" || meta === "startup:ready";
+      const recovered = ready && previous === "boot-probe:app-missing";
+      const background = ready || meta === "language:sync" || meta === "boot-probe:app-missing";
+      if (background && !recovered && (bar.dataset.severity !== "normal" || previous?.startsWith("action:"))) return;
+      bar.dataset.eventCode = meta;
+      bar.dataset.severity = severity;
+    }
     const messageNode = document.getElementById("hub-event-message");
-    const metaNode = document.getElementById("hub-event-meta");
     if (messageNode) {
       messageNode.textContent = message;
-    }
-    if (metaNode) {
-      metaNode.textContent = meta;
+      messageNode.title = message;
     }
   }
 
   document.addEventListener("kyuubiki:hub-event", ({ detail }) => write(detail.message, detail.meta));
-  function mark(kind, event) {
-    if (window.__kyuubikiHubAppReadyAt) return;
-    const label = targetLabel(event.target);
-    write(`${kind}: ${label}`, `boot-probe:${event.type}`);
-  }
-
   function invoke(command, payload) {
     const tauriInvoke = window.__TAURI__?.core?.invoke;
     if (!tauriInvoke) {
@@ -117,10 +106,10 @@
 
       try {
         write(`fallback running: ${action}`, "boot-probe:fallback");
-        const result = await runner();
-        write(`fallback complete: ${action}`, typeof result === "string" ? result : "ok", "normal");
+        await runner();
+        write(`fallback complete: ${action}`, "boot-probe:complete");
       } catch (error) {
-        write(`fallback failed: ${action}`, error?.message || String(error), "error");
+        write(`fallback failed: ${action} · ${error?.message || String(error)}`, "boot-probe:failed", "error");
       }
     }, 250);
   }
@@ -138,7 +127,7 @@
         });
         write(`fallback language saved: ${payload?.language || value || "en"}`, "language:fallback");
       } catch (error) {
-        write(`fallback language failed: ${value}`, error?.message || String(error), "error");
+        write(`fallback language failed: ${value} · ${error?.message || String(error)}`, "language:failed");
       }
     }, 250);
   }
@@ -152,11 +141,9 @@
     write(`promise rejection: ${reason}`, "boot-probe:rejection");
   });
 
-  document.addEventListener("pointerdown", (event) => mark("pointer", event), true);
   document.addEventListener(
     "click",
     (event) => {
-      mark("click", event);
       const action = event.target?.closest?.("[data-action]")?.dataset?.action;
       if (action) {
         scheduleFallback(action);
@@ -167,7 +154,6 @@
   document.addEventListener(
     "change",
     (event) => {
-      mark("change", event);
       if (event.target?.id === "shell-language-select") {
         scheduleLanguageFallback(event.target.value);
       }
@@ -175,21 +161,16 @@
     true,
   );
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => {
-      write("Boot probe mounted.", "boot-probe:ready");
-      window.setTimeout(() => {
-        if (!window.__kyuubikiHubAppReadyAt) {
-          write("Hub app module did not report ready.", "boot-probe:app-missing");
-        }
-      }, 900);
-    });
-  } else {
-    write("Boot probe mounted.", "boot-probe:ready");
+  function checkStartup() {
     window.setTimeout(() => {
       if (!window.__kyuubikiHubAppReadyAt) {
-        write("Hub app module did not report ready.", "boot-probe:app-missing");
+        write("Hub is taking longer than usual to start.", "boot-probe:app-missing");
       }
     }, 900);
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", checkStartup, { once: true });
+  } else {
+    checkStartup();
   }
 })();

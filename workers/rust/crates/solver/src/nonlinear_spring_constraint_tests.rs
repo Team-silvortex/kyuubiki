@@ -23,7 +23,18 @@ fn elements() -> Vec<NonlinearSpring1dElementInput> {
     }]
 }
 
+fn state_from(values: &[f64]) -> Displacements {
+    Displacements {
+        high: values.to_vec(),
+        low: vec![0.0; values.len()],
+    }
+}
+
 fn evaluate(displacement: &[f64]) -> Result<SpringEquilibrium, String> {
+    evaluate_state(&state_from(displacement))
+}
+
+fn evaluate_state(displacement: &Displacements) -> Result<SpringEquilibrium, String> {
     SpringStep {
         nodes: &nodes(),
         elements: &elements(),
@@ -32,6 +43,22 @@ fn evaluate(displacement: &[f64]) -> Result<SpringEquilibrium, String> {
         tolerance: 1e-12,
     }
     .evaluate(displacement)
+}
+
+#[test]
+fn low_words_cannot_hide_invalid_or_drifting_constraints() {
+    let mut state = Displacements::zeros(3);
+    state.low[2] = f64::from_bits(1);
+    assert!(
+        evaluate_state(&state)
+            .err()
+            .unwrap()
+            .contains("fixed value changed")
+    );
+    state.low[2] = f64::NAN;
+    assert!(evaluate_state(&state).err().unwrap().contains("non-finite"));
+    state.low.pop();
+    assert!(evaluate_state(&state).err().unwrap().contains("dimensions"));
 }
 
 #[test]
@@ -105,7 +132,7 @@ fn linearized(scale: f64, contact: bool) -> SpringEquilibrium {
         load_factor: 1.0,
         tolerance: 1e-12 * scale,
     }
-    .evaluate(&[0.0, 1.0, -0.5])
+    .evaluate(&state_from(&[0.0, 1.0, -0.5]))
     .unwrap()
 }
 
@@ -185,7 +212,7 @@ fn newton_original_increment_accepts_an_invertible_indefinite_contact_switch() {
         load_factor: 1.0,
         tolerance: 1e-12,
     }
-    .evaluate(&[0.0, 1.0, 1.0])
+    .evaluate(&state_from(&[0.0, 1.0, 1.0]))
     .unwrap();
     let (reduced, rhs, free) = reduce_sparse_system(&state.tangent, &state.residual, &[0]).unwrap();
     let delta = solve_chain_tangent(&reduced, &rhs).unwrap();

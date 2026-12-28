@@ -5,7 +5,7 @@
   max-height: 45%;
   overflow: auto;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--editor-radius);
   background: var(--panel-soft);
 }
 
@@ -30,7 +30,7 @@
   max-width: 100%;
   padding: 5px 10px;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: var(--desktop-radius-pill);
   font-size: 0.78rem;
   line-height: 1.35;
   background: transparent;
@@ -46,13 +46,13 @@
 }
 
 .research-actions__row .research-actions__run {
-  background: var(--accent);
-  color: var(--bg);
-  font-weight: 700;
+  background: var(--dock-action);
+  color: white;
+  font-weight: 600;
 }
 
 .research-actions__row button:disabled { opacity: 0.5; cursor: not-allowed; }
-.research-actions__row button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.research-actions__row button:focus-visible { outline: 2px solid var(--dock-blue); outline-offset: 1px; }
 .research-actions__save { border-top: 1px solid var(--line); padding: 10px; }
 .research-actions__save .form-grid { grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); }
 .research-actions__save input, .research-actions__save select { min-width: 0; max-width: 100%; }

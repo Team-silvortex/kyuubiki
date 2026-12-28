@@ -269,6 +269,55 @@ mod tests {
     }
 
     #[test]
+    fn pinned_receipts_ignore_checkout_newlines_but_not_changed_values_or_scope() {
+        use sha2::{Digest, Sha256};
+        let mut tensor = fixture_tensor();
+        let receipt = serde_json::to_string_pretty(&json!({
+            "schema_version": "kyuubiki.scoped-evidence/v1",
+            "claim_id": "observed", "qualification_id": "trial",
+            "module_id": "engine", "paradigm": "solver_execution",
+            "dimension": "execution", "scope": "native/one",
+            "grade": "verified", "jobs": 12
+        }))
+        .unwrap();
+        tensor["evidence_claims"] = json!([{
+            "id": "observed", "modules": ["engine"], "paradigms": ["solver_execution"],
+            "dimensions": ["execution"], "status": "proven", "grade": "verified",
+            "files": ["record.json"], "required_text": ["scoped-evidence"],
+            "retained_receipt": {"path": "record.json",
+                "sha256": format!("{:x}", Sha256::digest(receipt.as_bytes()))}
+        }]);
+        tensor["qualification_requirements"] = json!([{
+            "id": "trial", "module_id": "engine", "paradigm": "solver_execution",
+            "dimension": "execution", "scope": "native/one", "target": "verified",
+            "basis": ["record.json"], "claims": ["observed"], "acceptance": "Check all jobs."
+        }]);
+        let root = temp_root("kyuubiki_pinned_text").unwrap();
+        let path = root.join("record.json");
+        let check = |config: &serde_json::Value| {
+            validate_tensor_config(&root, config, &fixture_topology(), &fixture_matrix())
+        };
+        let result = (|| -> RunnerResult<()> {
+            for content in [receipt.clone(), receipt.replace('\n', "\r\n")] {
+                fs::write(&path, content).unwrap();
+                check(&tensor)?;
+            }
+            fs::write(&path, receipt.replace("\"jobs\": 12", "\"jobs\": 13")).unwrap();
+            assert!(check(&tensor).unwrap_err().contains("digest mismatch"));
+            fs::write(&path, receipt).unwrap();
+            tensor["qualification_requirements"][0]["scope"] = json!("native/two");
+            assert!(
+                check(&tensor)
+                    .unwrap_err()
+                    .contains("exactly one named scope")
+            );
+            Ok(())
+        })();
+        fs::remove_dir_all(root).unwrap();
+        result.unwrap();
+    }
+
+    #[test]
     fn derives_required_and_optional_gaps() {
         assert_eq!(derive_gap("partial", true), "weak");
         assert_eq!(derive_gap("partial", false), "watch");

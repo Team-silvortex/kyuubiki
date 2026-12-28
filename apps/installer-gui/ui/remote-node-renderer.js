@@ -73,7 +73,10 @@ export function renderRemoteNodeGroups({
 
       const header = document.createElement("div");
       header.className = "remote-node-card__header";
-      appendText(header, "strong", node.label || node.target_host);
+      const title = appendText(header, "button", node.label || node.target_host, "remote-node-card__title");
+      title.type = "button";
+      title.setAttribute("aria-controls", "remote-node-timeline");
+      title.setAttribute("aria-expanded", "false");
       appendText(header, "span", `${node.ssh_user}@${node.target_host}:${node.ssh_port ?? 22}`);
 
       const meta = document.createElement("div");

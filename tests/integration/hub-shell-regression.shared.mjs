@@ -115,14 +115,32 @@ export async function assertHubRegression(page, viewport) {
     return status && status !== "loading";
   });
 
-  assert.equal(await page.locator("#guides-gate-status-value").textContent(), "warn");
+  const verdict = page.locator("#guides-gate-status-value");
+  assert.equal(await verdict.getAttribute("data-verdict"), "warn");
+  assert.equal(await verdict.textContent(), "Warnings 1");
   assert.equal(await page.locator("#guides-gate-warning-count").textContent(), "1");
   assert.equal(await page.locator("#guides-gate-failing-count").textContent(), "0");
   assert.equal(await page.locator("#guides-gate-lane-count").textContent(), "3");
 
+  const guides = page.locator('[data-projects-pane="guides"]');
+  assert.equal(await guides.locator('[data-action="open-testing-and-ci-doc"]').count(), 1);
+  assert.equal(await guides.locator(".hub-overview-strip").count(), 0);
+  assert.ok(await verdict.isVisible());
+  assert.equal(await page.locator("#guides-gate-warning-count").isVisible(), false);
+  const catalog = page.locator("#guides-gate-catalog-path");
+  assert.equal(await catalog.isVisible(), false, "Paths are not a default warning message");
+  await page.locator("#guides-gate-note").press("Enter");
+  assert.ok(await catalog.isVisible());
   const reasons = await page.locator("#guides-gate-reasons").textContent();
   assert.match(reasons, /Workflow catalog:/);
   assert.match(reasons, /median regression 308%/);
+  await page.locator("#guides-gate-note").press("Space");
+  const baseline = page.locator("#guides-regression-elapsed-value");
+  assert.equal(await baseline.isVisible(), false);
+  await page.locator("#guides-regression summary").press("Enter");
+  await baseline.waitFor();
+  assert.match(await baseline.innerText(), /\d s$/);
+  await page.locator("#guides-regression summary").press("Space");
 
   const rects = await visibleRects(page, [
     '[data-projects-pane="guides"]:not(.hidden) .hub-card:nth-of-type(1)',
@@ -135,6 +153,9 @@ export async function assertHubRegression(page, viewport) {
   });
   assert.equal(overlaps(rects[0], rects[1]), false, "Hub guides cards should not overlap");
   await assertLanguageChange(page, "zh");
+  assert.equal(await catalog.isVisible(), false);
+  assert.equal(await page.locator("#guides-operations-title").textContent(), "运行与维护");
+  assert.equal(await verdict.textContent(), "警告 1");
 
   await page.locator("#projects-tab-start").click();
   await page.waitForSelector("#home-mainline-step4");

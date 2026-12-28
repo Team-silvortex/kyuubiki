@@ -15,6 +15,7 @@ export type RuntimeDetail = {
 
 export type Filterable = {
   filterTags?: string[];
+  selectionKey?: string;
 };
 
 export type RuntimeEntry = Filterable & {

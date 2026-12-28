@@ -12,7 +12,7 @@
 
 .viewport-dock__card {
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--editor-radius);
   background: var(--panel-soft);
   padding: 12px;
   min-height: 0;
@@ -53,11 +53,9 @@
   width: 100%;
   min-height: 0;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--editor-radius);
   overflow: hidden;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent 70%),
-    rgba(16, 21, 29, 0.92);
+  background: var(--dock-field);
 }
 
 .viewport-dock__grid {
@@ -125,13 +123,13 @@
 
 .immersive-drawer__button {
   width: 100%;
-  text-align: left;
+  text-align: start;
 }
 
 .panel-head {
   padding: 14px 14px 10px;
   border-bottom: 1px solid var(--line);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), transparent);
+  background: var(--panel-soft);
 }
 
 .viewport-svg {

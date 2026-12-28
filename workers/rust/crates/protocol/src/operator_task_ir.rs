@@ -229,8 +229,8 @@ pub fn summarize_operator_task_execution_checked(
     // Built-in solver IDs have explicit RPC names; do not ignore a contradictory
     // entrypoint simply because dispatch ultimately uses the operator ID.
     let builtin_solver_mismatch = program_kind == "solver"
-        && crate::solver_execution_capability::agent_builtin_solver_method(&operator_id)
-            .is_some_and(|expected| entrypoint_name != expected);
+        && crate::AgentBuiltinSolver::from_operator_id(&operator_id)
+            .is_some_and(|solver| entrypoint_name != solver.rpc_name());
     if (abi_kind == "operator_task" && entrypoint_name != operator_id) || builtin_solver_mismatch {
         return Err(OperatorTaskSummaryError::new(
             OperatorTaskSummaryErrorCode::EntrypointMismatch,

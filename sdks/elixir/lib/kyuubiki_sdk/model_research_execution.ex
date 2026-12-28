@@ -5,6 +5,7 @@ defmodule KyuubikiSdk.ModelResearchExecution do
   alias KyuubikiSdk.Error
   alias KyuubikiSdk.ModelCollaboration
   alias KyuubikiSdk.ModelPlanApproval
+  alias KyuubikiSdk.ModelTaskCompletion
   alias KyuubikiSdk.Session
 
   @approval_schema "kyuubiki.model-plan-approval/v2"
@@ -207,17 +208,23 @@ defmodule KyuubikiSdk.ModelResearchExecution do
       Enum.reduce_while(plan["steps"], {:completed, nil, []}, fn step,
                                                                  {_status, _failed, records} ->
         case dispatcher.(step["action"], step["payload"]) do
-          {:ok, dispatched} ->
+          {:ok, %{"authority" => authority, "output" => output}} ->
             record = %{
               "index" => step["index"],
               "action" => step["action"],
               "job_id" => action_job_id(step["action"], step["payload"]),
-              "authority" => dispatched["authority"],
-              "output" => dispatched["output"],
+              "authority" => authority,
+              "output" => output,
               "error" => nil
             }
 
-            {:cont, {:completed, nil, [record | records]}}
+            case ModelTaskCompletion.check(step["action"], step["payload"], output) do
+              :ok ->
+                {:cont, {:completed, nil, [record | records]}}
+
+              {:error, reason} ->
+                {:halt, {:failed, step["index"], [%{record | "error" => reason} | records]}}
+            end
 
           {:error, reason} ->
             record = %{

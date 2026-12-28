@@ -204,16 +204,15 @@ fn material_integration_comparison(cases: &[Value]) -> Option<Value> {
     let adaptive = cases
         .iter()
         .find(|entry| entry["family"].as_str() == Some("frame_2d_material_adaptive"))?;
-    let displacement_delta = absolute_delta(fixed, adaptive, "max_displacement")?;
-    let stress_delta = absolute_delta(fixed, adaptive, "max_stress")?;
-    let residual_delta = absolute_delta(fixed, adaptive, "solver_residual_norm")?;
+    let (dof_delta, dofs_match) = compare_response(fixed, adaptive, "max_abs_final_dof")?;
+    let (stress_delta, stresses_match) =
+        compare_response(fixed, adaptive, "max_abs_axial_stress_pa")?;
+    let (residual_delta, residuals_match) =
+        compare_response(fixed, adaptive, "solver_residual_norm")?;
     let fixed_iterations = fixed["solver_iterations"].as_u64();
     let adaptive_iterations = adaptive["solver_iterations"].as_u64();
     let iterations_match = fixed_iterations.is_some() && fixed_iterations == adaptive_iterations;
-    let response_match = iterations_match
-        && fields_close(fixed, adaptive, "max_displacement")
-        && fields_close(fixed, adaptive, "max_stress")
-        && fields_close(fixed, adaptive, "solver_residual_norm");
+    let response_match = iterations_match && dofs_match && stresses_match && residuals_match;
 
     Some(json!({
         "fixed_case_id": string_field(fixed, "id"),
@@ -228,8 +227,8 @@ fn material_integration_comparison(cases: &[Value]) -> Option<Value> {
         "adaptive_solver_iterations": adaptive_iterations,
         "solver_iterations_match": iterations_match,
         "residual_abs_delta": residual_delta,
-        "max_displacement_abs_delta": displacement_delta,
-        "max_stress_abs_delta": stress_delta,
+        "max_abs_final_dof_delta": dof_delta,
+        "max_abs_axial_stress_delta_pa": stress_delta,
         "response_match": response_match,
     }))
 }
@@ -263,21 +262,21 @@ fn validate_material_integration_report(report: &Value) -> RunnerResult<()> {
         ));
     }
     let comparison = material_integration_comparison(cases).ok_or_else(|| {
-        "material-integration report requires fixed and adaptive benchmark families".to_string()
+        "material-integration requires final DOF, axial stress and solver residual for both families".to_string()
     })?;
     if comparison["response_match"].as_bool() != Some(true) {
         return Err(format!(
-            "material-integration response mismatch: iterations={}, residual_delta={:.3e}, displacement_delta={:.3e}, stress_delta={:.3e}",
+            "material-integration response mismatch: iterations={}, residual_delta={:.3e}, dof_delta={:.3e}, axial_stress_delta_pa={:.3e}",
             comparison["solver_iterations_match"]
                 .as_bool()
                 .unwrap_or(false),
             comparison["residual_abs_delta"]
                 .as_f64()
                 .unwrap_or(f64::NAN),
-            comparison["max_displacement_abs_delta"]
+            comparison["max_abs_final_dof_delta"]
                 .as_f64()
                 .unwrap_or(f64::NAN),
-            comparison["max_stress_abs_delta"]
+            comparison["max_abs_axial_stress_delta_pa"]
                 .as_f64()
                 .unwrap_or(f64::NAN),
         ));
@@ -316,29 +315,38 @@ fn write_material_integration_comparison(
     .map_err(|error| format!("failed to write markdown: {error}"))?;
     writeln!(
         output,
-        "- Absolute deltas: residual `{:.3e}`, displacement `{:.3e}`, stress `{:.3e}`",
+        "- Absolute deltas: residual `{:.3e}`, final DOF `{:.3e}`, axial stress (Pa) `{:.3e}`",
         comparison["residual_abs_delta"]
             .as_f64()
             .unwrap_or_default(),
-        comparison["max_displacement_abs_delta"]
+        comparison["max_abs_final_dof_delta"]
             .as_f64()
             .unwrap_or_default(),
-        comparison["max_stress_abs_delta"]
+        comparison["max_abs_axial_stress_delta_pa"]
             .as_f64()
             .unwrap_or_default()
     )
     .map_err(|error| format!("failed to write markdown: {error}"))
 }
 
-fn absolute_delta(left: &Value, right: &Value, field: &str) -> Option<f64> {
-    Some((left[field].as_f64()? - right[field].as_f64()?).abs())
-}
-
-fn fields_close(left: &Value, right: &Value, field: &str) -> bool {
-    let (Some(left), Some(right)) = (left[field].as_f64(), right[field].as_f64()) else {
-        return false;
+fn compare_response(left: &Value, right: &Value, field: &str) -> Option<(f64, bool)> {
+    let read = |row: &Value| {
+        // Historical material reports stored the same two values in generic slots.
+        // Never mask a missing measurement in a current report with a stale slot.
+        match field {
+            "solver_residual_norm" => row[field].as_f64(),
+            _ if row.get("quantities").is_some() => row["quantities"][field].as_f64(),
+            "max_abs_final_dof" => row["max_displacement"].as_f64(),
+            "max_abs_axial_stress_pa" => row["max_stress"].as_f64(),
+            _ => None,
+        }
     };
-    (left - right).abs() <= 1.0e-12 * left.abs().max(right.abs()).max(1.0)
+    let (left, right) = (read(left)?, read(right)?);
+    let delta = (left - right).abs();
+    Some((
+        delta,
+        delta <= 1.0e-12 * left.abs().max(right.abs()).max(1.0),
+    ))
 }
 
 fn relative_delta_pct(reference: Option<f64>, candidate: Option<f64>) -> Option<f64> {
@@ -549,7 +557,33 @@ mod tests {
         );
         assert_eq!(comparison["solver_iterations_match"], true);
         assert_eq!(comparison["response_match"], true);
-        assert_eq!(comparison["max_displacement_abs_delta"], 0.0);
+        assert_eq!(comparison["max_abs_final_dof_delta"], 0.0);
+        assert_eq!(comparison["max_abs_axial_stress_delta_pa"], 0.0);
+    }
+
+    #[test]
+    fn material_integration_checks_typed_values_even_when_generic_slots_match() {
+        let mut report = json!({
+            "matrix": "material-integration",
+            "cases": [
+                material_case("fixed", "frame_2d_material_fixed", 100.0, 12),
+                material_case("adaptive", "frame_2d_material_adaptive", 101.3, 12),
+            ]
+        });
+        validate_material_integration_report(&report).unwrap();
+        report["cases"][1]["max_stress"] = json!(3.0e5);
+        report["cases"][1]["quantities"]["max_abs_axial_stress_pa"] = json!(3.1e5);
+        assert!(
+            validate_material_integration_report(&report)
+                .unwrap_err()
+                .contains("response mismatch")
+        );
+        report["cases"][1]["quantities"]["max_abs_axial_stress_pa"] = Value::Null;
+        assert!(
+            validate_material_integration_report(&report)
+                .unwrap_err()
+                .contains("requires final DOF")
+        );
     }
 
     #[test]
@@ -625,6 +659,76 @@ mod tests {
         assert!((stored_delta - computed_delta).abs() < 1.0e-12);
     }
 
+    #[test]
+    #[ignore = "build kyuubiki-benchmark with the same Cargo profile first"]
+    fn local_material_binary_round_trips_through_remote_summary() {
+        let binary = std::env::current_exe()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join(format!(
+                "kyuubiki-benchmark{}",
+                std::env::consts::EXE_SUFFIX
+            ));
+        let run = std::process::Command::new(binary)
+            .args([
+                "--matrix",
+                "material-integration",
+                "--profile",
+                "medium",
+                "--repeat",
+                "1",
+                "--format",
+                "json",
+            ])
+            .output()
+            .expect("run local benchmark");
+        assert!(
+            run.status.success(),
+            "{}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+        let report: Value = serde_json::from_slice(&run.stdout).expect("benchmark JSON");
+        assert_eq!(report["matrix"], "material-integration");
+        let cases = report["cases"].as_array().unwrap();
+        assert_eq!(cases.len(), 2);
+        for case in cases {
+            for key in ["max_abs_final_dof", "max_abs_axial_stress_pa"] {
+                assert!(
+                    case["quantities"][key].as_f64().is_some_and(|v| v > 0.0),
+                    "{key}"
+                );
+            }
+            assert!(case["max_displacement"].is_null() && case["max_stress"].is_null());
+        }
+
+        let dir = std::env::temp_dir().join(format!(
+            "kyuubiki-material-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir(&dir).unwrap();
+        let input = dir.join("report.json");
+        let markdown = dir.join("report.md");
+        let summary = dir.join("summary.json");
+        std::fs::write(&input, run.stdout).unwrap();
+        let written = super::write_profile_outputs(&input, &markdown, &summary);
+        let parsed = super::read_profile_report(&summary);
+        let content = std::fs::read_to_string(markdown);
+        std::fs::remove_dir_all(&dir).unwrap();
+        written.expect("validate and summarize local results");
+        let comparison = &parsed.unwrap()["material_integration_comparison"];
+        assert_eq!(comparison["response_match"], true);
+        assert!(comparison["max_abs_final_dof_delta"].is_number());
+        assert!(comparison["max_abs_axial_stress_delta_pa"].is_number());
+        assert!(content.unwrap().contains("Response match: `true`"));
+    }
+
     fn material_case(id: &str, family: &str, median_ms: f64, iterations: u64) -> Value {
         json!({
             "id": id,
@@ -633,8 +737,10 @@ mod tests {
             "median_ms": median_ms,
             "solver_iterations": iterations,
             "solver_residual_norm": 1.0e-12,
-            "max_displacement": 2.0e-5,
-            "max_stress": 3.0e5,
+            "quantities": {
+                "max_abs_final_dof": 2.0e-5,
+                "max_abs_axial_stress_pa": 3.0e5
+            }
         })
     }
 }

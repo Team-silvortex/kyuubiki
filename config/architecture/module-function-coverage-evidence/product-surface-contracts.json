@@ -121,7 +121,11 @@
         "browser checkpoint reservation rejects same-key identity conflicts",
         "checkpoint save rejects an IndexedDB reservation identity conflict without transport",
         "same_key_reservation_rejects_foreign_identity_without_rewriting",
-        "No journal format change, automatic repair or cross-Agent deduplication is implied."
+        "No automatic repair or cross-Agent deduplication is implied.",
+        "The host reads existing version-1 records without conversion.",
+        "bindings does it write version 2, with one digest per bound entry.",
+        "receipt_survives_reopen_and_cannot_move_to_another_version_or_owner",
+        "invalid_or_orphaned_receipt_never_resets_the_pending_list"
       ]
     },
     {

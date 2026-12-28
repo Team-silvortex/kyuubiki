@@ -382,6 +382,11 @@ test("desktop primary navigation forms a reversible non-empty loop", async () =>
     ]) {
       const page = await browser.newPage();
       try {
+        if (name === "Hub") await page.addInitScript(() => {
+          localStorage.setItem("kyuubiki.hub.workloads.v1", JSON.stringify([
+            { label: "Beam", projectId: "beam", bundlePath: "beam.kyuubiki" },
+          ]));
+        });
         await page.goto(url, { waitUntil: "networkidle", timeout: 60_000 });
         await verify(page);
         if (name === "Hub") await verifyGuiHost(page, "hub", ".hub-nav__item[data-target]", "data-target");

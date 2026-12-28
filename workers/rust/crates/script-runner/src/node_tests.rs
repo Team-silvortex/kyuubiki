@@ -86,6 +86,7 @@ pub(crate) fn run_node_command(
             &paths.root,
             &[
                 "apps/desktop-shared/test/tauri-bridge.test.mjs",
+                "apps/desktop-shared/test/runtime-status-selection.test.mjs",
                 "apps/desktop-shared/test/leselang-gui-observation.test.mjs",
                 "apps/desktop-shared/test/workbench-panel-layout-bridge.test.mjs",
                 "apps/desktop-shared/test/store-account-bridge.test.mjs",
@@ -190,6 +191,7 @@ pub(crate) fn run_node_command(
                 "tests/integration/workbench-ui-solid-model.test.mjs",
                 "tests/integration/workbench-ui-subgraph-parameters.test.mjs",
                 "tests/integration/workbench-ui-workflow-run-panel.test.mjs",
+                "tests/integration/workbench-ui-checkpoint-documents.test.mjs",
             ],
         ),
         _ => return None,

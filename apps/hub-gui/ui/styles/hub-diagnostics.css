@@ -1,7 +1,7 @@
 #model-run-strip:not([hidden]) {
   position: sticky; top: 0; z-index: 2; display: flex; align-items: center;
   justify-content: space-between; gap: .75rem; padding: .5rem .8rem;
-  color: var(--text); background: var(--panel, #292e35); border: 1px solid var(--accent); border-radius: 8px;
+  color: var(--dock-text); background: var(--dock-header); border: 1px solid var(--dock-blue); border-radius: var(--desktop-radius-card);
 }
 #model-run-status {
   overflow-wrap: anywhere;
@@ -12,7 +12,6 @@
 }
 #model-run-strip button { flex: none; }
 #model-control-open { color: var(--accent); border-color: currentColor; }
-#assistant-llm-panel .hub-field :is(input, select) { height: 2.8rem; border-radius: 10px; }
 #assistant-llm-panel .hub-field { gap: .4rem; }
 #assistant-llm-panel .hub-assistant-form { padding: .35rem; gap: .8rem; }
 .hub-assistant-sheet:has(#assistant-llm-panel:not(.hidden)) :is(.hub-assistant-context, #assistant-intro-copy) { display: none; }
@@ -49,7 +48,7 @@
 
 .hub-event-bar__status {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 10px;
   min-width: 0;
@@ -70,17 +69,6 @@
   white-space: nowrap;
 }
 
-.hub-event-bar__meta {
-  max-width: min(36vw, 420px);
-  overflow: hidden;
-  padding: 5px 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #bfdbfe;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 [data-stream-state="dormant"] {
   content-visibility: auto;
   contain-intrinsic-size: 1px 640px;
@@ -95,14 +83,5 @@
 }
 
 @media (max-width: 720px) {
-  .hub-event-bar__status {
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 2px 8px;
-  }
-
-  .hub-event-bar__meta {
-    grid-column: 1 / -1;
-    justify-self: start;
-    max-width: 100%;
-  }
+  .hub-event-bar__status { gap: 2px 8px; }
 }

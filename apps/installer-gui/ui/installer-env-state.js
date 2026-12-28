@@ -1,4 +1,4 @@
-import { applyDesktopState } from "./shared/tauri-bridge.js";
+import { runtimeLabels } from "./shared/runtime-status-copy.js";
 import { builtinInstallerSetupCopy, installerSensitivePlaceholder } from "./installer-setup-copy.js";
 
 export const DEFAULT_PRESET = {
@@ -28,8 +28,8 @@ export function createInstallerEnvState({ ids, ui, applyPreset, setupCopy = () =
     document.querySelectorAll("[data-mode-card]").forEach((card) => {
       card.classList.toggle("mode-card--active", card.dataset.modeCard === mode);
     });
-    applyDesktopState(ui.currentModeLabel, mode, { kind: "activity" });
-    applyDesktopState(ui.serviceModePill, `${mode} profile`, { kind: "activity" });
+    ui.currentModeLabel.textContent = ["local", "cloud", "distributed"].includes(mode)
+      ? runtimeLabels(document.documentElement.lang)[mode] : mode;
   };
 
   const currentEnvPayload = () => {

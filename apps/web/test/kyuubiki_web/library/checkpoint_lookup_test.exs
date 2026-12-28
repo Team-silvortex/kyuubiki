@@ -28,8 +28,8 @@ defmodule KyuubikiWeb.Library.CheckpointLookupTest do
     input = %{
       "request_id" => id,
       "name" => "Private name",
-      "kind" => "truss_3d",
-      "payload" => %{"private_geometry" => [1, 2, 3]}
+      "kind" => "document",
+      "payload" => %{"private_text" => "River notes"}
     }
 
     parent = project["project_id"]
@@ -37,7 +37,9 @@ defmodule KyuubikiWeb.Library.CheckpointLookupTest do
     {:ok, model} = Library.create_model(parent, input)
     {:ok, checkpoint} = Library.get_checkpoint(:model, parent, id)
 
-    assert checkpoint == %{
+    assert checkpoint["write_identity"] =~ ~r/\A[a-f0-9]{64}\z/
+
+    assert Map.delete(checkpoint, "write_identity") == %{
              "status" => "committed",
              "project_id" => parent,
              "model_id" => model["model_id"],

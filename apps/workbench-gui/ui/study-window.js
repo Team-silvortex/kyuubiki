@@ -14,6 +14,7 @@ const labels={
   manual:["Manual control","已交还人工操作"],
   paused:["Paused","已暂停"],
   archive:["Saving project scripts","正在保存项目脚本"],
+  checkpoint:["Saved · Resume study in Hub","已存档 · 回到 Hub 接续试算"],
   failed:["Stopped · Check Hub before retrying","已停止 · 重试前请先查看 Hub"],
   disconnected:["Connection lost · Check the project before retrying","连接中断 · 重试前请先核对项目"],
   done:["Complete · Export report in Hub","已完成 · 前往 Hub 导出报告"],

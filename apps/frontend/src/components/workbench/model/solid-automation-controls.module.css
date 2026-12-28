@@ -2,7 +2,7 @@
   min-inline-size: 0;
   margin: 0.45rem 0;
   border: 1px solid var(--border, #484e58);
-  border-radius: 0.4rem;
+  border-radius: var(--desktop-radius-card);
 }
 
 .stack { display: grid; gap: 0.5rem; min-width: 0; }

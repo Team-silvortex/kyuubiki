@@ -64,6 +64,7 @@ export function buildWorkbenchMainShellComposition(props: WorkbenchMainShellComp
     job: workspaceState.job,
     runPreview: {
       modelName: workspaceState.loadedModelName, kind: workspaceState.studyKind,
+      savedModel: Boolean(workspaceState.selectedModelId || workspaceState.selectedVersionId),
       mode: shellState.frontendRuntimeMode, endpoints: shellState.directMeshEndpointsText,
       strategy: shellState.directMeshSelectionMode,
       beam: workspaceState.studyKind === "beam_1d" ? workspaceState.beamModel : undefined,

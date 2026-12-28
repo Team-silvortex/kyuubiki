@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { assertLanguageChange, assertNoPageErrors } from "./desktop-shell-regression.shared.mjs";
 import { HUB_I18N } from "../../apps/hub-gui/ui/hub-i18n-core.js";
-import { assistantRuntimeCopy } from "../../apps/hub-gui/ui/hub-assistant-runtime-copy.js";
+import { hubRuntimeLabels } from "../../apps/hub-gui/ui/hub-runtime-cards.js";
+import { assistantRuntimeCopy, runtimeLabels } from "../../apps/hub-gui/ui/shared/runtime-status-copy.js";
 
 const pack = language => HUB_I18N[language] ?? JSON.parse(readFileSync(
   new URL("../../language-packs/hub/" + language.toLowerCase() + ".json", import.meta.url), "utf8",
@@ -15,6 +16,7 @@ async function change(page, language) {
 
 async function assertLabels(page, language) {
   const copy = pack(language);
+  assert.deepEqual(runtimeLabels(language), hubRuntimeLabels(copy), language + ": shared service labels");
   const { deploy, tools, runtimes, observe, status } = copy.panels;
   const expected = {
     "#model-control-open": copy.dynamic.modelControl,
@@ -174,13 +176,19 @@ export async function assertHubRuntimeLocalization(page, url) {
   await refresh("watchdog");
   assert.equal(await read("#watchdog-status"), assistantRuntimeCopy("de").unavailable);
   assert.equal(await remoteCard.count(), 0);
-  assert.equal(await current(), de.panels.runtimes.local.frontend);
+  const noSelection = async () => {
+    assert.equal(await page.locator("#runtime-status-plane .desktop-runtime-detail").count(), 0);
+    assert.equal(await page.locator('#runtime-status-plane [data-runtime-detail][aria-current="true"]').count(), 0);
+  };
+  await noSelection();
   assert.equal(await read("#timed-out-jobs"), assistantRuntimeCopy("de").unknown);
   assert.equal(await read("#registry-count"), assistantRuntimeCopy("de").unknown);
   assert.equal(await read("#local-agent-count"), "1 / 2");
   assert.equal(await page.locator("#hub-event-bar").getAttribute("data-severity"), "error");
   await page.evaluate(() => { window.fixture.plane = true; window.fixture.local = false; });
   await refresh("watchdog");
+  assert.equal(await remoteCard.count(), 1);
+  await noSelection();
   assert.equal(await read("#watchdog-status"), de.panels.status.watch);
   assert.equal(await read("#local-runtime-status"), assistantRuntimeCopy("de").unavailable);
   assert.equal(await read("#registry-count"), "3 / 4");
@@ -227,7 +235,7 @@ export async function assertHubRuntimeLocalization(page, url) {
   await page.evaluate(() => { window.fixture.rejectLanguage = true; });
   await click("#desktop-settings-open");
   await page.locator("#shell-language-select").selectOption("fr");
-  await page.waitForFunction(() => document.querySelector("#hub-event-meta").textContent === "language:failed");
+  await page.waitForFunction(() => document.querySelector("#hub-event-bar").dataset.eventCode === "language:failed");
   assert.equal(await page.locator("#shell-language-select").inputValue(), "ar");
   assert.equal(await page.locator("html").getAttribute("lang"), "ar");
   await assertNoPageErrors(page);

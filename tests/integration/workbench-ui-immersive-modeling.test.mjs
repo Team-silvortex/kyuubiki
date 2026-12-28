@@ -20,6 +20,22 @@ async function enterFullscreen(page) {
     window.__kyuubikiPwdt.state().immersiveViewport);
 }
 
+async function checkImmersiveHeader(page, width) {
+  const geometry = await page.locator(".canvas-panel--immersive > .panel-head").evaluate(head => {
+    const buttons = [...head.querySelectorAll(".panel-head__actions > button")];
+    const exit = head.querySelector('[data-workbench-immersive="toggle"]');
+    const tools = buttons.filter(button => button !== exit);
+    const rows = new Map();
+    for (const tool of tools) rows.set(tool.offsetTop, (rows.get(tool.offsetTop) ?? 0) + 1);
+    return {
+      rows: Array.from(rows.values()),
+      exitAbove: exit.getBoundingClientRect().bottom <= tools[0].getBoundingClientRect().top,
+      overflow: [head, ...buttons].some(el => el.scrollWidth > el.clientWidth + 1),
+    };
+  });
+  assert.deepEqual(geometry, { rows: width <= 540 ? [3, 3] : [6], exitAbove: true, overflow: false });
+}
+
 async function savedPayload(page, library, name) {
   await page.evaluate((name) => window.__kyuubikiPwdt.saveModel({ name, saveAs: true }), name);
   return library.versions.at(-1).payload;
@@ -42,7 +58,7 @@ test("WebView without fullscreen APIs uses a reversible window-local modeling wo
     assert.equal(await page.evaluate(() => document.fullscreenElement), null);
     assert.equal(await viewport.getAttribute("data-workbench-window-fullscreen"), "true");
     await action(page, "model").click();
-    for (const [width, height] of [[1324, 768], [640, 600]]) {
+    for (const [width, height] of [[1324, 768], [390, 844], [640, 600]]) {
       await page.setViewportSize({ width, height });
       await page.waitForFunction(() => {
         const rect = document.querySelector('[data-workbench-panel="viewport"]').getBoundingClientRect();
@@ -51,6 +67,23 @@ test("WebView without fullscreen APIs uses a reversible window-local modeling wo
       const box = await viewport.boundingBox();
       assert.equal(box.x, 0);
       assert.equal(box.y, 0);
+      if (width <= 700) {
+        const diagnostics = viewport.locator(".viewport-render-bar > summary");
+        await checkImmersiveHeader(page, width);
+        await diagnostics.click();
+        await checkImmersiveHeader(page, width);
+        await diagnostics.click();
+        await tab(page, "node").click();
+        const groups = await viewport.locator(
+          '.viewport-dock__history, [data-workbench-immersive-panel="node"] .button-row',
+        ).evaluateAll(rows => rows.map(row => {
+          const buttons = Array.from(row.querySelectorAll("button"));
+          return [buttons.length, new Set(buttons.map(el => el.offsetTop)).size,
+            buttons.some(el => el.scrollWidth > el.clientWidth + 1)];
+        }));
+        assert.deepEqual(groups, [[2, 1, false], [3, 1, false], [3, 1, false], [4, 1, false]]);
+        await tab(page, "batch").click();
+      }
       const apply = await field(page, "apply").boundingBox();
       assert.ok(apply.y >= 0 && apply.y + apply.height <= height);
     }
@@ -416,6 +449,7 @@ test("fullscreen dock resizes with pointer and keyboard, cancels interrupted dra
     assert.equal(await size(), preferred, "blur cancels, rather than persisting a half-completed drag");
     for (const [width, height] of [[800, 600], [640, 800], [640, 600]]) {
       await resizeFullscreenViewport(page, { width, height });
+      if (width <= 700) await checkImmersiveHeader(page, width);
       await page.waitForFunction((stacked) => document.querySelector('[data-workbench-immersive-resize="true"]')
         ?.getAttribute("aria-orientation") === (stacked ? "horizontal" : "vertical"), width <= 700);
       await handle.press("Home");

@@ -101,8 +101,10 @@ pub(crate) fn run_check_module_function_tensor(
         .get("structural_ok")
         .and_then(Value::as_bool)
         .unwrap_or(false);
+    println!("{}", markdown::acceptance_summary(&report));
+    println!("{}", markdown::target_progress(&report));
     println!(
-        "module function coverage tensor: structure={}, command={}, {} module(s), {} paradigm(s), {} structural gap(s), {} maturity gap(s)",
+        "Registry only: structure={}, command={}, {} module(s), {} paradigm(s), {} structural gap(s), {} covered cell(s) missing evidence dimensions",
         if structural_ok { "passed" } else { "blocked" },
         if ok { "passed" } else { "blocked" },
         report
@@ -118,14 +120,6 @@ pub(crate) fn run_check_module_function_tensor(
             .get("maturity_gap_count")
             .and_then(Value::as_u64)
             .unwrap_or(0),
-    );
-    let readiness = &report["release_readiness"];
-    println!(
-        "{}; release={}, P0 gaps: coordinates={}, external gates={}",
-        markdown::target_progress(&report),
-        string_field(readiness, "status").unwrap_or("unknown"),
-        readiness["p0_coordinate_gap_count"],
-        readiness["p0_external_gate_gap_count"]
     );
     Ok(if ok { 0 } else { 1 })
 }

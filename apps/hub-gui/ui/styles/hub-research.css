@@ -39,6 +39,9 @@
 #home-study-help { margin: 7px 6px; }
 #home-study-hint { flex: 1 1 9em; overflow-wrap: anywhere; color: var(--dock-blue); }
 #home-study-hint:empty { display: none; }
+#home-study-resume, #home-study-checkpoints { max-width: 100%; font: inherit; padding: 5px 8px; }
+#home-study-resume { border: 1px solid var(--dock-blue); color: var(--dock-blue); background: transparent; }
+#home-study-resume:hover { background: var(--dock-header); }
 #home-study-hint[data-warning] { color: #f2c48d; }
 #home-study-request[aria-invalid=true] + .study-composer__actions #home-study-hint {
   flex-basis: 100%; order: -1; padding-inline: 6px; unicode-bidi: plaintext;
@@ -136,10 +139,10 @@ body:has(#mission-room[open]) #model-run-strip[data-owner="study"] { display: no
   display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block: 10px;
 }
 #mission-room #mission-force { width: 9em; flex: none; }
-#mission-room :is(#mission-reverse-field,#mission-bind-field,#mission-fixed-field,#mission-author-field):not([hidden]) {
+#mission-room :is(#mission-reverse-field,#mission-bind-field,#mission-fixed-field,#mission-author-field,#mission-checkpoint-field):not([hidden]) {
   display: flex; align-items: center; gap: 8px; margin-bottom: 12px; cursor: pointer;
 }
-#mission-room :is(#mission-reverse,#mission-bind,#mission-fixed,#mission-author) { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--dock-blue); }
+#mission-room :is(#mission-reverse,#mission-bind,#mission-fixed,#mission-author,#mission-checkpoint) { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--dock-blue); }
 #mission-modes, #mission-lese-kinds:not([hidden]) { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; margin-bottom: 12px; }
 @media (max-width: 760px) {
   #mission-modes, #mission-lese-kinds:not([hidden]) { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -208,7 +211,10 @@ body:has(#mission-room[open]) #model-run-strip[data-owner="study"] { display: no
 #mission-room #mission-report { border-radius: 0 3px 3px 0; }
 #mission-clock::before { content: "·"; margin-inline-end: 6px; }
 #mission-room #mission-services { border-color: var(--dock-blue); }
-#mission-room[data-tone="failed"] #mission-status { flex-basis: 100%; }
+#mission-room[data-tone="failed"] #mission-status,
+#mission-room[data-harness] footer:has(#mission-new:not([hidden])) #mission-status {
+  flex-basis: 100%;
+}
 #mission-stage { min-height: 0; }
 #mission-room[data-harness] #mission-options { display: none; }
 #mission-room[data-harness] #mission-scope { white-space: pre-line; }

@@ -8,6 +8,7 @@ import { parseDirectMeshEndpoints } from "@/lib/workbench/helpers";
 
 export type RunPreview = {
   modelName: string;
+  savedModel: boolean;
   kind: StudyKind;
   mode: FrontendRuntimeMode;
   endpoints: string;
@@ -22,14 +23,20 @@ export function WorkbenchRunPreview({ preview, t, onStudy }: {
   const { modelName, mode, kind, beam } = preview;
   const [expanded, setExpanded] = useState(false);
   const kindLabel = t.kinds[kind as keyof typeof t.kinds] ?? kind;
+  const unnamed = !modelName || (!preview.savedModel && modelName === t.defaultModel);
   const targets = expanded && mode === "direct_mesh_gui" ? parseDirectMeshEndpoints(preview.endpoints) : [];
   // Never scan an industrial mesh just to draw a toolbar, or present a partial sum as a whole load.
   const smallBeam = beam && beam.nodes.length <= 8 && beam.elements.length <= 8;
   return <details className="research-actions__preview" data-workbench-research="preview"
     onToggle={event => setExpanded(event.currentTarget.open)}>
-    <summary>{t.modelName}: <bdi>{modelName || kindLabel}</bdi> · {t.frontendModes[mode]}</summary>
+    <summary>
+      <bdi>{unnamed ? kindLabel : modelName}</bdi>
+      {mode === "direct_mesh_gui" && <> · {t.frontendModes[mode]}</>}
+    </summary>
     {expanded && <div>
-      <b>{kindLabel}</b>
+      {!unnamed && <b>{kindLabel}</b>}
+      {unnamed && modelName && <span>{t.modelName}: <bdi>{modelName}</bdi></span>}
+      {mode !== "direct_mesh_gui" && <span>{t.frontendModes[mode]}</span>}
       {mode === "direct_mesh_gui" && <span>{t.directMeshEndpoints}: {targets.length === 1 &&
         /^(?:[a-z\d.-]+|\[[a-f\d:]+\]):\d{1,5}$/i.test(targets[0]) ? <bdi>{targets[0]}</bdi>
           : targets.length} {targets.length > 1 && t.directMeshStrategies[preview.strategy]}</span>}

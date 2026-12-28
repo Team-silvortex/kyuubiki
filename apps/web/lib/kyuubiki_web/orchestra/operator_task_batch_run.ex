@@ -170,8 +170,9 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskBatchRun do
   end
 
   defp digest_term(term) do
+    # The submitted batch is JSON. Keyword.keyword?([]) is true, but [] and
+    # {} must stay distinct when binding the same input in all three SDKs.
     term
-    |> json_safe()
     |> CanonicalJson.encode!()
     |> then(&:crypto.hash(:sha256, &1))
     |> Base.encode16(case: :lower)
@@ -341,8 +342,11 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskBatchRun do
     do: %{"status" => "draft", "next_action" => "prepare"}
 
   defp checkpoint_digest(manifest) do
+    # Retain the checkpoint v1 encoding of internal summaries. Batch identity
+    # is checked separately against the original JSON before resumption.
     manifest
     |> Map.delete("checkpoint_digest")
+    |> json_safe()
     |> digest_term()
   end
 

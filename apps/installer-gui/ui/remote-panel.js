@@ -130,7 +130,7 @@ export function mountRemotePanel() {
       <div id="remote-mesh-rollout-failures" class="remote-mesh-rollout-failures"></div>
       <div id="remote-mesh-clusters" class="remote-mesh-clusters"></div>
       <div id="remote-node-cards" class="remote-node-grid"></div>
-      <div id="remote-node-timeline" class="remote-node-timeline"></div>
+      <div id="remote-node-timeline" class="remote-node-timeline" hidden></div>
       <div class="action-row">
         <button data-action="refresh-remote-nodes">Refresh nodes</button>
         <button data-action="use-first-remote-node">Use first node</button>

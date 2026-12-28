@@ -3,6 +3,10 @@
 This directory stores lightweight version snapshots for shipped or staged
 product points.
 
+Optional [source revisions](../docs/version-line.md#source-revisions) are
+tracked in the book manifest and changelog. They do not add a new package
+snapshot or replace installation evidence for the numeric version.
+
 The goal is not to archive a full source tree for every small version.
 Instead, each snapshot records:
 

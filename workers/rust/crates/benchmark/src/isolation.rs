@@ -212,8 +212,9 @@ fn failed_child_result(
         hotspot_elapsed_ms: None,
         hotspot_share_pct: None,
         hotspot_hint: None,
-        max_displacement: 0.0,
-        max_stress: 0.0,
+        max_displacement: None,
+        max_stress: None,
+        quantities: Default::default(),
     }
 }
 

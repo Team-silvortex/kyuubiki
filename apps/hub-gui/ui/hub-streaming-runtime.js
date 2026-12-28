@@ -15,7 +15,7 @@ function clearReleaseTimer(chunk) {
         chunk.releaseTimer = null;
     }
 }
-export function createHubStreamingRuntime({ setEventMessage } = {}) {
+export function createHubStreamingRuntime() {
     const chunks = new Map();
     const activeChunks = new Set();
     function registerChunk(id, options = {}) {
@@ -58,7 +58,6 @@ export function createHubStreamingRuntime({ setEventMessage } = {}) {
             chunk.hydrated = true;
             chunk.released = false;
             chunk.onHydrate?.();
-            setEventMessage?.(`stream chunk active: ${id}`, "stream:hydrate");
         }
         for (const otherId of chunks.keys()) {
             if (otherId !== id) {
@@ -103,7 +102,6 @@ export function createHubStreamingRuntime({ setEventMessage } = {}) {
                 node.setAttribute("inert", "");
             });
             chunk.onRelease?.();
-            setEventMessage?.(`stream chunk dormant: ${id}`, "stream:release");
         });
     }
     function activateOnly(ids, options = {}) {

@@ -15,8 +15,8 @@ import {
   syncDesktopStates,
   watchDesktopLanguagePreference,
 } from "./shared/tauri-bridge.js";
-import { normalizeDesktopPlatform } from "./shared/platform.js";
-import { formatRuntimeStatusReport, renderRuntimeStatusPlane } from "./shared/runtime-status-summary.js";
+import { normalizeDesktopPlatform, productDisplayVersion } from "./shared/platform.js";
+import { createRuntimeStatusView, formatRuntimeStatusReport } from "./shared/runtime-status-summary.js";
 import { loadDesktopLanguagePack } from "./shared/language-pack-loader.js";
 import { installWorkbenchPanelLayoutHost } from "./shared/workbench-panel-layout-bridge.js";
 import { installStoreAccountHost } from "./shared/store-account-bridge.js";
@@ -46,13 +46,7 @@ const shellCopy = {
     openWorkbenchPage: "Open Workbench page",
     embeddedWorkbench: "Embedded workbench",
     back: "Back",
-    workflowEyebrow: "Primary flow",
-    workflowTitle: "From runtime to study in three steps",
-    workflowSteps: [
-      ["Start runtime", "Bring up the local execution stack."],
-      ["Verify health", "Confirm the control plane and agents."],
-      ["Enter Workbench", "Continue into the full analysis surface."],
-    ],
+    mode: "Mode",
   },
   zh: {
     language: "语言",
@@ -72,13 +66,7 @@ const shellCopy = {
     openWorkbenchPage: "打开分析页",
     embeddedWorkbench: "内嵌 Workbench",
     back: "返回",
-    workflowEyebrow: "主线流程",
-    workflowTitle: "三步进入研究工作区",
-    workflowSteps: [
-      ["启动运行时", "拉起本地执行栈。"],
-      ["验证健康", "确认控制面与 Agent 状态。"],
-      ["进入 Workbench", "继续进入完整分析工作区。"],
-    ],
+    mode: "部署模式",
   },
   ja: {
     language: "言語",
@@ -98,13 +86,7 @@ const shellCopy = {
     openWorkbenchPage: "解析ページを開く",
     embeddedWorkbench: "埋め込み Workbench",
     back: "戻る",
-    workflowEyebrow: "メインフロー",
-    workflowTitle: "3 ステップで解析へ",
-    workflowSteps: [
-      ["ランタイム起動", "ローカル実行スタックを起動します。"],
-      ["状態確認", "制御プレーンと Agent を確認します。"],
-      ["Workbench へ", "解析ワークスペースへ進みます。"],
-    ],
+    mode: "モード",
   },
   es: {
     language: "Idioma",
@@ -124,13 +106,7 @@ const shellCopy = {
     openWorkbenchPage: "Abrir análisis",
     embeddedWorkbench: "Workbench incrustado",
     back: "Volver",
-    workflowEyebrow: "Flujo principal",
-    workflowTitle: "Del runtime al estudio en tres pasos",
-    workflowSteps: [
-      ["Iniciar runtime", "Inicia la pila de ejecución local."],
-      ["Verificar estado", "Confirma el plano de control y los agentes."],
-      ["Entrar en Workbench", "Continúa al espacio de análisis completo."],
-    ],
+    mode: "Modo",
   },
 };
 
@@ -200,6 +176,7 @@ function shellCopyFromLanguagePack(pack) {
       workbench: translatedString(sections, "study", base.shellPages.workbench),
     },
     runtime: translatedString(overrides, "runtime", base.runtime),
+    mode: translatedString(overrides, "mode", base.mode),
     runtimeConsole: `${translatedString(overrides, "runtime", base.runtime)} · ${translatedString(overrides, "status", base.status)}`,
     viewerControls: translatedString(overrides, "controls", base.viewerControls),
     status: translatedString(overrides, "status", base.status),
@@ -233,6 +210,8 @@ const elements = {
   shellTargets: Array.from(document.querySelectorAll("[data-shell-target]")),
   shellPanes: Array.from(document.querySelectorAll("[data-shell-pane]")),
 };
+
+const services = createRuntimeStatusView(elements.statusPlane);
 
 function shellText() {
   const normalized = normalizeDesktopLanguage(state.language);
@@ -279,17 +258,20 @@ const study = bindFirstResearch(invokeTauri, {
   },
 });
 
+function labelShortcut(selector, chord) {
+  document.querySelectorAll(selector).forEach(button => {
+    button.setAttribute("aria-keyshortcuts", `Control+${chord} Meta+${chord}`);
+    button.title = `${button.textContent.trim()} (Ctrl/⌘+${chord})`;
+  });
+}
+
 function renderLanguage() {
   const t = shellText();
+  services.localize(state.language);
   document.documentElement.lang = state.language;
   study.translate(state.language);
   if (elements.languageLabel) elements.languageLabel.textContent = t.language;
   if (elements.languageSelect) populateWorkbenchShellLanguageSelect(elements.languageSelect, state.language);
-
-  const shellPageLabels = {
-    control: t.shellPages.control,
-    workbench: t.shellPages.workbench,
-  };
 
   document.querySelector('[data-shell-page="control"]')?.replaceChildren(t.shellPages.control);
   document.querySelector('[data-shell-page="workbench"]')?.replaceChildren(t.shellPages.workbench);
@@ -305,23 +287,16 @@ function renderLanguage() {
   document.querySelector('[data-action="refresh-log"]')?.replaceChildren(t.refreshLog);
   document.querySelectorAll('[data-action="reload-frame"]').forEach((button) => button.replaceChildren(t.reloadFrame));
   document.querySelector('.panel--controls [data-action="open-local"]')?.replaceChildren(t.loadLocalUi);
-  document.querySelector('.panel--controls [data-shell-target="workbench"]')?.replaceChildren(t.openWorkbenchPage);
+  setText("workflow-step-enter", t.openWorkbenchPage);
+  setText("deployment-mode-label", t.mode);
   document.querySelector(".viewer__headline strong")?.replaceChildren(t.embeddedWorkbench);
   document.querySelector(".viewer__back-button")?.replaceChildren(t.back);
-  setText("workflow-ribbon-eyebrow", t.workflowEyebrow);
-  setText("workflow-ribbon-title", t.workflowTitle);
-  const workflowStepIds = ["start", "verify", "enter"];
-  workflowStepIds.forEach((id, index) => {
-    setText(`workflow-step-${id}-title`, t.workflowSteps[index][0]);
-    setText(`workflow-step-${id}-copy`, t.workflowSteps[index][1]);
-  });
-
-  for (const button of elements.shellTabs) {
-    const page = button.dataset.shellPage;
-    if (page && shellPageLabels[page]) {
-      button.textContent = shellPageLabels[page];
-    }
-  }
+  labelShortcut('[data-action="reload-frame"]', "R");
+  labelShortcut('[data-console-tab="status"]', "1");
+  labelShortcut('[data-console-tab="logs"]', "2");
+  labelShortcut('[data-action="refresh-log"]', "L");
+  labelShortcut('[data-action="restart-local"]', "Shift+R");
+  labelShortcut('#workflow-step-enter, [data-shell-page="workbench"]', "3");
 }
 
 function postLanguageToWorkbench() {
@@ -445,10 +420,10 @@ async function refreshStatus({ throwOnError = false } = {}) {
   try {
     const payload = await invokeTauri("service_status");
     const meshRuntime = await fetchMeshRuntimeHealth(state.orchestratorUrl).catch(() => null);
-    renderRuntimeStatusPlane(elements.statusPlane, payload.summary, meshRuntime);
+    services.show(payload.summary, meshRuntime);
     elements.statusOutput.textContent = formatStatusReport(payload.rendered, payload.summary, meshRuntime);
   } catch (error) {
-    renderRuntimeStatusPlane(elements.statusPlane, null);
+    services.show(null);
     elements.statusOutput.textContent = formatStatusReport(String(error));
     if (throwOnError) throw error;
   }
@@ -659,24 +634,17 @@ async function boot() {
   state.language = await loadDesktopLanguagePreference();
   await ensureShellLanguage(state.language);
   if (brand) {
+    const releaseVersion = productDisplayVersion(brand);
+    const releaseCodename = String(brand.releaseCodename || "").trim();
+    const releaseTag = [releaseCodename, releaseVersion].filter(Boolean).join(" ");
     if (brand.applicationName) {
-      const releaseVersion = String(brand.releaseVersion || "").replace(/^v/u, "");
-      const releaseCodename = String(brand.releaseCodename || "").trim();
-      const releaseTag = [releaseCodename, releaseVersion].filter(Boolean).join(" ");
       state.releaseVersion = releaseVersion;
       state.releaseCodename = releaseCodename;
       document.title = releaseTag ? `${brand.applicationName} · ${releaseTag}` : brand.applicationName;
       setText("brand-workbench-name", brand.workbenchShortName || "Workbench");
     }
-    setText("brand-workbench-role-chip", brand?.shellRoleLabel);
 
-    if (brand.releaseVersion || brand.releaseCodename) {
-      const releaseTag = [
-        String(brand.releaseCodename || "").trim(),
-        String(brand.releaseVersion || "").replace(/^v/u, ""),
-      ]
-        .filter(Boolean)
-        .join(" ");
+    if (releaseTag) {
       setText("brand-workbench-version", releaseTag);
     }
 

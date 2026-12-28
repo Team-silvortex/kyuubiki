@@ -25,6 +25,16 @@ pub struct CheckpointIntent {
 struct Journal {
     version: u8,
     pending: Vec<CheckpointIntent>,
+    // Stored under the pending entry's lock, never returned by list/reserve.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    receipts: Vec<ReceiptBinding>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct ReceiptBinding {
+    key: String,
+    digest: String,
 }
 
 #[derive(Serialize)]
@@ -46,6 +56,11 @@ pub enum StudyCheckpointRequest {
     List {},
     #[serde(rename = "reserve_checkpoint_intent")]
     Reserve { payload: CheckpointIntent },
+    #[serde(rename = "bind_checkpoint_receipt")]
+    Bind {
+        payload: CheckpointIntent,
+        digest: String,
+    },
     #[serde(rename = "remove_checkpoint_intent")]
     Remove { key: String, request_id: String },
 }
@@ -62,18 +77,25 @@ impl StudyCheckpoints {
     ) -> Result<serde_json::Value, String> {
         let mut owned = self.0.try_lock().map_err(|_| "checkpoint:journal_busy")?;
         // Store holds the process-shared file lock through selection and mutation.
-        let pending = store.read()?;
-        owned.retain(|item| pending.contains(item));
+        let journal = store.snapshot()?;
+        owned.retain(|item| journal.pending.contains(item));
         match request {
             StudyCheckpointRequest::List {} => serde_json::to_value(&*owned),
             StudyCheckpointRequest::Reserve { payload } => {
-                let reservation = store.reserve_pending(payload, pending)?;
+                let reservation = store.reserve_pending(payload, journal)?;
                 if reservation.is_new {
                     owned.push(reservation.intent.clone());
                 } else if !owned.contains(&reservation.intent) {
                     return Err("checkpoint:journal_busy".into());
                 }
                 serde_json::to_value(reservation)
+            }
+            StudyCheckpointRequest::Bind { payload, digest } => {
+                if !owned.contains(&payload) {
+                    return Err("checkpoint:journal_unavailable".into());
+                }
+                store.bind(&payload, digest, journal)?;
+                return Ok(serde_json::Value::Null);
             }
             StudyCheckpointRequest::Remove { key, request_id } => {
                 let Some(index) = owned
@@ -82,7 +104,7 @@ impl StudyCheckpoints {
                 else {
                     return Err("checkpoint:journal_unavailable".into());
                 };
-                store.remove_pending(&key, &request_id, pending)?;
+                store.remove_pending(&key, &request_id, journal)?;
                 owned.remove(index);
                 return Ok(serde_json::Value::Null);
             }
@@ -91,16 +113,17 @@ impl StudyCheckpoints {
     }
 }
 
+fn valid_digest(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|v| v.is_ascii_digit() || (b'a'..=b'f').contains(&v))
+}
+
 impl CheckpointIntent {
     fn validate(&self) -> Result<(), String> {
-        let hash = |value: &str| {
-            value.len() == 64
-                && value
-                    .bytes()
-                    .all(|v| v.is_ascii_digit() || (b'a'..=b'f').contains(&v))
-        };
-        if !hash(&self.key)
-            || !hash(&self.scope)
+        if !valid_digest(&self.key)
+            || !valid_digest(&self.scope)
             || !matches!(self.operation.as_str(), "model" | "version")
             || self.parent_id.is_empty()
             || self.parent_id.len() > 128
@@ -129,6 +152,11 @@ pub fn reserve_checkpoint_intent(
 ) -> Result<CheckpointReservation, String> {
     intent.validate()?;
     Store::open(super::desktop_preferences_dir()?)?.reserve(intent)
+}
+
+pub fn bind_checkpoint_receipt(intent: CheckpointIntent, digest: String) -> Result<(), String> {
+    let store = Store::open(super::desktop_preferences_dir()?)?;
+    store.bind(&intent, digest, store.snapshot()?)
 }
 
 pub fn remove_checkpoint_intent(key: String, request_id: String) -> Result<(), String> {
@@ -205,11 +233,21 @@ impl Store {
     }
 
     fn read(&self) -> Result<Vec<CheckpointIntent>, String> {
+        Ok(self.snapshot()?.pending)
+    }
+
+    fn snapshot(&self) -> Result<Journal, String> {
         let path = self.root.join(FILE);
         regular(&path, false)?;
         let file = match private_options().read(true).open(path) {
             Ok(file) => file,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(Journal {
+                    version: 1,
+                    pending: Vec::new(),
+                    receipts: Vec::new(),
+                });
+            }
             Err(_) => return Err("checkpoint:journal_unavailable".into()),
         };
         if !file
@@ -228,7 +266,8 @@ impl Store {
         }
         let journal: Journal =
             serde_json::from_slice(&bytes).map_err(|_| "checkpoint:journal_corrupt")?;
-        if journal.version != 1 || journal.pending.len() > MAX_ENTRIES {
+        let required_version = if journal.receipts.is_empty() { 1 } else { 2 };
+        if journal.version != required_version || journal.pending.len() > MAX_ENTRIES {
             return Err("checkpoint:journal_corrupt".into());
         }
         let mut keys = HashSet::new();
@@ -238,19 +277,57 @@ impl Store {
                 return Err("checkpoint:journal_corrupt".into());
             }
         }
-        Ok(journal.pending)
+        for binding in &journal.receipts {
+            // A binding with no pending owner, or two bindings for one slot, is corrupt.
+            if !keys.remove(&binding.key) || !valid_digest(&binding.digest) {
+                return Err("checkpoint:journal_corrupt".into());
+            }
+        }
+        Ok(journal)
+    }
+
+    fn bind(
+        &self,
+        intent: &CheckpointIntent,
+        digest: String,
+        mut journal: Journal,
+    ) -> Result<(), String> {
+        intent.validate()?;
+        if !valid_digest(&digest) {
+            return Err("checkpoint:journal_corrupt".into());
+        }
+        if !journal.pending.contains(intent) {
+            return Err("checkpoint:pending_not_found".into());
+        }
+        if let Some(bound) = journal
+            .receipts
+            .iter()
+            .find(|receipt| receipt.key == intent.key)
+        {
+            return if bound.digest == digest {
+                Ok(())
+            } else {
+                Err("checkpoint:receipt_changed".into())
+            };
+        }
+        journal.receipts.push(ReceiptBinding {
+            key: intent.key.clone(),
+            digest,
+        });
+        self.write(journal)
     }
 
     fn reserve(&self, intent: CheckpointIntent) -> Result<CheckpointReservation, String> {
-        self.reserve_pending(intent, self.read()?)
+        self.reserve_pending(intent, self.snapshot()?)
     }
 
     fn reserve_pending(
         &self,
         intent: CheckpointIntent,
-        mut pending: Vec<CheckpointIntent>,
+        mut journal: Journal,
     ) -> Result<CheckpointReservation, String> {
         intent.validate()?;
+        let pending = &mut journal.pending;
         if let Some(existing) = pending.iter().find(|entry| entry.key == intent.key) {
             if existing.scope != intent.scope
                 || existing.operation != intent.operation
@@ -267,7 +344,7 @@ impl Store {
             return Err("checkpoint:recovery_capacity_reached".into());
         }
         pending.push(intent.clone());
-        self.write(pending)?;
+        self.write(journal)?;
         Ok(CheckpointReservation {
             intent,
             is_new: true,
@@ -275,24 +352,21 @@ impl Store {
     }
 
     fn remove(&self, key: &str, id: &str) -> Result<(), String> {
-        self.remove_pending(key, id, self.read()?)
+        self.remove_pending(key, id, self.snapshot()?)
     }
 
-    fn remove_pending(
-        &self,
-        key: &str,
-        id: &str,
-        mut pending: Vec<CheckpointIntent>,
-    ) -> Result<(), String> {
+    fn remove_pending(&self, key: &str, id: &str, mut journal: Journal) -> Result<(), String> {
+        let pending = &mut journal.pending;
         let count = pending.len();
         pending.retain(|entry| entry.key != key || entry.request_id != id);
         if pending.len() != count {
-            self.write(pending)?;
+            journal.receipts.retain(|receipt| receipt.key != key);
+            self.write(journal)?;
         }
         Ok(())
     }
 
-    fn write(&self, pending: Vec<CheckpointIntent>) -> Result<(), String> {
+    fn write(&self, mut journal: Journal) -> Result<(), String> {
         let path = self.root.join(FILE);
         regular(&path, false)?;
         // A single locked staging name bounds residue even if the process dies.
@@ -303,11 +377,8 @@ impl Store {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => (),
             Err(_) => return Err("checkpoint:journal_unavailable".into()),
         }
-        let bytes = serde_json::to_vec(&Journal {
-            version: 1,
-            pending,
-        })
-        .map_err(|_| "checkpoint:journal_corrupt")?;
+        journal.version = if journal.receipts.is_empty() { 1 } else { 2 };
+        let bytes = serde_json::to_vec(&journal).map_err(|_| "checkpoint:journal_corrupt")?;
         if bytes.len() as u64 > MAX_BYTES {
             return Err("checkpoint:journal_corrupt".into());
         }

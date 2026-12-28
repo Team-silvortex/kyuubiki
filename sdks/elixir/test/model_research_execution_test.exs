@@ -236,6 +236,122 @@ defmodule KyuubikiSdk.ModelResearchExecutionTest do
     assert get_in(receipt, ["records", Access.at(0), "job_id"]) == "job-bound-001"
   end
 
+  test "Agent completion must agree with the submitted task" do
+    single = completion_fixture()["single"]
+    assert_task_plan(single, true)
+
+    for changes <- completion_fixture()["invalid_agent_success"] do
+      assert_task_plan(Map.update!(single, "result", &Map.merge(&1, changes)), false)
+    end
+
+    assert_task_plan(%{single | "result" => nil}, false)
+    assert_task_plan(Map.put(single, "ok", false), false)
+  end
+
+  test "batch accepts reordering but no missing or duplicate evidence" do
+    execution = completion_fixture()["execution"]
+    assert_task_plan(execution, true, :batch)
+
+    for changes <- completion_fixture()["invalid_batch_success"] do
+      assert_task_plan(Map.merge(execution, changes), false, :batch)
+    end
+
+    for {field, value} <- [
+          {"batch_digest", "other"},
+          {"error_count", false},
+          {"ok_count", 2.0},
+          {"executed_count", 1},
+          {"failed_case_ids", ["a"]},
+          {"failure_receipts", [%{}]},
+          {"results", tl(execution["results"])},
+          {"error_code_counts", %{"failed" => 1}}
+        ] do
+      assert_task_plan(Map.put(execution, field, value), false, :batch)
+    end
+
+    for changes <- [%{"case_id" => "case-a"}, %{"status" => "error"}, %{"operator_id" => "stale"}] do
+      bad = update_in(execution, ["results", Access.at(0)], &Map.merge(&1, changes))
+      assert_task_plan(bad, false, :batch)
+    end
+  end
+
+  defp completion_fixture do
+    Path.expand("../../../tests/fixtures/model-task-completion.json", __DIR__) |> read_json!()
+  end
+
+  if System.get_env("KYUUBIKI_TASK_COMPLETION_TRIAL") do
+    @tag :sdk_task_live
+    test "execute public plans through the isolated Orchestra" do
+      path = System.fetch_env!("KYUUBIKI_TASK_COMPLETION_TRIAL")
+      %{"port" => port, "cases" => cases} = read_json!(path)
+      assert is_integer(port) and port in 1..65535
+      client = ControlPlaneClient.new("http://127.0.0.1:#{port}")
+      dispatcher = ModelResearchExecution.session_dispatcher(Session.new(control_plane: client))
+
+      receipts =
+        Enum.map(cases, fn payload ->
+          {_, plan, approval} = task_request(payload)
+
+          {:ok, receipt} =
+            ModelResearchExecution.execute(dispatcher, plan, approval, fn _, _ -> true end)
+
+          receipt
+        end)
+
+      File.write!(Path.rootname(path) <> ".receipts", Jason.encode!(receipts))
+    end
+  end
+
+  defp task_request(payload) do
+    action = if payload["batch"], do: "operator_task_batch_execute", else: "operator_task_execute"
+
+    session =
+      update_in(session(), ["policy", "allowed_actions"], &[action, "operator_catalog_list" | &1])
+
+    calls = [
+      %{"action" => "service_health", "payload" => %{}},
+      %{"action" => action, "payload" => payload},
+      %{"action" => "operator_catalog_list", "payload" => %{}}
+    ]
+
+    {:ok, plan} = ModelCollaboration.build_plan(session, %{proposal() | "calls" => calls})
+    approval = put_in(approval(plan), ["approved_steps", Access.at(0), "action"], action)
+    {action, plan, approval}
+  end
+
+  defp assert_task_plan(output, success, mode \\ :single) do
+    batch = completion_fixture()["batch"]
+
+    payload =
+      case mode do
+        :single -> %{"task" => hd(batch["tasks"])["task_ir"]}
+        :batch -> %{"batch" => batch}
+      end
+
+    {action, plan, approval} = task_request(payload)
+    parent = self()
+
+    dispatch = fn name, _ ->
+      send(parent, {:call, name})
+      {:ok, %{"authority" => "fixture", "output" => if(name == action, do: output, else: %{})}}
+    end
+
+    {:ok, receipt} = ModelResearchExecution.execute(dispatch, plan, approval, fn _, _ -> true end)
+    assert_receive {:call, "service_health"}
+    assert_receive {:call, ^action}
+    assert %{"output" => ^output, "authority" => "fixture"} = Enum.at(receipt["records"], 1)
+
+    if success do
+      assert %{"status" => "completed", "completed_steps" => 3, "failed_step" => nil} = receipt
+      assert_receive {:call, "operator_catalog_list"}
+    else
+      assert %{"status" => "failed", "completed_steps" => 1, "failed_step" => 2} = receipt
+      assert List.last(receipt["records"])["error"] =~ "operator_task_execution_"
+    end
+
+    refute_received {:call, _}
+  end
+
   defp session do
     %{
       "schema_version" => ModelCollaboration.session_schema_version(),

@@ -3,6 +3,7 @@ import { before, after, test } from "node:test";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { launchIntegrationBrowser } from "./playwright-browser.shared.mjs";
+import { assertPeerChoices } from "./peer-choice-geometry.shared.mjs";
 import { chromium, startIsolatedWorkbenchUiRuntime, workbenchUrl } from "./workbench-ui-isolated.shared.mjs";
 
 let browser;
@@ -573,10 +574,12 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
       await page.locator('[aria-label="workbench-rail:store"]').click();
       await page.locator('[data-workbench-store-entry-id]').first().waitFor();
       assert.equal(await page.locator('[data-workbench-store-entry-id]').count(), 4);
+      await assertPeerChoices(page.locator('[data-workbench-store-kind="all"]').locator(".."), 4);
       await page.locator('[data-workbench-store-workspace-action="expand"]').click();
       const dialog = page.locator('[data-workbench-store-workspace="expanded"]');
       await dialog.waitFor();
       assert.equal(await dialog.evaluate((element) => element.matches(":modal")), true);
+      await assertPeerChoices(dialog.locator('[data-workbench-store-kind="all"]').locator(".."), 4);
       assert.equal(await dialog.locator('[data-workbench-store-entry-id]').count(), viewport.width <= 600 ? 4 : 12);
       assert.equal(await dialog.locator('[data-workbench-panel-content]').evaluate((element) => element.scrollWidth <= element.clientWidth + 1), true);
       const box = await dialog.boundingBox();

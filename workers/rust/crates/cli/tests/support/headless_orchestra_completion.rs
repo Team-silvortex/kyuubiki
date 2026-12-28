@@ -32,19 +32,27 @@ fn resign(mut task: Value) -> Value {
 }
 
 pub(super) fn bar_task(id: &str, area: f64) -> Value {
+    builtin_solver_task(
+        id,
+        "bar_1d",
+        json!({"length":1.0,"area":area,"youngs_modulus":210e9,
+        "elements":4,"tip_force":1000.0}),
+    )
+}
+
+pub(super) fn builtin_solver_task(id: &str, name: &str, input: Value) -> Value {
     let mut task = fixture_task(id);
-    task["operator"] = json!({"id":"solve.bar_1d","family":"mechanical","kind":"solver"});
-    task["input_artifact"] = json!({"length":1.0,"area":area,"youngs_modulus":210e9,
-        "elements":4,"tip_force":1000.0});
+    task["operator"] = json!({"id":format!("solve.{name}"),"family":"mechanical","kind":"solver"});
+    task["input_artifact"] = input;
     let program = &mut task["execution_program"];
-    program["program_id"] = json!("solve.bar_1d");
+    program["program_id"] = json!(format!("solve.{name}"));
     program["program_family"] = json!("mechanical");
     program["program_kind"] = json!("solver");
     program["package_ref"] = Value::Null;
     program["runtime_protocol"] = json!("kyuubiki.solver-rpc/v1");
     program["abi"]["kind"] = json!("solver_rpc");
     program["entrypoint"] =
-        json!({"kind":"solver_method","name":"solve_bar_1d","operator_kind":"solver"});
+        json!({"kind":"solver_method","name":format!("solve_{name}"),"operator_kind":"solver"});
     task["runtime_hints"] = json!({"authority_mode":"agent_local","execution_mode":"agent_native",
         "agent_fetchable":false,"cache_scope":"none","operator_kind":"solver"});
     resign(task)

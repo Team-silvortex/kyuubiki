@@ -1,4 +1,4 @@
-import { assistantRuntimeCopy } from "./hub-assistant-runtime-copy.js";
+import { assistantRuntimeCopy } from "./shared/runtime-status-copy.js";
 import { localServices } from "./hub-runtime-snapshot.js";
 export function assistantRuntimeModel(report) {
     const model = localServices(report);

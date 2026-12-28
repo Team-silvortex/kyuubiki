@@ -1953,27 +1953,21 @@ They now also expose a small workflow layer:
   including duplicate dataset values, unresolved graph references, port/edge
   mismatch, unsupported data classes, empty schema refs, and semantic/artifact
   drift
-- wait for terminal job states by polling the control plane
-- optionally bypass the control plane and solve directly over solver RPC
-- run one study and fetch its result bundle in one call
-- browse large result windows in chunked pages
-- retry transient failures without retrying auth or logic errors
-- classify failures into machine-usable buckets for agent policy layers
-- execute language-neutral Operator TaskIR envelopes and
-  `quality_execution_batch` files without using the Workbench
-- validate Operator TaskIR against an agent execution capability before
-  dispatch, including digest, runtime protocol, ABI, operator ID, and
-  package-fetch constraints
+- poll the control plane for completion or solve directly over solver RPC
+- run a study and fetch its result bundle in one call, or page through large results
+- classify failures for Agent policies and retry only transient errors, not auth or logic errors
+- execute Operator TaskIR envelopes and `quality_execution_batch` files without Workbench
+- check the Agent's digest, runtime protocol, ABI, operator ID and package-fetch constraints before dispatch
 
-Agent-native solver TaskIR currently admits `solve.bar_1d`,
-`solve.modal_frame_2d`, and `solve.modal_frame_3d`. Read the Agent descriptor's
-`headless_bridge.headless_entrypoints[0].solver_execution_capability` rather
-than assuming every direct solver RPC is also TaskIR-enabled. Built-in
-entrypoint names must match the operator ID, and central-fetch tasks cannot
-bypass the attached capability's authority/package restrictions. The modal
-routes retain the same Engine numerical gates and typed failure receipts;
-[local TCP evidence](../reports/modal-agent-taskir-reliability-20261002.md)
-does not qualify installed/remote execution or all Python/Elixir SDK paths.
+Read `headless_bridge.headless_entrypoints[0].solver_execution_capability`
+on the connected Agent. This source admits `solve.bar_1d`, `solve.beam_1d`,
+`solve.thermal_beam_1d`, `solve.nonlinear_spring_1d`, `solve.modal_frame_2d`
+and `solve.modal_frame_3d`. Use the matching RPC entrypoint; central fetch
+does not bypass authority/package checks. Direct RPC support is not TaskIR support.
+In Rust, Python and Elixir synchronous model plans, inspect the retained step
+output on failure. Reconcile partial cases by ID and digest before resuming;
+do not retry the whole batch. See [local SDK trials](../reports/solver-taskir-completion-20261228.md)
+and [modal TCP evidence](../reports/modal-agent-taskir-reliability-20261002.md), not installed or remote qualifications.
 
 Rust material reports can be generated headlessly:
 

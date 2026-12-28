@@ -1,4 +1,4 @@
-import { assistantRuntimeCopy, type AssistantRuntimeCopy } from "./hub-assistant-runtime-copy.js";
+import { assistantRuntimeCopy, type AssistantRuntimeCopy } from "./shared/runtime-status-copy.js";
 
 import { localServices, type RuntimeReport, type Service } from "./hub-runtime-snapshot.js";
 

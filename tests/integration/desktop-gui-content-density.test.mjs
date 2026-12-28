@@ -2,11 +2,53 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { chromium, ROOT, assertLanguageChange, createDesktopShellRegressionEnvironment } from "./desktop-shell-regression.shared.mjs";
+import { chromium, ROOT, assertLanguageChange, assertNoPageErrors, createDesktopShellRegressionEnvironment } from "./desktop-shell-regression.shared.mjs";
 import { createWorkbenchRegressionEnvironment } from "./workbench-shell-regression.shared.mjs";
 import { launchIntegrationBrowser } from "./playwright-browser.shared.mjs";
 import { assertPeerChoices } from "./peer-choice-geometry.shared.mjs";
 import { captureDesktopGuiArtifacts } from "./desktop-gui-artifacts.mjs";
+
+test("Hub report failures stay distinct from sample or passing results across a language switch", async t => {
+  const desktop = await createDesktopShellRegressionEnvironment();
+  t.after(() => desktop.cleanup());
+  const browser = await launchIntegrationBrowser(chromium);
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.route("**/mock-tauri.js", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: await response.text() + `
+      ;(() => {
+        const invoke = window.__TAURI__.core.invoke;
+        window.__TAURI__.core.invoke = async (command, args) => {
+          if (command === "hub_regression_gate_report" || command === "hub_direct_mesh_regression_snapshot") {
+            throw new Error("Report unavailable");
+          }
+          return invoke(command, args);
+        };
+      })();
+    ` });
+  });
+  await page.goto(desktop.hubUrl, { waitUntil: "networkidle" });
+  await page.locator("#projects-tab-guides").click();
+  const gate = page.locator("#guides-gate-status-value[data-verdict=unavailable]");
+  await gate.waitFor();
+  await page.locator("#guides-regression summary").press("Enter");
+  const note = page.locator("#guides-regression-note");
+  await note.filter({ hasText: "Report unavailable" }).waitFor();
+  const receipt = await note.textContent();
+  const status = page.locator("#guides-regression-status-value");
+  assert.equal(await status.textContent(), "Failed");
+  await assertLanguageChange(page, "zh");
+  assert.equal(await gate.textContent(), "操作不可用");
+  assert.equal(await status.textContent(), "失败");
+  assert.equal(await note.textContent(), receipt);
+  for (const id of [
+    "gate-catalog-path", "gate-warning-count", "gate-failing-count", "regression-elapsed-value",
+    "regression-rss-value", "regression-repeat-value", "regression-network-value",
+    "regression-baseline-path", "regression-output-path", "regression-latest-value",
+  ]) assert.equal(await page.locator("#guides-" + id).textContent(), "", id);
+  await assertNoPageErrors(page);
+});
 
 test("command palette navigates registered desktop pages, not actions", { timeout: 90_000 }, async t => {
   const desktop = await createDesktopShellRegressionEnvironment();
@@ -49,6 +91,9 @@ test("command palette navigates registered desktop pages, not actions", { timeou
     await input.fill("preferences");
     await dialog.getByRole("option").click();
     await page.locator("#desktop-settings[open]").waitFor();
+    const version = page.locator("#desktop-settings [data-desktop-version]");
+    await version.waitFor({ state: "visible" });
+    assert.match(await version.innerText(), /\d+\.\d+\.\d+/u);
     await page.keyboard.press("Control+Shift+p");
     assert.ok(!(await dialog.isVisible()));
     await page.locator("#shell-language-select").selectOption("zh");
@@ -220,7 +265,13 @@ test("Hub Home filters recent paths locally and requires an unambiguous selectio
   const rows = page.locator("#home-recent-list button");
   const selected = page.locator("#project-bundle-path");
   assert.equal(await search.isVisible(), false);
-  assert.match(await empty.innerText(), /create or open/i);
+  assert.equal(await empty.isVisible(), false);
+  assert.equal(await page.locator("#home-recent-count").isVisible(), false);
+  assert.equal(await page.locator("#home-study-hint").isVisible(), false);
+  assert.equal(await page.locator("#hub-action-state").isVisible(), false);
+  assert.equal(await page.locator("#home-project-create").isVisible(), true);
+  assert.equal(await page.locator("#home-project-open").isVisible(), true);
+  assert.equal(await page.locator("#home-first-research").isVisible(), true);
   const paths = [
     "/research/" + "long-folder/".repeat(9) + "Beam-A/板.kyuubiki",
     "D:\\Lab\\Beam-B\\板.kyuubiki",
@@ -232,6 +283,7 @@ test("Hub Home filters recent paths locally and requires an unambiguous selectio
   await search.waitFor();
   const before = await selected.inputValue();
   assert.equal(await rows.count(), 3);
+  assert.equal(await page.locator("#home-recent-count").isVisible(), true);
   for (const width of [1280, 875, 390]) {
     await page.setViewportSize({ width, height: 720 });
     const layout = await page.evaluate(() => {
@@ -337,6 +389,13 @@ test("peer choices stay aligned in long and short languages as their panel narro
     }
     if (surface === "hub") {
       await page.locator("#projects-tab-library").click();
+      await page.locator('#workload-library-list[data-empty="true"]').waitFor();
+      assert.equal(await page.locator("#library-task-browse .hub-filter-stack").isVisible(), false);
+      assert.equal(await page.locator("#workload-library-output").isVisible(), false);
+      assert.equal(await page.locator("#workload-library-search").isVisible(), false);
+      assert.equal(await page.locator("#library-search-clear").isVisible(), false);
+      assert.equal(await page.locator("#library-intro-copy").isVisible(), false);
+      assert.ok((await page.locator("#workload-library-list").innerText()).trim());
       const menu = page.locator("#library-tasks");
       await assertPeerChoices(menu, 3);
       await menu.getByRole("button", { name: "管理项目库" }).click();
@@ -362,6 +421,18 @@ test("Hub settings remember the event bar without hiding the assistant or the ma
   await page.waitForSelector('html[data-hub-ready="true"]');
   const settings = page.locator("#desktop-settings-open");
   const bar = page.locator("#hub-event-bar");
+  assert.doesNotMatch(await bar.innerText(), /boot.probe|stream.chunk|target:page|app:ready/i);
+  assert.equal(await page.locator("[data-desktop-version]:visible").count(), 0);
+  const notify = (meta, message) => page.evaluate(detail => {
+    document.dispatchEvent(new CustomEvent("kyuubiki:hub-event", { detail }));
+  }, { meta, message });
+  await notify("boot-probe:app-missing", "Still starting");
+  assert.equal(await bar.getAttribute("data-severity"), "error");
+  await notify("language:sync", "Language saved");
+  assert.equal(await bar.getAttribute("data-event-code"), "boot-probe:app-missing");
+  await notify("app:ready", "Ready");
+  assert.equal(await bar.getAttribute("data-severity"), "normal");
+  assert.equal(await bar.locator("#hub-event-message").innerText(), "Ready");
   const toggle = page.locator("#hub-show-event-bar");
   assert.equal(await bar.isVisible(), true);
   await settings.press("Enter");
@@ -391,7 +462,7 @@ test("Hub settings remember the event bar without hiding the assistant or the ma
   assert.equal(await guide.locator("article").first().isVisible(), true);
   await guide.locator("summary").press("Enter");
   await page.locator("#tools-packages-status").click();
-  await page.waitForFunction(() => document.querySelector("#hub-event-meta").textContent === "action:complete");
+  await page.waitForFunction(() => document.querySelector("#hub-event-bar").dataset.eventCode === "action:complete");
   assert.equal(await bar.getAttribute("data-severity"), "normal");
   await page.evaluate(() => document.dispatchEvent(new CustomEvent("kyuubiki:hub-event", {
     detail: { message: "Busy", meta: "action:busy" },
@@ -406,11 +477,83 @@ test("Hub settings remember the event bar without hiding the assistant or the ma
   });
   await page.locator("#tools-packages-status").click();
   await page.waitForFunction(() => document.querySelector("#hub-event-bar").dataset.severity === "error");
-  await page.evaluate(() => document.dispatchEvent(new CustomEvent("kyuubiki:hub-event", {
-    detail: { message: "Background panel loaded", meta: "stream:hydrate" },
-  })));
+  const failure = await bar.locator("#hub-event-message").textContent();
+  assert.ok(failure);
+  await page.locator("#nav-runtimes").click();
+  for (const meta of ["stream:hydrate", "target:page", "boot-probe:app-missing", "app:ready", "startup:ready", "language:sync"]) {
+    await notify(meta, "Background panel loaded");
+  }
+  assert.equal(await bar.locator("#hub-event-message").textContent(), failure);
+  assert.equal(await bar.locator("#hub-event-message").getAttribute("title"), failure);
+  assert.equal(await bar.getAttribute("data-event-code"), "action:failed");
   assert.equal(await bar.locator("[data-shell-caption=error]").isVisible(), true);
   assert.equal(await bar.locator("[data-shell-caption=normal]").isVisible(), false);
+});
+
+test("refresh in each desktop shell closes a departed Agent without switching objects", { timeout: 60_000 }, async t => {
+  const desktop = await createDesktopShellRegressionEnvironment();
+  t.after(() => desktop.cleanup());
+  const workbench = await createWorkbenchRegressionEnvironment();
+  t.after(() => workbench.cleanup());
+  const browser = await launchIntegrationBrowser(chromium);
+  t.after(() => browser.close());
+  for (const [surface, url, selector, refresh] of [
+    ["hub", desktop.hubUrl, "#runtime-status-plane", '[data-runtime-refresh="local"]'],
+    ["installer", desktop.installerUrl, "#service-status-plane", '[data-panel="services"] [data-action="service-status"]'],
+    ["workbench", workbench.workbenchUrl, "#status-plane", '.panel--console [data-action="refresh"]'],
+  ]) {
+    const page = await browser.newPage();
+    try {
+      await openSurface(page, url, surface);
+      await page.evaluate(() => {
+        const invoke = window.__TAURI__.core.invoke;
+        window.previewReads = 0;
+        window.__TAURI__.core.invoke = async (command, ...args) => {
+          if (command !== "service_status") return invoke(command, ...args);
+          window.previewReads++;
+          const agents = window.previewPorts.map(port => ({ label: "agent[" + port + "]", status: "running" }));
+          return { rendered: "Test services", summary: {
+            frontend_status: "running", orchestrator_status: "running", deployment_mode: "local",
+            control_mode: "standalone", authority_mode: "self_directed",
+            agent_count: agents.length, active_agent_count: agents.length, agents,
+          } };
+        };
+      });
+      const update = async ports => {
+        await page.evaluate(value => { window.previewPorts = value; }, ports);
+        await page.locator(refresh).click();
+        await page.waitForFunction(({ selector, ports }) => {
+          const labels = document.querySelectorAll(selector + " .desktop-runtime-plane__card--type-agent .desktop-runtime-plane__label");
+          return labels.length === ports.length && ports.every((port, i) => labels[i].textContent === "agent[" + port + "]");
+        }, { selector, ports });
+      };
+      const plane = page.locator(selector);
+      const details = plane.locator('.desktop-runtime-detail, [data-runtime-detail][aria-current="true"]');
+      const title = plane.locator(".desktop-runtime-detail__title");
+      await update([5151, 5252]);
+      assert.equal(await details.count(), 0, surface);
+      await plane.locator(".desktop-runtime-plane__card--type-agent").first().press("Enter");
+      assert.equal(await title.textContent(), "agent[5151]", surface);
+      await update([5252, 5151]);
+      assert.equal(await title.textContent(), "agent[5151]", surface);
+      const reads = () => page.evaluate(() => window.previewReads);
+      const count = await reads();
+      await assertLanguageChange(page, "zh");
+      await plane.locator(".desktop-runtime-detail__value").filter({ hasText: /^独立运行$/ }).waitFor({ timeout: 5000 });
+      if (surface === "installer") assert.equal(await page.locator("#current-mode-label").textContent(), "本机");
+      assert.equal(await title.textContent(), "agent[5151]", surface);
+      assert.deepEqual(await plane.locator(".desktop-runtime-detail__value").allTextContents(),
+        ["运行中", "本机", "独立运行", "自主控制"], surface);
+      assert.equal(await reads(), count, "language change must not request another observation");
+      await update([5252]);
+      assert.equal(await details.count(), 0, surface);
+      await assertLanguageChange(page, "en");
+      if (surface === "installer") assert.equal(await page.locator("#current-mode-label").textContent(), "Local");
+      assert.equal(await details.count(), 0, surface);
+      await update([5151, 5252]);
+      assert.equal(await details.count(), 0, surface);
+    } finally { await page.close(); }
+  }
 });
 
 async function assertRuntimeSelection(page, selector) {
@@ -426,11 +569,22 @@ async function assertRuntimeSelection(page, selector) {
     const render = () => renderRuntimeStatusPlane(plane, summary, health);
     const card = () => plane.querySelector('[data-runtime-detail="runtime:mesh:lab-device"]');
     const read = () => [plane.querySelectorAll(".desktop-runtime-plane__card").length,
-      plane.querySelector(".desktop-runtime-detail__title")?.textContent, plane.querySelectorAll("[data-runtime-filter]").length];
+      plane.querySelector(".desktop-runtime-detail__title")?.textContent ?? null, plane.querySelectorAll("[data-runtime-filter]").length];
+    const closed = () => plane.dataset.runtimeDetailSelection === "" &&
+      !plane.querySelector('.desktop-runtime-detail, [data-runtime-detail][aria-current="true"], [data-runtime-detail][aria-expanded="true"]');
     render();
     const initial = read();
     card().click();
     const selected = read();
+    card().click();
+    const toggled = closed();
+    card().focus();
+    const press = key => card().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    press(" ");
+    const expanded = card().getAttribute("aria-expanded");
+    press("Escape");
+    const escaped = closed() && document.activeElement === card();
+    press("Enter");
     plane.querySelector('[data-runtime-filter="offline-mesh"]').click();
     const filtered = read();
     render();
@@ -439,7 +593,7 @@ async function assertRuntimeSelection(page, selector) {
     const nested = read();
     const nestedKey = plane.dataset.runtimeDetailSelection;
     card().focus();
-    card().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    press("Enter");
     const focused = document.activeElement === card();
     renderRuntimeStatusPlane(plane, summary, null);
     const lost = read();
@@ -451,21 +605,35 @@ async function assertRuntimeSelection(page, selector) {
     const selectedCount = plane.querySelectorAll('[data-runtime-detail][aria-current="true"]').length;
     const reorderedTitle = read()[1];
     renderRuntimeStatusPlane(plane, { ...summary, agents: [agents[0]] }, health);
-    return { initial, selected, filtered, refreshed, nested, nestedKey, focused, lost, reordered, reorderedTitle, selectedCount,
-      removed: plane.dataset.runtimeDetailSelection };
+    const removed = closed();
+    renderRuntimeStatusPlane(plane, { ...summary, agents }, health);
+    const returned = closed();
+    card().click();
+    plane.querySelector('[data-runtime-filter="offline-mesh"]').click();
+    renderRuntimeStatusPlane(plane, { ...summary, agents }, { ...health, solver_agents: [] });
+    const disappeared = closed();
+    render();
+    return { initial, selected, toggled, expanded, escaped, filtered, refreshed, nested, nestedKey, focused, lost, reordered,
+      reorderedTitle, selectedCount, removed, returned, disappeared, reconnected: closed() };
   }, selector);
-  assert.deepEqual(result.initial, [3, "Frontend runtime", 2]);
+  assert.deepEqual(result.initial, [3, null, 2]);
   assert.deepEqual(result.selected, [3, "lab-device", 2]);
+  assert.equal(result.toggled, true);
+  assert.equal(result.expanded, "true");
+  assert.equal(result.escaped, true);
   assert.deepEqual(result.filtered, [1, "lab-device", 2]);
   assert.deepEqual(result.refreshed, result.filtered);
   assert.deepEqual(result.nested, result.filtered);
   assert.match(result.nestedKey, /^panel-item:/);
   assert.equal(result.focused, true);
-  assert.deepEqual(result.lost, [2, "Frontend runtime", 0]);
+  assert.deepEqual(result.lost, [2, null, 0]);
   assert.equal(result.reordered, "runtime:local:lab-device");
   assert.equal(result.reorderedTitle, "lab-device");
   assert.equal(result.selectedCount, 1);
-  assert.equal(result.removed, "runtime:frontend");
+  assert.equal(result.removed, true, "A remote namesake must not replace a removed local agent");
+  assert.equal(result.returned, true);
+  assert.equal(result.disappeared, true);
+  assert.equal(result.reconnected, true, "A returning agent must not reopen a dismissed detail");
 }
 
 async function renderUnevenSummary(page, selector) {

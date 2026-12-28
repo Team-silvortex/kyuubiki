@@ -5,11 +5,50 @@ use crate::{
     models::{BenchmarkComparison, BenchmarkComparisonCase, BenchmarkReport, BenchmarkResult},
 };
 
+// Only the saved-report reader can infer the original core format. Child
+// processes must always return their actual matrix and workload configuration.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LegacyCoreReport {
+    repeat: usize,
+    profile: BenchmarkProfile,
+    generated_at_unix_s: u64,
+    cases: Vec<BenchmarkResult>,
+}
+
+fn legacy_core_report(content: &str) -> Option<BenchmarkReport> {
+    let saved: LegacyCoreReport = serde_json::from_str(content).ok()?;
+    let ids = crate::catalog::benchmark_case_ids(saved.profile, "core");
+    if saved.repeat == 0
+        || saved.cases.is_empty()
+        || saved.cases.iter().any(|case| {
+            !ids.contains(&case.id)
+                || case.repeat != saved.repeat
+                || !case.quantities.is_empty()
+                || case.max_displacement.is_none()
+                || case.max_stress.is_none()
+        })
+    {
+        return None;
+    }
+    Some(BenchmarkReport {
+        repeat: saved.repeat,
+        profile: saved.profile,
+        matrix: "core".to_string(),
+        generated_at_unix_s: saved.generated_at_unix_s,
+        rss_scope: crate::models::SHARED_PROCESS_RSS_SCOPE.to_string(),
+        cases: saved.cases,
+        preconditioner_comparisons: Vec::new(),
+    })
+}
+
 pub(crate) fn load_baseline_report(path: &str) -> Result<BenchmarkReport, String> {
     let content = fs::read_to_string(path)
         .map_err(|error| format!("failed to read baseline report '{path}': {error}"))?;
-    serde_json::from_str(&content)
-        .map_err(|error| format!("failed to parse baseline report '{path}': {error}"))
+    serde_json::from_str(&content).or_else(|error| {
+        legacy_core_report(&content)
+            .ok_or_else(|| format!("failed to parse baseline report '{path}': {error}"))
+    })
 }
 
 pub(crate) fn write_report(path: &str, kind: &str, payload: &str) -> Result<(), String> {
@@ -25,22 +64,30 @@ pub(crate) fn compare_against_baseline(
         .cases
         .iter()
         .filter_map(|current_case| {
-            baseline
+            // A repeated ID is ambiguous even if only one copy claims success.
+            let mut matches = baseline
                 .cases
                 .iter()
-                .find(|baseline_case| baseline_case.id == current_case.id && baseline_case.ok)
-                .map(|baseline_case| BenchmarkComparisonCase {
-                    id: current_case.id.clone(),
-                    baseline_median_ms: baseline_case.median_ms,
-                    median_delta_pct: percent_delta(
-                        baseline_case.median_ms,
-                        current_case.median_ms,
-                    ),
-                    peak_rss_delta_pct: percent_delta(
-                        baseline_case.peak_rss_kib as f64,
-                        current_case.peak_rss_kib as f64,
-                    ),
-                })
+                .filter(|row| row.id == current_case.id);
+            let baseline_case = matches.next()?;
+            if matches.next().is_some()
+                || !baseline_case.same_shape(current_case)
+                || [current_case, baseline_case]
+                    .iter()
+                    .any(|row| !row.ok || row.error.is_some() || row.repeat == 0)
+            {
+                return None;
+            }
+            Some(BenchmarkComparisonCase {
+                id: current_case.id.clone(),
+                baseline_median_ms: baseline_case.median_ms,
+                median_delta_pct: percent_delta(baseline_case.median_ms, current_case.median_ms),
+                peak_rss_delta_pct: percent_delta(
+                    baseline_case.peak_rss_kib as f64,
+                    current_case.peak_rss_kib as f64,
+                )
+                .filter(|_| peak_rss_comparable),
+            })
         })
         .collect();
 
@@ -81,7 +128,7 @@ pub(crate) fn evaluate_regressions(
                 })
                 .map(|current_case| {
                     format!(
-                        "{} is missing from the baseline; regression gate cannot evaluate it",
+                        "{} is missing a unique successful baseline of the same workload shape; regression gate cannot evaluate it",
                         current_case.id
                     )
                 }),
@@ -89,24 +136,39 @@ pub(crate) fn evaluate_regressions(
     }
 
     for case in &comparison.cases {
-        if let Some(threshold) = config.fail_on_median_regression_pct
-            && case.baseline_median_ms >= config.min_baseline_median_ms
-            && case.median_delta_pct > threshold
-        {
-            failures.push(format!(
-                "{} median regression {:+.2}% exceeds threshold +{:.2}%",
-                case.id, case.median_delta_pct, threshold
-            ));
+        if let Some(threshold) = config.fail_on_median_regression_pct {
+            match case.median_delta_pct {
+                None => failures.push(format!(
+                    "{} median unavailable: need positive baseline and current timings",
+                    case.id
+                )),
+                Some(delta)
+                    if case.baseline_median_ms >= config.min_baseline_median_ms
+                        && delta > threshold =>
+                {
+                    failures.push(format!(
+                        "{} median regression {delta:+.2}% exceeds threshold +{threshold:.2}%",
+                        case.id
+                    ))
+                }
+                _ => {}
+            }
         }
 
         if comparison.peak_rss_comparable
             && let Some(threshold) = config.fail_on_rss_regression_pct
-            && case.peak_rss_delta_pct > threshold
         {
-            failures.push(format!(
-                "{} peak RSS regression {:+.2}% exceeds threshold +{:.2}%",
-                case.id, case.peak_rss_delta_pct, threshold
-            ));
+            match case.peak_rss_delta_pct {
+                None => failures.push(format!(
+                    "{} peak RSS unavailable: need positive baseline and current readings",
+                    case.id
+                )),
+                Some(delta) if delta > threshold => failures.push(format!(
+                    "{} peak RSS regression {delta:+.2}% exceeds threshold +{threshold:.2}%",
+                    case.id
+                )),
+                _ => {}
+            }
         }
     }
 
@@ -139,19 +201,10 @@ pub(crate) fn render_comparison_report(
     ];
 
     for result in &report.cases {
-        let median_delta = comparison
-            .cases
-            .iter()
-            .find(|case| case.id == result.id)
-            .map(|case| format!("{:+.2}%", case.median_delta_pct))
-            .unwrap_or_else(|| "n/a".to_string());
+        let matched = comparison.cases.iter().find(|case| case.id == result.id);
+        let median_delta = format_delta(matched.and_then(|case| case.median_delta_pct));
         let rss_delta = if comparison.peak_rss_comparable {
-            comparison
-                .cases
-                .iter()
-                .find(|case| case.id == result.id)
-                .map(|case| format!("{:+.2}%", case.peak_rss_delta_pct))
-                .unwrap_or_else(|| "n/a".to_string())
+            format_delta(matched.and_then(|case| case.peak_rss_delta_pct))
         } else {
             "n/a (scope mismatch)".to_string()
         };
@@ -286,15 +339,15 @@ pub(crate) fn render_table(
                 || "n/a".to_string(),
                 |comparison| {
                     if comparison.peak_rss_comparable {
-                        format!("{:+.2}%", delta.peak_rss_delta_pct)
+                        format_delta(delta.peak_rss_delta_pct)
                     } else {
                         "n/a (scope mismatch)".to_string()
                     }
                 },
             );
             lines.push(format!(
-                "  vs baseline: median {:+.2}% | peak rss {rss_delta}",
-                delta.median_delta_pct
+                "  vs baseline: median {} | peak rss {rss_delta}",
+                format_delta(delta.median_delta_pct)
             ));
         }
     }
@@ -310,12 +363,14 @@ pub(crate) fn kib_to_mib(kib: u64) -> u64 {
     kib.div_ceil(1024)
 }
 
-fn percent_delta(old: f64, new: f64) -> f64 {
-    if old.abs() <= f64::EPSILON {
-        0.0
-    } else {
-        ((new - old) / old) * 100.0
-    }
+fn percent_delta(old: f64, new: f64) -> Option<f64> {
+    (old > 0.0 && new > 0.0)
+        .then(|| ((new - old) / old) * 100.0)
+        .filter(|delta| delta.is_finite())
+}
+
+fn format_delta(value: Option<f64>) -> String {
+    value.map_or_else(|| "n/a".into(), |delta| format!("{delta:+.2}%"))
 }
 
 fn format_memory_stages(result: &BenchmarkResult) -> String {
@@ -339,207 +394,4 @@ fn format_memory_stages(result: &BenchmarkResult) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{
-        BenchmarkProfile, compare_against_baseline, evaluate_regressions, load_baseline_report,
-        render_table, write_report,
-    };
-    use crate::{
-        config::BenchmarkConfig,
-        models::{BenchmarkReport, BenchmarkResult},
-    };
-    use std::{fs, path::PathBuf};
-
-    #[test]
-    fn table_renderer_keeps_status_column_aligned_for_long_case_names() {
-        let rendered = render_table(
-            &[
-                result("short", "frame_2d"),
-                result("thermal-plane-triangle-medium", "thermal_plane_triangle_2d"),
-            ],
-            1,
-            BenchmarkProfile::Medium,
-            "thermal-structural",
-            "shared_process_high_water_mark",
-            None,
-        );
-        let lines = rendered.lines().collect::<Vec<_>>();
-        let header = lines
-            .iter()
-            .find(|line| line.starts_with("case "))
-            .expect("table header should render");
-        let long_row = lines
-            .iter()
-            .find(|line| line.starts_with("thermal-plane-triangle-medium"))
-            .expect("long case row should render");
-
-        assert_eq!(
-            header.find("status"),
-            long_row.find("ok"),
-            "status column should stay aligned for long case ids"
-        );
-    }
-
-    #[test]
-    fn missing_and_malformed_baselines_fail_with_path_context() {
-        let missing = unique_temp_path("missing");
-        let malformed = unique_temp_path("malformed");
-        fs::write(&malformed, "not-json").expect("malformed fixture should write");
-
-        let missing_error = load_baseline_report(path(&missing)).unwrap_err();
-        let malformed_error = load_baseline_report(path(&malformed)).unwrap_err();
-
-        assert!(missing_error.contains(path(&missing)));
-        assert!(malformed_error.contains(path(&malformed)));
-        let _ = fs::remove_file(malformed);
-    }
-
-    #[test]
-    fn report_write_failures_return_errors_instead_of_panicking() {
-        let directory = unique_temp_path("directory");
-        fs::create_dir(&directory).expect("fixture directory should create");
-
-        let error = write_report(path(&directory), "benchmark report", "{}").unwrap_err();
-
-        assert!(error.contains(path(&directory)));
-        let _ = fs::remove_dir(directory);
-    }
-
-    #[test]
-    fn regression_gate_rejects_cases_missing_from_the_baseline() {
-        let current = report(vec![result("new-case", "frame_2d")]);
-        let baseline = report(Vec::new());
-        let comparison = compare_against_baseline(&current, &baseline);
-        let config = BenchmarkConfig {
-            fail_on_median_regression_pct: Some(5.0),
-            ..BenchmarkConfig::default()
-        };
-
-        let failures = evaluate_regressions(&config, &current, &comparison);
-
-        assert_eq!(failures.len(), 1);
-        assert!(failures[0].contains("new-case is missing"));
-    }
-
-    #[test]
-    fn rss_gate_rejects_incompatible_measurement_scopes() {
-        let mut current = report(vec![result("frame", "frame_2d")]);
-        current.rss_scope = "isolated_case_process_high_water_mark".to_string();
-        let baseline = report(vec![result("frame", "frame_2d")]);
-        let comparison = compare_against_baseline(&current, &baseline);
-        let config = BenchmarkConfig {
-            fail_on_rss_regression_pct: Some(5.0),
-            ..BenchmarkConfig::default()
-        };
-
-        let failures = evaluate_regressions(&config, &current, &comparison);
-
-        assert_eq!(failures.len(), 1);
-        assert!(failures[0].contains("RSS scopes differ"));
-    }
-
-    #[test]
-    fn timing_floor_does_not_disable_rss_regression_gate() {
-        let baseline = report(vec![result("short-case", "frame_2d")]);
-        let mut current = baseline.clone();
-        current.cases[0].median_ms = 2.0;
-        current.cases[0].peak_rss_kib = 2048;
-        let config = BenchmarkConfig {
-            fail_on_median_regression_pct: Some(25.0),
-            fail_on_rss_regression_pct: Some(20.0),
-            min_baseline_median_ms: 5.0,
-            ..BenchmarkConfig::default()
-        };
-
-        let comparison = compare_against_baseline(&current, &baseline);
-        let failures = evaluate_regressions(&config, &current, &comparison);
-        assert_eq!(failures.len(), 1);
-        assert!(failures[0].contains("short-case peak RSS regression +100.00%"));
-    }
-
-    #[test]
-    fn timing_floor_keeps_timing_and_memory_thresholds_independent() {
-        let baseline = report(vec![result("case", "frame_2d")]);
-        let mut current = baseline.clone();
-        current.cases[0].median_ms = 2.0;
-        let mut config = BenchmarkConfig {
-            fail_on_median_regression_pct: Some(25.0),
-            fail_on_rss_regression_pct: Some(20.0),
-            min_baseline_median_ms: 5.0,
-            ..BenchmarkConfig::default()
-        };
-        let comparison = compare_against_baseline(&current, &baseline);
-        assert!(evaluate_regressions(&config, &current, &comparison).is_empty());
-
-        config.min_baseline_median_ms = 1.0;
-        let failures = evaluate_regressions(&config, &current, &comparison);
-        assert_eq!(failures.len(), 1);
-        assert!(failures[0].contains("case median regression +100.00%"));
-
-        current.cases[0].peak_rss_kib = 2048;
-        let comparison = compare_against_baseline(&current, &baseline);
-        assert_eq!(
-            evaluate_regressions(&config, &current, &comparison).len(),
-            2
-        );
-    }
-
-    fn unique_temp_path(label: &str) -> PathBuf {
-        std::env::temp_dir().join(format!(
-            "kyuubiki-benchmark-{label}-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .expect("clock should follow unix epoch")
-                .as_nanos()
-        ))
-    }
-
-    fn path(path: &std::path::Path) -> &str {
-        path.to_str().expect("temporary path should be utf-8")
-    }
-
-    fn report(cases: Vec<BenchmarkResult>) -> BenchmarkReport {
-        BenchmarkReport {
-            repeat: 1,
-            profile: BenchmarkProfile::Medium,
-            matrix: "core".to_string(),
-            generated_at_unix_s: 1,
-            rss_scope: "shared_process_high_water_mark".to_string(),
-            cases,
-            preconditioner_comparisons: Vec::new(),
-        }
-    }
-
-    fn result(id: &str, family: &str) -> BenchmarkResult {
-        BenchmarkResult {
-            id: id.to_string(),
-            family: family.to_string(),
-            ok: true,
-            error: None,
-            repeat: 1,
-            min_ms: 1.0,
-            median_ms: 1.0,
-            mean_ms: 1.0,
-            p95_ms: 1.0,
-            max_ms: 1.0,
-            dof_count: 1,
-            node_count: 1,
-            element_count: 1,
-            history_step_count: None,
-            peak_rss_kib: 1024,
-            memory_stages: Vec::new(),
-            solver_iterations: None,
-            solver_matrix_non_zero_count: None,
-            solver_residual_norm: None,
-            solver_preconditioner: None,
-            solver_preconditioner_reason: None,
-            hotspot_label: None,
-            hotspot_elapsed_ms: None,
-            hotspot_share_pct: None,
-            hotspot_hint: None,
-            max_displacement: 0.0,
-            max_stress: 0.0,
-        }
-    }
-}
+mod tests;

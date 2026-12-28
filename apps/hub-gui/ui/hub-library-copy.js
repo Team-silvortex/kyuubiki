@@ -1,5 +1,5 @@
 export function renderHubLibraryCopy(params) {
-    const { elements, copy, isBusy, workflowCatalogBusy, setText } = params;
+    const { elements, copy, setText } = params;
     setText(elements.libraryIntroLabel, copy.library.introLabel);
     setText(elements.libraryIntroTitle, copy.library.introTitle);
     setText(elements.libraryIntroCopy, copy.library.introCopy);
@@ -37,10 +37,4 @@ export function renderHubLibraryCopy(params) {
     }
     setText(elements.workflowCatalogSearchClear, copy.library.workflowCatalogSearchClear);
     setText(elements.workflowCatalogRefresh, copy.library.workflowCatalogRefresh);
-    if (elements.workflowCatalogOutput && !workflowCatalogBusy) {
-        elements.workflowCatalogOutput.textContent = copy.library.workflowCatalogReady;
-    }
-    if (elements.workloadLibraryOutput && !isBusy) {
-        elements.workloadLibraryOutput.textContent = copy.library.ready;
-    }
 }

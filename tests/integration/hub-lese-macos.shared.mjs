@@ -55,7 +55,8 @@ async function reboundViewer(ui, frontend, api) {
     .replaceAll(standard,frontend).replaceAll("http://127.0.0.1:4000",api));
 }
 
-async function candidate(home, product, frontend, env, reopenApi, operator, trialId) {
+export async function buildStudyCandidate(home, product, frontend, env, reopenApi, operator, trialId,
+  target = path.join(ROOT,"target/desktop-cache/macos")) {
   const slug = product.toLowerCase();
   const location = path.join(ROOT,"apps",slug+"-gui");
   const name = "Kyuubiki "+product;
@@ -88,7 +89,7 @@ async function candidate(home, product, frontend, env, reopenApi, operator, tria
     if (reopenApi) await reboundViewer(ui,frontend,reopenApi);
     options.build = {frontendDist:ui};
   }
-  const target = path.join(ROOT,"target/desktop-cache/macos");
+
   console.log("Building",name,config.version);
   await exec("cargo",["build","--manifest-path",path.join(location,"src-tauri/Cargo.toml"),
     "--target-dir",target,"--release","--features","tauri/custom-protocol","--offline","--locked"],
@@ -200,7 +201,7 @@ export async function openTrial(home,{frontend,api,ports,replacement,installed},
         target={...env,KYUUBIKI_AGENT_ENDPOINTS:[ports[0],replacement.port].map(p=>"127.0.0.1:"+p).join(",")};
         installerEnv=target;
       }
-      candidates.push(await candidate(home,product,frontend,target,install?api:null,Boolean(installed),trialId));
+      candidates.push(await buildStudyCandidate(home,product,frontend,target,install?api:null,Boolean(installed),trialId));
     }
     if (loginSession) restore=await stageLoginTrial(home,candidates);
     const installation=install ? await installTrial(home,env,candidates) : undefined;

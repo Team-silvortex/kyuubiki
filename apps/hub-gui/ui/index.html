@@ -20,7 +20,7 @@
             <div class="desktop-shell-action-row">
               <strong id="brand-hub-title">Hub</strong>
               <span class="desktop-shell-chip desktop-shell-chip--shell" id="brand-hub-role-chip">Operator shell</span>
-              <span class="desktop-shell-chip" id="brand-hub-version">daji</span>
+              <span hidden data-desktop-version id="brand-hub-version" dir="ltr"></span>
             </div>
             <span class="desktop-shell-note" id="brand-hub-focus">runtime orchestration</span>
           </div>
@@ -63,8 +63,8 @@
               </label>
               <span id="hub-assistant-shortcut" hidden></span>
               <label data-desktop-settings-field hidden><span data-shell-caption="events">Show event bar</span><input type="checkbox" id="hub-show-event-bar" checked></label>
-              <div class="desktop-shell-note" id="shell-action-status-label">Action status</div>
-              <strong class="desktop-shell-state" data-desktop-state="activity" id="hub-action-state">idle</strong>
+              <span hidden id="shell-action-status-label">Action status</span>
+              <strong class="desktop-shell-state" data-desktop-state="activity" id="hub-action-state" aria-labelledby="shell-action-status-label">idle</strong>
             </div>
           </div>
         </header>
@@ -482,8 +482,7 @@
       <aside class="hub-event-bar" id="hub-event-bar" data-severity="normal">
         <div aria-live="polite" class="hub-event-bar__status">
           <span class="hub-event-bar__label"><span data-shell-caption="normal">Normal</span><span data-shell-caption="warning">Warning</span><span data-shell-caption="error">Error</span></span>
-          <strong class="hub-event-bar__message" id="hub-event-message">Hub event monitor is ready.</strong>
-          <code class="hub-event-bar__meta" id="hub-event-meta">idle</code>
+          <strong class="hub-event-bar__message" id="hub-event-message"></strong>
         </div>
         <button aria-controls="hub-assistant-panel" aria-expanded="false" class="hub-assistant-fab" id="hub-assistant-fab" type="button">
           <img alt="Assistant mark" class="hub-assistant-fab__mark" src="./assets/kyuubiki-app.png" />
@@ -578,6 +577,10 @@
           <label id="mission-author-field" hidden>
             <input type="checkbox" id="mission-author" />
             <span id="mission-author-label"></span>
+          </label>
+          <label id="mission-checkpoint-field" hidden>
+            <input type="checkbox" id="mission-checkpoint" />
+            <span id="mission-checkpoint-label"></span>
           </label>
           <p id="mission-scope"></p>
         </section>

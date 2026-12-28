@@ -21,6 +21,9 @@ mod tests {
     #[path = "spring_recovery.rs"]
     mod spring_recovery;
 
+    #[path = "chain_fields.rs"]
+    mod chain_fields;
+
     #[test]
     #[ignore = "exports the actual catalog input for the solver row diagnostic"]
     fn export_truss_roof_large_row_probe() {

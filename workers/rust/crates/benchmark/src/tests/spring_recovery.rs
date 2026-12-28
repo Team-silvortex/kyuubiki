@@ -71,7 +71,14 @@ fn sufficient_budget_benchmarks_remain_successful_after_a_failed_run() {
         let _ = run_case(&case(contact, 1), 1);
         let result = run_case(&case(contact, 32), 2);
         assert!(result.ok, "{:?}", result.error);
-        assert!(result.max_displacement > 0.0);
+        assert!(result.max_displacement.unwrap() > 0.0);
+        assert!(result.max_stress.is_none());
+        let force = if contact {
+            "max_contact_force_n"
+        } else {
+            "max_force_n"
+        };
+        assert!(result.quantities[force] > 0.0);
         assert!(result.solver_iterations.unwrap() > 0);
         assert!(result.solver_residual_norm.unwrap() <= 1e-12);
     }
@@ -83,10 +90,12 @@ fn small_scale_benchmarks_do_not_count_relaxed_tolerance_as_success() {
     for contact in [false, true] {
         let failed = run_case(&scaled_case(contact, 1, unit, 1.0), 2);
         assert!(!failed.ok);
+        assert!(failed.quantities.is_empty());
+        assert!(failed.max_displacement.is_none() && failed.max_stress.is_none());
         assert!(failed.error.unwrap().contains("did not converge"));
         let replay = run_case(&scaled_case(contact, 32, unit, 1.0), 2);
         assert!(replay.ok, "{:?}", replay.error);
-        assert!(replay.max_displacement > 0.0);
+        assert!(replay.max_displacement.unwrap() > 0.0);
         assert!(replay.solver_iterations.unwrap() > 0);
         assert!(replay.solver_residual_norm.unwrap() <= 1e-12 * unit);
     }
@@ -100,7 +109,10 @@ fn force_scaled_spring_benchmarks_keep_the_same_displacement() {
         for force in [1e-100, 1e-20, 1e100] {
             let result = run_case(&scaled_case(contact, 32, 1.0, force), 1);
             assert!(result.ok, "{:?}", result.error);
-            assert!((result.max_displacement / baseline.max_displacement - 1.0).abs() < 1e-10);
+            assert!(
+                (result.max_displacement.unwrap() / baseline.max_displacement.unwrap() - 1.0).abs()
+                    < 1e-10
+            );
             assert!(result.solver_residual_norm.unwrap() <= 1e-12 * force);
         }
     }

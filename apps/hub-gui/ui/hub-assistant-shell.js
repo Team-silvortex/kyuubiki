@@ -1,5 +1,5 @@
 export function renderAssistantShellCopy(params) {
-    const { elements, copy, isBusy, setText } = params;
+    const { elements, copy, setText } = params;
     setText(elements.assistantIntroLabel, copy.assistant.introLabel);
     const useModel = elements.assistantLlmPanel && !elements.assistantLlmPanel.classList.contains("hidden");
     setText(elements.assistantIntroTitle, useModel ? copy.dynamic.modelControl : copy.assistant.introTitle);
@@ -19,10 +19,11 @@ export function renderAssistantShellCopy(params) {
     setText(elements.assistantLocalActionGuides, copy.assistant.quickGuides);
     setText(elements.assistantLocalAskLabel, copy.assistant.ask);
     setText(elements.assistantLocalPromptLabel, copy.assistant.askLabel);
-    setText(elements.assistantLocalAsk, copy.assistant.askButton);
-    if (elements.assistantLocalOutput && !isBusy) {
-        elements.assistantLocalOutput.textContent = copy.assistant.askEmpty;
+    for (const prompt of [elements.assistantLocalPrompt, elements.assistantPrompt]) {
+        if (prompt)
+            prompt.placeholder = copy.assistant.askEmpty;
     }
+    setText(elements.assistantLocalAsk, copy.assistant.askButton);
     setText(elements.assistantDocsLabel, copy.assistant.docs);
     setText(elements.assistantDocsIndexTitle, copy.assistant.docsIndexTitle);
     setText(elements.assistantDocsIndexCopy, copy.assistant.docsIndexCopy);
@@ -45,8 +46,5 @@ export function renderAssistantShellCopy(params) {
     setText(elements.assistantApproveLabel, copy.assistant.approve);
     setText(elements.assistantExecutePlan, copy.assistant.execute);
     setText(elements.assistantEndpointPolicy, copy.dynamic.endpointPolicyDefault);
-    if (elements.assistantOutput && !isBusy) {
-        elements.assistantOutput.textContent = copy.assistant.ready;
-    }
     setText(elements.assistantAuditLabel, copy.assistant.audit);
 }

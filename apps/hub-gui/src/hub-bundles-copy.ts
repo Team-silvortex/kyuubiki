@@ -4,12 +4,11 @@ import { renderBundleCreationCopy } from "./hub-bundle-creation.js";
 type HubBundlesCopyParams = {
   elements: Record<string, any>;
   copy: HubI18nCopy;
-  isBusy: boolean;
   setText: (element: Element | string | null | undefined, value: unknown) => void;
 };
 
 export function renderHubBundlesCopy(params: HubBundlesCopyParams): void {
-  const { elements, copy, isBusy, setText } = params;
+  const { elements, copy, setText } = params;
   setText(elements.bundlesIntroLabel, copy.bundles.introLabel);
   setText(elements.bundlesIntroTitle, copy.bundles.introTitle);
   setText(elements.bundlesIntroCopy, copy.bundles.introCopy);
@@ -41,8 +40,5 @@ export function renderHubBundlesCopy(params: HubBundlesCopyParams): void {
   setText(elements.bundlesHistoryClear, copy.bundles.clear);
   setText(elements.bundlesFavoritesLabel, copy.bundles.favorites);
   setText(elements.bundlesRecentLabel, copy.bundles.recent);
-  if (elements.projectBundleOutput && !isBusy && !elements.projectBundleOutput.textContent?.trim()) {
-    elements.projectBundleOutput.textContent = copy.bundles.ready;
-  }
   renderBundleCreationCopy(document.documentElement.lang);
 }

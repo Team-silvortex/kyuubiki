@@ -297,7 +297,13 @@ export async function assertWorkbenchShellRegression(page, viewport) {
     await page.locator('.panel--console [data-action="refresh"]').textContent(),
     "Rafraîchir",
   );
-  assert.equal(await page.locator("#workflow-ribbon-eyebrow").textContent(), "Primary flow");
+  const consolePane = page.locator('[data-shell-pane="control"]');
+  assert.equal(await consolePane.locator('[data-shell-target="workbench"]').count(), 1);
+  assert.equal(await consolePane.locator('[data-action="start-local"]').count(), 1);
+  assert.equal(await consolePane.locator('[data-action="refresh"]').count(), 1);
+  assert.equal(await consolePane.locator('[data-console-tab="status"]').getAttribute("title"), "Statut (Ctrl/⌘+1)");
+  assert.equal(await consolePane.locator('[data-action="restart-local"]').getAttribute("aria-keyshortcuts"),
+    "Control+Shift+R Meta+Shift+R");
   assert.equal(await page.locator(".workflow-step").count(), 3);
   for (const step of ["start", "verify", "enter"]) {
     assert.equal(

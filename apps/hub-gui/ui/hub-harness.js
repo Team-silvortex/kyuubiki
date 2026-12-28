@@ -10,6 +10,7 @@ import { requestModelContent, ModelRequestError } from "./hub-model-protocol.js"
 import { runStudyVisit } from "./hub-study-channel.js";
 import { inspectRoute, inspectionIssue } from "./hub-lese-route.js";
 import { studyTurns } from "./hub-lese-turn.js";
+import { harnessHandoff } from "./hub-harness-handoff.js";
 
 const ensure=ok=>{ if (!ok) throw Error("harness:unconfirmed"); };
 export function harnessIssue(error,phase) {
@@ -29,8 +30,8 @@ export function harnessIssue(error,phase) {
 }
 
 export function createHarnessPlanner({connection,goal,signal,record,notify,invoke,authoredLese=false,
-  request=requestModelContent},methods,check) {
-  let calls=0;
+  request=requestModelContent,startingCalls=0,archive},methods,check) {
+  let calls=startingCalls;
   const rules=requirements(goal);
   async function call(messages,feedback,output) {
     check();
@@ -92,7 +93,7 @@ export function createHarnessPlanner({connection,goal,signal,record,notify,invok
 
   let drivers;
   const env={invoke,signal,check};
-  async function next(history,ready) {
+  async function prepareDrivers(ready) {
     if (authoredLese && !drivers) {
       const {driverCard,correctedCard}=await import("./hub-harness-cards.js");
       const {checkDrivers}=await import("./hub-harness-lese.js");
@@ -101,11 +102,15 @@ export function createHarnessPlanner({connection,goal,signal,record,notify,invok
       check();
       notify({phase:"drivers",round:calls,drivers});
     }
+  }
+  async function next(history,ready) {
+    await prepareDrivers(ready);
     const cards=authoredLese && await import("./hub-harness-cards.js");
     const compiler=authoredLese && await import("./hub-harness-lese.js");
     return propose(ready,(issue,last)=>{
       const remaining=harness.maxCalls-calls;
-      return cards ? cards.correctedCard(cards.proposalCard(goal,methods,history,remaining,issue),last,issue) :
+      const saved=archive?.verifiedThrough===history.length?archive:undefined;
+      return cards ? cards.correctedCard(cards.proposalCard(goal,methods,history,remaining,issue,saved),last,issue) :
         harnessMessages(goal,methods,history,remaining,issue);
     },async content=>{
       let proposal;
@@ -133,6 +138,7 @@ export function createHarnessPlanner({connection,goal,signal,record,notify,invok
       return decision;
     },authoredLese?"lese":"json");
   }
+  next.prepareDrivers=prepareDrivers;
   next.visit=(stage,control)=>{
     if (!authoredLese) return {stage,source:visitProgram("receipt",control)};
     ensure(drivers);
@@ -155,25 +161,38 @@ export async function runHarness(options) {
   } catch { return {phase:"failed",reason:"runtime",issue:"capabilities",jobs:0}; }
   notify({phase:"available",methods});
   const history=[];
-  const plan=createHarnessPlanner(options,methods,check);
+  let handoff;
   const blocked=decision=>({phase:"stopped",reason:decision.action,note:decision.note,jobs:history.length});
   const failed=(error,issue)=>({phase:signal.aborted?"stopped":"failed",
     reason:error?.failure ? "proposal" : "unconfirmed",failure:error?.failure,
     issue:issue ?? harnessIssue(error),jobs:history.length});
-  let first;
+  let first,plan;
   try {
-    first=await plan(history,check);
-    check();
-    if (first.action!=="solve") return blocked(first);
-    notify({phase:"proposal",trial:first.trial,index:1});
+    handoff=options.handoff && harnessHandoff(options,methods,history);
+    if (!handoff?.mode.resume) {
+      plan=createHarnessPlanner(handoff?.planner ?? options,methods,check);
+      first=await plan(history,check);
+      check();
+      if (first.action!=="solve") return blocked(first);
+      notify({phase:"proposal",trial:first.trial,index:1});
+    }
   } catch (error) { return failed(error); }
   let handingBack=false;
   const result=await runStudyVisit({
     frame,signal,current,protocol:harness.protocol,approved,
-    begin:{language,methods,approvedAt,observePause:true,thermal:thermalLimits(options.goal)},
-    accepts:data=>data?.verifiedVersions===true,pulseDue:elapsed=>elapsed>2000,stopWaitMs:5000,
-  },port=>bindHarness({options,check,plan,first,history,blocked,failed,
+    begin:{language,methods,approvedAt,observePause:true,thermal:thermalLimits(options.goal),
+      ...(handoff && {handoff:handoff.mode})},
+    accepts:data=>data?.verifiedVersions===true && (!handoff || data.scriptBindings===true),
+    pulseDue:elapsed=>elapsed>2000,stopWaitMs:5000,
+  },port=>bindHarness({options,check,plan,first,history,blocked,failed,handoff,
     onHandoff:()=>{handingBack=true;}},port));
+  if (result.phase!=="done" && handoff?.recordedThrough()) {
+    result.archivedThrough=handoff.recordedThrough();
+  }
+  if (result.phase==="done" && result.saved)
+    return {...result,phase:"stopped",history};
+  if (result.phase==="done" && handoff?.previous())
+    return {...result,previous:handoff.previous(),history};
   // The native window can disappear before the editor reports its issue.
   // Only a checked result with outstanding views distinguishes this from an
   // unknown write. Never infer a committed job from a requested trial.
@@ -187,9 +206,10 @@ export async function runHarness(options) {
   return {...result,history};
 }
 
-function bindHarness({options,check,plan,first,history,blocked,failed,onHandoff},{choose,settle,inactive}) {
+function bindHarness({options,check,plan,first,history,blocked,failed,handoff,onHandoff},{choose,settle,inactive}) {
   const {notify,signal,frame,invoke,pool}=options;
-  let phase="reserve",ended=false,paused=false,route,decision,issue;
+  let phase=handoff?.mode.resume?"restore":"reserve",ended=false,paused=false,route,decision,issue,saved;
+  const afterTrial=handoff?.mode.resume?"record":"next";
   let viewIndex=0;
   const receipts=new Set();
   const live=()=>{check();ensure(!ended && !inactive());};
@@ -227,6 +247,14 @@ function bindHarness({options,check,plan,first,history,blocked,failed,onHandoff}
         ensure(typeof msg.paused==="boolean" && typeof msg.hidden==="boolean");
         paused=msg.paused||msg.hidden;
         notify({phase:"pause",paused,hidden:msg.hidden});
+      } else if (phase==="restore" && msg.type==="restore") {
+        phase="restoring";
+        const resumed=await handoff.restore(msg.programs,live);
+        plan=createHarnessPlanner(resumed,availableTools(pool.solvers).map(t=>t.id).sort(),live);
+        await plan.prepareDrivers(waitVisible);
+        await waitVisible();
+        phase="reserve";
+        send(true);
       } else if (phase==="reserve" && msg.type==="reserve") {
         phase="pairing";
         await waitVisible();
@@ -239,8 +267,30 @@ function bindHarness({options,check,plan,first,history,blocked,failed,onHandoff}
       } else if (phase==="claim" && msg.type==="claim") {
         phase="next";
         send(route.claim(msg.id));
-      } else if (phase==="next" && msg.type==="decide") {
+      } else if (phase==="next" && msg.type==="checkpoint" && handoff?.mode.stopAfter===history.length) {
         ensure(msg.count===history.length);
+        phase="checkpoint";
+        const files=await handoff.offer();
+        await waitVisible();
+        phase="saving";
+        send(files);
+      } else if (phase==="saving" && msg.type==="saved") {
+        saved=handoff.confirm(msg.ref);
+        await waitVisible();
+        phase="parked";
+        send(true);
+      } else if (phase==="record" && msg.type==="trialArchive") {
+        ensure(msg.count===history.length);
+        phase="recording";
+        await waitVisible();
+        send(handoff.trialPrograms());
+      } else if (phase==="recording" && msg.type==="trialSaved") {
+        ensure(msg.count===history.length);
+        handoff.recorded();
+        phase="next";
+        send(true);
+      } else if (phase==="next" && msg.type==="decide") {
+        ensure(msg.count===history.length && history.length!==handoff?.mode.stopAfter);
         phase="planning";
         decision=history.length ? await plan(history,waitVisible) : first;
         await waitVisible();
@@ -276,7 +326,7 @@ function bindHarness({options,check,plan,first,history,blocked,failed,onHandoff}
         history.push(row);
         notify({phase:"verified",row});
         viewIndex=0;
-        phase=decision.trial.inspect ? "viewport" : "next";
+        phase=decision.trial.inspect ? "viewport" : afterTrial;
         turns.accept();
       } else if (msg.type==="authorize" && phase==="selection_observed") {
         const fields=["trial","projectId","modelId","versionId","jobId","workerId"];
@@ -299,13 +349,25 @@ function bindHarness({options,check,plan,first,history,blocked,failed,onHandoff}
           const inspected=[...(row.inspected??[]),proof.choice];
           history[history.length-1]={...row,inspected};
           viewIndex=inspected.length;
-          phase=viewIndex===decision.trial.inspect.length ? "next" : "viewport";
+          phase=viewIndex===decision.trial.inspect.length ? afterTrial : "viewport";
           notify({phase:"viewport",index:row.trial,completed:viewIndex,total:decision.trial.inspect.length,choice:proof.choice});
         } else phase="visible";
         turns.accept();
       } else if (msg.type==="issue" && /^[a-z_]{1,36}$/.test(msg.issue)) {
         issue=msg.issue;
-      } else if (msg.type==="end" && msg.phase==="done" && phase==="end" && !paused && !issue) {
+      } else if (phase==="end" && handoff?.mode.resume && msg.type==="finalArchive") {
+        ensure(msg.selection===decision.selection && msg.count===history.length);
+        phase="final_saving";
+        send(handoff.finalPrograms());
+      } else if (phase==="final_saving" && msg.type==="finalSaved") {
+        ensure(msg.selection===decision.selection && msg.count===history.length);
+        phase="final_saved";
+        send(true);
+      } else if (msg.type==="end" && msg.phase==="done" && phase==="parked" && !paused && !issue) {
+        ensure(saved && history.length===handoff.mode.stopAfter);
+        finish("done","checkpoint",{saved});
+      } else if (msg.type==="end" && msg.phase==="done" && !paused && !issue) {
+        ensure(phase===(handoff?.mode.resume?"final_saved":"end"));
         ensure(decision.action==="finish" && history[decision.selection-1]);
         finish("done","done",{selection:decision.selection,note:decision.note});
       } else if (msg.type==="end" && msg.phase==="failed") {

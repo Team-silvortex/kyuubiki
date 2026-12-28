@@ -30,6 +30,7 @@ export function createHubState() {
         releaseCodename: "",
         language: "en",
         directMeshRegressionSnapshot: null,
+        directMeshRegressionError: null,
         regressionGateReport: null,
         assistantApiKey: "",
         assistantTrustedHosts: loadHubAssistantTrustedHosts(),

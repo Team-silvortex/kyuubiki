@@ -4,6 +4,77 @@ use crate::models::{BenchmarkWorkload, select_cases};
 use crate::runner_preconditioner::{effective_preconditioner, preconditioner_selection_reason};
 
 #[test]
+fn serialized_modes_are_frequencies_not_displacements_or_stresses() {
+    use crate::generators_structural::{generate_modal_frame_2d_chain_case, generate_modal_frame_3d_chain_case};
+    use crate::models::{BenchmarkCase, BenchmarkResult};
+
+    let n = 32;
+    let length = 8.0;
+    let dx = length / n as f64;
+    let expected = (210.0e9_f64 / 7850.0).sqrt()
+        * (std::f64::consts::PI / (4 * n) as f64).sin()
+        / (std::f64::consts::PI * dx);
+    for workload in [
+        BenchmarkWorkload::ModalFrame2d(generate_modal_frame_2d_chain_case(n, length)),
+        BenchmarkWorkload::ModalFrame3d(generate_modal_frame_3d_chain_case(n, length)),
+    ] {
+        let case = BenchmarkCase { id: "renamed".into(), family: "test", workload };
+        let result = crate::runner::run_case(&case, 1);
+        assert!(result.ok, "{:?}", result.error);
+        let mut wire = serde_json::to_value(&result).unwrap();
+        assert!(wire.get("max_displacement").is_none() && wire.get("max_stress").is_none());
+        let decoded: BenchmarkResult = serde_json::from_value(wire.clone()).unwrap();
+        for key in ["min_frequency_hz", "max_frequency_hz"] {
+            assert!((decoded.quantities[key] / expected - 1.0).abs() < 1e-10);
+        }
+        wire.as_object_mut().unwrap().remove("quantities");
+        wire["max_displacement"] = serde_json::json!(expected);
+        wire["max_stress"] = serde_json::json!(expected);
+        let legacy: BenchmarkResult = serde_json::from_value(wire).unwrap();
+        assert!(legacy.quantities.is_empty());
+    }
+}
+
+#[test]
+fn cantilever_auto_uses_the_public_solver_without_claiming_a_preconditioner() {
+    use crate::generators_structural::{generate_beam_1d_case, generate_thermal_beam_1d_case};
+    use crate::models::BenchmarkCase;
+
+    let mechanical = BenchmarkCase {
+        id: "beam-line".into(),
+        family: "beam_1d",
+        workload: BenchmarkWorkload::Beam1d(generate_beam_1d_case(8)),
+    };
+    let thermal = BenchmarkCase {
+        id: "thermal-beam-line".into(),
+        family: "thermal_beam_1d",
+        workload: BenchmarkWorkload::ThermalBeam1d(generate_thermal_beam_1d_case(8)),
+    };
+    let run = |policy| {
+        crate::runner::build_report(
+            &[&mechanical, &thermal],
+            1,
+            BenchmarkProfile::Medium,
+            "structural-extended",
+            policy,
+        )
+    };
+    let report = run("auto");
+    for case in &report.cases {
+        assert!(case.ok);
+        assert_eq!(case.solver_preconditioner, None);
+        assert_eq!(case.solver_preconditioner_reason.as_deref(), Some("auto-beam-direct"));
+    }
+    assert!((report.cases[0].max_stress.unwrap() - 29e6).abs() < 1e-7);
+    assert_eq!(report.cases[1].max_stress, Some(0.0));
+    assert_eq!(report.cases[1].quantities["max_stress_pa"], 0.0);
+    let explicit = run("all");
+    assert_eq!(explicit.cases.len(), 6);
+    assert_eq!(explicit.preconditioner_comparisons.len(), 2);
+    assert!(explicit.cases.iter().all(|case| case.ok && case.solver_preconditioner.is_some()));
+}
+
+#[test]
 fn solver_preconditioner_all_expands_truss_cases() {
     let cases = benchmark_cases(BenchmarkProfile::Medium, "mechanical-core");
     let selected = cases

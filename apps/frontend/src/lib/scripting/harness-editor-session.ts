@@ -220,36 +220,85 @@ export function harnessEditorSession(c:Controls, verifyPool:()=>Promise<void>, a
       solved.job?.job_id===jobId && solved.job.status==="completed" && !!solved.result,"solve");
     accept(solved);
     phase("verify");
+    const {verified,outcome}=await readVerified(trial,ref,jobId,solved.job.worker_id,history,solved.result);
+    history.push(verified);
+    results.push(solved.result);
+    c.pending(null);
+    return outcome;
+  }
+  // Cold handoff uses the same backend and physics checks as a live solve.
+  // Never replay model/save or job/run to reconstruct a missing receipt.
+  async function readVerified(trial:Trial,ref:SavedInput,jobId:string,worker:unknown,
+    earlier:RecordOfTrial[],shown?:WorkbenchStudyResult) {
     const {job,result:raw}=await c.readJob(jobId);
-    await verifyVersion(ref);
+    const source=await verifyVersion(ref);
+    const display=shown ?? raw as unknown as WorkbenchStudyResult;
     const reading=raw as unknown as Data;
     verifyRecord(ref,job?.status==="completed" && job.job_id===jobId && job.project_id===ref.projectId &&
-      job.model_version_id===ref.versionId && job.worker_id===solved.job.worker_id && job.has_result!==false &&
-      matchesExperiment(trial.input,reading?.input) && sameRecords(reading,solved.result),"readback");
+      job.model_version_id===ref.versionId && job.worker_id===worker && job.has_result!==false &&
+      matchesExperiment(trial.input,reading?.input) && sameRecords(reading,display),"readback");
     const tool=toolFor(trial.input.tool,[trial.input.tool]);
     const metrics=Object.fromEntries(Object.keys(tool.quantities).map(k=>[k,reading[k]]));
     const nodes=reading.nodes;
     verifyRecord(ref,Array.isArray(nodes) && nodes.every((node,index)=>
       node?.index===index && node.id==="n"+index),"nodes");
     const readings=nodes.map(node=>Object.keys(tool.probes).map(k=>node[k]));
-    const outcome={trial:ordinal,projectId:ref.projectId,modelId:ref.modelId,versionId:ref.versionId,
+    const outcome={trial:earlier.length+1,projectId:ref.projectId,modelId:ref.modelId,versionId:ref.versionId,
       jobId,workerId:job.worker_id,metrics,readings};
     // Matching responses can still share an invalid reading. Only commit a
     // trial after the existing worker, quantity and boundary checks succeed.
     let verified:RecordOfTrial;
     try {
-      const checked=checkedStudyResult(job,solved.result);
+      const checked=checkedStudyResult(job,display);
       // Do not silently reorder a result already rendered by the live editor.
-      ensure(checked.kind===tool.kind && checked.result===solved.result,"readback");
-      verified=checkedOutcome(outcome,trial,history,agents);
+      ensure(checked.kind===tool.kind && checked.result===display,"readback");
+      verified=checkedOutcome(outcome,trial,earlier,agents);
     } catch (error) {
       if (!(error instanceof InvalidStudyResult) && !(error instanceof Error && error.message.startsWith("harness:"))) throw error;
       rejectRecord(ref,"readback");
     }
-    history.push(verified);
-    results.push(solved.result);
-    c.pending(null);
-    return outcome;
+    return {verified,outcome,saved:{...source,job,result:display}};
+  }
+  function displaySaved(row:RecordOfTrial,saved:SavedTrial) {
+    guard();
+    c.editor().importModel(prepareImport(row.input,saved.modelName),saved);
+    const restored=capture();
+    ensure(restored.context===before.context && restored.history!==before.history &&
+      restored.project===row.projectId && restored.model===row.modelId && restored.version===row.versionId &&
+      restored.job?.job_id===row.jobId && restored.job.status==="completed" && restored.job.worker_id===row.workerId &&
+      restored.result===saved.result && matchesExperiment(row.input,restored.mesh) && c.snapshot().hasResult,
+      "selection_unconfirmed");
+    accept(restored);
+  }
+  async function restore(rows:RecordOfTrial[],checkSet:()=>Promise<void>) {
+    guard();
+    ensure(!history.length && !before.project && rows.length>0,"blank");
+    const projectId=requiredId(rows[0].projectId);
+    let recovered:SavedTrial[]=[];
+    await c.beforeDispatch(async()=>{
+      await checkSet();
+      recovered=[];
+      for (const row of rows) {
+        const {inspected,...expected}=row;
+        const {verified,saved}=await readVerified(expected,row,row.jobId,row.workerId,rows.slice(0,recovered.length));
+        ensure(row.projectId===projectId && sameRecords(verified,expected),"readback");
+        recovered.push(saved);
+      }
+      await checkSet();
+    });
+    guard();
+    const opened=await invoke("project/select",{projectId});
+    const next=capture();
+    ensure(opened.projectId===projectId && next.project===projectId && !next.model && !next.version &&
+      !next.job && !next.result && next.mesh===before.mesh && next.history===before.history &&
+      c.editor().pristine,"project");
+    accept(next);
+    await c.beforeDispatch(checkSet);
+    guard();
+    displaySaved(rows[rows.length-1],recovered[recovered.length-1]);
+    history.push(...rows);
+    results.push(...recovered.map(s=>s.result));
+    await c.beforeDispatch(verifyHistory);
   }
   async function select(ordinal:number) {
     const row=history[ordinal-1], result=results[ordinal-1];
@@ -269,12 +318,7 @@ export function harnessEditorSession(c:Controls, verifyPool:()=>Promise<void>, a
     });
     guard();
     ensure(saved,"selection_unconfirmed");
-    if (ordinal!==history.length) {
-      c.editor().importModel(prepareImport(row.input,saved.modelName),saved);
-      const restored=capture();
-      ensure(restored.context===before.context && restored.history!==before.history,"selection_unconfirmed");
-      accept(restored);
-    }
+    if (ordinal!==history.length) displaySaved(row,saved);
     ensure(before.project===row.projectId && before.model===row.modelId && before.version===row.versionId &&
       before.job?.job_id===row.jobId && before.job.status==="completed" && before.job.worker_id===row.workerId &&
       before.result===result && matchesExperiment(row.input,before.mesh) && c.snapshot().hasResult,
@@ -282,5 +326,5 @@ export function harnessEditorSession(c:Controls, verifyPool:()=>Promise<void>, a
     return {trial:ordinal,projectId:before.project,modelId:before.model,versionId:before.version,
       jobId:before.job.job_id,workerId:before.job.worker_id};
   }
-  return {guard,execute,verifyHistory,history,select};
+  return {guard,execute,restore,verifyHistory,history,select};
 }

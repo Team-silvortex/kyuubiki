@@ -86,11 +86,11 @@ export async function withStudyServices(use, { library, prepareAssets, peer, req
 }
 
 // Retain only this run's private test database across two disjoint service lifetimes.
-export async function withStudyRestart(before, after, { peer, prepareAssets } = {}) {
+export async function withStudyRestart(before, after, { peer, prepareAssets, requiredSolver } = {}) {
   const library = await mkdtemp(path.join(os.tmpdir(), "kyuubiki-study-library-"));
   try {
-    const receipt = await serveStudy(before, { library, peer, prepareAssets });
-    return await serveStudy(suite => after(suite, receipt), { library, peer, prepareAssets });
+    const receipt = await serveStudy(before, { library, peer, prepareAssets, requiredSolver });
+    return await serveStudy(suite => after(suite, receipt), { library, peer, prepareAssets, requiredSolver });
   } finally {
     await rm(library, { recursive: true, force: true });
   }

@@ -7,6 +7,7 @@ mod cargo_locks;
 mod closure_policy;
 mod inventory;
 mod report;
+mod source_revision;
 
 use cargo_locks::cargo_lock_versions;
 use inventory::{
@@ -51,6 +52,7 @@ pub(crate) fn run_audit_version_line(root: &Path, args: Vec<OsString>) -> Runner
         "codename": options.codename,
         "expected": expected,
         "current_development_version": development,
+        "current_source_revision": json_field(root, "docs/book-manifest.json", "current_source_revision")?,
         "next_version": options.next,
         "exact_checks": exact_checks,
         "reference_inventory": search_inventory(root, &expected, &options.codename)?,
@@ -111,7 +113,7 @@ fn exact_checks(root: &Path, expected: &str, codename: &str) -> RunnerResult<Vec
     let minor = version_minor_line(expected);
     let development_version = current_development_version(root)?;
     let development_minor = version_minor_line(&development_version);
-    let mut checks = Vec::new();
+    let mut checks = source_revision::checks(root, expected, codename)?;
     for file in EXACT_VERSION_FILES {
         if file.ends_with("package.json") || file.ends_with("tauri.conf.json") {
             checks.push(check(

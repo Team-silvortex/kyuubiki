@@ -220,17 +220,18 @@
       <section class="docs-card docs-section" id="tensor-calibration">
         <h2>Coverage tensor: evidence without overclaiming</h2>
         <p class="docs-copy">
-          The <a href="../reports/tensor-recalibration-20261223.md">December 23, 2026 review</a>
-          introduced the <code>gui_automation</code> axis in tensor v5.
-          The <a href="../reports/coverage-p0-3103-20261223.md">follow-up checks on 3.10.3</a>
-          brought the count from 44 to 49 of 81 required pairs across 13 modules
-          and 12 paradigms. Twenty of the 32 open pairs meet their general grade
-          but lack a specific scenario. Release readiness stays blocked.
+          The <a href="../reports/tensor-recalibration-20261227.md">December 27, 2026 review</a>
+          separates required grades (193/220) from named scenarios (60/104).
+          Only 49 of 81 required pairs meet both, unchanged from the
+          <a href="../reports/coverage-p0-3103-20261223.md">3.10.3 follow-up</a>.
+          Of the 32 gaps, 20 lack only a scenario, three lack only a grade and nine lack both.
+          For example, all five numerical validation grades meet target, but only
+          three of ten named numerical scenarios do. Release readiness stays blocked.
         </p>
         <figure>
-          <a href="./assets/screenshots/coverage-tensor-p0-3103.png">
-            <img loading="lazy" src="./assets/screenshots/coverage-tensor-p0-3103.png" width="1050"
-              alt="Workbench persistence meets its general grade, with one of five recovery scenarios still open."/>
+          <a href="./assets/screenshots/coverage-tensor-3106.png">
+            <img loading="lazy" src="./assets/screenshots/coverage-tensor-3106.png" width="1050"
+              alt="3.10.6 solver validation meets all three grades but four of its six named scenarios remain open."/>
           </a>
           <figcaption>Run <code>make check-module-function-coverage-tensor</code> and open
             <code>tmp/module-function-coverage-tensor.html</code> to inspect the current data.
@@ -242,8 +243,12 @@
           Hub grants one route, shared desktop code binds visits and receipts,
           Installer checks the requested solvers, and Workbench edits and reads
           the project. A clickable page or a Headless solve alone cannot prove
-          this path. Six of ten named GUI automation scenarios meet their
-          targets. All four owners have verified evidence; none is qualified yet.
+          this path. Eleven of thirteen named GUI automation scenarios meet their
+          targets, but no owner meets all five grades. The
+          <a href="../reports/installed-optical-3106.md">installed cloud study and manual takeover</a>
+          establish separate, narrow claims. Starting another project does not demonstrate
+          a retry after a missing Installer receipt. Reopening a report does not
+          demonstrate a new model resuming a stopped session.
         </p>
         <figure>
           <img loading="lazy" src="./assets/screenshots/lese-workbench-stand-four.png" width="1050"

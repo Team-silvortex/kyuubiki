@@ -11,7 +11,6 @@ type CopyShape = {
   immersiveHelp: string;
   enterImmersive: string;
   exitImmersive: string;
-  ready: string;
   save: string;
 };
 
@@ -61,7 +60,7 @@ export function WorkbenchViewportHeadActions({
   return (
     <>
       {isTruss3d && immersiveViewport ? (
-        <div className="immersive-switches">
+        <>
           <button className={`ghost-button ghost-button--compact${immersiveToolDrawerOpen && immersiveToolTab === "save" ? " ghost-button--active" : ""}`}
             data-workbench-immersive="save" onClick={() => setImmersiveToolTab("save")} type="button">{t.save}</button>
           <button
@@ -103,10 +102,10 @@ export function WorkbenchViewportHeadActions({
           >
             {t.immersiveHelp}
           </button>
-        </div>
+        </>
       ) : null}
       {isTruss3d && !immersiveViewport ? (
-        <div className="immersive-switches">
+        <>
           <button
             className={`ghost-button ghost-button--compact${sidebarSection === "model" && modelTab === "tools" && modelToolsPage === "studio" ? " ghost-button--active" : ""}`}
             onClick={() => {
@@ -125,14 +124,14 @@ export function WorkbenchViewportHeadActions({
           >
             {t.immersiveHelp}
           </button>
-        </div>
+        </>
       ) : null}
       {isTruss3d ? (
         <button data-workbench-immersive="toggle" className={`ghost-button ghost-button--compact${immersiveViewport ? " ghost-button--active" : ""}`} onClick={() => void handleToggleImmersiveViewport()} type="button">
           {immersiveViewport ? t.exitImmersive : t.enterImmersive}
         </button>
       ) : null}
-      <span>{jobStatus ?? t.ready}</span>
+      {jobStatus && <span>{jobStatus}</span>}
     </>
   );
 }

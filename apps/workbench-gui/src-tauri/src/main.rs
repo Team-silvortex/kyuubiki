@@ -128,6 +128,14 @@ fn reserve_checkpoint_intent(
 }
 
 #[tauri::command]
+fn bind_checkpoint_receipt(
+    payload: kyuubiki_desktop_runtime::CheckpointIntent,
+    digest: String,
+) -> Result<(), String> {
+    kyuubiki_desktop_runtime::bind_checkpoint_receipt(payload, digest)
+}
+
+#[tauri::command]
 fn remove_checkpoint_intent(key: String, request_id: String) -> Result<(), String> {
     kyuubiki_desktop_runtime::remove_checkpoint_intent(key, request_id)
 }
@@ -375,6 +383,7 @@ fn main() {
             list_checkpoint_intents,
             direct_execution_journal,
             reserve_checkpoint_intent,
+            bind_checkpoint_receipt,
             remove_checkpoint_intent,
             set_workbench_panel_layout,
             guarded_mutation_action

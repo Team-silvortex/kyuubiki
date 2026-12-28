@@ -3,13 +3,11 @@ import type { HubI18nCopy } from "./hub-i18n-types.js";
 type HubLibraryCopyParams = {
   elements: Record<string, any>;
   copy: HubI18nCopy;
-  isBusy: boolean;
-  workflowCatalogBusy: boolean;
   setText: (element: Element | string | null | undefined, value: unknown) => void;
 };
 
 export function renderHubLibraryCopy(params: HubLibraryCopyParams): void {
-  const { elements, copy, isBusy, workflowCatalogBusy, setText } = params;
+  const { elements, copy, setText } = params;
 
   setText(elements.libraryIntroLabel, copy.library.introLabel);
   setText(elements.libraryIntroTitle, copy.library.introTitle);
@@ -47,10 +45,4 @@ export function renderHubLibraryCopy(params: HubLibraryCopyParams): void {
   }
   setText(elements.workflowCatalogSearchClear, copy.library.workflowCatalogSearchClear);
   setText(elements.workflowCatalogRefresh, copy.library.workflowCatalogRefresh);
-  if (elements.workflowCatalogOutput && !workflowCatalogBusy) {
-    elements.workflowCatalogOutput.textContent = copy.library.workflowCatalogReady;
-  }
-  if (elements.workloadLibraryOutput && !isBusy) {
-    elements.workloadLibraryOutput.textContent = copy.library.ready;
-  }
 }

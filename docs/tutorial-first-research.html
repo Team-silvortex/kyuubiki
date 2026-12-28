@@ -238,6 +238,34 @@
           the jobs and the exported HTML was reopened offline.
           <a href="../releases/snapshots/3.10.5.json">Trial scope and model IDs</a>.
           The decision applies to the solved candidates, not every possible design.</p>
+        <details id="optical-cold-handoff">
+          <summary>Quit all three apps after trial 3 and resume with another model</summary>
+          <p>This separate test uses a matched desktop and runtime candidate with the
+            pause option. Use the fixed brief below instead of the open-ended request above.
+            Each visit needs approval. Both visits together allow up to 10 model calls and 6 solves.
+            Calls may incur charges, even if no result is selected.</p>
+          <blockquote>Compare all six optical supports as 3D trusses in the XY plane. Run each exactly once, in this order, skipping all verified rows on resume. Coordinates in mm: n0=(0,0,0), n1=(0,-H,0), n2=(320,0,0). Fully fix n0 and n1. Fix n2 only in Z; apply -120 N in Y at n2. Two bars in order: n0 to n2 then n1 to n2. E=69 GPa for both. Rows [H mm, first area mm², second area mm²]: [190,10,10]; [190,10,9]; [190,9,9]; [190,9,10]; [188.25,10,9]; [188.226,10,9]. After each solve show the loaded node, then top view on odd trials or isometric on even trials, then focus. Peak displacement ≤ 0.45 mm. Peak axial stress ≤ 50 MPa. After all six, choose the feasible design of least member volume using unrounded values. Explain the closest margin.</blockquote>
+          <ol class="docs-list">
+            <li>On Hub Home, review the plan. Enable <strong>Let the model write Lese scripts</strong>
+              and <strong>Pause after trial 3</strong>. Approve and wait for three saved trials.
+              Note the project ID. Quit Hub, Workbench and Installer, not the background services.</li>
+            <li>Reopen Hub. Choose <strong>Resume study</strong> for the same project, choose the next
+              model and select <strong>Approve &amp; resume</strong>. Do not create a new study.
+              The saved request, verified readings and last verified Lese proposal replace the old chat.</li>
+            <li>Look for three restored rows and three new jobs. Save the HTML and compare the
+              six distinct job IDs under <strong>Full numeric record</strong> with Workbench.</li>
+          </ol>
+          <p>If a write is uncertain, check the project's saved scripts, versions and job history before
+            taking any further action. Do not resend a solve just because a reply went missing.</p>
+          <figure>
+            <a href="./assets/screenshots/optical-cold-handoff-3106.png">
+              <img loading="lazy" width="1280" height="1218" src="./assets/screenshots/optical-cold-handoff-3106.png"
+                alt="Offline report for six supports: three read back, three new solves and five API calls per model."/>
+            </a>
+            <figcaption>One successful installed handoff. Two earlier studies stopped at five jobs.
+              Trial 6 is a nominal comparison, not a build recommendation.</figcaption>
+          </figure>
+        </details>
       </section>
 
       <section class="docs-card docs-section">

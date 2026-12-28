@@ -18,5 +18,6 @@ export function candidateVersion() {
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const brand = read("./public/brand.json");
   brand.releaseVersion = candidateVersion();
+  delete brand.sourceRevision;
   writeFileSync(file("./out-lab-rc1/brand.json"), JSON.stringify(brand, null, 2) + "\n");
 }

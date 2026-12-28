@@ -4,6 +4,7 @@ import { confirmHub } from "./hub-confirmation.js";
 import { createBeamAdvisor } from "./hub-beam-advisor.js";
 import { prepareResearchRuntime } from "./hub-study-runtime.js";
 import { bindStudyComposer } from "./hub-study-composer.js";
+import { bindHarnessContinuation } from "./hub-harness-continuation.js";
 import { bindStudyForms } from "./hub-study-forms.js";
 import { studyRoute } from "./hub-study-routes.js";
 import { missionLabels } from "./hub-research-copy.js";
@@ -174,6 +175,7 @@ export function bindResearch({ e, state, vault, picker, showStudyHome, setAssist
       destination: {model, protocol, origin, path, provider, partner: planners.value()},
       fieldGoal: fieldGoal(), live: !!session || !!receipt, needsConnection: needsConnection(),
     });
+    continuation.preview(free());
   }
   function caption() {
     const t = copy();
@@ -210,6 +212,7 @@ export function bindResearch({ e, state, vault, picker, showStudyHome, setAssist
     goal.placeholder = t.hint;
     context();
     composer.refresh(session || receipt ? t.return : t.open);
+    continuation.refresh();
   }
   function feedback(message, tone = "", broadcast = true) {
     if (receipt && tone === receipt.phase) receipt.summary = message;
@@ -289,6 +292,8 @@ export function bindResearch({ e, state, vault, picker, showStudyHome, setAssist
     language:()=>state.language, live:()=>!!session || !!receipt, busy:()=>!!active(),
     forms, open, showStudyHome, free:value=>selectMode(value?"harness":"batch"),
   });
+  const continuation=bindHarnessContinuation({byId,composer,context,language:()=>state.language,
+    busy:()=>!!active() || !!session || !!receipt});
   // "Lese" is a group toggle. Its default child is the rack, not another task.
   for (const {button,mode:id} of [...modes,{button:"lese",mode:"lese"}]) byId(button).addEventListener("click", () => {
     if (session || receipt || !room.open || room.hasAttribute("data-request")) return;
@@ -396,6 +401,7 @@ export function bindResearch({ e, state, vault, picker, showStudyHome, setAssist
     action: route().action, source: "hub", risk: "sensitive", status, note, sync: false,
   });
   function complete(outcome,standJobs) {
+    const lastStage=session.phase;
     clearInterval(session.clock);
     // Drop any pending provider fetch if the Workbench disappeared first.
     session.controller.abort();
@@ -410,7 +416,7 @@ export function bindResearch({ e, state, vault, picker, showStudyHome, setAssist
       ? outcome.reason : "unconfirmed";
     const hint = diagnosis(outcome.failure);
     if (free()) {
-      feedback(hint ? [hint.evidence,hint.title,hint.action].filter(Boolean).join(" · ") : harnessStatus(state.language,outcome),outcome.phase);
+      feedback(harnessStatus(state.language,outcome,{hint,stage:lastStage}),outcome.phase);
       audit(outcome.phase==="done" ? "completed" : outcome.phase, "checked="+outcome.jobs);
       return;
     }
@@ -449,6 +455,11 @@ export function bindResearch({ e, state, vault, picker, showStudyHome, setAssist
     const t = copy(), config = connection(), note = free() ? composer.goal :
       stand?.goal ?? (fieldScript() ? fieldGoal() : editor() ? "" : goal.value.trim());
     const mirrored = authored() && reverse.checked, authoredLese = authoredMode();
+    const handoff=free() ? continuation.choice() : undefined;
+    if (handoff) {
+      try { continuation.index.check(); }
+      catch { return feedback(harnessStatus(state.language,{issue:"checkpoint_index"}),"failed",false); }
+    }
     const bindScripts = scripted() && !free() && bind.checked;
     const partner = scripted() && !free() ? planners.value() : undefined;
     const study = authored() ? instrumentRack(mirrored) : truss() && readTrussBrief(byId);
@@ -486,6 +497,7 @@ export function bindResearch({ e, state, vault, picker, showStudyHome, setAssist
       const now = connection();
       return composer.canStart() && scenario === mode && authoredLese === authoredMode() &&
         Object.keys(config).every(key => config[key] === now[key]) &&
+        (!free() || JSON.stringify(continuation.choice())===JSON.stringify(handoff)) &&
         (free() ? composer.goal===note : stand ? stand.unchanged() : fieldScript() ? fieldGoal()===note : editor() ? Number(force.value) === forceN : goal.value.trim() === note) &&
         (free() || (scripted() ? (!authored() || reverse.checked === mirrored) && bind.checked === bindScripts &&
           planners.value() === partner : boot.checked === allowStart)) &&
@@ -526,7 +538,7 @@ export function bindResearch({ e, state, vault, picker, showStudyHome, setAssist
     try {
       audit("approved", "calls≤" + rounds + "; local-start=" + allowStart +
         (partner ? "; models=2" : "") +
-        (plan.route.family === "batch" ? "" : "; new-project" +
+        (plan.route.family === "batch" ? "" : (handoff?.resume?"; resume-project":"; new-project") +
           (bounded() ? "; "+(stand?"minimum_volume; loads="+stand.brief.loadsN.length:note) : "") +
           "; solves≤"+plan.jobs + (editor() ? "; load="+forceN+"N" : "") + (bindScripts ? "; bind-scripts" : "")));
       // Inspect actual solver capability rather than trusting process counts.
@@ -597,7 +609,14 @@ export function bindResearch({ e, state, vault, picker, showStudyHome, setAssist
         await task.panel.load();
         if (!current()) return;
         outcome=await run({pool,frame,language,signal,approvedAt,current,invoke:frame.invokeStudy,goal:note,
-          connection:config,authoredLese,record,notify:task.panel.notify});
+          connection:config,authoredLese,handoff,record,notify:task.panel.notify});
+        if (outcome.saved || (handoff?.resume && (outcome.phase==="done" || outcome.archivedThrough))) {
+          try {
+            if (outcome.saved) continuation.index.remember(outcome.saved);
+            else continuation.index.forget(handoff.resume);
+          } catch { outcome.issue="checkpoint_index"; }
+          continuation.reset();
+        }
         if (usage.length) outcome.requestId=usage.at(-1).requestId;
         if (outcome.phase==="done") {
           try {

@@ -2,7 +2,7 @@
 
 # Kyuubiki
 
-**可编程的有限元仿真系统 · daji 3.10.6**
+**可编程的有限元仿真系统 · daji 3.10.6.a**
 
 在 Hub 描述需求，在 Workbench 建模，或直接用 SDK 编排研究。把工况交给 Rust Agent 求解，随时查看实际输入、修改设计，或把整套工作流交给下一位使用者。
 
@@ -19,6 +19,15 @@
 模型从空白工程提出方案，没有候选清单。Hub 把方案转成授权范围内的 Lese 操作，Installer 核对 Agent，Workbench 求解并回读每个工况。[查看解析复核方法](tutorial-first-research.html#optical-support) · [查看四项开发版试算记录](../releases/snapshots/3.10.5.json)。这是线性桁架算例，尚未校核屈曲、接头和制造公差。
 
 **只把载荷增加 0.1%，还会选第 6 组吗？** 在 Mac 安装版中固定六组尺寸，把 120 N 改为 120.12 N，第 5、6 组位移都超限了，Workbench 回到第 2 组。[对照 12 次求解和独立复算](../reports/installed-optical-3106.md#two-loads-six-fixed-designs)。
+
+<details>
+<summary><strong>做完前三组，关掉三个应用，换个模型能接着做吗？</strong></summary>
+
+在一次 3.10.6 候选安装版实测中，接手的模型从工程读回第 1 至 3 组，只新算了第 4 至 6 组。期间本地服务保持在线。前两个独立工程都停在第 5 组，保留原状，未重放。[查看交接记录和失败原因](../reports/installed-optical-cold-resume-3106.md)。
+
+[![重开的研究报告：从工程读回三组，新增三次求解，合计六组结果](assets/screenshots/optical-cold-handoff-3106.png)](../reports/installed-optical-cold-resume-3106.md)
+
+</details>
 
 <details>
 <summary><strong>复制研究题目，不用 API 也能核对六轮结果</strong></summary>

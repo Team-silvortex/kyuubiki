@@ -135,6 +135,16 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "status": { "enum": ["proven", "partial", "open"] },
+        "retained_receipt": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Optional single-scope evidence record. SHA-256 covers UTF-8 text with CRLF normalized to LF.",
+          "required": ["path", "sha256"],
+          "properties": {
+            "path": { "$ref": "#/$defs/repoPath" },
+            "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+          }
+        },
         "grade": {
           "enum": [
             "declared",

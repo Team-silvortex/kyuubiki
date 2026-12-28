@@ -3,6 +3,18 @@ export const DESKTOP_PLATFORMS = ["macos", "linux", "windows"] as const;
 export type DesktopPlatform = (typeof DESKTOP_PLATFORMS)[number];
 export type DesktopPlatformFilter = DesktopPlatform | "all";
 
+// Source revisions distinguish builds in the UI, never in updater or SDK comparisons.
+export function productDisplayVersion(
+  brand: { releaseVersion?: string; sourceRevision?: string } | null,
+  target = brand?.releaseVersion,
+) {
+  const version = String(target || "").replace(/^v/u, "");
+  const revision = brand?.sourceRevision;
+  return version && target === brand?.releaseVersion && typeof revision === "string" &&
+    revision.slice(0, -2) === version && /\.[a-e]$/u.test(revision)
+    ? revision : version;
+}
+
 export function settingsShortcut(event: KeyboardEvent) {
   return !event.defaultPrevented && !event.isComposing && !event.repeat &&
     !event.shiftKey && !event.altKey && (event.ctrlKey || event.metaKey) &&

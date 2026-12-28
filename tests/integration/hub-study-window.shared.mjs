@@ -36,7 +36,7 @@ export const pipeScript = "\n(" + mockPipe.toString() + ")();";
 // Stand in for the native visit journal, not the editor's bridge or HTTP writes.
 function studyJournal() {
   const pending = new Map(), completed = [];
-  function invoke(visit, { action, payload, key, requestId }) {
+  function invoke(visit, { action, payload, key, requestId, digest }) {
     if (action === "list_checkpoint_intents")
       return [...pending.values()].filter(row => row.visit === visit).map(row => row.intent);
     if (action === "reserve_checkpoint_intent") {
@@ -46,6 +46,16 @@ function studyJournal() {
       const result = validateCheckpointReservation({ intent: previous?.intent ?? intent, isNew: !previous }, intent);
       if (!previous) pending.set(intent.key, { visit, intent });
       return result;
+    }
+    if (action === "bind_checkpoint_receipt") {
+      const intent = validateCheckpointIntent(payload);
+      const row = pending.get(intent.key);
+      assert.equal(row?.visit, visit);
+      assert.deepEqual(intent, row.intent);
+      assert.match(digest, /^[a-f0-9]{64}$/);
+      if (row.digest && row.digest !== digest) throw new Error("checkpoint:receipt_changed");
+      row.digest = digest;
+      return null;
     }
     assert.equal(action, "remove_checkpoint_intent");
     const row = pending.get(key);

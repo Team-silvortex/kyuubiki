@@ -132,8 +132,9 @@ pub(super) fn evaluate(input: &CellEvaluationInput<'_>) -> Value {
     }
     let registered_test_command_count = benchmark_tests.len() + security_tests.len();
 
-    let claims = matching_claims(tensor, module_id, paradigm)
-        .into_iter()
+    let cell_claims = matching_claims(tensor, module_id, paradigm);
+    let claims = cell_claims
+        .iter()
         .map(|claim| {
             let claim_status = string_field(claim, "status").unwrap_or_default();
             let grade = string_field(claim, "grade").unwrap_or("unassessed");
@@ -155,9 +156,11 @@ pub(super) fn evaluate(input: &CellEvaluationInput<'_>) -> Value {
     sources.dedup();
 
     let best_available_grade = level_id(levels, achieved_rank);
+    let target_grade = target_for(policy, module_id, paradigm);
+    let target_rank = rank(levels, target_grade).unwrap_or(0);
     let dimension_grades = super::maturity::required_dimensions(tensor, module_id, paradigm)
         .iter().map(|dimension| {
-            let proven = matching_claims(tensor, module_id, paradigm).into_iter()
+            let proven = cell_claims.iter()
                 .filter(|claim| string_field(claim, "status") == Some("proven")
                     && string_array(claim, "dimensions").contains(dimension))
                 .collect::<Vec<_>>();
@@ -167,6 +170,7 @@ pub(super) fn evaluate(input: &CellEvaluationInput<'_>) -> Value {
                 string_field(claim, "grade").unwrap_or("unassessed")).unwrap_or(0))
                 .max().unwrap_or(0).max(declared);
             json!({"dimension": dimension, "grade": level_id(levels, achieved), "rank": achieved,
+                "gap_steps": if required { target_rank.saturating_sub(achieved) } else { 0 },
                 "claims": proven.iter().filter_map(|claim| string_field(claim, "id")).collect::<Vec<_>>()})
         }).collect::<Vec<_>>();
     // One strong dimension is not proof of every required dimension.
@@ -181,8 +185,11 @@ pub(super) fn evaluate(input: &CellEvaluationInput<'_>) -> Value {
         .filter(|requirement| requirement["met"] != true)
         .cloned()
         .collect::<Vec<_>>();
-    let target_grade = target_for(policy, module_id, paradigm);
-    let target_rank = rank(levels, target_grade).unwrap_or(0);
+    let below_target_dimensions: Vec<_> = dimension_grades
+        .iter()
+        .filter(|d| d["gap_steps"] != 0)
+        .map(|d| &d["dimension"])
+        .collect();
     let gap_steps = if required {
         target_rank.saturating_sub(achieved_rank)
     } else {
@@ -215,6 +222,7 @@ pub(super) fn evaluate(input: &CellEvaluationInput<'_>) -> Value {
         "target_score": level_score(levels, target_rank),
         "best_available_grade": best_available_grade,
         "dimension_grades": dimension_grades,
+        "below_target_dimensions": below_target_dimensions,
         "qualification_requirements": qualification_requirements,
         "qualification_gaps": qualification_gaps,
         "registered_test_command_count": registered_test_command_count,
@@ -232,6 +240,19 @@ struct TargetCounts {
     scope_requirement_count: usize,
     scope_requirement_gap_count: usize,
     scope_only_gap_count: u64,
+    grade_only_gap_count: u64,
+    combined_gap_count: u64,
+    not_ready_count: u64,
+    required_dimension_count: usize,
+    dimension_gap_count: usize,
+}
+
+#[derive(Default, serde::Serialize)]
+struct DimensionCounts {
+    required_cell_count: u64,
+    below_target_count: u64,
+    scope_requirement_count: u64,
+    scope_requirement_gap_count: u64,
 }
 
 pub(super) fn summarize(tensor: &Value, cells: &Map<String, Value>) -> Value {
@@ -247,6 +268,7 @@ pub(super) fn summarize(tensor: &Value, cells: &Map<String, Value>) -> Value {
     let mut totals = TargetCounts::default();
     let mut by_module = BTreeMap::<&str, TargetCounts>::new();
     let mut by_paradigm = BTreeMap::<&str, TargetCounts>::new();
+    let mut by_dimension = BTreeMap::<&str, DimensionCounts>::new();
     let mut score_sum = 0_u64;
     let mut target_score_sum = 0_u64;
     let mut achieved_toward_target = 0_u64;
@@ -274,11 +296,24 @@ pub(super) fn summarize(tensor: &Value, cells: &Map<String, Value>) -> Value {
             achieved_toward_target += score.min(target_score);
             let gap_steps = grade.get("gap_steps").and_then(Value::as_u64).unwrap_or(0);
             let qualification_gaps = array_field(grade, "qualification_gaps");
-            let scope_count = array_field(grade, "qualification_requirements").len();
+            let scenarios = array_field(grade, "qualification_requirements");
+            for scenario in scenarios {
+                if let Some(name) = string_field(scenario, "dimension") {
+                    let counts = by_dimension.entry(name).or_default();
+                    counts.scope_requirement_count += 1;
+                    counts.scope_requirement_gap_count += u64::from(scenario["met"] != true);
+                }
+            }
             let state = string_field(grade, "state");
             let met = state == Some("target_met");
-            let scope_only =
-                state == Some("below_target") && gap_steps == 0 && !qualification_gaps.is_empty();
+            let dimensions = array_field(grade, "dimension_grades");
+            let shortfalls = array_field(grade, "below_target_dimensions");
+            for dim in dimensions {
+                let name = string_field(dim, "dimension").unwrap_or_default();
+                let counts = by_dimension.entry(name).or_default();
+                counts.required_cell_count += 1;
+                counts.below_target_count += u64::from(dim["gap_steps"] != 0);
+            }
             for counts in [
                 &mut totals,
                 by_module.entry(module_id).or_default(),
@@ -286,9 +321,17 @@ pub(super) fn summarize(tensor: &Value, cells: &Map<String, Value>) -> Value {
             ] {
                 counts.required_cell_count += 1;
                 counts.target_met_count += u64::from(met);
-                counts.scope_requirement_count += scope_count;
+                counts.scope_requirement_count += scenarios.len();
                 counts.scope_requirement_gap_count += qualification_gaps.len();
-                counts.scope_only_gap_count += u64::from(scope_only);
+                counts.required_dimension_count += dimensions.len();
+                counts.dimension_gap_count += shortfalls.len();
+                match (state, gap_steps > 0, !qualification_gaps.is_empty()) {
+                    (Some("target_met"), _, _) => {}
+                    (Some("below_target"), false, true) => counts.scope_only_gap_count += 1,
+                    (Some("below_target"), true, false) => counts.grade_only_gap_count += 1,
+                    (Some("below_target"), true, true) => counts.combined_gap_count += 1,
+                    _ => counts.not_ready_count += 1,
+                }
             }
             if met {
                 continue;
@@ -317,6 +360,7 @@ pub(super) fn summarize(tensor: &Value, cells: &Map<String, Value>) -> Value {
                 "target_score": target_score,
                 "priority_score": priority_score,
                 "missing_dimensions": missing_dimensions,
+                "below_target_dimensions": shortfalls,
                 "dimension_grades": grade.get("dimension_grades"),
                 "qualification_gaps": qualification_gaps,
                 "recommended_action": if !qualification_gaps.is_empty() { "close_scoped_qualification_requirements" }
@@ -355,6 +399,12 @@ pub(super) fn summarize(tensor: &Value, cells: &Map<String, Value>) -> Value {
         achieved_toward_target as f64 * 100.0 / target_score_sum as f64
     };
     let target_met_count = totals.target_met_count;
+    // Count each owner only once. Optional cells do not enter by_module,
+    // and the complete gap set is independent of the display shortlist.
+    let open_modules = by_module
+        .values()
+        .filter(|counts| counts.target_met_count < counts.required_cell_count)
+        .count();
     let target_met_percent = if required_count == 0 {
         100.0
     } else {
@@ -364,6 +414,8 @@ pub(super) fn summarize(tensor: &Value, cells: &Map<String, Value>) -> Value {
         "ok": gap_count == 0,
         "gate_mode": string_field(policy, "gate_mode").unwrap_or("advisory"),
         "required_cell_count": required_count,
+        "required_module_count": by_module.len(),
+        "open_module_count": open_modules,
         "target_met_count": target_met_count,
         "target_met_percent": (target_met_percent * 10.0).round() / 10.0,
         "gap_count": gap_count,
@@ -377,6 +429,12 @@ pub(super) fn summarize(tensor: &Value, cells: &Map<String, Value>) -> Value {
         "scope_requirement_count": totals.scope_requirement_count,
         "scope_requirement_gap_count": totals.scope_requirement_gap_count,
         "scope_only_gap_count": totals.scope_only_gap_count,
+        "grade_only_gap_count": totals.grade_only_gap_count,
+        "combined_gap_count": totals.combined_gap_count,
+        "not_ready_count": totals.not_ready_count,
+        "required_dimension_count": totals.required_dimension_count,
+        "dimension_gap_count": totals.dimension_gap_count,
+        "by_dimension": by_dimension,
         "by_module": by_module,
         "by_paradigm": by_paradigm,
         "achieved_summary": achieved_summary,

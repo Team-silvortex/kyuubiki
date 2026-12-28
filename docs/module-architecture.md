@@ -166,11 +166,13 @@ fail the command rather than produce a hardening queue.
 obligations. Each records a platform/backend/language scope, target, acceptance
 condition, repository-relative rationale (`basis`), and named claim bindings.
 Empty `claims` deliberately means open. Other high-grade claims cannot close
-that scenario. These bindings need human evidence review: the checker validates
-coordinates, dimensions, files and anchors, not the truth or freshness of an
-installed run. The registry is not an exhaustive scenario inventory.
+that scenario. For an optional `retained_receipt`, include the file in both the
+claim and the scenario basis. Pin its SHA-256 over UTF-8 with LF line endings.
+The checker matches the receipt identity, scope and grade to the binding.
+It cannot establish authorship, freshness or the truth of a trial. Preserve
+the reviewed record; a changed scope needs new evidence.
 
-The [December 23 calibration](../reports/tensor-recalibration-20261223.md)
+The [December 27 recalibration](../reports/tensor-recalibration-20261227.md)
 distinguishes programmed GUI control from product navigation and Headless API
 execution. The `gui_automation` owners are Hub (grant and route), shared desktop
 (visit and receipt), Installer (inspection) and Workbench (editor effects and
@@ -180,10 +182,13 @@ remain a separately scoped Hub security obligation.
 
 In the generated JSON, `evidence_grade_calibration.by_module` and
 `by_paradigm` count required coordinates and their named scenarios.
-`scope_only_gap_count` counts structurally covered coordinates at grade
-but still missing an exact scenario. It is a subset of coordinate gaps, not
-an additional backlog. Structural summaries include optional cells; compare
-targets using required cells only. See the dated review for the denominator.
+`by_dimension` counts each required grade once per coordinate, separately
+from the named scenarios for that dimension. Inspect `below_target_dimensions`
+for weak grades; an existing dimension can be below target even when none
+are missing. The grade-only, scope-only and combined counts partition the
+coordinate gaps. Never add an open scenario to its already-open coordinate.
+Structural summaries include optional cells; compare targets using required
+cells only. The scenario registry is not exhaustive.
 
 See the [book's current calibration](book-ch03-architecture-boundaries.html#tensor-calibration)
 and [hardening queue](weakness-roadmap.md#current-tensor-status) for the dated

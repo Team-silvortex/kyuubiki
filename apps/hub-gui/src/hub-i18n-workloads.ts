@@ -35,9 +35,9 @@ export const HUB_WORKLOADS_I18N = {
     },
     guides: {
       directMeshTitle: "Direct-mesh regression",
-      directMeshCopy: "Open the nightly Docker regression lane, baseline, and verification flow we now use to keep LAN mesh performance honest.",
+      directMeshCopy: "Check LAN mesh performance against the nightly Docker baseline.",
       regressionLabel: "Regression lane",
-      regressionTitle: "Direct-mesh baseline wall",
+      regressionTitle: "Direct mesh baseline",
       regressionCopy: "Keep the current LAN mesh baseline visible in Hub so nightly regression stays easy to audit before we build a live status plane.",
       regressionElapsedLabel: "Baseline mean",
       regressionRssLabel: "Baseline RSS",
@@ -95,7 +95,7 @@ export const HUB_WORKLOADS_I18N = {
     },
     guides: {
       directMeshTitle: "直连组网回归测试",
-      directMeshCopy: "查看用于检查局域网去中心化网络性能的 Docker 夜间回归测试、基线和验证流程。",
+      directMeshCopy: "对照每晚的 Docker 基线，核查局域网组网性能。",
       regressionLabel: "回归通道",
       regressionTitle: "直连组网基线概览",
       regressionCopy: "在管理中心查看局域网组网性能基线，便于核对夜间回归结果。",

@@ -1,4 +1,4 @@
-import { assistantRuntimeCopy } from "./hub-assistant-runtime-copy.js";
+import { assistantRuntimeCopy } from "./shared/runtime-status-copy.js";
 import type { HubI18nCopy } from "./hub-i18n-types.js";
 import { controlPlaneMetrics, localServices, type RuntimeReport } from "./hub-runtime-snapshot.js";
 

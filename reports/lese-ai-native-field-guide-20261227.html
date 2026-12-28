@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>你先改了标题，AI 怎么办？｜Lese 跨应用实践卡</title>
+  <style>
+    :root {
+      --paper:#fbfaf4; --ink:#162d32; --muted:#455f60; --teal:#006657; --rule:#bbc9c3;
+      --gold:#89420e; --mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+    }
+    * { box-sizing:border-box }
+    body {
+      margin:0; color:var(--ink); font:17px/1.7 "PingFang SC","Source Han Sans SC","Microsoft YaHei",sans-serif;
+      background:radial-gradient(ellipse at 97% 0,#d5ebe1,transparent 36rem),var(--paper);
+      overflow-wrap:anywhere;
+    }
+    main { max-width:1030px; margin:auto; padding:clamp(18px,5vw,58px) clamp(16px,4vw,36px) }
+    header, footer { display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; justify-content:space-between }
+    header { font:700 .8rem var(--mono); letter-spacing:.075em; color:var(--teal) }
+    header span:first-child:before { content:""; display:inline-block; width:26px; height:9px; background:var(--teal); margin-right:10px }
+    h1,h2,p,ul,ol,figure { margin:0 }
+    h1 { margin:40px 0 18px; font:700 clamp(2rem,5.2vw,3.5rem)/1.25 "Songti SC","Source Han Serif SC",serif; letter-spacing:-.035em; text-wrap:balance }
+    .lead { max-width:43em; font-size:1.11em }
+    h2 { font-size:1.3em; line-height:1.42; margin-bottom:18px; text-wrap:balance }
+    h2 span { font:600 .86rem var(--mono); margin-right:12px; color:var(--teal) }
+    section,footer { margin-top:30px; border-top:1px solid var(--rule); padding-top:24px }
+    .twocol { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:30px }
+    .twocol p+p { margin-top:12px }
+    .flow { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); list-style:none; padding:0; gap:20px }
+    .flow li { position:relative; border-top:3px solid var(--teal); padding-top:10px; color:var(--muted) }
+    .flow strong { display:block; margin-bottom:4px; color:var(--ink) }
+    .flow,figcaption,footer,table,.small { font-size:.91em }
+    code { font: .91em/1.65 var(--mono); color:var(--teal) }
+    pre { margin:0 0 10px; white-space:pre-wrap; overflow-wrap:anywhere; background:#142f33; padding:18px; border-radius:4px }
+    pre code { font-size:clamp(.75rem,1.45vw,.91rem); color:#d2fff0 }
+    figcaption,.small,footer { color:var(--muted) }
+    table { border-collapse:collapse; width:100%; text-align:left; font-variant-numeric:tabular-nums }
+    th,td { padding:11px 12px; border-bottom:1px solid var(--rule); vertical-align:top }
+    thead { background:#e1ebe3 }
+    th:nth-child(2),td:nth-child(2) { text-align:center; white-space:nowrap }
+    td:last-child { color:var(--teal); font-weight:600 }
+    .unconfirmed td:last-child { color:var(--gold) }
+    .small { margin-top:12px }
+    .checks { padding-left:1.4em }
+    .checks li+li { margin-top:6px }
+    .checks li::marker { color:var(--teal); font-weight:bold }
+    footer { font-size:.8em; align-items:baseline }
+    @media screen and (max-width:850px) {
+      .twocol { grid-template-columns:minmax(0,1fr); gap:16px }
+      .flow { grid-template-columns:repeat(2,minmax(0,1fr)) }
+      pre code { font-size:.91rem }
+    }
+    @media screen and (max-width:560px) {
+      body { font-size:16px }
+      .flow { grid-template-columns:minmax(0,1fr); gap:14px }
+      .flow li { border-top:0; border-left:3px solid var(--teal); padding:0 0 0 12px }
+      th,td { padding:9px 5px }
+      th:nth-child(2),td:nth-child(2) { white-space:normal; width:3.5em }
+      th:nth-child(2) span { display:block }
+      th:first-child { width:26% }
+      pre { padding:12px }
+      pre code { font-size:.8rem }
+    }
+    @media print {
+      @page { size:A4; margin:13mm }
+      body { font-size:10pt; line-height:1.5; background:white }
+      main { padding:0 }
+      h1 { font-size:23pt; margin:16px 0 10px }
+      h2 { margin-bottom:9px; break-after:avoid }
+      .flow, .twocol { gap:14px }
+      header, footer { font-size:8pt; gap:4px 14px }
+      section,footer { margin-top:12px; padding-top:10px; break-inside:avoid }
+      pre { border:1px solid var(--rule); background:white; padding:8px }
+      pre code { color:var(--ink); font-size:8pt }
+      th,td { padding:5px 7px }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header><span>LESE / AI 原生实践卡</span><span>KYUUBIKI · 2026.12.27</span></header>
+  <h1>你先改了标题，AI 怎么办？</h1>
+  <p class="lead">文档第 7 版叫《河岸》。模型准备改成《雨后的河岸》，你却先把它改成了《黄昏的河岸》。这时，<strong>好用的自动化应该保住你的第 8 版</strong>。它可以基于新内容再提建议，不能拿旧计划覆盖你的修改。</p>
+
+  <section>
+    <h2><span>01</span>让模型写下一步，不必记住整套界面</h2>
+    <ol class="flow">
+      <li><strong>应用给能力卡</strong>说明正在处理哪个对象、基于哪一版，能做什么，最多做几步，怎么判定成功。</li>
+      <li><strong>模型组合 Lese</strong>稳定动作可以复用已有片段，陌生任务再写短程序。只向模型暴露本步用得到的控件。</li>
+      <li><strong>应用决定能否提交</strong>人与模型走同一套编辑逻辑。界面跟着实际选区和状态走。写入前再核对授权和版本。</li>
+      <li><strong>读回来，再继续</strong>把操作回执和独立读到的对象、版本、内容对上。只给下一步必要的事实和剩余预算。</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2><span>02</span>同一句“改标题”，有四种不同的结论</h2>
+    <table aria-label="标题实验的四种结果">
+      <thead><tr><th scope="col">实验条件</th><th scope="col" aria-label="脚本写入次数"><span>脚本</span>写入</th><th scope="col">核对结果</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">正常完成</th><td>1</td><td>操作编号和第 8 版都匹配，确认完成。</td></tr>
+        <tr><th scope="row">人抢先修改</th><td>0</td><td>旧版本操作被拒，保留《黄昏的河岸》。</td></tr>
+        <tr><th scope="row">写完丢了响应</th><td>1</td><td>另开只读访问，查到原操作和新标题，不再写一次。</td></tr>
+        <tr class="unconfirmed"><th scope="row">回执来自别次操作</th><td>1</td><td>标题和版本虽相同，操作编号不同。不能认领成功，也不自动重试。</td></tr>
+      </tbody>
+    </table>
+    <p class="small">这里用的是真实 Lese VM 和 Hub 桥接层、内存文档及测试脚本。表中次数由测试观察，标题为中文意译。没有调用云模型，没有改动其他应用；这也不证明重启后的持久化恢复。</p>
+  </section>
+
+  <section>
+    <h2><span>03</span>只读回执的程序，只有四行</h2>
+    <div class="twocol">
+      <figure>
+        <pre><code id="program">fn main() =
+  bind(p: gui.find(name: "receipt"), body:
+  bind(v: gui.observe(target: p), body:
+    field(value: v, name: "value")))</code></pre>
+        <figcaption>要求宿主注册名为 <code>receipt</code> 的只读文本控件。这次访问根本不提供“应用标题”按钮。程序读取回执，不负责裁决业务结果。</figcaption>
+      </figure>
+      <div>
+        <p><strong>报错后先问：写入可能发生了吗？</strong> 如果执行前就被拒绝，可以给模型精简的错误位置，在预算内修正。若写入可能已经发生，先查原操作，不能把重试交给模型猜。</p>
+        <p><strong>换模型时传什么？</strong> 传已确认步骤、程序版本、目标对象、最后回执和未确定项。重新核对当前版本和授权。脚本能保存做法，不能证明上次做到了哪里。</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span>04</span>换到你的产品，先试最容易打断的那一步</h2>
+    <ul class="checks">
+      <li><strong>输入法：</strong>候选词已经生成，光标却移到了另一段。提交前还能识别原输入框和选区吗？</li>
+      <li><strong>编辑器：</strong>模型改的是预览还是已保存版本？用户接管后，撤销能只撤掉自己的操作吗？</li>
+      <li><strong>后台导出：</strong>用户继续编辑时，旧导出可以跑完。它还能把新版标记为“已导出”吗？</li>
+    </ul>
+    <p class="small">这三个问题是可移植的测试建议。把“人拿回界面”“后台任务停止”“结果仍有提交资格”分开判断，才知道该停哪一步。</p>
+  </section>
+  <footer>
+    <span>复跑：Kyuubiki 仓库，按手册配置 Lese 0.5.1 测试环境后执行</span>
+    <code>node --test tests/integration/hub-harness-author-vm.test.mjs</code>
+    <span>确认四个分支实际运行；未设置 KYUUBIKI_LESELANG_ROOT 时，跳过不算通过。</span>
+  </footer>
+</main>
+</body>
+</html>

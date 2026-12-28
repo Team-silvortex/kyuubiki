@@ -209,8 +209,8 @@ test("local workstation stack can solve a thermal-beam-1d sample end-to-end", as
     assert.match(finalPayload.job.worker_id, /rust-agent-rpc/);
     assert.ok(Math.abs(finalPayload.result.max_displacement - 0.005184000000000001) < 1.0e-15);
     assert.ok(Math.abs(finalPayload.result.max_rotation - 0.004320000000000001) < 1.0e-15);
-    assert.ok(Math.abs(finalPayload.result.max_moment - 7.275957614183426e-12) < 1.0e-18);
-    assert.ok(Math.abs(finalPayload.result.max_stress - 6.614506921984932e-9) < 1.0e-15);
+    assert.ok(Number.isFinite(finalPayload.result.max_moment) && Math.abs(finalPayload.result.max_moment) < 1.0e-18);
+    assert.ok(Number.isFinite(finalPayload.result.max_stress) && Math.abs(finalPayload.result.max_stress) < 1.0e-15);
     assert.equal(finalPayload.result.max_temperature_gradient, 45);
     assert.ok(Array.isArray(finalPayload.result.nodes));
     assert.equal(finalPayload.result.nodes.length, 2);

@@ -38,6 +38,26 @@ fn solves_active_gap_contact_response() {
 }
 
 #[test]
+fn sub_ulp_penetration_is_not_lost_when_the_global_position_rounds_to_the_gap() {
+    let mut input = valid_contact_request();
+    input.load_steps = Some(1);
+    input.tolerance = Some(1e-18);
+    input.elements[0].stiffness = 1.0;
+    input.contacts[0].gap = 1.0;
+    input.contacts[0].normal_stiffness = 3.0;
+    for extra in [f64::EPSILON, 0.0, -f64::EPSILON] {
+        input.nodes[1].load_x = 1.0 + extra;
+        let result = solve_contact_gap_1d(&input).unwrap();
+        assert!(result.converged);
+        let contact = &result.contacts[0];
+        assert_eq!(contact.active, extra > 0.0);
+        assert_eq!(contact.penetration, extra.max(0.0) / 4.0);
+        assert_eq!(contact.force, 3.0 * contact.penetration);
+        assert_eq!(result.nodes[1].ux, input.nodes[1].load_x.min(1.0));
+    }
+}
+
+#[test]
 fn contact_gap_1d_rejects_non_finite_node_and_contact_inputs() {
     let mut request = valid_contact_request();
     request.nodes[1].load_x = f64::INFINITY;

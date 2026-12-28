@@ -1,5 +1,5 @@
 import type {
-  CheckpointReceipt,
+  CheckpointLookupReceipt,
   ModelEnvelope,
   ModelListPayload,
   ModelVersionEnvelope,
@@ -8,6 +8,7 @@ import type {
   ProjectListPayload,
 } from "./project-types.ts";
 import { requestJson } from "./core.ts";
+import { WorkbenchRequestError } from "./request-errors.ts";
 
 type ProjectRequestJson = <T>(url: string, init?: RequestInit, timeoutMs?: number) => Promise<T>;
 
@@ -93,9 +94,17 @@ export function deleteModelVersion(versionId: string): Promise<ModelVersionEnvel
 
 export function createProjectApiClient(request: ProjectRequestJson) {
   return {
-    fetchCheckpoint(operation: "model" | "version", parentId: string, requestId: string) {
+    async fetchCheckpoint(operation: "model" | "version", parentId: string, requestId: string) {
       const path = [operation, parentId, requestId].map(encodeURIComponent).join("/");
-      return request<{ checkpoint: CheckpointReceipt }>(`/api/v1/checkpoints/${path}`, { method: "GET", cache: "no-store" });
+      try {
+        return await request<{ checkpoint: CheckpointLookupReceipt }>(`/api/v1/checkpoints/${path}`, { method: "GET", cache: "no-store" });
+      } catch (error) {
+        if (error instanceof WorkbenchRequestError && error.kind === "http" && error.statusCode === 422 &&
+            error.responseMessage === "checkpoint_receipt_mismatch") {
+          throw new Error("checkpoint:receipt_mismatch");
+        }
+        throw error;
+      }
     },
     fetchProjects() {
       return request<ProjectListPayload>("/api/v1/projects", { method: "GET", cache: "no-store" });

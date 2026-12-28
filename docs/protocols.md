@@ -177,7 +177,7 @@ fresh explicit calls. One shared handshake and an eight-logical-operation cap bo
 the client. Session expiry never automatically retries a journal operation; a later
 explicit call may reconnect. Shell and embedded frontend must update together.
 Session IDs are not credentials and never enter native payloads, files or URLs;
-native journal formats, commands and Agent protocols remain unchanged.
+this session fence is independent of journal storage formats and Agent protocols.
 After awaiting a successful reply, the client rechecks its captured document generation
 and optional caller guard before returning the result. Even an already acknowledged
 write cannot authorize a retired continuation; rejection does not undo that write.
@@ -215,7 +215,37 @@ creation time; `isNew: false` preserves the earlier reservation's ID/time. Brows
 transactions apply the same collision contract as Rust storage and snapshot metadata
 before asynchronous database open. Conflicts or malformed replies fail closed with
 `checkpoint:journal_corrupt`, without checkpoint POST, cleanup or record overwrite.
-No journal format change, automatic repair or cross-Agent deduplication is implied.
+No automatic repair or cross-Agent deduplication is implied.
+
+For `GET /api/v1/checkpoints/:operation/:parent_id/:request_id`, the library checks
+the indexed project/model/version against the original response metadata and
+the owner of each surviving record in one snapshot. A mismatch returns HTTP 422
+`checkpoint_receipt_mismatch`, not `deleted`. An absent request returns only
+`{"checkpoint":{"status":"unknown"}}`. For `committed` or `deleted`, the
+`checkpoint` object carries those three IDs, the status and `write_identity`:
+
+```text
+key = H([operation, parent_id, request_id])
+write_identity = H(["checkpoint-origin/v1", key, project_id, model_id, version_id, status])
+```
+
+H is SHA-256 of the compact UTF-8 JSON array of strings, encoded as lowercase
+hex. Workbench checks this field before the first local binding and on every
+subsequent read, including open and clear. A missing or malformed field
+(`checkpoint:receipt_unverified`) or an identity mismatch
+(`checkpoint:receipt_mismatch`) leaves the entry pending. This detects mix-ups;
+it is not a signature or a digest of document contents. Older services must
+support this response before their pending entries can be reconciled.
+
+The checkpoint bridge also supports `bind` with the exact reserved intent and a
+64-character lowercase hex digest. The host dispatches `bind_checkpoint_receipt`
+and returns null, never a journal row. Under the journal lock or IndexedDB write
+transaction, the first validated non-unknown reply binds its recovery key and
+project/model/version triple; repeated matches are idempotent. A different triple
+returns `checkpoint:receipt_changed` before showing, opening or clearing that
+result. A retired intent returns `checkpoint:pending_not_found`. A binding and
+its pending identity are removed together. See [checkpoint storage](./data-lifecycle.html#checkpoint-recovery-storage)
+for local journal versions. The library lookup remains a GET.
 
 Cancellation acceptance is not a terminal receipt. After a lost reply, inspect the
 saved owner without automatically resending cancellation or migrating the task.

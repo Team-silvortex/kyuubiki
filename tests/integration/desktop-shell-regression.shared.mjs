@@ -223,13 +223,13 @@ export async function assertInstallerRegression(page, viewport) {
 
   await page.waitForSelector("#completion-banner:not([hidden])");
   await page.waitForFunction(() =>
-    /Unified regression gate is warn/.test(
+/Regression checks raised a warning/.test(
       document.querySelector("#completion-message")?.textContent || "",
     ),
   );
   assert.match(
     await page.locator("#completion-message").textContent(),
-    /Unified regression gate is warn/,
+    /^Regression checks raised a warning\. Review the report before deployment\.$/,
   );
   assert.equal(await page.locator("#doctor-grid > *").count(), 3);
   assert.equal(await page.locator("#completion-banner").getAttribute("data-severity"), "warning");
@@ -238,6 +238,8 @@ export async function assertInstallerRegression(page, viewport) {
   assert.equal(await page.locator("#regression-gate-status").textContent(), "warn");
   assert.match(await page.locator("#regression-gate-reasons").textContent(), /Workflow catalog:/);
   await assertLanguageChange(page, "zh");
+  await page.locator("#completion-message").filter({ hasText: "回归检查有警告，部署前请查看报告。" }).waitFor();
+  assert.equal(await page.locator("#completion-banner").getAttribute("data-severity"), "warning");
 
   await page.locator('button.sidebar-tab[data-tab="integrity"]').click();
   await page.waitForSelector('[data-panel="integrity"].panel-visible[aria-busy="false"] #integrity-headline');
@@ -276,6 +278,13 @@ export async function assertInstallerRegression(page, viewport) {
 
   await page.locator('button.sidebar-tab[data-tab="services"]').click();
   await page.waitForSelector('[data-panel="services"].panel-visible #runtime-log');
+  assert.equal(await page.locator("#service-status-plane .desktop-runtime-detail").count(), 0);
+  assert.equal(await page.locator("#service-status-plane .desktop-runtime-plane__note").count(), 0);
+  assert.equal(await page.locator("#service-status").isVisible(), false);
+  await page.locator("#service-report-label").press("Enter");
+  assert.ok(await page.locator("#service-status").isVisible());
+  await page.locator("#service-report-label").press("Space");
+  assert.equal(await page.locator("#service-status").isVisible(), false);
   assert.equal(await page.locator("#runtime-log").textContent(), "runtime log mock");
   await assertActionInvokes(page, "service-start-local", "guarded_mutation_action", "service_start");
   await assertActionInvokes(page, "load-log", "read_runtime_log");

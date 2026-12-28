@@ -98,38 +98,24 @@ export function createHubLocalizedShell(context) {
             context.applyActionState(actionState, actionState.dataset.actionCode || (context.state.isBusy ? "running" : "idle"));
         }
         renderHubHomeCopy({ elements: context.elements, copy, setText: context.setText });
-        renderHubLibraryCopy({
-            elements: context.elements,
-            copy,
-            isBusy: context.state.isBusy,
-            workflowCatalogBusy: context.state.workflowCatalogBusy,
-            setText: context.setText,
-        });
-        renderHubBundlesCopy({
-            elements: context.elements,
-            copy,
-            isBusy: context.state.isBusy,
-            setText: context.setText,
-        });
+        renderHubLibraryCopy({ elements: context.elements, copy, setText: context.setText });
+        renderHubBundlesCopy({ elements: context.elements, copy, setText: context.setText });
         renderGuidesPanelCopy({
             elements: context.elements,
             copy,
             activeLanguage: context.state.language,
+            report: context.state.regressionGateReport,
+            applyDesktopState: context.applyDesktopState,
             setText: context.setText,
         });
         renderDirectMeshRegressionSnapshot({
             elements: context.elements,
             snapshot: context.state.directMeshRegressionSnapshot,
+            loadError: context.state.directMeshRegressionError,
             copy,
-            regressionGateReport: context.state.regressionGateReport,
             applyDesktopState: context.applyDesktopState,
         });
-        renderAssistantShellCopy({
-            elements: context.elements,
-            copy,
-            isBusy: context.state.isBusy,
-            setText: context.setText,
-        });
+        renderAssistantShellCopy({ elements: context.elements, copy, setText: context.setText });
         renderPanelLanguage(copy);
         context.renderHubDensityToggles();
         context.renderRuntimeMetrics();

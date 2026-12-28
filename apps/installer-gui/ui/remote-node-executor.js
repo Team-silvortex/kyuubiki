@@ -2,12 +2,12 @@
 const targetFields = ["agent_id", "target_host", "ssh_user", "ssh_port", "remote_workspace",
   "control_mode", "orchestrator_url", "agent_port", "advertise_host", "model_artifact_max_bytes",
   "cluster_id", "certificate_id", "peer_endpoints"];
-const targetKey = node => JSON.stringify(targetFields.map(field => node[field] ?? null));
+export const remoteNodeTargetKey = node => JSON.stringify(targetFields.map(field => node[field] ?? null));
 
 export function resolveRemoteNode(nodes, expected) {
   if (!expected?.target_host || !expected.agent_id) throw new Error("Select a registered remote node first.");
-  const key = targetKey(expected);
-  const matches = nodes.filter(node => targetKey(node) === key);
+  const key = remoteNodeTargetKey(expected);
+  const matches = nodes.filter(node => remoteNodeTargetKey(node) === key);
   if (matches.length !== 1) throw new Error("Remote target changed, was removed or is ambiguous. Refresh nodes and select it again.");
   return matches[0];
 }

@@ -57,13 +57,16 @@ export function WorkbenchRenderDiagnosticsBar({
   if (!diagnostics) return null;
 
   const fallback = resolveRenderFallbackMode(diagnostics, Boolean(resultWindow));
+  const partial = diagnostics.visibleNodes !== diagnostics.totalNodes ||
+    diagnostics.visibleElements !== diagnostics.totalElements;
 
   return (
     <details className="viewport-render-bar" data-workbench-render-details="true">
       <summary>
         <strong>{t.renderDiagnosticsTitle}</strong>
-        <span>{diagnostics.lod?.active ? "LOD" : diagnostics.progressiveActive ? t.renderStatusProgressive : t.renderStatusStable}</span>
-        <span>{diagnostics.visibleNodes}/{diagnostics.totalNodes} {t.nodes} · {diagnostics.visibleElements}/{diagnostics.totalElements} {t.totalElements}</span>
+        {diagnostics.lod?.active && <span>LOD</span>}
+        {diagnostics.progressiveActive && <span>{t.renderStatusProgressive}</span>}
+        {partial && <span>{diagnostics.visibleNodes}/{diagnostics.totalNodes} {t.nodes} · {diagnostics.visibleElements}/{diagnostics.totalElements} {t.totalElements}</span>}
       </summary>
       <div className="viewport-render-bar__meta">
         <span>

@@ -5,7 +5,7 @@
   max-height: none;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 5px;
   background: var(--panel, #252a31);
   color: var(--text, #edf1f5);
   font: inherit;
@@ -21,7 +21,7 @@
   margin: auto;
   padding: 18px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 5px;
   background: var(--panel, #252a31);
   color: var(--text, #edf1f5);
   font: inherit;
@@ -45,7 +45,16 @@
 .store-detail-facts dt { color: var(--muted); }
 .store-detail-facts dd { margin: 0; min-width: 0; }
 .store-tags { display: flex; gap: 6px; flex-wrap: wrap; }
-.store-filter-grid { display: grid; gap: 8px; margin-top: 8px; }
+.store-filters > summary {
+  cursor: pointer;
+  padding-block: 6px;
+  min-height: var(--dock-target);
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.store-filters > summary:is(:hover, :focus-visible) { color: var(--ink); }
+.store-filter-grid { display: grid; gap: 8px; margin-top: 6px; }
 .store-marketplace-dialog .store-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .store-filter-grid select { min-width: 0; width: 100%; }
 .store-account { display: grid; min-width: 0; align-content: start; gap: 12px; }

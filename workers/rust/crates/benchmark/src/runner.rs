@@ -8,8 +8,8 @@ use kyuubiki_protocol::{
 };
 use kyuubiki_solver::{
     SpdSolveOptions, profile_heat_plane_quad_2d_with_options, profile_truss_2d_with_options,
-    solve_beam_1d_with_options, solve_heat_plane_triangle_2d_with_options,
-    solve_thermal_beam_1d_with_options,
+    solve_beam_1d, solve_beam_1d_with_options, solve_heat_plane_triangle_2d_with_options,
+    solve_thermal_beam_1d, solve_thermal_beam_1d_with_options,
 };
 
 use crate::models::{
@@ -29,6 +29,9 @@ use crate::runner_progress::{print_case_done, print_case_start};
 use crate::runner_shape::workload_shape;
 use crate::runner_structural::{run_thermal_structural_workload, spring_path_diagnostics};
 use crate::runner_util::{current_peak_rss_kib, percentile, unix_timestamp};
+
+#[path = "runner_quantities.rs"]
+mod quantities;
 
 pub(crate) fn build_report(
     selected: &[&BenchmarkCase],
@@ -69,7 +72,7 @@ pub(crate) fn build_report_with_progress(
                 let mut result =
                     run_case_with_preconditioner(case, repeat, effective_preconditioner, progress);
                 result.solver_preconditioner_reason = Some(selection_reason.to_string());
-                if supports_solver_preconditioner(case) {
+                if effective_preconditioner != "none" && supports_solver_preconditioner(case) {
                     result
                         .solver_preconditioner
                         .get_or_insert_with(|| effective_preconditioner.to_string());
@@ -316,13 +319,16 @@ pub(crate) fn run_case_with_preconditioner(
                         preconditioner: parse_preconditioner(solver_preconditioner),
                         progress_interval: progress.then_some(256),
                     };
-                    solve_beam_1d_with_options(request, options).map(|result| {
+                    if solver_preconditioner == "none" {
+                        solve_beam_1d(request)
+                    } else {
+                        solve_beam_1d_with_options(request, options)
+                    }.map(|result| {
                         node_count = result.nodes.len();
                         element_count = result.elements.len();
                         dof_count = result.nodes.len() * 2;
                         max_displacement = result.max_displacement;
                         max_stress = result.max_stress;
-                        solver_preconditioner_name = Some(solver_preconditioner.to_string());
                     })
                 }
                 BenchmarkWorkload::ThermalBeam1d(request) => {
@@ -330,13 +336,16 @@ pub(crate) fn run_case_with_preconditioner(
                         preconditioner: parse_preconditioner(solver_preconditioner),
                         progress_interval: progress.then_some(256),
                     };
-                    solve_thermal_beam_1d_with_options(request, options).map(|result| {
+                    if solver_preconditioner == "none" {
+                        solve_thermal_beam_1d(request)
+                    } else {
+                        solve_thermal_beam_1d_with_options(request, options)
+                    }.map(|result| {
                         node_count = result.nodes.len();
                         element_count = result.elements.len();
                         dof_count = result.nodes.len() * 2;
                         max_displacement = result.max_displacement;
                         max_stress = result.max_stress;
-                        solver_preconditioner_name = Some(solver_preconditioner.to_string());
                     })
                 }
                 BenchmarkWorkload::ModalFrame2d(request) => {
@@ -695,11 +704,24 @@ pub(crate) fn run_case_with_preconditioner(
         if let Err(message) = outcome {
             error = Some(message);
             break;
-        } else if !memory_stages.is_empty() {
+        }
+        if let Err(message) =
+            quantities::validate_sample(max_displacement, max_stress, solver_residual_norm)
+        {
+            error = Some(format!("repetition {}: {message}", durations.len()));
+            solver_residual_norm = None;
+            break;
+        }
+        if !memory_stages.is_empty() {
             memory_stage_runs.push(std::mem::take(&mut memory_stages));
         }
     }
 
+    let quantities = if error.is_some() {
+        Default::default()
+    } else {
+        quantities::measured(&case.workload, max_displacement, max_stress)
+    };
     let ok = error.is_none();
     let mut sorted = durations.clone();
     sorted.sort_by(|lhs, rhs| lhs.total_cmp(rhs));
@@ -740,7 +762,8 @@ pub(crate) fn run_case_with_preconditioner(
         hotspot_elapsed_ms: hotspot.as_ref().map(|summary| summary.elapsed_ms),
         hotspot_share_pct: hotspot.as_ref().map(|summary| summary.share_pct),
         hotspot_hint: hotspot.map(|summary| summary.hint),
-        max_displacement,
-        max_stress,
+        max_displacement: quantities.get("max_displacement_m").copied(),
+        max_stress: quantities.get("max_stress_pa").copied(),
+        quantities,
     }
 }

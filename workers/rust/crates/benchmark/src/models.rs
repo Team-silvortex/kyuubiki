@@ -151,8 +151,23 @@ pub(crate) struct BenchmarkResult {
     pub(crate) hotspot_share_pct: Option<f64>,
     #[serde(default)]
     pub(crate) hotspot_hint: Option<String>,
-    pub(crate) max_displacement: f64,
-    pub(crate) max_stress: f64,
+    // Read historical reports, but only publish these keys for actual mechanical quantities.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) max_displacement: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) max_stress: Option<f64>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub(crate) quantities: std::collections::BTreeMap<String, f64>,
+}
+
+impl BenchmarkResult {
+    pub(crate) fn same_shape(&self, other: &Self) -> bool {
+        self.id == other.id
+            && self.family == other.family
+            && self.node_count == other.node_count
+            && self.element_count == other.element_count
+            && self.dof_count == other.dof_count
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -186,8 +201,8 @@ pub(crate) struct BenchmarkComparison {
 pub(crate) struct BenchmarkComparisonCase {
     pub(crate) id: String,
     pub(crate) baseline_median_ms: f64,
-    pub(crate) median_delta_pct: f64,
-    pub(crate) peak_rss_delta_pct: f64,
+    pub(crate) median_delta_pct: Option<f64>,
+    pub(crate) peak_rss_delta_pct: Option<f64>,
 }
 
 #[cfg(test)]

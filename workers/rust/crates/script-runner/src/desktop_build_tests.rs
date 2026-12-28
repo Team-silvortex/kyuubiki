@@ -5,8 +5,7 @@ use std::time::{Duration, SystemTime};
 
 use super::asset_io::{SyncStats, copy_changed};
 use super::{
-    DESKTOP_APPS, INSTALLER_PRIMARY_BUTTON_CSS, SHARED_UI_FILES, files_in_tree, sync_shared_assets,
-    verify_shared_assets,
+    DESKTOP_APPS, SHARED_UI_FILES, files_in_tree, sync_shared_assets, verify_shared_assets,
 };
 use crate::desktop::bundle_staging::BundleStaging;
 
@@ -269,7 +268,7 @@ fn obsolete_mirrors_are_pruned_without_recreating_current_language_packs() {
 }
 
 #[test]
-fn installer_stylesheet_suffix_is_composed_once_before_comparing() {
+fn shared_stylesheet_is_mirrored_verbatim_in_every_shell() {
     let fixture = Fixture::assets();
     sync_shared_assets(&fixture.0, &mut SyncStats::default()).unwrap();
     fixture.put(
@@ -279,13 +278,14 @@ fn installer_stylesheet_suffix_is_composed_once_before_comparing() {
     let mut stats = SyncStats::default();
     sync_shared_assets(&fixture.0, &mut stats).unwrap();
     assert_eq!(stats.written, 3);
-    let css = fs::read_to_string(
-        fixture
+    for (app, _) in DESKTOP_APPS {
+        let path = fixture
             .0
-            .join("apps/installer-gui/ui/shared/desktop-shell.css"),
-    )
-    .unwrap();
-    assert_eq!(css, format!("new stylesheet{INSTALLER_PRIMARY_BUTTON_CSS}"));
+            .join("apps")
+            .join(app)
+            .join("ui/shared/desktop-shell.css");
+        assert_eq!(fs::read(path).unwrap(), b"new stylesheet", "{app}");
+    }
     let mut stats = SyncStats::default();
     sync_shared_assets(&fixture.0, &mut stats).unwrap();
     assert_eq!(stats.written, 0);

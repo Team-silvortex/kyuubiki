@@ -1,4 +1,5 @@
 import { loadDesktopBrand, setText } from "./shared/tauri-bridge.js";
+import { productDisplayVersion } from "./shared/platform.js";
 
 export function createHubBrandPanel({ state }) {
   async function applyBrand() {
@@ -7,7 +8,7 @@ export function createHubBrandPanel({ state }) {
       return;
     }
 
-    const releaseVersion = String(brand.releaseVersion || "").replace(/^v/u, "");
+    const releaseVersion = productDisplayVersion(brand);
     const releaseCodename = String(brand.releaseCodename || "").trim();
     const releaseTag = [releaseCodename, releaseVersion].filter(Boolean).join(" ");
 

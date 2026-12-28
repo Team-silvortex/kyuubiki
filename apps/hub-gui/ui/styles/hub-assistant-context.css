@@ -10,8 +10,10 @@
   top: -1px;
   z-index: 1;
   padding-block: 0.5rem;
-  background: #353940;
+  background: var(--dock-body);
 }
+
+.hub-assistant-sheet > [data-peer-choices] { margin-block: 6px; }
 
 .hub-assistant-context {
   margin-block: 0.65rem;

@@ -47,7 +47,6 @@ const HUB_LANGUAGE_LABELS: Record<string, string> = {
 type LocalizationOutputKind = "status" | "error" | "idle" | string;
 
 type LocalizationElements = {
-  guidesLocalizationLabel?: HTMLElement | null;
   guidesLocalizationTitle?: HTMLElement | null;
   guidesLocalizationCopy?: HTMLElement | null;
   guidesLocalizationActiveLanguageLabel?: HTMLElement | null;
@@ -176,7 +175,6 @@ export function renderHubLocalizationPanel({ elements, copy, activeLanguage, set
   const activeLanguageOverride = hasNestedEntries(registry.languages[activeLanguage]);
   const defaultLayerEnabled = hasNestedEntries(registry.defaults);
 
-  setText(elements.guidesLocalizationLabel, copy.guides.localizationLabel);
   setText(elements.guidesLocalizationTitle, copy.guides.localizationTitle);
   setText(elements.guidesLocalizationCopy, copy.guides.localizationCopy);
   setText(elements.guidesLocalizationActiveLanguageLabel, copy.guides.localizationActiveLanguageLabel);
@@ -209,12 +207,6 @@ export function renderHubLocalizationPanel({ elements, copy, activeLanguage, set
   setText(elements.guidesLocalizationLatestAssetValue, describeLatestAsset(manifest, copy));
   setText(elements.guidesLocalizationStorageKeyValue, HUB_COPY_OVERRIDE_STORAGE_KEY);
 
-  const output = elements.guidesLocalizationOutput;
-  if (output && (!output.textContent?.trim() || output.dataset.localizationOutputKind === "idle")) {
-    output.textContent =
-      languageKeys.length > 0 || defaultLayerEnabled ? copy.guides.localizationOutputReady : copy.guides.localizationOutputEmpty;
-    output.dataset.localizationOutputKind = "idle";
-  }
   setText(elements.guidesLocalizationHint, copy.guides.localizationOutputHint);
 }
 

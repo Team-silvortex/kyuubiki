@@ -67,6 +67,7 @@ for (const spec of variants) for (const firstAction of ["list", "reserve"]) for 
           h.calls.push(action);
           if (h.paused) await gate;
           if (action === "list") return structuredClone(h.ledger);
+          if (action === "bind") return null;
           if (action === "remove") { h.ledger = []; return null; }
           h.ledger = [spec.intent];
           return spec.name === "direct execution" ? { intent: spec.intent, is_new: true } : { intent: spec.intent, isNew: true };
@@ -76,6 +77,7 @@ for (const spec of variants) for (const firstAction of ["list", "reserve"]) for 
       let frame = page.frames().find(frame => frame.url().startsWith("http://127.0.0.1:3000/"));
       await connectFrame(frame, spec.protocol);
       const fields = action => action === "list" ? { action }
+        : action === "bind" ? { action, intent: spec.intent, digest: "d".repeat(64) }
         : action === "reserve" || spec.name === "direct execution" ? { action, intent: spec.intent }
           : { action, key: spec.intent.key, requestId: spec.intent.requestId };
       const send = (id, action) => frame.evaluate(message => parent.postMessage({ ...message, session: window.session }, "http://tauri.localhost"),
@@ -83,6 +85,7 @@ for (const spec of variants) for (const firstAction of ["list", "reserve"]) for 
       await send("old-in-flight", firstAction);
       await page.waitForFunction(() => window.harness.calls.length === 1);
       await send("old-queued-reserve", "reserve");
+      if (spec.name === "checkpoint") await send("old-queued-bind", "bind");
       await send("old-queued-remove", "remove");
       // A read-only marker from the same child confirms its previous messages were delivered.
       await page.evaluate(() => { window.marker = new Promise(resolve => {
@@ -107,7 +110,7 @@ for (const spec of variants) for (const firstAction of ["list", "reserve"]) for 
       const expected = reload ? [spec.intent] : [];
       assert.deepEqual(replies.find(reply => reply.id === "fresh-read").result, expected);
       assert.deepEqual(await page.evaluate(() => window.harness.calls), reload
-        ? [firstAction, "list"] : [firstAction, "reserve", "remove", "list"]);
+        ? [firstAction, "list"] : [firstAction, "reserve", ...(spec.name === "checkpoint" ? ["bind"] : []), "remove", "list"]);
       if (reload) assert.deepEqual(replies.map(reply => reply.id), ["fresh-read"], "no old result leaks into the new document");
       await send("explicit-fresh-remove", "remove");
       await frame.waitForFunction(() => window.received.some(reply => reply.id === "explicit-fresh-remove"));
@@ -120,7 +123,8 @@ for (const spec of variants) for (const firstAction of ["list", "reserve"]) for 
   });
 }
 
-for (const spec of variants) for (const delayedAction of ["connect", "list", "reserve", "remove"]) {
+for (const spec of variants) for (const delayedAction of ["connect", "list", "reserve", "remove", "bind"]) {
+  if (delayedAction === "bind" && spec.name !== "checkpoint") continue;
   test(`${spec.name} real navigation ${delayedAction === "connect" ? "isolates" : "rejects"} delayed old ${delayedAction} before native dispatch`, { timeout: 30_000 }, async () => {
     const context = await browser.newContext(), page = await context.newPage(), errors = [];
     context.setDefaultTimeout(5000);
@@ -160,7 +164,8 @@ for (const spec of variants) for (const delayedAction of ["connect", "list", "re
       await connectFrame(frame, spec.protocol);
       await frame.evaluate(({ spec, action }) => {
         const payload = action === "connect" ? {} : { session: window.session };
-        if (action === "reserve" || (action === "remove" && spec.name === "direct execution")) payload.intent = spec.intent;
+        if (action === "bind") { payload.intent = spec.intent; payload.digest = "d".repeat(64); }
+        else if (action === "reserve" || (action === "remove" && spec.name === "direct execution")) payload.intent = spec.intent;
         else if (action === "remove") { payload.key = spec.intent.key; payload.requestId = spec.intent.requestId; }
         parent.postMessage({ type: spec.protocol, id: "delayed-old", action, ...payload }, "http://tauri.localhost");
       }, { spec, action: delayedAction });

@@ -40,13 +40,11 @@ defmodule KyuubikiWeb.Library.MemoryBackend do
 
   def get_checkpoint(operation, parent, id) do
     MemorySnapshot.get(__MODULE__, fn state ->
-      receipt = state.requests[CheckpointRequest.lookup_key(operation, parent, id)]
-
-      exists? =
-        receipt && Map.has_key?(state.models, receipt.model_id) &&
-          Map.has_key?(state.versions, receipt.version_id)
-
-      CheckpointRequest.status(receipt, exists?)
+      CheckpointRequest.lookup(operation, parent, id, fn
+        :receipt, key -> state.requests[key]
+        :model, key -> state.models[key]
+        :version, key -> state.versions[key]
+      end)
     end)
   end
 

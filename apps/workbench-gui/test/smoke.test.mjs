@@ -69,7 +69,11 @@ test("desktop shell registers local runtime actions and shortcuts", () => {
   const bridge = read("ui/shared/tauri-bridge.js");
   const platform = read("ui/shared/platform.js");
 
-  assertMatches(html, [/shortcut-list/, /reload embedded workbench/]);
+  assert.doesNotMatch(html, /shortcut-list|brand-workbench-role-chip/);
+  for (const action of ["start-local", "refresh", "restart-local", "stop"]) {
+    assert.equal(html.split(`data-action="${action}"`).length - 1, 1, action);
+  }
+  assert.match(js, /aria-keyshortcuts/);
   assertMatches(js, [
     /guarded_mutation_action/,
     /invokeGuardedMutation/,
@@ -107,6 +111,7 @@ test("tauri backend exposes workbench runtime commands", () => {
     /set_workbench_panel_layout/,
     /list_checkpoint_intents/,
     /reserve_checkpoint_intent/,
+    /bind_checkpoint_receipt/,
     /remove_checkpoint_intent/,
   ]);
 });

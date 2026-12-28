@@ -6,10 +6,10 @@
 }
 
 .hub-recent-panel {
-  padding: 0.8rem;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: rgba(59, 63, 70, 0.76);
+  padding: 10px;
+  border: 1px solid var(--dock-rule);
+  border-radius: var(--desktop-radius-card);
+  background: var(--dock-header);
 }
 
 .hub-recent-panel--wide {
@@ -239,23 +239,7 @@
 }
 
 .hub-log {
-  margin: 0.9rem 0 0;
-  padding: 1rem;
-  border-radius: 12px;
-  overflow: auto;
-  background:
-    linear-gradient(180deg, rgba(11, 13, 17, 0.92), rgba(9, 11, 15, 0.98)),
-    linear-gradient(135deg, rgba(63, 71, 84, 0.08), transparent 42%);
-  color: rgba(214, 223, 236, 0.9);
-  font-family: "SFMono-Regular", Menlo, monospace;
-  border: 1px solid rgba(93, 104, 118, 0.2);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.03),
-    inset 0 12px 24px rgba(255, 255, 255, 0.01);
-  font-size: 0.92rem;
-  line-height: 1.58;
+  margin-block-start: 10px;
 }
 
 .hub-log:empty::before {
@@ -271,7 +255,6 @@
 }
 
 .hub-log--compact {
-  min-height: 120px;
   max-height: 180px;
 }
 

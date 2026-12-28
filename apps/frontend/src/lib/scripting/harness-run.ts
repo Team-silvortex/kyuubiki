@@ -1,13 +1,16 @@
 import { harness, poolMethods, availableTools, objectWith } from "../../../../desktop-shared/src/harness-tools.ts";
 import { checkInspection, instruction, prepareProof, readTrial, type RecordOfTrial, type Trial } from "../../../../desktop-shared/src/harness-decision.ts";
 import { observation, navigation } from "../../../../desktop-shared/src/leselang-gui-observation.ts";
-import { readThermalLimits, type ThermalLimits } from "../../../../desktop-shared/src/harness-thermal.ts";
+import { readThermalLimits, thermalLimits, type ThermalLimits } from "../../../../desktop-shared/src/harness-thermal.ts";
+import { handoffMode, type Handoff } from "../../../../desktop-shared/src/harness-checkpoint.ts";
+import { localStudyScripts } from "../api/beam-mission-client";
+import { checkpointStore } from "./harness-project-checkpoint";
 import { harnessEditorSession, prepareImport, type HarnessEditor, type SolveRevision } from "./harness-editor-session";
 import { mountEditorStudy, type StudyControls, type EditorStudyView } from "./editor-study-port";
-import { pairStudy, observeEditorVisit } from "./lese-study-visit";
+import { observePool, pairStudy, observeEditorVisit } from "./lese-study-visit";
 
 export type HarnessProgress={
-  phase:"pair"|"planning"|"prepare"|"project"|"preview"|"save"|"solve"|"inspect"|"verify"|"finish";
+  phase:"pair"|"restore"|"archive"|"planning"|"prepare"|"project"|"preview"|"save"|"solve"|"inspect"|"verify"|"finish";
   rows:RecordOfTrial[]; trial?:Trial; selected?:number; issue?:string; solve?:SolveRevision;
 };
 type Control=StudyControls<HarnessProgress,HarnessEditor>;
@@ -17,7 +20,7 @@ function check(value:unknown):asserts value {
 function decodeGrant(grant:Record<string,unknown>) {
   const methods=poolMethods(grant.methods);
   check(grant.observePause===true && !grant.bindScripts && methods.length===availableTools(methods).length);
-  return {methods,limits:readThermalLimits(grant.thermal)};
+  return {methods,limits:readThermalLimits(grant.thermal),handoff:handoffMode(grant.handoff)};
 }
 
 // Execute only camera/selection controls on the solution just read back.
@@ -54,19 +57,36 @@ async function inspectResult(c:Control, pair:Awaited<ReturnType<typeof pairStudy
   } finally { visit.close(); }
 }
 
-export async function driveHarness({methods,limits}:{methods:string[]; limits:ThermalLimits},
+export async function driveHarness({methods,limits,handoff}:{methods:string[]; limits:ThermalLimits; handoff?:Handoff},
   c:Control, inspect:(result:boolean)=>void, host:Window) {
-  c.show({phase:"pair",rows:[]});
-  const pair=await pairStudy(c,"harness");
-  const session=harnessEditorSession(c,pair.recheck,pair.agents);
+  const resume=handoff && "resume" in handoff ? handoff.resume : undefined;
+  c.show({phase:resume?"restore":"pair",rows:[]});
+  let paired:Awaited<ReturnType<typeof pairStudy>>|undefined;
+  const agents=(await observePool(c)).map(p=>p[0]);
+  const session=harnessEditorSession(c,()=>{check(paired);return paired.recheck();},agents);
   const rows=session.history;
   const show=(phase:HarnessProgress["phase"],detail:Omit<HarnessProgress,"phase"|"rows">={})=>{
     c.show({phase,rows:rows.slice(),...detail});
   };
-  let index=0;
   try {
+    const archive=handoff && checkpointStore(c,session,methods,agents);
+    if (archive) await localStudyScripts().checkImport({requireHeads:true});
+    if (resume && archive) {
+      const snapshot=await archive.load(resume);
+      limits=thermalLimits(snapshot.goal);
+      inspect(true);
+      show("restore");
+      await c.checkpoint(550);
+      await c.beforeDispatch(archive.recheck);
+      check(await c.decide({type:"restore",programs:snapshot.programs})===true);
+      session.guard();
+      show("pair");
+    }
+    const pair=paired=await pairStudy(c,"harness");
+    check(agents.length===pair.agents.length && agents.every(id=>pair.agents.includes(id)));
+    let index=rows.length;
     for (;;) {
-      await c.beforeDispatch(session.verifyHistory);
+      await c.beforeDispatch(archive?.recheck ?? session.verifyHistory);
       session.guard();
       show("planning");
       const raw=await c.decide({type:"decide",count:rows.length});
@@ -96,6 +116,10 @@ export async function driveHarness({methods,limits}:{methods:string[]; limits:Th
               (error.message==="harness:superseded" || error.message==="harness:result_mismatch"))) throw error;
           throw Error("harness:selection_unconfirmed");
         }
+        if (archive && resume) {
+          show("archive");
+          await archive.finish(end.selection);
+        }
         show("finish",{selected:end.selection});
         return;
       }
@@ -120,6 +144,7 @@ export async function driveHarness({methods,limits}:{methods:string[]; limits:Th
       check(prepared.value===expected && draft===expected);
       check(await c.decide({type:"authorize",stage:"prepare",observation:prepared.value})===true);
       session.guard();
+      if (archive && resume) await archive.beforeSolve();
       const outcome=await session.execute(trial,(phase,solve)=>{
         show(phase,{trial,solve});
         c.send({type:"progress",phase,index});
@@ -135,14 +160,26 @@ export async function driveHarness({methods,limits}:{methods:string[]; limits:Th
       session.guard();
       if (trial.inspect) {
         show("inspect",{trial});
-        try { await inspectResult(c,pair,session,trial,host); }
+        try {
+          await inspectResult(c,pair,session,trial,host);
+          rows[rows.length-1].inspected=trial.inspect.slice();
+        }
         catch (error) {
           if (!c.valid()) throw error;
           throw Error("harness:viewport_unconfirmed");
         }
       }
+      if (archive && resume) {
+        show("archive",{trial});
+        await archive.record();
+      }
       show("verify",{trial});
       await c.checkpoint(700);
+      if (handoff && "stopAfter" in handoff && rows.length===handoff.stopAfter && archive) {
+        show("archive");
+        await archive.save();
+        return;
+      }
     }
   } catch (error) {
     if (c.valid()) {
@@ -153,10 +190,10 @@ export async function driveHarness({methods,limits}:{methods:string[]; limits:Th
       show("verify",{issue});
     }
     throw error;
-  } finally { pair.close(); }
+  } finally { paired?.close(); }
 }
 
 export function mountHarness(host:Window,view:EditorStudyView<HarnessProgress,HarnessEditor>) {
-  return mountEditorStudy(host,view,{...harness,parse:decodeGrant,
+  return mountEditorStudy(host,view,{...harness,scriptBindings:true,parse:decodeGrant,
     drive:(grant,c)=>driveHarness(grant,c,view.revealInspector,host)});
 }

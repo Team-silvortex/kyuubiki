@@ -58,7 +58,7 @@ function row(name, detail, status, copy) {
 }
 
 function fill(list, state, rows, copy, counter) {
-  if (counter) counter.textContent = state ? String(rows.length) : "";
+  if (counter) counter.textContent = rows.length ? String(rows.length) : "";
   if (rows.length) {
     list.replaceChildren(...rows);
     return;
@@ -86,10 +86,21 @@ export function mountInstallerOverview({ navigate }) {
         : version === report.previous_version ? "previous" : "installed";
       return row(`Kyuubiki ${version}`, "", status, copy);
     });
-    fill(get("inventory-runtimes"), report, rows, copy, get("inventory-runtime-count"));
-    const root = get("inventory-root");
-    root.hidden = !report?.store_root;
-    root.textContent = report?.store_root || "";
+    const list = get("inventory-runtimes");
+    const expanded = list.querySelector("details")?.open;
+    const history = rows.filter(item => item.dataset.state === "installed");
+    const current = rows.filter(item => item.dataset.state !== "installed");
+    // No active pointer: show installed versions without implying a default.
+    fill(list, report, current.length ? current : rows, copy);
+    get("inventory-runtime-count").textContent = versions.size ? String(versions.size) : "";
+    if (current.length && history.length) {
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = `${copy.otherVersions} (${history.length})`;
+      details.open = Boolean(expanded);
+      details.append(summary, ...history);
+      list.append(details);
+    }
   }
 
   function renderPackages(report) {
@@ -111,7 +122,9 @@ export function mountInstallerOverview({ navigate }) {
     const rows = tasks.map(({ action, status, time }) => {
       return row(labels.get(action) || action, time, status, copy);
     });
-    fill(get("inventory-tasks"), tasks, rows, copy);
+    const list = get("inventory-tasks");
+    list.closest(".inventory-tasks").hidden = !tasks.length;
+    fill(list, tasks, rows, copy);
   }
 
   document.addEventListener("kyuubiki:installer-action", ({ detail }) => {

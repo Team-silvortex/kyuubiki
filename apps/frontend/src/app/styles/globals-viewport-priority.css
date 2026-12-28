@@ -70,14 +70,32 @@
   padding: 0;
 }
 
-.workbench-shell .canvas-layout .viewport-render-bar {
+.workbench-shell .canvas-panel > .panel-head > .panel-head__actions:empty,
+.workbench-shell .canvas-layout__chrome:empty {
+  display: none;
+}
+
+/* Keep diagnostics in the title row; an open disclosure takes space, never covers the model. */
+.workbench-shell .canvas-panel > .panel-head > .viewport-render-bar {
   display: block;
   margin: 0;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: var(--panel-soft);
-  font-size: 0.75rem;
+  padding: 0;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: .75rem;
+  color: var(--muted);
 }
+.workbench-shell .canvas-panel > .panel-head > .viewport-render-bar[open] {
+  flex: 1 0 100%;
+  max-height: min(24dvh, 180px);
+  overflow: auto;
+  padding-bottom: 6px;
+}
+.viewport-render-bar > summary:hover { color: var(--text); }
 
 .viewport-render-bar > summary {
   cursor: pointer;
@@ -85,8 +103,8 @@
 }
 
 .viewport-render-bar > summary > span {
-  margin-inline-start: 12px;
-  color: var(--muted);
+  margin-inline-start: 8px;
+  color: var(--accent);
 }
 
 .viewport-render-bar[open] > .viewport-render-bar__meta,
@@ -215,7 +233,7 @@
   flex: 0 0 auto;
 }
 
-.workbench-shell .panel-tabs {
+.workbench-shell .panel-tabs:where(:not([data-peer-choices])) {
   align-content: start;
   align-items: start;
 }

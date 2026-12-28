@@ -3,7 +3,7 @@ import type { HubI18nRegistry } from "./hub-i18n-types.js";
 export const HUB_DOCS_I18N = {
   en: {
     guides: {
-      currentCopy: "Read what daji 3.x is optimizing for before you make deeper product decisions.",
+      currentCopy: "See what changed in daji 3.x.",
       overviewCurrentTitle: "daji 3.x",
       overviewCurrentCopy: "Read the current product posture, version line, and what this generation is trying to harden.",
     },
@@ -17,7 +17,7 @@ export const HUB_DOCS_I18N = {
   },
   zh: {
     guides: {
-      currentCopy: "先读 daji 3.x 现在到底在强化什么，再做更深的产品判断。",
+      currentCopy: "查看 daji 3.x 的主要变化。",
       overviewCurrentTitle: "daji 3.x",
       overviewCurrentCopy: "先读当前产品姿态、版本线和这一代在重点加固什么。",
     },

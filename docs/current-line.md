@@ -2,6 +2,7 @@
 
 This is the active-status entrypoint, not an accumulated release diary.
 The current development point in this line is `daji 3.10.6`.
+The current [source revision](version-line.md#source-revisions) is `daji 3.10.6.a`.
 Read the [HTML chapter](book-ch02-version-line.html) for a WebView-friendly
 summary, or choose a task in the [documentation map](README.md).
 
@@ -31,7 +32,7 @@ Reviewed December 27, 2026. Distinguish these identities before reproducing a ru
 | Identity | Recorded state | Authority |
 | --- | --- | --- |
 | Active product line | `daji 3.x`, calibration profile `daji-3-10-automation` | [Version policy](../config/version-line-policy.json), [brand](../assets/brand/brand.json) |
-| Development checkpoint | `3.10.6`, worktree based on `0bd353a2` | [Book manifest](book-manifest.json); not an immutable release tag |
+| Source revision | `3.10.6.a`, based on `0bbdf813` | [Changes](../CHANGELOG.md); [book manifest](book-manifest.json) |
 | Packaging and shipping baseline | `3.10.6` | [Release snapshot](../releases/snapshots/3.10.6.json) |
 | Sealed lab candidate | `3.8.4`, RC1 build 3080401; new build configuration 3080501 has no installation evidence | [Operator card for the sealed build](lab-workbench-rc1-card.html) |
 | macOS installation | `3.10.6`, three arm64 apps and matching runtime, verified December 27 | [Installation snapshot](../releases/snapshots/3.10.6.json), [installed startup receipts](../releases/usability-evidence/3.10.6/macos-installed-desktop-smoke-atomic.json) |
@@ -251,18 +252,19 @@ earlier report counts must not be added.
 
 ## Current Acceptance Queue
 
-The [December 23 calibration](../reports/tensor-recalibration-20261223.md)
-covers 13 modules, 12 paradigms and 81 required coordinates. There are no
-structural or missing-dimension gaps. With the [follow-up evidence](../reports/coverage-p0-3103-20261223.md),
-49/81 coordinates and 57/100 named scenarios meet their targets. Of the 32
-coordinate gaps, 25 are P0.
-A further P0 usability decision is external to those coordinates. Readiness
-remains `blocked`. These are not code coverage percentages.
+The [December 27 recalibration](../reports/tensor-recalibration-20261227.md)
+covers 13 modules and 12 paradigms. All 81 required coordinates have structural
+evidence. Of 220 required dimension grades, 193 meet target; 60/104 named
+scenarios do. A coordinate needs both: 49/81 meet all targets. Of the 32
+open coordinates, 25 are P0. A separate P0 usability decision is still open.
+Readiness remains `blocked`. These are not code coverage percentages.
 
 The [programmable GUI](book-ch03-architecture-boundaries.html#tensor-calibration)
-has four verified owners, none yet qualified. Nine of ten named scenarios
-are met, including takeover and a changed Agent pool. An installed cloud study
-still needs its own evidence. The [November 27 beam run](../reports/tensor-recalibration-20261127.md)
+meets 11/13 named scenarios but none of its four owners meets every required
+grade. Installed cloud execution and a signed edit after takeover now have
+separate receipts. Retrying the same Installer inspection after a missing
+acknowledgement and resuming with a fresh model after a cold restart remain open.
+The [November 27 beam run](../reports/tensor-recalibration-20261127.md)
 does not qualify an installed Lese journey. Generate the current queue:
 
 ```sh

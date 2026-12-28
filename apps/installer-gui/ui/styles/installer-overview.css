@@ -33,7 +33,21 @@
   grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
   gap: 6px;
 }
-.inventory-stack { display: grid; gap: 6px; min-width: 0; }
+.inventory-stack { display: grid; gap: 6px; min-width: 0; align-items: start; }
+.inventory-tasks[hidden] { display: none; }
+.inventory-layout:has(.inventory-tasks[hidden]) { grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 791px) {
+  .inventory-layout:has(.inventory-tasks[hidden]) .inventory-stack {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+#inventory-runtimes summary {
+  cursor: pointer;
+  padding: 9px 14px;
+  color: var(--dock-label);
+  font-size: 12px;
+}
+#inventory-runtimes summary:is(:hover, :focus-visible) { color: var(--dock-blue); }
 .inventory-group { background: var(--dock-body); min-width: 0; }
 .inventory-group > header {
   border-bottom: 1px solid var(--dock-border);
@@ -50,7 +64,7 @@
   padding: 1px 7px;
   color: var(--dock-label);
   background: var(--dock-field);
-  border-radius: 10px;
+  border-radius: var(--desktop-radius-pill);
   font-size: 12px;
 }
 .inventory-row {
@@ -61,8 +75,7 @@
   padding: 10px 14px;
   border-bottom: 1px solid #ffffff0c;
 }
-.inventory-row::before,
-.inventory-group p::before {
+.inventory-row::before {
   content: "";
   flex: none;
   width: 23px;
@@ -109,17 +122,12 @@
 .inventory-row[data-state=failed] > span,
 .inventory-group p[data-state=unavailable] { color: #ffaba0; }
 .inventory-group p {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
   margin: 0;
-  padding: 30px 14px;
-  text-align: center;
+  padding: 12px 14px;
   color: var(--dock-label);
   font-size: 13px;
 }
-.inventory-group p::before { background: currentColor; width: 28px; height: 28px; }
-#inventory-root:not([hidden]), #inventory-channel:not([hidden]) {
+#inventory-channel:not([hidden]) {
   display: block;
   font-size: 12px;
   padding: 7px 14px;
@@ -128,7 +136,6 @@
 }
 @container (max-width: 790px) {
   .inventory-layout { grid-template-columns: minmax(0, 1fr); }
-  .inventory-group p { padding-block: 16px; }
 }
 @container (max-width: 480px) {
   .inventory-toolbar, .inventory-group > header, .inventory-row { padding-inline: 9px; }

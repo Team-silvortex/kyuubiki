@@ -469,3 +469,157 @@ fn beam_assembly_and_recovery_cancel_at_chunk_boundaries() {
         }
     }
 }
+
+#[test]
+fn cantilever_internal_point_actions_leave_a_rigid_unloaded_tail() {
+    const MID: usize = 64;
+    let p = -400.0;
+    let m = 31.0;
+    let a = L / 2.0;
+    let y = (p * a.powi(3) / 3.0 + m * a * a / 2.0) / (E * I);
+    let angle = (p * a * a / 2.0 + m * a) / (E * I);
+    for thermal in [false, true] {
+        let mut input = model(thermal, 2 * MID, "cantilever", 0.0);
+        input["nodes"][0]["load_y"] = json!(1e4);
+        input["nodes"][0]["moment_z"] = json!(-1e4);
+        input["nodes"][MID]["load_y"] = json!(p);
+        input["nodes"][MID]["moment_z"] = json!(m);
+        let result = solve(thermal, input.clone(), true).unwrap();
+        close(&result["nodes"][MID]["uy"], y);
+        close(&result["nodes"][2 * MID]["uy"], y + angle * a);
+        close(&result["nodes"][2 * MID]["rz"], angle);
+        close(&result["total_strain_energy"], 0.5 * (p * y + m * angle));
+        close(&result["elements"][0]["shear_force_i"], -p);
+        close(&result["elements"][0]["moment_i"], -(m + p * a));
+        close(&result["elements"][MID - 1]["moment_j"], m);
+        for span in &result["elements"].as_array().unwrap()[MID..] {
+            for field in [
+                "shear_force_i",
+                "shear_force_j",
+                "moment_i",
+                "moment_j",
+                "strain_energy",
+            ] {
+                assert_eq!(span[field].as_f64(), Some(0.0), "{field}");
+            }
+        }
+        for stage in [SolverStage::ConstraintMap, SolverStage::ResultFreeDofs] {
+            cancelled(thermal, input.clone(), stage, 64);
+        }
+    }
+}
+
+#[test]
+fn cantilever_energy_retains_short_contributions_in_either_element_order() {
+    let mut input = model(false, 129, "cantilever", 0.0);
+    for (i, node) in input["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .enumerate()
+    {
+        node["x"] = json!(i as f64);
+    }
+    input["nodes"][129]["moment_z"] = json!(1.0);
+    for (i, element) in input["elements"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .enumerate()
+    {
+        element["moment_of_inertia"] = json!(1.0);
+        element["youngs_modulus"] = json!(if i == 0 { 0.5 } else { 2f64.powi(54) });
+    }
+    let first = solve(false, input.clone(), false).unwrap();
+    input["elements"].as_array_mut().unwrap().reverse();
+    let last = solve(false, input, true).unwrap();
+    let energy = first["total_strain_energy"].as_f64().unwrap();
+    assert_eq!(energy, last["total_strain_energy"].as_f64().unwrap());
+    assert!((energy - (1.0 + 128.0 * 2f64.powi(-55))).abs() <= 2.0 * f64::EPSILON);
+}
+
+#[test]
+fn refined_free_thermal_bending_has_no_spurious_element_actions() {
+    let segments = 128;
+    let mut input = model(true, segments, "cantilever", 0.0);
+    heat(&mut input, GRADIENT);
+    let result = solve(true, input, true).unwrap();
+    let curvature = ALPHA * GRADIENT / DEPTH;
+    close(&result["nodes"][segments]["uy"], curvature * L * L / 2.0);
+    close(&result["nodes"][segments]["rz"], curvature * L);
+    for element in result["elements"].as_array().unwrap() {
+        for field in ["moment_i", "moment_j", "shear_force_i", "shear_force_j"] {
+            assert!(
+                element[field].as_f64().unwrap().abs() < 1e-9,
+                "{field}: {element}"
+            );
+        }
+    }
+    assert!(result["max_stress"].as_f64().unwrap() < 1e-6);
+    assert!(result["total_strain_energy"].as_f64().unwrap() < 1e-20);
+}
+
+#[test]
+fn mixed_cantilever_preserves_signed_actions_at_every_cut_after_renumbering() {
+    let segments = 128;
+    let force = -940.0;
+    let moment = 125.0;
+    let q = -64.0;
+    let ei = E * I;
+    let tip = (moment * L.powi(2) / 2.0 + force * L.powi(3) / 3.0 + q * L.powi(4) / 8.0) / ei;
+    let rotation = (moment * L + force * L.powi(2) / 2.0 + q * L.powi(3) / 6.0) / ei;
+    let energy = (moment * moment * L
+        + moment * force * L * L
+        + (force * force + moment * q) * L.powi(3) / 3.0
+        + force * q * L.powi(4) / 4.0
+        + q * q * L.powi(5) / 20.0)
+        / (2.0 * ei);
+    for direction in [-1.0, 1.0] {
+        let mut input = model(false, segments, "cantilever", q);
+        input["nodes"][segments]["load_y"] = json!(force);
+        input["nodes"][segments]["moment_z"] = json!(direction * moment);
+        for (index, node) in input["nodes"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .enumerate()
+        {
+            node["x"] = json!(direction * L * (index as f64 / segments as f64).powi(2));
+        }
+        let permute = |index: usize| (index + 41) % (segments + 1);
+        input["nodes"].as_array_mut().unwrap().rotate_right(41);
+        let elements = input["elements"].as_array_mut().unwrap();
+        for (index, element) in elements.iter_mut().enumerate() {
+            element["node_i"] = json!(permute(index));
+            element["node_j"] = json!(permute(index + 1));
+            if index % 3 == 1 {
+                reverse(element);
+            }
+        }
+        elements.rotate_left(17);
+        let result = solve(false, input, false).unwrap();
+        close(&result["nodes"][permute(segments)]["uy"], tip);
+        close(
+            &result["nodes"][permute(segments)]["rz"],
+            direction * rotation,
+        );
+        close(&result["total_strain_energy"], energy);
+        for element in result["elements"].as_array().unwrap() {
+            let i = element["node_i"].as_u64().unwrap() as usize;
+            let j = element["node_j"].as_u64().unwrap() as usize;
+            let x = |index: usize| direction * result["nodes"][index]["x"].as_f64().unwrap();
+            let sign = (x(i) - x(j)).signum();
+            for (idx, s, shear, bending) in [
+                (i, sign, "shear_force_i", "moment_i"),
+                (j, -sign, "shear_force_j", "moment_j"),
+            ] {
+                let distance = L - x(idx);
+                close(&element[shear], s * (force + q * distance));
+                close(
+                    &element[bending],
+                    s * direction * (moment + force * distance + q * distance * distance / 2.0),
+                );
+            }
+        }
+    }
+}

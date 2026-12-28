@@ -16,24 +16,13 @@ type HubLibraryControlParams = {
   elements: HubLibraryControlElements;
   state: HubLibraryControlState;
   renderHubWorkloadLibrary: () => void;
-  setWorkloadLibraryOutput: (value: string) => void;
   renderWorkflowCatalog: () => void;
-  setWorkflowCatalogOutput: (value: string) => void;
-  localizedWorkflowCatalogLabel: (key: string) => string;
 };
 
 type ScheduledRender = () => void;
 
 export function bindHubLibraryControls(params: HubLibraryControlParams): void {
-  const {
-    elements,
-    state,
-    renderHubWorkloadLibrary,
-    setWorkloadLibraryOutput,
-    renderWorkflowCatalog,
-    setWorkflowCatalogOutput,
-    localizedWorkflowCatalogLabel,
-  } = params;
+  const { elements, state, renderHubWorkloadLibrary, renderWorkflowCatalog } = params;
 
   const scheduleRender = (render: () => void): ScheduledRender => {
     let frame = 0;
@@ -55,7 +44,6 @@ export function bindHubLibraryControls(params: HubLibraryControlParams): void {
     button.addEventListener("click", () => {
       state.workloadFilter = button.dataset.workloadFilter || "all";
       renderHubWorkloadLibrary();
-      setWorkloadLibraryOutput(`filtered workloads: ${state.workloadFilter} / ${state.workloadFamilyFilter}`);
     });
   });
 
@@ -63,7 +51,6 @@ export function bindHubLibraryControls(params: HubLibraryControlParams): void {
     button.addEventListener("click", () => {
       state.workloadFamilyFilter = button.dataset.workloadFamilyFilter || "all";
       renderHubWorkloadLibrary();
-      setWorkloadLibraryOutput(`filtered workloads: ${state.workloadFilter} / ${state.workloadFamilyFilter}`);
     });
   });
 
@@ -78,16 +65,16 @@ export function bindHubLibraryControls(params: HubLibraryControlParams): void {
   elements.librarySearchClear?.addEventListener("click", () => {
     if (elements.workloadLibrarySearch) {
       elements.workloadLibrarySearch.value = "";
+      elements.workloadLibrarySearch.focus();
     }
     renderHubWorkloadLibrary();
-    setWorkloadLibraryOutput(`filtered workloads: ${state.workloadFilter} / ${state.workloadFamilyFilter}`);
   });
 
   elements.workflowCatalogSearchClear?.addEventListener("click", () => {
     if (elements.workflowCatalogSearch) {
       elements.workflowCatalogSearch.value = "";
+      elements.workflowCatalogSearch.focus();
     }
     renderWorkflowCatalog();
-    setWorkflowCatalogOutput(localizedWorkflowCatalogLabel("workflowCatalogReady"));
   });
 }

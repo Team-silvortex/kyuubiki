@@ -33,10 +33,7 @@ pub(crate) fn frame_eigenpairs(
         Inverse,
     }
     let (mut pairs, residual_tolerance, search) = if mode_count == Some(1) {
-        if let Some(pair) = system
-            .operator
-            .smallest_tridiagonal_eigenpair(options.tolerance)
-        {
+        if let Some(pair) = system.first_frame_chain_mode(options.tolerance) {
             let pair = pair?;
             // The recognized long axial chain has its own bounded cancellation floor.
             (

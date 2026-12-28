@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkpointDigest, createCheckpointJournal, validateCheckpointIntent, type CheckpointIntent, type CheckpointJournal } from "../../src/lib/workbench/checkpoint-journal.ts";
+import { checkpointReply } from "../support/checkpoint-receipt.ts";
+import { checkpointDigest, createCheckpointJournal, validateCheckpointIntent, type CheckpointIntent, type CheckpointRecoveryJournal } from "../../src/lib/workbench/checkpoint-journal.ts";
 import { WorkbenchRequestError } from "../../src/lib/api/request-errors.ts";
 import { createCheckpointRetry } from "../../src/lib/workbench/checkpoint-retry.ts";
 import { createCheckpointRecovery } from "../../src/lib/workbench/checkpoint-recovery.ts";
@@ -10,7 +11,14 @@ const input = { name: "Private geometry", payload: { h: 1.5 }, request_id: undef
 const committed = { status: "committed", project_id: "project", model_id: "model", version_id: "version" } as const;
 function fixture() {
   const entries = new Map<string, CheckpointIntent>();
-  const journal: CheckpointJournal = {
+  const digests = new Map<string, string>();
+  const journal: CheckpointRecoveryJournal = {
+    async bindReceipt(intent, digest, check) {
+      check?.();
+      const previous = digests.get(intent.key);
+      if (previous && previous !== digest) throw new Error("checkpoint:receipt_changed");
+      digests.set(intent.key, digest);
+    },
     async reserve(value) {
       const previous = entries.get(value.key);
       if (previous) return { intent: previous, isNew: false };
@@ -18,7 +26,10 @@ function fixture() {
       return { intent: value, isNew: true };
     },
     list: async () => structuredClone([...entries.values()]),
-    async remove(key, requestId) { if (entries.get(key)?.requestId === requestId) entries.delete(key); },
+    async remove(key, requestId, check) {
+      check?.();
+      if (entries.get(key)?.requestId === requestId) { entries.delete(key); digests.delete(key); }
+    },
   };
   let scope = "https://private-server:4000 secret-token";
   const options = { journal, scope: () => scope };
@@ -26,7 +37,8 @@ function fixture() {
   let receipt: unknown = committed;
   const recovery = createCheckpointRecovery({ ...options, lookup: async (...identity) => {
     reads.push(identity);
-    return { checkpoint: receipt as CheckpointReceipt };
+    const [operation, parentId, requestId] = identity;
+    return checkpointReply({ operation, parentId, requestId }, receipt as CheckpointReceipt);
   } });
   const fail = async () => { throw new Error("response lost"); };
   const prepare = async () => {
@@ -192,8 +204,62 @@ test("opening validates exact checkpoint identity before workspace mutation", as
   await assert.rejects(f.recovery.open(entry.key, async (_id, validate) => {
     await validate({ ...committed, version_id: "another-version" } as unknown as ModelVersionRecord);
     return { ok: true };
+  }), /receipt_mismatch/);
+  await assert.rejects(f.recovery.open(entry.key, async (_id, validate) => {
+    await validate({} as ModelVersionRecord);
+    return { ok: true };
   }), /invalid_response/);
+  assert.equal(f.entries.size, 1);
 });
+
+for (const action of ["check", "open", "acknowledge"] as const) {
+  test(`a new recovery instance refuses a changed receipt before ${action}`, async () => {
+    const f = fixture();
+    const { key } = await f.prepare();
+    assert.deepEqual(await f.recovery.check(key), committed);
+    for (const changed of [{ version_id: "other-version" }, { model_id: "other-model" }]) {
+      const reopened = createCheckpointRecovery({ ...f.options, lookup: async (operation, parentId, requestId) =>
+        checkpointReply({ operation, parentId, requestId }, { ...committed, ...changed }) });
+      const attempt = action === "open"
+        ? reopened.open(key, async () => assert.fail("must not request or open a different version"))
+        : reopened[action](key);
+      await assert.rejects(attempt, /checkpoint:receipt_changed/);
+      assert.equal(f.entries.size, 1);
+    }
+    f.setReceipt({ status: "unknown" });
+    assert.deepEqual(await f.recovery.check(key), { status: "unknown" });
+    f.setReceipt({ ...committed, status: "deleted" });
+    assert.equal((await f.recovery.acknowledge(key)).status, "deleted");
+    assert.equal(f.entries.size, 0);
+  });
+}
+
+for (const action of ["check", "open", "acknowledge"] as const) {
+  test(`first ${action} rejects a misdirected receipt without pinning it`, async () => {
+    const f = fixture();
+    const entry = await f.prepare();
+    const original = checkpointReply(entry, committed).checkpoint;
+    assert.equal(original.status, "committed");
+    const wrongRequest = checkpointReply({ ...entry, requestId: "article-other-attempt" },
+      { ...committed, version_id: "other" }).checkpoint;
+    for (const [checkpoint, code] of [
+      [committed, "receipt_unverified"],
+      [{ ...original, write_identity: "invalid" }, "receipt_unverified"],
+      [{ ...original, version_id: "previous" }, "receipt_mismatch"],
+      [{ ...original, model_id: "sibling" }, "receipt_mismatch"],
+      [{ ...original, status: "deleted" }, "receipt_mismatch"],
+      [wrongRequest, "receipt_mismatch"],
+    ] as const) {
+      const recovery = createCheckpointRecovery({ ...f.options, lookup: async () => ({ checkpoint }) });
+      const attempt = action === "open"
+        ? recovery.open(entry.key, async () => assert.fail("must not fetch an unverified version"))
+        : recovery[action](entry.key);
+      await assert.rejects(attempt, new RegExp("checkpoint:" + code));
+      assert.deepEqual(await f.recovery.list(), [entry]);
+    }
+    assert.deepEqual(await f.recovery.check(entry.key), committed);
+  });
+}
 
 test("authority changes during receipt or version fetch reject before use", async () => {
   const f = fixture();
@@ -212,10 +278,12 @@ test("authority changes during receipt or version fetch reject before use", asyn
 test("corrupt, wrong-parent or failed lookup keeps the uncertain journal entry", async () => {
   const f = fixture();
   const entry = await f.prepare();
-  for (const receipt of [null, {}, { status: "committed" }, { ...committed, project_id: "elsewhere" }]) {
+  for (const receipt of [null, {}, { status: "committed" }]) {
     f.setReceipt(receipt);
     await assert.rejects(f.recovery.check(entry.key), /invalid_response/);
   }
+  f.setReceipt({ ...committed, project_id: "elsewhere" });
+  await assert.rejects(f.recovery.check(entry.key), /receipt_mismatch/);
   const service = createCheckpointRecovery({ ...f.options, lookup: async () => { throw new Error("offline"); } });
   await assert.rejects(service.acknowledge(entry.key), /offline/);
   assert.equal(f.entries.size, 1);

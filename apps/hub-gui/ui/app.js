@@ -102,8 +102,6 @@ import { downloadHubBlob, downloadHubJson } from "./hub-downloads.js";
 import { formatHubOperatorError } from "./hub-operator-errors.js";
 import {
   loadRegressionGateReportPanel,
-  renderDirectMeshRegressionSnapshot,
-  renderRegressionGateReport,
 } from "./hub-guides-panel.js";
 import {
   bindHubLocalizationPanel,
@@ -207,8 +205,7 @@ const loadRegressionGateReport = () => {
   }
   if (!regressionGateLoadPromise) {
     regressionGateLoadPromise = loadRegressionGateReportPanel({
-      applyDesktopState, elements, hubCopy, invokeTauri,
-      renderDirectMeshRegressionSnapshot, renderRegressionGateReport, state,
+      applyDesktopState, elements, hubCopy, invokeTauri, state,
     }).finally(() => {
       regressionGateLoadPromise = null;
     });
@@ -543,7 +540,6 @@ hubStreamingRuntime = setupHubStreamingRuntime({
   fetchWorkflowCatalog,
   refreshHotRuntimeLog,
   refreshObserveRuntimeLog,
-  setEventMessage,
   state,
 });
 
@@ -618,7 +614,7 @@ async function runActionWithOptions(action, options = {}) {
 function buildHubAppEventsContext() {
   return {
     elements, state, formatHubOperatorError,
-    hubCopy, hubDynamic, localizedWorkflowCatalogLabel, normalizeDesktopLanguage,
+    hubCopy, hubDynamic, normalizeDesktopLanguage,
     ensureHubLanguagePack,
     bindHubLibraryControls, bindHubLocalizationPanel, bindHubRecentActionControls,
     loadHubRecents, mergeProjectActionHistory, saveDesktopLanguagePreference, saveHubRecents,
@@ -629,7 +625,7 @@ function buildHubAppEventsContext() {
     research: { validateAssistantBaseUrl, ensureAssistantHostTrust, assistantHostRequiresTrust,
       rememberHubAssistantAudit, invokeTauri, runActionWithOptions, showStudyHome },
     clearHubWorkloadLibrary, importHubWorkloadLibrary, renderHubWorkloadLibrary, setWorkloadLibraryOutput,
-    fetchWorkflowCatalog, renderWorkflowCatalog, setWorkflowCatalogOutput,
+    fetchWorkflowCatalog, renderWorkflowCatalog,
     refreshDesktopStatusOutput, refreshHotRuntimeLog, refreshObserveRuntimeLog, refreshRuntimeStatus,
     renderHotRuntimeLogServiceLabel, stopHotRuntimeLogPolling,
     persistCurrentHotLogSettings, persistCurrentObserveRuntimeLogSettings,

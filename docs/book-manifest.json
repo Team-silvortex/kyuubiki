@@ -3,6 +3,7 @@
   "title": "Kyuubiki Book",
   "version_line": "daji 3.10.6",
   "current_development_version": "3.10.6",
+  "current_source_revision": "3.10.6.a",
   "formal_release_target": "daji 3.0.0",
   "entry_html": "docs/book.html",
   "tutorial_entry_html": "docs/tutorials.html",

@@ -3,8 +3,44 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskBatchContractTest do
 
   alias KyuubikiWeb.Orchestra.OperatorTaskExecutor
   alias KyuubikiWeb.Orchestra.OperatorTaskBatchRun
+  alias KyuubikiWeb.Orchestra.OperatorTaskCompletion
   alias KyuubikiWeb.Orchestra.OperatorTaskIR
   alias KyuubikiWeb.WorkflowOperatorRuntime
+
+  defp sdk_fixture do
+    Path.expand("../../../../../tests/fixtures/model-task-completion.json", __DIR__)
+    |> File.read!()
+    |> Jason.decode!()
+  end
+
+  test "SDK batch identity retains empty arrays, empty objects and quality evidence" do
+    fixture = sdk_fixture()
+    batch = fixture["batch"]
+    digest = fixture["execution"]["batch_digest"]
+    assert OperatorTaskBatchRun.batch_digest(batch) == digest
+    refute OperatorTaskBatchRun.batch_digest(put_in(batch, ["metadata", "notes"], %{})) == digest
+    refute OperatorTaskBatchRun.batch_digest(Map.delete(batch, "case_metadata")) == digest
+    assert OperatorTaskBatchRun.batch_digest(Map.put(batch, "run_id", "other-run")) == digest
+  end
+
+  test "Orchestra and the three SDKs reject the same contradictory Agent success receipts" do
+    fixture = sdk_fixture()
+    result = fixture["single"]["result"]
+    summary = Map.take(fixture["single"], ~w(task_id task_digest operator_id program_id))
+
+    assert {:ok, %{"status" => "executed"}} =
+             OperatorTaskCompletion.agent_receipt(summary, result)
+
+    accepted =
+      Enum.filter(fixture["invalid_agent_success"], fn change ->
+        match?(
+          {:ok, %{"status" => "executed"}},
+          OperatorTaskCompletion.agent_receipt(summary, Map.merge(result, change))
+        )
+      end)
+
+    assert accepted == []
+  end
 
   test "quality execution batch runtime output matches the shared batch contract shape" do
     required_fields =

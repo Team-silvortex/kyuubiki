@@ -2,6 +2,8 @@ use super::{RunnerResult, read_text, string_array, string_field};
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, path::Path};
 
+mod retained;
+
 const GRADES: &[&str] = &[
     "unassessed",
     "declared",
@@ -15,7 +17,7 @@ pub(super) fn validate_config(root: &Path, tensor: &Value, matrix: &Value) -> Ru
     let mut ids = BTreeSet::new();
     let mut scopes = BTreeSet::new();
     let Some(requirements) = tensor.get("qualification_requirements") else {
-        return Ok(());
+        return retained::validate(root, tensor);
     };
     let requirements = requirements
         .as_array()
@@ -92,32 +94,46 @@ pub(super) fn validate_config(root: &Path, tensor: &Value, matrix: &Value) -> Ru
             )?;
         }
     }
-    Ok(())
+    retained::validate(root, tensor)
 }
 
 // The binding is explicit: unrelated high-grade claims cannot close this scope.
 // Basis files explain the requirement; merely adding a file never satisfies it.
 pub(super) fn evaluate(tensor: &Value, module_id: &str, paradigm: &str) -> Vec<Value> {
-    array(tensor, "qualification_requirements").iter()
-        .filter(|requirement| string_field(requirement, "module_id") == Some(module_id)
-            && string_field(requirement, "paradigm") == Some(paradigm))
+    array(tensor, "qualification_requirements")
+        .iter()
+        .filter(|requirement| {
+            string_field(requirement, "module_id") == Some(module_id)
+                && string_field(requirement, "paradigm") == Some(paradigm)
+        })
         .map(|requirement| {
             let ids = string_array(requirement, "claims");
             let dimension = string_field(requirement, "dimension").unwrap_or_default();
-            let achieved = array(tensor, "evidence_claims").iter()
-                .filter(|claim| string_field(claim, "status") == Some("proven")
-                    && ids.iter().any(|id| string_field(claim, "id") == Some(id.as_str()))
-                    && matches(claim, module_id, paradigm, dimension))
+            let proven = array(tensor, "evidence_claims").iter().filter(|claim| {
+                string_field(claim, "status") == Some("proven")
+                    && ids
+                        .iter()
+                        .any(|id| string_field(claim, "id") == Some(id.as_str()))
+                    && matches(claim, module_id, paradigm, dimension)
+            });
+            let receipts: Vec<_> = proven.clone().filter_map(|claim| {
+                let pin = claim.get("retained_receipt")?;
+                Some(json!({"claim_id": claim["id"], "path": pin["path"], "sha256": pin["sha256"]}))
+            }).collect();
+            let achieved = proven
                 .map(|claim| rank(string_field(claim, "grade").unwrap_or_default()))
-                .max().unwrap_or(0);
+                .max()
+                .unwrap_or(0);
             let target = rank(string_field(requirement, "target").unwrap_or_default());
             json!({
                 "id": requirement["id"], "dimension": dimension, "scope": requirement["scope"],
                 "target_grade": requirement["target"], "achieved_grade": GRADES[achieved],
                 "met": achieved >= target, "gap_steps": target.saturating_sub(achieved),
-                "claims": ids, "acceptance": requirement["acceptance"], "basis": requirement["basis"]
+                "claims": ids, "retained_receipts": receipts,
+                "acceptance": requirement["acceptance"], "basis": requirement["basis"]
             })
-        }).collect()
+        })
+        .collect()
 }
 
 fn matches(claim: &Value, module_id: &str, paradigm: &str, dimension: &str) -> bool {

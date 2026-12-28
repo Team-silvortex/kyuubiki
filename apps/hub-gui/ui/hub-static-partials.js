@@ -27,6 +27,8 @@
                         <p id="home-study-help"></p>
                       </details>
                       <output id="home-study-hint" for="home-study-request home-study-route"></output>
+                      <select id="home-study-checkpoints" hidden></select>
+                      <button id="home-study-resume" type="button" hidden></button>
                       <div id="home-study-action"></div>
                     </div>
                   </div>
@@ -176,9 +178,9 @@
                 </div>
                 <div class="hub-history-list" id="workflow-catalog-list"></div>
               </div>
-              <pre class="hub-log hub-log--compact" id="workflow-catalog-output">Workflow catalog is ready.</pre>
+              <pre class="hub-log hub-log--compact" id="workflow-catalog-output"></pre>
               </section>
-              <pre class="hub-log hub-log--compact" id="workload-library-output">Workload library is ready.</pre>
+              <pre class="hub-log hub-log--compact" id="workload-library-output"></pre>
             </article>
           </div>
 
@@ -236,7 +238,7 @@
                 </details>
                 <details class="hub-bundle-details" id="bundle-result-details">
                   <summary data-bundle-copy="details">Operation details</summary>
-                  <pre class="hub-log hub-log--compact" id="project-bundle-output">Project bundle tools are ready.</pre>
+                  <pre class="hub-log hub-log--compact" id="project-bundle-output"></pre>
                 </details>
                 <details class="hub-bundle-details" id="bundle-history-details">
                   <summary data-bundle-copy="history">Recent paths and history</summary>
@@ -316,103 +318,83 @@
           </dialog>
 
           <div class="hub-projects-pane hidden" data-projects-pane="guides">
-            <div class="hub-overview-strip">
-              <article class="hub-overview-card desktop-shell-surface-card">
-                <div class="hub-card__eyebrow" id="guides-overview-docs-label">Docs hub</div>
-                <h2 id="guides-overview-docs-title">One readable shelf</h2>
-                <p class="desktop-shell-note" id="guides-overview-docs-copy">Use one place for orientation first, then branch into operations, accuracy, or troubleshooting only when needed.</p>
-              </article>
-              <article class="hub-overview-card desktop-shell-surface-card">
-                <div class="hub-card__eyebrow" id="guides-overview-current-label">Current line</div>
-                <h2 id="guides-overview-current-title">daji 3.x</h2>
-                <p class="desktop-shell-note" id="guides-overview-current-copy">Read the current product posture, version line, and what this generation is trying to harden.</p>
-              </article>
-              <article class="hub-overview-card desktop-shell-surface-card">
-                <div class="hub-card__eyebrow" id="guides-overview-troubleshooting-label">Troubleshooting</div>
-                <h2 id="guides-overview-troubleshooting-title">Find the shortest path</h2>
-                <p class="desktop-shell-note" id="guides-overview-troubleshooting-copy">Use the first-line support notes before you dive into deeper runtime or packaging details.</p>
-              </article>
-            </div>
-
-            <div class="hub-start-layout">
+            <div class="hub-start-layout hub-guide-links">
               <article class="hub-card desktop-shell-surface-card">
-                <div class="hub-card__intro">
-                  <div>
-                    <div class="hub-card__eyebrow" id="guides-primary-label">Primary docs</div>
-                    <h2 id="guides-primary-title">Open the right guide</h2>
-                  </div>
-                  <p class="desktop-shell-note" id="guides-primary-copy">Start with the docs index, then branch into only the guide that matches the job you are doing now.</p>
-                </div>
+                <h2 id="guides-primary-label">Primary guides</h2>
                 <div class="hub-action-clusters">
                   <button class="hub-cluster-card" data-action="open-docs-index" type="button">
                     <strong id="guides-docs-title">Docs index</strong>
-                    <span class="desktop-shell-note" id="guides-docs-copy">The single entry to current-line, operations, testing, accuracy, and archived release notes.</span>
+                    <span class="desktop-shell-note" id="guides-docs-copy">Browse manuals, verification methods and release notes.</span>
                   </button>
                   <button class="hub-cluster-card" data-action="open-current-line-doc" type="button">
-                    <strong id="guides-current-title">Current line</strong>
-                    <span class="desktop-shell-note" id="guides-current-copy">Read what daji 3.x is optimizing for before you make deeper product decisions.</span>
+                    <strong id="guides-current-title">Version notes</strong>
+                    <span class="desktop-shell-note" id="guides-current-copy">See what changed in daji 3.x.</span>
                   </button>
                   <button class="hub-cluster-card" data-action="open-operations-doc" type="button">
                     <strong id="guides-operations-title">Operations</strong>
-                    <span class="desktop-shell-note" id="guides-operations-copy">Use this when you need the runtime, stack, or operator path explained as a coherent workflow.</span>
+                    <span class="desktop-shell-note" id="guides-operations-copy">Learn how services and operators work together.</span>
                   </button>
                   <button class="hub-cluster-card" data-action="open-troubleshooting-doc" type="button">
                     <strong id="guides-troubleshooting-title">Troubleshooting</strong>
-                    <span class="desktop-shell-note" id="guides-troubleshooting-copy">Use the shortest failure path before you dig into full logs or packaging output.</span>
+                    <span class="desktop-shell-note" id="guides-troubleshooting-copy">Check settings, service status and logs by symptom.</span>
                   </button>
                 </div>
               </article>
-
               <article class="hub-card desktop-shell-surface-card">
-                <div class="hub-card__intro">
-                  <div>
-                    <div class="hub-card__eyebrow" id="guides-accuracy-label">Accuracy and confidence</div>
-                    <h2 id="guides-accuracy-title">Read the trust story</h2>
-                  </div>
-                  <p class="desktop-shell-note" id="guides-accuracy-copy">These are the documents that explain what the current line is trying to verify and why that matters before daji.</p>
-                </div>
+                <h2 id="guides-accuracy-label">Accuracy</h2>
                 <div class="hub-action-clusters">
                   <button class="hub-cluster-card" data-action="open-accuracy-plan-doc" type="button">
                     <strong id="guides-accuracy-plan-title">Accuracy plan</strong>
-                    <span class="desktop-shell-note" id="guides-accuracy-plan-copy">See the long-line plan for verified baselines, benchmark expansion, and solver trust.</span>
+                    <span class="desktop-shell-note" id="guides-accuracy-plan-copy">Review the solver verification plan.</span>
                   </button>
                   <button class="hub-cluster-card" data-action="open-accuracy-baselines-doc" type="button">
                     <strong id="guides-accuracy-baselines-title">Accuracy baselines</strong>
-                    <span class="desktop-shell-note" id="guides-accuracy-baselines-copy">Read which benchmark families are already locked into regression and which are still next.</span>
+                    <span class="desktop-shell-note" id="guides-accuracy-baselines-copy">Check which benchmarks are covered by regression tests.</span>
                   </button>
                   <button class="hub-cluster-card" data-action="open-testing-and-ci-doc" type="button">
                     <strong id="guides-direct-mesh-title">Direct-mesh regression</strong>
-                    <span class="desktop-shell-note" id="guides-direct-mesh-copy">Open the nightly Docker regression lane, baseline, and verification flow we now use to keep LAN mesh performance honest.</span>
+                    <span class="desktop-shell-note" id="guides-direct-mesh-copy">Check LAN mesh performance against the nightly Docker baseline.</span>
                   </button>
                 </div>
               </article>
+            </div>
+            <div class="hub-guide-tools">
+              <details id="guides-gate">
+                <summary id="guides-gate-note">
+                  <span id="guides-gate-title">Regression checks</span>
+                  <span id="guides-gate-lane-count"></span>
+                  <strong class="desktop-shell-state" data-desktop-state="activity" id="guides-gate-status-value"></strong>
+                </summary>
+                <div class="hub-metrics">
+                  <div class="desktop-shell-metric-row"><span id="guides-gate-warnings">Warnings</span><strong id="guides-gate-warning-count"></strong></div>
+                  <div class="desktop-shell-metric-row"><span id="guides-gate-failures">Failures</span><strong id="guides-gate-failing-count"></strong></div>
+                </div>
+                <div class="desktop-shell-note" id="guides-gate-reasons"></div>
+                <code id="guides-gate-catalog-path" dir="ltr"></code>
+              </details>
 
-              <div class="hub-projects-side">
-                <article class="hub-card desktop-shell-surface-card">
-                  <div class="hub-card__intro">
-                    <div>
-                      <div class="hub-card__eyebrow" id="guides-regression-label">Regression lane</div>
-                      <h2 id="guides-regression-title">Direct-mesh baseline wall</h2>
-                    </div>
-                    <p class="desktop-shell-note" id="guides-regression-copy">Keep the current LAN mesh baseline visible in Hub so nightly regression stays easy to audit before we build a live status plane.</p>
-                  </div>
+              <details id="guides-regression">
+                <summary>
+                  <span id="guides-regression-title">Direct mesh</span>
+                  <strong class="desktop-shell-state" data-desktop-state="activity" id="guides-regression-status-value"></strong>
+                </summary>
+                <div class="hub-guide-body">
                   <div class="hub-metrics">
-                    <div class="desktop-shell-metric-row"><span id="guides-regression-elapsed-label">Baseline mean</span><strong id="guides-regression-elapsed-value">53.457 s</strong></div>
-                    <div class="desktop-shell-metric-row"><span id="guides-regression-rss-label">Baseline RSS</span><strong id="guides-regression-rss-value">84,725 KiB</strong></div>
-                    <div class="desktop-shell-metric-row"><span id="guides-regression-repeat-label">Repeat</span><strong id="guides-regression-repeat-value">3 runs</strong></div>
-                    <div class="desktop-shell-metric-row"><span id="guides-regression-network-label">Docker network</span><strong id="guides-regression-network-value">host</strong></div>
-                    <div class="desktop-shell-metric-row"><span id="guides-regression-latest-label">Latest mean</span><strong id="guides-regression-latest-value">--</strong></div>
-                    <div class="desktop-shell-metric-row"><span id="guides-regression-status-label">Status</span><strong class="desktop-shell-state" data-desktop-state="activity" id="guides-regression-status-value">baseline only</strong></div>
+                    <div class="desktop-shell-metric-row"><span id="guides-regression-elapsed-label">Baseline mean</span><strong id="guides-regression-elapsed-value"></strong></div>
+                    <div class="desktop-shell-metric-row"><span id="guides-regression-rss-label">Baseline RSS</span><strong id="guides-regression-rss-value"></strong></div>
+                    <div class="desktop-shell-metric-row"><span id="guides-regression-repeat-label">Repeat</span><strong id="guides-regression-repeat-value"></strong></div>
+                    <div class="desktop-shell-metric-row"><span id="guides-regression-network-label">Docker network</span><strong id="guides-regression-network-value"></strong></div>
+                    <div class="desktop-shell-metric-row"><span id="guides-regression-latest-label">Latest mean</span><strong id="guides-regression-latest-value"></strong></div>
                   </div>
-                  <p class="desktop-shell-note" id="guides-regression-note">No local latest summary is loaded yet.</p>
+                  <p class="desktop-shell-note" id="guides-regression-note"></p>
                   <div class="hub-stack">
                     <div>
                       <div class="hub-card__eyebrow" id="guides-regression-baseline-path-label">Baseline file</div>
-                      <div class="desktop-shell-note" id="guides-regression-baseline-path">tests/integration/benchmarks/direct-mesh-docker-baseline.json</div>
+                      <div class="desktop-shell-note" id="guides-regression-baseline-path" dir="auto"></div>
                     </div>
                     <div>
                       <div class="hub-card__eyebrow" id="guides-regression-output-path-label">Latest output root</div>
-                      <div class="desktop-shell-note" id="guides-regression-output-path">tmp/direct-mesh-benchmark-container/latest</div>
+                      <div class="desktop-shell-note" id="guides-regression-output-path" dir="auto"></div>
                     </div>
                   </div>
                   <div class="hub-action-clusters">
@@ -424,53 +406,14 @@
                       <strong id="guides-regression-output-title">Open output root</strong>
                       <span class="desktop-shell-note" id="guides-regression-output-copy">Open the local benchmark output directory where the latest summary and compare report should land.</span>
                     </button>
-                    <button class="hub-cluster-card" data-action="open-testing-and-ci-doc" type="button">
-                      <strong id="guides-regression-lane-title">Open regression guide</strong>
-                      <span class="desktop-shell-note" id="guides-regression-lane-copy">Jump to the testing and CI guide for the nightly wrapper, compare flow, and threshold policy.</span>
-                    </button>
                   </div>
-                </article>
+                </div>
+              </details>
 
-                <article class="hub-card desktop-shell-surface-card">
-                  <div class="hub-card__intro">
-                    <div>
-                      <div class="hub-card__eyebrow">Unified gate</div>
-                      <h2 id="guides-gate-title">All lanes at a glance</h2>
-                    </div>
-                    <p class="desktop-shell-note" id="guides-gate-copy">Keep benchmark, workflow, and catalog regression signals visible together before you package, roll out, or bless a baseline shift.</p>
-                  </div>
-                  <div class="hub-metrics">
-                    <div class="desktop-shell-metric-row"><span>Status</span><strong class="desktop-shell-state" data-desktop-state="activity" id="guides-gate-status-value">loading</strong></div>
-                    <div class="desktop-shell-metric-row"><span>Warnings</span><strong id="guides-gate-warning-count">0</strong></div>
-                    <div class="desktop-shell-metric-row"><span>Failures</span><strong id="guides-gate-failing-count">0</strong></div>
-                    <div class="desktop-shell-metric-row"><span>Lanes</span><strong id="guides-gate-lane-count">0</strong></div>
-                  </div>
-                  <div class="hub-stack">
-                    <div>
-                      <div class="hub-card__eyebrow">Catalog path</div>
-                      <div class="desktop-shell-note" id="guides-gate-catalog-path">tmp/regression-lane-catalog.json</div>
-                    </div>
-                    <div>
-                      <div class="hub-card__eyebrow">Summary</div>
-                      <div class="desktop-shell-note" id="guides-gate-note">Waiting for unified regression gate report.</div>
-                    </div>
-                  </div>
-                  <div>
-                    <div class="hub-card__eyebrow">Top reasons</div>
-                    <div class="desktop-shell-note" id="guides-gate-reasons">No gate reasons loaded yet.</div>
-                  </div>
-                </article>
-
-                <article class="hub-card desktop-shell-surface-card">
-                  <div class="hub-card__intro">
-                    <div>
-                      <div class="hub-card__eyebrow" id="guides-localization-label">Localization overrides</div>
-                      <h2 id="guides-localization-title">Manage Hub copy overrides</h2>
-                    </div>
-                    <p class="desktop-shell-note" id="guides-localization-copy">
-                      Keep future Hub language growth visible. Import, export, or clear the local override registry without forking the built-in UI copy.
-                    </p>
-                  </div>
+              <details id="guides-localization">
+                <summary id="guides-localization-title">Manage Hub copy overrides</summary>
+                <div class="hub-guide-body">
+                  <p class="desktop-shell-note" id="guides-localization-copy">Import, export, or clear language overrides.</p>
                   <div class="hub-metrics">
                     <div class="desktop-shell-metric-row"><span id="guides-localization-active-language-label">Current language</span><strong id="guides-localization-active-language-value">English · built-in only</strong></div>
                     <div class="desktop-shell-metric-row"><span id="guides-localization-installed-languages-label">Override languages</span><strong id="guides-localization-installed-languages-value">none</strong></div>
@@ -490,10 +433,10 @@
                     <button id="guides-localization-clear" type="button">Clear overrides</button>
                   </div>
                   <input accept="application/json" class="hidden" id="guides-localization-import-input" type="file" />
-                  <pre class="hub-log hub-log--compact" id="guides-localization-output">No Hub copy overrides are installed yet.</pre>
+                  <pre class="hub-log hub-log--compact" id="guides-localization-output"></pre>
                   <p class="desktop-shell-note" id="guides-localization-hint">Accepts either a single language-pack envelope or a full Hub registry JSON.</p>
-                </article>
-              </div>
+                </div>
+              </details>
             </div>
           </div>
         </section>
@@ -519,9 +462,9 @@
               <strong class="desktop-shell-state" data-desktop-state="activity" id="assistant-engine-state">local</strong>
             </div>
           </div>
-          <div class="hub-stack desktop-shell-action-row">
-            <button class="desktop-shell-button-primary" data-assistant-mode="local" id="assistant-mode-local">Local guide</button>
-            <button data-assistant-mode="llm" id="assistant-mode-llm">Model assist</button>
+          <div data-peer-choices="2">
+            <button aria-pressed="true" data-assistant-mode="local" id="assistant-mode-local">Local guide</button>
+            <button aria-pressed="false" data-assistant-mode="llm" id="assistant-mode-llm">Model assist</button>
           </div>
           <div class="hub-assistant-context">
             <div class="desktop-shell-metric-row"><span id="assistant-context-section-label">Section</span><strong id="assistant-context-section">projects</strong></div>
@@ -561,13 +504,13 @@
               <div class="hub-assistant-form hub-assistant-form--local">
                 <label class="hub-field hub-field--stacked">
                   <span id="assistant-local-prompt-label">Ask the local guide</span>
-                  <textarea id="assistant-local-prompt" placeholder="Example: what should I do first, or how do I inspect a bundle safely?" rows="3"></textarea>
+                  <textarea id="assistant-local-prompt" rows="3"></textarea>
                 </label>
               </div>
               <div class="hub-stack desktop-shell-action-row">
                 <button class="desktop-shell-button-primary" id="assistant-local-ask">Ask local guide</button>
               </div>
-              <pre class="hub-log hub-log--compact" id="assistant-local-output">Ask about the next step, bundle inspection, runtime health, documentation, or packaging.</pre>
+              <pre class="hub-log hub-log--compact" id="assistant-local-output"></pre>
             </section>
 
             <section class="hub-assistant-section">
@@ -641,7 +584,7 @@
               </div>
               <label class="hub-field hub-field--stacked">
                 <span id="assistant-request-label">Request</span>
-                <textarea id="assistant-prompt" placeholder="Example: help me get from a fresh Hub session to a safe first project inspection." rows="4"></textarea>
+                <textarea id="assistant-prompt" rows="4"></textarea>
               </label>
             </div>
             <p class="desktop-shell-note" id="assistant-endpoint-policy">
@@ -656,7 +599,7 @@
               <button id="assistant-execute-plan">Execute plan</button>
             </div>
             <div class="hub-list" id="assistant-plan-actions"></div>
-            <pre class="hub-log hub-log--compact" id="assistant-output">Assistant is ready.</pre>
+            <pre class="hub-log hub-log--compact" id="assistant-output"></pre>
             <section class="hub-recent-panel hub-recent-panel--wide">
               <div class="desktop-shell-note" id="assistant-audit-label">Assistant audit</div>
               <div class="hub-list" id="assistant-audit-list"></div>

@@ -29,7 +29,8 @@ mod panel_preferences;
 pub mod project_handoff;
 pub use checkpoint_journal::{
     CheckpointIntent, CheckpointReservation, StudyCheckpointRequest, StudyCheckpoints,
-    list_checkpoint_intents, remove_checkpoint_intent, reserve_checkpoint_intent,
+    bind_checkpoint_receipt, list_checkpoint_intents, remove_checkpoint_intent,
+    reserve_checkpoint_intent,
 };
 mod runtime_agent_storage;
 mod runtime_control;

@@ -4,6 +4,7 @@ import { assertLanguageChange, assertNoPageErrors } from "./desktop-shell-regres
 import { loadInstallerShellTranslation } from "../../apps/installer-gui/ui/installer-shell-translations.js";
 import { installerShellCopyFor } from "../../apps/installer-gui/ui/installer-shell-copy.js";
 import { installerOverviewCopy } from "../../apps/installer-gui/ui/installer-overview-copy.js";
+import { regressionReportCopy } from "../../apps/desktop-shared/ui/regression-report.js";
 
 const root = new URL("../../", import.meta.url);
 const readJson = (path) => JSON.parse(readFileSync(new URL(path, root), "utf8"));
@@ -13,7 +14,13 @@ export async function assertHubBundleLanguageMatrix(page) {
   await page.waitForSelector('html[data-hub-ready="true"]');
   await page.locator("#projects-tab-bundles").click();
   const draft = "/tmp/Research language check.kyuubiki";
+  const output = page.locator("#project-bundle-output");
+  assert.equal(await output.textContent(), "");
   await page.locator("#project-bundle-path").fill(draft);
+  await page.locator("#bundles-action-inspect").click();
+  await page.waitForFunction(() => window.__kyuubikiHubLastCompletedAction === "project-inspect");
+  const receipt = await output.textContent();
+  assert.match(receipt, /ui-project/);
   for (const language of languages) {
     const copy = readJson(`language-packs/hub/${language.toLowerCase()}.json`).overrides.bundles;
     await assertLanguageChange(page, language);
@@ -24,6 +31,7 @@ export async function assertHubBundleLanguageMatrix(page) {
     assert.equal(await page.locator("#bundles-action-diff").textContent(), copy.diff, language);
     assert.equal(await page.locator("#projects-tab-bundles").textContent(), copy.introTitle, language);
     assert.equal(await page.locator("#project-bundle-path").inputValue(), draft, language);
+    assert.equal(await output.textContent(), receipt, "switching languages preserves the inspection result");
   }
   await assertLanguageChange(page, "zh");
   await page.waitForFunction(() =>
@@ -39,7 +47,7 @@ export async function assertInstallerLanguageMatrix(page) {
     if (url.pathname.includes("/installer-shell-locales/")) requested.push(url.pathname.split("/").at(-1));
   });
   await page.waitForFunction(() =>
-    /Unified regression gate is warn/.test(document.querySelector("#completion-message")?.textContent || ""));
+    /Regression checks raised a warning/.test(document.querySelector("#completion-message")?.textContent || ""));
   await page.evaluate(() => {
     const invoke = window.__TAURI__.core.invoke;
     window.__TAURI__.core.invoke = async (command, payload) => {
@@ -79,9 +87,9 @@ export async function assertInstallerLanguageMatrix(page) {
   await page.waitForFunction(() => window.__kyuubikiInstallerLastCompletedAction === "load-log");
   await page.locator('.sidebar-tab[data-tab="setup"]').click();
   const form = await installerSetupSnapshot(page);
-  const completion = await page.locator("#completion-message").textContent();
+  const reasons = await page.locator("#regression-gate-reasons").textContent();
+  assert.match(reasons, /Workflow catalog:/);
   const output = await page.locator("#output").textContent();
-  const guide = await page.locator("#completion-guide").textContent();
   const runtimeLog = await page.locator("#runtime-log").textContent();
   for (const language of languages) {
     const copy = await loadInstallerShellTranslation(language);
@@ -98,8 +106,11 @@ export async function assertInstallerLanguageMatrix(page) {
     await assertInstallerSetupCopy(page, copy.setup, language);
     assert.equal(await page.locator('[data-panel="release"] #release-platform-label').textContent(), copy.platform, language);
     assert.deepEqual(await installerSetupSnapshot(page), form, "language changes preserve form values and protocol enums");
-    assert.equal(await page.locator("#completion-message").textContent(), completion, "language changes retain diagnostic results");
-    assert.equal(await page.locator("#completion-guide").textContent(), guide, "language changes retain completion details");
+    const gate = regressionReportCopy(language);
+    assert.equal(await page.locator("#completion-message").textContent(), gate.warning, language);
+    assert.equal(await page.locator("#completion-guide").textContent(), gate.warning, language);
+    assert.equal(await page.locator("#regression-gate-title").textContent(), gate.title, language);
+    assert.equal(await page.locator("#regression-gate-reasons").textContent(), reasons, "retain diagnostic results");
     assert.equal(await page.locator("#output").textContent(), output, "language changes retain command output");
     assert.equal(await page.locator("#runtime-log").textContent(), runtimeLog, "language changes retain runtime logs");
     assert.equal(new Set(requested).size, languages.indexOf(language) + 1, "locale assets load only as selected");
@@ -113,7 +124,8 @@ export async function assertInstallerLanguageMatrix(page) {
     await assertInstallerSetupCopy(page, copy.setup, language);
     assert.equal(await page.locator('[data-panel="release"] #release-platform-label').textContent(), copy.platform, language);
     assert.deepEqual(await installerSetupSnapshot(page), form, language);
-    assert.equal(await page.locator("#completion-message").textContent(), completion);
+    assert.equal(await page.locator("#completion-message").textContent(), regressionReportCopy(language).warning);
+    assert.equal(await page.locator("#regression-gate-reasons").textContent(), reasons);
     assert.equal(await page.locator("#output").textContent(), output);
     assert.equal(await page.locator("#runtime-log").textContent(), runtimeLog);
   }

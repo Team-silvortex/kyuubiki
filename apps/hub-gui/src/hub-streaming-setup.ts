@@ -23,7 +23,6 @@ type HubStreamingSetupParams = {
   fetchWorkflowCatalog: (options?: SilentRefreshOptions) => Promise<unknown> | unknown;
   refreshHotRuntimeLog: (options?: SilentRefreshOptions) => Promise<unknown> | unknown;
   refreshObserveRuntimeLog: (options?: SilentRefreshOptions) => Promise<unknown> | unknown;
-  setEventMessage?: (message: string, kind?: string) => void;
   state: HubStreamingSetupState;
 };
 
@@ -32,10 +31,9 @@ export function setupHubStreamingRuntime({
   fetchWorkflowCatalog,
   refreshHotRuntimeLog,
   refreshObserveRuntimeLog,
-  setEventMessage,
   state,
 }: HubStreamingSetupParams): HubStreamingRuntime {
-  const runtime = createHubStreamingRuntime({ setEventMessage });
+  const runtime = createHubStreamingRuntime();
 
   elements.panels.forEach((panel) => {
     const section = panel.id?.replace(/-panel$/, "");

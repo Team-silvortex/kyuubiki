@@ -1,5 +1,5 @@
-import { checkpointDigest, validateCheckpointIntent, type CheckpointIntent, type CheckpointJournal } from "./checkpoint-journal.ts";
-import type { CheckpointReceipt, ModelVersionRecord } from "../api/project-types.ts";
+import { checkpointDigest, validateCheckpointIntent, type CheckpointIntent, type CheckpointRecoveryJournal } from "./checkpoint-journal.ts";
+import type { CheckpointLookupReceipt, CheckpointReceipt, ModelVersionRecord } from "../api/project-types.ts";
 import type { WorkbenchOperationResult } from "./operation-result.ts";
 import { captureCheckpointAuthority, type CheckpointAuthorityOptions } from "./checkpoint-authority.ts";
 
@@ -14,9 +14,9 @@ function reservationIdentity(intent: CheckpointIntent) {
 }
 
 export function createCheckpointRecovery(options: CheckpointAuthorityOptions & {
-  journal: CheckpointJournal;
+  journal: CheckpointRecoveryJournal;
   scope: () => string;
-  lookup: (operation: "model" | "version", parent: string, requestId: string) => Promise<{ checkpoint: CheckpointReceipt }>;
+  lookup: (operation: "model" | "version", parent: string, requestId: string) => Promise<{ checkpoint: CheckpointLookupReceipt }>;
 }) {
   type Context = ReturnType<typeof captureCheckpointAuthority>;
   async function listInScope(ctx: Context) {
@@ -55,7 +55,28 @@ export function createCheckpointRecovery(options: CheckpointAuthorityOptions & {
     const response = await options.lookup(intent.operation, intent.parentId, intent.requestId);
     await requirePending(intent, ctx);
     ctx.check();
-    return { intent, receipt: validateReceipt(response?.checkpoint, intent) };
+    const receipt = validateReceipt(response?.checkpoint, intent);
+    if (receipt.status !== "unknown") {
+      // A local pin alone cannot detect a wrong first response. Check the
+      // write-time identity against this reservation before learning any ID.
+      const origin = response.checkpoint.write_identity;
+      if (typeof origin !== "string" || !/^[a-f0-9]{64}$/.test(origin)) {
+        throw new Error("checkpoint:receipt_unverified");
+      }
+      const requestKey = await checkpointDigest(JSON.stringify([intent.operation, intent.parentId, intent.requestId]));
+      const expected = await checkpointDigest(JSON.stringify(["checkpoint-origin/v1", requestKey,
+        receipt.project_id, receipt.model_id, receipt.version_id, receipt.status]));
+      ctx.check();
+      if (origin !== expected) throw new Error("checkpoint:receipt_mismatch");
+
+      // A saved version can be deleted, but a request cannot move to another version.
+      const digest = await checkpointDigest(JSON.stringify(["checkpoint-receipt/v1", key,
+        receipt.project_id, receipt.model_id, receipt.version_id]));
+      ctx.check();
+      await options.journal.bindReceipt(intent, digest, ctx.check);
+      ctx.check();
+    }
+    return { intent, receipt };
   }
   return {
     async list() {
@@ -85,8 +106,11 @@ export function createCheckpointRecovery(options: CheckpointAuthorityOptions & {
       // Validate again after the version fetch, before the workspace is changed.
       const result = await openVersion(receipt.version_id, (version) => {
         ctx.check();
-        if (version?.version_id !== receipt.version_id || version.model_id !== receipt.model_id || version.project_id !== receipt.project_id) {
+        if (!validId(version?.version_id) || !validId(version.model_id) || !validId(version.project_id)) {
           throw new Error("checkpoint:invalid_response");
+        }
+        if (version.version_id !== receipt.version_id || version.model_id !== receipt.model_id || version.project_id !== receipt.project_id) {
+          throw new Error("checkpoint:receipt_mismatch");
         }
         return requirePending(intent, ctx);
       }, { project_id: receipt.project_id, model_id: receipt.model_id });
@@ -97,14 +121,19 @@ export function createCheckpointRecovery(options: CheckpointAuthorityOptions & {
   };
 }
 
+function validId(id: unknown): id is string {
+  return typeof id === "string" && id.length > 0 && id.length <= 128;
+}
+
 function validateReceipt(value: unknown, intent: CheckpointIntent): CheckpointReceipt {
   if (value && typeof value === "object") {
     const receipt = value as Record<string, unknown>;
     if (receipt.status === "unknown") return { status: "unknown" };
-    const validId = (id: unknown): id is string => typeof id === "string" && id.length > 0 && id.length <= 128;
     if ((receipt.status === "committed" || receipt.status === "deleted")
-        && validId(receipt.project_id) && validId(receipt.model_id) && validId(receipt.version_id)
-        && (intent.operation === "model" ? receipt.project_id : receipt.model_id) === intent.parentId) {
+        && validId(receipt.project_id) && validId(receipt.model_id) && validId(receipt.version_id)) {
+      if ((intent.operation === "model" ? receipt.project_id : receipt.model_id) !== intent.parentId) {
+        throw new Error("checkpoint:receipt_mismatch");
+      }
       return { status: receipt.status, project_id: receipt.project_id, model_id: receipt.model_id, version_id: receipt.version_id };
     }
   }

@@ -1,4 +1,4 @@
-use crate::beam_1d_element::{BeamElement, finite_fields};
+use crate::beam_1d_element::{BeamElement, BeamRecovery, finite_fields};
 use crate::linear_algebra::{
     PrescribedSystemValidator, SparseMatrix, add_at, reduce_sparse_system,
     solve_spd_system_profile_with_options,
@@ -7,11 +7,33 @@ use crate::linear_solver_profile::SpdSolveOptions;
 use crate::solver_control::{SolverStage, checkpoint, checkpoint_chunk};
 use crate::solver_postprocess::restore_solution;
 
+#[path = "beam_1d_chain.rs"]
+mod chain;
+
+pub(super) struct BeamSolution {
+    pub displacements: Vec<f64>,
+    actions: Option<Vec<[f64; 4]>>,
+}
+
+impl BeamSolution {
+    pub fn recover(
+        &self,
+        index: usize,
+        element: &BeamElement<'_>,
+        section: f64,
+    ) -> Result<BeamRecovery, String> {
+        match &self.actions {
+            Some(actions) => element.recover_actions(actions[index], section),
+            None => element.recover(&self.displacements, section),
+        }
+    }
+}
+
 pub(super) fn solve_system<'a>(
     nodes: impl ExactSizeIterator<Item = (f64, f64, bool, bool)>,
     elements: impl ExactSizeIterator<Item = Result<BeamElement<'a>, String>>,
-    options: SpdSolveOptions,
-) -> Result<Vec<f64>, String> {
+    options: Option<SpdSolveOptions>,
+) -> Result<BeamSolution, String> {
     checkpoint(SolverStage::LinearPrepare, 0)?;
     let node_count = nodes.len();
     let dof_count = node_count * 2;
@@ -31,8 +53,19 @@ pub(super) fn solve_system<'a>(
     }
     checkpoint(SolverStage::ElementAssembly, 0)?;
     let count = elements.len();
+    // An explicit SPD request is also used for preconditioner comparisons.
+    let mut chain = if options.is_none() {
+        chain::Cantilever::candidate(&constrained, &forces, count)
+    } else {
+        None
+    };
     for (index, element) in elements.enumerate() {
         let element = element?;
+        if let Some(candidate) = &mut chain {
+            if !candidate.push(&element) {
+                chain = None;
+            }
+        }
         for (row, &global_row) in element.dofs.iter().enumerate() {
             forces[global_row] += element.load[row];
             finite_fields(element.id, "assembled load", &[forces[global_row]])?;
@@ -59,10 +92,19 @@ pub(super) fn solve_system<'a>(
         }
         checkpoint_chunk(SolverStage::SparseValidateMatrix, row + 1, dof_count)?;
     }
-    let (reduced, force, free) = reduce_sparse_system(&stiffness, &forces, &constrained)?;
-    let solution = solve_spd_system_profile_with_options(&reduced, &force, options)?.solution;
-    let displacements = restore_solution(dof_count, &[], &free, &solution)?;
+    let direct = chain.map(chain::Cantilever::solve).transpose()?.flatten();
+    let solution = if let Some(solution) = direct {
+        solution
+    } else {
+        let (reduced, force, free) = reduce_sparse_system(&stiffness, &forces, &constrained)?;
+        let profile =
+            solve_spd_system_profile_with_options(&reduced, &force, options.unwrap_or_default())?;
+        BeamSolution {
+            displacements: restore_solution(dof_count, &[], &free, &profile.solution)?,
+            actions: None,
+        }
+    };
     PrescribedSystemValidator::new_homogeneous(&stiffness, &constrained)?
-        .validate(&forces, &displacements)?;
-    Ok(displacements)
+        .validate(&forces, &solution.displacements)?;
+    Ok(solution)
 }

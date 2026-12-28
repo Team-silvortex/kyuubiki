@@ -171,6 +171,46 @@ fn minimum_required_dimension_wins_over_one_operational_claim() {
 }
 
 #[test]
+fn report_shows_all_shortfalls_even_when_the_weakest_dimension_is_unchanged() {
+    let mut tensor = fixture_tensor();
+    tensor["evidence_claims"] = json!([
+        claim("checked", "verified", &["contract"]),
+        claim("run", "exercised", &["execution"]),
+    ]);
+    let first = report(&tensor, "covered");
+    let cal = &first["evidence_grade_calibration"];
+    assert_eq!(cal["grade_only_gap_count"], 1);
+    assert_eq!(cal["dimension_gap_count"], 2);
+    assert_eq!(cal["required_dimension_count"], 2);
+    assert_eq!(
+        cal["gaps"][0]["below_target_dimensions"],
+        json!(["contract", "execution"])
+    );
+    tensor["evidence_claims"][0]["grade"] = json!("qualified");
+    tensor["qualification_requirements"] = json!([requirement()]);
+    let next = report(&tensor, "covered");
+    let cal = &next["evidence_grade_calibration"];
+    assert_eq!(cal["required_dimension_count"], 2);
+    assert_eq!(cal["dimension_gap_count"], 1);
+    assert_eq!(cal["combined_gap_count"], 1);
+    assert_eq!(cal["grade_only_gap_count"], 0);
+    assert_eq!(cal["scope_only_gap_count"], 0);
+    assert_eq!(cal["by_dimension"]["contract"]["below_target_count"], 0);
+    assert_eq!(
+        cal["by_dimension"]["execution"]["scope_requirement_gap_count"],
+        1
+    );
+    let blocker = &next["release_readiness"]["planning_queue"][0];
+    assert_eq!(blocker["below_target_dimensions"], json!(["execution"]));
+    assert_eq!(blocker["achieved_grade"], "exercised");
+    assert_eq!(
+        blocker["achieved_grade"],
+        first["release_readiness"]["planning_queue"][0]["achieved_grade"]
+    );
+    assert_eq!(blocker["missing_dimensions"], json!([]));
+}
+
+#[test]
 fn unrelated_dimensions_and_modules_cannot_promote_a_required_dimension() {
     let mut tensor = fixture_tensor();
     let mut other = claim("other-module", "operational", &["execution", "contract"]);
@@ -222,6 +262,10 @@ fn partial_capability_cannot_be_counted_as_target_met_with_perfect_evidence() {
         &["execution", "contract"]
     )]);
     let report = report(&tensor, "partial");
+    let cal = &report["evidence_grade_calibration"];
+    assert_eq!(cal["not_ready_count"], 1);
+    assert_eq!(cal["grade_only_gap_count"], 0);
+    assert_eq!(cal["dimension_gap_count"], 0);
     assert_eq!(
         report["cells"]["engine"]["solver_execution"]["evidence_grade"]["gap_steps"],
         0
@@ -278,6 +322,9 @@ fn readable_report_keeps_open_scope_and_assessment_limits_visible() {
     );
     let rendered = super::markdown::render_markdown(&report);
     for text in [
+        "Modules with open targets: 1/1",
+        "| `engine` | 1/1 | 1 | `solver_execution` |",
+        "Registry checks (not acceptance)",
         "not a test or product coverage percentage",
         "not fresh test execution",
         "Targets met: 0/1, named scenarios met: 0/1, coordinate gaps: 1 (1 scope only)",
@@ -288,6 +335,35 @@ fn readable_report_keeps_open_scope_and_assessment_limits_visible() {
     ] {
         assert!(rendered.contains(text), "missing {text}");
     }
+    assert!(!rendered.contains("Maturity gaps:"));
+    assert!(
+        rendered.find("Open targets by module").unwrap()
+            < rendered.find("Registry checks").unwrap()
+    );
+}
+
+#[test]
+fn open_module_count_is_not_a_gap_count_or_a_shortlist_count() {
+    let mut tensor = fixture_tensor();
+    tensor["evidence_grade_policy"]["weakest_limit"] = json!(1);
+    let gap =
+        json!({"required":true, "status":"covered", "evidence_grade":{"state":"below_target"}});
+    let met = json!({"required":true, "status":"covered", "evidence_grade":{"state":"target_met"}});
+    let cells = json!({
+        "engine": {"solver_execution":gap, "validation":gap},
+        "sdk": {"solver_execution":met},
+        "shell": {"validation":gap},
+        "optional": {"validation":{"required":false}}
+    });
+    let cal = super::evidence_grade::summarize(&tensor, cells.as_object().unwrap());
+    assert_eq!(cal["required_module_count"], 3);
+    assert_eq!(cal["open_module_count"], 2);
+    assert_eq!(cal["gap_count"], 3);
+    assert_eq!(cal["weakest_points"].as_array().unwrap().len(), 1);
+    let md = super::markdown::render_markdown(&json!({"evidence_grade_calibration":cal}));
+    assert!(md.contains("Modules with open targets: 2/3"));
+    assert!(md.contains("| `engine` | 2/2 |"));
+    assert!(md.contains("| `shell` | 1/1 |"));
 }
 
 #[test]

@@ -1,6 +1,6 @@
 import { countHubUiPerf } from "./hub-ui-performance.js";
 import { bindModelControl } from "./hub-model-control.js";
-import { assistantRuntimeCopy } from "./hub-assistant-runtime-copy.js";
+import { assistantRuntimeCopy } from "./shared/runtime-status-copy.js";
 import { localServices } from "./hub-runtime-snapshot.js";
 
 export function bindHubAppEvents({
@@ -18,7 +18,6 @@ export function bindHubAppEvents({
   ensureHubLanguagePack,
   importHubWorkloadLibrary,
   loadHubRecents,
-  localizedWorkflowCatalogLabel,
   mergeProjectActionHistory,
   normalizeDesktopLanguage,
   persistCurrentHotLogSettings,
@@ -50,7 +49,6 @@ export function bindHubAppEvents({
   setPanelPage,
   setProjectBundleOutput,
   setProjectsPage,
-  setWorkflowCatalogOutput,
   setWorkloadLibraryOutput,
   state,
   stopHotRuntimeLogPolling,
@@ -78,15 +76,6 @@ export function bindHubAppEvents({
     renderAssistantContext();
     renderHubAssistantLocalCards();
   });
-  function announcePage(message) {
-    if (!state.isBusy) setEventMessage?.(message, "target:page");
-  }
-
-  function openSection(section) {
-    setSection(section);
-    announcePage(hubCopy().sections[section]?.title || section);
-  }
-
   // WebKit can terminate bubbling for controls inside streamed chunks. Claim
   // core actions during capture, before optional panel bindings or target code.
   document.addEventListener(
@@ -112,7 +101,6 @@ export function bindHubAppEvents({
 
   function followProjectsShortcut(button, destination) {
     setProjectsPage(destination);
-    announcePage(hubDynamic("openedHomeTarget", { page: hubCopy().home.tabs[destination] || destination }));
     if (elements.assistantPanel?.contains(button)) setAssistantPanelOpen(false);
     elements.projectsPageButtons.find(tab => tab.dataset.projectsPage === destination)?.focus();
   }
@@ -126,7 +114,7 @@ export function bindHubAppEvents({
     const action = button.dataset.mainlineAction;
 
     if (action === "runtimes") {
-      openSection("runtimes");
+      setSection("runtimes");
       return;
     }
     if (action === "library" || action === "bundles" || action === "guides") {
@@ -139,14 +127,13 @@ export function bindHubAppEvents({
   });
 
   elements.navItems.forEach((item) => {
-    item.addEventListener("click", () => openSection(item.dataset.target));
+    item.addEventListener("click", () => setSection(item.dataset.target));
   });
   
   elements.projectsPageButtons.forEach((button) => {
     button.addEventListener("click", () => {
       const page = button.dataset.projectsPage || "start";
       setProjectsPage(page);
-      announcePage(hubDynamic("focusedHomePage", { page: hubCopy().home.tabs[page] || page }));
     });
   });
   
@@ -161,21 +148,16 @@ export function bindHubAppEvents({
       const group = button.dataset.panelPageGroup || "";
       const page = button.dataset.panelPage || "";
       setPanelPage(group, page);
-      announcePage(hubDynamic("focusedPanelPage", {
-        page: button.textContent.trim(), group: hubCopy().nav[group] || group,
-      }));
     });
   });
   
   elements.assistantFab?.addEventListener("click", () => {
     setAssistantPanelOpen(!state.assistantOpen);
     if (state.assistantOpen && state.assistantMode === "llm") controls.resumeModelConnection();
-    announcePage(state.assistantOpen ? hubDynamic("assistantPanelOpened") : hubDynamic("assistantPanelClosed"));
   });
   
   elements.assistantClose?.addEventListener("click", () => {
     setAssistantPanelOpen(false);
-    announcePage(hubDynamic("assistantPanelClosed"));
   });
   
   elements.assistantPanel?.addEventListener("click", (event) => {
@@ -183,7 +165,6 @@ export function bindHubAppEvents({
       return;
     }
     setAssistantPanelOpen(false);
-    announcePage(hubDynamic("assistantPanelClosed"));
   });
   
   elements.assistantLocalAsk?.addEventListener("click", () => {
@@ -200,7 +181,7 @@ export function bindHubAppEvents({
   
   elements.sectionJumpButtons.forEach((button) => {
     button.addEventListener("click", () => {
-      openSection(button.dataset.targetSection);
+      setSection(button.dataset.targetSection);
     });
   });
   
@@ -309,10 +290,7 @@ export function bindHubAppEvents({
     elements,
     state,
     renderHubWorkloadLibrary,
-    setWorkloadLibraryOutput,
     renderWorkflowCatalog,
-    setWorkflowCatalogOutput,
-    localizedWorkflowCatalogLabel,
   });
   
   elements.densityToggleButtons.forEach((button) => {

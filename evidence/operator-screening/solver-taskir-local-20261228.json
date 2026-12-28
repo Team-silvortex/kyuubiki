@@ -1,0 +1,356 @@
+{
+  "scope": "Source tree on macOS arm64. Local diagnostics, not a Linux rerun, installed acceptance, timing baseline or release gate.",
+  "base_commit": "0bbdf81340dc66e8af4c822937cf41b01cc7ae27",
+  "uncommitted_changes": true,
+  "toolchain": "1.88.0",
+  "profile": "release",
+  "matrix": "structural-extended",
+  "workload": "1m",
+  "rss_scope": "isolated_case_process_high_water_mark",
+  "during_solver_regression": [
+    {
+      "id": "beam-line-1m",
+      "generated_at_unix_s": 1798413874,
+      "node_count": 1000001,
+      "element_count": 1000000,
+      "repeat": 3,
+      "ok": true,
+      "min_ms": 815.462667,
+      "median_ms": 1307.945459,
+      "max_ms": 1350.044666,
+      "peak_rss_kib": 903392,
+      "quantities": {
+        "max_displacement_m": 0.014222222222222223,
+        "max_stress_pa": 28999999.999999996
+      },
+      "solver_residual_norm": null
+    },
+    {
+      "id": "thermal-beam-line-1m",
+      "generated_at_unix_s": 1798413877,
+      "node_count": 1000001,
+      "element_count": 1000000,
+      "repeat": 3,
+      "ok": true,
+      "min_ms": 684.039375,
+      "median_ms": 750.322,
+      "max_ms": 821.5585,
+      "peak_rss_kib": 965904,
+      "quantities": {
+        "max_displacement_m": 0.011200000000000002,
+        "max_stress_pa": 0
+      },
+      "solver_residual_norm": null
+    },
+    {
+      "id": "nonlinear-spring-chain-1m",
+      "generated_at_unix_s": 1798413884,
+      "node_count": 1000001,
+      "element_count": 1000000,
+      "repeat": 3,
+      "ok": true,
+      "min_ms": 2234.763167,
+      "median_ms": 2425.014291,
+      "max_ms": 2586.444166,
+      "peak_rss_kib": 1171648,
+      "quantities": {
+        "max_displacement_m": 13999.868291714143,
+        "max_force_n": 350.00000000001575
+      },
+      "solver_residual_norm": 3.410605131648481e-13
+    },
+    {
+      "id": "modal-frame-2d-1m",
+      "generated_at_unix_s": 1798413889,
+      "node_count": 1000001,
+      "element_count": 1000000,
+      "repeat": 3,
+      "ok": true,
+      "min_ms": 1417.692791,
+      "median_ms": 1432.2765,
+      "max_ms": 1448.3880410000002,
+      "peak_rss_kib": 1106128,
+      "quantities": {
+        "max_frequency_hz": 0.9144616840643678,
+        "min_frequency_hz": 0.9144616840643678
+      },
+      "solver_residual_norm": null
+    },
+    {
+      "id": "modal-frame-3d-1m",
+      "generated_at_unix_s": 1798413898,
+      "node_count": 1000001,
+      "element_count": 1000000,
+      "repeat": 3,
+      "ok": true,
+      "min_ms": 2910.0692500000005,
+      "median_ms": 3019.632,
+      "max_ms": 3430.097041,
+      "peak_rss_kib": 1682336,
+      "quantities": {
+        "max_frequency_hz": 0.9144616840643678,
+        "min_frequency_hz": 0.9144616840643678
+      },
+      "solver_residual_norm": null
+    }
+  ],
+  "after_solver_regression": [
+    {
+      "id": "beam-line-1m",
+      "generated_at_unix_s": 1798414902,
+      "node_count": 1000001,
+      "element_count": 1000000,
+      "repeat": 3,
+      "ok": true,
+      "min_ms": 484.097917,
+      "median_ms": 512.0634160000001,
+      "max_ms": 514.3422079999999,
+      "peak_rss_kib": 903408,
+      "quantities": {
+        "max_displacement_m": 0.014222222222222223,
+        "max_stress_pa": 28999999.999999996
+      },
+      "solver_residual_norm": null
+    },
+    {
+      "id": "thermal-beam-line-1m",
+      "generated_at_unix_s": 1798414904,
+      "node_count": 1000001,
+      "element_count": 1000000,
+      "repeat": 3,
+      "ok": true,
+      "min_ms": 475.507125,
+      "median_ms": 517.385666,
+      "max_ms": 540.515709,
+      "peak_rss_kib": 965904,
+      "quantities": {
+        "max_displacement_m": 0.011200000000000002,
+        "max_stress_pa": 0
+      },
+      "solver_residual_norm": null
+    },
+    {
+      "id": "nonlinear-spring-chain-1m",
+      "generated_at_unix_s": 1798414908,
+      "node_count": 1000001,
+      "element_count": 1000000,
+      "repeat": 3,
+      "ok": true,
+      "min_ms": 1502.4330830000001,
+      "median_ms": 1534.0773749999998,
+      "max_ms": 1623.452416,
+      "peak_rss_kib": 1168656,
+      "quantities": {
+        "max_displacement_m": 13999.868291714143,
+        "max_force_n": 350.00000000001575
+      },
+      "solver_residual_norm": 3.410605131648481e-13
+    },
+    {
+      "id": "modal-frame-2d-1m",
+      "generated_at_unix_s": 1798414911,
+      "node_count": 1000001,
+      "element_count": 1000000,
+      "repeat": 3,
+      "ok": true,
+      "min_ms": 919.401625,
+      "median_ms": 922.638416,
+      "max_ms": 930.352375,
+      "peak_rss_kib": 1106144,
+      "quantities": {
+        "max_frequency_hz": 0.9144616840643678,
+        "min_frequency_hz": 0.9144616840643678
+      },
+      "solver_residual_norm": null
+    },
+    {
+      "id": "modal-frame-3d-1m",
+      "generated_at_unix_s": 1798414918,
+      "node_count": 1000001,
+      "element_count": 1000000,
+      "repeat": 3,
+      "ok": true,
+      "min_ms": 1917.608416,
+      "median_ms": 1972.7319169999998,
+      "max_ms": 2138.245375,
+      "peak_rss_kib": 1680880,
+      "quantities": {
+        "max_frequency_hz": 0.9144616840643678,
+        "min_frequency_hz": 0.9144616840643678
+      },
+      "solver_residual_norm": null
+    }
+  ],
+  "independent_reference_output": [
+    "beam n=1000000 max errors: uy_m=6.938893903907228e-18 rz_rad=2.6020852139652106e-18 V_N=2.2737367544323206e-13 M_Nm=9.094947017729282e-13 energy_J=0e0",
+    "thermal n=1000000 max errors: uy_m=1.734723475976807e-18 rz_rad=8.673617379884035e-19 energy_J=0",
+    "spring n=1000000 max errors: ux_m=3.157765604555607e-9 F_N=1.3500311979441904e-10 free_residual_N=3.410605131648481e-13",
+    "modal 2D n=1000000 Hz=9.144616840643678e-1 frequency_relative=2.1886915124724737e-7 max_shape_abs=2.7313675809992333e-7",
+    "modal 3D n=1000000 Hz=9.144616840643678e-1 frequency_relative=2.1886915124724737e-7 max_shape_abs=2.7313675809992333e-7"
+  ],
+  "material_integration_medium": [
+    {
+      "id": "frame-2d-material-fixed-medium",
+      "quantities": {
+        "max_abs_axial_stress_pa": 999999.9999908686,
+        "max_abs_final_dof": 0.000038110719537382536
+      },
+      "solver_iterations": 12,
+      "solver_residual_norm": 9.206160029862076e-12
+    },
+    {
+      "id": "frame-2d-material-adaptive-medium",
+      "quantities": {
+        "max_abs_axial_stress_pa": 999999.9999908686,
+        "max_abs_final_dof": 0.000038110719537382536
+      },
+      "solver_iterations": 12,
+      "solver_residual_norm": 9.206160029862076e-12
+    }
+  ],
+  "sdk_agent_loopback": [
+    "rust #0: plan=\"completed\" step=\"operator_task_execute\" output=\"executed\" error=null ok=null failed=null",
+    "rust #1: plan=\"failed\" step=\"operator_task_execute\" output=\"failed\" error=\"workflow contract validation failed:\\n- operator_task_execution_failed: inspect retained task receipt\" ok=null failed=null",
+    "rust #2: plan=\"completed\" step=\"operator_task_batch_execute\" output=\"executed\" error=null ok=2 failed=0",
+    "rust #3: plan=\"failed\" step=\"operator_task_batch_execute\" output=\"partial\" error=\"workflow contract validation failed:\\n- operator_task_execution_partial: reconcile retained cases before resuming\" ok=1 failed=1",
+    "python #0: plan=\"completed\" step=\"operator_task_execute\" output=\"executed\" error=null ok=null failed=null",
+    "python #1: plan=\"failed\" step=\"operator_task_execute\" output=\"failed\" error=\"operator_task_execution_failed: inspect retained task receipt\" ok=null failed=null",
+    "python #2: plan=\"completed\" step=\"operator_task_batch_execute\" output=\"executed\" error=null ok=2 failed=0",
+    "python #3: plan=\"failed\" step=\"operator_task_batch_execute\" output=\"partial\" error=\"operator_task_execution_partial: reconcile retained cases before resuming\" ok=1 failed=1",
+    "elixir #0: plan=\"completed\" step=\"operator_task_execute\" output=\"executed\" error=null ok=null failed=null",
+    "elixir #1: plan=\"failed\" step=\"operator_task_execute\" output=\"failed\" error=\"operator_task_execution_failed: inspect retained task receipt\" ok=null failed=null",
+    "elixir #2: plan=\"completed\" step=\"operator_task_batch_execute\" output=\"executed\" error=null ok=2 failed=0",
+    "elixir #3: plan=\"failed\" step=\"operator_task_batch_execute\" output=\"partial\" error=\"operator_task_execution_partial: reconcile retained cases before resuming\" ok=1 failed=1"
+  ],
+  "saved_baseline_checks": {
+    "scope": "Archive read and shape match, not a performance comparison across machines or a qualification run. Entries are not necessarily distinct problems.",
+    "command": "kyuubiki-benchmark --matrix MATRIX --profile PROFILE --case-exact ID --case-isolation in-process --repeat 1 --baseline-compare benchmarks/FILE",
+    "files": 18,
+    "rows": 69,
+    "distinct_case_ids": 32,
+    "shape_matches": 69,
+    "compared_ids_by_file": {
+      "100k-baseline.json": [
+        "axial-bar-100k",
+        "heat-plane-quad-100k",
+        "plane-panel-100k",
+        "plane-quad-panel-100k",
+        "space-frame-100k",
+        "truss-roof-100k"
+      ],
+      "10k-baseline.json": [
+        "axial-bar-10k",
+        "heat-plane-quad-10k",
+        "plane-panel-10k",
+        "plane-quad-panel-10k",
+        "space-frame-10k",
+        "truss-roof-10k"
+      ],
+      "15k-baseline.json": [
+        "axial-bar-15k",
+        "heat-plane-quad-15k",
+        "plane-panel-15k",
+        "plane-quad-panel-15k",
+        "space-frame-15k",
+        "truss-roof-15k"
+      ],
+      "20k-baseline.json": [
+        "axial-bar-20k",
+        "heat-plane-quad-20k",
+        "plane-panel-20k",
+        "plane-quad-panel-20k",
+        "space-frame-20k",
+        "truss-roof-20k"
+      ],
+      "compound-core-100k-baseline.json": [
+        "compound-surface-panel-100k",
+        "heat-plane-quad-100k",
+        "space-frame-100k",
+        "truss-roof-100k"
+      ],
+      "compound-core-10k-baseline.json": [
+        "compound-surface-panel-10k",
+        "heat-plane-quad-10k",
+        "space-frame-10k",
+        "truss-roof-10k"
+      ],
+      "compound-core-15k-baseline.json": [
+        "compound-surface-panel-15k",
+        "heat-plane-quad-15k",
+        "space-frame-15k",
+        "truss-roof-15k"
+      ],
+      "compound-core-20k-baseline.json": [
+        "compound-surface-panel-20k",
+        "heat-plane-quad-20k",
+        "space-frame-20k",
+        "truss-roof-20k"
+      ],
+      "mechanical-core-100k-baseline.json": [
+        "axial-bar-100k",
+        "plane-panel-100k",
+        "plane-quad-panel-100k",
+        "space-frame-100k",
+        "truss-roof-100k"
+      ],
+      "mechanical-core-10k-baseline.json": [
+        "axial-bar-10k",
+        "plane-panel-10k",
+        "plane-quad-panel-10k",
+        "space-frame-10k",
+        "truss-roof-10k"
+      ],
+      "mechanical-core-15k-baseline.json": [
+        "axial-bar-15k",
+        "plane-panel-15k",
+        "plane-quad-panel-15k",
+        "space-frame-15k",
+        "truss-roof-15k"
+      ],
+      "mechanical-core-20k-baseline.json": [
+        "axial-bar-20k",
+        "plane-panel-20k",
+        "plane-quad-panel-20k",
+        "space-frame-20k",
+        "truss-roof-20k"
+      ],
+      "medium-baseline.json": [
+        "axial-bar-medium",
+        "plane-panel-medium",
+        "space-frame-medium",
+        "truss-roof-medium"
+      ],
+      "thermal-10k-baseline.json": [
+        "heat-plane-quad-10k"
+      ],
+      "thermal-core-100k-baseline.json": [
+        "heat-plane-quad-100k"
+      ],
+      "thermal-core-10k-baseline.json": [
+        "heat-plane-quad-10k"
+      ],
+      "thermal-core-15k-baseline.json": [
+        "heat-plane-quad-15k"
+      ],
+      "thermal-core-20k-baseline.json": [
+        "heat-plane-quad-20k"
+      ]
+    },
+    "missing_measurement_control": {
+      "setup": "axial-bar-medium --repeat 2; same isolated baseline, min/median/mean/p95/max ms and peak_rss_kib replaced with zero; median gate 25%, timing floor 1ms, RSS gate 20%",
+      "before": {
+        "exit": 0,
+        "comparison": "vs baseline: median +0.00% | peak rss +0.00%"
+      },
+      "after": {
+        "exit": 1,
+        "reason": [
+          "benchmark regression gate failed:",
+          "  axial-bar-medium median unavailable: need positive baseline and current timings",
+          "  axial-bar-medium peak RSS unavailable: need positive baseline and current readings",
+          "  vs baseline: median n/a | peak rss n/a"
+        ]
+      }
+    }
+  }
+}

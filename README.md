@@ -2,7 +2,7 @@
 
 # Kyuubiki
 
-**Programmable finite-element simulation · daji 3.10.6**
+**Programmable finite-element simulation · daji 3.10.6.a**
 
 Describe the problem in Hub, build the model in Workbench or drive it from an SDK.
 Rust Agents solve the cases. You can inspect the inputs, change the design and
@@ -32,6 +32,18 @@ This is a linear truss calculation, not a check of buckling, joints or tolerance
 the six designs fixed and changed 120 N to 120.12 N. Trials 5 and 6 crossed
 the displacement limit. Workbench returned to trial 2.
 [Compare all 12 solves and the independent check](reports/installed-optical-3106.md#two-loads-six-fixed-designs).
+
+<details>
+<summary><strong>Can another model finish the study after you close all three apps?</strong></summary>
+
+In one installed 3.10.6 candidate run, the second model read trials 1–3 from
+the project and solved only 4–6. The local services stayed online. Two earlier
+projects stopped at 5/6; neither was replayed.
+[Read the handoff record](reports/installed-optical-cold-resume-3106.md).
+
+[![Reopened study report showing three recovered trials, three new solves and six results](docs/assets/screenshots/optical-cold-handoff-3106.png)](reports/installed-optical-cold-resume-3106.md)
+
+</details>
 
 <details>
 <summary><strong>Try the brief in Hub, or check the six results without an API</strong></summary>

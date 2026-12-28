@@ -1,3 +1,5 @@
+import { remoteNodeTargetKey } from "./remote-node-executor.js";
+
 function formatTime(unixMs) {
   return typeof unixMs === "number" && unixMs > 0 ? new Date(unixMs).toLocaleString() : "n/a";
 }
@@ -6,9 +8,6 @@ function timelineEntriesFor(node) {
   return Array.isArray(node?.workflow_snapshots) ? [...node.workflow_snapshots].slice().reverse() : [];
 }
 
-function nodeIdentity(node) {
-  return [node?.agent_id || "", node?.target_host || "", node?.cluster_id || ""].join("::");
-}
 
 function titleCase(value) {
   return value
@@ -36,10 +35,7 @@ function escapeAttribute(value) {
 }
 
 function workflowKindMeta(kind) {
-  if (kind === "mesh_rollout_stage") {
-    return { label: "Mesh rollout", tone: "mesh" };
-  }
-  return { label: "Remote action", tone: "remote" };
+  return kind === "mesh_rollout_stage" ? "Mesh rollout" : "Remote action";
 }
 
 function stageMeta(stage) {
@@ -61,7 +57,7 @@ function diagnosisMeta(entry) {
   if (entry.status === "failed") {
     return { label: "Recovery needed", tone: "failed" };
   }
-  if ((entry.stage || "").includes("preflight")) {
+  if (entry.status === "succeeded" && (entry.stage || "").includes("preflight")) {
     return { label: "Ready for rollout", tone: "healthy" };
   }
   if ((entry.stage || "").includes("start")) {
@@ -71,17 +67,22 @@ function diagnosisMeta(entry) {
 }
 
 function renderSemanticBadges(entry) {
-  const kind = workflowKindMeta(entry.workflow_kind);
-  const stage = stageMeta(entry.stage);
   const status = statusMeta(entry.status);
   const diagnosis = diagnosisMeta(entry);
   return `
-    <div class="remote-node-timeline__badges">
-      <span class="remote-node-timeline__badge" data-tone="${escapeAttribute(kind.tone)}">${escapeHtml(kind.label)}</span>
-      <span class="remote-node-timeline__badge" data-tone="${escapeAttribute(stage.tone)}">${escapeHtml(stage.label)}</span>
-      <span class="remote-node-timeline__badge" data-tone="${escapeAttribute(status.tone)}">${escapeHtml(status.label)}</span>
-      <span class="remote-node-timeline__badge" data-tone="${escapeAttribute(diagnosis.tone)}">${escapeHtml(diagnosis.label)}</span>
-    </div>
+    <span class="remote-node-timeline__badges">
+      <span class="remote-node-timeline__badge" data-tone="${status.tone}" title="${escapeAttribute(entry.status || "unknown")}">${escapeHtml(status.label)}</span>
+      <span class="remote-node-timeline__badge" data-tone="${diagnosis.tone}">${escapeHtml(diagnosis.label)}</span>
+      <span>${formatTime(entry.recorded_at_unix_ms)}</span>
+    </span>
+  `;
+}
+
+function renderSnapshot(entry) {
+  return `
+    <strong>${escapeHtml(workflowKindMeta(entry.workflow_kind))} · ${escapeHtml(stageMeta(entry.stage).label)}</strong>
+    ${renderSemanticBadges(entry)}
+    ${entry.summary ? `<span>${escapeHtml(entry.summary)}</span>` : ""}
   `;
 }
 
@@ -116,9 +117,7 @@ function renderSummarySlots(details) {
 function renderAdditionalDetails(details) {
   const reservedKeys = new Set(["target_host", "agent_id", "control_mode", "cluster_id"]);
   const entries = Object.entries(details).filter(([key]) => !reservedKeys.has(key));
-  if (entries.length === 0) {
-    return `<span class="remote-node-timeline__detail-empty">No additional detail fields recorded.</span>`;
-  }
+  if (entries.length === 0) return "";
   return entries.map(([key, value]) => `
       <div class="remote-node-timeline__detail-row">
         <span>${escapeHtml(key)}</span>
@@ -164,21 +163,13 @@ function recommendedActions(entry, details) {
 
 function renderRecommendations(entry, details, selectedNodeIndex) {
   const actions = recommendedActions(entry, details);
-  if (actions.length === 0) {
-    return `
-      <div class="remote-node-timeline__recommendations remote-node-timeline__recommendations--empty">
-        <span class="remote-node-timeline__detail-section-title">Recommended actions</span>
-        <span class="remote-node-timeline__detail-empty">No follow-up actions suggested for this snapshot.</span>
-      </div>
-    `;
-  }
+  if (actions.length === 0) return "";
   return `
     <div class="remote-node-timeline__recommendations">
       <span class="remote-node-timeline__detail-section-title">Recommended actions</span>
       <div class="remote-node-timeline__recommendation-list">
         ${actions.map((action) => `
           <div class="remote-node-timeline__recommendation-item">
-            <span>Next</span>
             <strong>${escapeHtml(action.detail)}</strong>
             <button
               class="remote-node-timeline__recommendation-action"
@@ -197,18 +188,18 @@ function renderDetails(entry, selectedNodeIndex) {
     return `<article class="remote-node-timeline__details remote-node-timeline__details--empty"><strong>Snapshot details</strong><span>Select a workflow snapshot to inspect its structured contract fields.</span></article>`;
   }
   const details = entry.details && typeof entry.details === "object" ? entry.details : {};
+  const additional = renderAdditionalDetails(details);
   return `
     <article class="remote-node-timeline__details">
-      <strong>${escapeHtml(workflowKindMeta(entry.workflow_kind).label)} · ${escapeHtml(stageMeta(entry.stage).label)}</strong>
-      <span>${escapeHtml(entry.status || "unknown")} · ${formatTime(entry.recorded_at_unix_ms)}</span>
-      <span>${escapeHtml(entry.summary || "no summary")}</span>
-      ${renderSemanticBadges(entry)}
+      ${renderSnapshot(entry)}
       ${renderSummarySlots(details)}
       ${renderRecommendations(entry, details, selectedNodeIndex)}
-      <div class="remote-node-timeline__detail-section">
-        <span class="remote-node-timeline__detail-section-title">Additional fields</span>
-        <div class="remote-node-timeline__detail-grid">${renderAdditionalDetails(details)}</div>
-      </div>
+      ${additional ? `
+        <div class="remote-node-timeline__detail-section">
+          <span class="remote-node-timeline__detail-section-title">Additional fields</span>
+          <div class="remote-node-timeline__detail-grid">${additional}</div>
+        </div>
+      ` : ""}
     </article>
   `;
 }
@@ -224,14 +215,33 @@ export function createRemoteNodeTimelineController({ host, getLastNodes, runReco
     return latest ? `${latest.stage || "unknown"}::${latest.recorded_at_unix_ms || 0}::${latest.status || "unknown"}` : "";
   };
 
-  const renderTimeline = () => {
+  // Re-resolve the exact target on every registry refresh, even if its old row still exists.
+  const keepNodeContext = (nodes) => {
+    if (!selectedNodeIdentity) return null;
+    let index = null;
+    for (let i = 0; i < nodes.length; i++) {
+      if (remoteNodeTargetKey(nodes[i]) !== selectedNodeIdentity) continue;
+      if (index !== null) return null;
+      index = i;
+    }
+    return index;
+  };
+
+  const renderTimeline = (visibleNodes) => {
     if (!host) return;
     const nodes = getLastNodes();
-    const node = typeof selectedNodeIndex === "number" ? nodes[selectedNodeIndex] : null;
-    if (!node) {
-      host.innerHTML = `<article class="remote-node-timeline__empty"><strong>Workflow timeline</strong><span>Select a remote node card to inspect recent workflow snapshots.</span></article>`;
+    selectedNodeIndex = keepNodeContext(nodes);
+    const node = selectedNodeIndex === null ? null : nodes[selectedNodeIndex];
+    if (!node || (visibleNodes && !visibleNodes.includes(node))) {
+      selectedNodeIdentity = "";
+      selectedNodeIndex = null;
+      selectedEntryIndex = 0;
+      lastSeenLatestSnapshotKey = "";
+      host.hidden = true;
+      host.replaceChildren();
       return;
     }
+    host.hidden = false;
     const entries = timelineEntriesFor(node);
     const latestSnapshotKey = latestSnapshotKeyFor(node);
     const shouldFollowLatest = latestSnapshotKey && latestSnapshotKey !== lastSeenLatestSnapshotKey;
@@ -254,19 +264,16 @@ export function createRemoteNodeTimelineController({ host, getLastNodes, runReco
         <div class="remote-node-timeline__body">
           <div class="remote-node-timeline__list">
             ${entries.map((entry, index) => `
-              <article
+              <button type="button"
                 class="remote-node-timeline__item"
                 data-status="${escapeAttribute(entry.status || "unknown")}"
                 data-stage-tone="${escapeAttribute(stageMeta(entry.stage).tone)}"
                 data-timeline-entry-index="${index}"
-                data-selected="${index === selectedEntryIndex ? "true" : "false"}"
+                aria-pressed="${index === selectedEntryIndex}"
                 data-latest="${index === 0 ? "true" : "false"}"
               >
-                <strong>${escapeHtml(workflowKindMeta(entry.workflow_kind).label)} · ${escapeHtml(stageMeta(entry.stage).label)}</strong>
-                <span>${escapeHtml(statusMeta(entry.status).label)} · ${formatTime(entry.recorded_at_unix_ms)}</span>
-                ${renderSemanticBadges(entry)}
-                <span>${escapeHtml(entry.summary || "no summary")}</span>
-              </article>
+                ${renderSnapshot(entry)}
+              </button>
             `).join("")}
           </div>
           ${renderDetails(activeEntry, selectedNodeIndex)}
@@ -275,11 +282,9 @@ export function createRemoteNodeTimelineController({ host, getLastNodes, runReco
   };
 
   const selectNode = (nodeIndex) => {
-    selectedNodeIndex = typeof nodeIndex === "number" ? nodeIndex : null;
+    const node = getLastNodes()[nodeIndex];
     selectedEntryIndex = 0;
-    const nodes = getLastNodes();
-    const node = typeof selectedNodeIndex === "number" ? nodes[selectedNodeIndex] : null;
-    selectedNodeIdentity = nodeIdentity(node);
+    selectedNodeIdentity = node ? remoteNodeTargetKey(node) : "";
     lastSeenLatestSnapshotKey = node ? latestSnapshotKeyFor(node) : "";
     renderTimeline();
   };
@@ -289,32 +294,24 @@ export function createRemoteNodeTimelineController({ host, getLastNodes, runReco
     renderTimeline();
   };
 
-  const keepNodeContext = (nodeIndex) => {
-    const nodes = getLastNodes();
-    const candidate = typeof nodeIndex === "number" ? nodes[nodeIndex] : null;
-    if (!candidate) return;
-    const candidateIdentity = nodeIdentity(candidate);
-    if (candidateIdentity && candidateIdentity === selectedNodeIdentity) {
-      selectedNodeIndex = nodeIndex;
-      return;
-    }
-    selectNode(nodeIndex);
-  };
 
   host?.addEventListener("click", (event) => {
     const action = event.target.closest("[data-recommended-action]");
     if (action?.dataset.recommendedAction && action.dataset.recommendedNodeIndex) {
-      keepNodeContext(Number(action.dataset.recommendedNodeIndex));
-      runRecommendedAction?.(action.dataset.recommendedAction, Number(action.dataset.recommendedNodeIndex));
+      const index = Number(action.dataset.recommendedNodeIndex);
+      if (keepNodeContext(getLastNodes()) !== index) return;
+      runRecommendedAction?.(action.dataset.recommendedAction, index);
       return;
     }
     const entry = event.target.closest("[data-timeline-entry-index]");
     if (!entry?.dataset.timelineEntryIndex) return;
+    const keepFocus = host.ownerDocument.activeElement === entry;
     selectEntry(Number(entry.dataset.timelineEntryIndex));
+    if (keepFocus) host.querySelector('[data-timeline-entry-index][aria-pressed="true"]')?.focus({ preventScroll: true });
   });
 
   return {
-    keepNodeContext,
+    selectedIndex: () => selectedNodeIndex,
     renderTimeline,
     selectEntry,
     selectNode,

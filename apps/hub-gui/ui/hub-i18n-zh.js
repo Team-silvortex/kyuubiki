@@ -400,7 +400,7 @@ export const HUB_I18N_ZH = {
       overviewTroubleshootingTitle: "找到最短路径",
       overviewTroubleshootingCopy: "先查看常见问题，再按需深入运行时或打包详情。",
       operationsCopy: "了解运行时、服务与算子如何组成完整工作流。",
-      troubleshootingCopy: "先走最短的失败路径，再决定是否深挖完整日志或打包输出。",
+      troubleshootingCopy: "按现象检查配置、服务状态和日志。",
       accuracyTitle: "阅读信任路径",
       accuracyCopy: "了解当前版本正在验证哪些能力，以及如何判断计算结果是否可信。",
       accuracyPlanTitle: "精度计划",

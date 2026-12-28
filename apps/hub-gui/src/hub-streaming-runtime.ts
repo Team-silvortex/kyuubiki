@@ -18,10 +18,6 @@ type HubStreamingChunk = {
   group: string;
 };
 
-type HubStreamingRuntimeOptions = {
-  setEventMessage?: (message: string, kind?: string) => void;
-};
-
 type HubStreamingActivateOptions = {
   group?: string;
 };
@@ -62,7 +58,7 @@ function clearReleaseTimer(chunk: HubStreamingChunk): void {
   }
 }
 
-export function createHubStreamingRuntime({ setEventMessage }: HubStreamingRuntimeOptions = {}): HubStreamingRuntime {
+export function createHubStreamingRuntime(): HubStreamingRuntime {
   const chunks = new Map<string, HubStreamingChunk>();
   const activeChunks = new Set<string>();
 
@@ -111,7 +107,6 @@ export function createHubStreamingRuntime({ setEventMessage }: HubStreamingRunti
       chunk.hydrated = true;
       chunk.released = false;
       chunk.onHydrate?.();
-      setEventMessage?.(`stream chunk active: ${id}`, "stream:hydrate");
     }
 
     for (const otherId of chunks.keys()) {
@@ -163,7 +158,6 @@ export function createHubStreamingRuntime({ setEventMessage }: HubStreamingRunti
         node.setAttribute("inert", "");
       });
       chunk.onRelease?.();
-      setEventMessage?.(`stream chunk dormant: ${id}`, "stream:release");
     });
   }
 

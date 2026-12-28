@@ -191,11 +191,7 @@ fn validate_sample(result: &BenchmarkResult, id: &str) -> Result<(), String> {
 }
 
 fn same_workload(left: &BenchmarkResult, right: &BenchmarkResult) -> bool {
-    left.id == right.id
-        && left.family == right.family
-        && left.node_count == right.node_count
-        && left.element_count == right.element_count
-        && left.dof_count == right.dof_count
+    left.same_shape(right)
         && left.history_step_count == right.history_step_count
         && left.solver_preconditioner == right.solver_preconditioner
 }

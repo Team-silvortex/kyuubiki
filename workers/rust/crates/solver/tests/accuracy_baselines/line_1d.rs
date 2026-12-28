@@ -232,13 +232,13 @@ fn accuracy_baseline_thermal_beam_1d_free_gradient_response() {
     );
     assert_close_abs(
         result.max_moment,
-        7.275957614183426e-12,
+        0.0,
         1.0e-18,
         "thermal_beam_1d max moment",
     );
     assert_close_abs(
         result.max_stress,
-        6.614506921984932e-9,
+        0.0,
         1.0e-15,
         "thermal_beam_1d max stress",
     );

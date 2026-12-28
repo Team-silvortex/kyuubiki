@@ -126,6 +126,11 @@ fn gui_hosts_are_required_and_do_not_inherit_headless_or_product_grades() {
             "scope_requirement_count",
             "scope_requirement_gap_count",
             "scope_only_gap_count",
+            "grade_only_gap_count",
+            "combined_gap_count",
+            "not_ready_count",
+            "required_dimension_count",
+            "dimension_gap_count",
         ] {
             let sum: u64 = cal[axis]
                 .as_object()
@@ -136,6 +141,31 @@ fn gui_hosts_are_required_and_do_not_inherit_headless_or_product_grades() {
             assert_eq!(sum, cal[key].as_u64().unwrap(), "{axis}/{key}");
         }
     }
+    for (key, total) in [
+        ("required_cell_count", "required_dimension_count"),
+        ("below_target_count", "dimension_gap_count"),
+        ("scope_requirement_count", "scope_requirement_count"),
+        ("scope_requirement_gap_count", "scope_requirement_gap_count"),
+    ] {
+        let sum: u64 = cal["by_dimension"]
+            .as_object()
+            .unwrap()
+            .values()
+            .map(|row| row[key].as_u64().unwrap())
+            .sum();
+        assert_eq!(cal[total], sum, "by_dimension/{key}");
+    }
+    let accounted: u64 = [
+        "target_met_count",
+        "scope_only_gap_count",
+        "grade_only_gap_count",
+        "combined_gap_count",
+        "not_ready_count",
+    ]
+    .iter()
+    .map(|key| cal[*key].as_u64().unwrap())
+    .sum();
+    assert_eq!(cal["required_cell_count"], accounted);
     let output = markdown::render_markdown(&report);
     let gui = &cal["by_paradigm"][GUI];
     assert!(output.contains(&format!(
@@ -148,6 +178,18 @@ fn gui_hosts_are_required_and_do_not_inherit_headless_or_product_grades() {
 fn each_installed_journey_has_its_own_scope_and_grade() {
     let (_, tensor, _, _) = current();
     for (owner, id, proof, dimension) in [
+        (
+            "hub-shell",
+            "hub-lese-installed-provider",
+            "hub-installed-lese-provider-3106",
+            "execution",
+        ),
+        (
+            "workbench-shell",
+            "workbench-lese-signed-takeover",
+            "workbench-installed-lese-signed-takeover-3106",
+            "ux_closure",
+        ),
         (
             "installer-shell",
             "installer-lese-remote-readiness",
@@ -190,7 +232,9 @@ fn each_installed_journey_has_its_own_scope_and_grade() {
 fn local_success_never_substitutes_for_a_distinct_missing_acceptance() {
     let (_, mut tensor, _, _) = current();
     for scope in tensor["qualification_requirements"].as_array_mut().unwrap() {
-        if scope["id"] == "installer-lese-remote-readiness"
+        if scope["id"] == "hub-lese-installed-provider"
+            || scope["id"] == "workbench-lese-signed-takeover"
+            || scope["id"] == "installer-lese-remote-readiness"
             || scope["id"] == "desktop-lese-restart-reconcile"
             || scope["id"] == "workbench-lese-pending-write"
         {
@@ -203,6 +247,9 @@ fn local_success_never_substitutes_for_a_distinct_missing_acceptance() {
     }
     for (owner, paradigm, id) in [
         ("hub-shell", GUI, "hub-lese-installed-provider"),
+        ("hub-shell", GUI, "hub-lese-cold-model-resume"),
+        ("installer-shell", GUI, "installer-lese-inspection-retry"),
+        ("workbench-shell", GUI, "workbench-lese-signed-takeover"),
         ("desktop-shared-ui", GUI, "desktop-lese-restart-reconcile"),
         ("installer-shell", GUI, "installer-lese-remote-readiness"),
         ("workbench-shell", GUI, "workbench-lese-pending-write"),

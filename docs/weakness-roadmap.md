@@ -76,39 +76,42 @@ roadmap area is closed.
 
 The active profile is `daji-3-10-automation`. The book and source packages
 target `3.10.6`. The [sealed Workbench candidate](current-line.md#version-and-evidence-ledger)
-is still `3.8.4`. The [December 23 review](../reports/tensor-recalibration-20261223.md)
-compares the same working tree before and after calibration. The
+is still `3.8.4`. The [December 27 review](../reports/tensor-recalibration-20261227.md)
+compares the 3.10.6 tree before and after evidence calibration. See the
+[December 23 review](../reports/tensor-recalibration-20261223.md),
+[follow-up](../reports/coverage-p0-3103-20261223.md),
 [November 27 beam review](../reports/tensor-recalibration-20261127.md) and
-[November 13 Store review](../reports/tensor-recalibration-20261113.md) are
-historical, not updated certifications.
+[November 13 Store review](../reports/tensor-recalibration-20261113.md)
+for historical scopes, not updated certifications.
 
-| Measure | Before | December 23 | [Follow-up](../reports/coverage-p0-3103-20261223.md) |
-| --- | ---: | ---: | ---: |
-| Required coordinates | 77 | 81 | 81 |
-| Coordinates meeting all targets | 47 (61.0%) | 44 (54.3%) | 49 (60.5%) |
-| Structural gaps | 0 | 0 | 0 |
-| Required dimensions without evidence | 2 | 0 | 0 |
-| Coordinates with a grade or scenario gap | 30 | 37 | 32 |
-| P0 coordinates at target | 31 / 55 | 29 / 59 | 34 / 59 |
-| P1 coordinates at target | 16 / 22 | 15 / 22 | 15 / 22 |
-| Dimension-score progress | 94.0% | 94.3% | 94.6% |
-| Named scenarios at target | 34 / 82 | 43 / 100 | 57 / 100 |
+| Measure | 3.10.6 baseline | December 27 recalibration |
+| --- | ---: | ---: |
+| Coordinates meeting all targets | 49 / 81 | 49 / 81 |
+| Structural gaps | 0 | 0 |
+| Required dimensions without evidence | 0 | 0 |
+| Required dimension grades met | 191 / 220 | 193 / 220 |
+| Grade only / scenario only / both missing | 4 / 20 / 8 | 3 / 20 / 9 |
+| P0 coordinates at target | 34 / 59 | 34 / 59 |
+| P1 coordinates at target | 15 / 22 | 15 / 22 |
+| Dimension-score progress | 94.6% | 94.6% |
+| Original named scenarios at target | 57 / 100 | 58 / 100 |
+| All named scenarios at target | 57 / 100 | 60 / 104 |
 
-The last two columns use the same requirements. Of 32 gaps, 20 already
-meet their dimension grade but lack specific scenarios. Do not add 43 open
-scenarios to 32 open coordinates or treat the dimension score as reliability.
-Readiness is `blocked` with 25 P0 coordinates plus a separate usability decision.
+Of 32 gaps, 20 already meet their dimension grade but lack specific scenarios.
+Do not add the 44 open scenarios to 32 open coordinates or treat the dimension
+score as reliability. Readiness is `blocked` with 25 P0 coordinates plus a
+separate usability decision.
 
 The weighted queue starts with `runtime-engine-solver/validation`,
 `sdk-headless/sdk_headless`, `workbench-shell/validation`,
 `runtime-installer/deployment_update`, then `hub-shell/product_surface`.
-Separate the pre-bump installed trials from current package checks. An interrupted
-save was reconciled by identity, not resubmitted. That test and a two-host
-local-model study do not qualify a cloud-provider run.
+The solver still needs acceptance of published physical modes, multimode
+recovery, independent assembly after renumbering and a blind beam comparison.
+A qualified grade does not supply those four missing results.
 
 | Workstream | Coordinates | Next acceptance boundary |
 | --- | --- | --- |
-| Programmed GUI | Hub, shared desktop, Installer, Workbench / `gui_automation` | Nine of ten scenarios met; zero of four owners qualified. Bind one installed cloud study to the same approval, inspected Agents, saved inputs, results and reopened export. |
+| Programmed GUI | Hub, shared desktop, Installer, Workbench / `gui_automation` | 11/13 scenarios met; 5/20 grades at target; 0/4 owners fully qualified. [Three apps quit, three jobs resumed](../reports/installed-optical-cold-resume-3106.md). Still qualify installed stale and uncertain writes, and same-intent inspection retry after a lost acknowledgement. |
 | Model credentials | Hub security | Isolated installed relaunch, exact endpoint binding, rotation and deletion; no keys in reports. |
 | Portable execution | Protocol / `sdk_operator`; Workbench / `sdk_headless` | Prove the built package through native entry and the same portable policy across official SDKs. Admission fixtures and Rust parity alone are not enough. |
 | Current evidence | Headless runtime API; verification benchmark | Close the eight outstanding entries after 55 of 63 skipped Rust cases passed separately. Requalify all languages without skips. [3.10.4 diagnostics](../releases/usability-evidence/3.10.4/benchmark-1m-diagnostic.json): 35/40 completed. Address the beam timeout, check its thermal counterpart and resolve the spring and both modal residual failures before requalifying all 40 on one build. |

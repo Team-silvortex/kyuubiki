@@ -5,6 +5,7 @@ import { createWorkbenchCheckpointClient, installWorkbenchCheckpointHost, valida
 const protocol = "kyuubiki:checkpoint-recovery/v2";
 const session = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa";
 const intent = { key: "a".repeat(64), scope: "b".repeat(64), operation: "model", parentId: "p", requestId: "test-request-id-0001", createdAt: 1 };
+const digest = "d".repeat(64);
 const settle = () => new Promise(resolve => setImmediate(resolve));
 function eventHost() {
   const listeners = new Map();
@@ -27,14 +28,20 @@ test("checkpoint bridge validates metadata and cannot accept arbitrary native co
   data.session = replies.pop().data.session;
   for (const bad of [{ ...event, source: {} }, { ...event, origin: "https://untrusted.test" },
     { ...event, data: { ...data, action: "service_stop" } }, { ...event, data: { ...data, action: { toString: null } } },
+    { ...event, data: { ...data, action: "bind", intent, digest: "not-a-hash" } },
+    { ...event, data: { ...data, action: "bind", digest } },
+    { ...event, data: { ...data, action: "reserve", intent, digest } },
+    { ...event, data: { ...data, action: "bind", intent, key: intent.key, digest } },
     { ...event, data: { ...data, path: "elsewhere" } }, { ...event, data: { ...data, action: "reserve", intent: { ...intent, token: "secret" } } }]) host.emit(bad);
   await settle();
   assert.equal(calls.length, 0);
   host.emit(event);
   host.emit({ ...event, data: { ...data, id: "two", action: "reserve", intent } });
+  host.emit({ ...event, data: { ...data, id: "bind", action: "bind", intent, digest } });
   host.emit({ ...event, data: { ...data, id: "three", action: "remove", key: intent.key, requestId: intent.requestId } });
   await settle();
-  assert.deepEqual(calls.map(value => value.command), ["list_checkpoint_intents", "reserve_checkpoint_intent", "remove_checkpoint_intent"]);
+  assert.deepEqual(calls.map(value => value.command), ["list_checkpoint_intents", "reserve_checkpoint_intent", "bind_checkpoint_receipt", "remove_checkpoint_intent"]);
+  assert.deepEqual(calls[2].payload, { payload: intent, digest });
   assert.ok(replies.every(value => value.origin === event.origin && value.data.ok));
   stop();
   assert.equal(host.listeners.size, 0);
@@ -110,6 +117,35 @@ test("client pins the parent before sending identities and rejects spoofed or un
   f.reply(2, { intent: { ...intent, scope: "c".repeat(64) }, isNew: false });
   await bad;
   f.client.dispose();
+});
+
+test("receipt binding is scoped to a live session and only returns a decision", async () => {
+  const f = clientFixture();
+  try {
+    await assert.rejects(f.client.bindReceipt(intent, "bad"), /journal_corrupt/);
+    assert.equal(f.sent.length, 0);
+    let current = true;
+    const canceled = assert.rejects(f.client.bindReceipt(intent, digest, () => {
+      if (!current) throw new Error("checkpoint:context_changed");
+    }), /context_changed/);
+    current = false;
+    f.reply(0);
+    await canceled;
+    assert.equal(f.sent.length, 1);
+    const conflict = assert.rejects(f.client.bindReceipt(intent, digest), /checkpoint:receipt_changed/);
+    await settle();
+    const { data, origin } = f.sent[1];
+    assert.equal(origin, "tauri://localhost");
+    assert.equal(data.action, "bind");
+    assert.deepEqual(data.intent, intent);
+    assert.equal(data.digest, digest);
+    f.reply(1, null, { data: { type: protocol + ":result", id: data.id, session, ok: false, error: "checkpoint:receipt_changed" } });
+    await conflict;
+    const invalid = assert.rejects(f.client.bindReceipt(intent, digest), /journal_corrupt/);
+    await settle();
+    f.reply(2, { digest });
+    await invalid;
+  } finally { f.client.dispose(); }
 });
 
 test("desktop host absence fails closed, and disposal rejects outstanding operations", async () => {

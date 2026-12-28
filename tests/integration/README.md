@@ -142,6 +142,31 @@ for self-hosted runners on the same LAN. It is gated behind
 `vars.KYUUBIKI_WORKFLOW_CATALOG_SELF_HOSTED == 'true'` so public GitHub runners
 do not try to reach the private lab machine.
 
+To check [pending saves](../../docs/tutorial-recovery.html#unconfirmed-saves) without services,
+run `node --test tests/integration/workbench-ui-checkpoint-documents.test.mjs`
+from the repository root with the frontend dependencies and Chromium available.
+Three consecutive browser processes share one disposable profile, not your regular profile.
+The test mounts the real recovery panel and reads its IndexedDB journal.
+Before any local binding it rejects a changed revision, a complete reply for another
+request and a reply without version evidence. A correct reply can still be checked.
+Document IDs, the connectivity action and receipt responses are fixtures; this
+does not qualify an installed desktop build, a remote library or billing.
+
+On macOS, `node tests/integration/workbench-checkpoint-documents-macos.mjs --isolated`
+requires the local frontend and desktop build dependencies, Swift and an APFS-cloneable
+`target/desktop-cache/macos/release`. It builds a disposable native Workbench with a
+private home, an isolated app ID and a loopback document library. The library accepts
+two text saves and interrupts both replies. The test sends SIGKILL only to its own
+child, twice with a busy panel and pending GET (before and after clearing B) and
+once after the native journal has bound B but before the panel has received that
+result. A wrong first version, missing evidence, a 422 index conflict, a reply
+for a different request and a swapped document must leave Open and Clear disabled.
+Later responses with a consistent but changed identity must still fail against
+the local binding. Check the five visits, opened text,
+version IDs, journal hashes and exactly two writes in
+`outputs/document-receipt-cut-*/receipt.json`. Neither a system install nor a live
+project library is needed. This does not simulate a disk losing power.
+
 The Workbench UI smoke suite is split by domain so failures are easier to triage:
 
 - `workbench-ui-mechanical-smoke.test.mjs`

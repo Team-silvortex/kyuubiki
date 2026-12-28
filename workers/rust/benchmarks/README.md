@@ -81,6 +81,15 @@ are treated as legacy shared-process measurements and must be regenerated
 before they can participate in the isolated RSS gate. Timing comparisons can
 still be inspected without enabling the RSS gate.
 
+Only the saved-baseline reader recognizes original core archives without a
+`matrix` field. A live child must return its requested matrix. A comparison
+needs one successful baseline row with the same ID, family and counts of
+nodes, elements and degrees of freedom. A zero or unavailable timing or RSS
+reading gives `n/a`, not a 0% change, and fails the corresponding requested
+gate. The median timing floor skips small valid durations, not missing samples.
+This does not prohibit zero-valued physical outputs, such as stress under free
+thermal expansion. Inspect `quantities` for the actual workload-specific keys.
+
 The `extended-physics` matrix is the first broad-coverage smoke lane for
 modules that were previously only covered by unit or workflow tests. It covers
 1D heat, electrostatic, magnetostatic, acoustic, and torsion cases plus 2D heat

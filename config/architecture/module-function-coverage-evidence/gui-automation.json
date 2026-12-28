@@ -485,10 +485,14 @@
       "dimension": "execution",
       "target": "qualified",
       "scope": "installed/cloud-model/blank-project/three-shells/reopen",
-      "claims": [],
+      "claims": [
+        "hub-installed-lese-provider-3106"
+      ],
       "basis": [
         "docs/tutorial-pwdt-automation.html",
-        "reports/tensor-recalibration-20261223.md"
+        "reports/tensor-recalibration-20261223.md",
+        "reports/installed-optical-3106.md",
+        "releases/usability-evidence/3.10.6/installed-lese-provider.json"
       ],
       "acceptance": "On the installed build use one normal grant and a real authorized provider to author the program from a blank project. Correlate all three windows, real jobs, independent input and result readback, and the reopened export in the same run. A local model, fixture or prebuilt example is insufficient."
     },

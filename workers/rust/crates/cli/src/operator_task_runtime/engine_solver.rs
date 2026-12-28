@@ -1,8 +1,8 @@
 use super::{OPERATOR_TASK_MODE_EXECUTE, OperatorTaskRuntimeError};
 use kyuubiki_engine::{EngineSolveRequest, solve};
 use kyuubiki_protocol::{
-    AnalysisResult, OperatorTaskExecutionSummary, SolveBarRequest, SolveModalFrame2dRequest,
-    SolveModalFrame3dRequest, SolverExecutionCapability, check_operator_task_execution_capability,
+    AgentBuiltinSolver, AnalysisResult, OperatorTaskExecutionSummary, SolverExecutionCapability,
+    check_operator_task_execution_capability,
 };
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -72,44 +72,70 @@ fn dispatch_engine_solver(
             Some(task_ir),
         )
     })?;
-    let request = match operator_id {
-        "solve.bar_1d" => {
-            EngineSolveRequest::Bar1d(decode::<SolveBarRequest>(input, operator_id, task_ir)?)
+    let solver = AgentBuiltinSolver::from_operator_id(operator_id).ok_or_else(|| {
+        OperatorTaskRuntimeError::with_task(
+            "operator_task_solver_capability_rejected",
+            format!("Agent engine does not advertise TaskIR solver {operator_id}"),
+            "check_solver_capability",
+            Some(task_ir),
+        )
+    })?;
+    let request = match solver {
+        AgentBuiltinSolver::Bar1d => {
+            EngineSolveRequest::Bar1d(decode(input, operator_id, task_ir)?)
         }
-        "solve.modal_frame_2d" => EngineSolveRequest::ModalFrame2d(decode::<
-            SolveModalFrame2dRequest,
-        >(
-            input, operator_id, task_ir
-        )?),
-        "solve.modal_frame_3d" => EngineSolveRequest::ModalFrame3d(decode::<
-            SolveModalFrame3dRequest,
-        >(
-            input, operator_id, task_ir
-        )?),
-        _ => {
-            return Err(OperatorTaskRuntimeError::with_task(
-                "operator_task_solver_capability_rejected",
-                format!("Agent engine does not advertise TaskIR solver {operator_id}"),
-                "check_solver_capability",
-                Some(task_ir),
-            ));
+        AgentBuiltinSolver::ModalFrame2d => {
+            EngineSolveRequest::ModalFrame2d(decode(input, operator_id, task_ir)?)
+        }
+        AgentBuiltinSolver::ModalFrame3d => {
+            EngineSolveRequest::ModalFrame3d(decode(input, operator_id, task_ir)?)
+        }
+        AgentBuiltinSolver::Beam1d => {
+            EngineSolveRequest::Beam1d(decode(input, operator_id, task_ir)?)
+        }
+        AgentBuiltinSolver::ThermalBeam1d => {
+            EngineSolveRequest::ThermalBeam1d(decode(input, operator_id, task_ir)?)
+        }
+        AgentBuiltinSolver::NonlinearSpring1d => {
+            EngineSolveRequest::NonlinearSpring1d(decode(input, operator_id, task_ir)?)
         }
     };
 
-    let result = solve(request).map_err(|error| {
+    let failed = |error| {
         OperatorTaskRuntimeError::with_task(
             "operator_task_solver_execution_failed",
             error,
             "dispatch_engine_solver",
             Some(task_ir),
         )
-    })?;
-    match (operator_id, result) {
-        ("solve.bar_1d", AnalysisResult::Bar1d(result)) => encode(result, operator_id, task_ir),
-        ("solve.modal_frame_2d", AnalysisResult::ModalFrame2d(result)) => {
+    };
+    let result = solve(request).map_err(failed)?;
+    match (solver, result) {
+        (AgentBuiltinSolver::Bar1d, AnalysisResult::Bar1d(result)) => {
             encode(result, operator_id, task_ir)
         }
-        ("solve.modal_frame_3d", AnalysisResult::ModalFrame3d(result)) => {
+        (AgentBuiltinSolver::ModalFrame2d, AnalysisResult::ModalFrame2d(result)) => {
+            encode(result, operator_id, task_ir)
+        }
+        (AgentBuiltinSolver::ModalFrame3d, AnalysisResult::ModalFrame3d(result)) => {
+            encode(result, operator_id, task_ir)
+        }
+        (AgentBuiltinSolver::Beam1d, AnalysisResult::Beam1d(result)) => {
+            encode(result, operator_id, task_ir)
+        }
+        (AgentBuiltinSolver::ThermalBeam1d, AnalysisResult::ThermalBeam1d(result)) => {
+            encode(result, operator_id, task_ir)
+        }
+        (AgentBuiltinSolver::NonlinearSpring1d, AnalysisResult::NonlinearSpring1d(result)) => {
+            // A partial equilibrium is usable diagnostic data for direct callers,
+            // not a completed load path for downstream workflow operators.
+            if !result.converged || result.achieved_load_factor != Some(1.0) {
+                return Err(failed(format!(
+                    "{operator_id} did not converge at step {}: achieved load factor {:?}",
+                    result.steps.len(),
+                    result.achieved_load_factor
+                )));
+            }
             encode(result, operator_id, task_ir)
         }
         _ => Err(OperatorTaskRuntimeError::with_task(
