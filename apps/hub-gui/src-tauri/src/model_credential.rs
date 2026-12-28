@@ -1,4 +1,6 @@
 //! Native Hub BYOK. Nothing exposing the stored secret is registered as IPC.
+#[cfg(target_os = "linux")]
+use keyring_core as keyring;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::sync::Mutex;
@@ -6,6 +8,8 @@ use url::Url;
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
+#[cfg(target_os = "linux")]
+mod linux;
 mod request;
 mod session;
 #[cfg(test)]
@@ -113,6 +117,9 @@ fn with_store<T>(
     session.bind(&account);
     #[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
     {
+        #[cfg(target_os = "linux")]
+        let entry = linux::deferred(|| linux::open(SERVICE, &account));
+        #[cfg(not(target_os = "linux"))]
         let entry = keyring::Entry::new(SERVICE, &account).map_err(storage_failure)?;
         let value = operation(&mut session, &account, &entry);
         session.arm_timer();

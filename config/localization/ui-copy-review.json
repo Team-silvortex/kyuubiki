@@ -33,14 +33,14 @@
       {"reason":"english","languages":["fr","id"],"keys":["panels.deploy.tabs.0","panels.observe.runtime.mode","panels.runtimes.hot.mode","panels.runtimes.overview.1.label"]},
       {"reason":"english","languages":["it","nl"],"keys":["nav.projects","sections.projects.title"]},
       {"reason":"english", "languages":["ja"], "keys":[
-        "assistant.apiKey", "assistant.baseUrl", "assistant.docsCurrentTitle", "assistant.docsIndexTitle", "bundles.desktopTools", "guides.currentTitle", "guides.docsTitle",
-        "guides.overviewCurrentLabel", "guides.overviewDocsLabel", "guides.overviewTroubleshootingLabel", "guides.regressionBaselinePathLabel", "guides.regressionBaselineTitle",
+        "assistant.apiKey", "assistant.baseUrl", "assistant.docsIndexTitle", "bundles.desktopTools", "guides.docsTitle",
+        "guides.overviewDocsLabel", "guides.overviewTroubleshootingLabel", "guides.regressionBaselinePathLabel", "guides.regressionBaselineTitle",
         "guides.regressionElapsedLabel", "guides.regressionLaneTitle", "guides.regressionLatestLabel", "guides.regressionNetworkLabel", "guides.regressionOutputPathLabel",
         "guides.regressionOutputTitle", "guides.regressionRepeatLabel", "guides.regressionRssLabel", "guides.regressionStatusBaselineOnly", "guides.regressionStatusLabel",
-        "guides.regressionStatusRegressed", "guides.regressionStatusWithinBaseline", "guides.regressionTitle", "guides.troubleshootingTitle", "signals.domainsTitle",
+        "guides.regressionStatusRegressed", "guides.regressionStatusWithinBaseline", "guides.troubleshootingTitle", "signals.domainsTitle",
         "workspaceGroups.runtime.label"
       ]},
-      {"reason":"english","languages":["ja","zh"],"keys":["assistant.docsOperationsTitle","guides.operationsTitle"]},
+      {"reason":"english","languages":["ja"],"keys":["assistant.docsOperationsTitle","guides.operationsTitle"]},
       {"reason":"english","languages":["nl"],"keys":["library.project","panels.tools.packages.status","panels.tools.status.title"]},
       {"reason":"inherits-en", "languages":["ar","bn","cs","da","de","el","fa","fi","fr","he","hi","id","it","ko","ms","nl","no","pl","pt-BR","ro","ru","sv","sw","ta","th","tr","uk","ur","vi","zh-TW"], "keys":[
         "assistant.apiKey", "assistant.approve", "assistant.ask", "assistant.askButton", "assistant.askEmpty", "assistant.askLabel", "assistant.audit", "assistant.baseUrl", "assistant.bundle",

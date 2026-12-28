@@ -45,6 +45,9 @@ fn native_synthetic_credential_survives_another_process() {
         protocol: "chat".into(),
         endpoint: format!("https://{}.invalid/v1/chat/completions", id.simple()),
     };
+    #[cfg(target_os = "linux")]
+    let entry = linux::open(&service, &binding.account().unwrap()).unwrap();
+    #[cfg(not(target_os = "linux"))]
     let entry = keyring::Entry::new(&service, &binding.account().unwrap()).unwrap();
     if child.is_some() {
         let revision = std::env::var(REVISION).unwrap();
@@ -85,6 +88,12 @@ fn native_synthetic_credential_survives_another_process() {
 #[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
 #[test]
 fn keyring_entry_roundtrip_uses_an_isolated_backend() {
+    #[cfg(target_os = "linux")]
+    let entry = linux::deferred(|| {
+        use keyring::api::CredentialStoreApi;
+        keyring::mock::Store::new()?.build("isolated", "test", None)
+    });
+    #[cfg(not(target_os = "linux"))]
     let entry =
         keyring::Entry::new_with_credential(Box::<keyring::mock::MockCredential>::default());
     let saved = change(&entry, save(None, "synthetic"))

@@ -32,4 +32,5 @@ security-framework = "3"
 keyring = { version = "3.6.3", default-features = false, features = ["windows-native"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-keyring = { version = "3.6.3", default-features = false, features = ["sync-secret-service", "crypto-rust", "vendored"] }
+dbus-secret-service-keyring-store = { version = "1.1.0", default-features = false, features = ["crypto-rust", "vendored"] }
+keyring-core = "1.1.1"
