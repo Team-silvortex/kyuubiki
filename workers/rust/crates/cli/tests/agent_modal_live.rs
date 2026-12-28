@@ -73,7 +73,10 @@ fn agent_advertises_only_attached_task_ir_solver_routes() -> Result<(), Box<dyn 
         [
             "solve.bar_1d",
             "solve.modal_frame_2d",
-            "solve.modal_frame_3d"
+            "solve.modal_frame_3d",
+            "solve.beam_1d",
+            "solve.thermal_beam_1d",
+            "solve.nonlinear_spring_1d",
         ]
     );
     assert!(!capability.supports_package_fetch);
