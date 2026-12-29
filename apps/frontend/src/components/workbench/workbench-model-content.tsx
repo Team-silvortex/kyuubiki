@@ -181,6 +181,7 @@ export function buildWorkbenchModelContent(props: Record<string, any>) {
     </div>
   ) : null;
 
+  const currentDomain = classifyStudyKindDomain(studyKind);
   const modelStudyContent: ReactNode = (
     <section className="sidebar-card" data-workbench-model-study="panel">
       <div className="card-head">
@@ -188,15 +189,17 @@ export function buildWorkbenchModelContent(props: Record<string, any>) {
         <span aria-label="workbench-loaded-model">{loadedModelName}</span>
       </div>
       <div className="form-grid compact">
-        <label>
+        <div className="field-label" role="group" aria-label={t.studyDomain}>
           <span>{t.studyDomain}</span>
           <div className="button-row">
             {studyDomainOptions.map((option: { key: string; label: string }) => (
               <button
                 key={option.key}
-                className={`ghost-button ghost-button--compact${classifyStudyKindDomain(studyKind) === option.key ? " ghost-button--active" : ""}`}
+                className={`ghost-button ghost-button--compact${currentDomain === option.key ? " ghost-button--active" : ""}`}
+                aria-pressed={currentDomain === option.key}
                 data-workbench-model-study-domain={option.key}
                 onClick={() => {
+                  if (currentDomain === option.key) return;
                   const fallback = studyKindOptionGroups.find((group: { domainKey: string; options: Array<{ value: string }> }) => group.domainKey === option.key)?.options[0]?.value;
                   if (fallback && fallback !== studyKind) {
                     selectStudyKind(fallback);
@@ -208,7 +211,7 @@ export function buildWorkbenchModelContent(props: Record<string, any>) {
               </button>
             ))}
           </div>
-        </label>
+        </div>
         <label>
           <span>{t.studyTypeLabel}</span>
           <select

@@ -53,6 +53,8 @@ export function WorkbenchArchiveReader({ labels, language }: { labels: LibraryLa
       <input ref={input} type="file" accept=".kyuubiki,.kyuubiki.json,application/json,application/zip"
         data-workbench-library-project-action="inspect-results" onChange={(event) => {
           const file = event.currentTarget.files?.[0];
+          // Choosing the same path again may mean a newer file, not a cancellation.
+          event.currentTarget.value = "";
           if (file) void open(file);
         }} />
     </label>

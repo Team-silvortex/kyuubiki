@@ -24,10 +24,34 @@
         </div>
         <div class="docs-links">
           <a class="docs-link" href="#unconfirmed-saves">Did my save finish?</a>
+          <a class="docs-link" href="#unknown-segment">Did my workflow advance?</a>
           <a class="docs-link" href="./tutorials.html">Tutorial center</a>
           <a class="docs-link" href="./security.md">Security policy</a>
           <a class="docs-link" href="./operations.md">Operations guide</a>
         </div>
+      </section>
+
+      <section class="docs-card docs-section" id="unknown-segment">
+        <h2>Did my workflow advance?</h2>
+        <p class="docs-copy">If <strong>Start</strong> or <strong>Continue</strong> lost its reply,
+          do not send it again. In the development Workbench, open <strong>System → Settings →
+          Scripts → SDK bridge → Workflow handoff</strong> on the original service.
+          Check the recorded session ID and choose <strong>Check ID</strong>. This reads the job;
+          it does not claim the next segment.</p>
+        <ul class="docs-list">
+          <li><strong>Running:</strong> wait and check the same ID. Closing this view does not cancel the job.</li>
+          <li><strong>Paused:</strong> compare the project, revision and actual resolved count.
+            If another client advanced first, use its current receipt. Only continue from a reviewed pause.</li>
+          <li><strong>Completed:</strong> inspect the original job result. Do not start a replacement job.</li>
+          <li><strong>Missing, changed or unavailable:</strong> keep the ID and receipt.
+            Check the service and project before proceeding. A failed read does not mean the write failed.</li>
+          <li><strong>Failed, cancelled or recovery blocked:</strong> inspect the job and its evidence.
+            These states are not pauses.</li>
+        </ul>
+        <p class="docs-note">For example, a receiver on revision 1 saw a conflict after Rust reached
+          revision 2. Reading the same ID showed 14 resolved nodes, not 13.
+          <a href="./book-ch05-workflow-and-operators.html#graph-pauses">Why the extra node?</a>
+          <a href="./tutorial-headless-rust.html#study-session">Resume the walkthrough</a>.</p>
       </section>
 
       <section class="docs-card docs-section" id="unconfirmed-saves">

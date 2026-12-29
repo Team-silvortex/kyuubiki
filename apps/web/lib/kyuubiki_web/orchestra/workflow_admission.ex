@@ -34,7 +34,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowAdmission do
          "completed_nodes" => [],
          "artifacts" => %{},
          "response_options" => options,
-         "orchestration_context" => context,
+         "orchestration_context" => Map.drop(context, ["study_session", "study_incarnation"]),
          WorkflowRecoveryEnvelope.internal_key() => recovery
        }}
     end

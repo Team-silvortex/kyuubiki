@@ -67,9 +67,64 @@
         </p>
         <div class="docs-links">
           <a class="docs-link" href="./tutorial-first-research.html#study-request">Start in Hub</a>
+          <a class="docs-link" href="#study-handoff">Change clients mid-study</a>
+          <a class="docs-link" href="#changed-goal">Change one condition</a>
           <a class="docs-link" href="./book-ch06-sdk-surfaces.html#choose-control">Choose a control path</a>
           <a class="docs-link" href="./tutorial-recovery.html">Recover a study</a>
         </div>
+      </section>
+
+      <section class="docs-card docs-section" id="study-handoff">
+        <h2>Change clients without starting over</h2>
+        <p class="docs-copy">First ask: <strong>does the job already exist?</strong>
+          A solver draft contains inputs for a new job. A workflow session receipt points to an existing
+          job on the original Orchestra. Opening either file runs nothing.</p>
+        <ul class="docs-list">
+          <li><strong>Project:</strong> the library keeps saved versions and bound scripts.
+            Unsaved edits, selections and pending reads stay with the editor that owns them.</li>
+          <li><strong>Control:</strong> each client needs its own access. A receipt or Lese script does not
+            transfer approval. Closing a window ends its observation, not the submitted work.</li>
+          <li><strong>Execution:</strong> Orchestra keeps the graph, inputs, progress and intermediate
+            results. A new client checks the recorded job and revision before asking to continue.</li>
+        </ul>
+        <p class="docs-copy">In the development trial, Rust continued a paused graph after the first browser
+          closed. A new Workbench then read the same job after the isolated service restarted on its original
+          database. This does not migrate a running solver to another computer.</p>
+        <div class="docs-links">
+          <a class="docs-link" href="./tutorial-headless-rust.html#study-return">Submit a new draft</a>
+          <a class="docs-link" href="./book-ch05-workflow-and-operators.html#graph-pauses">Continue a paused graph</a>
+          <a class="docs-link" href="./tutorial-recovery.html#unknown-segment">Check a missing reply</a>
+        </div>
+      </section>
+
+      <section class="docs-card docs-section" id="changed-goal">
+        <h2>Change one condition, not the whole assignment</h2>
+        <p class="docs-copy"><strong>Product direction, not an installed feature guarantee.</strong>
+          A person should be able to ask for an outcome, leave and return to a decision.
+          The first view should answer: what was found, under which assumptions, what
+          is still uncertain, and what part of the agreed time or budget remains?
+          The project, inputs, units, receipts and detailed history should be available
+          for inspection without being a prerequisite for using the result.</p>
+        <ul class="docs-list">
+          <li><strong>View progress.</strong> Opening the task does not interrupt it,
+            transfer control or authorize another submission.</li>
+          <li><strong>“Wait, let me take over.”</strong> Give the person editing control
+            and stop new automatic writes. Already accepted work may still be running.
+            A request to stop that work needs a separate confirmation from the executor.</li>
+          <li><strong>“Keep everything else, but change this limit.”</strong> Preserve the
+            baseline. Explain what can be reused, what needs review and why. A result
+            can remain valid for the old version without becoming current for the new one.</li>
+          <li><strong>“Continue from here.”</strong> A standing delegation can cover the
+            remaining steps. An explicit pause or a one-off instruction is not a standing
+            delegation. If permission, budget or the outcome of a write is unclear,
+            identify that decision instead of asking the person to replay the entire task.</li>
+        </ul>
+        <p class="docs-copy">In the <a href="../reports/tensor-recalibration-20261229.md">offline document tests</a>,
+          a confirmed creation no longer takes over a later selection. The same document
+          host keeps an unfinished file busy even after a view closes. Those checks do
+          not prove that an installed assistant finishes a revised project, or that an
+          earlier reply survives a process restart. Reopen and compare both versions
+          before claiming that capability.</p>
       </section>
 
       <section class="docs-card docs-section" id="source-ownership">
@@ -220,20 +275,22 @@
       <section class="docs-card docs-section" id="tensor-calibration">
         <h2>Coverage tensor: evidence without overclaiming</h2>
         <p class="docs-copy">
-          The <a href="../reports/tensor-recalibration-20261227.md">December 27, 2026 review</a>
-          separates required grades (193/220) from named scenarios (60/104).
+          The <a href="../reports/tensor-recalibration-20261229.md">December 29, 2026 review</a>
+          separates required grades (193/220) from named scenarios (63/109).
           Only 49 of 81 required pairs meet both, unchanged from the
           <a href="../reports/coverage-p0-3103-20261223.md">3.10.3 follow-up</a>.
-          Of the 32 gaps, 20 lack only a scenario, three lack only a grade and nine lack both.
-          For example, all five numerical validation grades meet target, but only
-          three of ten named numerical scenarios do. Release readiness stays blocked.
+          Of the 32 gaps, 20 lack only a scenario, two lack only a grade and ten lack both.
+          The previous 108 scenarios kept their 63 passes. The installed handoff and
+          the <a href="#changed-goal">changed assignment</a> need separate trials.
+          Release readiness stays blocked.
         </p>
         <figure>
-          <a href="./assets/screenshots/coverage-tensor-3106.png">
-            <img loading="lazy" src="./assets/screenshots/coverage-tensor-3106.png" width="1050"
-              alt="3.10.6 solver validation meets all three grades but four of its six named scenarios remain open."/>
+          <a href="./assets/screenshots/coverage-study-session.png">
+            <img loading="lazy" src="./assets/screenshots/coverage-study-session.png" width="1460" height="960"
+              alt="Workbench and Headless SDK: three checks passed, installed return and cross-language policy parity open. Contract and execution remain verified, below qualified."/>
           </a>
-          <figcaption>Run <code>make check-module-function-coverage-tensor</code> and open
+          <figcaption>December 28, development map in Chromium on macOS. Select Workbench / Headless:
+            three of five scenarios passed. Run <code>make check-module-function-coverage-tensor</code> and open
             <code>tmp/module-function-coverage-tensor.html</code> to inspect the current data.
             G marks a grade gap, S a missing scenario, G+S both. Dots are not required.</figcaption>
         </figure>
@@ -243,12 +300,14 @@
           Hub grants one route, shared desktop code binds visits and receipts,
           Installer checks the requested solvers, and Workbench edits and reads
           the project. A clickable page or a Headless solve alone cannot prove
-          this path. Eleven of thirteen named GUI automation scenarios meet their
+          this path. Eleven of fourteen named GUI automation scenarios meet their
           targets, but no owner meets all five grades. The
           <a href="../reports/installed-optical-3106.md">installed cloud study and manual takeover</a>
           establish separate, narrow claims. Starting another project does not demonstrate
-          a retry after a missing Installer receipt. Reopening a report does not
-          demonstrate a new model resuming a stopped session.
+          a retry after a missing Installer receipt. A
+          <a href="../reports/installed-optical-cold-resume-3106.md">replacement model did finish trials 4 to 6</a>
+          after all three apps quit. That run did not test a superseded checkpoint
+          or an uncertain write. The SDK handoff above cannot fill either gap.
         </p>
         <figure>
           <img loading="lazy" src="./assets/screenshots/lese-workbench-stand-four.png" width="1050"

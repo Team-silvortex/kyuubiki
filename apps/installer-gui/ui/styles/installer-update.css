@@ -22,6 +22,33 @@
   min-width: 180px;
 }
 
+#update-panel-root .installer-panel-section {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#update-panel-root .integrity-panel-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+}
+
+.sidebar-list--metrics {
+  display: grid;
+  gap: 4px;
+  margin-block: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sidebar-list--metrics .sidebar-list__row {
+  display: grid;
+  grid-template-columns: min(38%, 9rem) minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 10px;
+  overflow-wrap: anywhere;
+}
+
+.sidebar-list--metrics .sidebar-list__row > span {
+  color: var(--muted);
+}
+
 .update-preview-summary {
   display: grid;
   align-items: start;

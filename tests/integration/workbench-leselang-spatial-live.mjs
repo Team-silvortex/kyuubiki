@@ -242,8 +242,8 @@ async function run({frontend,api,ports,observeAgents}) {
         await session.dispose();
       }
       // Only the explicit fixture mode authorizes the independent test consumers.
-      const {compareHeadless}=await import("./workbench-headless-control.shared.mjs");
-      comparison=await compareHeadless({api,ports,observeAgents,request,out});
+      const {checkStudyExchange}=await import("./workbench-study-exchange.shared.mjs");
+      comparison=await checkStudyExchange({page,vm,read,api,ports,observeAgents,request,out});
     }
     complete=true;
   } finally {
@@ -254,4 +254,4 @@ async function run({frontend,api,ports,observeAgents}) {
     await browser.close();
   }
 }
-await withStudyServices(run,headless ? {requiredSolver:"solve_truss_3d"} : {});
+await withStudyServices(run,headless ? {requiredSolver:["solve_truss_3d","solve_bar_1d"]} : {});

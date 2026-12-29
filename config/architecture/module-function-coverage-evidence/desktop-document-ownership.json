@@ -1,0 +1,94 @@
+{
+  "$schema": "../../../schemas/module-function-coverage-evidence.schema.json",
+  "schema_version": "kyuubiki.module-function-coverage-evidence/v2",
+  "summary": "Local document tests on the development tree. Chromium runs the actual panels with synthetic text, delayed host replies and no service. A confirmed file is not the active selection, and a retired view is not a settled write. Neither source check qualifies an installed intervention followed by continued delegated work.",
+  "evidence_claims": [
+    {
+      "id": "hub-source-document-selection-ownership",
+      "status": "proven",
+      "grade": "verified",
+      "modules": ["hub-shell"],
+      "paradigms": ["product_surface"],
+      "dimensions": ["ux_closure"],
+      "files": [
+        "apps/hub-gui/src/hub-bundle-creation.ts",
+        "apps/hub-gui/src/hub-action-runner.ts",
+        "apps/hub-gui/src/hub-project-actions.ts",
+        "apps/hub-gui/ui/app.js",
+        "apps/hub-gui/ui/hub-project-bundles.js",
+        "apps/hub-gui/ui/hub-project-history-panel.js",
+        "tests/integration/hub-bundle-creation.shared.mjs",
+        "tests/integration/desktop-offline-selection.test.mjs",
+        "workers/rust/crates/script-runner/src/node_tests.rs",
+        "reports/tensor-recalibration-20261229.md"
+      ],
+      "required_text": [
+        "revision !== pathRevision",
+        "outcome.createdBundlePath",
+        "!reselected && elements.projectBundlePath === pathField",
+        "context.setProjectBundlePath(entry.bundlePath",
+        "keeps ownership when the user returns to the original path",
+        "restore selects the recorded file without re-running the operation",
+        "late reply cannot replace a newer path, focus or feedback",
+        "a late success cannot reselect after",
+        "respects reselection",
+        "tests/integration/desktop-offline-selection.test.mjs"
+      ]
+    },
+    {
+      "id": "workbench-source-document-save-ownership",
+      "status": "proven",
+      "grade": "verified",
+      "modules": ["workbench-shell"],
+      "paradigms": ["persistence_provenance"],
+      "dimensions": ["recovery"],
+      "files": [
+        "apps/frontend/src/lib/workbench/documents.ts",
+        "apps/frontend/src/components/workbench/workbench-workflow-documents.ts",
+        "apps/frontend/src/lib/workbench/study-session-desk.ts",
+        "apps/frontend/src/components/workbench/workbench-study-session.tsx",
+        "apps/frontend/src/lib/workbench/study-transfer.ts",
+        "apps/frontend/src/components/workbench/workbench-study-transfer.tsx",
+        "apps/frontend/src/components/workbench/workbench-study-host.ts",
+        "apps/frontend/src/components/workbench/workbench-headless-workflow-panel.tsx",
+        "apps/frontend/src/components/workbench/workbench-headless-workflow-panel-controls.tsx",
+        "apps/frontend/src/components/workbench/workbench-headless-handoff-history.tsx",
+        "apps/frontend/test/workflow/workbench-workflow-documents.test.ts",
+        "apps/frontend/test/workflow/workbench-study-session.test.ts",
+        "apps/frontend/test/workflow/workbench-study-exchange.test.ts",
+        "tests/integration/workbench-ui-checkpoint-documents.test.mjs",
+        "tests/integration/workbench-checkpoint-documents.shared.mjs",
+        "tests/integration/workbench-ui-handoff-documents.test.mjs",
+        "workers/rust/crates/script-runner/src/node_tests.rs",
+        "reports/tensor-recalibration-20261229.md"
+      ],
+      "required_text": [
+        "saveWorkbenchFile",
+        "usePendingDocumentWrites",
+        "the last owner check runs after preparation",
+        "closing during preparation releases only that reservation",
+        "a reopened desk cannot duplicate a pending",
+        "a reopened transfer cannot replace an unfinished export",
+        "reopening during a save keeps the receipt busy but allows review",
+        "switching records cannot reopen the same pending target",
+        "tests/integration/workbench-ui-handoff-documents.test.mjs"
+      ]
+    }
+  ],
+  "qualification_requirements": [
+    {
+      "id": "workbench-installed-change-and-redelegate",
+      "module_id": "workbench-shell",
+      "paradigm": "gui_automation",
+      "dimension": "ux_closure",
+      "target": "qualified",
+      "scope": "installed/shared-study/intervene/change-one-condition/redelegate-and-reopen",
+      "claims": [],
+      "basis": [
+        "reports/tensor-recalibration-20261229.md",
+        "docs/book-ch03-architecture-boundaries.html"
+      ],
+      "acceptance": "On a matched installed build, leave a delegated task, return and identify what was accepted, change one condition and hand the remaining work back. Keep the old version readable, distinguish reusable work from affected results and reject a late reply for the old version. Within a valid grant and remaining budget, finish without manual step-by-step dispatch. Independently reopen both versions, checking actual attempts against accepted receipts. A pause, missing authority or ambiguous write cannot authorize continuation. File-only tests, a takeover without handback and an unchanged restart do not qualify."
+    }
+  ]
+}

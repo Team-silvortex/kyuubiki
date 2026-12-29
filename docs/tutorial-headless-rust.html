@@ -26,6 +26,8 @@
           <a class="docs-link" href="./tutorials.html">Tutorial center</a>
           <a class="docs-link" href="./headless-sdks.md">Headless SDK reference</a>
           <a class="docs-link" href="#study-control">Native or Lese control</a>
+          <a class="docs-link" href="#study-return">Return to Workbench</a>
+          <a class="docs-link" href="#study-session">Hand off a paused graph</a>
           <a class="docs-link" href="#robust-workflow">Robust design workflows</a>
           <a class="docs-link" href="#coupled-step">Thermal, static and modal checks</a>
           <a class="docs-link" href="./automated-material-research-example.md">Material research example</a>
@@ -151,6 +153,111 @@ cargo run --locked --manifest-path sdks/rust/adapters/lese/Cargo.toml \
 KYUUBIKI_TEST_AGENT_BINARY="$PWD/workers/rust/target/release/kyuubiki-cli" \
   cargo test --locked --manifest-path sdks/rust/Cargo.toml --test direct_study_live \
   -- --include-ignored --test-threads=1 --nocapture</pre>
+      </section>
+
+      <section class="docs-card docs-section" id="study-return">
+        <h2>Run a Workbench draft once and inspect the same job</h2>
+        <p class="docs-copy">For an unsaved 1D axial bar or 3D space truss, use the orchestrated workspace with no
+          project, model version, job or result selected. Keep the original Orchestra service and its job records available.
+          The native SDK needs neither Lese nor Python.</p>
+        <ol class="docs-list">
+          <li>In Workbench, open <strong>System → Settings → Scripts → SDK bridge</strong>. Choose
+            <strong>Export draft</strong>. The JSON contains only the solver kind and SI inputs.
+            It does not start a job or save a project.</li>
+          <li>On the same isolated loopback test service as above, run <em>one</em> controller. From the repository
+            root, substitute the downloaded file and your test port. Use a new output filename.
+            For a protected service use an authorized SDK session instead of this unauthenticated example.
+            <pre class="docs-code">cargo run --locked --manifest-path sdks/rust/Cargo.toml \
+  --example controlled_study -- --execute 4000 \
+  &lt; axial_bar_1d.job.json &gt; receipt.json</pre></li>
+          <li>With exactly the same draft open, choose <strong>Check SDK receipt</strong> and select
+            <code>receipt.json</code>. A custom Rust application can instead write the returned
+            <code>StudyReceipt</code> directly as JSON, without the example wrapper.
+            Check the job ID, maximum displacement (m) and stress (Pa).
+            This also works after reopening the same input. The file cannot recreate an edited draft.</li>
+          <li>Choose <strong>Show result</strong> to recheck the job and open <strong>Result → Details</strong>.
+            For the default 1.2 m bar at 1800 N, expect 1.029 × 10⁻⁶ m at the tip, 180000 Pa and −1800 N at the support.
+            Cancel stops the handoff, not the solver. Neither checking nor displaying submits a job.</li>
+        </ol>
+        <figure>
+          <img loading="lazy" src="./assets/screenshots/workbench-study-return.png" width="1400" height="900"
+            style="max-width:100%;height:auto" alt="Workbench with three original supports selected and the returned truss result in the right inspector."/>
+          <figcaption>The separate synthetic 3D truss run. Three supports stay selected. The inspector shows the
+            maximum over the entire truss, not the displacement of those fixed supports.</figcaption>
+        </figure>
+        <p class="docs-note">A receipt is a lookup hint, not proof of origin or a portable offline result.
+          Workbench checks <code>job_id</code> and the <code>kyuubiki.study-receipt/v1</code> record from
+          <code>ControlledStudy::completed_receipt()</code> against both the job and stored result on the current service.
+          If the input, identity or result differs, check the original job before doing anything else. Do not resubmit
+          just because a read failed. Direct Agent results have no Orchestra job ID and cannot be attached this way.</p>
+        <p class="docs-copy">For automation, grant <code>prepare_headless</code>, <code>verify_result</code> and,
+          only for display, <code>show_result</code>. Each proposal requires confirmation and fresh readback.
+          The host transfers the draft and submission ID; the script cannot choose a service or submit through these controls.
+          See the <a href="../tests/integration/workbench-study-transfer-live.mjs">manual round trip</a> and
+          <a href="../tests/integration/workbench-study-exchange.shared.mjs">Lese handoff and takeover checks</a>.</p>
+      </section>
+
+      <section class="docs-card docs-section" id="study-session">
+        <h2>Workbench → Rust SDK → Workbench, one graph and one job</h2>
+        <p class="docs-copy"><strong>Development build:</strong> use <strong>Workflow handoff</strong> for a replay-safe graph, not a single-solver
+          draft. Choose the stops when starting or continuing a segment. The original Orchestra keeps the inputs,
+          intermediate results and scheduler checkpoint. Each host needs its own access to that same service.
+          The <a href="../schemas/study-session.schema.json">session receipt</a> contains neither access credentials
+          nor a service address. It cannot start a job on another server.</p>
+        <ol class="docs-list">
+          <li>On the isolated test service with two eligible bar solvers, open Workbench in orchestrated mode.
+            In <strong>System → Settings → Scripts → SDK bridge → Workflow handoff</strong>, choose
+            <strong>Open JSON</strong> and select <a href="../sdks/rust/fixtures/load-ramp.workflow.json">load-ramp.workflow.json</a>.
+            For an existing builder draft, go instead to <strong>Workflow → Builder → Workflow handoff</strong>
+            and choose <strong>Use current draft</strong>. This takes a snapshot. If you edit the graph,
+            choose it again to include your edits. Opening a file runs nothing.</li>
+          <li>Set <strong>Stop after</strong> to <strong>5</strong> and choose <strong>Start</strong>.
+            Wait for <strong>Paused</strong>, note the session ID and <strong>Save receipt</strong>.
+            In a browser, wait for the download to finish and locate the file before closing Workbench.
+            The stop counts resolved nodes from the beginning, not new solver calls.
+            A parallel group finishes together: the first receipt in this run covers six nodes.</li>
+          <li>In the repository root, substitute your local test port and the actual receipt filename.
+            Use a new output filename. The loopback example below is for the isolated, unauthenticated service only.
+            For a protected service use your authorized <code>ControlPlaneClient</code>.
+            To check the saved file first, run this from the repository root with dependencies cached:
+            <pre class="docs-code">cargo run --offline --locked --manifest-path sdks/rust/Cargo.toml \
+  --example study_session -- --check &lt; workbench.study-session.json</pre>
+            Compare the ID, revision and resolved count with Workbench. <code>file-only</code> means the SDK
+            has not checked the live revision or started work. Keep the original JSON. To advance:
+            <pre class="docs-code">cargo run --locked --manifest-path sdks/rust/Cargo.toml \
+  --example study_session -- --advance 4000 13 \
+  &lt; workbench.study-session.json &gt; headless.study-session.json</pre>
+            The SDK checks the paused revision before advancing. In this run the second parallel group
+            brings the total to 14. Keep the new receipt; do not edit the first one.</li>
+          <li>Reopen Workbench on the same service and project, or with no project selected. In the SDK bridge
+            open <code>headless.study-session.json</code>. Check the ID, project and handoff points.
+            Set the stop to <strong>27</strong> and choose <strong>Continue</strong>. Expect 18 completed nodes,
+            nine deliberately skipped and none failed. Expand <strong>Outputs</strong> and select
+            <code>thin.result</code>. <strong>Save result</strong> becomes available after independent job readback.</li>
+        </ol>
+        <div style="display:flex;flex-wrap:wrap;align-items:flex-start;gap:1.5rem">
+          <figure style="max-width:100%;margin:0;flex:1 1 18rem">
+            <img loading="lazy" src="./assets/screenshots/workbench-session-thermal-parked.png" width="312" height="469"
+              style="max-width:100%;height:auto" alt="Thermal workflow paused after two of eight nodes with the Save receipt button available."/>
+            <figcaption>Development Workbench in Chromium on macOS: the thermal workflow has committed two nodes.
+              The SDK continues to node 3, then Workbench finishes all 8.</figcaption>
+          </figure>
+          <figure style="max-width:100%;margin:0;flex:1 1 15rem">
+            <img loading="lazy" src="./assets/screenshots/workbench-session-ramp-finished.png" width="198" height="791"
+              style="max-width:100%;height:auto" alt="Load ramp handoffs at 6 and 14, with 18 completed and 9 skipped nodes and the thin bar output."/>
+            <figcaption>Same development build, load ramp: 27 nodes accounted for, four solves. The third round was not needed.</figcaption>
+          </figure>
+        </div>
+        <p class="docs-note"><a href="./tutorial-recovery.html#unknown-segment">No response or stale receipt?</a> Use <strong>Check ID</strong>
+          on the original service or call <code>read_study_session</code>. Compare the original ID, project,
+          envelope and revision before continuing. Do not start another job. A read does not claim the next
+          segment. Closing a window does not cancel work. Handoffs happen at committed stops, not inside a solve.</p>
+        <p class="docs-copy">The <a href="../tests/integration/workbench-study-session-live.mjs">integration check</a>
+          uses two local Agent processes and restarts the isolated SQLite-backed service between handoffs.
+          It compares node outcomes, artifacts, lineage and Agent starts against uninterrupted runs.
+          A second Workbench also tries to advance a stale revision: the service must reject it with
+          <code>409</code>, then <strong>Check ID</strong> reads the SDK's progress without another write.
+          This tests a planned stop, not power loss during computation or migration to a different database.</p>
       </section>
 
       <section class="docs-card docs-section" id="robust-workflow">

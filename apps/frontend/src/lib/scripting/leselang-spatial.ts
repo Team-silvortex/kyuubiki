@@ -5,7 +5,7 @@ import type { Adapter } from "../../../../desktop-shared/src/lese-bridge";
 import type { installGuiAutomation } from "../../../../desktop-shared/src/gui-automation";
 import type { WorkbenchScriptSnapshot } from "./workbench-script-runtime-types";
 import { captureWorkbenchDocumentAuthority } from "../api/authority-document-lifecycle.ts";
-import { canPrepareTrussStudy, prepareTrussStudy } from "./workbench-study-request.ts";
+import { canPrepareTrussStudy, prepareTrussStudy } from "../workbench/study-request.ts";
 
 import { spatialAtoms, spatialCard, spatialScope, type SpatialAction, type SpatialGrant } from "./leselang-spatial-actions.ts";
 

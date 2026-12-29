@@ -59,7 +59,7 @@
   padding: clamp(16px, 3cqi, 32px);
   gap: 20px;
 }
-.wizard-step h3 { font-size: 19px; margin: 0; }
+.wizard-step h3 { font-size: 19px; margin: 0; scroll-margin-block: 12px; }
 .wizard-step p { margin: 5px 0 0; color: var(--dock-label); font-size: 13px; line-height: 1.5; }
 .wizard-step .field select { width: 100%; }
 #wizard-profile .action-row {

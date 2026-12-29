@@ -3,7 +3,7 @@
   "title": "Kyuubiki Book",
   "version_line": "daji 3.10.6",
   "current_development_version": "3.10.6",
-  "current_source_revision": "3.10.6.a",
+  "current_source_revision": "3.10.6.b",
   "formal_release_target": "daji 3.0.0",
   "entry_html": "docs/book.html",
   "tutorial_entry_html": "docs/tutorials.html",
@@ -38,7 +38,7 @@
       "id": "architecture-boundaries",
       "title": "Hard architecture boundaries",
       "chapter_page": "docs/book-ch03-architecture-boundaries.html",
-      "summary": "Trace a study from Hub approval through Installer and Workbench to a checked Agent result. Separate execution, takeover and evidence in the coverage tensor.",
+      "summary": "Trace a study from Hub approval to Agent readback. Separate project records, control and host lifetime, then inspect source and installed evidence in the coverage tensor.",
       "sources": [
         "docs/current-architecture-map.md",
         "docs/module-architecture.md",
@@ -68,9 +68,10 @@
       "id": "workflow-and-operators",
       "title": "Workflow and operator philosophy",
       "chapter_page": "docs/book-ch05-workflow-and-operators.html",
-      "summary": "Composite workflow contracts, selected-source attribution, result retention, execution receipts, dataset boundaries and centralized operator ownership.",
+      "summary": "Composite graphs, committed pauses across clients, parallel groups, skipped nodes, receipts, datasets and operator ownership.",
       "sources": [
         "docs/workflow-graph.md",
+        "schemas/study-session.schema.json",
         "docs/workflow-dataset.md",
         "docs/operator-library-centralization.md"
       ]
@@ -79,10 +80,12 @@
       "id": "sdk-surfaces",
       "title": "SDK and automation surfaces",
       "chapter_page": "docs/book-ch06-sdk-surfaces.html",
-      "summary": "Rust operator development, headless control by native callback or optional Lese adapter, model collaboration and desktop automation.",
+      "summary": "Choose between a native callback, optional Lese control and a Workbench to Rust handoff on one Orchestra job. Separate SDK clients from operator development.",
       "sources": [
         "docs/operator-sdk.md",
         "docs/headless-sdks.md",
+        "docs/tutorial-headless-rust.html",
+        "docs/tutorial-recovery.html",
         "docs/model-collaboration-sdk.html",
         "docs/model-collaboration-sdk.md",
         "docs/model-research-onboarding.html",

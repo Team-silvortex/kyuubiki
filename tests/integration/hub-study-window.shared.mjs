@@ -70,7 +70,8 @@ function studyJournal() {
 
 export async function studyWindows(page, errors) {
   const workbench = await page.context().newPage();
-  const state = { opened: 0, beforeOpen: undefined, beforeAttach: undefined, journal: studyJournal() };
+  const state = { opened: 0, beforeOpen: undefined, beforeAttach: undefined, beforeSettle: undefined,
+    departures: 0, journal: studyJournal() };
   let owner, attachment, attachedVisit;
   const config = JSON.parse(await readFile(path.join(root, "../src-tauri/tauri.conf.json"), "utf8"));
   workbench.setDefaultTimeout(16_000);
@@ -112,6 +113,7 @@ export async function studyWindows(page, errors) {
     if (name === "focus_study_visit") return workbench.bringToFront();
     assert.equal(name, "write_study_visit");
     assert.equal(id, owner);
+    if (data.type === "leave") state.departures++;
     return page.evaluate(value => window.receiveVisit(value), data);
   });
   await page.exposeBinding("studyPipe", async ({ frame }, name, id, data) => {
@@ -133,6 +135,7 @@ export async function studyWindows(page, errors) {
     if (name === "close_study_visit") { owner = undefined; return; }
     assert.equal(name, "write_study_window");
     assert.ok(!JSON.stringify(data).includes("test-session-only"));
+    if (data.type === "settled") await state.beforeSettle?.(data.phase);
     return workbench.evaluate(value => window.receiveVisit(value), data);
   });
   await page.bringToFront();

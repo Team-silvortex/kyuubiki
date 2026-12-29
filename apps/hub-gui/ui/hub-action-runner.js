@@ -59,6 +59,7 @@ export function createHubActionRunner(context) {
         try {
             let handled = false;
             let selectedProjectId;
+            let createdBundlePath;
             let shownView;
             const step = options.modelStep ? { modelStep: options.modelStep } : {};
             if (action === "open-installer" && options.installerView === "services") {
@@ -87,7 +88,9 @@ export function createHubActionRunner(context) {
                     ? options.bundleCreate : currentProjectBundlePayload(context.elements),
                 currentProjectBundleOutputPayload: () => currentProjectBundleOutputPayload(context.elements),
                 currentProjectBundleComparePayload: () => currentProjectBundleComparePayload(context.elements),
-                setProjectBundlePath: context.setProjectBundlePath,
+                // For the dialog, return the confirmed path; only the form owns navigation.
+                setProjectBundlePath: action === "project-create" && options.bundleCreate
+                    ? value => { createdBundlePath = String(value); } : context.setProjectBundlePath,
                 setProjectBundleOutput: context.setProjectBundleOutput,
             }))) {
                 handled = true;
@@ -141,7 +144,10 @@ export function createHubActionRunner(context) {
             window.__kyuubikiHubActionCompletedAt = Date.now();
             window.__kyuubikiHubLastCompletedAction = action;
             context.setEventMessage?.(context.actionMessage?.(action, "completed") ?? `completed: ${action}`, "action:complete");
-            return { action, status: "completed", ...(selectedProjectId && { selectedProjectId }), ...(shownView && { shownView }) };
+            return {
+                action, status: "completed", ...(selectedProjectId && { selectedProjectId }),
+                ...(createdBundlePath && { createdBundlePath }), ...(shownView && { shownView }),
+            };
         }
         catch (error) {
             if (error instanceof HubCancelledAction) {

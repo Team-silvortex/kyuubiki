@@ -85,7 +85,10 @@ defmodule KyuubikiWeb.Jobs.PostgresBackend do
   end
 
   def update_metadata(job_id, attrs) when is_binary(job_id) and is_map(attrs) do
-    mutate(job_id, &Job.update_metadata(&1, attrs))
+    mutate(
+      job_id,
+      &AnalysisResultMutation.update_metadata(&1, attrs, fn -> Results.get(job_id) end)
+    )
   end
 
   def delete(job_id) when is_binary(job_id) do
@@ -182,7 +185,7 @@ defmodule KyuubikiWeb.Jobs.PostgresBackend do
   end
 
   def apply_progress_with_result(attrs, expected, result, replacement) do
-    with {:ok, event} <- ProgressEvent.new(attrs),
+    with {:ok, event} <- ProgressEvent.for_result_update(attrs),
          {:ok, updated} <- Job.apply_progress(expected, event) do
       atomic_change(fn ->
         case compare_and_swap(job_attrs(expected), updated, true) do

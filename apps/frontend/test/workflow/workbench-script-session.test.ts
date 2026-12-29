@@ -29,6 +29,38 @@ test("PWDT execution status and bounded output survive panel unsubscribe and res
   remount();
 });
 
+test("navigation settling after a host switch cannot reveal tools in either workspace", async () => {
+  const previous = globalThis.window;
+  globalThis.window = {} as Window & typeof globalThis;
+  const reveals: string[] = [];
+  let finish!: () => void;
+  const pending = new Promise<void>(resolve => { finish = resolve; });
+  const attach = (name: string, wait?: Promise<void>) => installWorkbenchGuiHost({
+    getSnapshot: () => ({ name }),
+    invokeAction: async () => { await wait; return { ok: true }; },
+    revealTools: () => reveals.push(name),
+  });
+  const first = attach("first", pending);
+  const visit = window.__kyuubikiLoadCaseLeseControls!;
+  const delayed = first.host.invoke("nav/setSidebarSection", { section: "model" });
+  const next = attach("next");
+  try {
+    finish();
+    await assert.rejects(delayed, /GUI_CONTEXT_CHANGED/);
+    assert.deepEqual(reveals, []);
+    await assert.rejects(visit({ action: "preview" } as Parameters<typeof visit>[0]), /stale_model/);
+    first.dispose();
+    assert.deepEqual(next.host.state(), { name: "next" });
+    await next.host.invoke("nav/setTabs", {});
+    assert.deepEqual(reveals, ["next"]);
+  } finally {
+    first.dispose();
+    next.dispose();
+    if (previous) globalThis.window = previous;
+    else Reflect.deleteProperty(globalThis, "window");
+  }
+});
+
 test("Python bridge reads live root state after its author panel has gone away", async () => {
   const previousWindow = globalThis.window;
   let snapshot = { jobStatus: null as string | null, sidebarSection: "system" };

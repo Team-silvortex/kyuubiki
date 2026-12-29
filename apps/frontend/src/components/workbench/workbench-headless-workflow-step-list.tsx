@@ -7,7 +7,6 @@ import type {
 } from "@/lib/scripting/workbench-headless-workflow-contract";
 import { parsePayloadText } from "@/lib/scripting/workbench-headless-workflow-contract";
 import { buildHeadlessWorkflowPanelCopy } from "@/components/workbench/workbench-headless-workflow-panel-helpers";
-import { parseFrontendMacroBridgePayload } from "@/components/workbench/workbench-headless-workflow-panel-state";
 import { buildReferenceTokens, localizeWorkflowText } from "@/components/workbench/workbench-headless-workflow-registry";
 import { WorkbenchHeadlessWorkflowStepEditor } from "@/components/workbench/workbench-headless-workflow-step-editor";
 import type { WorkbenchRecordedMacroDraft, WorkbenchScriptLanguage } from "@/lib/scripting/workbench-script-runtime";
@@ -66,14 +65,7 @@ export function WorkbenchHeadlessWorkflowStepList({
               guidanceTitle={ui.guidanceTitle}
               language={language}
               noReferencesLabel={ui.noReferences}
-              onRestoreBridgeMacro={
-                step.action === "frontend_macro_bridge"
-                  ? () => {
-                      const restored = parseFrontendMacroBridgePayload(parsePayloadText(step.payloadText));
-                      if (restored) onRestoreFrontendMacro(restored);
-                    }
-                  : undefined
-              }
+              onRestoreBridgeMacro={onRestoreFrontendMacro}
               parsePayloadText={parsePayloadText}
               patchStepPayload={patchStepPayload}
               referenceApplyLabel={ui.referenceApply}

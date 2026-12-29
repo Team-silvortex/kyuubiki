@@ -76,29 +76,31 @@ roadmap area is closed.
 
 The active profile is `daji-3-10-automation`. The book and source packages
 target `3.10.6`. The [sealed Workbench candidate](current-line.md#version-and-evidence-ledger)
-is still `3.8.4`. The [December 27 review](../reports/tensor-recalibration-20261227.md)
-compares the 3.10.6 tree before and after evidence calibration. See the
+is still `3.8.4`. The [December 29 review](../reports/tensor-recalibration-20261229.md)
+compares the 3.10.6.a working tree with the [December 28 review](../reports/tensor-recalibration-20261228.md).
+See the
+[December 27 review](../reports/tensor-recalibration-20261227.md),
 [December 23 review](../reports/tensor-recalibration-20261223.md),
 [follow-up](../reports/coverage-p0-3103-20261223.md),
 [November 27 beam review](../reports/tensor-recalibration-20261127.md) and
 [November 13 Store review](../reports/tensor-recalibration-20261113.md)
 for historical scopes, not updated certifications.
 
-| Measure | 3.10.6 baseline | December 27 recalibration |
+| Measure | December 28 | December 29 |
 | --- | ---: | ---: |
 | Coordinates meeting all targets | 49 / 81 | 49 / 81 |
 | Structural gaps | 0 | 0 |
 | Required dimensions without evidence | 0 | 0 |
-| Required dimension grades met | 191 / 220 | 193 / 220 |
-| Grade only / scenario only / both missing | 4 / 20 / 8 | 3 / 20 / 9 |
+| Required dimension grades met | 193 / 220 | 193 / 220 |
+| Grade only / scenario only / both missing | 3 / 20 / 9 | 2 / 20 / 10 |
 | P0 coordinates at target | 34 / 59 | 34 / 59 |
 | P1 coordinates at target | 15 / 22 | 15 / 22 |
 | Dimension-score progress | 94.6% | 94.6% |
-| Original named scenarios at target | 57 / 100 | 58 / 100 |
-| All named scenarios at target | 57 / 100 | 60 / 104 |
+| Scenarios at target on the December 28 list | 63 / 108 | 63 / 108 |
+| All named scenarios at target | 63 / 108 | 63 / 109 |
 
 Of 32 gaps, 20 already meet their dimension grade but lack specific scenarios.
-Do not add the 44 open scenarios to 32 open coordinates or treat the dimension
+Do not add the 46 open scenarios to 32 open coordinates or treat the dimension
 score as reliability. Readiness is `blocked` with 25 P0 coordinates plus a
 separate usability decision.
 
@@ -111,7 +113,9 @@ A qualified grade does not supply those four missing results.
 
 | Workstream | Coordinates | Next acceptance boundary |
 | --- | --- | --- |
-| Programmed GUI | Hub, shared desktop, Installer, Workbench / `gui_automation` | 11/13 scenarios met; 5/20 grades at target; 0/4 owners fully qualified. [Three apps quit, three jobs resumed](../reports/installed-optical-cold-resume-3106.md). Still qualify installed stale and uncertain writes, and same-intent inspection retry after a lost acknowledgement. |
+| Study handoff | Workbench / `sdk_headless` | [Source round trip](tutorial-headless-rust.html#study-session) passed on two graphs. Quit an installed Workbench at a pause, advance with Rust, reopen, reject the stale receipt, explicitly continue the same job and compare the saved result and solver starts. This is separate from cross-language policy parity. |
+| Programmed GUI | Hub, shared desktop, Installer, Workbench / `gui_automation` | 11/14 scenarios met; 5/20 grades at target; 0/4 owners fully qualified. [Three apps quit, three jobs resumed](../reports/installed-optical-cold-resume-3106.md). Still qualify installed stale and uncertain writes, and same-intent inspection retry after a lost acknowledgement. |
+| Revised goal | Workbench / `gui_automation`, P0, position 13 | [Change one condition and delegate the rest](book-ch03-architecture-boundaries.html#changed-goal). Reopen both versions independently. Check reuse and actual attempts, not just final text. A new owner, expired grant or unresolved write is not permission to resume. |
 | Model credentials | Hub security | Isolated installed relaunch, exact endpoint binding, rotation and deletion; no keys in reports. |
 | Portable execution | Protocol / `sdk_operator`; Workbench / `sdk_headless` | Prove the built package through native entry and the same portable policy across official SDKs. Admission fixtures and Rust parity alone are not enough. |
 | Current evidence | Headless runtime API; verification benchmark | Close the eight outstanding entries after 55 of 63 skipped Rust cases passed separately. Requalify all languages without skips. [3.10.4 diagnostics](../releases/usability-evidence/3.10.4/benchmark-1m-diagnostic.json): 35/40 completed. Address the beam timeout, check its thermal counterpart and resolve the spring and both modal residual failures before requalifying all 40 on one build. |

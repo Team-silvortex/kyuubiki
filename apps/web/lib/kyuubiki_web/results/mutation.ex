@@ -7,9 +7,32 @@ defmodule KyuubikiWeb.AnalysisResultMutation do
   @internal WorkflowRecoveryEnvelope.internal_key()
   @terminal_jobs [:completed, :failed, :cancelled]
   @terminal_recovery ["completed", "failed", "cancelled", "recovery_blocked"]
+  @binding [:project_id, :model_version_id, :simulation_case_id]
+
+  # A note is ordinary job metadata; moving a bound study to another
+  # project/version would silently detach the job from its execution envelope.
+  def update_metadata(job, attrs, fetch) do
+    with {:ok, updated} <- Job.update_metadata(job, attrs) do
+      if Map.take(updated, @binding) == Map.take(job, @binding) do
+        {:ok, updated}
+      else
+        case fetch.() do
+          {:ok, %{@internal => %{"study_session" => %{}}}} ->
+            {:error, :study_session_identity_is_read_only}
+
+          {:error, _} = error ->
+            error
+
+          _ ->
+            {:ok, updated}
+        end
+      end
+    end
+  end
 
   def prepare(%Job{} = job, current, action) do
     with :ok <- mutable?(job, current),
+         :ok <- preserve_study(current, action),
          :ok <- validate_action(action) do
       case action do
         :delete -> {:ok, current}
@@ -17,6 +40,11 @@ defmodule KyuubikiWeb.AnalysisResultMutation do
       end
     end
   end
+
+  defp preserve_study(%{@internal => %{"study_session" => %{}}}, {:replace, _}),
+    do: {:error, :study_session_result_is_read_only}
+
+  defp preserve_study(_, _), do: :ok
 
   defp mutable?(job, current) do
     internal? = Map.has_key?(current, @internal) or Map.has_key?(current, :_workflow_recovery)

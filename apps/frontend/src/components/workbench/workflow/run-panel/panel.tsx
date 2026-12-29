@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
-import type { WorkflowGraphDefinition as Graph, WorkflowOperatorDescriptor } from "@/lib/api/workflow-types";
+import type { WorkflowCatalogEntry, WorkflowGraphDefinition as Graph, WorkflowOperatorDescriptor } from "@/lib/api/workflow-types";
 import type { WorkflowSidebarLabels } from "../workbench-workflow-types";
 import type { RunJournal, RunCheckpoint, RunSubmission } from "./journal";
 import { beginDraft, editDraft } from "./interaction";
@@ -30,6 +30,7 @@ type Props = {
   busy: boolean;
   stale: boolean;
   operators?: WorkflowOperatorDescriptor[];
+  catalog?: readonly WorkflowCatalogEntry[];
   close(): void;
   history(id?: string): void;
   edit(graph: Graph, texts: RunSource["texts"]): void;
@@ -66,7 +67,7 @@ function Values({ section, field }: { section: ReturnType<typeof summarizeFields
 }
 
 export default function WorkflowRunPanel({ source, current, restored, labels, receipt, busy, stale, operators,
-  submitRun, present, close, history, edit }: Props) {
+  submitRun, present, close, history, edit, catalog }: Props) {
   const copy = subgraphLabels(labels.language, labels.subgraphCopy);
   const { workflow } = source;
   const dialog = useRef<HTMLDialogElement>(null);
@@ -82,7 +83,8 @@ export default function WorkflowRunPanel({ source, current, restored, labels, re
   const [invalid, setInvalid] = useState<Set<string>>(new Set());
   const inputs = useMemo(() => runInputs(source.graph, texts), [source.graph, texts]);
   const issue = useMemo(() => validateWorkflowGraphDefinition(graph,
-    boundaryArtifacts(graph, "input"), boundaryArtifacts(graph, "output"), operators)[0], [graph, operators]);
+    boundaryArtifacts(graph, "input"), boundaryArtifacts(graph, "output"), operators, undefined, catalog)[0],
+    [graph, operators, catalog]);
   const rejected = group?.parameters.find(field => invalid.has(field.name));
   const range = rejected?.numeric;
   const invalidParameter = rejected && [
@@ -174,7 +176,11 @@ export default function WorkflowRunPanel({ source, current, restored, labels, re
   const subtitle = source.origin === "draft" ? labels.runDraftLabel : labels.catalogPageLabel;
   return <dialog ref={dialog} className="wr-panel" data-workflow-run-panel={source.origin}
     lang={labels.language} dir={/^(ar|fa|he|ur)(?:[-_]|$)/i.test(labels.language ?? "") ? "rtl" : "ltr"}
-    aria-labelledby="wr-name" onCancel={event => { event.preventDefault(); close(); }}>
+    aria-labelledby="wr-name" onCancel={event => {
+      if (event.target !== event.currentTarget) return;
+      event.preventDefault();
+      close();
+    }}>
     <header className="wr-head">
       <div>
         <small>{subtitle} · <bdi>{graph.version ?? workflow.version}</bdi></small>

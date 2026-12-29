@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { gunzipSync } from "node:zlib";
@@ -101,6 +102,87 @@ async function exchange(page) {
   await openProjectManager(page);
   await page.locator('[data-workbench-library-project-page="exchange"]').click();
 }
+
+test("read-only preview can reopen a revised document at the same path without an import", { timeout: 90_000 }, async t => {
+  const directory = await mkdtemp(path.join(tmpdir(), "kyuubiki-preview-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const filename = path.join(directory, "notes.kyuubiki.json");
+  const put = name => writeFile(filename, JSON.stringify({
+    project_schema_version: "kyuubiki.project/v2", project: { project_id: "notes", name },
+    models: [], model_versions: [], jobs: [], results: [],
+  }));
+  await usingWorkbench(async (page, library) => {
+    await openWorkbench(page);
+    await exchange(page);
+    const preview = page.locator(".project-archive-reader");
+    const picker = preview.locator('input[type="file"]');
+    const selectFile = async () => {
+      const choosing = page.waitForEvent("filechooser");
+      await picker.press("Enter");
+      // A buffer upload always fires change. A real path exposes same-file cancellation.
+      await (await choosing).setFiles(filename);
+    };
+    const title = preview.locator('[data-workbench-archive="open"] > strong');
+    await put("First notes");
+    await selectFile();
+    await title.waitFor();
+    assert.equal(await title.innerText(), "First notes");
+    await picker.dispatchEvent("cancel", { bubbles: true });
+    assert.equal(await title.innerText(), "First notes");
+    await put("Revised notes");
+    await selectFile();
+    await preview.getByText("Revised notes", { exact: true }).waitFor({ timeout: 5000 });
+    assert.equal(await title.innerText(), "Revised notes");
+    assert.equal(await title.count(), 1);
+    await writeFile(filename, "incomplete");
+    await selectFile();
+    await preview.getByRole("alert").waitFor();
+    assert.equal(await title.count(), 0, "an unreadable edition never shows a stale preview");
+    await put("Repaired notes");
+    await selectFile();
+    await preview.getByText("Repaired notes", { exact: true }).waitFor({ timeout: 5000 });
+    assert.equal(await preview.getByRole("alert").count(), 0);
+
+    // Hold only the first reply, after the bytes were read. The same path can now be edited safely.
+    for (const late of ["success", "error", "new-error", "closed"]) {
+      if (late === "error") await writeFile(filename, "unfinished");
+      else await put("Superseded notes");
+      await page.evaluate(name => {
+        const read = File.prototype.text;
+        File.prototype.text = async function () {
+          if (this.name !== name) return read.call(this);
+          File.prototype.text = read;
+          const bytes = await read.call(this);
+          await new Promise(resolve => { window.releaseNote = resolve; });
+          return bytes;
+        };
+      }, path.basename(filename));
+      await selectFile();
+      await page.waitForFunction(() => typeof window.releaseNote === "function");
+      assert.equal(await title.count(), 0, "a pending file must not still show the previous edition");
+      assert.equal(await preview.getByRole("alert").count(), 0);
+      await preview.getByRole("progressbar").waitFor();
+      if (late === "new-error") await writeFile(filename, "not finished");
+      else await put("Current notes");
+      await selectFile();
+      if (late === "new-error") await preview.getByRole("alert").waitFor();
+      else await preview.getByText("Current notes", { exact: true }).waitFor();
+      if (late === "closed") await preview.locator('[data-workbench-archive="close"]').click();
+      await page.evaluate(async () => {
+        window.releaseNote();
+        delete window.releaseNote;
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      });
+      const shown = late === "success" || late === "error";
+      assert.deepEqual(await title.allTextContents(), shown ? ["Current notes"] : [], late);
+      assert.equal(await preview.getByRole("alert").count(), late === "new-error" ? 1 : 0, late);
+      assert.equal(await preview.getByRole("progressbar").count(), 0, late);
+      if (late === "closed") assert.ok(await picker.evaluate(el => el === document.activeElement));
+    }
+    assert.equal(library.writes.length, 0);
+    assert.equal(runtime.state.projectMutations.length, 0);
+  });
+});
 
 test("export archived cases, close the session, reopen from file without backend history", { timeout: 150_000 }, async () => {
   const cases = await casesForRehearsal();

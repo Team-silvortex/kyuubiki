@@ -9,10 +9,12 @@ import { LESE_FILE_BYTES, LESE_PROJECT_BYTES, LESE_MAX_FILES, LESE_MAX_BINDINGS 
 test("the Lese editor explains binding, file type and actual project limits in every language", async () => {
   const rows = await resolveRows(modules["workbench.project-scripts"]);
   const en = rows.find(row => row.language === "en")!.labels as Record<string, string>;
-  assert.equal(Object.keys(en).length, 34);
+  assert.equal(Object.keys(en).length, 35);
   for (const { language, labels } of rows) {
     const t = labels as typeof en;
     assert.deepEqual(Object.keys(t), Object.keys(en), language);
+    assert.ok(t.selectFile?.trim(), language);
+    assert.equal(new Set([t.empty, t.noMatch, t.selectFile]).size, 3, language);
     for (const [key, value] of Object.entries(t)) {
       assert.ok(value?.trim(), language + "/" + key);
       if (language !== "en" && en[key].length > 12) assert.notEqual(value, en[key], language + "/" + key);

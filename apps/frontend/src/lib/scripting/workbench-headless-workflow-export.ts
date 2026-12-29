@@ -5,7 +5,7 @@ import type {
   HeadlessLocalizedText,
   HeadlessOutputPort,
 } from "./workbench-headless-workflow-contract";
-import { localizeHeadlessText } from "./workbench-headless-workflow-contract";
+import { inspectFrontendBridge, localizeHeadlessText, readWorkflowStep } from "./workbench-headless-workflow-contract";
 import type { WorkbenchRecordedMacroDraft, WorkbenchScriptLanguage } from "./workbench-script-runtime-types";
 import type { HeadlessExecutionValue, HeadlessWorkflowExecutionBatch } from "../api/headless-handoff-types";
 
@@ -255,7 +255,28 @@ export function buildHeadlessWorkflowExportHtml(document: HeadlessWorkflowExport
 </html>`;
 }
 
-export function parseHeadlessWorkflowImportDocument(value: unknown): WorkbenchRecordedMacroDraft {
+function invalidImportStep(language: string, step: number | string, field: "action" | "payload" | "steps" | "step_count") {
+  if (field === "steps" || field === "step_count") {
+    const count = field === "step_count";
+    return new Error(localizeHeadlessText(language, {
+      en: `Step ${step}: ${count ? "step_count must match the number of steps" : "steps must be a non-empty list"}. Your draft is unchanged.`,
+      zh: `第 ${step} 步：${count ? "step_count 与实际步骤数不符" : "steps 必须是非空列表"}。已保留原草稿。`,
+      ja: `ステップ ${step}：${count ? "step_count が実際の件数と一致しません" : "steps には空でないリストが必要です"}。下書きは変更されていません。`,
+      es: `Paso ${step}: ${count ? "step_count no coincide con el número de pasos" : "steps debe ser una lista no vacía"}. El borrador no cambió.`,
+    }));
+  }
+  const action = field === "action";
+  return new Error(localizeHeadlessText(language, {
+    en: `Step ${step}: ${field} must be ${action ? "a non-empty string" : "an object"}. Your draft is unchanged.`,
+    zh: `第 ${step} 步：${field} 必须是${action ? "非空字符串" : "对象"}。已保留原草稿。`,
+    ja: `ステップ ${step}：${field} には${action ? "空でない文字列" : "オブジェクト"}が必要です。下書きは変更されていません。`,
+    es: `Paso ${step}: ${field} debe ser ${action ? "una cadena no vacía" : "un objeto"}. El borrador no cambió.`,
+  }));
+}
+
+export function parseHeadlessWorkflowImportDocument(
+  value: unknown, language: WorkbenchScriptLanguage = "en",
+): WorkbenchRecordedMacroDraft {
   if (!value || typeof value !== "object") {
     throw new Error("Invalid headless workflow document.");
   }
@@ -272,29 +293,26 @@ export function parseHeadlessWorkflowImportDocument(value: unknown): WorkbenchRe
     if (!workflow || typeof workflow !== "object") {
       throw new Error("Headless workflow contract is missing its workflow body.");
     }
-    return parseHeadlessWorkflowImportDocument(workflow);
+    return parseHeadlessWorkflowImportDocument(workflow, language);
   }
 
   if (typeof candidate.id !== "string" || !Array.isArray(candidate.steps) || candidate.steps.length === 0) {
     throw new Error("Headless workflow document does not contain a valid workflow draft.");
   }
 
-  const steps = candidate.steps.flatMap((step) => {
-    if (!step || typeof step !== "object") return [];
-    const entry = step as { action?: unknown; payload?: unknown };
-    if (typeof entry.action !== "string" || !entry.action.trim()) return [];
-    if (entry.payload === undefined) {
-      return [{ action: entry.action }];
+  // Step references are positional. Skipping a malformed entry would renumber the rest.
+  const steps = candidate.steps.map((step, index) => {
+    const entry = readWorkflowStep(step);
+    if (typeof entry === "string") throw invalidImportStep(language, index + 1, entry);
+    if (entry.action === "frontend_macro_bridge") {
+      const bridge = inspectFrontendBridge(entry.payload);
+      if ("field" in bridge) {
+        const location = "position" in bridge ? `${index + 1}.${bridge.position}` : index + 1;
+        throw invalidImportStep(language, location, bridge.field);
+      }
     }
-    if (!entry.payload || typeof entry.payload !== "object" || Array.isArray(entry.payload)) {
-      throw new Error("Headless workflow draft contains an invalid payload.");
-    }
-    return [{ action: entry.action, payload: entry.payload as Record<string, unknown> }];
+    return entry;
   });
-
-  if (steps.length === 0) {
-    throw new Error("Headless workflow draft does not contain any valid steps.");
-  }
 
   return {
     id: candidate.id.trim() || "macro/imported-headless-workflow",

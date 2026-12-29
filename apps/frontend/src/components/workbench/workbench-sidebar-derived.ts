@@ -23,7 +23,7 @@ import { clusterHealthTone, formatPeerStatus, formatProtocolMethodLabel, materia
 import type { WorkbenchCopy } from "@/components/workbench/workbench-copy";
 import { getWorkbenchRuntimeAuditCopy } from "@/components/workbench/workbench-extended-language-copy";
 import { SAMPLE_LIBRARY } from "@/lib/models";
-import { buildWorkbenchGovernanceRuntimeDiagnostics } from "@/lib/workbench/governance";
+import { buildWorkbenchGovernanceRuntimeDiagnostics, credentialPresence } from "@/lib/workbench/governance";
 
 function localizeGovernanceRuntimeValue(
   value: string,
@@ -173,9 +173,7 @@ export function buildWorkbenchSidebarDerived(props: Record<string, any>) {
     frontendRuntimeMode,
     directMeshEndpointsText: props.directMeshEndpointsText,
     protocolAgents,
-    controlPlaneApiToken,
-    clusterApiToken,
-    directMeshApiToken,
+    credentials: credentialPresence({ controlPlaneApiToken, clusterApiToken, directMeshApiToken }),
   });
 
   const runtimeBackendRows = [

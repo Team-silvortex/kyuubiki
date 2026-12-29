@@ -1,4 +1,5 @@
 import { builtinInstallerSetupCopy } from "./installer-setup-copy.js";
+import { installerOverviewCopy } from "./installer-overview-copy.js";
 
 export function createRuntimeLogController({
   invoke,
@@ -8,79 +9,119 @@ export function createRuntimeLogController({
   renderRuntimeLog,
   showCompletion,
   getCopy = () => builtinInstallerSetupCopy.en,
+  getOverview = () => installerOverviewCopy("en"),
 }) {
-  let logRefreshTimer = null;
-  let stopLogListener = null;
-  let streamedService = null;
+  let readRevision = 0;
+  let pendingRead = null;
+  let follower = null;
+  let stopping = Promise.resolve();
   const message = (key, service) => getCopy()[key].replaceAll("{service}", () => service);
+  const logCommand = (command, service) => invoke(command, { payload: { service } });
 
   async function refreshRuntimeLog() {
-    const report = await invoke("read_runtime_log", { service: logServiceSelect.value });
-    renderRuntimeLog(report.rendered || message("logEmpty", report.service));
-    return message("logLoaded", report.service);
+    const service = logServiceSelect.value;
+    const revision = ++readRevision;
+    pendingRead = revision;
+    const current = () => revision === readRevision && service === logServiceSelect.value;
+    try {
+      const report = await logCommand("read_runtime_log", service);
+      if (!current()) return;
+      if (report?.service !== service || typeof report.rendered !== "string") {
+        throw new Error(getOverview().unavailable);
+      }
+      renderRuntimeLog(report.rendered || message("logEmpty", service));
+      return message("logLoaded", service);
+    } catch (error) {
+      if (!current()) return;
+      renderRuntimeLog(getOverview().unavailable);
+      throw error;
+    } finally {
+      if (pendingRead === revision) pendingRead = null;
+    }
   }
 
-  async function stopRuntimeLogStream() {
-    if (logRefreshTimer) {
-      clearInterval(logRefreshTimer);
-      logRefreshTimer = null;
+  async function detachListener(off) {
+    // Retired listeners already ignore events. Even if the webview has removed
+    // its callback, the separate native stream still needs to be stopped.
+    try { await off?.(); } catch {}
+  }
+
+  function stopRuntimeLogStream() {
+    const previous = follower;
+    follower = null;
+    readRevision++;
+    pendingRead = null;
+    if (!previous) return stopping;
+    if (previous.timer != null) clearInterval(previous.timer);
+    void detachListener(previous.off);
+    // The native registry is keyed by service, not request. A new start must
+    // never race a delayed stop of the same service after switching away/back.
+    if (previous.start) {
+      stopping = previous.start.then(() => logCommand("stop_log_stream", previous.service)).catch(() => {});
     }
-    if (streamedService) {
-      await invoke("stop_log_stream", { service: streamedService }).catch(() => {});
-      streamedService = null;
-    }
-    if (stopLogListener) {
-      stopLogListener();
-      stopLogListener = null;
-    }
+    return stopping;
   }
 
   async function startRuntimeLogStream() {
-    await stopRuntimeLogStream();
+    const stopped = stopRuntimeLogStream();
     const service = logServiceSelect.value;
-
+    const owner = { service };
+    follower = owner;
+    const current = () => follower === owner && service === logServiceSelect.value;
+    await stopped;
+    if (!current()) return;
     try {
-      stopLogListener = await listen("runtime-log-update", (event) => {
-        const payload = event.payload || {};
-        if (payload.service === service) {
-          renderRuntimeLog(payload.rendered || message("logEmpty", service));
-        }
+      const off = await listen("runtime-log-update", (event) => {
+        const payload = event.payload;
+        if (!current() || payload?.service !== service || typeof payload.rendered !== "string") return;
+        readRevision++;
+        renderRuntimeLog(payload.rendered || message("logEmpty", service));
       });
-      await invoke("start_log_stream", { service });
-      streamedService = service;
+      if (!current()) return detachListener(off);
+      owner.off = off;
+      owner.start = logCommand("start_log_stream", service);
+      await owner.start;
+      if (!current()) return;
       await refreshRuntimeLog();
-    } catch (error) {
-      await stopRuntimeLogStream();
-      logRefreshTimer = window.setInterval(() => {
-        refreshRuntimeLog().catch(() => {});
+    } catch {
+      if (!current()) return;
+      const stopped = stopRuntimeLogStream();
+      const poll = { service };
+      follower = poll;
+      await stopped;
+      if (follower !== poll) return;
+      poll.timer = window.setInterval(() => {
+        if (follower === poll && pendingRead === null) refreshRuntimeLog().catch(() => {});
       }, 3000);
       const status = message("logPolling", service);
       showCompletion(status);
       return status;
     }
+    if (!current()) return;
     const status = message("logAttached", service);
     showCompletion(status);
     return status;
   }
 
-  liveTailToggle.addEventListener("change", async (event) => {
-    if (event.target.checked) {
-      await startRuntimeLogStream();
-    } else {
-      await stopRuntimeLogStream();
-      await refreshRuntimeLog().catch(() => {});
-    }
-  });
+  async function followSelection() {
+    if (liveTailToggle.checked) return startRuntimeLogStream();
+    const stopped = stopRuntimeLogStream();
+    const revision = readRevision;
+    await stopped;
+    if (revision === readRevision) await refreshRuntimeLog().catch(() => {});
+  }
 
-  logServiceSelect.addEventListener("change", async () => {
-    if (liveTailToggle.checked) {
-      await startRuntimeLogStream();
-    } else {
-      await refreshRuntimeLog().catch(() => {});
-    }
+  liveTailToggle.addEventListener("change", followSelection);
+  logServiceSelect.addEventListener("change", () => {
+    renderRuntimeLog(getOverview().loading);
+    return followSelection();
   });
 
   return {
+    initializeRuntimeLog() {
+      if (readRevision !== 0) return;
+      return liveTailToggle.checked ? startRuntimeLogStream() : refreshRuntimeLog();
+    },
     refreshRuntimeLog,
     startRuntimeLogStream,
     stopRuntimeLogStream,

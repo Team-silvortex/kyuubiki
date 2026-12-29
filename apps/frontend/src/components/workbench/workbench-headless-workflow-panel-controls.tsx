@@ -4,9 +4,12 @@ import { buildHeadlessWorkflowPanelCopy } from "@/components/workbench/workbench
 import type { WorkbenchRecordedMacroDraft } from "@/lib/scripting/workbench-script-runtime";
 
 type HeadlessPanelCopy = ReturnType<typeof buildHeadlessWorkflowPanelCopy>;
+type ExportKind = "json" | "html" | "batch" | "dispatch" | "handoff";
 
 export function WorkbenchHeadlessWorkflowPanelControls({
   draft,
+  canSave,
+  isSaving,
   executionLog,
   executionRunning,
   onExportBatch,
@@ -30,7 +33,9 @@ export function WorkbenchHeadlessWorkflowPanelControls({
   onExportHandoff(): void;
   onExportHtml(): void;
   onExportJson(): void;
-  onImportJson(file: File | undefined): void;
+  canSave: boolean;
+  isSaving(kind: ExportKind): boolean;
+  onImportJson?(): void;
   onInsert(): void;
   onRefreshHandoff(): void;
   onRefreshHistory(): void;
@@ -38,59 +43,51 @@ export function WorkbenchHeadlessWorkflowPanelControls({
   onSubmitHandoff(): void;
   ui: HeadlessPanelCopy;
 }) {
+  const ready = Boolean(draft?.steps.length);
+  function exportButton(kind: ExportKind, label: string, onClick: () => void) {
+    if (!canSave) return null;
+    const busy = isSaving(kind);
+    return (
+      <button className="ghost-button" data-headless-export={kind} disabled={!ready || busy}
+        aria-busy={busy} onClick={onClick} type="button">
+        {label}{busy && "\u2026"}
+      </button>
+    );
+  }
   return (
     <>
+      {!ready && <p className="card-copy" role="status">{draft ? ui.emptyDraft : ui.invalidJson}</p>}
       <div className="button-row">
-        <label className="ghost-button" style={{ display: "inline-flex", alignItems: "center", cursor: "pointer" }}>
-          {ui.importJson}
-          <input
-            accept="application/json,.json"
-            hidden
-            onChange={(event) => {
-              onImportJson(event.target.files?.[0]);
-              event.currentTarget.value = "";
-            }}
-            type="file"
-          />
-        </label>
-        <button className="ghost-button" disabled={executionRunning} onClick={onRunBatch} type="button">
+        {onImportJson && <button className="ghost-button" data-headless-import="" disabled={executionRunning}
+          onClick={onImportJson} type="button">{ui.importJson}</button>}
+        <button className="ghost-button" data-headless-run="" disabled={!ready || executionRunning} onClick={onRunBatch} type="button">
           {ui.runBatch}
         </button>
-        <button className="ghost-button" onClick={onExportJson} type="button">
-          {ui.exportJson}
-        </button>
-        <button className="ghost-button" onClick={onExportBatch} type="button">
-          {ui.exportBatch}
-        </button>
-        <button className="ghost-button" onClick={onExportDispatch} type="button">
-          {ui.exportDispatch}
-        </button>
-        <button className="ghost-button" onClick={onExportHandoff} type="button">
-          {ui.exportHandoff}
-        </button>
-        <button className="ghost-button" onClick={onSubmitHandoff} type="button">
+        {exportButton("json", ui.exportJson, onExportJson)}
+        {exportButton("batch", ui.exportBatch, onExportBatch)}
+        {exportButton("dispatch", ui.exportDispatch, onExportDispatch)}
+        {exportButton("handoff", ui.exportHandoff, onExportHandoff)}
+        <button className="ghost-button" disabled={!ready} onClick={onSubmitHandoff} type="button">
           {ui.submitHandoff}
         </button>
         <button className="ghost-button" onClick={onRefreshHandoff} type="button">
           {ui.refreshHandoff}
         </button>
-        <button className="ghost-button" onClick={onRefreshHistory} type="button">
+        <button className="ghost-button" data-headless-history="" onClick={onRefreshHistory} type="button">
           {ui.refreshHistory}
         </button>
-        <button className="ghost-button" onClick={onExportHtml} type="button">
-          {ui.exportHtml}
-        </button>
-        <button className="ghost-button" onClick={onInsert} type="button">
+        {exportButton("html", ui.exportHtml, onExportHtml)}
+        <button className="ghost-button" disabled={!ready} onClick={onInsert} type="button">
           {ui.insert}
         </button>
       </div>
       {executionLog.length > 0 ? (
         <label className="field-label">
           <span>{ui.executionLog}</span>
-          <pre className="script-panel__snapshot">{executionLog.join("\n")}</pre>
+          <pre className="script-panel__snapshot" data-headless-log="">{executionLog.join("\n")}</pre>
         </label>
       ) : null}
-      <pre className="script-panel__snapshot">{draft ? JSON.stringify(draft, null, 2) : "{\n  \"error\": \"invalid payload json\"\n}"}</pre>
+      {ready && <pre className="script-panel__snapshot" data-headless-draft="">{JSON.stringify(draft, null, 2)}</pre>}
     </>
   );
 }

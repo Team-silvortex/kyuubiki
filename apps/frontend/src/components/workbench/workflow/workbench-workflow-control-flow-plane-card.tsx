@@ -194,11 +194,12 @@ function renderConnectionEditor(
     mode === "outgoing" ? "inputs" : "outputs",
   );
   return (
-    <label
+    <div
       className={`workflow-control-flow-connection-row${active ? " workflow-control-flow-connection-row--active" : ""}${armed ? " workflow-control-flow-connection-row--armed" : ""}`}
       style={{ display: "grid", gap: "0.35rem", gridTemplateColumns: "88px minmax(0,1fr)", padding: "0.2rem", borderRadius: "8px", ...buildLaneHighlightStyle(active, tone) }}
     >
       <button
+        aria-pressed={armed}
         className={`workflow-control-flow-source-port${armed ? " workflow-control-flow-source-port--armed" : ""}${recentConnectedSource === portKey(node.id, portId) ? " workflow-control-flow-source-port--connected" : ""}`}
         onClick={() =>
           onArmConnection(
@@ -212,6 +213,7 @@ function renderConnectionEditor(
         <span className={`status-pill status-pill--${armed ? "watch" : tone}`}>{portId}</span>
       </button>
       <select
+        aria-label={`${labels.addEdgeLabel}: ${portKey(node.id, portId)}`}
         onChange={(event) => {
           onSetControlFlowEdge(mode, node.id, portId, event.target.value);
           if (event.target.value) {
@@ -227,7 +229,7 @@ function renderConnectionEditor(
           </option>
         ))}
       </select>
-    </label>
+    </div>
   );
 }
 

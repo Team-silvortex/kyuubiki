@@ -9,8 +9,8 @@ import {
   buildTimelineContinuationSnippet,
   buildTimelinePresetName,
   buildTimelineReplaySnippet,
-  downloadTextFile,
 } from "@/components/workbench/workbench-script-panel-helpers";
+import { downloadTextFile } from "./workbench-file-helpers";
 import { WorkbenchScriptAuthorPanel } from "@/components/workbench/workbench-script-author-panel";
 import { WorkbenchScriptDslCard } from "@/components/workbench/workbench-script-dsl-card";
 import { WorkbenchScriptWorkspace, type WorkbenchScriptPage } from "./workbench-script-workspace";
@@ -68,6 +68,8 @@ import { serializeWorkbenchPythonLiteral } from "@/lib/scripting/workbench-scrip
 const WorkbenchScriptCatalogPanel = lazy(() => import("./workbench-script-catalog-panel").then((module) => ({ default: module.WorkbenchScriptCatalogPanel })));
 const WorkbenchScriptInspectPanel = lazy(() => import("./workbench-script-inspect-panel").then((module) => ({ default: module.WorkbenchScriptInspectPanel })));
 const WorkbenchHeadlessWorkflowPanel = lazy(() => import("./workbench-headless-workflow-panel").then((module) => ({ default: module.WorkbenchHeadlessWorkflowPanel })));
+const DraftStudyTransfer = lazy(() => import("./workbench-study-transfer"));
+const WorkflowStudySession = lazy(() => import("./workbench-study-session"));
 type WorkbenchScriptPanelProps = {
   language: WorkbenchScriptLanguage;
   selectedProjectId: string | null;
@@ -579,9 +581,11 @@ export function WorkbenchScriptPanel({ language, selectedProjectId, getSnapshot,
         headless: (
           <Suspense fallback={loading}>
             <section className="sidebar-card sidebar-card--compact">
-              <div className="card-head"><h2>{t.headlessSurface}</h2><span>SDK</span></div>
-              <p className="card-copy">{t.headlessSurfaceHint}</p>
+              <div className="card-head"><h2>{t.headlessSurface}</h2></div>
+              {activePage === "headless" && !busy &&
+                <DraftStudyTransfer language={language} fallback={t.headlessSurfaceHint} />}
             </section>
+            {activePage === "headless" && !busy && <WorkflowStudySession language={language} />}
             <WorkbenchHeadlessWorkflowPanel frontendMacroAssets={headlessFrontendMacroAssets} language={language}
               onDeriveFrontendMacro={deriveFrontendMacroAsset} onInsertMacroDraft={insertExternalMacroDraft}
               onRestoreFrontendMacro={restoreBridgeMacroToFrontend} />

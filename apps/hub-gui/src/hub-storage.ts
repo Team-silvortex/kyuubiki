@@ -17,6 +17,7 @@ import {
   persistHubWorkloadLibrary as persistStoredHubWorkloadLibrary,
 } from "./hub-workload-library.js";
 import { validModelPair } from "./hub-lese-planners.js";
+import { isProjectHistoryAction } from "./hub-project-history.js";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -25,6 +26,7 @@ export type HubRecents = {
   compares: unknown[];
   outputs: unknown[];
   actions?: unknown[];
+  incomplete?: true;
 };
 
 export type HubAssistantSettings = {
@@ -64,26 +66,38 @@ function stringSetFromStorage(storageKey: string): Set<string> {
   return new Set(asArray(parsed).filter((item): item is string => typeof item === "string"));
 }
 
+function recentPaths(value: unknown): string[] {
+  return asArray(value).filter((item): item is string => typeof item === "string" && item.trim() !== "");
+}
+
 export function loadHubRecents(): HubRecents {
   try {
     const raw = window.localStorage.getItem(HUB_RECENTS_KEY);
-    if (!raw) {
+    if (raw === null) {
       return { bundles: [], compares: [], outputs: [] };
     }
 
-    const parsed = asRecord(JSON.parse(raw));
-    return {
-      bundles: asArray(parsed.bundles),
-      compares: asArray(parsed.compares),
-      outputs: asArray(parsed.outputs),
-      actions: asArray(parsed.actions),
+    const source: unknown = JSON.parse(raw);
+    const parsed = asRecord(source);
+    const view = {
+      bundles: recentPaths(parsed.bundles),
+      compares: recentPaths(parsed.compares),
+      outputs: recentPaths(parsed.outputs),
+      actions: asArray(parsed.actions).filter(isProjectHistoryAction),
     };
+    // Older snapshots may omit a list. A present list that lost rows is safe to display, not to rewrite.
+    const incomplete = parsed !== source || Array.isArray(source) || Object.entries(view).some(([name, rows]) => {
+      const original = parsed[name];
+      return original !== undefined && (!Array.isArray(original) || original.length !== rows.length);
+    });
+    return incomplete ? { ...view, incomplete: true } : view;
   } catch {
-    return { bundles: [], compares: [], outputs: [], actions: [] };
+    return { bundles: [], compares: [], outputs: [], actions: [], incomplete: true };
   }
 }
 
 export function persistHubRecents(recents: HubRecents): void {
+  if (recents.incomplete) throw new Error("Cannot replace incomplete local history");
   window.localStorage.setItem(HUB_RECENTS_KEY, JSON.stringify(recents));
 }
 

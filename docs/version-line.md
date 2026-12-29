@@ -9,11 +9,11 @@ The active product identity is defined by the
 - codename: `daji`
 - active line: `3.x`
 - current development point: `daji 3.10.6`
-- current source revision: `daji 3.10.6.a`
+- current source revision: `daji 3.10.6.b`
 - current documentation target: `daji 3.10.x` line
 - source packaging target: `daji 3.10.6`; lab build configuration: 3080501, not an installed candidate
 - verified macOS installation: `daji 3.10.6`, December 27, 2026. See the [three startup receipts](../releases/usability-evidence/3.10.6/macos-installed-desktop-smoke-atomic.json). The previous `3.10.5` runtime and its revision-4 library are retained for rollback.
-- source revision base: `0bbdf813`. The [3.10.6 packaging snapshot](../releases/snapshots/3.10.6.json) records the earlier baseline.
+- source revision base: `3c78965e`. The [3.10.6 packaging snapshot](../releases/snapshots/3.10.6.json) records the earlier baseline.
 - sealed 3.8.4 candidate provenance: base `0e2ff1e4` plus lab version-alignment overlay, build 3080401
 - first version: `3.0.0`
 - terminal version: `3.20.9`

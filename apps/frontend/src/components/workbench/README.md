@@ -24,7 +24,20 @@ Top-level files keep the shell and cross-cutting surfaces:
   automation, macro recording, DSL compilation, and replay.
 - `workbench-headless-workflow-panel.tsx`
   Separate headless SDK workflow builder for service-side and solver-side
-  automation that bypasses the frontend UI.
+  automation. Use the injected batch backend, not API clients in the panel.
+- `workbench-project-state.ts`
+  Subscribes to a committed identity in `src/lib/workbench/project-binding.ts`.
+  One editor attachment owns draft and navigation tickets, not the saved study.
+  Do not reconstruct a project from a previous window's selected row.
+- `workbench-automation-host.ts`
+  Publishes only the mounted editor. Grant ownership is in
+  `src/lib/workbench/study-control.ts`; window events and editor notices belong
+  in `src/lib/scripting/editor-study-host.ts`. Reopen from the verified project
+  archive, never by serializing a control handle or replaying a write.
+- `workbench-study-host.ts`
+  Connects the committed workspace to the shared study exchange and supplies
+  host services to the sidebar. Keep file pickers in `workbench-file-helpers.ts`
+  and portable receipt, document and batch logic in `src/lib/workbench`.
 
 Subdirectories group extracted workbench surfaces by domain:
 

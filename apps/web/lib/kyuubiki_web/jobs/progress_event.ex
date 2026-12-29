@@ -17,6 +17,7 @@ defmodule KyuubikiWeb.Jobs.ProgressEvent do
     :iteration,
     :peak_memory,
     :message,
+    :study_boundary,
     :emitted_at
   ]
 
@@ -28,6 +29,7 @@ defmodule KyuubikiWeb.Jobs.ProgressEvent do
           iteration: non_neg_integer() | nil,
           peak_memory: non_neg_integer() | nil,
           message: String.t() | nil,
+          study_boundary: boolean() | nil,
           emitted_at: DateTime.t() | nil
         }
 
@@ -35,7 +37,13 @@ defmodule KyuubikiWeb.Jobs.ProgressEvent do
   def message_max_bytes, do: @message_max_bytes
 
   @spec new(map()) :: {:ok, t()} | {:error, term()}
-  def new(attrs) when is_map(attrs) do
+  def new(attrs) when is_map(attrs), do: build(Map.delete(attrs, :study_boundary))
+
+  # Only a joint job + recovery compare-and-swap may carry a handoff marker.
+  @doc false
+  def for_result_update(attrs) when is_map(attrs), do: build(attrs)
+
+  defp build(attrs) do
     with {:ok, job_id} <- fetch_required_string(attrs, :job_id),
          {:ok, stage} <- fetch_stage(attrs),
          {:ok, progress} <- fetch_progress(attrs),
@@ -54,6 +62,7 @@ defmodule KyuubikiWeb.Jobs.ProgressEvent do
          iteration: iteration,
          peak_memory: peak_memory,
          message: message,
+         study_boundary: Map.get(attrs, :study_boundary) == true,
          emitted_at: emitted_at
        }}
     end
@@ -71,6 +80,11 @@ defmodule KyuubikiWeb.Jobs.ProgressEvent do
         {:error, {:invalid_or_missing, key}}
     end
   end
+
+  defp fetch_stage(%{stage: :paused, study_boundary: true}), do: {:ok, :paused}
+
+  defp fetch_stage(%{stage: value}) when value in [:paused, "paused"],
+    do: {:error, {:invalid_stage, value}}
 
   defp fetch_stage(attrs) do
     case Map.get(attrs, :stage) do

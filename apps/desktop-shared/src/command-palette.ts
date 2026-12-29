@@ -5,6 +5,7 @@ export type Destination = {
   label: string;
   group: string;
   keywords: string;
+  available?: () => boolean;
 } & (
   | { open: () => void | Promise<unknown>; afterClose?: () => void }
   | { open?: never; afterClose: () => void }
@@ -18,27 +19,34 @@ export function mountShellPalette(host: ReturnType<typeof installShellAutomation
   const trigger = document.querySelector<HTMLButtonElement>("[data-command-trigger]");
   if (!trigger) return;
   trigger.hidden = false;
+  const enabled = (button: HTMLButtonElement) => button.isConnected && !button.matches(":disabled");
   const text = (button: HTMLButtonElement) => (button.querySelector("span:last-child") ?? button).textContent?.trim() ?? "";
   return mountCommandPalette(trigger, () => {
-    const commands: Destination[] = pages.filter(({ button }) => !button.disabled).map(({ page, button, tab, aliases }) => {
+    const commands: Destination[] = pages.map(({ page, button, tab, aliases }) => {
       const parent = pages.find(item => item.page === page && !item.tab);
       return {
+        available: () => enabled(button) && (!parent || enabled(parent.button)),
         label: text(button),
         group: tab && parent ? text(parent.button) : document.title.split(" · ")[0],
         keywords: [page, tab, aliases].join(" "),
         open: () => tab ? host.invoke("nav/openTab", { page, tab }) : host.invoke("nav/open", { page }),
         afterClose: () => {
-          const target = button.getClientRects().length ? button : parent?.button;
-          target?.focus();
+          // Some destinations hide their entire navigation bar after the transition.
+          const target = [button, parent?.button].find(node => node?.getClientRects().length && enabled(node));
+          if (target) return target.focus();
+          const id = button.getAttribute("aria-controls");
+          const pane = id && document.getElementById(id);
+          if (pane && pane.getClientRects().length) pane.focus();
         },
       };
     });
     for (const { button, keywords, show } of panels) {
-      if (!button.disabled) commands.push({ label: text(button), group: "Kyuubiki", keywords, afterClose: show });
+      commands.push({ label: text(button), group: "Kyuubiki", keywords, available: () => enabled(button), afterClose: show });
     }
     const settings = document.querySelector<HTMLButtonElement>("#desktop-settings-open");
-    if (settings && !settings.disabled && showSettings) commands.push({
+    if (settings && showSettings) commands.push({
       label: text(settings), group: "Kyuubiki", keywords: "settings preferences language",
+      available: () => enabled(settings),
       afterClose: showSettings,
     });
     return commands;
@@ -130,7 +138,7 @@ export function mountCommandPalette(trigger: HTMLButtonElement, collect: () => D
   let catalog: Destination[] = [];
   let matches: Destination[] = [];
   let active = 0;
-  let busy = false;
+  let pending: symbol | null = null;
   let disposed = false;
   const copy = () => {
     const lang = language().toLowerCase();
@@ -143,6 +151,9 @@ export function mountCommandPalette(trigger: HTMLButtonElement, collect: () => D
     input.placeholder = label;
     for (const element of [dialog, trigger, input, list]) element.setAttribute("aria-label", label);
   }
+  function revealActive() {
+    if (dialog.open) list.children[active]?.scrollIntoView({ block: "nearest" });
+  }
   function select(next: number) {
     if (!matches.length) return;
     list.children[active]?.setAttribute("aria-selected", "false");
@@ -150,27 +161,34 @@ export function mountCommandPalette(trigger: HTMLButtonElement, collect: () => D
     const row = list.children[active];
     row.setAttribute("aria-selected", "true");
     input.setAttribute("aria-activedescendant", row.id);
-    row.scrollIntoView({ block: "nearest" });
+    revealActive();
   }
   async function choose(item: Destination | undefined) {
-    if (!item || busy || !dialog.open) return;
-    busy = true;
+    if (!item || pending || !dialog.open || disposed) return;
+    if (item.available?.() === false) {
+      status.textContent = copy()[2];
+      return;
+    }
+    const request = Symbol();
+    pending = request;
     input.readOnly = true;
     status.textContent = "";
     try {
       await item.open?.();
-      if (disposed || !dialog.open) return;
+      if (disposed || pending !== request || !dialog.open) return;
       dialog.close();
       item.afterClose?.();
     } catch {
-      if (dialog.open) status.textContent = copy()[2];
+      if (!disposed && pending === request && dialog.open) status.textContent = copy()[2];
     } finally {
-      busy = false;
-      input.readOnly = false;
+      if (pending === request) {
+        pending = null;
+        input.readOnly = false;
+      }
     }
   }
   function render() {
-    matches = matchDestinations(catalog, input.value);
+    matches = matchDestinations(catalog.filter(item => item.available?.() !== false), input.value);
     input.removeAttribute("aria-activedescendant");
     status.textContent = matches.length ? "" : copy()[1];
     list.replaceChildren(...matches.map((item, index) => {
@@ -190,10 +208,16 @@ export function mountCommandPalette(trigger: HTMLButtonElement, collect: () => D
     select(0);
   }
   function show() {
-    if (disposed || busy || document.querySelector("dialog[open], [aria-modal=true]:not([hidden])")) return;
+    if (disposed || document.querySelector("dialog[open], [aria-modal=true]:not([hidden])")) return;
+    // Dismissing the picker retires its UI, not the host's navigation request.
+    pending = null;
+    input.readOnly = false;
     translate();
     catalog = collect();
     input.value = "";
+    // Let the active menu restore its launcher before showModal remembers
+    // a menu item that will be hidden as soon as focus leaves the menu.
+    document.activeElement?.dispatchEvent(new Event("kyuubiki:before-desktop-dialog", { bubbles: true }));
     dialog.showModal();
     render();
     input.focus();
@@ -207,6 +231,7 @@ export function mountCommandPalette(trigger: HTMLButtonElement, collect: () => D
       return;
     }
     if (!dialog.open || event.target !== input) return;
+    if (pending) return;
     switch (event.key) {
       case "ArrowDown": select(active + 1); break;
       case "ArrowUp": select(active - 1); break;
@@ -223,10 +248,14 @@ export function mountCommandPalette(trigger: HTMLButtonElement, collect: () => D
   translate();
   const watcher = new MutationObserver(translate);
   watcher.observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+  // Focus stays in the input, so the browser won't reveal the chosen row on resize.
+  const listSize = new ResizeObserver(revealActive);
+  listSize.observe(list);
   window.addEventListener("keydown", keyboard, true);
   return () => {
     disposed = true;
     watcher.disconnect();
+    listSize.disconnect();
     window.removeEventListener("keydown", keyboard, true);
     trigger.removeEventListener("click", show);
     dialog.remove();

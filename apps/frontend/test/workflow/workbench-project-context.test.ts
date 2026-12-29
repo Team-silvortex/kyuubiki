@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createWorkbenchProjectContext } from "../../src/lib/workbench/project-context.ts";
+import { createWorkbenchProjectContext, createWorkbenchProjectSession } from "../../src/lib/workbench/project-context.ts";
 
 const original = { projectId: "a", modelId: "model-a", versionId: "version-a" };
 
@@ -140,4 +140,91 @@ test("leaving a project removes its pending selection guard even if the read nev
   context.update({ projectId: "different", modelId: null, versionId: null });
   assert.equal(other.isCurrent(), false);
   assert.equal(context.navigation.current(), null);
+});
+
+test("changing hosts transfers only the committed identity, never outstanding editor rights", () => {
+  const project = createWorkbenchProjectSession({ ...original, pending: "save", approved: true } as typeof original);
+  const first = project.attach();
+  const prior = first.captureBinding();
+  const read = first.beginOpen("version", "other");
+  const staleUpdates: string[] = [];
+  const unsubscribe = first.selection.subscribe(() => staleUpdates.push("old"));
+  const next = project.attach();
+  assert.deepEqual(next.current(), original);
+  assert.equal(first.navigation.current(), null);
+  assert.equal(next.navigation.current(), null);
+  assert.equal(read.isCurrent(), false);
+  assert.equal(prior(), false);
+  const writing = next.beginDraftAction();
+  first.selection.setSelectedProjectId("late");
+  assert.equal(first.update({ ...original, modelId: "stale" })(), false);
+  first.dispose();
+  first.mount();
+  first.draftChanged();
+  read.finish();
+  assert.equal(first.begin()(), false);
+  assert.equal(first.detachDeleted("projectId", "a"), null);
+  assert.equal(writing(), true);
+  assert.deepEqual(project.current(), original);
+  next.selection.setSelectedVersionId("current");
+  assert.equal(writing(), false);
+  assert.deepEqual(staleUpdates, []);
+  unsubscribe();
+});
+
+test("host lifetimes expire local handles without changing project state", () => {
+  const ctx = createWorkbenchProjectContext(original);
+  const originalSnapshot = ctx.selection.current();
+  const first = ctx.captureBinding();
+  ctx.dispose();
+  const detached = ctx.captureBinding();
+  ctx.selection.setSelectedModelId("late");
+  ctx.mount();
+  ctx.mount();
+  assert.equal(first(), false);
+  assert.equal(detached(), false);
+  assert.equal(ctx.selection.current(), originalSnapshot);
+  const active = ctx.captureBinding();
+  const changes: unknown[] = [];
+  const unsubscribe = ctx.selection.subscribe(() => changes.push(ctx.selection.current()));
+  ctx.update(original);
+  ctx.selection.setSelectedModelId(original.modelId);
+  assert.ok(active());
+  ctx.selection.setSelectedModelId("other");
+  ctx.selection.setSelectedProjectId("new");
+  unsubscribe();
+  assert.deepEqual(changes, [
+    { ...original, modelId: "other", versionId: null },
+    { projectId: "new", modelId: null, versionId: null },
+  ]);
+  assert.equal(active(), false);
+  assert.ok(Object.isFrozen(ctx.selection.current()));
+});
+
+test("a remount does not inherit observers or accept delayed cleanup from the previous host", () => {
+  const ctx = createWorkbenchProjectContext(original);
+  const seen: string[] = [];
+  const render = () => seen.push("current");
+  const off = ctx.selection.subscribe(render);
+  ctx.selection.subscribe(() => seen.push("stale"));
+  ctx.navigation.subscribe(() => seen.push("old navigation"));
+  ctx.dispose();
+  ctx.selection.subscribe(() => seen.push("while detached"));
+  ctx.mount();
+  ctx.selection.subscribe(render);
+  off();
+  ctx.beginOpen("model", "b");
+  ctx.selection.setSelectedProjectId("b");
+  assert.deepEqual(seen, ["current"]);
+});
+
+test("a subscriber changing selection cannot transfer its ticket back to the initiating operation", () => {
+  const ctx = createWorkbenchProjectContext(original);
+  ctx.selection.subscribe(() => ctx.selection.setSelectedProjectId("next"));
+  const saving = ctx.update({ ...original, versionId: "saved" });
+  assert.equal(saving(), false);
+  assert.deepEqual(ctx.current(), { projectId: "next", modelId: null, versionId: null });
+  ctx.beginOpen("model", "pending");
+  ctx.navigation.subscribe(() => ctx.draftChanged());
+  assert.equal(ctx.beginDraftAction()(), false);
 });

@@ -14,25 +14,28 @@
     "created_at",
     "updated_at"
   ],
+  "$defs": {
+    "id": {
+      "description": "Orchestra short identifier, study session identifier or UUID.",
+      "type": "string",
+      "pattern": "^(?:[0-9a-f]{16}|[0-9a-f]{32}|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$"
+    }
+  },
   "properties": {
-    "job_id": {
-      "type": "string",
-      "format": "uuid"
-    },
-    "project_id": {
-      "type": "string",
-      "format": "uuid"
-    },
+    "job_id": { "$ref": "#/$defs/id" },
+    "project_id": { "type": "string", "pattern": "\\S" },
     "model_version_id": {
       "type": [
         "string",
         "null"
       ]
     },
-    "simulation_case_id": {
-      "type": "string",
-      "format": "uuid"
-    },
+    "simulation_case_id": { "type": "string", "pattern": "\\S" },
+    "message": { "type": ["string", "null"] },
+    "has_result": { "type": "boolean" },
+    "queue_timeout_ms": { "type": ["integer", "null"], "minimum": 1 },
+    "execution_timeout_ms": { "type": ["integer", "null"], "minimum": 1 },
+    "execution_started_at": { "type": ["string", "null"], "format": "date-time" },
     "status": {
       "type": "string",
       "enum": [
@@ -40,6 +43,7 @@
         "preprocessing",
         "partitioning",
         "solving",
+        "paused",
         "postprocessing",
         "completed",
         "failed",
@@ -64,6 +68,7 @@
           "type": "string",
           "enum": [
             "active",
+            "paused",
             "terminal"
           ]
         },
@@ -109,7 +114,7 @@
           "properties": {
             "phase": {
               "type": "string",
-              "enum": ["queue", "execution"]
+              "enum": ["queue", "execution", "paused"]
             },
             "queue_wait_ms": {
               "type": "integer",

@@ -29,7 +29,7 @@ async function settleInstallerStartup(label, task) {
 
 // Startup runs independently of manual refreshes. A delayed initial reply must
 // not replace a newer read or edits made while individual controls were usable.
-export function panelReader(read, render, { fields, clearOnError, describe } = {}) {
+export function panelReader(read, render, { fields, clearOnError, onError, describe } = {}) {
   let revision = 0;
   const edited = new Set();
   for (const field of fields || []) {
@@ -56,6 +56,7 @@ export function panelReader(read, render, { fields, clearOnError, describe } = {
     } catch (error) {
       if (request !== revision) return;
       if (clearOnError) render(null);
+      onError?.();
       throw error;
     }
   };
@@ -81,11 +82,8 @@ export function runInstallerStartup({
   refreshRemotePolicy,
   refreshCertificateAuthority,
   refreshRemoteNodes,
-  refreshRuntimeLog,
-  renderRuntimeLog,
+  initializeRuntimeLog,
   renderRegressionGateReport,
-  liveTailToggle,
-  startRuntimeLogStream,
 }) {
   syncDesktopStates();
   void settleInstallerStartup("language", loadLanguage);
@@ -115,10 +113,7 @@ export function runInstallerStartup({
       "remote-policy": refreshRemotePolicy,
       "certificate-authority": refreshCertificateAuthority,
       "remote-nodes": refreshRemoteNodes,
-      "runtime-log": async () => {
-        await refreshRuntimeLog().catch(() => renderRuntimeLog("runtime log unavailable"));
-        if (liveTailToggle.checked) await startRuntimeLogStream();
-      },
+      "runtime-log": initializeRuntimeLog,
     };
     for (const [label, read] of Object.entries(background)) {
       void duringIdle(() => settleInstallerStartup(label, () => read({ initial: true })));

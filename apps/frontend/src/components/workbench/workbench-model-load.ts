@@ -40,11 +40,16 @@ type ModelLoadEffects = {
 };
 
 export function applyImportedWorkbenchModel(imported: ImportedWorkbenchModel, effects: ModelLoadEffects) {
-  effects.setLoadedModelName(imported.name);
   effects.setSelectedModelId(null);
   effects.setSelectedVersionId(null);
   effects.setModelVersions([]);
+  applyWorkbenchModelContents(imported, effects);
+}
 
+// A library read owns its binding through the version refresh. Detaching it
+// here would prematurely unlock writes and erase history for the same model.
+export function applyWorkbenchModelContents(imported: ImportedWorkbenchModel, effects: ModelLoadEffects) {
+  effects.setLoadedModelName(imported.name);
   if (imported.kind === "truss_2d") {
     effects.setStudyKind("truss_2d");
     effects.setTrussModel(ensureTrussModelMaterials(imported.model, imported.material));

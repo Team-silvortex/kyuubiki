@@ -78,7 +78,8 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCompletionStore do
       with {:ok, job, runtime, recovery} <- current(job_id),
            true <- Checkpoint.fenced?(recovery, claim),
            :ok <- Checkpoint.matches(job, recovery, result),
-           {:ok, failed_count} <- failed_node_count(result) do
+           {:ok, failed_count} <- failed_node_count(result),
+           {:ok, recovery} <- KyuubikiWeb.Orchestra.StudySession.complete(recovery, result) do
         completed =
           Envelope.transition(recovery, "completed", %{
             "committed_generation" => claim["generation"]

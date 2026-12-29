@@ -3,7 +3,8 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { Workbench, type EditorFollowHandle, type EditorObservation } from "@/components/workbench/workbench";
 import type { EditorStudyState } from "@/lib/scripting/editor-study-port";
-import { mountHarness, type HarnessProgress } from "@/lib/scripting/harness-run";
+import { mountHarness } from "@/lib/scripting/harness-host";
+import type { HarnessProgress } from "@/lib/scripting/harness-run";
 import { guidedCopy } from "../../../../../desktop-shared/src/beam-guided-copy";
 import { toolFor } from "../../../../../desktop-shared/src/harness-tools";
 import { metricLabel } from "../../../../../desktop-shared/src/harness-readout";

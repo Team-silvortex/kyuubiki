@@ -17,8 +17,9 @@ export function bindHubAppEvents({
   hubDynamic,
   ensureHubLanguagePack,
   importHubWorkloadLibrary,
-  loadHubRecents,
+  loadReviewedHistory,
   mergeProjectActionHistory,
+  reportHistoryImport,
   normalizeDesktopLanguage,
   persistCurrentHotLogSettings,
   persistCurrentObserveRuntimeLogSettings,
@@ -280,10 +281,10 @@ export function bindHubAppEvents({
     state,
     renderHubRecents,
     setProjectBundleOutput,
-    loadHubRecents,
+    loadReviewedHistory,
     saveHubRecents,
     mergeProjectActionHistory,
-    formatHubOperatorError,
+    reportHistoryImport,
   });
   
   bindHubLibraryControls({

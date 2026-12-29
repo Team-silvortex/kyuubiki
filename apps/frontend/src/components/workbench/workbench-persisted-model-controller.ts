@@ -1,7 +1,7 @@
 "use client";
 
 import type { Dispatch, SetStateAction } from "react";
-import { applyImportedWorkbenchModel } from "@/components/workbench/workbench-model-load";
+import { applyWorkbenchModelContents } from "@/components/workbench/workbench-model-load";
 import type { WorkbenchAlertItem } from "@/components/workbench/workbench-alert-strip";
 import { dismissWorkbenchAlert, upsertWorkbenchAlert } from "@/components/workbench/workbench-alert-state";
 import {
@@ -108,7 +108,7 @@ type ModelMutationInput = {
 function applyPersistedWorkbenchPayload(record: ModelMutationInput, effects: PersistedModelControllerDeps) {
   const imported = parseModelPayload(record.payload, record.kind);
   effects.recordHistory(effects.historyActionLabel);
-  applyImportedWorkbenchModel(imported, effects);
+  applyWorkbenchModelContents(imported, effects);
   effects.setLoadedModelName(record.name ?? imported.name);
   effects.setActiveMaterial("material" in imported ? imported.material : effects.activeMaterial);
   effects.resetActiveResult();
@@ -319,12 +319,12 @@ async function importProjectBundleInScope(file: File, effects: ProjectImportDeps
 
       if (importedWorkspace) {
         effects.recordHistory(effects.importActionLabel);
-        applyImportedWorkbenchModel(importedWorkspace, effects);
+        applyWorkbenchModelContents(importedWorkspace, effects);
         if (!bundle.workspace_snapshot) effects.setLoadedModelName(activeVersion?.name ?? activeModel?.name ?? importedWorkspace.name);
         effects.resetActiveResult();
       }
 
-      // Loading a payload clears saved-model associations; restore the remapped IDs afterwards.
+      // Publish the remapped selection once, without detaching the old project's record first.
       isCurrent = effects.projectContext.update({ projectId,
         modelId: importedActiveModelId, versionId: importedActiveVersionId });
       effects.setSelectedProjectId(projectId);

@@ -34,13 +34,26 @@ pub fn main_with(
         return Err("expected a compact request of at most 1 MiB");
     }
     let job: JobRequest = serde_json::from_slice(&buf).map_err(|_| "invalid JobRequest")?;
-    if job.solve_kind != "truss_3d"
-        || !job.payload.is_object()
-        || job.payload.as_object().is_none_or(|o| o.len() != 2)
-        || !job.payload["nodes"].is_array()
-        || !job.payload["elements"].is_array()
-    {
-        return Err("this example accepts only an unbound 3D truss");
+    let input = job.payload.as_object().ok_or("expected model object")?;
+    let allowed = match job.solve_kind.as_str() {
+        "truss_3d" => {
+            input.len() == 2
+                && job.payload["nodes"].is_array()
+                && job.payload["elements"].is_array()
+        }
+        "axial_bar_1d" if !direct => {
+            input.len() == 5
+                && ["length", "area", "tip_force", "youngs_modulus"]
+                    .iter()
+                    .all(|k| job.payload[*k].is_number())
+                && job.payload["elements"]
+                    .as_u64()
+                    .is_some_and(|n| (1..=1024).contains(&n))
+        }
+        _ => false,
+    };
+    if !allowed {
+        return Err("expected an unbound 3D truss or orchestrated axial bar");
     }
     if direct {
         let agent = KyuubikiSession::new(None, None).with_solver_rpc("127.0.0.1", port);
@@ -61,24 +74,24 @@ pub fn main_with(
             Duration::from_secs(30),
         )
         .map_err(|_| "invalid study")?;
-    let steps = control(&mut study).inspect_err(|_| {
+    let report_failure = |study: &ControlledStudy<'_>| {
         let checkpoint = study.checkpoint();
         eprintln!(
             "stage={:?}, job_id={:?}; do not auto-retry",
             checkpoint.stage, checkpoint.job_id
         );
-    })?;
-    let outcome = study.into_outcome().map_err(|_| "no terminal receipt")?;
-    if outcome.result.is_none() {
-        return Err("the solver failed or was cancelled");
-    }
-    println!(
-        "{}",
-        json!({
-            "controller":controller,
-            "steps":steps.iter().map(|s| format!("{s:?}")).collect::<Vec<_>>(),
-            "job_id":outcome.terminal["job"]["job_id"], "record":outcome.result,
-        })
-    );
+    };
+    let steps = control(&mut study).inspect_err(|_| report_failure(&study))?;
+    let receipt = study
+        .completed_receipt()
+        .inspect_err(|_| report_failure(&study))
+        .map_err(|_| "unverified result; reconcile without resubmitting")?;
+    let report = json!({
+        "controller":controller,
+        "steps":steps.iter().map(|s| format!("{s:?}")).collect::<Vec<_>>(),
+        "job_id":study.checkpoint().job_id, "record":receipt,
+    });
+    study.into_outcome().map_err(|_| "no terminal receipt")?;
+    println!("{report}");
     Ok(())
 }

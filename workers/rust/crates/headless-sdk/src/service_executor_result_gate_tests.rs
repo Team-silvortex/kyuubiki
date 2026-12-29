@@ -190,6 +190,7 @@ fn retained_partial_results_do_not_authorize_downstream_work_for_either_fetch_mo
         "preprocessing",
         "partitioning",
         "solving",
+        "paused",
         "postprocessing",
         "failed",
         "cancelled",

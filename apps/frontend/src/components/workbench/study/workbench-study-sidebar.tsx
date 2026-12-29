@@ -68,18 +68,19 @@ export function WorkbenchStudySidebar({
   runningLabel,
   onRun,
 }: WorkbenchStudySidebarProps) {
-  const [selectedDomain, setSelectedDomain] = useState<string>("mechanical");
+  const currentDomain = studyKindOptionGroups.find(group =>
+    group.options.some(option => option.value === studyKind))?.domainKey ?? studyDomainOptions[0]?.key;
+  const [selectedDomain, setSelectedDomain] = useState(currentDomain);
   const [controlsPage, setControlsPage] = useState<ControlsPage>("setup");
+  // Browsing categories does not change the document's committed type.
   useEffect(() => {
-    const matchingGroup = studyKindOptionGroups.find((group) => group.options.some((option) => option.value === studyKind));
-    if (matchingGroup && matchingGroup.domainKey !== selectedDomain) {
-      setSelectedDomain(matchingGroup.domainKey);
-    }
-  }, [selectedDomain, studyKind, studyKindOptionGroups]);
+    setSelectedDomain(currentDomain);
+  }, [currentDomain, studyKind, loadedModelName]);
   const visibleStudyKindOptionGroups = useMemo(
     () => studyKindOptionGroups.filter((group) => group.domainKey === selectedDomain && group.options.length > 0),
     [selectedDomain, studyKindOptionGroups],
   );
+  const hasSelection = visibleStudyKindOptionGroups.some(group => group.options.some(option => option.value === studyKind));
 
   return (
     <div className="sidebar-stack panel-scroll-window">
@@ -107,12 +108,13 @@ export function WorkbenchStudySidebar({
             <span aria-label="workbench-loaded-model">{loadedModelName}</span>
           </div>
           <div className="form-grid compact">
-            <label>
+            <div className="field-label" role="group" aria-label={studyDomainLabel}>
               <span>{studyDomainLabel}</span>
               <div className="button-row">
                 {studyDomainOptions.map((option) => (
                   <button
                     key={option.key}
+                    aria-pressed={selectedDomain === option.key}
                     className={`ghost-button ghost-button--compact${selectedDomain === option.key ? " ghost-button--active" : ""}`}
                     onClick={() => setSelectedDomain(option.key)}
                     type="button"
@@ -121,10 +123,12 @@ export function WorkbenchStudySidebar({
                   </button>
                 ))}
               </div>
-            </label>
+            </div>
             <label>
               <span>{studyTypeLabel}</span>
-              <select value={studyKind} onChange={(event) => onStudyKindChange(event.target.value as StudyKind)}>
+              <select disabled={!visibleStudyKindOptionGroups.length} value={hasSelection ? studyKind : ""}
+                onChange={(event) => onStudyKindChange(event.target.value as StudyKind)}>
+                {!hasSelection && <option value="" disabled>--</option>}
                 {visibleStudyKindOptionGroups.map((group) => (
                   <optgroup key={group.label} label={group.label}>
                     {group.options.map((option) => (

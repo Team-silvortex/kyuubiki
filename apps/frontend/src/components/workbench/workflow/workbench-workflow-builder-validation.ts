@@ -1,6 +1,7 @@
 "use client";
 
 import type {
+  WorkflowCatalogEntry,
   WorkflowCatalogEntryArtifact,
   WorkflowGraphDefinition,
   WorkflowOperatorDescriptor,
@@ -33,6 +34,7 @@ export function validateWorkflowGraphDefinition(
   outputArtifacts: WorkflowCatalogEntryArtifact[],
   operatorDescriptors: WorkflowOperatorDescriptor[] = [],
   invalidPanel = "Check the result panel's output bindings and units.",
+  catalog?: readonly WorkflowCatalogEntry[],
 ): WorkflowGraphValidationIssue[] {
   if (!graph) return [];
   const issues: WorkflowGraphValidationIssue[] = [];
@@ -104,7 +106,7 @@ export function validateWorkflowGraphDefinition(
   );
   issues.push(...validateCatalogArtifacts(graph, entryInputs, "entry"));
   issues.push(...validateCatalogArtifacts(graph, outputArtifacts, "output"));
-  issues.push(...validateOperatorDescriptorContracts(graph, operatorDescriptors));
+  issues.push(...validateOperatorDescriptorContracts(graph, operatorDescriptors, catalog));
   issues.push(...validateConditionNodes(graph));
 
   return issues;

@@ -1,39 +1,6 @@
 "use client";
 
-import type { FrontendRuntimeMode } from "@/lib/api";
 import type { WorkbenchScriptLanguage } from "@/lib/scripting/workbench-script-runtime";
-import { safeStorageGetResult } from "@/lib/workbench/helpers";
-
-export function readStoredWorkbenchAuth(): {
-  frontendRuntimeMode: FrontendRuntimeMode;
-  directMeshEndpointsText: string;
-  controlPlaneApiToken: string;
-  clusterApiToken: string;
-  directMeshApiToken: string;
-} {
-  if (typeof window === "undefined") {
-    return {
-      frontendRuntimeMode: "orchestrated_gui" as const,
-      directMeshEndpointsText: "",
-      controlPlaneApiToken: "",
-      clusterApiToken: "",
-      directMeshApiToken: "",
-    };
-  }
-
-  const settings = safeStorageGetResult().settings;
-  return {
-    frontendRuntimeMode:
-      settings.frontendRuntimeMode === "direct_mesh_gui" ? "direct_mesh_gui" : "orchestrated_gui",
-    directMeshEndpointsText:
-      typeof settings.directMeshEndpointsText === "string" ? settings.directMeshEndpointsText : "",
-    controlPlaneApiToken:
-      typeof settings.controlPlaneApiToken === "string" ? settings.controlPlaneApiToken : "",
-    clusterApiToken: typeof settings.clusterApiToken === "string" ? settings.clusterApiToken : "",
-    directMeshApiToken:
-      typeof settings.directMeshApiToken === "string" ? settings.directMeshApiToken : "",
-  };
-}
 
 export function buildHeadlessWorkflowPanelCopy(language: WorkbenchScriptLanguage) {
   return {
@@ -73,6 +40,10 @@ export function buildHeadlessWorkflowPanelCopy(language: WorkbenchScriptLanguage
     normal: language === "zh" ? "普通" : language === "ja" ? "通常" : "Normal",
     sensitive: language === "zh" ? "敏感" : language === "ja" ? "注意" : "Sensitive",
     destructive: language === "zh" ? "高风险" : language === "ja" ? "高リスク" : "Destructive",
+    emptyDraft: language === "zh" ? "请先添加至少一个步骤，或导入已有草稿。"
+      : language === "ja" ? "ステップを追加するか、既存の下書きを読み込んでください。"
+      : language === "es" ? "Añade al menos un paso o importa un borrador."
+      : "Add at least one step or import a draft.",
     invalidJson: language === "zh" ? "当前有无效 JSON，先修正参数。" : language === "ja" ? "現在の JSON が無効です。先に修正してください。" : "One or more payload JSON blocks are invalid.",
     executionDone: language === "zh" ? "执行批次已完成。" : language === "ja" ? "実行バッチが完了しました。" : "Execution batch completed.",
     imported: language === "zh" ? "已把 headless workflow 契约重新载入搭建面板。" : language === "ja" ? "headless workflow 契約をビルダーパネルへ再読み込みしました。" : "Reloaded the headless workflow contract back into the builder.",

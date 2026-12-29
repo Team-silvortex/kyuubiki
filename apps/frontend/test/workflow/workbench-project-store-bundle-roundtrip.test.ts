@@ -485,6 +485,23 @@ test("disposed project import cannot parse a file or start a transition", async 
   assert.deepEqual(fixture.state.messages, []);
 });
 
+test("import replaces an existing selection directly with the remapped historical version", async () => {
+  const { effects, file, bundle, state } = modelImportFixture(async () => {});
+  bundle.active_model_id = "source-model";
+  bundle.active_version_id = "source-version-1";
+  const { selection, update } = effects.projectContext;
+  update({ projectId: "existing-project", modelId: "existing-model", versionId: "existing-revision" });
+  effects.setSelectedProjectId = selection.setSelectedProjectId;
+  effects.setSelectedModelId = selection.setSelectedModelId;
+  effects.setSelectedVersionId = selection.setSelectedVersionId;
+  const observed: ReturnType<typeof selection.current>[] = [];
+  const unsubscribe = selection.subscribe(() => observed.push(selection.current()));
+  await importWorkbenchProjectBundle(file, effects);
+  unsubscribe();
+  assert.equal(state.messages.at(-1), "project imported");
+  assert.deepEqual(observed, [{ projectId: "imported-project", modelId: "imported-model", versionId: "imported-version-1" }]);
+});
+
 test("import busy callback and returned promise remain pending through final history recovery", async () => {
   let release!: () => void, reached!: () => void, finished = false, callbackResult: unknown;
   const gate = new Promise<void>((resolve) => { release = resolve; });

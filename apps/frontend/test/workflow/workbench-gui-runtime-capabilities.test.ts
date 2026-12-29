@@ -114,6 +114,52 @@ test("host inference separates mobile WebView from desktop tauri shells", () => 
   );
   assert.equal(inferWorkbenchGuiHostKind({ userAgent: "Mozilla/5.0", isTauri: true }), "desktop_webview");
   assert.equal(inferWorkbenchGuiHostKind({ userAgent: "Mozilla/5.0 (X11; Linux x86_64)" }), "browser");
+  for (const probe of [
+    { platform: "iOS" }, { userAgent: "Android" }, { platform: "MacIntel", maxTouchPoints: 5 },
+  ]) {
+    assert.equal(inferWorkbenchGuiHostKind({ ...probe, isTauri: true }), "mobile_webview");
+  }
+  assert.equal(inferWorkbenchGuiHostKind({ platform: "MacIntel", isTauri: true }), "desktop_webview");
+});
+
+test("discovery and selection agree when either the device or the manifest requires mobile bindings", () => {
+  const workbench = readManifest("workbench");
+  for (const source of ["device", "manifest"] as const) {
+    const manifest: GuiRuntimeCapabilityManifest = {
+      ...workbench,
+      surface_kind: source === "manifest" ? "mobile_webview" : "workbench",
+      runtime_bindings: workbench.runtime_bindings.map((binding) => ({ ...binding, mobile_supported: true })),
+    };
+    const hostKind = source === "device" ? "mobile_webview" : "desktop_webview";
+    const options = { hostKind, includeOptional: true } as const;
+    const discovered = listGuiRuntimeManifestCapabilities(manifest, options);
+    for (const name of listGuiRuntimeManifestCapabilities(workbench, { includeOptional: true })) {
+      assert.equal(discovered.includes(name), hasGuiRuntimeManifestCapability(manifest, name, options), name);
+    }
+    assert.ok(discovered.includes("result.inspect"));
+    assert.ok(discovered.includes("workflow.submit"));
+    assert.ok(!discovered.includes("solver.submit"));
+    assert.ok(!discovered.includes("agent.peer.discover"));
+    const capability = resolveWorkbenchGuiRuntimeCapabilityFromManifest(hostKind, manifest);
+    assert.equal(capability.hostKind, "mobile_webview");
+    assert.ok(explainWorkbenchGuiRuntimeBoundary(capability).forbidden.includes("host_agent"));
+    for (const url of ["http://localhost.", "http://service.localhost", "http://0.0.0.0", "http://[::]", "http://[::ffff:127.0.0.1]"]) {
+      assert.deepEqual(isWorkbenchBackendTargetAllowedForGuiCapability(url, capability),
+        { ok: false, reason: "localhost_forbidden" });
+    }
+  }
+});
+
+test("offline-only mobile surface does not advertise a remote submission route", () => {
+  const manifest = readManifest("mobile-webview");
+  const capability = resolveWorkbenchGuiRuntimeCapabilityFromManifest("browser", {
+    ...manifest,
+    runtime_bindings: manifest.runtime_bindings.filter((binding) => binding.target_kind === "offline_bundle"),
+  });
+  assert.equal(capability.canUseRemoteBackend, false);
+  assert.ok(!explainWorkbenchGuiRuntimeBoundary(capability).allowed.includes("remote_job_submission"));
+  assert.deepEqual(isWorkbenchBackendTargetAllowedForGuiCapability("https://orch.example.local", capability),
+    { ok: false, reason: "remote_unavailable" });
 });
 
 test("mobile boundary explanation forbids local runtime assumptions", () => {

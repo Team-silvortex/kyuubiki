@@ -1,13 +1,14 @@
 // Synthetic document IDs, connectivity and library replies. The Workbench
 // panel, recovery references and IndexedDB transactions run in real browsers.
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { launchIntegrationBrowser } from "./playwright-browser.shared.mjs";
-import { chromium, loadPanel } from "./workbench-checkpoint-documents.shared.mjs";
+import { chromium, draftEditor, loadPanel, offlineDocumentPage, plainTextEditor } from "./workbench-checkpoint-documents.shared.mjs";
 import { checkpointReply } from "./checkpoint-receipt.shared.mjs";
 
 function documentReplies(letter) {
@@ -421,4 +422,372 @@ test("text drafts: bilingual receipts reflow and keep keyboard control across la
     assert.deepEqual(unexpected, []);
     await context.close();
   }
+});
+
+async function sessionPage(t, receipt, holdWrites = false) {
+  const { page, unexpected } = await offlineDocumentPage(t);
+  await loadPanel(page, { panel: "session" });
+  await page.evaluate(({ receipt, holdWrites }) => {
+    const Host = parts["workbench-study-host"].WorkbenchHeadlessHost;
+    const Panel = parts["workbench-study-session"].default;
+    window.reads = [];
+    window.servedReceipt = receipt;
+    const port = {
+      lastId: () => null,
+      request: async (path, signal, body) => {
+        window.reads.push({ path, write: body !== undefined });
+        if (body || signal.aborted || path !== "/api/v1/study-sessions/" + receipt.session_id) throw Error("unexpected request");
+        return structuredClone(window.servedReceipt);
+      },
+    };
+    const documents = { ...parts["workbench-file-helpers"].browserWorkbenchDocuments };
+    window.sessionWrites = [];
+    if (holdWrites) documents.save = (name, data, signal) => new Promise(resolve => {
+      window.sessionWrites.push({ name, data, signal, resolve });
+    });
+    const host = {
+      documents,
+      backendService: { studySessions: port, readControl: () => ({ frontendRuntimeMode: "orchestrated_gui" }) },
+      session: {
+        capture: () => () => true,
+        context: { current: () => ({ projectId: receipt.project_id }), selection: {
+          subscribe: reset => { window.resetDesk = reset; return () => { window.resetDesk = null; }; },
+        } },
+      },
+    };
+    ReactDOM.createRoot(document.querySelector("main")).render(React.createElement(Host.Provider, { value: host },
+      React.createElement(Panel, { language: "zh" })));
+  }, { receipt, holdWrites });
+  const panel = page.locator("[data-study-session]");
+  await panel.locator("summary").first().click();
+  const stop = panel.locator("[data-session-stop]");
+  const idle = () => panel.locator('[data-session-phase][aria-busy="false"]').waitFor();
+  async function open(files) {
+    const event = page.waitForEvent("filechooser");
+    await panel.locator("[data-session-import]").click();
+    await (await event).setFiles(files);
+    await idle();
+    assert.equal(await page.locator('input[type="file"]').count(), 0);
+  }
+  async function verifyReads(count) {
+    assert.deepEqual(await page.evaluate(() => window.reads), Array.from({ length: count },
+      () => ({ path: "/api/v1/study-sessions/" + receipt.session_id, write: false })));
+    assert.deepEqual(unexpected, []);
+  }
+  return { page, panel, open, stop, idle, verifyReads };
+}
+
+function checkSessionWithSdk(t, input, receipt) {
+  const binary = new URL("../../sdks/rust/target/debug/examples/study_session", import.meta.url);
+  const sdk = fileURLToPath(binary) + (process.platform === "win32" ? ".exe" : "");
+  const reply = spawnSync(sdk, ["--check"], { input, encoding: "utf8", timeout: 5000 });
+  if (reply.error) throw reply.error;
+  if (!receipt) {
+    assert.equal(reply.status, 1, reply.stderr);
+    assert.equal(reply.stdout, "");
+    assert.match(reply.stderr, /invalid snapshot identity or counters/);
+    t.diagnostic("Rust SDK rejected the mismatched revision without a summary");
+    return;
+  }
+  assert.equal(reply.status, 0, reply.stderr);
+  assert.deepEqual(JSON.parse(reply.stdout), {
+    scope: "file-only", session_id: receipt.session_id, workflow_id: receipt.workflow_id,
+    revision: receipt.revision, phase: receipt.phase, resolved: receipt.receipts.length, total: receipt.total_nodes,
+  });
+  t.diagnostic("Rust SDK read the downloaded file: " + reply.stdout.trim());
+}
+
+test("session files: cancelling, rechecking and exporting cannot extend the operator's stop point", { timeout: 30000 }, async t => {
+  const receipt = JSON.parse(await readFile(new URL("../../sdks/rust/fixtures/study-session.paused.json", import.meta.url), "utf8"));
+  const first = await sessionPage(t, receipt);
+  await first.open({ name: "original.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(receipt)) });
+  await first.stop.fill("2");
+  await first.open([]);
+  assert.equal(await first.stop.inputValue(), "2", "cancel must not replace 2 with the final node");
+  await first.panel.locator("[data-session-refresh]").click();
+  await first.idle();
+  assert.equal(await first.stop.inputValue(), "2");
+  const download = first.page.waitForEvent("download");
+  await first.panel.locator("[data-session-export]").click();
+  const file = await download;
+  await first.idle();
+  assert.equal(await first.stop.inputValue(), "2");
+  assert.equal(file.suggestedFilename(), receipt.session_id + ".study-session.json");
+  const dir = await mkdtemp(path.join(tmpdir(), "workbench-session-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const saved = path.join(dir, file.suggestedFilename());
+  await file.saveAs(saved);
+  await first.verifyReads(3);
+  assert.match(await first.panel.locator('[data-session-save="download-requested"]').innerText(), /下载/);
+  await first.page.close();
+  const bytes = await readFile(saved);
+  assert.deepEqual(JSON.parse(bytes.toString("utf8")), receipt);
+  // Normal browser jobs do not require a Rust toolchain.
+  if (process.env.KYUUBIKI_STUDY_SDK_FILE_CHECK === "1") checkSessionWithSdk(t, bytes, receipt);
+
+  const next = await sessionPage(t, receipt);
+  await next.open(saved);
+  assert.equal(await next.panel.locator("[data-session-id]").inputValue(), receipt.session_id);
+  assert.equal(await next.panel.locator("[data-session-revision]").getAttribute("data-session-revision"), "1");
+  assert.equal(await next.stop.inputValue(), "3", "the sender's local edit must not change the receipt");
+  await next.verifyReads(1);
+
+  await next.stop.fill("2");
+  const mismatched = Buffer.from(JSON.stringify({ ...receipt, revision: receipt.revision + 1 }));
+  if (process.env.KYUUBIKI_STUDY_SDK_FILE_CHECK === "1") checkSessionWithSdk(t, mismatched, null);
+  for (const buffer of [Buffer.from("{"), mismatched]) {
+    await next.open({ name: "invalid.json", mimeType: "application/json", buffer });
+    assert.equal(await next.panel.getByRole("alert").count(), 1);
+    assert.equal(await next.stop.inputValue(), "2");
+    assert.equal(await next.panel.locator("[data-session-revision]").getAttribute("data-session-revision"), "1");
+    await next.verifyReads(1);
+  }
+
+  // Only the synthetic read port moves forward. There is no SDK job or real service.
+  await next.page.evaluate(() => {
+    const r = window.servedReceipt;
+    r.revision++;
+    r.segments.push({ controller: "headless", from: 1, stop_after: 2 });
+    r.receipts.push({ node_id: "b", status: "skipped" });
+  });
+  await next.open(saved);
+  assert.equal(await next.panel.locator("[data-session-submit], [data-session-export]").count(), 0);
+  assert.match(await next.panel.getByRole("alert").innerText(), /变化/);
+  assert.equal(await next.panel.locator("[data-session-id]").inputValue(), receipt.session_id);
+  await next.panel.locator("[data-session-refresh]").click();
+  await next.idle();
+  assert.equal(await next.panel.locator("[data-session-revision]").getAttribute("data-session-revision"), "2");
+  assert.equal(await next.panel.locator("[data-session-node]").count(), 2);
+  assert.equal(await next.stop.inputValue(), "3");
+  assert.equal(await next.panel.locator('[data-session-submit="advance"]').isEnabled(), true);
+  await next.verifyReads(3);
+});
+
+test("session files: reopening during a save keeps the receipt busy but allows review", async t => {
+  const receipt = JSON.parse(await readFile(new URL("../../sdks/rust/fixtures/study-session.paused.json", import.meta.url), "utf8"));
+  const { page, panel, open, stop, idle, verifyReads } = await sessionPage(t, receipt, true);
+  await page.setViewportSize({ width: 396, height: 800 });
+  const input = { name: "review.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(receipt)) };
+  const save = panel.locator("[data-session-export]");
+  await open(input);
+  await save.click();
+  await page.waitForFunction(() => window.sessionWrites.length === 1);
+  await page.evaluate(() => window.resetDesk());
+  await panel.locator('[data-session-phase="idle"]').waitFor();
+  await open(input);
+  await stop.fill("2");
+  assert.equal(await save.isDisabled(), true);
+  assert.equal(await save.getAttribute("aria-busy"), "true");
+  assert.equal(await panel.locator("[data-session-refresh]").isEnabled(), true);
+  assert.equal(await page.evaluate(() => window.sessionWrites[0].signal.aborted), true);
+  const evidence = process.env.KYUUBIKI_DOCUMENT_EVIDENCE_DIR;
+  if (evidence) await panel.screenshot({ path: path.join(evidence, "handoff-pending.png") });
+  await page.evaluate(() => window.sessionWrites[0].resolve(true));
+  await panel.locator("[data-session-export]:enabled").waitFor();
+  assert.equal(await panel.locator("[data-session-save]").count(), 0);
+  assert.equal(await stop.inputValue(), "2");
+  await verifyReads(3);
+  await save.click();
+  await page.waitForFunction(() => window.sessionWrites.length === 2);
+  await page.evaluate(() => window.sessionWrites[1].resolve(false));
+  await idle();
+  assert.equal(await panel.locator('[data-session-save="cancelled"]').count(), 1);
+  assert.equal(await stop.inputValue(), "2");
+  await verifyReads(4);
+});
+
+async function switchDraftLocale(t, start, next) {
+  const { page, name, editor, choose, unexpected } = await draftEditor(t, start);
+  const switchTo = locale => page.evaluate(async locale => {
+    window.renderDraft(locale);
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+  }, locale);
+  await choose();
+  await switchTo(next);
+  assert.equal(await page.evaluate(() => window.pendingRead.signal.aborted), false);
+  await page.evaluate(() => window.pendingRead.resolve(JSON.stringify({
+    id: "Notes", steps: [{ action: "note", payload: { title: "Hello" } }],
+  })));
+  await page.waitForFunction(() => document.querySelector("input.text-input").value === "Notes");
+  assert.equal(await name.inputValue(), "Notes");
+  assert.equal(await page.getByText(next === "zh" ? /已把 headless workflow/ : /Reloaded the headless workflow/).count(), 1);
+  assert.deepEqual(JSON.parse(await editor.inputValue()), { title: "Hello" });
+  await page.locator('[data-headless-export="json"]').click();
+  await page.waitForFunction(() => !!window.pendingSave);
+  await switchTo(start);
+  assert.equal(await page.evaluate(() => window.pendingSave.signal.aborted), false);
+  await page.evaluate(() => window.pendingSave.resolve("download-requested"));
+  await page.getByText(start === "zh" ? /已请求下载/ : /Download requested/).waitFor({ timeout: 3000 });
+  assert.deepEqual(unexpected, []);
+}
+
+for (const [start, next] of [["en", "zh"], ["zh", "en"]]) {
+  test(`draft files: a locale change keeps pending host replies (${start} to ${next} and back)`,
+    { timeout: 30000 }, t => switchDraftLocale(t, start, next));
+}
+
+test("draft imports: an invalid middle entry cannot silently renumber or replace text", { timeout: 30000 }, async t => {
+  const { page, name, editor, choose, unexpected } = await draftEditor(t, "zh");
+  const note = title => ({ action: "note", payload: { title } });
+  const open = async steps => {
+    await choose();
+    await page.evaluate(async steps => {
+      window.pendingRead.resolve(JSON.stringify({
+        schema_version: "kyuubiki.headless-workflow/v1", workflow: { id: "Imported", steps },
+      }));
+      await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    }, steps);
+  };
+  await name.fill("Local");
+  await editor.fill('{"title":"Original"}');
+  for (const invalid of [null, { payload: { title: "B" } }, { action: " " }, { action: "note", payload: [] }]) {
+    await open([note("A"), invalid, note("C")]);
+    assert.equal(await name.inputValue(), "Local");
+    assert.equal(await editor.inputValue(), '{"title":"Original"}');
+    const message = await page.locator("section > p.card-copy").last().textContent();
+    assert.match(message, /第 2 步/);
+    assert.match(message, invalid?.action === "note" ? /payload/ : /action/);
+  }
+  await open([note("A"), { action: "note" }, note("C")]);
+  await page.waitForFunction(() => document.querySelector("input.text-input").value === "Imported");
+  assert.deepEqual(await editor.evaluateAll(fields => fields.map(el => JSON.parse(el.value))), [
+    { title: "A" }, {}, { title: "C" },
+  ]);
+  assert.equal(await page.getByText(/第 2 步/).count(), 0);
+  assert.deepEqual(unexpected, []);
+});
+
+test("draft imports: unfinished edits and renames retire pending reads and errors", { timeout: 30000 }, async t => {
+  const { page, name, editor, choose, unexpected } = await draftEditor(t);
+  const complete = (fail = false) => page.evaluate(async fail => {
+    const { signal, reject, resolve } = window.pendingRead;
+    const cancelled = signal.aborted;
+    if (fail) reject(new Error("obsolete read"));
+    else resolve(JSON.stringify({ id: "imported", steps: [{ action: "note", payload: { title: "Hello" } }] }));
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    return cancelled;
+  }, fail);
+
+  await name.fill("A");
+  await editor.fill("{");
+  await choose();
+  await editor.fill('{"title":"unfinished');
+  assert.equal(await complete(), true);
+  assert.equal(await name.inputValue(), "A");
+  assert.equal(await editor.inputValue(), '{"title":"unfinished');
+  await choose();
+  await name.fill("B");
+  assert.equal(await complete(true), true);
+  assert.equal(await name.inputValue(), "B");
+  assert.equal(await page.getByText("obsolete read").count(), 0);
+
+  // A deliberately requested import can still replace an unchanged, invalid draft.
+  await choose();
+  assert.equal(await complete(), false);
+  await page.waitForFunction(() => document.querySelector("input.text-input").value === "imported");
+  assert.deepEqual(JSON.parse(await editor.inputValue()), { title: "Hello" });
+  assert.deepEqual(unexpected, []);
+});
+
+test("document editor: Escape then Tab in either direction leaves indentation untouched", async t => {
+  const original = "    Note";
+  const { page, note, unexpected } = await plainTextEditor(t, original);
+  for (const [key, side] of [["Tab", "after"], ["Shift+Tab", "before"]]) {
+    await note.focus();
+    await note.evaluate(el => el.setSelectionRange(4, 4));
+    await page.keyboard.press("Escape");
+    await page.keyboard.press(key);
+    assert.equal(await note.inputValue(), original, key);
+    assert.equal(await page.locator("button:focus").count(), 1, key);
+    assert.equal(await page.locator("button:focus").textContent(), side);
+  }
+  assert.deepEqual(await page.evaluate(() => changes), []);
+  await note.focus();
+  await note.press("Shift+Tab");
+  assert.equal(await note.inputValue(), "Note");
+  assert.deepEqual(unexpected, []);
+});
+
+test("document editor: undo, redo and native history preserve edits and selections", { timeout: 30000 }, async t => {
+  const { page, note, unexpected } = await plainTextEditor(t);
+  const select = (start, end) => note.evaluate((el, range) => el.setSelectionRange(...range), [start, end]);
+  const read = () => note.evaluate(el => [el.value, el.selectionStart, el.selectionEnd, changes.length]);
+  const undo = () => note.press("ControlOrMeta+z");
+  const redo = () => note.press("ControlOrMeta+Shift+z");
+  await note.focus();
+  await select(6, 12);
+  await undo();
+  await redo();
+  assert.deepEqual(await read(), ["first second", 6, 12, 0]);
+  await note.press("Backspace");
+  assert.deepEqual(await read(), ["first ", 6, 6, 1]);
+  await undo();
+  assert.deepEqual(await read(), ["first second", 6, 12, 2]);
+  await redo();
+  assert.deepEqual(await read(), ["first ", 6, 6, 3]);
+  await select(0, 5);
+  await redo();
+  assert.deepEqual(await read(), ["first ", 0, 5, 3]);
+  await undo();
+  await select(6, 12);
+  await page.keyboard.insertText("third");
+  await redo();
+  assert.deepEqual(await read(), ["first third", 11, 11, 5]);
+
+  // Use Chromium's edit commands rather than a second keyboard shortcut.
+  const menu = async action => assert.equal(await page.evaluate(name => document.execCommand(name), action), true);
+  await menu("undo");
+  assert.deepEqual(await read(), ["first second", 6, 12, 6]);
+  await menu("redo");
+  assert.deepEqual(await read(), ["first third", 11, 11, 7]);
+  await undo();
+  await undo();
+  assert.deepEqual(await read(), ["first second", 6, 12, 8]);
+  await redo();
+  assert.deepEqual(await read(), ["first third", 11, 11, 9]);
+
+  await page.evaluate(() => replaceNote("alpha\n    beta"));
+  await page.waitForFunction(() => document.querySelector("textarea").value === "alpha\n    beta");
+  await select(1, 7);
+  await undo();
+  assert.deepEqual(await read(), ["alpha\n    beta", 1, 7, 9]);
+  await note.press("Shift+Tab");
+  assert.deepEqual(await read(), ["alpha\nbeta", 1, 6, 10]);
+  await undo();
+  assert.deepEqual(await read(), ["alpha\n    beta", 1, 7, 11]);
+
+  // Synthetic IME candidates must not become history entries or consume redo on cancellation.
+  await page.evaluate(() => replaceNote("one\r\ntwo"));
+  await page.waitForFunction(() => document.querySelector("textarea").value === "one\ntwo");
+  const compose = last => note.evaluate((el, final) => {
+    el.setSelectionRange(4, 7, "backward");
+    el.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    for (const text of ["ni", final]) {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(el, "one\n" + text);
+      el.dispatchEvent(new InputEvent("input", { bubbles: true, isComposing: true, inputType: "insertCompositionText" }));
+    }
+    el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: final }));
+  }, last);
+  await compose("你");
+  assert.equal(await page.evaluate(() => changes.at(-1)), "one\r\n你");
+  await undo();
+  assert.deepEqual((await read()).slice(0, 3), ["one\ntwo", 4, 7]);
+  assert.equal(await note.evaluate(el => el.selectionDirection), "backward");
+  await compose("two");
+  await redo();
+  assert.equal(await note.inputValue(), "one\n你");
+  await note.press("Control+Alt+z");
+  assert.equal(await note.inputValue(), "one\n你");
+
+  await page.evaluate(() => replaceNote("a\rb\nc"));
+  await page.waitForFunction(() => document.querySelector("textarea").value === "a\nb\nc");
+  await select(2, 3);
+  await note.press("Backspace");
+  assert.equal(await note.inputValue(), "a\n\nc");
+  await note.press("d");
+  assert.equal(await page.evaluate(() => changes.at(-1)), "a\rd\nc");
+  await undo();
+  await note.press("Tab");
+  assert.equal(await page.evaluate(() => changes.at(-1)), "a\r    \nc");
+  assert.deepEqual(unexpected, []);
 });

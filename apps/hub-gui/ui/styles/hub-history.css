@@ -69,6 +69,7 @@
 
 .hub-history-item__summary strong {
   font-size: 0.95rem;
+  overflow-wrap: anywhere;
 }
 
 .hub-history-item__meta {
@@ -116,6 +117,31 @@
   flex-shrink: 0;
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+
+#bundle-history-details .hub-history-item {
+  flex-wrap: wrap;
+}
+
+#bundle-history-details .hub-history-item__summary {
+  align-self: stretch;
+  min-inline-size: min(20rem, 100%);
+  max-inline-size: 100%;
+}
+
+#bundle-history-details .hub-history-item__controls {
+  max-inline-size: 100%;
+}
+
+#bundle-history-warning {
+  margin: 0;
+  color: var(--dock-warning);
+  overflow-wrap: anywhere;
+  scroll-margin-block: 0.5rem;
+}
+
+#bundle-history-warning.history-success {
+  color: var(--dock-text);
 }
 
 /* A workload has more actions than an ordinary history row. Give its identity

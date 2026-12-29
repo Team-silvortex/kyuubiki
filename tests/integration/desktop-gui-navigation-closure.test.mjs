@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   assertNoPageErrors,
@@ -9,6 +10,92 @@ import {
   createWorkbenchRegressionEnvironment,
 } from "./workbench-shell-regression.shared.mjs";
 import { launchIntegrationBrowser } from "./playwright-browser.shared.mjs";
+
+async function openHelp(t) {
+  const browser = await launchIntegrationBrowser(chromium);
+  t.after(() => browser.close());
+  const page = await browser.newPage({ offline: true, serviceWorkers: "block", viewport: { width: 320, height: 560 } });
+  const shelf = "/apps/hub-gui/ui/docs/";
+  const pages = new Set([
+    ...["index.html", "current-line.html", "installation-integrity.html", "docs.css"].map(name => shelf + name),
+    "/docs/book.html", "/docs/book-ch08-reading-paths.html", "/docs/tutorial-recovery.html",
+  ]);
+  // Only the checked-in markup and CSS. Never resolve or follow external references.
+  await page.route("**/*", async route => {
+    const { origin, pathname } = new URL(route.request().url());
+    if (origin !== "https://help.invalid" || !pages.has(pathname)) return route.abort();
+    return route.fulfill({
+      body: await readFile(new URL("../.." + pathname, import.meta.url)),
+      contentType: pathname.endsWith(".css") ? "text/css" : "text/html; charset=utf-8",
+    });
+  });
+  page.setDefaultTimeout(5_000);
+  const visit = path => page.goto("https://help.invalid" + path);
+  return { page, visit, shelf };
+}
+
+test("Hub help: narrow cards and long examples leave both page edges visible", async t => {
+  const { page, visit, shelf } = await openHelp(t);
+  await visit(shelf + "installation-integrity.html");
+  const width = () => page.evaluate(() => document.documentElement.scrollWidth);
+  assert.ok(await width() <= 320, "nested card must fit without page-wide scrolling");
+  const longLine = "Long example ".repeat(20);
+  await page.locator(".docs-card").first().evaluate((el, text) => {
+    const example = el.appendChild(document.createElement("pre"));
+    example.textContent = text;
+    example.id = "example";
+  }, longLine);
+  assert.ok(await width() <= 320);
+  assert.equal(await page.locator("#example").evaluate(el => {
+    el.scrollLeft = el.scrollWidth;
+    return el.scrollLeft + el.clientWidth >= el.scrollWidth - 1 && getComputedStyle(el).overflowX !== "hidden";
+  }), true, "a long example is still readable to the last word");
+});
+
+test("Hub help: body links stay legible on the dark shelf", async t => {
+  const { page, visit, shelf } = await openHelp(t);
+  await visit(shelf + "current-line.html");
+  const colors = await page.locator(".docs-card :is(li, p) a:not(.docs-link)").evaluateAll(links =>
+    links.map(link => getComputedStyle(link).color.match(/\d+/g).map(Number)));
+  assert.ok(colors.length > 0);
+  for (const [r, g, b] of colors) assert.ok(r + g + b > 460, "light link on a dark card, not browser default blue");
+});
+
+test("Hub help: narrow tables keep column names aligned with their data", async t => {
+  const { page, visit } = await openHelp(t);
+  await visit("/docs/tutorial-recovery.html");
+  const table = page.locator("table.docs-table").first();
+  const headings = table.getByRole("columnheader");
+  assert.ok(await headings.count() > 1, "narrow view must retain the header row");
+  const first = table.locator("tbody tr").first().locator("td");
+  assert.equal(await headings.count(), await first.count());
+  for (let i = 0; i < await first.count(); ++i) {
+    const heading = await headings.nth(i).boundingBox();
+    const cell = await first.nth(i).boundingBox();
+    assert.ok(heading && cell && Math.abs(heading.x - cell.x) < 1 && heading.width > 60);
+  }
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+});
+
+test("Hub help: role shortcuts open their named reading path, not an unrelated chapter", async t => {
+  const { page, visit, shelf } = await openHelp(t);
+  await visit(shelf + "index.html");
+  const roles = page.locator(".docs-role-card[href*='book']");
+  assert.equal(await roles.count(), 8);
+  for (let i = 0; i < 8; ++i) {
+    const link = roles.nth(i);
+    const name = (await link.innerText()).trim();
+    await link.focus();
+    await link.press("Enter");
+    await page.waitForURL(url => url.pathname.startsWith("/docs/"));
+    const target = page.locator("li:target");
+    assert.equal(await target.count(), 1, name);
+    assert.equal(await target.locator("strong").innerText(), name);
+    const box = await target.boundingBox();
+    assert.ok(box && box.y >= 0 && box.y < 560, name);
+    await page.goBack();
+  }
+});
 
 async function assertVisibleSurface(page, selector, label) {
   const surface = await page.locator(selector).evaluate((element) => {
@@ -286,6 +373,7 @@ test("toolbar action menus stay in context across keyboard, mouse and scripted n
   await page.locator("#command-palette").waitFor();
   await menu.waitFor({ state: "hidden" });
   await page.keyboard.press("Escape");
+  assert.ok(await trigger.evaluate(node => node === document.activeElement));
   await trigger.click();
   await menu.waitFor();
   await page.evaluate(() => window.__kyuubikiGui.invoke("nav/chooseTask", { task: "browse" }));

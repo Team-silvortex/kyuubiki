@@ -11,7 +11,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryDispatchGuard do
 
   def claim(job_id, recovery, session, reason, max_attempts, journal \\ Journal) do
     with :ok <- dispatch_reason(recovery, reason),
-         :ok <- attempt_available(recovery, max_attempts),
+         :ok <- attempt_available(recovery, max_attempts, reason),
          {:ok, claimed, claim} <- Envelope.claim(recovery, session, reason),
          :ok <- verify_solve_checkpoints(claimed, job_id),
          :ok <- verify_branch_checkpoints(claimed, job_id),
@@ -62,6 +62,9 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryDispatchGuard do
 
   def next_action(:workflow_completion_checkpoint_invalid),
     do: "inspect_completion_checkpoint_without_reexecuting_workflow"
+
+  def next_action(:invalid_study_checkpoint),
+    do: "inspect_study_session_without_reexecuting_workflow"
 
   def next_action(_reason), do: "supply_verified_checkpoint_or_resubmit"
 
@@ -116,12 +119,19 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryDispatchGuard do
     do: :ok
 
   defp dispatch_reason(_recovery, :initial), do: {:error, :workflow_already_dispatched}
+  defp dispatch_reason(%{"state" => "paused", "study_session" => %{}}, {:advance, _}), do: :ok
+  defp dispatch_reason(_recovery, {:advance, _}), do: {:error, :study_session_conflict}
+  defp dispatch_reason(%{"state" => "paused"}, _), do: {:error, :study_session_conflict}
   defp dispatch_reason(_recovery, _reason), do: :ok
 
-  defp attempt_available(%{"attempt" => attempt}, max_attempts)
+  defp attempt_available(%{"attempt" => attempt}, max_attempts, {:advance, _})
+       when is_integer(attempt) and attempt > 0 and attempt <= max_attempts,
+       do: :ok
+
+  defp attempt_available(%{"attempt" => attempt}, max_attempts, _reason)
        when is_integer(attempt) and attempt < max_attempts,
        do: :ok
 
-  defp attempt_available(_recovery, _max_attempts),
+  defp attempt_available(_recovery, _max_attempts, _reason),
     do: {:error, :workflow_recovery_attempts_exhausted}
 end

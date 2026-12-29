@@ -20,7 +20,7 @@ import {
 } from "@/components/workbench/workbench-extended-language-copy";
 import { WorkbenchUxGuardrailCard } from "@/components/workbench/workbench-ux-guardrail-card";
 import { buildWorkbenchUxGuardrailSummary } from "@/components/workbench/workbench-ux-guardrails";
-import { applyWorkbenchGovernancePatch, buildWorkbenchGovernanceConfig, buildWorkbenchGovernanceRows } from "@/lib/workbench/governance";
+import { applyWorkbenchGovernancePatch, buildWorkbenchGovernanceConfig, buildWorkbenchGovernanceRows, credentialPresence } from "@/lib/workbench/governance";
 import {
   persistWorkbenchApiBaseUrl,
   readPersistedWorkbenchApiBaseUrl,
@@ -185,7 +185,8 @@ export function WorkbenchSystemSidebarMount({
     topology: controlWindowTopology,
   });
   const governanceConfig = buildWorkbenchGovernanceConfig({
-    frontendRuntimeMode, directMeshEndpointsText, controlPlaneApiToken, clusterApiToken, directMeshApiToken,
+    frontendRuntimeMode, directMeshEndpointsText,
+    credentials: credentialPresence({ controlPlaneApiToken, clusterApiToken, directMeshApiToken }),
   });
   const governanceRows = buildWorkbenchGovernanceRows(governanceConfig);
   const installedLanguagePackRows = buildWorkbenchLanguagePackPresentation(language, languagePacks);

@@ -180,6 +180,22 @@ readback). A provider is not a control plane. Each owner needs execution,
 contract, UX closure, security and recovery evidence. Desktop model credentials
 remain a separately scoped Hub security obligation.
 
+The [December 28 review](../reports/tensor-recalibration-20261228.md)
+distinguishes **starting a job from a draft** (Rust SDK), **continuing the
+same graph** (Workbench and Rust) and **recovering a committed boundary**
+(Orchestra). These use existing coordinates. No host owns a new scheduler.
+Treat the installed round trip as a separate requirement: local source runs
+do not qualify installed recovery, Lese control or other SDK languages.
+See [the ownership table](app-runtime-boundaries.md#what-survives-changing-hosts).
+
+The [December 29 review](../reports/tensor-recalibration-20261229.md)
+separates **viewing progress**, **taking control** and **handing back a
+changed goal**. A file receipt identifies a write, not the user's latest
+selection. A new selection can retire a view's right to apply a reply without
+cancelling the write. The installed handback needs evidence of both revisions,
+the work actually reused and the remaining decisions. It cannot reuse the
+takeover receipt as proof.
+
 In the generated JSON, `evidence_grade_calibration.by_module` and
 `by_paradigm` count required coordinates and their named scenarios.
 `by_dimension` counts each required grade once per coordinate, separately

@@ -4,11 +4,15 @@ import assert from "node:assert/strict";
 import type { HeadlessResultsApiClient } from "@/lib/api/headless-results-client";
 import type { ProjectApiClient } from "@/lib/api/project-client";
 import type { RuntimeApiClient } from "@/lib/api/runtime-client";
-import { runHeadlessExecutionBatch } from "@/lib/scripting/workbench-headless-execution";
-import type { HeadlessWorkflowExecutionBatch } from "@/lib/scripting/workbench-headless-workflow-export";
+import { executeHeadlessBatch } from "@/lib/workbench/headless-execution-core";
+import type { HeadlessWorkflowExecutionBatch } from "@/lib/api/headless-handoff-types";
 
 function literal(value: unknown) {
   return { kind: "literal" as const, value };
+}
+
+function step(action: string, payload: unknown = {}, index = 0) {
+  return { action, guidanceNotes: [], index, payload: literal(payload), risk: "normal" as const };
 }
 
 function batch(steps: HeadlessWorkflowExecutionBatch["steps"]): HeadlessWorkflowExecutionBatch {
@@ -45,7 +49,7 @@ test("headless execution batch uses injected project and runtime clients", async
     },
   } as unknown as RuntimeApiClient;
 
-  const result = await runHeadlessExecutionBatch(
+  const result = await executeHeadlessBatch(
     batch([
       { action: "service_health", guidanceNotes: [], index: 0, payload: literal({}), risk: "normal" },
       {
@@ -70,7 +74,6 @@ test("headless execution batch uses injected project and runtime clients", async
         risk: "normal",
       },
     ]),
-    undefined,
     { projectClient, runtimeClient },
   );
 
@@ -97,7 +100,7 @@ test("headless execution batch uses injected result client for direct mesh resul
     },
   } as unknown as HeadlessResultsApiClient;
 
-  const result = await runHeadlessExecutionBatch(
+  const result = await executeHeadlessBatch(
     batch([
       {
         action: "result_fetch",
@@ -107,7 +110,6 @@ test("headless execution batch uses injected result client for direct mesh resul
         risk: "normal",
       },
     ]),
-    undefined,
     { headlessResultsClient },
   );
 
@@ -128,7 +130,7 @@ test("headless job wait rejects unknown backend statuses instead of polling to t
   } as unknown as RuntimeApiClient;
 
   await assert.rejects(
-    runHeadlessExecutionBatch(
+    executeHeadlessBatch(
       batch([
         {
           action: "job_wait",
@@ -138,9 +140,122 @@ test("headless job wait rejects unknown backend statuses instead of polling to t
           risk: "normal",
         },
       ]),
-      undefined,
       { runtimeClient },
     ),
     /Unexpected job status.*mystery/,
   );
+});
+
+test("partial hosts preflight the entire batch before the first write or event", async () => {
+  const calls: string[] = [];
+  const projectClient = {
+    async createProject() { calls.push("write"); throw Error("unexpected write"); },
+  };
+  for (const [action, expected] of [
+    ["service_health", /fetchHealth/],
+    ["result_fetch", /fetchResultRecord/],
+    ["model_create", /createModel/],
+    ["unsupported", /Unsupported headless execution action/],
+  ] as const) {
+    await assert.rejects(executeHeadlessBatch(
+      batch([step("project_create"), step(action, {}, 1)]),
+      { projectClient }, event => calls.push(event.message),
+    ), expected);
+  }
+  assert.deepEqual(calls, []);
+});
+
+test("an output-dependent result route needs both readers, a literal only its own", async () => {
+  const calls: string[] = [];
+  const clients = { headlessResultsClient: {
+    async fetchResultRecord(id: string) {
+      calls.push(id);
+      return { job_id: id, result: { energy: 42 } };
+    },
+  } };
+  const request = batch([{
+    ...step("result_fetch"),
+    payload: { kind: "object", fields: { job_id: literal("id"), direct_mesh: literal(false) } },
+  }]);
+  await executeHeadlessBatch(request, clients);
+  request.steps.push({
+    ...step("result_fetch", {}, 1),
+    payload: { kind: "object", fields: {
+      direct_mesh: { kind: "binding", source: { kind: "step_result", step: 0, output: "direct" } },
+    } },
+  });
+  await assert.rejects(executeHeadlessBatch(request, clients), /fetchDirectMeshResultRecord/);
+  assert.deepEqual(calls, ["id"]);
+});
+
+test("changing the backend after a write never replays it or runs the next step", async () => {
+  let current = true;
+  const calls: string[] = [];
+  await assert.rejects(executeHeadlessBatch(batch([step("project_create"), step("result_fetch", {}, 1)]), {
+    captureAuthority: () => () => current,
+    projectClient: {
+      async createProject() {
+        calls.push("write");
+        current = false;
+        return { project: { project_id: "first", name: "first" } } as never;
+      },
+    },
+    headlessResultsClient: { async fetchResultRecord() { throw Error("unexpected read"); } },
+  }, event => calls.push(event.message)), /backend changed/);
+  assert.deepEqual(calls, ["[step 0] start project_create", "write"]);
+});
+
+test("switching hosts inside a multi-call action stops before the fallback request or solve", async () => {
+  for (const operation of ["solve_from_model_version", "result_fetch"]) {
+    let current = true;
+    const calls: string[] = [];
+    const request = batch([step(operation, { job_id: "job", model_version_id: "v1", prefer_job_result: true })]);
+    await assert.rejects(executeHeadlessBatch(request, {
+      captureAuthority: () => () => current,
+      projectClient: { async fetchModelVersion() {
+        calls.push("version");
+        current = false;
+        return { version: { version_id: "v1" } } as never;
+      } },
+      runtimeClient: {
+        async fetchJobStatus() {
+          calls.push("job");
+          current = false;
+          return { job: { job_id: "job" } } as never;
+        },
+        async createDirectMeshSolve() { throw Error("unexpected solve"); },
+      },
+      headlessResultsClient: { async fetchResultRecord() { throw Error("unexpected fallback"); } },
+    }), /backend changed/);
+    assert.deepEqual(calls, [operation === "result_fetch" ? "job" : "version"]);
+  }
+});
+
+test("batch readback must match the requested job or version", async () => {
+  const clients = {
+    runtimeClient: {
+      async fetchJobStatus() { return { job: { job_id: "other" } } as never; },
+      async createDirectMeshSolve() { throw Error("unexpected solve"); },
+    },
+    headlessResultsClient: { async fetchResultRecord() { return { job_id: "other", result: {} }; } },
+    projectClient: { async fetchModelVersion() { return { version: { version_id: "other" } } as never; } },
+  };
+  for (const action of ["job_fetch", "job_wait", "result_fetch"]) {
+    await assert.rejects(executeHeadlessBatch(batch([step(action, { job_id: "expected" })]), clients), /another job/);
+  }
+  await assert.rejects(executeHeadlessBatch(batch([
+    step("solve_from_model_version", { model_version_id: "v1" }),
+  ]), clients), /model version changed/);
+});
+
+test("a caller changing the original steps or method after preflight cannot redirect a later read", async () => {
+  const request = batch([step("result_fetch", {job_id:"original"})]);
+  const clients = {
+    headlessResultsClient: { async fetchResultRecord(id: string) { return { job_id:id, result:{ value:1 } }; } },
+  };
+  const response = await executeHeadlessBatch(request, clients, () => {
+    request.steps[0].payload = literal({ job_id:"replacement" });
+    clients.headlessResultsClient.fetchResultRecord = async () => { throw Error("unexpected reroute"); };
+  });
+  assert.deepEqual(response.steps[0].result, { job_id:"original", result:{value:1} });
 });

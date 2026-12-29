@@ -33,6 +33,8 @@ mod release_readiness;
 mod self_test;
 #[cfg(test)]
 mod store_recalibration_tests;
+#[cfg(test)]
+mod study_handoff_tests;
 
 type RunnerResult<T> = Result<T, String>;
 

@@ -1,6 +1,7 @@
 "use client";
 
 import type { buildWorkbenchMainShellComposition } from "./workbench-main-shell-composition";
+import type { InspectorRequest } from "./workbench-inspector-types";
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import {
   type WorkbenchUiChunkId,
@@ -35,7 +36,7 @@ type WorkbenchMainShellMountProps = ReturnType<typeof buildWorkbenchMainShellCom
   standalone: boolean;
   onRevealTools: () => void;
   onRevealInspector: () => void;
-  inspectorRequest?: { page: "result" | "properties" };
+  inspectorRequest?: InspectorRequest;
 };
 
 export function WorkbenchMainShellMount(props: WorkbenchMainShellMountProps) {

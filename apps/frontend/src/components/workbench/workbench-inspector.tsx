@@ -150,7 +150,7 @@ function WorkbenchInspectorInner({
       setStatusPage("properties");
     } else {
       setInspectorTab("result");
-      setResultPage("summary");
+      setResultPage(inspectorRequest.resultPage ?? "summary");
     }
     panelRef.current?.focus({ preventScroll: true });
     panelRef.current?.scrollIntoView({ block: "nearest" });

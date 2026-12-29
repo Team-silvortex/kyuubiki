@@ -24,6 +24,7 @@ export type WorkflowBridgeContract = {
   };
   transform: {
     scale: number;
+    reference_temperature?: number;
     reduction: string;
     default_value: number;
   };
@@ -240,6 +241,7 @@ export function resolveBridgeContractForOperator(
       },
       transform: {
         scale: typeof transform?.scale === "number" ? transform.scale : fallback?.transform.scale ?? 1,
+        ...(transform?.reference_temperature !== undefined && { reference_temperature: transform.reference_temperature }),
         reduction:
           typeof transform?.reduction === "string"
             ? transform.reduction

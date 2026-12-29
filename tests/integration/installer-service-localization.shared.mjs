@@ -45,7 +45,7 @@ export async function assertInstallerServiceLanguageMatrix(page) {
         throw new Error("mock stream unavailable");
       }
       return command === "read_runtime_log"
-        ? { service: payload.service, rendered: window.__serviceLocaleFixture.raw } : result;
+        ? { service: payload.payload.service, rendered: window.__serviceLocaleFixture.raw } : result;
     };
   });
   await page.locator('.sidebar-tab[data-tab="services"]').click();

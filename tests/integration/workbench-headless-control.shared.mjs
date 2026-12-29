@@ -28,7 +28,21 @@ function near(v,w) {
   assert.ok(Number.isFinite(v) && Math.abs(v-w)<=Math.abs(w)*1e-9+1e-14, v+" != "+w);
 }
 
-export async function compareHeadless({api,ports,observeAgents,request,out}) {
+export async function runStudyController(api, controller, request) {
+  const endpoint=new URL(api);
+  assert.equal(endpoint.hostname,"127.0.0.1");
+  assert.ok(["callback","lese"].includes(controller));
+  const run=await execute(controller==="callback"?callback:managed,["--execute",endpoint.port],JSON.stringify(request)+"\n");
+  assert.equal(run.controller,controller);
+  assert.deepEqual(run.steps,["Submit","Wait","ReadResult"]);
+  assert.equal(run.record.schema_version,"kyuubiki.study-receipt/v1");
+  assert.equal(run.record.solve_kind,request.solve_kind);
+  assert.equal(run.record.job_id,run.job_id);
+  assert.deepEqual(run.record.result.input,request.payload);
+  return run;
+}
+
+export async function compareHeadless({api,ports,observeAgents,request,out,exchange}) {
   const endpoint=new URL(api);
   assert.equal(endpoint.hostname,"127.0.0.1");
   assert.equal(request.solve_kind,"truss_3d");
@@ -67,9 +81,7 @@ export async function compareHeadless({api,ports,observeAgents,request,out}) {
       assert.ok(run.steps.every(s=>s.status==="executed" && s.result_preview.job_id===jobId));
       record=run.steps[2].result_preview;
     } else {
-      const run=await execute(controller==="callback"?callback:managed,["--execute",endpoint.port],input);
-      assert.equal(run.controller,controller);
-      assert.deepEqual(run.steps,["Submit","Wait","ReadResult"]);
+      const run=await exchange(controller,request);
       jobId=run.job_id;
       record=run.record;
     }

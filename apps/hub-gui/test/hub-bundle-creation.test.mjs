@@ -27,6 +27,29 @@ test("bundle creation previews POSIX, Windows, UNC, Unicode and extension-safe t
   }
 });
 
+test("bundle creation sends the same portable stem shown in the preview", () => {
+  const directory = "/documents";
+  for (const [input, name] of [
+    ["Notes.kyuubiki.kyuubiki", "Notes"],
+    ["材料.Kyuubiki.KYUUBIKI", "材料"],
+    ["draft.kyuubiki.kyuubiki.kyuubiki", "draft"],
+    ["chapter.kyuubiki.old", "chapter.kyuubiki.old"],
+    ["notes.2", "notes.2"],
+    ["Notes.\u212Ayuubiki.kyuubiki", "Notes.\u212Ayuubiki"],
+    ["Memo.kyuubi\u212Ai", "Memo.kyuubi\u212Ai"],
+  ]) {
+    const target = bundleCreationTarget(directory, input);
+    assert.deepEqual(target, {
+      valid: true, payload: { path: directory + "/" + name + ".kyuubiki", parentPath: directory, name },
+    }, input);
+    // The native named create operation accepts a stem or a file name.
+    assert.deepEqual(bundleCreationTarget(directory, target.payload.name), target);
+  }
+  for (const input of [".kyuubiki.kyuubiki", "Notes\u00a0.kyuubiki", "Notes\u3000.KYUUBIKI", " .kyuubiki.kyuubiki"]) {
+    assert.deepEqual(bundleCreationTarget(directory, input), { valid: false, field: "name" }, input);
+  }
+});
+
 test("invalid names and relative paths cannot enable a bundle creation request", () => {
   for (const name of ["", ".", "..", "../escape", "sub/name", "sub\\name", "bad:name", "CON", "con.txt", "NUL", "COM1", "LPT9",
     "bad?", "bad*", 'bad"', "bad<", "bad>", "bad|", "bad\nname", "bad\0name", "trailing.", "space .kyuubiki", ".kyuubiki", "x".repeat(201), "研".repeat(67)]) {
@@ -50,11 +73,12 @@ test("recent project search and both empty states cover every selectable languag
   const english = recentProjectCopy("en");
   for (const language of Object.keys(DESKTOP_LANGUAGE_LABELS)) {
     const copy = recentProjectCopy(language);
-    for (const key of ["search", "empty", "noMatch"]) {
+    for (const key of ["search", "empty", "noMatch", "historyWarning", "createUnconfirmed", "historyChanged"]) {
       assert.ok(copy[key].trim(), language);
       if (language !== "en") assert.notEqual(copy[key], english[key], language);
     }
     assert.notEqual(copy.empty, copy.noMatch);
+    assert.notEqual(copy.historyChanged, copy.historyWarning);
   }
 });
 
@@ -87,7 +111,7 @@ test("creation history records the attempted target on failure and the native ta
   assert.equal(elements.projectBundlePath.value, "/tmp/previous.kyuubiki");
   assert.equal(entries[0].bundlePath, "/tmp/next");
   await runProjectBundleAction({ ...options,
-    invokeTauri: async () => JSON.stringify({ path: "/tmp/next.kyuubiki" }),
+    invokeTauri: async () => JSON.stringify({ created: true, path: "/tmp/next.kyuubiki" }),
   });
   assert.equal(entries[1].bundlePath, "/tmp/next.kyuubiki");
 });

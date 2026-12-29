@@ -25,6 +25,12 @@
                         <label for="home-study-route" id="home-study-route-label"></label>
                         <select id="home-study-route"></select>
                         <p id="home-study-help"></p>
+                        <div class="study-composer__reference">
+                          <label for="home-study-reference" id="home-study-reference-label"></label>
+                          <input type="text" id="home-study-reference" autocomplete="off" autocapitalize="none" spellcheck="false"
+                            dir="ltr" aria-describedby="home-study-reference-note" />
+                          <span id="home-study-reference-note" role="status"></span>
+                        </div>
                       </details>
                       <output id="home-study-hint" for="home-study-request home-study-route"></output>
                       <select id="home-study-checkpoints" hidden></select>
@@ -212,6 +218,7 @@
                   <button data-action="open-workbench" id="bundles-action-open-workbench">Open workbench</button>
                 </div>
                 <p class="desktop-shell-note hub-bundle-feedback" id="bundle-feedback" role="status"></p>
+                <p class="desktop-shell-note" id="bundle-history-warning" role="status" hidden></p>
                 <details class="hub-bundle-details" id="bundle-advanced-tools">
                   <summary data-bundle-copy="advanced">Advanced tools</summary>
                   <div class="hub-control-grid hub-control-grid--stacked">

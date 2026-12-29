@@ -283,6 +283,7 @@ export function collectHubElements(document) {
   projectBundleComparePath: document.getElementById("project-bundle-compare-path"),
   projectBundleOutPath: document.getElementById("project-bundle-out-path"),
   projectBundleOutput: document.getElementById("project-bundle-output"),
+  bundleHistoryWarning: document.getElementById("bundle-history-warning"),
   workloadCatalogUrl: document.getElementById("workload-catalog-url"),
   workloadLabel: document.getElementById("workload-label"),
   workloadImportInput: document.getElementById("workload-import-input"),

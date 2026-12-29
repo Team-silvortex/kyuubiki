@@ -1,5 +1,8 @@
 import type { Truss3dJobInput } from "../api/fem-3d";
 import { resolveMemberJobInput } from "../api/fem-shared.ts";
+import { resolveAxialBarJobInput } from "../api/fem-study-input.ts";
+import type { StudyModelInputs } from "../models/modeler-types";
+import { selectStudyModel } from "../models/study-snapshot.ts";
 
 // Only compact, unbound drafts cross this in-memory boundary. Large models need
 // the artifact path; saved projects require a separately verified version.
@@ -48,4 +51,46 @@ export function prepareTrussStudy(model: Truss3dJobInput) {
       }),
     },
   };
+}
+
+export function prepareDraftStudy(inputs: StudyModelInputs) {
+  const selected = selectStudyModel(inputs);
+  switch (selected.kind) {
+    case "truss_3d":
+      return prepareTrussStudy(selected.model);
+    case "axial_bar_1d": {
+      const payload = resolveAxialBarJobInput(selected.model);
+      if (![payload.length, payload.area].every(n => Number.isFinite(n) && n > 0) ||
+        !Number.isFinite(payload.tip_force) || !Number.isSafeInteger(payload.elements) ||
+        payload.elements < 1 || payload.elements > 1024) throw Error("study:invalid_input");
+      return { solve_kind: selected.kind, payload } as const;
+    }
+    default:
+      throw Error("study:unsupported_kind");
+  }
+}
+
+export type DraftStudy = ReturnType<typeof prepareDraftStudy>;
+
+export type DraftStudyState = {
+  studyKind: string;
+  frontendRuntimeMode: string;
+  selectedProjectId: string | null;
+  selectedModelId: string | null;
+  selectedVersionId: string | null;
+  projectCatalogLoaded: boolean;
+  projectCatalogReadFailed: boolean;
+  editingGeometry: boolean;
+};
+
+// Availability must not require serializing a model or reading the script/store UI.
+export function exchangeDraftKind(state: DraftStudyState): DraftStudy["solve_kind"] | null {
+  const { studyKind } = state;
+  if (studyKind !== "truss_3d" && studyKind !== "axial_bar_1d") return null;
+  if (state.frontendRuntimeMode !== "orchestrated_gui" ||
+      !state.projectCatalogLoaded || state.projectCatalogReadFailed || state.editingGeometry ||
+      state.selectedProjectId !== null || state.selectedModelId !== null || state.selectedVersionId !== null) {
+    return null;
+  }
+  return studyKind;
 }

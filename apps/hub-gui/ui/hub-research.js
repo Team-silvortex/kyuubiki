@@ -4,7 +4,7 @@ import { confirmHub } from "./hub-confirmation.js";
 import { createBeamAdvisor } from "./hub-beam-advisor.js";
 import { prepareResearchRuntime } from "./hub-study-runtime.js";
 import { bindStudyComposer } from "./hub-study-composer.js";
-import { bindHarnessContinuation } from "./hub-harness-continuation.js";
+import { bindHarnessContinuation, harnessBookmarks } from "./hub-harness-continuation.js";
 import { bindStudyForms } from "./hub-study-forms.js";
 import { studyRoute } from "./hub-study-routes.js";
 import { missionLabels } from "./hub-research-copy.js";
@@ -293,6 +293,7 @@ export function bindResearch({ e, state, vault, picker, showStudyHome, setAssist
     forms, open, showStudyHome, free:value=>selectMode(value?"harness":"batch"),
   });
   const continuation=bindHarnessContinuation({byId,composer,context,language:()=>state.language,
+    index:harnessBookmarks(()=>localStorage),
     busy:()=>!!active() || !!session || !!receipt});
   // "Lese" is a group toggle. Its default child is the rack, not another task.
   for (const {button,mode:id} of [...modes,{button:"lese",mode:"lese"}]) byId(button).addEventListener("click", () => {
@@ -457,7 +458,7 @@ export function bindResearch({ e, state, vault, picker, showStudyHome, setAssist
     const mirrored = authored() && reverse.checked, authoredLese = authoredMode();
     const handoff=free() ? continuation.choice() : undefined;
     if (handoff) {
-      try { continuation.index.check(); }
+      try { continuation.checkIndex(); }
       catch { return feedback(harnessStatus(state.language,{issue:"checkpoint_index"}),"failed",false); }
     }
     const bindScripts = scripted() && !free() && bind.checked;
@@ -612,8 +613,8 @@ export function bindResearch({ e, state, vault, picker, showStudyHome, setAssist
           connection:config,authoredLese,handoff,record,notify:task.panel.notify});
         if (outcome.saved || (handoff?.resume && (outcome.phase==="done" || outcome.archivedThrough))) {
           try {
-            if (outcome.saved) continuation.index.remember(outcome.saved);
-            else continuation.index.forget(handoff.resume);
+            if (outcome.saved) continuation.saved(outcome.saved);
+            else continuation.consumed(handoff.resume);
           } catch { outcome.issue="checkpoint_index"; }
           continuation.reset();
         }

@@ -5,6 +5,7 @@ const keys = [
   "name", "source", "bind", "project", "empty", "detached", "manual", "unsaved",
   "saved", "confirmDelete", "confirmDiscard", "conflict", "unavailable", "invalid", "size", "duplicate",
   "sensitive", "target", "nameHint", "stale", "selected", "onlyModel", "noMatch",
+  "selectFile",
 ] as const;
 
 const labels: Record<string, readonly string[]> = {
@@ -17,6 +18,7 @@ const labels: Record<string, readonly string[]> = {
     "Could not confirm the save. Check the project service and reload before making another change.", "Use a nonempty UTF-8 .lese file.", "Max. 32 files, 64 KiB each, 256 KiB total and 256 bindings.", "That file name or ID is already in use.",
     "Remove credentials from the source first.", "A binding is out of date. Refresh the project library.", "1–64 letters (A–Z), digits, hyphens or underscores, then .lese. Start with a letter or digit.", "The project or service changed. Reopen this editor.",
     "Selected model", "Only this model", "No scripts attached to this model. Clear the filter to attach an existing script.",
+    "Select a file from the list.",
   ],
   "zh": [
     "新建", "导入 .lese", "重新加载", "关闭",
@@ -27,6 +29,7 @@ const labels: Record<string, readonly string[]> = {
     "未能确认保存结果，请检查项目服务并重新加载后再修改。", "请选择内容非空、编码为 UTF-8 的 .lese 文件。", "最多 32 个文件，单个 64 KiB，总计 256 KiB，最多 256 个挂载。", "文件名或 ID 已被占用。",
     "请先移除源码中的凭证。", "挂载对象已变化，请刷新项目库。", "用 1 至 64 个英文字母、数字、短横线或下划线，以字母或数字开头，以 .lese 结尾。", "工程或服务已更改，请重新打开编辑器。",
     "选中模型", "只看当前模型", "当前模型尚未挂载脚本。取消筛选后可挂载已有脚本。",
+    "请从列表中选择文件。",
   ],
   "zh-tw": [
     "新增", "匯入 .lese", "重新載入", "關閉",
@@ -37,6 +40,7 @@ const labels: Record<string, readonly string[]> = {
     "無法確認儲存結果，請檢查專案服務並重新載入後再修改。", "請選擇內容非空、編碼為 UTF-8 的 .lese 檔案。", "最多 32 個檔案，每個 64 KiB，總計 256 KiB，最多 256 個掛載。", "檔名或 ID 已被佔用。",
     "請先移除原始碼中的憑證。", "掛載對象已變更，請重新整理專案庫。", "使用 1 至 64 個英文字母、數字、連字號或底線，以字母或數字開頭，以 .lese 結尾。", "專案或服務已變更，請重新開啟編輯器。",
     "選取的模型", "只看目前模型", "目前模型尚未掛載指令碼。取消篩選後可掛載現有指令碼。",
+    "請從清單中選擇檔案。",
   ],
   "ja": [
     "新規", ".lese を読み込む", "再読込", "閉じる",
@@ -47,6 +51,7 @@ const labels: Record<string, readonly string[]> = {
     "保存を確認できません。サービスを確認し、再読込してください。", "空でない UTF-8 の .lese ファイルを選択してください。", "最大 32 ファイル、各 64 KiB、合計 256 KiB、割り当て 256 件まで。", "この名前または ID は使用中です。",
     "ソースから認証情報を除いてください。", "割り当て先が変更されました。ライブラリを更新してください。", "半角英数字で始まる英数字、ハイフン、下線の 1～64 文字と .lese を使用。", "プロジェクトまたはサービスが変わりました。開き直してください。",
     "選択中のモデル", "このモデルのみ", "このモデルにスクリプトはありません。フィルターを解除して既存のスクリプトを関連付けます。",
+    "一覧からファイルを選択してください。",
   ],
   "ko": [
     "새 파일", ".lese 가져오기", "새로고침", "닫기",
@@ -57,6 +62,7 @@ const labels: Record<string, readonly string[]> = {
     "저장을 확인하지 못했습니다. 프로젝트 서비스를 확인하고 다시 불러오세요.", "비어 있지 않은 UTF-8 .lese 파일을 선택하세요.", "최대 32개, 각 64 KiB, 총 256 KiB, 연결 256개까지.", "이미 사용 중인 이름 또는 ID입니다.",
     "소스에서 인증 정보를 제거하세요.", "연결 대상이 변경되었습니다. 프로젝트 목록을 새로고침하세요.", "영문자나 숫자로 시작하고 영문자, 숫자, 하이픈, 밑줄 1~64자 뒤에 .lese를 붙이세요.", "프로젝트나 서비스가 변경되었습니다. 편집기를 다시 여세요.",
     "선택한 모델", "이 모델만", "이 모델에 연결된 스크립트가 없습니다. 필터를 해제하고 기존 스크립트를 연결하세요.",
+    "목록에서 파일을 선택하세요.",
   ],
   "es": [
     "Nuevo", "Importar .lese", "Recargar", "Cerrar",
@@ -67,6 +73,7 @@ const labels: Record<string, readonly string[]> = {
     "No se ha confirmado el guardado. Comprueba el servicio del proyecto y recarga antes de realizar cambios.", "Usa un archivo .lese no vacío en UTF-8.", "Máximo 32 archivos de 64 KiB, 256 KiB en total y 256 vínculos.", "El nombre o identificador ya está en uso.",
     "Elimina las credenciales del código.", "Un vínculo ha cambiado. Actualiza la biblioteca.", "Usa entre 1 y 64 letras (A-Z), dígitos o guiones (- y _), luego .lese. Empieza con una letra o un dígito.", "El proyecto o el servicio ha cambiado. Vuelve a abrir el editor.",
     "Modelo seleccionado", "Solo este modelo", "Este modelo no tiene scripts vinculados. Desactiva el filtro para vincular uno existente.",
+    "Selecciona un archivo de la lista.",
   ],
   "fr": [
     "Créer", "Importer un .lese", "Recharger", "Fermer",
@@ -77,6 +84,7 @@ const labels: Record<string, readonly string[]> = {
     "Enregistrement non confirmé. Vérifiez le service de projet et rechargez avant toute autre modification.", "Choisissez un fichier .lese non vide en UTF-8.", "Maximum : 32 fichiers de 64 Kio, 256 Kio au total et 256 liens.", "Ce nom ou identifiant est déjà utilisé.",
     "Retirez les identifiants du code source.", "Un lien a changé. Actualisez la bibliothèque de projets.", "1 à 64 lettres (A–Z), chiffres ou tirets (- et _), puis .lese. Commencez par une lettre ou un chiffre.", "Le projet ou le service a changé. Rouvrez cet éditeur.",
     "Modèle sélectionné", "Ce modèle uniquement", "Aucun script lié à ce modèle. Désactivez le filtre pour en lier un.",
+    "Sélectionnez un fichier dans la liste.",
   ],
   "de": [
     "Neu", ".lese importieren", "Neu laden", "Schließen",
@@ -87,6 +95,7 @@ const labels: Record<string, readonly string[]> = {
     "Speichern nicht bestätigt. Vor weiteren Änderungen Projektdienst prüfen und neu laden.", "Eine nicht leere .lese-Datei in UTF-8 auswählen.", "Maximal 32 Dateien, je 64 KiB, insgesamt 256 KiB und 256 Verknüpfungen.", "Dateiname oder ID bereits vergeben.",
     "Zugangsdaten aus dem Quelltext entfernen.", "Verknüpfung veraltet. Projektbibliothek aktualisieren.", "1–64 Buchstaben (A–Z), Ziffern, Bindestriche oder Unterstriche, dann .lese. Mit Buchstabe oder Ziffer beginnen.", "Projekt oder Dienst geändert. Editor erneut öffnen.",
     "Ausgewähltes Modell", "Nur dieses Modell", "Keine Skripte mit diesem Modell verknüpft. Filter aufheben, um ein vorhandenes Skript zu verknüpfen.",
+    "Wählen Sie eine Datei aus der Liste aus.",
   ],
   "it": [
     "Nuovo", "Importa .lese", "Ricarica", "Chiudi",
@@ -97,6 +106,7 @@ const labels: Record<string, readonly string[]> = {
     "Salvataggio non confermato. Verifica il servizio progetti e ricarica prima di modificare ancora.", "Usa un file .lese non vuoto in UTF-8.", "Massimo 32 file, 64 KiB ciascuno, 256 KiB in totale e 256 collegamenti.", "Nome o ID già in uso.",
     "Rimuovi le credenziali dal sorgente.", "Collegamento obsoleto. Aggiorna la libreria progetti.", "Da 1 a 64 lettere (A-Z), cifre, trattini o trattini bassi, poi .lese. Inizia con una lettera o cifra.", "Progetto o servizio cambiato. Riapri l’editor.",
     "Modello selezionato", "Solo questo modello", "Nessuno script collegato. Disattiva il filtro per collegarne uno esistente.",
+    "Seleziona un file dall’elenco.",
   ],
   "pt-br": [
     "Novo", "Importar .lese", "Recarregar", "Fechar",
@@ -107,6 +117,7 @@ const labels: Record<string, readonly string[]> = {
     "Não foi possível confirmar o salvamento. Verifique o serviço de projetos e recarregue antes de editar.", "Use um arquivo .lese não vazio em UTF-8.", "Até 32 arquivos de 64 KiB, 256 KiB no total e 256 vínculos.", "Nome ou ID em uso.",
     "Remova as credenciais do código-fonte.", "Vínculo desatualizado. Atualize a biblioteca de projetos.", "De 1 a 64 letras (A-Z), dígitos, hifens ou sublinhados, depois .lese. Comece com letra ou dígito.", "O projeto ou serviço mudou. Reabra o editor.",
     "Modelo selecionado", "Só este modelo", "Não há scripts vinculados. Desative o filtro para vincular um existente.",
+    "Selecione um arquivo na lista.",
   ],
   "nl": [
     "Nieuw", ".lese importeren", "Herladen", "Sluiten",
@@ -117,6 +128,7 @@ const labels: Record<string, readonly string[]> = {
     "Opslaan niet bevestigd. Controleer de projectservice en herlaad voor je verder bewerkt.", "Gebruik een niet-leeg .lese-bestand in UTF-8.", "Maximaal 32 bestanden van elk 64 KiB, in totaal 256 KiB en 256 koppelingen.", "Bestandsnaam of ID al in gebruik.",
     "Verwijder inloggegevens uit de broncode.", "Koppeling verouderd. Vernieuw de projectbibliotheek.", "1–64 letters (A-Z), cijfers, streepjes of underscores, daarna .lese. Begin met een letter of cijfer.", "Project of service gewijzigd. Open de editor opnieuw.",
     "Geselecteerd model", "Alleen dit model", "Geen scripts gekoppeld. Schakel het filter uit om een bestaand script te koppelen.",
+    "Kies een bestand uit de lijst.",
   ],
   "sv": [
     "Nytt", "Importera .lese", "Läs in igen", "Stäng",
@@ -127,6 +139,7 @@ const labels: Record<string, readonly string[]> = {
     "Sparandet kunde inte bekräftas. Kontrollera projekttjänsten och läs in igen innan du ändrar mer.", "Använd en icke-tom .lese-fil i UTF-8.", "Högst 32 filer på 64 KiB vardera, totalt 256 KiB och 256 kopplingar.", "Filnamnet eller ID:t används redan.",
     "Ta bort inloggningsuppgifter ur källkoden.", "En koppling är inaktuell. Uppdatera projektbiblioteket.", "1–64 bokstäver (A-Z), siffror, bindestreck eller understreck följt av .lese. Börja med bokstav eller siffra.", "Projektet eller tjänsten har ändrats. Öppna redigeraren igen.",
     "Vald modell", "Bara den här modellen", "Inga kopplade skript. Rensa filtret för att koppla ett befintligt skript.",
+    "Välj en fil i listan.",
   ],
   "no": [
     "Nytt", "Importer .lese", "Last inn på nytt", "Lukk",
@@ -137,6 +150,7 @@ const labels: Record<string, readonly string[]> = {
     "Lagring ikke bekreftet. Sjekk prosjekttjenesten og last inn på nytt før du endrer mer.", "Bruk en .lese-fil med innhold i UTF-8.", "Maks 32 filer, 64 KiB per fil, 256 KiB totalt og 256 tilknytninger.", "Filnavnet eller ID-en er i bruk.",
     "Fjern påloggingsinformasjon fra koden.", "En kobling er utdatert. Oppdater prosjektbiblioteket.", "1–64 bokstaver (A-Z), sifre, bindestreker eller understreker, så .lese. Start med en bokstav eller et siffer.", "Prosjektet eller tjenesten er endret. Åpne redigeringen igjen.",
     "Valgt modell", "Bare denne modellen", "Ingen skript er knyttet til modellen. Fjern filteret for å knytte til et skript.",
+    "Velg en fil fra listen.",
   ],
   "da": [
     "Nyt", "Importér .lese", "Genindlæs", "Luk",
@@ -147,6 +161,7 @@ const labels: Record<string, readonly string[]> = {
     "Kunne ikke bekræfte lagring. Tjek projekttjenesten og genindlæs før flere ændringer.", "Brug en .lese-fil med indhold i UTF-8.", "Højst 32 filer på 64 KiB hver, 256 KiB i alt og 256 tilknytninger.", "Filnavn eller ID er i brug.",
     "Fjern loginoplysninger fra kildekoden.", "En tilknytning er forældet. Opdatér projektbiblioteket.", "1–64 bogstaver (A-Z), cifre, bindestreger eller understregninger, så .lese. Start med et bogstav eller ciffer.", "Projektet eller tjenesten er ændret. Åbn editoren igen.",
     "Valgt model", "Kun denne model", "Ingen tilknyttede scripts. Fjern filteret for at tilknytte et eksisterende script.",
+    "Vælg en fil på listen.",
   ],
   "fi": [
     "Uusi", "Tuo .lese", "Lataa uudelleen", "Sulje",
@@ -157,6 +172,7 @@ const labels: Record<string, readonly string[]> = {
     "Tallennusta ei vahvistettu. Tarkista projektipalvelu ja lataa uudelleen ennen muutoksia.", "Käytä UTF-8-muotoista .lese-tiedostoa, joka ei ole tyhjä.", "Enintään 32 tiedostoa, kukin 64 KiB, yhteensä 256 KiB ja 256 liitosta.", "Tiedostonimi tai tunnus on käytössä.",
     "Poista tunnistetiedot lähdekoodista.", "Liitos on vanhentunut. Päivitä projektikirjasto.", "1–64 kirjainta (A-Z), numeroa, yhdys- tai alaviivaa, sitten .lese. Alkuun kirjain tai numero.", "Projekti tai palvelu muuttui. Avaa editori uudelleen.",
     "Valittu malli", "Vain tämä malli", "Ei liitettyjä skriptejä. Poista suodatin liittääksesi olemassa olevan skriptin.",
+    "Valitse tiedosto luettelosta.",
   ],
   "cs": [
     "Nový", "Importovat .lese", "Načíst znovu", "Zavřít",
@@ -167,6 +183,7 @@ const labels: Record<string, readonly string[]> = {
     "Uložení se nepodařilo potvrdit. Ověřte službu projektů a před úpravami načtěte znovu.", "Použijte neprázdný soubor .lese v UTF-8.", "Nejvýše 32 souborů po 64 KiB, celkem 256 KiB a 256 vazeb.", "Název souboru nebo ID se již používá.",
     "Odstraňte přihlašovací údaje z kódu.", "Vazba je zastaralá. Obnovte knihovnu projektů.", "1–64 písmen (A-Z), číslic, pomlček či podtržítek a poté .lese. Začněte písmenem nebo číslicí.", "Projekt nebo služba se změnily. Znovu otevřete editor.",
     "Vybraný model", "Jen tento model", "Žádné připojené skripty. Vypněte filtr a připojte existující skript.",
+    "Vyberte soubor ze seznamu.",
   ],
   "pl": [
     "Nowy", "Importuj .lese", "Wczytaj ponownie", "Zamknij",
@@ -177,6 +194,7 @@ const labels: Record<string, readonly string[]> = {
     "Nie potwierdzono zapisu. Sprawdź usługę projektów i wczytaj ponownie przed edycją.", "Wybierz niepusty plik .lese w UTF-8.", "Maks. 32 pliki po 64 KiB, łącznie 256 KiB i 256 powiązań.", "Nazwa pliku lub ID są już używane.",
     "Usuń dane uwierzytelniające z kodu.", "Nieaktualne powiązanie. Odśwież bibliotekę projektów.", "Od 1 do 64 liter (A-Z), cyfr, łączników lub podkreśleń, potem .lese. Zacznij literą lub cyfrą.", "Projekt lub usługa uległy zmianie. Otwórz edytor ponownie.",
     "Wybrany model", "Tylko ten model", "Brak powiązanych skryptów. Wyłącz filtr, aby powiązać istniejący skrypt.",
+    "Wybierz plik z listy.",
   ],
   "ro": [
     "Nou", "Importă .lese", "Reîncarcă", "Închide",
@@ -187,6 +205,7 @@ const labels: Record<string, readonly string[]> = {
     "Salvare neconfirmată. Verifică serviciul de proiecte și reîncarcă înainte de a modifica din nou.", "Folosește un fișier .lese nevid în UTF-8.", "Maxim 32 de fișiere, 64 KiB fiecare, 256 KiB în total și 256 de legături.", "Numele sau ID-ul este deja folosit.",
     "Elimină datele de autentificare din cod.", "Legătură învechită. Reîmprospătează biblioteca de proiecte.", "1–64 de litere (A-Z), cifre, cratime sau linii de subliniere, apoi .lese. Începe cu o literă sau cifră.", "Proiectul sau serviciul s-a schimbat. Redeschide editorul.",
     "Model selectat", "Doar acest model", "Niciun script legat. Dezactivează filtrul pentru a lega un script existent.",
+    "Selectați un fișier din listă.",
   ],
   "tr": [
     "Yeni", ".lese içe aktar", "Yeniden yükle", "Kapat",
@@ -197,6 +216,7 @@ const labels: Record<string, readonly string[]> = {
     "Kayıt doğrulanamadı. Yeni bir düzenlemeden önce proje hizmetini denetleyip yeniden yükleyin.", "Boş olmayan bir UTF-8 .lese dosyası kullanın.", "En fazla 32 dosya, dosya başına 64 KiB, toplam 256 KiB ve 256 bağlantı.", "Dosya adı veya kimlik kullanımda.",
     "Kimlik bilgilerini kaynak kodundan kaldırın.", "Bir bağlantı güncel değil. Proje kitaplığını yenileyin.", "1–64 harf (A-Z), rakam, tire veya alt çizgi, ardından .lese. Harf ya da rakamla başlayın.", "Proje veya hizmet değişti. Düzenleyiciyi yeniden açın.",
     "Seçili model", "Yalnızca bu model", "Modele bağlı betik yok. Mevcut bir betiği bağlamak için filtreyi kaldırın.",
+    "Listeden bir dosya seçin.",
   ],
   "el": [
     "Νέο", "Εισαγωγή .lese", "Επαναφόρτωση", "Κλείσιμο",
@@ -207,6 +227,7 @@ const labels: Record<string, readonly string[]> = {
     "Η αποθήκευση δεν επιβεβαιώθηκε. Ελέγξτε την υπηρεσία έργων και επαναφορτώστε πριν συνεχίσετε.", "Επιλέξτε μη κενό αρχείο .lese σε UTF-8.", "Έως 32 αρχεία των 64 KiB, 256 KiB συνολικά και 256 συνδέσεις.", "Το όνομα ή το ID χρησιμοποιείται ήδη.",
     "Αφαιρέστε τα διαπιστευτήρια από τον κώδικα.", "Παρωχημένη σύνδεση. Ανανεώστε τη βιβλιοθήκη έργων.", "1–64 γράμματα (A-Z), ψηφία, παύλες ή κάτω παύλες, μετά .lese. Ξεκινήστε με γράμμα ή ψηφίο.", "Το έργο ή η υπηρεσία άλλαξε. Ανοίξτε ξανά τον επεξεργαστή.",
     "Επιλεγμένο μοντέλο", "Μόνο αυτό το μοντέλο", "Δεν υπάρχει σύνδεση. Αφαιρέστε το φίλτρο για να συνδέσετε υπάρχον σενάριο.",
+    "Επιλέξτε ένα αρχείο από τη λίστα.",
   ],
   "id": [
     "Baru", "Impor .lese", "Muat ulang", "Tutup",
@@ -217,6 +238,7 @@ const labels: Record<string, readonly string[]> = {
     "Penyimpanan belum dikonfirmasi. Periksa layanan proyek dan muat ulang sebelum mengedit lagi.", "Gunakan berkas .lese UTF-8 yang tidak kosong.", "Maksimal 32 berkas, masing-masing 64 KiB, total 256 KiB, dan 256 tautan.", "Nama berkas atau ID sudah digunakan.",
     "Hapus kredensial dari kode sumber.", "Tautan kedaluwarsa. Perbarui pustaka proyek.", "1–64 huruf (A-Z), angka, tanda hubung atau garis bawah, lalu .lese. Awali dengan huruf atau angka.", "Proyek atau layanan berubah. Buka kembali editor.",
     "Model terpilih", "Hanya model ini", "Tidak ada skrip tertaut. Nonaktifkan filter untuk menautkan skrip yang ada.",
+    "Pilih berkas dari daftar.",
   ],
   "ms": [
     "Baharu", "Import fail .lese", "Muat semula", "Tutup",
@@ -227,6 +249,7 @@ const labels: Record<string, readonly string[]> = {
     "Simpanan belum disahkan. Semak perkhidmatan projek dan muat semula sebelum menyunting lagi.", "Gunakan fail .lese UTF-8 yang tidak kosong.", "Maksimum 32 fail, 64 KiB setiap satu, jumlah 256 KiB dan 256 pautan.", "Nama fail atau ID sudah digunakan.",
     "Alih keluar bukti kelayakan daripada kod sumber.", "Pautan telah lapuk. Muat semula pustaka projek.", "1–64 huruf (A-Z), digit, sempang atau garis bawah, kemudian .lese. Mula dengan huruf atau digit.", "Projek atau perkhidmatan telah berubah. Buka semula penyunting.",
     "Model dipilih", "Model ini sahaja", "Tiada skrip dipautkan. Kosongkan penapis untuk memautkan skrip sedia ada.",
+    "Pilih fail daripada senarai.",
   ],
   "ru": [
     "Создать", "Импорт .lese", "Обновить", "Закрыть",
@@ -237,6 +260,7 @@ const labels: Record<string, readonly string[]> = {
     "Сохранение не подтверждено. Проверьте службу проектов и обновите данные перед правкой.", "Выберите непустой файл .lese в UTF-8.", "До 32 файлов по 64 КиБ, всего 256 КиБ и 256 привязок.", "Имя файла или ID уже заняты.",
     "Уберите учётные данные из исходного кода.", "Привязка устарела. Обновите библиотеку проектов.", "1–64 буквы (A–Z), цифры, дефисы или подчёркивания, затем .lese. Начните с буквы или цифры.", "Проект или служба изменились. Откройте редактор заново.",
     "Выбранная модель", "Только эта модель", "Нет привязанных скриптов. Снимите фильтр, чтобы привязать существующий скрипт.",
+    "Выберите файл из списка.",
   ],
   "uk": [
     "Створити", "Імпорт .lese", "Оновити", "Закрити",
@@ -247,6 +271,7 @@ const labels: Record<string, readonly string[]> = {
     "Збереження не підтверджено. Перевірте службу проєктів та оновіть дані перед редагуванням.", "Виберіть непорожній файл .lese у UTF-8.", "До 32 файлів по 64 КіБ, загалом 256 КіБ і 256 прив’язок.", "Назва файлу чи ID вже зайняті.",
     "Вилучіть облікові дані з коду.", "Прив’язка застаріла. Оновіть бібліотеку проєктів.", "1–64 літери (A–Z), цифри, дефіси або підкреслення, далі .lese. Почніть із літери або цифри.", "Проєкт або служба змінилися. Відкрийте редактор знову.",
     "Вибрана модель", "Лише ця модель", "Немає прив’язаних скриптів. Зніміть фільтр, щоб прив’язати наявний скрипт.",
+    "Виберіть файл зі списку.",
   ],
   "ar": [
     "جديد", "استيراد .lese", "إعادة التحميل", "إغلاق",
@@ -257,6 +282,7 @@ const labels: Record<string, readonly string[]> = {
     "تعذر تأكيد الحفظ. تحقق من خدمة المشاريع وأعد التحميل قبل التعديل.", "اختر ملف .lese غير فارغ بترميز UTF-8.", "بحد أقصى 32 ملفًا، 64 KiB لكل ملف، و256 KiB إجمالًا و256 رابطًا.", "اسم الملف أو المعرّف مستخدم بالفعل.",
     "أزل بيانات الاعتماد من الشيفرة أولًا.", "تغيّر أحد الروابط. حدّث مكتبة المشاريع.", "من 1 إلى 64 حرفًا (A-Z) أو رقمًا أو شرطة أو شرطة سفلية، ثم .lese. ابدأ بحرف أو رقم.", "تغيّر المشروع أو الخدمة. أعد فتح المحرر.",
     "النموذج المحدد", "هذا النموذج فقط", "لا توجد نصوص مرتبطة بهذا النموذج. ألغِ التصفية لربط نص موجود.",
+    "اختر ملفًا من القائمة.",
   ],
   "he": [
     "חדש", "ייבוא .lese", "טעינה מחדש", "סגירה",
@@ -267,6 +293,7 @@ const labels: Record<string, readonly string[]> = {
     "השמירה לא אושרה. יש לבדוק את שירות הפרויקטים ולטעון מחדש לפני עריכה נוספת.", "יש לבחור קובץ .lese לא ריק בקידוד UTF-8.", "עד 32 קבצים בגודל 64 KiB כל אחד, 256 KiB בסך הכול ו-256 קישורים.", "שם הקובץ או המזהה כבר בשימוש.",
     "יש להסיר פרטי גישה מקוד המקור.", "קישור לא מעודכן. יש לרענן את ספריית הפרויקטים.", "1–64 אותיות (A-Z), ספרות, מקפים או קווים תחתונים ואחריהם .lese. יש להתחיל באות או בספרה.", "הפרויקט או השירות השתנו. יש לפתוח שוב את העורך.",
     "המודל שנבחר", "רק המודל הזה", "אין סקריפטים מקושרים. יש להסיר את הסינון כדי לקשר סקריפט קיים.",
+    "בחרו קובץ מהרשימה.",
   ],
   "fa": [
     "جدید", "ورود فایل .lese", "بارگذاری دوباره", "بستن",
@@ -277,6 +304,7 @@ const labels: Record<string, readonly string[]> = {
     "ذخیره تأیید نشد. پیش از ویرایش، سرویس پروژه را بررسی و دوباره بارگذاری کنید.", "یک فایل .lese غیرخالی با کدگذاری UTF-8 انتخاب کنید.", "حداکثر 32 فایل، هرکدام 64 KiB، در مجموع 256 KiB و 256 پیوند.", "نام فایل یا شناسه تکراری است.",
     "اطلاعات ورود را از کد حذف کنید.", "پیوند قدیمی است. کتابخانه پروژه را تازه کنید.", "از 1 تا 64 حرف (A-Z)، رقم، خط تیره یا زیرخط و سپس .lese؛ با حرف یا رقم شروع کنید.", "پروژه یا سرویس تغییر کرده است. ویرایشگر را دوباره باز کنید.",
     "مدل انتخاب‌شده", "فقط این مدل", "اسکریپتی به این مدل متصل نیست. برای اتصال اسکریپت موجود فیلتر را بردارید.",
+    "یک فایل از فهرست انتخاب کنید.",
   ],
   "ur": [
     "نیا", ".lese درآمد کریں", "دوبارہ لوڈ کریں", "بند کریں",
@@ -287,6 +315,7 @@ const labels: Record<string, readonly string[]> = {
     "محفوظ ہونے کی تصدیق نہیں ہوئی۔ مزید ترمیم سے پہلے پروجیکٹ سروس چیک کر کے دوبارہ لوڈ کریں۔", "غیر خالی UTF-8 .lese فائل چنیں۔", "زیادہ سے زیادہ 32 فائلیں، ہر ایک 64 KiB، کل 256 KiB اور 256 روابط۔", "فائل کا نام یا شناخت پہلے سے استعمال میں ہے۔",
     "کوڈ سے لاگ ان کی معلومات نکالیں۔", "رابطہ پرانا ہے۔ پروجیکٹ لائبریری تازہ کریں۔", "1 تا 64 حروف (A-Z)، ہندسے، ہائفن یا انڈر اسکور اور پھر .lese۔ حرف یا ہندسے سے شروع کریں۔", "پروجیکٹ یا سروس بدل گئی۔ ایڈیٹر دوبارہ کھولیں۔",
     "منتخب ماڈل", "صرف یہ ماڈل", "کوئی منسلک اسکرپٹ نہیں۔ موجودہ اسکرپٹ جوڑنے کے لیے فلٹر ہٹائیں۔",
+    "فہرست سے فائل منتخب کریں۔",
   ],
   "vi": [
     "Tạo mới", "Nhập .lese", "Tải lại", "Đóng",
@@ -297,6 +326,7 @@ const labels: Record<string, readonly string[]> = {
     "Chưa xác nhận được việc lưu. Kiểm tra dịch vụ dự án và tải lại trước khi sửa tiếp.", "Dùng tệp .lese UTF-8 không rỗng.", "Tối đa 32 tệp, mỗi tệp 64 KiB, tổng 256 KiB và 256 liên kết.", "Tên tệp hoặc ID đã được dùng.",
     "Xóa thông tin xác thực khỏi mã nguồn.", "Liên kết đã cũ. Làm mới thư viện dự án.", "1–64 chữ cái (A-Z), chữ số, gạch ngang hoặc gạch dưới, rồi .lese. Bắt đầu bằng chữ hoặc số.", "Dự án hoặc dịch vụ đã đổi. Mở lại trình soạn thảo.",
     "Mô hình đã chọn", "Chỉ mô hình này", "Chưa gắn tập lệnh nào. Tắt bộ lọc để gắn tập lệnh có sẵn.",
+    "Chọn một tệp trong danh sách.",
   ],
   "sw": [
     "Mpya", "Leta .lese", "Pakia upya", "Funga",
@@ -307,6 +337,7 @@ const labels: Record<string, readonly string[]> = {
     "Uhifadhi haujathibitishwa. Kagua huduma ya miradi na upakie upya kabla ya kuhariri tena.", "Tumia faili la .lese la UTF-8 lenye maudhui.", "Hadi faili 32 za 64 KiB kila moja, jumla ya 256 KiB na miunganisho 256.", "Jina la faili au kitambulisho kinatumika.",
     "Ondoa taarifa za kuingia kwenye msimbo.", "Muunganisho umepitwa na wakati. Onyesha upya maktaba ya miradi.", "Herufi 1–64 (A-Z), tarakimu, vistari au mistari ya chini, kisha .lese. Anza na herufi au tarakimu.", "Mradi au huduma imebadilika. Fungua kihariri tena.",
     "Muundo uliochaguliwa", "Muundo huu pekee", "Hakuna hati iliyounganishwa. Ondoa kichujio ili kuunganisha hati iliyopo.",
+    "Chagua faili kutoka kwenye orodha.",
   ],
   "hi": [
     "नई", ".lese आयात करें", "फिर लोड करें", "बंद करें",
@@ -317,6 +348,7 @@ const labels: Record<string, readonly string[]> = {
     "सहेजने की पुष्टि नहीं हुई। आगे बदलाव से पहले प्रोजेक्ट सेवा जाँचें और फिर लोड करें।", "खाली न हो ऐसी UTF-8 .lese फ़ाइल चुनें।", "अधिकतम 32 फ़ाइलें, प्रत्येक 64 KiB, कुल 256 KiB और 256 संबंध।", "फ़ाइल नाम या आईडी पहले से उपयोग में है।",
     "स्रोत कोड से लॉगिन जानकारी हटाएँ।", "एक संबंध पुराना है। प्रोजेक्ट लाइब्रेरी रीफ़्रेश करें।", "1–64 अक्षर (A-Z), अंक, हाइफ़न या अंडरस्कोर, फिर .lese। अक्षर या अंक से शुरू करें।", "प्रोजेक्ट या सेवा बदल गई। संपादक दोबारा खोलें।",
     "चयनित मॉडल", "केवल यह मॉडल", "कोई स्क्रिप्ट जुड़ी नहीं है। मौजूदा स्क्रिप्ट जोड़ने के लिए फ़िल्टर हटाएँ।",
+    "सूची से कोई फ़ाइल चुनें।",
   ],
   "bn": [
     "নতুন", ".lese আমদানি", "আবার লোড করুন", "বন্ধ করুন",
@@ -327,6 +359,7 @@ const labels: Record<string, readonly string[]> = {
     "সংরক্ষণ নিশ্চিত হয়নি। সম্পাদনার আগে প্রকল্প পরিষেবা পরীক্ষা করে আবার লোড করুন।", "খালি নয় এমন UTF-8 .lese ফাইল বাছুন।", "সর্বোচ্চ 32টি ফাইল, প্রতিটি 64 KiB, মোট 256 KiB ও 256টি সংযোগ।", "ফাইলের নাম বা আইডি ব্যবহৃত হচ্ছে।",
     "সোর্স কোড থেকে লগইন তথ্য সরান।", "একটি সংযোগ পুরোনো। প্রকল্প লাইব্রেরি রিফ্রেশ করুন।", "1–64টি অক্ষর (A-Z), অঙ্ক, হাইফেন বা আন্ডারস্কোর, তারপর .lese। প্রথমে অক্ষর বা অঙ্ক দিন।", "প্রকল্প বা পরিষেবা বদলেছে। সম্পাদক আবার খুলুন।",
     "নির্বাচিত মডেল", "শুধু এই মডেল", "কোনো স্ক্রিপ্ট সংযুক্ত নেই। বিদ্যমান স্ক্রিপ্ট যুক্ত করতে ফিল্টার সরান।",
+    "তালিকা থেকে একটি ফাইল বেছে নিন।",
   ],
   "ta": [
     "புதியது", ".lese இறக்குமதி", "மீளேற்று", "மூடு",
@@ -337,6 +370,7 @@ const labels: Record<string, readonly string[]> = {
     "சேமிப்பு உறுதியாகவில்லை. திருத்தும் முன் திட்டச் சேவையைச் சரிபார்த்து மீளேற்றவும்.", "காலியாக இல்லாத UTF-8 .lese கோப்பைத் தேர்ந்தெடுக்கவும்.", "அதிகபட்சம் 32 கோப்புகள், ஒவ்வொன்றும் 64 KiB, மொத்தம் 256 KiB மற்றும் 256 இணைப்புகள்.", "பெயர் அல்லது அடையாளம் பயன்பாட்டில் உள்ளது.",
     "நிரலிலிருந்து உள்நுழைவு விவரங்களை நீக்கவும்.", "பழைய இணைப்பு. திட்ட நூலகத்தைப் புதுப்பிக்கவும்.", "1–64 எழுத்துகள் (A-Z), எண்கள், சிறுகோடு அல்லது அடிக்கோடு, பின் .lese. எழுத்து அல்லது எண்ணில் தொடங்கவும்.", "திட்டம் அல்லது சேவை மாறியுள்ளது. திருத்தியை மீண்டும் திறக்கவும்.",
     "தேர்ந்த மாதிரி", "இந்த மாதிரி மட்டும்", "இணைக்கப்பட்ட நிரல் இல்லை. உள்ள நிரலை இணைக்க வடிகட்டியை நீக்கவும்.",
+    "பட்டியலிலிருந்து ஒரு கோப்பைத் தேர்ந்தெடுக்கவும்.",
   ],
   "th": [
     "สร้างใหม่", "นำเข้า .lese", "โหลดใหม่", "ปิด",
@@ -347,6 +381,7 @@ const labels: Record<string, readonly string[]> = {
     "ยังยืนยันการบันทึกไม่ได้ ตรวจสอบบริการโครงการแล้วโหลดใหม่ก่อนแก้ไขต่อ", "ใช้ไฟล์ .lese แบบ UTF-8 ที่ไม่ว่าง", "สูงสุด 32 ไฟล์ ไฟล์ละ 64 KiB รวม 256 KiB และ 256 การเชื่อมโยง", "ชื่อไฟล์หรือรหัสนี้ถูกใช้แล้ว",
     "นำข้อมูลเข้าสู่ระบบออกจากโค้ดก่อน", "การเชื่อมโยงล้าสมัย รีเฟรชคลังโครงการ", "ใช้ตัวอักษร (A-Z) ตัวเลข ขีดกลางหรือขีดล่าง 1–64 ตัว ตามด้วย .lese ขึ้นต้นด้วยตัวอักษรหรือตัวเลข", "โครงการหรือบริการเปลี่ยนไป โปรดเปิดตัวแก้ไขใหม่",
     "โมเดลที่เลือก", "เฉพาะโมเดลนี้", "ยังไม่ได้เชื่อมโยงสคริปต์ ปิดตัวกรองเพื่อเชื่อมโยงสคริปต์ที่มีอยู่",
+    "เลือกไฟล์จากรายการ",
   ],
 };
 

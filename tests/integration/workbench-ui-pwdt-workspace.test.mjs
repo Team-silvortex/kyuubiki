@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { usingWorkbench, openWorkbench, installProjectWorkbenchTestHooks } from "./workbench-ui-project-fixture.shared.mjs";
+import { usingWorkbench, openWorkbench, installProjectWorkbenchTestHooks, holdRequest } from "./workbench-ui-project-fixture.shared.mjs";
 import { ROOT } from "./workbench-ui-isolated.shared.mjs";
 
 installProjectWorkbenchTestHooks();
@@ -15,6 +15,80 @@ async function openPwdt(page) {
 const tab = (page, name) => page.locator(`[data-workbench-pwdt-page="${name}"]`);
 const panel = (page, name) => page.locator(`[data-workbench-pwdt-content="${name}"]`);
 const python = (page) => panel(page, "script").locator("textarea");
+
+test("headless handoff selection owns its agent draft despite late reads and picker changes", { timeout: 75_000 }, async () => {
+  await usingWorkbench(async page => {
+    const root = "/api/v1/headless/handoff";
+    const workflow_id = "shared";
+    const entries = ["first", "second"].map(handoff_id => ({
+      handoff_id, workflow_id, stage:"received", dispatch_override_count:0, status_message:"read only",
+    }));
+    const steps = [{index:1, action:"job_fetch", lane:"orchestrator_service", required_capabilities:[],
+      chosen_agent_id:"original", candidates:[{agent_id:"preferred"}]}];
+    const envelope = {workflow_id, execution_batch:{workflow_id}, dispatch_plan:{workflow_id, steps, warnings:[]}};
+    const actions = [];
+    await page.route("**"+root+"**", route => {
+      const request = route.request();
+      actions.push(request.method());
+      const routePath = new URL(request.url()).pathname;
+      if (routePath === root) return route.fulfill({json:{handoffs:entries}});
+      const row = entries.find(e => routePath === root+"/"+e.handoff_id+"/snapshot");
+      return row ? route.fulfill({json:{...row,envelope}}) : route.abort();
+    });
+    await openPwdt(page);
+    await tab(page, "headless").click();
+    const sdk = panel(page, "headless");
+    const inspect = id => sdk.locator('[data-handoff-inspect="'+id+'"]').click();
+    const selected = sdk.locator("[data-handoff-selected]");
+    const agent = sdk.locator("[data-handoff-agent]");
+    const choose = async () => {
+      const pending = page.waitForEvent("filechooser");
+      await sdk.locator("[data-handoff-import]").click();
+      return pending;
+    };
+    await sdk.locator("[data-headless-history]").click();
+    const file = {name:"override.json", mimeType:"application/json", buffer:Buffer.from(JSON.stringify({
+      schema_version:"kyuubiki.headless-dispatch-override/v1", handoff_id:"first", workflow_id,
+      generated_at:"2026-01-01T00:00:00Z", overrides:[{step_key:"1:job_fetch",index:1,action:"job_fetch",
+        original_agent_id:"original",selected_agent_id:"preferred",reason:"local_preferred_candidate"}],
+    }))};
+    await inspect("first");
+    await (await choose()).setFiles(file);
+    await agent.filter({hasText:"preferred"}).waitFor();
+    const pending = await choose();
+    await inspect("second");
+    await selected.filter({hasText:"second"}).waitFor();
+    assert.equal(await pending.element().evaluate(input => input.isConnected),false);
+    assert.equal(await agent.innerText(),"original");
+    await (await choose()).setFiles(file);
+    await sdk.getByText("invalid dispatch override document",{exact:true}).waitFor();
+    assert.equal(await agent.innerText(),"original");
+    const slow = await holdRequest(page,root+"/first/snapshot");
+    try {
+      await inspect("first");
+      await slow.received;
+      const next = page.waitForResponse(res => res.url().endsWith(root+"/second/snapshot"));
+      await inspect("second");
+      await next;
+      await selected.filter({hasText:"second"}).waitFor();
+      const late = page.waitForResponse(res => res.url().endsWith(root+"/first/snapshot"));
+      slow.release();
+      assert.equal(await (await late).finished(),null);
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.equal(await selected.innerText(),"second");
+      assert.equal(await agent.innerText(),"original");
+      entries.pop();
+      await sdk.locator("[data-headless-history]").click();
+      await sdk.locator('[data-handoff-inspect="second"]').waitFor({state:"detached"});
+      assert.equal(await selected.count(),0);
+      assert.equal(await agent.count(),0);
+      assert.equal(await sdk.locator('[data-handoff-inspect="first"]').count(),1);
+      assert.deepEqual(actions,Array(6).fill("GET"));
+    } finally {
+      slow.release();
+    }
+  });
+});
 
 test("one PWDT host follows committed edits across panels and only reads the store on demand", { timeout: 60_000 }, async () => {
   await usingWorkbench(async (page, library) => {

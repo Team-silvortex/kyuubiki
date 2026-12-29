@@ -1,13 +1,27 @@
+import { isProjectHistoryAction, matchesHistoryFilter } from "./hub-project-history.js";
+
+function historyRows(text) {
+  let doc;
+  try {
+    doc = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  // Accept earlier files without a count, but never commit only the readable part of a damaged export.
+  if (!Array.isArray(doc?.actions) || ("actionCount" in doc && doc.actionCount !== doc.actions.length)) return null;
+  return doc.actions.every(isProjectHistoryAction) ? doc.actions : null;
+}
+
 export function bindHubRecentActionControls(params) {
   const {
     elements,
     state,
     renderHubRecents,
     setProjectBundleOutput,
-    loadHubRecents,
+    loadReviewedHistory,
     saveHubRecents,
     mergeProjectActionHistory,
-    formatHubOperatorError,
+    reportHistoryImport,
   } = params;
 
   function downloadHubJson(filename, payload) {
@@ -22,28 +36,11 @@ export function bindHubRecentActionControls(params) {
     window.URL.revokeObjectURL(url);
   }
 
-  function matchesHistoryFilter(entry) {
-    switch (state.historyFilter) {
-      case "failed":
-        return entry.status === "failed";
-      case "inspect":
-        return entry.action === "project inspect";
-      case "normalize":
-        return entry.action === "project normalize";
-      case "diff":
-        return entry.action === "project diff";
-      case "all":
-      default:
-        return true;
-    }
+  function currentFilteredHistoryActions(actions) {
+    return actions.filter((entry) => matchesHistoryFilter(entry, state.historyFilter));
   }
 
-  function currentFilteredHistoryActions(actions = loadHubRecents().actions ?? []) {
-    return actions.filter((entry) => matchesHistoryFilter(entry));
-  }
-
-  function exportRecentActionHistory() {
-    const recents = loadHubRecents();
+  function exportRecentActionHistory(recents) {
     const actions = currentFilteredHistoryActions(recents.actions ?? []);
     const payload = {
       exportedAt: new Date().toISOString(),
@@ -56,39 +53,53 @@ export function bindHubRecentActionControls(params) {
     setProjectBundleOutput(`exported ${actions.length} recent actions as JSON`);
   }
 
-  async function importRecentActionHistory(file) {
+  let historyRevision = 0;
+  async function importRecentActionHistory(file, revision) {
     if (!file) {
       return;
     }
 
-    const raw = await file.text();
-    const parsed = JSON.parse(raw);
-    const importedActions = Array.isArray(parsed?.actions) ? parsed.actions : [];
-    const recents = loadHubRecents();
-    recents.actions = mergeProjectActionHistory(recents.actions ?? [], importedActions);
-    saveHubRecents(recents);
-    setProjectBundleOutput(`imported ${recents.actions.length} recent actions from JSON`);
+    const beforeRead = loadReviewedHistory();
+    if (!beforeRead) return;
+    let raw;
+    try {
+      raw = await file.text();
+    } catch {
+      if (revision === historyRevision) reportHistoryImport("historyImportReadFailed");
+      return;
+    }
+    if (revision !== historyRevision) return;
+    const recents = loadReviewedHistory(beforeRead);
+    if (!recents) return;
+    const importedActions = historyRows(raw);
+    if (!importedActions) return reportHistoryImport("historyImportInvalid");
+    const { actions, importedCount } = mergeProjectActionHistory(recents.actions ?? [], importedActions);
+    if (importedCount && saveHubRecents({ ...recents, actions }) === false) return;
+    reportHistoryImport("historyImported", importedCount);
   }
 
   function manageRecentActionHistory(mode) {
-    const recents = loadHubRecents();
+    if (mode === "import-json") {
+      elements.historyImportInput?.click();
+      return;
+    }
+    if (mode === "keep-failed" || mode === "clear") historyRevision++;
+    const recents = loadReviewedHistory();
+    if (!recents) return;
 
     switch (mode) {
       case "keep-failed":
-        recents.actions = (recents.actions ?? []).filter((entry) => entry.status === "failed");
-        saveHubRecents(recents);
+        recents.actions = (recents.actions ?? []).filter((entry) => matchesHistoryFilter(entry, "failed"));
+        if (saveHubRecents(recents) === false) return;
         setProjectBundleOutput("kept failed recent actions only");
-        return;
-      case "import-json":
-        elements.historyImportInput?.click();
         return;
       case "clear":
         recents.actions = [];
-        saveHubRecents(recents);
+        if (saveHubRecents(recents) === false) return;
         setProjectBundleOutput("cleared recent action history");
         return;
       case "export-json":
-        exportRecentActionHistory();
+        exportRecentActionHistory(recents);
         return;
       default:
         return;
@@ -112,15 +123,12 @@ export function bindHubRecentActionControls(params) {
   elements.historyImportInput?.addEventListener("change", async (event) => {
     const input = event.currentTarget;
     const file = input?.files?.[0];
+    const revision = ++historyRevision;
 
     try {
-      await importRecentActionHistory(file);
-    } catch (error) {
-      setProjectBundleOutput(formatHubOperatorError(error, {
-        actionLabel: "Importing recent action history",
-      }));
+      await importRecentActionHistory(file, revision);
     } finally {
-      if (input) {
+      if (input && input.files?.[0] === file) {
         input.value = "";
       }
     }

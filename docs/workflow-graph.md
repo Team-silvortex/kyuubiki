@@ -308,6 +308,34 @@ A workflow run should expose:
 
 This should feel familiar next to the current job runtime model.
 
+## Continue one graph across clients
+
+Use a [study session](tutorial-headless-rust.html#study-session) when the same
+job must survive a change of client. A solver draft instead asks the SDK to
+create a job. A Lese script describes actions; neither file is the scheduler
+checkpoint. The [v1 contract](../schemas/study-session.schema.json) supports
+replay-safe graphs on the **original Orchestra**, not transfers between stores.
+
+| Action | Caller | Authoritative observation |
+| --- | --- | --- |
+| Start | Record a fresh 32-character lowercase hex ID before `POST /api/v1/study-sessions`. Send the graph, inputs and first cumulative stop. | The session ID is the job ID. A 202 accepts work; it does not prove completion. |
+| Review | Use `GET /api/v1/study-sessions/{id}` with the receiver's own access. Compare the entire receipt, including project, optional model version, envelope, revision and node outcomes. | Reading never claims a segment. If the reply to a write was lost, check the recorded ID, not a new job. |
+| Continue | Only at a reviewed `paused` boundary, send `expected_revision`, `envelope_sha256`, controller and a later stop with the schema version to `POST /api/v1/study-sessions/{id}/advance`. | One caller can claim that revision. A conflict (409) requires a new read and review, not a retry with a guessed revision. |
+| Finish | Read the original job independently and compare its identity and ordered node outcomes before showing or exporting results. | A completed graph accounts for every node, including conditional skips. A failed, cancelled or recovery-blocked job cannot be advanced. |
+
+`stop_after` counts resolved nodes from the start. Orchestra drains an active
+parallel batch, then commits the pause with the private checkpoint. For example,
+the load ramp requests stops at 5 and 13 but returns 6 and 14 outcomes. Continue
+from those actual counts, not the requested positions. The 27-node graph needs
+four solver starts, not 27. Revision counts accepted segments, not retries.
+
+The [checkpoint reader](../apps/web/lib/kyuubiki_web/workflow_graph_checkpoint.ex)
+validates the saved scheduler state against the graph and receipts. It does not
+accept client-supplied artifacts. A missing or inconsistent checkpoint cannot
+be replaced by a new execution under the old receipt. See [ownership and
+limits](app-runtime-boundaries.md#composite-workflow-sessions) and the
+[two-graph comparison](../reports/tensor-recalibration-20261228.md).
+
 ## Caching and artifacts
 
 The graph model should make intermediate artifacts explicit.

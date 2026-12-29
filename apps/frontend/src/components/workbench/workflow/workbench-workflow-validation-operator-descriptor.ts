@@ -1,6 +1,7 @@
 "use client";
 
 import type {
+  WorkflowCatalogEntry,
   WorkflowGraphDefinition,
   WorkflowGraphNode,
   WorkflowOperatorDescriptor,
@@ -8,6 +9,7 @@ import type {
 import type { WorkflowGraphValidationIssue } from "@/components/workbench/workflow/workbench-workflow-validation-types";
 import { usesSweepPorts } from "./workbench-workflow-case-map";
 import { fullyWiredNodes } from "./workbench-workflow-validation-graph";
+import { catalogPorts } from "./workbench-workflow-catalog-ports";
 
 // Orchestra advertises a generic JSON palette template for built-in transforms.
 // For fully wired, typed SDK graphs the runtime contract is more specific than
@@ -60,6 +62,7 @@ function matchesRuntimePorts(node: WorkflowGraphNode, descriptor?: WorkflowOpera
 export function validateOperatorDescriptorContracts(
   graph: WorkflowGraphDefinition,
   operatorDescriptors: WorkflowOperatorDescriptor[],
+  catalog?: readonly WorkflowCatalogEntry[],
 ): WorkflowGraphValidationIssue[] {
   const issues: WorkflowGraphValidationIssue[] = [];
   if (operatorDescriptors.length === 0) return issues;
@@ -67,11 +70,13 @@ export function validateOperatorDescriptorContracts(
     operatorDescriptors.map((descriptor) => [descriptor.id, descriptor] as const),
   );
   const wired = fullyWiredNodes(graph);
+  const matchesCatalog = catalogPorts(graph, catalog);
 
   for (const node of graph.nodes) {
     const operatorId = node.operator_id?.trim();
     if (!operatorId) continue;
     const descriptor = descriptorMap.get(operatorId);
+    if (wired.has(node.id) && matchesCatalog?.(node, descriptor)) continue;
     if (!graph.dataset_contract && wired.has(node.id) && matchesRuntimePorts(node, descriptor)) continue;
     if (!descriptor) {
       issues.push({

@@ -9,7 +9,7 @@ import {
   type WorkbenchSecurityAuditRisk,
 } from "@/lib/workbench/security-audit";
 import type { WorkbenchScriptActionLogEntry } from "@/lib/scripting/workbench-script-runtime";
-import { buildWorkbenchGovernanceRuntimeDiagnostics } from "@/lib/workbench/governance";
+import { buildWorkbenchGovernanceRuntimeDiagnostics, credentialPresence } from "@/lib/workbench/governance";
 import {
   workbenchSecurityEventBackendService,
 } from "@/lib/workbench/security-event-backend-service";
@@ -71,9 +71,7 @@ export function useWorkbenchAssistantAuditController({
           frontendRuntimeMode === "direct_mesh_gui" ? "direct_mesh_gui" : "orchestrated_gui",
         directMeshEndpointsText,
         protocolAgents,
-        controlPlaneApiToken,
-        clusterApiToken,
-        directMeshApiToken,
+        credentials: credentialPresence({ controlPlaneApiToken, clusterApiToken, directMeshApiToken }),
       }),
     [
       clusterApiToken,

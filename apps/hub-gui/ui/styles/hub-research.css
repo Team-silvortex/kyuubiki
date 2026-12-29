@@ -37,11 +37,22 @@
 #home-study-route-label { padding-inline: 6px; }
 #home-study-route { max-width: 100%; width: auto; padding: 5px; font: inherit; }
 #home-study-help { margin: 7px 6px; }
+.study-composer__reference {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 10px;
+  align-items: center; margin: 10px 6px 6px; padding-top: 9px; border-top: 1px solid var(--dock-header);
+}
+#home-study-reference {
+  box-sizing: border-box; width: 100%; min-width: 0; padding: 5px 8px;
+  font: 12px/1.5 ui-monospace, monospace; color: var(--dock-text);
+}
+#home-study-reference-note { grid-column: 1 / -1; overflow-wrap: anywhere; }
+#home-study-reference[aria-invalid=true] + #home-study-reference-note { color: #f2c48d; }
 #home-study-hint { flex: 1 1 9em; overflow-wrap: anywhere; color: var(--dock-blue); }
 #home-study-hint:empty { display: none; }
 #home-study-resume, #home-study-checkpoints { max-width: 100%; font: inherit; padding: 5px 8px; }
 #home-study-resume { border: 1px solid var(--dock-blue); color: var(--dock-blue); background: transparent; }
 #home-study-resume:hover { background: var(--dock-header); }
+#home-study-resume[data-reference] { margin-inline-start: auto; }
 #home-study-hint[data-warning] { color: #f2c48d; }
 #home-study-request[aria-invalid=true] + .study-composer__actions #home-study-hint {
   flex-basis: 100%; order: -1; padding-inline: 6px; unicode-bidi: plaintext;
@@ -57,6 +68,7 @@
 }
 #home-study:not([hidden]) ~ .home-recents #home-recent-empty::before { display: none; }
 @container compose (max-width: 485px) {
+  .study-composer__reference { grid-template-columns: minmax(0, 1fr); }
   #home-study-hint { flex-basis: 100%; order: 1; padding-inline: 5px; }
   #home-study-request { padding: 10px 12px; font-size: 15px; }
   #home-study-route-label { display: block; margin-bottom: 4px; }

@@ -151,6 +151,19 @@ export async function assertBundleCreationRegression(page) {
   assert.equal(request.name, "材料研究 Retry");
   assert.deepEqual(unexpectedConfirmations, [], "the explicit create form is the only confirmation");
 
+  const activePath = page.locator("#project-bundle-path");
+  const created = await activePath.inputValue();
+  const history = page.locator("#bundle-history-details");
+  await history.locator("summary").first().click();
+  await history.locator("#recent-bundle-list button").filter({ hasText: created }).click();
+  assert.equal(await activePath.inputValue(), created);
+  assert.equal(await page.locator("#bundle-feedback").innerText(), "", "choosing even the same path retires the earlier hint");
+  await activePath.fill("/notes/unrelated.kyuubiki");
+  await history.locator("#recent-action-list .hub-history-item__summary").first().click();
+  assert.equal(await activePath.inputValue(), created, "restore selects the recorded file without re-running the operation");
+  assert.equal(await creationCount(page), 2);
+  await history.locator("summary").first().click();
+
   for (const language of ["de", "ar", "zh"]) {
     await assertLanguageChange(page, language);
     await page.waitForFunction((title) => document.querySelector("#bundles-action-create").textContent === title,

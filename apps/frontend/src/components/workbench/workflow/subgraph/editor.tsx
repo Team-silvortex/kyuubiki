@@ -108,7 +108,11 @@ export default function SubgraphEditor({ source, language = "en", labels, unitLa
   }
   return <dialog ref={dialog} className="sg-editor" aria-label={labels.open} lang={language}
     dir={/^(ar|fa|he|ur)(?:[-_]|$)/i.test(language) ? "rtl" : "ltr"}
-    onCancel={(event) => { event.preventDefault(); if (armed) setArmed(null); else close(); }}>
+    onCancel={(event) => {
+      if (event.target !== event.currentTarget) return;
+      event.preventDefault();
+      if (armed) setArmed(null); else close();
+    }}>
     <div className="sg-frame">
       <header className="sg-bar">
         <strong>{labels.open}</strong>

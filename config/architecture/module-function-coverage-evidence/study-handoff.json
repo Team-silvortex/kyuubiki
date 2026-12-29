@@ -1,0 +1,159 @@
+{
+  "$schema": "../../../schemas/module-function-coverage-evidence.schema.json",
+  "schema_version": "kyuubiki.module-function-coverage-evidence/v2",
+  "summary": "Separate Rust callback submission, same-job graph continuation and paused recovery. Source browser execution cannot qualify the installed handoff.",
+  "evidence_claims": [
+    {
+      "id": "rust-callback-single-draft-transfer",
+      "status": "proven",
+      "grade": "verified",
+      "modules": ["sdk-headless"],
+      "paradigms": ["runtime_api"],
+      "dimensions": ["execution"],
+      "retained_receipt": {
+        "path": "releases/usability-evidence/current/source-rust-callback-draft-return-20261228.json",
+        "sha256": "b1bee957984b99cff7d3c70807efcfe93896ed762e8c472c148a306787c52bcb"
+      },
+      "files": [
+        "releases/usability-evidence/current/source-rust-callback-draft-return-20261228.json",
+        "sdks/rust/src/study_control.rs",
+        "sdks/rust/examples/controlled_study.rs",
+        "apps/frontend/src/lib/workbench/study-exchange.ts",
+        "tests/integration/workbench-headless-control.shared.mjs",
+        "tests/integration/workbench-study-transfer-live.mjs"
+      ],
+      "required_text": [
+        "if c.stage == StudyStage::Wait",
+        "if c.job_id != Some(accepted.as_str())",
+        "requireStudy(sameRecords(draft.payload, record.result?.input)",
+        "sameRecords(receipt.result, saved.result)",
+        "assert.deepEqual(run.steps,[\"Submit\",\"Wait\",\"ReadResult\"])",
+        "await original.page.close()",
+        "await readWithWorkflowPanel(page,id,result)",
+        "assert.deepEqual([...starts].sort(),[0,1])",
+        "assert.deepEqual(writes,[])"
+      ]
+    },
+    {
+      "id": "workbench-rust-segmented-session-return",
+      "status": "proven",
+      "grade": "verified",
+      "modules": ["workbench-shell"],
+      "paradigms": ["sdk_headless"],
+      "dimensions": ["execution"],
+      "retained_receipt": {
+        "path": "releases/usability-evidence/current/source-workbench-rust-study-session-20261228.json",
+        "sha256": "183f1142df2efe23c15ac794c039d0289138ed47eb84eb56c0ea99ddc3598216"
+      },
+      "files": [
+        "releases/usability-evidence/current/source-workbench-rust-study-session-20261228.json",
+        "schemas/study-session.schema.json",
+        "apps/frontend/src/lib/workbench/study-session.ts",
+        "sdks/rust/src/study_session.rs",
+        "sdks/rust/examples/study_session.rs",
+        "sdks/rust/fixtures/load-ramp.workflow.json",
+        "tests/integration/workbench-study-session-live.mjs"
+      ],
+      "required_text": [
+        "kyuubiki.study-session/v1",
+        "const before = await reconcile(reviewed)",
+        "if self.read_study_session(id)? != *previous",
+        "client.advance_study_session(&source",
+        "assert.deepEqual(submitted.graph, flow.graph)",
+        "assert.deepEqual(two.receipts.slice(0, one.receipts.length), one.receipts)",
+        "assert.deepEqual(published.result, readback.result)",
+        "assert.deepEqual(trace(actual), trace(control))",
+        "assert.deepEqual(actual[key], control[key], key)",
+        "assert.deepEqual(combined, controlStarts)"
+      ]
+    },
+    {
+      "id": "orchestra-paused-session-reconciliation",
+      "status": "proven",
+      "grade": "verified",
+      "modules": ["orchestra-control-plane"],
+      "paradigms": ["workflow_composition"],
+      "dimensions": ["recovery"],
+      "retained_receipt": {
+        "path": "releases/usability-evidence/current/source-orchestra-study-session-reconciliation-20261228.json",
+        "sha256": "ec641ba771023b1d5accd2db22a67c0ead882b37b86352b53bb85fa7d259add7"
+      },
+      "files": [
+        "releases/usability-evidence/current/source-orchestra-study-session-reconciliation-20261228.json",
+        "apps/web/lib/kyuubiki_web/study_session_router.ex",
+        "apps/web/lib/kyuubiki_web/study_sessions.ex",
+        "apps/web/lib/kyuubiki_web/orchestra/study_session.ex",
+        "apps/web/lib/kyuubiki_web/workflow_graph_checkpoint.ex",
+        "apps/web/test/kyuubiki_web/study_session_test.exs",
+        "tests/integration/workbench-study-session-live.mjs"
+      ],
+      "required_text": [
+        "with_auth(conn, :write",
+        "WorkflowRecoveryCoordinator.advance(id, request)",
+        "revision != length(s[\"segments\"]) or digest != recovery[\"envelope_sha256\"]",
+        "stop <= count or stop > s[\"total_nodes\"]",
+        "corrupt scheduler state cannot be treated as a fresh execution",
+        "await withStudyRestart(firstHalf, complete",
+        "assert.deepEqual(ui.writes(), [[\"POST\", path, 409]])",
+        "assert.deepEqual(next, accepted)",
+        "assert.deepEqual(serverReplies, [202, 202])",
+        "assert.deepEqual(extraStarts, [0, 0])"
+      ]
+    }
+  ],
+  "qualification_requirements": [
+    {
+      "id": "rust-callback-draft-return",
+      "module_id": "sdk-headless",
+      "paradigm": "runtime_api",
+      "dimension": "execution",
+      "target": "verified",
+      "scope": "source/rust-callback/workbench-draft/independent-readback",
+      "claims": ["rust-callback-single-draft-transfer"],
+      "basis": [
+        "reports/tensor-recalibration-20261228.md",
+        "releases/usability-evidence/current/source-rust-callback-draft-return-20261228.json"
+      ],
+      "acceptance": "Export a solver draft, close its page, and yield the native Rust callback after submission. Reopen the editor, reject a different input, cancel a pending display, then verify and explicitly show the accepted result. Require one Agent start and no Workbench job writes, including during the imported read-only batch."
+    },
+    {
+      "id": "workbench-rust-study-session",
+      "module_id": "workbench-shell",
+      "paradigm": "sdk_headless",
+      "dimension": "execution",
+      "target": "verified",
+      "scope": "source/chromium-rust/segmented-workflows/same-job",
+      "claims": ["workbench-rust-segmented-session-return"],
+      "basis": [
+        "reports/tensor-recalibration-20261228.md",
+        "releases/usability-evidence/current/source-workbench-rust-study-session-20261228.json"
+      ],
+      "acceptance": "Use the Workbench builder, an independent Rust SDK process and a fresh browser to continue two different graphs on their original jobs. Compare the ordered trace except duration, branch decisions, artifacts, lineage, UI values and native solve counts to uninterrupted controls. Count parallel drains and deliberate skips explicitly."
+    },
+    {
+      "id": "orchestra-study-session-reconciliation",
+      "module_id": "orchestra-control-plane",
+      "paradigm": "workflow_composition",
+      "dimension": "recovery",
+      "target": "verified",
+      "scope": "source/sqlite/paused-session/restart-race-lost-replies",
+      "claims": ["orchestra-paused-session-reconciliation"],
+      "basis": [
+        "reports/tensor-recalibration-20261228.md",
+        "releases/usability-evidence/current/source-orchestra-study-session-reconciliation-20261228.json"
+      ],
+      "acceptance": "Restart the isolated service on the same SQLite store at a committed pause. Reject a losing revision without extra work. Drop the browser replies to an accepted start and advance, recover each by ID with no resubmission, and distinguish cancellation from unmatched placement. This does not cover an in-flight crash or installed PostgreSQL."
+    },
+    {
+      "id": "workbench-installed-study-session",
+      "module_id": "workbench-shell",
+      "paradigm": "sdk_headless",
+      "dimension": "execution",
+      "target": "qualified",
+      "scope": "installed/workbench-rust/segmented-workflows/cold-return",
+      "claims": [],
+      "basis": ["reports/tensor-recalibration-20261228.md", "docs/app-runtime-boundaries.md"],
+      "acceptance": "Use a matched installed Workbench and runtime. Quit the app after exporting a real pause, advance the same job with the public Rust SDK under independent access, then reopen on the original service. Reject a stale receipt without writes, read the new one and finish explicitly. Compare saved inputs, result, ordered receipts and actual Agent starts with uninterrupted controls for both graphs. Source Chromium, an offline file or independent submissions do not qualify."
+    }
+  ]
+}

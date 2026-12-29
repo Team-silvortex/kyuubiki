@@ -1,5 +1,6 @@
 "use client";
 
+import { workflowDocumentList } from "./workbench-workflow-document-list";
 import type { WorkflowGraphDefinition } from "@/lib/api";
 import { asWorkflowGraphDefinition } from "@/components/workbench/workflow/workbench-workflow-builder-import";
 import type { WorkflowTemplateChainPreferenceSnapshot } from "@/components/workbench/workflow/workbench-workflow-template-chain-storage";
@@ -58,11 +59,6 @@ function asTemplateChainPreferences(
   return { favoriteChainIds, favoriteChainAliases };
 }
 
-function stripLegacyDraftInputs(records: StoredWorkflowDraft[]) {
-  const sanitized = records.map(({ inputArtifactTexts: _inputArtifactTexts, ...entry }) => entry);
-  return sanitized as StoredWorkflowDraft[];
-}
-
 function asStoredWorkflowDraft(value: unknown): StoredWorkflowDraft | null {
   if (!isRecord(value)) return null;
   if (
@@ -101,37 +97,7 @@ function normalizeStoredWorkflowDrafts(values: unknown[]): StoredWorkflowDraft[]
   return records;
 }
 
-function readStoredDrafts(): StoredWorkflowDraft[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(WORKBENCH_WORKFLOW_DRAFTS_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    const records = normalizeStoredWorkflowDrafts(parsed);
-    const normalized = JSON.stringify(stripLegacyDraftInputs(records));
-    if (raw !== normalized) {
-      // Normalization is best effort; recoverable drafts remain usable in memory.
-      writeStoredDrafts(records);
-    }
-    return records;
-  } catch {
-    return [];
-  }
-}
-
-function writeStoredDrafts(records: StoredWorkflowDraft[]): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    window.localStorage.setItem(
-      WORKBENCH_WORKFLOW_DRAFTS_KEY,
-      JSON.stringify(stripLegacyDraftInputs(records)),
-    );
-    return true;
-  } catch {
-    return false;
-  }
-}
+const drafts = workflowDocumentList(WORKBENCH_WORKFLOW_DRAFTS_KEY, normalizeStoredWorkflowDrafts);
 
 function buildDraftName(workflowName: string, graph: WorkflowGraphDefinition): string {
   const base = graph.name?.trim() || workflowName.trim() || graph.id;
@@ -145,9 +111,7 @@ function buildDraftId() {
 }
 
 export function listStoredWorkflowDrafts(workflowId: string): StoredWorkflowDraft[] {
-  return readStoredDrafts()
-    .filter((entry) => entry.workflowId === workflowId)
-    .sort((left, right) => right.savedAt.localeCompare(left.savedAt));
+  return drafts.list().filter((entry) => entry.workflowId === workflowId);
 }
 
 export function saveStoredWorkflowDraft(params: {
@@ -157,6 +121,8 @@ export function saveStoredWorkflowDraft(params: {
   inputArtifactTexts?: Record<string, string>;
   templateChainPreferences?: WorkflowTemplateChainPreferenceSnapshot;
 }): StoredWorkflowDraft | null {
+  const current = drafts.edit();
+  if (!current) return null;
   const nextRecord: StoredWorkflowDraft = {
     id: buildDraftId(),
     workflowId: params.workflowId,
@@ -167,12 +133,12 @@ export function saveStoredWorkflowDraft(params: {
       ? structuredClone(params.templateChainPreferences)
       : undefined,
   };
-  const next = [nextRecord, ...readStoredDrafts()].slice(0, WORKBENCH_WORKFLOW_DRAFT_LIMIT);
-  return writeStoredDrafts(next) ? nextRecord : null;
+  const next = [nextRecord, ...current.entries].slice(0, WORKBENCH_WORKFLOW_DRAFT_LIMIT);
+  return current.save(next) ? nextRecord : null;
 }
 
 export function removeStoredWorkflowDraft(draftId: string): boolean {
-  const current = readStoredDrafts();
-  if (!current.some((entry) => entry.id === draftId)) return false;
-  return writeStoredDrafts(current.filter((entry) => entry.id !== draftId));
+  const current = drafts.edit();
+  if (!current?.entries.some((entry) => entry.id === draftId)) return false;
+  return current.save(current.entries.filter((entry) => entry.id !== draftId));
 }

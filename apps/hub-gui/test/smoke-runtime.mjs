@@ -134,8 +134,9 @@ test("hub shell registers section switching behavior", () => {
   assertMatches(projectBundles, HUB_MODULE_PATTERNS.projectBundles);
   assert.doesNotMatch(projectHistoryPanel, /button\.innerHTML/);
   assert.match(projectHistoryPanel, /titleElement\.textContent = title/);
-  assert.match(projectHistoryPanel, /detailsElement\.textContent = details/);
-  assert.match(projectHistoryPanel, /badge\.textContent = entry\.status \|\| "idle"/);
+  assert.match(projectHistoryPanel, /for \(const text of details\)[\s\S]*?detail\.textContent = text/);
+  assert.match(projectHistoryPanel, /badge\.textContent = statusLabel\(entry\.status\)/);
+  assert.match(projectHistoryPanel, /badge\.className = projectActionStateClass\(entry\.status\)/);
   assertMatches(runtimeHelpers, HUB_MODULE_PATTERNS.runtimeHelpers);
   assertMatches(projectActions, HUB_MODULE_PATTERNS.projectActions);
   assertMatches(runtimeActions, HUB_MODULE_PATTERNS.runtimeActions);

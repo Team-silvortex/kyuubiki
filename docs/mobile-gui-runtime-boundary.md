@@ -58,10 +58,26 @@ The frontend capability contract lives in:
 
 - `apps/frontend/src/lib/api/gui-runtime-capabilities.ts`
 
-That contract should be used by future mobile shells to hide or disable local
-runtime installation, local agent launch, and local orchestra controls while
-preserving workflow authoring and remote execution.
+Mobile host detection takes precedence over a native bridge. A mobile host
+**or** a mobile manifest narrows both capability listings and binding selection.
+The current policy accepts only explicitly mobile-supported Orchestra HTTP
+control and read-only offline bundles. A read-only bundle alone does not
+enable remote execution. A host probe describes the surface; it does not grant
+server permissions.
 
 It also exposes a backend-target decision helper so mobile shells can reject
 `localhost`, `127.0.0.0/8`, and `[::1]` backend targets before users accidentally
 point the WebView at a runtime that can only exist on a desktop host.
+
+For [study and workflow exchange](app-runtime-boundaries.md#workbench-and-headless-exchange),
+the host supplies document operations and backend clients. A future mobile
+host can omit file picking or saving, or bind them to platform dialogs, without
+changing the job format or loading Lese to read a receipt. There is no mobile
+shell, OS document picker or device acceptance implied by these contract tests.
+
+For [study continuation](app-runtime-boundaries.md#what-survives-changing-hosts),
+keep the verified archive, automation grant and host attachment separate.
+The browser adapter currently requires an approved desktop parent. A future
+host must supply its own lifecycle events and fresh approval against the same
+accessible project library. A pasted reference is neither permission to run
+nor an instruction to connect to the former host.

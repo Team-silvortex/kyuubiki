@@ -9,15 +9,21 @@
         "modules": ["sdk-headless"],
         "files": [
           "sdks/rust/src/study_control.rs",
+          "sdks/rust/src/study_input.rs",
+          "sdks/rust/examples/controlled_study/trial.rs",
           "sdks/rust/tests/study_control.rs",
           "sdks/rust/tests/direct_study_live.rs",
           "sdks/rust/adapters/lese/src/lib.rs",
           "sdks/rust/adapters/lese/tests/control.rs",
           "tests/integration/workbench-headless-control.shared.mjs",
+          "tests/integration/workbench-study-exchange.shared.mjs",
+          "tests/integration/workbench-study-transfer-live.mjs",
           "tests/integration/spatial-tetrahedron.shared.mjs"
         ],
         "required_text": [
           "drive_direct", "prepare_study", "StudyStage::Reconcile", "measured_displacement_drives_the_second_section_without_a_vm",
+          "completed_receipt", "kyuubiki.study-receipt/v1", "same_input", "draft_receipt_binds_submission_and_both_reads_without_consuming_the_outcome",
+          "checkStudyExchange", "wrongFileRejected", "cancelledLateDisplay",
           "timed_out_submission_must_be_reconciled_and_timed_out_reads_may_only_resume",
           "native_and_lese_can_alternate_at_the_same_checkpoint", "compareHeadless", "checkTetrahedron", "tetrahedron equilibrium"
         ]

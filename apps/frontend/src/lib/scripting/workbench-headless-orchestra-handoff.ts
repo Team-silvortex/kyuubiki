@@ -1,6 +1,6 @@
 "use client";
 
-import type { FrontendRuntimeMode, ProtocolAgentDescriptor } from "../api/runtime-types";
+import type { ProtocolAgentDescriptor } from "../api/runtime-types";
 import type {
   HeadlessDispatchOverrideDocument, HeadlessOrchestraHandoffEnvelope, HeadlessWorkflowExecutionBatch,
 } from "../api/headless-handoff-types";
@@ -8,40 +8,22 @@ import {
   buildWorkbenchGovernanceConfig,
   buildWorkbenchGovernanceRuntimeDiagnostics,
   resolveWorkbenchAuthorityMode,
+  type WorkbenchControlSnapshot,
 } from "@/lib/workbench/governance";
 import { buildHeadlessAgentDispatchPlan } from "./workbench-headless-agent-dispatch";
 
 export type { HeadlessOrchestraHandoffEnvelope };
 
-export function buildHeadlessOrchestraHandoffEnvelope(input: {
+export function buildHeadlessOrchestraHandoffEnvelope(input: WorkbenchControlSnapshot & {
   batch: HeadlessWorkflowExecutionBatch;
   protocolAgents: ProtocolAgentDescriptor[];
-  frontendRuntimeMode: FrontendRuntimeMode;
-  directMeshEndpointsText: string;
-  controlPlaneApiToken: string;
-  clusterApiToken: string;
-  directMeshApiToken: string;
 }) {
   const dispatchPlan = buildHeadlessAgentDispatchPlan({
     batch: input.batch,
     protocolAgents: input.protocolAgents,
   });
-  const governanceConfig = buildWorkbenchGovernanceConfig({
-    frontendRuntimeMode: input.frontendRuntimeMode,
-    directMeshEndpointsText: input.directMeshEndpointsText,
-    controlPlaneApiToken: input.controlPlaneApiToken,
-    clusterApiToken: input.clusterApiToken,
-    directMeshApiToken: input.directMeshApiToken,
-    protocolAgents: input.protocolAgents,
-  });
-  const governanceDiagnostics = buildWorkbenchGovernanceRuntimeDiagnostics({
-    frontendRuntimeMode: input.frontendRuntimeMode,
-    directMeshEndpointsText: input.directMeshEndpointsText,
-    protocolAgents: input.protocolAgents,
-    controlPlaneApiToken: input.controlPlaneApiToken,
-    clusterApiToken: input.clusterApiToken,
-    directMeshApiToken: input.directMeshApiToken,
-  });
+  const governanceConfig = buildWorkbenchGovernanceConfig(input);
+  const governanceDiagnostics = buildWorkbenchGovernanceRuntimeDiagnostics(input);
   const authorityMode = resolveWorkbenchAuthorityMode({
     frontendRuntimeMode: governanceConfig.controlMode,
     protocolAgents: input.protocolAgents,

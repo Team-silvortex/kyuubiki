@@ -3,6 +3,9 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { SpatialObserver, SpatialResultInspection, type SpatialObservation } from "./workbench-spatial-observation";
 import { useWorkbenchAutomationHost, type WorkbenchFollowProps } from "./workbench-automation-host";
+import { WorkbenchHeadlessHost, useWorkbenchStudyHost } from "./workbench-study-host";
+import type { WorkbenchServices } from "./workbench-controller-services";
+import type { InspectorRequest, ResultPage } from "./workbench-inspector-types";
 import { arrange, DOCK_LAYOUT_KEY, presetState, readArrangement, reveal, type DockPreset, type DockState } from "./workbench-dock-layout";
 
 import { useWorkbenchCoreComposition } from "@/components/workbench/workbench-core-composition";
@@ -17,12 +20,12 @@ import { WorkbenchSidebarPanel } from "@/components/workbench/workbench-sidebar-
 
 export type { EditorFollowHandle, EditorObservation } from "./workbench-automation-host";
 
-export function Workbench(host: WorkbenchFollowProps = {}) {
+export function Workbench({ services, ...host }: WorkbenchFollowProps & { services?: WorkbenchServices } = {}) {
   // A followed study has exactly one model owner, even after handback.
   const standalone = !host.follow;
   const rootState = useWorkbenchRootState();
   const [docks, setDocks] = useState(() => arrange("split"));
-  const [inspectorRequest, setInspectorRequest] = useState<{ page: "result" | "properties" }>();
+  const [inspectorRequest, setInspectorRequest] = useState<InspectorRequest>();
   useLayoutEffect(() => {
     try { setDocks(arrange(readArrangement(localStorage.getItem(DOCK_LAYOUT_KEY)))); }
     catch { /* Storage is optional in embedded browsers. */ }
@@ -41,20 +44,26 @@ export function Workbench(host: WorkbenchFollowProps = {}) {
     setDocks(current => reveal(current, "sidebar"));
   }
 
-  const { sidebarMountProps, mainShellMountProps, meshEdits, automation, onEditIntent } = useWorkbenchCoreComposition(rootState);
+  const { sidebarMountProps, mainShellMountProps, meshEdits, automation, onEditIntent,
+    studyExchange, documents, headlessWorkflow } = useWorkbenchCoreComposition(rootState, services);
 
   // Scripted navigation must reveal the requested tool just like a tab click.
   useLayoutEffect(revealTools, [sidebarMountProps.sidebarSection, mainShellMountProps.modelTab, mainShellMountProps.modelToolsPage]);
 
   const spatial=useRef<SpatialObservation|null>(null);
+  function revealInspector(result: boolean, resultPage?: ResultPage) {
+    setDocks(current => reveal(current, "inspector"));
+    setInspectorRequest({ page: result ? "result" : "properties", resultPage });
+  }
+  const headlessHost = useWorkbenchStudyHost(
+    standalone, studyExchange, documents, headlessWorkflow, () => revealInspector(true, "details"),
+  );
   useWorkbenchAutomationHost({
     ...automation,
+    openStudyExchange: headlessHost.exchange?.open,
     spatial,
     revealTools,
-    revealInspector(result) {
-      setDocks(current => reveal(current, "inspector"));
-      setInspectorRequest({ page: result ? "result" : "properties" });
-    },
+    revealInspector,
   }, host);
 
   const inspecting = host.reviewSpatialResult === true && inspectorRequest?.page === "result";
@@ -108,6 +117,7 @@ export function Workbench(host: WorkbenchFollowProps = {}) {
         <WorkbenchCommandPalette t={rootState.shellState.t} language={rootState.shellState.language} />
       </>}
       sidebar={
+        <WorkbenchHeadlessHost.Provider value={headlessHost}>
         <WorkbenchSidebarPanel
           shortTitle={sidebarMountProps.shortTitle}
           roleLabel={sidebarMountProps.roleLabel}
@@ -121,6 +131,7 @@ export function Workbench(host: WorkbenchFollowProps = {}) {
           librarySection={sidebarMountProps.librarySection}
           systemSection={sidebarMountProps.systemSection}
         />
+        </WorkbenchHeadlessHost.Provider>
       }
       workspace={<SpatialObserver.Provider value={spatial}>
         <SpatialResultInspection.Provider value={inspecting || reviewingStudy}>

@@ -25,6 +25,19 @@ pub struct StudyCheckpoint<'a> {
     pub receipt: Option<&'a Value>,
 }
 
+/// Host-only handoff of an unbound solve. No routing information, polling
+/// history or credentials. A consumer must still read back the named job.
+#[derive(serde::Serialize)]
+pub struct StudyReceipt<'a> {
+    schema_version: &'static str,
+    solve_kind: &'a str,
+    job_id: &'a str,
+    project_id: &'a str,
+    simulation_case_id: &'a str,
+    worker_id: &'a str,
+    result: &'a Value,
+}
+
 /// A single submission opportunity. This handle is intentionally not Clone.
 /// Dropping or pausing it never cancels a job on the server.
 pub struct ControlledStudy<'a> {
@@ -204,6 +217,69 @@ impl ControlledStudy<'_> {
         self.checkpoint()
             .job_id
             .ok_or_else(|| invalid("missing study job receipt"))
+    }
+
+    /// Borrow a receipt without making a request or consuming the outcome.
+    /// Only for drafts whose solver echoes the entire submitted SI input.
+    /// A versioned project requires its own version-aware exchange.
+    pub fn completed_receipt(&self) -> SdkResult<StudyReceipt<'_>> {
+        if self.stage != StudyStage::Finished {
+            return Err(invalid("study has not finished"));
+        }
+        let job_id = self.job_id()?;
+        let (Some(submission), Some(waited), Some(record)) =
+            (&self.submitted, &self.waited, &self.result)
+        else {
+            return Err(invalid("no completed result"));
+        };
+        let submitted = &submission["job"];
+        let job = &waited.terminal["job"];
+        if job["status"] != "completed"
+            || job["progress"].as_f64() != Some(1.)
+            || job["has_result"] != true
+            || job["job_id"] != job_id
+            || record["job_id"] != job_id
+            || job.get("model_version_id") != Some(&Value::Null)
+            || !submitted["model_version_id"].is_null()
+            || !self.payload["project_id"].is_null()
+            || !self.payload["model_version_id"].is_null()
+        {
+            return Err(invalid("expected an unbound completed job"));
+        }
+        crate::workflow_job::check_detail(job, "completed")?;
+        let identity = |key: &str| {
+            job[key]
+                .as_str()
+                .filter(|id| valid_job_id(id) && submitted[key] == *id)
+                .ok_or_else(|| invalid("missing or changed study identity"))
+        };
+        let worker_id = job["worker_id"]
+            .as_str()
+            .filter(|id| {
+                !id.trim().is_empty() && id.len() <= 256 && !id.chars().any(char::is_control)
+            })
+            .ok_or_else(|| invalid("missing study worker"))?;
+        let result = &record["result"];
+        if !crate::study_input::same_input(self.payload, &result["input"])
+            || waited
+                .terminal
+                .get("result")
+                .filter(|r| !r.is_null())
+                .is_some_and(|r| !crate::study_input::same_input(r, result))
+        {
+            return Err(invalid(
+                "study result does not match the submission or terminal read",
+            ));
+        }
+        Ok(StudyReceipt {
+            schema_version: "kyuubiki.study-receipt/v1",
+            solve_kind: self.kind,
+            job_id,
+            project_id: identity("project_id")?,
+            simulation_case_id: identity("simulation_case_id")?,
+            worker_id,
+            result,
+        })
     }
 
     /// Consume the completed run using the normal SDK's outcome validation.

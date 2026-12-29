@@ -315,6 +315,8 @@ authority into the GUI, SDK or numerical kernel.
 
 | Boundary | Existing source owner | Must remain separate |
 | --- | --- | --- |
+| Cross-client study | [Authenticated routes](../apps/web/lib/kyuubiki_web/study_session_router.ex) and [session service](../apps/web/lib/kyuubiki_web/study_sessions.ex) | A [portable receipt](workflow-graph.md#continue-one-graph-across-clients) identifies work on the original Orchestra. It does not grant access or move a database. |
+| Paused graph | [Segment and revision checks](../apps/web/lib/kyuubiki_web/orchestra/study_session.ex) and [scheduler checkpoint](../apps/web/lib/kyuubiki_web/workflow_graph_checkpoint.ex) | Only a reviewed pause may advance. The UI and SDK neither reconstruct the cursor nor supply intermediate results. |
 | API calls, lifecycle messages and recovery routing | [Coordinator](../apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_coordinator.ex) | Routes work; does not duplicate store transactions or numerical admission |
 | Owning lease, renewal and loss | [Ownership](../apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_ownership.ex) | Permission to write is not permission to replay unknown work |
 | Runner monitoring and retirement | [Runners](../apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_runners.ex) | A dead waiter is not proof that a remote computation stopped |

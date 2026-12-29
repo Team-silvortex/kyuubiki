@@ -12,8 +12,7 @@
   ],
   "properties": {
     "job_id": {
-      "type": "string",
-      "format": "uuid"
+      "$ref": "job.schema.json#/$defs/id"
     },
     "stage": {
       "type": "string",

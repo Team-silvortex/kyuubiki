@@ -30,11 +30,9 @@ function batch(): HeadlessWorkflowExecutionBatch {
   };
 }
 
-function authSnapshot() {
+function readControl() {
   return {
-    clusterApiToken: "cluster",
-    controlPlaneApiToken: "control",
-    directMeshApiToken: "mesh",
+    credentials: { clusterTokenConfigured: true, controlPlaneTokenConfigured: true, directMeshTokenConfigured: false },
     directMeshEndpointsText: "127.0.0.1:5001",
     frontendRuntimeMode: "orchestrated_gui" as const,
   };
@@ -99,6 +97,7 @@ function receipt(): HeadlessHandoffReceipt {
 test("headless workflow panel actions build dispatch plans from backend agents", async () => {
   const plan = await buildHeadlessAgentDispatchPlanFromBackend({
     backendService: {
+      captureAuthority: () => () => true,
       fetchProtocolAgents: async () => ({
         agents: [protocolAgent()],
       }),
@@ -113,6 +112,7 @@ test("headless workflow panel actions build dispatch plans from backend agents",
 test("headless workflow panel actions build and submit orchestra handoffs", async () => {
   const seen: string[] = [];
   const backendService = {
+    readControl, captureAuthority: () => () => true,
     fetchProtocolAgents: async () => {
       seen.push("agents");
       return { agents: [] };
@@ -124,19 +124,47 @@ test("headless workflow panel actions build and submit orchestra handoffs", asyn
   };
 
   const handoff = await buildHeadlessOrchestraHandoffFromBackend({
-    auth: authSnapshot(),
     backendService,
     batch: batch(),
   });
   const submitted = await submitHeadlessOrchestraHandoffFromBackend({
     backendService,
-    buildAuthSnapshot: authSnapshot,
     batch: batch(),
   });
 
   assert.equal(handoff.workflow_id, "workflow-a");
+  assert.deepEqual(handoff.governance.config.connectivity, {
+    declaredDirectMeshEndpoints: 1, controlPlaneTokenConfigured: true, clusterTokenConfigured: true, directMeshTokenConfigured: false,
+  });
+  assert.doesNotMatch(JSON.stringify(handoff), /ApiToken|127\.0\.0\.1/);
   assert.equal(handoff.runtime_manifest.source_of_truth, "central_orchestrator_library");
   assert.deepEqual(seen, ["agents", "agents", "submit:workflow-a"]);
   assert.deepEqual(submitted.receipt, receipt());
   assert.equal(describeHeadlessHandoffReceiptForLog({ handoff_id: "handoff-a", workflow_id: "workflow-a" }), '[handoff] {"handoff_id":"handoff-a","workflow_id":"workflow-a"}');
+});
+
+test("handoff stops on a changed authority and never acknowledges a receipt for another workflow", async () => {
+  for (const phase of ["discovery", "submission", "close-before", "close-after", "mismatch", "rejected"]) {
+    const owner = new AbortController();
+    let current = true, writes = 0;
+    const backendService = {
+      readControl, captureAuthority: () => () => current,
+      async fetchProtocolAgents() {
+        if (phase === "discovery") current = false;
+        if (phase === "close-before") owner.abort();
+        return { agents: [] };
+      },
+      async submitHandoff() {
+        writes++;
+        if (phase === "submission") current = false;
+        if (phase === "close-after") owner.abort();
+        return { ...receipt(), accepted: phase !== "rejected", workflow_id: phase === "mismatch" ? "other" : "workflow-a" };
+      },
+    };
+    await assert.rejects(
+      submitHeadlessOrchestraHandoffFromBackend({ backendService, batch: batch(), signal: owner.signal }),
+      phase === "mismatch" || phase === "rejected" ? /unconfirmed/ : /backend changed/,
+    );
+    assert.equal(writes, phase === "discovery" || phase === "close-before" ? 0 : 1);
+  }
 });

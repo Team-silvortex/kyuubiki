@@ -1,6 +1,7 @@
 (function () {
   const severities = new Map([
     ["language:missing", "warning"], ["language:failed", "error"],
+    ["history:warning", "warning"],
     ["runtime:unavailable", "error"], ["runtime:incomplete", "warning"],
     ["action:busy", "warning"], ["boot-probe:fallback", "warning"],
     ["action:missing", "error"], ["action:failed", "error"], ["boot-probe:error", "error"],

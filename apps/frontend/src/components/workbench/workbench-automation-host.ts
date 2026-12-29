@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import type { OpenStudyExchange } from "@/lib/workbench/study-exchange";
+import type { ResultPage } from "./workbench-inspector-types";
 import type { Truss2dJobInput } from "@/lib/api/fem-2d-line";
 import type { Truss3dJobInput } from "@/lib/api/fem-3d";
 import type { SpatialObservation } from "./workbench-spatial-observation";
@@ -18,7 +20,7 @@ export type EditorFollowHandle = {
   harnessEditor(): HarnessEditor;
   projectionWorkspace: ProjectionWorkspace;
   editor: BeamEditor & { truss?: Truss2dJobInput };
-  revealInspector(result: boolean): void;
+  revealInspector(result: boolean, page?: ResultPage): void;
   invalidateSelection(reason: "uncertain" | "superseded"): void;
 };
 
@@ -35,6 +37,7 @@ export type WorkbenchFollowProps = {
 };
 
 type AutomationPorts = Omit<EditorFollowHandle,"stand"> & {
+  openStudyExchange?: OpenStudyExchange;
   cases: import("@/lib/workbench/load-case-series").CaseSeries | null;
   truss3d: Truss3dJobInput;
   pristineTruss3d: boolean;
@@ -71,14 +74,16 @@ export function useWorkbenchAutomationHost(ports: AutomationPorts, { follow, obs
       get editor() { return latest.current.editor; },
       get projectionWorkspace() { return latest.current.projectionWorkspace; },
       invalidateSelection(reason) { latest.current.invalidateSelection(reason); },
-      revealInspector(result) { latest.current.revealInspector(result); },
+      revealInspector(result, page) { latest.current.revealInspector(result, page); },
     } satisfies EditorFollowHandle;
     follow.current = handle;
     return () => { if (follow.current === handle) follow.current = null; };
   }, [follow]);
 
+  const { openStudyExchange } = ports;
   useEffect(() => {
     const { host, dispose } = installWorkbenchGuiHost({
+      openStudyExchange,
       getCases: () => latest.current.cases,
       getCaseWorkspace: () => {
         const { projectionWorkspace: p, editor, cases } = latest.current;
@@ -95,12 +100,8 @@ export function useWorkbenchAutomationHost(ports: AutomationPorts, { follow, obs
         ...trussEditor(), scene: latest.current.spatial.current,
       }),
       getProjectionWorkspace: () => latest.current.projectionWorkspace,
-      invokeAction: async (action, payload, source, note) => {
-        const response = await latest.current.invoke(action, payload, source, note);
-        // Re-selecting a hidden tool may not trigger a section-change effect.
-        if (action === "nav/setSidebarSection" || action === "nav/setTabs") latest.current.revealTools();
-        return response;
-      },
+      invokeAction: (action, payload, source, note) => latest.current.invoke(action, payload, source, note),
+      revealTools: () => latest.current.revealTools(),
     });
     const detachPwdt = installWorkbenchPwdtBrowserBridge({
       getSnapshot: host.state,
@@ -108,5 +109,5 @@ export function useWorkbenchAutomationHost(ports: AutomationPorts, { follow, obs
     });
     const stopHandoff = listenForProjectHandoff(window, host);
     return () => { stopHandoff(); detachPwdt(); dispose(); };
-  }, []);
+  }, [follow, openStudyExchange]);
 }

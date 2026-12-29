@@ -50,12 +50,16 @@ type CreationContext = {
   showStudyHome: () => void;
   language: () => string;
   isBusy: () => boolean;
+  routeRevision: () => number;
 };
 
 export function bundleCreationTarget(directory: string, inputName: string): Target {
-  const name = inputName.trim().replace(/\.kyuubiki$/iu, "");
+  // Match the native creator's ASCII suffix only. Unicode folding would strip e.g. U+212A as K.
+  const extension = ".kyuubiki";
+  let name = inputName.trim();
+  while (/\.kyuubiki$/i.test(name)) name = name.slice(0, -extension.length);
   const stem = name.split(".")[0];
-  if (!name || new TextEncoder().encode(name).length > 200 || /[. ]$/u.test(name)
+  if (!name || new TextEncoder().encode(name).length > 200 || /[.\s]$/u.test(name)
     || /[\x00-\x1f\x7f-\x9f/\\:*?"<>|]/u.test(name) || /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/iu.test(stem)) {
     return { valid: false, field: "name" };
   }
@@ -66,7 +70,7 @@ export function bundleCreationTarget(directory: string, inputName: string): Targ
   const windowsPath = !parentPath.startsWith("/");
   const separator = windowsPath && parentPath.includes("\\") ? "\\" : "/";
   const parent = parentPath.replace(windowsPath ? /[\\/]+$/u : /\/+$/u, "");
-  const path = `${parent}${separator}${name}.kyuubiki`;
+  const path = `${parent}${separator}${name}${extension}`;
   return { valid: true, payload: { path, parentPath, name } };
 }
 
@@ -133,6 +137,8 @@ export function bindHubBundleCreation(context: CreationContext) {
   const homeFeedback = get<HTMLParagraphElement>("home-project-feedback");
   const cancel = get<HTMLButtonElement>("bundle-create-cancel");
   const feedback = get<HTMLParagraphElement>("bundle-feedback");
+  const bundlePath = get<HTMLInputElement>("project-bundle-path");
+  let pathRevision = 0;
   let pending = false;
   let choosing = false;
   let opener = newButton;
@@ -167,7 +173,7 @@ export function bindHubBundleCreation(context: CreationContext) {
     targetDetails.open = false;
     homeFeedback.textContent = "";
     if (!directory.value) {
-      const active = get<HTMLInputElement>("project-bundle-path").value;
+      const active = bundlePath.value;
       const slash = active.startsWith("/") ? active.lastIndexOf("/")
         : Math.max(active.lastIndexOf("/"), active.lastIndexOf("\\"));
       if (slash >= 0) directory.value = active.slice(0, slash + 1);
@@ -201,15 +207,31 @@ export function bindHubBundleCreation(context: CreationContext) {
 
   async function pick(kind: "directory" | "bundle", fromHome = false) {
     if (pending || choosing || context.isBusy()) return;
+    const trigger = kind === "directory" ? browse : fromHome ? homeOpen : openButton;
+    const field = kind === "directory" ? directory : bundlePath;
+    const initialPath = field.value;
+    const revision = pathRevision;
+    const route = context.routeRevision();
+    const pane = trigger.closest("[data-projects-pane]");
+    // A keyboard user can move on without typing, even while a picker is pending.
+    let moved = false;
+    const trackFocus = (event: FocusEvent) => {
+      if (event.target !== trigger && event.target !== document.body) moved = true;
+    };
+    const current = () => field.value === initialPath && (kind === "directory"
+      ? dialog.open : !moved && revision === pathRevision && route === context.routeRevision() && !pane?.classList.contains("hidden"));
     choosing = true;
     openButton.disabled = homeOpen.disabled = true;
     if (fromHome) homeFeedback.textContent = "";
     update();
-    let navigated = false;
+    let restoreFocus = false;
+    if (kind === "bundle") document.addEventListener("focusin", trackFocus);
     try {
       const path = await context.invokeTauri("project_bundle_pick_path", {
-        payload: { kind, initialPath: kind === "directory" ? directory.value : get<HTMLInputElement>("project-bundle-path").value },
+        payload: { kind, initialPath },
       });
+      if (!current()) return;
+      restoreFocus = true;
       if (path === null || path === undefined) return;
       if (typeof path !== "string" || !path.trim()) throw new Error("Invalid native path chooser response");
       if (kind === "directory") {
@@ -217,9 +239,11 @@ export function bindHubBundleCreation(context: CreationContext) {
         showError("");
       } else {
         selectBundle(path, fromHome);
-        navigated = fromHome;
+        restoreFocus = !fromHome;
       }
     } catch (failure) {
+      if (!current()) return;
+      restoreFocus = true;
       const message = String(failure);
       if (kind === "directory") showError(message);
       else if (fromHome) homeFeedback.textContent = message;
@@ -228,10 +252,11 @@ export function bindHubBundleCreation(context: CreationContext) {
         feedback.textContent = message;
       }
     } finally {
+      document.removeEventListener("focusin", trackFocus);
       choosing = false;
       openButton.disabled = homeOpen.disabled = false;
       update();
-      if (!navigated) (kind === "directory" ? browse : fromHome ? homeOpen : openButton).focus();
+      if (restoreFocus && document.activeElement === document.body) trigger.focus();
     }
   }
 
@@ -244,6 +269,11 @@ export function bindHubBundleCreation(context: CreationContext) {
       return;
     }
     if (context.isBusy()) return;
+    const initialPath = bundlePath.value;
+    const revision = pathRevision;
+    const route = context.routeRevision();
+    const retryField = document.activeElement === directory ? directory : name;
+    const pane = opener.closest("[data-projects-pane]");
     pending = true;
     showError("");
     update();
@@ -257,21 +287,29 @@ export function bindHubBundleCreation(context: CreationContext) {
         showError(get<HTMLElement>("project-bundle-output").textContent || outcome.status);
         return;
       }
-      feedback.dataset.bundleCopy = "ready";
-      feedback.textContent = copy().ready;
-      get<HTMLDetailsElement>("bundle-result-details").open = false;
       dialog.close();
       name.value = "";
-      if (opener === homeCreate) context.showBundleTools();
-      get<HTMLButtonElement>("bundles-action-inspect").focus();
+      if (!outcome.createdBundlePath || initialPath !== bundlePath.value || revision !== pathRevision || route !== context.routeRevision() ||
+          pane?.classList.contains("hidden")) return;
+      get<HTMLDetailsElement>("bundle-result-details").open = false;
+      selectBundle(outcome.createdBundlePath, opener === homeCreate);
+      if (opener !== homeCreate) get<HTMLButtonElement>("bundles-action-inspect").focus();
     } catch (failure) {
       showError(String(failure));
     } finally {
       pending = false;
       update();
+      if (dialog.open && route === context.routeRevision() &&
+          (document.activeElement === document.body || document.activeElement === dialog)) retryField.focus();
     }
   }
 
+  // A new selection owns the field even if its text was changed back.
+  bundlePath.addEventListener("input", () => {
+    pathRevision++;
+    delete feedback.dataset.bundleCopy;
+    feedback.textContent = "";
+  });
   name.addEventListener("input", edit);
   const study = get<HTMLButtonElement>("home-first-research");
   const again = get<HTMLButtonElement>("runtime-first-study");

@@ -69,7 +69,18 @@ defmodule KyuubikiWeb.Jobs.MemoryBackend do
   end
 
   def update_metadata(job_id, attrs) when is_binary(job_id) and is_map(attrs) do
-    update_job(job_id, &Job.update_metadata(&1, attrs))
+    AnalysisMemoryState.transaction(fn state ->
+      with {:ok, job} <- Map.fetch(state.jobs, job_id),
+           {:ok, updated} <-
+             AnalysisResultMutation.update_metadata(job, attrs, fn ->
+               Map.fetch(state.results, job_id)
+             end) do
+        {{:ok, updated}, put_in(state, [:jobs, job_id], updated)}
+      else
+        :error -> {{:error, {:job_not_found, job_id}}, state}
+        {:error, _} = error -> {error, state}
+      end
+    end)
   end
 
   def delete(job_id) when is_binary(job_id) do
@@ -161,7 +172,7 @@ defmodule KyuubikiWeb.Jobs.MemoryBackend do
   end
 
   def apply_progress_with_result(attrs, expected, result, replacement) do
-    with {:ok, event} <- ProgressEvent.new(attrs),
+    with {:ok, event} <- ProgressEvent.for_result_update(attrs),
          {:ok, updated} <- Job.apply_progress(expected, event) do
       AnalysisMemoryState.transaction(fn state ->
         id = expected.job_id

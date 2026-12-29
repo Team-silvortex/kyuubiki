@@ -17,6 +17,18 @@ export function bookmark(value) {
         typeof digest === "string" && /^[0-9a-f]{64}$/.test(digest));
     return { projectId, digest };
 }
+// A transport-neutral locator, not a launch URL. Do not infer a project from
+// a partial digest or accept extra fields such as a model, approval or target.
+export function bookmarkText(value) {
+    const { projectId, digest } = bookmark(value);
+    return projectId + "#" + digest;
+}
+export function readBookmarkText(value) {
+    check(typeof value === "string" && value.length <= 256);
+    const parts = value.trim().split("#");
+    check(parts.length === 2);
+    return bookmark({ projectId: parts[0], digest: parts[1] });
+}
 export function handoffMode(raw) {
     if (raw === undefined)
         return;

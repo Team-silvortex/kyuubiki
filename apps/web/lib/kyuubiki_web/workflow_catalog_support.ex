@@ -6,6 +6,7 @@ defmodule KyuubikiWeb.WorkflowCatalogSupport do
 
   def workflow_dataset_contract(id, values, metadata \\ %{}) when is_list(values) do
     %{
+      "schema_version" => "kyuubiki.workflow-dataset/v1",
       "id" => id,
       "version" => "1.0.0",
       "values" => values,
@@ -16,13 +17,10 @@ defmodule KyuubikiWeb.WorkflowCatalogSupport do
   def workflow_dataset_value_info(id, data_class, semantic_type, element_type \\ "json_object") do
     %{
       "id" => id,
-      "data_class" => data_class,
+      "data_class" => if(data_class == "model", do: "study_model", else: data_class),
       "element_type" => element_type,
       "shape" => %{"axes" => []},
-      "semantic_type" => semantic_type,
-      "unit" => nil,
-      "encoding" => nil,
-      "schema_ref" => nil
+      "semantic_type" => semantic_type
     }
   end
 
@@ -182,6 +180,8 @@ defmodule KyuubikiWeb.WorkflowCatalogSupport do
           "y" => 0.0,
           "fix_x" => true,
           "fix_y" => true,
+          "load_x" => 0.0,
+          "load_y" => 0.0,
           "temperature_delta" => 0.0
         },
         %{
@@ -190,6 +190,8 @@ defmodule KyuubikiWeb.WorkflowCatalogSupport do
           "y" => 0.0,
           "fix_x" => false,
           "fix_y" => false,
+          "load_x" => 0.0,
+          "load_y" => 0.0,
           "temperature_delta" => 0.0
         },
         %{
@@ -198,6 +200,8 @@ defmodule KyuubikiWeb.WorkflowCatalogSupport do
           "y" => 1.0,
           "fix_x" => false,
           "fix_y" => false,
+          "load_x" => 0.0,
+          "load_y" => 0.0,
           "temperature_delta" => 0.0
         },
         %{
@@ -206,6 +210,8 @@ defmodule KyuubikiWeb.WorkflowCatalogSupport do
           "y" => 1.0,
           "fix_x" => true,
           "fix_y" => true,
+          "load_x" => 0.0,
+          "load_y" => 0.0,
           "temperature_delta" => 0.0
         }
       ],
@@ -234,6 +240,8 @@ defmodule KyuubikiWeb.WorkflowCatalogSupport do
           "y" => 0.0,
           "fix_x" => true,
           "fix_y" => true,
+          "load_x" => 0.0,
+          "load_y" => 0.0,
           "temperature_delta" => 0.0
         },
         %{
@@ -242,6 +250,8 @@ defmodule KyuubikiWeb.WorkflowCatalogSupport do
           "y" => 0.0,
           "fix_x" => false,
           "fix_y" => false,
+          "load_x" => 0.0,
+          "load_y" => 0.0,
           "temperature_delta" => 0.0
         },
         %{
@@ -250,6 +260,8 @@ defmodule KyuubikiWeb.WorkflowCatalogSupport do
           "y" => 1.0,
           "fix_x" => true,
           "fix_y" => true,
+          "load_x" => 0.0,
+          "load_y" => 0.0,
           "temperature_delta" => 0.0
         }
       ],
@@ -356,7 +368,9 @@ defmodule KyuubikiWeb.WorkflowCatalogSupport do
   defp enrich_graph_defaults(defaults, _placement_tags, _required_capabilities), do: defaults
 
   defp enrich_graph_nodes(nodes) when is_list(nodes) do
-    Enum.map(nodes, fn
+    nodes
+    |> Enum.map(&complete_boundary_ports/1)
+    |> Enum.map(fn
       %{"operator_id" => operator_id} = node when is_binary(operator_id) ->
         node
         |> Map.put_new("placement_tags", derive_operator_placement_tags(operator_id))
@@ -371,6 +385,10 @@ defmodule KyuubikiWeb.WorkflowCatalogSupport do
   end
 
   defp enrich_graph_nodes(nodes), do: nodes
+
+  defp complete_boundary_ports(%{"kind" => "input"} = node), do: Map.put_new(node, "inputs", [])
+  defp complete_boundary_ports(%{"kind" => "output"} = node), do: Map.put_new(node, "outputs", [])
+  defp complete_boundary_ports(node), do: node
 
   defp required_operator_ids(graph) do
     graph
@@ -392,7 +410,6 @@ defmodule KyuubikiWeb.WorkflowCatalogSupport do
             "operator_id" => operator_id,
             "package_ref" => "orchestra://operator-package/#{operator_id}",
             "version" => "library-managed",
-            "integrity" => nil,
             "cache_scope" => "job"
           }
         ]

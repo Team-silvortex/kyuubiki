@@ -9,7 +9,10 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryCoordinator do
 
   use GenServer
 
-  alias KyuubikiWeb.AnalysisResultStore
+  import KyuubikiWeb.Orchestra.WorkflowRecoveryStore,
+    only: [cancel_recovery: 1, block_recovery: 4, fetch_runtime: 1, put_claim: 4, park: 5]
+
+  alias KyuubikiWeb.Orchestra.StudySession
   alias KyuubikiWeb.Jobs.Store
   alias KyuubikiWeb.Orchestra.LeaseStore
   alias KyuubikiWeb.Orchestra.WorkflowActivityStore
@@ -36,7 +39,6 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryCoordinator do
 
   alias KyuubikiWeb.Storage.FailureBoundary
 
-  @active_job_statuses [:queued, :preprocessing, :partitioning, :solving, :postprocessing]
   @call_timeout 30_000
 
   def start_link(_opts) do
@@ -66,6 +68,12 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryCoordinator do
   def dispatch(job_id) when is_binary(job_id) do
     GenServer.call(__MODULE__, {:dispatch, job_id}, @call_timeout)
   end
+
+  def advance(job_id, request) when is_binary(job_id) and is_map(request),
+    do: GenServer.call(__MODULE__, {:advance, job_id, request}, @call_timeout)
+
+  def park(job_id, claim, json, receipts),
+    do: GenServer.call(__MODULE__, {:park, job_id, claim, json, receipts}, @call_timeout)
 
   @spec record_progress(String.t(), map(), map()) :: :ok | {:error, term()}
   def record_progress(job_id, claim, progress)
@@ -104,6 +112,26 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryCoordinator do
       __MODULE__,
       {:fail, job_id, claim, {:execution_error, message, failure}},
       @call_timeout
+    )
+  end
+
+  def fail_execution(job_id, claim, {:workflow_node_error, node, {:no_matching_agent, _} = cause}) do
+    fail_execution(
+      job_id,
+      claim,
+      {:workflow_node_error, node, {:classified_solve_failure, "no_matching_agent", cause}}
+    )
+  end
+
+  def fail_execution(
+        job_id,
+        claim,
+        {:workflow_node_error, node, {:rpc_error, "invalid_params", _} = cause}
+      ) do
+    fail_execution(
+      job_id,
+      claim,
+      {:workflow_node_error, node, {:classified_solve_failure, "invalid_params", cause}}
     )
   end
 
@@ -245,6 +273,25 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryCoordinator do
       end)
 
     {:reply, result, Ownership.after_write(state, result)}
+  end
+
+  def handle_call({:park, job_id, claim, json, receipts}, _from, state) do
+    reply =
+      if Ownership.owner?(state),
+        do: park(job_id, claim, json, receipts, state.lease),
+        else: {:error, :orchestra_standby}
+
+    next = if reply == :ok, do: Runners.retire(state, job_id), else: state
+    {:reply, reply, Ownership.after_write(next, reply)}
+  end
+
+  def handle_call({:advance, job_id, request}, _from, state) do
+    {reply, next} =
+      if Ownership.owner?(state),
+        do: dispatch_job(job_id, {:advance, request}, state),
+        else: {{:error, :orchestra_standby}, state}
+
+    {:reply, reply, Ownership.after_write(next, reply)}
   end
 
   def handle_call({:dispatch, job_id}, _from, state) do
@@ -487,6 +534,9 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryCoordinator do
 
       :error ->
         case fetch_runtime(job_id) do
+          {:ok, _runtime, %{"state" => "paused"}} ->
+            {:skipped, state}
+
           {:ok, runtime, %{"state" => terminal}}
           when terminal in ["completed", "failed", "cancelled", "recovery_blocked"] ->
             result =
@@ -563,14 +613,22 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryCoordinator do
     case Runners.running(job_id, state) do
       {:error, :workflow_runner_registry_unavailable} = error ->
         next =
-          if reason == :initial,
+          if reason == :initial or match?({:advance, _}, reason),
             do: state,
             else: WorkflowRecoveryScan.defer_registry(state, job_id, reason)
 
         {error, next}
 
+      {:ok, _pid} when is_tuple(reason) and elem(reason, 0) == :advance ->
+        {{:error, :study_session_conflict}, state}
+
       {:ok, pid} ->
         {{:ok, pid}, Runners.track(job_id, pid, state)}
+
+      :error when is_tuple(reason) and elem(reason, 0) == :advance ->
+        if publication_only?,
+          do: {{:error, :study_session_conflict}, state},
+          else: claim_and_dispatch_job(job_id, reason, state)
 
       :error when reason == :initial and not publication_only? ->
         claim_and_dispatch_job(job_id, reason, state)
@@ -626,7 +684,9 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryCoordinator do
     with {:ok, claimed, claim} <-
            DispatchGuard.claim(job_id, recovery, state.session_id, reason, state.max_attempts),
          {:ok, envelope} <- WorkflowRecoveryEnvelope.execution(claimed),
-         :ok <- put_runtime_recovery(job_id, runtime, claimed, state.lease) do
+         :ok <- put_claim(job_id, runtime, claimed, state.lease) do
+      envelope = Map.put(envelope, "study_session", StudySession.execution(claimed))
+
       case WorkflowJobRunner.start_claimed(job_id, claim, envelope) do
         {:ok, pid} ->
           {{:ok, pid}, Runners.track(job_id, pid, state, :executing)}
@@ -661,6 +721,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryCoordinator do
              :workflow_branch_checkpoint_invalid,
              :workflow_native_result_checkpoint_invalid,
              :workflow_native_dispatch_evidence_invalid,
+             :invalid_study_checkpoint,
              :invalid_workflow_recovery_record,
              :workflow_dispatch_outcome_unconfirmed
            ] ->
@@ -680,101 +741,6 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryCoordinator do
   defp fail_if_owned(job_id, claim, message, lease),
     do: WorkflowRecoveryFailure.finish(job_id, claim, message, lease)
 
-  defp cancel_recovery(job_id) do
-    case active_job(job_id) do
-      {:ok, job} ->
-        attrs = %{
-          stage: "cancelled",
-          progress: job.progress,
-          message: "job cancelled by operator"
-        }
-
-        case fetch_runtime(job_id) do
-          {:ok, runtime, recovery} ->
-            cancelled = WorkflowRecoveryEnvelope.transition(recovery, "cancelled")
-            update_recovery(job, runtime, cancelled, attrs)
-
-          _ ->
-            Store.apply_progress_if_current(Map.put(attrs, :job_id, job_id), job)
-            |> progress_reply()
-        end
-
-      {:error, {:workflow_job_terminal, _status}} ->
-        :ok
-
-      error ->
-        error
-    end
-  end
-
-  defp block_recovery(job_id, reason, lease, runtime) do
-    recovery = runtime[WorkflowRecoveryEnvelope.internal_key()]
-
-    blocked =
-      WorkflowRecoveryEnvelope.transition(recovery, "recovery_blocked", %{
-        "reason" => format_reason(reason),
-        "next_action" => DispatchGuard.next_action(reason)
-      })
-
-    # A refusal belongs to the checked snapshot, never a replacement read after validation.
-    LeaseStore.with_lease(lease, fn ->
-      with {:ok, job} <- active_job(job_id),
-           :ok <-
-             update_recovery(job, runtime, blocked, %{
-               stage: "failed",
-               progress: 1.0,
-               message: "workflow recovery blocked: #{format_reason(reason)}"
-             }) do
-        {:error, normalize_block_reason(reason)}
-      end
-    end)
-  end
-
-  defp fetch_runtime(job_id) do
-    case AnalysisResultStore.get(job_id) do
-      {:ok, runtime} when is_map(runtime) ->
-        case Map.get(runtime, WorkflowRecoveryEnvelope.internal_key()) do
-          recovery when is_map(recovery) ->
-            {:ok, runtime, recovery}
-
-          _ ->
-            if is_binary(Map.get(runtime, "workflow_id")),
-              do: {:legacy_workflow, runtime},
-              else: :error
-        end
-
-      _ ->
-        :error
-    end
-  end
-
-  defp put_runtime_recovery(job_id, runtime, recovery, lease) do
-    LeaseStore.with_lease(lease, fn ->
-      with {:ok, job} <- active_job(job_id), do: update_recovery(job, runtime, recovery)
-    end)
-  end
-
-  defp update_recovery(job, runtime, recovery, changes \\ %{}) do
-    attrs = Map.merge(%{job_id: job.job_id, stage: job.status, progress: job.progress}, changes)
-    replacement = Map.put(runtime, WorkflowRecoveryEnvelope.internal_key(), recovery)
-    Store.apply_progress_with_result(attrs, job, runtime, replacement) |> progress_reply()
-  end
-
-  defp progress_reply({:ok, _job}), do: :ok
-  defp progress_reply(error), do: error
-
-  defp active_job(job_id) do
-    case Store.get(job_id) do
-      {:ok, %{status: status} = job} when status in @active_job_statuses -> {:ok, job}
-      {:ok, job} -> {:error, {:workflow_job_terminal, job.status}}
-      :error -> {:error, {:job_not_found, job_id}}
-    end
-  end
-
-  defp normalize_block_reason({:workflow_replay_blocked, safety}),
-    do: {:workflow_replay_blocked, safety}
-
-  defp normalize_block_reason(reason), do: {:workflow_recovery_blocked, reason}
   defp format_reason(reason) when is_atom(reason), do: Atom.to_string(reason)
   defp format_reason(reason), do: inspect(reason)
 

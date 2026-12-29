@@ -36,6 +36,12 @@ export async function checkSubgraphLanguages(browser, runtime, openQualification
     await opener.click();
     const dialog = page.locator("dialog.sg-editor[open]:not(.sg-gate-editor)");
     const library = dialog.locator("[data-subgraph-assets]");
+    await dialog.locator("header input[type=file]").dispatchEvent("cancel", { bubbles: true, cancelable: false });
+    assert.ok(await dialog.isVisible(), "cancelling a package choice must not close the canvas");
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    await opener.click();
+    await dialog.waitFor();
     async function switchLanguage(language, title) {
       await page.evaluate(language => window.__kyuubikiPwdt.invoke("settings/patch", { language }), language);
       await page.waitForFunction(([language, title]) => {
@@ -65,6 +71,9 @@ export async function checkSubgraphLanguages(browser, runtime, openQualification
     await gate.locator("[data-gate-toggle]").click();
     const draft = '{"version": 1,';
     await gate.locator("[data-gate-json]").fill(draft);
+    await gate.locator("[data-gate-import]").dispatchEvent("cancel", { bubbles: true, cancelable: false });
+    assert.ok(await gate.isVisible(), "file cancellation must not discard an in-progress rule");
+    assert.equal(await gate.locator("[data-gate-json]").inputValue(), draft);
     await gate.locator("[data-gate-save]").click();
     await gate.locator('[role="alert"]').waitFor({ state: "visible" });
     assert.equal(await gate.locator('[role="alert"]').textContent(), "Control no válido · JSON");
@@ -97,6 +106,8 @@ export async function checkSubgraphLanguages(browser, runtime, openQualification
       assert.deepEqual(layout, { language, direction, canvas: "ltr", json: "ltr", clipped: [] });
     }
     await gate.getByRole("button", { name: "Cancel", exact: true }).click();
+    await gate.waitFor({ state: "hidden" });
+    assert.ok(await dialog.isVisible());
     page.once("dialog", prompt => void prompt.accept());
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
     await dialog.waitFor({ state: "hidden" });

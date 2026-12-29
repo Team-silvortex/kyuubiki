@@ -1,5 +1,13 @@
 # Changelog
 
+## daji 3.10.6.b
+
+- [Continue one workflow in Workbench, the Rust SDK and Workbench again](docs/tutorial-headless-rust.html#study-session). The original service keeps the job and its checkpoints. If a receipt is stale or missing, [check the same job](docs/tutorial-recovery.html#unknown-segment) instead of submitting another one.
+- Hub preserves the latest file choice and keyboard focus when an older picker returns. New projects show the filename that will be written, and importing the same history again no longer adds duplicate entries.
+- Workbench keeps unsaved text when a file picker is cancelled. Escape followed by Shift+Tab leaves the editor without changing indentation. A late preview cannot replace a newer document.
+- Installer distinguishes missing records from failed reads. Retrying a read does not repeat an update, and a different channel's success cannot clear the original warning.
+- [Desktop checks and limits](reports/tensor-recalibration-20261229.md#follow-up-ordinary-documents-and-visible-focus). This [source revision](docs/version-line.md#source-revisions) keeps the 3.10.6 package, runtime and installed-build records unchanged.
+
 ## daji 3.10.6.a
 
 - [Resume a study from its project](reports/installed-optical-cold-resume-3106.md). Hub and Workbench reconcile saved Lese steps with the original inputs and receipts before a new model continues. An uncertain write is not permission to repeat it.

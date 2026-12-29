@@ -160,9 +160,16 @@
     justify-content: flex-start;
   }
 
-.hub-history-item__controls button {
-  flex: 1 1 140px;
-}
+  .hub-history-item__controls button {
+    flex: 1 1 140px;
+  }
+
+  #bundle-history-details .hub-history-item__controls button {
+    flex-basis: max(7.9rem, 30%);
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
 
   .hub-assistant-overlay {
     padding: 1rem;

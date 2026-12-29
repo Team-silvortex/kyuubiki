@@ -12,6 +12,23 @@ type WorkbenchGovernedSecrets = {
   directMeshApiToken?: string;
 };
 
+export type WorkbenchControlSnapshot = {
+  frontendRuntimeMode: FrontendRuntimeMode;
+  directMeshEndpointsText: string;
+  credentials: Pick<WorkbenchGovernanceConfig["connectivity"],
+    "controlPlaneTokenConfigured" | "clusterTokenConfigured" | "directMeshTokenConfigured">;
+};
+
+// Diagnostics and handoffs only need presence. A device credential store
+// can supply these flags without ever returning a token to the GUI.
+export function credentialPresence(input: WorkbenchGovernedSecrets): WorkbenchControlSnapshot["credentials"] {
+  return {
+    controlPlaneTokenConfigured: asTrimmedText(input.controlPlaneApiToken).length > 0,
+    clusterTokenConfigured: asTrimmedText(input.clusterApiToken).length > 0,
+    directMeshTokenConfigured: asTrimmedText(input.directMeshApiToken).length > 0,
+  };
+}
+
 export type WorkbenchGovernanceEnforcementPlan = {
   shouldDowngrade: boolean;
   nextFrontendRuntimeMode: FrontendRuntimeMode;
@@ -149,13 +166,8 @@ export function workbenchRuntimeScope(agents: readonly ProtocolAgentDescriptor[]
   return { visibleClusterIds, visibleRuntimeModes, conflict } as const;
 }
 
-export function buildWorkbenchGovernanceRuntimeDiagnostics(input: {
-  frontendRuntimeMode: FrontendRuntimeMode;
-  directMeshEndpointsText: string;
+export function buildWorkbenchGovernanceRuntimeDiagnostics(input: WorkbenchControlSnapshot & {
   protocolAgents: readonly ProtocolAgentDescriptor[];
-  controlPlaneApiToken: string;
-  clusterApiToken: string;
-  directMeshApiToken: string;
 }) {
   const normalized = normalizeWorkbenchGovernanceRuntime({
     frontendRuntimeMode: input.frontendRuntimeMode,
@@ -167,17 +179,17 @@ export function buildWorkbenchGovernanceRuntimeDiagnostics(input: {
   );
   const orchestratedAuthorityActive =
     normalized.frontendRuntimeMode === "orchestrated_gui" &&
-    asTrimmedText(input.controlPlaneApiToken).length > 0;
+    input.credentials.controlPlaneTokenConfigured;
   const directMeshAuthorityActive =
     normalized.frontendRuntimeMode === "direct_mesh_gui" &&
-    asTrimmedText(input.directMeshApiToken).length > 0;
+    input.credentials.directMeshTokenConfigured;
   const authorityLabel =
     normalized.frontendRuntimeMode === "direct_mesh_gui"
       ? directMeshAuthorityActive
         ? "direct-mesh authority"
         : "direct-mesh authority missing token"
       : orchestratedAuthorityActive
-        ? asTrimmedText(input.clusterApiToken).length > 0
+        ? input.credentials.clusterTokenConfigured
           ? "single orchestrator authority via cluster token"
           : "single orchestrator authority via control-plane token"
         : "orchestrator authority missing token";
@@ -215,12 +227,7 @@ export function buildWorkbenchGovernanceEnforcementPlan(input: {
   } satisfies WorkbenchGovernanceEnforcementPlan;
 }
 
-export function buildWorkbenchGovernanceConfig(input: {
-  frontendRuntimeMode: FrontendRuntimeMode;
-  directMeshEndpointsText: string;
-  controlPlaneApiToken: string;
-  clusterApiToken: string;
-  directMeshApiToken: string;
+export function buildWorkbenchGovernanceConfig(input: WorkbenchControlSnapshot & {
   protocolAgents?: readonly ProtocolAgentDescriptor[];
 }): WorkbenchGovernanceConfig {
   const normalized = normalizeWorkbenchGovernanceRuntime({
@@ -259,9 +266,9 @@ export function buildWorkbenchGovernanceConfig(input: {
     },
     connectivity: {
       declaredDirectMeshEndpoints: normalized.declaredDirectMeshEndpoints,
-      controlPlaneTokenConfigured: asTrimmedText(input.controlPlaneApiToken).length > 0,
-      clusterTokenConfigured: asTrimmedText(input.clusterApiToken).length > 0,
-      directMeshTokenConfigured: asTrimmedText(input.directMeshApiToken).length > 0,
+      controlPlaneTokenConfigured: input.credentials.controlPlaneTokenConfigured === true,
+      clusterTokenConfigured: input.credentials.clusterTokenConfigured === true,
+      directMeshTokenConfigured: input.credentials.directMeshTokenConfigured === true,
     },
   };
 }

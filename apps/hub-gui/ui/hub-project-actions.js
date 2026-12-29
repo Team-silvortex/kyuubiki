@@ -70,9 +70,10 @@ export async function runHubProjectAction(action, options) {
                 command: "guarded_mutation_action",
                 payload: options.currentProjectBundlePayload(),
                 outputTarget: options.setProjectBundleOutput,
-                successOutput: (result) => {
+                successOutput: (result, selectCreated = true) => {
                     const created = JSON.parse(String(result));
-                    options.setProjectBundlePath(String(created.path || ""));
+                    if (selectCreated && created.path)
+                        options.setProjectBundlePath(String(created.path));
                     return JSON.stringify(created, null, 2);
                 },
             });

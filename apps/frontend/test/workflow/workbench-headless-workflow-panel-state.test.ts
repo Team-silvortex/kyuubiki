@@ -39,14 +39,23 @@ test("headless workflow panel state round-trips frontend macro bridge payload", 
   });
 });
 
-test("headless workflow panel state ignores invalid bridge steps and preserves invalid moves", () => {
+test("headless workflow panel state restores anonymous drafts only if every bridge step is intact", () => {
   assert.deepEqual(
-    parseFrontendMacroBridgePayload({
-      steps: [{ action: "service_health" }, { action: 42 }, null],
-    }),
+    parseFrontendMacroBridgePayload({ steps: [{ action: "service_health" }] }),
     { id: "macro/frontend-bridge-restored", steps: [{ action: "service_health" }] },
   );
+  const steps = [{ action: "note" }, { action: "note", payload: { text: "B" } }];
+  assert.equal(parseFrontendMacroBridgePayload({ steps: [{ action: "service_health" }, { action: 42 }, null] }), null);
+  for (const bad of [null, { action: "  " }, { action: "note", payload: false }, { action: "note", payload: [] }]) {
+    assert.equal(parseFrontendMacroBridgePayload({ steps: [steps[0], bad, steps[1]] }), null);
+  }
+  for (const step_count of [null, "2", 1, 3]) {
+    assert.equal(parseFrontendMacroBridgePayload({ steps, step_count }), null);
+  }
+  assert.deepEqual(parseFrontendMacroBridgePayload({ steps, step_count: 2 })?.steps, steps);
+});
 
+test("headless workflow panel state preserves invalid moves", () => {
   const items = ["a", "b", "c"];
   assert.deepEqual(moveItem(items, 0, 2), ["b", "c", "a"]);
   assert.equal(moveItem(items, 0, -1), items);

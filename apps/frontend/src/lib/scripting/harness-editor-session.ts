@@ -8,7 +8,6 @@ import { checkedStudyResult } from "../workbench/study-result-records";
 import type { ImportedModel } from "../models/model-import-types";
 import type { WorkbenchProjectContext } from "../workbench/project-context";
 import { parseModelPayload } from "../models/model-import";
-import { captureWorkbenchDocumentAuthority } from "../api/authority-document-lifecycle.ts";
 import type { StudyControls } from "./editor-study-port";
 import { sameRecords } from "../workbench/same-records.ts";
 
@@ -75,13 +74,12 @@ type Receipt={ok?:boolean;action?:string;contextChanged?:boolean;projectId?:stri
   jobId?:string;status?:string;completion?:string};
 
 export function harnessEditorSession(c:Controls, verifyPool:()=>Promise<void>, agents:string[]) {
-  const alive=captureWorkbenchDocumentAuthority();
   const name="Harness "+crypto.randomUUID().slice(0,8);
   function capture() {
     c.requireActive();
     const s=c.snapshot(), editor=c.editor(), context=editor.context;
     const current=context.current();
-    ensure(alive() && !context.navigation.current() && c.host.surface==="workbench" &&
+    ensure(!context.navigation.current() && c.host.surface==="workbench" &&
       s.frontendRuntimeMode==="orchestrated_gui" && s.selectedProjectId===current.projectId &&
       s.selectedModelId===current.modelId && s.selectedVersionId===current.versionId &&
       !s.truss3dLinkMode && !s.truss3dBoxSelectMode && !s.memberDraftNodeIndices.length);

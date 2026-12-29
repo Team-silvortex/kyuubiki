@@ -1,5 +1,6 @@
 "use client";
 
+import { workflowDocumentList } from "./workbench-workflow-document-list";
 import type { WorkflowCatalogEntry, WorkflowGraphDefinition } from "@/lib/api";
 import { asWorkflowGraphDefinition } from "@/components/workbench/workflow/workbench-workflow-builder-import";
 import { summarizeWorkflowInputArtifactContractHealth } from "@/components/workbench/workflow/workbench-workflow-fem-validation";
@@ -41,11 +42,6 @@ function normalizeTimestamp(value: unknown): string | null {
   if (!isNonEmptyString(value)) return null;
   const timestamp = Date.parse(value);
   return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null;
-}
-
-function stripLegacyLocalWorkflowInputs(records: StoredLocalWorkflow[]) {
-  const sanitized = records.map(({ inputArtifactTexts: _inputArtifactTexts, ...entry }) => entry);
-  return sanitized as StoredLocalWorkflow[];
 }
 
 function asStoredLocalWorkflow(value: unknown): StoredLocalWorkflow | null {
@@ -106,37 +102,7 @@ function normalizeStoredLocalWorkflows(values: unknown[]): StoredLocalWorkflow[]
   return records;
 }
 
-function readStoredLocalWorkflows(): StoredLocalWorkflow[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(WORKBENCH_LOCAL_WORKFLOWS_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    const records = normalizeStoredLocalWorkflows(parsed);
-    const normalized = JSON.stringify(stripLegacyLocalWorkflowInputs(records));
-    if (raw !== normalized) {
-      // Normalization is best effort; recoverable records remain usable in memory.
-      writeStoredLocalWorkflows(records);
-    }
-    return records;
-  } catch {
-    return [];
-  }
-}
-
-function writeStoredLocalWorkflows(records: StoredLocalWorkflow[]): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    window.localStorage.setItem(
-      WORKBENCH_LOCAL_WORKFLOWS_KEY,
-      JSON.stringify(stripLegacyLocalWorkflowInputs(records)),
-    );
-    return true;
-  } catch {
-    return false;
-  }
-}
+const workflows = workflowDocumentList(WORKBENCH_LOCAL_WORKFLOWS_KEY, normalizeStoredLocalWorkflows);
 
 function buildLocalWorkflowId(baseName: string) {
   const slug = baseName
@@ -153,7 +119,7 @@ function cloneWorkflowGraph(graph: WorkflowGraphDefinition): WorkflowGraphDefini
 }
 
 export function listStoredLocalWorkflows(): StoredLocalWorkflow[] {
-  return readStoredLocalWorkflows().sort((left, right) => right.promotedAt.localeCompare(left.promotedAt));
+  return workflows.list();
 }
 
 export function saveStoredLocalWorkflow(params: {
@@ -170,6 +136,8 @@ export function saveStoredLocalWorkflow(params: {
   variantOfWorkflowId?: string;
   variantOfWorkflowName?: string;
 }): StoredLocalWorkflow | null {
+  const list = workflows.edit();
+  if (!list) return null;
   const baseName = params.graph.name?.trim() || params.workflowName.trim() || params.graph.id;
   const nextId = buildLocalWorkflowId(baseName);
   const nextGraph = cloneWorkflowGraph(params.graph);
@@ -193,26 +161,23 @@ export function saveStoredLocalWorkflow(params: {
     importedFromPackageId: params.importedFromPackageId,
     importedFromPackageVersion: params.importedFromPackageVersion,
   };
-  const next = [nextRecord, ...readStoredLocalWorkflows()].slice(
-    0,
-    WORKBENCH_LOCAL_WORKFLOW_LIMIT,
-  );
-  return writeStoredLocalWorkflows(next) ? nextRecord : null;
+  const next = [nextRecord, ...list.entries].slice(0, WORKBENCH_LOCAL_WORKFLOW_LIMIT);
+  return list.save(next) ? nextRecord : null;
 }
 
 export function removeStoredLocalWorkflow(workflowId: string): boolean {
-  const current = readStoredLocalWorkflows();
-  if (!current.some((entry) => entry.id === workflowId)) return false;
-  return writeStoredLocalWorkflows(current.filter((entry) => entry.id !== workflowId));
+  const list = workflows.edit();
+  if (!list?.entries.some((entry) => entry.id === workflowId)) return false;
+  return list.save(list.entries.filter((entry) => entry.id !== workflowId));
 }
 
 export function renameStoredLocalWorkflow(workflowId: string, nextName: string): boolean {
   const trimmedName = nextName.trim();
   if (!trimmedName) return false;
-  const current = readStoredLocalWorkflows();
-  if (!current.some((entry) => entry.id === workflowId)) return false;
-  return writeStoredLocalWorkflows(
-    current.map((entry) => {
+  const list = workflows.edit();
+  if (!list?.entries.some((entry) => entry.id === workflowId)) return false;
+  return list.save(
+    list.entries.map((entry) => {
       if (entry.id !== workflowId) return entry;
       const nextGraph = cloneWorkflowGraph(entry.graph);
       nextGraph.name = trimmedName;
@@ -229,10 +194,10 @@ export function updateStoredLocalWorkflowMetadata(
   workflowId: string,
   params: { summary: string; notes: string },
 ): boolean {
-  const current = readStoredLocalWorkflows();
-  if (!current.some((entry) => entry.id === workflowId)) return false;
-  return writeStoredLocalWorkflows(
-    current.map((entry) =>
+  const list = workflows.edit();
+  if (!list?.entries.some((entry) => entry.id === workflowId)) return false;
+  return list.save(
+    list.entries.map((entry) =>
       entry.id === workflowId
         ? {
             ...entry,
@@ -245,7 +210,9 @@ export function updateStoredLocalWorkflowMetadata(
 }
 
 export function duplicateStoredLocalWorkflow(workflowId: string): StoredLocalWorkflow | null {
-  const current = findStoredLocalWorkflow(workflowId);
+  const list = workflows.edit();
+  if (!list) return null;
+  const current = list.entries.find((entry) => entry.id === workflowId);
   if (!current) return null;
   const baseName = `${current.name} Variant`;
   const nextId = buildLocalWorkflowId(baseName);
@@ -269,15 +236,12 @@ export function duplicateStoredLocalWorkflow(workflowId: string): StoredLocalWor
     importedFromPackageId: current.importedFromPackageId,
     importedFromPackageVersion: current.importedFromPackageVersion,
   };
-  const next = [nextRecord, ...readStoredLocalWorkflows()].slice(
-    0,
-    WORKBENCH_LOCAL_WORKFLOW_LIMIT,
-  );
-  return writeStoredLocalWorkflows(next) ? nextRecord : null;
+  const next = [nextRecord, ...list.entries].slice(0, WORKBENCH_LOCAL_WORKFLOW_LIMIT);
+  return list.save(next) ? nextRecord : null;
 }
 
 export function findStoredLocalWorkflow(workflowId: string): StoredLocalWorkflow | null {
-  return readStoredLocalWorkflows().find((entry) => entry.id === workflowId) ?? null;
+  return workflows.list().find((entry) => entry.id === workflowId) ?? null;
 }
 
 type LocalChange = (entries: WorkflowCatalogEntry[]) => void;

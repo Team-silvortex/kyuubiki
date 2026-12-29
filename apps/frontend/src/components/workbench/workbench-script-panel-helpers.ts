@@ -78,16 +78,6 @@ ky.log("Continuation message:", latest_state.get("message"))
 `;
 }
 
-export function downloadTextFile(filename: string, contents: string) {
-  const blob = new Blob([contents], { type: "application/json;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
-
 export function buildTimelinePresetName(entry: WorkbenchScriptActionLogEntry): string {
   const actionName = entry.action.replaceAll("/", " ");
   const timestamp = entry.at.replace("T", " ").slice(0, 16);

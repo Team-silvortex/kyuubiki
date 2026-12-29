@@ -32,7 +32,51 @@
       "$ref": "#/$defs/sha256"
     },
     "envelope": {
-      "$ref": "#/$defs/envelope"
+      "oneOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "type": "object", "required": ["schema_version", "execution_json"], "additionalProperties": false,
+          "properties": {
+            "schema_version": { "const": "kyuubiki.workflow-execution-envelope/v2" },
+            "execution_json": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
+    },
+    "native_task_digest_encoding": {
+      "enum": ["kyuubiki.task-digest/fixed15-v1", "kyuubiki.task-digest/typed-ieee754-v2"]
+    },
+    "study_session": { "$ref": "#/$defs/study" },
+    "solve_checkpoints": {
+      "type": "object", "required": ["schema_version"],
+      "properties": { "schema_version": { "const": "kyuubiki.workflow-solve-checkpoints/v1" } }
+    },
+    "branch_checkpoints": {
+      "type": "object", "required": ["schema_version"],
+      "properties": { "schema_version": { "const": "kyuubiki.workflow-branch-checkpoints/v1" } }
+    },
+    "native_dispatch_evidence": {
+      "type": "object", "required": ["schema_version"],
+      "properties": { "schema_version": { "const": "kyuubiki.workflow-native-dispatch-evidence/v1" } }
+    },
+    "native_result_checkpoints": {
+      "type": "object", "required": ["schema_version"],
+      "properties": { "schema_version": { "const": "kyuubiki.workflow-native-result-checkpoints/v1" } }
+    },
+    "pending_completion": {
+      "type": "object", "required": ["schema_version"],
+      "properties": { "schema_version": { "const": "kyuubiki.workflow-completion-checkpoint/v1" } }
+    },
+    "cancellation_intent": {
+      "type": "object", "required": ["schema_version"],
+      "properties": { "schema_version": { "const": "kyuubiki.workflow-cancellation-intent/v1" } }
+    },
+    "failure": {
+      "type": "object", "required": ["node_id", "reason_code"], "additionalProperties": false,
+      "properties": {
+        "node_id": { "type": "string", "minLength": 1 },
+        "reason_code": { "enum": ["no_matching_agent", "invalid_params"] }
+      }
     },
     "workflow_id": {
       "type": ["string", "null"]
@@ -50,7 +94,7 @@
       ]
     },
     "state": {
-      "enum": ["pending", "running", "finalizing", "recovery_blocked", "completed", "failed", "cancelled"]
+      "enum": ["pending", "running", "paused", "finalizing", "recovery_blocked", "completed", "failed", "cancelled"]
     },
     "generation": {
       "type": "integer",
@@ -81,10 +125,27 @@
   },
   "allOf": [
     {
+      "if": { "properties": { "state": { "const": "paused" } } },
+      "then": {
+        "required": ["study_session"],
+        "properties": {
+          "study_session": { "type": "object", "required": ["checkpoint_json"] }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "state": { "enum": ["completed", "failed", "cancelled"] } } },
+      "then": {
+        "properties": {
+          "study_session": { "type": "object", "not": { "required": ["checkpoint_json"] } }
+        }
+      }
+    },
+    {
       "if": {
         "properties": {
           "state": {
-            "enum": ["pending", "running", "finalizing", "recovery_blocked"]
+            "enum": ["pending", "running", "paused", "finalizing", "recovery_blocked"]
           }
         },
         "required": ["state"]
@@ -95,6 +156,24 @@
     }
   ],
   "$defs": {
+    "study": {
+      "description": "Private scheduler continuation. Only the public projection may be exchanged between hosts.",
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "session_id", "workflow_id", "project_id", "model_version_id", "total_nodes", "node_ids", "segments", "receipts", "sha256"],
+      "properties": {
+        "schema_version": { "const": "kyuubiki.study-session/v1" },
+        "session_id": { "$ref": "https://kyuubiki.dev/schemas/study-session.schema.json#/properties/session_id" },
+        "workflow_id": { "$ref": "https://kyuubiki.dev/schemas/study-session.schema.json#/properties/workflow_id" },
+        "project_id": { "$ref": "https://kyuubiki.dev/schemas/study-session.schema.json#/properties/project_id" },
+        "model_version_id": { "$ref": "https://kyuubiki.dev/schemas/study-session.schema.json#/properties/model_version_id" },
+        "total_nodes": { "$ref": "https://kyuubiki.dev/schemas/study-session.schema.json#/properties/total_nodes" },
+        "node_ids": { "$ref": "https://kyuubiki.dev/schemas/study-session.schema.json#/properties/node_ids" },
+        "segments": { "$ref": "https://kyuubiki.dev/schemas/study-session.schema.json#/properties/segments" },
+        "receipts": { "$ref": "https://kyuubiki.dev/schemas/study-session.schema.json#/properties/receipts" },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "checkpoint_json": { "type": "string", "minLength": 1, "maxLength": 16777216 }
+      }
+    },
     "sha256": {
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"

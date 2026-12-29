@@ -359,6 +359,7 @@ export function WorkbenchWorkflowSidebar({
     {visit && panel && <Suspense fallback={<div role="status">{labels.statusBusyLabel}…</div>}>
       <WorkflowRunPanel source={panel} current={visit.current} restored={visit.restored} receipt={panelReceipt}
         labels={labels} busy={workflowCatalogBusy} operators={workflowOperatorDescriptors}
+        catalog={workflowCatalogEntries}
         submitRun={frame => workflowJournal.submit(frame, workflowRuns, onRunWorkflowDraft)}
         present={workflowJournal.present}
         stale={!workflowCatalogEntries.includes(panel.workflow) ||
@@ -536,6 +537,7 @@ export function WorkbenchWorkflowSidebar({
 
       {surfaceTab === "builder" ? (
         <WorkbenchWorkflowBuilderCard
+          catalog={workflowCatalogEntries}
           currentHeatPlaneModel={currentHeatPlaneModel}
           currentPlaneModel={currentPlaneModel}
           currentStudyKind={currentStudyKind}

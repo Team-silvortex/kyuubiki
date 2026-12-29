@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { exitWorkbenchViewportFullscreen, isWorkbenchViewportFullscreen, workbenchFullscreenEvents } from "@/components/workbench/workbench-fullscreen";
 import { isSpatialStudy } from "@/lib/workbench/study-flags";
 import { heartbeatTone } from "@/components/workbench/workbench-result-helpers";
-import { buildWorkbenchGovernanceEnforcementPlan, buildWorkbenchGovernanceRuntimeDiagnostics } from "@/lib/workbench/governance";
+import { buildWorkbenchGovernanceEnforcementPlan, buildWorkbenchGovernanceRuntimeDiagnostics, credentialPresence } from "@/lib/workbench/governance";
 import type {
   BeamResultField,
   FrameResultField,
@@ -100,9 +100,7 @@ export function useWorkbenchRuntimeGuards(params: {
       frontendRuntimeMode,
       directMeshEndpointsText,
       protocolAgents,
-      controlPlaneApiToken,
-      clusterApiToken,
-      directMeshApiToken,
+      credentials: credentialPresence({ controlPlaneApiToken, clusterApiToken, directMeshApiToken }),
     });
     const enforcement = buildWorkbenchGovernanceEnforcementPlan({
       frontendRuntimeMode,

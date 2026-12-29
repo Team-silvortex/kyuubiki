@@ -66,6 +66,7 @@ import {
   currentRuntimePayloadSource,
   currentUpdateSourcePayload,
   hydrateUpdateSourceConfig,
+  localizeUpdateRecords,
   mountUpdatePanel,
   renderLatestAppliedUpdate,
   renderLatestDownloadedUpdate,
@@ -111,6 +112,7 @@ const guiShell = (function () {
   let currentLanguage = "en";
   const services = createRuntimeStatusView(ui.serviceStatusPlane);
   let completionSource = null;
+  let readbackNotice;
   const setupCopy = () => installerShellCopyFor(currentLanguage).setup;
 
   mountIntegrityPanel(); mountUpdatePanel(); populateDesktopPlatformSelect(ui.releasePlatformSelect);
@@ -132,6 +134,7 @@ const guiShell = (function () {
     services.localize(currentLanguage);
     renderInstallerSetupCopy(document, copy.setup, { hasCompletionResult: Boolean(completionSource) });
     document.documentElement.lang = currentLanguage;
+    localizeUpdateRecords(currentLanguage);
     setModeCard(currentMode());
     setText(ui.languageLabel, copy.language);
     populateInstallerLanguageSelect(ui.languageSelect, currentLanguage);
@@ -167,6 +170,9 @@ const guiShell = (function () {
     document.querySelectorAll('[data-action="build-installer"]').forEach((node) => setText(node, copy.actions.buildInstaller));
     document.querySelectorAll('[data-action="clear-output"]').forEach((node) => setText(node, copy.actions.clearOutput));
     overview.localize(currentLanguage, copy);
+    const { failedAction, completedAction } = ui.completionBanner.dataset;
+    if (readbackNotice) showReadbackNotice(readbackNotice);
+    else if (failedAction || completedAction) actionReceipt(failedAction || completedAction, Boolean(failedAction));
     wizard.localize(currentLanguage, copy);
   };
 
@@ -202,6 +208,9 @@ const guiShell = (function () {
   const showCompletion = (message, severity = "normal", source = "action") => {
     if (source === "startup" && completionSource === "action") return;
     completionSource = source;
+    delete ui.completionBanner.dataset.failedAction;
+    delete ui.completionBanner.dataset.completedAction;
+    readbackNotice = undefined;
     ui.completionBanner.dataset.severity = severity;
     ui.completionMessage.textContent = message;
     ui.completionBanner.hidden = false;
@@ -266,13 +275,54 @@ const guiShell = (function () {
     }
   };
 
+  const actionLabel = name => [...document.querySelectorAll("button[data-action]")]
+    .find(button => button.dataset.action === name)?.textContent.trim() || name;
+  const actionReceipt = (name, failed) => {
+    const label = actionLabel(name);
+    const copy = installerOverviewCopy(currentLanguage);
+    if (failed) {
+      const output = installerShellCopyFor(currentLanguage).tabs[7];
+      showCompletion(`${label} · ${copy.failed} → ${output}`, "error");
+      ui.completionBanner.dataset.failedAction = name;
+    } else {
+      showCompletion(`${label} · ${copy.completed}`);
+      ui.completionBanner.dataset.completedAction = name;
+    }
+  };
+
+  const showReadbackNotice = notice => {
+    const copy = installerOverviewCopy(currentLanguage);
+    const items = [...notice.pending].map(([id, state]) => copy[state] + ": " + actionLabel(id));
+    const origin = notice.channel ? [actionLabel(notice.action), notice.channel] : [actionLabel(notice.action)];
+    showCompletion([...origin, copy.completed, ...items].join(" · "), "warning");
+    readbackNotice = notice;
+  };
+  const channelRead = id => id === "refresh-update-plan" || id === "refresh-update-preview";
+  const refreshNotice = (name, channel, result, failed = false) => {
+    if (!readbackNotice?.pending.has(name)) return false;
+    if (channelRead(name) && channel !== readbackNotice.channel) return true;
+    const { pending, required } = readbackNotice;
+    if (failed) pending.set(name, "unavailable");
+    else if (result === null && name === required) pending.set(name, "empty");
+    else if (result !== undefined) pending.delete(name);
+    if (pending.size) showReadbackNotice(readbackNotice);
+    else actionReceipt(name, false);
+    return true;
+  };
+
   const runAction = async (name, callback, options = {}) => {
+    const channel = channelRead(name) ? selectedUpdateChannel() : undefined;
     try {
       const result = await callback();
       if (typeof result === "string" && !options.skipOutput) appendOutput(name, result);
+      const retry = result !== undefined && ui.completionBanner.dataset.failedAction === name;
+      if (!options.skipOutput && !refreshNotice(name, channel, result) && (options.announce || retry)) {
+        actionReceipt(name, false);
+      }
       return result;
     } catch (error) {
-      appendOutput(name, error.message || String(error));
+      appendOutput(name, error?.message || String(error));
+      if (!options.skipOutput && !refreshNotice(name, channel, undefined, true)) actionReceipt(name, true);
       throw error;
     }
   };
@@ -327,18 +377,16 @@ const guiShell = (function () {
   });
   const refreshUpdatePreview = preview.refresh;
   const viewOnly = bindReportViews(navigation, integrity, preview, refreshUpdatePlan);
-  const refreshLatestStagedUpdate = panelReader(
-    () => invoke("latest_staged_update_record").catch(() => null), renderLatestStagedUpdate,
-    { describe: record => record?.rendered || "no staged update record" },
-  );
-  const refreshLatestDownloadedUpdate = panelReader(
-    () => invoke("latest_downloaded_update_record").catch(() => null), renderLatestDownloadedUpdate,
-    { describe: record => record?.rendered || "no downloaded update record" },
-  );
-  const refreshLatestAppliedUpdate = panelReader(
-    () => invoke("latest_applied_update_record").catch(() => null), renderLatestAppliedUpdate,
-    { describe: record => record?.rendered || "no applied update record" },
-  );
+  const recordReader = (command, render) => panelReader(async () => {
+    const record = await invoke(command);
+    if (record !== null && ![record?.target_version, record?.rendered].every(v => typeof v === "string" && v.trim())) {
+      throw new Error(installerOverviewCopy(currentLanguage).unavailable);
+    }
+    return record;
+  }, render, { onError: () => render(null, true), describe: record => record?.rendered ?? null });
+  const refreshLatestStagedUpdate = recordReader("latest_staged_update_record", renderLatestStagedUpdate);
+  const refreshLatestDownloadedUpdate = recordReader("latest_downloaded_update_record", renderLatestDownloadedUpdate);
+  const refreshLatestAppliedUpdate = recordReader("latest_applied_update_record", renderLatestAppliedUpdate);
   const refreshRuntimePayloadStatus = inventoryReader(
     () => invoke("runtime_payload_status"), runtimeInventory, renderRuntimePayloadStatus, overview.renderRuntime,
   );
@@ -346,23 +394,49 @@ const guiShell = (function () {
     const reports = await Promise.allSettled([refreshRuntimePayloadStatus(), refreshUpdatePlan()]);
     const failure = reports.find(result => result.status === "rejected");
     if (failure) throw failure.reason;
+    if (reports.every(report => report.value !== undefined)) return true;
   };
   const refreshInstallerProvenance = panelReader(
     () => invoke("installer_provenance_status"), renderInstallerProvenanceStatus,
     { describe: status => `${status.status}: ${status.record_count} provenance record(s)` },
   );
-  const refreshUpdateState = async () => {
-    const values = await Promise.all([
-      refreshUpdatePlan(),
-      refreshUpdatePreview(),
-      refreshLatestStagedUpdate(),
-      refreshLatestDownloadedUpdate(),
-      refreshLatestAppliedUpdate(),
-      refreshRuntimePayloadStatus(),
-      refreshInstallerProvenance(),
-    ]);
-    return values.filter(Boolean).join("\n\n");
+  // The mutation already returned. A failed follow-up calls for a refresh, not another write.
+  const showAfterReadback = async (action, message, readers, { required, channel } = {}) => {
+    const readingChannel = selectedUpdateChannel();
+    const entries = Object.entries(readers);
+    const states = await Promise.allSettled(entries.map(async ([, read]) => read()));
+    const pending = new Map();
+    entries.forEach(([id], index) => {
+      const state = states[index];
+      // A user can change the visible channel while the host is finishing the write.
+      const otherChannel = channelRead(id) && readingChannel !== channel;
+      if (otherChannel || state.status === "rejected" || state.value === undefined) pending.set(id, "unavailable");
+      else if (id === required && state.value === null) pending.set(id, "empty");
+    });
+    if (pending.size) showReadbackNotice({ action, pending, required, channel });
+    else showCompletion(message);
   };
+  const prepareUpdate = name => runAction(name, async () => {
+    const channel = selectedUpdateChannel();
+    const result = await invokeGuardedMutation("prepare_staged_update", {
+      channel,
+      platform: ui.releasePlatformSelect?.value || "macos",
+      targetDir: ui.releaseTargetInput?.value.trim() || null,
+    });
+    integrity.invalidate();
+    preview.invalidate();
+    await showAfterReadback(name, "Staged update prepared. Review the refreshed integrity and channel state before distributing artifacts.", {
+      "refresh-integrity": refreshIntegrityReport,
+      "refresh-update-plan": refreshUpdatePlan,
+      "refresh-update-preview": refreshUpdatePreview,
+      "refresh-staged-update": refreshLatestStagedUpdate,
+      "refresh-downloaded-update": refreshLatestDownloadedUpdate,
+      "refresh-applied-update": refreshLatestAppliedUpdate,
+      "refresh-runtime-payload": refreshRuntimePayloadStatus,
+      "refresh-installer-provenance": refreshInstallerProvenance,
+    }, { required: "refresh-staged-update", channel });
+    return result;
+  });
   const refreshServiceStatus = panelReader(
     () => {
       processRevision = processes.begin();
@@ -378,7 +452,7 @@ const guiShell = (function () {
     { fields: document.querySelectorAll('input[id^="certificate-policy-"], select[id^="certificate-policy-"]') },
   );
 
-  const { refreshRuntimeLog, startRuntimeLogStream } = createRuntimeLogController({
+  const { initializeRuntimeLog, refreshRuntimeLog, startRuntimeLogStream } = createRuntimeLogController({
     invoke,
     listen,
     logServiceSelect: ui.logServiceSelect,
@@ -386,6 +460,7 @@ const guiShell = (function () {
     renderRuntimeLog,
     showCompletion,
     getCopy: setupCopy,
+    getOverview: () => installerOverviewCopy(currentLanguage),
   });
   const { renderRemoteNodeCards } = mountRemoteNodePanel({
     invoke,
@@ -475,19 +550,22 @@ const guiShell = (function () {
       return result;
     }),
     "download-update": () => runAction("download-update", async () => {
+      const channel = selectedUpdateChannel();
       const result = await invokeGuardedMutation("download_update", {
-        channel: selectedUpdateChannel(),
+        channel,
         platform: ui.releasePlatformSelect?.value || "macos",
       });
-      await refreshLatestDownloadedUpdate();
-      showCompletion("Selected channel artifacts downloaded into the configured update cache.");
+      await showAfterReadback("download-update", "Selected channel artifacts downloaded into the configured update cache.", {
+        "refresh-downloaded-update": refreshLatestDownloadedUpdate,
+      }, { required: "refresh-downloaded-update", channel });
       return result;
     }),
     "refresh-downloaded-update": () => runAction("refresh-downloaded-update", refreshLatestDownloadedUpdate),
     "apply-downloaded-update": () => runAction("apply-downloaded-update", async () => {
       const result = await invokeGuardedMutation("apply_downloaded_update");
-      await refreshLatestAppliedUpdate();
-      showCompletion("Downloaded update promoted into the applied-update handoff record.");
+      await showAfterReadback("apply-downloaded-update", "Downloaded update promoted into the applied-update handoff record.", {
+        "refresh-applied-update": refreshLatestAppliedUpdate,
+      }, { required: "refresh-applied-update" });
       return result;
     }),
     "refresh-applied-update": () => runAction("refresh-applied-update", refreshLatestAppliedUpdate),
@@ -497,41 +575,21 @@ const guiShell = (function () {
       const result = await invokeGuardedMutation("install_runtime_payload", {
         targetDir: currentRuntimePayloadSource(),
       });
-      await refreshRuntimePayloadStatus();
-      showCompletion("Runtime payload verified and activated. Restart services to use the selected version.");
+      await showAfterReadback("install-runtime-payload", "Runtime payload verified and activated. Restart services to use the selected version.", {
+        "refresh-runtime-payload": refreshRuntimePayloadStatus,
+      });
       return result;
     }),
     "rollback-runtime-payload": () => runAction("rollback-runtime-payload", async () => {
       const result = await invokeGuardedMutation("rollback_runtime_payload");
-      await refreshRuntimePayloadStatus();
-      showCompletion("Previous verified runtime activated. Restart services to complete rollback.");
+      await showAfterReadback("rollback-runtime-payload", "Previous verified runtime activated. Restart services to complete rollback.", {
+        "refresh-runtime-payload": refreshRuntimePayloadStatus,
+      });
       return result;
     }),
     "refresh-staged-update": () => runAction("refresh-staged-update", refreshLatestStagedUpdate),
-    "prepare-update": () => runAction("prepare-update", async () => {
-      const result = await invokeGuardedMutation("prepare_staged_update", {
-        channel: selectedUpdateChannel(),
-        platform: ui.releasePlatformSelect?.value || "macos",
-        targetDir: ui.releaseTargetInput?.value.trim() || null,
-      });
-      integrity.invalidate();
-      preview.invalidate();
-      await Promise.all([refreshIntegrityReport(), refreshUpdateState()]);
-      showCompletion("Staged update prepared. Review the refreshed integrity and channel state before distributing artifacts.");
-      return result;
-    }),
-    "reprepare-update": () => runAction("prepare-update", async () => {
-      const result = await invokeGuardedMutation("prepare_staged_update", {
-        channel: selectedUpdateChannel(),
-        platform: ui.releasePlatformSelect?.value || "macos",
-        targetDir: ui.releaseTargetInput?.value.trim() || null,
-      });
-      integrity.invalidate();
-      preview.invalidate();
-      await Promise.all([refreshIntegrityReport(), refreshUpdateState()]);
-      showCompletion("Staged update prepared. Review the refreshed integrity and channel state before distributing artifacts.");
-      return result;
-    }),
+    "prepare-update": () => prepareUpdate("prepare-update"),
+    "reprepare-update": () => prepareUpdate("reprepare-update"),
     "write-env": () => runAction("write-env", async () => {
       const result = await invokeGuardedMutation("write_env_file", { envPayload: currentEnvPayload() });
       const form = await invoke("read_env_file");
@@ -640,20 +698,18 @@ const guiShell = (function () {
       showCompletion("Remote node probe completed.");
       return result;
     }),
-    "stage-release": async () => {
-      await runAction("stage-release", () => invokeGuardedMutation("stage_release", {
-        platform: ui.releasePlatformSelect.value,
-        targetDir: ui.releaseTargetInput.value.trim() || null,
-      }));
-      showCompletion("Release scaffold staged. You can export launch config or build the installer next.");
-    },
-    "build-installer": async () => {
-      await runAction("build-installer", () => invokeGuardedMutation("build_installer_bundle", {
-        bundleMode: ids(navigation.page() === "wizard" ? "build-mode" : "release-build-mode").value,
-      }));
-      showCompletion(`${installerShellCopyFor(currentLanguage).actions.stageRelease} · ${installerOverviewCopy(currentLanguage).completed}`);
-    },
-    "export-launch": () => runAction("export-launch", () => invoke("export_launch", { platform: ui.releasePlatformSelect.value })),
+    "stage-release": () => runAction("stage-release", () => invokeGuardedMutation("stage_release", {
+      platform: ui.releasePlatformSelect.value,
+      targetDir: ui.releaseTargetInput.value.trim() || null,
+    }), { announce: true }),
+    "build-installer": () => runAction("build-installer", () => invokeGuardedMutation("build_installer_bundle", {
+      bundleMode: ids(navigation.page() === "wizard" ? "build-mode" : "release-build-mode").value,
+    }), { announce: true }),
+    "export-launch": () => runAction("export-launch", async () => {
+      const manifest = await invoke("export_launch", { payload: { platform: ui.releasePlatformSelect.value } });
+      if (typeof manifest !== "string" || !manifest.trim()) throw new Error(installerOverviewCopy(currentLanguage).unavailable);
+      return manifest;
+    }, { announce: true }),
     "clear-output": () => setOutput(""),
   };
 
@@ -698,10 +754,7 @@ const guiShell = (function () {
     refreshRemotePolicy,
     refreshCertificateAuthority,
     refreshRemoteNodes,
-    refreshRuntimeLog,
-    renderRuntimeLog,
-    liveTailToggle: ui.liveTailToggle,
-    startRuntimeLogStream,
+    initializeRuntimeLog,
     renderRegressionGateReport: (report) => {
       renderRegressionGateReport(ui, report);
       const gate = report?.overall_gate_status;

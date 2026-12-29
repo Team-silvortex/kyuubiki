@@ -119,6 +119,7 @@ defmodule KyuubikiWeb.Orchestra.Engine do
       graph,
       input_artifacts,
       dataset_contract: Map.get(graph, "dataset_contract"),
+      study_session: Keyword.get(execution_options, :study_session),
       result_options: response_options,
       progress_callback: progress_callback,
       execute_condition: fn payload, node, binding ->

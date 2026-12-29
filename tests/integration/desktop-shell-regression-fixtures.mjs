@@ -324,6 +324,7 @@ export function installerMockSource() {
           case "latest_applied_update_record":
             return appliedUpdateRecord;
           case "latest_staged_update_record":
+            return null;
           case "read_env_file":
             return savedEnvironment;
           case "guarded_mutation_action": {
@@ -408,14 +409,15 @@ export function installerMockSource() {
             };
           case "regression_gate_report":
             return regressionGateReport;
+          case "export_launch":
+            if (!payload?.payload?.platform) throw new Error("missing launch platform");
+            return "launch manifest for " + payload.payload.platform;
           case "read_runtime_log":
-            return {
-              service: payload?.service || "orchestrator",
-              rendered: "runtime log mock",
-            };
           case "start_log_stream":
           case "stop_log_stream":
-            return "ok";
+            if (!payload?.payload?.service) throw new Error("missing runtime log service");
+            return command === "read_runtime_log"
+              ? { service: payload.payload.service, rendered: "runtime log mock" } : "ok";
           default:
             return null;
         }

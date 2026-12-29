@@ -6,3 +6,13 @@ export const workbenchLibraryRecordSources = createWorkbenchAdminRecordSources((
 
 export const workbenchLibraryVersionSources = createWorkbenchAdminRecordSources(() =>
   captureWorkbenchApiAuthority("/api/v1/models", "/api/v1/model-versions"));
+
+export function projectCatalogState(
+  projects: readonly object[] | null | undefined,
+  recovery?: { issues: readonly { channel: string }[] } | null,
+) {
+  return {
+    projectCatalogLoaded: Boolean(workbenchLibraryRecordSources.sourceOf(projects)),
+    projectCatalogReadFailed: recovery?.issues.some((issue) => issue.channel === "projects") === true,
+  };
+}

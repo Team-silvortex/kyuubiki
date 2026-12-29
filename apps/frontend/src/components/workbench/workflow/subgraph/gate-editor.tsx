@@ -85,7 +85,12 @@ export function GateEditor({ asset, graph, labels: l, inputTexts, save, close }:
     }
   }
   return <dialog className="sg-editor sg-gate-editor" ref={dialog} aria-label={l.gateSetup}
-    onCancel={(e) => { e.preventDefault(); e.stopPropagation(); close(); }}>
+    onCancel={(e) => {
+      if (e.target !== e.currentTarget) return;
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    }}>
     <div className="sg-frame">
       <header className="sg-bar">
         <strong>{l.gateSetup}</strong>

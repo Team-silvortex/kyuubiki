@@ -2,7 +2,7 @@
 
 # Kyuubiki
 
-**可编程的有限元仿真系统 · daji 3.10.6.a**
+**可编程的有限元仿真系统 · daji 3.10.6.b**
 
 在 Hub 描述需求，在 Workbench 建模，或直接用 SDK 编排研究。把工况交给 Rust Agent 求解，随时查看实际输入、修改设计，或把整套工作流交给下一位使用者。
 
@@ -71,6 +71,19 @@
 | [![两段导体交界处温度为 40 °C](assets/screenshots/workbench-workflow-conduction.png)](tutorial-composite-workflow.html#workflow-run-panel) | [![粗杆端部位移为细杆的一半](assets/screenshots/workbench-workflow-run-parallel.png)](tutorial-composite-workflow.html#workflow-run-panel) |
 
 **自己试一遍：** 获取[三维相邻面加载](assets/workflows/solid-adjacent-faces.workflow-package.json)或[按条件逐级加载](assets/workflows/bar-load-ramp.workflow-package.json)的 JSON，在 **Workbench → Workflow → Builder** 导入，选择 **Run current draft…**。[定义结果面板](tutorial-composite-workflow.html#workflow-result-panel) · [预览 Lese 修改](tutorial-composite-workflow.html#lese-parameters)
+
+<details>
+<summary><strong>工作流跑到一半，能交给 Rust SDK 再接回来吗？</strong></summary>
+
+**同一个任务，分三段完成。** Workbench 在第 6 个节点后暂停，Rust SDK 接着跑到第 14 个。重新打开 Workbench 后，27 个节点全部有了去向：18 个完成，9 个按条件跳过。全程求解 4 次，与不中断的对照组一致。[跟着做一次交接](tutorial-headless-rust.html#study-session) · [核对两条工作流](../reports/tensor-recalibration-20261228.md)
+
+回执用来找回原服务上的任务，不是任务副本。开发版实测用的是同一台 Mac 上的两个 Agent 和一套数据库，验证的是已保存的暂停点，不是求解途中断电恢复。
+
+[![另一个单草稿示例：Rust SDK 返回结果后，Workbench 保留三个支座的选中状态，右侧显示整体结果](assets/screenshots/workbench-study-return.png)](tutorial-headless-rust.html#study-return)
+
+上图是另一个[单份草稿往返示例](tutorial-headless-rust.html#study-return)，与分段工作流分开验证。
+
+</details>
 
 <details>
 <summary><strong>自动建模途中，随时接回工作台</strong></summary>

@@ -16,6 +16,7 @@
         "apps/frontend/src/components/workbench/workbench-data-refresh-controller.ts",
         "apps/frontend/src/components/workbench/workbench-project-storage-controller.ts",
         "apps/frontend/src/components/workbench/workbench-persisted-model-controller.ts",
+        "apps/frontend/src/components/workbench/workbench-model-load.ts",
         "apps/frontend/src/components/workbench/workbench-project-flows.ts",
         "apps/frontend/src/components/workbench/workbench-session-composition.ts",
         "apps/frontend/src/components/workbench/workbench-library-section-mount.tsx",
@@ -26,11 +27,16 @@
         "apps/frontend/test/workflow/workbench-project-storage-controller.test.ts",
         "apps/frontend/test/workflow/workbench-script-project-model-controller.test.ts",
         "tests/integration/workbench-ui-saved-navigation-recovery.test.mjs",
+        "tests/integration/workbench-ui-project-boundaries.test.mjs",
         "config/architecture/desktop-ui-validation.json",
         "workers/rust/crates/script-runner/src/node_tests.rs",
-        "reports/workbench-saved-navigation-recovery-20261012.md"
+        "reports/workbench-saved-navigation-recovery-20261012.md",
+        "reports/tensor-recalibration-20261229.md"
       ],
       "required_text": [
+        "applyWorkbenchModelContents(imported, effects)",
+        "stays busy without a detached selection through version refresh",
+        "no writes during navigation",
         "workbenchLibraryVersionSources",
         "WORKBENCH_SAVED_MODEL_INVALID",
         "WORKBENCH_SAVED_VERSION_INVALID",

@@ -37,8 +37,25 @@ export function formatProjectActionTime(value) {
   });
 }
 
+export function projectActionStatus(status) {
+  return String(status || "").trim() || "idle";
+}
+
+export function matchesHistoryFilter(entry, filter) {
+  switch (filter) {
+    case "failed":
+      return projectActionStatus(entry.status) === "failed";
+    case "inspect":
+    case "normalize":
+    case "diff":
+      return entry.action.trim() === "project " + filter;
+    default:
+      return true;
+  }
+}
+
 export function projectActionStateClass(status) {
-  switch (String(status || "").trim()) {
+  switch (projectActionStatus(status)) {
     case "ok":
       return "desktop-shell-state desktop-shell-state--healthy";
     case "failed":
@@ -53,43 +70,37 @@ export function rememberProjectBundleAction(
   action,
   { bundlePath = "", comparePath = "", outputPath = "", status = "idle", note = "", executedAt = "" } = {},
 ) {
-  const normalizedAction = String(action || "").trim();
-  if (!normalizedAction) {
-    return [];
-  }
-
   const existingActions = Array.isArray(actions) ? actions : [];
-  const existingEntry = existingActions.find((entry) => {
-    return (
-      entry.action === normalizedAction &&
-      String(entry.bundlePath || "").trim() === String(bundlePath || "").trim() &&
-      String(entry.comparePath || "").trim() === String(comparePath || "").trim() &&
-      String(entry.outputPath || "").trim() === String(outputPath || "").trim()
-    );
-  });
-  const nextEntry = {
-    action: normalizedAction,
-    bundlePath: String(bundlePath || "").trim(),
-    comparePath: String(comparePath || "").trim(),
-    outputPath: String(outputPath || "").trim(),
-    status: String(status || "idle").trim() || "idle",
-    note: summarizeProjectActionResult(note),
-    executedAt: String(executedAt || "").trim() || new Date().toISOString(),
-    pinned: Boolean(existingEntry?.pinned),
-    favoriteLabel: String(existingEntry?.favoriteLabel || "").trim(),
-  };
+  const normalizedAction = String(action || "").trim();
+  if (!normalizedAction) return existingActions.slice();
 
-  return [
-    nextEntry,
-    ...existingActions.filter((entry) => {
-      return !(
-        entry.action === nextEntry.action &&
-        entry.bundlePath === nextEntry.bundlePath &&
-        entry.comparePath === nextEntry.comparePath &&
-        entry.outputPath === nextEntry.outputPath
-      );
-    }),
-  ].slice(0, HUB_ACTION_HISTORY_LIMIT);
+  const nextEntry = normalizeImportedProjectAction({
+    action: normalizedAction, bundlePath, comparePath, outputPath, status,
+    note: summarizeProjectActionResult(note), executedAt,
+  });
+  // Only recording an actual action supplies a new time. Importing a file is not a replay.
+  if (!nextEntry.executedAt) nextEntry.executedAt = new Date().toISOString();
+  const key = actionIdentity(nextEntry);
+  const matches = existingActions.filter(entry => actionIdentity(entry) === key);
+  // Multiple old favorites can address the same command. Do not assign a new result to an arbitrary pin.
+  const previous = matches.length === 1 ? matches[0] : matches.find(entry => !entry.pinned);
+  nextEntry.pinned = Boolean(previous?.pinned);
+  nextEntry.favoriteLabel = String(previous?.favoriteLabel || "").trim();
+
+  const remaining = existingActions.slice();
+  if (previous) remaining.splice(remaining.indexOf(previous), 1);
+  return boundedHistory([nextEntry, ...remaining]);
+}
+
+// Fill only the unreserved slots, without changing the order of retained entries.
+function boundedHistory(entries, keep = entry => entry.pinned) {
+  let available = HUB_ACTION_HISTORY_LIMIT - entries.filter(keep).length;
+  return entries.filter(entry => {
+    if (keep(entry)) return true;
+    if (available <= 0) return false;
+    available -= 1;
+    return true;
+  }).slice(0, HUB_ACTION_HISTORY_LIMIT);
 }
 
 export function normalizeImportedProjectAction(entry) {
@@ -103,52 +114,81 @@ export function normalizeImportedProjectAction(entry) {
     bundlePath: String(entry?.bundlePath || "").trim(),
     comparePath: String(entry?.comparePath || "").trim(),
     outputPath: String(entry?.outputPath || "").trim(),
-    status: String(entry?.status || "idle").trim() || "idle",
-    note: summarizeProjectActionResult(entry?.note || ""),
-    executedAt: String(entry?.executedAt || "").trim() || new Date().toISOString(),
+    status: projectActionStatus(entry?.status),
+    note: String(entry?.note || ""),
+    executedAt: String(entry?.executedAt || "").trim(),
     pinned: Boolean(entry?.pinned),
     favoriteLabel: String(entry?.favoriteLabel || "").trim(),
   };
 }
 
+const historyTextFields = ["bundlePath", "comparePath", "outputPath", "status", "note", "executedAt", "favoriteLabel"];
+
+export function isProjectHistoryAction(entry) {
+  // Coercion can turn ["draft.txt"] into an existing path or "false" into a pin.
+  return typeof entry?.action === "string" && entry.action.trim() !== ""
+    && (entry.pinned == null || typeof entry.pinned === "boolean")
+    && historyTextFields.every(field => entry[field] == null || typeof entry[field] === "string");
+}
+
+export function groupHistoryByAction(actions) {
+  const groups = new Map();
+  for (const entry of actions) {
+    const key = actionIdentity(entry);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(entry);
+  }
+  return groups;
+}
+
 export function mergeProjectActionHistory(existingActions, importedActions) {
-  const merged = [];
-
-  for (const entry of [...importedActions, ...existingActions]) {
-    const normalized = normalizeImportedProjectAction(entry);
-    if (!normalized) {
-      continue;
-    }
-
-    const duplicateIndex = merged.findIndex((candidate) => {
-      return (
-        candidate.action === normalized.action &&
-        candidate.bundlePath === normalized.bundlePath &&
-        candidate.comparePath === normalized.comparePath &&
-        candidate.outputPath === normalized.outputPath
-      );
-    });
-
-    if (duplicateIndex >= 0) {
-      continue;
-    }
-
-    merged.push(normalized);
-    if (merged.length >= HUB_ACTION_HISTORY_LIMIT) {
-      break;
+  const local = existingActions.filter(isProjectHistoryAction);
+  const groups = groupHistoryByAction(local);
+  // If the file names an ambiguous local group, keep it whole. Evicting one
+  // edition would turn the same file into an unambiguous overwrite on retry.
+  const conflicts = new Set();
+  if (groups.size < local.length) {
+    for (const entry of importedActions) {
+      if (!isProjectHistoryAction(entry)) continue;
+      const key = actionIdentity(entry);
+      if (groups.get(key)?.length > 1) conflicts.add(key);
     }
   }
+  const keep = entry => entry.pinned || conflicts.has(actionIdentity(entry));
+  const available = HUB_ACTION_HISTORY_LIMIT - local.filter(keep).length;
+  // Reserve even unchanged rows so repeating the same import cannot page in later entries.
+  const accepted = new Map();
+  let importedCount = 0;
 
-  return merged;
+  for (const entry of importedActions) {
+    if (accepted.size >= available) break;
+    if (!isProjectHistoryAction(entry)) continue;
+    const normalized = normalizeImportedProjectAction(entry);
+    if (!normalized) continue;
+    const key = actionIdentity(normalized);
+    const matches = groups.get(key);
+    if (conflicts.has(key) || matches?.[0].pinned || accepted.has(key)) continue;
+    const previous = matches?.[0];
+    // Compare normalized fields, but don't rewrite the original row for an unchanged entry.
+    const before = previous && normalizeImportedProjectAction(previous);
+    if (before && !normalized.executedAt) normalized.executedAt = before.executedAt;
+    const changed = !before || Object.keys(normalized).some(field => normalized[field] !== before[field]);
+    if (changed) importedCount++;
+    accepted.set(key, changed ? normalized : previous);
+  }
+
+  if (!importedCount) return { actions: existingActions, importedCount };
+  const remaining = local.filter(entry => !accepted.has(actionIdentity(entry)));
+  return { actions: boundedHistory([...accepted.values(), ...remaining], keep), importedCount };
 }
 
 export function actionIdentity(entry) {
-  return [
+  return JSON.stringify([
     String(entry?.action || "").trim(),
     String(entry?.bundlePath || "").trim(),
     String(entry?.comparePath || "").trim(),
     String(entry?.outputPath || "").trim(),
-  ].join("::");
+  ]);
 }
 
 export function shellQuote(value) {
@@ -211,26 +251,14 @@ export function buildPythonMacroStub(entry) {
   }
 }
 
-export async function copyProjectCliCommand(entry, { setProjectBundleOutput, clipboard = navigator.clipboard } = {}) {
-  const command = buildProjectCliCommand(entry);
-  if (!command) {
-    setProjectBundleOutput(`cannot build CLI command for ${entry.action}`);
-    return;
+export async function copyHistoryText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Some WebViews have no clipboard API, others reject only the write.
+    return false;
   }
-
-  await clipboard.writeText(command);
-  setProjectBundleOutput(`copied CLI command for ${entry.favoriteLabel || entry.action}`);
-}
-
-export async function copyPythonMacroStub(entry, { setProjectBundleOutput, clipboard = navigator.clipboard } = {}) {
-  const snippet = buildPythonMacroStub(entry);
-  if (!snippet) {
-    setProjectBundleOutput(`cannot build Pwdt stub for ${entry.action}`);
-    return;
-  }
-
-  await clipboard.writeText(snippet);
-  setProjectBundleOutput(`copied Pwdt stub for ${entry.favoriteLabel || entry.action}`);
 }
 
 export function sortProjectActionHistory(actions) {

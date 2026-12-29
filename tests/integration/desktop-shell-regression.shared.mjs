@@ -347,6 +347,10 @@ export async function assertInstallerRegression(page, viewport) {
   await page.waitForSelector('[data-panel="release"].panel-visible #release-platform');
   await assertActionInvokes(page, "stage-release", "guarded_mutation_action", "stage_release");
   await assertActionInvokes(page, "export-launch", "export_launch");
+  const target = await page.locator("#release-platform").inputValue();
+  assert.deepEqual(await page.evaluate(() => window.__mockInvocations
+    .filter(call => call.command === "export_launch").at(-1).payload), { payload: { platform: target } });
+  assert.ok((await page.locator("#output").textContent()).endsWith("launch manifest for " + target));
   await assertActionInvokes(
     page,
     "build-installer",

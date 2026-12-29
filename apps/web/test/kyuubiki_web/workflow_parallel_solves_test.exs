@@ -149,6 +149,32 @@ defmodule KyuubikiWeb.WorkflowParallelSolvesTest do
     assert Enum.sort(parallel["artifact_lineage"]) == Enum.sort(serial["artifact_lineage"])
   end
 
+  test "a handoff at the first sibling drains both, restoring the join without new RPCs" do
+    owner = self()
+
+    solve = fn _, payload, node ->
+      send(owner, {:solved, node["id"]})
+      {:ok, Map.put(payload, "id", node["id"])}
+    end
+
+    assert {:study_paused, checkpoint, rows} =
+             run(graph(), solve, %{stop_after: 2, checkpoint: nil, receipts: []})
+
+    assert Enum.map(rows, & &1["node_id"]) == ~w(seed left right)
+    assert_receive {:solved, "left"}
+    assert_receive {:solved, "right"}
+    resume = %{stop_after: 4, checkpoint: checkpoint, receipts: rows}
+
+    assert {:error, :invalid_study_checkpoint} =
+             run(graph(), &unexpected/3, %{resume | receipts: Enum.reverse(rows)})
+
+    assert {:ok, result} = run(graph(), &unexpected/3, resume)
+    assert result["completed_nodes"] == ~w(seed left right out)
+    assert result["performance"]["parallel_solves"]["parallel_batches"] == 1
+    assert result["performance"]["loop_passes"] == 3
+    refute_receive {:solved, _}, 0
+  end
+
   test "the third ready node and dependent solves cannot start before the first batch drains" do
     owner = self()
     graph = add_solve(graph(), "third", "seed") |> add_solve("next", "left")
@@ -275,8 +301,9 @@ defmodule KyuubikiWeb.WorkflowParallelSolvesTest do
     refute_receive {:dispatch, "third"}, 0
   end
 
-  defp run(graph, callback) do
+  defp run(graph, callback, session \\ nil) do
     WorkflowGraphRunner.run(graph, inputs(),
+      study_session: session,
       execute_solve: callback,
       execute_transform: &unexpected/3,
       execute_extract: &unexpected/3,

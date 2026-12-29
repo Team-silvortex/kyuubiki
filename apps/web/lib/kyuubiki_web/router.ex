@@ -347,6 +347,7 @@ defmodule KyuubikiWeb.Router do
   end
 
   forward("/api/v1/operator-tasks", to: KyuubikiWeb.OperatorTaskRouter)
+  forward("/api/v1/study-sessions", to: KyuubikiWeb.StudySessionRouter)
 
   get "/api/v1/operators" do
     with_auth(conn, :read, fn conn ->

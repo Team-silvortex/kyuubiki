@@ -114,6 +114,7 @@ export async function refreshRuntimeLogPanel({
     .then(() => invokeTauri("read_runtime_log", { payload: { service } }))
     .then(payload => {
       if (state[inFlightKey] !== request) return false;
+      if (payload?.service !== service) throw new Error("read_runtime_log: unexpected service");
       if (typeof payload?.rendered !== "string") throw new Error("read_runtime_log: missing report");
       setOutput(payload.rendered.trim() || hubDynamic("noLogLines", { service }));
       return true;

@@ -8,6 +8,7 @@ pub(crate) const JOB_STATUSES: &[&str] = &[
     "preprocessing",
     "partitioning",
     "solving",
+    "paused",
     "postprocessing",
     "completed",
     "failed",

@@ -1,5 +1,8 @@
 "use client";
 
+import { downloadBlobFile } from "../workbench-file-helpers";
+export { slugifyWorkflowAssetName } from "@/lib/workbench/documents";
+
 import type {
   WorkflowCatalogEntryArtifact,
   WorkflowDatasetContract,
@@ -98,35 +101,16 @@ export function buildDraftPort(direction: "in" | "out", nextIndex: number): Work
   };
 }
 
-export function slugifyWorkflowAssetName(value: string): string {
-  return (
-    value
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "") || "workflow"
-  );
-}
-
 export function downloadJsonArtifact(filename: string, payload: unknown) {
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
     type: "application/json",
   });
-  downloadBlobArtifact(filename, blob);
+  downloadBlobFile(filename, blob);
 }
 
 export function downloadHtmlArtifact(filename: string, html: string) {
   const blob = new Blob([html], {
     type: "text/html;charset=utf-8",
   });
-  downloadBlobArtifact(filename, blob);
-}
-
-function downloadBlobArtifact(filename: string, blob: Blob) {
-  const href = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = href;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(href);
+  downloadBlobFile(filename, blob);
 }

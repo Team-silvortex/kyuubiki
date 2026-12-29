@@ -1,6 +1,6 @@
-import type { PayloadObject } from "@/lib/scripting/workbench-headless-workflow-contract";
+import { inspectFrontendBridge, type PayloadObject } from "@/lib/scripting/workbench-headless-workflow-contract";
 import type { HeadlessHandoffReceipt, HeadlessHandoffSnapshot } from "@/lib/api/headless-handoff-client";
-import type { HeadlessExecutionRunResult } from "@/lib/scripting/workbench-headless-execution";
+import type { HeadlessExecutionRunResult } from "@/lib/workbench/headless-execution-core";
 import type { WorkbenchRecordedMacroDraft } from "@/lib/scripting/workbench-script-runtime";
 
 export type FrontendMacroAssetRecord = {
@@ -27,22 +27,8 @@ export function parseFrontendMacroBridgePayload(payload: PayloadObject | null): 
   const macroId = typeof payload.macro_id === "string" && payload.macro_id.trim()
     ? payload.macro_id
     : "macro/frontend-bridge-restored";
-  const steps = Array.isArray(payload.steps)
-    ? payload.steps.flatMap((step) => {
-        if (!step || typeof step !== "object") return [];
-        const candidate = step as { action?: unknown; payload?: unknown };
-        if (typeof candidate.action !== "string") return [];
-        return [
-          {
-            action: candidate.action,
-            ...(candidate.payload && typeof candidate.payload === "object" && !Array.isArray(candidate.payload)
-              ? { payload: candidate.payload as Record<string, unknown> }
-              : {}),
-          },
-        ];
-      })
-    : [];
-  return steps.length > 0 ? { id: macroId, steps } : null;
+  const bridge = inspectFrontendBridge(payload);
+  return "steps" in bridge ? { id: macroId, steps: bridge.steps } : null;
 }
 
 export function moveItem<T>(items: T[], fromIndex: number, toIndex: number) {

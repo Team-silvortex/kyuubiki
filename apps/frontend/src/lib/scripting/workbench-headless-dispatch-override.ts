@@ -33,12 +33,25 @@ export function buildHeadlessDispatchOverrideDocument(input: {
   } satisfies HeadlessDispatchOverrideDocument;
 }
 
-export function asHeadlessDispatchOverrideDocument(value: unknown): HeadlessDispatchOverrideDocument | null {
+export function asHeadlessDispatchOverrideDocument(
+  value: unknown, snapshot: HeadlessHandoffSnapshot,
+): HeadlessDispatchOverrideDocument | null {
   if (!value || typeof value !== "object") return null;
   const candidate = value as Record<string, unknown>;
   if (candidate.schema_version !== "kyuubiki.headless-dispatch-override/v1") return null;
-  if (typeof candidate.handoff_id !== "string" || typeof candidate.workflow_id !== "string") return null;
-  if (!Array.isArray(candidate.overrides)) return null;
+  if (candidate.handoff_id !== snapshot.handoff_id || candidate.workflow_id !== snapshot.workflow_id ||
+      typeof candidate.generated_at !== "string" || !Array.isArray(candidate.overrides)) return null;
+  // A step key is local to one plan. Reject the whole draft if a step was
+  // reassigned, is duplicated or no longer offers the selected candidate.
+  const steps = new Map(snapshot.envelope.dispatch_plan.steps.map(step => [`${step.index}:${step.action}`, step]));
+  for (const entry of candidate.overrides) {
+    if (!entry || typeof entry !== "object" || entry.reason !== "local_preferred_candidate") return null;
+    const step = steps.get(entry.step_key);
+    if (!step || step.index !== entry.index || step.action !== entry.action ||
+        step.chosen_agent_id !== entry.original_agent_id ||
+        !step.candidates.some(agent => agent.agent_id === entry.selected_agent_id)) return null;
+    steps.delete(entry.step_key);
+  }
   return candidate as HeadlessDispatchOverrideDocument;
 }
 

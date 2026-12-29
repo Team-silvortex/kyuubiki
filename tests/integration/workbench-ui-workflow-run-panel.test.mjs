@@ -212,6 +212,10 @@ test("workflow library runs public parameters, isolates changes and transfers to
     const imported = page.locator('dialog[data-workflow-run-panel="draft"][open]');
     await imported.waitFor();
     assert.ok(await imported.locator("[data-wr-submit]").isEnabled(), await imported.innerText());
+    await imported.locator("[data-wr-input]").dispatchEvent("cancel", { bubbles: true, cancelable: false });
+    assert.ok(await imported.isVisible(), "cancelling input selection should not close the draft");
+    assert.ok(await imported.locator("[data-wr-submit]").isEnabled());
+    assert.equal(posts.length, 0);
     assert.equal(await imported.locator("[data-field=tip_force]").innerText(), "160");
     await imported.locator("[data-wr-edit]").click();
     await builder.locator('[data-workflow-builder-tools="secondary"] summary').click();

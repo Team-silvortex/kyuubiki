@@ -191,6 +191,7 @@
           "apps/frontend/test/support/electrostatic-projection-fixture.ts",
           "apps/frontend/test/workflow/workbench-electrostatic-projection-boundaries.test.ts",
           "apps/frontend/test/workflow/workbench-plane-topology.test.ts",
+          "apps/frontend/src/lib/workbench/project-binding.ts",
           "apps/frontend/src/lib/workbench/project-context.ts",
           "apps/frontend/test/workflow/workbench-project-context.test.ts",
           "apps/frontend/test/workflow/workbench-pwdt-browser-bridge.test.ts",

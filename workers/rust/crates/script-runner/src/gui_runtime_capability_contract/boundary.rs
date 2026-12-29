@@ -61,6 +61,18 @@ fn check_project_and_headless_boundaries(
     {
         issues.push(format!("{HEADLESS_EXECUTION}: headless execution must import concrete API contract files instead of the API facade"));
     }
+    for client in [
+        "defaultHeadlessResultsApiClient",
+        "defaultProjectApiClient",
+        "defaultRuntimeApiClient",
+        "captureWorkbenchApiAuthority",
+    ] {
+        if headless_execution.contains(client) {
+            issues.push(format!(
+                "{HEADLESS_EXECUTION}: bind {client} in the host service, not the batch executor"
+            ));
+        }
+    }
     let panel = read_text(root, HEADLESS_WORKFLOW_PANEL)?;
     if imports_from_module(
         &panel,
@@ -152,21 +164,33 @@ fn boundary_needles() -> Vec<(&'static str, Vec<&'static str>)> {
             vec![
                 "export const defaultWorkbenchServices",
                 "projectLibraryBackendService: workbenchProjectLibraryBackendService",
+                "headlessWorkflow: defaultWorkbenchHeadlessWorkflowBackendService",
+                "documents: browserWorkbenchDocuments",
             ],
         ),
         (
             HEADLESS_EXECUTION,
             vec![
                 "HeadlessExecutionBackendClients",
-                "defaultHeadlessResultsApiClient",
-                "defaultProjectApiClient",
-                "defaultRuntimeApiClient",
+                "executeHeadlessBatch",
+                "bindAction",
+            ],
+        ),
+        (
+            HEADLESS_WORKFLOW_BACKEND_CORE,
+            vec![
+                "createWorkbenchHeadlessWorkflowBackendService",
+                "executeHeadlessBatch",
+                "captureAuthority",
             ],
         ),
         (
             HEADLESS_WORKFLOW_BACKEND_SERVICE,
             vec![
                 "createWorkbenchHeadlessWorkflowBackendService",
+                "captureWorkbenchApiAuthority",
+                "defaultHeadlessResultsApiClient",
+                "defaultProjectApiClient",
                 "defaultHeadlessHandoffApiClient",
                 "defaultRuntimeApiClient",
             ],
@@ -174,7 +198,8 @@ fn boundary_needles() -> Vec<(&'static str, Vec<&'static str>)> {
         (
             HEADLESS_WORKFLOW_PANEL,
             vec![
-                "defaultWorkbenchHeadlessWorkflowBackendService",
+                "useWorkbenchHeadlessHost",
+                "backendService.runBatch",
                 "workbench-headless-workflow-panel-actions",
                 "workbench-headless-workflow-panel-controls",
                 "workbench-headless-workflow-panel-library",
@@ -245,7 +270,7 @@ const CONTROLLER_SERVICES: &str =
     "apps/frontend/src/components/workbench/workbench-controller-services.ts";
 const PROJECT_LIBRARY_SERVICE: &str =
     "apps/frontend/src/lib/workbench/project-library-backend-service.ts";
-const HEADLESS_EXECUTION: &str = "apps/frontend/src/lib/scripting/workbench-headless-execution.ts";
+const HEADLESS_EXECUTION: &str = "apps/frontend/src/lib/workbench/headless-execution-core.ts";
 const HEADLESS_WORKFLOW_PANEL: &str =
     "apps/frontend/src/components/workbench/workbench-headless-workflow-panel.tsx";
 const HEADLESS_WORKFLOW_PANEL_ACTIONS: &str =
@@ -260,6 +285,8 @@ const HEADLESS_WORKFLOW_STEP_LIST: &str =
     "apps/frontend/src/components/workbench/workbench-headless-workflow-step-list.tsx";
 const HEADLESS_WORKFLOW_BACKEND_SERVICE: &str =
     "apps/frontend/src/lib/workbench/headless-workflow-backend-service.ts";
+const HEADLESS_WORKFLOW_BACKEND_CORE: &str =
+    "apps/frontend/src/lib/workbench/headless-workflow-backend-service-core.ts";
 const RESULT_SERVICE: &str = "apps/frontend/src/lib/workbench/result-backend-service.ts";
 const SECURITY_EVENT_SERVICE: &str =
     "apps/frontend/src/lib/workbench/security-event-backend-service.ts";

@@ -13,7 +13,7 @@ import { inputs, assertRetainedTrials, auditCheckpoint, auditReport } from "./hu
 const fault=process.env.KYUUBIKI_COLD_PROBE;
 const lostWrites=new Map([["lost-claim",1],["lost-record",2],["lost-final",5]]);
 const lostEffects=new Map([["lost-model","/models"],["lost-solve","/jobs"]]);
-assert.ok([undefined,"superseded","race","syntax","duplicate","transport"].includes(fault) ||
+assert.ok([undefined,"superseded","race","syntax","duplicate","transport","portable","detached","detached-planning"].includes(fault) ||
   lostWrites.has(fault) || lostEffects.has(fault));
 const root=process.env.KYUUBIKI_LESELANG_ROOT;
 assert.ok(root);
@@ -27,7 +27,9 @@ function answer(i) {
   return proposal(tool,{nodes:JSON.stringify(nodes),members:JSON.stringify(members),inspect});
 }
 
-const out=path.join(ROOT,"outputs");
+const portable=fault==="portable";
+let reference;
+const out=process.env.DEV_EVIDENCE_DIR || path.join(ROOT,"outputs");
 await mkdir(out,{recursive:true});
 const folder=await mkdtemp(path.join(out,"cold-resume-"));
 const save=(name,info)=>writeFile(path.join(folder,name+".json"),JSON.stringify(info,null,2)+"\n",{flag:"wx"});
@@ -69,14 +71,25 @@ async function visit(browser,desktop,suite,stage,index,barrier) {
   const syntax=stage==="syntax", duplicate=fault==="duplicate" && stage==="after";
   const effect=lostEffects.get(stage);
   const transport=stage==="transport";
-  const block=resume && stage!=="after" && !lost && !effect && !barrier && !syntax && !transport;
+  const detached=stage==="detached";
+  const planning=stage==="detached-planning";
+  const block=resume && stage!=="after" && !lost && !effect && !barrier && !syntax && !transport && !detached && !planning;
   let conflict=false;
   const model=resume?"second-planner":"first-planner";
   const writes=[],reads=[],calls=[];
   let carrier;
   const editor=()=>workbench.frames().find(frame=>frame.url().includes("/research/harness"));
   const snap=(name,page)=>page.screenshot({path:path.join(folder,stage+"-"+name+".png")});
-  if (resume) await hub.addInitScript(([key,value])=>{
+  async function detachEditor() {
+    assert.equal(await editor().evaluate(()=>window.__kyuubikiGui?.surface),"workbench");
+    assert.ok(await editor().evaluate(()=>delete window.__kyuubikiGui));
+  }
+  if (detached) windows.beforeSettle=async phase=>{
+    assert.equal(phase,"done");
+    // Remove only the host registration between durable completion and acknowledgement.
+    await detachEditor();
+  };
+  if (resume && !portable) await hub.addInitScript(([key,value])=>{
     if (location.origin==="http://tauri.localhost") localStorage.setItem(key,value);
   },[key,index]);
   try {
@@ -160,12 +173,50 @@ async function visit(browser,desktop,suite,stage,index,barrier) {
           }
         }
         calls.push({model,round:calls.length+1});
+        if (planning && calls.length===1) {
+          // Leave this request unanswered until the old editor disconnects.
+          // A stale visit must not require a planner reply to notice the loss.
+          await detachEditor();
+          await workbench.locator('#study-state[data-phase="disconnected"]').waitFor({timeout:8000});
+        }
         if (transport && calls.length===4) return await route.abort("connectionclosed");
         await route.fulfill({headers,json:{choices:[{message:{role:"assistant",content},finish_reason:"stop"}]}});
       } catch(error) { errors.push(error.message.slice(0,260));await route.abort().catch(()=>{}); }
     });
     await installer.goto(desktop.installerUrl,{waitUntil:"networkidle"});
     await open(async page=>{
+      if (resume && portable) {
+        assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null);
+        const button=page.locator("#home-study-resume");
+        assert.ok(await button.isHidden());
+        await page.locator("#home-study-settings").click();
+        const field=page.locator("#home-study-reference");
+        assert.equal(await field.inputValue(),"");
+        await field.fill(reference.slice(0,-1));
+        assert.equal(await field.getAttribute("aria-invalid"),"true");
+        assert.ok(await button.isDisabled());
+        const review=page.locator("#hub-mission-open");
+        assert.ok(await review.isHidden());
+        await field.press("Enter");
+        assert.ok(await page.locator("#mission-room").isHidden());
+        await field.clear();
+        assert.ok(await review.isVisible());
+        const {projectId,digest}=JSON.parse(index)[0];
+        await field.fill(stage==="wrong-digest" ? projectId+"#"+digest : reference);
+        assert.equal(await field.getAttribute("aria-invalid"),"false");
+        assert.ok(await button.isEnabled());
+        assert.equal(await page.locator("#home-study-request").inputValue(),"");
+        assert.ok(await review.isHidden());
+        if (stage==="after") {
+          await snap("reference",page);
+          if (process.env.KYUUBIKI_UPDATE_DOC_SCREENSHOTS==="1") {
+            await page.locator("#home-study").screenshot({
+              path:path.join(ROOT,"docs/assets/screenshots/hub-study-reference.png"),
+            });
+          }
+          return field.press("Enter");
+        }
+      }
       if (resume) return page.locator("#home-study-resume").click();
       await page.locator("#home-study-request").fill(goal);
       await page.locator("#hub-mission-open").click();
@@ -176,6 +227,12 @@ async function visit(browser,desktop,suite,stage,index,barrier) {
     if (resume) {
       assert.ok(await hub.locator("#mission-author").isChecked());
       assert.match(await hub.locator("#mission-title").textContent(),/Resume/);
+      if (portable) {
+        const {projectId,digest}=JSON.parse(index)[0];
+        const text=await hub.locator("#mission-request-text").textContent();
+        assert.ok(text.includes(projectId) && text.includes(digest.slice(0,12)),text);
+        assert.equal(await hub.evaluate(k=>localStorage.getItem(k),key),null);
+      }
     } else {
       await hub.locator("#mission-author").check();
       await hub.locator("#mission-checkpoint").check();
@@ -188,6 +245,22 @@ async function visit(browser,desktop,suite,stage,index,barrier) {
     const latest=await hub.evaluate(k=>localStorage.getItem(k),key);
     assert.deepEqual([...errors,...carrier.errors],[]);
     assert.equal(dropped,!!lost || !!effect);
+    if (detached || planning) {
+      assert.equal(tone,"failed",status);
+      assert.equal(calls.length,planning ? 1 : 5);
+      assert.equal(writes.filter(w=>w.endsWith("/jobs")).length,planning ? 0 : 3);
+      assert.equal(writes.filter(w=>w.endsWith("/lese")).length,planning ? 0 : 5);
+      if (planning) {
+        assert.deepEqual(writes,[]);
+        assert.equal(latest,index);
+      }
+      assert.ok(await hub.locator("#mission-report").isHidden());
+      assert.equal(windows.departures,1,"the old editor must disconnect rather than time out");
+      assert.equal(await workbench.locator("#study-state").getAttribute("data-phase"),"disconnected");
+      await save(stage,{fixture:"planners + desktop IPC + host detachment",calls,writes,status,
+        departures:windows.departures});
+      return;
+    }
     if (effect) {
       assert.equal(tone,"failed",status);
       assert.equal(calls.length,2,status);
@@ -245,7 +318,7 @@ async function visit(browser,desktop,suite,stage,index,barrier) {
     console.log(stage,{calls:calls.length,writes:writes.length,status});
     if (block) {
       assert.equal(writes.length,0);
-      assert.equal(latest,index);
+      assert.equal(latest,portable?null:index);
       return;
     }
     await editor().locator('[data-editor-mode="done"]').waitFor({timeout:5000});
@@ -256,9 +329,18 @@ async function visit(browser,desktop,suite,stage,index,barrier) {
       assert.ok(await hub.locator("#mission-report").isHidden());
       assert.equal(JSON.parse(latest).length,1);
       assert.deepEqual(Object.keys(JSON.parse(latest)[0]).sort(),["digest","projectId"]);
+      if (portable) {
+        await hub.locator("#mission-new").click();
+        await hub.locator("#home-study-settings").click();
+        reference=await hub.locator("#home-study-reference").inputValue();
+        const {projectId,digest}=JSON.parse(latest)[0];
+        assert.equal(reference,projectId+"#"+digest);
+        await snap("reference",hub);
+      }
       return latest;
     }
-    assert.deepEqual(JSON.parse(latest),[]);
+    if (portable) assert.equal(latest,null);
+    else assert.deepEqual(JSON.parse(latest),[]);
     assert.equal(await hub.locator("[data-restored]").count(),3);
     await hub.locator("#mission-format").selectOption("page");
     await hub.locator("#mission-report").click();
@@ -288,6 +370,44 @@ async function bundle(suite,project) {
   const response=await fetch(suite.api+"/api/v1/projects/"+project+"/bundle",{redirect:"error"});
   assert.equal(response.status,200);
   return response.json();
+}
+
+// Exercise the production reader without a browser, IPC grant, planner or
+// access to Hub storage. Keep the independent numeric audit outside this path.
+async function inspectFromReader({api,observeAgents},text,consumed=false) {
+  assert.equal(typeof globalThis.window,"undefined");
+  await import("../../apps/frontend/test/support/register-alias-loader.mjs");
+  const {readBookmarkText}=await import("../../apps/desktop-shared/src/harness-checkpoint.ts");
+  const {createStudyArchive}=await import("../../apps/frontend/src/lib/workbench/study-archive.ts");
+  const {createProjectScriptService}=await import("../../apps/frontend/src/lib/workbench/project-script-service.ts");
+  const ref=readBookmarkText(text);
+  const project="/api/v1/projects/"+ref.projectId;
+  const paths=["/api/v1/project-asset-formats",project+"/lese",project+"/bundle"];
+  const reads=[];
+  async function get(url,init) {
+    assert.ok(paths.includes(url) && init.method==="GET" && !init.body);
+    reads.push(url);
+    const response=await fetch(api+url,{method:"GET",redirect:"error",signal:AbortSignal.timeout(5000)});
+    assert.equal(response.status,200);
+    return response.json();
+  }
+  const before=await observeAgents();
+  const current=()=>true; // One fixed read-only connection to the isolated test library.
+  const scripts=createProjectScriptService(get,()=>current);
+  const reader=createStudyArchive(scripts,id=>get("/api/v1/projects/"+id+"/bundle",{method:"GET"}));
+  await reader.checkSupport();
+  const open=reader.read(ref,["solve_truss_3d"],before.map(a=>a.id),current);
+  const jobs=[];
+  if (consumed) {
+    await assert.rejects(open,/harness:checkpoint_changed/);
+  } else {
+    const {snapshot,data}=await open;
+    await reader.verify(snapshot,data.history,current);
+    for (const row of data.history) jobs.push(row.jobId);
+  }
+  const after=await observeAgents();
+  assert.deepEqual(after,before,"reading another host's checkpoint must not execute a job");
+  return {project:ref.projectId,consumed,reads,jobs,starts:after.map((a,i)=>a.starts-before[i].starts)};
 }
 
 async function supersede(suite,first) {
@@ -323,6 +443,20 @@ try {
       const prior=await bundle(suite,projectId);
       assertRetainedTrials(first,prior);
       assert.deepEqual(auditCheckpoint(prior),proof);
+      if (portable) {
+        const preview=await inspectFromReader(suite,reference);
+        assert.equal(preview.project,projectId);
+        assert.deepEqual(preview.jobs,proof.audit.map(row=>row.job));
+        await save("reader",preview);
+      }
+      if (fault==="detached-planning") {
+        await visit(browser,desktop,suite,fault,index);
+        const stopped=await bundle(suite,projectId);
+        assert.deepEqual(stopped.jobs,prior.jobs);
+        assert.deepEqual(stopped.lese,prior.lese);
+        assert.deepEqual(stopped.models,prior.models);
+        // No claim or solve. Only a fresh, independently approved visit may resume below.
+      }
       if (lostEffects.has(fault)) {
         await visit(browser,desktop,suite,fault,index);
         const solved=fault==="lost-solve";
@@ -349,10 +483,10 @@ try {
         console.log(fault+" · retained 3 + "+jobs.length+" jobs without retry or export");
         return;
       }
-      if (fault==="syntax" || fault==="transport" || lostWrites.get(fault)>1) {
+      if (fault==="syntax" || fault==="transport" || fault==="detached" || lostWrites.get(fault)>1) {
         await visit(browser,desktop,suite,fault,index);
         const stopped=await bundle(suite,projectId);
-        const at=fault==="lost-final"?undefined:fault==="lost-record"?4:5;
+        const at=fault==="lost-final" || fault==="detached"?undefined:fault==="lost-record"?4:5;
         assertRetainedTrials(first,stopped);
         const retained=auditCheckpoint(stopped,proof,at);
         await save("retained",retained);
@@ -398,9 +532,10 @@ try {
         assert.equal(source,answer(i));
       }
       const usage=auditReport(done,result,report,"second-planner");
+      if (portable) await save("reader-reused",await inspectFromReader(suite,reference,true));
       await visit(browser,desktop,suite,"reused",index);
       assert.deepEqual((await bundle(suite,projectId)).jobs,done.jobs);
-      await save("audit",{...result,usage});
+      await save("audit",{...result,usage,source:portable?"Hub reference, fresh profile":"local bookmark"});
       console.log("6 verified unique jobs · 3 + 3 · independent optical equilibrium");
     },{requiredSolver:["solve_truss_3d"]});
   } finally { await browser.close(); }

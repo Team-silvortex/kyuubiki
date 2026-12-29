@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { requirements } from "../ui/shared/harness-assessment.js";
 import { harnessBookmarks } from "../ui/hub-harness-continuation.js";
-import { checkpointPrograms, handoffMode, inspectCheckpoint } from "../ui/shared/harness-checkpoint.js";
+import { bookmarkText, checkpointPrograms, handoffMode, inspectCheckpoint, readBookmarkText } from "../ui/shared/harness-checkpoint.js";
 import { harnessHandoff } from "../ui/hub-harness-handoff.js";
 import { harnessStatus } from "../ui/hub-harness-panel.js";
 
@@ -49,6 +49,19 @@ function data() {
 }
 const files=(snapshot=data())=>checkpointPrograms(snapshot,{activate:"activate",observe:"observe"},["a","b","c"]);
 const verify=(programs,ref)=>inspectCheckpoint(programs,methods,agents,ref);
+
+test("a portable reference carries exactly two fields and never grants execution",async()=>{
+  const {ref}=await verify(files());
+  const code=bookmarkText(ref);
+  assert.equal(code,ref.projectId+"#"+ref.digest);
+  assert.deepEqual(readBookmarkText(" "+code+"\n"),ref);
+  assert.throws(()=>bookmarkText({...ref,approved:true}));
+  for (const invalid of ["",null,code.slice(0,-1),code+"#replay",code+"?approved=1","file://"+code,
+    code.repeat(3),JSON.stringify({...ref,model:"other"}),ref.projectId+"#"+ref.digest.toUpperCase()]) {
+    assert.throws(()=>readBookmarkText(invalid));
+  }
+  assert.throws(()=>handoffMode({resume:readBookmarkText(code),approved:true}));
+});
 
 test("A bookmark pins the project and every source, not an authority or session",async()=>{
   const {data:loaded,ref}=await verify(files());

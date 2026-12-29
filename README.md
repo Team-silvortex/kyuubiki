@@ -2,7 +2,7 @@
 
 # Kyuubiki
 
-**Programmable finite-element simulation · daji 3.10.6.a**
+**Programmable finite-element simulation · daji 3.10.6.b**
 
 Describe the problem in Hub, build the model in Workbench or drive it from an SDK.
 Rust Agents solve the cases. You can inspect the inputs, change the design and
@@ -96,6 +96,25 @@ The example magnifies the **display** by 10⁸. Peak displacement is **1.263372 
 or the [conditional load ramp](docs/assets/workflows/bar-load-ramp.workflow-package.json) as JSON.
 Import it in **Workbench → Workflow → Builder → Run current draft…**.
 [Design the result panel](docs/tutorial-composite-workflow.html#workflow-result-panel) · [Preview a Lese edit](docs/tutorial-composite-workflow.html#lese-parameters)
+
+<details>
+<summary><strong>Can the Rust SDK take over halfway through a workflow?</strong></summary>
+
+**One job, three turns.** Workbench paused after 6 nodes. The Rust SDK
+continued to 14. A fresh Workbench accounted for all 27: 18 completed,
+9 skipped by design. The run used four solves, just like its uninterrupted
+control. [Follow the handoff](docs/tutorial-headless-rust.html#study-session)
+or [inspect both workflows](reports/tensor-recalibration-20261228.md).
+
+The receipt points back to the original service. It is not a copy of the job.
+These development runs used two Agents and one database on a single Mac.
+They tested committed pauses, not recovery in the middle of a solve.
+
+[![A separate Workbench draft returned from the Rust SDK, with the three selected supports and the result inspector visible](docs/assets/screenshots/workbench-study-return.png)](docs/tutorial-headless-rust.html#study-return)
+
+The screenshot shows the [single-draft round trip](docs/tutorial-headless-rust.html#study-return), a separate example.
+
+</details>
 
 <details>
 <summary><strong>Take the controls while a study is running</strong></summary>
@@ -349,7 +368,7 @@ and keep the earlier observations without assuming the clamp behaves identically
 
 ## Project Status
 
-Current development and packaging version: **daji 3.10.6**. See the [release snapshot](releases/snapshots/3.10.6.json) and [version and evidence ledger](docs/current-line.md#version-and-evidence-ledger).
+Source revision: **daji 3.10.6.b**. Packages and recorded installation: **3.10.6**. See the [release snapshot](releases/snapshots/3.10.6.json) and [version and evidence ledger](docs/current-line.md#version-and-evidence-ledger).
 
 **Would the lightest beam still pass in 3D?** [Compare designs in Workbench](docs/tutorial-first-research.html#beam-design-sweep) or [replay the stepped-beam study](docs/tutorial-headless-rust.html#coupled-step). Of 26 shortlisted designs, 11 exceeded the 1 mm limit in at least one of the sampled 3D checks. The remaining 15 are candidates for further testing, not qualified parts.
 

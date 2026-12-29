@@ -10,7 +10,7 @@ export type JobStatusFailureClass =
   | "operator_cancelled"
   | "cancelled";
 export type JobStatusTimingDetail = {
-  phase: "queue" | "execution";
+  phase: "queue" | "execution" | "paused";
   queue_wait_ms: number;
   execution_elapsed_ms: number | null;
   total_elapsed_ms: number;
@@ -22,7 +22,7 @@ export type JobStatusTimingDetail = {
   effective_deadline: string | null;
 };
 export type JobStatusDetail = {
-  lifecycle: "active" | "terminal";
+  lifecycle: "active" | "terminal" | "paused";
   active: boolean;
   terminal: boolean;
   failure_class?: JobStatusFailureClass | null;
@@ -55,6 +55,7 @@ const JOB_STATUS_FAILURE_CLASSES: JobStatusFailureClass[] = [
 
 export function isWorkflowRunStatus(value: string): value is WorkflowRunStatus {
   return (
+    value === "paused" ||
     ACTIVE_WORKFLOW_RUN_STATUSES.includes(value as WorkflowRunStatus) ||
     TERMINAL_WORKFLOW_RUN_STATUSES.includes(value as WorkflowRunStatus)
   );
@@ -101,7 +102,8 @@ function isJobStatusTimingDetailValid(value: unknown): value is JobStatusTimingD
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const timing = value as Partial<JobStatusTimingDetail>;
   return (
-    (timing.phase === "queue" || timing.phase === "execution") &&
+    (timing.phase === "queue" || timing.phase === "execution" ||
+      (timing.phase === "paused" && timing.effective_timeout_ms === null && timing.effective_deadline === null)) &&
     isNonNegativeInteger(timing.queue_wait_ms) &&
     (timing.execution_elapsed_ms === null || isNonNegativeInteger(timing.execution_elapsed_ms)) &&
     isNonNegativeInteger(timing.total_elapsed_ms) &&
@@ -131,12 +133,13 @@ export function isJobStatusDetailConsistent(
   if (
     detail.active !== active ||
     detail.terminal !== terminal ||
-    detail.lifecycle !== (active ? "active" : "terminal") ||
+    detail.lifecycle !== (active ? "active" : terminal ? "terminal" : "paused") ||
+    (detail.timing.phase === "paused") !== (status === "paused") ||
     detail.recoverable !== isRecoverableFailureClass(failureClass)
   ) {
     return false;
   }
-  if ((active || status === "completed") && failureClass) return false;
+  if ((active || status === "completed" || status === "paused") && failureClass) return false;
   if (status === "failed") {
     return Boolean(failureClass && !["operator_cancelled", "cancelled"].includes(failureClass));
   }

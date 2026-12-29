@@ -152,6 +152,120 @@ request and a reply without version evidence. A correct reply can still be check
 Document IDs, the connectivity action and receipt responses are fixtures; this
 does not qualify an installed desktop build, a remote library or billing.
 
+For offline draft, handoff and selection regressions, run from the same directory:
+
+```sh
+node --test tests/integration/workbench-ui-handoff-documents.test.mjs tests/integration/workbench-ui-group-labels.test.mjs
+```
+
+These suites mount Workbench components with synthetic records, no execution
+service and no network access. Chromium downloads and reopens two distinct
+Chinese drafts. A controlled file host holds other replies across manual edits,
+cancellation and selection changes. The tests check that an incomplete embedded
+draft cannot silently lose rows, and that labels or empty space cannot trigger
+a file operation, switch a category or arm a connection. They do not exercise
+native file dialogs.
+
+The ordinary desktop CI group includes the offline selection suite. The
+workflow shards cover the draft, handoff, project-file and label suites.
+For drafts, study inputs, receipts and results, hold the first host reply, edit or switch away, then try
+the same filename on the same document host. It must stay busy until the
+reply settles. A different filename remains available; no late reply certifies
+the new edit and only an explicit action may retry. A reservation lives in
+one host session, not on disk or across independent application processes.
+
+For the desktop selection, file history and project text regression pass:
+
+```sh
+node --test tests/integration/desktop-offline-selection.test.mjs tests/integration/workbench-ui-project-files.test.mjs apps/hub-gui/test/hub-project-history.test.mjs apps/hub-gui/test/hub-bundle-creation.test.mjs apps/installer-gui/test/overview.test.mjs apps/installer-gui/test/runtime-log-panel.test.mjs
+```
+
+Chromium loads the local UI modules in an isolated offline context. Hub exercises
+history imports, favorites and delayed file receipts. A late file chooser
+must leave the current path, focus and message intact, even after A to B to A.
+Exercise typed edits, recent paths and restored history actions separately.
+The desktop shell preview also checks that restoring an action selects the
+recorded path without running that action again.
+A successful creation still belongs in history, but cannot change that newer
+selection or jump to inspection. Installer checks inventory and keyboard
+navigation. All three copies of the command palette see late
+replies after dismissal. The Workbench editor reads synthetic text files and
+saves to an in-memory revision store. No script executes. These checks do not
+exercise the system file picker, start desktop services or certify an installed
+build.
+
+Compare the saved **bytes** with the original, not just the text on screen.
+The browser can display LF, CR and CRLF identically. The fixtures cover editing
+at the file limit, cancelled file selections, a missing save receipt, and
+undo across an in-place save versus a successful reread of a new revision.
+The latter starts a new edit session, even if its text looks identical.
+
+For the shell previews and a same-path archive reread, use local loopback:
+
+```sh
+node --test --test-concurrency=1 --test-name-pattern="Hub shared history|Hub mixed history|Hub keyboard:|Workbench keyboard:|wizard returns|read-only preview can reopen" tests/integration/desktop-shell-regression.test.mjs tests/integration/desktop-gui-layout-priority.test.mjs tests/integration/workbench-shell-regression.test.mjs tests/integration/desktop-deployment-update-closure.test.mjs tests/integration/workbench-ui-archive-reopen.test.mjs
+```
+
+The two Hub pages share a temporary browser profile. A stale click must not
+export or erase an unseen change. Check the refreshed row, then retry explicitly.
+If two older favorites point at the same path and have changed order, a second
+Enter must not edit the other favorite. Focus returns to the active filter;
+the user must select a row again. This covers ordered edits, not simultaneous
+storage transactions. Check the **visible focus target** and the next key.
+
+Compare the failed badges, the filtered download and the rows left by
+**Keep failed only**. Their identities must agree even for older status text
+with whitespace. Inspect the downloaded JSON, not the shortened note shown
+on a card. Importing unrelated history must not truncate a note or invent an
+execution time. A malformed file cannot partially replace history. A clipboard
+or history failure has its own notice; the file receipt is not a status area
+for these operations. The clipboard in this test is an in-memory substitute.
+
+The archive preview reads a disposable file, cancels, rejects a damaged
+revision and opens its replacement without adding it to the library. It also
+delays a completed read until the next revision at that path has opened,
+failed or been closed. Neither the old text nor its error can take over.
+
+For Installer receipt recovery in the isolated desktop fixture:
+
+```sh
+node --import ./apps/frontend/test/support/register-alias-loader.mjs --test --test-reporter=spec --test-concurrency=1 tests/integration/desktop-installer-action-recovery.test.mjs tests/integration/desktop-deployment-update-closure.test.mjs apps/installer-gui/test/smoke.test.mjs
+```
+
+Check the visible receipt as well as the action event. A confirmed write
+can still have pending reads. Retry the reads, not the write. Switching from
+`stable` to `daji:latest` must not clear a pending plan or preview for
+`stable`. Switching languages should rename the record buttons and the
+current action receipt without reading the record again or changing the
+original output. All service and update responses here are synthetic.
+
+To exercise selection through a saved-record read and project import:
+
+```sh
+node --import ./apps/frontend/test/support/register-alias-loader.mjs --test apps/frontend/test/workflow/workbench-saved-navigation-recovery.test.ts apps/frontend/test/workflow/workbench-project-store-bundle-roundtrip.test.ts
+node --test --test-name-pattern="Workbench project import preserves" tests/integration/workbench-ui-project-boundaries.test.mjs
+```
+
+The first command uses the workspace's synchronous selection setters. A
+subscriber should see the remapped record, not an empty intermediate selection
+in the previous project. The second uses an isolated loopback preview and holds
+the version-list reply. With or without a workspace snapshot, the saved row
+stays busy, a scripted save must be refused without a write, and a save after
+the reply must append exactly once to the selected revision.
+
+To cross-check an actual browser download against the Rust SDK, use the default
+Cargo target directory and cached dependencies. From the repository root:
+
+```sh
+cargo build --offline --locked --manifest-path sdks/rust/Cargo.toml --example study_session
+KYUUBIKI_STUDY_SDK_FILE_CHECK=1 node --test --test-name-pattern="session files:" tests/integration/workbench-ui-checkpoint-documents.test.mjs
+```
+
+This runs `--check` on the downloaded bytes and on an inconsistent revision.
+The browser reopens the file in a fresh page. Only the in-memory read port
+advances to revision 2; neither the browser nor the SDK submits work here.
+Use the [live regression](workbench-study-session-live.mjs) for service handoffs.
+
 On macOS, `node tests/integration/workbench-checkpoint-documents-macos.mjs --isolated`
 requires the local frontend and desktop build dependencies, Swift and an APFS-cloneable
 `target/desktop-cache/macos/release`. It builds a disposable native Workbench with a

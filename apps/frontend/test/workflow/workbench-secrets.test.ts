@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readStoredWorkbenchAuth } from "@/components/workbench/workbench-headless-workflow-panel-helpers";
+import { defaultWorkbenchHeadlessWorkflowBackendService } from "@/lib/workbench/headless-workflow-backend-service";
 import {
   readInMemoryWorkbenchSecrets,
   scrubPersistedWorkbenchSecrets,
@@ -262,7 +262,7 @@ test("failed settings persistence does not publish new in-memory secrets", () =>
   }
 });
 
-test("headless auth keeps in-memory credentials when persisted settings are corrupt", () => {
+test("headless handoff keeps only presence flags and preserves in-memory credentials with corrupt preferences", () => {
   const previousWindow = globalThis.window;
   writeInMemoryWorkbenchSecrets({
     controlPlaneApiToken: "control-token",
@@ -283,9 +283,12 @@ test("headless auth keeps in-memory credentials when persisted settings are corr
   } as unknown as Window & typeof globalThis;
 
   try {
-    assert.deepEqual(readStoredWorkbenchAuth(), {
+    assert.deepEqual(defaultWorkbenchHeadlessWorkflowBackendService.readControl(), {
       frontendRuntimeMode: "orchestrated_gui",
       directMeshEndpointsText: "",
+      credentials: { controlPlaneTokenConfigured: true, clusterTokenConfigured: true, directMeshTokenConfigured: true },
+    });
+    assert.deepEqual(readInMemoryWorkbenchSecrets(), {
       controlPlaneApiToken: "control-token",
       clusterApiToken: "cluster-token",
       directMeshApiToken: "mesh-token",

@@ -17,6 +17,7 @@ import {
 } from "./shared/tauri-bridge.js";
 import { normalizeDesktopPlatform, productDisplayVersion } from "./shared/platform.js";
 import { createRuntimeStatusView, formatRuntimeStatusReport } from "./shared/runtime-status-summary.js";
+import { assistantRuntimeCopy } from "./shared/runtime-status-copy.js";
 import { loadDesktopLanguagePack } from "./shared/language-pack-loader.js";
 import { installWorkbenchPanelLayoutHost } from "./shared/workbench-panel-layout-bridge.js";
 import { installStoreAccountHost } from "./shared/store-account-bridge.js";
@@ -388,6 +389,8 @@ function releaseLabel() {
 }
 
 function formatStatusReport(rendered, summary, meshRuntime) {
+  // The shared formatter accepts summaries, not exceptions or a plain rendered string.
+  if (!summary) return [releaseLabel(), rendered].filter(Boolean).join("\n");
   return formatRuntimeStatusReport({
     title: releaseLabel(),
     rendered,
@@ -416,83 +419,107 @@ function invokeGuardedMutation(action, payload = {}) {
   });
 }
 
-async function refreshStatus({ throwOnError = false } = {}) {
+let pendingStatus = null;
+async function refreshStatus() {
+  const request = {};
+  pendingStatus = request;
   try {
     const payload = await invokeTauri("service_status");
+    if (request !== pendingStatus) return "cancelled";
+    if (typeof payload?.summary?.frontend_status !== "string" ||
+        typeof payload.summary.orchestrator_status !== "string" || !Array.isArray(payload.summary.agents)) {
+      throw new Error(`${assistantRuntimeCopy(state.language).unavailable} · ${shellText().refresh}`);
+    }
     const meshRuntime = await fetchMeshRuntimeHealth(state.orchestratorUrl).catch(() => null);
+    if (request !== pendingStatus) return "cancelled";
     services.show(payload.summary, meshRuntime);
     elements.statusOutput.textContent = formatStatusReport(payload.rendered, payload.summary, meshRuntime);
+    return "completed";
   } catch (error) {
+    if (request !== pendingStatus) return "cancelled";
     services.show(null);
     elements.statusOutput.textContent = formatStatusReport(String(error));
-    if (throwOnError) throw error;
+    return "failed";
+  } finally {
+    if (request === pendingStatus) pendingStatus = null;
   }
 }
 
-async function refreshLog({ throwOnError = false } = {}) {
+let pendingLog = null;
+async function refreshLog() {
+  const request = {};
+  pendingLog = request;
+  const service = state.logService;
   try {
-    const payload = await invokeTauri("read_runtime_log", { payload: { service: state.logService } });
-    elements.logOutput.textContent = payload.rendered || `${state.logService} log is empty.`;
+    const payload = await invokeTauri("read_runtime_log", { payload: { service } });
+    if (request !== pendingLog) return "cancelled";
+    if (payload?.service !== service || typeof payload.rendered !== "string") {
+      throw new Error(`${service} · ${assistantRuntimeCopy(state.language).unavailable} · ${shellText().refresh}`);
+    }
+    elements.logOutput.textContent = payload.rendered || `${service} log is empty.`;
+    return "completed";
   } catch (error) {
+    if (request !== pendingLog) return "cancelled";
     elements.logOutput.textContent = String(error);
-    if (throwOnError) throw error;
+    return "failed";
+  } finally {
+    if (request === pendingLog) pendingLog = null;
   }
 }
 
+let actionRevision = 0;
 async function runAction(action) {
+  const revision = ++actionRevision;
   window.__kyuubikiWorkbenchLastAction = action;
   window.__kyuubikiWorkbenchActionStartedAt = Date.now();
   window.__kyuubikiWorkbenchActionStatus = "running";
+  let outcome = "completed";
   try {
     switch (action) {
       case "refresh":
-        await refreshStatus({ throwOnError: true });
-        if (state.consoleTab === "logs") await refreshLog({ throwOnError: true });
+      case "open-local":
+        if (action === "open-local") loadWorkbenchFrame();
+        outcome = await refreshStatus();
+        if (revision !== actionRevision) return false;
+        if (outcome === "completed" && state.consoleTab === "logs") outcome = await refreshLog();
         break;
       case "reload-frame":
         loadWorkbenchFrame();
         break;
-      case "open-local":
-        loadWorkbenchFrame();
-        await refreshStatus({ throwOnError: true });
-        if (state.consoleTab === "logs") await refreshLog({ throwOnError: true });
-        break;
       case "refresh-log":
-        await refreshLog({ throwOnError: true });
+        outcome = await refreshLog();
         break;
       case "stop":
-        await invokeGuardedMutation("service_stop");
-        await refreshStatus({ throwOnError: true });
-        if (state.consoleTab === "logs") await refreshLog({ throwOnError: true });
-        break;
       case "start-local":
-        await invokeGuardedMutation("service_start", { mode: "local" });
-        await refreshStatus({ throwOnError: true });
-        loadWorkbenchFrame();
-        if (state.consoleTab === "logs") await refreshLog({ throwOnError: true });
+      case "restart-local": {
+        if (action === "stop") await invokeGuardedMutation("service_stop");
+        else if (action === "start-local") await invokeGuardedMutation("service_start", { mode: "local" });
+        else await invokeGuardedMutation("service_restart", { mode: "local" });
+        // Changing the viewed service supersedes a read, not an acknowledged command.
+        if (await refreshStatus() === "failed") {
+          outcome = "failed";
+          break;
+        }
+        if (action !== "stop") loadWorkbenchFrame();
+        if (state.consoleTab === "logs" && await refreshLog() === "failed") outcome = "failed";
         break;
-      case "restart-local":
-        await invokeGuardedMutation("service_restart", { mode: "local" });
-        await refreshStatus({ throwOnError: true });
-        loadWorkbenchFrame();
-        if (state.consoleTab === "logs") await refreshLog({ throwOnError: true });
-        break;
+      }
       default:
         elements.statusOutput.textContent = `No Workbench action handler is registered for: ${action}`;
-        window.__kyuubikiWorkbenchActionStatus = "missing";
-        return false;
+        outcome = "missing";
     }
-    window.__kyuubikiWorkbenchActionCompletedAt = Date.now();
-    window.__kyuubikiWorkbenchActionSettledAt = window.__kyuubikiWorkbenchActionCompletedAt;
-    window.__kyuubikiWorkbenchLastCompletedAction = action;
-    window.__kyuubikiWorkbenchActionStatus = "completed";
-    return true;
   } catch (error) {
+    if (revision !== actionRevision) return false;
     elements.statusOutput.textContent = String(error);
-    window.__kyuubikiWorkbenchActionSettledAt = Date.now();
-    window.__kyuubikiWorkbenchActionStatus = "failed";
-    return false;
+    outcome = "failed";
   }
+  if (revision !== actionRevision) return false;
+  window.__kyuubikiWorkbenchActionSettledAt = Date.now();
+  window.__kyuubikiWorkbenchActionStatus = outcome;
+  if (outcome !== "completed") return false;
+  window.__kyuubikiWorkbenchActionCompletedAt = window.__kyuubikiWorkbenchActionSettledAt;
+  window.__kyuubikiWorkbenchLastCompletedAction = action;
+  return true;
 }
 
 document.addEventListener("click", (event) => {
@@ -514,9 +541,10 @@ document.addEventListener("click", async (event) => {
 document.addEventListener("click", async (event) => {
   const button = event.target?.closest?.("[data-log-service]");
   if (!button) return;
-    state.logService = button.dataset.logService;
-    renderLogServiceTabs();
-    await refreshLog();
+  if (state.logService !== button.dataset.logService) elements.logOutput.textContent = "";
+  state.logService = button.dataset.logService;
+  renderLogServiceTabs();
+  await refreshLog();
 });
 
 const shellGui = installShellAutomation({
@@ -679,8 +707,9 @@ async function boot() {
       return;
     }
     check();
-    await refreshStatus();
-    if (state.consoleTab === "logs") {
+    // Only a user request may supersede an in-flight console read.
+    if (!pendingStatus) await refreshStatus();
+    if (state.consoleTab === "logs" && !pendingLog) {
       await refreshLog();
     }
   }, 5000);

@@ -3,6 +3,11 @@
 Kyuubiki now ships a dedicated `sdks/` top-level directory for protocol-first,
 headless integrations. [Compare callbacks and optional Lese](book-ch06-sdk-surfaces.html#choose-control).
 
+To [accept a draft](tutorial-headless-rust.html#study-return), the SDK submits a new job once.
+To [continue a paused graph](tutorial-headless-rust.html#study-session), use the Rust
+[study session API](../sdks/rust/src/study_session.rs) on the original Orchestra.
+Reconcile the full receipt before advancing. Neither path requires a Lese VM.
+
 ## Why these SDKs exist
 
 The browser workbench is becoming a powerful editor and operator shell, but AI

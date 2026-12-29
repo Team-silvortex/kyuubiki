@@ -4,12 +4,13 @@ import { useEffect, useId, useRef, type ChangeEvent, type RefObject } from "reac
 import { bindActionMenu } from "../../../../../desktop-shared/src/action-menu";
 import { WorkbenchPanelNotice } from "@/components/workbench/workbench-panel-notice";
 import type { WorkbenchNoticeItem, WorkbenchNoticeStateSetter } from "@/components/workbench/workbench-notice-state";
-import type { WorkflowCatalogEntry } from "@/lib/api";
+import type { WorkflowCatalogEntry, WorkflowGraphDefinition } from "@/lib/api";
 import type { WorkflowSidebarLabels } from "@/components/workbench/workflow/workbench-workflow-types";
 
 type WorkbenchWorkflowBuilderToolbarProps = {
   labels: WorkflowSidebarLabels;
   selectedWorkflow: WorkflowCatalogEntry;
+  draftGraph?: WorkflowGraphDefinition | null;
   canRunDraft: boolean;
   canConfigure?: boolean;
   canExportDataset: boolean;
@@ -36,6 +37,7 @@ type WorkbenchWorkflowBuilderToolbarProps = {
 export function WorkbenchWorkflowBuilderToolbar({
   labels,
   selectedWorkflow,
+  draftGraph,
   canRunDraft,
   canConfigure,
   canExportDataset,
@@ -70,6 +72,8 @@ export function WorkbenchWorkflowBuilderToolbar({
       )
     : null;
   const draftStatusTone = canRunDraft ? "good" : "watch";
+  const imported = draftGraph && draftGraph.id !== (selectedWorkflow.graph?.id ?? selectedWorkflow.id) ? draftGraph : null;
+  const name = imported ? imported.name || imported.id : selectedWorkflow.name;
   const draftStatusLabel = canRunDraft ? labels.statusReadyLabel : draftBlockingIssueCount > 0 ? String(draftBlockingIssueCount) : "--";
   return (
     <section
@@ -78,14 +82,16 @@ export function WorkbenchWorkflowBuilderToolbar({
       data-workflow-draft-blocker-count={draftBlockingIssueCount}
     >
       <div className="card-head">
-        <h2 title={selectedWorkflow.name}>{selectedWorkflow.name}</h2>
+        <h2 title={name}>{name}</h2>
         <span className="workflow-builder-toolbar__status" data-workflow-builder-toolbar="status">
-          <span className="status-pill status-pill--good">{selectedWorkflow.version}</span>
+          {(!imported || imported.version) && <span className="status-pill status-pill--good">
+            {imported ? imported.version : selectedWorkflow.version}
+          </span>}
           <span className={`status-pill status-pill--${draftStatusTone}`} title={labels.runDraftLabel}>{draftStatusLabel}</span>
         </span>
       </div>
-      <p className="card-copy">{selectedWorkflow.summary}</p>
-      {selectedWorkflow.local ? (
+      <p className="card-copy">{imported ? imported.id : selectedWorkflow.summary}</p>
+      {!imported && selectedWorkflow.local ? (
         <div className="sidebar-list">
           <div className="sidebar-list__row">
             <span>{labels.localWorkflowSourceLabel}</span>
@@ -121,7 +127,7 @@ export function WorkbenchWorkflowBuilderToolbar({
           ) : null}
         </div>
       ) : null}
-      {selectedWorkflow.local?.notes ? <p className="card-copy">{selectedWorkflow.local.notes}</p> : null}
+      {!imported && selectedWorkflow.local?.notes ? <p className="card-copy">{selectedWorkflow.local.notes}</p> : null}
       {draftBlockerMessage ? (
         <div className="workflow-builder-blocker" data-workflow-draft-blocker="summary">
           <div aria-live="polite" id={blockerDescriptionId} role="status">
@@ -152,7 +158,9 @@ export function WorkbenchWorkflowBuilderToolbar({
             <button onClick={() => graphInputRef.current?.click()} type="button">{labels.importGraphLabel}</button>
             <button onClick={() => datasetInputRef.current?.click()} type="button">{labels.importDatasetContractLabel}</button>
             <hr />
-            <button data-workflow-builder-action="run-catalog" onClick={onRunCatalog} type="button">{labels.runLabel}</button>
+            <button data-workflow-builder-action="run-catalog" onClick={onRunCatalog} type="button">
+              {labels.runLabel}{imported && <> · <bdi>{selectedWorkflow.name}</bdi></>}
+            </button>
             <button data-workflow-builder-action="promote-draft" disabled={!canRunDraft} onClick={onPromoteDraft} type="button">{labels.promoteDraftLabel}</button>
             {selectedWorkflow.local && <>
               <hr />

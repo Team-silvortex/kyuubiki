@@ -41,9 +41,8 @@
       <section class="docs-card docs-section" id="choose-control">
         <h2>Choose the controller, not a different solver</h2>
         <p class="docs-copy">
-          Use the same truss input to learn the difference between a fresh solve,
-          a controller handoff and a retry. These interfaces have different
-          persistence guarantees.
+          Choose by what must survive a client change. A local callback can yield
+          without resubmitting a solve. A paused graph can outlive its client.
         </p>
         <ul class="docs-list">
           <li><strong>Direct Agent, no VM.</strong> In Rust,
@@ -59,6 +58,11 @@
             <code>study.wait</code> and <code>study.read_result</code>.
             A handoff does not grant a second submission. If submission is
             uncertain, reconcile before creating a new study.</li>
+          <li><strong>One graph, different clients.</strong> For a paused workflow,
+            use <code>read_study_session</code> on the original Orchestra before
+            <code>advance_study_session</code>. Keep the returned receipt for the next client.
+            This path uses the public Rust SDK without a Lese VM. It is not an export
+            of the in-memory callback.</li>
           <li><strong>Visible desktop.</strong> Use host-approved controls to
             operate Hub, Installer and Workbench. The editor owns project
             versions and independent readback. A script is neither a saved
@@ -66,6 +70,8 @@
         </ul>
         <div class="docs-links">
           <a class="docs-link" href="./tutorial-headless-rust.html#study-control">Run the truss example</a>
+          <a class="docs-link" href="./tutorial-headless-rust.html#study-return">Return a single result</a>
+          <a class="docs-link" href="./tutorial-headless-rust.html#study-session">Continue the same graph</a>
           <a class="docs-link" href="./book-ch03-architecture-boundaries.html#study-ownership">Trace a desktop study</a>
           <a class="docs-link" href="./tutorial-pwdt-automation.html#gui-language-contract">Compare GUI controls</a>
         </div>

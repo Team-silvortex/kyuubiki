@@ -10,6 +10,76 @@ use std::ops::ControlFlow::{Break, Continue};
 use std::time::Duration;
 
 #[test]
+fn draft_receipt_binds_submission_and_both_reads_without_consuming_the_outcome() {
+    let sent = r#"{"job":{"job_id":"owned-1","project_id":"draft","simulation_case_id":"case-1"}}"#;
+    let mut good = json!({
+        "job":{"job_id":"owned-1","project_id":"draft","simulation_case_id":"case-1",
+            "model_version_id":null,"worker_id":"agent@local","progress":1,
+            "has_result":true,"status":"completed"},
+        "result":{"input":{"test":1.0},"max_displacement":0.0004}
+    });
+    let result = json!({"job_id":"owned-1","result":good["result"]});
+    let check = |submission: &str,
+                 terminal: &serde_json::Value,
+                 saved: &serde_json::Value,
+                 valid: bool| {
+        with_service(
+            &[
+                (POST, submission),
+                (STATUS, &terminal.to_string()),
+                (READ, &saved.to_string()),
+            ],
+            |client| {
+                let model = json!({"test":1});
+                let mut study = client
+                    .prepare_study("truss_3d", &model, POLL, LIMIT)
+                    .unwrap();
+                for step in [Submit, Wait, ReadResult] {
+                    assert!(study.completed_receipt().is_err());
+                    study.advance(step).unwrap();
+                }
+                if valid {
+                    assert_eq!(
+                        json!(study.completed_receipt().unwrap()),
+                        json!({
+                            "schema_version":"kyuubiki.study-receipt/v1","solve_kind":"truss_3d",
+                            "job_id":"owned-1","project_id":"draft","simulation_case_id":"case-1",
+                            "worker_id":"agent@local","result":saved["result"]
+                        })
+                    );
+                } else {
+                    assert!(study.completed_receipt().is_err());
+                }
+                assert_eq!(study.into_outcome().unwrap().result.as_ref(), Some(saved));
+            },
+        );
+    };
+    check(sent, &good, &result, true);
+    check(SENT, &good, &result, false);
+    for (key, bad) in [
+        ("simulation_case_id", json!("other")),
+        ("project_id", json!("other")),
+        ("model_version_id", json!("version")),
+        ("worker_id", json!("")),
+        ("has_result", json!(false)),
+        ("progress", json!(0.5)),
+    ] {
+        let mut wrong = good.clone();
+        wrong["job"][key] = bad;
+        check(sent, &wrong, &result, false);
+    }
+    good["result"]["max_displacement"] = json!(0.004);
+    check(sent, &good, &result, false);
+    good["result"]["input"]["test"] = json!(1.0000000000000002);
+    check(
+        sent,
+        &good,
+        &json!({"job_id":"owned-1","result":good["result"]}),
+        false,
+    );
+}
+
+#[test]
 fn caller_can_pause_at_every_boundary_and_change_controller_without_resubmission() {
     with_service(&[(POST, SENT), (STATUS, END), (READ, RESULT)], |agent| {
         let model = json!({"test":1});

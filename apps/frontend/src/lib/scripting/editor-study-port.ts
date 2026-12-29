@@ -1,32 +1,21 @@
 import { beamApprovalActive } from "../../../../desktop-shared/src/beam-mission.ts";
 import type { WorkbenchScriptSnapshot } from "./workbench-script-runtime-types";
-import type { installGuiAutomation } from "../../../../desktop-shared/src/gui-automation";
-import { resolveWorkbenchApiUrl } from "../api/backend-target";
-import { captureWorkbenchApiAuthority, readFrontendRuntimeModeFromWindow } from "../api/auth-context";
-import { checkMissionRuntime, guidedReads, readStudyPool } from "../api/beam-mission-client";
+import { captureLocalStudyAuthority, checkMissionRuntime, guidedReads, readStudyPool } from "../api/beam-mission-client";
 import { listenForStudyGrant } from "./study-frame-grant.ts";
 
-type Write = "project" | "save" | "solve" | "scripts" | null;
-export type EditorStudyState<P> = {
-  language: string; progress?: P; paused?: boolean; pending?: Write; superseded?: boolean;
-  mode: "checking" | "live" | "manual" | "done" | "failed"; expired?: boolean;
-};
-export type EditorStudyView<P,E> = {
-  open(): void;
-  editor(): E;
-  render(state: EditorStudyState<P>): void;
-  revealInspector(result: boolean): void;
-  invalidateSelection(reason: "uncertain" | "superseded"): void;
-};
+import { attachStudyHost, type EditorStudyView, type StudyHost } from "./editor-study-host.ts";
+import type { StudyWrite } from "../workbench/study-control.ts";
+
+export { listenForStudyTakeover, observeStudyWrites, type EditorStudyState, type EditorStudyView } from "./editor-study-host.ts";
 
 export type StudyControls<P,E> = ReturnType<typeof guidedReads> & {
-  host: Pick<ReturnType<typeof installGuiAutomation>["host"], "state" | "invoke" | "surface">;
+  host: StudyHost;
   snapshot(): WorkbenchScriptSnapshot;
   editor(): E;
   valid(): boolean;
   requireActive(): void;
   beforeDispatch(check?: () => Promise<void>): Promise<void>;
-  pending(write: Write): void;
+  pending(write: StudyWrite): void;
   show(progress: P): void;
   send(message: object): void;
   decide(request?: { type: string; [key: string]: unknown }): Promise<unknown>;
@@ -35,34 +24,12 @@ export type StudyControls<P,E> = ReturnType<typeof guidedReads> & {
   superseded(): void;
 };
 
-// A receipt may outlive the grant that sent it. Only the original promise may
-// retire its own handback notice. Never restore the grant or apply its selection.
-type StudyHost = StudyControls<unknown, unknown>["host"];
-export function observeStudyWrites(gui: StudyHost, onCommit: (kind: "project" | "save") => void): StudyHost {
-  return {
-    surface: gui.surface,
-    state: () => gui.state(),
-    async invoke(id, payload) {
-      const reply = await gui.invoke(id, payload);
-      if (reply && typeof reply === "object" && (id === "model/save" || id === "project/create")) {
-        const result = reply as Record<string, unknown>;
-        const field = id === "project/create" ? "projectId" : payload?.expected_version_id ? "versionId" : "modelId";
-        const saved = result[field];
-        if (result.ok === true && result.action === id && typeof saved === "string" &&
-            /^[\w-]{1,128}$/.test(saved) && saved !== payload?.expected_version_id) {
-          onCommit(id === "project/create" ? "project" : "save");
-        }
-      }
-      return reply;
-    },
-  };
-}
 type Study<P,E,I> = {
   path: string;
   protocol: string;
   scriptBindings?: boolean;
   parse(grant: Record<string, unknown>): I;
-  drive(input: I, controls: StudyControls<P,E>): Promise<void>;
+  drive(input: I, controls: StudyControls<P,E>, signal: AbortSignal): Promise<void>;
 };
 
 export function isEditorStudy(host: Window, path: string) {
@@ -71,160 +38,77 @@ export function isEditorStudy(host: Window, path: string) {
       encodeURIComponent(new URLSearchParams(host.location.search).get("desktopLanguage") ?? "");
 }
 
-export function listenForStudyTakeover(host: Window, signal: AbortSignal, take: () => void) {
-  function manual(event: Event) {
-    if (event.target instanceof Element && event.target.closest("[data-beam-follow],[data-truss-follow],[data-field-follow],[data-stand-follow],[data-harness-follow]")) {
-      if ((event as KeyboardEvent).key !== "Escape") return;
-    }
-    if (event.type === "keydown" && ["Shift", "Alt", "Meta", "Control", "Tab"].includes((event as KeyboardEvent).key)) return;
-    // Do not consume the triggering event: this very edit belongs to the user.
-    take();
-  }
-  for (const type of ["pointerdown", "keydown", "beforeinput", "click"]) {
-    host.addEventListener(type, manual, { capture:true, signal });
-  }
-}
-
 // The URL is not a capability. The native parent must send an explicit fresh
 // grant, and a paused, hidden or disconnected session never queues extra work.
 export function mountEditorStudy<P,E,I>(host: Window, view: EditorStudyView<P,E>, study: Study<P,E,I>) {
   if (!isEditorStudy(host, study.path)) return;
-  const controller = new AbortController();
-  const { signal } = controller;
   let port: MessagePort | undefined;
   let timer = 0, pulse = 0, start = 0, approvedAt = 0;
-  let pauseRevision = 0, reportPause = false;
-  let sentPause = false, sentHidden = false;
+  let reportPause = false, sentPause = false, sentHidden = false;
   let waiting: ((choice: unknown) => void) | undefined;
-  let pending: Write = null, paused = false, finished = false, terminal = false, disposed = false;
-  let state: EditorStudyState<P> = { language: "en", mode: "checking" };
-  const refresh = (change: Partial<EditorStudyState<P>>) => {
-    state = { ...state, ...change };
-    view.render(state);
-  };
+  let outcome: "done" | "failed" | undefined;
+  const frame = attachStudyHost(host, view, {
+    contextError: "beam:context_changed", take, reportPause: markPause,
+    leave: () => send({ type: "leaving" }),
+  });
+  const { control, wait } = frame;
+  const { signal, requireActive, beforeDispatch } = control;
   const send = (message: object) => port?.postMessage(message);
   const deadline = (now = Date.now()) => now >= start && beamApprovalActive(approvedAt, now) && now - pulse <= 15_000;
-  const sameTarget = () => readFrontendRuntimeModeFromWindow() === "orchestrated_gui" &&
-    resolveWorkbenchApiUrl("/api/v1/projects") === "/api/v1/projects";
-  const alive = () => !signal.aborted && !terminal && deadline();
-  function release() {
-    if (signal.aborted) return;
-    controller.abort();
-    waiting?.(undefined);
-    waiting = undefined;
-    if (pending === "save" || pending === "project") view.invalidateSelection("uncertain");
-    host.clearInterval(timer);
-    detachGrant();
-    host.removeEventListener("pagehide", leave);
-    host.document.removeEventListener("visibilitychange", markPause);
-    port?.close();
-  }
+
   function finish(mode: "done" | "manual" | "failed", parentExpired = false) {
-    if (signal.aborted) return;
-    const expired = mode === "failed" && (parentExpired || !beamApprovalActive(approvedAt));
-    release();
-    refresh({ mode, paused: false, pending, expired });
+    frame.finish(mode, mode === "failed" && (parentExpired || !beamApprovalActive(approvedAt)));
   }
   function take() {
     if (!port || signal.aborted) return;
     send({ type: "manual" });
     finish("manual");
   }
-  function markPause() {
-    pauseRevision++;
-    const hidden = host.document.hidden;
-    if (!reportPause || !alive() || (sentPause === paused && sentHidden === hidden)) return;
+  function stillAttached() {
+    if (signal.aborted) return false;
+    if (control.ownsGrant()) return true;
+    // A planner can be silent for much longer than a host handoff. Don't
+    // keep the old visit alive, or wait for a model reply to discover it.
+    send({ type: "leaving" });
+    finish("failed");
+    return false;
+  }
+  function markPause(paused: boolean, hidden: boolean) {
+    if (!reportPause || outcome || !deadline() || (sentPause === paused && sentHidden === hidden)) return;
     sentPause = paused;
     sentHidden = hidden;
-    // This only mirrors existing dispatch guards; the parent cannot resume them.
+    // The parent can observe the pause, never resume the editor by itself.
     send({ type: "pause", paused, hidden });
   }
-  function pause() {
-    if (!alive()) return;
-    paused = !paused;
-    markPause();
-    refresh({ paused });
-  }
-  function leave() {
-    if (signal.aborted) return;
-    send({ type: "leaving" });
-    release();
-  }
-  const wait = (ms: number) => new Promise(resolve => host.setTimeout(resolve, ms));
 
   async function run(input: I) {
-    const target = captureWorkbenchApiAuthority("/api/v1/projects", "/api/v1/models", "/api/v1/model-versions",
-      "/api/v1/fem", "/api/v1/jobs");
-    const local = () => alive() && target() && sameTarget();
-    if (!local()) throw Error("beam:preflight");
+    const target = captureLocalStudyAuthority();
+    let gui: typeof host.__kyuubikiGui;
+    const sameTarget = () => (!gui || host.__kyuubikiGui === gui) && target();
+    control.start(() => deadline() && sameTarget());
     await checkMissionRuntime(signal);
-    if (!local()) throw Error("beam:preflight");
+    requireActive();
     view.open();
     while (!host.__kyuubikiGui) {
-      if (!local() || Date.now() - start > 20_000) throw Error("beam:editor");
+      requireActive();
+      if (Date.now() - start > 20_000) throw Error("beam:editor");
       await wait(40);
     }
-    const gui = host.__kyuubikiGui;
-    const valid = () => local() && host.__kyuubikiGui === gui;
-    const requireActive = () => { if (!valid()) throw Error("beam:context_changed"); };
-    if (!gui || !valid()) throw Error("beam:preflight");
-    const snapshot = () => gui.state() as WorkbenchScriptSnapshot;
-    // The editor publishes health and the project catalog separately. The
-    // earlier Hub preflight is not the editor's permission to mutate.
+    gui = host.__kyuubikiGui;
+    const editor = frame.bind(gui, sameTarget);
+    // The editor publishes health and the project catalog separately.
     for (;;) {
-      requireActive();
-      const state = snapshot();
+      const state = editor.snapshot();
       if (state.projectCatalogReadFailed || Date.now() - start > 25_000) throw Error("beam:catalog");
       if (state.projectCatalogLoaded && state.healthStatus === "ok") break;
       await wait(40);
     }
-    async function beforeDispatch(readOnlyCheck?: () => Promise<void>) {
-      for (;;) {
-        requireActive();
-        while (paused || host.document.hidden) {
-          await wait(60);
-          requireActive();
-        }
-        if (!readOnlyCheck) return;
-        // Even a pause *and resume* during a slow read invalidates its grant.
-        const revision = pauseRevision;
-        await readOnlyCheck();
-        requireActive();
-        if (revision === pauseRevision && !paused && !host.document.hidden) return;
-      }
-    }
     await beforeDispatch();
     requireActive();
     await study.drive(input, {
-      host: observeStudyWrites(gui, kind => {
-        if (disposed || state.mode !== "manual" || pending !== kind ||
-            host.__kyuubikiGui !== gui || !target() || !sameTarget()) return;
-        pending = null;
-        refresh({ pending });
-      }),
-      editor: view.editor, snapshot, valid, requireActive, beforeDispatch,
-      ...guidedReads(signal),
-      studyPool: () => readStudyPool(signal),
-      pending(value) { pending = value; },
-      send,
-      show(progress) { requireActive(); refresh({ progress, mode: "live" }); },
-      superseded() {
-        requireActive();
-        view.invalidateSelection("superseded");
-        refresh({ superseded: true });
-      },
-      checkpoint(dwell) {
-        // A paused or hidden interval is not viewing time. Reuse the foreground
-        // guard to repeat only the dwell, never the action or its receipt.
-        return beforeDispatch(async () => {
-          const revision = pauseRevision;
-          const until = performance.now() + dwell;
-          while (revision === pauseRevision && performance.now() < until) {
-            await wait(60);
-            requireActive();
-          }
-        });
-      },
+      ...editor, ...guidedReads(signal),
+      studyPool() { requireActive(); return readStudyPool(signal); },
+      send(message) { requireActive(); send(message); },
       decide(request) {
         return new Promise(resolve => {
           requireActive();
@@ -233,9 +117,8 @@ export function mountEditorStudy<P,E,I>(host: Window, view: EditorStudyView<P,E>
           send(request ?? { type: "decide" });
         });
       },
-    });
+    }, signal);
     requireActive();
-    finished = true;
   }
 
   function receive({ data }: MessageEvent) {
@@ -245,15 +128,18 @@ export function mountEditorStudy<P,E,I>(host: Window, view: EditorStudyView<P,E>
       else take();
       return;
     }
-    if (!deadline()) { finish("failed"); return; }
+    if (!stillAttached()) return;
     if (data?.type === "pulse") {
       pulse = Date.now();
       send({ type: "pong" });
     } else if (data?.type === "settled") {
-      const accepted = finished && terminal && data.phase === "done";
+      const accepted = outcome === "done" && data.phase === "done" && control.canConfirm();
       if (accepted && data.confirmStudy === true) send({ type: "committed", phase: "done" });
+      // The shell is waiting for a terminal acknowledgement. Losing the
+      // editor in this interval is a departure, not a silent timeout.
+      if (!accepted && data.phase === "done") send({ type: "leaving" });
       finish(accepted ? "done" : "failed", data.expired === true);
-    } else if (data?.type === "choice" && waiting && !terminal) {
+    } else if (data?.type === "choice" && waiting && control.valid()) {
       waiting(data.choice);
       waiting = undefined;
     } else finish("failed");
@@ -272,23 +158,29 @@ export function mountEditorStudy<P,E,I>(host: Window, view: EditorStudyView<P,E>
       return finish("failed", true);
     }
     approvedAt = grant.approvedAt;
-    markPause();
-    timer = host.setInterval(() => { if (!deadline()) finish("failed"); }, 500);
-    refresh({ language: typeof grant.language === "string" ? grant.language : "en" });
+    markPause(control.paused, control.hidden);
+    timer = host.setInterval(stillAttached, 500);
+    frame.refresh({ language: typeof grant.language === "string" ? grant.language : "en" });
     let input: I;
     try { input = study.parse(grant); }
     catch {
       send({ type: "end", phase: "failed" });
       return finish("failed");
     }
-    void run(input).catch(() => { finished = false; }).finally(() => {
+    void run(input).then(() => "done" as const, () => "failed" as const).then(phase => {
       if (signal.aborted) return;
-      terminal = true;
-      send({ type: "end", phase: finished ? "done" : "failed", superseded: state.superseded });
+      control.seal();
+      outcome = phase;
+      send({ type: "end", phase, superseded: frame.state.superseded });
     });
   });
-  host.addEventListener("pagehide", leave);
-  host.document.addEventListener("visibilitychange", markPause);
-  listenForStudyTakeover(host, signal, take);
-  return { dispose() { disposed = true; leave(); }, take, pause };
+  signal.addEventListener("abort", () => {
+    detachGrant();
+    host.clearInterval(timer);
+    waiting?.(undefined);
+    waiting = undefined;
+    port?.close();
+    port = undefined;
+  }, { once: true });
+  return { dispose: frame.dispose, take, pause: frame.pause };
 }

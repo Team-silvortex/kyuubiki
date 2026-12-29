@@ -34,16 +34,19 @@ export function useProjectScripts(session: ProjectScriptSession, modelIds: strin
   const [target] = useState(() => selected && modelIds.includes(selected) ? selected : null);
   const [filtered, setFiltered] = useState(modelOnly && target !== null);
   const [snapshot, setSnapshot] = useState<ScriptSnapshot>();
+  const [readGeneration, setReadGeneration] = useState(0);
   const [draft, setDraft] = useState<Draft>();
   const [busy, setBusy] = useState(true);
   const [message, setMessage] = useState<Notice>();
   const [pending, setPending] = useState<Pending>();
-  const [reload, setReload] = useState({ filtered });
+  const [reload, setReload] = useState<{ filtered: boolean; guid?: string | null }>({ filtered });
   const request = useRef(false);
   const assets = snapshot?.lese;
   const original = assets?.scripts.find(file => file.guid === draft?.file.guid);
-  const dirty = !!draft && (!original || !assets || original.name !== draft.file.name ||
-    original.source !== draft.file.source || JSON.stringify(editing(assets, original).targets) !== JSON.stringify(draft.targets));
+  const savedTargets = assets && original ? new Set(editing(assets, original).targets) : undefined;
+  const dirty = !!draft && (!original || !savedTargets || original.name !== draft.file.name ||
+    original.source !== draft.file.source || savedTargets.size !== draft.targets.length ||
+    draft.targets.some(id => !savedTargets.has(id)));
   const blocked = message === "stale" || message === "conflict" || message === "unavailable";
   const files = assets ? (filtered ? attachedScripts(assets, target) : assets.scripts) : [];
 
@@ -52,8 +55,14 @@ export function useProjectScripts(session: ProjectScriptSession, modelIds: strin
     session.read().then(result => {
       if (!active) return;
       setSnapshot(result);
+      // A successful reread starts a fresh native undo history. An in-place save does not.
+      setReadGeneration(previous => previous + 1);
       const { lese } = result;
-      const file = attachedScripts(lese, modelOnly || reload.filtered ? target : null)[0] ?? (reload.filtered ? undefined : lese.scripts[0]);
+      // Only the first open may choose a default. A reload follows identity, never a name or row.
+      const visible = reload.filtered ? attachedScripts(lese, target) : lese.scripts;
+      const file = reload.guid === undefined
+        ? attachedScripts(lese, modelOnly ? target : null)[0] ?? visible[0]
+        : visible.find(entry => entry.guid === reload.guid);
       setDraft(file && editing(lese, file));
       setMessage(undefined);
     }, error => {
@@ -89,7 +98,7 @@ export function useProjectScripts(session: ProjectScriptSession, modelIds: strin
     }
     switchTo(() => {
       setFiltered(!filtered);
-      setDraft(next[0] && editing(assets, next[0]));
+      setDraft(undefined);
       if (!blocked) setMessage(undefined);
     });
   }
@@ -130,7 +139,7 @@ export function useProjectScripts(session: ProjectScriptSession, modelIds: strin
       const saved = await session.save(snapshot.revision, next);
       setSnapshot(saved);
       const visible = filtered ? attachedScripts(saved.lese, target) : saved.lese.scripts;
-      const active = visible.find(f => f.guid === draft.file.guid) ?? visible[0];
+      const active = visible.find(f => f.guid === draft.file.guid);
       setDraft(active && editing(saved.lese, active));
       setMessage("saved");
     } catch (error) {
@@ -142,15 +151,15 @@ export function useProjectScripts(session: ProjectScriptSession, modelIds: strin
   }
 
   return {
-    snapshot, draft, original, dirty, busy, pending, message, update, create, switchTo,
+    snapshot, readGeneration, draft, original, dirty, busy, pending, message, update, create, switchTo,
     target, filtered, files, changeFilter, blocked,
     canSave: !!draft && !busy && dirty && !pending && !blocked,
     save: () => { if (!pending && !blocked) void commit(false); },
     select: (file: LeseAsset) => switchTo(() => { if (assets) update(editing(assets, file)); }),
-    reload: () => switchTo(() => { setBusy(true); setReload({ filtered }); }),
+    reload: () => switchTo(() => { setBusy(true); setReload({ filtered, guid: draft?.file.guid ?? null }); }),
     remove: () => {
       if (original) setPending({ kind: "confirmDelete", run: () => void commit(true) });
-      else switchTo(() => { setDraft(assets && files[0] && editing(assets, files[0])); setMessage(undefined); });
+      else switchTo(() => { setDraft(undefined); setMessage(undefined); });
     },
     confirm: () => { setPending(undefined); pending?.run(); },
     cancel: () => setPending(undefined),

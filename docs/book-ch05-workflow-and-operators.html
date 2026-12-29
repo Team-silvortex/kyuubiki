@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="../apps/hub-gui/ui/docs/docs.css" />
   </head>
   <body>
-    <main class="docs-shell docs-stack">
+    <main class="docs-shell docs-stack docs-automation-tutorial">
       <section class="docs-hero">
         <div class="docs-kicker">Kyuubiki Book · Chapter 5</div>
         <h1>Workflow and operator philosophy</h1>
@@ -30,6 +30,28 @@
           <li>Dataset transport should be portable and contract-driven, with an ONNX-like spirit.</li>
           <li>Operator library ownership remains centralized instead of replicated to every agent.</li>
         </ul>
+      </section>
+
+      <section class="docs-card docs-section" id="graph-pauses">
+        <h2>Why did a stop at node 5 return six receipts?</h2>
+        <p class="docs-copy">A stop counts resolved nodes from the beginning of the graph.
+          Orchestra finishes a parallel group together before saving a pause. The next client
+          starts from the actual count in the receipt. It must not replay node 6.</p>
+        <ul class="docs-list">
+          <li><strong>Heat to thermal stress:</strong> Workbench paused at 2, the Rust SDK at 3,
+            and a new Workbench finished at 8. Two solver starts.</li>
+          <li><strong>Load ramp:</strong> stops requested at 5 and 13 yielded 6 and 14.
+            At the end, 18 nodes completed and 9 were skipped by the branch rule.
+            Only four solver calls ran.</li>
+        </ul>
+        <p class="docs-copy">In these two development runs the ordered outcomes, artifacts and
+          lineage matched separate uninterrupted jobs. A complete record of 27 nodes is not
+          evidence of 27 solves or independent validation of the physics.</p>
+        <div class="docs-links">
+          <a class="docs-link" href="./tutorial-headless-rust.html#study-session">Try the load ramp</a>
+          <a class="docs-link" href="./book-ch03-architecture-boundaries.html#study-handoff">What survives a handoff?</a>
+          <a class="docs-link" href="./workflow-graph.md#continue-one-graph-across-clients">Session contract</a>
+        </div>
       </section>
 
       <section class="docs-card docs-section">

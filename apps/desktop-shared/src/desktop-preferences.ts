@@ -106,6 +106,7 @@ function mount(field: HTMLElement) {
   function show() {
     if (dialog.open || document.querySelector("dialog[open], [aria-modal=true]:not([hidden])")) return;
     translate();
+    document.activeElement?.dispatchEvent(new Event("kyuubiki:before-desktop-dialog", { bubbles: true }));
     dialog.showModal();
     refreshFields?.();
   }

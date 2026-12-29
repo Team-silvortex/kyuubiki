@@ -1,5 +1,6 @@
 import { applyDesktopState } from "./shared/tauri-bridge.js";
 import { mountInstallerPanelSections } from "./installer-panel-sections.js";
+import { installerOverviewCopy } from "./installer-overview-copy.js";
 
 export function mountUpdatePanel() {
   const root = document.getElementById("update-panel-root");
@@ -97,7 +98,7 @@ export function mountUpdatePanel() {
     <div class="integrity-panel-grid">
       <article class="integrity-shell desktop-shell-surface-card">
         <div class="panel-header desktop-shell-section-header"><h3>Latest downloaded update</h3><span class="integrity-pill" data-desktop-state="health" id="downloaded-update-pill">idle</span></div>
-        <div class="action-row desktop-shell-action-row"><button data-action="refresh-downloaded-update">Refresh downloaded record</button><button data-action="apply-downloaded-update" id="apply-downloaded-update-button" disabled>Apply downloaded update</button></div>
+        <div class="action-row desktop-shell-action-row"><button data-action="refresh-downloaded-update" data-overview-copy="downloadedRefresh">Refresh downloaded record</button><button data-action="apply-downloaded-update" id="apply-downloaded-update-button" disabled>Apply downloaded update</button></div>
         <div class="sidebar-list sidebar-list--metrics">
           <div class="sidebar-list__row"><span>channel</span><strong id="downloaded-update-channel">--</strong></div>
           <div class="sidebar-list__row"><span>target version</span><strong id="downloaded-update-version">--</strong></div>
@@ -111,7 +112,7 @@ export function mountUpdatePanel() {
     <div class="integrity-panel-grid">
       <article class="integrity-shell desktop-shell-surface-card">
         <div class="panel-header desktop-shell-section-header"><h3>Latest applied update</h3><span class="integrity-pill" data-desktop-state="health" id="applied-update-pill">idle</span></div>
-        <div class="action-row desktop-shell-action-row"><button data-action="refresh-applied-update">Refresh applied record</button></div>
+        <div class="action-row desktop-shell-action-row"><button data-action="refresh-applied-update" data-overview-copy="appliedRefresh">Refresh applied record</button></div>
         <div class="sidebar-list sidebar-list--metrics">
           <div class="sidebar-list__row"><span>channel</span><strong id="applied-update-channel">--</strong></div>
           <div class="sidebar-list__row"><span>target version</span><strong id="applied-update-version">--</strong></div>
@@ -138,7 +139,7 @@ export function mountUpdatePanel() {
       <article class="integrity-shell desktop-shell-surface-card">
         <div class="panel-header desktop-shell-section-header"><h3>Latest staged update</h3><span class="integrity-pill" data-desktop-state="health" id="staged-update-pill">idle</span></div>
         <div class="action-row desktop-shell-action-row">
-          <button data-action="refresh-staged-update">Refresh staged record</button>
+          <button data-action="refresh-staged-update" data-overview-copy="stagedRefresh">Refresh staged record</button>
           <button data-action="reprepare-update" id="reprepare-update-button" disabled>Re-prepare current target</button>
         </div>
         <div class="sidebar-list sidebar-list--metrics">
@@ -423,42 +424,58 @@ export function renderUpdatePlan(plan) {
   renderArtifacts(artifacts);
 }
 
-export function renderLatestStagedUpdate(record) {
-  const state = record ? "ready" : "idle";
+function localizeRecord(kind, language) {
+  const pill = document.getElementById(kind + "-update-pill");
+  const state = pill?.dataset.recordState;
+  if (state !== "empty" && state !== "unavailable") return;
+  const copy = installerOverviewCopy(language);
+  pill.textContent = copy[state];
+  document.getElementById(kind + "-update-output").textContent =
+    state === "empty" ? copy.empty : copy.unavailable + " · " + copy.refresh;
+}
+
+export function localizeUpdateRecords(language) {
+  for (const kind of ["staged", "downloaded", "applied"]) localizeRecord(kind, language);
+}
+
+function renderRecord(kind, record, unavailable) {
+  const pill = document.getElementById(kind + "-update-pill");
+  pill.dataset.recordState = record ? "ready" : unavailable ? "unavailable" : "empty";
+  applyDesktopState(pill, record ? "ready" : unavailable ? "failed" : "idle", { kind: "health" });
+  if (record) {
+    pill.textContent = "ready";
+    document.getElementById(kind + "-update-output").textContent = record.rendered;
+  } else {
+    localizeRecord(kind, document.documentElement.lang);
+  }
+}
+
+export function renderLatestStagedUpdate(record, unavailable = false) {
+  renderRecord("staged", record, unavailable);
   document.getElementById("staged-update-channel").textContent = record?.channel || "--";
   document.getElementById("staged-update-version").textContent = record?.target_version || "--";
   document.getElementById("staged-update-release-dir").textContent = record?.release_dir || "--";
   document.getElementById("staged-update-manifest-path").textContent = record?.manifest_path || "--";
   document.getElementById("staged-update-audit-path").textContent = record?.audit_path || "--";
-  document.getElementById("staged-update-output").textContent =
-    record?.rendered || "No staged update record has been prepared yet.";
-  document.getElementById("staged-update-pill").textContent = state;
   document.getElementById("staged-update-pill").dataset.hasRecord = String(Boolean(record));
   syncReprepare();
-  applyDesktopState(document.getElementById("staged-update-pill"), state, { kind: "health" });
 }
 
-export function renderLatestDownloadedUpdate(record) {
-  const state = record ? "ready" : "idle";
+export function renderLatestDownloadedUpdate(record, unavailable = false) {
+  renderRecord("downloaded", record, unavailable);
   document.getElementById("downloaded-update-channel").textContent = record?.channel || "--";
   document.getElementById("downloaded-update-version").textContent = record?.target_version || "--";
   document.getElementById("downloaded-update-dir").textContent = record?.download_dir || "--";
   document.getElementById("downloaded-update-manifest").textContent = record?.manifest_path || "--";
-  document.getElementById("downloaded-update-count").textContent = String(record?.downloaded_paths?.length || 0);
-  document.getElementById("downloaded-update-output").textContent = record?.rendered || "No downloaded update record has been created yet.";
-  document.getElementById("downloaded-update-pill").textContent = state;
+  document.getElementById("downloaded-update-count").textContent = unavailable ? "--" : String(record?.downloaded_paths?.length || 0);
   document.getElementById("apply-downloaded-update-button").disabled = !record;
-  applyDesktopState(document.getElementById("downloaded-update-pill"), state, { kind: "health" });
 }
 
-export function renderLatestAppliedUpdate(record) {
-  const state = record ? "ready" : "idle";
+export function renderLatestAppliedUpdate(record, unavailable = false) {
+  renderRecord("applied", record, unavailable);
   document.getElementById("applied-update-channel").textContent = record?.channel || "--";
   document.getElementById("applied-update-version").textContent = record?.target_version || "--";
   document.getElementById("applied-update-dir").textContent = record?.apply_dir || "--";
   document.getElementById("applied-update-manifest").textContent = record?.manifest_path || "--";
   document.getElementById("applied-update-source-manifest").textContent = record?.source_download_manifest_path || "--";
-  document.getElementById("applied-update-output").textContent = record?.rendered || "No applied update record has been created yet.";
-  document.getElementById("applied-update-pill").textContent = state;
-  applyDesktopState(document.getElementById("applied-update-pill"), state, { kind: "health" });
 }

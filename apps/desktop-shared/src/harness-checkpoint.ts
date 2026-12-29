@@ -25,6 +25,20 @@ export function bookmark(value:unknown):Bookmark {
   return {projectId,digest};
 }
 
+// A transport-neutral locator, not a launch URL. Do not infer a project from
+// a partial digest or accept extra fields such as a model, approval or target.
+export function bookmarkText(value: Bookmark): string {
+  const { projectId, digest } = bookmark(value);
+  return projectId + "#" + digest;
+}
+
+export function readBookmarkText(value: string): Bookmark {
+  check(typeof value === "string" && value.length <= 256);
+  const parts = value.trim().split("#");
+  check(parts.length === 2);
+  return bookmark({ projectId: parts[0], digest: parts[1] });
+}
+
 export function handoffMode(raw:unknown):Handoff|undefined {
   if (raw===undefined) return;
   if (raw && Object.hasOwn(raw,"resume")) return {resume:bookmark(objectWith(raw,["resume"]).resume)};

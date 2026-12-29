@@ -66,25 +66,36 @@ export function mountEditorPreferences(frame: HTMLIFrameElement, section: HTMLFi
   const help = document.createElement("small");
   help.id = "editor-shortcut-help";
   hints.setAttribute("aria-describedby", help.id);
+  const editor = document.createElement("div");
+  const sharedSection = !section.hidden;
   for (const [caption, control] of [[themeLabel, theme], [hintsLabel, hints]]) {
     const label = document.createElement("label");
     label.append(caption, control);
-    section.append(label);
+    editor.append(label);
   }
-  section.append(help);
-  section.hidden = true;
+  editor.append(help);
+  section.append(editor);
+  editor.hidden = true;
   theme.onchange = () => send("theme", theme.value);
   hints.onchange = () => send("hints", hints.checked);
-  const refresh = () => send("read");
-  frame.addEventListener("load", () => {
-    section.hidden = true;
-    refresh();
-  });
+  let resume: HTMLElement | null = null;
+  function refresh() {
+    const active = document.activeElement;
+    if (dialog.open && (active === theme || active === hints)) {
+      // Preserve the keyboard route while the old editor fields are unavailable.
+      resume = active === theme ? theme : hints;
+      dialog.focus({ preventScroll: true });
+    }
+    editor.hidden = true;
+    section.hidden = !sharedSection;
+    send("read");
+  }
+  frame.addEventListener("load", refresh);
   window.addEventListener("message", event => {
     if (event.source !== frame.contentWindow || event.origin !== origin || event.data?.type !== protocol) return;
     const data = event.data;
     if (data.action === "open") return open();
-    if (data.action === "ready") return refresh();
+    if (data.action === "ready") return send("read");
     if (!dialog.open || data.action !== "display" || !themes.includes(data.theme) || typeof data.hints !== "boolean") return;
     if (![data.themeLabel, data.hintsLabel, data.hintsHelp, ...themes.map(id => data.themes?.[id])]
       .every(text => typeof text === "string" && text.length <= 512)) return;
@@ -95,9 +106,12 @@ export function mountEditorPreferences(frame: HTMLIFrameElement, section: HTMLFi
     theme.value = data.theme;
     hints.checked = data.hints;
     section.hidden = false;
+    editor.hidden = false;
+    if (document.activeElement === dialog) resume?.focus();
+    resume = null;
   });
   return () => {
-    section.hidden = true;
+    resume = null;
     refresh();
   };
 }

@@ -79,7 +79,39 @@ function createFakeRuntimeClient(calls: string[]): RuntimeApiClient {
 
 test("runtime-backed service composer routes services through one runtime client", async () => {
   const calls: string[] = [];
-  const services = createWorkbenchRuntimeBackedBackendServices(createFakeRuntimeClient(calls));
+  let authority = 1;
+  const runtimeClient = createFakeRuntimeClient(calls);
+  const fetchJob = runtimeClient.fetchJobStatus;
+  runtimeClient.fetchJobStatus = function (...args) {
+    assert.equal(this, runtimeClient);
+    return fetchJob(...args);
+  };
+  const headlessResultsClient = {
+    async fetchResultRecord(id: string) {
+      assert.equal(this, headlessResultsClient);
+      calls.push("result:" + id);
+      return { job_id: id, result: { source: "other-host" } };
+    },
+  };
+  const services = createWorkbenchRuntimeBackedBackendServices({
+    runtimeClient,
+    headlessResultsClient,
+    captureStudyAuthority() {
+      const generation = authority;
+      return () => authority === generation;
+    },
+    recordsClient: {
+      async fetchResults() { calls.push("results"); return { results: [] }; },
+      async deleteResultRecord(id) {
+        calls.push("delete-result:" + id);
+        return { deleted: true, job_id: id, result: {} };
+      },
+      async updateResultRecord(id, result) {
+        calls.push("update-result:" + id);
+        return { job_id: id, result };
+      },
+    },
+  });
 
   await services.runtimeStatus.fetchStatus({
     directMeshEndpointsText: "",
@@ -93,6 +125,15 @@ test("runtime-backed service composer routes services through one runtime client
   await services.workflow.submitWorkflow({ workflowId: "wf-a", inputArtifacts: {} });
   await services.adminData.fetchJob("job-a");
   await services.studyRun.fetchJob("job-b");
+  await services.adminData.listResults();
+  await services.adminData.updateResult("job-c", { label: "new" });
+  await services.adminData.deleteResult("job-c");
+  const authorized = services.studyReadback.captureAuthority();
+  await services.studyReadback.fetchJob("job-d");
+  assert.deepEqual((await services.studyReadback.fetchResult("job-d")).result, { source: "other-host" });
+  assert.equal(authorized(), true);
+  authority++;
+  assert.equal(authorized(), false);
 
   assert.deepEqual(calls, [
     "health",
@@ -103,5 +144,10 @@ test("runtime-backed service composer routes services through one runtime client
     "workflow:wf-a",
     "job:job-a",
     "job:job-b",
+    "results",
+    "update-result:job-c",
+    "delete-result:job-c",
+    "job:job-d",
+    "result:job-d",
   ]);
 });

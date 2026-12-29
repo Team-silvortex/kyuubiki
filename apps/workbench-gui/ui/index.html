@@ -37,7 +37,8 @@
             </select>
           </label>
           <button class="shell-tab" data-shell-page="control" type="button">Control</button>
-          <button class="shell-tab is-active" data-shell-page="workbench" type="button">Workbench</button>
+          <button class="shell-tab is-active" data-shell-page="workbench" type="button"
+            id="shell-workbench-tab" aria-controls="shell-workbench-pane">Workbench</button>
         </div>
       </header>
 
@@ -108,7 +109,8 @@
         </div>
       </section>
 
-      <main class="viewer shell-page" data-shell-pane="workbench">
+      <main class="viewer shell-page" data-shell-pane="workbench" id="shell-workbench-pane"
+        tabindex="-1" aria-labelledby="shell-workbench-tab">
         <iframe id="workbench-frame" title="Kyuubiki Workbench"></iframe>
         <div class="viewer__toolbar">
           <img alt="Dock" class="viewer__dock-icon" src="./assets/kyuubiki-dock.png" />

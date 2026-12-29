@@ -1,0 +1,71 @@
+{
+  "schema_version": "kyuubiki.scoped-evidence/v1",
+  "checkpoint": "daji 3.10.6.a working tree",
+  "base_commit": "3c78965e6de751c43a7d5c4166ab6ddcb1196a36",
+  "platform": "macos-arm64 / Chromium / SQLite / two local Rust Agents",
+  "observed_on": "2026-12-28",
+  "record": "reports/tensor-recalibration-20261228.md",
+  "qualification_id": "orchestra-study-session-reconciliation",
+  "claim_id": "orchestra-paused-session-reconciliation",
+  "scope": "source/sqlite/paused-session/restart-race-lost-replies",
+  "module_id": "orchestra-control-plane",
+  "paradigm": "workflow_composition",
+  "dimension": "recovery",
+  "grade": "verified",
+  "observation": "Restarted the isolated services at a committed pause, retaining SQLite. Inside a separate failure trial only the Chromium replies were suppressed after server acceptance. The 409 race is on the same load-ramp job as the execution receipt, not a third graph.",
+  "history": [
+    {
+      "job_id": "5e34361b282ed1f084a60208fc4c3ee2",
+      "attempt": 1,
+      "generation": 3,
+      "events": [
+        "prepared",
+        "claimed",
+        "paused",
+        "claimed",
+        "paused",
+        "claimed",
+        "finalizing",
+        "completed"
+      ]
+    },
+    {
+      "job_id": "6f388774a4fced287871309d01f66382",
+      "attempt": 1,
+      "generation": 3,
+      "events": [
+        "prepared",
+        "claimed",
+        "paused",
+        "claimed",
+        "paused",
+        "claimed",
+        "finalizing",
+        "completed"
+      ]
+    }
+  ],
+  "conflict": {
+    "job_id": "6f388774a4fced287871309d01f66382",
+    "reviewed_revision": 1,
+    "accepted_revision": 2,
+    "stale_write_status": 409,
+    "reconciled_revision": 2,
+    "resolved": 14
+  },
+  "lost_responses": {
+    "job_id": "854536b51562aece667b50ff2c51c8c5",
+    "submission_paths": [
+      "/api/v1/study-sessions",
+      "/api/v1/study-sessions/854536b51562aece667b50ff2c51c8c5/advance"
+    ],
+    "server_status": [202, 202],
+    "reconciled_revisions": [1, 2],
+    "final_phase": "cancelled"
+  },
+  "unmatched": {
+    "job_id": "4caf72d8465033b4f9bf048ed3db5b59",
+    "feedback": "solve_heat · No matching Agent. Check the solver and placement tags."
+  },
+  "agent_starts_during_loss_and_unmatched": [0, 0]
+}

@@ -1,6 +1,7 @@
 import { HUB_ASSISTANT_AUDIT_KEY, HUB_ASSISTANT_AUDIT_LIMIT, HUB_ASSISTANT_LEGACY_SECRETS_KEY, HUB_ASSISTANT_SETTINGS_KEY, HUB_ASSISTANT_TRUSTED_HOSTS_KEY, HUB_DENSITY_DEFAULTS, HUB_DENSITY_SETTINGS_KEY, HUB_HOT_LOG_SETTINGS_KEY, HUB_RECENTS_KEY, HUB_RUNTIME_LOG_SETTINGS_KEY, HUB_WORKLOAD_LIBRARY_KEY, HUB_WORKLOAD_LIBRARY_LIMIT, } from "./hub-app-config.js";
 import { loadHubWorkloadLibrary as loadStoredHubWorkloadLibrary, persistHubWorkloadLibrary as persistStoredHubWorkloadLibrary, } from "./hub-workload-library.js";
 import { validModelPair } from "./hub-lese-planners.js";
+import { isProjectHistoryAction } from "./hub-project-history.js";
 function parseStoredJson(storage, key, fallback) {
     const raw = storage.getItem(key);
     return raw ? JSON.parse(raw) : fallback;
@@ -15,25 +16,37 @@ function stringSetFromStorage(storageKey) {
     const parsed = parseStoredJson(window.localStorage, storageKey, []);
     return new Set(asArray(parsed).filter((item) => typeof item === "string"));
 }
+function recentPaths(value) {
+    return asArray(value).filter((item) => typeof item === "string" && item.trim() !== "");
+}
 export function loadHubRecents() {
     try {
         const raw = window.localStorage.getItem(HUB_RECENTS_KEY);
-        if (!raw) {
+        if (raw === null) {
             return { bundles: [], compares: [], outputs: [] };
         }
-        const parsed = asRecord(JSON.parse(raw));
-        return {
-            bundles: asArray(parsed.bundles),
-            compares: asArray(parsed.compares),
-            outputs: asArray(parsed.outputs),
-            actions: asArray(parsed.actions),
+        const source = JSON.parse(raw);
+        const parsed = asRecord(source);
+        const view = {
+            bundles: recentPaths(parsed.bundles),
+            compares: recentPaths(parsed.compares),
+            outputs: recentPaths(parsed.outputs),
+            actions: asArray(parsed.actions).filter(isProjectHistoryAction),
         };
+        // Older snapshots may omit a list. A present list that lost rows is safe to display, not to rewrite.
+        const incomplete = parsed !== source || Array.isArray(source) || Object.entries(view).some(([name, rows]) => {
+            const original = parsed[name];
+            return original !== undefined && (!Array.isArray(original) || original.length !== rows.length);
+        });
+        return incomplete ? { ...view, incomplete: true } : view;
     }
     catch {
-        return { bundles: [], compares: [], outputs: [], actions: [] };
+        return { bundles: [], compares: [], outputs: [], actions: [], incomplete: true };
     }
 }
 export function persistHubRecents(recents) {
+    if (recents.incomplete)
+        throw new Error("Cannot replace incomplete local history");
     window.localStorage.setItem(HUB_RECENTS_KEY, JSON.stringify(recents));
 }
 export function loadHubWorkloadLibrary() {

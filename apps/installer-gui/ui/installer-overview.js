@@ -75,6 +75,7 @@ export function mountInstallerOverview({ navigate }) {
   const tasks = [];
   let copy = installerOverviewCopy("en");
   let runtime;
+  let historyOpen = false;
   let plan;
 
   function renderRuntime(report) {
@@ -87,7 +88,10 @@ export function mountInstallerOverview({ navigate }) {
       return row(`Kyuubiki ${version}`, "", status, copy);
     });
     const list = get("inventory-runtimes");
-    const expanded = list.querySelector("details")?.open;
+    // Loading and failed reads remove the disclosure, not the user's choice.
+    const previous = list.querySelector("details");
+    if (previous) historyOpen = previous.open;
+    const focused = previous?.querySelector("summary") === document.activeElement;
     const history = rows.filter(item => item.dataset.state === "installed");
     const current = rows.filter(item => item.dataset.state !== "installed");
     // No active pointer: show installed versions without implying a default.
@@ -97,9 +101,12 @@ export function mountInstallerOverview({ navigate }) {
       const details = document.createElement("details");
       const summary = document.createElement("summary");
       summary.textContent = `${copy.otherVersions} (${history.length})`;
-      details.open = Boolean(expanded);
+      details.open = historyOpen;
       details.append(summary, ...history);
       list.append(details);
+      if (focused) summary.focus({ preventScroll: true });
+    } else if (report) {
+      historyOpen = false;
     }
   }
 
@@ -147,7 +154,7 @@ export function mountInstallerOverview({ navigate }) {
     if (updateSection) {
       const root = get("update-panel-root");
       activateSection(root, updateSection);
-      root.querySelector('[aria-selected="true"]').focus();
+      root.querySelector('[data-installer-section-target][aria-selected="true"]')?.focus();
     } else {
       document.querySelector(`.sidebar-tab[data-tab="${overviewPage}"]`).focus();
     }

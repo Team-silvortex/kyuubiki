@@ -13,6 +13,7 @@ metadata, the last recorded installation, Git checkpoints and source follow-ups.
 | --- | --- | --- |
 | Understand the product | [Book chapter 1](book-ch01-what-is-kyuubiki.html) | [Current architecture](current-architecture-map.md) |
 | Follow a study across applications | [From request to receipt](book-ch03-architecture-boundaries.html#study-ownership) | [Hub design and recovery](hub-architecture.md), [callback or Lese](book-ch06-sdk-surfaces.html#choose-control) |
+| Switch between Workbench and Rust | [New job or same graph?](book-ch03-architecture-boundaries.html#study-handoff) | [Continue a pause](tutorial-headless-rust.html#study-session), [check an uncertain write](tutorial-recovery.html#unknown-segment), [see scoped evidence](book-ch03-architecture-boundaries.html#tensor-calibration) |
 | Finish a first study | [First research tutorial](tutorial-first-research.html) | [Failure and recovery](tutorial-recovery.html) |
 | Review a model-led study | [Write a request](tutorial-first-research.html#study-request) | [Check six solved designs](tutorial-first-research.html#optical-support) |
 | Share a workflow | [Import one of four packages](tutorial-composite-workflow.html#workflow-run-panel) | [Edit the result panel](tutorial-composite-workflow.html#workflow-result-panel) |

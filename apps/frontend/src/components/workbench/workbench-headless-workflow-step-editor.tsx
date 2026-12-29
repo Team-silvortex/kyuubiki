@@ -12,7 +12,8 @@ import type {
 import { updatePayloadField } from "@/lib/scripting/workbench-headless-workflow-contract";
 import { WorkbenchHeadlessReferenceMapper } from "@/components/workbench/workbench-headless-reference-mapper";
 import { localizeWorkflowText } from "@/components/workbench/workbench-headless-workflow-registry";
-import type { WorkbenchScriptLanguage } from "@/lib/scripting/workbench-script-runtime";
+import { parseFrontendMacroBridgePayload } from "@/components/workbench/workbench-headless-workflow-panel-state";
+import type { WorkbenchRecordedMacroDraft, WorkbenchScriptLanguage } from "@/lib/scripting/workbench-script-runtime";
 
 type WorkbenchHeadlessWorkflowStepEditorProps = {
   bridgeActionListLabel: string;
@@ -30,7 +31,7 @@ type WorkbenchHeadlessWorkflowStepEditorProps = {
   guidanceTitle: string;
   language: WorkbenchScriptLanguage;
   noReferencesLabel: string;
-  onRestoreBridgeMacro?: () => void;
+  onRestoreBridgeMacro?: (draft: WorkbenchRecordedMacroDraft) => void;
   parsePayloadText: (payloadText: string) => PayloadObject | null;
   patchStepPayload: (stepId: string, updater: (payload: PayloadObject | null) => PayloadObject | null) => void;
   referenceApplyLabel: string;
@@ -74,35 +75,6 @@ function toOptionalNumber(value: string) {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
-function readStepActions(payload: PayloadObject | null) {
-  const value = payload?.steps;
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((entry) => {
-    if (!entry || typeof entry !== "object") return [];
-    const action = (entry as { action?: unknown }).action;
-    return typeof action === "string" ? [action] : [];
-  });
-}
-
-function readBridgeSteps(payload: PayloadObject | null) {
-  const value = payload?.steps;
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((entry) => {
-    if (!entry || typeof entry !== "object") return [];
-    const candidate = entry as { action?: unknown; payload?: unknown };
-    if (typeof candidate.action !== "string") return [];
-    return [
-      {
-        action: candidate.action,
-        payload:
-          candidate.payload && typeof candidate.payload === "object" && !Array.isArray(candidate.payload)
-            ? (candidate.payload as PayloadObject)
-            : {},
-      },
-    ];
-  });
-}
-
 function isJsonField(port: HeadlessInputPort) {
   return port.key === "payload" || port.key === "input_artifacts";
 }
@@ -143,8 +115,6 @@ export function WorkbenchHeadlessWorkflowStepEditor({
 }: WorkbenchHeadlessWorkflowStepEditorProps) {
   const [bridgePreviewExpanded, setBridgePreviewExpanded] = useState(false);
   const payload = parsePayloadText(step.payloadText);
-  const stepActions = readStepActions(payload);
-  const bridgeSteps = readBridgeSteps(payload);
 
   const renderReferenceMapper = (port: HeadlessInputPort) =>
     port.bindable ? (
@@ -232,6 +202,8 @@ export function WorkbenchHeadlessWorkflowStepEditor({
   if (!contract || contract.inputSchema.length === 0) return null;
 
   if (contract.id === "frontend_macro_bridge") {
+    const draft = parseFrontendMacroBridgePayload(payload);
+    const bridgeSteps = draft?.steps ?? [];
     return (
       <>
         <label className="field-label">
@@ -255,19 +227,19 @@ export function WorkbenchHeadlessWorkflowStepEditor({
         <p className="card-copy">{bridgeReplayModeHint}</p>
         <div className="script-panel__payload">
           <span>{bridgeStepCountLabel}</span>
-          <code>{String(stepActions.length)}</code>
+          <code>{draft ? bridgeSteps.length : "--"}</code>
         </div>
         <div className="card-subhead">
           <strong>{bridgeActionListLabel}</strong>
-          <span>{stepActions.length}</span>
+          <span>{draft ? bridgeSteps.length : "--"}</span>
         </div>
         <div className="button-row">
           {onRestoreBridgeMacro ? (
-            <button className="ghost-button ghost-button--compact" onClick={onRestoreBridgeMacro} type="button">
+            <button className="ghost-button ghost-button--compact" disabled={!draft} onClick={() => draft && onRestoreBridgeMacro(draft)} type="button">
               {bridgeRestoreLabel}
             </button>
           ) : null}
-          <button className="ghost-button ghost-button--compact" onClick={() => setBridgePreviewExpanded((current) => !current)} type="button">
+          <button className="ghost-button ghost-button--compact" disabled={!draft} onClick={() => setBridgePreviewExpanded((current) => !current)} type="button">
             {bridgePreviewExpanded ? bridgePreviewHideLabel : bridgePreviewShowLabel}
           </button>
         </div>
@@ -281,7 +253,7 @@ export function WorkbenchHeadlessWorkflowStepEditor({
               {bridgePreviewExpanded ? (
                 <div className="script-panel__payload">
                   <span>{bridgePreviewPayloadLabel}</span>
-                  <code>{JSON.stringify(bridgeStep.payload, null, 2)}</code>
+                  <code>{JSON.stringify(bridgeStep.payload ?? {}, null, 2)}</code>
                 </div>
               ) : null}
             </article>

@@ -151,6 +151,8 @@ export function mountInstallerWizard({ navigation, currentMode, hydrateEnv }) {
     const heading = get("wizard-" + step).querySelector("h3");
     heading.tabIndex = -1;
     heading.focus({ preventScroll: true });
+    // On a compact shell the outer page, not just the panel, can still be scrolled to Setup.
+    heading.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 
   function openPage(page) {

@@ -312,8 +312,10 @@ export type InspectorLabels = {
   no: string;
 };
 
+export type InspectorRequest = { page: "result" | "properties"; resultPage?: ResultPage };
+
 export type WorkbenchInspectorProps = {
-  inspectorRequest?: { page: "result" | "properties" };
+  inspectorRequest?: InspectorRequest;
   t: InspectorLabels;
   reportScopeLabel?: string;
   reportScopeHint?: string;

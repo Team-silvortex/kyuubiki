@@ -8,6 +8,7 @@ defmodule KyuubikiWeb.Jobs.Job do
     preprocessing
     partitioning
     solving
+    paused
     postprocessing
     completed
     failed
@@ -70,7 +71,12 @@ defmodule KyuubikiWeb.Jobs.Job do
     failure_class = failure_class(job.status, job.message)
 
     %{
-      "lifecycle" => if(active, do: "active", else: "terminal"),
+      "lifecycle" =>
+        cond do
+          active -> "active"
+          terminal -> "terminal"
+          true -> "paused"
+        end,
       "active" => active,
       "terminal" => terminal,
       "failure_class" => failure_class,
@@ -126,6 +132,7 @@ defmodule KyuubikiWeb.Jobs.Job do
       else
         with :ok <- validate_terminal_transition(job, event),
              :ok <- validate_event_order(job, event),
+             :ok <- validate_study_boundary(job.status, event),
              :ok <- validate_stage_transition(job.status, event.stage) do
           emitted_at = event.emitted_at || DateTime.utc_now()
 
@@ -292,6 +299,8 @@ defmodule KyuubikiWeb.Jobs.Job do
   end
 
   defp execution_started_at(job, :queued, _emitted_at), do: job.execution_started_at
+  # Execution deadlines apply to an active segment, never to an operator's wait.
+  defp execution_started_at(%{status: :paused}, :solving, emitted_at), do: emitted_at
 
   defp execution_started_at(%{execution_started_at: nil}, _stage, emitted_at), do: emitted_at
   defp execution_started_at(job, _stage, _emitted_at), do: job.execution_started_at
@@ -329,6 +338,21 @@ defmodule KyuubikiWeb.Jobs.Job do
     end
   end
 
+  # Late ordinary progress is not a handoff. Only the coordinator's atomic
+  # progress + recovery update may enter or leave a parked state.
+  defp validate_study_boundary(_, %{study_boundary: true}), do: :ok
+  defp validate_study_boundary(:paused, _), do: {:error, :study_session_conflict}
+  defp validate_study_boundary(_, %{stage: :paused}), do: {:error, :study_session_conflict}
+  defp validate_study_boundary(_, _), do: :ok
+
+  defp validate_stage_transition(:solving, :paused), do: :ok
+
+  defp validate_stage_transition(:paused, stage) when stage in [:solving, :cancelled, :failed],
+    do: :ok
+
+  defp validate_stage_transition(current, next) when current == :paused or next == :paused,
+    do: {:error, {:invalid_study_transition, current, next}}
+
   defp validate_stage_transition(current, next)
        when is_map_key(@active_stage_order, current) and is_map_key(@active_stage_order, next) do
     if Map.fetch!(@active_stage_order, next) < Map.fetch!(@active_stage_order, current),
@@ -340,11 +364,23 @@ defmodule KyuubikiWeb.Jobs.Job do
 
   defp timing_detail(job) do
     queued? = job.status == :queued
-    effective_timeout_ms = if queued?, do: job.queue_timeout_ms, else: job.execution_timeout_ms
+
+    effective_timeout_ms =
+      case job.status do
+        :queued -> job.queue_timeout_ms
+        :paused -> nil
+        _ -> job.execution_timeout_ms
+      end
+
     deadline_origin = if queued?, do: job.created_at, else: job.execution_started_at
 
     %{
-      "phase" => if(queued?, do: "queue", else: "execution"),
+      "phase" =>
+        cond do
+          queued? -> "queue"
+          job.status == :paused -> "paused"
+          true -> "execution"
+        end,
       "queue_wait_ms" => elapsed_ms(job.created_at, job.execution_started_at || job.updated_at),
       "execution_elapsed_ms" => elapsed_ms(job.execution_started_at, job.updated_at),
       "total_elapsed_ms" => elapsed_ms(job.created_at, job.updated_at),

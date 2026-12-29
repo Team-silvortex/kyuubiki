@@ -121,13 +121,20 @@ h3 {
 
 @media (max-width: 840px) {
   .shell {
-    grid-template-rows: auto 1fr auto;
-    height: auto;
-    min-height: 100vh;
-    overflow: visible;
+    height: 100dvh;
   }
 
-  .workspace,
+  /* Keep the tabs at their natural height while scrolling above the receipt. */
+  .workspace {
+    grid-template-rows: max-content 1fr;
+    overflow: auto;
+  }
+
+  .completion-banner {
+    max-height: 33dvh;
+    overflow: auto;
+  }
+
   .content {
     overflow: visible;
   }

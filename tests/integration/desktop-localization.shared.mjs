@@ -22,7 +22,7 @@ export async function assertHubBundleLanguageMatrix(page) {
   const receipt = await output.textContent();
   assert.match(receipt, /ui-project/);
   for (const language of languages) {
-    const copy = readJson(`language-packs/hub/${language.toLowerCase()}.json`).overrides.bundles;
+    const { bundles: copy, dynamic, panels } = readJson(`language-packs/hub/${language.toLowerCase()}.json`).overrides;
     await assertLanguageChange(page, language);
     await page.waitForFunction((expected) =>
       document.querySelector("#bundles-action-validate")?.textContent === expected, copy.validate);
@@ -30,6 +30,12 @@ export async function assertHubBundleLanguageMatrix(page) {
     assert.equal(await page.locator("#bundles-action-normalize").textContent(), copy.normalize, language);
     assert.equal(await page.locator("#bundles-action-diff").textContent(), copy.diff, language);
     assert.equal(await page.locator("#projects-tab-bundles").textContent(), copy.introTitle, language);
+    const buttons = page.locator("#recent-action-list .hub-history-item__controls button");
+    assert.deepEqual(await buttons.allTextContents(), [dynamic.actionRestore, dynamic.actionPin, dynamic.actionRerun], language);
+    const summary = page.locator("#recent-action-list .hub-history-item__summary");
+    assert.equal(await summary.locator("strong").textContent(), copy.inspect, language);
+    assert.equal(await summary.locator(".desktop-shell-state--healthy").textContent(), panels.status.completed, language);
+    assert.equal(await page.locator("#favorite-action-list").textContent(), dynamic.pinnedFavoritesEmpty, language);
     assert.equal(await page.locator("#project-bundle-path").inputValue(), draft, language);
     assert.equal(await output.textContent(), receipt, "switching languages preserves the inspection result");
   }
@@ -37,7 +43,37 @@ export async function assertHubBundleLanguageMatrix(page) {
   await page.waitForFunction(() =>
     document.querySelector(".hub-mainline-track")?.getAttribute("aria-label") === "主线工作流");
   assert.equal(await page.locator("#bundles-action-normalize").textContent(), "规范化项目包");
+  await assertHistoryLabels(page);
   await assertNoPageErrors(page);
+}
+
+async function assertHistoryLabels(page) {
+  const key = "kyuubiki.hub.recents.v1";
+  const saved = JSON.stringify({ actions: [
+    { action: "project create", bundlePath: "Draft.txt", status: "failed", pinned: true, favoriteLabel: "My notes" },
+    { action: "project other", bundlePath: "Other.txt", status: "review", note: "Not translated" },
+  ] });
+  await page.evaluate(([k, text]) => localStorage.setItem(k, text), [key, saved]);
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForSelector('html[data-hub-ready="true"]');
+  await page.locator("#projects-tab-bundles").click();
+  await page.locator("#bundle-history-details > summary").click();
+  const row = page.locator("#favorite-action-list .hub-history-item__summary");
+  for (const [language, failed] of [["en", "Failed"], ["zh", "失败"]]) {
+    if (await page.locator("#shell-language-select").inputValue() !== language) await assertLanguageChange(page, language);
+    const create = await page.locator("#bundles-action-create").textContent();
+    assert.equal(await row.locator("strong").textContent(), "My notes");
+    assert.equal(await row.locator(".hub-history-item__alias").textContent(), create);
+    assert.equal(await row.locator(".desktop-shell-state--danger").textContent(), failed);
+    const other = page.locator("#recent-action-list .hub-history-item__summary");
+    assert.equal(await other.locator("strong").textContent(), "project other");
+    assert.equal(await other.locator(".desktop-shell-state").textContent(), "review");
+    assert.match(await other.textContent(), /Not translated/);
+    await row.press("Enter");
+    assert.equal(await page.locator("#project-bundle-path").inputValue(), "Draft.txt");
+    assert.ok((await page.locator("#project-bundle-output").textContent()).includes(create));
+    assert.equal(await page.evaluate(k => localStorage.getItem(k), key), saved);
+  }
 }
 
 export async function assertInstallerLanguageMatrix(page) {

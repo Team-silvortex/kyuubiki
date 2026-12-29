@@ -9,6 +9,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryEnvelope do
   """
 
   alias KyuubikiWeb.Storage.DurableJson
+  alias KyuubikiWeb.Orchestra.StudySession
   alias KyuubikiWeb.Orchestra.WorkflowSolveCheckpoint
   alias KyuubikiWeb.Orchestra.WorkflowBranchCheckpoint
   alias KyuubikiWeb.Orchestra.WorkflowNativeDispatchEvidence
@@ -45,26 +46,28 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryEnvelope do
       {retry_safety, checkpoint} = recovery_policy(graph)
       now = timestamp()
 
-      {:ok,
-       %{
-         "schema_version" => @schema_version,
-         "digest_algorithm" => "sha256",
-         "envelope_sha256" => digest(envelope),
-         "envelope" => envelope,
-         "native_task_digest_encoding" => encoding,
-         "workflow_id" => Map.get(graph, "id"),
-         "retry_safety" => retry_safety,
-         "checkpoint" => checkpoint,
-         "checkpoint_digest" => checkpoint_digest(checkpoint),
-         "state" => "pending",
-         "generation" => 0,
-         "attempt" => 0,
-         "owner_session_id" => nil,
-         "created_at" => now,
-         "updated_at" => now,
-         "history" => [event("prepared", 0, 0, now, %{})]
-       }
-       |> WorkflowNativeDispatchEvidence.initialize(orchestration_context)}
+      recovery =
+        %{
+          "schema_version" => @schema_version,
+          "digest_algorithm" => "sha256",
+          "envelope_sha256" => digest(envelope),
+          "envelope" => envelope,
+          "native_task_digest_encoding" => encoding,
+          "workflow_id" => Map.get(graph, "id"),
+          "retry_safety" => retry_safety,
+          "checkpoint" => checkpoint,
+          "checkpoint_digest" => checkpoint_digest(checkpoint),
+          "state" => "pending",
+          "generation" => 0,
+          "attempt" => 0,
+          "owner_session_id" => nil,
+          "created_at" => now,
+          "updated_at" => now,
+          "history" => [event("prepared", 0, 0, now, %{})]
+        }
+        |> WorkflowNativeDispatchEvidence.initialize(orchestration_context)
+
+      StudySession.initialize(recovery, orchestration_context)
     end
   rescue
     _error in [Jason.EncodeError, Protocol.UndefinedError, ArgumentError] ->
@@ -96,7 +99,8 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryEnvelope do
              is_integer(attempt) and attempt >= 0 do
     with :ok <- verify_digest(envelope, expected),
          {:ok, execution} <- WorkflowExecutionEnvelope.unpack(envelope),
-         {:ok, encoding} <- WorkflowTaskDigestPolicy.resolve(execution["graph"]) do
+         {:ok, encoding} <- WorkflowTaskDigestPolicy.resolve(execution["graph"]),
+         :ok <- StudySession.verify(recovery, execution) do
       {expected_safety, expected_checkpoint} = recovery_policy(execution["graph"])
 
       cond do
@@ -130,15 +134,17 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryEnvelope do
   def execution(recovery), do: WorkflowExecutionEnvelope.unpack(Map.get(recovery, "envelope"))
   defdelegate execution_value(recovery, path), to: WorkflowExecutionEnvelope, as: :value
 
-  @spec claim(map(), String.t(), atom()) :: {:ok, map(), map()} | {:error, term()}
+  @spec claim(map(), String.t(), atom() | {:advance, map()}) ::
+          {:ok, map(), map()} | {:error, term()}
   def claim(recovery, session_id, reason)
       when is_map(recovery) and is_binary(session_id) and byte_size(session_id) > 0 and
-             reason in [:initial, :process_restart, :runner_loss] do
+             (reason in [:initial, :process_restart, :runner_loss] or
+                (is_tuple(reason) and tuple_size(reason) == 2 and elem(reason, 0) == :advance)) do
     with :ok <- verify(recovery),
-         :ok <- claimable_state(recovery),
+         {:ok, recovery, reason} <- prepare_claim(recovery, reason),
          :ok <- replay_allowed(recovery, reason) do
       generation = recovery["generation"] + 1
-      attempt = recovery["attempt"] + 1
+      attempt = if reason == :advance, do: recovery["attempt"], else: recovery["attempt"] + 1
       now = timestamp()
 
       claimed =
@@ -276,9 +282,15 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryEnvelope do
     end
   end
 
-  defp claimable_state(%{"state" => state}) when state in @active_states, do: :ok
-  defp claimable_state(%{"state" => state}), do: {:error, {:workflow_recovery_not_active, state}}
-  defp claimable_state(_recovery), do: {:error, :invalid_workflow_recovery_state}
+  defp prepare_claim(recovery, {:advance, params}) do
+    with {:ok, advanced} <- StudySession.advance(recovery, params), do: {:ok, advanced, :advance}
+  end
+
+  defp prepare_claim(%{"state" => state} = recovery, reason) when state in @active_states,
+    do: {:ok, recovery, reason}
+
+  defp prepare_claim(%{"state" => state}, _), do: {:error, {:workflow_recovery_not_active, state}}
+  defp prepare_claim(_, _), do: {:error, :invalid_workflow_recovery_state}
 
   defp replay_allowed(_recovery, :initial), do: :ok
 
@@ -356,7 +368,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryEnvelope do
 
   defp maybe_prune_terminal_envelope(recovery, state) when state in @terminal_states,
     do:
-      Map.drop(recovery, [
+      Map.drop(StudySession.prune(recovery), [
         "envelope",
         KyuubikiWeb.Orchestra.WorkflowCompletionCheckpoint.key(),
         WorkflowSolveCheckpoint.key(),

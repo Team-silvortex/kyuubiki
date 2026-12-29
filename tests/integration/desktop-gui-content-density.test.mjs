@@ -74,7 +74,16 @@ test("command palette navigates registered desktop pages, not actions", { timeou
     await trigger.click();
     await input.waitFor();
     await input.press("ArrowUp");
-    assert.equal(await input.getAttribute("aria-activedescendant"), await dialog.getByRole("option").last().getAttribute("id"));
+    const last = await dialog.getByRole("option").last().getAttribute("id");
+    assert.equal(await input.getAttribute("aria-activedescendant"), last);
+    await page.setViewportSize({ width: 320, height: 400 });
+    await page.waitForFunction(id => {
+      const row = document.getElementById(id);
+      const { x, y, width, height } = row.getBoundingClientRect();
+      return row.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    }, last);
+    assert.equal(await input.getAttribute("aria-activedescendant"), last);
+    await page.setViewportSize({ width: 1280, height: 800 });
     await input.press("ArrowDown");
     assert.equal(await input.getAttribute("aria-activedescendant"), "command-option-0");
     await input.fill("runtime/start-local()");

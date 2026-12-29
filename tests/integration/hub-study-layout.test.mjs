@@ -281,6 +281,45 @@ async function visibleControls(page, ids, label, containers=["mission-room","mis
   assert.deepEqual(issues, [], label);
 }
 
+test("Hub: a portable reference selects only its study and still needs approval on a narrow screen", async t => {
+  const browser = await launchStudyBrowser();
+  t.after(() => browser.close());
+  const key = "kyuubiki.hub.harness-bookmarks.v1";
+  const items = ["a","b"].map(id => ({projectId:"study-"+id, digest:id.repeat(64)}));
+  for (const language of ["en", "zh"]) {
+    const run = await missionBrowser(browser, {width:440, height:680, language});
+    try {
+      await run.page.addInitScript(([key,items]) => localStorage.setItem(key, JSON.stringify(items)), [key,items]);
+      await run.open(async page => {
+        await page.locator("#home-study-settings").click();
+        const field = page.locator("#home-study-reference");
+        const button = page.locator("#home-study-resume");
+        await page.locator("#home-study-checkpoints").selectOption(items[1].digest);
+        assert.equal(await field.inputValue(), "study-b#"+items[1].digest);
+        await field.fill("study-b#" + "c".repeat(64));
+        assert.match(await page.locator("#home-study-reference-note").innerText(),
+          language === "en" ? /different local bookmark/ : /不同的存档/);
+        assert.ok(await button.isDisabled());
+        await field.press("Enter");
+        assert.ok(await page.locator("#mission-room").isHidden());
+        await field.fill("study-c#" + "c".repeat(64));
+        await visibleControls(page, ["home-study-reference","home-study-reference-note","home-study-resume"],
+          language + " study reference", ["home-study","home-study-advanced"]);
+        assert.ok(await page.locator("#hub-mission-open").isHidden());
+        await field.press("Enter");
+      });
+      const text = await run.page.locator("#mission-request-text").innerText();
+      assert.match(text, /study-c · c{12}/);
+      assert.doesNotMatch(text, /study-[ab]/);
+      assert.deepEqual(await run.page.evaluate(k => JSON.parse(localStorage.getItem(k)), key), items);
+      assert.deepEqual([...run.errors,...run.requests,...run.submissions,...run.confirmations], []);
+      assert.equal(run.windows.opened, 0);
+    } finally {
+      await run.context.close();
+    }
+  }
+});
+
 test("Hub keeps localized project inputs and device key actions reachable before approval", {timeout: 180000}, async t => {
   const browser = await launchStudyBrowser();
   const failures = [];

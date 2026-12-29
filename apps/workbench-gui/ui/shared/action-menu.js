@@ -61,8 +61,10 @@ export function bindActionMenu(details) {
         if (floating && menu.matches(":popover-open"))
             menu.hidePopover();
         details.open = false;
-        if (restore)
-            returnTo.focus({ preventScroll: true });
+        if (restore) {
+            const target = returnTo.getClientRects().length && !returnTo.matches(":disabled") ? returnTo : trigger;
+            target.focus({ preventScroll: true });
+        }
     }
     function open(last = false, origin = trigger, pointer) {
         if (showing)
@@ -93,14 +95,16 @@ export function bindActionMenu(details) {
         // A scroll that revealed the trigger can be delivered after the menu opened.
         // Only dismiss a floating menu when its anchor has actually moved.
         const openedAt = floating ? origin.getBoundingClientRect() : null;
+        const dismiss = () => close(menu.contains(document.activeElement));
         document.addEventListener("scroll", event => {
             if (!openedAt || event.target === menu)
                 return;
             const current = origin.getBoundingClientRect();
             if (current.left !== openedAt.left || current.top !== openedAt.top)
-                close();
+                dismiss();
         }, options);
-        window.addEventListener("resize", () => close(), options);
+        menu.addEventListener("kyuubiki:before-desktop-dialog", dismiss, options);
+        window.addEventListener("resize", dismiss, options);
         // Scripted navigation can hide the parent without a pointer or focus event.
         const visibility = new ResizeObserver(() => {
             if (!trigger.getClientRects().length)
@@ -148,10 +152,22 @@ export function bindActionMenu(details) {
             if (!items.length)
                 return;
             const index = items.findIndex(item => item === document.activeElement);
-            const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1
+            // Shift+Tab can leave focus on the summary, which isn't an item.
+            const next = event.key === "Home" ? 0 : event.key === "End" || (index < 0 && event.key === "ArrowUp") ? items.length - 1
                 : (index + (event.key === "ArrowUp" ? -1 : 1) + items.length) % items.length;
             items[next].focus();
         }
+    }, { signal });
+    // Register the dismissal handlers before a second command can take focus.
+    // The native toggle event arrives in a later task, even for keyboard clicks.
+    trigger.addEventListener("click", event => {
+        if (event.defaultPrevented || event.button !== 0)
+            return;
+        event.preventDefault();
+        if (details.open)
+            close();
+        else
+            open();
     }, { signal });
     details.addEventListener("toggle", () => {
         if (details.open)

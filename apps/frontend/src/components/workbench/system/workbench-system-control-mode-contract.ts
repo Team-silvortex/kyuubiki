@@ -10,6 +10,7 @@ import type { WorkbenchCopy } from "@/components/workbench/workbench-copy";
 import {
   buildWorkbenchGovernanceEnforcementPlan,
   buildWorkbenchGovernanceRuntimeDiagnostics,
+  credentialPresence,
   resolveWorkbenchAuthorityMode,
 } from "@/lib/workbench/governance";
 
@@ -358,9 +359,7 @@ export function buildWorkbenchSystemControlTopologySummary(input: {
     frontendRuntimeMode: input.frontendRuntimeMode,
     directMeshEndpointsText: input.directMeshEndpointsText,
     protocolAgents: input.protocolAgents,
-    controlPlaneApiToken: input.controlPlaneApiToken,
-    clusterApiToken: input.clusterApiToken,
-    directMeshApiToken: input.directMeshApiToken,
+    credentials: credentialPresence(input),
   });
   const governanceEnforcement = buildWorkbenchGovernanceEnforcementPlan({
     frontendRuntimeMode: input.frontendRuntimeMode,

@@ -19,6 +19,7 @@ import type {
   WorkflowOperatorCatalogPayload,
 } from "./workflow-types.ts";
 import type { JobEnvelope, JobHistoryPayload, JobState } from "./fem-shared.ts";
+import { defaultWorkflowGraphResponseOptions } from "./workflow-response.ts";
 import { requestJson } from "./core.ts";
 import { submitStudy } from "./fem-submit.ts";
 import type { StudyKind } from "./study-types.ts";
@@ -31,25 +32,7 @@ import {
 
 export type { DirectMeshStudyKind } from "@/lib/runtime-gateway/direct-mesh-study-contract";
 
-const LARGE_WORKFLOW_COMPACT_THRESHOLD = 1024;
 type RuntimeRequestJson = <T>(url: string, init?: RequestInit, timeoutMs?: number) => Promise<T>;
-function compactWorkflowResponseOptions(): WorkflowGraphResponseOptions {
-  return {
-    include_artifact_lineage: false,
-    include_artifacts: false,
-    include_branch_decisions: false,
-    include_dataset_lineage: false,
-    include_node_runs: false,
-  };
-}
-
-function defaultWorkflowGraphResponseOptions(
-  graph?: WorkflowGraphDefinition,
-): WorkflowGraphResponseOptions | undefined {
-  return graph && graph.nodes.length >= LARGE_WORKFLOW_COMPACT_THRESHOLD
-    ? compactWorkflowResponseOptions()
-    : undefined;
-}
 
 function appendQuery(url: string, query?: Record<string, string | undefined>) {
   if (!query) return url;
@@ -122,7 +105,7 @@ export function submitWorkflowGraphJob(
   return defaultRuntimeApiClient.submitWorkflowGraphJob(graph, inputArtifacts, responseOptions, projectId, resumeFrom);
 }
 
-export { compactWorkflowResponseOptions };
+export { compactWorkflowResponseOptions } from "./workflow-response.ts";
 
 export function updateJobRecord(
   jobId: string,

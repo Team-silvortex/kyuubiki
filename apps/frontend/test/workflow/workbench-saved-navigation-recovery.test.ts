@@ -112,6 +112,32 @@ test("by-ID checkpoint loads cannot attach a different returned version without 
   assert.deepEqual(calls, []);
 });
 
+for (const kind of ["model", "version"] as const) {
+  test(`saved ${kind} stays busy without a detached selection through version refresh`, async () => {
+    const { effects } = fixture();
+    const { selection, navigation, update } = effects.projectContext;
+    update({ projectId: record.project_id, modelId: record.model_id, versionId: "older" });
+    // The live workspace setters change the binding synchronously, unlike the fixture spies.
+    effects.setSelectedModelId = selection.setSelectedModelId;
+    effects.setSelectedProjectId = selection.setSelectedProjectId;
+    effects.setSelectedVersionId = selection.setSelectedVersionId;
+    const selections: ReturnType<typeof selection.current>[] = [];
+    const unsubscribe = selection.subscribe(() => selections.push(selection.current()));
+    const clearedHistory: number[] = [];
+    effects.setModelVersions = versions => { clearedHistory.push(versions.length); };
+    let refreshTarget: ReturnType<typeof navigation.current> = null;
+    effects.refreshVersions = async () => { refreshTarget = navigation.current(); };
+
+    const result = await open(kind, effects);
+    unsubscribe();
+    assert.equal(result.ok, true);
+    assert.deepEqual(refreshTarget, { kind, id: kind === "model" ? record.model_id : record.version_id });
+    assert.deepEqual(selections, [{ projectId: record.project_id, modelId: record.model_id, versionId: record.version_id }]);
+    assert.deepEqual(clearedHistory, [], "refresh owns the same model's version history");
+    assert.equal(navigation.current(), null);
+  });
+}
+
 test("a superseded model read cannot unlock another record while its version still loads", async () => {
   const { effects, calls } = fixture();
   const { navigation } = effects.projectContext;

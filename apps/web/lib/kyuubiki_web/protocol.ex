@@ -71,6 +71,7 @@ defmodule KyuubikiWeb.Protocol do
         "store_entry" => "/api/v1/store/:kind/:entry_id",
         "workflow_graph_run" => "/api/v1/workflows/graph/run",
         "workflow_graph_jobs" => "/api/v1/workflows/graph/jobs",
+        "study_sessions" => "/api/v1/study-sessions",
         "workflow_catalog" => "/api/v1/workflows/catalog",
         "workflow_catalog_job_submit" => "/api/v1/workflows/catalog/:workflow_id/jobs",
         "projects" => "/api/v1/projects",

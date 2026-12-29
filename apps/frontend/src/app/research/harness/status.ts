@@ -7,6 +7,7 @@ const stages:Record<WorkflowRunStatus,[string,string]>={
   preprocessing:["Preprocessing","预处理中"],
   partitioning:["Partitioning","分区中"],
   solving:["Solving","求解中"],
+  paused:["Paused","已暂停"],
   postprocessing:["Postprocessing","后处理中"],
   completed:["Checking solve receipt","核对求解回执"],
   failed:["Solve failed","求解失败"],

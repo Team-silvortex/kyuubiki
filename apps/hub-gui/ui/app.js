@@ -248,7 +248,7 @@ const {
   state,
 });
 
-function saveHubRecents(recents) {
+function storeAndRenderHubRecents(recents) {
   persistHubRecents(recents);
   renderHubRecents(recents);
 }
@@ -342,7 +342,10 @@ const {
   renderHistoryFilters,
   renderHubRecents,
   runProjectBundleAction,
+  saveHubRecents,
   saveProjectBundleRecents,
+  loadReviewedHistory,
+  reportHistoryImport,
 } = createHubProjectHistoryPanel({
   elements,
   selectRecentBundle: path => hubBundleCreation.selectRecent(path),
@@ -358,9 +361,16 @@ const {
   renderHubAssistantLocalCards,
   renderHubWorkloadLibrary: (...args) => renderHubWorkloadLibrary(...args),
   runAction,
-  saveHubRecents,
+  saveHubRecents: storeAndRenderHubRecents,
+  setHistoryWarning(active) {
+    if (active) setEventMessage(elements.bundlesRecentActionsLabel.textContent, "history:warning");
+    else if (document.getElementById("hub-event-bar")?.dataset.eventCode === "history:warning") {
+      setEventMessage(hubCopy().panels.status.ready, "history:ready");
+    }
+  },
   setBusy,
   setProjectBundleOutput,
+  setProjectBundlePath,
   state,
 });
 
@@ -617,7 +627,7 @@ function buildHubAppEventsContext() {
     hubCopy, hubDynamic, normalizeDesktopLanguage,
     ensureHubLanguagePack,
     bindHubLibraryControls, bindHubLocalizationPanel, bindHubRecentActionControls,
-    loadHubRecents, mergeProjectActionHistory, saveDesktopLanguagePreference, saveHubRecents,
+    loadReviewedHistory, mergeProjectActionHistory, reportHistoryImport, saveDesktopLanguagePreference, saveHubRecents,
     answerWithLocalGuide, executeHubAssistantPlan, requestHubAssistantPlan,
     renderAssistantContext, renderHubAssistantLocalCards, renderHubAssistantPlan,
     setAssistantMode, setAssistantOutput, setAssistantPanelOpen,
@@ -644,6 +654,7 @@ function showStudyHome() {
 
 const hubBundleCreation = bindHubBundleCreation({
   invokeTauri, runActionWithOptions, setProjectBundlePath,
+  routeRevision: () => state.projectRouteRevision,
   showBundleTools: () => setProjectsPage("bundles"),
   showStudyHome,
   showLocalRuntime: (restart) => {

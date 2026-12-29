@@ -2,6 +2,7 @@ defmodule KyuubikiWeb.WorkflowGraphRunner do
   @moduledoc false
   alias KyuubikiWeb.WorkflowCaseMap
   alias KyuubikiWeb.WorkflowCondition
+  alias KyuubikiWeb.WorkflowGraphCheckpoint, as: Checkpoint
   alias KyuubikiWeb.WorkflowGraphInputs
   alias KyuubikiWeb.WorkflowGraphRecovery
   alias KyuubikiWeb.WorkflowGraphPreflight
@@ -28,26 +29,24 @@ defmodule KyuubikiWeb.WorkflowGraphRunner do
          when is_function(execute_extract, 3) or is_function(execute_extract, 4) or
                 is_function(execute_extract, 5) <-
            Keyword.get(opts, :execute_extract),
-         execute_export when is_function(execute_export, 3) <- Keyword.get(opts, :execute_export) do
-      run_plan(
-        plan,
-        WorkflowGraphScheduler.indexes(nodes, edges),
-        input_artifacts,
-        WorkflowGraphScheduler.initial_state(),
-        opts
-      )
+         execute_export when is_function(execute_export, 3) <- Keyword.get(opts, :execute_export),
+         indexes <- WorkflowGraphScheduler.indexes(nodes, edges),
+         {:ok, state, cursor} <- Checkpoint.restore(opts[:study_session], indexes, plan) do
+      run_plan(plan, indexes, input_artifacts, state, cursor, opts)
     else
       {:error, _reason} = error -> error
       _ -> {:error, :invalid_workflow_graph}
     end
   catch
+    {:study_paused, _, _} = paused -> paused
+    :study_checkpoint_too_large -> {:error, :study_checkpoint_too_large}
     {:workflow_node_error, _, _} = error -> {:error, error}
     {:workflow_cancelled, _} = error -> {:error, error}
   end
 
   def run(_graph, _input_artifacts, _opts), do: {:error, :invalid_workflow_graph}
 
-  defp run_plan({:waves, limit, layers}, indexes, inputs, state, opts) do
+  defp run_plan({:waves, limit, layers}, indexes, inputs, state, cursor, opts) do
     stats = %{
       "configured_limit" => limit,
       "parallel_batches" => 0,
@@ -56,9 +55,12 @@ defmodule KyuubikiWeb.WorkflowGraphRunner do
     }
 
     result =
-      Enum.reduce(layers, Map.put(state, :parallel_solves, stats), fn ids, acc ->
+      Enum.reduce(layers, Map.put_new(state, :parallel_solves, stats), fn ids, acc ->
+        pending =
+          if cursor, do: Enum.reject(ids, &WorkflowGraphScheduler.resolved?(acc, &1)), else: ids
+
         {solves, serial} =
-          Enum.split_with(ids, fn id ->
+          Enum.split_with(pending, fn id ->
             node = indexes.nodes_by_id[id]
             incoming = Map.get(indexes.incoming_edges_by_node, id, [])
 
@@ -66,28 +68,53 @@ defmodule KyuubikiWeb.WorkflowGraphRunner do
               workflow_node_ready?(node, incoming, acc)
           end)
 
-        acc = %{acc | loop_passes: acc.loop_passes + 1}
-        acc = Enum.reduce(serial, acc, &run_single(&1, indexes, inputs, &2, opts))
+        acc = if pending == ids, do: %{acc | loop_passes: acc.loop_passes + 1}, else: acc
+
+        acc =
+          Enum.reduce(serial, acc, fn id, state ->
+            run_single(id, indexes, inputs, state, opts)
+            |> Checkpoint.boundary(indexes, "waves", opts)
+          end)
 
         solves
         |> Enum.chunk_every(limit)
-        |> Enum.reduce(acc, fn
-          [id], state -> run_single(id, indexes, inputs, state, opts)
-          batch, state -> run_batch(batch, indexes, state, opts)
+        |> Enum.reduce(acc, fn batch, state ->
+          # Never park between individual receipts of an already-dispatched batch.
+          case batch do
+            [id] -> run_single(id, indexes, inputs, state, opts)
+            ids -> run_batch(ids, indexes, state, opts)
+          end
+          |> Checkpoint.boundary(indexes, "waves", opts)
         end)
       end)
 
     finalize_or_stall(indexes, result, opts)
   end
 
-  defp run_plan(:ordered, indexes, input_artifacts, state, opts) do
-    state = %{state | loop_passes: state.loop_passes + 1}
+  defp run_plan(:ordered, indexes, inputs, state, %{"pending" => queue}, opts),
+    do: do_run_workflow_graph(indexes, queue, inputs, state, opts)
+
+  defp run_plan(:ordered, indexes, input_artifacts, state, cursor, opts) do
+    state = if cursor, do: state, else: %{state | loop_passes: state.loop_passes + 1}
+    nodes = if cursor, do: Enum.drop(indexes.nodes, cursor["next"]), else: indexes.nodes
 
     {next_state, progressed?} =
-      Enum.reduce(indexes.nodes, {state, false}, fn node, {acc, progressed?} ->
+      Enum.reduce(nodes, {state, not is_nil(cursor)}, fn node, {acc, progressed?} ->
         case process_workflow_node(Map.get(node, "id"), indexes, input_artifacts, acc, opts) do
-          {:ok, updated, true} -> {updated, true}
-          {:ok, updated, false} -> {updated, progressed?}
+          {:ok, updated, true} ->
+            if opts[:study_session] do
+              Checkpoint.boundary(
+                updated,
+                indexes,
+                %{"next" => indexes.node_order[node["id"]] + 1},
+                opts
+              )
+            end
+
+            {updated, true}
+
+          {:ok, updated, false} ->
+            {updated, progressed?}
         end
       end)
 
@@ -129,9 +156,12 @@ defmodule KyuubikiWeb.WorkflowGraphRunner do
 
     case process_workflow_node(node_id, indexes, input_artifacts, state, opts) do
       {:ok, updated, true} ->
+        queue = WorkflowGraphScheduler.enqueue_downstream(rest, indexes, node_id)
+        Checkpoint.boundary(updated, indexes, %{"pending" => queue}, opts)
+
         do_run_workflow_graph(
           indexes,
-          WorkflowGraphScheduler.enqueue_downstream(rest, indexes, node_id),
+          queue,
           input_artifacts,
           updated,
           opts

@@ -38,6 +38,7 @@ export type HubActionOutcome = Readonly<{
   action: string;
   status: HubActionOutcomeStatus;
   selectedProjectId?: string;
+  createdBundlePath?: string;
   shownView?: "services";
   reason?: string;
 }>;
@@ -160,6 +161,7 @@ export function createHubActionRunner(context: HubActionRunnerContext) {
     try {
       let handled = false;
       let selectedProjectId: string | undefined;
+      let createdBundlePath: string | undefined;
       let shownView: "services" | undefined;
       const step = options.modelStep ? { modelStep: options.modelStep } : {};
       if (action === "open-installer" && options.installerView === "services") {
@@ -186,7 +188,9 @@ export function createHubActionRunner(context: HubActionRunnerContext) {
           ? options.bundleCreate : currentProjectBundlePayload(context.elements),
         currentProjectBundleOutputPayload: () => currentProjectBundleOutputPayload(context.elements),
         currentProjectBundleComparePayload: () => currentProjectBundleComparePayload(context.elements),
-        setProjectBundlePath: context.setProjectBundlePath,
+        // For the dialog, return the confirmed path; only the form owns navigation.
+        setProjectBundlePath: action === "project-create" && options.bundleCreate
+          ? value => { createdBundlePath = String(value); } : context.setProjectBundlePath,
         setProjectBundleOutput: context.setProjectBundleOutput,
       }))) {
         handled = true;
@@ -245,7 +249,10 @@ export function createHubActionRunner(context: HubActionRunnerContext) {
       window.__kyuubikiHubActionCompletedAt = Date.now();
       window.__kyuubikiHubLastCompletedAction = action;
       context.setEventMessage?.(context.actionMessage?.(action, "completed") ?? `completed: ${action}`, "action:complete");
-      return { action, status: "completed", ...(selectedProjectId && { selectedProjectId }), ...(shownView && { shownView }) };
+      return {
+        action, status: "completed", ...(selectedProjectId && { selectedProjectId }),
+        ...(createdBundlePath && { createdBundlePath }), ...(shownView && { shownView }),
+      };
     } catch (error) {
       if (error instanceof HubCancelledAction) {
         window.__kyuubikiHubActionStatus = "cancelled";

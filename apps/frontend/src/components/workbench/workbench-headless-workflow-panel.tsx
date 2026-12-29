@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { WorkbenchHeadlessHandoffHistory } from "@/components/workbench/workbench-headless-handoff-history";
 import type { DraftStep, PayloadObject } from "@/lib/scripting/workbench-headless-workflow-contract";
 import { formatPayload, parsePayloadText, updatePayloadField } from "@/lib/scripting/workbench-headless-workflow-contract";
@@ -10,10 +10,7 @@ import {
   buildHeadlessWorkflowExportHtml,
   parseHeadlessWorkflowImportDocument,
 } from "@/lib/scripting/workbench-headless-workflow-export";
-import {
-  buildHeadlessWorkflowPanelCopy,
-  readStoredWorkbenchAuth,
-} from "@/components/workbench/workbench-headless-workflow-panel-helpers";
+import { buildHeadlessWorkflowPanelCopy } from "@/components/workbench/workbench-headless-workflow-panel-helpers";
 import {
   WorkbenchHeadlessActionButtons,
   WorkbenchHeadlessFrontendAssetCatalog,
@@ -24,27 +21,19 @@ import { WorkbenchHeadlessWorkflowStepList } from "@/components/workbench/workbe
 import {
   buildHeadlessAgentDispatchPlanFromBackend,
   buildHeadlessOrchestraHandoffFromBackend,
-  describeHeadlessHandoffReceiptForLog,
-  submitHeadlessOrchestraHandoffFromBackend,
 } from "@/components/workbench/workbench-headless-workflow-panel-actions";
 import {
   buildFrontendMacroBridgePayload,
   formatHeadlessExecutionResultLogs,
-  formatHeadlessHandoffSnapshotLog,
-  formatHeadlessHandoffStatusLog,
   type FrontendMacroAssetRecord,
   moveItem,
-  upsertLatestHeadlessHandoffReceipt,
 } from "@/components/workbench/workbench-headless-workflow-panel-state";
 import { buildStepFromTemplate, HEADLESS_ACTIONS, HEADLESS_WORKFLOW_TEMPLATES } from "@/components/workbench/workbench-headless-workflow-registry";
-import { downloadHtmlArtifact, downloadJsonArtifact, slugifyWorkflowAssetName } from "@/components/workbench/workflow/workbench-workflow-builder-utils";
-import {
-  type HeadlessHandoffReceipt,
-  type HeadlessHandoffSnapshot,
-} from "@/lib/api/headless-handoff-client";
-import { runHeadlessExecutionBatch } from "@/lib/scripting/workbench-headless-execution";
+import { slugifyWorkflowAssetName } from "@/lib/workbench/documents";
+import { useHeadlessHandoffs } from "./workbench-headless-handoff-controller";
 import type { WorkbenchRecordedMacroDraft, WorkbenchScriptLanguage } from "@/lib/scripting/workbench-script-runtime";
-import { defaultWorkbenchHeadlessWorkflowBackendService } from "@/lib/workbench/headless-workflow-backend-service";
+import { useWorkbenchHeadlessHost } from "./workbench-study-host";
+import { useWorkflowDocuments } from "./workbench-workflow-documents";
 
 export type { FrontendMacroAssetRecord } from "@/components/workbench/workbench-headless-workflow-panel-state";
 
@@ -56,6 +45,8 @@ type WorkbenchHeadlessWorkflowPanelProps = {
   onRestoreFrontendMacro: (draft: WorkbenchRecordedMacroDraft) => void;
 };
 
+type DraftSource = { draftId: string; steps: DraftStep[] };
+
 export function WorkbenchHeadlessWorkflowPanel({
   frontendMacroAssets,
   language,
@@ -63,14 +54,18 @@ export function WorkbenchHeadlessWorkflowPanel({
   onInsertMacroDraft,
   onRestoreFrontendMacro,
 }: WorkbenchHeadlessWorkflowPanelProps) {
-  const [draftId, setDraftId] = useState("macro/headless-service-workflow");
-  const [steps, setSteps] = useState<DraftStep[]>(() => HEADLESS_WORKFLOW_TEMPLATES[0].steps.map((step) => buildStepFromTemplate(step.action, step.payload)));
-  const [error, setError] = useState<string | null>(null);
+  const { backendService } = useWorkbenchHeadlessHost();
+  const [source, setSource] = useState<DraftSource>(() => ({
+    draftId: "macro/headless-service-workflow",
+    steps: HEADLESS_WORKFLOW_TEMPLATES[0].steps.map(step => buildStepFromTemplate(step.action, step.payload)),
+  }));
+  const { draftId, steps } = source;
+  const [notice, setNotice] = useState<string | { source: DraftSource; text: string } | null>(null);
+  const message = typeof notice === "string" ? notice : notice?.source === source ? notice.text : null;
+  const setSteps = (edit: (current: DraftStep[]) => DraftStep[]) =>
+    setSource(current => ({ ...current, steps: edit(current.steps) }));
   const [executionLog, setExecutionLog] = useState<string[]>([]);
   const [executionRunning, setExecutionRunning] = useState(false);
-  const [handoffHistory, setHandoffHistory] = useState<HeadlessHandoffReceipt[]>([]);
-  const [latestHandoffId, setLatestHandoffId] = useState<string | null>(null);
-  const [selectedHandoffSnapshot, setSelectedHandoffSnapshot] = useState<HeadlessHandoffSnapshot | null>(null);
   const actionMap = useMemo(() => new Map(HEADLESS_ACTIONS.map((action) => [action.id, action])), []);
 
   const draft = useMemo<WorkbenchRecordedMacroDraft | null>(() => {
@@ -104,132 +99,61 @@ export function WorkbenchHeadlessWorkflowPanel({
 
   const ui = buildHeadlessWorkflowPanelCopy(language);
 
-  const importHeadlessWorkflowJson = async (file: File | undefined) => {
-    if (!file) return;
-    try {
-      const imported = parseHeadlessWorkflowImportDocument(JSON.parse(await file.text()) as unknown);
-      setDraftId(imported.id);
-      setSteps(imported.steps.map((step) => buildStepFromTemplate(step.action, step.payload ?? {})));
-      setError(ui.imported);
-    } catch (importError) {
-      setError(importError instanceof Error ? importError.message : String(importError));
-    }
+  // Only file replies describe a particular edit. History notices are independent.
+  const reportFile = useCallback((text: string | null) => {
+    setNotice(text ? { source, text } : null);
+  }, [source]);
+  const files = useWorkflowDocuments(reportFile, source, language);
+  const stem = slugifyWorkflowAssetName(draft?.id ?? draftId);
+  const exportsByKind = {
+    json: `${stem}.headless-workflow.json`,
+    html: `${stem}.headless-workflow.html`,
+    batch: `${stem}.headless-execution-batch.json`,
+    dispatch: `${stem}.headless-agent-dispatch.json`,
+    handoff: `${stem}.headless-orchestra-handoff.json`,
   };
+  const handoffs = useHeadlessHandoffs({
+    backendService, ui, report: setNotice, log: line => setExecutionLog(current => [...current, line]),
+  });
+  const importHeadlessWorkflowJson = () => files.importJson((value, locale) => {
+    const imported = parseHeadlessWorkflowImportDocument(value, locale);
+    const steps = imported.steps.map(step => buildStepFromTemplate(step.action, step.payload ?? {}));
+    const next = { draftId: imported.id, steps };
+    setSource(next);
+    setExecutionLog([]);
+    setNotice({ source: next, text: buildHeadlessWorkflowPanelCopy(locale).imported });
+  });
 
   const runExecutionBatch = async () => {
     if (!draft) {
-      setError(ui.invalidJson);
+      setNotice(ui.invalidJson);
       return;
     }
     const batch = buildHeadlessWorkflowExecutionBatch({ actionMap, draft, language });
     setExecutionRunning(true);
     setExecutionLog(batch.warnings.map((warning) => `[warning] ${warning}`));
-    setError(null);
+    setNotice(null);
     try {
-      const result = await runHeadlessExecutionBatch(batch, (event) => {
+      const result = await backendService.runBatch(batch, (event) => {
         setExecutionLog((current) => [...current, event.message]);
       });
       setExecutionLog((current) => [...current, ...formatHeadlessExecutionResultLogs(result)]);
-      setError(ui.executionDone);
+      setNotice(ui.executionDone);
     } catch (runError) {
-      setError(runError instanceof Error ? runError.message : String(runError));
+      setNotice(runError instanceof Error ? runError.message : String(runError));
     } finally {
       setExecutionRunning(false);
     }
   };
 
-  const exportAgentDispatchPlan = async () => {
-    if (!draft) {
-      setError(ui.invalidJson);
-      return;
-    }
-    try {
+  const exportPlan = (kind: "dispatch" | "handoff") => {
+    if (!draft) return setNotice(ui.invalidJson);
+    void files.save(exportsByKind[kind], () => {
       const batch = buildHeadlessWorkflowExecutionBatch({ actionMap, draft, language });
-      const plan = await buildHeadlessAgentDispatchPlanFromBackend({
-        backendService: defaultWorkbenchHeadlessWorkflowBackendService,
-        batch,
-      });
-      downloadJsonArtifact(`${slugifyWorkflowAssetName(draft.id)}.headless-agent-dispatch.json`, plan);
-      setError(null);
-    } catch (dispatchError) {
-      setError(dispatchError instanceof Error ? dispatchError.message : String(dispatchError));
-    }
-  };
-
-  const exportOrchestraHandoff = async () => {
-    if (!draft) {
-      setError(ui.invalidJson);
-      return;
-    }
-    try {
-      const batch = buildHeadlessWorkflowExecutionBatch({ actionMap, draft, language });
-      const handoff = await buildHeadlessOrchestraHandoffFromBackend({
-        auth: readStoredWorkbenchAuth(),
-        backendService: defaultWorkbenchHeadlessWorkflowBackendService,
-        batch,
-      });
-      downloadJsonArtifact(`${slugifyWorkflowAssetName(draft.id)}.headless-orchestra-handoff.json`, handoff);
-      setError(null);
-    } catch (handoffError) {
-      setError(handoffError instanceof Error ? handoffError.message : String(handoffError));
-    }
-  };
-
-  const submitOrchestraHandoff = async () => {
-    if (!draft) {
-      setError(ui.invalidJson);
-      return;
-    }
-    try {
-      const batch = buildHeadlessWorkflowExecutionBatch({ actionMap, draft, language });
-      const { receipt } = await submitHeadlessOrchestraHandoffFromBackend({
-        backendService: defaultWorkbenchHeadlessWorkflowBackendService,
-        buildAuthSnapshot: readStoredWorkbenchAuth,
-        batch,
-      });
-      setLatestHandoffId(receipt.handoff_id);
-      setHandoffHistory((current) => upsertLatestHeadlessHandoffReceipt(current, receipt));
-      setExecutionLog((current) => [...current, describeHeadlessHandoffReceiptForLog(receipt)]);
-      setError(ui.handoffSubmitted);
-    } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : String(submitError));
-    }
-  };
-
-  const refreshOrchestraHandoff = async () => {
-    if (!latestHandoffId) {
-      setError(ui.noHandoffYet);
-      return;
-    }
-    try {
-      const status = await defaultWorkbenchHeadlessWorkflowBackendService.fetchHandoffStatus(latestHandoffId);
-      setExecutionLog((current) => [...current, formatHeadlessHandoffStatusLog(status)]);
-      setError(ui.handoffRefreshed);
-    } catch (statusError) {
-      setError(statusError instanceof Error ? statusError.message : String(statusError));
-    }
-  };
-
-  const refreshHandoffHistory = async () => {
-    try {
-      const payload = await defaultWorkbenchHeadlessWorkflowBackendService.fetchHandoffHistory();
-      setHandoffHistory(payload.handoffs);
-      setError(ui.historyRefreshed);
-    } catch (historyError) {
-      setError(historyError instanceof Error ? historyError.message : String(historyError));
-    }
-  };
-
-  const inspectHandoffSnapshot = async (handoffId: string) => {
-    try {
-      const snapshot = await defaultWorkbenchHeadlessWorkflowBackendService.fetchHandoffSnapshot(handoffId);
-      setSelectedHandoffSnapshot(snapshot);
-      setLatestHandoffId(snapshot.handoff_id);
-      setExecutionLog((current) => [...current, formatHeadlessHandoffSnapshotLog(snapshot)]);
-      setError(null);
-    } catch (snapshotError) {
-      setError(snapshotError instanceof Error ? snapshotError.message : String(snapshotError));
-    }
+      return kind === "dispatch"
+        ? buildHeadlessAgentDispatchPlanFromBackend({ backendService, batch })
+        : buildHeadlessOrchestraHandoffFromBackend({ backendService, batch });
+    });
   };
 
   return (
@@ -241,7 +165,10 @@ export function WorkbenchHeadlessWorkflowPanel({
       <p className="card-copy">{ui.subtitle}</p>
       <label className="field-label">
         <span>{ui.draftId}</span>
-        <input className="text-input" onChange={(event) => setDraftId(event.target.value)} type="text" value={draftId} />
+        <input className="text-input" onChange={event => {
+          const draftId = event.currentTarget.value;
+          setSource(current => ({ ...current, draftId }));
+        }} type="text" value={draftId} />
       </label>
 
       <WorkbenchHeadlessFrontendAssetCatalog
@@ -256,9 +183,11 @@ export function WorkbenchHeadlessWorkflowPanel({
       <WorkbenchHeadlessTemplateCatalog
         language={language}
         onLoadTemplate={(template) => {
-          setSteps(template.steps.map((step) => buildStepFromTemplate(step.action, step.payload)));
-          setDraftId(`macro/${template.id}`);
-          setError(null);
+          setSource({
+            draftId: `macro/${template.id}`,
+            steps: template.steps.map(step => buildStepFromTemplate(step.action, step.payload)),
+          });
+          setNotice(null);
         }}
         ui={ui}
       />
@@ -283,59 +212,62 @@ export function WorkbenchHeadlessWorkflowPanel({
         ui={ui}
       />
 
-      {error ? <p className="card-copy">{error}</p> : null}
+      {message ? <p className="card-copy" role="status">{message}</p> : null}
       <WorkbenchHeadlessWorkflowPanelControls
         draft={draft}
         executionLog={executionLog}
         executionRunning={executionRunning}
+        canSave={files.canSave}
+        isSaving={kind => files.isSaving(exportsByKind[kind])}
         onExportBatch={() => {
-          if (!draft) return setError(ui.invalidJson);
-          downloadJsonArtifact(
-            `${slugifyWorkflowAssetName(draft.id)}.headless-execution-batch.json`,
+          if (!draft) return setNotice(ui.invalidJson);
+          void files.save(
+            exportsByKind.batch,
             buildHeadlessWorkflowExecutionBatch({ actionMap, draft, language }),
           );
-          setError(null);
         }}
-        onExportDispatch={() => void exportAgentDispatchPlan()}
-        onExportHandoff={() => void exportOrchestraHandoff()}
+        onExportDispatch={() => exportPlan("dispatch")}
+        onExportHandoff={() => exportPlan("handoff")}
         onExportHtml={() => {
-          if (!exportDocument) return setError(ui.invalidJson);
-          downloadHtmlArtifact(
-            `${slugifyWorkflowAssetName(exportDocument.workflow.id)}.headless-workflow.html`,
+          if (!exportDocument) return setNotice(ui.invalidJson);
+          void files.save(
+            exportsByKind.html,
             buildHeadlessWorkflowExportHtml(exportDocument),
           );
-          setError(null);
         }}
         onExportJson={() => {
-          if (!exportDocument) return setError(ui.invalidJson);
-          downloadJsonArtifact(`${slugifyWorkflowAssetName(exportDocument.workflow.id)}.headless-workflow.json`, exportDocument);
-          setError(null);
+          if (!exportDocument) return setNotice(ui.invalidJson);
+          void files.save(exportsByKind.json, exportDocument);
         }}
-        onImportJson={(file) => void importHeadlessWorkflowJson(file)}
+        onImportJson={files.canImport ? importHeadlessWorkflowJson : undefined}
         onInsert={() => {
-          if (!draft) return setError(ui.invalidInsert);
+          if (!draft) return setNotice(ui.invalidInsert);
           onInsertMacroDraft(draft);
-          setError(null);
+          setNotice(null);
         }}
-        onRefreshHandoff={() => void refreshOrchestraHandoff()}
-        onRefreshHistory={() => void refreshHandoffHistory()}
+        onRefreshHandoff={handoffs.refreshStatus}
+        onRefreshHistory={handoffs.refreshHistory}
         onRunBatch={() => void runExecutionBatch()}
-        onSubmitHandoff={() => void submitOrchestraHandoff()}
+        onSubmitHandoff={() => {
+          if (!draft) return setNotice(ui.invalidJson);
+          void handoffs.submit(buildHeadlessWorkflowExecutionBatch({ actionMap, draft, language }));
+        }}
         ui={ui}
       />
       <WorkbenchHeadlessHandoffHistory
+        language={language}
         allStagesLabel={ui.handoffAllStages}
         copy={ui}
         dispatchPlannedCountLabel={ui.handoffDispatchPlannedCount}
         emptyLabel={ui.handoffHistoryEmpty}
         filterLabel={ui.handoffFilter}
         inspectLabel={ui.handoffInspect}
-        items={handoffHistory}
-        onInspect={(handoffId) => void inspectHandoffSnapshot(handoffId)}
+        items={handoffs.history}
+        onInspect={handoffs.inspect}
         queuedCountLabel={ui.handoffQueuedCount}
         readyCountLabel={ui.handoffReadyCount}
         receivedCountLabel={ui.handoffReceivedCount}
-        selectedSnapshot={selectedHandoffSnapshot}
+        selectedSnapshot={handoffs.snapshot}
         snapshotEmptyLabel={ui.handoffSnapshotEmpty}
         snapshotLabel={ui.handoffSnapshot}
         stageLabel={ui.handoffStage}

@@ -8,6 +8,7 @@ import {
 } from "./desktop-shell-regression.shared.mjs";
 import { captureDesktopGuiArtifacts } from "./desktop-gui-artifacts.mjs";
 import { launchIntegrationBrowser } from "./playwright-browser.shared.mjs";
+import { assertPeerChoices } from "./peer-choice-geometry.shared.mjs";
 import { createWorkbenchRegressionEnvironment } from "./workbench-shell-regression.shared.mjs";
 
 const COMPACT_VIEWPORT = { width: 820, height: 900 };
@@ -361,6 +362,30 @@ test("compact desktop windows keep navigation shallow and work visible", async (
       });
     }
 
+
+    await t.test("Hub project actions stay aligned without clipping localized labels", async () => {
+      const page = await browser.newPage();
+      try {
+        await loadAt(page, environment.hubUrl, MOBILE_VIEWPORT);
+        const actions = page.locator(".hub-project-launch .hub-bundle-entry-actions");
+        for (const lang of ["en", "zh", "de"]) {
+          if (lang !== "en") await assertLanguageChange(page, lang);
+          for (const width of [390, 320, 430]) {
+            await page.setViewportSize({ width, height: 780 });
+            assert.deepEqual(await assertPeerChoices(actions, 3), [3]);
+            if (lang === "zh" && width === 390) {
+              assert.ok(await actions.locator("button").evaluateAll(buttons => buttons.every(button => {
+                const range = document.createRange();
+                range.selectNodeContents(button);
+                return range.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(button).fontSize);
+              })), "short Chinese labels should fit on one line");
+            }
+          }
+        }
+      } finally {
+        await page.close();
+      }
+    });
 
     await t.test("Hub event text and assistant keep separate hit areas after resize", async () => {
       const page = await browser.newPage();

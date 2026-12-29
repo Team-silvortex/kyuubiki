@@ -184,14 +184,46 @@
         "required_text": ["caseApplyVisit", "resolveMemberJobInput", "state/applyLoadCase", "grantRestore", "restore_load", "reserveCaseUndo", "claimCaseUndo", "history/undo", "chooseWorkingCase", "workingLoad", "data-working-case", "checkWorkingInput"]
       },
       {
+        "id": "workbench-draft-study-roundtrip",
+        "modules": ["workbench-shell"],
+        "files": [
+          "apps/frontend/src/components/workbench/workbench-study-transfer.tsx",
+          "apps/frontend/src/components/workbench/workbench-study-host.ts",
+          "apps/frontend/src/components/workbench/workbench-file-helpers.ts",
+          "apps/frontend/src/components/workbench/workbench-script-panel.tsx",
+          "apps/frontend/src/lib/scripting/workbench-gui-host.ts",
+          "apps/frontend/src/lib/scripting/leselang-study-exchange.ts",
+          "apps/frontend/src/lib/workbench/backend-service-composer.ts",
+          "apps/frontend/src/lib/workbench/documents.ts",
+          "apps/frontend/src/lib/workbench/headless-execution-core.ts",
+          "apps/frontend/src/lib/workbench/headless-workflow-backend-service-core.ts",
+          "apps/frontend/src/lib/workbench/study-exchange.ts",
+          "apps/frontend/src/lib/workbench/study-request.ts",
+          "apps/frontend/src/lib/workbench/study-transfer.ts",
+          "apps/frontend/test/workflow/workbench-study-exchange.test.ts",
+          "apps/frontend/test/workflow/workbench-workflow-documents.test.ts",
+          "apps/frontend/test/workflow/workbench-layer-boundaries.test.mjs",
+          "tests/integration/workbench-study-transfer-live.mjs",
+          "tests/integration/workbench-study-exchange.shared.mjs",
+          "tests/integration/workbench-leselang-spatial-live.mjs"
+        ],
+        "required_text": [
+          "DraftStudyTransfer", "prepareDraftStudy", "__kyuubikiStudyLeseVisit", "prepare_headless", "verify_result", "show_result",
+          "useWorkbenchStudyHost", "captureStudyAuthority", "exchangeDraftKind", "createStudyTransfer", "WorkbenchDocuments",
+          "captureDraft", "checkedStudyResult", "study:readback_required", "study:context_changed", "checkStudyExchange",
+          "observeAgents", "wrongFileRejected", "cancelledLateDisplay", "headlessBatchReadback", "executeHeadlessBatch"
+        ]
+      },
+      {
         "id": "workbench-leselang-spatial-inspection",
         "modules": ["workbench-shell"],
         "files": [
           "apps/frontend/src/lib/scripting/leselang-spatial.ts",
           "apps/frontend/src/lib/scripting/leselang-spatial-actions.ts",
-          "apps/frontend/src/lib/scripting/workbench-study-request.ts",
+          "apps/frontend/src/lib/workbench/study-request.ts",
           "apps/desktop-shared/src/harness-decision.ts",
           "apps/hub-gui/ui/hub-harness.js",
+          "apps/frontend/src/lib/scripting/harness-host.ts",
           "apps/frontend/src/lib/scripting/harness-run.ts",
           "tests/integration/hub-harness-live.mjs",
           "apps/frontend/src/lib/workbench/spatial-observation.ts",

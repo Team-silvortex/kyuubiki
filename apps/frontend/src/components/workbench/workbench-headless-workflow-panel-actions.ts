@@ -4,53 +4,59 @@ import {
   buildHeadlessOrchestraHandoffEnvelope,
   type HeadlessOrchestraHandoffEnvelope,
 } from "@/lib/scripting/workbench-headless-orchestra-handoff";
-import type { WorkbenchHeadlessWorkflowBackendService } from "@/lib/workbench/headless-workflow-backend-service";
-import type { FrontendRuntimeMode } from "@/lib/api/runtime-types";
+import type { WorkbenchHeadlessWorkflowBackendService } from "@/lib/workbench/headless-workflow-backend-service-core";
 
-export type WorkbenchHeadlessWorkflowAuthSnapshot = {
-  clusterApiToken: string;
-  controlPlaneApiToken: string;
-  directMeshApiToken: string;
-  directMeshEndpointsText: string;
-  frontendRuntimeMode: FrontendRuntimeMode;
-};
+type AgentReader = Pick<WorkbenchHeadlessWorkflowBackendService, "fetchProtocolAgents" | "captureAuthority">;
+type HandoffReader = AgentReader & Pick<WorkbenchHeadlessWorkflowBackendService, "readControl">;
+
+function checkCurrent(current: () => boolean) {
+  if (!current()) throw Error("Headless backend changed. Review submitted work before continuing.");
+}
 
 export async function buildHeadlessAgentDispatchPlanFromBackend(input: {
   batch: HeadlessWorkflowExecutionBatch;
-  backendService: Pick<WorkbenchHeadlessWorkflowBackendService, "fetchProtocolAgents">;
+  backendService: AgentReader;
 }) {
+  const current = input.backendService.captureAuthority();
+  checkCurrent(current);
   const payload = await input.backendService.fetchProtocolAgents();
+  checkCurrent(current);
   return buildHeadlessAgentDispatchPlan({ batch: input.batch, protocolAgents: payload.agents });
 }
 
 export async function buildHeadlessOrchestraHandoffFromBackend(input: {
-  auth: WorkbenchHeadlessWorkflowAuthSnapshot;
-  backendService: Pick<WorkbenchHeadlessWorkflowBackendService, "fetchProtocolAgents">;
+  backendService: HandoffReader;
   batch: HeadlessWorkflowExecutionBatch;
 }) {
-  const payload = await input.backendService.fetchProtocolAgents();
+  return prepareHandoff(input.batch, input.backendService, input.backendService.captureAuthority());
+}
+
+async function prepareHandoff(batch: HeadlessWorkflowExecutionBatch, service: HandoffReader, current: () => boolean) {
+  checkCurrent(current);
+  const payload = await service.fetchProtocolAgents();
+  checkCurrent(current);
   return buildHeadlessOrchestraHandoffEnvelope({
-    batch: input.batch,
+    ...service.readControl(),
+    batch,
     protocolAgents: payload.agents,
-    frontendRuntimeMode: input.auth.frontendRuntimeMode,
-    directMeshEndpointsText: input.auth.directMeshEndpointsText,
-    controlPlaneApiToken: input.auth.controlPlaneApiToken,
-    clusterApiToken: input.auth.clusterApiToken,
-    directMeshApiToken: input.auth.directMeshApiToken,
   });
 }
 
 export async function submitHeadlessOrchestraHandoffFromBackend(input: {
-  backendService: Pick<WorkbenchHeadlessWorkflowBackendService, "fetchProtocolAgents" | "submitHandoff">;
-  buildAuthSnapshot: () => WorkbenchHeadlessWorkflowAuthSnapshot;
+  backendService: HandoffReader & Pick<WorkbenchHeadlessWorkflowBackendService, "submitHandoff">;
   batch: HeadlessWorkflowExecutionBatch;
+  signal?: AbortSignal;
 }) {
-  const handoff = await buildHeadlessOrchestraHandoffFromBackend({
-    auth: input.buildAuthSnapshot(),
-    backendService: input.backendService,
-    batch: input.batch,
-  });
-  const receipt = await input.backendService.submitHandoff(handoff);
+  const service = input.backendService;
+  const authorized = service.captureAuthority();
+  const current = () => !input.signal?.aborted && authorized();
+  const handoff = await prepareHandoff(input.batch, service, current);
+  checkCurrent(current);
+  const receipt = await service.submitHandoff(handoff);
+  checkCurrent(current);
+  if (!receipt.accepted || !receipt.handoff_id?.trim() || receipt.workflow_id !== handoff.workflow_id) {
+    throw Error("Handoff is unconfirmed. Review handoff history before continuing.");
+  }
   return { handoff, receipt };
 }
 

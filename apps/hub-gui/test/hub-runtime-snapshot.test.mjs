@@ -155,13 +155,28 @@ test("changing log source immediately starts a new read and ignores the old repl
   });
   const a = read("old");
   const b = read("new");
-  old.resolve({ rendered: "old" });
+  old.resolve({ service: "old", rendered: "old" });
   assert.equal(await a, false);
   assert.equal(state.log.service, "new");
-  current.resolve({ rendered: "new" });
+  current.resolve({ service: "new", rendered: "new" });
   assert.equal(await b, true);
   assert.deepEqual(view, ["new"]);
   assert.equal(state.log, null);
+});
+
+test("a log read without the selected service identity cannot show or acknowledge the lines", async () => {
+  const values = [];
+  for (const service of ["orchestrator", undefined]) {
+    const ok = await refreshRuntimeLogPanel({
+      state: {}, inFlightKey: "log", service: "frontend",
+      setOutput: text => values.push(text),
+      formatHubOperatorError: (_, context) => "unavailable: " + context.service,
+      invokeTauri: async () => ({ service, rendered: "not the selected log" }),
+    });
+    assert.equal(ok, false);
+    assert.equal(values.at(-1), "unavailable: frontend");
+  }
+  assert.equal(values.includes("not the selected log"), false);
 });
 
 test("a manual refresh joins polling, surfaces the same error and never reports success", async () => {
@@ -192,7 +207,7 @@ test("clearing during a read keeps the view empty, and hot read failures do not 
   const view = [];
   const first = refreshRuntimeLogPanel({
     state, inFlightKey: "log", service: "frontend", silent: true,
-    setOutput: value => view.push(value), invokeTauri: async () => ({ rendered: "stale" }),
+    setOutput: value => view.push(value), invokeTauri: async () => ({ service: "frontend", rendered: "stale" }),
   });
   state.log = null;
   assert.equal(await first, false);

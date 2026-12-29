@@ -1,11 +1,16 @@
 import { runProjectBundleAction as executeProjectBundleAction } from "./hub-project-bundles.js";
-import { HUB_RECENTS_LIMIT } from "./hub-app-config.js";
+import { HUB_RECENTS_LIMIT, PROJECT_ACTION_LABELS } from "./hub-app-config.js";
+import { bundleCreationCopy } from "./hub-bundle-creation-copy.js";
 import { recentProjectCopy } from "./hub-home-copy.js";
 import {
   actionIdentity,
-  copyProjectCliCommand,
-  copyPythonMacroStub,
+  buildProjectCliCommand,
+  buildPythonMacroStub,
+  copyHistoryText,
+  groupHistoryByAction,
+  matchesHistoryFilter,
   projectActionStateClass,
+  projectActionStatus,
   pushRecentValue,
   rememberProjectBundleAction,
   sortProjectActionHistory,
@@ -70,20 +75,122 @@ function bindHomeProjects({ elements, selectRecentBundle, state }) {
   });
 
   return paths => {
+    const focused = list.contains(document.activeElement) ? document.activeElement.title : null;
+    const browsing = focused !== null || document.activeElement === search;
     const previous = projects[0];
     projects = [...new Set(paths.filter(path => typeof path === "string" && path.trim()))].slice(0, HUB_RECENTS_LIMIT);
     search.placeholder = recentProjectCopy(state.language).search;
     search.setAttribute("aria-label", search.placeholder);
     search.hidden = !projects.length;
-    if (!projects.length || (previous !== projects[0] && !searchKey(projects[0]).includes(searchKey(search.value)))) {
+    if (!projects.length || (!browsing && previous !== projects[0] && !searchKey(projects[0]).includes(searchKey(search.value)))) {
       search.value = "";
     }
     filter();
+    if (focused !== null && projects.length) {
+      const row = Array.from(list.children).find(button => button.title === focused);
+      (row ?? search).focus();
+    }
   };
 }
 
 export function createHubProjectHistoryPanel(context) {
   const renderHomeProjects = bindHomeProjects(context);
+  const historyControls = new Map();
+  const warning = context.elements.bundleHistoryWarning;
+  const fileReceipt = warning?.previousElementSibling;
+  let notice;
+  let pendingCopy;
+  let displayedHistory;
+  let shownByAction = new Map();
+
+  function controlKey(entry) {
+    // Track old duplicate paths by their order in storage, not their changing display order.
+    const id = actionIdentity(entry);
+    const group = shownByAction.get(id);
+    return group?.length > 1 ? id + "#" + group.indexOf(entry) : id;
+  }
+
+  function renderHistoryNotice(reveal = false) {
+    if (!warning || !notice) return;
+    // Prefer the initiating row, not the focused button: WebKit can leave pointer clicks unfocused.
+    const row = notice.identity && historyControls.get(notice.identity + ":pin")?.closest?.(".hub-history-item");
+    const toolbar = context.elements.historyFilterButtons[0]?.closest?.(".hub-history-filters");
+    const anchor = notice.identity === null ? fileReceipt : row ?? toolbar;
+    if (anchor !== warning.previousElementSibling) anchor?.after(warning);
+    const message = recentProjectCopy(context.state.language)[notice.kind]
+      ?? context.hubCopy().dynamic?.[notice.kind] ?? context.hubI18n.en.dynamic[notice.kind];
+    const success = notice.kind === "historyImported" || notice.kind === "historyCopied";
+    warning.textContent = message.replace(/\{(count|format)\}/g, (_, key) => String(notice[key] ?? ""));
+    warning.classList?.toggle("history-success", success);
+    warning.hidden = false;
+    const history = anchor?.closest("#bundle-history-details[open]");
+    if (reveal && history && (history.contains(document.activeElement) || document.activeElement === document.body)) {
+      warning.scrollIntoView({ block: "nearest", inline: "nearest" });
+      context.setHistoryWarning?.(!success);
+    }
+  }
+
+  function clearHistoryNotice() {
+    pendingCopy = undefined;
+    if (!notice) return;
+    notice = undefined;
+    if (warning) {
+      warning.hidden = true;
+      if (fileReceipt !== warning.previousElementSibling) fileReceipt?.after(warning);
+    }
+    context.setHistoryWarning?.(false);
+  }
+
+  function showChangedHistory(recents, identity) {
+    clearHistoryNotice();
+    // A stale duplicate's old list position may now belong to a different record.
+    if (!identity && [...historyControls.values()].includes(document.activeElement)) activeHistoryFilter()?.focus();
+    renderHubRecents(recents);
+    notice = { kind: "historyChanged", identity };
+    renderHistoryNotice(true);
+  }
+
+  function reportHistoryImport(kind, count) {
+    pendingCopy = undefined;
+    notice = { kind, count };
+    renderHistoryNotice(true);
+  }
+
+  function readEditableHistory(identity) {
+    const recents = context.loadHubRecents();
+    if (!recents.incomplete) return recents;
+    pendingCopy = undefined;
+    notice = { kind: "historyReadOnly", identity };
+    renderHistoryNotice(true);
+    return null;
+  }
+
+  function loadReviewedHistory(beforeRead) {
+    const recents = readEditableHistory();
+    if (!recents) return null;
+    const latest = JSON.stringify(recents.actions ?? []);
+    // A refresh while reading an import must not give that old file a new baseline.
+    if (latest !== displayedHistory || (beforeRead && latest !== JSON.stringify(beforeRead.actions ?? []))) {
+      showChangedHistory(recents);
+      return null;
+    }
+    if (notice?.kind !== "historyWarning") clearHistoryNotice();
+    return recents;
+  }
+
+  function saveHubRecents(recents, identity) {
+    try {
+      context.saveHubRecents(recents);
+    } catch {
+      // A failed history update must not replace or replay the native file operation.
+      pendingCopy = undefined;
+      notice = { kind: "historyWarning", identity };
+      renderHistoryNotice(true);
+      return false;
+    }
+    clearHistoryNotice();
+    return true;
+  }
 
   function saveProjectBundleRecents({
     action = "",
@@ -94,7 +201,8 @@ export function createHubProjectHistoryPanel(context) {
     note = "",
     executedAt = "",
   } = {}) {
-    const next = context.loadHubRecents();
+    const next = readEditableHistory(null);
+    if (!next) return false;
     next.bundles = pushRecentValue(next.bundles, bundlePath);
     next.compares = pushRecentValue(next.compares, comparePath);
     next.outputs = pushRecentValue(next.outputs, outputPath);
@@ -103,7 +211,7 @@ export function createHubProjectHistoryPanel(context) {
       action,
       { bundlePath, comparePath, outputPath, status, note, executedAt },
     );
-    context.saveHubRecents(next);
+    return saveHubRecents(next, null);
   }
 
   function renderRecentPathList(container, values, select) {
@@ -134,14 +242,27 @@ export function createHubProjectHistoryPanel(context) {
   }
 
   function renderHubRecents(recents = context.loadHubRecents()) {
+    pendingCopy = undefined;
     const fill = input => value => { input.value = value; input.focus(); };
     const { elements } = context;
     renderHomeProjects(recents.bundles);
-    renderRecentPathList(elements.recentBundleList, recents.bundles, fill(elements.projectBundlePath));
+    renderRecentPathList(elements.recentBundleList, recents.bundles, value => {
+      context.setProjectBundlePath(value);
+      elements.projectBundlePath.focus();
+    });
     renderRecentPathList(elements.recentCompareList, recents.compares, fill(elements.projectBundleComparePath));
     renderRecentPathList(elements.recentOutputList, recents.outputs, fill(elements.projectBundleOutPath));
     renderHistoryFilters();
+    // Pinning moves a row between lists. Its index, label and button order can all change.
+    const focus = [...historyControls].find(([, control]) => control === document.activeElement)?.[0];
+    historyControls.clear();
+    shownByAction = groupHistoryByAction(recents.actions ?? []);
     renderRecentActionHistory(sortProjectActionHistory(recents.actions ?? []));
+    renderHistoryNotice();
+    displayedHistory = JSON.stringify(recents.actions ?? []);
+    if (focus && document.activeElement === document.body) {
+      (historyControls.get(focus) ?? activeHistoryFilter())?.focus();
+    }
     context.renderHubWorkloadLibrary();
     context.renderAssistantContext();
     context.renderHubAssistantLocalCards();
@@ -152,7 +273,7 @@ export function createHubProjectHistoryPanel(context) {
       return;
     }
 
-    const filteredActions = actions.filter((entry) => matchesHistoryFilter(entry));
+    const filteredActions = actions.filter((entry) => matchesHistoryFilter(entry, context.state.historyFilter));
     const favoriteActions = filteredActions.filter((entry) => entry.pinned);
     const recentActions = filteredActions.filter((entry) => !entry.pinned);
     context.elements.favoriteActionList.innerHTML = "";
@@ -222,19 +343,45 @@ export function createHubProjectHistoryPanel(context) {
     actions.forEach((entry) => {
       const shell = document.createElement("div");
       shell.className = "hub-history-item";
-      shell.append(renderProjectActionSummary(entry), renderProjectActionControls(entry));
+      const id = controlKey(entry);
+      const remember = (role, button) => {
+        historyControls.set(id + ":" + role, button);
+        return button;
+      };
+      shell.append(remember("summary", renderProjectActionSummary(entry)), renderProjectActionControls(entry, remember));
       container.appendChild(shell);
     });
+  }
+
+  // Only translate known display labels. Never rewrite imported actions, notes or aliases.
+  function actionLabel(action) {
+    if (!Object.hasOwn(PROJECT_ACTION_LABELS, action)) return action;
+    if (action === "project create") return bundleCreationCopy(context.state.language).create;
+    return context.hubCopy().bundles?.[action.slice("project ".length)] ?? action;
+  }
+
+  function statusLabel(value) {
+    const status = projectActionStatus(value);
+    const labels = context.hubCopy().panels?.status;
+    if (status === "ok") return labels?.completed ?? status;
+    if (status === "failed" || status === "idle") return labels?.[status] ?? status;
+    return status;
   }
 
   function renderProjectActionSummary(entry) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "hub-history-item__summary desktop-shell-button-ghost";
-    const paths = [entry.bundlePath, entry.comparePath, entry.outputPath].filter(Boolean).join("  •  ");
+    const labels = context.hubCopy().bundles ?? context.hubI18n.en.bundles ?? {};
+    const paths = [
+      entry.bundlePath && `${labels.bundlePath || "Bundle path"}: ${entry.bundlePath}`,
+      entry.comparePath && `${labels.comparePath || "Compare path"}: ${entry.comparePath}`,
+      entry.outputPath && `${labels.outputPath || "Output path"}: ${entry.outputPath}`,
+    ].filter(Boolean).join("  •  ");
     const time = context.formatProjectActionTime(entry.executedAt);
-    const details = summarizeProjectActionResult(entry.note) || paths || "No stored paths";
-    const title = entry.pinned && entry.favoriteLabel ? entry.favoriteLabel : entry.action;
+    const details = [summarizeProjectActionResult(entry.note), paths].filter(Boolean);
+    const action = actionLabel(entry.action);
+    const title = entry.pinned && entry.favoriteLabel ? entry.favoriteLabel : action;
     const heading = document.createElement("div");
     heading.className = "hub-history-item__heading";
     const titleElement = document.createElement("strong");
@@ -243,7 +390,7 @@ export function createHubProjectHistoryPanel(context) {
     meta.className = "hub-history-item__meta";
     const badge = document.createElement("span");
     badge.className = projectActionStateClass(entry.status);
-    badge.textContent = entry.status || "idle";
+    badge.textContent = statusLabel(entry.status);
     meta.appendChild(badge);
     if (time) {
       const timeElement = document.createElement("span");
@@ -255,26 +402,33 @@ export function createHubProjectHistoryPanel(context) {
     if (entry.pinned && entry.favoriteLabel) {
       const alias = document.createElement("span");
       alias.className = "hub-history-item__alias";
-      alias.textContent = entry.action;
+      alias.textContent = action;
       button.appendChild(alias);
     }
-    const detailsElement = document.createElement("span");
-    detailsElement.textContent = details;
-    button.appendChild(detailsElement);
+    if (!details.length) details.push(context.hubCopy().dynamic?.historyNoPaths || "No saved paths");
+    for (const text of details) {
+      const detail = document.createElement("span");
+      detail.textContent = text;
+      button.appendChild(detail);
+    }
     button.addEventListener("click", () => restoreProjectActionWithNotice(entry));
     return button;
   }
 
-  function renderProjectActionControls(entry) {
+  function renderProjectActionControls(entry, remember) {
     const controls = document.createElement("div");
     controls.className = "hub-history-item__controls";
-    controls.append(renderRestoreButton(entry));
+    controls.append(remember("restore", renderRestoreButton(entry)));
 
     if (entry.pinned) {
-      controls.append(renderRenameButton(entry), renderCopyCliButton(entry), renderCopyPythonButton(entry));
+      controls.append(remember("label", renderRenameButton(entry)));
+      const command = buildProjectCliCommand(entry);
+      const stub = buildPythonMacroStub(entry);
+      if (command) controls.append(remember("cli", renderCopyButton(entry, "CLI", command)));
+      if (stub) controls.append(remember("python", renderCopyButton(entry, "Pwdt", stub)));
     }
 
-    controls.append(renderPinButton(entry), renderRerunButton(entry));
+    controls.append(remember("pin", renderPinButton(entry)), remember("rerun", renderRerunButton(entry)));
     return controls;
   }
 
@@ -319,27 +473,32 @@ export function createHubProjectHistoryPanel(context) {
     return button;
   }
 
-  function renderCopyCliButton(entry) {
+  function renderCopyButton(entry, format, text) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "desktop-shell-button-ghost";
-    button.textContent = context.hubCopy().dynamic?.actionCopyCli || context.hubI18n.en.dynamic?.actionCopyCli || "Copy CLI";
-    button.addEventListener("click", () => {
-      void copyProjectCliCommand(entry, { setProjectBundleOutput: context.setProjectBundleOutput });
+    const labels = context.hubCopy().dynamic ?? {};
+    if (format === "CLI") {
+      button.textContent = labels.actionCopyCli || context.hubI18n.en.dynamic?.actionCopyCli || "Copy CLI";
+    } else {
+      button.textContent = labels.actionCopyPython || context.hubI18n.en.dynamic?.actionCopyPython || "Copy Pwdt stub";
+      button.title = labels.historyStubTip || "Hub only copies a launcher stub; run full Pwdt in Workbench.";
+    }
+    button.addEventListener("click", async () => {
+      clearHistoryNotice();
+      const request = { identity: controlKey(entry), format };
+      pendingCopy = request;
+      const copied = await copyHistoryText(text);
+      if (pendingCopy !== request) return;
+      pendingCopy = undefined;
+      notice = { ...request, kind: copied ? "historyCopied" : "historyCopyFailed" };
+      renderHistoryNotice(document.activeElement === button || document.activeElement === document.body);
     });
     return button;
   }
 
-  function renderCopyPythonButton(entry) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "desktop-shell-button-ghost";
-    button.textContent = context.hubCopy().dynamic?.actionCopyPython || context.hubI18n.en.dynamic?.actionCopyPython || "Copy Pwdt stub";
-    button.title = "Hub only copies a launcher stub; run full Pwdt in Workbench.";
-    button.addEventListener("click", () => {
-      void copyPythonMacroStub(entry, { setProjectBundleOutput: context.setProjectBundleOutput });
-    });
-    return button;
+  function activeHistoryFilter() {
+    return context.elements.historyFilterButtons.find(button => button.dataset.historyFilter === context.state.historyFilter);
   }
 
   function renderHistoryFilters() {
@@ -351,60 +510,32 @@ export function createHubProjectHistoryPanel(context) {
     });
   }
 
-  function matchesHistoryFilter(entry) {
-    switch (context.state.historyFilter) {
-      case "failed":
-        return entry.status === "failed";
-      case "inspect":
-        return entry.action === "project inspect";
-      case "normalize":
-        return entry.action === "project normalize";
-      case "diff":
-        return entry.action === "project diff";
-      case "all":
-      default:
-        return true;
+  function updateFavorite(entry, changes) {
+    // Re-read after the prompt too: the same command and path can now describe a newer result.
+    const identity = controlKey(entry);
+    const recents = readEditableHistory(identity);
+    if (!recents) return false;
+    const key = actionIdentity(entry);
+    const shown = shownByAction.get(key) ?? [];
+    const index = shown.indexOf(entry);
+    const matches = (recents.actions ?? []).filter(candidate => actionIdentity(candidate) === key);
+    if (index < 0 || JSON.stringify(matches) !== JSON.stringify(shown)) {
+      showChangedHistory(recents, shown.length === 1 && matches.length === 1 ? identity : undefined);
+      return false;
     }
+    const current = matches[index];
+    recents.actions = recents.actions.map(candidate => candidate === current ? { ...current, ...changes } : candidate);
+    return saveHubRecents(recents, identity);
   }
 
   function togglePinnedProjectAction(entry) {
-    const recents = context.loadHubRecents();
-    const identity = actionIdentity(entry);
-    recents.actions = (recents.actions ?? []).map((candidate) => {
-      if (actionIdentity(candidate) !== identity) {
-        return candidate;
-      }
-
-      return {
-        ...candidate,
-        pinned: !candidate.pinned,
-        favoriteLabel: candidate.pinned ? "" : candidate.favoriteLabel,
-      };
-    });
-    context.saveHubRecents(recents);
+    if (!updateFavorite(entry, { pinned: !entry.pinned, favoriteLabel: entry.pinned ? "" : entry.favoriteLabel })) return;
     context.setProjectBundleOutput(`${entry.pinned ? "unpinned" : "pinned"} ${entry.action}`);
   }
 
   function renamePinnedProjectAction(entry) {
-    const currentLabel = String(entry.favoriteLabel || "");
-    const nextLabel = window.prompt("Favorite label", currentLabel || entry.action);
-    if (nextLabel === null) {
-      return;
-    }
-
-    const recents = context.loadHubRecents();
-    const identity = actionIdentity(entry);
-    recents.actions = (recents.actions ?? []).map((candidate) => {
-      if (actionIdentity(candidate) !== identity) {
-        return candidate;
-      }
-
-      return {
-        ...candidate,
-        favoriteLabel: String(nextLabel || "").trim(),
-      };
-    });
-    context.saveHubRecents(recents);
+    const nextLabel = window.prompt(context.hubCopy().dynamic?.historyFavoriteLabel || "Favorite label", entry.favoriteLabel || entry.action);
+    if (nextLabel === null || !updateFavorite(entry, { favoriteLabel: nextLabel.trim() })) return;
     context.setProjectBundleOutput(`updated label for ${entry.action}`);
   }
 
@@ -415,15 +546,17 @@ export function createHubProjectHistoryPanel(context) {
         context.hubCopy().dynamic?.restoredActionContext
           || context.hubI18n.en.dynamic?.restoredActionContext
           || "restored {action} context",
-        { action: entry.action },
+        { action: actionLabel(entry.action) },
       ),
     );
   }
 
   function restoreProjectActionContext(entry) {
-    context.elements.projectBundlePath.value = entry.bundlePath || "";
+    pendingCopy = undefined;
     context.elements.projectBundleComparePath.value = entry.comparePath || "";
     context.elements.projectBundleOutPath.value = entry.outputPath || "";
+    // Notify observers once, after all three fields describe the same choice.
+    context.setProjectBundlePath(entry.bundlePath || "");
   }
 
   async function rerunProjectActionEntry(entry) {
@@ -439,6 +572,7 @@ export function createHubProjectHistoryPanel(context) {
   async function runProjectBundleAction({ action, command, payload, outputTarget, successOutput }) {
     return executeProjectBundleAction({
       action,
+      language: context.state.language,
       command,
       payload,
       invokeTauri: context.invokeTauri,
@@ -452,10 +586,13 @@ export function createHubProjectHistoryPanel(context) {
   }
 
   return {
+    loadReviewedHistory,
+    reportHistoryImport,
     renderEmptyHistoryState,
     renderHistoryFilters,
     renderHubRecents,
     runProjectBundleAction,
+    saveHubRecents,
     saveProjectBundleRecents,
   };
 }

@@ -6,22 +6,33 @@ function topLevelBlock(root, selector) {
   return node?.parentElement === root ? node : null;
 }
 
+function sectionTabs(root) {
+  const tabs = Array.from(root.querySelectorAll("[data-installer-section-target]"));
+  const sections = Array.from(root.querySelectorAll("[data-installer-section]"));
+  const names = new Set(sections.map(section => section.dataset.installerSection));
+  const available = tabs.filter(tab => !tab.hidden && !tab.matches(":disabled") && names.has(tab.dataset.installerSectionTarget));
+  return { tabs, sections, available };
+}
+
 export function activateSection(root, name) {
-  root.querySelectorAll("[data-installer-section-target]").forEach((button) => {
+  const { tabs, sections, available } = sectionTabs(root);
+  if (!available.some(tab => tab.dataset.installerSectionTarget === name)) return;
+  const changing = root.dataset.activeInstallerSection !== name;
+  tabs.forEach((button) => {
     const active = button.dataset.installerSectionTarget === name;
     button.classList.toggle("installer-section-tab--active", active);
     button.setAttribute("aria-selected", String(active));
     button.tabIndex = active ? 0 : -1;
   });
-  root.querySelectorAll("[data-installer-section]").forEach((section) => {
+  sections.forEach((section) => {
     const active = section.dataset.installerSection === name;
     section.classList.toggle("installer-panel-section--active", active);
     section.hidden = !active;
-    if (active) {
+    if (active && changing) {
       section.scrollTop = 0;
     }
   });
-  root.dataset.activeInstallerSection = name;
+  if (changing) root.dataset.activeInstallerSection = name;
 }
 
 export function mountInstallerPanelSections(root, config) {
@@ -69,24 +80,22 @@ export function mountInstallerPanelSections(root, config) {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
       return;
     }
-    const tabs = Array.from(nav.querySelectorAll("[data-installer-section-target]"));
-    const current = Math.max(0, tabs.indexOf(document.activeElement));
-    const nextIndex = event.key === "Home"
-      ? 0
-      : event.key === "End"
-        ? tabs.length - 1
-        : (current + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
-    const next = tabs[nextIndex];
+    const { available: tabs } = sectionTabs(root);
+    if (!tabs.length) return;
+    const current = tabs.indexOf(document.activeElement);
+    let next = tabs[0];
+    if (event.key === "End") next = tabs.at(-1);
+    if (event.key === "ArrowRight") next = tabs[current + 1] ?? tabs[0];
+    if (event.key === "ArrowLeft") next = tabs.at(Math.max(0, current) - 1);
     event.preventDefault();
-    next?.focus();
-    if (next?.dataset.installerSectionTarget) {
-      activateSection(root, next.dataset.installerSectionTarget);
-    }
+    next.focus();
+    activateSection(root, next.dataset.installerSectionTarget);
   });
 
   const header = root.querySelector(":scope > .section-header");
   header?.insertAdjacentElement("afterend", nav);
   root.classList.add("panel--sectioned");
   root.dataset.installerSectionsMounted = "true";
-  activateSection(root, config.defaultSection || config.sections[0]?.name);
+  const initial = config.sections.find(item => item.name === config.defaultSection) ?? config.sections[0];
+  if (initial) activateSection(root, initial.name);
 }

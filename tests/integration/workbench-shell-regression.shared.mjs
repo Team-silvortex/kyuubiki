@@ -106,12 +106,14 @@ function workbenchMockSource(editorUrl) {
             return {
               rendered: "frontend healthy | orchestrator healthy | agents healthy",
               summary: {
-                overall_status: "healthy",
-                entries: [],
+                deployment_mode: "local", control_mode: "standalone", authority_mode: "self_directed",
+                frontend_status: "running", orchestrator_status: "running",
+                agents: [], agent_count: 0, active_agent_count: 0,
               },
             };
           case "read_runtime_log": {
-            const service = payload?.payload?.service || payload?.service || "frontend";
+            const service = payload?.payload?.service;
+            if (!service) throw new Error("missing runtime log service");
             return {
               service,
               rendered: service + " log mock",

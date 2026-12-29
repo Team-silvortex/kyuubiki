@@ -61,9 +61,9 @@ defmodule KyuubikiWeb.Orchestra.WorkflowJobRunner do
         claim,
         graph,
         input_artifacts,
-        context,
+        Map.drop(context, ["study_session", "study_incarnation"]),
         response_options,
-        resolver
+        {resolver, envelope["study_session"]}
       )
     end
   end
@@ -127,9 +127,16 @@ defmodule KyuubikiWeb.Orchestra.WorkflowJobRunner do
           {:ok, pid()} | :error | {:error, :workflow_runner_registry_unavailable}
   def running(job_id) when is_binary(job_id) do
     case lookup(job_id) do
-      [{pid, _claim}] when is_pid(pid) -> {:ok, pid}
-      {:error, _} = error -> error
-      _ -> :error
+      # A monitor can receive :DOWN before the local Registry processes its
+      # exit signal. A dead entry no longer owns the unique key.
+      [{pid, _claim}] when is_pid(pid) ->
+        if Process.alive?(pid), do: {:ok, pid}, else: :error
+
+      {:error, _} = error ->
+        error
+
+      _ ->
+        :error
     end
   end
 
@@ -180,7 +187,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowJobRunner do
          input_artifacts,
          orchestration_context,
          response_options,
-         resolver
+         {resolver, study_session}
        ) do
     timeout_ms = watchdog_job_timeout_ms()
 
@@ -192,6 +199,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowJobRunner do
           orchestration_context,
           fn progress -> apply_progress(job_id, claim, progress) end,
           response_options,
+          study_session: study_session,
           resolve_prior_solve: resolver,
           recover_native_results: claim["generation"] > 1,
           native_dispatch_evidence: fn action ->
@@ -210,6 +218,14 @@ defmodule KyuubikiWeb.Orchestra.WorkflowJobRunner do
       end)
 
     case await_execution(task, job_id, claim, timeout_ms) do
+      {:ok, {:study_paused, json, receipts}} ->
+        case await_terminal_commit(fn ->
+               WorkflowRecoveryCoordinator.park(job_id, claim, json, receipts)
+             end) do
+          :ok -> :ok
+          error -> completion_error(job_id, claim, error)
+        end
+
       {:ok, {:ok, result}} ->
         complete_job(job_id, claim, graph, result, response_options)
 

@@ -1,8 +1,34 @@
 import type { HeadlessActionRisk, HeadlessActionGuidanceNote, HeadlessLocalizedText } from "../api/headless-handoff-types";
+import type { WorkbenchScriptMacroStep } from "./workbench-script-runtime-types";
 
 export type { HeadlessActionGuidanceNote, HeadlessLocalizedText };
 
 export type PayloadObject = Record<string, unknown>;
+
+export function readWorkflowStep(value: unknown): WorkbenchScriptMacroStep | "action" | "payload" {
+  const row = value as { action?: unknown; payload?: unknown } | null;
+  if (typeof row?.action !== "string" || !row.action.trim()) return "action";
+  if (row.payload === undefined) return { action: row.action };
+  if (!row.payload || typeof row.payload !== "object" || Array.isArray(row.payload)) return "payload";
+  return { action: row.action, payload: row.payload as PayloadObject };
+}
+
+// A bridge is one document. Filtering broken rows would change positional references.
+export function inspectFrontendBridge(payload?: PayloadObject | null):
+  | { steps: WorkbenchScriptMacroStep[] }
+  | { field: "steps" | "step_count" }
+  | { field: "action" | "payload"; position: number } {
+  const rows = payload?.steps;
+  if (!Array.isArray(rows) || rows.length === 0) return { field: "steps" };
+  if (payload?.step_count !== undefined && payload.step_count !== rows.length) return { field: "step_count" };
+  const steps: WorkbenchScriptMacroStep[] = [];
+  for (const [index, value] of rows.entries()) {
+    const step = readWorkflowStep(value);
+    if (typeof step === "string") return { field: step, position: index + 1 };
+    steps.push(step);
+  }
+  return { steps };
+}
 
 export type DraftStep = {
   id: string;

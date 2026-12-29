@@ -2,7 +2,7 @@
 
 This is the active-status entrypoint, not an accumulated release diary.
 The current development point in this line is `daji 3.10.6`.
-The current [source revision](version-line.md#source-revisions) is `daji 3.10.6.a`.
+The current [source revision](version-line.md#source-revisions) is `daji 3.10.6.b`.
 Read the [HTML chapter](book-ch02-version-line.html) for a WebView-friendly
 summary, or choose a task in the [documentation map](README.md).
 
@@ -27,12 +27,12 @@ they are not a claim that every screen has been translated.
 
 ## Version And Evidence Ledger
 
-Reviewed December 27, 2026. Distinguish these identities before reproducing a run:
+Reviewed December 29, 2026. Distinguish these identities before reproducing a run:
 
 | Identity | Recorded state | Authority |
 | --- | --- | --- |
 | Active product line | `daji 3.x`, calibration profile `daji-3-10-automation` | [Version policy](../config/version-line-policy.json), [brand](../assets/brand/brand.json) |
-| Source revision | `3.10.6.a`, based on `0bbdf813` | [Changes](../CHANGELOG.md); [book manifest](book-manifest.json) |
+| Source revision | `3.10.6.b`, based on `3c78965e` | [Changes](../CHANGELOG.md); [book manifest](book-manifest.json) |
 | Packaging and shipping baseline | `3.10.6` | [Release snapshot](../releases/snapshots/3.10.6.json) |
 | Sealed lab candidate | `3.8.4`, RC1 build 3080401; new build configuration 3080501 has no installation evidence | [Operator card for the sealed build](lab-workbench-rc1-card.html) |
 | macOS installation | `3.10.6`, three arm64 apps and matching runtime, verified December 27 | [Installation snapshot](../releases/snapshots/3.10.6.json), [installed startup receipts](../releases/usability-evidence/3.10.6/macos-installed-desktop-smoke-atomic.json) |
@@ -57,6 +57,7 @@ These are design boundaries, not additional installed acceptance results.
 
 | Area | Retained change | Scope |
 | --- | --- | --- |
+| Study handoff | [Send a draft for one solve](tutorial-headless-rust.html#study-return) or [continue one graph through Workbench, Rust and Workbench](tutorial-headless-rust.html#study-session). | Development tree on `3c78965e`. Two graphs, service restart at a committed pause, one SQLite store and two local Agents. Not an installed, cross-machine or mid-solve recovery trial. |
 | First study | Start a cantilever study from Hub or Workbench, refine feasible thicknesses, compare [individual and combined changes](lab-first-pilot.html#sensitivity), and reopen verified sweeps offline. | End-loaded rectangular beams under linear elasticity. The example ranges are not measured tolerances or a manufacturing approval. |
 | Experiment design | [Screen manufacturable thicknesses](lab-first-pilot.html#optimization), [choose spans and probes](lab-first-pilot.html#plan-joint) and check stiffness and fixture motion against a third load. | The examples use simulated fixture motion, not contact simulation or physical clamp measurements. |
 | Sequential measurement | [Resume from the journal](lab-first-pilot.html#sequence-log), recheck the baseline and [compare follow-up tests](lab-first-pilot.html#sequence-stress) across fixture changes. | The walkthrough uses simulated readings. A proposed measurement is not an observation. |
@@ -252,18 +253,23 @@ earlier report counts must not be added.
 
 ## Current Acceptance Queue
 
-The [December 27 recalibration](../reports/tensor-recalibration-20261227.md)
+The [December 29 recalibration](../reports/tensor-recalibration-20261229.md)
 covers 13 modules and 12 paradigms. All 81 required coordinates have structural
-evidence. Of 220 required dimension grades, 193 meet target; 60/104 named
-scenarios do. A coordinate needs both: 49/81 meet all targets. Of the 32
+evidence. Of 220 required dimension grades, 193 meet target. The previous
+63/108 scenario results stand. The new installed check for [changing one
+condition and handing back the task](book-ch03-architecture-boundaries.html#changed-goal)
+is open: 63/109. A coordinate needs both grades and scenarios:
+49/81 meet all targets. Of the 32
 open coordinates, 25 are P0. A separate P0 usability decision is still open.
 Readiness remains `blocked`. These are not code coverage percentages.
 
 The [programmable GUI](book-ch03-architecture-boundaries.html#tensor-calibration)
-meets 11/13 named scenarios but none of its four owners meets every required
-grade. Installed cloud execution and a signed edit after takeover now have
-separate receipts. Retrying the same Installer inspection after a missing
-acknowledgement and resuming with a fresh model after a cold restart remain open.
+meets 11/14 named scenarios but none of its four owners meets every required
+grade. The [installed model handoff](../reports/installed-optical-cold-resume-3106.md)
+finished one study after all three apps quit; two earlier studies stopped at
+5/6. It did not qualify rejection of a superseded checkpoint or reconciliation
+of an uncertain write on that build. Retrying the same Installer inspection
+after a missing acknowledgement is a separate open scenario.
 The [November 27 beam run](../reports/tensor-recalibration-20261127.md)
 does not qualify an installed Lese journey. Generate the current queue:
 

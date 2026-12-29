@@ -6,7 +6,14 @@ README.
 - `version-line-policy.schema.json` defines the global 21-minor, 10-patch
   cadence and the active-to-next codename transition contract
 - `job.schema.json` is for durable job state
-- `progress-event.schema.json` is for streamed runtime updates
+- `study-session.schema.json` describes a portable receipt for one asynchronous
+  composite workflow. Its `#/$defs/start` and `#/$defs/advance` are the two
+  write bodies. Workbench and the Rust SDK also check the cross-field
+  invariants against `sdks/rust/fixtures/study-session.paused.json`. Only the
+  connected Orchestra can resume the private checkpoint.
+- `progress-event.schema.json` is for streamed runtime updates. Only Orchestra
+  can publish a `paused` job together with its study checkpoint; a worker
+  progress event cannot enter or leave that state.
 - `headless-execution-summary.schema.json` defines the run-level projection
   that folds submit, wait, and result-fetch observations into one latest
   timeline per job without copying full solver payloads

@@ -100,6 +100,68 @@ test("following the beam in Workbench does not depend on Lese scripts or their c
   assertNoDependencyPath("lib/scripting/guided-beam-port.ts", /\/leselang-/);
 });
 
+function assertHostFree(entries, allowSharedArchive = false) {
+  const modules = new Set(entries);
+  // Follow emitted imports only: sharing a wire/client type must not load its implementation.
+  for (const file of modules) {
+    const absolute = path.join(src, file);
+    const { outputText } = ts.transpileModule(readFileSync(absolute, "utf8"), {
+      fileName: absolute, compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+    });
+    assert.doesNotMatch(outputText, /["']use client["']|\b(window|document|localStorage|sessionStorage|navigator)\s*\??\.|\bfetch\s*\(/,
+      file + " acquired a host effect");
+    for (const { fileName } of ts.preProcessFile(outputText, true, true).importedFiles) {
+      assert.doesNotMatch(fileName, /^(?:react(?:-dom)?(?:\/|$)|@tauri-apps\/|node:|next\/)/, file + " -> " + fileName);
+      if (!fileName.startsWith(".") && !fileName.startsWith("@/")) continue;
+      const resolved = ts.resolveModuleName(fileName, absolute, options, ts.sys, cache).resolvedModule;
+      assert.ok(resolved, file + " -> " + fileName);
+      const target = relative(resolved.resolvedFileName);
+      const sharedCodec = allowSharedArchive && /^\.\.\/\.\.\/desktop-shared\/src\/harness-[\w-]+\.ts$/.test(target);
+      if (!sharedCodec) assert.doesNotMatch(target, /^(?:\.\.\/|components\/|app\/|lib\/(?:scripting|assistant)\/|lib\/api\/(?:core|backend-target|auth-context|.*-client)\.ts$)/,
+        file + " -> " + target);
+      modules.add(target);
+    }
+  }
+}
+
+test("study exchange and batch execution can run without a GUI, VM, storage or default backend", () => {
+  assertHostFree([
+    "lib/workbench/study-request.ts", "lib/workbench/study-exchange.ts",
+    "lib/workbench/documents.ts",
+    "lib/workbench/headless-workflow-backend-service-core.ts",
+    "lib/workbench/study-transfer.ts", "lib/workbench/headless-execution-core.ts",
+    "lib/workbench/study-session.ts", "lib/workbench/study-session-desk.ts",
+  ]);
+});
+
+test("project state and study grants share no host or authority; archive reads have no editor effects", () => {
+  for (const file of ["lib/workbench/project-binding.ts", "lib/workbench/study-control.ts"]) {
+    assert.deepEqual([...directDependencies(file)], [], file);
+  }
+  assertHostFree(["lib/workbench/project-context.ts", "lib/workbench/study-control.ts"]);
+  assertHostFree(["lib/workbench/study-archive.ts"], true);
+  assertNoDependencyPath("lib/workbench/study-archive.ts",
+    /(?:study-control|project-context|editor-study-host|assistant-session)\.ts$/);
+  for (const file of ["harness-run.ts","harness-editor-session.ts","harness-project-checkpoint.ts"]) {
+    const source = readFileSync(path.join(src, "lib/scripting", file), "utf8");
+    assert.doesNotMatch(source, /\b(?:window|Window|document|localStorage|sessionStorage|__kyuubiki\w*)\b|\bfetch\s*\(|api\/(?:auth-context|authority-document-lifecycle|.*-client)/, file);
+  }
+});
+
+test("headless panels use host document ports instead of browser files or direct API calls", () => {
+  for (const name of ["study-transfer.tsx", "study-session.tsx", "headless-workflow-panel.tsx", "headless-workflow-panel-controls.tsx",
+    "headless-handoff-history.tsx", "headless-handoff-controller.ts", "workflow-documents.ts"]) {
+    const file = "components/workbench/workbench-" + name;
+    for (const dep of directDependencies(file)) {
+      assert.doesNotMatch(dep, /workbench-file-helpers|workbench-workflow-builder-utils|workbench-controller-services/,
+        file + " -> " + dep);
+    }
+    const code = readFileSync(path.join(src, file), "utf8");
+    assert.doesNotMatch(code, /\b(File|FileReader|Blob|localStorage|sessionStorage)\b|\bfetch\s*\(|type=["']file["']|URL\.createObjectURL/,
+      file + " acquired a platform operation");
+  }
+});
+
 test("state cannot reach controllers, views or the plan executor through a helper or type alias", () => {
   assertNoDependencyPath("components/workbench/workbench-root-state.ts",
     /\.tsx$|-(?:composition|controllers?|controller-services|automation-host|assistant-execution)\.ts$|\/(?:assistant-session|openai-compatible)\.ts$/);

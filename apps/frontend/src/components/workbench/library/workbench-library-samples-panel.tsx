@@ -94,13 +94,14 @@ export function WorkbenchLibrarySamplesPanel({
         <>
           <p className="card-copy">{labels.historyHint}</p>
           <div className="form-grid compact">
-            <label>
+            <div className="field-label" role="group" aria-label={labels.studyDomain}>
               <span>{labels.studyDomain}</span>
               <div className="button-row">
                 {sampleDomainOptions.map((option) => (
                   <button
                     key={option.key}
                     aria-label={`workbench-sample-domain:${option.key}`}
+                    aria-pressed={selectedSampleDomain === option.key}
                     className={`ghost-button ghost-button--compact${selectedSampleDomain === option.key ? " ghost-button--active" : ""}`}
                     onClick={() => setSelectedSampleDomain(option.key)}
                     type="button"
@@ -109,7 +110,7 @@ export function WorkbenchLibrarySamplesPanel({
                   </button>
                 ))}
               </div>
-            </label>
+            </div>
           </div>
           <div className="history-list sample-group-list">
             {groupedSampleRows.length === 0 ? <p className="card-copy">{labels.noDomainStudies}</p> : null}

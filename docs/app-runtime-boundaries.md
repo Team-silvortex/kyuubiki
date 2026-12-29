@@ -369,15 +369,145 @@ The boundary rule is strict:
 - SDKs call backend contracts directly rather than driving Workbench controls
 - no backend service may require Workbench component structure to be present
 
-Headless execution follows the same rule. The browser-side runner in
-`apps/frontend/src/lib/scripting/workbench-headless-execution.ts` accepts
-`HeadlessExecutionBackendClients` so generated scripts, tests, and future SDK
-bridges can supply runtime, project, and result clients without importing the
-Workbench UI tree.
-The Workbench headless workflow panel also talks through
-`apps/frontend/src/lib/workbench/headless-workflow-backend-service.ts` so agent
-discovery and orchestra handoff management stay behind replaceable runtime and
-handoff clients.
+## Workbench and headless exchange
+
+The UI, Lese and the Rust SDK do not call one another's controls. They exchange
+the submitted job and its receipt. Paths below are relative to
+`apps/frontend/src/`.
+
+- `lib/workbench/study-request.ts` and `study-exchange.ts` own draft identity,
+  receipt checks and readback. Manual transfer and the Lese adapter open the
+  same exchange. A receipt is a claim, not authority to publish: read the job
+  and result from the current backend, preview, then recheck before display.
+  A followed editor cannot grant a second publisher.
+- `lib/workbench/headless-execution-core.ts` binds the required client methods
+  for the whole batch before the first write. A partial host never borrows
+  missing operations from the browser. This is not a distributed transaction:
+  losing the target after submission stops further work, not the remote job.
+  Reconcile a pending write rather than automatically resubmitting it.
+- `lib/workbench/headless-workflow-backend-service-core.ts` composes injected
+  clients and validates returned handoff identities. Its browser adapter in
+  `headless-workflow-backend-service.ts` supplies the real clients and captures
+  the active connection. Panels receive this service
+  and document operations from `components/workbench/workbench-controller-services.ts`.
+  Governance snapshots describe configured credentials with booleans, not
+  token values.
+- `components/workbench/workbench-headless-handoff-controller.ts` owns row
+  selection and refresh ordering. A late response cannot select another row.
+  Closing the owner during discovery prevents submission; closing it after
+  dispatch does not revoke the remote task.
+- `lib/workbench/documents.ts` carries text, filenames and cancellation. The
+  browser picker and downloads live in `components/workbench/workbench-file-helpers.ts`.
+  A missing operation hides its controls. A cancelled chooser or declined save
+  is not a successful transfer. A browser reports `download-requested`, not
+  a confirmed save. Only a host that confirms the write can report `saved`.
+  Before dispatch, cancelling releases the proposed name. After dispatch,
+  the same document port keeps it busy until the host replies, even when the
+  panel closes. Another file or review action remains available. This is not
+  a disk lock, cross-process recovery or proof of a successful save.
+  Dispatch preferences belong to one handoff
+  and must still name a candidate for the same step.
+
+Run `node tests/integration/workbench-study-transfer-live.mjs` from the repo
+root after building the frontend and test runtime. It closes the original page,
+solves once through the SDK, reopens Workbench, checks stale/cancelled receipts,
+then reads the same result through a two-step imported workflow. It asserts the
+job count and observed Agent starts rather than inferring success from the UI.
+
+### Composite workflow sessions
+
+For a [segmented graph](tutorial-headless-rust.html#study-session), the
+[v1 receipt](../schemas/study-session.schema.json) identifies one job on the
+original Orchestra. Unlike a draft transfer, opening it cannot submit a new
+graph. Workbench's `lib/workbench/study-session.ts` and the Rust SDK's
+`study_session` module use the same three operations:
+
+| Operation | What changes |
+| --- | --- |
+| Start with a fresh, previously recorded ID | One job receives the graph, inputs and first stop. Only replay-safe workflows qualify. |
+| Read by ID | Nothing. Compare the receipt with the connected service. If a write lost its reply, reconcile here before any further action. |
+| Advance a reviewed pause | One caller can claim the matching revision and execution digest. The next segment starts at the actual number of resolved nodes, including conditional skips. |
+
+Only Orchestra stores the scheduler cursor and intermediate artifacts. It
+drains parallel solves together and commits the pause and checkpoint in the
+same transaction. Ordinary progress cannot resume or cancel a parked job.
+The controller label records the source of a segment, not permission to act.
+The host supplies a fresh connection and authority; closing it stops only its
+local observer. At completion the receiving client checks the ordered node
+outcomes against the original job before exposing results.
+
+The [wire operations](workflow-graph.md#continue-one-graph-across-clients)
+use the original service's read and write policies independently. A receiver
+must record the imported ID before its first write too. A lost response or
+conflicting revision calls for **Check ID**, never an automatic second POST.
+
+Workbench snapshots the draft at **Use current draft** and keeps its own copy
+of each reviewed receipt. Cancelling a picker or rejecting malformed local
+JSON preserves the review and its chosen stop. A changed service revision or
+lost workspace ownership invalidates the review instead. The Rust example's
+offline `--check` reads a file without a service; it cannot certify that a
+revision is still current.
+
+The [live regression](../tests/integration/workbench-study-session-live.mjs)
+restarts an isolated service on the same database. It compares each graph
+with an uninterrupted run, including the Agent start counts and the complete
+node trace except elapsed time. The [December 28 comparison](../reports/tensor-recalibration-20261228.md)
+uses a development browser and the Rust SDK, not an installed WebView.
+This is not a guarantee of exactly-once
+external effects during a mid-solve crash or of migration across databases.
+
+### What survives changing hosts?
+
+| Lifetime | Owner | What a new host receives |
+| --- | --- | --- |
+| Project records | Project service, Lese assets and job history | Saved versions, scripts and receipts, after independent readback. A Hub bookmark is only a locator. |
+| Composite job | Orchestra and its recovery store | A portable, revisioned receipt. The checkpoint stays on the service, not in the file. |
+| Editor attachment | `project-context.ts` around `project-binding.ts` | Within a session, the committed project/model/version IDs. Drafts, pending loads, subscriptions and the right to apply an old response do not transfer. |
+| File operation | `documents.ts`, per document port and proposed filename | Reopening a panel on that port can see a pending write. A different port does not inherit its reservations or the ability to confirm the new draft from the old reply. |
+| Automation approval | `study-control.ts` | Nothing. A new runner must acquire its own approval. Pausing, hiding and manual takeover do not cancel jobs already sent. |
+| Host resources | `editor-study-host.ts`, `editor-study-port.ts` and `harness-host.ts` | Nothing. The host provides the current editor, clock, endpoint, message channel and storage clients. Detaching closes the local control path, not the project. |
+
+The [changed-goal design](book-ch03-architecture-boundaries.html#changed-goal)
+distinguishes continuing within an effective delegation from transferring
+that authority to someone else. A new runner does not inherit approval from
+the project file. In particular, opening the right record and receiving
+permission to act on it are two different decisions.
+
+For the [three-trial handoff](tutorial-first-research.html#optical-cold-handoff),
+Hub can use its local index or accept an explicit `projectId#digest` in Advanced.
+Both hosts must already have access to the same project library. The reference
+does not select an endpoint, carry credentials, or copy the project. Workbench
+checks the script snapshot, versions, jobs, results and unresolved saves before
+requesting a new plan. Reading a checkpoint never executes its scripts.
+
+Two readers can both reach planning. Only the winner of the revision-checked
+claim can submit a continuation. This prevents duplicate continuation jobs,
+not duplicate planning costs. A missing acknowledgement or changed head
+requires reconciliation; an old reference is not a general retry button.
+If the editor is replaced while waiting for a plan, its visit disconnects
+without waiting for the planner. Before the claim is written, the saved
+checkpoint is still available to a separately approved visit. This does
+not mean a provider cancelled or refunded a pending request.
+On exit, outstanding archive reads are cancelled. A submitted script update
+may still commit. The old view cannot adopt its acknowledgement or declare
+the task complete after another editor replaces it.
+
+The same control boundary is used by the standalone field, stand and truss
+visits. Each has its own entry conditions and deadline. A local visit does not
+inherit a Hub approval, even when both clients use the same project library.
+
+Run `KYUUBIKI_COLD_PROBE=portable node tests/integration/hub-harness-cold-resume.mjs`
+with the desktop test prerequisites to exercise another empty Hub profile.
+After restarting services, the same test runs the archive reader without a
+browser, with a GET-only connection to the test library. It compares job IDs
+against the independent audit, checks that neither Agent started work, and
+rejects the consumed reference after the GUI finishes. See `reader.json` and
+`reader-reused.json` in the run's evidence directory. This is a reader test,
+not a second writer or a new CLI.
+Use `race` for two contenders, `lost-claim` or `lost-solve` for missing replies,
+`detached-planning` for a replaced editor before the first continuation write,
+or `detached` to retire the editor after the last write but before confirmation.
+This uses local services and planner/IPC fixtures, not a mobile deployment.
 
 ## Architectural Consequences
 

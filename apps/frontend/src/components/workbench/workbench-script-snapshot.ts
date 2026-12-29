@@ -1,6 +1,6 @@
 import type { WorkbenchScriptSnapshot } from "@/lib/scripting/workbench-script-runtime";
 import { readWorkspaceStoreManifestResult } from "@/lib/workbench/store-manifest";
-import { workbenchLibraryRecordSources } from "./workbench-library-record-source";
+import { projectCatalogState } from "./workbench-library-record-source";
 import type { WorkbenchRootState } from "./workbench-root-state";
 import type { WorkbenchSession } from "./workbench-session-composition";
 
@@ -63,8 +63,7 @@ export function readWorkbenchScriptSnapshot(
     hasResult: hasAnyResult,
     jobStatus: workspace.job?.status ?? null,
     projectCount: workspace.projects?.length ?? 0,
-    projectCatalogLoaded: Boolean(workbenchLibraryRecordSources.sourceOf(workspace.projects)),
-    projectCatalogReadFailed: runtime.runtimeRecovery?.issues.some((issue) => issue.channel === "projects") === true,
+    ...projectCatalogState(workspace.projects, runtime.runtimeRecovery),
     jobHistoryCount: session.deferredJobHistory?.length ?? 0,
     resultCount: workspace.resultRecords?.length ?? 0,
     protocolAgentCount: runtime.protocolAgents?.length ?? 0,

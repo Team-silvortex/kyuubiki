@@ -28,12 +28,75 @@ unless you explicitly want three separate solves.
   consumer, not a feature required to build this crate. Give it a bounded
   subset of stages on the same handle. A script never selects the endpoint.
 
+For a completed unbound axial bar or 3D truss, serialize
+`study.completed_receipt()?` before consuming the outcome. The borrowed
+`kyuubiki.study-receipt/v1` record needs no CLI envelope. [Workbench can
+recheck it](../../docs/tutorial-headless-rust.html#study-return) on the same
+service, even after reopening an identical draft. This is not an offline
+result or a way to attach a direct solve to a versioned project.
+
 `drive` yields between operations, not inside a blocking poll. A pause is
 neither cancellation nor persistence. After an uncertain submission, stop
 at `Reconcile`; use external evidence before deciding about another study.
 An observation failure leaves the reading stage intact. An unsuccessful
 terminal status never fabricates a result. The timeout applies per operation;
 synchronous DNS can consume the budget before the first socket is opened.
+
+## Continue one composite workflow across hosts
+
+Use a [study session](../../docs/tutorial-headless-rust.html#study-session)
+to change controllers **between** graph steps. The same Orchestra keeps the
+original job, inputs, scheduler state and artifacts. This is not a local
+`ControlledStudy` pause, nor a transfer between unrelated servers. There is
+no GUI, Lese or Python dependency in the Rust client.
+
+1. Review the [portable receipt](../../schemas/study-session.schema.json)
+   exported by Workbench as a `study_session::StudySession`. Or persist a fresh
+   32-character lowercase hex ID first, then call
+   `ControlPlaneClient::start_study_session` once with the graph, inputs and stop.
+2. Use `advance_study_session(&paused, stop_after)` to request a later **cumulative**
+   node count, then `wait_study_session(&accepted, timeout)`. In-flight parallel
+   solves finish together. Trust the actual receipt count, not the requested
+   stop. Serialize the new paused receipt for the next host.
+3. On completion, `read_study_session_result` verifies the original job and
+   ordered node outcomes. Inspect failed and skipped nodes separately.
+   After a timeout or conflict use `read_study_session(id)` on the original
+   service. A read never advances a session. Do not retry a write blindly.
+
+To inspect the file **without contacting Orchestra**, run the
+[example](examples/study_session.rs) from the repository root with cached dependencies:
+
+```sh
+cargo run --offline --locked --manifest-path sdks/rust/Cargo.toml --example study_session -- --check < sdks/rust/fixtures/study-session.paused.json
+```
+
+For the fixture, expect `scope: file-only`, revision 1, `paused`, 1 of 3 nodes
+resolved. Replace the input with the downloaded file (UTF-8 JSON, at most
+2 MiB). This checks internal consistency, not freshness or permission to
+advance. The summary is **not** a receipt; keep the original file.
+
+With `--advance PORT STOP_AFTER`, the same example sends a request to a local
+service and writes the successor to stdout. Use a different output file.
+The [two-workflow integration test](../../tests/integration/workbench-study-session-live.mjs)
+compares both handoffs to uninterrupted jobs, including actual Agent starts.
+
+To reproduce from the repository root with the normal build dependencies and
+Playwright Chromium installed, prepare the binaries and frontend once. Also run
+`MIX_ENV=test mix compile` in `apps/web` before the test: the isolated server
+uses the precompiled test environment. Use the default Cargo target directories.
+
+```sh
+cargo build --locked --manifest-path workers/rust/Cargo.toml --release --bin kyuubiki-cli --bin kyuubiki-runtime
+cargo build --locked --manifest-path sdks/rust/Cargo.toml --example study_session
+npm --prefix apps/frontend run build
+node tests/integration/workbench-study-session-live.mjs
+```
+
+The test prints the evidence directory. Read `summary.json` for the two
+graphs and the unmodified tutorial input, `race.json` for a delayed Workbench
+write rejected after SDK takeover, and `faults.json` for two lost responses
+and a placement failure. The browser is closed before each SDK handoff.
+An additional browser deliberately races the SDK on the load ramp.
 
 ## Native Agent API Security
 

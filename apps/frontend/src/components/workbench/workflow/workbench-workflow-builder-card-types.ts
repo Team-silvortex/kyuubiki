@@ -27,6 +27,7 @@ export type WorkbenchWorkflowBuilderCardProps = {
   openDraft?: import("./workspace").WorkflowSession["openDraft"];
   labels: WorkflowSidebarLabels;
   selectedWorkflow: WorkflowCatalogEntry | null;
+  catalog?: readonly WorkflowCatalogEntry[];
   operatorDescriptors?: WorkflowOperatorDescriptor[];
   currentStudyKind: StudyKind;
   currentHeatPlaneModel: HeatPlaneStudyJobInput;

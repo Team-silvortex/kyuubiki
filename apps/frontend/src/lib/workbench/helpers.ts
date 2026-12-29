@@ -3,6 +3,7 @@ import { trackWorkbenchApiConfigurationChange } from "@/lib/api/auth-context";
 import { validateAssistantEndpoint } from "@/lib/assistant/model-connection";
 import {
   buildWorkbenchGovernanceConfig,
+  credentialPresence,
   normalizeWorkbenchGovernanceRuntime,
   type WorkbenchGovernanceConfig,
 } from "@/lib/workbench/governance";
@@ -214,9 +215,7 @@ export function sanitizeWorkbenchSettings(input: WorkbenchSettingsInput): Persis
     governanceConfig: buildWorkbenchGovernanceConfig({
       frontendRuntimeMode: normalized.frontendRuntimeMode,
       directMeshEndpointsText: normalized.directMeshEndpointsText,
-      controlPlaneApiToken: input.controlPlaneApiToken,
-      clusterApiToken: input.clusterApiToken,
-      directMeshApiToken: input.directMeshApiToken,
+      credentials: credentialPresence(input),
     }),
   };
 }

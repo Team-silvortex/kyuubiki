@@ -40,6 +40,10 @@ test = true
 name = "workflow_physical_costs"
 test = true
 
+[[example]]
+name = "study_session"
+test = true
+
 [profile.dev]
 debug = "line-tables-only"
 

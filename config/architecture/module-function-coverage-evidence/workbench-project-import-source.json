@@ -12,15 +12,19 @@
       "dimensions": ["contract", "recovery", "ux_closure"],
       "files": [
         "apps/frontend/src/components/workbench/workbench-persisted-model-controller.ts",
+        "apps/frontend/src/components/workbench/workbench-model-load.ts",
         "apps/frontend/src/components/workbench/workbench-library-mutations.ts",
         "apps/frontend/test/workflow/workbench-project-store-bundle-roundtrip.test.ts",
         "tests/integration/workbench-ui-import-source-recovery.test.mjs",
         "tests/integration/workbench-ui-project-boundaries.test.mjs",
         "config/architecture/desktop-ui-validation.json",
         "workers/rust/crates/script-runner/src/node_tests.rs",
-        "reports/workbench-project-import-source-20261012.md"
+        "reports/workbench-project-import-source-20261012.md",
+        "reports/tensor-recalibration-20261229.md"
       ],
       "required_text": [
+        "applyWorkbenchModelContents(importedWorkspace, effects)",
+        "import replaces an existing selection directly with the remapped historical version",
         "importProjectBundleInScope",
         "Same-source navigation may leave an import running; backend changes may not",
         "captureWorkbenchApiAuthority",

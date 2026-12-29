@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { downloadJsonArtifact, slugifyWorkflowAssetName } from "@/components/workbench/workflow/workbench-workflow-builder-utils";
+import { useLayoutEffect, useMemo, useState } from "react";
+import { useWorkflowDocuments } from "./workbench-workflow-documents";
+import { slugifyWorkflowAssetName } from "@/lib/workbench/documents";
 import type { HeadlessHandoffReceipt, HeadlessHandoffSnapshot } from "@/lib/api";
 import {
   asHeadlessDispatchOverrideDocument,
@@ -11,6 +12,7 @@ import {
 import { attachDispatchOverrideDraft } from "@/lib/scripting/workbench-headless-orchestra-handoff";
 
 type WorkbenchHeadlessHandoffHistoryProps = {
+  language: string;
   allStagesLabel: string;
   copy: {
     handoffAuthority: string;
@@ -79,6 +81,7 @@ type WorkbenchHeadlessHandoffHistoryProps = {
 };
 
 export function WorkbenchHeadlessHandoffHistory({
+  language,
   allStagesLabel,
   copy,
   dispatchPlannedCountLabel,
@@ -103,6 +106,20 @@ export function WorkbenchHeadlessHandoffHistory({
   const [expandedCandidates, setExpandedCandidates] = useState<Record<string, boolean>>({});
   const [localOverrides, setLocalOverrides] = useState<Record<string, string>>({});
   const [overrideMessage, setOverrideMessage] = useState<string | null>(null);
+
+  // A manual choice retires a pending file reply even within the same snapshot.
+  const fileOwner = useMemo(() => ({ selectedSnapshot, localOverrides }), [selectedSnapshot, localOverrides]);
+  const files = useWorkflowDocuments(setOverrideMessage, fileOwner, language);
+  const stem = slugifyWorkflowAssetName(selectedSnapshot?.workflow_id ?? "");
+  const overrideFile = `${stem}.headless-dispatch-override.json`;
+  const handoffFile = `${stem}.headless-orchestra-handoff.override-draft.json`;
+  const savingOverride = files.isSaving(overrideFile);
+  const savingHandoff = files.isSaving(handoffFile);
+  useLayoutEffect(() => {
+    setLocalOverrides({});
+    setExpandedCandidates({});
+    setOverrideMessage(null);
+  }, [selectedSnapshot]);
 
   const filteredItems = useMemo(() => {
     const workflowNeedle = workflowFilter.trim().toLowerCase();
@@ -152,17 +169,26 @@ export function WorkbenchHeadlessHandoffHistory({
     [copy.handoffLaneDirectMesh, copy.handoffLaneFrontendBridge, copy.handoffLaneOrchestrator, selectedDispatchSteps],
   );
 
+  function editPreference(stepKey: string, agentId: string | null) {
+    setOverrideMessage(null);
+    setLocalOverrides(current => {
+      const next = { ...current };
+      if (agentId === null) delete next[stepKey];
+      else next[stepKey] = agentId;
+      return next;
+    });
+  }
+
   const exportDispatchOverrideDraft = () => {
     if (!selectedSnapshot) return;
     const document = buildHeadlessDispatchOverrideDocument({
       localOverrides,
       snapshot: selectedSnapshot,
     });
-    downloadJsonArtifact(
-      `${slugifyWorkflowAssetName(selectedSnapshot.workflow_id)}.headless-dispatch-override.json`,
+    void files.save(
+      overrideFile,
       document,
     );
-    setOverrideMessage(null);
   };
 
   const exportHandoffDraftWithOverride = () => {
@@ -175,23 +201,21 @@ export function WorkbenchHeadlessHandoffHistory({
       handoff: selectedSnapshot.envelope,
       document,
     });
-    downloadJsonArtifact(
-      `${slugifyWorkflowAssetName(selectedSnapshot.workflow_id)}.headless-orchestra-handoff.override-draft.json`,
+    void files.save(
+      handoffFile,
       handoffDraft,
+      copy.handoffOverrideHandoffExported,
     );
-    setOverrideMessage(copy.handoffOverrideHandoffExported);
   };
 
-  const importDispatchOverrideDraft = async (file: File | undefined) => {
-    if (!file) return;
-    try {
-      const document = asHeadlessDispatchOverrideDocument(JSON.parse(await file.text()) as unknown);
+  const importDispatchOverrideDraft = () => {
+    if (!selectedSnapshot) return;
+    void files.importJson(value => {
+      const document = asHeadlessDispatchOverrideDocument(value, selectedSnapshot);
       if (!document) throw new Error("invalid dispatch override document");
-      setLocalOverrides((current) => ({ ...current, ...toLocalDispatchOverrides(document) }));
+      setLocalOverrides(current => ({ ...current, ...toLocalDispatchOverrides(document) }));
       setOverrideMessage(copy.handoffOverrideImported);
-    } catch (error) {
-      setOverrideMessage(error instanceof Error ? error.message : String(error));
-    }
+    });
   };
 
   return (
@@ -273,7 +297,8 @@ export function WorkbenchHeadlessHandoffHistory({
                 <code>{item.override_acknowledged ? "true" : "false"}</code>
               </div>
               <div className="button-row">
-                <button className="ghost-button ghost-button--compact" onClick={() => onInspect(item.handoff_id)} type="button">
+                <button className="ghost-button ghost-button--compact" data-handoff-inspect={item.handoff_id}
+                  onClick={() => onInspect(item.handoff_id)} type="button">
                   {inspectLabel}
                 </button>
               </div>
@@ -281,7 +306,7 @@ export function WorkbenchHeadlessHandoffHistory({
           ))}
         </div>
       )}
-      <label className="field-label">
+      <div className="field-label" role="group" aria-label={snapshotLabel}>
         <span>{snapshotLabel}</span>
         {!selectedSnapshot ? (
           <pre className="script-panel__snapshot">{snapshotEmptyLabel}</pre>
@@ -295,7 +320,7 @@ export function WorkbenchHeadlessHandoffHistory({
                 </div>
                 <div className="script-panel__payload">
                   <span>ID</span>
-                  <code>{selectedSnapshot.handoff_id}</code>
+                  <code data-handoff-selected="">{selectedSnapshot.handoff_id}</code>
                 </div>
                 <div className="script-panel__payload">
                   <span>{copy.handoffWarning}</span>
@@ -322,24 +347,20 @@ export function WorkbenchHeadlessHandoffHistory({
               <span>{selectedDispatchSteps.length}</span>
             </div>
             <div className="button-row">
-              <button className="ghost-button ghost-button--compact" onClick={() => exportDispatchOverrideDraft()} type="button">
-                {copy.handoffOverrideExport}
-              </button>
-              <button className="ghost-button ghost-button--compact" onClick={() => exportHandoffDraftWithOverride()} type="button">
-                {copy.handoffOverrideExportHandoff}
-              </button>
-              <label className="ghost-button ghost-button--compact" style={{ display: "inline-flex", alignItems: "center", cursor: "pointer" }}>
+              {files.canSave && <>
+                <button className="ghost-button ghost-button--compact" onClick={exportDispatchOverrideDraft} type="button"
+                  aria-busy={savingOverride} disabled={savingOverride}>
+                  {copy.handoffOverrideExport}{savingOverride && "\u2026"}
+                </button>
+                <button className="ghost-button ghost-button--compact" onClick={exportHandoffDraftWithOverride} type="button"
+                  aria-busy={savingHandoff} disabled={savingHandoff}>
+                  {copy.handoffOverrideExportHandoff}{savingHandoff && "\u2026"}
+                </button>
+              </>}
+              {files.canImport && <button className="ghost-button ghost-button--compact" data-handoff-import=""
+                onClick={importDispatchOverrideDraft} type="button">
                 {copy.handoffOverrideImport}
-                <input
-                  accept="application/json,.json"
-                  hidden
-                  onChange={(event) => {
-                    void importDispatchOverrideDraft(event.target.files?.[0]);
-                    event.currentTarget.value = "";
-                  }}
-                  type="file"
-                />
-              </label>
+              </button>}
             </div>
             {overrideMessage ? <p className="card-copy">{overrideMessage}</p> : null}
             {dispatchGroups.map((group) => (
@@ -370,7 +391,7 @@ export function WorkbenchHeadlessHandoffHistory({
                         </div>
                         <div className="script-panel__payload">
                           <span>{copy.handoffChosenAgent}</span>
-                          <code>{displayedChosenAgentId ?? "--"}</code>
+                          <code data-handoff-agent={stepKey}>{displayedChosenAgentId ?? "--"}</code>
                         </div>
                         <div className="script-panel__payload">
                           <span>{copy.handoffCapabilities}</span>
@@ -399,13 +420,7 @@ export function WorkbenchHeadlessHandoffHistory({
                           {overriddenAgentId ? (
                             <button
                               className="ghost-button ghost-button--compact"
-                              onClick={() =>
-                                setLocalOverrides((current) => {
-                                  const next = { ...current };
-                                  delete next[stepKey];
-                                  return next;
-                                })
-                              }
+                              onClick={() => editPreference(stepKey, null)}
                               type="button"
                             >
                               {copy.handoffOverrideClear}
@@ -446,25 +461,20 @@ export function WorkbenchHeadlessHandoffHistory({
                                   </div>
                                   <div className="script-panel__payload">
                                     <span>{copy.handoffCandidateHealth}</span>
-                                    <code>{candidate.score_breakdown.health}</code>
+                                    <code>{candidate.score_breakdown?.health ?? "--"}</code>
                                   </div>
                                   <div className="script-panel__payload">
                                     <span>{copy.handoffCandidateHeadlessBonus}</span>
-                                    <code>{candidate.score_breakdown.headless_bonus}</code>
+                                    <code>{candidate.score_breakdown?.headless_bonus ?? "--"}</code>
                                   </div>
                                   <div className="script-panel__payload">
                                     <span>{copy.handoffCandidateRuntimeBonus}</span>
-                                    <code>{candidate.score_breakdown.runtime_match_bonus}</code>
+                                    <code>{candidate.score_breakdown?.runtime_match_bonus ?? "--"}</code>
                                   </div>
                                   <div className="button-row">
                                     <button
                                       className="ghost-button ghost-button--compact"
-                                      onClick={() =>
-                                        setLocalOverrides((current) => ({
-                                          ...current,
-                                          [stepKey]: candidate.agent_id,
-                                        }))
-                                      }
+                                      onClick={() => editPreference(stepKey, candidate.agent_id)}
                                       type="button"
                                     >
                                       {copy.handoffOverridePromote}
@@ -571,7 +581,7 @@ export function WorkbenchHeadlessHandoffHistory({
             </label>
           </>
         )}
-      </label>
+      </div>
     </>
   );
 }

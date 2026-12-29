@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kyuubiki.dev/schemas/study-session.schema.json",
+  "title": "Kyuubiki workflow study session receipt",
+  "description": "GET /api/v1/study-sessions/{session_id} or successful start/advance response. Not authority or an executable checkpoint. Compare the whole receipt against the configured service before advancing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "session_id", "envelope_sha256", "workflow_id", "project_id",
+    "model_version_id", "revision", "phase", "total_nodes", "node_ids", "receipts", "segments"
+  ],
+  "properties": {
+    "schema_version": { "const": "kyuubiki.study-session/v1" },
+    "session_id": { "type": "string", "pattern": "^[0-9a-f]{32}$", "maxLength": 32 },
+    "envelope_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "maxLength": 64 },
+    "workflow_id": { "type": "string", "pattern": "^[A-Za-z0-9_.-]{1,128}$" },
+    "project_id": { "type": "string", "pattern": "\\S" },
+    "model_version_id": { "type": ["string", "null"], "pattern": "\\S" },
+    "revision": { "$ref": "#/$defs/count", "description": "Number of accepted segments, not the runner retry counter." },
+    "phase": { "enum": ["running", "paused", "completed", "cancelled", "failed", "recovery_blocked"] },
+    "total_nodes": { "$ref": "#/$defs/count" },
+    "node_ids": {
+      "type": "array", "minItems": 1, "maxItems": 2048, "uniqueItems": true,
+      "description": "Exactly total_nodes entries in declaration order.",
+      "items": { "$ref": "#/$defs/node" }
+    },
+    "receipts": {
+      "type": "array", "maxItems": 2048, "uniqueItems": true,
+      "description": "Durably resolved prefix in scheduler order. Each node id occurs at most once. A completed job covers every node including conditional skips.",
+      "items": {
+        "$ref": "#/$defs/receipt"
+      }
+    },
+    "segments": {
+      "type": "array", "minItems": 1, "maxItems": 2048,
+      "description": "Starts at zero. Each new from is the actual previous drained count, at least the previous stop_after. Only a paused segment can be advanced.",
+      "prefixItems": [{ "allOf": [{ "$ref": "#/$defs/segment" }, { "properties": { "from": { "const": 0 } } }] }],
+      "items": { "$ref": "#/$defs/segment" }
+    }
+  },
+  "$defs": {
+    "start": {
+      "description": "POST /api/v1/study-sessions once with a fresh, locally recorded id. The server validates graph semantics and replay policy before admission.",
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "session_id", "controller", "stop_after", "graph", "input_artifacts"],
+      "properties": {
+        "schema_version": { "$ref": "#/properties/schema_version" },
+        "session_id": { "$ref": "#/properties/session_id" },
+        "controller": { "$ref": "#/$defs/segment/properties/controller" },
+        "stop_after": { "$ref": "#/$defs/count" },
+        "graph": {
+          "allOf": [
+            { "$ref": "workflow-graph.schema.json" },
+            { "type": "object", "properties": {
+              "id": { "$ref": "#/properties/workflow_id" },
+              "nodes": { "type": "array", "maxItems": 2048, "items": {
+                "type": "object", "properties": { "id": { "$ref": "#/$defs/node" } }
+              } }
+            } }
+          ]
+        },
+        "input_artifacts": { "type": "object" },
+        "project_id": { "$ref": "#/properties/project_id" },
+        "model_version_id": { "$ref": "#/properties/model_version_id" },
+        "control_mode": { "type": "string", "pattern": "\\S" },
+        "orch_id": { "type": "string", "pattern": "\\S" },
+        "orch_session_id": { "type": "string", "pattern": "\\S" },
+        "cluster_id": { "type": "string", "pattern": "\\S" }
+      }
+    },
+    "advance": {
+      "description": "POST /api/v1/study-sessions/{session_id}/advance only at a reviewed pause. Stop strictly after the actual resolved count. On an unknown outcome, only read the existing id.",
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "controller", "expected_revision", "envelope_sha256", "stop_after"],
+      "properties": {
+        "schema_version": { "$ref": "#/properties/schema_version" },
+        "controller": { "$ref": "#/$defs/segment/properties/controller" },
+        "expected_revision": { "$ref": "#/$defs/count" },
+        "envelope_sha256": { "$ref": "#/properties/envelope_sha256" },
+        "stop_after": { "$ref": "#/$defs/count" }
+      }
+    },
+    "receipt": {
+      "type": "object", "required": ["node_id", "status"], "additionalProperties": false,
+      "properties": {
+        "node_id": { "$ref": "#/$defs/node" },
+        "status": { "enum": ["completed", "skipped", "failed"] }
+      }
+    },
+    "node": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$" },
+    "count": { "type": "integer", "minimum": 1, "maximum": 2048 },
+    "segment": {
+      "type": "object", "required": ["controller", "from", "stop_after"], "additionalProperties": false,
+      "properties": {
+        "controller": { "enum": ["workbench", "headless"] },
+        "from": { "type": "integer", "minimum": 0, "maximum": 2047 },
+        "stop_after": { "$ref": "#/$defs/count", "description": "Absolute target above from, up to total_nodes. A parallel solve batch is never split." }
+      }
+    }
+  }
+}

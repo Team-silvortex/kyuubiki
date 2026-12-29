@@ -1,6 +1,7 @@
 "use client";
 
 import type {
+  WorkflowCatalogEntry,
   WorkflowDatasetContract,
   WorkflowGraphDefinition,
   WorkflowGraphNode,
@@ -18,6 +19,7 @@ import {
 import { normalizeBridgeConfigWithSupport } from "@/lib/workbench/workflow-bridge-contract-support";
 import { hasValidCaseMaps, usesSweepPorts } from "./workbench-workflow-case-map";
 import { fullyWiredNodes } from "./workbench-workflow-validation-graph";
+import { catalogPorts } from "./workbench-workflow-catalog-ports";
 import { validSubgraphs } from "./subgraph/model";
 import { validResultPanel } from "@/lib/workbench/workflow-result-panel";
 
@@ -192,6 +194,7 @@ export function mergeDatasetContractIntoGraph(
 export function normalizeImportedWorkflowGraph(
   graph: WorkflowGraphDefinition | null,
   operatorDescriptors: WorkflowOperatorDescriptor[] = [],
+  catalog?: readonly WorkflowCatalogEntry[],
 ) {
   if (!graph) return { graph, autoReconnectEdgeIds: [] as string[], diagnostics: [] as WorkflowImportNormalizationDiagnostic[] };
   const nextGraph = structuredClone(graph) as WorkflowGraphDefinition;
@@ -199,12 +202,14 @@ export function normalizeImportedWorkflowGraph(
   const diagnostics: WorkflowImportNormalizationDiagnostic[] = [];
   const descriptorMap = new Map(operatorDescriptors.map((descriptor) => [descriptor.id, descriptor] as const));
   const wired = fullyWiredNodes(nextGraph);
+  const matchesCatalog = catalogPorts(nextGraph, catalog);
   const grouped = new Set(nextGraph.editor_subgraphs?.flatMap((group) => group.members));
 
   for (const node of nextGraph.nodes) {
     const operatorId = node.operator_id?.trim();
     if (!operatorId || grouped.has(node.id) || usesSweepPorts(node) || (wired.has(node.id) && !operatorId.startsWith("bridge."))) continue;
     const descriptor = descriptorMap.get(operatorId);
+    if (wired.has(node.id) && matchesCatalog?.(node, descriptor)) continue;
     const impact = getWorkflowNodeTemplateSyncImpact(
       nextGraph,
       node.id,

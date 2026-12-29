@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import type { ModelVersionRecord, ProjectRecord } from "@/lib/api/project-types";
 import { createWorkbenchProjectContext } from "@/lib/workbench/project-context";
 import { withWorkbenchFeedbackInvalidation, type WorkbenchFeedback } from "./workbench-feedback";
@@ -10,9 +10,6 @@ export function useWorkbenchProjectState(
   { defaultProjectLabel, defaultLoadedModelName }: { defaultProjectLabel: string; defaultLoadedModelName: string },
 ) {
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
-  const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
-  const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
   const [modelVersions, setModelVersions] = useState<ModelVersionRecord[]>([]);
   const [projectNameDraft, setProjectNameDraft] = useState(defaultProjectLabel);
   const [projectDescriptionDraft, setProjectDescriptionDraft] = useState("");
@@ -20,11 +17,11 @@ export function useWorkbenchProjectState(
   const [setLoadedModelName] = useState(() => withWorkbenchFeedbackInvalidation(feedback, setRawLoadedModelName));
 
   const [projectContext] = useState(() => createWorkbenchProjectContext({
-    projectId: selectedProjectId, modelId: selectedModelId, versionId: selectedVersionId,
+    projectId: null, modelId: null, versionId: null,
   }));
-  useLayoutEffect(() => {
-    projectContext.update({ projectId: selectedProjectId, modelId: selectedModelId, versionId: selectedVersionId });
-  }, [projectContext, selectedProjectId, selectedModelId, selectedVersionId]);
+  const { current, subscribe, setSelectedProjectId, setSelectedModelId, setSelectedVersionId } = projectContext.selection;
+  const { projectId: selectedProjectId, modelId: selectedModelId, versionId: selectedVersionId } =
+    useSyncExternalStore(subscribe, current, current);
   useLayoutEffect(() => {
     projectContext.mount();
     return () => projectContext.dispose();

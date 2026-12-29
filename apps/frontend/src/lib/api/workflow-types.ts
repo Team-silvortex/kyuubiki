@@ -301,6 +301,7 @@ export type WorkflowProgressEvent = {
     | "preprocessing"
     | "partitioning"
     | "solving"
+    | "paused"
     | "postprocessing"
     | "completed"
     | "failed"

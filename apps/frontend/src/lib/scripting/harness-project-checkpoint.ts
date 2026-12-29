@@ -2,49 +2,34 @@ import {
   inspectCheckpoint, dataProgram, handoffAt, type Bookmark, type Program,
 } from "../../../../desktop-shared/src/harness-checkpoint.ts";
 import type { RecordOfTrial } from "../../../../desktop-shared/src/harness-decision.ts";
-import { localStudyScripts, readStudyBundle } from "../api/beam-mission-client";
-import { emptyProjectLese, leseInventory, newLeseGuid, parseProjectLese, type ProjectLese } from "../projects/project-lese.ts";
+import { emptyProjectLese, leseInventory, newLeseGuid } from "../projects/project-lese.ts";
 import { sameRecords } from "../workbench/same-records.ts";
-import type { ProjectScriptService, ScriptSnapshot } from "../workbench/project-script-service";
+import type { ScriptSnapshot } from "../workbench/project-script-service";
+import type { StudyArchive } from "../workbench/study-archive";
 import type { StudyControls } from "./editor-study-port";
-import type { HarnessEditor, harnessEditorSession } from "./harness-editor-session";
+import type { harnessEditorSession } from "./harness-editor-session";
 
-type Control=StudyControls<unknown,HarnessEditor>;
-type Editor=ReturnType<typeof harnessEditorSession>;
+type Control=Pick<StudyControls<unknown,unknown>, "beforeDispatch"|"pending"|"valid"|"decide"|"host">;
+type Editor=Pick<ReturnType<typeof harnessEditorSession>, "guard"|"history"|"restore"|"verifyHistory">;
 type Item=Record<string,unknown>;
 function check(ok:unknown,issue="checkpoint_changed"):asserts ok {
   if (!ok) throw Error("harness:"+issue);
 }
 
-// A set of genuine receipts is not enough: a fourth job or a changed head
-// means another writer may already have advanced this project.
-export function checkTrialSet(value:unknown,rows:RecordOfTrial[],assets:ProjectLese) {
-  const bundle=value as Record<string,Item[]>;
-  check(rows.length && (value as {project?:Item})?.project?.project_id===rows[0].projectId &&
-    sameRecords(bundle.lese,assets));
-  const all=(items:Item[],matches:(r:RecordOfTrial,e:Item)=>boolean)=>
-    Array.isArray(items) && items.length===rows.length &&
-    rows.every(r=>items.filter(e=>e && matches(r,e)).length===1);
-  check(all(bundle.models,(r,m)=>m.model_id===r.modelId && m.latest_version_id===r.versionId) &&
-    all(bundle.model_versions,(r,v)=>v.model_id===r.modelId && v.version_id===r.versionId && v.version_number===1) &&
-    all(bundle.jobs,(r,j)=>j.job_id===r.jobId && j.model_version_id===r.versionId && j.status==="completed" &&
-      j.worker_id===r.workerId && j.has_result===true) &&
-    all(bundle.results,(r,s)=>s.job_id===r.jobId));
-}
-
-function append(base:ProjectLese,programs:Program[]) {
-  const scripts=programs.map(({name,source})=>({guid:newLeseGuid(),name,source}));
-  return parseProjectLese({...base,scripts:[...base.scripts,...scripts],
-    bindings:[...base.bindings,...scripts.map(s=>({script_guid:s.guid,model_id:null}))]},[]);
-}
-
-export function checkpointStore(c:Control,editor:Editor,methods:string[],agents:string[],
-  service:ProjectScriptService=localStudyScripts(),readBundle=readStudyBundle) {
-  let current:ScriptSnapshot|undefined;
-  const rows=editor.history;
-  const open=(projectId:string)=>service.open(projectId,rows.map(r=>r.modelId),c.valid);
+export function checkpointStore(c: Control, editor: Editor, methods: string[], agents: string[], archive: StudyArchive) {
+  let current: ScriptSnapshot | undefined;
+  let unconfirmed = false;
+  const rows = editor.history;
+  const owns = () => {
+    if (!c.valid()) return false;
+    editor.guard();
+    return true;
+  };
 
   async function verify(snapshot:ScriptSnapshot,expected:RecordOfTrial[]) {
+    // Visibility can change during the preceding history reads. Let the outer
+    // preflight recheck those reads on resume rather than failing the visit.
+    await c.beforeDispatch();
     editor.guard();
     const id=snapshot.project_id;
     const pending=await c.host.invoke("model/listPendingSaves") as Item & {pending:Item[]};
@@ -53,49 +38,45 @@ export function checkpointStore(c:Control,editor:Editor,methods:string[],agents:
       Array.isArray(pending.pending) && pending.pending.every(p=>p &&
         (p.operation==="model"?p.parentId!==id:p.operation==="version" && !expected.some(r=>r.modelId===p.parentId))),
       "journal_unavailable");
-    checkTrialSet(await readBundle(id),expected,snapshot.lese);
-    editor.guard();
-    check(sameRecords(await open(id).read(),snapshot));
+    await archive.verify(snapshot, expected, owns);
     editor.guard();
   }
   async function recheck() {
     await editor.verifyHistory();
     if (current) await verify(current,rows);
   }
-  async function commit(base:ScriptSnapshot,assets:ProjectLese) {
-    const projectId=base.project_id;
-    const storage=open(projectId);
-    await c.beforeDispatch(async()=>{
+  async function commit(base: ScriptSnapshot, programs: Program[]) {
+    // A race or an unknown acknowledgement must end this writer's turn.
+    // Do not silently redispatch, even if the caller still holds the handle.
+    check(!unconfirmed, "checkpoint_write");
+    unconfirmed = true;
+    await c.beforeDispatch(async () => {
       await editor.verifyHistory();
-      await verify(base,rows);
+      await verify(base, rows);
     });
     editor.guard();
     c.pending("scripts");
-    // Never retry this write in a pause callback. A lost reply is an
-    // uncertain checkpoint, not permission to start another solve.
-    const heads=base.revision===0 ? rows.map(r=>({model_id:r.modelId,version_id:r.versionId})) : undefined;
-    const saved=await storage.save(base.revision,assets,heads).catch(()=>{throw Error("harness:checkpoint_write");});
+    const saved = await archive.append(base, rows, programs, owns);
     editor.guard();
-    check(saved.revision===base.revision+1 && saved.project_id===projectId && sameRecords(saved.lese,assets),
-      "checkpoint_write");
-    current=saved;
+    current = saved;
     await c.beforeDispatch(recheck);
     const inventory=await c.host.invoke("project/listScripts",{}) as Item;
     editor.guard();
     check(inventory?.ok && !inventory.contextChanged && inventory.action==="project/listScripts" &&
-      inventory.projectId===projectId && inventory.revision===saved.revision &&
-      sameRecords(inventory.scripts,leseInventory(assets)),"checkpoint_write");
+      inventory.projectId===saved.project_id && inventory.revision===saved.revision &&
+      sameRecords(inventory.scripts,leseInventory(saved.lese)),"checkpoint_write");
     await c.beforeDispatch(recheck);
     c.pending(null);
+    unconfirmed = false;
   }
   async function savePrograms(request:{type:string; count:number; selection?:number},names:string[],receipt:Program) {
-    check(current);
+    check(current && !unconfirmed);
     const offered=await c.decide(request) as Program[];
     editor.guard();
     check(Array.isArray(offered) && offered.length===names.length &&
       offered.every((p,i)=>p?.name===names[i] && typeof p.source==="string" &&
         new TextEncoder().encode(p.source).length<=8192),"checkpoint_invalid");
-    await commit(current,append(current.lese,[...offered,receipt]));
+    await commit(current,[...offered,receipt]);
   }
   // rev 1: original archive, rev 2: exclusive claim. Each *observed*
   // continuation advances it once. Never infer ownership by counting jobs.
@@ -109,23 +90,21 @@ export function checkpointStore(c:Control,editor:Editor,methods:string[],agents:
       editor.guard();
       check(sameRecords(data.history,rows),"checkpoint_invalid");
       const empty=emptyProjectLese();
-      await commit({project_id:ref.projectId,revision:0,lese:empty},append(empty,programs));
+      await commit({project_id:ref.projectId,revision:0,lese:empty},programs);
       check(await c.decide({type:"saved",ref})===true);
       editor.guard();
     },
     async load(ref:Bookmark) {
-      const snapshot=await open(ref.projectId).read();
+      check(!current && !unconfirmed && !rows.length);
+      const { snapshot, programs, data } = await archive.read(ref, methods, agents, owns);
       editor.guard();
-      check(snapshot.revision===1 && snapshot.lese.bindings.length===snapshot.lese.scripts.length &&
-        snapshot.lese.bindings.every(b=>b.model_id===null));
-      const {programs,data}=await inspectCheckpoint(snapshot.lese.scripts.map(({name,source})=>({name,source})),
-        methods,agents,ref);
       current=snapshot;
       await editor.restore(data.history,()=>verify(snapshot,data.history));
       await c.beforeDispatch(recheck);
       return {programs,goal:data.goal};
     },
     async beforeSolve() {
+      check(!unconfirmed,"checkpoint_write");
       if (rows.length>handoffAt) {
         check(current?.revision===revision());
         await c.beforeDispatch(recheck);
@@ -134,8 +113,8 @@ export function checkpointStore(c:Control,editor:Editor,methods:string[],agents:
       check(rows.length===handoffAt && current?.revision===1);
       // Different nonces prevent an idempotent retry from making two
       // concurrent sessions look like the same continuation to the CAS.
-      await commit(current,append(current.lese,[dataProgram("Study-resumed.lese",
-        {claim:newLeseGuid(),after:rows.length})]));
+      await commit(current,[dataProgram("Study-resumed.lese",
+        {claim:newLeseGuid(),after:rows.length})]);
     },
     async record() {
       const count=rows.length, row=rows[count-1];

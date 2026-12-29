@@ -1,0 +1,61 @@
+{
+  "schema_version": "kyuubiki.scoped-evidence/v1",
+  "checkpoint": "daji 3.10.6.a working tree",
+  "base_commit": "3c78965e6de751c43a7d5c4166ab6ddcb1196a36",
+  "platform": "macos-arm64 / Chromium / SQLite / two local Rust Agents",
+  "observed_on": "2026-12-28",
+  "record": "reports/tensor-recalibration-20261228.md",
+  "qualification_id": "workbench-rust-study-session",
+  "claim_id": "workbench-rust-segmented-session-return",
+  "scope": "source/chromium-rust/segmented-workflows/same-job",
+  "module_id": "workbench-shell",
+  "paradigm": "sdk_headless",
+  "dimension": "execution",
+  "grade": "verified",
+  "observation": "Session v1. Each final ordered receipt prefix, job and envelope matched all three segments. The displayed artifact matched independent job readback. Each uninterrupted control matched the trace except duration, branch decisions, artifacts and lineage.",
+  "agent_executable_sha256": "fe36048c3e23cad4e8d6a7a20e4be7776411854cc8a95be7c2d99309ba19dc21",
+  "workflows": [
+    {
+      "workflow_id": "workflow.heat-to-thermo-quad-2d",
+      "job_id": "5e34361b282ed1f084a60208fc4c3ee2",
+      "control_job_id": "301960567581ccd0",
+      "envelope_sha256": "364cc15bae87f8fdc80c45c683967561daf1302340952c82b401e333f09b0be7",
+      "controllers": ["workbench", "headless", "workbench"],
+      "requested_stops": [2, 3, 8],
+      "resolved_counts": [2, 3, 8],
+      "completed": 8,
+      "skipped": 0,
+      "failed": 0,
+      "agent_starts_by_segment": [
+        [1, 0],
+        [0, 0],
+        [0, 1]
+      ],
+      "uninterrupted_agent_starts": [1, 1],
+      "readback_artifact": "extract_summary.summary",
+      "max_displacement_m": 0.0007035471711888215,
+      "max_stress_pa": 30290441.1764706
+    },
+    {
+      "workflow_id": "load-ramp",
+      "job_id": "6f388774a4fced287871309d01f66382",
+      "control_job_id": "c3496b0c128a534b",
+      "envelope_sha256": "17aab60d9afc75a8a120a2f68f4bbd7014fbc1c90afdec6a55fdc671e10c33e3",
+      "controllers": ["workbench", "headless", "workbench"],
+      "requested_stops": [5, 13, 27],
+      "resolved_counts": [6, 14, 27],
+      "completed": 18,
+      "skipped": 9,
+      "failed": 0,
+      "agent_starts_by_segment": [
+        [1, 1],
+        [1, 1],
+        [0, 0]
+      ],
+      "uninterrupted_agent_starts": [2, 2],
+      "readback_artifact": "thin.result",
+      "max_displacement_m": 1.9047619047619048e-7,
+      "max_stress_pa": 40000.000000000015
+    }
+  ]
+}

@@ -40,11 +40,12 @@ import { EMPTY_PROTOCOL_AGENTS, type WorkbenchWorkflowBuilderCardProps } from "@
 import { useWorkflowBuilderDeferredPanels } from "@/components/workbench/workflow/workbench-workflow-builder-deferred-panels";
 import { WorkbenchWorkflowBuilderDeferredPanelStack } from "@/components/workbench/workflow/workbench-workflow-builder-deferred-panel-stack"; const EMPTY_LIST: never[] = [];
 const SubgraphEditor = lazy(() => import("./subgraph/editor"));
+const WorkflowStudySession = lazy(() => import("../workbench-study-session"));
 type WorkflowBuilderStage = "topology" | "control" | "contracts" | "validation";
 type WorkflowContractView = "inputs" | "dataset" | "entry" | "output" | "storage";
 export function WorkbenchWorkflowBuilderCard({
   labels,
-  selectedWorkflow,
+  selectedWorkflow, catalog,
   operatorDescriptors,
   currentStudyKind,
   currentHeatPlaneModel,
@@ -223,8 +224,8 @@ export function WorkbenchWorkflowBuilderCard({
   const inputArtifactWarnings = useMemo(() => collectWorkflowInputArtifactContractWarnings({ entryInputs: selectedEntryInputs, inputArtifactTexts: draftInputTexts }), [selectedEntryInputs, draftInputTexts]);
   const inputArtifactWarningCount = useMemo(() => countWorkflowContractWarnings(inputArtifactWarnings), [inputArtifactWarnings]);
   const validationIssues = useMemo(() => validateWorkflowGraphDefinition(selectedGraph, selectedEntryInputs, selectedOutputArtifacts,
-    operatorDescriptors, groupLabels.viewName + ": " + groupLabels.viewInvalid),
-    [operatorDescriptors, selectedGraph, selectedEntryInputs, selectedOutputArtifacts, groupLabels]);
+    operatorDescriptors, groupLabels.viewName + ": " + groupLabels.viewInvalid, catalog),
+    [operatorDescriptors, selectedGraph, selectedEntryInputs, selectedOutputArtifacts, groupLabels, catalog]);
   const integrityReport = useMemo(
     () => buildWorkflowIntegrityReport(selectedWorkflow, operatorDescriptors ?? [], selectedGraph),
     [operatorDescriptors, selectedGraph, selectedWorkflow],
@@ -635,7 +636,7 @@ export function WorkbenchWorkflowBuilderCard({
         return void setImportDiagnostics(importedPayload.diagnostics ?? []);
       }
       const { graph, importedPackage: nextImportedPackage, inputArtifactTexts, templateChainPreferences } = importedPayload;
-      const imported = normalizeImportedWorkflowGraph(graph, operatorDescriptors ?? []);
+      const imported = normalizeImportedWorkflowGraph(graph, operatorDescriptors ?? [], catalog);
       const nextGraph = cloneWorkflowGraph(imported.graph);
       if (nextGraph && nextGraph.id === selectedGraph?.id) {
         if (!nextGraph.entry_nodes) nextGraph.entry_inputs ??= selectedEntryInputs;
@@ -716,7 +717,9 @@ export function WorkbenchWorkflowBuilderCard({
   return (
     <section className="sidebar-card sidebar-card--compact workflow-builder-shell" data-workflow-builder-shell="builder" data-workflow-builder-stage={builderStage} ref={builderRootRef}>
       <WorkbenchWorkflowFocusStrip activeTarget={activeFocusTarget} feedback={policyFeedback} labels={labels} />
-      <WorkbenchWorkflowBuilderToolbar canExportDataset={Boolean(selectedDatasetContract)} canConfigure={canConfigure} canRunDraft={canRunDraft} draftBlockingIssueCount={draftBlockingIssueCount} draftBlockerMessage={draftBlockerMessage} onLocateDraftBlocker={locateDraftBlocker} datasetInputRef={datasetInputRef} graphInputRef={graphInputRef} importNotice={importNotice} setImportNotice={setImportNotice} labels={labels} onDatasetFileChange={handleDatasetFileChange} onExportDataset={exportDraftDatasetContract} onDuplicateLocalWorkflow={duplicateCurrentLocalWorkflow} onExportGraph={exportDraftWorkflowGraph} onDeleteLocalWorkflow={deleteCurrentLocalWorkflow} onGraphFileChange={handleGraphFileChange} onPromoteDraft={promoteCurrentDraft} onRenameLocalWorkflow={renameCurrentLocalWorkflow} onRunCatalog={() => { const workflowId = selectedWorkflow?.id; if (!workflowId) return; onRunWorkflowCatalog(workflowId); }} onRunDraft={runCurrentDraft} onSaveDraft={saveCurrentDraft} selectedWorkflow={selectedWorkflow} />
+      <WorkbenchWorkflowBuilderToolbar draftGraph={selectedGraph} canExportDataset={Boolean(selectedDatasetContract)} canConfigure={canConfigure} canRunDraft={canRunDraft} draftBlockingIssueCount={draftBlockingIssueCount} draftBlockerMessage={draftBlockerMessage} onLocateDraftBlocker={locateDraftBlocker} datasetInputRef={datasetInputRef} graphInputRef={graphInputRef} importNotice={importNotice} setImportNotice={setImportNotice} labels={labels} onDatasetFileChange={handleDatasetFileChange} onExportDataset={exportDraftDatasetContract} onDuplicateLocalWorkflow={duplicateCurrentLocalWorkflow} onExportGraph={exportDraftWorkflowGraph} onDeleteLocalWorkflow={deleteCurrentLocalWorkflow} onGraphFileChange={handleGraphFileChange} onPromoteDraft={promoteCurrentDraft} onRenameLocalWorkflow={renameCurrentLocalWorkflow} onRunCatalog={() => { const workflowId = selectedWorkflow?.id; if (!workflowId) return; onRunWorkflowCatalog(workflowId); }} onRunDraft={runCurrentDraft} onSaveDraft={saveCurrentDraft} selectedWorkflow={selectedWorkflow} />
+      <Suspense fallback={null}><WorkflowStudySession language={labels.language}
+        source={{ graph: selectedGraph, inputs: parsedDraftInputs.inputArtifacts, valid: canRunDraft }} /></Suspense>
       <nav aria-label={labels.builderPageLabel} className="workflow-builder-stage-tabs">
         {builderStages.map((stage, index) => (
           <button

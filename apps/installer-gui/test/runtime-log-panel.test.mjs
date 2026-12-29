@@ -37,15 +37,27 @@ function fixture(t, options = {}) {
   const liveTailToggle = control();
   let copy = options.copy || builtinInstallerSetupCopy.zh;
   const controller = createRuntimeLogController({
-    invoke: async (command, payload) => {
+    invoke: async (command, args) => {
+      const { payload } = args;
+      assert.ok(payload?.service, command + " requires the native payload.service argument");
+      assert.deepEqual(args, { payload: { service: payload.service } });
       calls.push({ command, payload });
       if (command === options.fail) throw new Error("native diagnostic remains untranslated");
+      if (command === "start_log_stream") await options.start?.(payload.service);
+      if (command === "read_runtime_log" && options.read) {
+        const reply = await options.read(payload.service);
+        if (reply) return reply;
+      }
       return command === "read_runtime_log" ? { service: payload.service, rendered: options.raw || "" } : "ok";
     },
     listen: async (name, callback) => {
       assert.equal(name, "runtime-log-update");
+      await options.listen?.();
       listeners.add(callback);
-      return () => listeners.delete(callback);
+      return () => {
+        listeners.delete(callback);
+        return options.off?.();
+      };
     },
     getCopy: () => copy,
     logServiceSelect, liveTailToggle,
@@ -141,6 +153,179 @@ test("runtime log selector and live toggle preserve native targets and stop list
   assert.equal(f.timers.size, 0);
   assert.equal(f.calls.at(-2).command, "stop_log_stream");
   assert.equal(f.calls.at(-1).command, "read_runtime_log");
+});
+
+function holdOnce() {
+  let release, fail, entered;
+  const result = new Promise((resolve, reject) => { release = resolve; fail = reject; });
+  const waiting = new Promise(resolve => { entered = resolve; });
+  let held = true;
+  return {
+    waiting, release, fail,
+    hold() {
+      if (!held) return;
+      held = false;
+      entered();
+      return result;
+    },
+  };
+}
+
+test("slow fallback log reads survive subsequent ticks and never overlap a manual refresh", async t => {
+  const slow = holdOnce(), manual = holdOnce();
+  let reads = 0;
+  const f = fixture(t, {
+    fail: "start_log_stream",
+    read: () => (++reads === 1 ? slow : manual).hold(),
+  });
+  await f.startRuntimeLogStream();
+  const tick = f.timers.values().next().value;
+  tick();
+  await slow.waiting;
+  tick();
+  tick();
+  slow.release({ service: "orchestrator", rendered: "slow but valid" });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(reads, 1);
+  assert.equal(f.rendered.at(-1), "slow but valid");
+  const read = f.refreshRuntimeLog();
+  await manual.waiting;
+  tick();
+  manual.release({ service: "orchestrator", rendered: "manual" });
+  await read;
+  assert.equal(reads, 2);
+  assert.equal(f.rendered.at(-1), "manual");
+  tick();
+  assert.equal(reads, 3, "normal polling resumes");
+  await f.stopRuntimeLogStream();
+  tick();
+  assert.equal(reads, 3, "a retired timer cannot read");
+});
+
+test("a listener detach error cannot leak the native stream or block switching services", async t => {
+  const f = fixture(t, { off() { throw new Error("webview listener already gone"); } });
+  f.liveTailToggle.checked = true;
+  await f.liveTailToggle.change();
+  f.calls.length = 0;
+  f.logServiceSelect.value = "frontend";
+  await f.logServiceSelect.change();
+  assert.deepEqual(f.calls.map(call => [call.command, call.payload.service]), [
+    ["stop_log_stream", "orchestrator"], ["start_log_stream", "frontend"], ["read_runtime_log", "frontend"],
+  ]);
+  assert.equal(f.listeners.size, 1);
+});
+
+for (const change of ["different service", "same service", "away and back"]) {
+  test("a late log read cannot replace a newer choice: " + change, async t => {
+    const gate = holdOnce();
+    const f = fixture(t, { read: () => gate.hold(), raw: "current lines" });
+    const late = f.refreshRuntimeLog();
+    await gate.waiting;
+    if (change !== "same service") {
+      f.logServiceSelect.value = "frontend";
+      await f.logServiceSelect.change();
+    }
+    if (change !== "different service") {
+      f.logServiceSelect.value = "orchestrator";
+      await f.logServiceSelect.change();
+    }
+    gate.release({ service: "orchestrator", rendered: "obsolete lines" });
+    const result = await late;
+    assert.equal(f.rendered.at(-1), "current lines");
+    assert.equal(result, undefined, "no stale completion in the output panel");
+  });
+}
+
+test("an unavailable newly selected service never retains the previous log or shows a different source", async t => {
+  const gate = holdOnce();
+  const f = fixture(t, {
+    read: service => service === "frontend" ? gate.hold() : undefined,
+    raw: "orchestrator note",
+  });
+  await f.refreshRuntimeLog();
+  f.logServiceSelect.value = "frontend";
+  const loading = f.logServiceSelect.change();
+  await gate.waiting;
+  assert.notEqual(f.rendered.at(-1), "orchestrator note");
+  gate.release({ service: "orchestrator", rendered: "not the requested log" });
+  await loading;
+  assert.equal(f.rendered.at(-1), "Unavailable");
+  assert.ok(!f.rendered.includes("not the requested log"));
+  assert.equal(f.completed.length, 0);
+});
+
+test("a late failure after changing service cannot replace a successful current read", async t => {
+  const gate = holdOnce();
+  const f = fixture(t, { read: () => gate.hold(), raw: "current" });
+  const stale = f.refreshRuntimeLog();
+  await gate.waiting;
+  f.logServiceSelect.value = "frontend";
+  await f.logServiceSelect.change();
+  gate.fail(new Error("old source unavailable"));
+  assert.equal(await stale, undefined);
+  assert.equal(f.rendered.at(-1), "current");
+});
+
+test("a newer stream update takes precedence over the pending initial log snapshot", async t => {
+  const gate = holdOnce();
+  const f = fixture(t, { read: () => gate.hold() });
+  const start = f.startRuntimeLogStream();
+  await gate.waiting;
+  f.emit("orchestrator", "new line");
+  gate.release({ service: "orchestrator", rendered: "old snapshot" });
+  await start;
+  assert.equal(f.rendered.at(-1), "new line");
+  assert.equal(f.listeners.size, 1);
+  assert.equal(f.completed.length, 1);
+});
+
+test("turning live logs off during listener registration releases a late listener without starting", async t => {
+  const gate = holdOnce();
+  const f = fixture(t, { listen: () => gate.hold() });
+  f.liveTailToggle.checked = true;
+  const pending = f.liveTailToggle.change();
+  await gate.waiting;
+  f.liveTailToggle.checked = false;
+  const stop = f.liveTailToggle.change();
+  gate.release();
+  await Promise.all([pending, stop]);
+  assert.equal(f.listeners.size, 0);
+  assert.equal(f.timers.size, 0);
+  assert.deepEqual(f.completed, []);
+  assert.deepEqual(f.calls.map(call => call.command), ["read_runtime_log"]);
+});
+
+test("turning follow off while native start settles pairs the start with one stop", async t => {
+  const gate = holdOnce();
+  const f = fixture(t, { start: () => gate.hold() });
+  f.liveTailToggle.checked = true;
+  const pending = f.liveTailToggle.change();
+  await gate.waiting;
+  f.liveTailToggle.checked = false;
+  const stop = f.liveTailToggle.change();
+  gate.release();
+  await Promise.all([pending, stop]);
+  assert.deepEqual(f.calls.map(call => call.command), ["start_log_stream", "stop_log_stream", "read_runtime_log"]);
+  assert.equal(f.listeners.size, 0);
+  assert.equal(f.timers.size, 0);
+  assert.deepEqual(f.completed, []);
+});
+
+test("a retired initial read cannot detach the new listener or start fallback polling", async t => {
+  const gate = holdOnce();
+  const f = fixture(t, { read: () => gate.hold(), raw: "latest" });
+  f.liveTailToggle.checked = true;
+  const pending = f.liveTailToggle.change();
+  await gate.waiting;
+  f.logServiceSelect.value = "frontend";
+  await f.logServiceSelect.change();
+  gate.fail(new Error("old source unavailable"));
+  await pending;
+  assert.equal(f.listeners.size, 1);
+  assert.equal(f.timers.size, 0);
+  assert.deepEqual(f.completed, [format(builtinInstallerSetupCopy.zh, "logAttached", "frontend")]);
+  f.emit("frontend", "current live update");
+  assert.equal(f.rendered.at(-1), "current live update");
 });
 
 test("service identifiers are interpolated literally, including replacement metacharacters", async (t) => {

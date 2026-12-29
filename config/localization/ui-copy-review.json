@@ -11,12 +11,9 @@
       ]},
       {"reason":"english","languages":["de","no","pl","sv"],"keys":["panels.runtimes.fields.region"]},
       {"reason":"english", "languages":["es"], "keys":[
-        "assistant.docs", "assistant.llmMode", "assistant.localMode", "bundles.all", "bundles.clear", "bundles.export", "bundles.failed", "bundles.keepFailed", "dynamic.actionCopyCli",
-        "dynamic.actionCopyPython", "dynamic.actionLabel", "dynamic.actionPin", "dynamic.actionPinned", "dynamic.actionRerun", "dynamic.actionRestore", "dynamic.actionsFilterEmpty",
-        "dynamic.favoritesEmpty", "dynamic.favoritesFilterEmpty", "dynamic.modelPlanTitle", "dynamic.noRationale", "dynamic.nonPinnedEmpty", "dynamic.pinnedFavoritesEmpty",
-        "dynamic.recentActionsEmpty", "dynamic.recentEntriesEmpty", "dynamic.restoredActionContext", "guides.accuracyBaselinesCopy", "guides.accuracyCopy", "guides.accuracyPlanCopy",
-        "guides.accuracyTitle", "guides.localizationImportModePack", "guides.operationsCopy", "guides.overviewTroubleshootingCopy", "guides.overviewTroubleshootingTitle",
-        "guides.troubleshootingCopy"
+        "assistant.docs", "assistant.llmMode", "assistant.localMode", "bundles.all", "bundles.clear", "bundles.export", "bundles.failed", "bundles.keepFailed", "dynamic.modelPlanTitle",
+        "dynamic.noRationale", "guides.accuracyBaselinesCopy", "guides.accuracyCopy", "guides.accuracyPlanCopy", "guides.accuracyTitle", "guides.localizationImportModePack",
+        "guides.operationsCopy", "guides.overviewTroubleshootingCopy", "guides.overviewTroubleshootingTitle", "guides.troubleshootingCopy"
       ]},
       {"reason":"english","languages":["es","fr","pt-BR","ro"],"keys":["panels.runtimes.hot.local","panels.status.local"]},
       {"reason":"english", "languages":["es","ja"], "keys":[
@@ -33,14 +30,12 @@
       {"reason":"english","languages":["fr","id"],"keys":["panels.deploy.tabs.0","panels.observe.runtime.mode","panels.runtimes.hot.mode","panels.runtimes.overview.1.label"]},
       {"reason":"english","languages":["it","nl"],"keys":["nav.projects","sections.projects.title"]},
       {"reason":"english", "languages":["ja"], "keys":[
-        "assistant.apiKey", "assistant.baseUrl", "assistant.docsIndexTitle", "bundles.desktopTools", "guides.docsTitle",
-        "guides.overviewDocsLabel", "guides.overviewTroubleshootingLabel", "guides.regressionBaselinePathLabel", "guides.regressionBaselineTitle",
-        "guides.regressionElapsedLabel", "guides.regressionLaneTitle", "guides.regressionLatestLabel", "guides.regressionNetworkLabel", "guides.regressionOutputPathLabel",
-        "guides.regressionOutputTitle", "guides.regressionRepeatLabel", "guides.regressionRssLabel", "guides.regressionStatusBaselineOnly", "guides.regressionStatusLabel",
-        "guides.regressionStatusRegressed", "guides.regressionStatusWithinBaseline", "guides.troubleshootingTitle", "signals.domainsTitle",
-        "workspaceGroups.runtime.label"
+        "assistant.apiKey", "assistant.baseUrl", "assistant.docsIndexTitle", "assistant.docsOperationsTitle", "bundles.desktopTools", "guides.docsTitle", "guides.operationsTitle",
+        "guides.overviewDocsLabel", "guides.overviewTroubleshootingLabel", "guides.regressionBaselinePathLabel", "guides.regressionBaselineTitle", "guides.regressionElapsedLabel",
+        "guides.regressionLaneTitle", "guides.regressionLatestLabel", "guides.regressionNetworkLabel", "guides.regressionOutputPathLabel", "guides.regressionOutputTitle",
+        "guides.regressionRepeatLabel", "guides.regressionRssLabel", "guides.regressionStatusBaselineOnly", "guides.regressionStatusLabel", "guides.regressionStatusRegressed",
+        "guides.regressionStatusWithinBaseline", "guides.troubleshootingTitle", "signals.domainsTitle", "workspaceGroups.runtime.label"
       ]},
-      {"reason":"english","languages":["ja"],"keys":["assistant.docsOperationsTitle","guides.operationsTitle"]},
       {"reason":"english","languages":["nl"],"keys":["library.project","panels.tools.packages.status","panels.tools.status.title"]},
       {"reason":"inherits-en", "languages":["ar","bn","cs","da","de","el","fa","fi","fr","he","hi","id","it","ko","ms","nl","no","pl","pt-BR","ro","ru","sv","sw","ta","th","tr","uk","ur","vi","zh-TW"], "keys":[
         "assistant.apiKey", "assistant.approve", "assistant.ask", "assistant.askButton", "assistant.askEmpty", "assistant.askLabel", "assistant.audit", "assistant.baseUrl", "assistant.bundle",
@@ -48,19 +43,17 @@
         "assistant.docsOperationsTitle", "assistant.docsTroubleshootingCopy", "assistant.docsTroubleshootingTitle", "assistant.engine", "assistant.execute", "assistant.generate",
         "assistant.introCopy", "assistant.introLabel", "assistant.introTitle", "assistant.llmIntro", "assistant.llmMode", "assistant.localMode", "assistant.model", "assistant.preset",
         "assistant.quickActions", "assistant.quickBundles", "assistant.quickGuides", "assistant.quickLibrary", "assistant.quickStart", "assistant.ready", "assistant.request", "assistant.runtime",
-        "assistant.section", "assistant.suggested", "dynamic.actionCopyCli", "dynamic.actionCopyPython", "dynamic.actionLabel", "dynamic.actionPin", "dynamic.actionPinned", "dynamic.actionRerun",
-        "dynamic.actionRestore", "dynamic.actionRun", "dynamic.actionsFilterEmpty", "dynamic.assistantCancelled", "dynamic.assistantExecuteCount", "dynamic.assistantFocusedSection",
+        "assistant.section", "assistant.suggested", "dynamic.actionRun", "dynamic.assistantCancelled", "dynamic.assistantExecuteCount", "dynamic.assistantFocusedSection",
         "dynamic.assistantNoExecutable", "dynamic.assistantNoPlan", "dynamic.assistantNoPlanToExecute", "dynamic.assistantNoUrgent", "dynamic.assistantPanelClosed",
         "dynamic.assistantPanelOpened", "dynamic.assistantPromptEmpty", "dynamic.assistantReviewFirst", "dynamic.assistantUpdatedBundle", "dynamic.cardBundlePathSummary",
         "dynamic.cardBundlePathTitle", "dynamic.cardDiffSummary", "dynamic.cardDiffTitle", "dynamic.cardGuidesSummary", "dynamic.cardGuidesTitle", "dynamic.cardInspectSummary",
         "dynamic.cardInspectTitle", "dynamic.cardNormalizeSummary", "dynamic.cardNormalizeTitle", "dynamic.cardStartLocalSummary", "dynamic.cardStartLocalTitle", "dynamic.cardWorkbenchSummary",
-        "dynamic.cardWorkbenchTitle", "dynamic.endpointPolicyAllowed", "dynamic.endpointPolicyDefault", "dynamic.favoritesEmpty", "dynamic.favoritesFilterEmpty", "dynamic.focusedBundleField",
-        "dynamic.focusedGuidesPage", "dynamic.guideBundleGeneral", "dynamic.guideBundleNoPath", "dynamic.guideDiffNoCompare", "dynamic.guideDocs", "dynamic.guideFailure", "dynamic.guideFallback",
-        "dynamic.guideFirstNoBundle", "dynamic.guideFirstNoRuntime", "dynamic.guideFirstReady", "dynamic.guideLibrary", "dynamic.guideNormalizeNoOutput", "dynamic.guidePackaging",
-        "dynamic.guideRuntime", "dynamic.guideWorkbench", "dynamic.localizationCleared", "dynamic.localizationExported", "dynamic.localizationImportedPack",
-        "dynamic.localizationImportedRegistry", "dynamic.localizationInvalid", "dynamic.modelBoundary", "dynamic.modelPlanTitle", "dynamic.modelPlanning", "dynamic.modelProtocol",
-        "dynamic.modelStop", "dynamic.modelStopped", "dynamic.noRationale", "dynamic.nonPinnedEmpty", "dynamic.pinnedFavoritesEmpty", "dynamic.recentActionsEmpty", "dynamic.recentEntriesEmpty",
-        "dynamic.restoredActionContext", "guides.accuracyBaselinesCopy", "guides.accuracyBaselinesTitle", "guides.accuracyCopy", "guides.accuracyLabel", "guides.accuracyPlanCopy",
+        "dynamic.cardWorkbenchTitle", "dynamic.endpointPolicyAllowed", "dynamic.endpointPolicyDefault", "dynamic.focusedBundleField", "dynamic.focusedGuidesPage", "dynamic.guideBundleGeneral",
+        "dynamic.guideBundleNoPath", "dynamic.guideDiffNoCompare", "dynamic.guideDocs", "dynamic.guideFailure", "dynamic.guideFallback", "dynamic.guideFirstNoBundle",
+        "dynamic.guideFirstNoRuntime", "dynamic.guideFirstReady", "dynamic.guideLibrary", "dynamic.guideNormalizeNoOutput", "dynamic.guidePackaging", "dynamic.guideRuntime",
+        "dynamic.guideWorkbench", "dynamic.localizationCleared", "dynamic.localizationExported", "dynamic.localizationImportedPack", "dynamic.localizationImportedRegistry",
+        "dynamic.localizationInvalid", "dynamic.modelBoundary", "dynamic.modelPlanTitle", "dynamic.modelPlanning", "dynamic.modelProtocol", "dynamic.modelStop", "dynamic.modelStopped",
+        "dynamic.noRationale", "guides.accuracyBaselinesCopy", "guides.accuracyBaselinesTitle", "guides.accuracyCopy", "guides.accuracyLabel", "guides.accuracyPlanCopy",
         "guides.accuracyPlanTitle", "guides.accuracyTitle", "guides.currentCopy", "guides.currentTitle", "guides.directMeshCopy", "guides.directMeshTitle", "guides.docsCopy", "guides.docsTitle",
         "guides.localizationActiveLanguageLabel", "guides.localizationClear", "guides.localizationCopy", "guides.localizationCurrentDisabled", "guides.localizationCurrentEnabled",
         "guides.localizationDefaultDisabled", "guides.localizationDefaultEnabled", "guides.localizationDefaultLayerLabel", "guides.localizationExport", "guides.localizationImport",
@@ -483,6 +476,9 @@
       {"reason":"english","languages":["nl"],"keys":["help"]},
       {"reason":"english","languages":["ro"],"keys":["catalog"]}
     ],
+    "workbench.document-save": [],
+    "workbench.study-transfer": [],
+    "workbench.study-session": [],
     "workbench.guardrails": [],
     "workbench.runtime-audit": [
       {"reason":"english","languages":["da","es","fr","it","nl","pt-BR","ro","vi"],"keys":["script"]},

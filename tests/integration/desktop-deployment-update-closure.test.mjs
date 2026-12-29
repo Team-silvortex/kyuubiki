@@ -11,6 +11,388 @@ import {
 } from "./desktop-shell-regression.shared.mjs";
 import { launchIntegrationBrowser } from "./playwright-browser.shared.mjs";
 
+async function installerRecordFixture(t) {
+  const env = await createDesktopShellRegressionEnvironment();
+  t.after(() => env.cleanup());
+  const browser = await launchIntegrationBrowser(chromium);
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1050, height: 740 } });
+  page.setDefaultTimeout(8_000);
+  await page.goto(env.installerUrl, { waitUntil: "networkidle" });
+  await page.locator("#completion-message").filter({ hasText: "Regression checks" }).waitFor();
+  await page.evaluate(() => {
+    const mock = window.__TAURI__.core.invoke;
+    window.recordTest = { replies: {}, events: [], writes: [], reads: [] };
+    document.addEventListener("kyuubiki:installer-action", event => window.recordTest.events.push(event.detail));
+    window.__TAURI__.core.invoke = async (cmd, args) => {
+      if (cmd === "guarded_mutation_action") {
+        window.recordTest.writes.push(args.payload.action);
+        if (window.recordTest.rejectWrite) throw new Error("Mock action rejected");
+        if (window.recordTest.hold) await new Promise(resolve => { window.recordTest.release = resolve; });
+        return "Mock action confirmed";
+      }
+      if (cmd === "unified_update_preview" || cmd === "unified_update_plan") {
+        if (window.recordTest.replies[cmd] === "reject") throw new Error("Mock channel read failed");
+        const report = await mock(cmd, args);
+        return { ...report, channel: args.channel, target_channel: args.channel, rendered: cmd + " " + args.channel };
+      }
+      const path = "fixture/" + "long-document-name-".repeat(6) + "copy.json";
+      const kind = /^latest_(staged|downloaded|applied)_update_record$/.exec(cmd)?.[1];
+      if (kind) {
+        window.recordTest.reads.push(kind);
+        switch (window.recordTest.replies[kind]) {
+          case "empty": return null;
+          case "broken": return {};
+          case "reject": throw new Error("Mock read failed");
+          default: return {
+            target_version: "1.13.0", channel: "stable", rendered: "Record A", manifest_path: path,
+            download_dir: "copies", downloaded_paths: ["memo"], apply_dir: "read", source_download_manifest_path: "copy.json",
+            release_dir: "drafts", audit_path: "notes", source_download_manifest_path: path,
+          };
+        }
+      }
+      if (cmd === "runtime_payload_status") {
+        if (window.recordTest.replies.runtime === "reject") throw new Error("Mock runtime read failed");
+        return { active_version: "B", previous_version: "A", installed_versions: ["A", "B"], store_root: path, rendered: "A B" };
+      }
+      return mock(cmd, args);
+    };
+  });
+  const section = id => page.locator('[data-installer-section-target="' + id + '"]').click();
+  const button = id => page.locator('button[data-action="' + id + '"]:visible').first();
+  const click = async (id, { replies = {}, rejectWrite = false } = {}) => {
+    await page.evaluate(options => Object.assign(window.recordTest, options), { replies, rejectWrite, events: [] });
+    await button(id).click();
+    await page.waitForFunction(id => window.recordTest.events.some(e => e.action === id && e.status !== "running"), id);
+    return page.evaluate(() => window.recordTest.events.at(-1).status);
+  };
+  const writes = () => page.evaluate(() => window.recordTest.writes);
+  await page.locator('button.sidebar-tab[data-tab="updates"]').click();
+  await section("staging");
+  await page.locator("#update-preview-pill").filter({ hasText: "ready_for_apply" }).waitFor();
+  return { page, button, click, section, writes };
+}
+
+test("Installer record refresh distinguishes empty, unreadable and confirmed records", async t => {
+  const { page, click, section, writes } = await installerRecordFixture(t);
+  for (const kind of ["staged", "downloaded", "applied"]) {
+    if (kind === "downloaded") await section("delivery");
+    const field = name => page.locator("#" + kind + "-update-" + name);
+    const dependent = { staged: "#reprepare-update-button", downloaded: "#apply-downloaded-update-button" }[kind];
+    for (const mode of ["ready", "reject", "empty", "broken", "ready"]) {
+      const state = await click("refresh-" + kind + "-update", { replies: { [kind]: mode } });
+      const ready = mode === "ready", failed = mode === "reject" || mode === "broken";
+      assert.equal(state, failed ? "failed" : "completed", kind + ": " + mode);
+      assert.equal(await field("version").textContent(), ready ? "1.13.0" : "--");
+      assert.match(await field("output").textContent(), ready ? /Record A/ : failed ? /Unavailable/ : /No entries/);
+      if (dependent) assert.equal(await page.locator(dependent).isEnabled(), ready);
+      if (failed) {
+        assert.equal(await field("pill").textContent(), "Unavailable");
+        await assertLanguageChange(page, "zh");
+        assert.equal(await field("pill").textContent(), "无法读取");
+        await assertLanguageChange(page, "en");
+      }
+    }
+  }
+  assert.deepEqual(await writes(), []);
+  await assertNoPageErrors(page);
+});
+
+test("Installer language changes relabel only the current receipt, without repeating reads or translating output", async t => {
+  const { page, click, section, writes } = await installerRecordFixture(t);
+  await section("delivery");
+  const action = "refresh-downloaded-update";
+  const expectCopy = async (language, state) => {
+    const original = await page.locator("#output").textContent();
+    const before = await page.evaluate(() => window.recordTest.reads);
+    await assertLanguageChange(page, language);
+    const message = await page.locator("#completion-message").textContent();
+    assert.match(message, state);
+    const captions = language === "zh"
+      ? ["重新读取已暂存的更新记录", "重新读取已下载的更新记录", "重新读取已应用的更新记录"]
+      : ["Refresh staged record", "Refresh downloaded record", "Refresh applied record"];
+    for (const [index, kind] of ["staged", "downloaded", "applied"].entries()) {
+      const control = page.locator(`button[data-action="refresh-${kind}-update"]`).first();
+      assert.equal(await control.textContent(), captions[index]);
+    }
+    assert.ok(message.startsWith(captions[1] + " · "), message);
+    assert.equal(await page.locator("#completion-guide").textContent(), message);
+    assert.equal(await page.locator("#output").textContent(), original);
+    assert.equal(await page.evaluate(() => window.recordTest.events.length), 2);
+    assert.deepEqual(await page.evaluate(() => window.recordTest.reads), before);
+  };
+  assert.equal(await click(action, { replies: { downloaded: "reject" } }), "failed");
+  await expectCopy("zh", /失败/);
+  assert.equal(await click(action), "completed");
+  await expectCopy("en", /Completed/);
+  await expectCopy("zh", /已完成/);
+  assert.equal(await page.locator("#downloaded-update-output").textContent(), "Record A");
+  assert.deepEqual(await page.evaluate(() => window.recordTest.reads), ["downloaded", "downloaded"]);
+  assert.deepEqual(await writes(), []);
+  await assertNoPageErrors(page);
+});
+
+test("Installer labels each rejected update action with its own button before manual retry", async t => {
+  const { page, button, click, section, writes } = await installerRecordFixture(t);
+  await click("refresh-staged-update");
+  for (const id of ["prepare-update", "reprepare-update", "install-runtime-payload", "rollback-runtime-payload"]) {
+    if (id === "install-runtime-payload") {
+      await section("runtime");
+      await click("refresh-runtime-payload");
+      await page.locator("#runtime-payload-source").fill("fixture/notes");
+    }
+    const label = (await button(id).textContent()).trim();
+    assert.equal(await click(id, { rejectWrite: true }), "failed");
+    assert.equal(await page.locator("#completion-banner").getAttribute("data-failed-action"), id);
+    assert.ok((await page.locator("#completion-message").innerText()).startsWith(label + " · Failed"));
+    assert.equal(await click(id), "completed");
+    assert.equal(await page.locator("#completion-banner").getAttribute("data-severity"), "normal");
+  }
+  assert.deepEqual(await writes(), [
+    "prepare_staged_update", "prepare_staged_update", "prepare_staged_update", "prepare_staged_update",
+    "install_runtime_payload", "install_runtime_payload", "rollback_runtime_payload", "rollback_runtime_payload",
+  ]);
+  await assertNoPageErrors(page);
+});
+
+test("Installer confirms writes separately from a missing readback and retries only the read", async t => {
+  const { page, click, section, writes } = await installerRecordFixture(t);
+  const expected = [];
+  for (const [tab, id, kind, command] of [
+    ["source", "download-update", "downloaded", "download_update"],
+    ["delivery", "apply-downloaded-update", "applied", "apply_downloaded_update"],
+    ["staging", "prepare-update", "staged", "prepare_staged_update"],
+  ]) {
+    await section(tab);
+    for (const mode of ["reject", "empty"]) {
+      assert.equal(await click(id, { replies: { [kind]: mode } }), "completed");
+      expected.push(command);
+      const banner = page.locator("#completion-banner");
+      assert.equal(await banner.getAttribute("data-severity"), "warning");
+      const read = "refresh-" + kind + "-update";
+      const label = await page.locator('[data-action="' + read + '"]').textContent();
+      const receipt = await page.locator("#completion-message").textContent();
+      assert.match(receipt, /Completed/);
+      assert.ok(receipt.includes(label), receipt);
+      if (kind === "downloaded") await section("delivery");
+      assert.equal(await click(read), "completed");
+      assert.equal(await banner.getAttribute("data-severity"), "normal");
+      assert.equal(await page.locator("#" + kind + "-update-version").textContent(), "1.13.0");
+      assert.deepEqual(await writes(), expected);
+      if (kind === "downloaded") await section("source");
+    }
+  }
+  await assertNoPageErrors(page);
+});
+
+test("Installer readback warning tracks only unresolved reads, including empty and repeated failures", async t => {
+  const { page, click, section, writes } = await installerRecordFixture(t);
+  const message = page.locator("#completion-message");
+  const banner = page.locator("#completion-banner");
+  const label = id => page.locator('button[data-action="' + id + '"]').first().textContent();
+  const staged = await label("refresh-staged-update");
+  const applied = await label("refresh-applied-update");
+  const shows = async (...parts) => {
+    const receipt = await message.innerText();
+    assert.equal(await banner.getAttribute("data-severity"), "warning", receipt);
+    for (const part of parts) assert.ok(receipt.includes(part), receipt);
+  };
+  assert.equal(await click("prepare-update", { replies: { staged: "empty", applied: "reject" } }), "completed");
+  await shows("Completed", staged, applied);
+  await section("delivery");
+  assert.equal(await click("refresh-applied-update"), "completed");
+  await shows("Completed", staged);
+  assert.ok(!(await message.innerText()).includes(applied));
+  await assertLanguageChange(page, "zh");
+  await shows("已完成", "暂无记录");
+  await assertLanguageChange(page, "en");
+  await section("staging");
+  assert.equal(await click("refresh-staged-update", { replies: { staged: "reject" } }), "failed");
+  await shows("Completed", "Unavailable", staged);
+  assert.equal(await click("refresh-staged-update", { replies: { staged: "empty" } }), "completed");
+  await shows("Completed", "No entries", staged);
+  assert.equal(await click("refresh-staged-update"), "completed");
+  assert.equal(await banner.getAttribute("data-severity"), "normal");
+  assert.deepEqual(await writes(), ["prepare_staged_update"]);
+  await assertNoPageErrors(page);
+});
+
+test("Installer keeps the write receipt when a runtime status read fails", async t => {
+  const { page, click, section, writes } = await installerRecordFixture(t);
+  await section("runtime");
+  const expected = [];
+  for (const action of ["install-runtime-payload", "rollback-runtime-payload"]) {
+    await click("refresh-runtime-payload");
+    await page.locator("#runtime-payload-source").fill("fixture/notes");
+    assert.equal(await click(action, { replies: { runtime: "reject" } }), "completed");
+    const banner = page.locator("#completion-banner");
+    assert.equal(await banner.getAttribute("data-severity"), "warning");
+    assert.match(await page.locator("#completion-message").innerText(), /Completed.*Refresh runtime status/);
+    assert.equal(await click("refresh-runtime-payload"), "completed");
+    assert.equal(await banner.getAttribute("data-severity"), "normal");
+    expected.push(action.replaceAll("-", "_"));
+    assert.deepEqual(await writes(), expected);
+  }
+  await assertNoPageErrors(page);
+});
+
+test("Installer overview refresh clears its own failed receipt only after both inputs recover", async t => {
+  const { page, click, writes } = await installerRecordFixture(t);
+  await page.locator('button.sidebar-tab[data-tab="overview"]').click();
+  const banner = page.locator("#completion-banner");
+  for (const field of ["runtime", "unified_update_plan"]) {
+    const action = "refresh-inventory";
+    assert.equal(await click(action, { replies: { [field]: "reject" } }), "failed");
+    assert.equal(await banner.getAttribute("data-failed-action"), action);
+    assert.equal(await click(action), "completed");
+    assert.equal(await banner.getAttribute("data-severity"), "normal");
+    assert.equal(await banner.getAttribute("data-failed-action"), null);
+    assert.match(await page.locator("#completion-message").innerText(), /Refresh.*Completed/);
+  }
+  assert.deepEqual(await writes(), []);
+  await assertNoPageErrors(page);
+});
+
+test("Installer matches pending plans and previews to the channel of the original request", async t => {
+  const { page, button, click, writes } = await installerRecordFixture(t);
+  const banner = page.locator("#completion-banner");
+  const select = async channel => {
+    await page.evaluate(() => { window.recordTest.replies = {}; });
+    await page.locator("#update-channel-select").selectOption(channel);
+    await page.locator("#update-preview-output").filter({ hasText: "unified_update_preview " + channel }).waitFor();
+  };
+  const pending = async () => {
+    assert.equal(await banner.getAttribute("data-severity"), "warning");
+    assert.match(await page.locator("#completion-message").innerText(), /stable/);
+  };
+  for (const [field, read] of [
+    ["unified_update_preview", "refresh-update-preview"],
+    ["unified_update_plan", "refresh-update-plan"],
+  ]) {
+    assert.equal(await click("prepare-update", { replies: { [field]: "reject" } }), "completed");
+    await select("daji:latest");
+    assert.equal(await click(read), "completed");
+    await pending();
+    await select("stable");
+    assert.equal(await click(read), "completed");
+    assert.equal(await banner.getAttribute("data-severity"), "normal");
+  }
+  await page.evaluate(() => Object.assign(window.recordTest, { hold: true, events: [] }));
+  await button("prepare-update").click();
+  await page.waitForFunction(() => typeof window.recordTest.release === "function");
+  await select("daji:latest");
+  await page.evaluate(() => window.recordTest.release());
+  await page.waitForFunction(() => window.recordTest.events.some(e => e.action === "prepare-update" && e.status === "completed"));
+  await pending();
+  await select("stable");
+  await click("refresh-update-plan");
+  await pending();
+  await click("refresh-update-preview");
+  assert.equal(await banner.getAttribute("data-severity"), "normal");
+  assert.deepEqual(await writes(), Array(3).fill("prepare_staged_update"));
+  await assertNoPageErrors(page);
+});
+
+test("Installer separates version and path labels from their complete values", async t => {
+  const { page, click, section, writes } = await installerRecordFixture(t);
+  for (const [panel, actions, count] of [
+    ["staging", ["refresh-staged-update"], 5],
+    ["delivery", ["refresh-applied-update", "refresh-downloaded-update"], 10],
+    ["runtime", ["refresh-runtime-payload", "refresh-installer-provenance"], 8],
+  ]) {
+    await section(panel);
+    for (const id of actions) assert.equal(await click(id), "completed");
+    for (const width of [320, 768, 1160]) {
+      await page.setViewportSize({ width, height: 640 });
+      const rows = await page.locator("#update-panel-root .sidebar-list__row:visible").evaluateAll(elements => {
+        const bounds = el => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return range.getBoundingClientRect();
+        };
+        return elements.map(row => {
+          const key = bounds(row.querySelector("span"));
+          const field = row.querySelector("strong");
+          const value = bounds(field);
+          const list = row.closest(".installer-panel-section");
+          return {
+            id: field.id,
+            separate: key.right + 6 <= value.left || key.bottom + 1 <= value.top,
+            fits: row.scrollWidth <= row.clientWidth + 1 && value.right <= list.getBoundingClientRect().right + 1,
+          };
+        });
+      });
+      assert.equal(rows.length, count);
+      assert.deepEqual(rows.filter(r => !r.separate || !r.fits), [], panel + " at " + width);
+    }
+  }
+  assert.deepEqual(await writes(), []);
+  await assertNoPageErrors(page);
+});
+
+function inView(locator) {
+  return locator.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && el.contains(hit);
+  });
+}
+
+test("Installer narrow window keeps the read failure and keyboard retry in view together", async t => {
+  const { page, button, click, section, writes } = await installerRecordFixture(t);
+  await section("delivery");
+  const id = "refresh-downloaded-update";
+  const banner = page.locator("#completion-banner");
+  const refresh = button(id);
+  for (const [language, width, height] of [["en", 375, 480], ["de", 736, 300], ["zh", 840, 670], ["ar", 841, 672]]) {
+    await page.setViewportSize({ width, height });
+    if (language !== "en") await assertLanguageChange(page, language);
+    const check = async severity => {
+      assert.equal(await banner.getAttribute("data-severity"), severity);
+      assert.ok(await inView(banner), language + ": receipt outside viewport");
+      assert.ok(await refresh.evaluate(el => document.activeElement === el));
+      assert.ok(await inView(refresh), language + ": receipt hid the active control");
+    };
+    assert.equal(await click(id, { replies: { downloaded: "reject" } }), "failed");
+    await check("error");
+    await page.evaluate(() => { window.recordTest.replies = {}; window.recordTest.events = []; });
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(id => window.recordTest.events.some(e => e.action === id && e.status === "completed"), id);
+    await check("normal");
+  }
+  assert.deepEqual(await writes(), []);
+  await assertNoPageErrors(page);
+});
+
+test("Installer wizard returns from Setup with a visible heading and keyboard path", { timeout: 40_000 }, async t => {
+  const env = await createDesktopShellRegressionEnvironment();
+  t.after(() => env.cleanup());
+  const browser = await launchIntegrationBrowser(chromium);
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5000);
+  await page.goto(env.installerUrl, { waitUntil: "networkidle" });
+  const focusedInView = async locator => await inView(locator) && await locator.evaluate(el => el === document.activeElement);
+  for (const [language, width, height] of [["en", 375, 480], ["zh", 375, 480], ["de", 736, 300], ["ar", 390, 510]]) {
+    await page.setViewportSize({ width, height });
+    if (language !== "en") await assertLanguageChange(page, language);
+    await page.locator('.sidebar-tab[data-tab="wizard"]').click();
+    await page.locator('[data-wizard-to="environment"]').press("Enter");
+    const setup = page.locator('[data-wizard-page="setup"]');
+    await setup.press("Enter");
+    assert.ok(await focusedInView(page.locator("#wizard-return")), language + ": return to wizard");
+    await page.keyboard.press("Enter");
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.ok(await focusedInView(page.locator("#wizard-environment h3")), language + ": current heading");
+    await page.keyboard.press("Tab");
+    assert.ok(await focusedInView(setup), language + ": setup");
+    await page.keyboard.press("Tab");
+    assert.ok(await focusedInView(page.locator('#wizard-environment [data-action="write-env"]')), language + ": write");
+  }
+  assert.equal(await page.evaluate(() => window.__mockInvocations.some(call => call.command === "guarded_mutation_action")), false);
+  await assertNoPageErrors(page);
+});
+
 test("Installer wizard only advances from current receipts and never starts on navigation", {
   timeout: 45_000,
 }, async t => {
