@@ -148,9 +148,13 @@ jobs:
           if-no-files-found: ignore
 
   rust-cli:
-    name: rust-cli
+    name: ${{ matrix.lane }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [rust-cli, rust-cli-headless-live]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.88.0
@@ -164,22 +168,60 @@ jobs:
       - name: Install live-service dependencies
         working-directory: apps/web
         run: mix deps.get
-      - name: Test the complete CLI package including live-service recovery
+      - name: Test every default CLI target except headless_live
+        if: matrix.lane == 'rust-cli'
         working-directory: workers/rust
-        run: cargo test --locked -p kyuubiki-cli --no-fail-fast
+        shell: python3 {0}
+        run: |
+          import json
+          import subprocess
+
+          # Cargo's --exclude works on packages, not individual test binaries.
+          metadata = json.loads(subprocess.check_output([
+              "cargo", "metadata", "--locked", "--no-deps", "--format-version", "1"
+          ]))
+          cli, = (p for p in metadata["packages"] if p["name"] == "kyuubiki-cli")
+          targets = [(t["kind"][0], t["name"]) for t in cli["targets"] if t["test"]]
+          if len(targets) != len(set(targets)) or targets.count(("test", "headless_live")) != 1:
+              raise SystemExit("Expected unique CLI targets and exactly one headless_live test binary")
+          targets.remove(("test", "headless_live"))
+          args = []
+          for kind, name in targets:
+              args.extend(["--lib"] if kind == "lib" else [f"--{kind}", name])
+          if not args:
+              raise SystemExit("Refusing to run an unfiltered CLI suite")
+          result = subprocess.run(["cargo", "test", "--locked", "-p", "kyuubiki-cli", "--no-fail-fast", *args])
+          raise SystemExit(result.returncode)
+      # Explicit target selection does not include doc tests.
+      - name: Test CLI documentation
+        if: matrix.lane == 'rust-cli' && !cancelled()
+        working-directory: workers/rust
+        run: cargo test --locked -p kyuubiki-cli --no-fail-fast --doc
+      - name: Test headless live-service recovery
+        if: matrix.lane == 'rust-cli-headless-live'
+        working-directory: workers/rust
+        run: cargo test --locked -p kyuubiki-cli --no-fail-fast --test headless_live
       - uses: actions/setup-node@v4
+        if: matrix.lane == 'rust-cli-headless-live'
         with:
           node-version: "24"
           cache: "npm"
           cache-dependency-path: apps/frontend/package-lock.json
       - name: Install Workbench test dependencies
+        if: matrix.lane == 'rust-cli-headless-live'
         working-directory: apps/frontend
         run: npm ci
       - name: Build the standalone workflow acceptance runner
+        if: matrix.lane == 'rust-cli-headless-live'
         run: cargo build --locked --manifest-path sdks/rust/Cargo.toml --example workflow_gate
       - name: Compare Workbench and Rust acceptance on two real Agents
+        if: matrix.lane == 'rust-cli-headless-live'
         working-directory: workers/rust
-        run: cargo test --locked -p kyuubiki-cli --test headless_live parallel_solves::workbench_rust_gate_parity -- --exact --ignored --nocapture
+        shell: bash
+        run: |
+          cargo test --locked -p kyuubiki-cli --test headless_live parallel_solves::workbench_rust_gate_parity -- --exact --ignored --nocapture | tee "$RUNNER_TEMP/cli-parity.log"
+          # An exact filter also exits successfully if the test was renamed.
+          grep -q '^test result: ok\. 1 passed; 0 failed; 0 ignored;' "$RUNNER_TEMP/cli-parity.log"
 
   solver:
     name: rust-solver-${{ matrix.group }}

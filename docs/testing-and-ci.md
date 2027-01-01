@@ -591,8 +591,14 @@ Current GitHub Actions jobs are intentionally separated:
   Runs Rust formatting, workspace tests outside the CLI and solver lanes, the `800` line-count audit, and the
   large benchmark regression gate.
 - `rust-cli`
-  Tests the complete CLI package on a separate Linux runner with Elixir/OTP, so
-  live-service recovery cannot consume the benchmark job's time budget.
+  Uses Cargo metadata to run all default CLI test targets except the
+  `headless_live` integration binary. Runs documentation tests separately
+  because explicit target selection omits them.
+- `rust-cli-headless-live`
+  Runs `headless_live` in parallel with `rust-cli`, then explicitly runs its
+  normally ignored Workbench/Rust parity test on two real Agents. The exact
+  filter must pass one test. Both CLI lanes keep Elixir/OTP and an independent
+  45-minute limit; neither cancels the other on failure.
 - `dependency-audit`
   Should run `make audit-dependencies` when dependency or lockfile surfaces
   change, and before release branches are cut.
