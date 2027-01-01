@@ -11,7 +11,7 @@ import type {
   StudyKind,
   SystemPanelTab,
 } from "@/components/workbench/workbench-types";
-import type { FrontendRuntimeMode, JobEnvelope, ProjectRecord, ProtocolAgentDescriptor } from "@/lib/api";
+import type { FrontendRuntimeMode, JobEnvelope, ProtocolAgentDescriptor } from "@/lib/api";
 
 export function useWorkbenchRuntimeGuards(params: {
   beamResultField: BeamResultField;
@@ -28,8 +28,6 @@ export function useWorkbenchRuntimeGuards(params: {
   clusterApiToken: string;
   directMeshApiToken: string;
   protocolAgents: ProtocolAgentDescriptor[];
-  projects: ProjectRecord[];
-  selectedProjectId: string | null;
   setAssistantWindowOpen: (value: boolean) => void;
   setBeamResultField: (value: BeamResultField) => void;
   setFocusedFrameElement: (value: number | null) => void;
@@ -40,15 +38,9 @@ export function useWorkbenchRuntimeGuards(params: {
   setImmersiveToolDrawerOpen: (value: boolean) => void;
   setImmersiveViewport: (value: boolean) => void;
   setMessage: (value: string) => void;
-  setProjectDescriptionDraft: (value: string) => void;
-  setProjectNameDraft: (value: string) => void;
   setSystemPanelTab: (value: SystemPanelTab) => void;
   studyKind: StudyKind;
   systemPanelTab: SystemPanelTab;
-  t: {
-    defaultProject: string;
-    initialFailed: string;
-  };
   viewportPanelRef: React.RefObject<HTMLElement | null>;
 }) {
   const {
@@ -66,8 +58,6 @@ export function useWorkbenchRuntimeGuards(params: {
     clusterApiToken,
     directMeshApiToken,
     protocolAgents,
-    projects,
-    selectedProjectId,
     setAssistantWindowOpen,
     setBeamResultField,
     setFocusedFrameElement,
@@ -78,12 +68,9 @@ export function useWorkbenchRuntimeGuards(params: {
     setImmersiveToolDrawerOpen,
     setImmersiveViewport,
     setMessage,
-    setProjectDescriptionDraft,
-    setProjectNameDraft,
     setSystemPanelTab,
     studyKind,
     systemPanelTab,
-    t,
     viewportPanelRef,
   } = params;
 
@@ -277,24 +264,6 @@ export function useWorkbenchRuntimeGuards(params: {
       document.removeEventListener("keydown", handleKeydown, true);
     };
   }, [immersiveViewport, immersiveGuardrails]);
-
-  useEffect(() => {
-    const selectedProject = projects.find((project) => project.project_id === selectedProjectId) ?? null;
-
-    if (selectedProject) {
-      setProjectNameDraft(selectedProject.name);
-      setProjectDescriptionDraft(selectedProject.description ?? "");
-    } else if (projects.length === 0) {
-      setProjectNameDraft(t.defaultProject);
-      setProjectDescriptionDraft("");
-    }
-  }, [
-    projects,
-    selectedProjectId,
-    setProjectDescriptionDraft,
-    setProjectNameDraft,
-    t.defaultProject,
-  ]);
 
   useEffect(() => {
     if (focusedPlaneElement === null) return;

@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 
 import { launchIntegrationBrowser } from "./playwright-browser.shared.mjs";
+import { holdRequest, waitForGuiTransition } from "./workbench-ui-project-fixture.shared.mjs";
 import {
   chromium,
   startIsolatedWorkbenchUiRuntime,
@@ -158,12 +159,72 @@ test("Workbench Library GUI creates, updates, exports, and deletes a project", a
     assert.equal(runtime.state.projects.length, 1);
     assert.equal(runtime.state.projectMutations.at(-1)?.method, "DELETE");
     await selection.selectOption("qualification-project");
+    assert.equal(await page.locator("dialog[data-project-discard][open]").count(), 0,
+      "the deleted project's saved fields must not trigger a discard prompt");
     await page.evaluate(() => window.__kyuubikiPwdt.waitForState({ selectedProjectId: "qualification-project" }));
+    assert.equal(await projectPanel.locator('[data-workbench-library-project-field="name"]').inputValue(), baseProject().name);
+    assert.equal(await projectPanel.locator('[data-workbench-library-project-field="description"]').inputValue(), baseProject().description);
     assert.deepEqual(pageErrors, []);
   } finally {
     await context.close();
   }
 }, { timeout: 90_000 });
+
+for (const [surface, scenario] of [["GUI", "another remains"], ["PWDT", "last project"], ["GUI", "switch project"]]) {
+  test(`Workbench ${surface} keeps edits during project deletion (${scenario})`, { timeout: 90_000 }, async () => {
+    resetBackendState();
+    const switched = scenario === "switch project";
+    if (scenario !== "last project") {
+      runtime.state.projects.push({ ...baseProject(), project_id: "other", name: "Other", description: "Other notes" });
+    }
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
+    try {
+      await openWorkbench(page);
+      await click(page, '[aria-label="workbench-rail:library"]', "Library rail");
+      await click(page, '[data-workbench-library-tab="projects"]', "Library projects tab");
+      const field = key => page.locator(`[data-workbench-library-project-field="${key}"]`);
+      const pending = await holdRequest(page, "/api/v1/projects/qualification-project", "DELETE");
+      page.once("dialog", dialog => dialog.accept());
+      let operation;
+      try {
+        if (surface === "GUI") await page.locator('[data-workbench-library-project-action="delete"]').click();
+        else operation = page.evaluate(() => window.__kyuubikiPwdt.invoke("project/deleteSelected"));
+        await pending.received;
+        if (switched) {
+          await field("selection").selectOption("other");
+          await page.evaluate(() => window.__kyuubikiPwdt.waitForState({ selectedProjectId: "other" }));
+          await field("name").fill("New title for other");
+        } else {
+          await field("description").fill("Notes for my next project");
+        }
+      } finally {
+        pending.release();
+        if (operation) await operation;
+      }
+      const selected = switched ? "other" : null;
+      await page.evaluate(selectedProjectId => window.__kyuubikiPwdt.waitForState({ selectedProjectId }), selected);
+      await waitForGuiTransition(page);
+      const remaining = scenario === "last project" ? 0 : 1;
+      await page.waitForFunction(count => window.__kyuubikiPwdt.state().projectCount === count, remaining);
+      const name = switched ? "New title for other" : baseProject().name;
+      const notes = switched ? "Other notes" : "Notes for my next project";
+      assert.equal(await field("name").inputValue(), name);
+      assert.equal(await field("description").inputValue(), notes);
+      if (remaining) {
+        await field("selection").selectOption(switched ? "" : "other");
+        const dialog = page.locator("dialog[data-project-discard][open]");
+        await dialog.getByRole("button", { name: "Cancel", exact: true }).click({ timeout: 5000 });
+        assert.equal(await field("selection").inputValue(), selected ?? "");
+        assert.equal(await field("name").inputValue(), name);
+        assert.equal(await field("description").inputValue(), notes);
+      }
+      assert.deepEqual(runtime.state.projectMutations.map(row => [row.method, row.project_id]),
+        [["DELETE", "qualification-project"]]);
+    } finally {
+      await page.close();
+    }
+  });
+}
 
 test("Workbench Data GUI updates, exports, and deletes Job and Result records", async () => {
   resetBackendState();

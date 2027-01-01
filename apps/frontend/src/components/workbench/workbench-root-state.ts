@@ -5,6 +5,7 @@ import { createWorkbenchEditorHistory } from "./workbench-editor-history";
 import { useWorkbenchResultBinding } from "./workbench-result-state";
 import { copyByLanguage } from "@/components/workbench/workbench-copy";
 import { useWorkbenchRuntimeGuards } from "@/components/workbench/workbench-runtime-guards";
+import { useWorkbenchProjectFields } from "@/components/workbench/workbench-project-state";
 import { useWorkbenchShellState } from "@/components/workbench/workbench-shell-state";
 import {
   EMPTY_WORKBENCH_RUNTIME_RECOVERY_STATE,
@@ -29,6 +30,7 @@ export function useWorkbenchRootState() {
     setMessage: workspaceState.setMessage,
   });
   useWorkbenchResultBinding(workspaceState, shellState);
+  useWorkbenchProjectFields(workspaceState, shellState.t.defaultProject);
 
   const [isPending, startTransition] = useTransition();
   const viewportPanelRef = useRef<HTMLElement | null>(null);
@@ -47,8 +49,6 @@ export function useWorkbenchRootState() {
     clusterApiToken: shellState.clusterApiToken,
     directMeshApiToken: shellState.directMeshApiToken,
     protocolAgents,
-    projects: workspaceState.projects,
-    selectedProjectId: workspaceState.selectedProjectId,
     setAssistantWindowOpen: shellState.setAssistantWindowOpen,
     setBeamResultField: workspaceState.setBeamResultField,
     setFocusedFrameElement: workspaceState.setFocusedFrameElement,
@@ -59,12 +59,9 @@ export function useWorkbenchRootState() {
     setImmersiveToolDrawerOpen: shellState.setImmersiveToolDrawerOpen,
     setImmersiveViewport: shellState.setImmersiveViewport,
     setMessage: workspaceState.setMessage,
-    setProjectDescriptionDraft: workspaceState.setProjectDescriptionDraft,
-    setProjectNameDraft: workspaceState.setProjectNameDraft,
     setSystemPanelTab: workspaceState.setSystemPanelTab,
     studyKind: workspaceState.studyKind,
     systemPanelTab: workspaceState.systemPanelTab,
-    t: shellState.t,
     viewportPanelRef,
   });
 
