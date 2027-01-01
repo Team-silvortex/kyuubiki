@@ -125,7 +125,10 @@
         "reports/coverage-p0-3103-20261223.md",
         "reports/installed-optical-cold-resume-3106.md",
         "tests/integration/hub-harness-cold-resume.mjs",
-        "tests/integration/hub-harness-cold-audit.shared.mjs"
+        "tests/integration/hub-harness-cold-audit.shared.mjs",
+        "tests/integration/hub-harness-reopen.mjs",
+        "tests/integration/hub-harness-decision-export.test.mjs",
+        "apps/frontend/test/workflow/workbench-study-finish-only.test.ts"
       ],
       "acceptance": "After a committed solve close the installed hosts and retire the author. On a fresh grant let a context-free replacement model use the bound Lese checkpoint and an independently verified project head. Continue from the confirmed job without resubmitting it, reject a superseded checkpoint without writes and reconcile any unknown effect before continuing. A source-only restart or an offline export is insufficient."
     },

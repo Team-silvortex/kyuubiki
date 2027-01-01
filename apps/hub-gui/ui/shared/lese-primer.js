@@ -1,3 +1,4 @@
+export const leseVersion = "0.5.2";
 // This example manipulates an unrelated chart. No program, topology, member
 // vector or reference result from a real project is sent to the planner.
 const reference = [
@@ -18,7 +19,7 @@ export function lesePrimer(fields, button, receipt = "receipt") {
         !fields ? [reference[0], ...reference.slice(2, -1), 'fn main() = submit(button: "draw", result: "legend")'] :
             [...reference.slice(0, -1), fields === 1 ? oneField : fields === 2 ? twoFields : reference[reference.length - 1]];
     return [
-        "Write a complete Lese 0.5.1 program for the specified stage only. Raw fn declarations, no markdown, comments or prose.",
+        "Write a complete Lese " + leseVersion + " program for the specified stage only. Raw fn declarations, no markdown, comments or prose.",
         "One expression per function. Always use named arguments. No statements, assignments, returns, arithmetic, lists or loops.",
         "Never nest a GUI operation inside another call. Bind gui.find to a target, then gui.observe to a reading before using field.",
         "Use bind(x: EXPR, body: NEXT). Embed numeric arrays as JSON text in double quotes. No units in fields.",

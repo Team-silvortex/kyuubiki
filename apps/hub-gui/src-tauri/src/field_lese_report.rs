@@ -90,7 +90,7 @@ mod tests {
         json!({"format":"kyuubiki.field-lese/v1","jobGroup":"x","sample":"single-cell-transfer",
           "goal":if held {"prescribed_potentials"} else {"free_potential"},
           "held":held,"progress":{"phase":"done","jobs":n},"rows":rows,
-          "lese":{"model":"author","version":"0.5.1","agents":["a"],"programs":scripts},"modelCalls":calls})
+          "lese":{"model":"author","version":crate::lese_evidence::LESE_VERSION,"agents":["a"],"programs":scripts},"modelCalls":calls})
     }
 
     #[test]

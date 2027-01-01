@@ -1,5 +1,5 @@
 {
-  "title": "Build and revise a cantilever | Workbench | Lese 0.5.1 | javascript.registered",
+  "title": "Build and revise a cantilever | Workbench | Lese 0.5.2 | javascript.registered",
   "mission": "Start a new project without a sample. Rectangular uniform cantilever, length 200 mm, width 12 mm, first depth 4 mm, E 69 GPa, density 2700 kg/m^3. Clamp the left end, free end carries 3 N down. Save, solve and read. Based on that measured result, use your one redesign to choose the lightest depth (4.0 to 7.0 mm, increments of 0.1 mm) meeting |tip deflection| <= 1.0 mm and peak bending stress <= 15 MPa. No other changes. Save, solve and read again.",
   "protocol": [
     "Write only the program for this stage. No Markdown. One fn main() with no arguments. Helper functions may take named typed parameters, for example fn label(s: string) = s. No infix syntax.",

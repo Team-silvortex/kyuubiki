@@ -231,6 +231,15 @@ See the [Orchestra preflight regression](../reports/orchestra-connection-preflig
 for local simulated-TCP and real-journal evidence, not authenticated identity or
 multi-host acceptance.
 
+The queue and probe use the same remaining capacity-retry budget. The
+[limit rules](../apps/web/lib/kyuubiki_web/playground/agent_rpc_limits.ex)
+take an explicit time and values; they do not connect or decide whether to retry.
+An execution request has its own deadline. Socket connect and frame options can
+only tighten configured ceilings. A [local dispatch](../apps/web/lib/kyuubiki_web/playground/agent_task_dispatch.ex)
+failure is kept separate from a peer outage: if the reservation callback fails,
+the task is not sent, the unconfirmed journal entry remains and the pool must
+not penalize that endpoint or dispatch the same task to a second one.
+
 A full Agent rejects new work with `agent_at_capacity` before execution, rather
 than relying exclusively on Orchestra's in-memory scheduling ledger. Descriptor
 and registration/heartbeat payloads expose read-only `execution_admission`

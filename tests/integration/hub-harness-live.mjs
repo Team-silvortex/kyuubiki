@@ -10,6 +10,7 @@ import { studyCarrier } from "./hub-lese-carrier.shared.mjs";
 import { inspectEditor } from "./hub-lese-trial.shared.mjs";
 import { describeLeselang } from "./leselang-version.shared.mjs";
 import { availableTools, solverInput } from "../../apps/desktop-shared/ui/harness-tools.js";
+import { requirements, selectionConflict } from "../../apps/desktop-shared/ui/harness-assessment.js";
 import { cases, coupled } from "./hub-harness-cases.shared.mjs";
 import { conflictOnPoll, physicalInput, recoverConflict, verifyConflict } from "./hub-harness-readback.shared.mjs";
 import { checkTetrahedron, tetrahedronReference } from "./spatial-tetrahedron.shared.mjs";
@@ -37,22 +38,38 @@ const spatial={
 // Both meshes see the same load. Halving every area doubles displacement
 // and stress, so only the first trial meets this displacement limit.
 const earlier={
-  ...spatial,id:"spatial-earlier",selection:1,
+  ...spatial,id:"spatial-earlier",selection:1, expectedChecks:[true,false],
   goal:"Check 1500 N with half the area. Peak displacement ≤ 0.002 mm. Inspect the loaded joint and supports.",
   changes:spatial.input.members.map((_,i)=>["members",i,"area",.005]),
 };
-const handoffFaults=["takeover","superseded","pause","lost","stale","late-edit"].map(fault=>({
+// The geometry, load and admissible readings are identical. A decimal in a
+// conditional price clause is not unconditional permission to optimize volume.
+const volumeCases=[false,true].map(binding=>({
+  ...earlier,id:binding?"spatial-volume":"spatial-conditional",selection:binding?2:1,
+  expectedChecks:[true,true],reviews:undefined,
+  goal:"对比 1500 N 下原截面与半截面。峰值位移不超过 0.003 mm。"+
+    (binding?"最小化杆件体积。":"若成本差不超过 0.50 元，最小化杆件体积。成本未知时选位移更小的方案。"),
+}));
+const handoffFaults=["takeover","superseded","pause","peer","lost","stale","late-edit","late-result","obsolete-choice"].map(fault=>({
   ...earlier,id:"selection-"+fault,fault,reviews:undefined,
 }));
-const scenarios=[...cases,coupled,{...coupled,id:"coupled-earlier",selection:1},
+// Hold force, supports and section constant. For this 0.5 m bar the
+// mechanical displacement is 1 µm; free thermal expansion adds 6 µm/K.
+const thermalCases={
+  ...cases.find(c=>c.id==="thermal_bar-1"),id:"thermal-load-cases", expectedChecks:[true,true],
+  goal:"Raise the uniform temperature rise from 20 K to 40 K. Both load cases: peak displacement ≤ 0.25 mm.",
+  values:[.000121,.000241],changes:[["nodes",0,"temperature_delta",40],["nodes",1,"temperature_delta",40]],
+};
+const scenarios=[...cases,thermalCases,coupled,{...coupled,id:"coupled-earlier",selection:1},
   {...coupled,id:"coupled-corrected",goal:coupled.goal+" Peak displacement ≤ 0.05 mm.",correct:true},
-  spatial,earlier,...handoffFaults,{...spatial,id:"spatial-takeover",takeDuring:true},
+  spatial,earlier,...volumeCases,...handoffFaults,{...spatial,id:"spatial-takeover",takeDuring:true},
   {...spatial,id:"spatial-paused-takeover",takeDuring:"paused"},
   {...spatial,id:"spatial-lost-receipt",loseFocus:true},
-  ...["current","version"].map(fault=>({...spatial,id:"selection-"+fault,fault,reviews:undefined})),
+  ...["current","version","other"].map(fault=>({...spatial,id:"selection-"+fault,fault,reviews:undefined})),
   ...["readback","node","metric","force"].map(pollConflict=>({...spatial,id:"solve-"+pollConflict,pollConflict,reviews:undefined})),
   ...["view","edit","overlap"].map(during=>({...spatial,id:"solve-"+during,during,reviews:undefined})),
   {...cases[0],id:"takeover",take:true},
+  {...cases[0],id:"legacy-hub",legacy:true},
   {...cases[0],id:"journal-offline",noJournal:true}];
 const tasks=!filter.length?[cases[0],coupled]:filter.includes("--all")?scenarios:scenarios.filter(t=>filter.includes(t.id));
 assert.ok(tasks.length);
@@ -66,7 +83,7 @@ async function exercise(browser,desktop,suite,task) {
   const {frontend}=suite;
   const selection=task.selection??2;
   const {page:hub,workbench,windows,context,open,configure,start,errors}=await missionBrowser(browser,{
-    frontend,width:1320,height:920,language:task.id==="spring"?"zh":"en",
+    frontend,width:1320,height:920,language:task.id==="spring" || volumeCases.includes(task)?"zh":"en",
   });
   const installer=await browser.newPage({viewport:{width:1240,height:840}});
   const snap=(name,page=hub)=>page.screenshot({path:path.join(folder,task.id+"-"+name+".png")});
@@ -133,7 +150,18 @@ async function exercise(browser,desktop,suite,task) {
     assert.equal(response.status,200);
     return (await response.json()).projects.map(p=>p.project_id).sort();
   };
-  const before=task.noJournal ? await catalog() : null;
+  const before=task.noJournal || task.legacy ? await catalog() : null;
+  if (task.legacy) windows.beforeAttach=page=>page.evaluate(()=>{
+    const receive=window.receiveVisit;
+    window.receiveVisit=message=>{
+      if (message.type==="begin") {
+        window.__grantKeys=Object.keys(message.grant);
+        delete message.grant.selectionRules;
+        window.receiveVisit=receive;
+      }
+      return receive(message);
+    };
+  });
   if (task.noJournal) {
     windows.journal.invoke=(_visit,request)=>{
       if (request.action==="list_checkpoint_intents") probes++;
@@ -142,12 +170,14 @@ async function exercise(browser,desktop,suite,task) {
   }
   let intercepted=0,revision;
   const late=task.fault==="late-edit";
+  const delayedResult=task.fault==="late-result";
   // Interrupt the final read only. Both solves are already committed, and
   // nothing in the real service or the browser's previous receipts is edited.
   const savedIds=async()=> (await hub.locator("#mission-stage li details small:last-child").allTextContents())
     .map(note=>note.split(" · ").at(-1).split(" / "));
   async function interruptSelection() {
-    const [,modelId,versionId,jobId]=(await savedIds())[selection-1];
+    const changed=task.fault==="other"?1:task.fault==="peer"?2:selection;
+    const [,modelId,versionId,jobId]=(await savedIds())[changed-1];
     const resource=task.fault==="superseded" ? "models/"+modelId :
       task.fault==="version" ? "model-versions/"+versionId : "jobs/"+jobId;
     const url="/api/v1/"+resource;
@@ -231,7 +261,7 @@ async function exercise(browser,desktop,suite,task) {
         {action:"solve",label:"Baseline",input:task.input},
         task.transfer && calls.length===1
           ? {action:"solve",label:"Use the measured temperatures",...task.transfer(card.verified[0])}
-          : {action:"revise",label:"Adjust one parameter",base:1,changes:task.changes??[task.change]},
+          : {action:"revise",label:"Change study inputs",base:1,changes:task.changes??[task.change]},
         // The thermal field alone cannot satisfy a displacement requirement.
         {action:"finish",selection:task.correct?1:selection,note:"Compare trial 2 with the baseline."},
         {action:"finish",selection,note:"Use measured expansion."},
@@ -242,7 +272,32 @@ async function exercise(browser,desktop,suite,task) {
         answer.inspect=task.reviews[calls.length];
       }
       calls.push({card,answer});
-      if (["takeover","superseded","pause","current","version"].includes(task.fault) && answer.action==="finish") await interruptSelection();
+      if (["takeover","superseded","pause","peer","current","version","other"].includes(task.fault) && answer.action==="finish") await interruptSelection();
+      if (task.fault==="obsolete-choice" && answer.action==="finish") {
+        // Only the final choice changes in transit. Workbench must reject the
+        // ineligible last trial itself, not just rely on Hub withholding export.
+        await workbench.evaluate(()=>{
+          const receive=window.receiveVisit;
+          window.receiveVisit=message=>{
+            if (message.type==="choice" && message.choice?.action==="finish") {
+              window.__selectionProbe={approved:message.choice.selection,delivered:2};
+              message.choice.selection=window.__selectionProbe.delivered;
+              window.receiveVisit=receive;
+            }
+            return receive(message);
+          };
+        });
+        await hub.evaluate(()=>{
+          const receive=window.receiveVisit;
+          window.__editorDecision=[];
+          window.receiveVisit=message=>{
+            const data=message.data;
+            if (message.type==="event" && (data?.type==="issue" || data?.type==="end"))
+              window.__editorDecision.push(data.issue ?? data.phase);
+            return receive(message);
+          };
+        });
+      }
       if (task.take && calls.length===2) {
         await editor().locator("[data-follow-take]").click({timeout:5000});
         await editor().locator('[data-editor-mode="manual"]').waitFor({timeout:5000});
@@ -295,7 +350,8 @@ async function exercise(browser,desktop,suite,task) {
       revision=(await response.json()).version.version_id;
       assert.ok(revision && revision!==versionId);
     });
-    if (task.fault==="stale" || late) await hub.evaluate(advance=>{
+    if (delayedResult) await hub.exposeFunction("reviseSavedTrial",interruptSelection);
+    if (task.fault==="stale" || late || delayedResult) await hub.evaluate(advance=>{
       // Keep the new transport envelope but replay the original solve's
       // observation. Identical job IDs alone do not prove an editor switch.
       const receive=window.receiveVisit;
@@ -314,7 +370,7 @@ async function exercise(browser,desktop,suite,task) {
         }
         return receive(message);
       };
-    },late);
+    },late || delayedResult);
     await configure();
     if (task.reviews) assert.match(await hub.locator("#mission-scope").textContent(),/select nodes and change 3D views/);
     assert.equal(calls.length+writes.length,0);
@@ -366,6 +422,19 @@ async function exercise(browser,desktop,suite,task) {
       console.log(task.id,"manual, late solver response, no export or automatic replay");
       return;
     }
+    if (task.legacy) {
+      assert.ok(await workbench.evaluate(()=>window.__grantKeys?.includes("selectionRules")));
+      assert.equal(calls.length,1);
+      assert.deepEqual(writes,[]);
+      assert.deepEqual(await catalog(),before);
+      assert.equal(await hub.locator("#mission-report").isVisible(),false);
+      const hint=editor().locator('[data-editor-mode="failed"] [data-harness-follow]');
+      await hint.waitFor({timeout:5000});
+      assert.match(await hint.innerText(),/No changes made.*Hub.*runtime/);
+      await snap("preflight",workbench);
+      console.log(task.id,"incompatible request shown; 0 writes");
+      return;
+    }
     if (task.noJournal) {
       assert.ok(probes>0);
       assert.equal(calls.length,1);
@@ -382,21 +451,38 @@ async function exercise(browser,desktop,suite,task) {
     if (task.fault) {
       const pane=editor(), manual=task.fault==="takeover", lost=task.fault==="lost";
       const mode=manual?"manual":"failed";
+      const obsolete=task.fault==="obsolete-choice";
+      let decision;
+      if (obsolete) {
+        const choices=await workbench.evaluate(()=>window.__selectionProbe);
+        const replies=await hub.evaluate(()=>window.__editorDecision);
+        assert.deepEqual(choices,{approved:1,delivered:2});
+        assert.equal(replies[0],"selection_unconfirmed",
+          "Workbench must reject an ineligible choice before indicating completion");
+        assert.ok(!replies.includes("done"),"an unconfirmed choice must never complete");
+        decision={...choices,replies};
+      }
       if (late) assert.ok(revision,"the independent client must have saved a new version");
+      const mismatch=["current","version","peer"].includes(task.fault)?2:
+        ["other","pause","late-result"].includes(task.fault)?1:undefined;
+      if (mismatch) assert.equal(intercepted,task.fault==="pause"?2:1,"expected readback interruption did not occur");
+      if (mismatch) assert.equal(await hub.locator("#mission-report").isVisible(),false,
+        "a changed trial must block export even if it was not selected");
       await pane.locator('[data-editor-mode="'+mode+'"]').waitFor({timeout:5000});
       assert.equal(await hub.locator("#mission-room").getAttribute("data-tone"),manual?"stopped":"failed");
-      const switched=lost || task.fault==="stale" || late;
+      const switched=lost || task.fault==="stale" || late || delayedResult;
       if (task.fault==="stale") assert.equal(await hub.evaluate(()=>window.__replayed),true);
-      assert.equal(intercepted,switched?0:task.fault==="pause"?2:1);
+      if (!mismatch) assert.equal(intercepted,switched || obsolete?0:1);
       assert.equal(carrier.trace.filter(v=>v.dropped).length,Number(lost));
       assert.equal(await hub.locator("#mission-report").isVisible(),false);
       assert.equal(await hub.locator("#mission-stage li[data-selected]").count(),0);
       assert.equal(await pane.locator("[data-write-unconfirmed],[data-harness-metric]").count(),0);
       assert.deepEqual([calls.length,writes.length,checkpoints.length],[3,5,2]);
       const status=await hub.locator("#mission-status").textContent();
-      const conflict=task.fault==="current" || task.fault==="version";
+      const conflict=mismatch===(switched?1:2);
       const hint=task.fault==="superseded" || late ? /latest version in the library/ :
-        conflict ? /Check the saved version and job history; do not resubmit/ : /Selected trial not confirmed.*do not resubmit/;
+        mismatch ? new RegExp("Trial #"+mismatch+" result mismatch\\. Check the saved version and job history; do not resubmit") :
+          /Selected trial not confirmed.*do not resubmit/;
       if (!manual) {
         assert.match(status,hint);
         assert.match(await pane.locator("[data-harness-follow]").textContent(),hint);
@@ -428,9 +514,9 @@ async function exercise(browser,desktop,suite,task) {
       assert.ok(found.every(j=>j.status==="completed"));
       await snap(mode,workbench);
       await writeFile(path.join(folder,task.id+".json"),JSON.stringify({
-        source:"fixture handoff interruption",status,mode,ids,displayed,intercepted,revision,writes,found,trace:carrier.trace,
+        source:"fixture handoff interruption",status,mode,decision,ids,displayed,intercepted,revision,writes,found,trace:carrier.trace,
       },null,2));
-      console.log(task.id,mode,"no export, 2 completed jobs, 5 study writes",late?"and 1 external edit":"");
+      console.log(task.id,decision?.replies[0] ?? mode,"no export, 2 completed jobs, 5 study writes",late?"and 1 external edit":"");
       return;
     }
     if (task.take || task.takeDuring || task.loseFocus) {
@@ -502,6 +588,8 @@ async function exercise(browser,desktop,suite,task) {
     const report=JSON.parse(saves[0].content);
     assert.equal(report.format,"kyuubiki.harness-lese/v1");
     assert.equal(report.selection,selection);
+    assert.deepEqual(report.readout.selectionRules,requirements(task.goal));
+    assert.equal(report.readout.limitChange,undefined);
     const chosen=report.trials[selection-1], pane=editor();
     await pane.locator('[data-editor-mode="done"]').waitFor({timeout:5000});
     await snap("handoff",workbench);
@@ -536,8 +624,8 @@ async function exercise(browser,desktop,suite,task) {
     }
     const count=pane.locator("[data-workbench-node-count]");
     assert.equal(await count.textContent({timeout:5000}),String(chosen.input.nodes.length));
-    if (task.changes)
-      assert.deepEqual(calls[2].card.verified.map(r=>r.checks[0].within),[true,false]);
+    if (task.expectedChecks)
+      assert.deepEqual(calls[2].card.verified.map(r=>r.checks[0].within),task.expectedChecks);
     assert.equal(report.tools.length,task.next?2:1);
     assert.equal(report.modelCalls.length,calls.length);
     if (task.id==="torsion") {
@@ -546,6 +634,28 @@ async function exercise(browser,desktop,suite,task) {
       assert.match(report.readout.facts[1][1],/Free-end rotation 1.25 ≤ 2 mrad/);
       for (const value of [false,true])
         assert.equal(await hub.locator('#mission-stage [data-within="'+value+'"]').count(),1);
+    }
+    if (volumeCases.includes(task)) {
+      const binding=task.id==="spatial-volume";
+      const [full,half]=calls[2].card.verified;
+      near(full.volumeMm3,2*half.volumeMm3);
+      assert.ok(full.checks[0].value<half.checks[0].value);
+      for (const rules of [calls[2].card.requirements,report.readout.selectionRules]) {
+        assert.equal(rules.objective,binding?"min_member_volume":undefined);
+        assert.equal(selectionConflict(report.trials,1,rules),binding?"volume_not_minimum:1:2":undefined);
+      }
+      assert.match(report.readout.language,/^zh/);
+      assert.ok(report.readout.notes.includes("选择条件：仅所选工况"+(binding?" · 可比方案中杆件体积最小":"")));
+      assert.ok(report.readout.facts.every(([,value])=>value.includes("最大位移") && value.includes("≤ 0.003 mm")));
+    }
+    if (task.id==="thermal-load-cases") {
+      assert.equal(calls[2].card.requirements.minLoads,2);
+      assert.deepEqual(report.trials.map(t=>t.input.nodes.map(n=>n[3])),[[20,20],[40,40]]);
+      // Re-evaluate the very same exported rows. Neither selection can hide
+      // the higher expansion when the limit is tightened after the run.
+      const stricter=requirements("Both load cases: peak displacement ≤ 0.20 mm.");
+      for (const pick of [1,2])
+        assert.equal(selectionConflict(report.trials,pick,stricter),"limit_exceeded:2:max_displacement");
     }
     if (task.transfer) {
       for (const record of calls[2].card.verified) near(record.volumeMm3,20000);

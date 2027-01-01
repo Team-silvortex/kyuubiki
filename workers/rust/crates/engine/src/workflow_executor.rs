@@ -1,106 +1,25 @@
 pub(crate) use crate::workflow_condition::evaluate_condition_operator;
 use crate::{
     operator_sdk_runtime::{
+        BuiltInOperatorRegistryKind as Registry, built_in_operator_registry_ref,
         run_registered_export_operator, run_registered_extract_operator,
         run_registered_transform_operator,
     },
     workflow_solve_executor::SUPPORTED_SOLVE_OPERATORS,
 };
+use kyuubiki_protocol::WorkflowNodeKind;
 use serde_json::Value;
 
 pub use crate::workflow_solve_executor::{
     run_solve_operator, solve_operator_runtime_manifest, verify_solver_result_provenance,
 };
 
-const SUPPORTED_TRANSFORM_OPERATORS: &[&str] = &[
-    crate::solid_face_loads::ID,
-    "bridge.temperature_field_to_thermo_quad_2d",
-    "bridge.temperature_field_to_thermo_triangle_2d",
-    "bridge.electrostatic_field_to_heat_quad_2d",
-    "bridge.electrostatic_field_to_heat_triangle_2d",
-    "bridge.magnetostatic_field_to_heat_quad_2d",
-    "transform.first_available",
-    "transform.pass_when",
-    "transform.merge_summary_pair",
-    "transform.compare_summary_pair",
-    "transform.validate_summary_tolerance",
-    "transform.aggregate_summary_collection",
-    "transform.normalize_summary_fields",
-    "transform.select_best_summary",
-    "transform.compose_quality_objective",
-    "transform.rank_quality_candidates",
-    "transform.prepare_quality_next_round_request",
-    "transform.compose_quality_lineage_report",
-    "transform.build_quality_parameter_sweep_plan",
-    "transform.materialize_quality_sweep_expansion",
-    "transform.expand_parameter_sweep",
-    "transform.summarize_parameter_sweep",
-    "transform.join_parameter_sweep_results",
-    "transform.score_parameter_sweep",
-    "transform.map_parameter_sweep_scores_to_quality_candidates",
-    "transform.compose_material_study_envelope",
-    "transform.evaluate_material_margins",
-    "transform.rank_material_candidates",
-    "transform.extract_material_pareto_frontier",
-    "transform.evaluate_acoustic_guard",
-    "transform.benchmark_acoustic_pair",
-    "transform.score_acoustic_quality",
-    "transform.evaluate_modal_guard",
-    "transform.benchmark_modal_pair",
-    "transform.score_modal_quality",
-    "transform.evaluate_dynamic_guard",
-    "transform.benchmark_dynamic_pair",
-    "transform.score_dynamic_quality",
-    "transform.evaluate_structural_guard",
-    "transform.benchmark_structural_pair",
-    "transform.score_structural_quality",
-    "transform.evaluate_thermal_guard",
-    "transform.benchmark_coupled_heat_pair",
-    "transform.score_thermal_quality",
-    "transform.evaluate_electrostatic_guard",
-    "transform.benchmark_electrostatic_pair",
-    "transform.score_electrostatic_quality",
-    "transform.evaluate_magnetostatic_guard",
-    "transform.benchmark_magnetostatic_pair",
-    "transform.score_magnetostatic_quality",
-    "transform.evaluate_cfd_guard",
-    "transform.benchmark_cfd_pair",
-    "transform.score_cfd_quality",
-    "transform.evaluate_transport_guard",
-    "transform.benchmark_transport_pair",
-    "transform.score_transport_quality",
-    "transform.evaluate_coupled_readiness",
-    "transform.compose_diagnostics_bundle",
-    "transform.evaluate_diagnostics_bundle_guard",
-    "transform.compose_diagnostics_report_payload",
-    "transform.select_focus_payload",
-    "transform.compose_focus_chain_input",
-    "transform.compose_focus_bridge_request",
-    "transform.resolve_focus_bridge_execution",
-    "transform.execute_focus_bridge_execution",
-];
-
-const SUPPORTED_EXTRACT_OPERATORS: &[&str] = &[
-    "extract.result_summary",
-    "extract.field_statistics",
-    "extract.field_hotspots",
-    "extract.electrostatic_result_diagnostics",
-    "extract.electrostatic_peak_field",
-    "extract.magnetostatic_result_diagnostics",
-    "extract.magnetostatic_peak_field",
-    "extract.transport_result_diagnostics",
-    "extract.stokes_flow_result_diagnostics",
-    "extract.thermal_result_diagnostics",
-    "extract.heat_peak_flux",
-    "extract.thermo_result_diagnostics",
-    "extract.thermo_peak_response",
-];
-
-const SUPPORTED_EXPORT_OPERATORS: &[&str] = &[
-    "export.summary_json",
-    "export.summary_csv",
-    "export.alert_markdown",
-    "export.diagnostics_bundle_markdown",
+// Workflow bridges share transform handlers. Package hosts are deliberately not
+// consulted: activating a project extension does not change other graphs.
+const DATA_REGISTRIES: [(WorkflowNodeKind, Registry); 3] = [
+    (WorkflowNodeKind::Transform, Registry::Transform),
+    (WorkflowNodeKind::Extract, Registry::Extract),
+    (WorkflowNodeKind::Export, Registry::Export),
 ];
 
 pub fn artifact_key(node_id: &str, port_id: &str) -> String {
@@ -108,20 +27,26 @@ pub fn artifact_key(node_id: &str, port_id: &str) -> String {
 }
 
 pub fn supported_workflow_operator_ids() -> Vec<&'static str> {
-    SUPPORTED_SOLVE_OPERATORS
-        .iter()
-        .chain(SUPPORTED_TRANSFORM_OPERATORS.iter())
-        .chain(SUPPORTED_EXTRACT_OPERATORS.iter())
-        .chain(SUPPORTED_EXPORT_OPERATORS.iter())
-        .copied()
-        .collect()
+    let mut ids = SUPPORTED_SOLVE_OPERATORS.to_vec();
+    for (_, registry) in DATA_REGISTRIES {
+        ids.extend(built_in_operator_registry_ref(registry).operator_ids());
+    }
+    ids
 }
 
 pub fn is_supported_workflow_operator(operator_id: &str) -> bool {
-    SUPPORTED_SOLVE_OPERATORS.contains(&operator_id)
-        || SUPPORTED_TRANSFORM_OPERATORS.contains(&operator_id)
-        || SUPPORTED_EXTRACT_OPERATORS.contains(&operator_id)
-        || SUPPORTED_EXPORT_OPERATORS.contains(&operator_id)
+    workflow_operator_kind(operator_id).is_some()
+}
+
+pub(crate) fn workflow_operator_kind(operator_id: &str) -> Option<WorkflowNodeKind> {
+    if SUPPORTED_SOLVE_OPERATORS.contains(&operator_id) {
+        return Some(WorkflowNodeKind::Solve);
+    }
+    DATA_REGISTRIES.into_iter().find_map(|(kind, registry)| {
+        built_in_operator_registry_ref(registry)
+            .contains(operator_id)
+            .then_some(kind)
+    })
 }
 
 pub fn transform_operator_accepts_partial_inputs(operator_id: &str) -> bool {
@@ -178,79 +103,12 @@ pub fn run_transform_operator(
         return Ok(payload);
     }
 
-    match operator_id {
-        crate::solid_face_loads::ID
-        | "transform.pass_when"
-        | "bridge.temperature_field_to_thermo_quad_2d"
-        | "bridge.temperature_field_to_thermo_triangle_2d"
-        | "bridge.electrostatic_field_to_heat_quad_2d"
-        | "bridge.electrostatic_field_to_heat_triangle_2d"
-        | "bridge.magnetostatic_field_to_heat_quad_2d"
-        | "transform.merge_summary_pair"
-        | "transform.compare_summary_pair"
-        | "transform.validate_summary_tolerance"
-        | "transform.aggregate_summary_collection"
-        | "transform.normalize_summary_fields"
-        | "transform.select_best_summary"
-        | "transform.compose_quality_objective"
-        | "transform.rank_quality_candidates"
-        | "transform.prepare_quality_next_round_request"
-        | "transform.compose_quality_lineage_report"
-        | "transform.build_quality_parameter_sweep_plan"
-        | "transform.materialize_quality_sweep_expansion"
-        | "transform.expand_parameter_sweep"
-        | "transform.summarize_parameter_sweep"
-        | "transform.join_parameter_sweep_results"
-        | "transform.score_parameter_sweep"
-        | "transform.map_parameter_sweep_scores_to_quality_candidates"
-        | "transform.compose_material_study_envelope"
-        | "transform.evaluate_material_margins"
-        | "transform.rank_material_candidates"
-        | "transform.extract_material_pareto_frontier"
-        | "transform.evaluate_acoustic_guard"
-        | "transform.benchmark_acoustic_pair"
-        | "transform.score_acoustic_quality"
-        | "transform.evaluate_modal_guard"
-        | "transform.benchmark_modal_pair"
-        | "transform.score_modal_quality"
-        | "transform.evaluate_dynamic_guard"
-        | "transform.benchmark_dynamic_pair"
-        | "transform.score_dynamic_quality"
-        | "transform.evaluate_structural_guard"
-        | "transform.benchmark_structural_pair"
-        | "transform.score_structural_quality"
-        | "transform.evaluate_thermal_guard"
-        | "transform.benchmark_coupled_heat_pair"
-        | "transform.score_thermal_quality"
-        | "transform.evaluate_electrostatic_guard"
-        | "transform.benchmark_electrostatic_pair"
-        | "transform.score_electrostatic_quality"
-        | "transform.evaluate_magnetostatic_guard"
-        | "transform.benchmark_magnetostatic_pair"
-        | "transform.score_magnetostatic_quality"
-        | "transform.evaluate_cfd_guard"
-        | "transform.benchmark_cfd_pair"
-        | "transform.score_cfd_quality"
-        | "transform.evaluate_transport_guard"
-        | "transform.benchmark_transport_pair"
-        | "transform.score_transport_quality"
-        | "transform.evaluate_coupled_readiness"
-        | "transform.compose_diagnostics_bundle"
-        | "transform.evaluate_diagnostics_bundle_guard"
-        | "transform.select_focus_payload"
-        | "transform.compose_focus_chain_input"
-        | "transform.compose_focus_bridge_request"
-        | "transform.resolve_focus_bridge_execution"
-        | "transform.execute_focus_bridge_execution" => {
-            run_registered_transform_operator(operator_id, payload, config)
-        }
-        "transform.compose_diagnostics_report_payload" => {
-            run_registered_transform_operator(operator_id, payload, config)
-        }
-        _ => Err(format!(
+    if !built_in_operator_registry_ref(Registry::Transform).contains(operator_id) {
+        return Err(format!(
             "unsupported transform operator in first executor: {operator_id}"
-        )),
+        ));
     }
+    run_registered_transform_operator(operator_id, payload, config)
 }
 
 pub fn run_extract_operator(

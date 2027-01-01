@@ -19,6 +19,121 @@ defmodule KyuubikiWeb.StudySessionTest do
     StorageOutageFixture.setup()
   end
 
+  for encoding <- [
+        KyuubikiWeb.WorkflowTaskDigestPolicy.legacy(),
+        KyuubikiWeb.TaskDigestV2.encoding()
+      ] do
+    test "dispatch and park each unpack once per segment: #{encoding}" do
+      encoding = unquote(encoding)
+
+      body =
+        request(WorkflowReportingContract.request(), 2)
+        |> put_in(["graph", "defaults"], %{"native_task_digest_encoding" => encoding})
+
+      id = body["session_id"]
+
+      {first, initial} =
+        trace_segment(fn ->
+          call(:post, "", body, 202)
+          await(id, "paused")
+        end)
+
+      {second, advanced} =
+        trace_segment(fn ->
+          call(:post, "/#{id}/advance", command(first, 3), 202)
+          await(id, "paused")
+        end)
+
+      assert second["revision"] == 2
+      assert List.starts_with?(second["receipts"], first["receipts"])
+      assert length(second["receipts"]) == 3
+
+      if ExUnit.configuration()[:trace] do
+        IO.puts("#{encoding} initial=#{inspect(initial)} advance=#{inspect(advanced)}")
+      end
+
+      assert initial == %{dispatch: %{unpack: 1, verify: 1}, park: %{unpack: 1, verify: 2}}
+      assert advanced == initial
+    end
+  end
+
+  # Trace only call names on this test's coordinator, never arguments or runner work.
+  defp trace_segment(run) do
+    alias KyuubikiWeb.Orchestra.{StudySession, WorkflowExecutionEnvelope, WorkflowRecoveryStore}
+    pid = Process.whereis(WorkflowRecoveryCoordinator)
+    trace = :trace.session_create(__MODULE__, self(), [])
+
+    try do
+      for {module, _, _} = mfa <- [
+            {WorkflowExecutionEnvelope, :unpack, 1},
+            {StudySession, :verify, 2},
+            {WorkflowJobRunner, :start_claimed, 3},
+            {WorkflowRecoveryStore, :park, 5}
+          ] do
+        Code.ensure_loaded!(module)
+        1 = :trace.function(trace, mfa, true, [])
+      end
+
+      1 = :trace.process(trace, pid, true, [:call, :arity])
+      snapshot = run.()
+      ref = :trace.delivered(trace, pid)
+      assert_receive {:trace_delivered, ^pid, ^ref}, 1000
+      {dispatch, [:start_claimed | rest]} = Enum.split_while(calls(pid), &(&1 != :start_claimed))
+      [:park | park] = Enum.drop_while(rest, &(&1 != :park))
+      {snapshot, %{dispatch: Enum.frequencies(dispatch), park: Enum.frequencies(park)}}
+    after
+      :trace.session_destroy(trace)
+    end
+  end
+
+  defp calls(pid) do
+    receive do
+      {:trace, ^pid, :call, {_module, fun, _arity}} -> [fun | calls(pid)]
+    after
+      0 -> []
+    end
+  end
+
+  test "park rechecks the current seal and newly sealed receipts before committing" do
+    alias KyuubikiWeb.Orchestra.{StudySession, WorkflowRecoveryEnvelope}
+
+    body = request(WorkflowReportingContract.request(), 1)
+    id = body["session_id"]
+    attrs = %{job_id: id, project_id: "study", simulation_case_id: "case", status: :solving}
+    assert {:ok, job} = Store.create(attrs)
+    assert {:ok, seed} = StudySession.new(body, job, body["graph"])
+    context = %{"job_id" => id, "study_session" => seed}
+
+    assert {:ok, pending} =
+             WorkflowRecoveryEnvelope.new(body["graph"], body["input_artifacts"], context, %{})
+
+    owner = WorkflowRecoveryCoordinator.snapshot()["session_id"]
+    assert {:ok, running, claim} = WorkflowRecoveryEnvelope.claim(pending, owner, :initial)
+    original = %{"workflow_id" => body["graph"]["id"], "_workflow_recovery" => running}
+    assert :ok = AnalysisResultStore.put(id, original)
+    receipt = %{"node_id" => "input", "status" => "completed"}
+
+    for rows <- [[%{receipt | "node_id" => "foreign"}], [receipt, receipt]] do
+      assert {:error, :invalid_study_checkpoint} =
+               WorkflowRecoveryCoordinator.park(id, claim, "{}", rows)
+
+      assert {:ok, ^original} = AnalysisResultStore.get(id)
+      assert {:ok, ^job} = Store.get(id)
+    end
+
+    corrupt = put_in(original, ["_workflow_recovery", "study_session", "sha256"], "invalid")
+    assert :ok = AnalysisResultStore.compare_and_swap(id, original, corrupt)
+
+    assert {:error, :invalid_study_checkpoint} =
+             WorkflowRecoveryCoordinator.park(id, claim, "{}", [receipt])
+
+    assert {:ok, ^corrupt} = AnalysisResultStore.get(id)
+    assert {:ok, ^job} = Store.get(id)
+    assert :ok = AnalysisResultStore.compare_and_swap(id, corrupt, original)
+    assert :ok = WorkflowRecoveryCoordinator.park(id, claim, "{}", [receipt])
+    assert {:ok, %{"phase" => "paused", "receipts" => [^receipt]}} = StudySessions.read(id)
+  end
+
   test "one durable job survives a coordinator restart and a racing handoff" do
     body = request(WorkflowReportingContract.request(), 3)
     id = body["session_id"]
@@ -338,8 +453,7 @@ defmodule KyuubikiWeb.StudySessionTest do
     assert {:error, :invalid_study_checkpoint} =
              KyuubikiWeb.WorkflowGraphCheckpoint.restore(
                %{checkpoint: nil, receipts: [%{}]},
-               %{},
-               :ordered
+               %{}
              )
 
     body = request(WorkflowReportingContract.request(), 2)

@@ -7,10 +7,8 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskExecutionSummary do
   alias KyuubikiWeb.Orchestra.OperatorTaskAdmission
   alias KyuubikiWeb.Orchestra.OperatorExecutionProgram
 
-  @solver_protocol "kyuubiki.solver-rpc/v1"
-  @operator_protocol "kyuubiki.operator-execution/v1"
-  @program_schema_version "kyuubiki.operator-execution-program/v1"
-  @operator_kinds ["transform", "extract", "export", "workflow_bridge"]
+  @task_schema_version OperatorTaskIR.schema_version()
+  @program_schema_version OperatorExecutionProgram.schema_version()
 
   @spec validate_digest(map()) :: :ok | {:error, term()}
   def validate_digest(%{"integrity" => %{"task_digest" => task_digest}} = task)
@@ -26,9 +24,33 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskExecutionSummary do
 
   def validate_digest(_task), do: {:error, :missing_operator_task_digest}
 
+  @doc "Check the sealed task before summarizing it. Both steps use the same immutable input."
+  @spec verify(map()) :: {:ok, map()} | {:error, term()}
+  def verify(task) do
+    with :ok <- validate_digest(task) do
+      summarize(task, task["integrity"]["task_digest"])
+    end
+  end
+
+  @doc "A project binding can be inspected here but never substituted by a pooled Agent or local function."
+  @spec verify_for_dispatch(map()) :: {:ok, map()} | {:error, term()}
+  def verify_for_dispatch(task) do
+    case verify(task) do
+      {:ok, %{"package_ref" => "bundle://" <> _}} -> {:error, :operator_task_requires_bound_agent}
+      result -> result
+    end
+  end
+
+  @doc "Inspect a draft without requiring the author to have sealed it yet."
   @spec build(map()) :: {:ok, map()} | {:error, term()}
-  def build(task) when is_map(task) do
-    with {:ok, task_digest} <- OperatorTaskIR.compute_task_digest_checked(task),
+  def build(task) do
+    with {:ok, task_digest} <- OperatorTaskIR.compute_task_digest_checked(task) do
+      summarize(task, task_digest)
+    end
+  end
+
+  defp summarize(task, task_digest) do
+    with :ok <- validate_task_header(task),
          :ok <- execution_program_present?(task),
          :ok <- validate_program_schema(task),
          {:ok, operator_id} <- required_string(task, ["operator", "id"]),
@@ -44,25 +66,12 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskExecutionSummary do
            required_string(task, ["execution_program", "entrypoint", "name"]),
          :ok <- validate_program_match(operator_id, operator_kind, program_id, program_kind),
          :ok <- validate_mirror_fields(task, operator_kind),
-         packaged_solver <-
-           OperatorExecutionProgram.packaged_solver?(
-             operator_id,
-             program_kind,
-             task["execution_program"]
-           ),
-         :ok <-
-           validate_execution_abi(
-             program_kind,
-             runtime_protocol,
-             abi_kind,
-             entrypoint_kind,
-             packaged_solver
-           ),
-         :ok <- validate_entrypoint(abi_kind, operator_id, entrypoint_name) do
+         :ok <- OperatorExecutionProgram.validate_binding(task["execution_program"]),
+         :ok <- validate_package_pins(task) do
       summary = %{
         "status" => "verified",
         "task_digest" => task_digest,
-        "task_id" => Map.get(task, "task_id", ""),
+        "task_id" => task["task_id"],
         "operator_id" => operator_id,
         "operator_kind" => operator_kind,
         "program_id" => program_id,
@@ -85,15 +94,43 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskExecutionSummary do
     end
   end
 
-  def build(_task), do: {:error, :invalid_operator_task_ir}
+  defp validate_task_header(
+         %{"schema_version" => @task_schema_version, "task_id" => id, "operator" => op} = task
+       )
+       when is_binary(id) and id != "" and is_map(op) do
+    if valid_binding_fields?(op["execution"]) and valid_binding_fields?(task["runtime_hints"]),
+      do: :ok,
+      else: {:error, :invalid_operator_task_ir}
+  end
+
+  defp validate_task_header(_), do: {:error, :invalid_operator_task_ir}
+
+  defp valid_binding_fields?(nil), do: true
+
+  defp valid_binding_fields?(fields) when is_map(fields) do
+    Enum.all?(~w(package_ref package_version), fn key ->
+      is_nil(fields[key]) or is_binary(fields[key])
+    end)
+  end
+
+  defp valid_binding_fields?(_), do: false
 
   defp execution_program_present?(%{"execution_program" => program}) when is_map(program), do: :ok
   defp execution_program_present?(_task), do: {:error, :missing_operator_execution_program}
 
   defp validate_program_schema(%{
-         "execution_program" => %{"schema_version" => @program_schema_version}
-       }),
-       do: :ok
+         "execution_program" =>
+           %{
+             "schema_version" => @program_schema_version,
+             "abi" => abi,
+             "entrypoint" => entrypoint
+           } = program
+       })
+       when is_map(abi) and is_map(entrypoint) do
+    if valid_binding_fields?(program),
+      do: :ok,
+      else: {:error, :invalid_operator_execution_program}
+  end
 
   defp validate_program_schema(_task), do: {:error, :invalid_operator_execution_program}
 
@@ -139,6 +176,33 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskExecutionSummary do
     end
   end
 
+  # A library-managed descriptor can be resolved to a concrete version later.
+  defp validate_package_pins(task) do
+    program = task["execution_program"]
+    version = get_in(task, ["operator", "execution", "package_version"])
+    integrity = get_in(task, ["operator", "execution", "integrity"])
+    expected = OperatorExecutionProgram.package_integrity(integrity)
+
+    cond do
+      version not in [nil, "", "library-managed"] and version != program["package_version"] ->
+        mirror_mismatch(["execution_program", "package_version"], [
+          "operator",
+          "execution",
+          "package_version"
+        ])
+
+      not is_nil(integrity) and (is_nil(expected) or expected != program["package_integrity"]) ->
+        mirror_mismatch(["execution_program", "package_integrity"], [
+          "operator",
+          "execution",
+          "integrity"
+        ])
+
+      true ->
+        :ok
+    end
+  end
+
   defp validate_mirror(task, source_path, source_value, mirror_path) do
     case get_in(task, mirror_path) do
       nil -> :ok
@@ -166,25 +230,6 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskExecutionSummary do
         mirror: Enum.join(mirror_path, ".")
       }}}
   end
-
-  defp validate_execution_abi("solver", @solver_protocol, "solver_rpc", "solver_method", _),
-    do: :ok
-
-  defp validate_execution_abi("solver", @operator_protocol, "operator_task", "operator_id", true),
-    do: :ok
-
-  defp validate_execution_abi(kind, @operator_protocol, "operator_task", "operator_id", _)
-       when kind in @operator_kinds,
-       do: :ok
-
-  defp validate_execution_abi(_kind, _protocol, _abi, _entrypoint, _packaged_solver),
-    do: {:error, :operator_task_execution_abi_mismatch}
-
-  defp validate_entrypoint("solver_rpc", _operator_id, _entrypoint_name), do: :ok
-  defp validate_entrypoint(_kind, operator_id, operator_id), do: :ok
-
-  defp validate_entrypoint(_kind, _operator_id, _entrypoint_name),
-    do: {:error, :operator_task_entrypoint_mismatch}
 
   defp required_string(task, path) do
     case get_in(task, path) do

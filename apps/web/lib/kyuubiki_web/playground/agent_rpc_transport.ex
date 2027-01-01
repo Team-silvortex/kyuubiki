@@ -8,12 +8,9 @@ defmodule KyuubikiWeb.Playground.AgentRpcTransport do
 
   alias KyuubikiWeb.Playground.AgentClient
   alias KyuubikiWeb.Playground.AgentRpcJson
+  alias KyuubikiWeb.Playground.AgentRpcLimits
 
   @rpc_version 1
-  @default_connect_timeout_ms 1_500
-  @default_recv_timeout_ms 15_000
-  @default_request_timeout_ms 120_000
-  @default_max_rpc_frame_bytes 512 * 1024 * 1024
   @non_admission_codes ~w(agent_at_capacity agent_lan_control_requires_explicit_trust)
 
   @spec request(map(), String.t(), map(), (map() -> any()), keyword()) ::
@@ -113,24 +110,11 @@ defmodule KyuubikiWeb.Playground.AgentRpcTransport do
   def local_failure?({:progress_callback_failed, _kind, _detail}), do: true
   def local_failure?({:request_encoding_failed, _detail}), do: true
 
-  def local_failure?(reason)
-      when reason in [
-             :operator_task_dispatch_journal_invalid,
-             :operator_task_dispatch_journal_unavailable,
-             :operator_task_dispatch_journal_full,
-             :operator_task_dispatch_evidence_unavailable,
-             :operator_task_dispatch_outcome_unknown
-           ],
-      do: true
-
   def local_failure?(_reason), do: false
 
   @spec request_timeout_ms(keyword()) :: pos_integer()
   def request_timeout_ms(opts) when is_list(opts) do
-    case Keyword.get(opts, :request_timeout_ms) do
-      value when is_integer(value) and value > 0 -> value
-      _ -> configured_value(:request_timeout_ms, @default_request_timeout_ms)
-    end
+    AgentRpcLimits.request_timeout_ms(opts, client_config())
   end
 
   defp request_over_socket(socket, request_id, method, payload, on_progress, deadline_ms) do
@@ -181,36 +165,24 @@ defmodule KyuubikiWeb.Playground.AgentRpcTransport do
   defp connect(%{host: host, port: port}, opts, deadline_ms)
        when is_binary(host) and is_integer(port) and port > 0 and port <= 65_535 do
     with :ok <- check_deadline(deadline_ms) do
+      config = client_config()
+
       :gen_tcp.connect(
         String.to_charlist(host),
         port,
         [
           :binary,
           packet: 4,
-          packet_size: bounded_option(opts, :max_rpc_frame_bytes, max_rpc_frame_bytes()),
+          packet_size: AgentRpcLimits.max_rpc_frame_bytes(opts, config),
           active: false,
           send_timeout_close: true
         ],
-        min(
-          remaining_ms(deadline_ms),
-          bounded_option(
-            opts,
-            :connect_timeout_ms,
-            configured_value(:connect_timeout_ms, @default_connect_timeout_ms)
-          )
-        )
+        min(remaining_ms(deadline_ms), AgentRpcLimits.connect_timeout_ms(opts, config))
       )
     end
   end
 
   defp connect(_endpoint, _opts, _deadline_ms), do: {:error, :invalid_endpoint}
-
-  defp bounded_option(opts, key, configured) do
-    case Keyword.get(opts, key) do
-      value when is_integer(value) and value > 0 -> min(value, configured)
-      _ -> configured
-    end
-  end
 
   defp send_request(socket, payload, deadline_ms) do
     with :ok <- check_deadline(deadline_ms),
@@ -337,7 +309,7 @@ defmodule KyuubikiWeb.Playground.AgentRpcTransport do
   end
 
   defp remaining_recv_timeout_ms(deadline_ms) do
-    min(configured_value(:recv_timeout_ms, @default_recv_timeout_ms), remaining_ms(deadline_ms))
+    min(AgentRpcLimits.recv_timeout_ms(client_config()), remaining_ms(deadline_ms))
   end
 
   defp remaining_ms(deadline_ms),
@@ -346,14 +318,5 @@ defmodule KyuubikiWeb.Playground.AgentRpcTransport do
   defp check_deadline(deadline_ms),
     do: if(remaining_ms(deadline_ms) > 0, do: :ok, else: {:error, :request_timeout})
 
-  defp max_rpc_frame_bytes do
-    configured_value(:max_rpc_frame_bytes, @default_max_rpc_frame_bytes)
-  end
-
-  defp configured_value(key, default) do
-    case Application.get_env(:kyuubiki_web, AgentClient, []) |> Keyword.get(key, default) do
-      value when is_integer(value) and value > 0 -> value
-      _ -> default
-    end
-  end
+  defp client_config, do: Application.get_env(:kyuubiki_web, AgentClient, [])
 end

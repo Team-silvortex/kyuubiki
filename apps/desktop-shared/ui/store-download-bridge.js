@@ -65,7 +65,7 @@ function pin(value) {
     return !!p && typeof p === "object" && Object.keys(p).length === 5 && segment(p.package_id) && segment(p.package_version) && /^\d/.test(p.package_version)
         && digest(p.manifest_sha256) && digest(p.entrypoint_sha256) && Array.isArray(p.operators) && p.operators.length > 0 && p.operators.length <= 128
         && new Set(p.operators.map(o => o?.operator_id)).size === p.operators.length
-        && p.operators.every(o => o && Object.keys(o).length === 2 && segment(o.operator_id) && ["extract", "transform", "solve"].includes(o.kind));
+        && p.operators.every(o => o && Object.keys(o).length === 2 && segment(o.operator_id) && ["extract", "transform", "solver", "workflow_bridge", "export", "solve"].includes(o.kind));
 }
 export { pin as validProjectOperatorPin };
 function validProjectRequest(r) {

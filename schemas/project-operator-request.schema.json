@@ -35,7 +35,7 @@
         "manifest_sha256": {"$ref": "#/$defs/digest"}, "entrypoint_sha256": {"$ref": "#/$defs/digest"},
         "operators": {"type": "array", "minItems": 1, "maxItems": 128, "items": {
           "type": "object", "additionalProperties": false, "required": ["operator_id", "kind"],
-          "properties": {"operator_id": {"$ref": "#/$defs/component"}, "kind": {"enum": ["extract", "transform", "solve"]}}
+          "properties": {"operator_id": {"$ref": "#/$defs/component"}, "kind": {"enum": ["extract", "transform", "solver", "workflow_bridge", "export", "solve"]}}
         }}
       }
     }

@@ -1,7 +1,27 @@
 defmodule KyuubikiWeb.Storage.CentralDatabaseTest do
   use ExUnit.Case, async: true
 
-  alias KyuubikiWeb.Storage.CentralDatabase
+  alias KyuubikiWeb.Storage.{
+    CentralDatabase,
+    DatabaseMigrations,
+    DatabaseShape,
+    MigrationQuery,
+    RuntimeSchema
+  }
+
+  test "the preview describes the shipping reader without invoking migrations or SQL" do
+    preview = CentralDatabase.migration_plan()
+    reader = DatabaseMigrations.sqlite_reader_plan()
+    assert preview["data_version"] == reader["target_data_version"]
+
+    for module <- [CentralDatabase, RuntimeSchema] do
+      {:ok, {^module, [imports: calls]}} = :beam_lib.chunks(:code.which(module), [:imports])
+
+      refute Enum.any?(calls, fn {dep, _, _} ->
+               dep in [DatabaseMigrations, DatabaseShape, MigrationQuery]
+             end)
+    end
+  end
 
   test "migration plan owns the central server preview tables" do
     plan = CentralDatabase.migration_plan()

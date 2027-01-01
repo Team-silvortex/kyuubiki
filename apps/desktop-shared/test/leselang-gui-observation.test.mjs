@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
 import { installShellAutomation } from "../ui/gui-automation.js";
@@ -197,6 +198,27 @@ test("Lese host lock rejects missing, duplicate and mixed native versions withou
   assert.throws(() => verifyLesePackages(valid + pkg("vm", "0.0.1")), /exactly one leselang-vm/);
   assert.throws(() => verifyLesePackages(hosts + pkg("vm", "0.0.1")), /leselang-vm differs/);
   assert.throws(() => verifyLesePackages(valid + pkg("runtime-core", "0.0.1")), /runtime-core differs/);
+});
+
+test("desktop hosts, SDK adapter, authoring cards and native exports share the tested Lese revision", async () => {
+  const { leseLock, verifyLesePackages } = await import("../../../tests/integration/leselang-version.shared.mjs");
+  const { leseVersion, lesePrimer } = await import("../ui/lese-primer.js");
+  const read = file => readFile(new URL("../../../" + file, import.meta.url), "utf8");
+  assert.equal(leseVersion, leseLock.projectVersion);
+  assert.ok(lesePrimer(1, true).join("\n").includes("Lese " + leseVersion));
+  for (const app of ["hub", "workbench", "installer"]) {
+    verifyLesePackages(await read("apps/" + app + "-gui/src-tauri/Cargo.lock"), "desktop");
+  }
+  const sdk = await read("sdks/rust/adapters/lese/Cargo.lock");
+  verifyLesePackages(sdk, "sdk");
+  assert.throws(() => verifyLesePackages(sdk.replace("#" + leseLock.revision, "#stale"), "sdk"),
+    /differs from the pinned Lese commit/);
+  const native = await read("apps/hub-gui/src-tauri/src/lese_evidence.rs");
+  assert.equal(native.match(/const LESE_VERSION: &str = "([^"]+)";/)?.[1], leseVersion);
+  for (const name of ["beam", "truss"]) {
+    const cards = JSON.parse(await read("apps/frontend/examples/leselang/" + name + "-authoring-cards.json"));
+    assert.ok(cards.title.includes("Lese " + leseVersion));
+  }
 });
 
 test("real Leselang bridge finds and observes a Kyuubiki control but cannot click it", { skip: !entry }, async t => {

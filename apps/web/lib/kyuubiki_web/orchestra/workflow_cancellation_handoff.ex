@@ -1,37 +1,19 @@
 defmodule KyuubikiWeb.Orchestra.WorkflowCancellationHandoff do
   @moduledoc false
 
+  alias KyuubikiWeb.Orchestra.WorkflowCancellationBatch, as: Batch
+  alias KyuubikiWeb.Orchestra.WorkflowRecoveryTimers, as: Timers
   alias KyuubikiWeb.Orchestra.WorkflowCancellationDelivery, as: Delivery
   alias KyuubikiWeb.Orchestra.WorkflowCancellationStore, as: Store
   alias KyuubikiWeb.Orchestra.WorkflowRecoveryOwnership, as: Ownership
 
   @registry KyuubikiWeb.Orchestra.WorkflowRunnerRegistry
-  @max_jobs 128
-  @batch_jobs 16
-  @wait_ms 30_000
+  @max_jobs Batch.max_pending_jobs()
+  @batch_jobs Batch.batch_jobs()
+  @wait_ms Batch.max_wait_ms()
 
-  def valid_job_id?(id), do: is_binary(id) and byte_size(id) in 1..1024
-
-  def continuation_jobs(ids, visited) do
-    {jobs, _seen, invalid?} =
-      Enum.reduce_while(ids, {[], MapSet.new(), false}, fn id, {jobs, seen, invalid?} = acc ->
-        cond do
-          not valid_job_id?(id) ->
-            {:cont, {jobs, seen, true}}
-
-          MapSet.member?(visited, id) or MapSet.member?(seen, id) ->
-            {:cont, acc}
-
-          true ->
-            seen = MapSet.put(seen, id)
-            next = {[id | jobs], seen, invalid?}
-            if MapSet.size(seen) > @max_jobs, do: {:halt, next}, else: {:cont, next}
-        end
-      end)
-
-    # Keep one valid overflow sentinel and one invalid marker, never raw malformed input.
-    Enum.reverse(jobs, if(invalid?, do: [nil], else: []))
-  end
+  defdelegate valid_job_id?(id), to: Batch
+  defdelegate continuation_jobs(ids, visited), to: Batch
 
   def defer(state, holder, ids, authority, deadline) do
     cond do
@@ -74,14 +56,15 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCancellationHandoff do
 
     # Rejected overflow must not change the deadline or monitor of accepted work.
     if Enum.any?(valid, &MapSet.member?(retained_ids, &1)),
-      do: arm(state, holder, retained, authority, deadline),
+      do: Timers.arm_handoff(state, holder, retained, authority, deadline),
       else: state
   end
 
   def down(state, ref) do
     case state.cancellation_handoff do
       %{ref: ^ref} = pending when is_reference(ref) ->
-        {:handled, arm(state, nil, pending.jobs, pending.authority, pending.deadline)}
+        {:handled,
+         Timers.arm_handoff(state, nil, pending.jobs, pending.authority, pending.deadline)}
 
       _ ->
         :unhandled
@@ -109,15 +92,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCancellationHandoff do
     end
   end
 
-  def clear(state) do
-    if pending = Map.get(state, :cancellation_handoff) do
-      if pending.ref, do: Process.demonitor(pending.ref, [:flush])
-      Process.cancel_timer(pending.expiry_timer)
-      if pending.ready_timer, do: Process.cancel_timer(pending.ready_timer)
-    end
-
-    Map.put(state, :cancellation_handoff, nil)
-  end
+  defdelegate clear(state), to: Timers, as: :clear_handoff
 
   def summary(state) do
     pending = state.cancellation_handoff
@@ -134,37 +109,10 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCancellationHandoff do
     }
   end
 
-  defp arm(state, holder, jobs, authority, deadline) do
-    state = clear(state)
-    token = make_ref()
-
-    pending = %{
-      holder: holder,
-      jobs: jobs,
-      authority: authority,
-      deadline: deadline,
-      token: token,
-      ref: if(holder, do: Process.monitor(holder)),
-      expiry_timer:
-        Process.send_after(
-          self(),
-          {:cancellation_handoff_expired, token},
-          max(deadline - now(), 0)
-        ),
-      # Registry removal and process-monitor delivery need not arrive in the same order.
-      ready_timer:
-        if(is_nil(holder),
-          do: Process.send_after(self(), {:cancellation_handoff_ready, token}, 10)
-        )
-    }
-
-    %{state | cancellation_handoff: pending}
-  end
-
   defp launch_when_free(state, pending) do
     case lookup_slot() do
       {:ok, [{holder, _}]} ->
-        arm(state, holder, pending.jobs, pending.authority, pending.deadline)
+        Timers.arm_handoff(state, holder, pending.jobs, pending.authority, pending.deadline)
 
       {:ok, []} ->
         launch(state, pending)
@@ -189,7 +137,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCancellationHandoff do
 
     case Delivery.kick(batch, pending.authority, pending.deadline) do
       {:ok, pid} when remaining != [] ->
-        arm(state, pid, remaining, pending.authority, pending.deadline)
+        Timers.arm_handoff(state, pid, remaining, pending.authority, pending.deadline)
 
       {:ok, _pid} ->
         state

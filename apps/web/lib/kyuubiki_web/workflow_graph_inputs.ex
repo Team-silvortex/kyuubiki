@@ -28,12 +28,15 @@ defmodule KyuubikiWeb.WorkflowGraphInputs do
                        transform.validate_heat_thermo_bridge
                      )
 
-  # Call only after endpoint validation. Count connected edges, not spare ports.
-  def validate_bindings(nodes, edges) do
-    counts = Enum.frequencies_by(edges, &get_in(&1, ["to", "node"]))
+  def mapped?(%{"config" => %{"map_cases" => _}}), do: true
+  def mapped?(_), do: false
 
+  def edge_from_key(%{"from" => %{"node" => node, "port" => port}}), do: "#{node}.#{port}"
+
+  # Call only after endpoint validation. Count connected edges, not spare ports.
+  def validate_bindings(nodes, incoming) do
     Enum.reduce_while(nodes, :ok, fn node, :ok ->
-      count = Map.get(counts, node["id"], 0)
+      count = length(Map.get(incoming, node["id"], []))
 
       cond do
         node["kind"] == "input" and count > 0 ->
@@ -49,7 +52,7 @@ defmodule KyuubikiWeb.WorkflowGraphInputs do
             do: {:cont, :ok},
             else: {:halt, {:error, "gated sweep #{node["id"]} requires both plan and gate edges"}}
 
-        KyuubikiWeb.WorkflowCaseMap.mapped?(node) and count != 1 ->
+        mapped?(node) and count != 1 ->
           {:halt, {:error, "mapped solve #{node["id"]} requires one case collection"}}
 
         count > 1 and node["kind"] != "output" and not multiple_inputs?(node) ->

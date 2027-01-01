@@ -56,6 +56,7 @@ export function buildWorkbenchFlowComposition(props: FlowComposition) {
     setPanelParametric: workspaceState.setPanelParametric,
     startTransition: runtime.startTransition,
     adminDataBackendService: services.adminDataBackendService,
+    visibleJobHistory: { rows: session.deferredJobHistory, source: session.historySource },
     adminRecordMutations: admin.adminRecordMutations,
     cancelJob: services.cancelJob,
     storeBackendService: services.storeBackendService,

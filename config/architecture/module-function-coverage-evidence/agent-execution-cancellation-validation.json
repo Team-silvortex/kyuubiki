@@ -101,6 +101,7 @@
       "dimensions": ["contract", "recovery"],
       "files": [
         "apps/web/lib/kyuubiki_web/orchestra/workflow_cancellation_intent.ex",
+        "apps/web/lib/kyuubiki_web/playground/agent_execution_identity.ex",
         "apps/web/test/kyuubiki_web/orchestra/workflow_cancellation_state_test.exs",
         "apps/web/test/kyuubiki_web/orchestra/workflow_cancellation_recovery_test.exs",
         "reports/workflow-durable-cancellation-20261013.md",
@@ -126,6 +127,7 @@
       "dimensions": ["contract", "recovery"],
       "files": [
         "apps/web/lib/kyuubiki_web/orchestra/workflow_cancellation_handoff.ex",
+        "apps/web/lib/kyuubiki_web/orchestra/workflow_cancellation_batch.ex",
         "apps/web/test/kyuubiki_web/orchestra/workflow_cancellation_selection_test.exs",
         "reports/workflow-durable-cancellation-20261013.md",
         "docs/protocols.md"
@@ -199,13 +201,14 @@
       "files": [
         "apps/web/lib/kyuubiki_web/orchestra/workflow_cancellation_delivery.ex",
         "apps/web/lib/kyuubiki_web/orchestra/workflow_cancellation_handoff.ex",
+        "apps/web/lib/kyuubiki_web/orchestra/workflow_cancellation_batch.ex",
         "apps/web/test/kyuubiki_web/orchestra/workflow_cancellation_input_test.exs",
         "reports/workflow-durable-cancellation-20261013.md",
         "docs/protocols.md"
       ],
       "required_text": [
         "Cancellation Input Isolation Follow-Up",
-        "not Handoff.valid_job_id?(id)",
+        "not Batch.valid_job_id?(id)",
         "invalid middle identifier cannot abandon the rest of an idle sweep",
         "invalid-only idle input exits normally without reserving unrelated work",
         "invalid input does not authorize retry of an earlier unknown delivery",
@@ -223,13 +226,14 @@
       "files": [
         "apps/web/lib/kyuubiki_web/orchestra/workflow_cancellation_delivery.ex",
         "apps/web/lib/kyuubiki_web/orchestra/workflow_cancellation_handoff.ex",
+        "apps/web/lib/kyuubiki_web/orchestra/workflow_cancellation_batch.ex",
         "apps/web/test/kyuubiki_web/orchestra/workflow_cancellation_handoff_test.exs",
         "reports/workflow-durable-cancellation-20261013.md",
         "docs/protocols.md"
       ],
       "required_text": [
         "Busy Duplicate Prefix Follow-Up",
-        "Handoff.continuation_jobs(MapSet.new())",
+        "Batch.continuation_jobs(MapSet.new())",
         "duplicate prefix preserves later work with existing queue",
         "duplicate-only busy trigger does not claim overflow or retry an unknown outcome",
         "distinct-job capacity with repeated IDs and overflow",
@@ -407,6 +411,7 @@
       "dimensions": ["contract", "recovery"],
       "files": [
         "apps/web/lib/kyuubiki_web/playground/agent_dispatch_cancellation.ex",
+        "apps/web/lib/kyuubiki_web/playground/agent_execution_identity.ex",
         "apps/web/lib/kyuubiki_web/playground/agent_cancellation_directory.ex",
         "apps/web/lib/kyuubiki_web/playground/agent_pool.ex",
         "apps/web/test/kyuubiki_web/playground/agent_dispatch_cancellation_directory_test.exs",
@@ -480,6 +485,7 @@
       "dimensions": ["contract", "recovery"],
       "files": [
         "apps/web/lib/kyuubiki_web/playground/agent_execution_cancellation.ex",
+        "apps/web/lib/kyuubiki_web/playground/agent_execution_identity.ex",
         "apps/web/test/kyuubiki_web/playground/agent_execution_cancellation_test.exs",
         "apps/web/test/kyuubiki_web/playground/agent_dispatch_cancellation_test.exs",
         "apps/web/test/kyuubiki_web/orchestra/operator_dispatch_identity_wire_test.exs",
@@ -506,6 +512,9 @@
       "dimensions": ["execution", "recovery"],
       "files": [
         "apps/web/lib/kyuubiki_web/playground/agent_rpc_transport.ex",
+        "apps/web/lib/kyuubiki_web/playground/agent_rpc_limits.ex",
+        "apps/web/test/kyuubiki_web/playground/agent_rpc_limits_test.exs",
+        "apps/web/test/kyuubiki_web/playground/agent_rpc_transport_boundary_test.exs",
         "apps/web/test/kyuubiki_web/playground/agent_rpc_deadline_test.exs",
         "apps/web/test/kyuubiki_web/playground/agent_task_uncertain_dispatch_test.exs",
         "apps/web/test/support/controlled_solver_agent.exs",

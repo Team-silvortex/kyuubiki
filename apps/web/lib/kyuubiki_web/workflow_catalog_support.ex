@@ -1,6 +1,7 @@
 defmodule KyuubikiWeb.WorkflowCatalogSupport do
   @moduledoc false
 
+  alias KyuubikiWeb.WorkflowNativeOperatorSpec
   alias KyuubikiWeb.WorkflowOperatorModules
   alias KyuubikiWeb.WorkflowOperatorCategoryTaxonomy
 
@@ -29,25 +30,30 @@ defmodule KyuubikiWeb.WorkflowCatalogSupport do
     descriptor
     |> WorkflowOperatorCategoryTaxonomy.assign()
     |> WorkflowOperatorModules.assign()
-    |> KyuubikiWeb.WorkflowNativeOperatorRuntime.enrich_descriptor()
-    |> Map.put_new(
-      "execution",
-      %{
-        "authority_mode" => "central_operator_library",
-        "execution_mode" => "orchestra_fetch",
-        "source_ref" => "orchestra://operator/#{operator_id}",
-        "package_ref" => "orchestra://operator-package/#{operator_id}",
-        "package_version" => "library-managed",
-        "integrity" => nil,
-        "placement_tags" => derive_operator_placement_tags(operator_id),
-        "required_capabilities" => derive_operator_required_capabilities(operator_id),
-        "cache_scope" => "job",
-        "agent_fetchable" => true
-      }
-    )
+    |> Map.put("execution", operator_execution(operator_id, descriptor))
   end
 
   def enrich_operator_descriptor(descriptor), do: descriptor
+
+  defp operator_execution(id, descriptor \\ %{}) do
+    WorkflowNativeOperatorSpec.execution(id) ||
+      Map.get_lazy(descriptor, "execution", fn -> library_execution(id) end)
+  end
+
+  defp library_execution(id) do
+    %{
+      "authority_mode" => "central_operator_library",
+      "execution_mode" => "orchestra_fetch",
+      "source_ref" => "orchestra://operator/#{id}",
+      "package_ref" => "orchestra://operator-package/#{id}",
+      "package_version" => "library-managed",
+      "integrity" => nil,
+      "placement_tags" => derive_operator_placement_tags(id),
+      "required_capabilities" => derive_operator_required_capabilities(id),
+      "cache_scope" => "job",
+      "agent_fetchable" => true
+    }
+  end
 
   def enrich_workflow_descriptor(%{"graph" => graph} = workflow) when is_map(graph) do
     enriched_graph = enrich_workflow_graph(graph)
@@ -63,7 +69,6 @@ defmodule KyuubikiWeb.WorkflowCatalogSupport do
     required_operator_ids = required_operator_ids(graph)
     graph_placement_tags = derive_graph_placement_tags(required_operator_ids)
     graph_required_capabilities = derive_graph_required_capabilities(required_operator_ids)
-    simple_fetch_plan = build_simple_operator_fetch_plan(graph)
 
     graph
     |> update_in(
@@ -71,7 +76,7 @@ defmodule KyuubikiWeb.WorkflowCatalogSupport do
       &enrich_graph_defaults(&1, graph_placement_tags, graph_required_capabilities)
     )
     |> Map.put_new("dispatch_policy", "central_fetch")
-    |> Map.put_new("operator_fetch_plan", simple_fetch_plan)
+    |> Map.put_new_lazy("operator_fetch_plan", fn -> build_operator_fetch_plan(graph, :graph) end)
     |> Map.put_new("placement_tags", graph_placement_tags)
     |> Map.put_new("required_capabilities", graph_required_capabilities)
     |> update_in(["nodes"], &enrich_graph_nodes/1)
@@ -93,7 +98,7 @@ defmodule KyuubikiWeb.WorkflowCatalogSupport do
         "missing_operator_behavior" => "fetch_from_orchestra",
         "agent_library_replication" => "forbidden"
       },
-      "operator_fetch_plan" => build_runtime_operator_fetch_plan(graph)
+      "operator_fetch_plan" => build_operator_fetch_plan(graph, :manifest)
     }
   end
 
@@ -398,51 +403,25 @@ defmodule KyuubikiWeb.WorkflowCatalogSupport do
     |> unique_sorted()
   end
 
-  defp build_simple_operator_fetch_plan(graph) do
-    graph
-    |> Map.get("nodes", [])
-    |> Enum.flat_map(fn
-      %{"id" => node_id, "operator_id" => operator_id}
-      when is_binary(node_id) and is_binary(operator_id) ->
-        [
-          %{
-            "node_id" => node_id,
-            "operator_id" => operator_id,
-            "package_ref" => "orchestra://operator-package/#{operator_id}",
-            "version" => "library-managed",
-            "cache_scope" => "job"
-          }
-        ]
+  defp build_operator_fetch_plan(graph, format) do
+    for %{"id" => node_id, "operator_id" => id} <- Map.get(graph, "nodes", []),
+        is_binary(node_id) and is_binary(id),
+        execution = operator_execution(id),
+        execution["agent_fetchable"] do
+      entry = %{"node_id" => node_id, "operator_id" => id}
 
-      _ ->
-        []
-    end)
-  end
+      case format do
+        :graph ->
+          Map.merge(entry, %{
+            "package_ref" => execution["package_ref"],
+            "version" => execution["package_version"],
+            "cache_scope" => execution["cache_scope"]
+          })
 
-  defp build_runtime_operator_fetch_plan(graph) do
-    graph
-    |> Map.get("nodes", [])
-    |> Enum.flat_map(fn
-      %{"id" => node_id, "operator_id" => operator_id}
-      when is_binary(node_id) and is_binary(operator_id) ->
-        [
-          %{
-            "node_id" => node_id,
-            "operator_id" => operator_id,
-            "execution_mode" => "orchestra_fetch",
-            "source_ref" => "orchestra://operator/#{operator_id}",
-            "package_ref" => "orchestra://operator-package/#{operator_id}",
-            "package_version" => "library-managed",
-            "integrity" => nil,
-            "placement_tags" => derive_operator_placement_tags(operator_id),
-            "required_capabilities" => derive_operator_required_capabilities(operator_id),
-            "cache_scope" => "job"
-          }
-        ]
-
-      _ ->
-        []
-    end)
+        :manifest ->
+          Map.merge(entry, Map.drop(execution, ["authority_mode", "agent_fetchable"]))
+      end
+    end
   end
 
   defp build_bridge_seed_summaries(graph) do

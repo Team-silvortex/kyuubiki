@@ -6,8 +6,8 @@ defmodule KyuubikiWeb.StudySessions do
   alias KyuubikiWeb.Orchestra.{
     StudySession,
     WorkflowJobRunner,
-    WorkflowRecoveryCoordinator,
-    WorkflowRecoveryStore
+    WorkflowJobReader,
+    WorkflowRecoveryCoordinator
   }
 
   alias KyuubikiWeb.Storage.FailureBoundary
@@ -77,7 +77,7 @@ defmodule KyuubikiWeb.StudySessions do
   def read(id) do
     FailureBoundary.run(fn ->
       with true <- StudySession.valid_id?(id),
-           {:ok, _, recovery} <- WorkflowRecoveryStore.fetch_runtime(id) do
+           {:ok, _, recovery} <- WorkflowJobReader.fetch_runtime(id) do
         StudySession.snapshot(recovery, id)
       else
         _ -> {:error, :study_session_not_found}

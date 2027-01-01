@@ -8,7 +8,12 @@ defmodule KyuubikiWeb.Playground.AgentConnectionPreflightTest do
     OperatorTaskReadiness
   }
 
-  alias KyuubikiWeb.Playground.{AgentClient, AgentPool, AgentExecutionGate}
+  alias KyuubikiWeb.Playground.{
+    AgentClient,
+    AgentConnectionPreflight,
+    AgentPool,
+    AgentExecutionGate
+  }
 
   setup do
     root =
@@ -72,6 +77,12 @@ defmodule KyuubikiWeb.Playground.AgentConnectionPreflightTest do
     assert AgentExecutionGate.snapshot().active_lease_count == 0
   end
 
+  test "oversized discovery differs from an admissible descriptor only by frame size" do
+    reply = fault_reply(:oversized)
+    assert :ok = AgentConnectionPreflight.validate_descriptor(reply["result"])
+    assert byte_size(Jason.encode!(reply)) > 1024 * 1024
+  end
+
   for fault <- [:missing, :malformed, :progress, :wrong_id, :oversized, :disconnect, :timeout] do
     @tag fault: fault
     test "#{fault} discovery cannot reach execution or leak a journal reservation", ctx do
@@ -82,7 +93,7 @@ defmodule KyuubikiWeb.Playground.AgentConnectionPreflightTest do
 
       assert {:ok, result} =
                execute(ctx.task,
-                 request_timeout_ms: 80,
+                 request_timeout_ms: if(ctx.fault == :timeout, do: 80, else: 1_000),
                  on_dispatch_reserved: fn attempt ->
                    send(owner, {:reserved, attempt})
                    :ok
@@ -92,7 +103,10 @@ defmodule KyuubikiWeb.Playground.AgentConnectionPreflightTest do
       assert result["result"]["agent"] == ready.id
       assert_receive {:preflight_request, bad_id, %{"method" => "describe_agent"}}, 1_000
       assert bad_id == bad.id
-      refute_receive {:preflight_request, ^bad_id, _}, 20
+      assert_receive {:preflight_request, ready_id, %{"method" => "describe_agent"}}, 1_000
+      assert ready_id == ready.id
+      assert_receive {:preflight_request, ^ready_id, %{"method" => "run_operator_task_ir"}}, 1_000
+      refute_receive {:preflight_request, _, _}, 20
       assert_receive {:reserved, attempt}
       refute_receive {:reserved, _}, 20
 
@@ -103,6 +117,15 @@ defmodule KyuubikiWeb.Playground.AgentConnectionPreflightTest do
       [bad_state, good_state] = AgentPool.endpoints()
       assert bad_state.consecutive_failures == 1
       assert good_state.consecutive_failures == 0
+
+      expected =
+        case ctx.fault do
+          :timeout -> :connection_preflight_timeout
+          fault when fault in [:malformed, :missing] -> :invalid_connection_access
+          _ -> :connection_preflight_unavailable
+        end
+
+      assert bad_state.last_failure_reason == inspect(expected)
     end
   end
 
@@ -530,8 +553,15 @@ defmodule KyuubikiWeb.Playground.AgentConnectionPreflightTest do
   defp fault_reply(:wrong_id),
     do: %{"ok" => true, "id" => "foreign", "result" => %{"connection_access" => access(true)}}
 
-  defp fault_reply(:oversized),
-    do: %{"ok" => true, "result" => %{"padding" => String.duplicate("x", 1024 * 1024)}}
+  defp fault_reply(:oversized) do
+    %{
+      "ok" => true,
+      "result" => %{
+        "connection_access" => access(true),
+        "padding" => String.duplicate("x", 1024 * 1024)
+      }
+    }
+  end
 
   defp fault_reply(:disconnect), do: :disconnect
 

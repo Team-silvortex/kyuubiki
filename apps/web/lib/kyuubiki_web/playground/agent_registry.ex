@@ -97,7 +97,7 @@ defmodule KyuubikiWeb.Playground.AgentRegistry do
 
   @spec public_agent(agent() | map()) :: map()
   def public_agent(agent) when is_map(agent) do
-    AgentRegistryPublic.public_agent(agent, agents())
+    AgentRegistryPublic.public_agent(agent, agents(), snapshot())
   end
 
   @spec status_snapshot() :: map()
@@ -152,11 +152,13 @@ defmodule KyuubikiWeb.Playground.AgentRegistry do
   end
 
   def handle_call({:claim_execution, agent_id, attrs}, _from, state) do
+    snapshot = snapshot()
+
     with %{id: ^agent_id} = agent <- Map.get(state.agents, agent_id),
-         :ok <- validate_agent_active(agent),
-         {:ok, lease} <- build_execution_lease(agent, attrs),
+         :ok <- validate_agent_active(agent, snapshot),
+         {:ok, lease} <- build_execution_lease(agent, attrs, snapshot.now),
          :ok <- validate_execution_authority(agent, lease),
-         :ok <- validate_execution_claim(Map.get(state.leases, agent_id), lease) do
+         :ok <- validate_execution_claim(Map.get(state.leases, agent_id), lease, snapshot) do
       {:reply, {:ok, lease}, %{state | leases: Map.put(state.leases, agent_id, lease)}}
     else
       nil ->
@@ -182,43 +184,50 @@ defmodule KyuubikiWeb.Playground.AgentRegistry do
   end
 
   def handle_call(:public_agents, _from, state) do
-    public_agents =
+    snapshot = snapshot()
+
+    agents =
       state.agents
       |> Map.values()
       |> sort_agents()
       |> Enum.map(&attach_active_lease(&1, state.leases))
-      |> then(fn agents ->
-        Enum.map(agents, &AgentRegistryPublic.public_agent(&1, agents))
-      end)
 
-    {:reply, public_agents, state}
+    {:reply, Enum.map(agents, &AgentRegistryPublic.public_agent(&1, agents, snapshot)), state}
   end
 
   def handle_call(:active_endpoints, _from, state) do
-    {:reply,
-     active_agents(state.agents) |> Enum.map(&AgentRegistryPublic.endpoint(&1, state.leases)),
-     state}
+    snapshot = snapshot()
+
+    endpoints =
+      state.agents
+      |> Map.values()
+      |> Enum.filter(&active_agent?(&1, snapshot))
+      |> sort_agents()
+      |> Enum.map(&AgentRegistryPublic.active_endpoint(&1, state.leases, snapshot))
+
+    {:reply, endpoints, state}
   end
 
   def handle_call(:status_snapshot, _from, state) do
+    snapshot = snapshot()
     total = map_size(state.agents)
     agents = state.agents |> Map.values() |> sort_agents()
-    active_agents = active_agents(state.agents)
+
+    {active_count, leases} =
+      AgentRegistryPublic.execution_summary(agents, state.leases, snapshot)
 
     {:reply,
      %{
        total_agents: total,
-       active_agents: length(active_agents),
-       stale_agents: max(total - length(active_agents), 0),
-       stale_after_ms: stale_after_ms(),
+       active_agents: active_count,
+       stale_agents: total - active_count,
+       stale_after_ms: snapshot.stale_after_ms,
        active_execution_lease_count: map_size(state.leases),
-       stale_execution_lease_count:
-         AgentRegistryPublic.stale_execution_lease_count(state.leases, state.agents),
+       stale_execution_lease_count: Enum.count(leases, & &1["is_stale"]),
        control_plane_link_states: summarize_control_plane_link_states(agents),
        control_modes: summarize_control_modes(agents),
        session_states: summarize_session_states(agents),
-       active_execution_leases:
-         AgentRegistryPublic.active_execution_leases(state.leases, state.agents),
+       active_execution_leases: leases,
        recent_session_transitions: summarize_recent_session_transitions(agents),
        authority_groups: summarize_authority_groups(agents),
        mesh_topology: AgentMeshTopology.summarize_mesh_topology(agents)
@@ -287,7 +296,7 @@ defmodule KyuubikiWeb.Playground.AgentRegistry do
   defp default_orch_id("orch_managed"), do: "orchestra/default"
   defp default_orch_id(_control_mode), do: nil
 
-  defp build_execution_lease(agent, attrs) do
+  defp build_execution_lease(agent, attrs, now) do
     with {:ok, lease_id} <- fetch_string(attrs, "lease_id") do
       {:ok,
        %{
@@ -300,21 +309,21 @@ defmodule KyuubikiWeb.Playground.AgentRegistry do
          cluster_id: optional_string(attrs, "cluster_id") || agent.cluster_id,
          job_id: optional_string(attrs, "job_id"),
          method: optional_string(attrs, "method"),
-         claimed_at: DateTime.utc_now()
+         claimed_at: now
        }}
     end
   end
 
-  defp validate_execution_claim(nil, _lease), do: :ok
-  defp validate_execution_claim(%{lease_id: lease_id}, %{lease_id: lease_id}), do: :ok
+  defp validate_execution_claim(nil, _lease, _snapshot), do: :ok
+  defp validate_execution_claim(%{lease_id: id}, %{lease_id: id}, _snapshot), do: :ok
 
-  defp validate_execution_claim(current, next_lease) do
+  defp validate_execution_claim(current, next_lease, snapshot) do
     {:error,
      {:agent_execution_conflict,
       %{
         agent_id: next_lease.agent_id,
-        current: AgentRegistryPublic.public_execution_lease(current, nil),
-        attempted: AgentRegistryPublic.public_execution_lease(next_lease, nil)
+        current: AgentRegistryPublic.public_execution_lease(current, :unknown, snapshot),
+        attempted: AgentRegistryPublic.public_execution_lease(next_lease, :unknown, snapshot)
       }}}
   end
 
@@ -341,8 +350,8 @@ defmodule KyuubikiWeb.Playground.AgentRegistry do
     }
   end
 
-  defp validate_agent_active(agent) do
-    if active_agent?(agent), do: :ok, else: {:error, {:agent_stale, agent.id}}
+  defp validate_agent_active(agent, snapshot) do
+    if active_agent?(agent, snapshot), do: :ok, else: {:error, {:agent_stale, agent.id}}
   end
 
   defp validate_registration_transition(nil, _agent), do: :ok
@@ -365,7 +374,7 @@ defmodule KyuubikiWeb.Playground.AgentRegistry do
       current_id == next_id ->
         :ok
 
-      is_binary(next_id) and not active_agent?(current) and
+      is_binary(next_id) and not active_agent?(current, snapshot()) and
           same_runtime_identity?(current, next_agent) ->
         :ok
 
@@ -651,18 +660,18 @@ defmodule KyuubikiWeb.Playground.AgentRegistry do
     end
   end
 
-  defp active_agents(agents) do
-    agents
-    |> Map.values()
-    |> Enum.filter(&active_agent?/1)
-    |> sort_agents()
+  defp snapshot do
+    config = Application.get_env(:kyuubiki_web, __MODULE__, [])
+
+    %{
+      now: DateTime.utc_now(),
+      stale_after_ms: Keyword.get(config, :stale_after_ms, 15_000),
+      execution_lease_stale_after_ms: Keyword.get(config, :execution_lease_stale_after_ms, 60_000)
+    }
   end
 
-  defp active_agent?(%{last_seen_at: %DateTime{} = last_seen_at}) do
-    DateTime.diff(DateTime.utc_now(), last_seen_at, :millisecond) <= stale_after_ms()
-  end
-
-  defp active_agent?(_agent), do: false
+  defp active_agent?(agent, snapshot),
+    do: AgentSessionState.activity(agent, snapshot) == :active
 
   defp summarize_control_modes(agents) do
     Enum.reduce(agents, %{orch_managed: 0, offline_mesh: 0}, fn agent, acc ->
@@ -715,11 +724,6 @@ defmodule KyuubikiWeb.Playground.AgentRegistry do
 
   defp attach_active_lease(agent, leases) do
     Map.put(agent, :active_lease, Map.get(leases, agent.id))
-  end
-
-  defp stale_after_ms do
-    Application.get_env(:kyuubiki_web, __MODULE__, [])
-    |> Keyword.get(:stale_after_ms, 15_000)
   end
 
   defp attach_session_transition(current, agent, source),

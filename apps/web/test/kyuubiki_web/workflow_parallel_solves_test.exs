@@ -168,11 +168,127 @@ defmodule KyuubikiWeb.WorkflowParallelSolvesTest do
     assert {:error, :invalid_study_checkpoint} =
              run(graph(), &unexpected/3, %{resume | receipts: Enum.reverse(rows)})
 
+    saved = Jason.decode!(checkpoint)
+
+    for damaged <- [
+          update_in(saved["ordered_completed"], &Enum.reverse/1),
+          put_in(saved["ordered_failed"], ["left"]),
+          update_in(saved["loop_passes"], &(&1 + 1)),
+          put_in(saved["parallel_solves"]["parallel_batches"], 0)
+        ] do
+      assert {:error, :invalid_study_checkpoint} =
+               run(graph(), &unexpected/3, %{resume | checkpoint: Jason.encode!(damaged)})
+    end
+
     assert {:ok, result} = run(graph(), &unexpected/3, resume)
     assert result["completed_nodes"] == ~w(seed left right out)
     assert result["performance"]["parallel_solves"]["parallel_batches"] == 1
     assert result["performance"]["loop_passes"] == 3
     refute_receive {:solved, _}, 0
+  end
+
+  test "draining the terminal batch completes the graph even if stop_after falls inside it" do
+    g =
+      graph()
+      |> Map.delete("output_nodes")
+      |> Map.update!("nodes", &Enum.take(&1, 3))
+      |> Map.update!("edges", &Enum.take(&1, 2))
+
+    solve = fn _, payload, _ -> {:ok, payload} end
+    start = %{stop_after: 2, checkpoint: nil, receipts: []}
+
+    assert {:ok, direct} = run(g, solve, start)
+    assert direct["completed_nodes"] == ~w(seed left right)
+    assert {:study_paused, json, rows} = run(g, solve, %{start | stop_after: 1})
+    assert {:ok, resumed} = run(g, solve, %{start | checkpoint: json, receipts: rows})
+    assert resumed["completed_nodes"] == direct["completed_nodes"]
+    assert resumed["artifacts"] == direct["artifacts"]
+    assert resumed["performance"]["parallel_solves"]["parallel_batches"] == 1
+  end
+
+  test "a plausible wave cursor cannot represent half of an admitted batch" do
+    # A genuine receipt prefix from a single-sibling plan is not a valid
+    # pause point in the two-sibling plan, even with the same configured limit.
+    [seed, left, _, out] = graph()["nodes"]
+
+    single = %{
+      graph()
+      | "nodes" => [seed, left, out],
+        "edges" => [edge("seed", "left"), edge("left", "out", "left")]
+    }
+
+    solve = fn _, payload, _ -> {:ok, payload} end
+    start = %{stop_after: 2, checkpoint: nil, receipts: []}
+
+    assert {:study_paused, json, rows} = run(single, solve, start)
+    assert Enum.map(rows, & &1["node_id"]) == ~w(seed left)
+    assert Jason.decode!(json)["cursor"] == "waves"
+    resume = %{stop_after: 4, checkpoint: json, receipts: rows}
+
+    assert {:error, :invalid_study_checkpoint} = run(graph(), &unexpected/3, resume)
+    assert {:ok, _} = run(single, &unexpected/3, resume)
+  end
+
+  test "two ports from one source count as two dependencies but only one queued wakeup" do
+    [seed, left, _, out] = graph()["nodes"]
+    second = Map.put(edge("left", "out", "right"), "id", "second")
+    edges = [second, edge("left", "out", "left"), edge("seed", "left")]
+    g = %{graph() | "nodes" => [out, left, seed], "edges" => edges}
+    solve = fn _, payload, _ -> {:ok, payload} end
+
+    for {limit, cursor, passes} <- [{1, %{"pending" => ["out"]}, 4}, {2, "waves", 3}] do
+      g = put_in(g, ["defaults", "max_parallel_solves"], limit)
+      start = %{stop_after: 2, checkpoint: nil, receipts: []}
+      assert {:study_paused, json, rows} = run(g, solve, start)
+      assert Jason.decode!(json)["cursor"] == cursor
+      resume = %{stop_after: 3, checkpoint: json, receipts: rows}
+      assert {:ok, result} = run(g, &unexpected/3, resume)
+      assert result["completed_nodes"] == ~w(seed left out)
+      assert result["performance"]["loop_passes"] == passes
+      assert result["artifacts"]["out.left"] == inputs()["seed"]
+      assert result["artifacts"]["out.right"] == inputs()["seed"]
+    end
+  end
+
+  test "a damaged ordered cursor cannot omit, reorder or repeat remaining work" do
+    g = graph() |> Map.delete("defaults") |> Map.update!("nodes", &Enum.reverse/1)
+    owner = self()
+
+    solve = fn _, payload, node ->
+      send(owner, {:started, node["id"]})
+      {:ok, payload}
+    end
+
+    start = %{stop_after: 1, checkpoint: nil, receipts: []}
+    assert {:study_paused, first, seed} = run(g, solve, start)
+    assert Jason.decode!(first)["cursor"] == %{"next" => 4}
+
+    assert {:study_paused, second, rows} =
+             run(g, solve, %{stop_after: 2, checkpoint: first, receipts: seed})
+
+    assert_receive {:started, "right"}
+    assert Jason.decode!(second)["cursor"] == %{"pending" => ["left", "out"]}
+
+    for {json, receipts, cursor} <- [
+          {first, seed, %{"next" => 1}},
+          {first, seed, %{"next" => 4.0}},
+          {first, seed, %{"pending" => ["left", "right", "out"]}},
+          {second, rows, %{"pending" => ["out"]}},
+          {second, rows, %{"pending" => ["out", "left"]}},
+          {second, rows, %{"pending" => ["left", "left", "out"]}}
+        ] do
+      bad = Jason.decode!(json) |> Map.put("cursor", cursor) |> Jason.encode!()
+
+      assert {:error, :invalid_study_checkpoint} =
+               run(g, solve, %{stop_after: 4, checkpoint: bad, receipts: receipts})
+
+      refute_receive {:started, _}, 0
+    end
+
+    assert {:ok, result} = run(g, solve, %{stop_after: 4, checkpoint: second, receipts: rows})
+    assert result["completed_nodes"] == ~w(seed right left out)
+    assert_receive {:started, "left"}
+    refute_receive {:started, _}, 0
   end
 
   test "the third ready node and dependent solves cannot start before the first batch drains" do

@@ -1,9 +1,7 @@
 defmodule KyuubikiWeb.Playground.AgentConnectionPreflight do
   @moduledoc false
-  alias KyuubikiWeb.Playground.{AgentExecutionGate, AgentPool, AgentRpcTransport}
+  alias KyuubikiWeb.Playground.{AgentExecutionGate, AgentPool, AgentRpcLimits, AgentRpcTransport}
 
-  @timeout_ms 1_500
-  @max_frame_bytes 1024 * 1024
   @schema "kyuubiki.agent-connection-access/v1"
 
   def check(endpoint, lease_id, request, opts) do
@@ -41,16 +39,11 @@ defmodule KyuubikiWeb.Playground.AgentConnectionPreflight do
   defp literal_loopback?(_host), do: false
 
   defp probe(endpoint, opts) do
-    timeout = min(@timeout_ms, AgentRpcTransport.request_timeout_ms(opts))
-
-    timeout =
-      case Keyword.get(opts, :capacity_retry_deadline_ms) do
-        nil -> timeout
-        deadline -> min(timeout, deadline - System.monotonic_time(:millisecond))
-      end
+    timeout = AgentRpcTransport.request_timeout_ms(opts)
 
     result =
-      if timeout > 0 do
+      with {:ok, probe_opts} <-
+             AgentRpcLimits.preflight_options(opts, timeout, System.monotonic_time(:millisecond)) do
         id = "access:" <> Base.encode16(:crypto.strong_rand_bytes(16), case: :lower)
         request = %{"rpc_version" => 1, "id" => id, "method" => "describe_agent", "params" => %{}}
 
@@ -59,13 +52,11 @@ defmodule KyuubikiWeb.Playground.AgentConnectionPreflight do
           id,
           request,
           fn _ -> {:error, :unexpected_preflight_progress} end,
-          request_timeout_ms: timeout,
-          connect_timeout_ms: timeout,
-          max_rpc_frame_bytes: @max_frame_bytes
+          probe_opts
         )
         |> validate_reply()
       else
-        {:error, :connection_preflight_timeout}
+        :expired -> {:error, :connection_preflight_timeout}
       end
 
     case result do

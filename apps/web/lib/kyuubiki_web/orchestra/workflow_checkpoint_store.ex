@@ -1,19 +1,17 @@
 defmodule KyuubikiWeb.Orchestra.WorkflowCheckpointStore do
   @moduledoc false
 
-  alias KyuubikiWeb.AnalysisResultStore
   alias KyuubikiWeb.Jobs.Store
 
   alias KyuubikiWeb.Orchestra.{
     LeaseStore,
-    WorkflowRecoveryEnvelope,
+    WorkflowJobReader,
+    WorkflowRecoveryRecord,
     WorkflowSolveCheckpoint,
     WorkflowBranchCheckpoint,
     WorkflowNativeResultCheckpoint,
     WorkflowNativeDispatchEvidence
   }
-
-  @active ~w(queued preprocessing partitioning solving postprocessing)a
 
   def access(job_id, claim, action, lease, checkpoint)
       when checkpoint in [
@@ -23,16 +21,9 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCheckpointStore do
              WorkflowNativeDispatchEvidence
            ] do
     LeaseStore.with_lease(lease, fn ->
-      with {:ok, job} <- active_job(job_id),
-           {:ok, runtime} when is_map(runtime) <- AnalysisResultStore.get(job_id),
-           %{} = recovery <- runtime[WorkflowRecoveryEnvelope.internal_key()],
-           true <- WorkflowRecoveryEnvelope.fenced?(recovery, claim),
-           :ok <- WorkflowRecoveryEnvelope.verify(recovery),
-           true <-
-             WorkflowRecoveryEnvelope.execution_value(recovery, [
-               "orchestration_context",
-               "job_id"
-             ]) == job_id do
+      with {:ok, job, runtime, recovery} <- WorkflowJobReader.active_snapshot(job_id),
+           true <- WorkflowRecoveryRecord.fenced?(recovery, claim),
+           :ok <- WorkflowRecoveryRecord.verify_job(recovery, job_id) do
         apply_action(action, job, runtime, recovery, claim, checkpoint)
       else
         false -> {:error, :stale_workflow_execution_claim}
@@ -49,7 +40,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCheckpointStore do
     with {:ok, updated, disposition} <-
            checkpoint.put(recovery, request, result, claim) do
       if disposition == :retained do
-        replacement = Map.put(runtime, WorkflowRecoveryEnvelope.internal_key(), updated)
+        replacement = Map.put(runtime, WorkflowRecoveryRecord.internal_key(), updated)
 
         case Store.apply_progress_with_result(
                %{
@@ -73,12 +64,4 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCheckpointStore do
 
   defp apply_action(_action, _job, _runtime, _recovery, _claim, _checkpoint),
     do: {:error, :invalid}
-
-  defp active_job(job_id) do
-    case Store.get(job_id) do
-      {:ok, %{status: status} = job} when status in @active -> {:ok, job}
-      {:ok, job} -> {:error, {:workflow_job_terminal, job.status}}
-      :error -> {:error, {:job_not_found, job_id}}
-    end
-  end
 end

@@ -12,6 +12,24 @@ const conversions = { m: [1000, "mm"], Pa: [1e-6, "MPa"], rad: [1000, "mrad"] };
 export function metricName(key, language) {
     return titles[key]?.[Number(language.startsWith("zh"))] ?? key;
 }
+export function limitName(bound, language) {
+    const zh = language.startsWith("zh");
+    if (bound.stress === "axial")
+        return zh ? "最大轴向应力" : "Peak axial stress";
+    if (bound.stress === "shear")
+        return zh ? "最大剪应力" : "Peak shear stress";
+    return metricName(bound.metric, language);
+}
+export function limitChangeText(change, language) {
+    return limitName(change, language) + " ≤ " + change.limit + " → ≤ " + change.next + " " + change.unit;
+}
+// A short reading may round *past* either the original or the edited limit.
+// Preserve the three-way relation, including equality, for each comparison.
+export function comparisonReading(value, ...limits) {
+    const short = Number(value.toPrecision(8));
+    return !Number.isFinite(short) || limits.some(limit => Math.sign(short - limit) !== Math.sign(value - limit))
+        ? value : short;
+}
 export function metricLabel(key, unit, value, language) {
     const [scale, display] = conversions[unit] ?? [1, unit];
     const converted = value * scale;

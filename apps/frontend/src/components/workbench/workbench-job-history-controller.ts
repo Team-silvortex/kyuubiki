@@ -119,6 +119,8 @@ export async function cancelWorkbenchJob({
   return { ok: true, jobId, ...(observation !== jobPollTokenRef.current ? { contextChanged: true } : {}) };
 }
 
+export type HistoryReadState = "reading" | "ready" | "failed";
+
 export function useWorkbenchJobHistoryController({
   feedback,
   labels,
@@ -134,30 +136,42 @@ export function useWorkbenchJobHistoryController({
   startTransition,
 }: UseWorkbenchJobHistoryControllerArgs) {
   const [jobHistory, setJobHistory] = useState<JobState[]>([]);
+  const [historyRead, setHistoryRead] = useState<HistoryReadState>("reading");
   const [selectedAdminJobId, setSelectedAdminJobId] = useState<string | null>(null);
   const jobHistoryRefreshSeqRef = useRef(0);
   const pendingCancellations = useRef(new Map<string, Promise<WorkbenchCancellationResult>>());
 
   const removeConfirmedJobRecord = useCallback((jobId: string) => {
     removeConfirmedWorkbenchJobRecord(jobId, { jobHistoryRefreshSeqRef, setJobHistory, setSelectedAdminJobId });
+    setHistoryRead(state => state === "reading" ? "failed" : state);
   }, []);
 
   const refreshJobHistory = useCallback(async () => {
     const refreshSeq = ++jobHistoryRefreshSeqRef.current;
+    setHistoryRead("reading");
     const ownsAuthority = captureWorkbenchApiAuthority("/api/v1/jobs");
+    const canPublish = () => {
+      if (refreshSeq !== jobHistoryRefreshSeqRef.current) return false;
+      if (ownsAuthority()) return true;
+      // No newer request owns the panel. Drop the old reply but allow a fresh read.
+      setHistoryRead("failed");
+      return false;
+    };
 
     try {
       const payload = await jobHistoryBackendService.fetchHistory();
-      if (refreshSeq !== jobHistoryRefreshSeqRef.current || !ownsAuthority()) return;
+      if (!canPublish()) return;
       const jobs = readWorkbenchJobHistory(payload);
       workbenchAdminRecordSources.mark(jobs);
       setJobHistory(jobs);
+      setHistoryRead("ready");
       setSelectedAdminJobId((current) =>
         current && jobs.some((entry) => entry.job_id === current) ? current : jobs[0]?.job_id ?? null,
       );
       setRuntimeRecovery((current) => clearWorkbenchRuntimeRecoveryIssue(current, "job_history"));
     } catch (error) {
-      if (refreshSeq !== jobHistoryRefreshSeqRef.current || !ownsAuthority()) return;
+      if (!canPublish()) return;
+      setHistoryRead("failed");
       setRuntimeRecovery((current) => upsertWorkbenchRuntimeRecoveryIssue({
         current, channel: "job_history", scopeLabel: historyScopeLabel,
         error: normalizeWorkbenchRequestError(error, "/api/v1/jobs"),
@@ -211,6 +225,7 @@ export function useWorkbenchJobHistoryController({
 
   return {
     jobHistory,
+    historyRead,
     setJobHistory,
     fetchJobHistory: jobHistoryBackendService.fetchHistory,
     selectedAdminJobId,

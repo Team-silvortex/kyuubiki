@@ -39,7 +39,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowDispatchRecoveryTest do
       if unquote(reason) == :process_restart do
         assert %{"recovered" => 0, "blocked" => 1} = WorkflowRecoveryCoordinator.recover_now()
       else
-        send(WorkflowRecoveryCoordinator, {:recover_job, fixture.id, :runner_loss})
+        send(WorkflowRecoveryCoordinator, Fixture.runner_loss_notice(fixture.id))
         assert WorkflowRecoveryCoordinator.snapshot()["lease"]["status"] == "owner"
       end
 

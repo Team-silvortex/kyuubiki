@@ -71,6 +71,7 @@ export function createWorkbenchScriptInvoker(options: Record<string, any> & Pick
         refreshSecurityEvents: options.refreshSecurityEvents,
       } satisfies Parameters<typeof handleWorkbenchScriptNavAction>[0],
       projectModelArgs: {
+        onActiveProjectReconfirmed: () => { void options.refreshJobHistory(); },
         signal,
         language: options.language,
         checkpointRecovery: workbenchCheckpointRecovery,
@@ -86,6 +87,7 @@ export function createWorkbenchScriptInvoker(options: Record<string, any> & Pick
         selectedVersionId: options.selectedVersionId,
         projectNameDraft: options.projectNameDraft,
         projectDescriptionDraft: options.projectDescriptionDraft,
+        getProjectDraftRevision: options.getProjectDraftRevision,
         loadedModelName: options.loadedModelName,
         activeMaterial: options.activeMaterial,
         studyKind: options.studyKind,

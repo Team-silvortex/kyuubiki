@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { PROJECT_ID, installProjectWorkbenchTestHooks, runtime, usingWorkbench } from "./workbench-ui-project-fixture.shared.mjs";
+import { PROJECT_ID, holdRequest, openProjectManager, installProjectWorkbenchTestHooks, runtime, usingWorkbench } from "./workbench-ui-project-fixture.shared.mjs";
 import { runPanelLese } from "./workbench-panel-leselang.shared.mjs";
 import { describeLeselang } from "./leselang-version.shared.mjs";
 import { verifyThreeShellRecovery } from "./desktop-three-shell-recovery.shared.mjs";
@@ -161,6 +161,175 @@ test("Hub reopens through Installer recovery without replay and confirms only Wo
     await verifyThreeShellRecovery(page, editor, runtime, value => { offline = value; });
     assert.deepEqual(library.writes, []);
     assert.deepEqual(runtime.state.projectMutations, []);
+  });
+});
+
+test("a manual project handoff cannot replace edits made while the catalog was loading", { timeout: 100_000 }, async () => {
+  await usingWorkbench(async (page, library) => {
+    const other = "review-target";
+    runtime.state.projects.push({ ...runtime.state.projects[0], name: "Another project", project_id: other, models: [] });
+    const { frame, handoff, selected } = await mountHandoffPreview(page, () => false);
+    await openProjectManager(frame);
+    const name = frame.locator('[data-workbench-library-project-field="name"]');
+    const description = frame.locator('[data-workbench-library-project-field="description"]');
+    const held = await holdRequest(page, "/api/v1/projects");
+    const selection = handoff(other);
+    try {
+      await held.received;
+      await name.fill("Local title");
+      await description.fill("Unsaved notes");
+    } finally {
+      held.release();
+    }
+    const refused = [{ id: "request", selected: null }];
+    assert.deepEqual(await selection, refused);
+    assert.deepEqual(await handoff(other), refused);
+    assert.deepEqual(await handoff(PROJECT_ID), [{ id: "request", selected: PROJECT_ID }, PROJECT_ID]);
+    assert.equal(await selected(), PROJECT_ID);
+    assert.equal(await name.inputValue(), "Local title");
+    assert.equal(await description.inputValue(), "Unsaved notes");
+    assert.deepEqual(runtime.state.projectMutations, []);
+    assert.deepEqual(library.writes, []);
+  });
+});
+
+test("a warm editor rechecks results for the handed-off project instead of opening another project's newest job", { timeout: 100_000 }, async () => {
+  await usingWorkbench(async page => {
+    const other = "review-in-another-window";
+    const job = (job_id, project_id) => ({ job_id, project_id, status: "completed", progress: 1,
+      has_result: true, model_version_id: job_id + "-version" });
+    const existing = job("earlier-window-job", PROJECT_ID);
+    runtime.state.adminJobs.push(existing);
+    const { frame, handoff, selected } = await mountHandoffPreview(page, () => false);
+    await page.locator("iframe").evaluate(el => { el.width = "1280"; el.height = "820"; });
+    await frame.waitForFunction(() => window.__kyuubikiGui.state().jobHistoryCount === 1, null, { timeout: 8000 });
+    const latest = job("new-result-in-another-window", other);
+    runtime.state.projects.push({ ...runtime.state.projects[0], project_id: other, models: [] });
+    runtime.state.adminJobs.push(latest);
+    assert.deepEqual(await handoff(other), [{ id: "request", selected: other }, other]);
+    await frame.locator('[aria-label="workbench-rail:library"]').click();
+    await frame.locator('[data-workbench-library-tab="results"]').click();
+    const results = frame.locator("[data-workbench-history-job-id]");
+    await results.first().waitFor({ timeout: 8000 });
+    await frame.waitForFunction(() => window.__kyuubikiGui.state().jobHistoryCount === 2, null, { timeout: 5000 });
+    assert.deepEqual(await results.locator("strong").allTextContents(), [existing.job_id, latest.job_id]);
+    const newer = job("new-result-for-same-project", other);
+    runtime.state.adminJobs.splice(1, 0, newer);
+    assert.deepEqual(await handoff(other, "again"), [{ id: "again", selected: other }, other]);
+    await frame.waitForFunction(() => window.__kyuubikiGui.state().jobHistoryCount === 3, null, { timeout: 5000 });
+    assert.deepEqual(await results.locator("strong").allTextContents(), [existing.job_id, newer.job_id, latest.job_id]);
+    const card = frame.locator('[data-workbench-sidebar-section="library"] .sidebar-card--compact')
+      .filter({ hasText: other });
+    const [read] = await Promise.all([
+      page.waitForRequest(req => /^\/api\/v1\/jobs\/[^/]+$/.test(new URL(req.url()).pathname), { timeout: 5000 }),
+      card.locator("button").click({ timeout: 5000 }),
+    ]);
+    assert.equal(new URL(read.url()).pathname, "/api/v1/jobs/" + newer.job_id);
+    assert.equal(await selected(), other);
+    assert.deepEqual(runtime.state.projectMutations, []);
+  });
+});
+
+test("history retries read jobs only, without treating a stale row as latest or resetting a pending draft", { timeout: 100_000 }, async () => {
+  await usingWorkbench(async page => {
+    const row = { job_id: "cache-only", project_id: PROJECT_ID, status: "completed", progress: 1, has_result: true };
+    runtime.state.adminJobs.push(row);
+    const { frame } = await mountHandoffPreview(page, () => false);
+    await page.locator("iframe").evaluate(el => { el.width = "1280"; el.height = "820"; });
+    await frame.waitForFunction(() => window.__kyuubikiGui.state().jobHistoryCount === 1, null, { timeout: 8000 });
+    await openProjectManager(frame);
+    const notes = frame.locator('[data-workbench-library-project-field="description"]');
+    await notes.fill("Still deciding");
+    const reads = [];
+    page.on("request", req => {
+      const path = new URL(req.url()).pathname;
+      if (path === "/api/v1/projects" || path.startsWith("/api/v1/jobs")) reads.push(path);
+    });
+    let failed = false;
+    const pending = await holdRequest(page, "/api/v1/jobs", "GET", route => {
+      if (failed) return route.fallback();
+      failed = true;
+      return route.fulfill({ status: 503, json: { error: "history unavailable" } });
+    });
+    const card = frame.locator('[data-workbench-sidebar-section="library"] .sidebar-card--compact')
+      .filter({ hasText: PROJECT_ID });
+    const action = card.locator("button");
+    try {
+      await frame.locator('[data-workbench-library-tab="jobs"]').click();
+      await pending.received;
+      await card.locator("button:disabled").waitFor({ timeout: 4000 });
+      assert.ok(await frame.locator('[data-workbench-history-job-id="cache-only"]').isVisible());
+    } finally { pending.release(); }
+    await card.locator("button:enabled").waitFor({ timeout: 5000 });
+    const retryLabel = await action.innerText();
+    runtime.state.adminJobs.unshift({ ...row, job_id: "fresh-result" });
+    await action.click();
+    await frame.locator('[data-workbench-history-job-id="fresh-result"]').waitFor({ timeout: 5000 });
+    await card.locator("button:enabled").waitFor({ timeout: 5000 });
+    assert.notEqual(await action.innerText(), retryLabel);
+    assert.deepEqual(reads, ["/api/v1/jobs", "/api/v1/jobs"]);
+    await openProjectManager(frame);
+    assert.equal(await notes.inputValue(), "Still deciding");
+    assert.deepEqual(runtime.state.projectMutations, []);
+  });
+});
+
+test("manual project picker keeps an unsaved description on cancel and discards it only on confirmation", { timeout: 100_000 }, async () => {
+  await usingWorkbench(async (page, library) => {
+    runtime.state.projects.push({ ...runtime.state.projects[0], project_id: "review-target",
+      name: "Another project", description: "Saved review notes", models: [] });
+    const [original, other] = structuredClone(runtime.state.projects);
+    const { frame, selected } = await mountHandoffPreview(page, () => false);
+    await page.locator("iframe").evaluate(el => { el.width = "1280"; el.height = "820"; });
+    await openProjectManager(frame);
+    const picker = frame.locator('[data-workbench-library-project-field="selection"]');
+    const name = frame.locator('[data-workbench-library-project-field="name"]');
+    const description = frame.locator('[data-workbench-library-project-field="description"]');
+    const dialog = frame.locator("dialog[data-project-discard][open]");
+    const checkEditor = async (project, notes = project.description) => {
+      await frame.waitForFunction(id => window.__kyuubikiPwdt.state().selectedProjectId === id,
+        project.project_id, { timeout: 5000 });
+      assert.equal(await picker.inputValue(), project.project_id);
+      assert.equal(await name.inputValue(), project.name);
+      assert.equal(await description.inputValue(), notes);
+      assert.equal(await dialog.isVisible(), false);
+    };
+
+    await checkEditor(original);
+    const draft = "Unsaved notes for the original project";
+    await description.fill(draft);
+    await picker.selectOption(other.project_id);
+    await dialog.waitFor({ timeout: 5000 });
+    assert.equal(await selected(), original.project_id);
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await checkEditor(original, draft);
+
+    await picker.selectOption(other.project_id);
+    await dialog.waitFor({ timeout: 5000 });
+    assert.equal(await selected(), original.project_id);
+    await dialog.getByRole("button", { name: "Discard", exact: true }).click();
+    await checkEditor(other);
+    await picker.selectOption(original.project_id);
+    await checkEditor(original);
+    // A new project's drafts do not have a saved row to compare with.
+    await picker.selectOption("");
+    await frame.waitForFunction(() => window.__kyuubikiPwdt.state().selectedProjectId === null, null, { timeout: 5000 });
+    await name.fill("Not saved yet");
+    await description.fill("Notes before creation");
+    await picker.selectOption(other.project_id);
+    await dialog.waitFor({ timeout: 5000 });
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).press("Escape");
+    await dialog.waitFor({ state: "hidden", timeout: 5000 });
+    assert.equal(await selected(), null);
+    assert.equal(await picker.inputValue(), "");
+    assert.equal(await name.inputValue(), "Not saved yet");
+    assert.equal(await description.inputValue(), "Notes before creation");
+    await picker.selectOption(other.project_id);
+    await dialog.getByRole("button", { name: "Discard", exact: true }).click({ timeout: 5000 });
+    await checkEditor(other);
+    assert.deepEqual(runtime.state.projectMutations, []);
+    assert.deepEqual(runtime.state.projects, [original, other]);
+    assert.deepEqual(library.writes, []);
   });
 });
 

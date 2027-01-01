@@ -76,9 +76,9 @@ defmodule KyuubikiWeb.Storage.CentralDatabase do
       "mode" => "versioned_migrations",
       "future_mode" => "versioned_migrations",
       "startup_schema_check" => true,
-      "data_version" => KyuubikiWeb.Storage.DatabaseMigrations.version(),
+      "data_version" => Storage.data_version(),
       "legacy_startup" => "refuse_until_explicit_copy_upgrade",
-      "ledger_table" => "kyuubiki_data_migrations",
+      "ledger_table" => Storage.migration_ledger(),
       "destructive_changes_allowed" => false,
       "managed_tables" => Enum.map(@tables, & &1["name"])
     }

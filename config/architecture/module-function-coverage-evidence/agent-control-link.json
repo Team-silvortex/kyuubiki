@@ -380,6 +380,7 @@
       "files": [
         "apps/web/lib/kyuubiki_web/playground/agent_registry.ex",
         "apps/web/lib/kyuubiki_web/playground/agent_registry_public.ex",
+        "apps/web/lib/kyuubiki_web/playground/agent_session_state.ex",
         "apps/web/test/kyuubiki_web/playground/agent_registry_test.exs"
       ],
       "required_text": [

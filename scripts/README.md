@@ -741,6 +741,10 @@ Useful smoke wrappers:
 - `.github/workflows/direct-mesh-docker-nightly.yml`
   Self-hosted GitHub Actions entry for the remote direct-mesh Docker
   regression flow, unified gate refresh, and artifact upload path.
+- [Orchestra metadata microbenchmark](orchestra-metadata-benchmark.exs):
+  from `apps/web`, run `MIX_ENV=test mix run --no-start ../../scripts/orchestra-metadata-benchmark.exs`
+  with the default registry thresholds. It times synthetic status snapshots
+  and in-memory SQLite migration plans, not live RPCs or disk performance.
 - `cd apps/web && mix test test/kyuubiki_web/api/workflow_large_graph_api_test.exs && ELIXIR_PA="$(find "$PWD/_build/test/lib" -maxdepth 2 -type d -name ebin -print | tr '\n' ' ')" elixir -pa $ELIXIR_PA ../../scripts/workflow-large-graph-benchmark.exs 96 256 512 --output ../../tmp/workflow-large-graph-benchmark.json`
   Lower-level host script path for environments that allow plain Elixir TCP
   sockets outside `mix test`.

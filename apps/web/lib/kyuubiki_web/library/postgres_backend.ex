@@ -82,8 +82,7 @@ defmodule KyuubikiWeb.Library.PostgresBackend do
           end
         end
 
-        with :ok <- ProjectScripts.check_head(head, latest, owners),
-             {:ok, next} <- ProjectScripts.change(current, base, assets, owners) do
+        with {:ok, next} <- ProjectScripts.change(current, base, assets, owners, head, latest) do
           persist_scripts(current, next)
           {:ok, next}
         end

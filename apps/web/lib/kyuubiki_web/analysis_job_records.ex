@@ -3,8 +3,10 @@ defmodule KyuubikiWeb.AnalysisJobRecords do
   Job and result persistence helpers for analysis orchestration.
   """
 
+  import KyuubikiWeb.AnalysisJobSupport,
+    only: [serialize_job: 1, serialize_payload: 1, serialize_payload: 2]
+
   alias KyuubikiWeb.AnalysisResultStore
-  alias KyuubikiWeb.Jobs.Job
   alias KyuubikiWeb.Jobs.Store
   alias KyuubikiWeb.Orchestra.WorkflowRecoveryCoordinator
   alias KyuubikiWeb.Orchestra.WorkflowRecoveryEnvelope
@@ -18,17 +20,17 @@ defmodule KyuubikiWeb.AnalysisJobRecords do
   defp read_job(job_id) do
     case Store.get(job_id) do
       {:ok, job} ->
-        payload = serialize_payload(job)
-
         case AnalysisResultStore.get(job_id) do
           {:ok, result} ->
             {:ok,
-             payload
-             |> put_has_result(true)
-             |> Map.put("result", WorkflowRecoveryEnvelope.public_result(result))}
+             Map.put(
+               serialize_payload(job, true),
+               "result",
+               WorkflowRecoveryEnvelope.public_result(result)
+             )}
 
           :error ->
-            {:ok, payload}
+            {:ok, serialize_payload(job)}
         end
 
       :error ->
@@ -43,8 +45,7 @@ defmodule KyuubikiWeb.AnalysisJobRecords do
   defp read_job_status(job_id) do
     case Store.get(job_id) do
       {:ok, job} ->
-        payload = serialize_payload(job)
-        {:ok, update_in(payload, ["job"], &Map.delete(&1, "has_result"))}
+        {:ok, %{"job" => serialize_job(job)}}
 
       :error ->
         {:error, {:job_not_found, job_id}}
@@ -56,43 +57,41 @@ defmodule KyuubikiWeb.AnalysisJobRecords do
 
   defp read_jobs do
     jobs =
-      Store.list()
-      |> Enum.map(fn job ->
-        has_result? = match?({:ok, _result}, AnalysisResultStore.get(job.job_id))
-
-        job
-        |> serialize_job()
-        |> Map.put("has_result", has_result?)
-      end)
+      for {job, present?} <- Store.summaries(),
+          do: Map.put(serialize_job(job), "has_result", present?)
 
     %{"jobs" => jobs}
   end
 
   @spec update_job(String.t(), map()) :: {:ok, map()} | {:error, term()}
   def update_job(job_id, attrs) when is_binary(job_id) and is_map(attrs) do
-    case Store.update_metadata(job_id, attrs) do
-      {:ok, job} -> {:ok, serialize_payload(job)}
-      {:error, _reason} = error -> error
+    with {:ok, job} <- Store.update_metadata(job_id, attrs) do
+      # A committed note must not be paired with the result of a replacement job.
+      case FailureBoundary.run(fn -> Store.summaries(job_id) end) do
+        [{^job, present?}] -> {:ok, serialize_payload(job, present?)}
+        _changed_or_unavailable -> {:ok, %{"job" => serialize_job(job)}}
+      end
     end
   end
 
   @spec cancel_job(String.t()) :: {:ok, map()} | {:error, term()}
   def cancel_job(job_id) when is_binary(job_id) do
-    case Store.get(job_id) do
-      {:ok, job} ->
-        if job.status in [:completed, :failed] do
-          {:ok, serialize_payload(job)}
-        else
-          with :ok <- WorkflowRecoveryCoordinator.cancel(job_id) do
-            with {:ok, cancellation} <- AgentClient.cancel_job(job_id),
-                 {:ok, payload} <- fetch_job(job_id) do
-              {:ok, Map.put(payload, "cancellation", cancellation)}
-            end
-          end
+    case FailureBoundary.run(fn -> Store.summaries(job_id) end) do
+      [{%{status: status} = job, present?}] when status in [:completed, :failed] ->
+        {:ok, serialize_payload(job, present?)}
+
+      [{_, _}] ->
+        with :ok <- WorkflowRecoveryCoordinator.cancel(job_id),
+             {:ok, cancellation} <- AgentClient.cancel_job(job_id),
+             {:ok, payload} <- fetch_job(job_id) do
+          {:ok, Map.put(payload, "cancellation", cancellation)}
         end
 
-      :error ->
+      [] ->
         {:error, {:job_not_found, job_id}}
+
+      {:error, _} = error ->
+        error
     end
   end
 
@@ -173,10 +172,6 @@ defmodule KyuubikiWeb.AnalysisJobRecords do
     end
   end
 
-  defp serialize_payload(job) do
-    %{"job" => serialize_job(job) |> Map.put("has_result", false)}
-  end
-
   defp fetch_raw_result(job_id) do
     case FailureBoundary.run(fn -> AnalysisResultStore.get(job_id) end) do
       {:ok, result} -> {:ok, WorkflowRecoveryEnvelope.public_result(result)}
@@ -216,32 +211,4 @@ defmodule KyuubikiWeb.AnalysisJobRecords do
         {:error, {:invalid_chunk_param, key}}
     end
   end
-
-  defp serialize_job(job) do
-    %{
-      "job_id" => job.job_id,
-      "project_id" => job.project_id,
-      "model_version_id" => job.model_version_id,
-      "simulation_case_id" => job.simulation_case_id,
-      "worker_id" => job.worker_id,
-      "message" => job.message,
-      "status" => Atom.to_string(job.status),
-      "status_detail" => Job.status_detail(job),
-      "progress" => job.progress,
-      "residual" => job.residual,
-      "iteration" => job.iteration,
-      "queue_timeout_ms" => job.queue_timeout_ms,
-      "execution_timeout_ms" => job.execution_timeout_ms,
-      "execution_started_at" => format_datetime(job.execution_started_at),
-      "created_at" => DateTime.to_iso8601(job.created_at),
-      "updated_at" => DateTime.to_iso8601(job.updated_at)
-    }
-  end
-
-  defp put_has_result(payload, value) do
-    update_in(payload, ["job"], &Map.put(&1, "has_result", value))
-  end
-
-  defp format_datetime(%DateTime{} = value), do: DateTime.to_iso8601(value)
-  defp format_datetime(_value), do: nil
 end

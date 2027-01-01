@@ -11,11 +11,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCancellationStore do
 
   def access(job_id, action, authority), do: access(job_id, {:sweep, authority, action})
 
-  def access(job_id, action) do
-    GenServer.call(Coordinator, {:cancellation_intent, job_id, action}, 30_000)
-  catch
-    :exit, _ -> {:error, :workflow_coordinator_unavailable}
-  end
+  defdelegate access(job_id, action), to: Coordinator, as: :cancellation_intent
 
   def handle(job_id, action, state) do
     result =

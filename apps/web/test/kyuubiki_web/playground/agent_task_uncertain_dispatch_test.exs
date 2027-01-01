@@ -48,6 +48,67 @@ defmodule KyuubikiWeb.Playground.AgentTaskUncertainDispatchTest do
     %{task: task, first: first, peer: peer}
   end
 
+  for policy <- [:default, :checkpointed] do
+    test "standalone #{policy} admission permits a safe peer without erasing the first attempt",
+         ctx do
+      opts =
+        if unquote(policy) == :default,
+          do: [],
+          else: [retry_safety: :checkpointed, replay_checkpoint: verified_checkpoint()]
+
+      dispatch =
+        Task.async(fn ->
+          AgentClient.run_operator_task_ir(
+            ctx.task,
+            [mode: :execute, request_timeout_ms: 2_000] ++ opts
+          )
+        end)
+
+      assert_receive {:solver_request, first, original}, 2_000
+      send(first, :disconnect)
+      assert_receive {:solver_request, peer, retried}, 2_000
+      assert retried["params"]["task_ir"] == original["params"]["task_ir"]
+      original_id = original["params"]["dispatch_attempt_id"]
+      retry_id = retried["params"]["dispatch_attempt_id"]
+      refute original_id == retry_id
+
+      reply = receipt(ctx.task, "executed")
+      send(peer, {:reply, %{"ok" => true, "result" => reply}})
+      assert Task.await(dispatch) == {:ok, reply}
+      assert {:ok, records} = Journal.lookup_task(ctx.task["task_id"])
+      assert length(records) == 2
+
+      assert Map.new(records, &{&1["attempt_id"], &1["state"]}) ==
+               %{original_id => "outcome_unknown", retry_id => "observed_executed"}
+
+      assert %{active_lease_count: 0, queued_request_count: 0} = AgentExecutionGate.snapshot()
+    end
+  end
+
+  test "a standalone checkpointed task cannot fall back to its idempotent default", ctx do
+    dispatch =
+      Task.async(fn ->
+        AgentClient.run_operator_task_ir(ctx.task,
+          mode: :execute,
+          retry_safety: :checkpointed,
+          request_timeout_ms: 2_000
+        )
+      end)
+
+    assert_receive {:solver_request, agent, request}, 2_000
+    send(agent, :disconnect)
+    assert {:error, {:agent_retry_blocked, failure}} = Task.await(dispatch)
+    assert failure.failure_stage == "receive"
+    assert failure.retry_safety == "checkpoint_required"
+    assert failure.checkpoint_digest == nil
+    refute failure.retryable
+    refute_receive {:solver_request, _, _}, 30
+    assert {:ok, [record]} = Journal.lookup_task(ctx.task["task_id"])
+    assert record["state"] == "outcome_unknown"
+    assert record["attempt_id"] == request["params"]["dispatch_attempt_id"]
+    assert %{active_lease_count: 0, queued_request_count: 0} = AgentExecutionGate.snapshot()
+  end
+
   for policy <- [:idempotent, :checkpointed, :checkpoint_required] do
     @tag stall_before_read: true
     test "stalled send stays unknown under #{policy} and releases capacity for unrelated work",
@@ -64,12 +125,7 @@ defmodule KyuubikiWeb.Playground.AgentTaskUncertainDispatchTest do
             request_timeout_ms: 150,
             retry_safety: unquote(policy),
             on_dispatch_reserved: fn _ -> :ok end,
-            replay_checkpoint: %{
-              "operator_task_batch_checkpoint_verification_contract" =>
-                "kyuubiki.operator_task_batch_checkpoint_verification/v1",
-              "status" => "verified",
-              "checkpoint_digest" => String.duplicate("a", 64)
-            }
+            replay_checkpoint: verified_checkpoint()
           )
         end)
 
@@ -127,12 +183,7 @@ defmodule KyuubikiWeb.Playground.AgentTaskUncertainDispatchTest do
           mode: :execute,
           retry_safety: ctx.policy,
           request_timeout_ms: if(ctx.outcome == :timeout, do: 150, else: 2_000),
-          replay_checkpoint: %{
-            "operator_task_batch_checkpoint_verification_contract" =>
-              "kyuubiki.operator_task_batch_checkpoint_verification/v1",
-            "status" => "verified",
-            "checkpoint_digest" => String.duplicate("a", 64)
-          }
+          replay_checkpoint: verified_checkpoint()
         ]
 
       dispatch =
@@ -250,6 +301,15 @@ defmodule KyuubikiWeb.Playground.AgentTaskUncertainDispatchTest do
     send(peer, {:reply, %{"ok" => true, "result" => receipt}})
     assert Task.await(next) == {:ok, receipt}
     assert {:ok, [%{"state" => "outcome_unknown"}]} = Journal.lookup_task(ctx.task["task_id"])
+  end
+
+  defp verified_checkpoint do
+    %{
+      "operator_task_batch_checkpoint_verification_contract" =>
+        "kyuubiki.operator_task_batch_checkpoint_verification/v1",
+      "status" => "verified",
+      "checkpoint_digest" => String.duplicate("a", 64)
+    }
   end
 
   defp execute_managed(task, opts \\ [], progress \\ fn _ -> :ok end) do

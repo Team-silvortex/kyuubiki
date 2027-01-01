@@ -13,8 +13,10 @@ defmodule KyuubikiWeb.Storage.AnalysisMemoryState do
     MemorySnapshot.start_link(&load!/0, name: __MODULE__)
   end
 
+  def get(reader) when is_function(reader, 1), do: MemorySnapshot.get(__MODULE__, reader)
+
   def get(collection, reader) do
-    MemorySnapshot.get(__MODULE__, fn state -> reader.(Map.fetch!(state, collection)) end)
+    get(fn state -> reader.(Map.fetch!(state, collection)) end)
   end
 
   def update(collection, change) do

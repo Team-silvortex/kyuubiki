@@ -2,7 +2,7 @@
 
 This is the active-status entrypoint, not an accumulated release diary.
 The current development point in this line is `daji 3.10.6`.
-The current [source revision](version-line.md#source-revisions) is `daji 3.10.6.b`.
+The current [source revision](version-line.md#source-revisions) is `daji 3.10.6.c`.
 Read the [HTML chapter](book-ch02-version-line.html) for a WebView-friendly
 summary, or choose a task in the [documentation map](README.md).
 
@@ -27,17 +27,19 @@ they are not a claim that every screen has been translated.
 
 ## Version And Evidence Ledger
 
-Reviewed December 29, 2026. Distinguish these identities before reproducing a run:
+Reviewed January 1, 2027. Distinguish these identities before reproducing a run:
 
 | Identity | Recorded state | Authority |
 | --- | --- | --- |
 | Active product line | `daji 3.x`, calibration profile `daji-3-10-automation` | [Version policy](../config/version-line-policy.json), [brand](../assets/brand/brand.json) |
-| Source revision | `3.10.6.b`, based on `3c78965e` | [Changes](../CHANGELOG.md); [book manifest](book-manifest.json) |
+| Source revision | `3.10.6.c`, based on `502e07af` | [Changes](../CHANGELOG.md); [book manifest](book-manifest.json) |
 | Packaging and shipping baseline | `3.10.6` | [Release snapshot](../releases/snapshots/3.10.6.json) |
 | Sealed lab candidate | `3.8.4`, RC1 build 3080401; new build configuration 3080501 has no installation evidence | [Operator card for the sealed build](lab-workbench-rc1-card.html) |
 | macOS installation | `3.10.6`, three arm64 apps and matching runtime, verified December 27 | [Installation snapshot](../releases/snapshots/3.10.6.json), [installed startup receipts](../releases/usability-evidence/3.10.6/macos-installed-desktop-smoke-atomic.json) |
 | Previous runtime | `3.10.5` and its original revision-4 library retained for rollback | [Copy checks](data-lifecycle.html#sqlite-maintenance): verified backup, matching counts of 246 jobs and 246 results before new work |
-| GUI automation | [Lese 0.5.1](tutorial-pwdt-automation.html#leselang-compatibility), installed 3.10.6 on one Mac | [Real model, three solved sections](../reports/installed-optical-3106.md), saved inputs and results read back using the Python SDK. Not a multi-host test. |
+| Development GUI automation | [Lese 0.5.2](tutorial-pwdt-automation.html#leselang-compatibility), [pinned source](../config/leselang-test-lock.json) | The three desktop hosts and optional Rust SDK adapter use the same revision. [Local handoff check](../reports/tensor-recalibration-20261229.md), not an installation or paid model run. |
+| December 27 installed GUI automation | Lese 0.5.1, installed 3.10.6 on one Mac | [Real model, three solved sections](../reports/installed-optical-3106.md), saved inputs and results read back using the Python SDK. Not a multi-host test. |
+| December 30 installed candidate | Updated Hub and runtime `3.10.6-cold.4` on one Mac, not a packaged .c release | [Only the final choice was missing](../reports/installed-optical-cold-resume-3106.md#decision-only-recovery). One fresh request, six jobs read back, no new solves. The HTML and JSON agreed with the project. |
 | Sealed 3.8.4 candidate provenance | `0e2ff1e4` plus lab version-alignment changes | Working-tree build, not a clean release commit |
 | Desktop evidence | Browser checks cover panel layouts, project handoffs, object selection and a 100,000-node WebGL round trip | These checks do not qualify a new native installation |
 
@@ -57,6 +59,8 @@ These are design boundaries, not additional installed acceptance results.
 
 | Area | Retained change | Scope |
 | --- | --- | --- |
+| Final choice | [Reconcile earlier attempts before asking a new model to choose](tutorial-first-research.html#optical-final-choice). | A reservation stops automatic retries. Attempt counts are not a bill. An unconfirmed write still requires reconciliation. |
+| Session ownership | [Keep stored receipts separate from live dispatch and recovery](../reports/study-session-decoupling-20261229.md). | Local development checks on top of `502e07af`; no new storage format or remote failover claim. |
 | Study handoff | [Send a draft for one solve](tutorial-headless-rust.html#study-return) or [continue one graph through Workbench, Rust and Workbench](tutorial-headless-rust.html#study-session). | Development tree on `3c78965e`. Two graphs, service restart at a committed pause, one SQLite store and two local Agents. Not an installed, cross-machine or mid-solve recovery trial. |
 | First study | Start a cantilever study from Hub or Workbench, refine feasible thicknesses, compare [individual and combined changes](lab-first-pilot.html#sensitivity), and reopen verified sweeps offline. | End-loaded rectangular beams under linear elasticity. The example ranges are not measured tolerances or a manufacturing approval. |
 | Experiment design | [Screen manufacturable thicknesses](lab-first-pilot.html#optimization), [choose spans and probes](lab-first-pilot.html#plan-joint) and check stiffness and fixture motion against a third load. | The examples use simulated fixture motion, not contact simulation or physical clamp measurements. |
@@ -267,8 +271,10 @@ The [programmable GUI](book-ch03-architecture-boundaries.html#tensor-calibration
 meets 11/14 named scenarios but none of its four owners meets every required
 grade. The [installed model handoff](../reports/installed-optical-cold-resume-3106.md)
 finished one study after all three apps quit; two earlier studies stopped at
-5/6. It did not qualify rejection of a superseded checkpoint or reconciliation
-of an uncertain write on that build. Retrying the same Installer inspection
+5/6. A [separate installed recovery](../reports/installed-optical-cold-resume-3106.md#decision-only-recovery)
+completed a missing decision after six saved trials with one new model
+call and no new solves. Neither run qualifies rejection of a superseded
+checkpoint or reconciliation of an uncertain write. Retrying the same Installer inspection
 after a missing acknowledgement is a separate open scenario.
 The [November 27 beam run](../reports/tensor-recalibration-20261127.md)
 does not qualify an installed Lese journey. Generate the current queue:

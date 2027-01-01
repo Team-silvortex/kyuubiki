@@ -5,12 +5,8 @@ defmodule KyuubikiWeb.WorkflowCaseMap do
   """
   alias KyuubikiWeb.Storage.DurableJson
 
-  alias KyuubikiWeb.{
-    WorkflowGraphRecovery,
-    WorkflowJsonBudget,
-    WorkflowSolveBatch,
-    WorkflowSweepJoin
-  }
+  alias KyuubikiWeb.{WorkflowJsonBudget, WorkflowSweepJoin}
+  import KyuubikiWeb.WorkflowGraphInputs, only: [mapped?: 1]
 
   alias KyuubikiWeb.WorkflowReportingChecks, as: Check
   alias KyuubikiWeb.WorkflowSweepChecks, as: Sweep
@@ -18,9 +14,6 @@ defmodule KyuubikiWeb.WorkflowCaseMap do
 
   @max_cases 32
   @max_plan_bytes 8 * 1024 * 1024
-
-  def mapped?(%{"config" => %{"map_cases" => _}}), do: true
-  def mapped?(_), do: false
 
   def validate(nodes) do
     Check.run("map_cases", fn ->
@@ -88,25 +81,27 @@ defmodule KyuubikiWeb.WorkflowCaseMap do
 
   defp child_node(node, index), do: %{node | "id" => "#{node["id"]}~#{index}"}
 
-  def run({node, operator, payload, binding}, callback, limit) do
+  def batch_metrics(id, count, limit, overlap) do
+    %{
+      "node_id" => id,
+      "case_count" => count,
+      "batch_count" => div(count + limit - 1, limit),
+      "parallel_batches" => if(limit == 1, do: 0, else: div(count + limit - 2, limit)),
+      "callback_overlap_ms" => overlap,
+      "max_batch_size" => min(count, limit)
+    }
+  end
+
+  def run({node, operator, payload, binding}, limit, run_batch) do
     settings = node["config"]["map_cases"]
 
     with {:ok, cases} <- admit(payload, settings["max_cases"]),
          {:ok, summaries, overlap} <-
-           dispatch(cases, node, operator, binding, settings["fields"], callback, limit),
+           dispatch(cases, node, operator, binding, settings["fields"], limit, run_batch),
          {:ok, joined} <-
            WorkflowSweepJoin.run(%{"cases" => cases, "results" => summaries}, %{"strict" => true}) do
-      stats = %{
-        "node_id" => node["id"],
-        "case_count" => length(cases),
-        "batch_count" => div(length(cases) + limit - 1, limit),
-        "parallel_batches" => if(limit == 1, do: 0, else: div(length(cases) + limit - 2, limit)),
-        "callback_overlap_ms" => overlap,
-        "max_batch_size" => min(length(cases), limit)
-      }
-
       # Timings must never enter downstream inputs or their replay digests.
-      {:ok, joined, stats}
+      {:ok, joined, batch_metrics(node["id"], length(cases), limit, overlap)}
     end
   end
 
@@ -144,7 +139,7 @@ defmodule KyuubikiWeb.WorkflowCaseMap do
     end)
   end
 
-  defp dispatch(cases, node, operator, binding, fields, callback, limit) do
+  defp dispatch(cases, node, operator, binding, fields, limit, run_batch) do
     # Bind every slot to the whole ordered expansion. Reordering an otherwise
     # identical set of models must not attach a different case's evidence.
     plan = DurableJson.encode!(%{"source" => binding, "cases" => cases})
@@ -159,7 +154,7 @@ defmodule KyuubikiWeb.WorkflowCaseMap do
           {child_node(node, index), operator, item["model"], case_binding}
         end)
 
-      {results, overlap} = solve_batch(requests, callback)
+      {results, overlap} = run_batch.(requests)
 
       Enum.zip(batch, results)
       |> Enum.reduce_while({:ok, acc}, fn {{item, _}, result}, {:ok, summaries} ->
@@ -173,17 +168,6 @@ defmodule KyuubikiWeb.WorkflowCaseMap do
         error -> {:halt, error}
       end
     end)
-  end
-
-  defp solve_batch([{node, _, _, _} = request], callback) do
-    result = WorkflowSolveBatch.invoke(request, callback)
-    WorkflowGraphRecovery.check_barrier!(node["id"], result)
-    {[result], 0.0}
-  end
-
-  defp solve_batch(requests, callback) do
-    {results, overlap} = WorkflowSolveBatch.run(requests, callback)
-    {Enum.map(results, &elem(&1, 1)), overlap}
   end
 
   defp summarize(id, {:ok, output}, fields) do

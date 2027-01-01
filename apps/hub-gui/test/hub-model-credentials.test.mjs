@@ -123,6 +123,81 @@ test("saved-key failures never fall back, echo native errors or alias an HTTP re
   await assert.rejects(requestModelContent(args),{code:"http",providerCode:"model_not_found"});
 });
 
+function withProgress(t, invoke) {
+  const previous = globalThis.window;
+  globalThis.window = { __TAURI__: { core: { Channel: class {} } } };
+  t.after(() => {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  });
+  return native(t, invoke);
+}
+
+test("lost fourth saved reply after headers is interrupted without inventing a receipt", async t => {
+  const steps = [], receipts = [];
+  let calls = 0, lastProgress;
+  const args = withProgress(t, async (_, {progress}) => {
+    calls++;
+    if (calls <= 3) return {status:200,body:{choices:[{message:{content:"ok"}}]}};
+    lastProgress = progress;
+    for (const step of ["connection","request","response"]) progress.onmessage(step);
+    throw Error("private IPC detail");
+  });
+  const request = () => requestModelContent({...args, onProgress:step=>steps.push(step),
+    onResponse:(...receipt)=>receipts.push(receipt)});
+  for (let i=0;i<3;i++) assert.equal(await request(),"ok");
+  await assert.rejects(request(), error => {
+    assert.equal(error.code,"interrupted");
+    assert.equal(error.requestId,undefined);
+    assert.doesNotMatch(error.message,/private/);
+    const issue = readStudyFailure({protocol:"chat",code:error.code,status:error.status});
+    assert.deepEqual(issue,{protocol:"chat",code:"interrupted"});
+    assert.equal(studyFailureText(issue,"en").title,"Response interrupted after headers.");
+    return true;
+  });
+  lastProgress.onmessage("request");
+  assert.deepEqual(steps,["connection","request","response"]);
+  assert.deepEqual(receipts,[[200,undefined],[200,undefined],[200,undefined]]);
+  assert.equal(calls,4);
+});
+
+test("saved progress is per request and never overrides a specific native failure", async t => {
+  let calls = 0, failure, headers;
+  const args = withProgress(t, async (_, {progress}) => {
+    calls++;
+    progress.onmessage("request");
+    if (headers) progress.onmessage("response");
+    throw failure;
+  });
+  const cases = [[true,"timeout","timeout"],[false,Error("lost"),"transport"],
+    [true,"credential_changed","credential"],[true,"envelope","envelope"],
+    [true,"response_size","response_size"],[true,"empty","empty"]];
+  for (const [seen,reason,code] of cases) {
+    headers = seen;
+    failure = reason;
+    await assert.rejects(requestModelContent({...args,onProgress() {}}),{code});
+  }
+  assert.equal(calls,cases.length);
+});
+
+test("a throwing progress observer cannot discard a saved reply or its header evidence", async t => {
+  let calls = 0, observed = 0;
+  const args = withProgress(t, async (_, {progress}) => {
+    calls++;
+    progress.onmessage("response");
+    if (calls === 2) throw Error("lost");
+    return {status:200,body:{choices:[{message:{content:"ok"}}]}};
+  });
+  const request = () => requestModelContent({...args,onProgress() {
+    if (++observed === 1) throw Error("display failed");
+    return Promise.reject(Error("async display failed"));
+  }});
+  assert.equal(await request(),"ok");
+  await assert.rejects(request(),{code:"interrupted"});
+  assert.equal(calls,2);
+  assert.equal(observed,2);
+});
+
 test("withdrawn approval ignores delayed native results without retry", async t => {
   let release, calls = 0;
   const args = native(t, () => new Promise(resolve => { calls++; release = resolve; }));

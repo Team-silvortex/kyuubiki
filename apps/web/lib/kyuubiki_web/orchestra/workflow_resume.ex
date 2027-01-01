@@ -4,7 +4,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowResume do
   Currently only the three-grid solid study supplies a reuse policy.
   """
   alias KyuubikiWeb.Jobs.Store
-  alias KyuubikiWeb.Orchestra.{SolidGridResume, WorkflowRecoveryEnvelope}
+  alias KyuubikiWeb.Orchestra.{SolidGridResume, WorkflowRecoveryRecord}
 
   def context(context, %{"resume_from_job_id" => source}),
     do: Map.put(context, SolidGridResume.source_key(), source)
@@ -17,9 +17,9 @@ defmodule KyuubikiWeb.Orchestra.WorkflowResume do
         {:ok, runtime}
 
       {:ok, source} ->
-        key = WorkflowRecoveryEnvelope.internal_key()
+        key = WorkflowRecoveryRecord.internal_key()
 
-        with {:ok, execution} <- WorkflowRecoveryEnvelope.execution(runtime[key]),
+        with {:ok, execution} <- WorkflowRecoveryRecord.execution(runtime[key]),
              {:ok, _prefix} <- SolidGridResume.prepare(attrs, execution),
              do: {:ok, put_in(runtime, [key, "resumed_from_job_id"], source)}
     end

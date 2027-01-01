@@ -2,17 +2,24 @@ defmodule KyuubikiWeb.Playground.AgentRegistryPublic do
   @moduledoc false
 
   alias KyuubikiWeb.Playground.AgentMeshTopology
-  alias KyuubikiWeb.Playground.AgentRegistry
   alias KyuubikiWeb.Playground.AgentSessionState
 
-  def public_agent(agent, all_agents) when is_map(agent) and is_list(all_agents) do
+  def public_agent(agent, all_agents, snapshot) when is_map(agent) and is_list(all_agents) do
     control_mode =
       Map.get(agent, :control_mode) || Map.get(agent, "control_mode") || "orch_managed"
 
     orch_id = Map.get(agent, :orch_id) || Map.get(agent, "orch_id")
     orch_session_id = Map.get(agent, :orch_session_id) || Map.get(agent, "orch_session_id")
     active_lease = Map.get(agent, :active_lease) || Map.get(agent, "active_lease")
-    public_lease = public_execution_lease(active_lease, agent)
+
+    public_lease =
+      if active_lease do
+        public_execution_lease(
+          active_lease,
+          AgentSessionState.activity(agent, snapshot),
+          snapshot
+        )
+      end
 
     %{
       "id" => Map.get(agent, :id) || Map.get(agent, "id"),
@@ -50,7 +57,7 @@ defmodule KyuubikiWeb.Playground.AgentRegistryPublic do
     }
   end
 
-  def endpoint(agent, leases) do
+  def active_endpoint(agent, leases, snapshot) do
     %{
       id: agent.id,
       host: agent.host,
@@ -72,34 +79,37 @@ defmodule KyuubikiWeb.Playground.AgentRegistryPublic do
       health_score: agent.health_score,
       operator_package_runtime: agent[:operator_package_runtime],
       control_plane_link: agent[:control_plane_link],
-      active_lease: public_execution_lease(Map.get(leases, agent.id), agent),
+      active_lease: public_execution_lease(Map.get(leases, agent.id), :active, snapshot),
       last_session_transition: agent[:last_session_transition],
       last_seen_at: DateTime.to_iso8601(agent.last_seen_at)
     }
   end
 
-  def active_execution_leases(leases, agents) do
-    leases
-    |> Enum.map(fn {agent_id, lease} ->
-      public_execution_lease(lease, Map.get(agents, agent_id))
-    end)
-    |> Enum.sort_by(&Map.get(&1, "agent_id"))
+  # Leases are keyed by registered agent ID, so the agents' order also orders the leases.
+  def execution_summary(sorted_agents, leases, snapshot) do
+    {active_count, reversed} =
+      Enum.reduce(sorted_agents, {0, []}, fn agent, {count, acc} ->
+        activity = AgentSessionState.activity(agent, snapshot)
+        count = if activity == :active, do: count + 1, else: count
+
+        case Map.get(leases, agent.id) do
+          nil -> {count, acc}
+          lease -> {count, [public_execution_lease(lease, activity, snapshot) | acc]}
+        end
+      end)
+
+    {active_count, Enum.reverse(reversed)}
   end
 
-  def stale_execution_lease_count(leases, agents) do
-    leases
-    |> Enum.count(fn {agent_id, lease} ->
-      public_execution_lease(lease, Map.get(agents, agent_id))
-      |> Map.get("is_stale", false)
-    end)
-  end
+  def public_execution_lease(nil, _activity, _snapshot), do: nil
 
-  def public_execution_lease(nil, _agent), do: nil
-
-  def public_execution_lease(lease, agent) when is_map(lease) do
+  def public_execution_lease(lease, activity, snapshot) when is_map(lease) do
     claimed_at = Map.get(lease, :claimed_at) || Map.get(lease, "claimed_at")
-    age_ms = execution_lease_age_ms(claimed_at)
-    stale? = execution_lease_stale?(age_ms, agent)
+    age_ms = execution_lease_age_ms(claimed_at, snapshot.now)
+
+    stale? =
+      activity == :stale or
+        (is_integer(age_ms) and age_ms > snapshot.execution_lease_stale_after_ms)
 
     %{
       "lease_id" => Map.get(lease, :lease_id) || Map.get(lease, "lease_id"),
@@ -160,34 +170,8 @@ defmodule KyuubikiWeb.Playground.AgentRegistryPublic do
   defp execution_state_for(%{"is_stale" => true}), do: "lease_stale"
   defp execution_state_for(_lease), do: "leased"
 
-  defp execution_lease_age_ms(%DateTime{} = claimed_at),
-    do: max(DateTime.diff(DateTime.utc_now(), claimed_at, :millisecond), 0)
+  defp execution_lease_age_ms(%DateTime{} = claimed_at, now),
+    do: max(DateTime.diff(now, claimed_at, :millisecond), 0)
 
-  defp execution_lease_age_ms(_claimed_at), do: nil
-
-  defp execution_lease_stale?(age_ms, agent) do
-    stale_by_age? =
-      is_integer(age_ms) and age_ms > execution_lease_stale_after_ms()
-
-    stale_by_agent? =
-      case agent do
-        %{last_seen_at: %DateTime{} = last_seen_at} ->
-          DateTime.diff(DateTime.utc_now(), last_seen_at, :millisecond) > stale_after_ms()
-
-        _ ->
-          false
-      end
-
-    stale_by_age? or stale_by_agent?
-  end
-
-  defp stale_after_ms do
-    Application.get_env(:kyuubiki_web, AgentRegistry, [])
-    |> Keyword.get(:stale_after_ms, 15_000)
-  end
-
-  defp execution_lease_stale_after_ms do
-    Application.get_env(:kyuubiki_web, AgentRegistry, [])
-    |> Keyword.get(:execution_lease_stale_after_ms, 60_000)
-  end
+  defp execution_lease_age_ms(_claimed_at, _now), do: nil
 end

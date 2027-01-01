@@ -4,6 +4,7 @@ defmodule KyuubikiWeb.Playground.AgentRpcTransportBoundaryTest do
   alias KyuubikiWeb.Playground.AgentClient
   alias KyuubikiWeb.Playground.AgentExecutionGate
   alias KyuubikiWeb.Playground.AgentPool
+  alias KyuubikiWeb.Playground.AgentRpcTransport
   alias KyuubikiWeb.TestSupport.FakePlaygroundAgent
 
   setup do
@@ -135,6 +136,43 @@ defmodule KyuubikiWeb.Playground.AgentRpcTransportBoundaryTest do
     assert {:error, {:all_agents_failed, [receipt]}} = AgentClient.ping()
     assert receipt.failure_stage == "receive"
     assert receipt.reason =~ "emsgsize"
+  end
+
+  test "a positive request budget replaces rather than caps the AgentClient setting" do
+    Application.put_env(:kyuubiki_web, AgentClient, request_timeout_ms: 500)
+
+    for value <- [100, 900] do
+      assert AgentRpcTransport.request_timeout_ms(request_timeout_ms: value) == value
+    end
+
+    for invalid <- [nil, 0, -1, "900"] do
+      assert AgentRpcTransport.request_timeout_ms(request_timeout_ms: invalid) == 500
+    end
+
+    Application.put_env(:kyuubiki_web, AgentClient, request_timeout_ms: 0)
+    assert AgentRpcTransport.request_timeout_ms([]) == 120_000
+  end
+
+  test "per-call frame limits can tighten but never raise the configured socket ceiling" do
+    result = %{"payload" => String.duplicate("x", 1_024)}
+    request = %{"rpc_version" => 1, "id" => "limits", "method" => "ping", "params" => %{}}
+
+    oversized = {:error, {:agent_transport_failure, :receive, :emsgsize}}
+
+    for {configured, override, expected} <- [
+          {512, 2_048, oversized},
+          {2_048, 512, oversized},
+          {512, 0, oversized},
+          {2_048, 0, {:ok, result}}
+        ] do
+      Application.put_env(:kyuubiki_web, AgentClient, max_rpc_frame_bytes: configured)
+      {:ok, _pid} = FakePlaygroundAgent.start_link([%{"ok" => true, "result" => result}])
+      endpoint = %{host: "127.0.0.1", port: await_fake_agent_port()}
+
+      assert AgentRpcTransport.request(endpoint, "limits", request, fn _ -> :ok end,
+               max_rpc_frame_bytes: override
+             ) == expected
+    end
   end
 
   defp configure_endpoint(endpoint) do

@@ -8,7 +8,7 @@ publish = false
 # Optional host, deliberately outside both the native SDK and Agent build trees.
 [dependencies]
 kyuubiki-headless-sdk = { path = "../.." }
-leselang-vm = { git = "https://github.com/Team-silvortex/leselang.git", rev = "4b6811bfbfe26633be40aa3574d4f8f59c853f05" }
+leselang-vm = { git = "https://github.com/Team-silvortex/leselang.git", rev = "a39eaab423245a55cec7c47c9a933754d54819f8" }
 
 [dev-dependencies]
 serde_json = { version = "1", features = ["float_roundtrip"] }

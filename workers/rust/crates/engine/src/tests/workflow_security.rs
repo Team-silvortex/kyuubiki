@@ -103,6 +103,30 @@ fn rejects_unsupported_operator_before_execution() {
 }
 
 #[test]
+fn rejects_registered_operator_in_the_wrong_node_kind_before_execution() {
+    for (kind, id) in [
+        (WorkflowNodeKind::Solve, "extract.field_statistics"),
+        (WorkflowNodeKind::Transform, "export.summary_json"),
+        (WorkflowNodeKind::Export, "transform.first_available"),
+        (WorkflowNodeKind::Extract, "solve.bar_1d"),
+    ] {
+        let mut graph = minimal_graph();
+        graph.nodes[1].kind = kind;
+        graph.nodes[1].operator_id = Some(id.to_owned());
+        let request = WorkflowGraphRunRequest {
+            graph,
+            input_artifacts: BTreeMap::from([("input".to_string(), serde_json::json!({}))]),
+        };
+        let error = crate::workflow_security::validate_workflow_security(&request)
+            .expect_err("do not accept an operator registered for another kind");
+        assert!(
+            error.contains(&format!("uses unsupported operator {id}")),
+            "{error}"
+        );
+    }
+}
+
+#[test]
 fn rejects_unknown_recovery_policy_before_execution() {
     let mut graph = minimal_graph();
     graph.nodes[1].config = Some(serde_json::json!({ "on_error": "restart_everything" }));

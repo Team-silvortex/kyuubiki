@@ -1,8 +1,9 @@
 import { saveWorkbenchFile, type WorkbenchDocuments, type WorkbenchSaveNotice } from "./documents.ts";
+import { createStudySessionClient, type StudySessionPort } from "./study-session.ts";
 import {
-  createStudySessionClient, isStudySessionId, parseStudySession, parseStudyWorkflow,
-  type SessionIssue, type SessionResult, type StudySession, type StudySessionPort, type StudyWorkflow,
-} from "./study-session.ts";
+  isStudySessionId, parseStudySession, parseStudyWorkflow,
+  type SessionIssue, type SessionResult, type StudySession, type StudyWorkflow,
+} from "./study-session-receipt.ts";
 
 type ErrorKind = "invalid" | "changed" | "unknown" | "result" | "context" | "denied" | "export";
 export type SessionView = {
@@ -128,10 +129,10 @@ export function createStudySessionDesk(
         return set(notice ? { ...before, error: undefined, save: notice } : before);
       }
       guard();
-      for (let i = 0; snapshot.phase === "running" && i < 100; i++) {
+      // A running v1 segment has no new receipts until the boundary changes.
+      if (snapshot.phase === "running") {
         set({ id, snapshot, busy: true });
-        await new Promise(resolve => setTimeout(resolve, 200));
-        snapshot = await client.observe(snapshot);
+        snapshot = await client.waitForBoundary(snapshot);
         guard();
       }
       if (snapshot.phase === "failed") {

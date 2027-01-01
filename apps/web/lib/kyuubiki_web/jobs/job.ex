@@ -3,24 +3,7 @@ defmodule KyuubikiWeb.Jobs.Job do
   In-memory representation of the durable job contract from `schemas/job.schema.json`.
   """
 
-  @statuses ~w(
-    queued
-    preprocessing
-    partitioning
-    solving
-    paused
-    postprocessing
-    completed
-    failed
-    cancelled
-  )a
-  @active_stage_order %{
-    queued: 0,
-    preprocessing: 1,
-    partitioning: 2,
-    solving: 3,
-    postprocessing: 4
-  }
+  require KyuubikiWeb.Jobs.Lifecycle, as: Lifecycle
 
   @enforce_keys [:job_id, :project_id, :simulation_case_id]
   defstruct [
@@ -41,7 +24,7 @@ defmodule KyuubikiWeb.Jobs.Job do
     updated_at: nil
   ]
 
-  @type status :: unquote(Enum.reduce(@statuses, &{:|, [], [&1, &2]}))
+  @type status :: Lifecycle.status()
 
   @type t :: %__MODULE__{
           job_id: String.t(),
@@ -62,12 +45,12 @@ defmodule KyuubikiWeb.Jobs.Job do
         }
 
   @spec statuses() :: [status()]
-  def statuses, do: @statuses
+  defdelegate statuses(), to: Lifecycle
 
   @spec status_detail(t()) :: map()
   def status_detail(%__MODULE__{} = job) do
-    active = job.status in [:queued, :preprocessing, :partitioning, :solving, :postprocessing]
-    terminal = job.status in [:completed, :failed, :cancelled]
+    active = Lifecycle.active?(job.status)
+    terminal = Lifecycle.terminal?(job.status)
     failure_class = failure_class(job.status, job.message)
 
     %{
@@ -94,7 +77,7 @@ defmodule KyuubikiWeb.Jobs.Job do
          {:ok, simulation_case_id} <- fetch_required_string(attrs, :simulation_case_id),
          {:ok, status} <- fetch_status(attrs, :status, :queued),
          {:ok, progress} <- fetch_progress(attrs, :progress, 0.0),
-         :ok <- validate_status_progress(status, progress),
+         :ok <- Lifecycle.validate_progress(status, progress),
          {:ok, created_at} <- fetch_datetime(attrs, :created_at, now),
          {:ok, updated_at} <- fetch_datetime(attrs, :updated_at, now),
          :ok <- validate_datetime_order(created_at, updated_at) do
@@ -133,7 +116,7 @@ defmodule KyuubikiWeb.Jobs.Job do
         with :ok <- validate_terminal_transition(job, event),
              :ok <- validate_event_order(job, event),
              :ok <- validate_study_boundary(job.status, event),
-             :ok <- validate_stage_transition(job.status, event.stage) do
+             :ok <- Lifecycle.validate_transition(job.status, event.stage) do
           emitted_at = event.emitted_at || DateTime.utc_now()
 
           {:ok,
@@ -173,7 +156,7 @@ defmodule KyuubikiWeb.Jobs.Job do
 
   @doc false
   def complete(%__MODULE__{status: status}, _worker_id)
-      when status in [:completed, :failed, :cancelled],
+      when Lifecycle.terminal?(status),
       do: {:error, {:job_already_terminal, status}}
 
   def complete(%__MODULE__{} = job, worker_id) do
@@ -311,13 +294,13 @@ defmodule KyuubikiWeb.Jobs.Job do
     do: {:error, {:job_id_mismatch, job.job_id, event.job_id}}
 
   defp idempotent_terminal_replay?(%{status: status, progress: progress}, event)
-       when status in [:completed, :failed, :cancelled],
+       when Lifecycle.terminal?(status),
        do: event.stage == status and event.progress == progress
 
   defp idempotent_terminal_replay?(_job, _event), do: false
 
   defp validate_terminal_transition(%{status: status, progress: progress}, event)
-       when status in [:completed, :failed, :cancelled] do
+       when Lifecycle.terminal?(status) do
     if event.stage == status and event.progress == progress,
       do: :ok,
       else: {:error, {:terminal_job_mutation, status, event.stage}}
@@ -344,23 +327,6 @@ defmodule KyuubikiWeb.Jobs.Job do
   defp validate_study_boundary(:paused, _), do: {:error, :study_session_conflict}
   defp validate_study_boundary(_, %{stage: :paused}), do: {:error, :study_session_conflict}
   defp validate_study_boundary(_, _), do: :ok
-
-  defp validate_stage_transition(:solving, :paused), do: :ok
-
-  defp validate_stage_transition(:paused, stage) when stage in [:solving, :cancelled, :failed],
-    do: :ok
-
-  defp validate_stage_transition(current, next) when current == :paused or next == :paused,
-    do: {:error, {:invalid_study_transition, current, next}}
-
-  defp validate_stage_transition(current, next)
-       when is_map_key(@active_stage_order, current) and is_map_key(@active_stage_order, next) do
-    if Map.fetch!(@active_stage_order, next) < Map.fetch!(@active_stage_order, current),
-      do: {:error, {:stage_regression, current, next}},
-      else: :ok
-  end
-
-  defp validate_stage_transition(_current, _next), do: :ok
 
   defp timing_detail(job) do
     queued? = job.status == :queued
@@ -407,25 +373,13 @@ defmodule KyuubikiWeb.Jobs.Job do
   defp elapsed_ms(_started_at, _ended_at), do: nil
 
   defp fetch_status(attrs, key, default) do
-    status =
-      attrs
-      |> Map.get(key, default)
-      |> normalize_status()
+    value = Map.get(attrs, key, default)
 
-    if status in @statuses do
-      {:ok, status}
-    else
-      {:error, {:invalid_status, status}}
+    case Lifecycle.parse(value) do
+      {:ok, status} -> {:ok, status}
+      :error -> {:error, {:invalid_status, value}}
     end
   end
-
-  defp normalize_status(value) when value in @statuses, do: value
-
-  defp normalize_status(value) when is_binary(value) do
-    Enum.find(@statuses, fn status -> Atom.to_string(status) == value end) || value
-  end
-
-  defp normalize_status(value), do: value
 
   defp failure_class(:failed, message) when is_binary(message) do
     cond do
@@ -463,13 +417,6 @@ defmodule KyuubikiWeb.Jobs.Job do
   rescue
     ArgumentError -> {:error, {:invalid_progress, key}}
   end
-
-  defp validate_status_progress(:completed, 1.0), do: :ok
-
-  defp validate_status_progress(:completed, _progress),
-    do: {:error, :completed_progress_must_equal_one}
-
-  defp validate_status_progress(_status, _progress), do: :ok
 
   defp format_datetime(%DateTime{} = value), do: DateTime.to_iso8601(value)
   defp format_datetime(_value), do: nil

@@ -1,7 +1,11 @@
 defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryFailure do
   @moduledoc false
 
+  require KyuubikiWeb.Jobs.Lifecycle, as: Lifecycle
+  require KyuubikiWeb.Orchestra.WorkflowRecoveryRecord, as: WorkflowRecoveryRecord
+
   alias KyuubikiWeb.AnalysisResultStore
+  alias KyuubikiWeb.Orchestra.WorkflowJobReader
   alias KyuubikiWeb.Jobs.Store
   alias KyuubikiWeb.Orchestra.{LeaseStore, WorkflowNativeResultRecovery, WorkflowRecoveryEnvelope}
   alias KyuubikiWeb.Orchestra.WorkflowSolveCheckpoint
@@ -10,7 +14,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryFailure do
   alias KyuubikiWeb.Orchestra.WorkflowRecoveryDispatchGuard, as: DispatchGuard
   alias KyuubikiWeb.Orchestra.WorkflowRecoveryOwnership, as: Ownership
   alias KyuubikiWeb.Orchestra.WorkflowRecoveryRunners, as: Runners
-  alias KyuubikiWeb.Orchestra.{WorkflowJobRunner, WorkflowRecoveryCoordinator}
+  alias KyuubikiWeb.Orchestra.WorkflowJobRunner
 
   alias KyuubikiWeb.Orchestra.{
     WorkflowCancellationDelivery,
@@ -19,17 +23,6 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryFailure do
   }
 
   alias KyuubikiWeb.Playground.AgentExecutionGate
-
-  @active ~w(queued preprocessing partitioning solving postprocessing)a
-
-  def expire(job_id, claim, message)
-      when is_binary(job_id) and is_map(claim) and is_binary(message) do
-    GenServer.call(WorkflowRecoveryCoordinator, {:expire, job_id, claim, message}, 30_000)
-  catch
-    :exit, {reason, {GenServer, :call, [WorkflowRecoveryCoordinator | _]}}
-    when reason in [:noproc, :normal, :shutdown, :killed, :timeout] ->
-      {:error, :workflow_coordinator_unavailable}
-  end
 
   def handle_expiry(job_id, claim, message, state) do
     reply =
@@ -48,14 +41,6 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryFailure do
 
     # The calling runner stops its own linked task only after this commit returns.
     {:reply, reply, Ownership.after_write(next, reply)}
-  end
-
-  def fail_observed(%KyuubikiWeb.Jobs.Job{} = job, message) when is_binary(message) do
-    GenServer.call(WorkflowRecoveryCoordinator, {:fail_observed, job, message}, 30_000)
-  catch
-    :exit, {reason, {GenServer, :call, [WorkflowRecoveryCoordinator | _]}}
-    when reason in [:noproc, :normal, :shutdown, :killed, :timeout] ->
-      {:error, :workflow_coordinator_unavailable}
   end
 
   def handle_observed(job, message, state) do
@@ -87,7 +72,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryFailure do
     {:reply, reply, Ownership.after_write(next, reply)}
   end
 
-  defp finish_observed(%{status: status} = expected, message) when status in @active do
+  defp finish_observed(%{status: status} = expected, message) when Lifecycle.active?(status) do
     with {:ok, ^expected} <- Store.get(expected.job_id) do
       attrs = %{
         job_id: expected.job_id,
@@ -98,7 +83,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryFailure do
 
       case AnalysisResultStore.get(expected.job_id) do
         {:ok, %{"_workflow_recovery" => %{"state" => terminal}}}
-        when terminal in ["completed", "failed", "cancelled", "recovery_blocked"] ->
+        when WorkflowRecoveryRecord.terminal?(terminal) ->
           {:error, :workflow_recovery_not_active}
 
         {:ok, %{"_workflow_recovery" => %{} = recovery} = runtime} ->
@@ -142,8 +127,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryFailure do
 
   def finish(job_id, claim, message, lease, capture_targets? \\ false) do
     LeaseStore.with_lease(lease, fn ->
-      with {:ok, job} <- active_job(job_id),
-           {:ok, runtime, recovery} <- fetch_runtime(job_id),
+      with {:ok, job, runtime, recovery} <- WorkflowJobReader.active_snapshot(job_id),
            true <- WorkflowRecoveryEnvelope.fenced?(recovery, claim),
            {:ok, ended, text} <- transition(job_id, recovery, message),
            ended <-
@@ -164,7 +148,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryFailure do
       else
         false -> {:error, :stale_workflow_execution_claim}
         {:error, _} = error -> error
-        {:legacy_workflow, _} -> {:error, :legacy_workflow_recovery_unavailable}
+        {:legacy_workflow, _job, _runtime} -> {:error, :legacy_workflow_recovery_unavailable}
         _ -> {:error, {:workflow_recovery_not_found, job_id}}
       end
     end)
@@ -175,19 +159,6 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryFailure do
   defp capture_intent(recovery, job, true) do
     with {:ok, targets} <- observe_targets(job.job_id),
          do: WorkflowCancellationIntent.attach(recovery, job, targets)
-  end
-
-  defp fetch_runtime(job_id) do
-    case AnalysisResultStore.get(job_id) do
-      {:ok, runtime} when is_map(runtime) ->
-        case runtime[WorkflowRecoveryEnvelope.internal_key()] do
-          %{} = recovery -> {:ok, runtime, recovery}
-          _ -> if is_binary(runtime["workflow_id"]), do: {:legacy_workflow, runtime}, else: :error
-        end
-
-      _ ->
-        :error
-    end
   end
 
   defp transition(job_id, recovery, {:execution_error, message, failure}) do
@@ -279,12 +250,4 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryFailure do
        do: "inspect_native_result_checkpoint_before_explicit_resubmit"
 
   defp native_next_action(_), do: "restore_original_native_receipt_or_explicit_resubmit"
-
-  defp active_job(job_id) do
-    case Store.get(job_id) do
-      {:ok, %{status: status} = job} when status in @active -> {:ok, job}
-      {:ok, job} -> {:error, {:workflow_job_terminal, job.status}}
-      :error -> {:error, {:job_not_found, job_id}}
-    end
-  end
 end

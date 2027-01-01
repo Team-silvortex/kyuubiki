@@ -8,7 +8,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { launchIntegrationBrowser } from "./playwright-browser.shared.mjs";
-import { chromium, draftEditor, loadPanel, offlineDocumentPage, plainTextEditor } from "./workbench-checkpoint-documents.shared.mjs";
+import { chromium, draftEditor, loadPanel, plainTextEditor, sessionPage } from "./workbench-checkpoint-documents.shared.mjs";
 import { checkpointReply } from "./checkpoint-receipt.shared.mjs";
 
 function documentReplies(letter) {
@@ -424,59 +424,6 @@ test("text drafts: bilingual receipts reflow and keep keyboard control across la
   }
 });
 
-async function sessionPage(t, receipt, holdWrites = false) {
-  const { page, unexpected } = await offlineDocumentPage(t);
-  await loadPanel(page, { panel: "session" });
-  await page.evaluate(({ receipt, holdWrites }) => {
-    const Host = parts["workbench-study-host"].WorkbenchHeadlessHost;
-    const Panel = parts["workbench-study-session"].default;
-    window.reads = [];
-    window.servedReceipt = receipt;
-    const port = {
-      lastId: () => null,
-      request: async (path, signal, body) => {
-        window.reads.push({ path, write: body !== undefined });
-        if (body || signal.aborted || path !== "/api/v1/study-sessions/" + receipt.session_id) throw Error("unexpected request");
-        return structuredClone(window.servedReceipt);
-      },
-    };
-    const documents = { ...parts["workbench-file-helpers"].browserWorkbenchDocuments };
-    window.sessionWrites = [];
-    if (holdWrites) documents.save = (name, data, signal) => new Promise(resolve => {
-      window.sessionWrites.push({ name, data, signal, resolve });
-    });
-    const host = {
-      documents,
-      backendService: { studySessions: port, readControl: () => ({ frontendRuntimeMode: "orchestrated_gui" }) },
-      session: {
-        capture: () => () => true,
-        context: { current: () => ({ projectId: receipt.project_id }), selection: {
-          subscribe: reset => { window.resetDesk = reset; return () => { window.resetDesk = null; }; },
-        } },
-      },
-    };
-    ReactDOM.createRoot(document.querySelector("main")).render(React.createElement(Host.Provider, { value: host },
-      React.createElement(Panel, { language: "zh" })));
-  }, { receipt, holdWrites });
-  const panel = page.locator("[data-study-session]");
-  await panel.locator("summary").first().click();
-  const stop = panel.locator("[data-session-stop]");
-  const idle = () => panel.locator('[data-session-phase][aria-busy="false"]').waitFor();
-  async function open(files) {
-    const event = page.waitForEvent("filechooser");
-    await panel.locator("[data-session-import]").click();
-    await (await event).setFiles(files);
-    await idle();
-    assert.equal(await page.locator('input[type="file"]').count(), 0);
-  }
-  async function verifyReads(count) {
-    assert.deepEqual(await page.evaluate(() => window.reads), Array.from({ length: count },
-      () => ({ path: "/api/v1/study-sessions/" + receipt.session_id, write: false })));
-    assert.deepEqual(unexpected, []);
-  }
-  return { page, panel, open, stop, idle, verifyReads };
-}
-
 function checkSessionWithSdk(t, input, receipt) {
   const binary = new URL("../../sdks/rust/target/debug/examples/study_session", import.meta.url);
   const sdk = fileURLToPath(binary) + (process.platform === "win32" ? ".exe" : "");
@@ -557,10 +504,54 @@ test("session files: cancelling, rechecking and exporting cannot extend the oper
   await next.panel.locator("[data-session-refresh]").click();
   await next.idle();
   assert.equal(await next.panel.locator("[data-session-revision]").getAttribute("data-session-revision"), "2");
+  await next.panel.locator("details").last().locator("summary").click();
+  await next.panel.locator("[data-session-node]").last().waitFor({ state: "attached" });
   assert.equal(await next.panel.locator("[data-session-node]").count(), 2);
   assert.equal(await next.stop.inputValue(), "3");
   assert.equal(await next.panel.locator('[data-session-submit="advance"]').isEnabled(), true);
   await next.verifyReads(3);
+});
+
+test("session files: long histories mount only on demand and keep the chosen stop", { timeout: 30000 }, async t => {
+  const base = JSON.parse(await readFile(new URL("../../sdks/rust/fixtures/study-session.paused.json", import.meta.url), "utf8"));
+  const node_ids = Array.from({ length: 2048 }, (_, i) => "step_" + i);
+  const receipts = node_ids.slice(0, -2).map(node_id => ({ node_id, status: "completed" }));
+  const receipt = {
+    ...base, total_nodes: node_ids.length, revision: receipts.length, node_ids, receipts,
+    segments: receipts.map((_, from) => ({ controller: from % 2 ? "headless" : "workbench", from, stop_after: from + 1 })),
+  };
+  const { panel, stop, open, verifyReads } = await sessionPage(t, receipt);
+  await open({ name: "large.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(receipt)) });
+  await stop.fill("2047");
+  const nodes = panel.locator("[data-session-node]");
+  const history = panel.locator("details").first();
+  const historyRows = history.locator("div");
+  assert.equal(await nodes.count(), 0, "collapsed receipt list");
+  assert.equal(await historyRows.count(), 0, "collapsed handoff list");
+  assert.match(await history.locator("summary").innerText(), /2046/);
+  const toggle = panel.locator("details").last().locator("summary");
+  await toggle.press("Enter");
+  await nodes.last().waitFor({ state: "attached" });
+  assert.equal(await nodes.count(), receipts.length);
+  assert.equal(await nodes.last().getAttribute("data-session-node"), "step_2045");
+  assert.equal(await historyRows.count(), 0);
+  await toggle.press("Space");
+  await nodes.first().waitFor({ state: "detached" });
+  await history.locator("summary").click();
+  await historyRows.last().waitFor({ state: "attached" });
+  assert.equal(await historyRows.count(), receipts.length);
+  assert.match(await historyRows.last().innerText(), /SDK: 2045 .* 2046/);
+  const summary = panel.locator(":scope > summary");
+  await summary.press("Space");
+  await historyRows.first().waitFor({ state: "detached", timeout: 3000 });
+  await summary.press("Enter");
+  await historyRows.last().waitFor({ state: "attached" });
+  assert.equal(await historyRows.count(), receipts.length, "restore only the open list");
+  assert.equal(await nodes.count(), 0);
+  await history.locator("summary").click();
+  await historyRows.first().waitFor({ state: "detached" });
+  assert.equal(await stop.inputValue(), "2047");
+  await verifyReads(1);
 });
 
 test("session files: reopening during a save keeps the receipt busy but allows review", async t => {

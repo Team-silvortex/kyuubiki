@@ -123,7 +123,8 @@ export function useWorkbenchSessionComposition(
   // A deferred render cannot offer removed versions or versions from a previous model.
   const deferredModelVersions = retainCurrentWorkbenchRecords(deferredVersions, workspace.modelVersions,
     (version) => version.version_id).filter((version) => version.model_id === workspace.selectedModelId);
-  const deferredJobHistory = retainCurrentWorkbenchRecords(useDeferredValue(jobHistory), jobHistory,
+  const renderedJobs = useDeferredValue(jobHistory);
+  const deferredJobHistory = retainCurrentWorkbenchRecords(renderedJobs, jobHistory,
     (record) => record.job_id);
   const deferredResultRecords = retainCurrentWorkbenchRecords(useDeferredValue(workspace.resultRecords), workspace.resultRecords,
     (record: { job_id: string }) => record.job_id);
@@ -244,6 +245,8 @@ export function useWorkbenchSessionComposition(
     deferredProjectModels,
     deferredModelVersions,
     deferredJobHistory,
+    historySource: workbenchAdminRecordSources.sourceOf(renderedJobs),
+    historyRead: renderedJobs === jobHistory ? jobHistoryController.historyRead : "reading" as const,
     deferredResultRecords,
     refreshResults,
     refreshHealth,

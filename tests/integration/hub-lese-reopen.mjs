@@ -6,6 +6,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { ROOT } from "./desktop-shell-regression.shared.mjs";
+import { leseLock } from "./leselang-version.shared.mjs";
 import { launchStudyBrowser } from "./hub-research.shared.mjs";
 import { rackReceipts } from "./hub-lese-receipts.shared.mjs";
 import { standReceipts, standExample } from "./hub-lese-stand-receipts.shared.mjs";
@@ -60,7 +61,7 @@ try {
   assert.equal(doc.format,stand ? "kyuubiki.stand-lese/v1" : field ? "kyuubiki.field-lese/v1" : beam ? "kyuubiki.beam-lese/v1" : "kyuubiki.truss-lese/v1");
   assert.equal(doc.progress.jobs,stand ? envelope.loadsN.length*3 : field ? (held ? 2 : 3) : beam ? 2 : full ? 48 : 24);
   assert.equal(doc.progress.phase,"done");
-  assert.equal(doc.lese.version,"0.5.1");
+  assert.equal(doc.lese.version,leseLock.projectVersion);
   const stages = stand ? ["inspect","read","design","project","geometry","save","solve","design","design"] :
     field ? ["inspect","read","entry","project","save","solve","electric_transfer","heat_transfer"] : beam
     ? ["inspect","project","section","geometry","support","load","save","solve","result","resize"]

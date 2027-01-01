@@ -1,8 +1,7 @@
 use kyuubiki_protocol::{
     OperatorTaskAdmissionReport, OperatorTaskDigestError, OperatorTaskExecutionPreview,
-    OperatorTaskSummaryError, OperatorTaskSummaryErrorCode, build_operator_task_admission_report,
-    preview_operator_task_execution, summarize_operator_task_execution_checked,
-    verify_operator_task_digest,
+    OperatorTaskPreparationError, OperatorTaskSummaryError, OperatorTaskSummaryErrorCode,
+    PreparedOperatorTask,
 };
 use serde_json::{Map, Value};
 
@@ -42,15 +41,17 @@ fn prepare_operator_task_payload_checked(
         )
     })?;
 
-    verify_operator_task_digest(task).map_err(|error| classify_digest_error(error, task))?;
-    let summary = summarize_operator_task_execution_checked(task)
-        .map_err(|error| classify_summary_error(error, task))?;
-    let execution_preview = preview_operator_task_execution(task)
-        .map_err(|error| classify_summary_error(error, task))?;
-    let admission_report = build_operator_task_admission_report(task, &summary);
-    if !admission_report.accepted {
-        return Err(classify_admission_rejection(admission_report, task));
-    }
+    let PreparedOperatorTask {
+        summary,
+        preview: execution_preview,
+        admission_report,
+    } = PreparedOperatorTask::verify(task).map_err(|error| match error {
+        OperatorTaskPreparationError::Digest(error) => classify_digest_error(error, task),
+        OperatorTaskPreparationError::Summary(error) => classify_summary_error(error, task),
+        OperatorTaskPreparationError::Admission(report) => {
+            classify_admission_rejection(*report, task)
+        }
+    })?;
     let provenance_profile = operator_task_provenance_profile(&summary, &execution_preview);
     verify_operator_task_provenance_profile(&summary, &execution_preview, &provenance_profile)
         .map_err(|error| {

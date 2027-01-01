@@ -25,17 +25,11 @@ use quality_terms::{
 type RunnerResult<T> = Result<T, String>;
 
 fn run_quality_probe(domain: &str, payload: serde_json::Value) -> RunnerResult<serde_json::Value> {
-    let registry = kyuubiki_engine::built_in_operator_registry(
-        kyuubiki_engine::BuiltInOperatorRegistryKind::Transform,
-    );
-    registry
-        .run(kyuubiki_protocol::OperatorRunRequest {
-            operator_id: format!("transform.score_{domain}_quality"),
-            input: serde_json::json!({"payload": payload, "config": {}}),
-            context: Default::default(),
-        })
-        .map(|result| result.summary)
-        .map_err(|error| error.to_string())
+    kyuubiki_engine::run_transform_operator(
+        &format!("transform.score_{domain}_quality"),
+        payload,
+        serde_json::json!({}),
+    )
 }
 
 const RUST_RESOLVER_PATH: &str = "workers/rust/crates/engine/src/workflow_metric_resolver.rs";
@@ -202,7 +196,7 @@ fn check_contract(root: &Path) -> RunnerResult<ContractSummary> {
         &rust_quality_domains,
         &web_quality_domains,
     ));
-    let rust_quality_operator_ids = rust_quality_operator_ids(root)?;
+    let rust_quality_operator_ids = rust_quality_operator_ids();
     let web_quality_operator_ids = web_quality_operator_ids(&web_quality_source);
     issues.extend(compare_quality_operator_ids(
         &rust_quality_operator_ids,

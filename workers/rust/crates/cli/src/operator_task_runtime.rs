@@ -7,9 +7,7 @@ use crate::operator_package_runtime::current_runtime_binding;
 pub(crate) use crate::operator_package_runtime::{
     OperatorPackageRuntimeBinding, operator_package_runtime_binding_from_config,
 };
-use crate::operator_task_builtin::{
-    is_agent_native_builtin_operator, run_agent_native_builtin_task,
-};
+use crate::operator_task_builtin;
 use crate::operator_task_receipts::{
     operator_task_failure_receipt, operator_task_provenance_receipt,
     operator_task_validation_receipt,
@@ -19,8 +17,7 @@ use crate::operator_task_runtime_error::{
 };
 use kyuubiki_protocol::{
     OperatorTaskAdmissionReport, OperatorTaskExecutionPreview, OperatorTaskExecutionSummary,
-    build_operator_task_admission_report, preview_operator_task_execution,
-    summarize_operator_task_execution_checked, verify_operator_task_digest,
+    OperatorTaskPreparationError, PreparedOperatorTask,
 };
 
 mod engine_solver;
@@ -176,22 +173,19 @@ pub(crate) fn run_operator_task_ir_with_runtime(
         .ok_or_else(|| OperatorTaskRuntimeError::new("invalid_params", "missing task_ir"))?;
     let job_id = params.get("job_id").and_then(Value::as_str);
 
-    verify_operator_task_digest(task_ir).map_err(|error| classify_digest_error(error, task_ir))?;
+    let prepared = PreparedOperatorTask::verify(task_ir).map_err(|error| match error {
+        OperatorTaskPreparationError::Digest(error) => classify_digest_error(error, task_ir),
+        OperatorTaskPreparationError::Summary(error) => classify_summary_error(error, task_ir),
+        OperatorTaskPreparationError::Admission(report) => {
+            classify_admission_rejection(*report, task_ir)
+        }
+    })?;
 
-    let summary = summarize_operator_task_execution_checked(task_ir)
-        .map_err(|error| classify_summary_error(error, task_ir))?;
-    let preview = preview_operator_task_execution(task_ir)
-        .map_err(|error| classify_summary_error(error, task_ir))?;
-    let admission_report = build_operator_task_admission_report(task_ir, &summary);
-    if !admission_report.accepted {
-        return Err(classify_admission_rejection(admission_report, task_ir));
-    }
-
-    if let Some(execution) = engine_solver::try_execute(mode, &summary, task_ir)? {
+    if let Some(execution) = engine_solver::try_execute(mode, &prepared, task_ir)? {
         return Ok(build_agent_native_execution_payload(
-            summary,
-            preview,
-            admission_report,
+            prepared.summary,
+            prepared.preview,
+            prepared.admission_report,
             package_runtime,
             engine_solver::AGENT_ENGINE_SOLVER_STATUS,
             execution.capability_report,
@@ -199,29 +193,32 @@ pub(crate) fn run_operator_task_ir_with_runtime(
         ));
     }
 
-    if mode == OPERATOR_TASK_MODE_EXECUTE && is_agent_native_builtin_operator(&summary.operator_id)
-    {
-        let result =
-            run_agent_native_builtin_task(&summary.operator_id, task_ir).map_err(|error| {
+    let PreparedOperatorTask {
+        summary,
+        preview,
+        admission_report,
+    } = prepared;
+    if mode == OPERATOR_TASK_MODE_EXECUTE {
+        if let Some(result) =
+            operator_task_builtin::try_execute(&summary, task_ir).map_err(|error| {
                 OperatorTaskRuntimeError::with_task(
                     "operator_task_execution_failed",
                     error,
                     "dispatch_entrypoint",
                     Some(task_ir),
                 )
-            })?;
-        return Ok(build_agent_native_execution_payload(
-            summary,
-            preview,
-            admission_report,
-            package_runtime,
-            OPERATOR_TASK_AGENT_NATIVE_STATUS,
-            Value::Null,
-            result,
-        ));
-    }
-
-    if mode == OPERATOR_TASK_MODE_EXECUTE {
+            })?
+        {
+            return Ok(build_agent_native_execution_payload(
+                summary,
+                preview,
+                admission_report,
+                package_runtime,
+                OPERATOR_TASK_AGENT_NATIVE_STATUS,
+                Value::Null,
+                result,
+            ));
+        }
         if let Some(execution) =
             external_execution::try_execute(&summary, task_ir, job_id, &mut package_runtime)?
         {

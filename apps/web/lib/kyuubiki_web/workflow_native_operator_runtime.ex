@@ -11,43 +11,11 @@ defmodule KyuubikiWeb.WorkflowNativeOperatorRuntime do
 
   alias KyuubikiWeb.Playground.AgentClient
   alias KyuubikiWeb.WorkflowNativeInvocation
+  alias KyuubikiWeb.WorkflowNativeOperatorSpec
   alias KyuubikiWeb.WorkflowTaskDigestPolicy
 
-  @operators %{
-    "bridge.solid_tetra_face_loads" => "transform",
-    "extract.transport_result_diagnostics" => "extract",
-    "extract.thermal_result_diagnostics" => "extract",
-    "extract.electrostatic_result_diagnostics" => "extract",
-    "extract.magnetostatic_result_diagnostics" => "extract",
-    "extract.thermo_result_diagnostics" => "extract",
-    "extract.stokes_flow_result_diagnostics" => "extract",
-    "transform.score_transport_quality" => "transform",
-    "transform.score_thermal_quality" => "transform",
-    "transform.score_electrostatic_quality" => "transform",
-    "transform.score_magnetostatic_quality" => "transform",
-    "transform.score_cfd_quality" => "transform"
-  }
-
-  def supports?(kind, id), do: Map.get(@operators, id) == kind and is_binary(kind)
-
-  def task_id(context, node, id), do: "#{context["job_id"] || "workflow"}:#{node["id"]}:#{id}"
-
-  def enrich_descriptor(%{"id" => id} = descriptor) when is_map_key(@operators, id) do
-    Map.put(descriptor, "execution", %{
-      "authority_mode" => "agent_local",
-      "execution_mode" => "agent_native",
-      "source_ref" => "builtin://engine/#{id}",
-      "package_ref" => nil,
-      "package_version" => "built-in",
-      "integrity" => nil,
-      "placement_tags" => [],
-      "required_capabilities" => [],
-      "cache_scope" => "none",
-      "agent_fetchable" => false
-    })
-  end
-
-  def enrich_descriptor(descriptor), do: descriptor
+  defdelegate supports?(kind, id), to: WorkflowNativeOperatorSpec
+  defdelegate task_id(context, node, id), to: WorkflowNativeOperatorSpec
 
   def run(kind, id, payload, config, node, context, opts \\ [])
 
@@ -102,7 +70,7 @@ defmodule KyuubikiWeb.WorkflowNativeOperatorRuntime do
              task,
              Keyword.get(opts, :native_task_digest_encoding, WorkflowTaskDigestPolicy.legacy())
            ),
-         {:ok, summary} <- OperatorTaskExecutionSummary.build(task) do
+         {:ok, summary} <- OperatorTaskExecutionSummary.verify(task) do
       rpc_opts =
         Keyword.merge(rpc_opts, WorkflowNativeDispatchEvidence.dispatch_options(summary, opts))
 

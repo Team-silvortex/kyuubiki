@@ -142,7 +142,7 @@ export function buildWorkbenchSidebarComposition(props: WorkbenchSidebarComposit
     jobHistory: session.deferredJobHistory,
     openSample: primaryActionsController.openSample,
     refreshJobHistory: jobs.refreshJobHistory,
-    refreshProjects: session.refreshProjects,
+    historyRead: session.historyRead,
     importModel: primaryActionsController.importModel,
     systemPanelTab: workspaceState.systemPanelTab,
     handleSystemPanelTabChange: uiActionController.handleSystemPanelTabChange,

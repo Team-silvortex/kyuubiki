@@ -62,6 +62,66 @@ defmodule KyuubikiWeb.Api.JobAuditApiTest do
     assert is_binary(Enum.at(jobs, 1)["created_at"])
   end
 
+  @tag skip: not KyuubikiWeb.Storage.sql?()
+  test "listing jobs reads result presence in one query without loading result payloads" do
+    for index <- 1..12 do
+      id = "summary-#{index}"
+
+      assert {:ok, _} =
+               Store.create(%{job_id: id, project_id: "project", simulation_case_id: "case"})
+
+      if rem(index, 2) == 0, do: assert(:ok = AnalysisResultStore.put(id, %{"value" => index}))
+    end
+
+    repo = KyuubikiWeb.Storage.repo_module!()
+    event = Keyword.fetch!(apply(repo, :config, []), :telemetry_prefix) ++ [:query]
+    probe = make_ref()
+    :ok = :telemetry.attach(probe, event, &__MODULE__.observe_summary_query/4, {self(), probe})
+    on_exit(fn -> :telemetry.detach(probe) end)
+
+    conn = conn(:get, "/api/v1/jobs") |> Router.call(@opts)
+    assert conn.status == 200
+    jobs = Jason.decode!(conn.resp_body)["jobs"]
+    assert length(jobs) == 12
+    assert Enum.count(jobs, & &1["has_result"]) == 6
+    queries = for {^probe, sql} <- elem(Process.info(self(), :messages), 1), do: sql
+    assert length(queries) == 1
+    refute hd(queries) =~ "payload"
+  end
+
+  def observe_summary_query(_event, _measurements, %{query: sql}, {owner, probe}) do
+    if self() == owner and String.contains?(sql, ["kyuubiki_jobs", "kyuubiki_analysis_results"]),
+      do: send(owner, {probe, sql})
+  end
+
+  for status <- [:completed, :failed] do
+    test "late cancellation reports the stored result of a #{status} job without returning it" do
+      id = "finished-job"
+
+      assert {:ok, _} =
+               Store.create(%{
+                 job_id: id,
+                 project_id: "project",
+                 simulation_case_id: "case",
+                 status: unquote(status),
+                 progress: 1.0
+               })
+
+      assert :ok = AnalysisResultStore.put(id, %{"output" => 42})
+
+      for expected <- [true, false] do
+        conn = conn(:post, "/api/v1/jobs/#{id}/cancel") |> Router.call(@opts)
+        assert conn.status == 200
+        payload = Jason.decode!(conn.resp_body)
+        assert payload["job"]["status"] == Atom.to_string(unquote(status))
+        assert payload["job"]["has_result"] == expected
+        refute Map.has_key?(payload, "result")
+        refute Map.has_key?(payload, "cancellation")
+        if expected, do: assert({:ok, %{"output" => 42}} = AnalysisResultStore.delete(id))
+      end
+    end
+  end
+
   test "fetches lightweight job status without cloning the result" do
     {:ok, _job} =
       Store.create(%{
@@ -131,6 +191,8 @@ defmodule KyuubikiWeb.Api.JobAuditApiTest do
 
     assert update_job_conn.status == 200
     assert Jason.decode!(update_job_conn.resp_body)["job"]["message"] == "reviewed"
+    assert Jason.decode!(update_job_conn.resp_body)["job"]["has_result"] == true
+    refute Map.has_key?(Jason.decode!(update_job_conn.resp_body), "result")
 
     list_results_conn =
       :get

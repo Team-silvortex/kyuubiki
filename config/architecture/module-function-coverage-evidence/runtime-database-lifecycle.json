@@ -95,6 +95,8 @@
       "paradigms": ["persistence_provenance", "validation"],
       "dimensions": ["contract", "execution", "security", "recovery"],
       "files": [
+        "apps/web/lib/kyuubiki_web/storage/storage.ex",
+        "apps/web/lib/kyuubiki_web/storage/central_database.ex",
         "apps/web/lib/kyuubiki_web/storage/schema_setup.ex",
         "apps/web/lib/kyuubiki_web/storage/runtime_schema.ex",
         "apps/web/lib/kyuubiki_web/storage/database_migrations.ex",
@@ -103,6 +105,7 @@
         "apps/web/lib/kyuubiki_web/storage/sqlite_lifecycle.ex",
         "apps/web/lib/kyuubiki_web/storage/sqlite_lifecycle_files.ex",
         "apps/web/lib/mix/tasks/kyuubiki.data.ex",
+        "apps/web/test/kyuubiki_web/storage/central_database_test.exs",
         "apps/web/test/kyuubiki_web/storage/database_migrations_test.exs",
         "apps/web/test/kyuubiki_web/storage/database_postgres_test.exs",
         "apps/web/test/kyuubiki_web/storage/sqlite_lifecycle_test.exs",

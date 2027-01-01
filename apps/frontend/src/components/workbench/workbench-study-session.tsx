@@ -1,9 +1,9 @@
 "use client";
 
-import { useContext, useLayoutEffect, useRef, useState } from "react";
+import { memo, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { WorkflowGraphDefinition } from "@/lib/api/workflow-types";
 import { executionGraph } from "@/lib/workbench/workflow-executable";
-import { isStudySessionId } from "@/lib/workbench/study-session";
+import { isStudySessionId, type StudySession, type StudyWorkflow } from "@/lib/workbench/study-session-receipt";
 import { createStudySessionDesk, sessionFilename, type SessionView } from "@/lib/workbench/study-session-desk";
 import { usePendingDocumentWrites } from "./workbench-workflow-documents";
 import { WorkbenchHeadlessHost } from "./workbench-study-host";
@@ -16,24 +16,67 @@ type Desk = ReturnType<typeof createStudySessionDesk>;
 
 type Source = { graph: WorkflowGraphDefinition | null; inputs: Record<string, unknown>; valid: boolean };
 
-function ArtifactValues({ artifacts, title }: { artifacts: Record<string, unknown>; title: string }) {
+// Native details preserves keyboard controls and the user's open/closed choice.
+// Keep the rows only while both the session card and this section are visible.
+type ReviewProps = { active: boolean; title: string; children: () => ReactNode; "data-session-artifacts"?: string };
+
+function ReviewDetails({ active, title, children, ...attributes }: ReviewProps) {
+  const [expanded, expand] = useState(false);
+  return <details {...attributes} onToggle={event => expand(event.currentTarget.open)}>
+    <summary>{title}</summary>
+    {active && expanded && children()}
+  </details>;
+}
+
+// Typing a new stop changes neither the receipt nor the draft under review.
+type ListProps = { active: boolean; copy: ReturnType<typeof studySessionCopy> };
+
+const HandoffList = memo(function HandoffList({ active, copy, session }: ListProps & { session: StudySession }) {
+  return <ReviewDetails active={active} title={copy.handoff + " · " + session.revision}>{() =>
+    <section style={{ maxHeight: "12rem", overflow: "auto" }}>
+      {session.segments.map((segment, i) => <div key={i} dir="ltr">
+        {segment.controller === "headless" ? "SDK" : "Workbench"}: {segment.from} → {session.segments[i + 1]?.from ?? session.receipts.length}
+      </div>)}
+    </section>}
+  </ReviewDetails>;
+});
+
+const ReceiptList = memo(function ReceiptList({ active, copy, session }: ListProps & { session: StudySession }) {
+  return <ReviewDetails active={active} title={copy.nodes + " · " + session.receipts.length + " / " + session.total_nodes}>{() =>
+    <ol className="card-copy" style={{ maxHeight: "12rem", overflow: "auto", paddingInlineStart: "2rem" }}>
+      {session.receipts.map(row => <li key={row.node_id} data-session-node={row.node_id}>
+        <bdi>{row.node_id}</bdi> · {copy[row.status]}</li>)}
+    </ol>}
+  </ReviewDetails>;
+});
+
+const DraftList = memo(function DraftList({ active, copy, draft }: ListProps & { draft: StudyWorkflow }) {
+  return <ReviewDetails active={active} title={copy.review}>{() =>
+    <ol style={{ maxHeight: "12rem", overflow: "auto", paddingInlineStart: "2rem" }}>
+      {draft.graph.nodes.map(node => <li key={node.id}><bdi>{node.id}</bdi></li>)}
+    </ol>}
+  </ReviewDetails>;
+});
+
+function ArtifactValues({ active, copy, artifacts }: ListProps & { artifacts: Record<string, unknown> }) {
   const ids = Object.keys(artifacts);
   const [selected, select] = useState(ids.at(-1));
   if (!selected) return null;
-  const preview = summarizeFields(selected, artifacts[selected], 24);
-  return <details data-session-artifacts="">
-    <summary>{title} · {ids.length}</summary>
-    <select className="text-input" aria-label={title} value={selected} style={{ width: "100%" }}
-      onChange={e => select(e.target.value)}>
-      {ids.map(key => <option key={key} value={key}>{key}</option>)}
-    </select>
-    <dl className="card-copy" style={{ maxHeight: "12rem", overflow: "auto" }}>
-      {preview.fields.map(({ key, value }, i) => <div key={i}>
-        <dt><bdi>{key}</bdi></dt><dd style={{ marginInlineStart: 8 }}><bdi>{value}</bdi></dd>
-      </div>)}
-    </dl>
-    {preview.more && "…"}
-  </details>;
+  return <ReviewDetails active={active} data-session-artifacts="" title={copy.outputs + " · " + ids.length}>{() => {
+    const preview = summarizeFields(selected, artifacts[selected], 24);
+    return <>
+      <select className="text-input" aria-label={copy.outputs} value={selected} style={{ width: "100%" }}
+        onChange={e => select(e.target.value)}>
+        {ids.map(key => <option key={key} value={key}>{key}</option>)}
+      </select>
+      <dl className="card-copy" style={{ maxHeight: "12rem", overflow: "auto" }}>
+        {preview.fields.map(({ key, value }, i) => <div key={i}>
+          <dt><bdi>{key}</bdi></dt><dd style={{ marginInlineStart: 8 }}><bdi>{value}</bdi></dd>
+        </div>)}
+      </dl>
+      {preview.more && "…"}
+    </>;
+  }}</ReviewDetails>;
 }
 
 export default function WorkflowStudySession({ language = "en", source }: { language?: string; source?: Source }) {
@@ -43,6 +86,7 @@ export default function WorkflowStudySession({ language = "en", source }: { lang
   const enabled = !!session && !!port && !!documents && backendService?.readControl().frontendRuntimeMode === "orchestrated_gui";
   const desk = useRef<Desk | null>(null);
   const [view, setView] = useState<SessionView>({ id: "" });
+  const [open, setOpen] = useState(false);
   const [stop, setStop] = useState("");
   const { busy, id, draft, snapshot, result, error } = view;
   const pending = usePendingDocumentWrites(documents);
@@ -87,6 +131,7 @@ export default function WorkflowStudySession({ language = "en", source }: { lang
   const skipped = snapshot?.receipts.filter(row => row.status === "skipped").length ?? 0;
 
   return <details className="sidebar-card sidebar-card--compact" data-study-session=""
+    onToggle={event => { if (event.target === event.currentTarget) setOpen(event.currentTarget.open); }}
     style={{ overflowWrap: "anywhere", minWidth: 0 }}>
     <summary style={{ cursor: "pointer" }}>{t.title}</summary>
     <div style={{ display: "grid", gap: 8, gridTemplateColumns: "minmax(0,1fr)", marginTop: 8 }}
@@ -118,16 +163,8 @@ export default function WorkflowStudySession({ language = "en", source }: { lang
         <bdi>{workflow}</bdi>
         {snapshot && <>
           {snapshot.project_id && <div>{t.project}: <bdi>{snapshot.project_id}</bdi></div>}
-          <details><summary>{t.handoff} · {snapshot.revision}</summary>
-            {snapshot.segments.map((s, i) => <div key={i} dir="ltr">
-              {s.controller === "headless" ? "SDK" : "Workbench"}: {s.from} → {snapshot.segments[i+1]?.from ?? count}
-            </div>)}
-          </details></>}
-        {draft && <details><summary>{t.review}</summary>
-          <ol style={{ maxHeight: "12rem", overflow: "auto", paddingInlineStart: "2rem" }}>
-            {draft.graph.nodes.map(node => <li key={node.id}><bdi>{node.id}</bdi></li>)}
-          </ol>
-        </details>}
+          <HandoffList active={open} copy={t} session={snapshot} /></>}
+        {draft && <DraftList active={open} copy={t} draft={draft} />}
       </div>}
       <div role="status" className="card-copy">
         {status ? t[status] : workflow ? t.nodes : ""}{workflow && " · " + count + " / " + total}
@@ -159,14 +196,8 @@ export default function WorkflowStudySession({ language = "en", source }: { lang
           disabled={busy || writingResult} aria-busy={writingResult}
           onClick={() => void desk.current?.run("result")}>{t.result}{writingResult && "…"}</button>}
       </div>
-      {snapshot && <details>
-        <summary>{t.nodes} · {count} / {total}</summary>
-        <ol className="card-copy" style={{ maxHeight: "12rem", overflow: "auto", paddingInlineStart: "2rem" }}>
-          {snapshot.receipts.map(row => <li key={row.node_id} data-session-node={row.node_id}>
-            <bdi>{row.node_id}</bdi> · {t[row.status]}</li>)}
-        </ol>
-      </details>}
-      {artifacts && <ArtifactValues key={id} artifacts={artifacts} title={t.outputs} />}
+      {snapshot && <ReceiptList active={open} copy={t} session={snapshot} />}
+      {artifacts && <ArtifactValues key={id} active={open} copy={t} artifacts={artifacts} />}
     </div>
   </details>;
 }

@@ -60,11 +60,17 @@ defmodule KyuubikiWeb.Jobs.MemoryBackend do
     end)
   end
 
-  def list do
-    AnalysisMemoryState.get(:jobs, fn jobs ->
-      jobs
-      |> Map.values()
-      |> Enum.sort_by(& &1.updated_at, {:desc, DateTime})
+  def list, do: AnalysisMemoryState.get(:jobs, &ordered_jobs/1)
+
+  defp ordered_jobs(jobs),
+    do: jobs |> Map.values() |> Enum.sort_by(& &1.updated_at, {:desc, DateTime})
+
+  def summaries(scope) do
+    AnalysisMemoryState.get(fn %{jobs: jobs, results: results} ->
+      selected =
+        if scope == :all, do: ordered_jobs(jobs), else: Map.values(Map.take(jobs, [scope]))
+
+      for job <- selected, do: {job, Map.has_key?(results, job.job_id)}
     end)
   end
 

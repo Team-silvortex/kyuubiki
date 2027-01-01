@@ -2,11 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use super::{
-    RUST_QUALITY_SOURCES, RunnerResult, first_quoted_string_with_tail, read_text,
-    two_quoted_strings,
+    RUST_QUALITY_SOURCES, RunnerResult, first_quoted_string_with_tail, two_quoted_strings,
 };
-
-const RUST_WORKFLOW_EXECUTOR_PATH: &str = "workers/rust/crates/engine/src/workflow_executor.rs";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct QualityDomainMetadata {
@@ -158,9 +155,12 @@ pub(super) fn compare_quality_domain_metadata(
     issues
 }
 
-pub(super) fn rust_quality_operator_ids(root: &Path) -> RunnerResult<BTreeSet<String>> {
-    let source = read_text(root, RUST_WORKFLOW_EXECUTOR_PATH)?;
-    Ok(quality_operator_ids_from_source(&source))
+pub(super) fn rust_quality_operator_ids() -> BTreeSet<String> {
+    kyuubiki_engine::supported_workflow_operator_ids()
+        .into_iter()
+        .filter(|value| is_quality_operator(value))
+        .map(str::to_owned)
+        .collect()
 }
 
 pub(super) fn web_quality_operator_ids(source: &str) -> BTreeSet<String> {
@@ -200,8 +200,12 @@ fn quality_operator_ids_from_source(source: &str) -> BTreeSet<String> {
         .lines()
         .filter_map(first_quoted_string_with_tail)
         .map(|(value, _tail)| value)
-        .filter(|value| value.starts_with("transform.score_") && value.ends_with("_quality"))
+        .filter(|value| is_quality_operator(value))
         .collect()
+}
+
+fn is_quality_operator(value: &str) -> bool {
+    value.starts_with("transform.score_") && value.ends_with("_quality")
 }
 
 pub(super) fn run_self_test() -> RunnerResult<()> {
@@ -240,19 +244,16 @@ def supported_operator_ids, do: Map.keys(@domains)
         "quality domain metadata drift for acoustic",
     )?;
 
-    let rust_operator_source = r#"
-const SUPPORTED_TRANSFORM_OPERATORS: &[&str] = &[
-  "transform.score_acoustic_quality",
-  "transform.score_cfd_quality",
-];
-"#;
+    let rust_operator_ids = BTreeSet::from([
+        "transform.score_acoustic_quality".to_owned(),
+        "transform.score_cfd_quality".to_owned(),
+    ]);
     let web_operator_source = r#"
 @domains %{
   "transform.score_acoustic_quality" => %{id: "acoustic"},
   "transform.score_cfd_quality" => %{id: "cfd"}
 }
 "#;
-    let rust_operator_ids = quality_operator_ids_from_source(rust_operator_source);
     let web_operator_ids = web_quality_operator_ids(web_operator_source);
     let issues = compare_quality_operator_ids(&rust_operator_ids, &web_operator_ids);
     if !issues.is_empty() {

@@ -1,3 +1,4 @@
+import { leseVersion } from "./shared/lese-primer.js";
 import { beamApprovalActive, beamMission } from "./shared/beam-mission.js";
 import { sameStudyHead } from "./shared/lese-study-assets.js";
 import { studyAuthor, StudyCorrectionStop, planningStop } from "./hub-lese-author.js";
@@ -95,7 +96,7 @@ export function bindStudy(profile,{language,goal,approvedAt,signal,current,conne
           !msg.superseded && ["archive","saving"].includes(phase) ? {leseIssue:"scripts"} : {leseStage:ledger.stage()});
       } else if (phase==="end" && msg.type==="end" && msg.phase==="done" && !paused) {
         ensure(ledger.complete() && (!bindScripts || archive?.revision===1));
-        const report=profile.report(language,goal,ledger.records(),usage,{version:"0.5.1",model:connection.model,partner,
+        const report=profile.report(language,goal,ledger.records(),usage,{version:leseVersion,model:connection.model,partner,
           protocol:connection.protocol,programs:author.programs,agents:route.agents,...(archive && {archive})});
         finish("done","done",{documents:{report},savedScripts:archive?.scripts.length});
       } else ensure(false);

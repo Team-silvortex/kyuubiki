@@ -5,6 +5,7 @@ defmodule KyuubikiWeb.Orchestra.StudySession do
   Revisions count accepted segments; runner generations also count crash recovery.
   """
 
+  alias KyuubikiWeb.Orchestra.{WorkflowExecutionEnvelope, WorkflowReplayPolicy}
   alias KyuubikiWeb.Storage.DurableJson
 
   @schema "kyuubiki.study-session/v1"
@@ -64,7 +65,7 @@ defmodule KyuubikiWeb.Orchestra.StudySession do
   defp matches_identity?(_, _), do: false
 
   def initialize(recovery, %{"study_session" => seed}) do
-    if KyuubikiWeb.Orchestra.WorkflowRecoveryEnvelope.replayable?(recovery) do
+    if WorkflowReplayPolicy.replayable?(recovery) do
       {:ok, seal(recovery, Map.put(seed, "receipts", []))}
     else
       {:error, :study_requires_replayable_workflow}
@@ -183,7 +184,7 @@ defmodule KyuubikiWeb.Orchestra.StudySession do
 
   def complete(%{"study_session" => s} = recovery, result) do
     with true <- sealed?(recovery, s),
-         {:ok, execution} <- KyuubikiWeb.Orchestra.WorkflowRecoveryEnvelope.execution(recovery),
+         {:ok, execution} <- WorkflowExecutionEnvelope.unpack(Map.get(recovery, "envelope")),
          runs when is_list(runs) <- result["node_runs"],
          receipts <- Enum.map(runs, &Map.take(&1, ~w(node_id status))),
          true <-

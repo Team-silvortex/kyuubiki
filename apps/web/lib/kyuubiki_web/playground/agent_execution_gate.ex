@@ -53,12 +53,7 @@ defmodule KyuubikiWeb.Playground.AgentExecutionGate do
       else: {:error, :invalid_execution_job_id}
   end
 
-  def valid_job_id?(job_id) when is_binary(job_id) do
-    byte_size(job_id) in 1..256 and String.valid?(job_id) and
-      not Regex.match?(~r/\p{Cc}/u, job_id)
-  end
-
-  def valid_job_id?(_job_id), do: false
+  defdelegate valid_job_id?(job_id), to: KyuubikiWeb.Playground.AgentExecutionIdentity
 
   def release(lease_id)
       when is_binary(lease_id) and byte_size(lease_id) > 0 and

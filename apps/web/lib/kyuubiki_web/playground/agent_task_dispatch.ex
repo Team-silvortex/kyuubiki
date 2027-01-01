@@ -7,6 +7,20 @@ defmodule KyuubikiWeb.Playground.AgentTaskDispatch do
   alias KyuubikiWeb.Playground.AgentExecutionGate
   alias KyuubikiWeb.Playground.AgentRpcTransport
 
+  # A local journal failure cannot establish anything about the peer's health
+  # or authorize a second dispatch.
+  def local_failure?(reason)
+      when reason in [
+             :operator_task_dispatch_journal_invalid,
+             :operator_task_dispatch_journal_unavailable,
+             :operator_task_dispatch_journal_full,
+             :operator_task_dispatch_evidence_unavailable,
+             :operator_task_dispatch_outcome_unknown
+           ],
+      do: true
+
+  def local_failure?(reason), do: AgentRpcTransport.local_failure?(reason)
+
   def request(endpoint, id, request, on_progress, opts) do
     with :ok <- AgentExecutionGate.authorize_dispatch(id) do
       dispatch(endpoint, id, request, on_progress, opts)
@@ -95,7 +109,7 @@ defmodule KyuubikiWeb.Playground.AgentTaskDispatch do
   end
 
   defp observed_state(task, result) do
-    with {:ok, summary} <- OperatorTaskExecutionSummary.build(task),
+    with {:ok, summary} <- OperatorTaskExecutionSummary.verify(task),
          {:ok, receipt} <- verified_receipt(summary, result),
          {:ok, completed} <- OperatorTaskCompletion.agent_receipt(summary, receipt) do
       "observed_" <> completed["status"]

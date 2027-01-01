@@ -9,7 +9,7 @@ defmodule KyuubikiWeb.Playground.AgentTaskDispatchObservationTest do
     OperatorTaskReadiness
   }
 
-  alias KyuubikiWeb.Playground.{AgentExecutionGate, AgentRpcTransport, AgentTaskDispatch}
+  alias KyuubikiWeb.Playground.{AgentExecutionGate, AgentTaskDispatch}
   alias KyuubikiWeb.TestSupport.ControlledSolverAgent
 
   for state <- ~w(outcome_unknown observed_executed) do
@@ -63,7 +63,7 @@ defmodule KyuubikiWeb.Playground.AgentTaskDispatchObservationTest do
 
       if unquote(state) == "outcome_unknown" do
         assert outcome == {:error, :operator_task_dispatch_outcome_unknown}
-        assert AgentRpcTransport.local_failure?(:operator_task_dispatch_outcome_unknown)
+        assert AgentTaskDispatch.local_failure?(:operator_task_dispatch_outcome_unknown)
 
         assert {:error, :workflow_dispatch_outcome_unconfirmed} =
                  Journal.workflow_replay_fence(id, [id])

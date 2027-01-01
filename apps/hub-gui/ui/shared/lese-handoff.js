@@ -1,4 +1,4 @@
-// LeseLang 0.5.1, pinned by config/leselang-test-lock.json. Flat imports, local plan type, ES2019 BigInt syntax.
+// LeseLang 0.5.2, pinned by config/leselang-test-lock.json. Flat imports, local plan type, ES2019 BigInt syntax.
 /*
 MIT License
 

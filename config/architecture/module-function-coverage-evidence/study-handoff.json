@@ -48,8 +48,10 @@
       "files": [
         "releases/usability-evidence/current/source-workbench-rust-study-session-20261228.json",
         "schemas/study-session.schema.json",
+        "apps/frontend/src/lib/workbench/study-session-receipt.ts",
         "apps/frontend/src/lib/workbench/study-session.ts",
         "sdks/rust/src/study_session.rs",
+        "sdks/rust/src/study_session/client.rs",
         "sdks/rust/examples/study_session.rs",
         "sdks/rust/fixtures/load-ramp.workflow.json",
         "tests/integration/workbench-study-session-live.mjs"

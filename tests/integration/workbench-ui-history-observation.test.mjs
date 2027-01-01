@@ -6,12 +6,102 @@ import { installProjectionSolver } from "./workbench-ui-pwdt-projection-fixture.
 
 installProjectWorkbenchTestHooks();
 
+test("a saved job can be identified before opening it, including a shared eight-character prefix", { timeout: 75_000 }, async () => {
+  await usingWorkbench(async (page, library) => {
+    const ids = ["1234abcd56781234", "1234abcd56785678"];
+    for (const job_id of ids) {
+      runtime.state.adminJobs.push({ job_id, status: "completed", progress: 1, worker_id: "test", has_result: true });
+    }
+    await openWorkbench(page);
+    await page.locator('[aria-label="workbench-rail:library"]').click();
+    for (const tab of ["jobs", "results"]) {
+      await page.locator(`[data-workbench-library-tab="${tab}"]`).click();
+      for (const id of ids) {
+        const label = page.locator(`[data-workbench-history-job-id="${id}"] strong`);
+        assert.equal(await label.innerText({ timeout: 5000 }), id);
+        assert.ok(await label.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+      }
+    }
+    assert.deepEqual(runtime.state.projectMutations, []);
+    assert.deepEqual(library.writes, []);
+  });
+});
+
 async function openHistory(page, jobId) {
   await page.evaluate(() => window.__kyuubikiPwdt.openSidebar("library"));
   await page.evaluate(() => window.__kyuubikiPwdt.openTabs({ libraryTab: "jobs" }));
   // The real Library button is the action entry, not a test-only controller call.
   await page.locator(`[data-workbench-history-job-id="${jobId}"]`).click();
 }
+
+for (const [mismatch, change] of [
+  ["project", { project_id: "other-project" }],
+  ["version", { model_version_id: "other-version" }],
+  ["missing version", { model_version_id: null }],
+  ["case", { simulation_case_id: "other-case" }],
+  ["result lost", { has_result: false }],
+]) {
+  test(`a history read rejects a matching ID but changed ${mismatch} without replacing the active workspace`, { timeout: 75_000 }, async () => {
+    await usingWorkbench(async (page, library) => {
+      const listed = { job_id: "same-id", project_id: "original-project", model_version_id: "original-version",
+        simulation_case_id: "original-case", status: "failed", progress: 0, worker_id: null, has_result: mismatch === "result lost" };
+      runtime.state.adminJobs.push(listed);
+      let detail = { ...listed, ...change };
+      await page.route("**/api/v1/jobs/same-id", route => route.fulfill({ json: { job: detail } }));
+      await openWorkbench(page);
+      const before = await page.evaluate(() => window.__kyuubikiPwdt.state());
+      await openHistory(page, listed.job_id);
+      await page.waitForFunction(() => {
+        const state = window.__kyuubikiPwdt.state();
+        return state.jobStatus === "failed" || state.message?.includes("HISTORY_RESULT_INVALID");
+      }, null, { timeout: 5000 });
+      const after = await page.evaluate(() => window.__kyuubikiPwdt.state());
+      for (const key of ["jobStatus", "studyKind", "hasResult", "selectedProjectId", "selectedModelId", "selectedVersionId"]) {
+        assert.equal(after[key], before[key], key);
+      }
+      assert.match(after.message, /HISTORY_RESULT_INVALID/);
+      if (!listed.has_result) {
+        detail = listed;
+        await page.locator('[data-workbench-history-job-id="same-id"]').click();
+        await page.evaluate(() => window.__kyuubikiPwdt.waitForState({ jobStatus: "failed" }));
+      }
+      assert.deepEqual(library.writes, []);
+      assert.deepEqual(runtime.state.projectMutations, []);
+    });
+  });
+}
+
+test("a retired history request releases the retry button without publishing its stale rows", { timeout: 75_000 }, async () => {
+  await usingWorkbench(async page => {
+    await openWorkbench(page);
+    await page.evaluate(() => window.__kyuubikiPwdt.openSidebar("library"));
+    const pending = await holdRequest(page, "/api/v1/jobs", "GET", route => route.fulfill({ json: { jobs: [
+      { job_id: "from-before", status: "queued", progress: 0, worker_id: null },
+    ] } }));
+    const button = page.locator('[data-workbench-sidebar-section="library"] .sidebar-card--compact button');
+    const oldUrl = page.url();
+    try {
+      await page.locator('[data-workbench-library-tab="jobs"]').click();
+      await pending.received;
+      await button.waitFor({ timeout: 4000 });
+      assert.ok(await button.isDisabled());
+      await page.evaluate(base => {
+        const url = new URL(location.href);
+        url.searchParams.set("kyuubikiApiBaseUrl", base + "/other-history-source");
+        history.replaceState(null, "", url);
+      }, runtime.backendUrl);
+    } finally { pending.release(); }
+    await page.waitForFunction(() => !!document.querySelector('[data-workbench-sidebar-section="library"] .sidebar-card--compact button:enabled'), null, { timeout: 5000 });
+    assert.equal(await page.locator('[data-workbench-history-job-id="from-before"]').count(), 0);
+    await page.evaluate(url => history.replaceState(null, "", url), oldUrl);
+    await page.route("**/api/v1/jobs", route => route.fulfill({ json: { jobs: [
+      { job_id: "from-after", status: "queued", progress: 0, worker_id: null },
+    ] } }));
+    await button.click();
+    await page.locator('[data-workbench-history-job-id="from-after"]').waitFor({ timeout: 5000 });
+    assert.deepEqual(runtime.state.projectMutations, []);
+  });
+});
 
 for (const kind of ["heat_bar_1d", "heat_plane_triangle_2d", "heat_plane_quad_2d",
   "electrostatic_plane_triangle_2d", "electrostatic_plane_quad_2d", "thermal_plane_triangle_2d", "thermal_plane_quad_2d"]) {

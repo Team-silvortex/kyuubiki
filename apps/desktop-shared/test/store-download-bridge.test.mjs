@@ -1,11 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import { installStoreDownloadHost, requestStoreDownload, validDownloadSelection, publicDownloadViews, publicProjectOperators } from "../ui/store-download-bridge.js";
 const protocol = "kyuubiki:store-download/v1";
 const selection = {kind:"operator",asset_id:"demo",version:"1.0.0",platform:"macos-aarch64",key_id:"release",key_sha256:"a".repeat(64)};
 const view = {id:"b".repeat(64),issuer:"https://id.example.test",selection,state:"prepared",file_count:1,total_bytes:300,
   received_bytes:0,metered:true,remaining:1,unlimited:false,charged:null,error:null,directory:null};
 const settle = async () => { for(let i=0;i<12;i++) await Promise.resolve(); };
+test("project inventory keeps the SDK solver and bridge together without accepting unknown kinds",()=>{
+  const manifest = JSON.parse(readFileSync(new URL("../../../workers/rust/crates/operator-thermal-q9/kyuubiki-operator.json", import.meta.url), "utf8"));
+  const operators = manifest.operators.map(({operator_id, kind}) => ({operator_id, kind}));
+  const pin = {package_id:manifest.package_id,package_version:manifest.package_version,
+    manifest_sha256:"a".repeat(64),entrypoint_sha256:"b".repeat(64),operators};
+  const status = {schema_version:"kyuubiki.project-operators/v1",project_id:"fixture",scope:"c".repeat(64),
+    packages_root:"/test/packages",installed:[pin],installed_error:null,enabled:[],task:null};
+  assert.deepEqual(publicProjectOperators(status),status);
+  for (const kind of ["solve", "extract", "transform", "export", "unknown"]) {
+    const variant = {...status,installed:[{...pin,operators:[{operator_id:"example",kind}]}]};
+    assert.deepEqual(publicProjectOperators(variant),kind === "unknown" ? null : variant);
+  }
+});
+
 test("project enablement uses its own native command, not store authorization or arbitrary execution",async()=>{
   const packagePin={package_id:"demo",package_version:"1.0.0",manifest_sha256:"a".repeat(64),entrypoint_sha256:"b".repeat(64),operators:[{operator_id:"extract.demo",kind:"extract"}]};
   const status={schema_version:"kyuubiki.project-operators/v1",project_id:"p",scope:"c".repeat(64),packages_root:"/test/packages",installed:[packagePin],installed_error:null,enabled:[],task:null};

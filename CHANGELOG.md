@@ -1,5 +1,13 @@
 # Changelog
 
+## daji 3.10.6.c
+
+- [Finish a study without repeating the solves](docs/tutorial-first-research.html#optical-final-choice). When all six results are verified but the final choice is missing, approve one model request. Hub counts earlier attempts across visits, including calls without a usage receipt. [The installed candidate reused all six jobs](reports/installed-optical-cold-resume-3106.md#decision-only-recovery).
+- [Review a changed limit in Workbench](docs/tutorial-first-research.html#optical-limit-review) before resuming. The report distinguishes a new assessment from a new solve. Changing the actual load still requires a separate calculation.
+- [Keep a study's history separate from its controls](reports/study-session-decoupling-20261229.md). Workbench and the Rust SDK validate the saved history before continuing. Orchestra ignores delayed runner notifications from an earlier lease.
+- [Check operator identities from compilation through dispatch](reports/study-session-decoupling-20261229.md#operator-descriptions-compilation-and-dispatch-30-december). The three desktop hosts and optional Rust SDK adapter now use [Lese 0.5.2](config/leselang-test-lock.json).
+- This [source revision](docs/version-line.md#source-revisions) keeps package versions at 3.10.6. It does not replace an installation or change the research library format.
+
 ## daji 3.10.6.b
 
 - [Continue one workflow in Workbench, the Rust SDK and Workbench again](docs/tutorial-headless-rust.html#study-session). The original service keeps the job and its checkpoints. If a receipt is stale or missing, [check the same job](docs/tutorial-recovery.html#unknown-segment) instead of submitting another one.

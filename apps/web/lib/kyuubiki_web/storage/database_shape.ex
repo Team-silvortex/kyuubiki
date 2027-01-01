@@ -1,5 +1,7 @@
 defmodule KyuubikiWeb.Storage.DatabaseShape do
   @moduledoc false
+  alias KyuubikiWeb.Storage
+
   alias KyuubikiWeb.Storage.{
     CheckpointSchema,
     MigrationQuery,
@@ -10,7 +12,11 @@ defmodule KyuubikiWeb.Storage.DatabaseShape do
 
   @legacy_columns ~w(model_version_id queue_timeout_ms execution_timeout_ms execution_started_at)
 
-  def contracts(backend, version \\ 4) do
+  def contracts(backend, version \\ Storage.data_version()) do
+    Map.new(definitions(backend, version), fn {table, spec} -> {table, spec.columns} end)
+  end
+
+  defp definitions(backend, version) do
     Map.new(statements(backend, version), fn sql ->
       [_, table] = Regex.run(~r/CREATE TABLE IF NOT EXISTS (\w+)/, sql)
       primary = primary_keys(sql)
@@ -35,7 +41,7 @@ defmodule KyuubikiWeb.Storage.DatabaseShape do
         end)
         |> Map.new()
 
-      {table, columns}
+      {table, %{columns: columns, foreign_keys: declared_foreign_keys(sql)}}
     end)
   end
 
@@ -88,68 +94,75 @@ defmodule KyuubikiWeb.Storage.DatabaseShape do
     end)
   end
 
-  def validate!(connection, backend, mode, version \\ 4) do
-    tables = tables!(connection, backend)
-    contracts = contracts(backend, version)
+  def validate!(connection, backend, mode, version \\ Storage.data_version()) do
+    inspect_tables!(connection, backend, tables!(connection, backend), mode, version)
+    :ok
+  end
+
+  # One inventory and one revision-specific recipe per inspection. Never cache
+  # live database metadata across a DDL statement or between transactions.
+  def inspect_tables!(connection, backend, tables, mode, version) do
+    expected = definitions(backend, version)
 
     Enum.each(tables, fn table ->
-      if (String.starts_with?(table, "kyuubiki_") or String.starts_with?(table, "central_")) and
-           not Map.has_key?(contracts, table) and table != "kyuubiki_data_migrations" do
+      if String.starts_with?(table, ["kyuubiki_", "central_"]) and
+           not Map.has_key?(expected, table) and table != Storage.migration_ledger() do
         raise "unknown managed table #{table}; refusing schema downgrade"
       end
     end)
 
-    Enum.each(contracts, fn {table, expected} ->
-      if table in tables do
-        actual = columns!(connection, backend, table)
+    present = MapSet.new(tables)
 
-        allowed_missing =
-          if mode == :legacy and table == "kyuubiki_jobs", do: @legacy_columns, else: []
+    Enum.reduce(expected, %{managed: 0, pending: []}, fn {table, spec}, summary ->
+      cond do
+        MapSet.member?(present, table) ->
+          actual = columns!(connection, backend, table)
+          legacy_jobs? = mode == :legacy and table == "kyuubiki_jobs"
+          validate_columns!(table, actual, spec.columns, legacy_jobs?)
+          validate_foreign_keys!(connection, backend, table, spec.foreign_keys)
 
-        Enum.each(expected, fn {name, spec} ->
-          case Map.fetch(actual, name) do
-            {:ok, ^spec} ->
-              :ok
+          pending = if legacy_jobs?, do: additions(actual, spec.columns), else: summary.pending
+          %{managed: summary.managed + 1, pending: pending}
 
-            :error ->
-              unless name in allowed_missing,
-                do: raise("missing database column #{table}.#{name}")
+        mode == :current ->
+          raise "missing managed table #{table}; refusing silent recreation"
 
-            _ ->
-              raise "incompatible database column #{table}.#{name}; explicit conversion required"
-          end
-        end)
-
-        if Map.keys(actual) -- Map.keys(expected) != [], do: raise("unknown columns in #{table}")
-        validate_foreign_keys!(connection, backend, table)
-      else
-        if mode == :current,
-          do: raise("missing managed table #{table}; refusing silent recreation")
+        true ->
+          summary
       end
     end)
   end
 
-  def legacy_additions(connection, backend) do
-    if "kyuubiki_jobs" in tables!(connection, backend) do
-      existing = columns!(connection, backend, "kyuubiki_jobs")
-      specs = contracts(backend)["kyuubiki_jobs"]
+  defp validate_columns!(table, actual, expected, legacy_jobs?) do
+    Enum.each(expected, fn {name, spec} ->
+      case Map.fetch(actual, name) do
+        {:ok, ^spec} ->
+          :ok
 
-      for name <- @legacy_columns,
-          not Map.has_key?(existing, name),
-          do: "ALTER TABLE kyuubiki_jobs ADD COLUMN #{name} #{specs[name].type}"
-    else
-      []
-    end
+        :error ->
+          unless legacy_jobs? and name in @legacy_columns,
+            do: raise("missing database column #{table}.#{name}")
+
+        _ ->
+          raise "incompatible database column #{table}.#{name}; explicit conversion required"
+      end
+    end)
+
+    if Map.keys(actual) -- Map.keys(expected) != [], do: raise("unknown columns in #{table}")
   end
 
-  defp validate_foreign_keys!(connection, backend, table) do
-    sql = Enum.find(statements(backend, 4), &String.contains?(&1, "EXISTS #{table} ("))
+  defp additions(existing, specs) do
+    for name <- @legacy_columns,
+        not Map.has_key?(existing, name),
+        do: "ALTER TABLE kyuubiki_jobs ADD COLUMN #{name} #{specs[name].type}"
+  end
 
-    expected =
-      Regex.scan(~r/^\s+(\w+) [^\n]*REFERENCES (\w+)\((\w+)\) ON DELETE (CASCADE|SET NULL)/m, sql)
-      |> Enum.map(fn [_, column, target, key, delete] -> [column, target, key, delete] end)
-      |> MapSet.new()
+  defp declared_foreign_keys(sql) do
+    Regex.scan(~r/^\s+(\w+) [^\n]*REFERENCES (\w+)\((\w+)\) ON DELETE (CASCADE|SET NULL)/m, sql)
+    |> MapSet.new(fn [_, column, target, key, delete] -> [column, target, key, delete] end)
+  end
 
+  defp validate_foreign_keys!(connection, backend, table, expected) do
     actual = foreign_keys!(connection, backend, table) |> MapSet.new()
     # Older PostgreSQL startup added this optional relationship only when the column was absent.
     actual =

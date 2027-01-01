@@ -3,7 +3,7 @@ defmodule KyuubikiWeb.Orchestra.SolidGridResume do
 
   alias KyuubikiWeb.AnalysisResultStore
   alias KyuubikiWeb.Jobs.Store
-  alias KyuubikiWeb.Orchestra.{WorkflowRecoveryEnvelope, WorkflowSolveCheckpoint}
+  alias KyuubikiWeb.Orchestra.{WorkflowRecoveryRecord, WorkflowSolveCheckpoint}
   alias KyuubikiWeb.Storage.DurableJson
 
   @workflow "workflow.solid-refinement-p2-v1"
@@ -14,7 +14,7 @@ defmodule KyuubikiWeb.Orchestra.SolidGridResume do
   def source_key, do: @source
 
   def retain(%{"state" => "failed"} = ended, %{"workflow_id" => @workflow} = original, job) do
-    with {:ok, execution} <- WorkflowRecoveryEnvelope.execution(original),
+    with {:ok, execution} <- WorkflowRecoveryRecord.execution(original),
          true <- eligible?(execution["graph"]),
          :ok <- WorkflowSolveCheckpoint.verify(original, job.job_id),
          entries when is_map(entries) <- get_in(original, ["solve_checkpoints", "entries"]),

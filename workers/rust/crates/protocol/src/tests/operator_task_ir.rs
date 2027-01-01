@@ -1,6 +1,8 @@
 use super::prelude::*;
 use serde_json::{Value, json};
 
+mod package_binding;
+
 #[test]
 fn canonical_json_sorts_nested_object_keys() {
     let value = json!({
@@ -100,6 +102,54 @@ fn operator_task_digest_verifier_rejects_tampering() {
 }
 
 #[test]
+fn prepared_task_agrees_with_standalone_checks_and_preserves_failure_order() {
+    use crate::{
+        OperatorTaskPreparationError as Error, PreparedOperatorTask, seal_operator_task_digest,
+    };
+    for encoding in [crate::TASK_DIGEST_FIXED15_V1, crate::TASK_DIGEST_TYPED_V2] {
+        let mut task = golden_task_fixture(None);
+        seal_operator_task_digest(&mut task, encoding).unwrap();
+        let prepared = PreparedOperatorTask::verify(&task).unwrap();
+        assert_eq!(
+            prepared.summary,
+            summarize_operator_task_execution_checked(&task).unwrap()
+        );
+        assert_eq!(
+            prepared.preview,
+            preview_operator_task_execution(&task).unwrap()
+        );
+        assert_eq!(
+            prepared.admission_report,
+            check_operator_task_admission(&task).unwrap()
+        );
+        let capability = crate::SolverExecutionCapability::agent_builtin();
+        assert_eq!(
+            prepared.check_capability(&capability),
+            crate::check_operator_task_execution_capability(&task, &capability).unwrap()
+        );
+
+        task["runtime_hints"]["agent_fetchable"] = json!(false);
+        task["execution_program"]["program_id"] = json!("transform.other");
+        assert!(matches!(
+            PreparedOperatorTask::verify(&task),
+            Err(Error::Digest(_))
+        ));
+        seal_operator_task_digest(&mut task, encoding).unwrap();
+        assert!(matches!(
+            PreparedOperatorTask::verify(&task),
+            Err(Error::Summary(_))
+        ));
+        task["execution_program"]["program_id"] = task["operator"]["id"].clone();
+        seal_operator_task_digest(&mut task, encoding).unwrap();
+        let Err(Error::Admission(report)) = PreparedOperatorTask::verify(&task) else {
+            panic!("a valid seal must not bypass admission")
+        };
+        assert!(!report.accepted);
+        assert_eq!(*report, check_operator_task_admission(&task).unwrap());
+    }
+}
+
+#[test]
 fn operator_task_execution_summary_exposes_agent_ready_fields() {
     let task = golden_task_fixture(Some(
         "86c14d1f22af9d14ab35669a2fcb869afab097a9883e6deabf92a362d8f4469f",
@@ -132,14 +182,32 @@ fn operator_task_execution_summary_exposes_agent_ready_fields() {
 fn packaged_solver_uses_operator_abi_without_shadowing_builtin_rpc() {
     let mut task = golden_task_fixture(None);
     task["operator"]["id"] = json!("solve.external_q9");
+    for pointer in [
+        "/operator/execution/package_ref",
+        "/execution_program/package_ref",
+        "/runtime_hints/package_ref",
+    ] {
+        *task.pointer_mut(pointer).unwrap() =
+            json!("orchestra://operator-package/solve.external_q9");
+    }
     task["operator"]["kind"] = json!("solver");
     task["execution_program"]["program_id"] = json!("solve.external_q9");
     task["execution_program"]["program_kind"] = json!("solver");
     task["execution_program"]["entrypoint"]["name"] = json!("solve.external_q9");
     task["execution_program"]["entrypoint"]["operator_kind"] = json!("solver");
     task["runtime_hints"]["operator_kind"] = json!("solver");
-    let report = preview_operator_task_execution(&task).expect("external solver JSON ABI");
-    assert_eq!(report.dispatch_route, "fetch_package_then_operator_task");
+    assert!(
+        summarize_operator_task_execution(&task).is_err(),
+        "placeholder is not a solver pin"
+    );
+    task["execution_program"]["package_version"] = json!("0.1.0");
+    task["runtime_hints"]["package_version"] = json!("0.1.0");
+    crate::seal_operator_task_digest(&mut task, crate::TASK_DIGEST_TYPED_V2).unwrap();
+    let admitted = crate::PreparedOperatorTask::verify(&task).expect("external solver JSON ABI");
+    assert_eq!(
+        admitted.preview.dispatch_route,
+        "fetch_package_then_operator_task"
+    );
     for reference in [
         Value::Null,
         json!("builtin://external_q9"),
@@ -174,6 +242,8 @@ fn packaged_solver_uses_operator_abi_without_shadowing_builtin_rpc() {
         })
         .collect();
     builtin_ids.extend([
+        // Defined in the wire protocol, but not advertised by the default Agent.
+        "solve.frame_2d_p_delta_path".into(),
         "solve.stokes_flow_quad_2d".into(),
         "solve.stokes_flow_triangle_2d".into(),
     ]);
@@ -182,9 +252,11 @@ fn packaged_solver_uses_operator_abi_without_shadowing_builtin_rpc() {
         bad["operator"]["id"] = json!(id);
         bad["execution_program"]["program_id"] = json!(id);
         bad["execution_program"]["entrypoint"]["name"] = json!(id);
-        assert!(
-            summarize_operator_task_execution(&bad).is_err(),
-            "shadowed {id}"
+        let error = summarize_operator_task_execution_checked(&bad).unwrap_err();
+        assert_eq!(
+            error.code,
+            OperatorTaskSummaryErrorCode::ExecutionAbiMismatch,
+            "{id}"
         );
     }
 }

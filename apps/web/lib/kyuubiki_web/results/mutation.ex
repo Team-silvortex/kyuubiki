@@ -1,12 +1,12 @@
 defmodule KyuubikiWeb.AnalysisResultMutation do
   @moduledoc false
 
-  alias KyuubikiWeb.Jobs.Job
-  alias KyuubikiWeb.Orchestra.WorkflowRecoveryEnvelope
+  require KyuubikiWeb.Jobs.Lifecycle, as: Lifecycle
+  require KyuubikiWeb.Orchestra.WorkflowRecoveryRecord, as: WorkflowRecoveryRecord
 
-  @internal WorkflowRecoveryEnvelope.internal_key()
-  @terminal_jobs [:completed, :failed, :cancelled]
-  @terminal_recovery ["completed", "failed", "cancelled", "recovery_blocked"]
+  alias KyuubikiWeb.Jobs.Job
+
+  @internal WorkflowRecoveryRecord.internal_key()
   @binding [:project_id, :model_version_id, :simulation_case_id]
 
   # A note is ordinary job metadata; moving a bound study to another
@@ -53,9 +53,9 @@ defmodule KyuubikiWeb.AnalysisResultMutation do
     workflow? =
       internal? or is_binary(Map.get(current, "workflow_id", Map.get(current, :workflow_id)))
 
-    terminal? = is_map(recovery) and Map.get(recovery, "state") in @terminal_recovery
+    terminal? = is_map(recovery) and WorkflowRecoveryRecord.terminal?(Map.get(recovery, "state"))
 
-    if workflow? and (job.status not in @terminal_jobs or (internal? and not terminal?)),
+    if workflow? and (not Lifecycle.terminal?(job.status) or (internal? and not terminal?)),
       do: {:error, :active_workflow_result_is_read_only},
       else: :ok
   end

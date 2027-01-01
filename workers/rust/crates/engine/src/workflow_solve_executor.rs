@@ -2,60 +2,88 @@ use crate::{EngineSolveRequest, solve};
 use kyuubiki_protocol::{AnalysisResult, canonical_json_sha256};
 use serde_json::Value;
 
-pub const SUPPORTED_SOLVE_OPERATORS: &[&str] = &[
-    "solve.bar_1d",
-    "solve.acoustic_bar_1d",
-    "solve.thermal_bar_1d",
-    "solve.heat_bar_1d",
-    "solve.transient_heat_bar_1d",
-    "solve.electrostatic_bar_1d",
-    "solve.magnetostatic_bar_1d",
-    "solve.advection_diffusion_bar_1d",
-    "solve.magnetostatic_plane_triangle_2d",
-    "solve.magnetostatic_plane_quad_2d",
-    "solve.electrostatic_plane_triangle_2d",
-    "solve.electrostatic_plane_quad_2d",
-    "solve.electric_conduction_plane_quad_2d",
-    "solve.heat_plane_triangle_2d",
-    "solve.heat_plane_quad_2d",
-    "solve.stokes_flow_triangle_2d",
-    "solve.stokes_flow_quad_2d",
-    "solve.thermal_truss_2d",
-    "solve.frame_3d",
-    "solve.solid_tetra_3d",
-    "solve.solid_tetra_p2",
-    "solve.plane_triangle_2d",
-    "solve.thermal_plane_triangle_2d",
-    "solve.plane_quad_2d",
-    "solve.thermal_frame_3d",
-    "solve.thermal_plane_quad_2d",
-    "solve.thermal_truss_3d",
-    "solve.torsion_1d",
-    "solve.spring_1d",
-    "solve.transient_spring_1d",
-    "solve.harmonic_spring_1d",
-    "solve.nonlinear_spring_1d",
-    "solve.contact_gap_1d",
-    "solve.cohesive_interface_1d",
-    "solve.cohesive_interface_2d",
-    "solve.cohesive_interface_mesh_2d",
-    "solve.cohesive_interface_mesh_3d",
-    "solve.spring_2d",
-    "solve.spring_3d",
-    "solve.truss_2d",
-    "solve.truss_3d",
-    "solve.frame_2d",
-    "solve.modal_frame_2d",
-    "solve.buckling_beam_1d",
-    "solve.buckling_frame_2d",
-    "solve.frame_2d_p_delta",
-    "solve.frame_2d_p_delta_path",
-    "solve.frame_2d_material_p_delta",
-    "solve.modal_frame_3d",
-    "solve.beam_1d",
-    "solve.thermal_beam_1d",
-    "solve.thermal_frame_2d",
-];
+// Keep the local workflow manifest and the typed dispatch arms in lockstep.
+// Parenthesized handlers already own their payload and provenance contract.
+macro_rules! workflow_solvers {
+    (@run ($handler:path), $id:expr, $payload:expr) => {
+        $handler(&$payload)
+    };
+    (@run $variant:ident, $id:expr, $payload:expr) => {
+        encode_solve_result(
+            solve(EngineSolveRequest::$variant(decode($payload)?))?,
+            |result| match result {
+                AnalysisResult::$variant(result) => Some(result),
+                _ => None,
+            },
+            $id,
+        )
+    };
+    ($($id:literal => $binding:tt),+ $(,)?) => {
+        pub const SUPPORTED_SOLVE_OPERATORS: &[&str] = &[$($id),+];
+
+        pub fn run_solve_operator(operator_id: &str, payload: Value) -> Result<Value, String> {
+            match operator_id {
+                $($id => workflow_solvers!(@run $binding, $id, payload),)+
+                _ => Err(format!("unsupported solve operator in first executor: {operator_id}")),
+            }
+        }
+    };
+}
+
+workflow_solvers! {
+    "solve.bar_1d" => Bar1d,
+    "solve.acoustic_bar_1d" => AcousticBar1d,
+    "solve.thermal_bar_1d" => ThermalBar1d,
+    "solve.heat_bar_1d" => HeatBar1d,
+    "solve.transient_heat_bar_1d" => TransientHeatBar1d,
+    "solve.electrostatic_bar_1d" => ElectrostaticBar1d,
+    "solve.magnetostatic_bar_1d" => MagnetostaticBar1d,
+    "solve.advection_diffusion_bar_1d" => AdvectionDiffusionBar1d,
+    "solve.magnetostatic_plane_triangle_2d" => MagnetostaticPlaneTriangle2d,
+    "solve.magnetostatic_plane_quad_2d" => MagnetostaticPlaneQuad2d,
+    "solve.electrostatic_plane_triangle_2d" => ElectrostaticPlaneTriangle2d,
+    "solve.electrostatic_plane_quad_2d" => ElectrostaticPlaneQuad2d,
+    "solve.electric_conduction_plane_quad_2d" => ElectricConductionPlaneQuad2d,
+    "solve.heat_plane_triangle_2d" => HeatPlaneTriangle2d,
+    "solve.heat_plane_quad_2d" => HeatPlaneQuad2d,
+    "solve.stokes_flow_triangle_2d" => StokesFlowPlaneTriangle2d,
+    "solve.stokes_flow_quad_2d" => StokesFlowPlaneQuad2d,
+    "solve.thermal_truss_2d" => ThermalTruss2d,
+    "solve.frame_3d" => Frame3d,
+    "solve.solid_tetra_3d" => SolidTetra3d,
+    "solve.solid_tetra_p2" => (solve_tetra_p2_payload),
+    "solve.plane_triangle_2d" => PlaneTriangle2d,
+    "solve.thermal_plane_triangle_2d" => ThermalPlaneTriangle2d,
+    "solve.plane_quad_2d" => PlaneQuad2d,
+    "solve.thermal_frame_3d" => ThermalFrame3d,
+    "solve.thermal_plane_quad_2d" => ThermalPlaneQuad2d,
+    "solve.thermal_truss_3d" => ThermalTruss3d,
+    "solve.torsion_1d" => Torsion1d,
+    "solve.spring_1d" => Spring1d,
+    "solve.transient_spring_1d" => TransientSpring1d,
+    "solve.harmonic_spring_1d" => HarmonicSpring1d,
+    "solve.nonlinear_spring_1d" => NonlinearSpring1d,
+    "solve.contact_gap_1d" => ContactGap1d,
+    "solve.cohesive_interface_1d" => CohesiveInterface1d,
+    "solve.cohesive_interface_2d" => CohesiveInterface2d,
+    "solve.cohesive_interface_mesh_2d" => CohesiveInterfaceMesh2d,
+    "solve.cohesive_interface_mesh_3d" => CohesiveInterfaceMesh3d,
+    "solve.spring_2d" => Spring2d,
+    "solve.spring_3d" => Spring3d,
+    "solve.truss_2d" => Truss2d,
+    "solve.truss_3d" => Truss3d,
+    "solve.frame_2d" => Frame2d,
+    "solve.modal_frame_2d" => ModalFrame2d,
+    "solve.buckling_beam_1d" => BucklingBeam1d,
+    "solve.buckling_frame_2d" => BucklingFrame2d,
+    "solve.frame_2d_p_delta" => Frame2dPDelta,
+    "solve.frame_2d_p_delta_path" => Frame2dPDeltaPath,
+    "solve.frame_2d_material_p_delta" => Frame2dMaterialPDelta,
+    "solve.modal_frame_3d" => ModalFrame3d,
+    "solve.beam_1d" => Beam1d,
+    "solve.thermal_beam_1d" => ThermalBeam1d,
+    "solve.thermal_frame_2d" => ThermalFrame2d,
+}
 
 const SOLVER_PROVENANCE_SCHEMA_VERSION: &str = "kyuubiki.engine-solver-provenance/v1";
 const SOLVE_OPERATOR_RUNTIME_MANIFEST_SCHEMA_VERSION: &str =
@@ -94,441 +122,6 @@ pub fn solve_tetra_p2_payload(payload: &Value) -> Result<Value, String> {
     let mut result = crate::solid_face_loads::quadratic::execute(payload)?;
     attach_solver_provenance(&mut result, "solve.solid_tetra_p2")?;
     Ok(result)
-}
-
-pub fn run_solve_operator(operator_id: &str, payload: Value) -> Result<Value, String> {
-    match operator_id {
-        "solve.solid_tetra_p2" => solve_tetra_p2_payload(&payload),
-        "solve.bar_1d" => encode_solve_result(
-            solve(EngineSolveRequest::Bar1d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::Bar1d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.acoustic_bar_1d" => encode_solve_result(
-            solve(EngineSolveRequest::AcousticBar1d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::AcousticBar1d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.thermal_bar_1d" => encode_solve_result(
-            solve(EngineSolveRequest::ThermalBar1d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::ThermalBar1d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.heat_bar_1d" => encode_solve_result(
-            solve(EngineSolveRequest::HeatBar1d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::HeatBar1d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.transient_heat_bar_1d" => encode_solve_result(
-            solve(EngineSolveRequest::TransientHeatBar1d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::TransientHeatBar1d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.electrostatic_bar_1d" => encode_solve_result(
-            solve(EngineSolveRequest::ElectrostaticBar1d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::ElectrostaticBar1d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.magnetostatic_bar_1d" => encode_solve_result(
-            solve(EngineSolveRequest::MagnetostaticBar1d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::MagnetostaticBar1d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.advection_diffusion_bar_1d" => encode_solve_result(
-            solve(EngineSolveRequest::AdvectionDiffusionBar1d(decode(
-                payload,
-            )?))?,
-            |result| match result {
-                AnalysisResult::AdvectionDiffusionBar1d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.magnetostatic_plane_triangle_2d" => encode_solve_result(
-            solve(EngineSolveRequest::MagnetostaticPlaneTriangle2d(decode(
-                payload,
-            )?))?,
-            |result| match result {
-                AnalysisResult::MagnetostaticPlaneTriangle2d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.magnetostatic_plane_quad_2d" => encode_solve_result(
-            solve(EngineSolveRequest::MagnetostaticPlaneQuad2d(decode(
-                payload,
-            )?))?,
-            |result| match result {
-                AnalysisResult::MagnetostaticPlaneQuad2d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.electrostatic_plane_triangle_2d" => encode_solve_result(
-            solve(EngineSolveRequest::ElectrostaticPlaneTriangle2d(decode(
-                payload,
-            )?))?,
-            |result| match result {
-                AnalysisResult::ElectrostaticPlaneTriangle2d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.electrostatic_plane_quad_2d" => encode_solve_result(
-            solve(EngineSolveRequest::ElectrostaticPlaneQuad2d(decode(
-                payload,
-            )?))?,
-            |result| match result {
-                AnalysisResult::ElectrostaticPlaneQuad2d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.electric_conduction_plane_quad_2d" => encode_solve_result(
-            solve(EngineSolveRequest::ElectricConductionPlaneQuad2d(decode(
-                payload,
-            )?))?,
-            |result| match result {
-                AnalysisResult::ElectricConductionPlaneQuad2d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.heat_plane_triangle_2d" => encode_solve_result(
-            solve(EngineSolveRequest::HeatPlaneTriangle2d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::HeatPlaneTriangle2d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.heat_plane_quad_2d" => encode_solve_result(
-            solve(EngineSolveRequest::HeatPlaneQuad2d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::HeatPlaneQuad2d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.stokes_flow_triangle_2d" => encode_solve_result(
-            solve(EngineSolveRequest::StokesFlowPlaneTriangle2d(decode(
-                payload,
-            )?))?,
-            |result| match result {
-                AnalysisResult::StokesFlowPlaneTriangle2d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.stokes_flow_quad_2d" => encode_solve_result(
-            solve(EngineSolveRequest::StokesFlowPlaneQuad2d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::StokesFlowPlaneQuad2d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.thermal_truss_2d" => encode_solve_result(
-            solve(EngineSolveRequest::ThermalTruss2d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::ThermalTruss2d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.frame_3d" => encode_solve_result(
-            solve(EngineSolveRequest::Frame3d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::Frame3d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.solid_tetra_3d" => encode_solve_result(
-            solve(EngineSolveRequest::SolidTetra3d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::SolidTetra3d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.thermal_frame_3d" => encode_solve_result(
-            solve(EngineSolveRequest::ThermalFrame3d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::ThermalFrame3d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.plane_triangle_2d" => encode_solve_result(
-            solve(EngineSolveRequest::PlaneTriangle2d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::PlaneTriangle2d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.thermal_plane_triangle_2d" => encode_solve_result(
-            solve(EngineSolveRequest::ThermalPlaneTriangle2d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::ThermalPlaneTriangle2d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.plane_quad_2d" => encode_solve_result(
-            solve(EngineSolveRequest::PlaneQuad2d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::PlaneQuad2d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.thermal_plane_quad_2d" => encode_solve_result(
-            solve(EngineSolveRequest::ThermalPlaneQuad2d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::ThermalPlaneQuad2d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.thermal_truss_3d" => encode_solve_result(
-            solve(EngineSolveRequest::ThermalTruss3d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::ThermalTruss3d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.torsion_1d" => encode_solve_result(
-            solve(EngineSolveRequest::Torsion1d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::Torsion1d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.spring_1d" => encode_solve_result(
-            solve(EngineSolveRequest::Spring1d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::Spring1d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.transient_spring_1d" => encode_solve_result(
-            solve(EngineSolveRequest::TransientSpring1d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::TransientSpring1d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.harmonic_spring_1d" => encode_solve_result(
-            solve(EngineSolveRequest::HarmonicSpring1d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::HarmonicSpring1d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.nonlinear_spring_1d" => encode_solve_result(
-            solve(EngineSolveRequest::NonlinearSpring1d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::NonlinearSpring1d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.contact_gap_1d" => encode_solve_result(
-            solve(EngineSolveRequest::ContactGap1d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::ContactGap1d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.cohesive_interface_1d" => encode_solve_result(
-            solve(EngineSolveRequest::CohesiveInterface1d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::CohesiveInterface1d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.cohesive_interface_2d" => encode_solve_result(
-            solve(EngineSolveRequest::CohesiveInterface2d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::CohesiveInterface2d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.cohesive_interface_mesh_2d" => encode_solve_result(
-            solve(EngineSolveRequest::CohesiveInterfaceMesh2d(decode(
-                payload,
-            )?))?,
-            |result| match result {
-                AnalysisResult::CohesiveInterfaceMesh2d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.cohesive_interface_mesh_3d" => encode_solve_result(
-            solve(EngineSolveRequest::CohesiveInterfaceMesh3d(decode(
-                payload,
-            )?))?,
-            |result| match result {
-                AnalysisResult::CohesiveInterfaceMesh3d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.spring_2d" => encode_solve_result(
-            solve(EngineSolveRequest::Spring2d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::Spring2d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.spring_3d" => encode_solve_result(
-            solve(EngineSolveRequest::Spring3d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::Spring3d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.truss_2d" => encode_solve_result(
-            solve(EngineSolveRequest::Truss2d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::Truss2d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.truss_3d" => encode_solve_result(
-            solve(EngineSolveRequest::Truss3d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::Truss3d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.frame_2d" => encode_solve_result(
-            solve(EngineSolveRequest::Frame2d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::Frame2d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.modal_frame_2d" => encode_solve_result(
-            solve(EngineSolveRequest::ModalFrame2d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::ModalFrame2d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.buckling_beam_1d" => encode_solve_result(
-            solve(EngineSolveRequest::BucklingBeam1d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::BucklingBeam1d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.buckling_frame_2d" => encode_solve_result(
-            solve(EngineSolveRequest::BucklingFrame2d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::BucklingFrame2d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.frame_2d_p_delta" => encode_solve_result(
-            solve(EngineSolveRequest::Frame2dPDelta(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::Frame2dPDelta(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.frame_2d_p_delta_path" => encode_solve_result(
-            solve(EngineSolveRequest::Frame2dPDeltaPath(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::Frame2dPDeltaPath(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.frame_2d_material_p_delta" => encode_solve_result(
-            solve(EngineSolveRequest::Frame2dMaterialPDelta(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::Frame2dMaterialPDelta(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.modal_frame_3d" => encode_solve_result(
-            solve(EngineSolveRequest::ModalFrame3d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::ModalFrame3d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.beam_1d" => encode_solve_result(
-            solve(EngineSolveRequest::Beam1d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::Beam1d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.thermal_beam_1d" => encode_solve_result(
-            solve(EngineSolveRequest::ThermalBeam1d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::ThermalBeam1d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        "solve.thermal_frame_2d" => encode_solve_result(
-            solve(EngineSolveRequest::ThermalFrame2d(decode(payload)?))?,
-            |result| match result {
-                AnalysisResult::ThermalFrame2d(result) => Some(result),
-                _ => None,
-            },
-            operator_id,
-        ),
-        _ => Err(format!(
-            "unsupported solve operator in first executor: {operator_id}"
-        )),
-    }
 }
 
 fn decode<T>(payload: Value) -> Result<T, String>

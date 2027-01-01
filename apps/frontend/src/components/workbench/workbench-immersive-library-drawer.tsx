@@ -17,7 +17,7 @@ type CopyShape = {
 
 type SampleRow = { href: string; name: string; kindLabel: string };
 type ModelRow = { id: string; name: string; updatedAt: string };
-type JobRow = { id: string; shortId: string; status: string };
+type JobRow = { id: string; status: string };
 type WorkbenchImmersiveLibraryDrawerProps = {
   t: CopyShape;
   immersiveViewport: boolean;
@@ -114,7 +114,7 @@ export function WorkbenchImmersiveLibraryDrawer({
                     onClick={() => openHistoryJob(historyJob.id)}
                     type="button"
                   >
-                    <strong>{historyJob.shortId}</strong>
+                    <strong className="history-job-id" dir="ltr" title={historyJob.id}>{historyJob.id}</strong>
                     <span>{historyJob.status}</span>
                   </button>
                 ))

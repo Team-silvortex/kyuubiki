@@ -46,15 +46,34 @@ defmodule KyuubikiWeb.WorkflowGraphRunnerMetrics do
     |> maybe_put("artifacts", state.artifacts, result_options)
   end
 
-  def record_case_map(state, stats) do
-    empty = %{
-      "configured_limit" => 1,
+  def start_parallel(state, 1), do: state
+
+  def start_parallel(state, limit) do
+    Map.put_new_lazy(state, :parallel_solves, fn -> empty_parallel(limit) end)
+  end
+
+  defp empty_parallel(limit) do
+    %{
+      "configured_limit" => limit,
       "parallel_batches" => 0,
       "max_batch_size" => 0,
       "callback_overlap_ms" => 0.0
     }
+  end
 
-    parallel = Map.get(state, :parallel_solves, empty)
+  def record_batch(state, size, overlap) do
+    update_in(state.parallel_solves, fn stats ->
+      %{
+        stats
+        | "parallel_batches" => stats["parallel_batches"] + 1,
+          "max_batch_size" => max(stats["max_batch_size"], size),
+          "callback_overlap_ms" => stats["callback_overlap_ms"] + overlap
+      }
+    end)
+  end
+
+  def record_case_map(state, stats) do
+    parallel = Map.get_lazy(state, :parallel_solves, fn -> empty_parallel(1) end)
 
     updated =
       parallel

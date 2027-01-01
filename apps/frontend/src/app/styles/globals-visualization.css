@@ -120,6 +120,14 @@
   gap: 4px;
 }
 
+.history-job-id {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 600 12px/1.4 "SF Mono", "IBM Plex Mono", Menlo, monospace;
+}
+
 button.history-item:enabled:hover {
   border-color: var(--dock-label);
 }

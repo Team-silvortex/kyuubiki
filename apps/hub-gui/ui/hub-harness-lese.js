@@ -120,16 +120,16 @@ export function proposedAction(button,fields,methods,history) {
 
 // One disposable draft per call. A VM click seals the draft, never performs
 // the write: Workbench must prepare and verify that same input separately.
-export async function runProposal(content,methods,history,{invoke,check,signal}) {
+export async function runProposal(content,methods,history,{invoke,check,signal,finishOnly=false}) {
   const script=source(content), visit=scope();
   const fields=Object.create(null);
   let token="pending", chosen;
   const receipt=observation("Proposal receipt",()=>token);
   const controls={receipt};
-  const fieldNames=["nodes","members","label","note"];
-  if (methods.includes("solve_truss_3d")) fieldNames.push("inspect");
-  if (history.length) fieldNames.push("base","selection");
-  if (methods.includes("solve_thermal_bar_1d") && history.some(r=>r.input.tool==="solve_heat_bar_1d"))
+  const fieldNames=finishOnly ? ["selection","note"] : ["nodes","members","label","note"];
+  if (!finishOnly && methods.includes("solve_truss_3d")) fieldNames.push("inspect");
+  if (!finishOnly && history.length) fieldNames.push("base","selection");
+  if (!finishOnly && methods.includes("solve_thermal_bar_1d") && history.some(r=>r.input.tool==="solve_heat_bar_1d"))
     fieldNames.push("temperatureFrom");
   for (const key of fieldNames) {
     const editable=()=>!chosen && !Object.hasOwn(fields,key);
@@ -141,7 +141,7 @@ export async function runProposal(content,methods,history,{invoke,check,signal})
       }),
     };
   }
-  for (const id of [...methods,"ask","unsupported",...(history.length?["revise","finish"]:[])]) {
+  for (const id of finishOnly ? ["finish","ask"] : [...methods,"ask","unsupported",...(history.length?["revise","finish"]:[])]) {
     controls[id]=navigation(id,receipt,()=>!chosen,()=>{chosen=id;token=uuid();});
   }
   const bridge=registeredVisit(visit,controls,check);

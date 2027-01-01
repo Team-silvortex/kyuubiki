@@ -9,6 +9,11 @@ defmodule KyuubikiWeb.Jobs.Store do
   def create(attrs), do: backend().create(attrs)
   def get(job_id), do: backend().get(job_id)
   def list, do: backend().list()
+
+  @doc "Returns jobs and result presence from the same read, without fetching result bodies."
+  def summaries(scope \\ :all) when scope == :all or is_binary(scope),
+    do: backend().summaries(scope)
+
   def update_metadata(job_id, attrs), do: backend().update_metadata(job_id, attrs)
   def delete(job_id), do: backend().delete(job_id)
   def reset, do: backend().reset()

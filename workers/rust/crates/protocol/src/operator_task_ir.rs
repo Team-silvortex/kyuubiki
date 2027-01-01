@@ -1,7 +1,9 @@
+use serde::Deserialize;
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
 pub const OPERATOR_TASK_IR_SCHEMA: &str = "kyuubiki.operator-task-ir/v1";
+pub const OPERATOR_EXECUTION_PROGRAM_SCHEMA: &str = "kyuubiki.operator-execution-program/v1";
 
 pub const OPERATOR_TASK_DIGEST_FIELDS: &[&str] = &[
     "schema_version",
@@ -111,6 +113,10 @@ pub fn seal_operator_task_digest(task: &mut Value, encoding: &str) -> Result<(),
 }
 
 pub fn verify_operator_task_digest(task: &Value) -> Result<(), OperatorTaskDigestError> {
+    verified_digest(task).map(|_| ())
+}
+
+fn verified_digest(task: &Value) -> Result<String, OperatorTaskDigestError> {
     let expected = task
         .get("integrity")
         .and_then(Value::as_object)
@@ -122,11 +128,44 @@ pub fn verify_operator_task_digest(task: &Value) -> Result<(), OperatorTaskDiges
         compute_operator_task_digest(task).map_err(OperatorTaskDigestError::InvalidTask)?;
 
     if expected == actual {
-        Ok(())
+        Ok(actual)
     } else {
         Err(OperatorTaskDigestError::Mismatch {
             expected: expected.to_string(),
             actual,
+        })
+    }
+}
+
+/// Process-local projections of one sealed, admitted TaskIR. Never accepted on the wire.
+#[derive(Debug)]
+pub struct PreparedOperatorTask {
+    pub summary: OperatorTaskExecutionSummary,
+    pub preview: OperatorTaskExecutionPreview,
+    pub admission_report: crate::OperatorTaskAdmissionReport,
+}
+
+#[derive(Debug)]
+pub enum OperatorTaskPreparationError {
+    Digest(OperatorTaskDigestError),
+    Summary(OperatorTaskSummaryError),
+    Admission(Box<crate::OperatorTaskAdmissionReport>),
+}
+
+impl PreparedOperatorTask {
+    pub fn verify(task: &Value) -> Result<Self, OperatorTaskPreparationError> {
+        use OperatorTaskPreparationError::*;
+        let digest = verified_digest(task).map_err(Digest)?;
+        let summary = summarize(task, Some(digest)).map_err(Summary)?;
+        let admission_report = crate::build_operator_task_admission_report(task, &summary);
+        if !admission_report.accepted {
+            return Err(Admission(Box::new(admission_report)));
+        }
+        let preview = preview_from_summary(task, &summary);
+        Ok(Self {
+            summary,
+            preview,
+            admission_report,
         })
     }
 }
@@ -140,6 +179,13 @@ pub fn summarize_operator_task_execution(
 pub fn summarize_operator_task_execution_checked(
     task: &Value,
 ) -> Result<OperatorTaskExecutionSummary, OperatorTaskSummaryError> {
+    summarize(task, None)
+}
+
+fn summarize(
+    task: &Value,
+    verified: Option<String>,
+) -> Result<OperatorTaskExecutionSummary, OperatorTaskSummaryError> {
     let schema_version = required_string(task, &["schema_version"])?;
     if schema_version != OPERATOR_TASK_IR_SCHEMA {
         return Err(OperatorTaskSummaryError::invalid(format!(
@@ -147,8 +193,29 @@ pub fn summarize_operator_task_execution_checked(
         )));
     }
 
-    let task_digest =
-        compute_operator_task_digest(task).map_err(OperatorTaskSummaryError::invalid)?;
+    if required_string(task, &["execution_program", "schema_version"])?
+        != OPERATOR_EXECUTION_PROGRAM_SCHEMA
+    {
+        return Err(OperatorTaskSummaryError::invalid(format!(
+            "execution_program.schema_version must be {OPERATOR_EXECUTION_PROGRAM_SCHEMA}"
+        )));
+    }
+    if task
+        .pointer("/operator/execution")
+        .is_some_and(|v| !v.is_object() && !v.is_null())
+        || task
+            .get("runtime_hints")
+            .is_some_and(|v| !v.is_object() && !v.is_null())
+    {
+        return Err(OperatorTaskSummaryError::invalid(
+            "invalid operator execution or runtime hints",
+        ));
+    }
+
+    let task_digest = match verified {
+        Some(digest) => digest,
+        None => compute_operator_task_digest(task).map_err(OperatorTaskSummaryError::invalid)?,
+    };
     let operator_id = required_string(task, &["operator", "id"])?.to_string();
     let operator_kind = required_string(task, &["operator", "kind"])?.to_string();
     let program_id = required_string(task, &["execution_program", "program_id"])?.to_string();
@@ -160,6 +227,20 @@ pub fn summarize_operator_task_execution_checked(
         required_string(task, &["execution_program", "entrypoint", "kind"])?.to_string();
     let entrypoint_name =
         required_string(task, &["execution_program", "entrypoint", "name"])?.to_string();
+    // A malformed pin must not collapse into the legacy, unversioned route.
+    for binding in [
+        &task["operator"]["execution"],
+        &task["execution_program"],
+        &task["runtime_hints"],
+    ] {
+        for field in ["package_ref", "package_version"] {
+            if !binding[field].is_null() && !binding[field].is_string() {
+                return Err(OperatorTaskSummaryError::invalid(format!(
+                    "invalid operator task {field}"
+                )));
+            }
+        }
+    }
     let package_ref = optional_string(task, &["execution_program", "package_ref"]);
     let package_version = optional_string(task, &["execution_program", "package_version"]);
     let authority_mode = optional_string(task, &["runtime_hints", "authority_mode"]);
@@ -167,7 +248,10 @@ pub fn summarize_operator_task_execution_checked(
     let cache_scope = optional_string(task, &["runtime_hints", "cache_scope"]);
     let agent_fetchable = optional_bool(task, &["runtime_hints", "agent_fetchable"]);
 
-    if program_id != operator_id || program_kind != operator_kind {
+    if program_id != operator_id
+        || program_kind != operator_kind
+        || crate::OperatorKind::from_task_kind(&program_kind).is_none()
+    {
         return Err(OperatorTaskSummaryError::new(
             OperatorTaskSummaryErrorCode::ProgramMismatch,
             "operator task execution program does not match operator",
@@ -205,19 +289,22 @@ pub fn summarize_operator_task_execution_checked(
         package_version.as_deref(),
     )?;
 
+    let solver_rpc = if program_kind == "solver" {
+        builtin_solver_rpc(&operator_id)
+    } else {
+        None
+    };
+    // Leave unbundled, unknown RPCs visible to capability negotiation (which
+    // can report "operator_id" unsupported). Packages cannot invent an RPC.
     let packaged_solver = program_kind == "solver"
-        && abi_kind == "operator_task"
-        && package_ref.as_deref().is_some_and(|value| {
-            ["bundle://", "orchestra://"].iter().any(|prefix| {
-                value
-                    .strip_prefix(prefix)
-                    .is_some_and(|path| !path.trim().is_empty())
-            })
-        })
-        && package_version
-            .as_deref()
-            .is_some_and(|version| !version.trim().is_empty())
-        && !is_builtin_solver_id(&operator_id);
+        && solver_rpc.is_none()
+        && (package_ref.is_some() || execution_mode.as_deref() != Some("agent_native"));
+    if packaged_solver && !is_pinned_package(package_ref.as_deref(), package_version.as_deref()) {
+        return Err(OperatorTaskSummaryError::new(
+            OperatorTaskSummaryErrorCode::ExecutionAbiMismatch,
+            "external solver requires a versioned bundle or Orchestra package",
+        ));
+    }
     validate_execution_abi(
         &program_kind,
         &runtime_protocol,
@@ -226,12 +313,27 @@ pub fn summarize_operator_task_execution_checked(
         packaged_solver,
     )?;
 
+    // A library-managed descriptor can be resolved later, a pinned one cannot.
+    validate_mirror_field(
+        "operator.execution.package_version",
+        task.pointer("/operator/execution/package_version")
+            .and_then(Value::as_str)
+            .filter(|version| !matches!(*version, "" | "library-managed")),
+        "execution_program.package_version",
+        package_version.as_deref().unwrap_or_default(),
+    )?;
+    validate_package_integrity(
+        task,
+        &abi_kind,
+        package_ref.as_deref(),
+        package_version.as_deref(),
+    )?;
+
     // Built-in solver IDs have explicit RPC names; do not ignore a contradictory
     // entrypoint simply because dispatch ultimately uses the operator ID.
-    let builtin_solver_mismatch = program_kind == "solver"
-        && crate::AgentBuiltinSolver::from_operator_id(&operator_id)
-            .is_some_and(|solver| entrypoint_name != solver.rpc_name());
-    if (abi_kind == "operator_task" && entrypoint_name != operator_id) || builtin_solver_mismatch {
+    if (abi_kind == "operator_task" && entrypoint_name != operator_id)
+        || solver_rpc.is_some_and(|method| entrypoint_name != method)
+    {
         return Err(OperatorTaskSummaryError::new(
             OperatorTaskSummaryErrorCode::EntrypointMismatch,
             "operator task entrypoint does not match operator id",
@@ -262,33 +364,40 @@ pub fn preview_operator_task_execution(
     task: &Value,
 ) -> Result<OperatorTaskExecutionPreview, OperatorTaskSummaryError> {
     let summary = summarize_operator_task_execution_checked(task)?;
-    let package_fetch_required = task_requires_package_fetch(&summary);
-    let package_readiness_gate = package_readiness_gate(&summary, package_fetch_required);
+    Ok(preview_from_summary(task, &summary))
+}
+
+pub(crate) fn preview_from_summary(
+    task: &Value,
+    summary: &OperatorTaskExecutionSummary,
+) -> OperatorTaskExecutionPreview {
+    let package_fetch_required = task_requires_package_fetch(summary);
+    let package_readiness_gate = package_readiness_gate(summary, package_fetch_required);
     let result_serialization =
         optional_string(task, &["execution_program", "abi", "output_encoding"])
             .unwrap_or_else(|| "json".to_string());
-    let dispatch_route = dispatch_route(&summary, package_fetch_required);
-    let offline_runnable = task_is_offline_runnable(&summary, package_fetch_required);
-    let dispatch_warnings = dispatch_warnings(&summary, package_fetch_required, offline_runnable);
+    let dispatch_route = dispatch_route(summary, package_fetch_required);
+    let offline_runnable = task_is_offline_runnable(summary, package_fetch_required);
+    let dispatch_warnings = dispatch_warnings(summary, package_fetch_required, offline_runnable);
 
-    Ok(OperatorTaskExecutionPreview {
-        task_digest: summary.task_digest,
-        task_id: summary.task_id,
-        operator_id: summary.operator_id,
-        operator_kind: summary.operator_kind,
+    OperatorTaskExecutionPreview {
+        task_digest: summary.task_digest.clone(),
+        task_id: summary.task_id.clone(),
+        operator_id: summary.operator_id.clone(),
+        operator_kind: summary.operator_kind.clone(),
         dispatch_route,
-        package_ref: summary.package_ref,
-        package_version: summary.package_version,
+        package_ref: summary.package_ref.clone(),
+        package_version: summary.package_version.clone(),
         package_fetch_required,
         package_readiness_gate,
         result_serialization,
-        authority_mode: summary.authority_mode,
-        execution_mode: summary.execution_mode,
-        cache_scope: summary.cache_scope,
+        authority_mode: summary.authority_mode.clone(),
+        execution_mode: summary.execution_mode.clone(),
+        cache_scope: summary.cache_scope.clone(),
         agent_fetchable: summary.agent_fetchable,
         offline_runnable,
         dispatch_warnings,
-    })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -401,10 +510,71 @@ fn canonical_number_json(number: &serde_json::Number) -> String {
     encoded
 }
 
-fn is_builtin_solver_id(operator_id: &str) -> bool {
-    let Some(name) = operator_id.strip_prefix("solve.") else {
-        return false;
-    };
+fn validate_package_integrity(
+    task: &Value,
+    abi: &str,
+    reference: Option<&str>,
+    version: Option<&str>,
+) -> Result<(), OperatorTaskSummaryError> {
+    let pin = &task["execution_program"]["package_integrity"];
+    let authored = &task["operator"]["execution"]["integrity"];
+    if !authored.is_null() {
+        let digest = match authored["algorithm"].as_str() {
+            Some("sha256") => authored["digest"].as_str(),
+            None if authored.get("algorithm").is_none() => authored["sha256"].as_str(),
+            _ => None,
+        };
+        if digest.is_none() || pin["algorithm"] != "sha256" || pin["digest"].as_str() != digest {
+            return Err(OperatorTaskSummaryError::new(
+                OperatorTaskSummaryErrorCode::MirrorMismatch,
+                "operator.execution.integrity must match execution_program.package_integrity",
+            ));
+        }
+    }
+    if pin.is_null() {
+        return Ok(());
+    }
+    if abi != "operator_task" {
+        return Err(OperatorTaskSummaryError::new(
+            OperatorTaskSummaryErrorCode::ExecutionAbiMismatch,
+            "a solver RPC cannot execute a pinned library",
+        ));
+    }
+    if !is_pinned_package(reference, version) {
+        return Err(OperatorTaskSummaryError::new(
+            OperatorTaskSummaryErrorCode::MissingField,
+            "an operator package digest requires a package reference and concrete version",
+        ));
+    }
+    if pin.as_object().map(Map::len) != Some(2)
+        || pin["algorithm"] != "sha256"
+        || !pin["digest"].as_str().is_some_and(|value| {
+            value.len() == 64
+                && value
+                    .bytes()
+                    .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+        })
+    {
+        return Err(OperatorTaskSummaryError::invalid(
+            "invalid execution_program.package_integrity",
+        ));
+    }
+    Ok(())
+}
+
+fn is_pinned_package(reference: Option<&str>, version: Option<&str>) -> bool {
+    reference.is_some_and(|value| {
+        ["bundle://", "orchestra://"].iter().any(|prefix| {
+            value
+                .strip_prefix(prefix)
+                .is_some_and(|path| !path.trim().is_empty())
+        })
+    }) && version.is_some_and(|value| !matches!(value.trim(), "" | "library-managed"))
+}
+
+fn builtin_solver_rpc(operator_id: &str) -> Option<String> {
+    use serde::de::value::{Error, StrDeserializer};
+    let name = operator_id.strip_prefix("solve.")?;
     // Reserve all native RPC solvers, not only the smaller TaskIR dispatch subset.
     // The public Stokes operator IDs predate the RPC's explicit "plane" spelling.
     let name = match name {
@@ -412,7 +582,9 @@ fn is_builtin_solver_id(operator_id: &str) -> bool {
         "stokes_flow_triangle_2d" => "stokes_flow_plane_triangle_2d",
         name => name,
     };
-    serde_json::from_value::<crate::RpcMethod>(Value::String(format!("solve_{name}"))).is_ok()
+    let method = format!("solve_{name}");
+    crate::RpcMethod::deserialize(StrDeserializer::<Error>::new(&method)).ok()?;
+    Some(method)
 }
 
 fn validate_execution_abi(

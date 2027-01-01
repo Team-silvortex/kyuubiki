@@ -1,6 +1,8 @@
 defmodule KyuubikiWeb.AnalysisSolverSubmissions do
   @moduledoc false
 
+  require KyuubikiWeb.Jobs.Lifecycle, as: Lifecycle
+
   alias KyuubikiWeb.AnalysisJobSupport
   alias KyuubikiWeb.FemModelNormalizer
   alias KyuubikiWeb.Jobs.{Job, Store}
@@ -11,13 +13,6 @@ defmodule KyuubikiWeb.AnalysisSolverSubmissions do
   @large_model_execution_timeout_ms 1_800_000
   @default_queue_timeout_ms 1_800_000
   @max_agent_progress 0.99
-  @active_stage_order %{
-    "queued" => 0,
-    "preprocessing" => 1,
-    "partitioning" => 2,
-    "solving" => 3,
-    "postprocessing" => 4
-  }
   @agent_progress_fields [
     {"stage", :stage},
     {"progress", :progress},
@@ -492,7 +487,7 @@ defmodule KyuubikiWeb.AnalysisSolverSubmissions do
   @doc false
   def apply_agent_progress(job_id, progress) when is_binary(job_id) and is_map(progress) do
     case Store.get(job_id) do
-      {:ok, %{status: status}} when status in [:completed, :failed, :cancelled] -> :ok
+      {:ok, %{status: status}} when Lifecycle.terminal?(status) -> :ok
       {:ok, job} -> apply_running_progress(job, progress)
       :error -> {:error, {:job_not_found, job_id}}
     end
@@ -516,28 +511,26 @@ defmodule KyuubikiWeb.AnalysisSolverSubmissions do
   end
 
   defp project_monotonic_stage(attrs, job) do
-    current = Atom.to_string(job.status)
+    Map.update(attrs, :stage, job.status, fn
+      "recovering" ->
+        job.status
 
-    Map.update(attrs, :stage, current, fn
-      "recovering" -> current
-      # Attempt notifications cannot publish the control-plane terminal state.
-      # Completion requires a final RPC response and successful result storage.
-      incoming when incoming in ["completed", :completed] -> "postprocessing"
-      incoming when incoming in ["failed", "cancelled", :failed, :cancelled] -> current
-      incoming -> monotonic_active_stage(current, incoming)
+      # An attempt cannot publish a terminal job before the result is committed.
+      incoming when incoming in ["completed", :completed] ->
+        :postprocessing
+
+      incoming when incoming in ["failed", "cancelled", :failed, :cancelled] ->
+        job.status
+
+      incoming ->
+        case Lifecycle.parse(incoming) do
+          {:ok, stage} ->
+            if Lifecycle.regresses?(job.status, stage), do: job.status, else: incoming
+
+          :error ->
+            incoming
+        end
     end)
-  end
-
-  defp monotonic_active_stage(current, incoming) do
-    case {@active_stage_order[current], @active_stage_order[incoming]} do
-      {current_rank, incoming_rank}
-      when is_integer(current_rank) and is_integer(incoming_rank) and
-             incoming_rank < current_rank ->
-        current
-
-      _ ->
-        incoming
-    end
   end
 
   defp project_monotonic_progress(attrs, job) do
@@ -581,7 +574,7 @@ defmodule KyuubikiWeb.AnalysisSolverSubmissions do
 
   defp terminal?(job_id) do
     case Store.get(job_id) do
-      {:ok, %{status: status}} when status in [:completed, :failed, :cancelled] -> true
+      {:ok, %{status: status}} when Lifecycle.terminal?(status) -> true
       {:ok, _job} -> false
       :error -> true
     end

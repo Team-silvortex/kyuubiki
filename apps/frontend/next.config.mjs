@@ -8,8 +8,14 @@ const nextConfig = (phase) => ({
     distDir: "out-lab-rc1",
     env: { NEXT_PUBLIC_KYUUBIKI_LAB_VERSION: candidateVersion() },
   } : phase === PHASE_DEVELOPMENT_SERVER ? {
-    // The Next.js badge covers bottom-left Workbench controls in isolated browser tests.
-    ...(process.env.KYUUBIKI_ISOLATED_UI_TEST === "1" ? { devIndicators: false } : {}),
+    ...(process.env.KYUUBIKI_ISOLATED_UI_TEST === "1" ? {
+      devIndicators: false,
+      // Each test server owns a disposable checkout. No next process can reuse its cache.
+      webpack(config) {
+        config.cache = { type: "memory" };
+        return config;
+      },
+    } : {}),
     env: { NEXT_PUBLIC_KYUUBIKI_DEV_DISPLAY_VERSION: developmentVersion() },
   } : {}),
   allowedDevOrigins: ["127.0.0.1"],

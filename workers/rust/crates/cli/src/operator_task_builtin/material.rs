@@ -21,48 +21,15 @@ struct ThermalShockConfig {
     flaw_size_field: String,
 }
 
-pub(crate) fn is_material_builtin_operator(operator_id: &str) -> bool {
-    matches!(
-        operator_id,
-        MATERIAL_MARGINS_OPERATOR
-            | MATERIAL_RANK_OPERATOR
-            | MATERIAL_SCORE_OPERATOR
-            | MATERIAL_THERMAL_SHOCK_OPERATOR
-    )
-}
+pub(super) type Handler = fn(&Value, &Value) -> Result<Value, String>;
 
-pub(crate) fn run_material_builtin_task(
-    operator_id: &str,
-    task_ir: &Value,
-) -> Result<Value, String> {
+pub(super) fn handler(operator_id: &str) -> Option<Handler> {
     match operator_id {
-        MATERIAL_MARGINS_OPERATOR => evaluate_material_margins(
-            task_ir
-                .get("input_artifact")
-                .ok_or_else(|| "missing input_artifact".to_string())?,
-            task_ir.get("config").unwrap_or(&Value::Object(Map::new())),
-        ),
-        MATERIAL_RANK_OPERATOR => rank_material_candidates(
-            task_ir
-                .get("input_artifact")
-                .ok_or_else(|| "missing input_artifact".to_string())?,
-            task_ir.get("config").unwrap_or(&Value::Object(Map::new())),
-        ),
-        MATERIAL_SCORE_OPERATOR => scoring::score_material_candidates(
-            task_ir
-                .get("input_artifact")
-                .ok_or_else(|| "missing input_artifact".to_string())?,
-            task_ir.get("config").unwrap_or(&Value::Object(Map::new())),
-        ),
-        MATERIAL_THERMAL_SHOCK_OPERATOR => evaluate_material_thermal_shock(
-            task_ir
-                .get("input_artifact")
-                .ok_or_else(|| "missing input_artifact".to_string())?,
-            task_ir.get("config").unwrap_or(&Value::Object(Map::new())),
-        ),
-        _ => Err(format!(
-            "unsupported agent-native builtin operator: {operator_id}"
-        )),
+        MATERIAL_MARGINS_OPERATOR => Some(evaluate_material_margins),
+        MATERIAL_RANK_OPERATOR => Some(rank_material_candidates),
+        MATERIAL_SCORE_OPERATOR => Some(scoring::score_material_candidates),
+        MATERIAL_THERMAL_SHOCK_OPERATOR => Some(evaluate_material_thermal_shock),
+        _ => None,
     }
 }
 

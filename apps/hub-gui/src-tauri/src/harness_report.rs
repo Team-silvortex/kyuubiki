@@ -15,7 +15,44 @@ struct Report {
     tools: Vec<Card>,
     model_calls: Vec<Call>,
     planner: Option<String>,
+    decision_recovery: Option<DecisionRecovery>,
     readout: Value,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DecisionRecovery {
+    digest: String,
+    prior_attempts: usize,
+    ceiling: usize,
+    model: String,
+}
+
+impl DecisionRecovery {
+    fn valid(&self, first: usize) -> bool {
+        (4..=8).contains(&first)
+            && (first + 4..=11).contains(&self.prior_attempts)
+            && self.ceiling == self.prior_attempts + 1
+            && self.digest.len() == 64
+            && self
+                .digest
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+            && public_model_id(&self.model)
+    }
+}
+
+// Match the Hub's publicModelId for the newly authorized decision maker.
+fn public_model_id(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    (1..=128).contains(&name.len())
+        && !name.contains("://")
+        && name.bytes().enumerate().all(|(i, b)| {
+            b.is_ascii_alphanumeric() || b == b'_' || (i > 0 && b"./:@+-".contains(&b))
+        })
+        && !(name.len() >= 32 && name.bytes().all(|b| b.is_ascii_hexdigit()))
+        && !lower.starts_with("sk-")
+        && !lower.starts_with("bearer")
 }
 
 #[derive(Deserialize)]
@@ -40,6 +77,8 @@ struct Counts {
     input: u64,
     output: u64,
 }
+
+const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -189,7 +228,11 @@ fn thermal_lineage(row: &Trial, previous: &[Trial]) -> bool {
 }
 
 pub(super) fn valid(data: &Value) -> bool {
-    if data["format"] != "kyuubiki.harness-lese/v1" {
+    if data["format"] != "kyuubiki.harness-lese/v1"
+        || data
+            .get("decisionRecovery")
+            .is_some_and(|v| !v.is_object() || data.get("planner").is_some())
+    {
         return false;
     }
     let Ok(report) = Report::deserialize(data) else {
@@ -203,7 +246,6 @@ pub(super) fn valid(data: &Value) -> bool {
         || !(1..=6).contains(&n)
         || !(1..=n).contains(&report.selection)
         || !(1..=n).contains(&report.tools.len())
-        || !(n + 1..=10).contains(&report.model_calls.len())
         || report
             .planner
             .as_ref()
@@ -214,10 +256,30 @@ pub(super) fn valid(data: &Value) -> bool {
     {
         return false;
     }
+    // Only the last receipt can jump over missing attempts, and only after
+    // all six trials. The ordinary report still needs every call in order.
+    let count = report.model_calls.len();
+    let last_round = match &report.decision_recovery {
+        Some(recovery) if n == 6 && count > 0 && recovery.valid(count - 1) => recovery.ceiling,
+        None if (n + 1..=10).contains(&count) => count,
+        _ => return false,
+    };
     for (i, call) in report.model_calls.iter().enumerate() {
-        if call.round != i + 1
+        let expected = if i + 1 == count { last_round } else { i + 1 };
+        let raw = &data["modelCalls"][i];
+        if report.decision_recovery.is_some()
+            && (!raw.is_object()
+                || raw.get("tokens").is_some_and(|v| !v.is_object())
+                || call
+                    .tokens
+                    .as_ref()
+                    .is_some_and(|t| t.input.max(t.output) > MAX_SAFE_INTEGER))
+        {
+            return false;
+        }
+        if call.round != expected
             || !(200..300).contains(&call.status)
-            || call.ms > 9_007_199_254_740_991
+            || call.ms > MAX_SAFE_INTEGER
             || call
                 .tokens
                 .as_ref()
@@ -264,6 +326,112 @@ pub(super) fn valid(data: &Value) -> bool {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    fn recovered(first: usize, prior: usize) -> Value {
+        let trials: Vec<_> = (1..=6)
+            .map(|i| {
+                json!({
+                    "trial":i, "base":0, "projectId":"p", "workerId":"rust-agent-rpc@local",
+                    "modelId":format!("m{i}"), "versionId":format!("v{i}"), "jobId":format!("j{i}"),
+                    "input":{"tool":"solve_spring_1d", "nodes":[[0,true,0],[1,false,i]],
+                             "members":[[0,1,100]]},
+                    "metrics":{"max_force":i,"max_displacement":i as f64 / 100.0},
+                    "readings":[[0],[i as f64 / 100.0]]
+                })
+            })
+            .collect();
+        let calls: Vec<_> = (1..=first)
+            .chain([prior + 1])
+            .map(|round| json!({"round":round,"ms":round*10,"status":200}))
+            .collect();
+        json!({
+            "format":"kyuubiki.harness-lese/v1", "jobGroup":"p",
+            "progress":{"phase":"done","jobs":6}, "selection":1, "trials":trials,
+            "modelCalls":calls, "readout":{"facts":vec![["label","value"];6]},
+            "decisionRecovery":{"digest":"ab01".repeat(16),"priorAttempts":prior,
+                "ceiling":prior+1,"model":"team/final-2.1:small@v1+"},
+            "tools":[{"tool":"solve_spring_1d","minNodes":2,"nodes":["x","fixed:bool","f"],
+                "members":["i","j","k"],"results":{"max_force":"N","max_displacement":"m"},
+                "nodal":{"ux":"m"}}]
+        })
+    }
+
+    #[test]
+    fn only_one_reauthorized_decision_can_follow_the_checkpoint_gap() {
+        for first in 3..=9 {
+            for prior in 7..=12 {
+                assert_eq!(
+                    valid(&recovered(first, prior)),
+                    (4..=8).contains(&first) && prior >= first + 4 && prior <= 11,
+                    "first={first}, prior={prior}"
+                );
+            }
+        }
+        let mut report = recovered(5, 11);
+        report["modelCalls"][5]["status"] = json!(299);
+        report["modelCalls"][5]["tokens"] = json!({"input":12,"output":2});
+        assert!(valid(&report));
+        for (path, value) in [
+            ("/decisionRecovery/digest", json!("A".repeat(64))),
+            ("/decisionRecovery/digest", json!("g".repeat(64))),
+            ("/decisionRecovery/digest", json!("0".repeat(63))),
+            ("/decisionRecovery/priorAttempts", json!(10)),
+            ("/decisionRecovery/ceiling", json!(11)),
+            ("/decisionRecovery/model", json!("Sk-example")),
+            ("/decisionRecovery/model", json!("BEARER-example")),
+            ("/decisionRecovery/model", json!("a".repeat(32))),
+            ("/decisionRecovery/model", json!("https://example.invalid")),
+            ("/decisionRecovery/model", json!("/leading-slash")),
+            ("/decisionRecovery/model", json!("x".repeat(129))),
+            ("/modelCalls/1/round", json!(3)),
+            ("/modelCalls/4/round", json!(11)),
+            ("/modelCalls/5/round", json!(6)),
+            ("/modelCalls/5/round", json!(13)),
+            ("/modelCalls/0/status", json!(199)),
+            ("/modelCalls/5/status", json!(300)),
+            ("/modelCalls/5/ms", json!(MAX_SAFE_INTEGER + 1)),
+            ("/modelCalls/5/tokens/input", json!(MAX_SAFE_INTEGER + 1)),
+            ("/modelCalls/5/tokens", Value::Null),
+            ("/modelCalls/5/tokens", json!([12, 2])),
+            ("/modelCalls/5", json!([12, 299, 120, null])),
+            ("/trials/5/jobId", json!("j1")),
+            ("/selection", json!(7)),
+            ("/progress/phase", json!("stopped")),
+        ] {
+            let mut bad = report.clone();
+            *bad.pointer_mut(path).unwrap() = value;
+            assert!(!valid(&bad), "{path}");
+        }
+        for path in ["/decisionRecovery", "/modelCalls/5"] {
+            let mut bad = report.clone();
+            bad.pointer_mut(path).unwrap()["extra"] = json!("not public");
+            assert!(!valid(&bad), "{path}");
+        }
+        report["planner"] = json!("another");
+        assert!(!valid(&report));
+    }
+
+    #[test]
+    fn recovery_cannot_relabel_a_partial_study_or_extend_an_ordinary_ledger() {
+        let mut partial = recovered(5, 11);
+        partial["progress"]["jobs"] = json!(5);
+        partial["trials"].as_array_mut().unwrap().pop();
+        partial["readout"]["facts"].as_array_mut().unwrap().pop();
+        assert!(!valid(&partial));
+
+        let mut ordinary = recovered(6, 11);
+        ordinary.as_object_mut().unwrap().remove("decisionRecovery");
+        assert!(!valid(&ordinary));
+        ordinary["modelCalls"][6]["round"] = json!(7);
+        assert!(valid(&ordinary));
+        for round in 8..=11 {
+            ordinary["modelCalls"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({"round":round,"ms":1,"status":200}));
+            assert_eq!(valid(&ordinary), round <= 10);
+        }
+    }
 
     #[test]
     fn thermal_export_rechecks_the_receipt_not_the_caption() {

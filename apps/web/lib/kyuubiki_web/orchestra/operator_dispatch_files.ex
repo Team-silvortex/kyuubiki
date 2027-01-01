@@ -149,7 +149,7 @@ defmodule KyuubikiWeb.Orchestra.OperatorDispatchFiles do
   defp valid_shape?(_record), do: false
 
   defdelegate fingerprint(endpoint),
-    to: KyuubikiWeb.Playground.AgentExecutionCancellation,
+    to: KyuubikiWeb.Playground.AgentExecutionIdentity,
     as: :endpoint_fingerprint
 
   defp read(path) do

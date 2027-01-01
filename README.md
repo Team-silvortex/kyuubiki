@@ -2,7 +2,7 @@
 
 # Kyuubiki
 
-**Programmable finite-element simulation · daji 3.10.6.b**
+**Programmable finite-element simulation · daji 3.10.6.c**
 
 Describe the problem in Hub, build the model in Workbench or drive it from an SDK.
 Rust Agents solve the cases. You can inspect the inputs, change the design and
@@ -32,6 +32,20 @@ This is a linear truss calculation, not a check of buckling, joints or tolerance
 the six designs fixed and changed 120 N to 120.12 N. Trials 5 and 6 crossed
 the displacement limit. Workbench returned to trial 2.
 [Compare all 12 solves and the independent check](reports/installed-optical-3106.md#two-loads-six-fixed-designs).
+
+<details>
+<summary><strong>All six solves finished, but the model never returned a choice. Now what?</strong></summary>
+
+In a separate Mac run, a new model read the six saved results without the
+old conversation. It selected trial 6 in **one request, with zero new solves**.
+We counted 11 earlier attempts against the allowance before approving the
+last one. Six attempts lacked usage details, so **12/12 is not a bill**.
+[Check the saved jobs and both exports](reports/installed-optical-cold-resume-3106.md#decision-only-recovery)
+or [see when to stop and reconcile](docs/tutorial-first-research.html#optical-final-choice).
+
+[![Reopened report: trial 6 selected using six saved results and no new solves](docs/assets/screenshots/optical-final-choice-3106.png)](reports/installed-optical-cold-resume-3106.md#decision-only-recovery)
+
+</details>
 
 <details>
 <summary><strong>Can another model finish the study after you close all three apps?</strong></summary>
@@ -260,7 +274,7 @@ This builds the request; it does not submit a solve.
 | :--- | :--- |
 | Model a structure | [First study](docs/tutorial-first-research.html) · [Compare load cases](docs/tutorial-first-research.html#load-cases) |
 | Build a pipeline | [Connect operators](docs/tutorial-composite-workflow.html) · [Create a reusable subgraph](docs/tutorial-composite-workflow.html#subgraphs) |
-| Drive the GUI | [Lese 0.5.1 for Hub, Workbench and Installer](docs/tutorial-pwdt-automation.html#leselang-compatibility) · [PWDT](docs/tutorial-pwdt-automation.html) |
+| Drive the GUI | [Lese 0.5.2 for Hub, Workbench and Installer](docs/tutorial-pwdt-automation.html#leselang-compatibility) · [PWDT](docs/tutorial-pwdt-automation.html) |
 | Run without a GUI | [Headless SDKs](docs/headless-sdks.md) · [Research agent guide](llms.txt) |
 | Run locally | [Runtime modes](docs/book-ch04-runtime-modes.html) · `make help` then `make hot-local` with prerequisites installed |
 
@@ -368,7 +382,7 @@ and keep the earlier observations without assuming the clamp behaves identically
 
 ## Project Status
 
-Source revision: **daji 3.10.6.b**. Packages and recorded installation: **3.10.6**. See the [release snapshot](releases/snapshots/3.10.6.json) and [version and evidence ledger](docs/current-line.md#version-and-evidence-ledger).
+Source revision: **daji 3.10.6.c**. Packages and recorded installation: **3.10.6**. See the [release snapshot](releases/snapshots/3.10.6.json) and [version and evidence ledger](docs/current-line.md#version-and-evidence-ledger).
 
 **Would the lightest beam still pass in 3D?** [Compare designs in Workbench](docs/tutorial-first-research.html#beam-design-sweep) or [replay the stepped-beam study](docs/tutorial-headless-rust.html#coupled-step). Of 26 shortlisted designs, 11 exceeded the 1 mm limit in at least one of the sampled 3D checks. The remaining 15 are candidates for further testing, not qualified parts.
 

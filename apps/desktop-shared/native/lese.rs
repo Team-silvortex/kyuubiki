@@ -1,6 +1,6 @@
 //! A single bounded VM per desktop process. The application owns the registered
 //! objects; the VM has no access to desktop commands, the network, or storage.
-use leselang_registered_host::{Transport, run_registered_v3};
+use leselang_registered_host::{Transport, run_registered_v3_detailed};
 use serde_json::{Value, json};
 use std::{
     sync::{
@@ -136,23 +136,17 @@ fn deliver(session: &str, reply: Option<Value>) -> Result<(), &'static str> {
 
 // Only an admission failure before the very first exchange is safe to correct.
 // VM text (including source fragments, names and argument values) stays private.
-fn rejection(source: &str, message: &str, started: bool) -> String {
+fn rejection(message: &str, syntax: Option<(&str, usize, usize)>, started: bool) -> String {
     if started {
         return "lese:transport".into();
     }
     let reason = match message {
         "syntax rejected" => {
-            // Use the VM's own pinned grammar only on the error path. Spans are
-            // byte offsets; the editor and the model need 1-based characters.
-            let tree = leselang_syntax::parse(source);
-            if let Some(first) = tree.diagnostics.first()
-                && let Some(prefix) = source.get(..first.span.start)
-                && let Some(code) = first.code.strip_prefix("LSE")
+            if let Some((code, line, column)) = syntax
+                && let Some(code) = code.strip_prefix("LSE")
                 && code.len() == 4
                 && code.bytes().all(|b| b.is_ascii_digit())
             {
-                let line = prefix.bytes().filter(|&b| b == b'\n').count() + 1;
-                let column = prefix.rsplit('\n').next().unwrap_or("").chars().count() + 1;
                 return format!("lese:admission:lse{code}:{line}:{column}");
             }
             "syntax"
@@ -204,11 +198,16 @@ fn execute(
         dispatch,
         started: false,
     };
-    let result = run_registered_v3(&mut wire, start.as_bytes());
+    let result = run_registered_v3_detailed(&mut wire, start.as_bytes(), None);
     if !wire.is_live() {
         return Err(CLOSED.into());
     }
-    result.map_err(|message| rejection(&source, &message, wire.started))
+    result.map_err(|error| {
+        let syntax = error
+            .first_syntax()
+            .map(|(code, range)| (code, range.start.line, range.start.column));
+        rejection(&error.to_string(), syntax, wire.started)
+    })
 }
 
 // Hub and Installer both use a "main" webview. The native binary, not
@@ -295,6 +294,10 @@ mod tests {
                 "  gui.find(name: \"梁\", unexpected)".chars().count()
             )
         );
+        assert_eq!(
+            reject("fn main() = \"草稿\u{1f980}\r\n今天\\q完成\""),
+            "lese:admission:lse1108:2:3"
+        );
         let deep = format!(
             "fn main() = {}true{}",
             "bind(x: true, body: ".repeat(20),
@@ -332,18 +335,19 @@ mod tests {
             reject("fn main() = gui.find(name: \"private\")"),
             "lese:admission:result"
         );
+        let syntax = Some(("LSE1108", 2, 3));
         assert_eq!(
-            rejection(invalid, "syntax rejected: private", false),
+            rejection("syntax rejected: private", syntax, false),
             "lese:transport"
         );
-        assert_eq!(
-            rejection(invalid, "syntax rejected", true),
-            "lese:transport"
-        );
+        assert_eq!(rejection("syntax rejected", syntax, true), "lese:transport");
+        let exchanges = std::cell::Cell::new(0);
         let report = execute(scope, "fn main() = true".into(), json!({}), |_| {
+            exchanges.set(exchanges.get() + 1);
             Err("syntax rejected".into())
         })
         .unwrap();
+        assert_eq!(exchanges.get(), 1);
         let failure: Value = serde_json::from_str(&report).unwrap();
         assert_eq!(failure["status"], "failed");
         assert_eq!(failure["possible_partial_effects"], true);

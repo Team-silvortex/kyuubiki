@@ -10,7 +10,8 @@ import { requestModelContent, ModelRequestError } from "./hub-model-protocol.js"
 import { runStudyVisit } from "./hub-study-channel.js";
 import { inspectRoute, inspectionIssue } from "./hub-lese-route.js";
 import { studyTurns } from "./hub-lese-turn.js";
-import { harnessHandoff } from "./hub-harness-handoff.js";
+import { harnessHandoff, resumeShortfall } from "./hub-harness-handoff.js";
+import { handoffAt } from "./shared/harness-checkpoint.js";
 
 const ensure=ok=>{ if (!ok) throw Error("harness:unconfirmed"); };
 export function harnessIssue(error,phase) {
@@ -30,12 +31,35 @@ export function harnessIssue(error,phase) {
 }
 
 export function createHarnessPlanner({connection,goal,signal,record,notify,invoke,authoredLese=false,
-  request=requestModelContent,startingCalls=0,archive},methods,check) {
+  request=requestModelContent,startingCalls=0,archive,decisionRecovery,precharge},methods,check) {
   let calls=startingCalls;
+  const finishOnly=!!decisionRecovery;
+  const maxCalls=finishOnly ? decisionRecovery.ceiling : harness.maxCalls;
+  if (finishOnly) ensure(authoredLese && decisionRecovery.model===connection.model &&
+    startingCalls===decisionRecovery.priorAttempts && maxCalls===startingCalls+1 && maxCalls<=12);
   const rules=requirements(goal);
+  if (rules.minTrials>harness.maxSolves)
+    throw Error("harness:trial_budget:"+rules.minTrials+":"+harness.maxSolves);
+  let drivers;
+  function checkResumeBudget(issue) {
+    if (!authoredLese || !archive) return;
+    const gap=resumeShortfall(rules.minTrials,archive.verifiedThrough,calls,!drivers);
+    if (gap) throw Error("harness:"+issue+":"+gap);
+  }
+  checkResumeBudget("resume_budget");
   async function call(messages,feedback,output) {
     check();
-    if (calls>=harness.maxCalls) throw Error("harness:call_budget");
+    if (calls>=maxCalls) throw Error("harness:call_budget");
+    // Planning can synchronously hand back control before a request exists.
+    try {
+      notify({phase:"planning",round:calls+1,feedback});
+    } finally {
+      check();
+    }
+    if (precharge) {
+      await precharge(calls+1);
+      check();
+    }
     const entry={round:++calls,model:connection.model};
     const controller=new AbortController(), stop=()=>controller.abort();
     // Saved connections wait up to 120 s in the native HTTP client. Leave
@@ -45,8 +69,6 @@ export function createHarnessPlanner({connection,goal,signal,record,notify,invok
     const at=performance.now();
     let active=true;
     try {
-      notify({phase:"planning",round:calls,feedback});
-      check();
       const reply=await request({...connection,messages,output,signal:controller.signal,
         onProgress(step) {
           if (active && !controller.signal.aborted && ["connection","request","response"].includes(step))
@@ -83,18 +105,18 @@ export function createHarnessPlanner({connection,goal,signal,record,notify,invok
         check();
         const issue=harnessIssue(error,"decode");
         if (authoredLese && error?.rejected) notify({phase:"rejected",round:calls,issue,...error.rejected});
-        if (issue===feedback || ["call_budget","unconfirmed","lese_transport"].includes(issue) ||
-            attempt===1 || calls>=harness.maxCalls) throw Error("harness:"+issue);
+        if (finishOnly || issue===feedback || ["call_budget","unconfirmed","lese_transport"].includes(issue) ||
+            attempt===1 || calls>=maxCalls) throw Error("harness:"+issue);
+        checkResumeBudget("repair_budget");
         feedback=issue;
         if (content.length<=8192) last=content;
       }
     }
   }
 
-  let drivers;
-  const env={invoke,signal,check};
+  const env={invoke,signal,check,finishOnly};
   async function prepareDrivers(ready) {
-    if (authoredLese && !drivers) {
+    if (authoredLese && !finishOnly && !drivers) {
       const {driverCard,correctedCard}=await import("./hub-harness-cards.js");
       const {checkDrivers}=await import("./hub-harness-lese.js");
       drivers=await propose(ready,(issue,last)=>correctedCard(driverCard(),last,issue),
@@ -104,11 +126,13 @@ export function createHarnessPlanner({connection,goal,signal,record,notify,invok
     }
   }
   async function next(history,ready) {
+    if (finishOnly) ensure(history.length===harness.maxSolves);
     await prepareDrivers(ready);
     const cards=authoredLese && await import("./hub-harness-cards.js");
     const compiler=authoredLese && await import("./hub-harness-lese.js");
     return propose(ready,(issue,last)=>{
-      const remaining=harness.maxCalls-calls;
+      if (finishOnly) return cards.decisionCard(goal,history);
+      const remaining=maxCalls-calls;
       const saved=archive?.verifiedThrough===history.length?archive:undefined;
       return cards ? cards.correctedCard(cards.proposalCard(goal,methods,history,remaining,issue,saved),last,issue) :
         harnessMessages(goal,methods,history,remaining,issue);
@@ -121,6 +145,7 @@ export function createHarnessPlanner({connection,goal,signal,record,notify,invok
         decode(content,16384,1000);
       }
       const decision=instruction(proposal ? proposal.raw : JSON.parse(content),methods,history,thermalLimits(goal));
+      if (finishOnly && !["finish","ask"].includes(decision.action)) throw Error("harness:decision_only");
       if (decision.action==="finish") {
         const conflict=selectionConflict(history,decision.selection,rules);
         if (conflict) {
@@ -130,7 +155,7 @@ export function createHarnessPlanner({connection,goal,signal,record,notify,invok
           throw error;
         }
       }
-      if (decision.action==="solve" && calls>=harness.maxCalls) throw Error("harness:call_budget");
+      if (decision.action==="solve" && calls>=maxCalls) throw Error("harness:call_budget");
       if (proposal) {
         const {source,fields,button}=proposal;
         notify({phase:"program",round:calls,source,fields,button});
@@ -140,7 +165,8 @@ export function createHarnessPlanner({connection,goal,signal,record,notify,invok
   }
   next.prepareDrivers=prepareDrivers;
   next.visit=(stage,control)=>{
-    if (!authoredLese) return {stage,source:visitProgram("receipt",control)};
+    if (finishOnly) ensure(stage==="inspect" || stage==="selection");
+    if (!authoredLese || finishOnly) return {stage,source:visitProgram("receipt",control)};
     ensure(drivers);
     return control ? {stage,source:drivers.activate,control} : {stage,source:drivers.observe};
   };
@@ -177,20 +203,28 @@ export async function runHarness(options) {
       notify({phase:"proposal",trial:first.trial,index:1});
     }
   } catch (error) { return failed(error); }
-  let handingBack=false;
+  if (handoff?.mode.review) notify({phase:"review"});
+  let handingBack=false, missingChecks=false;
+  function supportsSelection(data) {
+    missingChecks=data.selectionChecks!==true;
+    return !missingChecks;
+  }
   const result=await runStudyVisit({
     frame,signal,current,protocol:harness.protocol,approved,
     begin:{language,methods,approvedAt,observePause:true,thermal:thermalLimits(options.goal),
+      ...(!handoff?.mode.resume && {selectionRules:requirements(options.goal)}),
       ...(handoff && {handoff:handoff.mode})},
-    accepts:data=>data?.verifiedVersions===true && (!handoff || data.scriptBindings===true),
+    accepts:data=>data?.verifiedVersions===true && supportsSelection(data) && (!handoff || data.scriptBindings===true),
     pulseDue:elapsed=>elapsed>2000,stopWaitMs:5000,
   },port=>bindHarness({options,check,plan,first,history,blocked,failed,handoff,
     onHandoff:()=>{handingBack=true;}},port));
+  if (missingChecks && result.phase==="failed")
+    return {...result,issue:handoff?.mode.resume?"checkpoint_unsupported":"selection_unsupported"};
   if (result.phase!=="done" && handoff?.recordedThrough()) {
     result.archivedThrough=handoff.recordedThrough();
   }
   if (result.phase==="done" && result.saved)
-    return {...result,phase:"stopped",history};
+    return {...result,phase:"stopped",history,issue:handoff.pauseIssue()};
   if (result.phase==="done" && handoff?.previous())
     return {...result,previous:handoff.previous(),history};
   // The native window can disappear before the editor reports its issue.
@@ -208,7 +242,8 @@ export async function runHarness(options) {
 
 function bindHarness({options,check,plan,first,history,blocked,failed,handoff,onHandoff},{choose,settle,inactive}) {
   const {notify,signal,frame,invoke,pool}=options;
-  let phase=handoff?.mode.resume?"restore":"reserve",ended=false,paused=false,route,decision,issue,saved;
+  let phase=handoff?.mode.resume?"restore":"reserve",ended=false,paused=false,route,decision,issue,mismatchTrial,saved;
+  const finishOnly=!!handoff?.mode.finish;
   const afterTrial=handoff?.mode.resume?"record":"next";
   let viewIndex=0;
   const receipts=new Set();
@@ -240,8 +275,17 @@ function bindHarness({options,check,plan,first,history,blocked,failed,handoff,on
   const turns=studyTurns({author,carrier:frame,check:live,waitVisible,send});
   async function receive(msg) {
     if (ended) return;
-    if (msg?.type==="manual" || signal.aborted) return finish("stopped","manual");
     try {
+      // Stop revokes the next action, not a receipt for an already committed
+      // claim. Retire only the exact bookmark. Never reply with a choice.
+      if (msg?.type==="checkpointClaimed" && (phase==="read" || phase==="final_saving")) {
+        if (!signal.aborted) live();
+        ensure(handoff?.mode.resume);
+        handoff.confirmClaim(msg.ref,msg.revision);
+        if (signal.aborted) finish("stopped","manual");
+        return;
+      }
+      if (msg?.type==="manual" || signal.aborted) return finish("stopped","manual");
       live();
       if (msg.type==="pause") {
         ensure(typeof msg.paused==="boolean" && typeof msg.hidden==="boolean");
@@ -249,7 +293,7 @@ function bindHarness({options,check,plan,first,history,blocked,failed,handoff,on
         notify({phase:"pause",paused,hidden:msg.hidden});
       } else if (phase==="restore" && msg.type==="restore") {
         phase="restoring";
-        const resumed=await handoff.restore(msg.programs,live);
+        const resumed=await handoff.restore(msg.programs,live,msg.review);
         plan=createHarnessPlanner(resumed,availableTools(pool.solvers).map(t=>t.id).sort(),live);
         await plan.prepareDrivers(waitVisible);
         await waitVisible();
@@ -265,8 +309,12 @@ function bindHarness({options,check,plan,first,history,blocked,failed,handoff,on
         notify({phase:"inspected"});
         send(route.envelope);
       } else if (phase==="claim" && msg.type==="claim") {
-        phase="next";
+        phase=finishOnly?"decision_claim":"next";
         send(route.claim(msg.id));
+      } else if (phase==="decision_claim" && msg.type==="reserveDecision") {
+        ensure(msg.count===history.length);
+        phase="next";
+        send(handoff.reserveDecision());
       } else if (phase==="next" && msg.type==="checkpoint" && handoff?.mode.stopAfter===history.length) {
         ensure(msg.count===history.length);
         phase="checkpoint";
@@ -292,6 +340,7 @@ function bindHarness({options,check,plan,first,history,blocked,failed,handoff,on
       } else if (phase==="next" && msg.type==="decide") {
         ensure(msg.count===history.length && history.length!==handoff?.mode.stopAfter);
         phase="planning";
+        if (finishOnly) handoff.confirmDecision(msg.reservation);
         decision=history.length ? await plan(history,waitVisible) : first;
         await waitVisible();
         if (decision.action==="solve") {
@@ -299,7 +348,8 @@ function bindHarness({options,check,plan,first,history,blocked,failed,handoff,on
           phase="prepare";
         } else if (decision.action==="finish") {
           onHandoff();
-          phase=decision.selection===history.length?"end":"selection";
+          const restoredOnly=finishOnly || (handoff?.mode.resume && history.length===handoffAt);
+          phase=!restoredOnly && decision.selection===history.length?"end":"selection";
         } else return finish("stopped",decision.action,blocked(decision));
         send(decision);
       } else if (msg.type==="script" && ["prepare","read","viewport","visible","selection"].includes(phase)) {
@@ -355,6 +405,11 @@ function bindHarness({options,check,plan,first,history,blocked,failed,handoff,on
         turns.accept();
       } else if (msg.type==="issue" && /^[a-z_]{1,36}$/.test(msg.issue)) {
         issue=msg.issue;
+        // During restore the editor can identify a mismatch before Hub has
+        // accepted any rows. The ordinal is a diagnostic, never a receipt.
+        const count=phase==="restore" && handoff?.mode.resume ? (finishOnly?harness.maxSolves:handoffAt) : history.length;
+        mismatchTrial=issue==="result_mismatch" && Number.isInteger(msg.mismatchTrial) &&
+          msg.mismatchTrial>=1 && msg.mismatchTrial<=count ? msg.mismatchTrial : undefined;
       } else if (phase==="end" && handoff?.mode.resume && msg.type==="finalArchive") {
         ensure(msg.selection===decision.selection && msg.count===history.length);
         phase="final_saving";
@@ -371,7 +426,8 @@ function bindHarness({options,check,plan,first,history,blocked,failed,handoff,on
         ensure(decision.action==="finish" && history[decision.selection-1]);
         finish("done","done",{selection:decision.selection,note:decision.note});
       } else if (msg.type==="end" && msg.phase==="failed") {
-        finish("failed",msg.superseded?"superseded":"unconfirmed",{issue:issue??phase});
+        finish("failed",msg.superseded?"superseded":"unconfirmed",{issue:issue??phase,
+          ...(mismatchTrial && {mismatchTrial})});
       } else ensure(false);
     } catch(error) {
       if (ended) return;

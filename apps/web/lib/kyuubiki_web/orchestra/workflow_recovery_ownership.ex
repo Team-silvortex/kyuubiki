@@ -3,6 +3,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryOwnership do
 
   alias KyuubikiWeb.Orchestra.LeaseStore
   alias KyuubikiWeb.Orchestra.WorkflowRecoveryCoordinator
+  alias KyuubikiWeb.Orchestra.WorkflowRecoveryTimers
 
   def acquire(state) do
     case LeaseStore.acquire(state.lease_name, state.instance_id, state.lease_ttl_ms) do
@@ -104,9 +105,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryOwnership do
     end)
 
     state
-    |> KyuubikiWeb.Orchestra.WorkflowCancellationHandoff.clear()
-    |> KyuubikiWeb.Orchestra.WorkflowRecoveryScan.clear_completion_retries()
-    |> KyuubikiWeb.Orchestra.WorkflowRecoveryScan.clear_registry_retry()
+    |> WorkflowRecoveryTimers.clear_all()
     |> Map.merge(%{
       lease: nil,
       lease_session: nil,

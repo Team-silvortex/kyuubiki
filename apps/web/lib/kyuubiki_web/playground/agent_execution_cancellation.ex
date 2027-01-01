@@ -1,40 +1,15 @@
 defmodule KyuubikiWeb.Playground.AgentExecutionCancellation do
   @moduledoc "Exact observed-generation cancellation; never creates a pending job cancellation."
   alias KyuubikiWeb.Playground.AgentRpcTransport
-  alias KyuubikiWeb.Storage.DurableJson
+  alias KyuubikiWeb.Playground.AgentExecutionIdentity, as: Identity
 
   @schema "kyuubiki.agent-execution-cancellation/v1"
-  @max_generation 18_446_744_073_709_551_615
-  @target_fields ~w(generation job_id process_instance_id request_id)
+  @max_generation Identity.max_generation()
   @ack_fields ~w(automatic_replay_authorized cancel_registered execution_target execution_terminal_confirmed operator_package_cleanup_performed pending_cancellation_created schema_version status)
 
-  def endpoint_fingerprint(endpoint) do
-    bytes =
-      DurableJson.encode!([
-        endpoint[:id],
-        endpoint[:host],
-        endpoint[:port],
-        endpoint[:agent_session_id]
-      ])
-
-    :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
-  end
-
-  def valid_target?(target) when is_map(target) do
-    Enum.sort(Map.keys(target)) == @target_fields and
-      Enum.all?(~w(job_id process_instance_id request_id), &valid_identity?(target[&1])) and
-      target["process_instance_id"] != "unavailable" and is_integer(target["generation"]) and
-      target["generation"] in 1..@max_generation
-  end
-
-  def valid_target?(_), do: false
-
-  def valid_identity?(value) when is_binary(value) and byte_size(value) in 1..256,
-    do:
-      String.valid?(value) and String.trim(value) != "" and
-        not Regex.match?(~r/[\x{0000}-\x{001f}\x{007f}-\x{009f}]/u, value)
-
-  def valid_identity?(_), do: false
+  defdelegate endpoint_fingerprint(endpoint), to: Identity
+  defdelegate valid_target?(target), to: Identity
+  defdelegate valid_identity?(value), to: Identity
 
   def observe(job_id, request_id, {:ok, %{"solver_control" => control, "lifecycle" => lifecycle}})
       when is_map(control) and is_map(lifecycle) do

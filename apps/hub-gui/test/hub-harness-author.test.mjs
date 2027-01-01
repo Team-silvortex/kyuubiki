@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createHarnessPlanner } from "../ui/hub-harness.js";
+import { createHarnessPlanner, harnessIssue } from "../ui/hub-harness.js";
 import { driverCard, proposalCard, syntaxHint, correctedCard } from "../ui/hub-harness-cards.js";
 import { proposedAction } from "../ui/hub-harness-lese.js";
 import { harnessStatus } from "../ui/hub-harness-panel.js";
@@ -67,6 +67,75 @@ function setup(request,invoke) {
     signal:new AbortController().signal,notify:e=>events.push(e),record:e=>records.push(e),invoke,
     request:async args=>{requests.push(args);return request(args);}},methods,()=>{});
   return {planner,requests,records,events};
+}
+
+test("A three-trial Lese resume must afford new drivers, outstanding trials and finish",()=>{
+  const resume=(startingCalls,goal)=>createHarnessPlanner({
+    authoredLese:true,startingCalls,goal,archive:{verifiedThrough:3},
+    request:()=>assert.fail("unexpected model request"),
+  },methods,()=>{});
+  const six="Peak displacement ≤ 0.44 mm. Run at least 6 trials.";
+  for (const [used,goal,issue] of [
+    [6,six,"resume_budget:5:4"],
+    [7,six,"resume_budget:5:3"],
+    [7,"至少完成 5 组试算。","resume_budget:4:3"],
+  ]) {
+    assert.throws(()=>resume(used,goal),error=>
+      error.message==="harness:"+issue && harnessIssue(error,"restoring")===issue);
+  }
+  for (const [used,goal] of [[4,six],[5,six],[6,"Run at least 5 trials."],
+    [7,"Run at least 3 trials."],[7,"Check 6 load cases."]]) {
+    assert.doesNotThrow(()=>resume(used,goal));
+  }
+});
+
+test("a correction cannot spend a turn reserved for a required trial or the final selection",async()=>{
+  for (const startingCalls of [5,4]) {
+    const rounds=[];
+    const planner=createHarnessPlanner({authoredLese:true,startingCalls,goal:"Run at least 6 trials.",
+      archive:{verifiedThrough:3},connection:{model:"fixture"},signal:new AbortController().signal,
+      record:e=>rounds.push(e.round),notify(){},request:async()=>'{"activate":"incomplete"}'},methods,()=>{});
+    const blocked=startingCalls===5;
+    const issue=blocked?"repair_budget:5:4":"lese_driver_format";
+    await assert.rejects(planner.prepareDrivers(()=>{}),{message:"harness:"+issue});
+    assert.deepEqual(rounds,blocked?[6]:[5,6]);
+    if (blocked) {
+      assert.match(harnessStatus("en",{issue}),/Correction not sent.*5 model calls.*4 remain/);
+      assert.match(harnessStatus("zh-CN",{issue}),/未请求纠错.*5 次.*4 次/);
+      assert.doesNotMatch(harnessStatus("en",{issue}),/No new request|checkpoint is unchanged/);
+    }
+  }
+});
+
+for (const stage of ["notify","handoff","request","late handoff"]) {
+  test("Planning accounts only for entered requests: "+stage,async()=>{
+    const records=[],rounds=[];
+    const stopped=Error("harness:unconfirmed"), local=Error("planning notification failed");
+    let current=true,requests=0;
+    const planner=createHarnessPlanner({
+      goal:"Try",authoredLese:true,connection:{model:"fixture"},startingCalls:5,
+      signal:new AbortController().signal,record:entry=>records.push(entry.round),
+      notify(event) {
+        if (event.phase!=="planning") return;
+        rounds.push(event.round);
+        if (stage==="notify") throw local;
+        if (stage==="handoff") current=false;
+      },
+      request() {
+        requests++;
+        if (stage==="request") throw Error("transport");
+        current=false;
+        return "obsolete";
+      },
+    },methods,()=>{if (!current) throw stopped;});
+    const error=await planner.prepareDrivers(()=>{}).catch(e=>e);
+    const entered=stage==="request" || stage==="late handoff";
+    assert.deepEqual({rounds,requests,records,issue:error?.message},{
+      rounds:[6],requests:entered?1:0,records:entered?[6]:[],
+      issue:stage==="request"?"harness:provider":stage==="notify"?local.message:stopped.message,
+    });
+    if (stage!=="request") assert.equal(error,stage==="notify"?local:stopped);
+  });
 }
 
 test("Rejected drivers allow one local correction only, never a host-generated fallback",async()=>{

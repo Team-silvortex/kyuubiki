@@ -313,18 +313,73 @@ These are responsibility groups within Orchestra, not extra topology modules or
 services. Keep the coordinator as the state-machine entrypoint; do not move its
 authority into the GUI, SDK or numerical kernel.
 
+```mermaid
+flowchart TD
+  WB["Workbench: review + file actions"] --> WC["Workbench client"]
+  WC --> WR["TypeScript receipt rules"]
+  SDK["Rust client"] --> SR["Rust receipt rules"]
+  WC -->|authenticated request| API["Study session API"]
+  SDK -->|authenticated request| API
+  API -->|read current boundary| Store["Durable job + result store"]
+  API -->|start or advance| Commands["Coordinator commands"]
+  Commands -->|message| Owner["One supervised recovery server"]
+  Owner -->|observe| Reader["Job + recovery snapshot"]
+  Reader --> Store
+  Owner -->|check claim| Guard["Dispatch guard + replay policy"]
+  Owner -->|commit under lease| Store
+  Owner -->|committed execution claim| Runner["Workflow job runner"]
+  Runner -->|validate this segment| Plan["Bound graph plan"]
+  Plan -->|fresh execution| Walk["Scheduler: ready, skip or batch"]
+  Plan -->|on resume| Check["Checkpoint: verify receipt prefix"]
+  Check -->|reconstruct position| Walk
+  Walk -->|during verification only| Check
+  Walk -->|during execution only| Step["Graph runner: execute and publish"]
+  Step -->|outcomes| Walk
+  Owner -->|verified staged result| Finalize["Same runner, publish only"]
+  Step -->|progress| Commands
+  Runner -->|park| Commands
+  Finalize -->|check existing claim and result at commit| Commands
+```
+
+Arrows show request and message flow, not source imports. The runner reports
+through the same command interface that starts a segment. A validated receipt
+identifies a boundary, not a second source of execution authority.
+
 | Boundary | Existing source owner | Must remain separate |
 | --- | --- | --- |
 | Cross-client study | [Authenticated routes](../apps/web/lib/kyuubiki_web/study_session_router.ex) and [session service](../apps/web/lib/kyuubiki_web/study_sessions.ex) | A [portable receipt](workflow-graph.md#continue-one-graph-across-clients) identifies work on the original Orchestra. It does not grant access or move a database. |
 | Paused graph | [Segment and revision checks](../apps/web/lib/kyuubiki_web/orchestra/study_session.ex) and [scheduler checkpoint](../apps/web/lib/kyuubiki_web/workflow_graph_checkpoint.ex) | Only a reviewed pause may advance. The UI and SDK neither reconstruct the cursor nor supply intermediate results. |
-| API calls, lifecycle messages and recovery routing | [Coordinator](../apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_coordinator.ex) | Routes work; does not duplicate store transactions or numerical admission |
+| Execution plan | [Graph preflight](../apps/web/lib/kyuubiki_web/workflow_graph_preflight.ex) | The validated indexes, bound inputs and parallel limit live for one local execution. No new stored format, queue reservation or permission to resume. |
+| Graph order | [Scheduler](../apps/web/lib/kyuubiki_web/workflow_graph_scheduler.ex) | Chooses ready nodes, skips, whole batches and where to pause. It does not invoke operators, choose Agents or persist checkpoints. |
+| Applying a step | [Graph runner](../apps/web/lib/kyuubiki_web/workflow_graph_runner.ex) and [bounded workers](../apps/web/lib/kyuubiki_web/workflow_solve_batch.ex) | Publish in graph order after draining siblings. Execution statistics describe prior work; they cannot grant worker slots. |
+| Job lifecycle | [Job phases](../apps/web/lib/kyuubiki_web/jobs/lifecycle.ex), [jobs](../apps/web/lib/kyuubiki_web/jobs/job.ex) and [progress](../apps/web/lib/kyuubiki_web/jobs/progress_event.ex) | Queued work uses its queue budget. Paused work can be advanced or cancelled, not picked up as a stalled execution. A progress event cannot grant an Agent retry. |
+| Commands and process ownership | [Coordinator commands](../apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_coordinator.ex) and [supervised server](../apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_server.ex) | One registered process. Sending a command does not depend on a runner, database or server callback. |
+| Recovery observation | [Job reader](../apps/web/lib/kyuubiki_web/orchestra/workflow_job_reader.ex) | A recovery scan compares the observed job and runtime again at commit. A reused ID with a different creation time cannot inherit an earlier decision, even with identical result bytes. |
+| Reading a durable record | [Recovery record](../apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_record.ex) and [replay policy](../apps/web/lib/kyuubiki_web/orchestra/workflow_replay_policy.ex) | Validating an existing record is not the same as [claiming or transitioning it](../apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_envelope.ex). Unpacked execution data stays local to one operation. |
+| Describing native operators | [Native specification](../apps/web/lib/kyuubiki_web/workflow_native_operator_spec.ex) | Catalog, Task IR and checkpoint readers can inspect the same descriptor without loading the [native executor](../apps/web/lib/kyuubiki_web/workflow_native_operator_runtime.ex). |
 | Owning lease, renewal and loss | [Ownership](../apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_ownership.ex) | Permission to write is not permission to replay unknown work |
 | Runner monitoring and retirement | [Runners](../apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_runners.ex) | A dead waiter is not proof that a remote computation stopped |
+| Deferred work | [Local timers](../apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_timers.ex) and [cancellation batch rules](../apps/web/lib/kyuubiki_web/orchestra/workflow_cancellation_batch.ex) | Lease loss invalidates the old runner notification even if the process and store fence are reused. Timer cleanup never starts a recovery scan. |
 | Scan accounting and terminal/legacy reconciliation | [Scan](../apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_scan.ex) | Scan completion is not task success; plain jobs without workflow data are not inferred failed |
-| Execution claim and replay admission | [Dispatch guard](../apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_dispatch_guard.ex) | Checkpoint/journal evidence must authorize the original attempt, not a guessed replacement |
+| Execution claim and replay admission | [Dispatch guard](../apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_dispatch_guard.ex) | Keep first dispatch, explicit advance and recovery distinct. A publication retry cannot authorize graph replay. |
+| Agent selection and retry | [Routing](../apps/web/lib/kyuubiki_web/playground/agent_task_routing.ex) and [distributed recovery](../apps/web/lib/kyuubiki_web/orchestra/distributed_recovery.ex) | Only omitted policy inherits a Task IR default. A requested checkpoint with no valid proof is not permission to try a second Agent. |
+| Local dispatch vs. transport | [Task dispatch](../apps/web/lib/kyuubiki_web/playground/agent_task_dispatch.ex) owns journal and reservation failures. [RPC limits](../apps/web/lib/kyuubiki_web/playground/agent_rpc_limits.ex) computes budgets from explicit values. | A local write failure must not demote a peer or trigger replay. Only the [transport](../apps/web/lib/kyuubiki_web/playground/agent_rpc_transport.ex) opens the RPC socket. |
+| Agent availability | [Registry](../apps/web/lib/kyuubiki_web/playground/agent_registry.ex) captures time and thresholds. [Session state](../apps/web/lib/kyuubiki_web/playground/agent_session_state.ex) classifies heartbeat age. | [Public rows](../apps/web/lib/kyuubiki_web/playground/agent_registry_public.ex) and stale counts describe the same instant, not a cached decision for the next request. |
+| Agent execution identity | [Snapshot rules](../apps/web/lib/kyuubiki_web/playground/agent_execution_identity.ex) shared by [dispatch records](../apps/web/lib/kyuubiki_web/orchestra/operator_dispatch_files.ex) and [cancellation intent](../apps/web/lib/kyuubiki_web/orchestra/workflow_cancellation_intent.ex) | A matching saved fingerprint is not proof of current membership. [Delivery](../apps/web/lib/kyuubiki_web/playground/agent_dispatch_cancellation.ex) rechecks membership before sending. |
 | Completion checkpoint and publication | [Completion store](../apps/web/lib/kyuubiki_web/orchestra/workflow_completion_store.ex) | Durable staged evidence is distinct from final result publication |
 | Failure, expiry and cancellation | [Failure](../apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_failure.ex) and [cancellation handoff](../apps/web/lib/kyuubiki_web/orchestra/workflow_cancellation_handoff.ex) | A cancellation request or acknowledgement does not prove remote termination |
 | Atomic job/result persistence | [Jobs Store](../apps/web/lib/kyuubiki_web/jobs/store.ex) and backend transactions | Job status and the exact observed runtime must commit together, not through independent writes |
+| Schema preview vs. migration | [Storage](../apps/web/lib/kyuubiki_web/storage/storage.ex) declares the data revision and ledger name. [Shape inspection](../apps/web/lib/kyuubiki_web/storage/database_shape.ex) reads one inventory per plan. | A preview never authorizes a write. [Migrations](../apps/web/lib/kyuubiki_web/storage/database_migrations.ex) inspect again inside the transaction and validate after DDL. |
+
+The registered process name and supervisor child ID are still
+`WorkflowRecoveryCoordinator`. The application starts `WorkflowRecoveryServer`;
+in-process embedders that construct the OTP child directly must use the new
+module. API callers still send commands to the coordinator. The
+[dependency tests](../apps/web/test/kyuubiki_web/orchestra/workflow_dependency_boundaries_test.exs)
+check static local calls, not every dynamic dispatch or runtime condition.
+See the [local comparisons and limits](../reports/study-session-decoupling-20261229.md#storage-and-agent-reads)
+for the read measurements. The [job lifecycle checks](../reports/study-session-decoupling-20261229.md#job-lifecycle-and-dispatch)
+cover the remaining references, conditional writes and replay limits.
 
 Checkpoint/receipt schemas and their validators remain the contract owners.
 The stores compose those checks with lease and snapshot conditions. Ordinary

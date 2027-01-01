@@ -244,6 +244,31 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskIRTest do
              "d87818ffb27cc8f01e6a360f973ebf1d40025362b28cda0909078b99cd6139b7"
   end
 
+  test "verified execution summaries bind the original payload and enforce digest errors first" do
+    {:ok, raw} = OperatorTaskIR.build("export.summary_json", %{"items" => [0.0, 1, 2]})
+
+    for encoding <- ["kyuubiki.task-digest/fixed15-v1", "kyuubiki.task-digest/typed-ieee754-v2"] do
+      {:ok, task} = OperatorTaskIR.seal_task_digest(raw, encoding)
+      {:ok, summary} = OperatorTaskExecutionSummary.build(task)
+      assert {:ok, ^summary} = OperatorTaskExecutionSummary.verify(task)
+      assert {:ok, ^summary} = OperatorTaskExecutionSummary.verify_for_dispatch(task)
+      assert summary["task_digest"] == task["integrity"]["task_digest"]
+
+      wrong_program = put_in(task["execution_program"]["entrypoint"]["name"], "export.another")
+
+      assert {:error, {:operator_task_digest_mismatch, _}} =
+               OperatorTaskExecutionSummary.verify_for_dispatch(wrong_program)
+
+      {:ok, resealed} = OperatorTaskIR.seal_task_digest(wrong_program, encoding)
+
+      assert {:error, :operator_task_entrypoint_mismatch} =
+               OperatorTaskExecutionSummary.verify_for_dispatch(resealed)
+
+      assert {:error, :missing_operator_task_digest} =
+               OperatorTaskExecutionSummary.verify(Map.delete(task, "integrity"))
+    end
+  end
+
   test "rejects incomplete Rust-authored descriptors before task IR construction" do
     base_operator = %{
       "id" => "transform.rust_material_screen",

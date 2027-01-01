@@ -130,7 +130,64 @@ Registered built-in RPC solvers keep `kyuubiki.solver-rpc/v1`, `solver_rpc` and
 `kyuubiki.operator-execution/v1`, `operator_task` and `operator_id`. Its entrypoint
 name must equal the operator ID; mirror, digest, authority, package identity and
 host-readiness checks still apply. It cannot substitute this ABI for an existing
-native Agent built-in solver; Orchestra also reserves its registered solver IDs.
+native solver. The reserved names include RPCs with no public workflow node
+and both wire and catalog spellings of the Stokes methods. Reservation is
+not a promise that a particular Agent advertises or executes the method.
+
+Choose the binding **before** dispatch. The same operator ID can exist under
+different authorities:
+
+- **Central**: `OperatorTaskIR.build_from_descriptor/4` takes an explicit
+  `execution.package_ref` of `orchestra://operator-package/<operator_id>`.
+  Supply a concrete version and the entrypoint SHA-256 for a downloadable
+  package. A placeholder (`library-managed`) is not an external solver pin.
+  The descriptor, program and routing hints cannot silently change a pin.
+  For a **native** workflow node, use `OperatorTaskIR.build/4` with its catalog
+  ID instead. A made-up version on a central package is not a request to
+  execute the same-named native handler.
+- **Project**: install, inspect, enable the exact pin and prepare the task
+  using `ProjectOperatorOperation`. Submit it directly to the bound Agent
+  with that package activated. Orchestra can verify a `bundle://` envelope
+  but its execution endpoint returns `operator_task_requires_bound_agent`;
+  it cannot pick a pooled Agent or substitute an in-process implementation.
+
+A library pin is a digest of the **entrypoint bytes**, not the task digest
+or the manifest digest. Descriptor input accepts `execution.integrity.sha256`
+or the explicit algorithm/digest pair. In the program use only
+`package_integrity: {"algorithm":"sha256","digest":"…"}` (64 lowercase hex
+digits), a concrete version, a package reference and the `operator_task` ABI.
+A built-in RPC cannot satisfy a library pin. Recomputing a task digest does
+not repair a disagreement with a pin in its descriptor. Identity checks
+within a document are not publisher authentication.
+
+For cross-language tasks, preserve `integrity.task_digest_encoding` as issued.
+The explicit `kyuubiki.task-digest/typed-ieee754-v2` encoding requires a peer
+that advertises it. Omitting the field selects `kyuubiki.task-digest/fixed15-v1`,
+not automatic detection. Do not change the encoding to make a peer eligible.
+
+Project manifests accept the five TaskIR kinds. The older pin spelling
+`solve` stays intact in the project record but compiles to `solver`.
+A new package does not need a catalog entry to run this way. This does
+not make it discoverable in every editor or eligible for arbitrary graphs.
+
+To check the distinction with the repository template, run from
+`workers/rust` with test dependencies for `apps/web` installed:
+
+```sh
+cargo build --locked --manifest-path templates/operator-crate-template/Cargo.toml
+cargo test --locked -p kyuubiki-cli --test headless_live external_descriptor_runs_through -- --ignored
+cargo test --locked -p kyuubiki-cli --test headless_live real_rust_and_elixir_typed_tasks -- --nocapture
+```
+
+The first test uses real local Orchestra and Agent processes with a loopback
+package fixture. The ID must be absent from both the Web catalog and the
+engine registry. A mismatched version or library digest must fail before
+the first package request. For the valid task, check the receipt for
+`external_operator_package_executed`, `bound_orchestra_fetch`, the downloaded
+entrypoint digest and the original task digest, not just a successful HTTP
+status. The second checks the advertised solver names against SDK and HTTP
+preflight, then compares real native results from both authoring languages.
+Neither test exercises store login or remote publication.
 
 The optional `operator.thermal-q9-rect` package demonstrates this split without
 adding a Q9 branch to the engine. It remains partially validated: supplied nodal

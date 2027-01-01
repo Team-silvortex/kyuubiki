@@ -22,21 +22,25 @@ defmodule KyuubikiWeb.Orchestra.WorkflowTerminalCommitTest do
       changed = mutate(fixture, unquote(mutation))
 
       assert {:error, _} =
-               Scan.reconcile_terminal(fixture.id, fixture.runtime)
+               Scan.reconcile_terminal(
+                 fixture.job,
+                 fixture.runtime,
+                 :sys.get_state(Coordinator).lease
+               )
 
       assert snapshot(fixture) == changed
     end
   end
 
   for mutation <- [:cancel_job, :delete_job] do
-    @tag skip: not Storage.sqlite?()
+    @tag skip: not Storage.sql?()
     test "a concurrent #{mutation} after the runtime read wins without resurrection" do
       healthy = terminal_runtime("completed")
       fixture = terminal_runtime("completed")
       coordinator = Process.whereis(Coordinator)
-      probe = ResultReadProbe.pause(fixture.id)
+      probe = ResultReadProbe.pause(fixture.id, after_commit: true)
       task = Task.async(fn -> Coordinator.recover_now() end)
-      assert_receive {:result_read_paused, ^probe, ^coordinator, false}, 2_000
+      assert_receive {:result_read_committed, ^probe, ^coordinator, _}, 2_000
       on_exit(probe, fn -> send(coordinator, :resume_result_read) end)
 
       case unquote(mutation) do
@@ -67,15 +71,15 @@ defmodule KyuubikiWeb.Orchestra.WorkflowTerminalCommitTest do
     assert {:ok, lease} = LeaseStore.acquire("terminal-commit-#{fixture.id}", "writer", 60_000)
     on_exit(fn -> LeaseStore.release(lease) end)
     probe = AnalysisCommitFault.pause_after_job_write(fixture.id)
-    reconcile = fn -> Scan.reconcile_terminal(fixture.id, fixture.runtime) end
-    {pid, ref} = spawn_monitor(fn -> LeaseStore.with_lease(lease, reconcile) end)
+    reconcile = fn -> Scan.reconcile_terminal(fixture.job, fixture.runtime, lease) end
+    {pid, ref} = spawn_monitor(reconcile)
     on_exit(fn -> if Process.alive?(pid), do: Process.exit(pid, :kill) end)
     assert_receive {:completion_paused, ^probe, ^pid}, 2_000
     Process.exit(pid, :kill)
     assert_receive {:DOWN, ^ref, :process, ^pid, :killed}, 2_000
     Fixture.unchanged(fixture)
 
-    assert :ok = LeaseStore.with_lease(lease, reconcile)
+    assert :ok = reconcile.()
     assert {:ok, %{status: :completed}} = Store.get(fixture.id)
     assert {:ok, runtime} = AnalysisResultStore.get(fixture.id)
     assert runtime == fixture.runtime
@@ -94,7 +98,14 @@ defmodule KyuubikiWeb.Orchestra.WorkflowTerminalCommitTest do
                })
 
       retained = snapshot(fixture)
-      assert :ok = Scan.reconcile_terminal(fixture.id, fixture.runtime)
+
+      assert :ok =
+               Scan.reconcile_terminal(
+                 fixture.job,
+                 fixture.runtime,
+                 :sys.get_state(Coordinator).lease
+               )
+
       assert snapshot(fixture) == retained
     end
   end
@@ -105,13 +116,17 @@ defmodule KyuubikiWeb.Orchestra.WorkflowTerminalCommitTest do
     retained = snapshot(fixture)
 
     assert {:error, {:job_not_found, _}} =
-             Scan.reconcile_terminal(fixture.id, fixture.runtime)
+             Scan.reconcile_terminal(
+               fixture.job,
+               fixture.runtime,
+               :sys.get_state(Coordinator).lease
+             )
 
     assert snapshot(fixture) == retained
   end
 
   for mutation <- [:replace, :annotate, :delete_result] do
-    @tag skip: not Storage.sqlite?()
+    @tag skip: not Storage.sql?()
     test "a live #{mutation} after the runtime read cannot finalize a stale terminal decision" do
       healthy = terminal_runtime("completed")
       fixture = terminal_runtime("completed")
@@ -119,9 +134,9 @@ defmodule KyuubikiWeb.Orchestra.WorkflowTerminalCommitTest do
       assert {first.job_id, second.job_id} == {fixture.id, healthy.id}
       before = Coordinator.snapshot()
       coordinator = Process.whereis(Coordinator)
-      probe = ResultReadProbe.pause(fixture.id)
+      probe = ResultReadProbe.pause(fixture.id, after_commit: true)
       task = Task.async(fn -> Coordinator.recover_now() end)
-      assert_receive {:result_read_paused, ^probe, ^coordinator, false}, 2_000
+      assert_receive {:result_read_committed, ^probe, ^coordinator, _}, 2_000
       on_exit(probe, fn -> send(coordinator, :resume_result_read) end)
       changed = mutate(fixture, unquote(mutation))
       send(coordinator, :resume_result_read)

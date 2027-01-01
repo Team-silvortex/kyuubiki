@@ -225,7 +225,7 @@ mod tests {
             .collect::<Vec<_>>();
         json!({"format":"kyuubiki.stand-lese/v1","jobGroup":"p","sample":"instrument-stand","goal":goal,
             "rows":rows,"designs":designs,"brief":b,"progress":{"phase":"done","jobs":3*loads},"best":3,"bases":[0,1,1],
-            "lese":{"version":"0.5.1","model":"test","agents":["agent-1"],"programs":scripts},"modelCalls":calls})
+            "lese":{"version":crate::lese_evidence::LESE_VERSION,"model":"test","agents":["agent-1"],"programs":scripts},"modelCalls":calls})
     }
 
     #[test]

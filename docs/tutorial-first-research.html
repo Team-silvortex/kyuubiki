@@ -244,7 +244,7 @@
             pause option. Use the fixed brief below instead of the open-ended request above.
             Each visit needs approval. Both visits together allow up to 10 model calls and 6 solves.
             Calls may incur charges, even if no result is selected.</p>
-          <blockquote>Compare all six optical supports as 3D trusses in the XY plane. Run each exactly once, in this order, skipping all verified rows on resume. Coordinates in mm: n0=(0,0,0), n1=(0,-H,0), n2=(320,0,0). Fully fix n0 and n1. Fix n2 only in Z; apply -120 N in Y at n2. Two bars in order: n0 to n2 then n1 to n2. E=69 GPa for both. Rows [H mm, first area mm², second area mm²]: [190,10,10]; [190,10,9]; [190,9,9]; [190,9,10]; [188.25,10,9]; [188.226,10,9]. After each solve show the loaded node, then top view on odd trials or isometric on even trials, then focus. Peak displacement ≤ 0.45 mm. Peak axial stress ≤ 50 MPa. After all six, choose the feasible design of least member volume using unrounded values. Explain the closest margin.</blockquote>
+          <blockquote>Compare all six optical supports as 3D trusses in the XY plane. Run at least 6 trials. Run each exactly once, in this order, skipping all verified rows on resume. Coordinates in mm: n0=(0,0,0), n1=(0,-H,0), n2=(320,0,0). Fully fix n0 and n1. Fix n2 only in Z; apply -120 N in Y at n2. Two bars in order: n0 to n2 then n1 to n2. E=69 GPa for both. Rows [H mm, first area mm², second area mm²]: [190,10,10]; [190,10,9]; [190,9,9]; [190,9,10]; [188.25,10,9]; [188.226,10,9]. After each solve show the loaded node, then top view on odd trials or isometric on even trials, then focus. Peak displacement ≤ 0.45 mm. Peak axial stress ≤ 50 MPa. After all six, choose the feasible design of least member volume using unrounded values. Explain the closest margin.</blockquote>
           <ol class="docs-list">
             <li>On Hub Home, review the plan. Enable <strong>Let the model write Lese scripts</strong>
               and <strong>Pause after trial 3</strong>. Approve and wait for three saved trials.
@@ -269,9 +269,50 @@
             <figcaption>Hub in a fresh browser profile, with no local bookmark. Use the reference from
               your own paused project, not this test value. Resume opens review, not a new solve.</figcaption>
           </figure>
-          <p>Resume from one window only. A second window may still incur planning costs before the
+          <p><strong>Stopped before trial 3?</strong> A saved job is not a resume checkpoint.
+            If delivery is unknown, check provider usage before trying again.
+            <strong>Back to request</strong> does not resume the study.</p>
+          <ol class="docs-list">
+            <li>In the development build, note the project ID in the warning and the
+              <strong>Job</strong> ID under each verified trial. Choose
+              <strong>Open existing project in Workbench</strong>.</li>
+            <li>Check the project selection message separately from the original warning.
+              If selection is not confirmed, check for unsaved edits in Workbench and verify the
+              project in <strong>History → Projects</strong>. Do not start another study to find these jobs.</li>
+            <li>In <strong>History → Results</strong>, match both the project ID and the full job ID.
+              <strong>Open latest result</strong> uses the selected project. The list below still
+              includes other projects. If the list could not be verified, choose <strong>Refresh</strong>
+              before relying on it. Refreshing this list does not replace your project notes.</li>
+            <li>Selecting a project does not load its results. Save edits you want to keep
+              before opening a historical result: it changes the working copy. The editor
+              returns to <strong>Study</strong> when the result opens. To compare another job,
+              return to <strong>History → Results</strong> and match the ID again.</li>
+          </ol>
+          <figure>
+            <a href="./assets/screenshots/hub-verified-project.png">
+              <img loading="lazy" width="650" height="626" src="./assets/screenshots/hub-verified-project.png"
+                alt="Hub shows two verified job IDs, an interrupted request and a separate confirmation of the selected project."/>
+            </a>
+            <figcaption>Compare these two Job IDs with the
+              <a href="./assets/screenshots/workbench-verified-history.png">Workbench Results list from the same run</a>.
+              The newest job appears first in Workbench. Match the full ID, not the position.
+              This local test simulated a missing model response.</figcaption>
+          </figure>
+          <p>After three trials this six-trial brief needs at least five more model calls.
+            If fewer remain, Hub keeps the checkpoint and shows <strong>Review only</strong>
+            in this window. Use Workbench to inspect the saved results. Reopening Hub does not
+            replenish the allowance: an approved restart checks it again before contacting the model.</p>
+          <p>Resume from one window only. For a normal continuation, a second window may still incur planning costs before the
             project rejects its claim. If a write is uncertain, check the project's saved scripts, versions and job history before
             taking any further action. Do not resend a solve just because a reply went missing.</p>
+          <p>In the development build, <strong>4 trials verified; archive receipts for 3</strong>
+            means Hub checked the fourth result but could not confirm its archive entry.
+            Look for <code>Study-receipt-4.lese</code> in the original project and match its
+            job ID in Workbench. If only the final decision is unconfirmed, check
+            <code>Study-completed.lese</code> instead. Six results alone do not tell you
+            which trial was selected. Do not replay the old checkpoint. If the last model
+            request failed <em>before</em> a decision was saved, see
+            <a href="#optical-final-choice">Finish without solving again</a>.</p>
           <figure>
             <a href="./assets/screenshots/optical-cold-handoff-3106.png">
               <img loading="lazy" width="1280" height="1218" src="./assets/screenshots/optical-cold-handoff-3106.png"
@@ -279,6 +320,85 @@
             </a>
             <figcaption>One successful installed handoff. Two earlier studies stopped at five jobs.
               Trial 6 is a nominal comparison, not a build recommendation.</figcaption>
+          </figure>
+        </details>
+        <details id="optical-final-choice">
+          <summary>Finish without solving again (development build)</summary>
+          <p>Use this only when the original project has six verified trial receipts but
+            no final choice. A highlighted row is not a decision. If a save is unconfirmed,
+            or the project already contains <code>Study-decision.lese</code> or
+            <code>Study-completed.lese</code>, stop and check the saved record instead.
+            Do not approve another call to recover a missing report.</p>
+          <ol class="docs-list">
+            <li>In Hub Home choose <strong>Final choice only</strong>. For an older study use
+              <strong>Advanced → Study reference</strong>, paste the original reference,
+              choose <strong>Resume study</strong> and check
+              <strong>All 6 trials saved; only the final choice is missing</strong>.</li>
+            <li>Verify the project and choose the model. Count <em>all</em> earlier attempts
+              across visits, including interrupted calls and unknown deliveries. Enter that
+              total, not just the number of detailed receipts. If the total is unknown,
+              do not guess. The preview shows the previous total plus one.</li>
+            <li>Choose <strong>Approve 1 final call</strong>. Workbench checks the six
+              results first. The new model may choose among them, not request another
+              solve. A reserved call is not automatically retried, even on a timeout.</li>
+            <li>Match the selected trial and job in Workbench. In Hub look for
+              <strong>6 read back</strong> and <strong>0 new solves</strong>, then
+              <strong>Save report</strong>. You can save HTML and JSON from that same
+              completed visit without asking the model again.</li>
+          </ol>
+          <figure>
+            <a href="./assets/screenshots/optical-final-choice-3106.png">
+              <img loading="lazy" width="1160" height="1224" src="./assets/screenshots/optical-final-choice-3106.png"
+                alt="Reopened installed report showing selection 6, six reused trials, zero new solves and six attempts without details."/>
+            </a>
+            <figcaption>Here 11 prior attempts plus one final call used 12 of 12.
+              Six attempts lacked details. This is an allowance, not an invoice.</figcaption>
+          </figure>
+        </details>
+        <details id="optical-limit-review">
+          <summary>Change one limit before resuming (development build)</summary>
+          <p>Use the matching Hub, Workbench and project service. Start with a fresh
+            <a href="#optical-cold-handoff">six-trial study paused at trial 3</a>.
+            Changing how you judge a reading does not change what was measured.
+            A different load, material or geometry would need a separate check.</p>
+          <ol class="docs-list">
+            <li>In Hub choose <strong>Resume study</strong>, verify the project and model,
+              check <strong>Review and change a limit in Workbench before resuming</strong>,
+              then choose <strong>Open for review</strong>. No new model request is sent during review.</li>
+            <li>In Workbench choose <strong>Peak displacement</strong>. Enter <strong>0.44</strong>
+              in mm instead of 0.45. Trial 2 (0.44377574 mm) should change from within to over.
+              Expand <strong>View request</strong> to check the other conditions and review the remaining budget.</li>
+            <li>Choose <strong>Apply &amp; resume</strong> to use the new limit, or
+              <strong>Resume unchanged</strong> to discard the edit. Either choice allows the
+              model to continue. To stop instead, use <strong>Take over</strong>.</li>
+          </ol>
+          <figure>
+            <a href="./assets/screenshots/workbench-resume-limit.png">
+              <img loading="lazy" width="1390" height="172" src="./assets/screenshots/workbench-resume-limit.png"
+                alt="Workbench rechecks three saved readings against 0.44 mm. Only trial 2 changes status."/>
+            </a>
+            <figcaption>Isolated browser run with local Agents and a test planner. Six model requests
+              and three solves remain available, not six more trials.</figcaption>
+          </figure>
+          <p>At 0.44 mm only trials 1 and 4 qualify. Trial 4 uses 320 mm³ less member volume.
+            The development build checks your request to minimize member volume and rejects
+            trial 1 even though it passes both limits. This comparison covers only the trials you ran.
+            Check the original and revised readings in the saved report. If the project changed
+            during review, inspect the saved versions before trying again.</p>
+          <p>If Hub names a trial with a <strong>result mismatch</strong>, check that
+            trial's saved version and job in Workbench, even if it was not selected.
+            A different result can change which design qualifies. A completed report
+            lists the selection criteria before the readings and marks the chosen row.
+            <strong>Full numeric record</strong>
+            preserves the exact limits, the change and the scope of the comparison.</p>
+          <figure>
+            <a href="./assets/screenshots/harness-revised-report.png">
+              <img loading="lazy" width="864" height="926" src="./assets/screenshots/harness-revised-report.png"
+                alt="Trial 2 exceeds the new 0.44 mm limit. Trials 1 and 4 qualify; trial 4 uses less material."/>
+            </a>
+            <figcaption>Offline HTML reopened after resumption: three saved readings and three new solves.
+              Local Agents ran the six trials. The two planners and desktop messages were test fixtures,
+              not paid model calls or an installed-app acceptance run.</figcaption>
           </figure>
         </details>
       </section>

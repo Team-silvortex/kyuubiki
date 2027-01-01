@@ -2,7 +2,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowNativeResultCheckpoint do
   @moduledoc "Bounded native success receipts tied to durable attempts, never replay authority."
 
   alias KyuubikiWeb.Orchestra.{OperatorTaskCompletion, WorkflowNativeDispatchEvidence}
-  alias KyuubikiWeb.Orchestra.WorkflowRecoveryEnvelope, as: Envelope
+  alias KyuubikiWeb.Orchestra.WorkflowRecoveryRecord
   alias KyuubikiWeb.Storage.DurableJson
   alias KyuubikiWeb.WorkflowJsonBudget
 
@@ -87,8 +87,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowNativeResultCheckpoint do
   end
 
   def lookup(recovery, query, claim) do
-    with :ok <- admissible(recovery, query, claim),
-         :ok <- verify(recovery, parent(recovery)) do
+    with {:ok, _job_id} <- admissible(recovery, query, claim) do
       case get_in(recovery, [@key, "entries", query["attempt_id"]]) do
         nil ->
           :missing
@@ -103,11 +102,10 @@ defmodule KyuubikiWeb.Orchestra.WorkflowNativeResultCheckpoint do
   end
 
   def put(recovery, query, receipt, claim) do
-    with :ok <- admissible(recovery, query, claim),
-         :ok <- verify(recovery, parent(recovery)),
+    with {:ok, job_id} <- admissible(recovery, query, claim),
          {:ok, %{"status" => "executed"}} <- OperatorTaskCompletion.agent_receipt(query, receipt),
          :ok <- WorkflowJsonBudget.validate_output(receipt, "native receipt checkpoint") do
-      bucket = Map.get(recovery, @key, new_bucket(recovery))
+      bucket = Map.get_lazy(recovery, @key, fn -> new_bucket(recovery, job_id) end)
 
       if WorkflowJsonBudget.within_encoded_budget?(
            receipt,
@@ -141,12 +139,20 @@ defmodule KyuubikiWeb.Orchestra.WorkflowNativeResultCheckpoint do
   end
 
   defp admissible(recovery, query, claim) do
-    with true <- valid_claim?(claim) and Envelope.fenced?(recovery, claim),
-         :ok <- WorkflowNativeDispatchEvidence.verify(recovery, parent(recovery)),
-         true <- valid_request?(query, recovery) do
-      :ok
+    with true <- valid_claim?(claim) and WorkflowRecoveryRecord.fenced?(recovery, claim),
+         {:ok, job_id} <- WorkflowNativeDispatchEvidence.verified_parent(recovery),
+         {:ok, _producer} <- request_source(query, recovery),
+         :ok <- verify_existing(recovery, job_id) do
+      {:ok, job_id}
     else
       _ -> {:error, :invalid}
+    end
+  end
+
+  defp verify_existing(recovery, job_id) do
+    case Map.fetch(recovery, @key) do
+      :error -> :ok
+      {:ok, bucket} -> verify_bucket(bucket, recovery, job_id)
     end
   end
 
@@ -159,10 +165,10 @@ defmodule KyuubikiWeb.Orchestra.WorkflowNativeResultCheckpoint do
        else: {:ok, recovery, :not_retained}
   end
 
-  defp new_bucket(recovery),
+  defp new_bucket(recovery, job_id),
     do: %{
       "schema_version" => @schema,
-      "job_id" => parent(recovery),
+      "job_id" => job_id,
       "envelope_sha256" => recovery["envelope_sha256"],
       "entries" => %{}
     }
@@ -187,16 +193,9 @@ defmodule KyuubikiWeb.Orchestra.WorkflowNativeResultCheckpoint do
 
   defp valid_entry?({id, entry}, recovery) when is_map(entry) do
     with true <- closed?(entry, @entry) and entry["attempt_id"] == id,
-         true <- valid_request?(Map.take(entry, @request), recovery),
+         {:ok, source} <- request_source(Map.take(entry, @request), recovery),
          claim <- entry["producer_claim"],
          true <- valid_claim?(claim),
-         source <-
-           get_in(recovery, [
-             WorkflowNativeDispatchEvidence.key(),
-             "entries",
-             id,
-             "producer_claim"
-           ]),
          true <-
            claim["generation"] >= source["generation"] and claim["attempt"] >= source["attempt"],
          true <-
@@ -224,14 +223,17 @@ defmodule KyuubikiWeb.Orchestra.WorkflowNativeResultCheckpoint do
 
   defp valid_entry?(_, _), do: false
 
-  defp valid_request?(query, recovery) when is_map(query) do
-    closed?(query, @request) and
-      is_binary(query["observation_sha256"]) and
-      Regex.match?(~r/\A[0-9a-f]{64}\z/, query["observation_sha256"]) and
-      Map.take(query, @identity) in WorkflowNativeDispatchEvidence.expected(recovery)
+  defp request_source(query, recovery) when is_map(query) do
+    with true <- closed?(query, @request),
+         sha when is_binary(sha) <- query["observation_sha256"],
+         true <- Regex.match?(~r/\A[0-9a-f]{64}\z/, sha) do
+      WorkflowNativeDispatchEvidence.producer_for(recovery, Map.take(query, @identity))
+    else
+      _ -> :error
+    end
   end
 
-  defp valid_request?(_, _), do: false
+  defp request_source(_, _), do: :error
 
   defp valid_claim?(claim) when is_map(claim) do
     closed?(claim, @claim) and is_integer(claim["generation"]) and claim["generation"] > 0 and
@@ -240,9 +242,6 @@ defmodule KyuubikiWeb.Orchestra.WorkflowNativeResultCheckpoint do
   end
 
   defp valid_claim?(_), do: false
-
-  defp parent(recovery),
-    do: Envelope.execution_value(recovery, ["orchestration_context", "job_id"])
 
   defp closed?(map, keys), do: Enum.sort(Map.keys(map)) == Enum.sort(keys)
   defp seal(bucket), do: Map.put(bucket, "sha256", digest(Map.delete(bucket, "sha256")))

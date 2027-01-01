@@ -419,8 +419,9 @@ job count and observed Agent starts rather than inferring success from the UI.
 For a [segmented graph](tutorial-headless-rust.html#study-session), the
 [v1 receipt](../schemas/study-session.schema.json) identifies one job on the
 original Orchestra. Unlike a draft transfer, opening it cannot submit a new
-graph. Workbench's `lib/workbench/study-session.ts` and the Rust SDK's
-`study_session` module use the same three operations:
+graph. The [Workbench client](../apps/frontend/src/lib/workbench/study-session.ts)
+and the [Rust SDK client](../sdks/rust/src/study_session/client.rs) use the
+same three operations:
 
 | Operation | What changes |
 | --- | --- |
@@ -435,6 +436,12 @@ The controller label records the source of a segment, not permission to act.
 The host supplies a fresh connection and authority; closing it stops only its
 local observer. At completion the receiving client checks the ordered node
 outcomes against the original job before exposing results.
+
+| Concern | Where it belongs |
+| --- | --- |
+| Shape and identity | [Workbench receipt rules](../apps/frontend/src/lib/workbench/study-session-receipt.ts) and [Rust value types](../sdks/rust/src/study_session.rs) validate data without a connection. Matching revisions alone do not establish matching history. |
+| Observation | Each client owns its transport and waiting policy. Workbench validates every response before reusing an unchanged running snapshot. An interrupted wait or exhausted poll budget does not cancel the job. |
+| Human review | The [desk](../apps/frontend/src/lib/workbench/study-session-desk.ts) owns the current review, draft and file actions. The [panel](../apps/frontend/src/components/workbench/workbench-study-session.tsx) mounts long histories only while open. Collapsing them does not discard the review or change the next stop. |
 
 The [wire operations](workflow-graph.md#continue-one-graph-across-clients)
 use the original service's read and write policies independently. A receiver
@@ -453,6 +460,8 @@ restarts an isolated service on the same database. It compares each graph
 with an uninterrupted run, including the Agent start counts and the complete
 node trace except elapsed time. The [December 28 comparison](../reports/tensor-recalibration-20261228.md)
 uses a development browser and the Rust SDK, not an installed WebView.
+The [December 29 follow-up](../reports/study-session-decoupling-20261229.md)
+separates local timing samples from execution and handoff checks.
 This is not a guarantee of exactly-once
 external effects during a mid-solve crash or of migration across databases.
 
@@ -488,6 +497,129 @@ If the editor is replaced while waiting for a plan, its visit disconnects
 without waiting for the planner. Before the claim is written, the saved
 checkpoint is still available to a separately approved visit. This does
 not mean a provider cancelled or refunded a pending request.
+
+Workbench acknowledges a claim only after checking the saved revision,
+the project and the retained inventory. A matching receipt retires that
+exact Hub shortcut even if the user just pressed Stop. This receipt cannot
+authorize a new action. When the write reply is missing, Hub keeps the
+reference for reconciliation, not as proof that it is safe to try again.
+
+The [optional review](tutorial-first-research.html#optical-limit-review) runs
+after Workbench has verified the saved rows, before calling the new planner.
+Changing one explicit upper bound reclassifies the same numeric readings.
+It does not edit the model inputs or increase the call or solve allowance.
+Workbench and Hub check the effective request. A proposal to select a row
+outside the new limits is not a result. A planner can also finish from
+existing readings when those already cover the requested comparison. A
+standalone minimum such as `Run at least 6 trials.` or `至少完成 6 组试算。`
+counts verified rows, including restored ones. It never increases the grant.
+This is not evidence that the planner covered arbitrary combinations of inputs.
+Do not infer the number of solves from a list of dimensions or load cases.
+An explicit `both load cases` requires two distinct loads on the selected
+design, even without a numeric upper bound. A second design, a label change
+or renumbered joints do not count as the second load. This is a coverage
+floor, not proof that the two loads have the values the user intended.
+For the same supports, geometry and member properties, imposed temperature
+changes, prescribed temperatures and section temperature gradients are
+load cases. Moving a temperature constraint changes the design. Changing an
+unused temperature on a free node does not create a second case. A failing
+case cannot be hidden by selecting a different row for that design when
+the brief requires all load cases to pass.
+
+For a new blank study, the editor advertises `selectionChecks` before Hub
+sends the grant. Workbench receives the checked numeric limits, coverage
+requirements and supported objective, not the free-form prompt. It compares
+its own readings before switching trials or saying it finished. If the editor
+cannot check the selection, the initial planning request may already have
+been sent, but no project should be created. For resume, only the independently
+read project and confirmed amendment supply the comparison rules.
+
+With the same isolated services and pinned Lese build as the
+[cold handoff](tutorial-pwdt-automation.html#leselang-compatibility), run
+`node tests/integration/hub-harness-live.mjs spatial-earlier selection-obsolete-choice legacy-hub`.
+In the second case, check the `decision` object in the local receipt:
+the editor must reject the wrong final trial **before** a completion reply.
+The last case omits the initial rules and checks the visible explanation
+as well as zero project writes. Do not use these fixture results to report
+that mixed installed versions or a cloud model passed.
+
+In the same harness, run `selection-other selection-peer selection-late-result`.
+These change a single member value in the **read response**, without changing
+the saved jobs, IDs or summary metrics. Workbench checks all trial results
+before selection and again after awaiting a selection observation. A difference
+blocks completion, names the affected trial and clears only a conflicting
+display. On an archive check it also compares the bundle's result bodies by
+job ID against the verified editor records. These are point-in-time reads,
+not a lock on future edits or an atomic snapshot of every job.
+
+The offline HTML embeds the same JSON as the report. In new reports,
+`readout.selectionRules` contains the recognized limits, load scope, trial
+floor and objective. If the operator revised a limit, `readout.limitChange`
+retains the old and new values. Neither field is a free-form request, a
+resume token or authority to repeat a job. Do not infer omitted criteria
+from older documents. Only shorten a reading if it stays on the same side
+of every displayed threshold, including equality.
+
+For an explicit member-volume goal, such as `Minimize member volume.`,
+Hub, Workbench and the report writer reject a feasible choice when a
+verified feasible row uses less volume for the same tool and applied loads.
+Compare unrounded lengths times areas, not displayed digits. Under a load
+sweep the competing design must cover the same load set and pass every
+checked case. Equal volumes are not broken by trial order. This is a minimum
+over measured alternatives, not a mass calculation or a global optimum.
+
+Changing a saved upper bound must leave all other recognized requirements
+unchanged. A decimal inside a conditional preference does not start a new
+instruction. Compare `spatial-conditional` with `spatial-volume` in the live
+Hub probe: a conditional price clause is not an unconditional instruction
+to rank volume. The host checks the stated displacement bound in both
+cases. It neither obtains a price nor verifies the conditional cost preference.
+
+When the saved minimum requires more trials, the next planner needs at
+least one call to author the drivers, one per missing trial, and one to
+finish. Hub checks the remaining allowance before that first call. A
+six-trial request restored at three therefore needs at least five calls.
+This is a lower bound, not a guarantee: a rejected draft can spend a call.
+After a rejected draft, Hub checks again before requesting a correction.
+An accepted driver no longer costs a turn. The rejected draft still does.
+If no additional trial is required, two calls suffice to resume from
+three readings: one for new drivers and one for the decision. The ledger
+can retain four first-visit calls plus one correction each. Nine first-visit
+calls are invalid. The ordinary ten-call check covers the saved first visit
+and the current continuation. A failed visit before the claim can consume
+a request without changing the project. Hub records the highest reserved
+ordinal per reference locally before dispatch and rejects a reused ordinal.
+That counter is not in the portable bookmark, and an older client or another
+profile may have no such record. **Reconcile attempts before approving again**;
+an allowance is not a billing ledger.
+See the [installed repeat](../reports/installed-optical-cold-resume-3106.md#30-december-repeat).
+
+**[Final choice only](tutorial-first-research.html#optical-final-choice)**
+is a separate one-call approval, not a larger allowance for ordinary
+planning. It accepts revision 5 only: the original six programs, a resume
+claim, two drivers and three proposal/receipt pairs. Both hosts verify the
+original reference and the full 15-program digest. Workbench also checks
+all six current versions, inputs, jobs, result bodies and pending saves.
+No edit, driver authoring, correction turn or solve is permitted. The
+operator must account for 8–11 prior attempts, at least the archived count
+plus four and no fewer than the locally reserved total.
+
+Before contacting the model, Workbench appends a unique
+`Study-decision.lese` reservation at revision 6. Only its confirmed owner
+may use that call. There is no automatic retry on a lost reply. The selected
+job must be observed even when it was already on screen. Only a confirmed
+revision 7 containing the final Lese program and completion receipt enables
+export. Reports retain the original call ordinals and the last ordinal;
+intervening attempts without individual receipts are counted, not fabricated.
+Neither revision 6 nor 7 can be reopened as a pending decision.
+
+A matching service advertises `lese_append_heads`. The first archive uses
+`expected_heads` at revision zero. A continuation sends `append_heads`:
+the service checks the script revision, the retained scripts and bindings
+as a prefix, and every referenced model's current version in the same
+write. A missing capability must not fall back to a revision-only save.
+The editor rechecks the active archive before selecting a result; a stale
+answer must not even change the visible selection.
 On exit, outstanding archive reads are cancelled. A submitted script update
 may still commit. The old view cannot adopt its acknowledgement or declare
 the task complete after another editor replaces it.
@@ -504,10 +636,140 @@ against the independent audit, checks that neither Agent started work, and
 rejects the consumed reference after the GUI finishes. See `reader.json` and
 `reader-reused.json` in the run's evidence directory. This is a reader test,
 not a second writer or a new CLI.
+
+With `limit-volume`, compare the original receipts with independently
+delivered copies before resuming. The GET-only reader accepts reordered
+tables, but rejects a different load, member force, owning project, nodal
+reading or study kind (`reader-copies.json`). The Workbench also reads the
+current model separately. Even when the model ID and version match, its
+payload must agree with the verified trial. See `head-contents.json`,
+`bundle-version.json` and `bundle-result.json`: each identifies the
+disputed trial, with zero new calls and writes. Returning home and pasting
+the same reference must not start another approval in that session.
+
+When a reference is no longer usable, Hub shows **Review only** and the
+reason on the home screen, even with Advanced closed. Pasting that exact
+reference again or pressing Enter does not clear the restriction. Review
+the original project in Workbench. A different project is not blocked;
+cancelling a review before a claim does not consume the checkpoint. This
+is a session hint, not a lock: a fresh Hub still checks the project.
+
+An intact new visit checks all six trials. With `limit-finish`, the three
+retained readings suffice; there must be no new solve.
+
+After a successful visit the test writes the independent job, input and
+result rows to `audit.json` alongside a fingerprint of the checked report.
+To verify a separately rendered Hub HTML export, place `harness-study.html`
+beside that run's `report.json` and `audit.json`. With `DEV_EVIDENCE_DIR`
+pointing to the parent of the run (defaults to `outputs`), run
+`node tests/integration/hub-harness-reopen.mjs cold-resume-XXXXXX` using
+the actual folder name. For a differently named export, add
+`-- harness-comparison.html` after the folder name. The verifier creates a
+new receipt and does not overwrite a previous one. Reopening compares the
+visible labels, values and notes, the embedded record and the observed
+trials without an active project service. The verification receipt states
+what it checked:
+
+- `confirmed-project`: the separately observed project conclusion, ordered
+  public receipt digests, limits and visible selection scope agree.
+- `submitted-report`: the submitted export is available, but no independent
+  comparison record was collected by this fixture.
+- `not-observed`: no archived comparison was observed. A claimed amendment
+  without evidence, or an incomplete observed checkpoint, fails verification.
+
+For an installed visit, use the native observer's directory and snapshot:
+`node tests/integration/hub-harness-reopen.mjs outputs/native-harness-XXXXXX readback-N harness-study.html harness-study.json`.
+The optional last argument checks the separate JSON against the embedded
+document in addition to the project readback. A paired verification writes
+its own receipt and full-page image without replacing HTML-only evidence.
+
+This is not authentication of an export's origin or a test of the native
+save dialog.
+
 Use `race` for two contenders, `lost-claim` or `lost-solve` for missing replies,
 `detached-planning` for a replaced editor before the first continuation write,
 or `detached` to retire the editor after the last write but before confirmation.
 This uses local services and planner/IPC fixtures, not a mobile deployment.
+
+To check takeover just after a claim, use `claimed-take` in Workbench.
+`claim-stop` and `claim-stopped` press Stop in Hub immediately before and
+after delivery of the same receipt, respectively. Each checks three
+unchanged jobs, no new Agent starts and rejection of the consumed reference.
+`lost-claim` separately drops the write response; Hub must not invent a
+receipt in that case.
+
+With `KYUUBIKI_COLD_PROBE=pre-checkpoint-transport`, the fourth model
+request loses its response after two verified trials. Hub shows the
+project ID and checked count alongside the delivery warning. Use **Open
+existing project in Workbench** to select that project, not to load a
+historical model. Selection requires a matching Workbench receipt. A
+different active model, project text draft or change during lookup can
+block a switch. Check the editor first; nothing is saved on your behalf.
+
+The probe starts the regular editor on a second, empty project. Compare
+`before.json` (including `review.before`, `review.selected` and the visible
+job IDs) with `retained.json` after restart. The two saved jobs must match
+their original versions, inputs and readings, not merely the set of IDs.
+The probe first checks that selecting the project alone reads no result.
+It then opens the latest job explicitly, returns to Results and opens the
+other job by ID. Compare `review.opened` with the exported versions and
+element stresses in Pa. The display is rounded; the result read is not.
+There must be zero new Agent starts after restart. Reconcile provider usage
+separately; returning to the request is not a resume operation.
+There is no third-trial checkpoint, no automatic retry and no final report.
+The provider and desktop IPC are fixtures, not a cloud billing test.
+
+With `KYUUBIKI_COLD_PROBE=resume-budget`, two corrected proposals spend
+six calls by trial three. After restart the new visit verifies all three
+jobs and versions, but four remaining calls cannot finish this request.
+Compare `resume-budget.json` (zero new calls and writes) with
+`retained.json` (same project, zero new Agent starts). The saved reference
+is not consumed. Hub marks this reference **Review only** for the current
+window, including when pasted. Only the project ID and digest persist in
+the bookmark list. Local call ordinals and a pending-decision hint are
+separate from the bookmark. A cold visit must verify the archive again. This checks
+the study's call allowance, not provider credit.
+The two budget failure probes keep manual project review separate
+from the study. A wrong ID, missing project or unavailable library must
+not produce a selection confirmation or replace the original failure.
+
+Two controls start with exactly five calls left. `exact-budget` finishes
+three new trials and the final selection. In `repair-budget` the planner
+authors drivers but fails its first trial proposal. Four more calls would
+be required, so Hub sends no correction with only three left. The original
+three jobs remain unchanged.
+`finish-budget` repairs the initial driver pair and each of the three
+trials once. A fresh planner then uses the last two calls to select from
+three saved results under the revised 0.47 mm limit, without another solve.
+
+Three interruptions have distinct evidence. They use fixture model replies
+and desktop IPC, not a live provider:
+
+- `installer-unconfirmed`: one driver request, three restored trials, no
+  new job or archive write. Review the matching project and account for
+  the request outside the checkpoint. The negative reply does not identify
+  the cause of the inspection failure.
+- `finish-transport`: six trial receipts, 15 bound scripts, no decision.
+  Workbench is viewing #6, not endorsing it. Hub must not offer a report.
+- `lost-final`: the final write committed, but its acknowledgement was
+  lost. The independent reader finds 17 scripts. The UI cannot claim
+  either a confirmed decision or a failed write from that missing reply.
+
+For the changed-limit checks use the same runner with the following probes:
+
+- `limit`: take over without applying, then start a new visit. Tighten
+  0.45 to 0.44 mm, reject an obsolete selection and finish the remaining trials.
+- `limit-volume`: propose eligible trial 1 at 0.44 mm. Require
+  `volume_not_minimum:1:4` before a viewport change or final append. Accept
+  the corrected choice of 4, without repeating a solve.
+- `limit-keep`: discard the edited threshold and finish under the original limit.
+- `early`: reject finishing after three verified trials when six were requested.
+- `limit-finish`: a separate three-trial request can finish after adjusting
+  the limit to 0.47 mm without another solve. `limit-late` also releases a
+  second window's outdated plan after completion and checks the selected IDs.
+- `limit-conflict`: change a saved input during review, before planning.
+- `limit-write`: change a saved input while the final append is in flight.
+  The conflict must leave all three original jobs and scripts intact.
 
 ## Architectural Consequences
 

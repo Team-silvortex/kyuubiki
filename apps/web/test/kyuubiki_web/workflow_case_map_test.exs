@@ -110,6 +110,99 @@ defmodule KyuubikiWeb.WorkflowCaseMapTest do
     refute Enum.any?(joined["cases"], &Map.has_key?(&1, "placement_tags"))
   end
 
+  test "a resumed map takes its batch limit from the graph, not saved metrics" do
+    owner = self()
+
+    for limit <- [1, 2] do
+      g = put_in(graph(), ["defaults", "max_parallel_solves"], limit)
+      start = %{stop_after: 1, checkpoint: nil, receipts: []}
+      assert {:study_paused, json, rows} = run(g, payload(), &unexpected/3, start)
+      next = %{stop_after: 2, checkpoint: json, receipts: rows}
+
+      solve = fn _, model, node ->
+        send(owner, {:called, node["id"]})
+        {:ok, %{"tip_displacement" => model["value"]}}
+      end
+
+      assert {:ok, result} = run(g, payload(), solve, next)
+      stats = result["performance"]["parallel_solves"]
+      assert stats["configured_limit"] == limit
+      assert stats["max_batch_size"] == limit
+      for id <- ~w(mapped~0 mapped~1 mapped~2), do: assert_receive({:called, ^id})
+
+      # A stale or malformed metric must never grant extra worker slots.
+      forged = %{
+        "configured_limit" => 3,
+        "parallel_batches" => 0,
+        "max_batch_size" => 0,
+        "callback_overlap_ms" => 0.0
+      }
+
+      for invalid <- [forged, stats, %{}, nil] do
+        bad = Jason.decode!(json) |> Map.put("parallel_solves", invalid) |> Jason.encode!()
+
+        assert {:error, :invalid_study_checkpoint} =
+                 run(g, payload(), solve, %{next | checkpoint: bad})
+
+        refute_receive {:called, _}, 0
+      end
+    end
+  end
+
+  test "a mapped solve and ordinary siblings share a limit, not calls or measurements" do
+    [input, template] = graph()["nodes"]
+    [edge] = graph()["edges"]
+    output = %{"id" => "out", "kind" => "output", "inputs" => [port("result")]}
+
+    final = %{
+      "id" => "result",
+      "artifact_type" => "artifact/json",
+      "from" => %{"node" => "mapped", "port" => "result"},
+      "to" => %{"node" => "out", "port" => "result"}
+    }
+
+    ids = ~w(left right)
+    siblings = for id <- ids, do: %{template | "id" => id, "config" => %{}}
+    inputs = for id <- ids, do: %{edge | "id" => id, "to" => %{"node" => id, "port" => "cases"}}
+
+    g = %{
+      graph()
+      | "nodes" => [input, template] ++ siblings ++ [output],
+        "edges" => [edge, final | inputs]
+    }
+
+    for limit <- [1, 2] do
+      g = put_in(g, ["defaults", "max_parallel_solves"], limit)
+      start = %{stop_after: 2, checkpoint: nil, receipts: []}
+      solve = fn _, %{"value" => value}, _ -> {:ok, %{"tip_displacement" => value}} end
+      assert {:study_paused, first, rows} = run(g, payload(), solve, start)
+      assert Enum.map(rows, & &1["node_id"]) == ~w(input mapped)
+      resume = %{stop_after: 4, checkpoint: first, receipts: rows}
+      plain = fn _, %{"cases" => _}, %{"id" => id} when id in ["left", "right"] -> {:ok, @tip} end
+      assert {:study_paused, json, rows} = run(g, payload(), plain, resume)
+      finish = %{stop_after: 5, checkpoint: json, receipts: rows}
+      assert {:ok, result} = run(g, payload(), &unexpected/3, finish)
+      stats = result["performance"]["parallel_solves"]
+      assert result["completed_nodes"] == ~w(input mapped left right out)
+      assert stats["case_maps"] == Jason.decode!(first)["parallel_solves"]["case_maps"]
+      assert stats["max_batch_size"] == limit
+      assert stats["case_maps"]["mapped"]["case_count"] == 3
+      assert stats["parallel_batches"] == if(limit == 2, do: 2, else: 0)
+
+      saved = Jason.decode!(json)
+
+      for bad <- [
+            update_in(saved["parallel_solves"], &Map.delete(&1, "case_maps")),
+            put_in(saved["parallel_solves"]["case_maps"]["mapped"]["case_count"], 2),
+            put_in(saved["parallel_solves"]["parallel_batches"], 1),
+            put_in(saved["parallel_solves"]["callback_overlap_ms"], -1)
+          ] do
+        assert {:error, :invalid_study_checkpoint} =
+                 run(g, payload(), &unexpected/3, %{finish | checkpoint: Jason.encode!(bad)})
+      end
+    end
+  end
+
   test "nonconvergence, failed responses and missing fields cannot become a partial ranking" do
     for response <- [
           {:ok, %{}},
@@ -247,8 +340,9 @@ defmodule KyuubikiWeb.WorkflowCaseMapTest do
   defp payload, do: %{"cases" => cases(), "case_count" => 3}
   defp unexpected(_, _, _), do: flunk("unexpected dispatch")
 
-  defp run(graph, input, solve) do
+  defp run(graph, input, solve, session \\ nil) do
     WorkflowGraphRunner.run(graph, %{"input" => input},
+      study_session: session,
       execute_solve: solve,
       execute_transform: &unexpected/3,
       execute_extract: &unexpected/3,

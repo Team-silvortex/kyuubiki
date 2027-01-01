@@ -9,6 +9,12 @@ use kyuubiki_protocol::{canonical_json, verify_operator_task_digest};
 use serde_json::{Value, json};
 use std::{error::Error, fs, process::Command};
 
+#[allow(dead_code)]
+#[path = "operator_download_fixture.rs"]
+mod download;
+#[path = "operator_package.rs"]
+mod package;
+
 fn elixir_authored(inputs: &Value, scratch: &Scratch) -> Result<Vec<Value>, Box<dyn Error>> {
     let path = scratch.0.join("typed-authoring-input.json");
     fs::write(&path, serde_json::to_vec(inputs)?)?;
@@ -39,6 +45,246 @@ fn elixir_authored(inputs: &Value, scratch: &Scratch) -> Result<Vec<Value>, Box<
     Ok(serde_json::from_str(json)?)
 }
 
+// The same operator and library can also be enabled locally. That is a
+// different binding, even when a central Agent could fetch it successfully.
+fn check_local_binding(port: u16, scratch: &Scratch) -> Result<(), Box<dyn Error>> {
+    use kyuubiki_installer::{install_operator_package_into, project_operator_in};
+    use kyuubiki_protocol::{ProjectOperatorOperation as Op, ProjectOperatorRequest};
+
+    let store = scratch.0.join("bound-project");
+    install_operator_package_into(&package::template_package_root(), &store)?;
+    let project = |operation| {
+        project_operator_in(
+            &store,
+            ProjectOperatorRequest {
+                project_id: "bound".into(),
+                scope: "a".repeat(64),
+                platform: None,
+                operation,
+            },
+        )
+    };
+    let pin = project(Op::List)?
+        .installed
+        .pop()
+        .ok_or("no project package")?;
+    project(Op::Enable {
+        package: pin.clone(),
+    })?;
+    let task = project(Op::Prepare {
+        package: pin,
+        operator_id: download::PACKAGE.into(),
+        task_id: "bound-project".into(),
+        input: json!({"values":[2,4,8]}),
+        config: json!({}),
+    })?
+    .task
+    .ok_or("no project task")?;
+    let payload = json!({"task":task});
+    prepare_operator_task_payload(&payload)?;
+    let (status, verified) = http_json(
+        port,
+        "/api/v1/operator-tasks/prepare",
+        Some(payload.clone()),
+    )?;
+    assert_eq!(status, 200, "{verified}");
+    assert_eq!(verified["execution_mode"], "local_bundle");
+    assert_eq!(verified["task_digest"], task["integrity"]["task_digest"]);
+    let (status, failed) = http_json(port, "/api/v1/operator-tasks/execute", Some(payload))?;
+    assert_eq!(status, 422, "{failed}");
+    assert_eq!(failed["error_code"], "operator_task_requires_bound_agent");
+
+    let batch = json!({
+        "quality_execution_batch_contract":"kyuubiki.quality_execution_batch/v1",
+        "tasks":[{"case_id":"bound","task_ir":task}]
+    });
+    let (status, result) = http_json(
+        port,
+        "/api/v1/operator-tasks/execute-batch",
+        Some(json!({"batch":batch})),
+    )?;
+    assert_eq!(status, 200, "{result}");
+    assert_eq!(result["ok_count"], 0);
+    assert_eq!(result["error_count"], 1);
+    let failure = &result["failure_receipts"][0];
+    assert_eq!(failure["task_digest"], verified["task_digest"]);
+    assert_eq!(failure["reason_code"], failed["error_code"]);
+    assert_eq!(failure["failure_stage"], "select_execution_target");
+    assert_eq!(
+        failure["recovery"]["required_action"],
+        "submit_to_bound_project_agent"
+    );
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires Elixir and the prebuilt operator-crate-template cdylib"]
+fn external_descriptor_runs_through_orchestra_and_agent_without_builtin_registration()
+-> Result<(), Box<dyn Error>> {
+    use download::{DownloadFixture, PACKAGE};
+    use package::{template_library_path, template_packages_root};
+    use std::net::TcpListener;
+
+    assert!(!kyuubiki_engine::is_supported_workflow_operator(PACKAGE));
+    let scratch = Scratch::new()?;
+    let fixture =
+        DownloadFixture::complete(fs::read(template_library_path(&template_packages_root()))?);
+    let packages = scratch.0.join("store/packages");
+    fs::create_dir_all(&packages)?;
+    let reservation = TcpListener::bind("127.0.0.1:0")?;
+    let port = reservation.local_addr()?.port();
+    let agent = package::LiveAgent::start_orchestrated_reserved(
+        &packages,
+        &fixture.url,
+        "test-token",
+        reservation,
+    )?;
+    let server = super::live_server::start_live_server_with_described_agents(port, &scratch.0)?;
+    let (status, lookup) = http_json(server.port, &format!("/api/v1/operators/{PACKAGE}"), None)?;
+    assert_eq!(status, 404, "{lookup}");
+    assert_eq!(lookup["error"], "operator_not_found");
+    check_local_binding(server.port, &scratch)?;
+    assert_eq!(
+        fixture.request_count(),
+        0,
+        "no central fetch for local packages"
+    );
+    let inputs = json!([{
+        "operator_id":PACKAGE, "family":"template_summary", "package_version":"0.1.0",
+        "integrity":{"algorithm":"sha256","digest":fixture.digest},
+        "raw":{"values":[2.0,4.0,8.0]}, "config":{}, "task_id":"external-descriptor-live"
+    }]);
+    let tasks = elixir_authored(&inputs, &scratch)?;
+    let [task] = tasks.as_slice() else {
+        return Err("expected one compiled Task IR".into());
+    };
+    verify_operator_task_digest(task).unwrap();
+    let payload = json!({"task":task});
+    prepare_operator_task_payload(&payload)?;
+    let (status, prepared) = http_json(
+        server.port,
+        "/api/v1/operator-tasks/prepare",
+        Some(payload.clone()),
+    )?;
+    assert_eq!(status, 200, "{prepared}");
+    assert_eq!(prepared["task_digest"], task["integrity"]["task_digest"]);
+    assert_eq!(
+        fixture.request_count(),
+        0,
+        "prepare must not download packages"
+    );
+
+    // A valid digest alone cannot rebind an author's version at execution time.
+    let mut wrong_version = task.clone();
+    wrong_version["execution_program"]["package_version"] = json!("0.2.0");
+    wrong_version["runtime_hints"]["package_version"] = json!("0.2.0");
+    let mut wrong_library = task.clone();
+    wrong_library["execution_program"]["package_integrity"]["digest"] = json!("0".repeat(64));
+    for mut conflict in [wrong_version, wrong_library] {
+        seal_operator_task_digest(&mut conflict, TASK_DIGEST_TYPED_V2)?;
+        verify_operator_task_digest(&conflict).unwrap();
+        assert!(prepare_operator_task_payload(&json!({"task": &conflict})).is_err());
+        let (status, blocked) = http_json(
+            server.port,
+            "/api/v1/operator-tasks/execute",
+            Some(json!({"task":conflict})),
+        )?;
+        assert_eq!(status, 422, "{blocked}");
+        assert_eq!(blocked["error_code"], "operator_task_mirror_mismatch");
+        assert_eq!(fixture.request_count(), 0, "rejected before package fetch");
+    }
+
+    let (status, receipt) =
+        http_json(server.port, "/api/v1/operator-tasks/execute", Some(payload))?;
+    assert_eq!(status, 200, "{receipt}");
+    assert_eq!(receipt["status"], "executed", "{receipt}");
+    let result = &receipt["result"];
+    assert_eq!(result["task_digest"], prepared["task_digest"]);
+    assert_eq!(result["operator_id"], PACKAGE);
+    assert_eq!(
+        result["execution_runtime_status"],
+        "external_operator_package_executed"
+    );
+    let package = &result["operator_package_execution"];
+    assert_eq!(package["origin"], "bound_orchestra_fetch");
+    assert_eq!(package["integrity_verified"], true);
+    assert_eq!(package["entrypoint_sha256"], fixture.digest);
+    assert_eq!(
+        fixture.request_count(),
+        3,
+        "one resolve, manifest and library"
+    );
+    assert_eq!(result["result"]["summary"]["count"], 3);
+    assert_eq!(result["result"]["summary"]["sum"], 14.0);
+    let alive = agent.request("after-execute", "describe_agent", json!({}))?;
+    assert_eq!(alive["ok"], true);
+    Ok(())
+}
+
+// Check the actual wire namespace, not just the smaller list of workflow nodes.
+// This is preflight only: no project package is installed or executed here.
+fn check_solver_namespace(port: u16) -> Result<(), Box<dyn Error>> {
+    use kyuubiki_protocol::{
+        ProjectOperatorEntry, ProjectOperatorPin, RpcProtocolDescriptor,
+        build_project_operator_task,
+    };
+
+    let id = "solve.example_extension";
+    let pin = ProjectOperatorPin {
+        package_id: "example".into(),
+        package_version: "1.0.0".into(),
+        manifest_sha256: "a".repeat(64),
+        entrypoint_sha256: "b".repeat(64),
+        operators: vec![ProjectOperatorEntry {
+            operator_id: id.into(),
+            kind: "solver".into(),
+        }],
+    };
+    let task = build_project_operator_task("project", &pin, id, "preflight", json!({}), json!({}))?;
+    let prepare = |t: &Value| {
+        http_json(
+            port,
+            "/api/v1/operator-tasks/prepare",
+            Some(json!({"task":t})),
+        )
+    };
+    let sdk = prepare_operator_task_payload(&json!({"task": &task}))?;
+    assert_eq!(sdk["status"], "verified");
+    assert_eq!(sdk["task_digest"], task["integrity"]["task_digest"]);
+    let (status, result) = prepare(&task)?;
+    assert_eq!(status, 200, "{result}");
+    assert_eq!(result["task_digest"], task["integrity"]["task_digest"]);
+
+    let mut checked = 0;
+    for method in RpcProtocolDescriptor::solver_agent_default().methods {
+        let name = serde_json::to_value(method)?;
+        let Some(suffix) = name.as_str().and_then(|s| s.strip_prefix("solve_")) else {
+            continue;
+        };
+        let id = format!("solve.{suffix}");
+        let mut conflict = task.clone();
+        conflict["operator"]["id"] = json!(id);
+        conflict["execution_program"]["program_id"] = json!(id);
+        conflict["execution_program"]["entrypoint"]["name"] = json!(id);
+        seal_operator_task_digest(&mut conflict, TASK_DIGEST_TYPED_V2)?;
+        verify_operator_task_digest(&conflict).unwrap();
+        assert!(
+            prepare_operator_task_payload(&json!({"task": &conflict})).is_err(),
+            "{id}"
+        );
+        let (status, rejected) = prepare(&conflict)?;
+        assert_eq!(status, 422, "{id} {rejected}");
+        assert_eq!(
+            rejected["error_code"], "operator_task_execution_abi_mismatch",
+            "{id}"
+        );
+        checked += 1;
+    }
+    assert!(checked > 0);
+    println!("Checked solver package conflicts for {checked} RPC methods");
+    Ok(())
+}
+
 #[test]
 fn real_rust_and_elixir_typed_tasks_are_verified_independently_by_agent_and_http()
 -> Result<(), Box<dyn Error>> {
@@ -55,8 +301,34 @@ fn real_rust_and_elixir_typed_tasks_are_verified_independently_by_agent_and_http
         "task_id":format!("typed-elixir-{}",domain.name)}))
             .collect::<Vec<_>>()
     );
-    let elixir = elixir_authored(&inputs, &scratch)?;
+    // The old fixture labeled native diagnostics as a concrete central package.
+    // Preserve that input as a negative control: it must not run by ID alone.
+    let mut authored = inputs.clone();
+    let mut shadow = inputs[0].clone();
+    shadow["task_id"] = json!("typed-namesake");
+    shadow["package_version"] = json!("test-v2");
+    authored.as_array_mut().unwrap().push(shadow);
+    let mut elixir = elixir_authored(&authored, &scratch)?;
+    let remote = elixir.pop().ok_or("missing central binding control")?;
     assert_eq!(elixir.len(), DOMAINS.len());
+    check_solver_namespace(server.port)?;
+    assert_eq!(remote["runtime_hints"]["execution_mode"], "orchestra_fetch");
+    wait_for_lifecycle(&agent, "accepting", 0)?;
+    let blocked = agent.request(
+        "typed-namesake",
+        "run_operator_task_ir",
+        json!({"mode":"execute","task_ir":remote}),
+    )?;
+    assert_eq!(blocked["ok"], true, "{blocked}");
+    assert_eq!(
+        blocked["result"]["task_digest"],
+        remote["integrity"]["task_digest"]
+    );
+    assert_eq!(
+        blocked["result"]["execution_readiness"]["status"], "blocked",
+        "{blocked}"
+    );
+    assert!(blocked["result"]["result"].is_null());
 
     for (index, domain) in DOMAINS.into_iter().enumerate() {
         let raw = inputs[index]["raw"].clone();
@@ -72,6 +344,7 @@ fn real_rust_and_elixir_typed_tasks_are_verified_independently_by_agent_and_http
         seal_operator_task_digest(&mut rust, TASK_DIGEST_TYPED_V2)?;
         for task in [rust, elixir[index].clone()] {
             verify_operator_task_digest(&task).unwrap();
+            assert_eq!(task["runtime_hints"]["execution_mode"], "agent_native");
             assert!(
                 task["orchestration_context"]
                     .get("workflow_native_invocation_sha256")
@@ -96,6 +369,14 @@ fn real_rust_and_elixir_typed_tasks_are_verified_independently_by_agent_and_http
             assert_eq!(
                 response["result"]["task_digest"],
                 task["integrity"]["task_digest"]
+            );
+            assert_eq!(
+                response["result"]["operator_task_ir_status"], "executed",
+                "{response}"
+            );
+            assert_eq!(
+                response["result"]["execution_runtime_status"],
+                "agent_native_builtin_executed"
             );
             assert_eq!(response["result"]["result"], expected);
 
@@ -205,6 +486,10 @@ fn real_typed_dispatch_requires_advertisement_and_recovers_original_receipts_aft
             )?;
             assert_eq!(status, 200, "{completed}");
             assert_eq!(completed["status"], "executed", "{completed}");
+            assert_eq!(
+                completed["result"]["execution_runtime_status"],
+                "agent_native_builtin_executed"
+            );
             assert_eq!(completed["result"]["result"], expected);
             assert_eq!(completed["task_digest"], task["integrity"]["task_digest"]);
 

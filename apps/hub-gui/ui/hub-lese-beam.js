@@ -1,3 +1,4 @@
+import { leseVersion } from "./shared/lese-primer.js";
 import { beamApprovalActive,beamMission,checkedBeamIntent,checkedBeamReading,checkedGuidedProof,inspectBeamIntent,
   guidedBeam,isGuidedLoad,leseBeam } from "./shared/beam-mission.js";
 import { sameStudyHead,studyScripts } from "./shared/lese-study-assets.js";
@@ -156,7 +157,7 @@ export function bindLeseBeam({language,signal,current,approvedAt,forceN,connecti
       } else if (phase==="end" && msg.type==="end" && msg.phase==="done" && !paused) {
         ensure(versions.length===2 && (!bindScripts || archive?.revision===1));
         studyScripts(author.programs,leseBeam.programs);
-        const report=versionReport(language,forceN,versions,usage,{version:"0.5.1",model:connection.model,partner,
+        const report=versionReport(language,forceN,versions,usage,{version:leseVersion,model:connection.model,partner,
           protocol:connection.protocol,programs:author.programs,agents:route.agents,...(archive && {archive})});
         finish("done","done",{documents:{report},savedScripts:archive?.scripts.length});
       } else ensure(false);

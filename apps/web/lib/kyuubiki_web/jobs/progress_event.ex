@@ -3,7 +3,7 @@ defmodule KyuubikiWeb.Jobs.ProgressEvent do
   Streamed runtime event consumed by the orchestration layer.
   """
 
-  alias KyuubikiWeb.Jobs.Job
+  alias KyuubikiWeb.Jobs.Lifecycle
 
   @job_id_max_bytes 128
   @message_max_bytes 4_096
@@ -23,7 +23,7 @@ defmodule KyuubikiWeb.Jobs.ProgressEvent do
 
   @type t :: %__MODULE__{
           job_id: String.t(),
-          stage: Job.status(),
+          stage: Lifecycle.status(),
           progress: float(),
           residual: float() | nil,
           iteration: non_neg_integer() | nil,
@@ -47,7 +47,7 @@ defmodule KyuubikiWeb.Jobs.ProgressEvent do
     with {:ok, job_id} <- fetch_required_string(attrs, :job_id),
          {:ok, stage} <- fetch_stage(attrs),
          {:ok, progress} <- fetch_progress(attrs),
-         :ok <- validate_stage_progress(stage, progress),
+         :ok <- Lifecycle.validate_progress(stage, progress),
          {:ok, residual} <- fetch_optional_non_negative_number(attrs, :residual),
          {:ok, iteration} <- fetch_optional_integer(attrs, :iteration),
          {:ok, peak_memory} <- fetch_optional_integer(attrs, :peak_memory),
@@ -87,25 +87,11 @@ defmodule KyuubikiWeb.Jobs.ProgressEvent do
     do: {:error, {:invalid_stage, value}}
 
   defp fetch_stage(attrs) do
-    case Map.get(attrs, :stage) do
-      value when is_atom(value) ->
-        if value in Job.statuses() do
-          {:ok, value}
-        else
-          {:error, {:invalid_stage, value}}
-        end
+    value = Map.get(attrs, :stage)
 
-      value when is_binary(value) ->
-        atom = Enum.find(Job.statuses(), fn status -> Atom.to_string(status) == value end)
-
-        if atom do
-          {:ok, atom}
-        else
-          {:error, {:invalid_stage, value}}
-        end
-
-      value ->
-        {:error, {:invalid_stage, value}}
+    case Lifecycle.parse(value) do
+      {:ok, stage} -> {:ok, stage}
+      :error -> {:error, {:invalid_stage, value}}
     end
   end
 
@@ -116,13 +102,6 @@ defmodule KyuubikiWeb.Jobs.ProgressEvent do
       _ -> {:error, :invalid_progress}
     end
   end
-
-  defp validate_stage_progress(:completed, 1.0), do: :ok
-
-  defp validate_stage_progress(:completed, _progress),
-    do: {:error, :completed_progress_must_equal_one}
-
-  defp validate_stage_progress(_stage, _progress), do: :ok
 
   defp fetch_optional_message(attrs, key) do
     case Map.get(attrs, key) do

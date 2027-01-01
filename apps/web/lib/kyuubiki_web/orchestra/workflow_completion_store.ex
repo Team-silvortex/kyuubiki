@@ -1,14 +1,11 @@
 defmodule KyuubikiWeb.Orchestra.WorkflowCompletionStore do
   @moduledoc false
 
-  alias KyuubikiWeb.AnalysisResultStore
   alias KyuubikiWeb.Jobs.Store
+  alias KyuubikiWeb.Orchestra.WorkflowJobReader
   alias KyuubikiWeb.Orchestra.LeaseStore
   alias KyuubikiWeb.Orchestra.WorkflowCompletionCheckpoint, as: Checkpoint
-  alias KyuubikiWeb.Orchestra.WorkflowRecoveryDispatchGuard, as: DispatchGuard
   alias KyuubikiWeb.Orchestra.WorkflowRecoveryEnvelope, as: Envelope
-
-  @active [:queued, :preprocessing, :partitioning, :solving, :postprocessing]
 
   def stage(job_id, claim, result, lease) do
     LeaseStore.with_lease(lease, fn ->
@@ -29,46 +26,6 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCompletionStore do
       else
         false -> {:error, :stale_workflow_execution_claim}
         error -> error
-      end
-    end)
-  end
-
-  def pending(job_id, lease, publication_only? \\ false) do
-    LeaseStore.with_lease(lease, fn ->
-      with {:ok, job, runtime, recovery} <- current(job_id) do
-        case Checkpoint.read(job, recovery) do
-          {:error, :workflow_completion_checkpoint_invalid} -> {:block, job, runtime}
-          :none when publication_only? -> {:block, job, runtime}
-          result -> result
-        end
-      end
-    end)
-  end
-
-  def block_pending(job, runtime, lease) do
-    reason = :workflow_completion_checkpoint_invalid
-
-    blocked =
-      Envelope.transition(runtime[Envelope.internal_key()], "recovery_blocked", %{
-        "reason" => Atom.to_string(reason),
-        "next_action" => DispatchGuard.next_action(reason)
-      })
-
-    # Checkpoint validation depends on both job identity and the exact runtime snapshot.
-    LeaseStore.with_lease(lease, fn ->
-      with {:ok, _job} <-
-             Store.apply_progress_with_result(
-               %{
-                 job_id: job.job_id,
-                 stage: "failed",
-                 progress: 1.0,
-                 message: "workflow recovery blocked: #{reason}"
-               },
-               job,
-               runtime,
-               Map.put(runtime, Envelope.internal_key(), blocked)
-             ) do
-        {:error, {:workflow_recovery_blocked, reason}}
       end
     end)
   end
@@ -118,21 +75,10 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCompletionStore do
   end
 
   defp current(job_id) do
-    with {:ok, job} <- active_job(job_id),
-         {:ok, runtime} when is_map(runtime) <- AnalysisResultStore.get(job_id),
-         %{} = recovery <- runtime[Envelope.internal_key()] do
-      {:ok, job, runtime, recovery}
-    else
-      {:error, _} = error -> error
-      _ -> {:error, {:workflow_recovery_not_found, job_id}}
-    end
-  end
-
-  defp active_job(job_id) do
-    case Store.get(job_id) do
-      {:ok, %{status: status} = job} when status in @active -> {:ok, job}
-      {:ok, job} -> {:error, {:workflow_job_terminal, job.status}}
-      :error -> {:error, {:job_not_found, job_id}}
+    case WorkflowJobReader.active_snapshot(job_id) do
+      :error -> {:error, {:workflow_recovery_not_found, job_id}}
+      {:legacy_workflow, _job, _runtime} -> {:error, {:workflow_recovery_not_found, job_id}}
+      result -> result
     end
   end
 

@@ -1,5 +1,5 @@
 {
-  "title": "Blank project | Instrument support | Workbench | Lese 0.5.1 | javascript.registered",
+  "title": "Blank project | Instrument support | Workbench | Lese 0.5.2 | javascript.registered",
   "mission": "Create a pin-jointed planar truss for a tabletop sensor from a blank workspace. The lab specifies mount locations, supports, material and forces but no bars or sections. Choose the connectivity and each section. Reduce material volume (sum of bar length times area) subject to both limits under ALL four independent static load vectors. Try four distinct designs; use the measured responses to guide the next design. Never change load or support data to pass.",
   "brief": {
     "spanMm": 900, "loadPointMm": [450,220], "modulusGPa": 69,

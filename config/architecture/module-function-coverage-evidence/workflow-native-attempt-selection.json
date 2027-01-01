@@ -155,6 +155,7 @@
         "apps/web/lib/kyuubiki_web/playground/agent_execution_gate.ex",
         "apps/web/lib/kyuubiki_web/playground/agent_dispatch_cancellation.ex",
         "apps/web/lib/kyuubiki_web/playground/agent_execution_cancellation.ex",
+        "apps/web/lib/kyuubiki_web/playground/agent_execution_identity.ex",
         "apps/web/lib/kyuubiki_web/orchestra/workflow_job_runner.ex",
         "apps/web/lib/kyuubiki_web/orchestra/operator_dispatch_cancellation.ex",
         "apps/web/lib/kyuubiki_web/orchestra/operator_dispatch_inspection.ex",

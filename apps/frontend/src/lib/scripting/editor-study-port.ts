@@ -28,6 +28,8 @@ type Study<P,E,I> = {
   path: string;
   protocol: string;
   scriptBindings?: boolean;
+  selectionChecks?: boolean;
+  rejectedGrant?: P;
   parse(grant: Record<string, unknown>): I;
   drive(input: I, controls: StudyControls<P,E>, signal: AbortSignal): Promise<void>;
 };
@@ -147,6 +149,7 @@ export function mountEditorStudy<P,E,I>(host: Window, view: EditorStudyView<P,E>
 
   const detachGrant = listenForStudyGrant(host, study.protocol, {
     verifiedVersions: true, ...(study.scriptBindings && {scriptBindings:true}),
+    ...(study.selectionChecks && {selectionChecks:true}),
   }, (peer, grant) => {
     port = peer;
     reportPause = grant.observePause === true;
@@ -164,6 +167,7 @@ export function mountEditorStudy<P,E,I>(host: Window, view: EditorStudyView<P,E>
     let input: I;
     try { input = study.parse(grant); }
     catch {
+      if (study.rejectedGrant) frame.refresh({ progress: study.rejectedGrant });
       send({ type: "end", phase: "failed" });
       return finish("failed");
     }

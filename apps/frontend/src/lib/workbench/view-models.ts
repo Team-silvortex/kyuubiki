@@ -143,19 +143,17 @@ export function buildLibraryVersionRows({
 export function buildLibraryJobRows({
   jobs,
   updatedAtLabel,
-  hasResultLabel,
 }: {
   jobs: JobState[];
   updatedAtLabel: (value: string | undefined) => string;
-  hasResultLabel: (hasResult: boolean) => string;
 }) {
   return jobs.map((job) => ({
     id: job.job_id,
-    shortId: job.job_id.slice(0, 8),
+    projectId: job.project_id ?? null,
     status: job.status,
     statusDetail: resolveJobStatusDetailLabel(job.status_detail),
     updatedAt: updatedAtLabel(job.updated_at),
-    hasResult: hasResultLabel(Boolean(job.has_result)),
+    hasResult: job.has_result === true,
   }));
 }
 

@@ -39,6 +39,7 @@
       "apps/web/config/runtime.exs",
       "apps/web/lib/kyuubiki_web/orchestra/lease_sql_backend.ex",
       "apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_coordinator.ex",
+      "apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_server.ex",
       "apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_ownership.ex",
       "apps/web/lib/kyuubiki_web/router.ex",
       "workers/rust/crates/script-runner/src/orchestra_takeover_operational_qualification/runtime.rs",

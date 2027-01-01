@@ -39,7 +39,7 @@ fn example(force: f64, best: f64) -> Value {
         "input":{"clamp":"left","forceN":force,"modulusGPa":69,"widthMm":12,"spanMm":200},
         "limits":{"tipMm":1,"stressMPa":15},"modelCalls":calls,
         "versions":[version(1,4.,force),version(2,best,force)],
-        "lese":{"version":"0.5.1","model":"model","protocol":"chat","agents":["peer1","peer2"],
+        "lese":{"version":crate::lese_evidence::LESE_VERSION,"model":"model","protocol":"chat","agents":["peer1","peer2"],
             "programs":programs,"archive":{"projectId":"p","modelId":"m","versionId":"v2",
                 "revision":1,"scripts":files}}
     })
@@ -125,6 +125,7 @@ fn mismatches_block_a_completed_label() {
         ("/versions/1/strainEnergyJ", json!(1.478236)),
         ("/versions/0/peakStressMPa", json!(18750000)),
         ("/versions/1/workerId", json!("rust-agent-rpc@peer0")),
+        ("/lese/version", json!("0.5.1")),
         ("/lese/agents/0", json!("peer2")),
         ("/versions/1/jobId", json!("job1")),
         ("/versions/1/versionId", json!("v1")),

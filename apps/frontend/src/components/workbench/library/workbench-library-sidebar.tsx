@@ -93,9 +93,12 @@ export const WorkbenchLibrarySidebar = memo(function WorkbenchLibrarySidebar(
             activeJobId={props.activeJobId}
             jobCount={props.jobCount}
             jobRows={props.jobRows}
+            historyRead={props.historyRead}
+            onRefresh={props.onRefresh}
             labels={labels}
             mode={libraryTab}
             onOpenHistoryJob={props.onOpenHistoryJob}
+            selectedProjectId={props.selectedProjectId}
           />
         ) : null}
         {libraryTab === "samples" ? (

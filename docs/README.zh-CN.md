@@ -2,7 +2,7 @@
 
 # Kyuubiki
 
-**可编程的有限元仿真系统 · daji 3.10.6.b**
+**可编程的有限元仿真系统 · daji 3.10.6.c**
 
 在 Hub 描述需求，在 Workbench 建模，或直接用 SDK 编排研究。把工况交给 Rust Agent 求解，随时查看实际输入、修改设计，或把整套工作流交给下一位使用者。
 
@@ -19,6 +19,17 @@
 模型从空白工程提出方案，没有候选清单。Hub 把方案转成授权范围内的 Lese 操作，Installer 核对 Agent，Workbench 求解并回读每个工况。[查看解析复核方法](tutorial-first-research.html#optical-support) · [查看四项开发版试算记录](../releases/snapshots/3.10.5.json)。这是线性桁架算例，尚未校核屈曲、接头和制造公差。
 
 **只把载荷增加 0.1%，还会选第 6 组吗？** 在 Mac 安装版中固定六组尺寸，把 120 N 改为 120.12 N，第 5、6 组位移都超限了，Workbench 回到第 2 组。[对照 12 次求解和独立复算](../reports/installed-optical-3106.md#two-loads-six-fixed-designs)。
+
+<details>
+<summary><strong>六组都算完了，模型却没返回最终选择，还要重算吗？</strong></summary>
+
+不用。在另一次 Mac 候选安装版实测中，新模型没有拿到旧对话，只根据工程里的目标和六组已核对的结果选出了第 6 组。**新增 1 次模型请求，新增求解 0 次**。批准前先计入此前的 11 次尝试，其中 6 次缺少用量明细，所以报告里的 **12/12 是调用额度，不是账单**。
+
+[核对六组任务与两份导出报告](../reports/installed-optical-cold-resume-3106.md#decision-only-recovery) · [判断能否只补终选，什么时候必须先核对存档](tutorial-first-research.html#optical-final-choice)
+
+[![重开的报告：选中第 6 组，读回六组已保存的结果，没有新增求解](assets/screenshots/optical-final-choice-3106.png)](../reports/installed-optical-cold-resume-3106.md#decision-only-recovery)
+
+</details>
 
 <details>
 <summary><strong>做完前三组，关掉三个应用，换个模型能接着做吗？</strong></summary>
@@ -191,7 +202,7 @@ cargo run --locked --manifest-path sdks/rust/Cargo.toml --example workflow_itera
 | :--- | :--- |
 | 自己建模 | [第一次研究](tutorial-first-research.html) · [对比多个工况](tutorial-first-research.html#load-cases) |
 | 组合算子 | [连接算子](tutorial-composite-workflow.html) · [封装可复用的子图](tutorial-composite-workflow.html#subgraphs) |
-| 驱动图形界面 | [用 Lese 0.5.1 操作 Hub、Workbench 和 Installer](tutorial-pwdt-automation.html#leselang-compatibility) · [PWDT](tutorial-pwdt-automation.html) |
+| 驱动图形界面 | [用 Lese 0.5.2 操作 Hub、Workbench 和 Installer](tutorial-pwdt-automation.html#leselang-compatibility) · [PWDT](tutorial-pwdt-automation.html) |
 | 不开界面做研究 | [无头 SDK](headless-sdks.md) · [模型接入指南](../llms.txt) |
 | 本机运行 | [运行模式与依赖](book-ch04-runtime-modes.html) · 先看 `make help`，备好依赖后再执行 `make hot-local` |
 

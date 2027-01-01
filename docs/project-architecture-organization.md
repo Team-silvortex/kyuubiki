@@ -68,7 +68,10 @@ The current TaskIR path is:
    future external SDKs.
 2. Descriptors lower into language-neutral `operator-task-ir`.
 3. TaskIR carries a language-neutral `execution_program`.
-4. Digest verification uses canonical JSON and SHA-256.
+4. Each receiver verifies SHA-256 over the TaskIR fields with the declared
+   encoding. An absent encoding defaults to `fixed15-v1` (canonical JSON).
+   `typed-ieee754-v2` uses a typed encoding and must be requested explicitly;
+   unknown encodings are not retried as legacy tasks.
 5. Control-plane APIs expose `prepare` and `execute` endpoints.
 6. Rust protocol code exposes the same digest and execution-summary semantics.
 7. Headless SDKs can prepare or execute TaskIR without frontend coupling.
@@ -86,8 +89,33 @@ The current TaskIR path is:
    at `kyuubiki-engine.operator-sdk-host/v1` and its default trust boundary.
 13. External package execution requires an attached runtime, package resolution,
    integrity and ABI checks. A detached runtime or successful preflight cannot
-   be reported as completed execution. Native built-ins do not require an
-   external package attachment; solver TaskIR has its own capability allowlist.
+   be reported as completed execution. Unbundled native tasks need no
+   external package attachment. The built-in solver TaskIR route has its own
+   capability allowlist; RPC names reserved by the protocol are not that list.
+
+### Where a new operator belongs
+
+- **Existing package ABI**: ship the handler and its manifest. Use a pinned
+  central descriptor or an enabled project pin, not a new ID branch in
+  Orchestra or the engine. See [the two binding paths](operator-sdk.md#semantic-kind-versus-execution-abi).
+  A valid program is not permission to load the library.
+- **Built-in workflow**: the Web catalog lowers declarations, not runtime
+  modules. Its generated fetch plans omit Agent-native dependencies but
+  keep their IDs. The Rust engine asks its registered handlers which data
+  operators it can run; one typed solver declaration drives both the
+  workflow manifest and dispatch. Neither is the Agent's TaskIR allowlist.
+- **New execution semantics**: a new ABI, RPC, node input convention or
+  recovery policy still needs explicit support. Enabling a project package
+  does not register a global graph node or qualify it for recovery.
+
+Keep the trust boundaries independent. `OperatorTaskExecutionSummary.verify/1`
+and Rust `PreparedOperatorTask::verify` reuse the computed digest within one
+verification, never a caller-supplied success flag. A receiver still checks
+its own input. The pooled Agent client checks binding before selecting a peer
+on both the TaskIR and raw RPC paths. Raw RPC options cannot drop required
+capabilities or replace the task's placement alternatives: nonempty tag
+restrictions intersect, with disjoint sets rejected before dispatch. Retry
+ownership and the scheduler's legacy peer rules are unchanged.
 
 The implementation anchors are:
 
@@ -190,9 +218,11 @@ The [recovery ownership map](current-architecture-map.md#workflow-recovery-owner
 names existing Orchestra components. Do not add another service, generic retry
 framework or per-feature facade when the current boundary already owns the work.
 
-1. Keep coordinator calls/messages and state routing in the coordinator. Move
-   new policy into its existing scan, ownership, dispatch, completion or failure
-   owner rather than extending the coordinator toward the line limit.
+1. Put the caller's message contract in `WorkflowRecoveryCoordinator` and
+   state routing in `WorkflowRecoveryServer`. These are two sides of one
+   process. Keep local timer cleanup independent of the scan that consumes
+   a retry. Put policy in the scan, ownership, dispatch, completion or failure
+   owner rather than adding another process or client facade.
 2. Keep envelope/checkpoint validators focused on contract checks. Store helpers
    compose those checks with the owning lease and exact job/result snapshot;
    they must not publish progress and runtime evidence as independent writes.

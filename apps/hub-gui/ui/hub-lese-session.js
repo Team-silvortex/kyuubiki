@@ -1,3 +1,4 @@
+import { leseVersion } from "./shared/lese-primer.js";
 import { beamApprovalActive, beamMission } from "./shared/beam-mission.js";
 import { trussLeseStudy, checkTrussProof, trussChoice, trussSummary } from "./shared/truss-study.js";
 import { trussReport } from "./hub-truss-session.js";
@@ -163,7 +164,7 @@ export function bindLeseStudy({language,brief,goal,signal,current,approvedAt,con
           !msg.superseded && ["archive","saving"].includes(phase) ? {leseIssue:"scripts"} : {});
       } else if (phase==="end" && msg.type==="end" && msg.phase==="done" && !paused) {
         const report=trussReport({language,brief,trials,usage,model:connection.model,protocol:connection.protocol,
-          lese:{version:"0.5.1",model:connection.model,partner,programs:author.programs,agents:route.agents,...(archive && {archive})}});
+          lese:{version:leseVersion,model:connection.model,partner,programs:author.programs,agents:route.agents,...(archive && {archive})}});
         ensure((report.best??0)===best);
         finish("done","done",{best:report.best,feasible:best>0,savedScripts:archive?.scripts.length,
           documents:{report:JSON.stringify(report,null,2)}});

@@ -69,7 +69,10 @@
           "apps/web/lib/kyuubiki_web/orchestra/distributed_recovery_operational_probe.ex",
           "apps/web/lib/kyuubiki_web/orchestra/workflow_job_runner.ex",
           "apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_coordinator.ex",
+          "apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_server.ex",
           "apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_envelope.ex",
+          "apps/web/lib/kyuubiki_web/orchestra/workflow_recovery_record.ex",
+          "apps/web/lib/kyuubiki_web/orchestra/workflow_replay_policy.ex",
           "schemas/workflow-recovery.schema.json"
         ],
         "client_surfaces": ["workbench-shell", "sdk-headless", "runtime-agent-cli"],

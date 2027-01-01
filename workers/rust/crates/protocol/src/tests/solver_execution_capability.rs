@@ -17,6 +17,50 @@ fn solver_execution_capability_accepts_agent_builtin_solver_task() {
 }
 
 #[test]
+fn builtin_solver_cannot_claim_an_explicit_library_digest() {
+    let mut task = solver_task_fixture();
+    task["execution_program"]["package_ref"] = json!("bundle://test-package");
+    task["execution_program"]["package_version"] = json!("0.1.0");
+    task["execution_program"]["package_integrity"] =
+        json!({"algorithm":"sha256", "digest":"a".repeat(64)});
+    task["runtime_hints"]["execution_mode"] = json!("local_bundle");
+    let error = check_operator_task_execution_capability(
+        &task,
+        &SolverExecutionCapability::agent_builtin(),
+    )
+    .unwrap_err();
+    assert_eq!(
+        error.code,
+        OperatorTaskSummaryErrorCode::ExecutionAbiMismatch
+    );
+}
+
+#[test]
+fn task_program_requires_a_canonical_library_pin() {
+    let mut task = solver_task_fixture();
+    task["operator"]["id"] = json!("solve.example");
+    let program = &mut task["execution_program"];
+    program["program_id"] = json!("solve.example");
+    program["runtime_protocol"] = json!("kyuubiki.operator-execution/v1");
+    program["abi"]["kind"] = json!("operator_task");
+    program["entrypoint"] = json!({"kind":"operator_id","name":"solve.example"});
+    program["package_ref"] = json!("bundle://test-package");
+    program["package_version"] = json!("0.1.0");
+    for malformed in [
+        json!({"sha256":"a".repeat(64)}),
+        json!({"algorithm":"sha256","digest":"abc"}),
+    ] {
+        task["execution_program"]["package_integrity"] = malformed;
+        let error = check_operator_task_execution_capability(
+            &task,
+            &SolverExecutionCapability::agent_builtin(),
+        )
+        .unwrap_err();
+        assert_eq!(error.code, OperatorTaskSummaryErrorCode::Invalid);
+    }
+}
+
+#[test]
 fn solver_execution_capability_accepts_both_modal_task_ir_routes() {
     for suffix in ["modal_frame_2d", "modal_frame_3d"] {
         let mut task = solver_task_fixture();

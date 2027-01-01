@@ -327,11 +327,15 @@ replay-safe graphs on the **original Orchestra**, not transfers between stores.
 parallel batch, then commits the pause with the private checkpoint. For example,
 the load ramp requests stops at 5 and 13 but returns 6 and 14 outcomes. Continue
 from those actual counts, not the requested positions. The 27-node graph needs
-four solver starts, not 27. Revision counts accepted segments, not retries.
+four solver starts, not 27. If the last batch finishes the graph, the job is
+**completed**, even if the requested stop was inside that batch. There is no
+empty segment to claim. Revision counts accepted segments, not retries.
 
 The [checkpoint reader](../apps/web/lib/kyuubiki_web/workflow_graph_checkpoint.ex)
-validates the saved scheduler state against the graph and receipts. It does not
-accept client-supplied artifacts. A missing or inconsistent checkpoint cannot
+checks the order of the recorded steps against the graph without invoking any
+operators. A cursor that skips a pending node, a partial parallel batch or a
+saved parallel limit that disagrees with the graph is not a valid handoff.
+Clients cannot supply intermediate artifacts. A missing or inconsistent checkpoint cannot
 be replaced by a new execution under the old receipt. See [ownership and
 limits](app-runtime-boundaries.md#composite-workflow-sessions) and the
 [two-graph comparison](../reports/tensor-recalibration-20261228.md).

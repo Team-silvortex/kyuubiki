@@ -1939,7 +1939,6 @@ dependencies = [
  "kyuubiki-installer",
  "kyuubiki-project-bundle",
  "leselang-registered-host",
- "leselang-syntax",
  "security-framework 3.7.0",
  "serde",
  "serde_json",
@@ -2031,8 +2030,8 @@ checksum = "09edd9e8b54e49e587e4f6295a7d29c3ea94d469cb40ab8ca70b288248a81db2"
 
 [[package]]
 name = "leselang-hir"
-version = "0.5.1"
-source = "git+https://github.com/Team-silvortex/leselang.git?rev=4b6811bfbfe26633be40aa3574d4f8f59c853f05#4b6811bfbfe26633be40aa3574d4f8f59c853f05"
+version = "0.5.2"
+source = "git+https://github.com/Team-silvortex/leselang.git?rev=a39eaab423245a55cec7c47c9a933754d54819f8#a39eaab423245a55cec7c47c9a933754d54819f8"
 dependencies = [
  "leselang-hir-core",
  "leselang-runtime-core",
@@ -2042,8 +2041,8 @@ dependencies = [
 
 [[package]]
 name = "leselang-hir-core"
-version = "0.5.1"
-source = "git+https://github.com/Team-silvortex/leselang.git?rev=4b6811bfbfe26633be40aa3574d4f8f59c853f05#4b6811bfbfe26633be40aa3574d4f8f59c853f05"
+version = "0.5.2"
+source = "git+https://github.com/Team-silvortex/leselang.git?rev=a39eaab423245a55cec7c47c9a933754d54819f8#a39eaab423245a55cec7c47c9a933754d54819f8"
 dependencies = [
  "leselang-runtime-core",
  "leselang-syntax",
@@ -2052,8 +2051,8 @@ dependencies = [
 
 [[package]]
 name = "leselang-registered-host"
-version = "0.5.1"
-source = "git+https://github.com/Team-silvortex/leselang.git?rev=4b6811bfbfe26633be40aa3574d4f8f59c853f05#4b6811bfbfe26633be40aa3574d4f8f59c853f05"
+version = "0.5.2"
+source = "git+https://github.com/Team-silvortex/leselang.git?rev=a39eaab423245a55cec7c47c9a933754d54819f8#a39eaab423245a55cec7c47c9a933754d54819f8"
 dependencies = [
  "leselang-vm",
  "libc",
@@ -2063,24 +2062,24 @@ dependencies = [
 
 [[package]]
 name = "leselang-runtime-core"
-version = "0.5.1"
-source = "git+https://github.com/Team-silvortex/leselang.git?rev=4b6811bfbfe26633be40aa3574d4f8f59c853f05#4b6811bfbfe26633be40aa3574d4f8f59c853f05"
+version = "0.5.2"
+source = "git+https://github.com/Team-silvortex/leselang.git?rev=a39eaab423245a55cec7c47c9a933754d54819f8#a39eaab423245a55cec7c47c9a933754d54819f8"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "leselang-syntax"
-version = "0.5.1"
-source = "git+https://github.com/Team-silvortex/leselang.git?rev=4b6811bfbfe26633be40aa3574d4f8f59c853f05#4b6811bfbfe26633be40aa3574d4f8f59c853f05"
+version = "0.5.2"
+source = "git+https://github.com/Team-silvortex/leselang.git?rev=a39eaab423245a55cec7c47c9a933754d54819f8#a39eaab423245a55cec7c47c9a933754d54819f8"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "leselang-vm"
-version = "0.5.1"
-source = "git+https://github.com/Team-silvortex/leselang.git?rev=4b6811bfbfe26633be40aa3574d4f8f59c853f05#4b6811bfbfe26633be40aa3574d4f8f59c853f05"
+version = "0.5.2"
+source = "git+https://github.com/Team-silvortex/leselang.git?rev=a39eaab423245a55cec7c47c9a933754d54819f8#a39eaab423245a55cec7c47c9a933754d54819f8"
 dependencies = [
  "leselang-hir",
  "leselang-runtime-core",

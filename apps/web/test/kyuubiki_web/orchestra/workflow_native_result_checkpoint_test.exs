@@ -4,6 +4,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowNativeResultCheckpointTest do
   alias KyuubikiWeb.{Analysis, AnalysisResultStore}
   alias KyuubikiWeb.Jobs.Store
   alias KyuubikiWeb.Orchestra.OperatorDispatchJournal, as: Journal
+  alias KyuubikiWeb.Orchestra.WorkflowNativeDispatchEvidence, as: Evidence
   alias KyuubikiWeb.Orchestra.WorkflowNativeResultCheckpoint, as: Checkpoint
   alias KyuubikiWeb.Orchestra.WorkflowRecoveryCoordinator, as: Coordinator
   alias KyuubikiWeb.Orchestra.WorkflowRecoveryEnvelope, as: Envelope
@@ -280,6 +281,56 @@ defmodule KyuubikiWeb.Orchestra.WorkflowNativeResultCheckpointTest do
 
       assert Coordinator.recover_now()["recovered"] == 0
     end
+  end
+
+  test "full attempt history still binds each result to its own dispatch identity" do
+    f = fixture()
+    recovery = f.runtime[Envelope.internal_key()]
+    assert {:ok, initial, :retained} = Checkpoint.put(recovery, f.query, f.receipt, f.claim)
+
+    # Expand one verified synthetic record in memory. This does not issue dispatches.
+    ids = Enum.map(1..512, &(Integer.to_string(&1) |> String.pad_leading(32, "0")))
+
+    retain = fn key, attempts ->
+      bucket = initial[key]
+      template = bucket["entries"][f.query["attempt_id"]]
+      entries = Map.new(attempts, &{&1, %{template | "attempt_id" => &1}})
+      seal(%{bucket | "entries" => entries})
+    end
+
+    full =
+      initial
+      |> Map.put(Evidence.key(), retain.(Evidence.key(), ids))
+      |> Map.put(Checkpoint.key(), retain.(Checkpoint.key(), Enum.take(ids, -32)))
+
+    last = List.last(ids)
+    query = %{f.query | "attempt_id" => last}
+    assert :ok = Checkpoint.verify(full, f.id)
+    assert {:ok, ^full, :unchanged} = Checkpoint.put(full, query, f.receipt, f.claim)
+    assert {:ok, resumed, claim} = Envelope.claim(full, f.claim["owner_session_id"], :runner_loss)
+    assert {:ok, receipt} = Checkpoint.lookup(resumed, query, claim)
+    assert receipt === f.receipt
+
+    if ExUnit.configuration()[:trace] do
+      samples =
+        for _ <- 1..9 do
+          {us, {:ok, ^receipt}} = :timer.tc(fn -> Checkpoint.lookup(resumed, query, claim) end)
+          us
+        end
+
+      IO.puts("native checkpoint lookup 512/32 median_us=#{Enum.at(Enum.sort(samples), 4)}")
+    end
+
+    # A second attempt still has the original identity. Looking it up in place
+    # of the changed attempt would therefore produce a plausible, wrong match.
+    other = String.duplicate("a", 64)
+    refute query["task_digest"] == other
+    altered = put_in(resumed[Evidence.key()]["entries"][last]["task_digest"], other)
+    altered = update_in(altered[Evidence.key()], &seal/1)
+    assert :ok = Evidence.verify(altered, f.id)
+    assert {:error, :invalid} = Checkpoint.verify(altered, f.id)
+    assert {:error, :invalid} = Checkpoint.lookup(altered, query, claim)
+    assert {:error, :invalid} = Checkpoint.put(altered, query, f.receipt, claim)
   end
 
   defp fixture do

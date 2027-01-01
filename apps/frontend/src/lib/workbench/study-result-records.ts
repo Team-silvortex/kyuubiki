@@ -1,8 +1,8 @@
-import { matchesJobReferences, type JobState } from "../api/fem-shared";
-import type { WorkbenchStudyKind } from "./history";
+import { matchesJobReferences, type JobState } from "../api/fem-shared.ts";
+import type { StudyKind as WorkbenchStudyKind } from "../api/study-types";
 import type { WorkbenchStudyResult } from "./study-run-backend-service-core";
-import { invalidHistoryResult, resolveHistoryResultStudyKind } from "./history-result-kind";
-import { sameCaseNumber } from "./load-case-fields";
+import { invalidHistoryResult, resolveHistoryResultStudyKind } from "./history-result-kind.ts";
+import { sameCaseNumber } from "./load-case-fields.ts";
 
 type Row = Record<string, unknown>;
 type Fields = { summary: string[]; node: string[]; element: string[] };

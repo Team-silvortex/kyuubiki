@@ -73,7 +73,7 @@ defmodule KyuubikiWeb.Jobs.WatchdogTest do
     assert updated_job.message =~ "timed out"
   end
 
-  test "lets queued jobs use the total timeout while a large payload is being dispatched" do
+  test "queued jobs use the queue budget, not the execution or stall budget" do
     now = DateTime.utc_now()
 
     {:ok, _job} =
@@ -89,11 +89,59 @@ defmodule KyuubikiWeb.Jobs.WatchdogTest do
     Application.put_env(:kyuubiki_web, Watchdog,
       scan_interval_ms: 60_000,
       stale_job_ms: 5_000,
-      job_timeout_ms: 60_000
+      queue_timeout_ms: 60_000,
+      job_timeout_ms: 10_000
     )
+
+    assert %{
+             active_jobs: 1,
+             queued_jobs: 1,
+             stale_active_jobs: 0,
+             timed_out_active_jobs: 0,
+             state: "healthy"
+           } = Watchdog.status_snapshot().orchestra_load
 
     assert %{stalled: 0, timed_out: 0} = Watchdog.scan_now()
     assert {:ok, %{status: :queued}} = Store.get("dispatching-job")
+  end
+
+  test "queue expiry, stalled execution and parked work have distinct load signals" do
+    past = DateTime.add(DateTime.utc_now(), -30, :second)
+
+    for status <- [:queued, :preprocessing, :paused, :cancelled] do
+      {:ok, _} =
+        Store.create(%{
+          job_id: "phase-#{status}",
+          project_id: "project-phases",
+          simulation_case_id: "case-phases",
+          status: status,
+          queue_timeout_ms: 10_000,
+          execution_timeout_ms: 120_000,
+          created_at: past,
+          updated_at: past
+        })
+    end
+
+    Application.put_env(:kyuubiki_web, Watchdog, stale_job_ms: 5_000)
+
+    snapshot = Watchdog.status_snapshot()
+    assert snapshot.active_jobs == 2
+    assert snapshot.operator_load.active_jobs == 2
+    assert snapshot.orchestra_load.active_by_status == %{"queued" => 1, "preprocessing" => 1}
+    assert snapshot.orchestra_load.stale_active_jobs == 1
+    assert snapshot.orchestra_load.timed_out_active_jobs == 1
+
+    assert %{stalled: 1, timed_out: 1} = Watchdog.scan_now()
+
+    assert {:ok, %{status: :failed, message: "watchdog timed out job; phase=queue;" <> _}} =
+             Store.get("phase-queued")
+
+    assert {:ok, %{status: :failed, message: "watchdog marked job stalled" <> _}} =
+             Store.get("phase-preprocessing")
+
+    assert {:ok, %{status: :paused}} = Store.get("phase-paused")
+    assert {:ok, %{status: :cancelled}} = Store.get("phase-cancelled")
+    assert %{active_jobs: 0, timed_out_jobs: 1, stalled_jobs: 1} = Watchdog.status_snapshot()
   end
 
   test "uses per-job queue and execution budgets from their own phase origins" do

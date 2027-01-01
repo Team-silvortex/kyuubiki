@@ -45,13 +45,19 @@
   box-sizing: border-box; width: 100%; min-width: 0; padding: 5px 8px;
   font: 12px/1.5 ui-monospace, monospace; color: var(--dock-text);
 }
-#home-study-reference-note { grid-column: 1 / -1; overflow-wrap: anywhere; }
-#home-study-reference[aria-invalid=true] + #home-study-reference-note { color: #f2c48d; }
+#home-study-reference-note { flex: 1 1 15em; padding-inline: 6px; overflow-wrap: anywhere; }
+#home-study-advanced:not([open]) + #home-study-reference-note:not([data-held]) { display: none; }
+#home-study-advanced[open] + #home-study-reference-note { flex-basis: 100%; }
+#home-study-reference-note[data-held],
+#home-study-advanced:has(#home-study-reference[aria-invalid=true]) + #home-study-reference-note { color: #f2c48d; }
 #home-study-hint { flex: 1 1 9em; overflow-wrap: anywhere; color: var(--dock-blue); }
 #home-study-hint:empty { display: none; }
 #home-study-resume, #home-study-checkpoints { max-width: 100%; font: inherit; padding: 5px 8px; }
 #home-study-resume { border: 1px solid var(--dock-blue); color: var(--dock-blue); background: transparent; }
-#home-study-resume:hover { background: var(--dock-header); }
+#home-study-resume:enabled:hover { background: var(--dock-header); }
+#home-study-resume:disabled {
+  border-color: var(--dock-rule); color: var(--dock-label); cursor: default; opacity: 1;
+}
 #home-study-resume[data-reference] { margin-inline-start: auto; }
 #home-study-hint[data-warning] { color: #f2c48d; }
 #home-study-request[aria-invalid=true] + .study-composer__actions #home-study-hint {
@@ -151,7 +157,10 @@ body:has(#mission-room[open]) #model-run-strip[data-owner="study"] { display: no
   display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block: 10px;
 }
 #mission-room #mission-force { width: 9em; flex: none; }
-#mission-room :is(#mission-reverse-field,#mission-bind-field,#mission-fixed-field,#mission-author-field,#mission-checkpoint-field):not([hidden]) {
+#mission-room #mission-attempts-field:not([hidden]) {
+  display: grid; grid-template-columns: minmax(0,1fr) 5em; align-items: center; gap: 8px;
+}
+#mission-room :is(#mission-reverse-field,#mission-bind-field,#mission-fixed-field,#mission-author-field,#mission-checkpoint-field,#mission-review-field,#mission-decision-field):not([hidden]) {
   display: flex; align-items: center; gap: 8px; margin-bottom: 12px; cursor: pointer;
 }
 #mission-room :is(#mission-reverse,#mission-bind,#mission-fixed,#mission-author,#mission-checkpoint) { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--dock-blue); }
@@ -222,7 +231,10 @@ body:has(#mission-room[open]) #model-run-strip[data-owner="study"] { display: no
 #mission-room #mission-format { width: auto; min-width: 76px; border-radius: 3px 0 0 3px; }
 #mission-room #mission-report { border-radius: 0 3px 3px 0; }
 #mission-clock::before { content: "·"; margin-inline-end: 6px; }
-#mission-room #mission-services { border-color: var(--dock-blue); }
+#mission-room :is(#mission-services, #mission-project) { border-color: var(--dock-blue); }
+#mission-project-note:empty { display: none; }
+#mission-project-note { flex-basis: 100%; font-size: 13px; color: #f2c48d; overflow-wrap: anywhere; }
+#mission-project-note[data-confirmed] { color: var(--dock-blue); }
 #mission-room[data-tone="failed"] #mission-status,
 #mission-room[data-harness] footer:has(#mission-new:not([hidden])) #mission-status {
   flex-basis: 100%;
@@ -248,6 +260,8 @@ body:has(#mission-room[open]) #model-run-strip[data-owner="study"] { display: no
 #mission-stage li > div [data-within="false"] bdi { color: #ffac9a; }
 #mission-stage summary { cursor: pointer; color: var(--dock-blue); padding: 5px 0; }
 #mission-stage summary bdi { color: var(--dock-text); margin-inline-start: .75em; }
+#mission-stage .verified-job { display: block; font-size: 12px; color: var(--dock-label); overflow-wrap: anywhere; }
+#mission-stage .verified-job code { color: var(--dock-text); }
 #mission-stage :is(code,pre,small) { font: 12px/1.55 ui-monospace, monospace; user-select: text; }
 #mission-stage pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 6px; background: var(--dock-header); margin: 6px 0; }
 #mission-stage .harness-source pre { max-height: 16em; overflow: auto; }

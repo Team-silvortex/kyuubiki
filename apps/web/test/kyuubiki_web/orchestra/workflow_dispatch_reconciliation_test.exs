@@ -31,7 +31,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowDispatchReconciliationTest do
     end
 
     for replacement <- [:active, :terminal, :annotate, :plain, :delete_result] do
-      @tag skip: not Storage.sqlite?()
+      @tag skip: not Storage.sql?()
       test "#{defect} refusal cannot be rebound to #{replacement} after the claim read" do
         healthy = terminal_job()
         fixture = rejected_job(unquote(defect))
@@ -58,8 +58,8 @@ defmodule KyuubikiWeb.Orchestra.WorkflowDispatchReconciliationTest do
     end
   end
 
-  for replacement <- [:active, :terminal] do
-    @tag skip: not Storage.sqlite?()
+  for replacement <- [:active, :terminal, :new_project] do
+    @tag skip: not Storage.sql?()
     test "initial refusal cannot consume a newer #{replacement} execution snapshot" do
       fixture = rejected_job(:digest)
       key = Envelope.internal_key()
@@ -82,7 +82,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowDispatchReconciliationTest do
   end
 
   for winner <- [:completed, :failed, :cancelled, :deleted] do
-    @tag skip: not Storage.sqlite?()
+    @tag skip: not Storage.sql?()
     test "dispatch refusal preserves an independent #{winner} job without counting it blocked" do
       healthy = terminal_job()
       fixture = rejected_job(:attempts)
@@ -157,7 +157,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowDispatchReconciliationTest do
     assert_blocked(fixture)
   end
 
-  @tag skip: not Storage.sqlite?()
+  @tag skip: not Storage.sql?()
   test "lease replacement after the claim read prevents refusal publication" do
     healthy = terminal_job()
     fixture = rejected_job(:attempts)
@@ -217,6 +217,10 @@ defmodule KyuubikiWeb.Orchestra.WorkflowDispatchReconciliationTest do
     Map.put(runtime, key, Envelope.transition(runtime[key], "completed"))
   end
 
+  defp replace(fixture, :new_project) do
+    assert {:ok, _} = Store.update_metadata(fixture.id, %{"project_id" => "replacement-project"})
+  end
+
   defp replace(fixture, :delete_result),
     do: assert({:ok, _} = AnalysisResultStore.delete(fixture.id))
 
@@ -234,15 +238,23 @@ defmodule KyuubikiWeb.Orchestra.WorkflowDispatchReconciliationTest do
 
   defp pause_scan(id, mode \\ :recovery) do
     coordinator = Process.whereis(Coordinator)
-    # The first read routes recovery; the second checks pending completion under lease.
-    probe = ResultReadProbe.pause(id, read: if(mode == :initial, do: 1, else: 3))
+    # Pause after the admission snapshot is released, before its conditional write.
+    probe =
+      if mode == :initial,
+        do: ResultReadProbe.pause(id),
+        else: ResultReadProbe.pause(id, after_commit: true)
 
     task =
       Task.async(fn ->
         if mode == :initial, do: Coordinator.dispatch(id), else: Coordinator.recover_now()
       end)
 
-    assert_receive {:result_read_paused, ^probe, ^coordinator, false}, 2_000
+    if mode == :initial do
+      assert_receive {:result_read_paused, ^probe, ^coordinator, false}, 2_000
+    else
+      assert_receive {:result_read_committed, ^probe, ^coordinator, _}, 2_000
+    end
+
     on_exit(probe, fn -> send(coordinator, :resume_result_read) end)
     {task, coordinator, probe}
   end

@@ -134,13 +134,22 @@ function readMessage(protocol, result) {
 async function savedCompletion({ completeSaved, protocol, endpoint, revision, body, signal, onResponse, onProgress }) {
   const stopped = () => new ModelRequestError("interrupted", "Model request stopped");
   if (signal?.aborted) throw stopped();
+  let waiting = true, headersSeen = false;
+  const progress = onProgress && (async step => {
+    if (!waiting || signal?.aborted) return;
+    // Native reports headers before returning the status and ID in the final IPC reply.
+    if (step === "response") headersSeen = true;
+    try { await onProgress(step); }
+    catch { /* A progress observer cannot invalidate a potentially billable turn. */ }
+  });
   let cancel;
   const stop = new Promise((_, reject) => { cancel = () => reject(stopped()); });
   signal?.addEventListener("abort", cancel, { once: true });
   try {
     const result = await Promise.race([completeSaved({
       binding: { protocol, endpoint: endpoint.href }, revision, body,
-    }, onProgress), stop]);
+    }, progress), stop]);
+    waiting = false;
     if (signal?.aborted) throw stopped();
     const { status, requestId } = result;
     if (!Number.isInteger(status) || status < 200 || status > 599) throw new ModelRequestError("envelope");
@@ -152,9 +161,11 @@ async function savedCompletion({ completeSaved, protocol, endpoint, revision, bo
     if (error instanceof ModelRequestError) throw error;
     if (credentialIssue(error))
       throw new ModelRequestError("credential", "Saved key unavailable or changed. Check it before retrying.");
+    const fallback = waiting && headersSeen ? "interrupted" : "transport";
     throw new ModelRequestError(["empty", "envelope", "interrupted", "response_size", "timeout"].includes(error)
-      ? error : "transport", "No usable model response");
+      ? error : fallback, "No usable model response");
   } finally {
+    waiting = false;
     signal?.removeEventListener("abort", cancel);
   }
 }

@@ -1,79 +1,164 @@
 defmodule KyuubikiWeb.WorkflowGraphScheduler do
-  @moduledoc false
+  @moduledoc """
+  Walks a validated plan. A step consumes one node, one skip, or a whole
+  batch. Operators, Agent selection and checkpoint storage belong to callers.
+  """
 
-  def initial_state do
-    %{
-      completed: MapSet.new(),
-      skipped: MapSet.new(),
-      failed: MapSet.new(),
-      ordered_completed: [],
-      ordered_skipped: [],
-      ordered_failed: [],
-      branch_decisions: [],
-      node_runs: [],
-      artifact_lineage: [],
-      artifact_bindings: %{},
-      artifacts: %{},
-      loop_passes: 0,
-      started_at_us: System.monotonic_time(:microsecond)
-    }
+  alias KyuubikiWeb.WorkflowGraphInputs, as: Inputs
+
+  def run(plan, state, cursor, stop, step) do
+    # Positions are tails of this plan or a FIFO, never deserialized instructions.
+    # Stop only after all outcomes from the admitted step have been consumed.
+    advance = fn action, acc, position ->
+      updated = step.(action, acc)
+
+      if is_integer(stop) do
+        resolved = count(updated)
+
+        if resolved >= stop and resolved < plan.node_count,
+          do: throw({__MODULE__, :drained, updated, position})
+      end
+
+      updated
+    end
+
+    result =
+      case cursor do
+        nil when is_nil(plan.waves) -> ordered(plan.nodes, 0, plan, tick(state), advance)
+        nil -> waves(plan.waves, plan, state, advance)
+        {:next, offset, rest} -> ordered(rest, offset, plan, state, advance)
+        {:pending, queue} -> drain(queue, plan, state, advance)
+        {:waves, remaining} -> waves(remaining, plan, state, advance, true)
+      end
+
+    if count(result) == plan.node_count,
+      do: {:ok, result},
+      else: {:error, {:workflow_stalled, pending_ids(plan, result)}}
+  catch
+    {__MODULE__, :drained, updated, position} -> {:paused, updated, position}
   end
 
-  def indexes(nodes, edges) do
-    %{
-      nodes: nodes,
-      edges: edges,
-      node_count: length(nodes),
-      nodes_by_id: Map.new(nodes, &{Map.get(&1, "id"), &1}),
-      node_order: node_order(nodes),
-      incoming_edges_by_node: group_edges(edges, ["to", "node"]),
-      outgoing_edges_by_node: group_edges(edges, ["from", "node"])
-    }
+  defp ordered([], _, plan, state, advance) do
+    if count(state) in [0, plan.node_count] do
+      state
+    else
+      drain(:queue.from_list(pending_ids(plan, state)), plan, state, advance)
+    end
   end
 
-  def initial_ready_node_ids(nodes) do
-    nodes
-    |> Enum.filter(&(Map.get(&1, "kind") == "input"))
-    |> Enum.map(&Map.get(&1, "id"))
+  defp ordered([node | rest], offset, plan, state, advance) do
+    updated =
+      case action(node["id"], plan, state) do
+        :wait -> state
+        ready -> advance.(ready, state, {:next, offset + 1, rest})
+      end
+
+    ordered(rest, offset + 1, plan, updated, advance)
   end
 
-  def enqueue_downstream(queue, indexes, node_id) do
-    downstream =
-      indexes.outgoing_edges_by_node
-      |> Map.get(node_id, [])
-      |> Enum.map(&get_in(&1, ["to", "node"]))
-      |> Enum.uniq()
-      |> Enum.sort_by(&Map.get(indexes.node_order, &1, indexes.node_count))
+  defp drain(queue, plan, state, advance) do
+    case :queue.out(queue) do
+      {:empty, _} ->
+        state
 
-    queue ++ downstream
+      {{:value, id}, rest} ->
+        state = tick(state)
+
+        case action(id, plan, state) do
+          :wait ->
+            drain(rest, plan, state, advance)
+
+          ready ->
+            queued = Enum.reduce(Map.get(plan.successors, id, []), rest, &:queue.in/2)
+            updated = advance.(ready, state, {:pending, queued})
+            drain(queued, plan, updated, advance)
+        end
+    end
   end
 
-  def resolved?(state, node_id) do
-    MapSet.member?(state.completed, node_id) or MapSet.member?(state.skipped, node_id) or
-      MapSet.member?(state.failed, node_id)
+  defp waves(remaining, plan, state, advance, resuming \\ false)
+  defp waves([], _plan, state, _advance, _resuming), do: state
+
+  defp waves([ids | rest] = remaining, plan, state, advance, resuming) do
+    # Only the interrupted wave can contain previously settled siblings.
+    pending = if resuming, do: Enum.reject(ids, &resolved?(state, &1)), else: ids
+    state = if resuming, do: state, else: tick(state)
+    position = {:waves, remaining}
+
+    # Siblings are independent. Finish serial work (including mapped solves
+    # with their own bounded batches) before assigning slots to ordinary solves.
+    {state, solves} =
+      Enum.reduce(pending, {state, []}, fn id, {acc, solves} ->
+        case action(id, plan, state) do
+          :wait ->
+            {acc, solves}
+
+          {:run, _} = ready ->
+            node = plan.nodes_by_id[id]
+
+            if node["kind"] == "solve" and not Inputs.mapped?(node) and
+                 Map.has_key?(plan.incoming_edges_by_node, id) do
+              {acc, [id | solves]}
+            else
+              {advance.(ready, acc, position), solves}
+            end
+
+          skip ->
+            {advance.(skip, acc, position), solves}
+        end
+      end)
+
+    state =
+      solves
+      |> Enum.reverse()
+      |> Enum.chunk_every(plan.max_parallel_solves)
+      |> Enum.reduce(state, fn
+        [id], acc -> advance.({:run, id}, acc, position)
+        batch, acc -> advance.({:batch, batch}, acc, position)
+      end)
+
+    waves(rest, plan, state, advance)
   end
 
-  def pending_node_ids(indexes, state) do
-    indexes.nodes
-    |> Enum.map(&Map.get(&1, "id"))
-    |> Enum.reject(&resolved?(state, &1))
+  defp action(id, plan, state) do
+    incoming = Map.get(plan.incoming_edges_by_node, id, [])
+
+    cond do
+      resolved?(state, id) ->
+        :wait
+
+      # Even first_available must wait for a preferred predecessor to settle.
+      not Enum.all?(incoming, &resolved?(state, &1["from"]["node"])) ->
+        :wait
+
+      Inputs.partial_inputs?(plan.nodes_by_id[id]) ->
+        cond do
+          incoming == [] -> :wait
+          Enum.any?(incoming, &present?(state, &1)) -> {:run, id}
+          true -> {:skip, id}
+        end
+
+      Enum.all?(incoming, &present?(state, &1)) ->
+        {:run, id}
+
+      true ->
+        {:skip, id}
+    end
   end
 
-  def complete?(indexes, state) do
-    MapSet.size(state.completed) + MapSet.size(state.skipped) + MapSet.size(state.failed) ==
-      indexes.node_count
+  defp present?(state, edge), do: Map.has_key?(state.artifacts, Inputs.edge_from_key(edge))
+
+  defp resolved?(state, id) do
+    MapSet.member?(state.completed, id) or MapSet.member?(state.skipped, id) or
+      MapSet.member?(state.failed, id)
   end
 
-  defp node_order(nodes) do
-    nodes
-    |> Enum.with_index()
-    |> Map.new(fn {node, index} -> {Map.get(node, "id"), index} end)
+  defp pending_ids(plan, state) do
+    for %{"id" => id} <- plan.nodes, not resolved?(state, id), do: id
   end
 
-  defp group_edges(edges, path) do
-    Enum.reduce(edges, %{}, fn edge, acc ->
-      Map.update(acc, get_in(edge, path), [edge], &[edge | &1])
-    end)
-    |> Map.new(fn {node_id, grouped} -> {node_id, Enum.reverse(grouped)} end)
-  end
+  defp count(state),
+    do: MapSet.size(state.completed) + MapSet.size(state.skipped) + MapSet.size(state.failed)
+
+  defp tick(state), do: %{state | loop_passes: state.loop_passes + 1}
 end

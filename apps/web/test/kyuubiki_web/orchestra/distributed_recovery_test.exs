@@ -1,9 +1,41 @@
 defmodule KyuubikiWeb.Orchestra.DistributedRecoveryTest do
   use ExUnit.Case, async: true
 
-  alias KyuubikiWeb.Orchestra.DistributedRecovery
+  alias KyuubikiWeb.Orchestra.{DistributedRecovery, OperatorTaskIR}
+  alias KyuubikiWeb.Playground.AgentTaskRouting
 
   @endpoint %{id: "agent-a", host: "127.0.0.1", port: 5001}
+
+  test "only omitted policies inherit an idempotent task's retry permission" do
+    {:ok, task} = OperatorTaskIR.build("extract.thermal_result_diagnostics", %{}, %{})
+    verified = verified_checkpoint()
+    invalid = Map.put(verified, "checkpoint_digest", "short")
+
+    for {opts, expected} <- [
+          {[], "idempotent"},
+          {[retry_safety: nil], "checkpoint_required"},
+          {[retry_safety: "unknown"], "checkpoint_required"},
+          {[retry_safety: :checkpoint_required], "checkpoint_required"},
+          {[retry_safety: "checkpointed", replay_checkpoint: invalid], "checkpoint_required"},
+          {[retry_safety: :checkpointed, replay_checkpoint: verified], "checkpointed"}
+        ] do
+      receipt =
+        DistributedRecovery.failure_receipt(
+          @endpoint,
+          "run_operator_task_ir",
+          {:agent_transport_failure, :receive, :closed},
+          AgentTaskRouting.for_task(task, opts),
+          1,
+          1
+        )
+
+      assert receipt.retry_safety == expected
+      assert receipt.retryable == (expected != "checkpoint_required")
+
+      assert receipt.checkpoint_digest ==
+               if(expected == "checkpointed", do: verified["checkpoint_digest"])
+    end
+  end
 
   test "retries a connect failure before a side-effecting task was dispatched" do
     receipt =

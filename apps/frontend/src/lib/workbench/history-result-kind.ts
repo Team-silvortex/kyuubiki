@@ -1,4 +1,4 @@
-import type { WorkbenchStudyKind } from "@/lib/workbench/history";
+import type { StudyKind as WorkbenchStudyKind } from "../api/study-types";
 
 type RecordValue = Record<string, unknown>;
 const isRecord = (value: unknown): value is RecordValue =>

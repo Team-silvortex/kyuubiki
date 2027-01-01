@@ -44,6 +44,7 @@ export function useWorkbenchFlowControllers(props: ReturnType<typeof buildWorkbe
     setPanelParametric: props.setPanelParametric,
     startTransition: props.startTransition,
     adminDataBackendService: props.adminDataBackendService,
+    visibleJobHistory: props.visibleJobHistory,
     adminRecordMutations: props.adminRecordMutations,
     cancelJob: props.cancelJob,
     resultRefreshSeqRef: props.resultRefreshSeqRef,
@@ -211,6 +212,9 @@ export function useWorkbenchFlowControllers(props: ReturnType<typeof buildWorkbe
     cancelRoute.current = route;
     return () => route.abort();
   }, [props.directMeshEndpointsText, props.directMeshApiToken, props.frontendRuntimeMode, props.selectedProjectId]);
+  // Project text fields are independent of the editor draft tracked by projectContext.
+  const projectDraftRevision = useRef(0);
+  useLayoutEffect(() => { projectDraftRevision.current++; }, [props.projectNameDraft, props.projectDescriptionDraft]);
   const prepareResultSelection = useResultSelection(props.selectionView);
   const invokeScriptAction: WorkbenchScriptInvoker = useWorkbenchScriptCommitBoundary(createWorkbenchScriptInvoker({
     cancelRoute,
@@ -272,6 +276,7 @@ export function useWorkbenchFlowControllers(props: ReturnType<typeof buildWorkbe
     selectedVersionId: props.selectedVersionId,
     projectNameDraft: props.projectNameDraft,
     projectDescriptionDraft: props.projectDescriptionDraft,
+    getProjectDraftRevision: () => projectDraftRevision.current,
     loadedModelName: props.loadedModelName,
     activeMaterial: props.activeMaterial,
     setSelectedProjectId: props.setSelectedProjectId,

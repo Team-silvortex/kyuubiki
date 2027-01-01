@@ -7,11 +7,11 @@
   "allOf": [
     {
       "if": {
-        "properties": { "program_kind": { "const": "solver" } },
-        "required": ["program_kind"]
+        "properties": { "abi": { "properties": { "kind": { "const": "solver_rpc" } } } }
       },
       "then": {
         "properties": {
+          "program_kind": { "const": "solver" },
           "runtime_protocol": { "const": "kyuubiki.solver-rpc/v1" },
           "abi": {
             "properties": { "kind": { "const": "solver_rpc" } }
@@ -30,6 +30,30 @@
           "entrypoint": {
             "properties": { "kind": { "const": "operator_id" } }
           }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "properties": {
+              "program_kind": { "const": "solver" },
+              "abi": { "properties": { "kind": { "const": "operator_task" } } }
+            }
+          },
+          {
+            "required": ["package_integrity"],
+            "properties": { "package_integrity": { "type": "object" } }
+          }
+        ]
+      },
+      "then": {
+        "required": ["package_ref", "package_version"],
+        "properties": {
+          "abi": { "properties": { "kind": { "const": "operator_task" } } },
+          "package_ref": { "type": "string", "pattern": "^(bundle|orchestra)://.*\\S" },
+          "package_version": { "type": "string", "pattern": "\\S", "not": { "pattern": "^\\s*library-managed\\s*$" } }
         }
       }
     }

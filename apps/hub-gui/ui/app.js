@@ -633,7 +633,7 @@ function buildHubAppEventsContext() {
     setAssistantMode, setAssistantOutput, setAssistantPanelOpen,
     syncAssistantSettingsFromInputs, updateAssistantEndpointPolicy,
     research: { validateAssistantBaseUrl, ensureAssistantHostTrust, assistantHostRequiresTrust,
-      rememberHubAssistantAudit, invokeTauri, runActionWithOptions, showStudyHome },
+      rememberHubAssistantAudit, invokeTauri, runActionWithOptions, showStudyHome, hubDynamic },
     clearHubWorkloadLibrary, importHubWorkloadLibrary, renderHubWorkloadLibrary, setWorkloadLibraryOutput,
     fetchWorkflowCatalog, renderWorkflowCatalog,
     refreshDesktopStatusOutput, refreshHotRuntimeLog, refreshObserveRuntimeLog, refreshRuntimeStatus,

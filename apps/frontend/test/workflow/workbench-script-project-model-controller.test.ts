@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { handleWorkbenchScriptProjectModelAction } from "../../src/components/workbench/workbench-script-project-model-controller.ts";
+import { handleWorkbenchScriptProjectModelAction, selectWorkbenchLibraryProject } from "../../src/components/workbench/workbench-script-project-model-controller.ts";
 import { createWorkbenchScriptInvoker } from "../../src/components/workbench/workbench-script-invoker.ts";
 import { createWorkbenchProjectContext, type WorkbenchProjectRefresh } from "../../src/lib/workbench/project-context.ts";
 import { workbenchLibraryRecordSources, workbenchLibraryVersionSources } from "../../src/components/workbench/workbench-library-record-source.ts";
@@ -387,38 +387,197 @@ test("script project selection detaches saved associations without pretending to
   assert.deepEqual(calls, ["set-model:", "set-version:", "set-project:project-b"]);
 });
 
-test("reopening an active editable project preserves the model, version and pending edits", async () => {
-  const calls: string[] = [], args = baseArgs(calls);
-  const selection = { projectId: "project-a", modelId: "model-a", versionId: "version-a" };
-  let fresh = args.projects;
+function projectHandoff(calls: string[], start: "bound" | "clean" | "blank" = "bound") {
+  const args = baseArgs(calls);
+  if (start !== "bound") args.projectContext.update({
+    projectId: start === "blank" ? null : "project-a", modelId: null, versionId: null,
+  });
+  const { projectId, modelId, versionId } = args.projectContext.current();
+  const catalog = args.projects.map(row => ({ ...row }));
   const refreshProjects: WorkbenchProjectRefresh = async (bootstrap, preferred, options) => {
     assert.equal(bootstrap, false);
     assert.equal(preferred, undefined);
     assert.equal(options?.preserveSelection, true);
-    workbenchLibraryRecordSources.mark(fresh);
-    options!.onValidated!(fresh);
+    const rows = [...catalog];
+    if (options?.accept && !options.accept(rows)) return;
+    workbenchLibraryRecordSources.mark(rows);
+    calls.push("publish-projects");
+    options?.onValidated?.(rows);
   };
-  args.projectContext.update(selection);
+  return {
+    ...args, action: "project/select", refreshProjects, catalog,
+    payload: { projectId: "project-b", preserveIfActive: true, validUntil: Date.now() + 5000 },
+    selectedProjectId: projectId, selectedModelId: modelId, selectedVersionId: versionId,
+    projectNameDraft: projectId ? args.projects[0].name : args.defaultProjectLabel,
+    setProjectNameDraft: (name: string) => { calls.push(`name:${name}`); },
+    setProjectDescriptionDraft: (description: string) => { calls.push(`description:${description}`); },
+    setModelVersions: () => { calls.push("clear-versions"); },
+  };
+}
+
+async function editableLibrary() {
+  const args = projectHandoff([], "blank");
+  const { selection } = args.projectContext;
+  const invoke = (action: string, payload: Record<string, unknown>) => {
+    const { projectId, modelId, versionId } = selection.current();
+    return createWorkbenchScriptInvoker({
+      ...args, ...selection, selectedProjectId: projectId, selectedModelId: modelId, selectedVersionId: versionId,
+      setProjectNameDraft: (value: string) => { args.projectNameDraft = value; },
+      setProjectDescriptionDraft: (value: string) => { args.projectDescriptionDraft = value; },
+      getDirectRuntimeConflict: () => null, recordSecurityAuditEvent: () => {}, appendScriptActionLog: () => {},
+    })(action, payload);
+  };
+  await invoke("project/select", { ...args.payload, projectId: "project-a" });
+  const choose = (projectId: string | null, confirm = async (): Promise<boolean> => assert.fail("unexpected discard")) =>
+    selectWorkbenchLibraryProject({ ...args, selectedProjectId: selection.current().projectId }, projectId, invoke, confirm);
+  const fields = () => [selection.current().projectId, args.projectNameDraft, args.projectDescriptionDraft];
+  return { args, choose, fields, invoke };
+}
+
+test("manual project selection after a Hub open requires explicit discard before leaving a draft", async () => {
+  const { args, choose, fields, invoke } = await editableLibrary();
+  assert.deepEqual(fields(), ["project-a", "Project", ""]);
+  args.projectDescriptionDraft = "Unpublished notes";
   const original = args.projectContext.capture();
-  const result = await handleWorkbenchScriptProjectModelAction({ ...args, refreshProjects, action: "project/select",
-    selectedProjectId: selection.projectId, payload: { projectId: selection.projectId, preserveIfActive: true } });
+  await choose("project-b", async () => false);
+  assert.equal(original(), true);
+  assert.deepEqual(fields(), ["project-a", "Project", "Unpublished notes"]);
+  await assert.rejects(invoke("project/select", args.payload), /WORKBENCH_CONTEXT_CHANGED/);
+  let decide!: (discard: boolean) => void;
+  const pending = choose("project-b", () => new Promise<boolean>(resolve => { decide = resolve; }));
+  assert.equal(original(), true);
+  assert.deepEqual(fields(), ["project-a", "Project", "Unpublished notes"]);
+  decide(true);
+  await pending;
+  assert.deepEqual(fields(), ["project-b", "Second project", ""]);
+  await choose("project-a");
+  assert.deepEqual(fields(), ["project-a", "Project", ""]);
+});
+
+test("manual selection protects name-only edits but never revives saved or repurposed drafts", async () => {
+  const { args, choose, fields, invoke } = await editableLibrary();
+  args.projectNameDraft = "Project ";
+  await choose(null, async () => false);
+  assert.deepEqual(fields(), ["project-a", "Project ", ""]);
+  args.projectNameDraft = "Updated";
+  args.projectLibraryBackendService.updateProject = async (id, input) => {
+    const updated = projectEnvelope(id, input.name);
+    args.projects[0] = updated.project;
+    return updated;
+  };
+  await invoke("project/updateSelected", {});
+  await choose("project-b");
+  await choose("project-a");
+  assert.deepEqual(fields(), ["project-a", "Updated", ""]);
+  args.projectNameDraft = "New project";
+  const create = args.projectLibraryBackendService.createProject;
+  args.projectLibraryBackendService.createProject = async input => {
+    const created = await create(input);
+    args.projects.push(created.project);
+    return created;
+  };
+  await invoke("project/create", { name: args.projectNameDraft });
+  assert.deepEqual(fields(), ["project-created", "New project", ""]);
+  await choose("project-a");
+  assert.deepEqual(fields(), ["project-a", "Updated", ""]);
+});
+
+for (const start of ["bound", "clean", "blank"] as const) {
+  test(`late handoff preserves unsaved project fields and binding (${start})`, async () => {
+    const calls: string[] = [], args = projectHandoff(calls, start);
+    const selection = args.projectContext.current(), original = args.projectContext.capture();
+    for (const edit of [{ projectNameDraft: args.projectNameDraft + " " }, { projectDescriptionDraft: "Unpublished notes" }]) {
+      await assert.rejects(handleWorkbenchScriptProjectModelAction({ ...args, ...edit }), /WORKBENCH_CONTEXT_CHANGED/);
+    }
+    assert.deepEqual(calls, []);
+    assert.deepEqual(args.projectContext.current(), selection);
+    assert.equal(original(), true);
+  });
+}
+
+for (const start of ["clean", "blank"] as const) {
+  test(`handoff may switch from a ${start} project using the validated record`, async () => {
+    const calls: string[] = [], args = projectHandoff(calls, start);
+    args.projects[0].description = null;
+    args.projects.pop();
+    const result = await handleWorkbenchScriptProjectModelAction(args);
+    assert.equal(result?.projectId, "project-b");
+    assert.deepEqual(args.projectContext.current(), { projectId: "project-b", modelId: null, versionId: null });
+    assert.deepEqual(calls, ["publish-projects", "set-model:", "set-version:", "clear-versions",
+      "set-project:project-b", "name:Second project", "description:"]);
+  });
+}
+
+test("handoff cannot assume a missing source record or a stale selection is clean", async () => {
+  const calls: string[] = [], args = projectHandoff(calls, "clean");
+  await assert.rejects(handleWorkbenchScriptProjectModelAction({ ...args, selectedProjectId: "project-b" }), /WORKBENCH_CONTEXT_CHANGED/);
+  args.projects.shift();
+  await assert.rejects(handleWorkbenchScriptProjectModelAction(args), /WORKBENCH_CONTEXT_CHANGED/);
+  assert.deepEqual(calls, []);
+  assert.equal(args.projectContext.current().projectId, "project-a");
+});
+
+test("unchanged project fields do not authorize detaching an edited model or interrupting an open", async () => {
+  const calls: string[] = [], bound = projectHandoff(calls), opening = projectHandoff(calls, "clean");
+  const selection = bound.projectContext.current();
+  bound.projectContext.draftChanged();
+  const pending = opening.projectContext.beginOpen("model", "model-a");
+  await assert.rejects(handleWorkbenchScriptProjectModelAction(bound), /WORKBENCH_CONTEXT_CHANGED/);
+  await assert.rejects(handleWorkbenchScriptProjectModelAction(opening), /WORKBENCH_CONTEXT_CHANGED/);
+  assert.deepEqual(bound.projectContext.current(), selection);
+  assert.equal(pending.isCurrent(), true);
+  assert.deepEqual(calls, []);
+});
+
+test("handoff to a missing target does not republish the catalog", async () => {
+  const calls: string[] = [], args = projectHandoff(calls, "clean");
+  args.catalog.pop();
+  await assert.rejects(handleWorkbenchScriptProjectModelAction(args), /handoff:project_not_found/);
+  assert.equal(args.projectContext.current().projectId, "project-a");
+  assert.deepEqual(calls, []);
+});
+
+for (const change of ["editor", "project fields"]) {
+  test(`handoff rejects a change to ${change} while the catalog is loading`, async () => {
+    const calls: string[] = [], args = projectHandoff(calls, "clean");
+    let revision = 0;
+    const refreshProjects: WorkbenchProjectRefresh = async (...params) => {
+      await Promise.resolve();
+      if (change === "editor") args.projectContext.draftChanged();
+      else revision++;
+      return args.refreshProjects(...params);
+    };
+    const invoke = createWorkbenchScriptInvoker({ ...args, refreshProjects, getProjectDraftRevision: () => revision,
+      getDirectRuntimeConflict: () => null, recordSecurityAuditEvent: () => {}, appendScriptActionLog: () => {} });
+    await assert.rejects(invoke("project/select", args.payload), /WORKBENCH_CONTEXT_CHANGED/);
+    assert.deepEqual(calls, []);
+    assert.equal(args.projectContext.current().projectId, "project-a");
+  });
+}
+
+test("reopening an active editable project preserves the model, version and pending edits", async () => {
+  const calls: string[] = [], args = projectHandoff(calls);
+  const selection = args.projectContext.current();
+  const reopen = { ...args, projectNameDraft: "Pending", projectDescriptionDraft: "Notes",
+    payload: { ...args.payload, projectId: selection.projectId } };
+  const original = args.projectContext.capture();
+  const result = await handleWorkbenchScriptProjectModelAction(reopen);
   assert.equal(result?.projectId, selection.projectId);
   assert.deepEqual(calls, []);
   assert.equal(original(), true);
   assert.deepEqual(args.projectContext.current(), selection);
-  fresh = [];
-  await assert.rejects(handleWorkbenchScriptProjectModelAction({ ...args, refreshProjects, action: "project/select",
-    selectedProjectId: selection.projectId, payload: { projectId: selection.projectId, preserveIfActive: true } }), /handoff:project_not_found/);
+  args.catalog.length = 0;
+  await assert.rejects(handleWorkbenchScriptProjectModelAction(reopen), /handoff:project_not_found/);
   assert.deepEqual(args.projectContext.current(), selection);
   assert.deepEqual(calls, []);
 });
 
 for (const interrupted of ["changed", "expired"]) {
   test(`editable handoff cannot select from a late read after context ${interrupted}`, async () => {
-    const calls: string[] = [], args = baseArgs(calls);
-    const refreshProjects: WorkbenchProjectRefresh = async (_bootstrap, _preferred, options) => {
+    const calls: string[] = [], args = projectHandoff(calls, "clean");
+    const refreshProjects: WorkbenchProjectRefresh = async (...params) => {
       if (interrupted === "changed") args.projectContext.begin();
-      options!.onValidated!(args.projects);
+      return args.refreshProjects(...params);
     };
     const result = handleWorkbenchScriptProjectModelAction({ ...args, refreshProjects, action: "project/select",
       payload: { projectId: "project-b", preserveIfActive: true, validUntil: Date.now() + (interrupted === "expired" ? -1 : 5000) } });

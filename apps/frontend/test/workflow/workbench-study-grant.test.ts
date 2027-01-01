@@ -3,6 +3,9 @@ import { getEventListeners } from "node:events";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { beamMission, guidedBeam } from "../../../desktop-shared/src/beam-mission.ts";
+import { harness } from "../../../desktop-shared/src/harness-tools.ts";
+import { requirements } from "../../../desktop-shared/src/harness-assessment.ts";
+import { mountHarness } from "../../src/lib/scripting/harness-host.ts";
 import { mountBeamMission } from "../../src/lib/scripting/beam-mission-port.ts";
 import { observeStudyWrites } from "../../src/lib/scripting/editor-study-port.ts";
 import { mountGuidedBeam } from "../../src/lib/scripting/guided-beam-port.ts";
@@ -41,8 +44,9 @@ test("late editor receipts settle only the write they came from, never a solve o
 const sample = JSON.parse(readFileSync(new URL("../../public/models/cantilever-load-sweep.json", import.meta.url), "utf8"));
 const origin = "tauri://localhost";
 
-function fixture(guided: boolean) {
-  const protocol = guided ? guidedBeam.protocol : beamMission.protocol;
+function fixture(mode: "guided" | "scan" | "harness") {
+  const {protocol} = mode === "harness" ? harness : mode === "guided" ? guidedBeam : beamMission;
+  const url = new URL(mode === "harness" ? harness.path : guidedBeam.path, "http://127.0.0.1:3000");
   const messages: unknown[] = [];
   const replies: unknown[] = [];
   const postMessage = (msg: unknown) => messages.push(msg);
@@ -50,15 +54,16 @@ function fixture(guided: boolean) {
   const parent = { postMessage(msg: unknown, target: string) { replies.push([msg, target]); } };
   const host = Object.assign(new EventTarget(), {
     parent, document: new EventTarget(), clearInterval, setInterval,
-    location: { origin: "http://127.0.0.1:3000", pathname: beamMission.path,
-      search: guidedBeam.path.slice(beamMission.path.length) + "&desktopLanguage=en" },
+    location: { origin: url.origin, pathname: url.pathname, search: url.search + "&desktopLanguage=en" },
   });
   const win = host as unknown as Window;
   let checks = 0;
   const unexpected = (): never => assert.fail("no new editor or solver grant");
-  const dispose = guided ? mountGuidedBeam(win, {
-    open: unexpected, editor: unexpected, render() {}, revealInspector: unexpected, invalidateSelection: unexpected,
-  })!.dispose : mountBeamMission(win, {
+  let issue: string | undefined;
+  const view = { open: unexpected, editor: unexpected, revealInspector: unexpected, invalidateSelection: unexpected };
+  const dispose = mode === "harness" ? mountHarness(win, {
+    ...view, render(state) { if (state.mode === "failed") issue = state.progress?.issue; },
+  })!.dispose : mode === "guided" ? mountGuidedBeam(win, { ...view, render() {} })!.dispose : mountBeamMission(win, {
     sample, solver: unexpected, readWinner: unexpected, render() {}, studyReadout: unexpected, exportWinner: unexpected,
     async check() { ++checks; throw Error("deliberately offline"); },
   });
@@ -68,12 +73,12 @@ function fixture(guided: boolean) {
       source: parent, origin, data, ports: operation === "probe" ? [] : [port], ...options,
     }));
   }
-  return { host, port, messages, replies, send, dispose, checks: () => checks };
+  return { host, port, messages, replies, send, dispose, checks: () => checks, issue: () => issue };
 }
 
 for (const guided of [false, true]) {
   test((guided ? "editor" : "scan") + " frame: only its desktop parent can grant one private port", () => {
-    const f = fixture(guided);
+    const f = fixture(guided ? "guided" : "scan");
     try {
       f.send("probe", {}, { source: {} });
       f.send("probe", {}, { origin: "https://other.invalid" });
@@ -99,7 +104,7 @@ for (const guided of [false, true]) {
   test((guided ? "editor" : "scan") + " frame never treats receipt as approval", async () => {
     for (const options of [{}, { compactReview: false }, { stratified: false }, { approvedAt: undefined },
       { approvedAt: null }, { approvedAt: "invalid" }, { approvedAt: Date.now() + 60_000 }]) {
-      const f = fixture(guided);
+      const f = fixture(guided ? "guided" : "scan");
       try {
         f.send("begin", { forceN: -3, ...options });
         await Promise.resolve();
@@ -112,7 +117,7 @@ for (const guided of [false, true]) {
 }
 
 test("an approved scan reaches runtime preflight exactly once", async () => {
-  const f = fixture(false);
+  const f = fixture("scan");
   try {
     const grant = { approvedAt: Date.now(), stratified: false, compactReview: false };
     f.send("begin", grant);
@@ -121,4 +126,24 @@ test("an approved scan reaches runtime preflight exactly once", async () => {
     assert.equal(f.checks(), 1);
     assert.deepEqual(f.messages, [{ type: "end", phase: "failed", reason: "runtime", jobs: 0 }]);
   } finally { f.dispose(); }
+});
+
+test("Workbench refuses missing or malformed initial rules and never lets Hub override a restored brief", () => {
+  const selectionRules = requirements("Peak displacement ≤ 0.44 mm.");
+  const resume = { projectId: "p1", digest: "a".repeat(64) };
+  for (const extra of [{}, { selectionRules: {...selectionRules, minLoads: 0} },
+    { selectionRules, handoff: { resume } }, { selectionRules, handoff: { resume, review:true } }]) {
+    const f = fixture("harness");
+    try {
+      f.send("probe");
+      assert.deepEqual(f.replies, [[{ type:harness.protocol, operation:"ready",
+        verifiedVersions:true, scriptBindings:true, selectionChecks:true }, origin]]);
+      const start = { approvedAt:Date.now(), methods:["solve_truss_3d"], observePause:true };
+      f.send("begin", { ...start, ...extra });
+      assert.equal(f.issue(), "grant_unconfirmed");
+      f.send("begin", { ...start, selectionRules });
+      assert.deepEqual(f.messages, [{ type:"end", phase:"failed" }]);
+      assert.equal(getEventListeners(f.host, "message").length, 0);
+    } finally { f.dispose(); }
+  }
 });

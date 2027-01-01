@@ -16,6 +16,7 @@
     "config/architecture/module-function-coverage-evidence/product-surface-contracts.json",
     "config/architecture/module-function-coverage-evidence/model-collaboration-sdks.json",
     "config/architecture/module-function-coverage-evidence/operator-sdk-validation.json",
+    "config/architecture/module-function-coverage-evidence/headless-task-ir-recovery.json",
     "config/architecture/module-function-coverage-evidence/headless-sdk-validation.json",
     "config/architecture/module-function-coverage-evidence/headless-batch-bindings.json",
     "config/architecture/module-function-coverage-evidence/headless-batch-confirmation.json",

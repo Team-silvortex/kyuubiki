@@ -1,4 +1,4 @@
-// LeseLang 0.5.1, upstream pinned by config/leselang-test-lock.json. Flattened imports only.
+// LeseLang 0.5.2, upstream pinned by config/leselang-test-lock.json. Flattened imports only.
 /*
 MIT License
 

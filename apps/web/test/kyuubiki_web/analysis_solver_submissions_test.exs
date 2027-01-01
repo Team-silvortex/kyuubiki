@@ -89,6 +89,24 @@ defmodule KyuubikiWeb.AnalysisSolverSubmissionsTest do
     end
   end
 
+  test "atom and wire stages use the same ordering, without accepting a pause or unknown stage",
+       %{job: job} do
+    for stage <- [:preprocessing, "preprocessing"] do
+      assert :ok =
+               AnalysisSolverSubmissions.apply_agent_progress(job.job_id, %{
+                 "stage" => stage,
+                 "progress" => 0.2
+               })
+
+      assert {:ok, %{status: :solving, progress: 0.6}} = Store.get(job.job_id)
+    end
+
+    for stage <- [:paused, "paused", "unknown"] do
+      assert {:error, {:invalid_stage, ^stage}} =
+               AnalysisSolverSubmissions.apply_agent_progress(job.job_id, %{"stage" => stage})
+    end
+  end
+
   test "projects failover signals without regressing the persisted job", %{job: job} do
     assert :ok =
              AnalysisSolverSubmissions.apply_agent_progress(job.job_id, %{

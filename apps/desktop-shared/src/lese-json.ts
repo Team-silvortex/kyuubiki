@@ -1,4 +1,4 @@
-// LeseLang 0.5.1, pinned by config/leselang-test-lock.json. ES2019-compatible BigInt syntax.
+// LeseLang 0.5.2, pinned by config/leselang-test-lock.json. ES2019-compatible BigInt syntax.
 /*
 MIT License
 

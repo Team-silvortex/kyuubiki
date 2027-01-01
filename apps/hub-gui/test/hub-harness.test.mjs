@@ -5,7 +5,7 @@ import { createHarnessPlanner, harnessIssue, runHarness } from "../ui/hub-harnes
 import { harnessStatus } from "../ui/hub-harness-panel.js";
 import { harnessDocument, trialFacts } from "../ui/hub-harness-report.js";
 import { proposalCard } from "../ui/hub-harness-cards.js";
-import { assess, memberVolumeMm3, requirements, selectionConflict } from "../ui/shared/harness-assessment.js";
+import { assess, memberVolumeMm3, readSelectionRules, requirements, selectionConflict } from "../ui/shared/harness-assessment.js";
 import { metricLabel } from "../ui/shared/harness-readout.js";
 import { savedModelTransport } from "../ui/hub-model-credentials.js";
 import { ModelRequestError } from "../ui/hub-model-protocol.js";
@@ -116,6 +116,8 @@ test("Inspection and recheck failures cannot be misreported as malformed model J
   assert.match(harnessStatus("en",{phase:"failed",issue:"superseded"}),/latest version in the library/);
   assert.match(harnessStatus("en",{phase:"failed",issue:"result_mismatch"}),/Invalid or inconsistent.*saved version and job history; do not resubmit/);
   assert.match(harnessStatus("zh-CN",{phase:"failed",issue:"result_mismatch"}),/结果无效或与回读记录不一致.*勿重复提交/);
+  assert.match(harnessStatus("zh-CN",{phase:"failed",issue:"result_mismatch",mismatchTrial:2}),
+    /第 2 组结果与回读记录不一致.*请核对版本和任务历史，勿重复提交/);
   for (const stage of ["selection","selection_observed"])
     assert.match(message(stage,"untrusted detail"),/Selected trial not confirmed.*saved jobs.*do not resubmit/);
   assert.match(harnessStatus("zh-CN",{phase:"failed",issue:"selection_unconfirmed"}),/所选方案.*勿重复提交/);
@@ -397,6 +399,56 @@ test("Cross-trial temperatures come from the measured field by coordinate, not f
     usage,"en",agents),/temperature_delta/);
 });
 
+test("All load cases include thermal expansion and member temperature gradients, not just forces",()=>{
+  const rules=requirements("All load cases: peak displacement ≤ 0.1 mm");
+  const both=requirements("Both load cases");
+  for(const make of [
+    t=>({tool:"solve_thermal_bar_1d",nodes:[[0,true,0,0],[.25,false,0,t]],members:[[0,1,1e-4,72e9,22e-6]]}),
+    t=>({tool:"solve_thermal_beam_1d",nodes:[[0,true,true,0,0],[.25,false,false,0,0]],
+      members:[[0,1,72e9,1e-8,1e-6,0,22e-6,.02,t]]}),
+  ]){
+    const sample=(trial,t,mm)=>{
+      const raw=make(t);
+      return {trial,input:experiment(raw,[raw.tool]),metrics:{max_displacement:mm/1000}};
+    };
+    const first=sample(1,10,.04),second=sample(2,80,.16);
+    assert.equal(selectionConflict([first,second],1,rules),"limit_exceeded:2:max_displacement",first.input.tool);
+    assert.equal(selectionConflict([first,second],1,both),undefined);
+    const changed=structuredClone(second);
+    changed.input.members[0][2]*=2;
+    assert.equal(selectionConflict([first,changed],1,both),"missing_load_case:1");
+    assert.equal(selectionConflict([first,changed],1,rules),undefined);
+  }
+});
+
+test("Only prescribed temperatures distinguish thermal boundary cases, not free-node placeholders",()=>{
+  const rules=requirements("两档工况都要检查");
+  const tool="solve_heat_bar_1d";
+  const sample=(trial,fixed,placeholder)=>({trial,input:experiment({tool,
+    nodes:[[0,true,fixed,0],[.25,false,placeholder,5]],members:[[0,1,.0001,150]]},[tool]),metrics:{}});
+  const first=sample(1,20,0);
+  assert.equal(selectionConflict([first,sample(2,40,0)],1,rules),undefined);
+  assert.equal(selectionConflict([first,sample(2,20,80)],1,rules),"missing_load_case:1");
+  assert.equal(selectionConflict([first,sample(2,40,80)],1,rules),undefined);
+  const smaller=sample(3,20,0);
+  smaller.input.members[0][2]/=2;
+  const history=[first,sample(2,40,0),smaller];
+  const same={...structuredClone(smaller),trial:4};
+  const moved=structuredClone(same);
+  moved.input.nodes=[[0,false,0,0],[.25,true,40,5]];
+  const other=structuredClone(same);
+  other.input.nodes[0][2]=35;
+  const matching=structuredClone(same);
+  matching.input.nodes[0][2]=40;
+  const compare=requirements("Both load cases. Minimize member volume.");
+  for (const last of [moved,same])
+    assert.equal(selectionConflict([...history,last],3,compare),"missing_load_case:3");
+  for (const last of [other,matching])
+    assert.equal(selectionConflict([...history,last],3,compare),undefined);
+  assert.equal(selectionConflict([...history,other],1,compare),undefined);
+  assert.equal(selectionConflict([...history,matching],1,compare),"volume_not_minimum:1:3");
+});
+
 const shaftGoal="两档工况都要求端部转角不大于 2.4 mrad，最大剪应力不大于 4.5 MPa。";
 function shaft(trial,j,w,load) {
   const mid=load*0.12/(27e9*3.2e-8), end=mid+load*0.18/(27e9*j);
@@ -458,6 +510,7 @@ test("Published optical support briefs activate both host limits before ranking 
     assert.ok(goal&&goal.length<=1000,path);
     const rules=requirements(goal);
     assert.deepEqual(rules.upper,expected,path);
+    assert.equal(rules.objective,"min_member_volume",path);
     const check=(d,s)=>selectionConflict([sample(d,s)],1,rules);
     assert.equal(check(0.0004631651,26.1162e6),"limit_exceeded:1:max_displacement",path);
     assert.equal(check(0.0004,50.1e6),"limit_exceeded:1:max_stress",path);
@@ -488,6 +541,14 @@ test("Host computes member volume from SI geometry and checks only explicitly sc
   assert.match(trialFacts(boundary,"en","peak displacement ≤ 20 mm").at(-1).value,/^20\.0.* > 20 mm/);
 });
 
+test("display rounding cannot put a reading across a non-round limit",()=>{
+  for (const [mm,limit,sign] of [[19.9999996,19.9999998,"≤"],[20.0000004,20.0000002,">"]]) {
+    const sample={...row,metrics:{...row.metrics,max_displacement:mm/1000}};
+    const value=trialFacts(sample,"en","peak displacement ≤ "+limit+" mm").at(-1).value;
+    assert.equal(value,(mm/1000*1000)+" "+sign+" "+limit+" mm");
+  }
+});
+
 test("Workbench and Hub display engineering units without overflowing or zeroing a measurement",()=>{
   assert.deepEqual(metricLabel("max_displacement","m",0.00045044764693528,"zh"),["最大位移","0.4504476 mm"]);
   assert.deepEqual(metricLabel("max_stress","Pa",26.3247071e6,"en"),["Peak stress","26.32471 MPa"]);
@@ -500,12 +561,13 @@ test("Workbench and Hub display engineering units without overflowing or zeroing
 test("Chinese peak limits match the English study and reject a marginally oversized displacement",()=>{
   const goal="对比六组 XY 平面支架。载荷 120.12 N，峰值位移不超过 0.45 mm，峰值应力不超过 50 MPa，选杆件体积最小的可行方案。";
   const rules=requirements(goal);
-  assert.deepEqual(rules,requirements("Peak displacement ≤ 0.45 mm. Peak stress ≤ 50 MPa."));
+  assert.deepEqual(rules,requirements("Peak displacement ≤ 0.45 mm. Peak stress ≤ 50 MPa. Minimize member volume."));
   assert.deepEqual(rules.upper,[
     {metric:"max_displacement",unit:"mm",limit:0.45},
     {metric:"max_stress",unit:"MPa",limit:50},
   ]);
   const history=[0.44421951,0.45044765].map((u,i)=>({...row,trial:i+1,
+    input:barResult(i+1,10-i).input,
     metrics:{max_displacement:u/1000,max_stress:26.4e6}}));
   assert.equal(selectionConflict(history,1,rules),undefined);
   assert.equal(selectionConflict(history,2,rules),"limit_exceeded:2:max_displacement");
@@ -514,6 +576,141 @@ test("Chinese peak limits match the English study and reject a marginally oversi
   assert.deepEqual(requirements("峰值轴向应力不超过 50 MPa"),requirements("最大轴向应力不超过 50 MPa"));
   for(const text of ["峰值位移 0.45 mm","峰值位移不超过 0.45 mm/s","峰值应力不超过 50",
     "峰值位移不超过 0.45 mm，最大位移不超过 1 mm"]) assert.deepEqual(requirements(text).upper,[]);
+});
+
+function barResult(trial,area,load=-120,mm=0.40) {
+  return {...row,trial,jobId:"job"+trial,modelId:"m"+trial,versionId:"v"+trial,
+    input:{tool:"solve_truss_2d",nodes:[[0,0,true,true,0,0],[0.32,0,false,true,load,0]],
+      members:[[0,1,area*1e-6,69e9]]},
+    readings:[[0,0],[-mm/1000,0]],metrics:{max_displacement:mm/1000,max_stress:Math.abs(load)/area*1e6}};
+}
+
+test("An explicit volume goal ranks only eligible trials for the same action, not the lowest displayed number",async()=>{
+  const goal="Peak displacement ≤ 0.44 mm. Minimize member volume.";
+  const rules=requirements(goal);
+  const rows=[barResult(1,10),barResult(2,8,-120,.45),barResult(3,7,-60),barResult(4,9)];
+  const error="volume_not_minimum:1:4";
+  assert.equal(selectionConflict(rows,1,rules),error);
+  assert.equal(selectionConflict(rows,2,rules),"limit_exceeded:2:max_displacement");
+  assert.equal(selectionConflict(rows,4,rules),undefined);
+  assert.equal(selectionConflict(rows,2,requirements(goal.replace(".44",".45"))),undefined);
+  assert.equal(selectionConflict([row],1,requirements("Minimize member volume.")),"unmeasured_volume:1");
+  for (const goal of ["Compare member volumes.", "Minimize mass.", "Do not minimize member volume.",
+    "Minimize member volume only if the cost is equal.",
+    "If stiffness permits, choose the feasible design of least member volume.",
+    "如果成本低于 1.50 元，最小化杆件体积。","若成本低于 .50 元，选杆件体积最小的可行方案。",
+    "对比两组，若成本相同，最小化杆件体积。","比较后，如果成本低于 1.5 元，减小杆件体积。",
+    "如果成本相同，最小化杆件体积。", "请比较体积，不要最小化杆件体积。"]) {
+    assert.equal(requirements(goal).objective,undefined);
+    assert.equal(selectionConflict(rows,1,requirements(goal)),undefined);
+  }
+  const status=harnessStatus("en",{issue:error});
+  assert.match(status,/#1.*#4/);
+  assert.match(harnessStatus("zh-CN",{issue:error}),/#1.*#4/);
+  const usage=[1,2,3,4,5].map(round=>({round,status:200,model:"test-model",ms:1}));
+  const result={history:rows,phase:"done",selection:1,jobs:4};
+  assert.throws(()=>harnessDocument(result,usage,"en",agents,goal),/volume_not_minimum:1:4/);
+  assert.equal(JSON.parse(harnessDocument({...result,selection:4},usage,"en",agents,goal)).selection,4);
+  const s=session(n=>JSON.stringify({action:"finish",selection:n===1 ? 1 : 4,note:"Checked"}));
+  const plan=createHarnessPlanner({...s.options,goal},[rows[0].input.tool],()=>{});
+  assert.equal((await plan(rows,()=>{})).selection,4);
+  assert.equal(s.requests.length,2);
+  assert.equal(s.requests[1].lastRejectedBeforeExecution,error);
+  assert.equal(s.requests[1].requirements.objective,"min_member_volume");
+  assert.equal(JSON.parse(proposalCard(goal,[rows[0].input.tool],rows,1)[1].content).requirements.objective,"min_member_volume");
+});
+
+test("Hub sends rules, not the prompt, and stops if Workbench cannot check them",async()=>{
+  const goal="Private experiment. Peak displacement ≤ 22 mm. Check both load cases.";
+  for (const supported of [false,true]) {
+    const s=session(()=>JSON.stringify(proposal));
+    const sent=[];
+    const frame={
+      open({ready,disconnect}) {
+        ready({verifiedVersions:true,scriptBindings:true,...(supported && {selectionChecks:true})});
+        disconnect();
+      },
+      send(message) { sent.push(message); },
+      async settle() { return false; },
+    };
+    const result=await runHarness({...s.options,goal,frame});
+    assert.equal(result.phase,"failed");
+    assert.equal(result.jobs,0);
+    assert.equal(s.requests.length,1);
+    if (supported) {
+      assert.equal(sent.length,1);
+      assert.equal(sent[0].type,"begin");
+      assert.deepEqual(readSelectionRules(sent[0].grant.selectionRules),requirements(goal));
+      assert.ok(!JSON.stringify(sent).includes("Private experiment"));
+    } else {
+      assert.deepEqual(sent,[]);
+      assert.equal(result.issue,"selection_unsupported");
+      assert.match(harnessStatus("en",result),/Update.*Workbench.*runtime/);
+      assert.match(harnessStatus("zh-CN",result),/更新.*运行时/);
+    }
+  }
+});
+
+test("The initial Workbench grant carries only typed, complete selection checks",()=>{
+  const rules=requirements("Private study. Peak axial stress ≤ 0.3 GPa. End rotation ≤ 1 mrad. Both load cases. Run at least 3 trials. Minimize member volume.");
+  assert.equal(rules.upper.length,2);
+  assert.deepEqual(readSelectionRules(structuredClone(rules)),rules);
+  assert.deepEqual(readSelectionRules(requirements("No bounds")),requirements(""));
+  const badLimits=[
+    {unit:"mm"}, {limit:0}, {limit:-1}, {limit:"1"}, {limit:Infinity},
+    {metric:"other"},{stress:"principal"},{stress:undefined},{note:"ignored"},
+  ].map(change=>({...rules,upper:[{...rules.upper[0],...change}]}));
+  for (const raw of [
+    undefined, null, {}, {...rules,goal:"private"}, {...rules,upper:null},
+    {...rules,upper:[rules.upper[0],rules.upper[0]]}, {...rules,upper:[{...rules.upper[1],stress:"shear"}]},
+    {...rules,minTrials:0},{...rules,minTrials:7},{...rules,minTrials:2.5},{...rules,minLoads:0},
+    {...rules,allLoads:false},{...rules,allLoads:1},{...rules,objective:"mass"}, ...badLimits,
+  ]) assert.throws(()=>readSelectionRules(raw),/harness:/);
+});
+
+test("Both load cases requires two distinct readings of one design even without a numeric upper bound",()=>{
+  const rows=[barResult(1,10),barResult(2,10,-60)];
+  const repeat=barResult(2,10);
+  repeat.input.nodes.reverse();
+  repeat.input.members[0].splice(0,2,1,0);
+  for (const goal of ["Compare both load cases.","两档载荷都要核对。"]) {
+    const rules=requirements(goal);
+    assert.equal(rules.minLoads,2);
+    for (const planner of [harnessMessages,proposalCard]) {
+      const [guide,context]=planner(goal,[rows[0].input.tool],rows.slice(0,1),2);
+      assert.match(guide.content,/distinct load cases for the same design/);
+      assert.equal(JSON.parse(context.content).requirements.minLoads,2);
+    }
+    for (const history of [[rows[0]],[rows[0],repeat],[rows[0],barResult(2,8,-60)]])
+      assert.equal(selectionConflict(history,1,rules),"missing_load_case:1",goal);
+    assert.equal(selectionConflict(rows,1,rules),undefined);
+    const usage=[1,2,3].map(round=>({round,status:200,model:"test-model",ms:1}));
+    const result={history:rows,phase:"done",selection:1,jobs:2};
+    assert.throws(()=>harnessDocument({...result,jobs:1,history:rows.slice(0,1)},usage.slice(0,2),"en",agents,goal),
+      /missing_load_case:1/);
+    assert.equal(JSON.parse(harnessDocument(result,usage,"en",agents,goal)).selection,1);
+  }
+});
+
+test("Member volume ties, renumbering, multiple load cases and missing measurements",()=>{
+  const rules=requirements("Both load cases. Peak displacement ≤ 0.44 mm. Minimise total bar volume.");
+  const rows=[barResult(1,10),barResult(2,10,-60),barResult(3,9)];
+  assert.equal(selectionConflict(rows,1,rules),undefined);
+  assert.equal(selectionConflict(rows,3,rules),"missing_load_case:3");
+  rows.push(barResult(4,9,-80));
+  assert.equal(selectionConflict(rows,1,rules),undefined,"different load set");
+  rows[3]=barResult(4,9,-60,.46);
+  assert.equal(selectionConflict(rows,1,rules),undefined,"one case over limit");
+  rows[3]=barResult(4,9,-60);
+  rows[3].input.nodes.reverse();
+  rows[3].input.members[0].splice(0,2,1,0);
+  assert.equal(selectionConflict(rows,1,rules),"volume_not_minimum:1:3");
+  assert.equal(selectionConflict(rows,4,rules),undefined);
+  delete rows[3].metrics.max_displacement;
+  assert.equal(selectionConflict(rows,1,rules),undefined,"missing reading disqualifies the comparison");
+  const tied=barResult(2,10);
+  tied.input.members[0][3]=70e9;
+  assert.equal(selectionConflict([rows[0],tied],2,requirements("Minimize member volume.")),undefined);
 });
 
 test("A late solve decision after stop and provider failures must not be reissued",async()=>{

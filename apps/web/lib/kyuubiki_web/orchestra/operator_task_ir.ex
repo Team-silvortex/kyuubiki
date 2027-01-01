@@ -11,6 +11,8 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskIR do
   @schema_version "kyuubiki.operator-task-ir/v1"
   @agent_rpc_method "run_operator_task_ir"
 
+  def schema_version, do: @schema_version
+
   @spec build(String.t(), map(), map(), keyword()) :: {:ok, map()} | {:error, term()}
   def build(operator_id, input_artifact, config \\ %{}, opts \\ [])
 
@@ -136,27 +138,6 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskIR do
       do: Enum.uniq(capabilities ++ [TaskDigestV2.encoding()]),
       else: capabilities
   end
-
-  # The generic RPC entry point must not drop requirements carried by a typed task.
-  def enforce_digest_routing(
-        "run_operator_task_ir",
-        %{"task_ir" => %{"integrity" => %{"task_digest_encoding" => encoding}} = task},
-        opts
-      ) do
-    if encoding == TaskDigestV2.encoding() do
-      capabilities = normalize_string_list(Keyword.get(opts, :required_capabilities))
-
-      Keyword.put(
-        opts,
-        :required_capabilities,
-        Enum.uniq(capabilities ++ required_agent_capabilities(task))
-      )
-    else
-      opts
-    end
-  end
-
-  def enforce_digest_routing(_method, _params, opts), do: opts
 
   @spec task_digest_fields() :: [String.t()]
   def task_digest_fields do
@@ -290,17 +271,10 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskIR do
 
   defp validate_external_descriptor(operator) do
     with :ok <- require_string(operator, "family", :missing_operator_task_family),
-         :ok <- validate_external_kind(Map.get(operator, "kind")),
          :ok <- validate_external_execution(operator) do
-      :ok
+      OperatorExecutionProgram.validate_descriptor(operator)
     end
   end
-
-  defp validate_external_kind(kind)
-       when kind in ["solver", "transform", "extract", "export", "workflow_bridge"],
-       do: :ok
-
-  defp validate_external_kind(kind), do: {:error, {:unsupported_operator_task_kind, kind}}
 
   defp validate_external_execution(%{"id" => operator_id, "execution" => execution})
        when is_map(execution) do

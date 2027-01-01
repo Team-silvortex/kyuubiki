@@ -4,6 +4,23 @@ defmodule KyuubikiWeb.Playground.AgentTaskDispatchEvidenceTest do
   alias KyuubikiWeb.Orchestra.{OperatorDispatchJournal, OperatorTaskIR}
   alias KyuubikiWeb.Playground.{AgentExecutionGate, AgentRpcTransport, AgentTaskDispatch}
 
+  test "only dispatch owns journal and reservation failures" do
+    for reason <- [
+          :operator_task_dispatch_journal_invalid,
+          :operator_task_dispatch_journal_unavailable,
+          :operator_task_dispatch_journal_full,
+          :operator_task_dispatch_evidence_unavailable,
+          :operator_task_dispatch_outcome_unknown
+        ] do
+      refute AgentRpcTransport.local_failure?(reason)
+      assert AgentTaskDispatch.local_failure?(reason)
+    end
+
+    assert AgentTaskDispatch.local_failure?({:request_encoding_failed, :invalid})
+    assert AgentTaskDispatch.local_failure?({:progress_callback_failed, :exit, :shutdown})
+    refute AgentTaskDispatch.local_failure?({:agent_transport_failure, :connect, :econnrefused})
+  end
+
   for failure <- [:error, :bad_reply, :raise, :throw, :exit, :invalid] do
     test "#{failure} durable callback prevents even opening the Agent connection" do
       id = "dispatch-evidence-#{System.unique_integer([:positive])}"
@@ -39,7 +56,7 @@ defmodule KyuubikiWeb.Playground.AgentTaskDispatchEvidenceTest do
         assert {:ok, [%{"state" => "dispatch_boundary_unconfirmed"}]} =
                  OperatorDispatchJournal.lookup_task(id)
 
-        assert AgentRpcTransport.local_failure?(:operator_task_dispatch_evidence_unavailable)
+        assert AgentTaskDispatch.local_failure?(:operator_task_dispatch_evidence_unavailable)
       after
         AgentExecutionGate.release(id)
       end

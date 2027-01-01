@@ -130,8 +130,19 @@ test("study exchange and batch execution can run without a GUI, VM, storage or d
     "lib/workbench/documents.ts",
     "lib/workbench/headless-workflow-backend-service-core.ts",
     "lib/workbench/study-transfer.ts", "lib/workbench/headless-execution-core.ts",
-    "lib/workbench/study-session.ts", "lib/workbench/study-session-desk.ts",
+    "lib/workbench/study-session-receipt.ts", "lib/workbench/study-session.ts", "lib/workbench/study-session-desk.ts",
   ]);
+});
+
+test("session receipts are independent of polling, document ownership and the workspace", () => {
+  const receipt = "lib/workbench/study-session-receipt.ts";
+  const desk = "lib/workbench/study-session-desk.ts";
+  assertNoDependencyPath(receipt, /\/(?:study-session(?:-desk)?|documents|project-context|study-control|.*-client)\.ts$/);
+  assertNoDependencyPath("lib/workbench/study-session.ts", /\/(?:study-session-desk|documents|project-context)\.ts$/);
+  for (const file of [receipt, desk, "components/workbench/workbench-study-session.tsx"]) {
+    const code = readFileSync(path.join(src, file), "utf8");
+    assert.doesNotMatch(code, /\b(?:setTimeout|setInterval|port\.request)\s*\(|\/api\/v1\//, file + " acquired transport logic");
+  }
 });
 
 test("project state and study grants share no host or authority; archive reads have no editor effects", () => {

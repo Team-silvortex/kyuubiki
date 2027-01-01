@@ -2,16 +2,14 @@ defmodule KyuubikiWeb.Orchestra.WorkflowActivityStore do
   @moduledoc false
 
   alias KyuubikiWeb.Jobs.Store
-  alias KyuubikiWeb.Orchestra.{LeaseStore, WorkflowRecoveryEnvelope}
+  alias KyuubikiWeb.Orchestra.{LeaseStore, WorkflowJobReader, WorkflowRecoveryRecord}
   alias KyuubikiWeb.Storage.WorkflowActivityReader
-
-  @active ~w(queued preprocessing partitioning solving postprocessing)a
 
   def touch(job_id, claim, node_id, lease, persist?) do
     LeaseStore.with_lease(lease, fn ->
-      with {:ok, job} <- active_job(job_id),
+      with {:ok, job} <- WorkflowJobReader.active_job(job_id),
            {:ok, recovery} <- WorkflowActivityReader.read(job_id),
-           true <- WorkflowRecoveryEnvelope.fenced?(recovery, claim) do
+           true <- WorkflowRecoveryRecord.fenced?(recovery, claim) do
         if persist? do
           # Activity cannot complete a node or reset its execution deadline.
           case Store.apply_progress_if_current(
@@ -35,13 +33,5 @@ defmodule KyuubikiWeb.Orchestra.WorkflowActivityStore do
         error -> error
       end
     end)
-  end
-
-  defp active_job(job_id) do
-    case Store.get(job_id) do
-      {:ok, %{status: status} = job} when status in @active -> {:ok, job}
-      {:ok, job} -> {:error, {:workflow_job_terminal, job.status}}
-      :error -> {:error, {:job_not_found, job_id}}
-    end
   end
 end

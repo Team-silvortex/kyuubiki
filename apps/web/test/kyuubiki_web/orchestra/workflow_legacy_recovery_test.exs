@@ -66,11 +66,13 @@ defmodule KyuubikiWeb.Orchestra.WorkflowLegacyRecoveryTest do
       mutate_runtime(fixture, unquote(mutation))
       retained = snapshot(fixture.id)
 
-      assert {:error, _} = Scan.block_legacy(fixture.id, fixture.runtime)
+      assert {:error, _} =
+               Scan.block_legacy(fixture.job, fixture.runtime, :sys.get_state(Coordinator).lease)
+
       assert snapshot(fixture.id) == retained
     end
 
-    @tag skip: not Storage.sqlite?()
+    @tag skip: not Storage.sql?()
     test "legacy #{mutation} after the result read rejects the old failure decision" do
       healthy = terminal_job()
       fixture = legacy_job()
@@ -104,7 +106,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowLegacyRecoveryTest do
   end
 
   for winner <- [:completed, :failed, :cancelled, :deleted] do
-    @tag skip: not Storage.sqlite?()
+    @tag skip: not Storage.sql?()
     test "legacy recovery preserves a concurrent #{winner} job and does not count it blocked" do
       healthy = terminal_job()
       fixture = legacy_job()
@@ -186,7 +188,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowLegacyRecoveryTest do
     end
   end
 
-  @tag skip: not Storage.sqlite?()
+  @tag skip: not Storage.sql?()
   test "lease loss after a legacy read cannot fail either active job" do
     healthy = terminal_job()
     fixture = legacy_job()
@@ -275,9 +277,9 @@ defmodule KyuubikiWeb.Orchestra.WorkflowLegacyRecoveryTest do
 
   defp pause_scan(id) do
     coordinator = Process.whereis(Coordinator)
-    probe = ResultReadProbe.pause(id)
+    probe = ResultReadProbe.pause(id, after_commit: true)
     task = Task.async(fn -> Coordinator.recover_now() end)
-    assert_receive {:result_read_paused, ^probe, ^coordinator, false}, 2_000
+    assert_receive {:result_read_committed, ^probe, ^coordinator, _}, 2_000
     on_exit(probe, fn -> send(coordinator, :resume_result_read) end)
     {task, coordinator, probe}
   end

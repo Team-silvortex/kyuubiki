@@ -2,6 +2,7 @@ defmodule KyuubikiWeb.Playground.AgentRegistryTest do
   use ExUnit.Case, async: false
 
   alias KyuubikiWeb.Playground.AgentRegistry
+  alias KyuubikiWeb.Playground.AgentRegistryPublic
 
   setup do
     Enum.each(AgentRegistry.agents(), fn agent ->
@@ -459,19 +460,55 @@ defmodule KyuubikiWeb.Playground.AgentRegistryTest do
     assert AgentRegistry.status_snapshot().stale_agents == 1
   end
 
-  test "marks old execution leases as stale in public views" do
-    original_config = Application.get_env(:kyuubiki_web, AgentRegistry, [])
+  test "heartbeat and lease stay current at their exact millisecond cutoffs" do
+    now = ~U[2026-01-01 12:00:00.000000Z]
+    snapshot = %{now: now, stale_after_ms: 10, execution_lease_stale_after_ms: 30}
+    agent = %{id: "a", last_seen_at: DateTime.add(now, -10, :millisecond)}
+    lease = %{agent_id: "a", claimed_at: DateTime.add(now, -30, :millisecond)}
 
-    Application.put_env(
-      :kyuubiki_web,
-      AgentRegistry,
-      Keyword.merge(original_config, execution_lease_stale_after_ms: 1)
-    )
+    assert {1, [%{"age_ms" => 30, "is_stale" => false}]} =
+             AgentRegistryPublic.execution_summary([agent], %{"a" => lease}, snapshot)
 
-    on_exit(fn ->
-      Application.put_env(:kyuubiki_web, AgentRegistry, original_config)
-    end)
+    later = %{snapshot | now: DateTime.add(now, 1, :millisecond)}
 
+    assert {0, [%{"age_ms" => 31, "is_stale" => true}]} =
+             AgentRegistryPublic.execution_summary([agent], %{"a" => lease}, later)
+
+    refreshed = %{agent | last_seen_at: now}
+
+    assert {1, [%{"age_ms" => 31, "is_stale" => true}]} =
+             AgentRegistryPublic.execution_summary([refreshed], %{"a" => lease}, later)
+  end
+
+  test "counts the stale flags on ordered leases and keeps stale agents out of endpoints" do
+    for {id, port} <- [{"b", 6202}, {"a", 6201}] do
+      assert {:ok, _} = AgentRegistry.register(%{id: id, host: "localhost", port: port})
+      assert {:ok, _} = AgentRegistry.claim_execution(id, %{lease_id: "lease-" <> id})
+    end
+
+    expire_heartbeat("b")
+    snapshot = AgentRegistry.status_snapshot()
+    assert snapshot.active_agents == 1
+    assert snapshot.stale_agents == 1
+    assert snapshot.active_execution_lease_count == 2
+
+    assert [
+             %{"agent_id" => "a", "is_stale" => false},
+             %{"agent_id" => "b", "is_stale" => true}
+           ] = snapshot.active_execution_leases
+
+    assert snapshot.stale_execution_lease_count ==
+             Enum.count(snapshot.active_execution_leases, & &1["is_stale"])
+
+    assert [%{id: "a", active_lease: %{"is_stale" => false}}] = AgentRegistry.active_endpoints()
+
+    assert [
+             %{"id" => "a", "execution_state" => "leased"},
+             %{"id" => "b", "execution_state" => "lease_stale"}
+           ] = AgentRegistry.public_agents()
+  end
+
+  test "public views pick up lease timeout changes on the next snapshot" do
     assert {:ok, _agent} =
              AgentRegistry.register(%{
                "id" => "solver-lease-stale",
@@ -487,8 +524,27 @@ defmodule KyuubikiWeb.Playground.AgentRegistryTest do
                "orch_id" => "orch-alpha"
              })
 
-    Process.sleep(5)
+    :sys.replace_state(AgentRegistry, fn state ->
+      update_in(
+        state.leases["solver-lease-stale"].claimed_at,
+        &DateTime.add(&1, -5, :millisecond)
+      )
+    end)
 
+    assert AgentRegistry.status_snapshot().stale_execution_lease_count == 0
+    original_config = Application.get_env(:kyuubiki_web, AgentRegistry, [])
+
+    on_exit(fn ->
+      Application.put_env(:kyuubiki_web, AgentRegistry, original_config)
+    end)
+
+    Application.put_env(
+      :kyuubiki_web,
+      AgentRegistry,
+      Keyword.merge(original_config, execution_lease_stale_after_ms: 1)
+    )
+
+    assert [%{active_lease: %{"is_stale" => true}}] = AgentRegistry.active_endpoints()
     [agent] = AgentRegistry.public_agents()
     assert agent["execution_state"] == "lease_stale"
     assert agent["active_lease"]["is_stale"] == true

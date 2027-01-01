@@ -3,7 +3,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryRunners do
 
   alias KyuubikiWeb.Orchestra.WorkflowJobRunner
   alias KyuubikiWeb.Orchestra.WorkflowRecoveryOwnership, as: Ownership
-  alias KyuubikiWeb.Orchestra.WorkflowRecoveryScan, as: Scan
+  alias KyuubikiWeb.Orchestra.WorkflowRecoveryTimers, as: Timers
 
   def running(job_id, state) do
     case WorkflowJobRunner.running(job_id) do
@@ -20,7 +20,14 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryRunners do
     end
   end
 
-  def finalizing?(state, job_id),
+  # The retry timer is consumed before the registry lookup. Its reason still
+  # carries publication-only intent when that lookup finds a live runner.
+  def publication_only?(state, job_id, reason) do
+    reason == :completion_retry or Map.has_key?(state.completion_retries, job_id) or
+      finalizing?(state, job_id)
+  end
+
+  defp finalizing?(state, job_id),
     do: match?(%{purpose: :finalizing}, state.jobs[job_id])
 
   def staged(state, job_id) do
@@ -30,19 +37,20 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryRunners do
     end
   end
 
-  def track(job_id, pid, state, purpose \\ :observed) when is_pid(pid) do
-    previous = state.jobs[job_id]
-
+  def observe(job_id, pid, state, reason) do
     purpose =
-      if purpose == :observed do
-        if finalizing?(state, job_id) or Map.has_key?(state.completion_retries, job_id),
-          do: :finalizing,
-          else: Map.get(previous || %{}, :purpose, :executing)
-      else
-        purpose
+      cond do
+        match?(%{purpose: :retired}, state.jobs[job_id]) -> :retired
+        publication_only?(state, job_id, reason) -> :finalizing
+        true -> :executing
       end
 
-    state = Scan.forget_completion_retry(state, job_id)
+    track(job_id, pid, state, purpose)
+  end
+
+  def track(job_id, pid, state, purpose) when is_pid(pid) do
+    previous = state.jobs[job_id]
+    state = Timers.forget_completion_retry(state, job_id)
 
     case previous do
       %{pid: ^pid, ref: ref} ->
@@ -64,7 +72,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryRunners do
   end
 
   def retire(state, job_id) do
-    state = Scan.forget_completion_retry(state, job_id)
+    state = Timers.forget_completion_retry(state, job_id)
 
     jobs =
       case state.jobs[job_id] do
@@ -102,11 +110,10 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryRunners do
             next
 
           publication_only? ->
-            Scan.schedule_completion_retry(next, job_id)
+            Timers.schedule_completion_retry(next, job_id)
 
           true ->
-            Process.send_after(self(), {:recover_job, job_id, :runner_loss}, 10)
-            next
+            Timers.defer_runner_loss(next, job_id)
         end
     end
   end

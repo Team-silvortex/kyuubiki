@@ -29,12 +29,12 @@
                           <label for="home-study-reference" id="home-study-reference-label"></label>
                           <input type="text" id="home-study-reference" autocomplete="off" autocapitalize="none" spellcheck="false"
                             dir="ltr" aria-describedby="home-study-reference-note" />
-                          <span id="home-study-reference-note" role="status"></span>
                         </div>
                       </details>
+                      <span id="home-study-reference-note" role="status"></span>
                       <output id="home-study-hint" for="home-study-request home-study-route"></output>
                       <select id="home-study-checkpoints" hidden></select>
-                      <button id="home-study-resume" type="button" hidden></button>
+                      <button id="home-study-resume" aria-describedby="home-study-reference-note" type="button" hidden></button>
                       <div id="home-study-action"></div>
                     </div>
                   </div>

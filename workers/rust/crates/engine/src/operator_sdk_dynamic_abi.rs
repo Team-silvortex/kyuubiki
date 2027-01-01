@@ -220,17 +220,12 @@ fn operator_kind(
     plan: &OperatorPackageLoadPlan,
     kind: &str,
 ) -> Result<OperatorKind, OperatorPackageLoadError> {
-    match kind {
-        "solver" => Ok(OperatorKind::Solver),
-        "transform" => Ok(OperatorKind::Transform),
-        "extract" => Ok(OperatorKind::Extract),
-        "export" => Ok(OperatorKind::Export),
-        "workflow_bridge" => Ok(OperatorKind::WorkflowBridge),
-        other => Err(activation_error(
+    OperatorKind::from_task_kind(OperatorKind::package_task_kind(kind)).ok_or_else(|| {
+        activation_error(
             plan,
-            format!("unsupported operator kind for stable JSON ABI: {other}"),
-        )),
-    }
+            format!("unsupported operator kind for stable JSON ABI: {kind}"),
+        )
+    })
 }
 
 fn activation_error(plan: &OperatorPackageLoadPlan, message: String) -> OperatorPackageLoadError {

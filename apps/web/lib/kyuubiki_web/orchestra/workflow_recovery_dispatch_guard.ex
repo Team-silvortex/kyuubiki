@@ -7,39 +7,81 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryDispatchGuard do
   alias KyuubikiWeb.Orchestra.WorkflowBranchCheckpoint
   alias KyuubikiWeb.Orchestra.WorkflowNativeResultCheckpoint
   alias KyuubikiWeb.Orchestra.WorkflowNativeDispatchEvidence, as: Evidence
-  alias KyuubikiWeb.WorkflowNativeOperatorRuntime, as: Native
+  alias KyuubikiWeb.WorkflowNativeOperatorSpec, as: Native
+
+  @checkpoints [
+    {WorkflowSolveCheckpoint, :workflow_solve_checkpoint_invalid},
+    {WorkflowBranchCheckpoint, :workflow_branch_checkpoint_invalid},
+    {WorkflowNativeResultCheckpoint, :workflow_native_result_checkpoint_invalid}
+  ]
+
+  # Advancing a paused study and publishing an existing result never grant
+  # the same authority as replaying a lost execution.
+  def route({:advance, _}, true), do: {:error, :study_session_conflict}
+  def route(_reason, true), do: :publish_only
+  def route({:advance, _}, false), do: :claim
+  def route(:initial, false), do: :claim
+  def route(_recovery, false), do: :inspect_completion
+
+  # Compare every field, including identity, progress and any future job fields.
+  # A timestamp bump alone is not proof that only a note changed.
+  def note_only?(observed, current) do
+    observed.message != current.message and
+      %{observed | message: current.message, updated_at: current.updated_at} === current
+  end
+
+  def blocks_recovery?({:workflow_replay_blocked, _}), do: true
+  def blocks_recovery?({:workflow_dispatch_journal_unavailable, _}), do: true
+
+  def blocks_recovery?(reason) do
+    reason in [
+      :workflow_recovery_attempts_exhausted,
+      :invalid_workflow_recovery_digest,
+      :workflow_recovery_digest_mismatch,
+      :invalid_workflow_execution_envelope,
+      :workflow_recovery_policy_mismatch,
+      :workflow_recovery_identity_mismatch,
+      :workflow_recovery_checkpoint_mismatch,
+      :workflow_recovery_checkpoint_missing_or_invalid,
+      :workflow_solve_checkpoint_invalid,
+      :workflow_branch_checkpoint_invalid,
+      :workflow_native_result_checkpoint_invalid,
+      :workflow_native_dispatch_evidence_invalid,
+      :invalid_study_checkpoint,
+      :invalid_workflow_recovery_record,
+      :workflow_dispatch_outcome_unconfirmed
+    ]
+  end
 
   def claim(job_id, recovery, session, reason, max_attempts, journal \\ Journal) do
-    with :ok <- dispatch_reason(recovery, reason),
+    with {:ok, claimed, claim, _execution} <-
+           claim_with_execution(job_id, recovery, session, reason, max_attempts, journal),
+         do: {:ok, claimed, claim}
+  end
+
+  @doc false
+  def claim_with_execution(job_id, recovery, session, reason, max_attempts),
+    do: claim_with_execution(job_id, recovery, session, reason, max_attempts, Journal)
+
+  defp claim_with_execution(job_id, recovery, session, reason, max_attempts, journal) do
+    with :ok <- validate_request(recovery, reason),
          :ok <- attempt_available(recovery, max_attempts, reason),
-         {:ok, claimed, claim} <- Envelope.claim(recovery, session, reason),
-         :ok <- verify_solve_checkpoints(claimed, job_id),
-         :ok <- verify_branch_checkpoints(claimed, job_id),
-         :ok <- verify_native_result_checkpoints(claimed, job_id),
-         :ok <- verify_native_dispatch(job_id, claimed, journal) do
-      {:ok, claimed, claim}
+         {:ok, claimed, claim, execution} <-
+           Envelope.claim_with_execution(recovery, session, reason),
+         :ok <- verify_checkpoints(claimed, job_id),
+         :ok <- verify_native_dispatch(job_id, claimed, journal, execution) do
+      {:ok, claimed, claim, execution}
     end
   end
 
-  defp verify_native_result_checkpoints(recovery, job_id) do
-    case WorkflowNativeResultCheckpoint.verify(recovery, job_id) do
-      :ok -> :ok
-      _ -> {:error, :workflow_native_result_checkpoint_invalid}
-    end
-  end
-
-  defp verify_branch_checkpoints(recovery, job_id) do
-    case WorkflowBranchCheckpoint.verify(recovery, job_id) do
-      :ok -> :ok
-      _ -> {:error, :workflow_branch_checkpoint_invalid}
-    end
-  end
-
-  defp verify_solve_checkpoints(recovery, job_id) do
-    case WorkflowSolveCheckpoint.verify(recovery, job_id) do
-      :ok -> :ok
-      _ -> {:error, :workflow_solve_checkpoint_invalid}
-    end
+  # The claim already unpacked the execution. Only absent buckets are optional;
+  # even an explicit nil must reach the original checkpoint verifier.
+  defp verify_checkpoints(recovery, job_id) do
+    Enum.reduce_while(@checkpoints, :ok, fn {checkpoint, invalid}, :ok ->
+      if Map.has_key?(recovery, checkpoint.key()) and checkpoint.verify(recovery, job_id) != :ok,
+        do: {:halt, {:error, invalid}},
+        else: {:cont, :ok}
+    end)
   end
 
   def next_action(:workflow_dispatch_outcome_unconfirmed),
@@ -70,16 +112,19 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryDispatchGuard do
 
   # Also used before ordinary failure cleanup; it does not claim or replay work.
   def verify_native_dispatch(job_id, recovery, journal \\ Journal) do
-    with {:ok, envelope} <- Envelope.execution(recovery) do
-      context = envelope["orchestration_context"]
+    with {:ok, execution} <- Envelope.execution(recovery),
+         do: verify_native_dispatch(job_id, recovery, journal, execution)
+  end
 
-      if context["job_id"] == job_id do
-        with {:ok, tasks} <- native_tasks(envelope["graph"], context) do
-          check_journal(job_id, tasks, recovery, journal)
-        end
-      else
-        {:error, :workflow_recovery_identity_mismatch}
+  defp verify_native_dispatch(job_id, recovery, journal, execution) do
+    context = execution["orchestration_context"]
+
+    if context["job_id"] == job_id do
+      with {:ok, tasks} <- native_tasks(execution["graph"], context) do
+        check_journal(job_id, tasks, recovery, journal)
       end
+    else
+      {:error, :workflow_recovery_identity_mismatch}
     end
   end
 
@@ -115,14 +160,14 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryDispatchGuard do
     end
   end
 
-  defp dispatch_reason(%{"state" => "pending", "generation" => 0, "attempt" => 0}, :initial),
+  def validate_request(%{"state" => "pending", "generation" => 0, "attempt" => 0}, :initial),
     do: :ok
 
-  defp dispatch_reason(_recovery, :initial), do: {:error, :workflow_already_dispatched}
-  defp dispatch_reason(%{"state" => "paused", "study_session" => %{}}, {:advance, _}), do: :ok
-  defp dispatch_reason(_recovery, {:advance, _}), do: {:error, :study_session_conflict}
-  defp dispatch_reason(%{"state" => "paused"}, _), do: {:error, :study_session_conflict}
-  defp dispatch_reason(_recovery, _reason), do: :ok
+  def validate_request(_recovery, :initial), do: {:error, :workflow_already_dispatched}
+  def validate_request(%{"state" => "paused", "study_session" => %{}}, {:advance, _}), do: :ok
+  def validate_request(_recovery, {:advance, _}), do: {:error, :study_session_conflict}
+  def validate_request(%{"state" => "paused"}, _), do: {:error, :study_session_conflict}
+  def validate_request(_recovery, _reason), do: :ok
 
   defp attempt_available(%{"attempt" => attempt}, max_attempts, {:advance, _})
        when is_integer(attempt) and attempt > 0 and attempt <= max_attempts,

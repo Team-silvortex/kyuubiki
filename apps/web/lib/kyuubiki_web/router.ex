@@ -46,7 +46,8 @@ defmodule KyuubikiWeb.Router do
       respond_json(conn, 200, %{
         "lese" => Library.ProjectScripts.schema(),
         "lese_expected_head" => true,
-        "lese_expected_heads" => true
+        "lese_expected_heads" => true,
+        "lese_append_heads" => true
       })
     end)
   end

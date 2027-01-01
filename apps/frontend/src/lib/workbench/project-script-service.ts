@@ -15,7 +15,7 @@ export type ProjectScriptSession = {
 };
 
 export type ProjectScriptService = {
-  checkImport(options?: {requireHead?:boolean; requireHeads?:boolean}): Promise<void>;
+  checkImport(options?: {requireHead?:boolean; requireHeads?:boolean; requireAppendHeads?:boolean}): Promise<void>;
   open(projectId: string, modelIds: string[], current?: () => boolean): ProjectScriptSession;
 };
 
@@ -40,7 +40,8 @@ export function createProjectScriptService(request: Request, capture: (url: stri
       if (!current()) throw new ScriptSessionError("authority");
       if (!record(formats) || formats.lese !== PROJECT_LESE_VERSION ||
           (options?.requireHead && formats.lese_expected_head!==true) ||
-          (options?.requireHeads && formats.lese_expected_heads!==true)) throw new ScriptSessionError("unsupported");
+          (options?.requireHeads && formats.lese_expected_heads!==true) ||
+          (options?.requireAppendHeads && formats.lese_append_heads!==true)) throw new ScriptSessionError("unsupported");
     },
     open(projectId, ids, current = () => true) {
       if (!projectId.trim() || projectId === "." || projectId === "..") throw new ScriptSessionError("authority");
@@ -81,7 +82,7 @@ export function createProjectScriptService(request: Request, capture: (url: stri
           if (!Number.isSafeInteger(base) || base < 0) throw new ScriptSessionError("receipt");
           const lese = parseProjectLese(assets, modelIds);
           if (Array.isArray(head)) {
-            if (base!==0 || head.length<2 || head.length>8 || head.length!==modelIds.length ||
+            if (head.length<2 || head.length>8 || head.length!==modelIds.length ||
                 !head.every(h=>h && Object.keys(h).length===2 && modelIds.includes(h.model_id) &&
                   typeof h.version_id==="string" && h.version_id.trim()) ||
                 new Set(head.map(h=>h.model_id)).size!==head.length ||
@@ -99,7 +100,7 @@ export function createProjectScriptService(request: Request, capture: (url: stri
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ base_revision: base, lese, ...(Array.isArray(head) ?
-              {expected_heads:head} : {expected_head:head}) }),
+              {[base===0?"expected_heads":"append_heads"]:head} : {expected_head:head}) }),
           });
           if ((snapshot.revision !== base + 1 && !(unchanged && snapshot.revision === base)) ||
               JSON.stringify(snapshot.lese) !== content) throw new ScriptSessionError("receipt");

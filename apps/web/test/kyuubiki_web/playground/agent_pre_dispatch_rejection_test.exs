@@ -108,6 +108,27 @@ defmodule KyuubikiWeb.Playground.AgentPreDispatchRejectionTest do
     end
   end
 
+  test "a lost local reservation receipt neither penalizes nor dispatches to either peer", ctx do
+    configure(ctx.task, [rejection("agent_at_capacity")])
+
+    assert {:error, :operator_task_dispatch_evidence_unavailable} =
+             AgentClient.run_operator_task_ir(ctx.task,
+               mode: :execute,
+               retry_safety: :idempotent,
+               request_timeout_ms: 1_000,
+               on_dispatch_reserved: fn _ -> {:error, :storage_unavailable} end
+             )
+
+    assert {:ok, [%{"state" => "dispatch_boundary_unconfirmed"}]} =
+             Journal.lookup_task(ctx.task["task_id"])
+
+    assert_released()
+    assert [first, second] = AgentPool.endpoints()
+    assert first.consecutive_failures == 0
+    assert second.consecutive_failures == 0
+    refute_receive {:fake_agent_request, _}, 20
+  end
+
   test "plain capacity rejection still permits one healthy peer without execution progress",
        ctx do
     configure(ctx.task, [rejection("agent_at_capacity")])

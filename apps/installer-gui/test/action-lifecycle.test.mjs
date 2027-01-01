@@ -4,7 +4,7 @@ import { bindInstallerActionHandlers } from "../ui/installer-event-bindings.js";
 import { bindServicesViewHandoff } from "../ui/services-view-handoff.js";
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
-function handoff(t, claim) {
+function handoff(t, claim, inspect) {
   const saved = { window: globalThis.window, document: globalThis.document };
   t.after(() => Object.assign(globalThis, saved));
   const handlers = {}, queue = new Map(), replies = [];
@@ -21,6 +21,7 @@ function handoff(t, claim) {
   const navigation = { page: () => page, revision: () => revision, navigate: p => { revision++; page = p; } };
   bindServicesViewHandoff(async (command, data) => {
     if (command === "claim_services_view") return claim(++calls);
+    if (inspect && command !== "finish_services_view") return inspect(command, data);
     replies.push({command, data});
   }, navigation);
   return { queue, replies, handlers, navigation, calls: () => calls,
@@ -105,6 +106,79 @@ test("A navigation while awaiting a claim is not overridden; an unknown reply is
   assert.equal(probe.calls(), 2);
   assert.equal(probe.queue.size, 0);
 });
+
+// Substitute the native carrier and inventory. The Installer still opens Services,
+// checks the ticket and reads back the receipt through its registered controls.
+function inspectionFixture(visit, inspected) {
+  let reply;
+  return async (command, data) => {
+    if (command === "inspect_claimed_study") {
+      inspected.push(data);
+      return { ticket: visit.inspection, count: 2, solvers: ["solve_fixture"] };
+    }
+    if (command === "lese_reply") { reply = data.reply; return; }
+    assert.equal(command, "lese_execute");
+    const { scope, effects } = data;
+    let serial = 0;
+    async function call(op, args = {}) {
+      reply = null;
+      await effects.onmessage({ ...scope, transport_version: 1, request_id: ++serial,
+        budget_ms: 500, operation: "gui." + op, arguments: args });
+      assert.equal(reply?.status, "ok");
+      return reply.value;
+    }
+    const targets = [];
+    let output, click;
+    for (const name of await call("list")) {
+      const target = await call("find", { name });
+      targets.push(target);
+      const state = await call("observe", { target });
+      if (state.role === "button") click = { target, expected_revision: state.revision };
+      else output = target;
+    }
+    if (click) await call("click", click);
+    const { value } = await call("observe", { target: output });
+    for (const target of targets) await call("observe", { target });
+    return JSON.stringify({ result: { type: "string", value } });
+  };
+}
+
+for (const scenario of ["focused", "blur", "navigate away and back"]) {
+  test(`Installer settles one harness visit: ${scenario} during confirmation`, async t => {
+    // Preload both lazy imports so settle() reaches the receipt delay without disk I/O.
+    await Promise.all([import("../ui/shared/model-handoff.js"), import("../ui/lese-inspection.js")]);
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const visit = { id: crypto.randomUUID(), expires: Date.now() + 18000,
+      inspection: "inspect-harness-" + "a".repeat(32), modelStep: [2, 3] };
+    const inspected = [];
+    const probe = handoff(t, n => n === 1 ? visit : null, inspectionFixture(visit, inspected));
+    window.__TAURI__ = { core: { Channel: class {} } };
+    Object.assign(document, {
+      documentElement: { lang: "en" }, body: { append() {} },
+      createElement: () => ({ setAttribute() {}, append() {}, remove() {} }),
+    });
+    await settle();
+    assert.equal(probe.navigation.page(), "services");
+    assert.deepEqual(inspected, [{ id: visit.id }]);
+    assert.deepEqual(probe.replies, []);
+    probe.handlers.focus();
+    probe.handlers.visibilitychange();
+    probe.handlers.idle();
+    if (scenario === "blur") probe.blur();
+    if (scenario === "navigate away and back") {
+      probe.navigation.navigate("overview");
+      probe.navigation.navigate("services");
+    }
+    t.mock.timers.runAll();
+    await settle();
+    assert.equal(probe.calls(), 1);
+    assert.deepEqual(inspected, [{ id: visit.id }]);
+    assert.equal(probe.queue.size, 0);
+    assert.deepEqual(probe.replies, [
+      { command: "finish_services_view", data: { id: visit.id, visible: scenario === "focused" } },
+    ]);
+  });
+}
 
 function fixture(t, handlers, onEvent = () => {}) {
   const previous = {

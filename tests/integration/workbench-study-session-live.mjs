@@ -386,7 +386,12 @@ async function complete({ frontend, api, observeAgents, builds }, names) {
       assert.equal(await ui.panel.locator("[data-session-submit]").count(), 0);
       await ui.open(name + "-sdk.json");
       await ui.wait("paused");
-      assert.equal(await ui.panel.locator("[data-session-node]").count(), two.receipts.length);
+      const rows = ui.panel.locator("[data-session-node]");
+      assert.equal(await rows.count(), 0);
+      await ui.panel.locator("details").last().locator("summary").click();
+      await rows.last().waitFor({ state: "attached" });
+      assert.deepEqual(await rows.evaluateAll(items => items.map(item => item.dataset.sessionNode)),
+        two.receipts.map(row => row.node_id));
       assert.deepEqual(ui.writes(), []);
       await ui.submit("advance", two.total_nodes);
       await ui.wait("completed");
@@ -396,7 +401,7 @@ async function complete({ frontend, api, observeAgents, builds }, names) {
       assert.equal(published.job.job_id, id);
       assert.ok(ui.traffic.some(([m, r, s]) => m === "GET" && r === "/api/v1/jobs/" + id && s === 200));
       const receipt = await ui.download("[data-session-export]", name + "-completed.json");
-      await ui.panel.locator("[data-session-artifacts] > summary").click();
+      await ui.panel.locator("[data-session-artifacts] summary").click();
       const selector = ui.panel.locator("[data-session-artifacts] select");
       await selector.selectOption(inspect);
       const fields = ui.panel.locator("[data-session-artifacts] dl > div");

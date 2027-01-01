@@ -48,7 +48,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowStorageOutageTest do
         message =
           if unquote(message) == :recover,
             do: :recover,
-            else: {:recover_job, fixture.id, :runner_loss}
+            else: Fixture.runner_loss_notice(fixture.id)
 
         send(pid, message)
         assert %{"lease" => %{"status" => "standby"}} = WorkflowRecoveryCoordinator.snapshot()
@@ -76,6 +76,30 @@ defmodule KyuubikiWeb.Orchestra.WorkflowStorageOutageTest do
     end)
 
     Fixture.unchanged(fixture)
+  end
+
+  test "a queued runner loss cannot block a job under a reacquired lease with the same fence" do
+    fixture = exhausted_job()
+    pid = Process.whereis(WorkflowRecoveryCoordinator)
+    old_notice = Fixture.runner_loss_notice(fixture.id)
+    before = :sys.get_state(pid)
+
+    # Simulate the new local authority but keep the process, job and store
+    # fence identical. No automatic acquisition scan can mask a stale retry.
+    after_acquire = :sys.replace_state(pid, &%{&1 | lease_session: make_ref()})
+    assert after_acquire.lease_session != before.lease_session
+    assert after_acquire.lease == before.lease
+    send(pid, old_notice)
+    send(pid, {:recover_job, fixture.id, :runner_loss})
+    assert WorkflowRecoveryCoordinator.snapshot()["lease"]["status"] == "owner"
+    Fixture.unchanged(fixture)
+
+    send(pid, Fixture.runner_loss_notice(fixture.id))
+    assert WorkflowRecoveryCoordinator.snapshot()["lease"]["status"] == "owner"
+    assert {:ok, %{status: :failed}} = Store.get(fixture.id)
+    assert {:ok, runtime} = AnalysisResultStore.get(fixture.id)
+    assert runtime[WorkflowRecoveryEnvelope.internal_key()]["state"] == "recovery_blocked"
+    assert Process.whereis(WorkflowRecoveryCoordinator) == pid
   end
 
   test "stale lease messages cannot discard the current heartbeat or retry timer" do

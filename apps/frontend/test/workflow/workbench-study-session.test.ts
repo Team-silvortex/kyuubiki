@@ -3,10 +3,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createStudySessionDesk, type SessionView } from "../../src/lib/workbench/study-session-desk.ts";
 import type { WorkbenchDocuments } from "../../src/lib/workbench/documents.ts";
-import {
-  createStudySessionClient, parseStudySession, parseStudyWorkflow,
-  type StudySession, type StudySessionPort,
-} from "../../src/lib/workbench/study-session.ts";
+import { createStudySessionClient, type StudySessionPort } from "../../src/lib/workbench/study-session.ts";
+import { parseStudySession, parseStudyWorkflow, type StudySession } from "../../src/lib/workbench/study-session-receipt.ts";
 import {
   isJobStatusDetailConsistent, isWorkflowRunActiveStatus, isWorkflowRunTerminalStatus,
   type JobStatusDetail,
@@ -27,6 +25,9 @@ function completed(): StudySession {
     segments: [...paused().segments, { controller: "workbench", from: 1, stop_after: 3 }],
   };
 }
+
+const running = (): StudySession => ({ ...completed(), phase: "running", receipts: paused().receipts });
+const flush = () => new Promise<void>(resolve => setImmediate(resolve));
 
 function job() {
   return {
@@ -84,6 +85,93 @@ test("the Rust and Workbench fixture is data only; enforce exact identity, order
   // Parallel work may finish past the requested stop. That actual count, not the target, is next.
   const drained = { ...paused(), receipts: s.receipts.slice(0, 2) };
   assert.equal(parseStudySession(drained).receipts.length, 2);
+});
+
+test("reuse only identical progress, never the host's mutable storage or a revision number alone", async () => {
+  let raw = running();
+  const h = host(async () => raw);
+  const accepted = await h.client.read(id);
+  assert.notEqual(accepted.receipts[0], raw.receipts[0]);
+  assert.notEqual(accepted.segments[0], raw.segments[0]);
+  raw = running();
+  assert.equal(await h.client.observe(accepted), accepted);
+  raw.receipts[0].status = "failed";
+  await assert.rejects(h.client.observe(accepted), /:changed/);
+  raw = running();
+  raw.segments[0].controller = "headless";
+  await assert.rejects(h.client.observe(accepted), /:changed/);
+  raw = running();
+  raw.node_ids.reverse();
+  await assert.rejects(h.client.observe(accepted), /:changed/);
+  raw = running();
+  Object.assign(raw.receipts[0], { extra: undefined });
+  await assert.rejects(h.client.observe(accepted), /:invalid/);
+  raw = running();
+  delete raw.node_ids[2];
+  await assert.rejects(h.client.observe(accepted), /:invalid/);
+  raw = completed();
+  const done = await h.client.observe(accepted);
+  raw.receipts[2].status = "failed";
+  raw.segments[1].stop_after = 2;
+  raw.node_ids.reverse();
+  assert.deepEqual(done, completed());
+  assert.deepEqual(accepted, running());
+  assert.ok(h.calls.every(call => call.route === read && !call.body));
+});
+
+test("running polls do not republish unchanged rows; completion still needs independent readback", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let reads = 0;
+  const h = host(async path => path === read ? ++reads <= 3 ? running() : completed() : job());
+  const views: SessionView[] = [];
+  const desk = createStudySessionDesk(h.port, {}, () => () => true, "p", view => views.push(view));
+  desk.enter(id);
+  const pending = desk.run("read");
+  for (let i = 1; i <= 3; ++i) {
+    await flush();
+    assert.equal(reads, i);
+    t.mock.timers.tick(200);
+  }
+  await pending;
+  assert.deepEqual(views.filter(v => v.snapshot).map(v => v.snapshot!.phase), ["running", "completed"]);
+  assert.deepEqual(views.at(-1)?.result, job());
+  assert.deepEqual(h.calls.map(call => call.route), [read, read, read, read, read, "/api/v1/jobs/" + id]);
+  assert.ok(h.calls.every(call => !call.body));
+});
+
+test("closing a waiting desk releases the timer without another request or a late view", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const h = host(async () => running());
+  const desk = h.attach();
+  desk.enter(id);
+  let settled = false;
+  const pending = desk.run("read").then(() => { settled = true; });
+  await flush();
+  const last = h.state();
+  assert.equal(last.snapshot?.phase, "running");
+  desk.close();
+  await flush();
+  assert.ok(settled, "closing must not wait for another clock tick");
+  t.mock.timers.tick(200);
+  await pending;
+  assert.equal(h.state(), last);
+  assert.equal(h.calls.length, 1);
+});
+
+test("a poll budget stops observation, not research, without reporting completion", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const h = host(async () => running());
+  const desk = h.attach();
+  desk.enter(id);
+  const pending = desk.run("read");
+  for (let i = 0; i < 100; ++i) {
+    await flush();
+    t.mock.timers.tick(200);
+  }
+  await pending;
+  assert.equal(h.calls.length, 101);
+  assert.ok(h.calls.every(call => call.route === read && !call.body));
+  assert.deepEqual(h.state(), { id, snapshot: running() });
 });
 
 test("detaching aborts only the observer; a lost start is reconciled by id without a second submission", async () => {
@@ -169,12 +257,60 @@ test("human takeover during reconciliation suppresses late data, writes and expo
   }
 });
 
+test("a refused advance retires the review and never retries the write", async () => {
+  for (const [statusCode, reason] of [
+    [401, "denied"], [403, "denied"], [409, "changed"], [422, "invalid"], [503, "unknown"],
+  ] as const) {
+    const h = host(async (_route, _signal, body) => {
+      if (body) throw Object.assign(new Error("host detail"), { statusCode });
+      return paused();
+    });
+    const desk = h.attach();
+    await desk.run("load");
+    await desk.run("submit", 3);
+    assert.deepEqual(h.state(), { id, error: reason });
+    assert.deepEqual(h.calls.map(c => c.route), [read, read, read + "/advance"]);
+    assert.equal(h.calls.filter(c => c.body).length, 1);
+    assert.deepEqual(h.saves, []);
+  }
+});
+
+test("only a matching failed job can explain the stopped segment", async () => {
+  const failed: StudySession = { ...running(), phase: "failed" };
+  for (const match of [true, false]) {
+    const { job: metadata, result } = job();
+    const h = host(async route => route === read ? failed : {
+      job: { ...metadata, status: "failed", progress: 0 },
+      result: {
+        ...result,
+        recovery: {
+          state: "failed", envelope_sha256: match ? failed.envelope_sha256 : "0".repeat(64),
+          failure: { node_id: "b", reason_code: "no_matching_agent" },
+        },
+      },
+    });
+    const desk = h.attach();
+    desk.enter(id);
+    await desk.run("read");
+    if (match) {
+      assert.deepEqual(h.state(), { id, snapshot: failed, issue: { node: "b", code: "no_matching_agent" } });
+    } else {
+      assert.deepEqual(h.state(), { id, error: "result" });
+    }
+    assert.deepEqual(h.calls.map(c => c.route), [read, "/api/v1/jobs/" + id]);
+    assert.deepEqual(h.saves, []);
+  }
+});
+
 test("independent result readback rejects missing, reordered or misclassified rows and wrong binding", async () => {
   for (const alter of [
     (r: ReturnType<typeof job>) => { r.job.project_id = "other"; },
     (r: ReturnType<typeof job>) => { r.result.recovery.envelope_sha256 = "0".repeat(64); },
     (r: ReturnType<typeof job>) => { r.result.node_runs.reverse(); },
     (r: ReturnType<typeof job>) => { r.result.node_runs.pop(); },
+    (r: ReturnType<typeof job>) => { delete r.result.node_runs[1]; },
+    (r: ReturnType<typeof job>) => { delete r.result.completed_nodes[1]; },
+    (r: ReturnType<typeof job>) => { r.result.completed_nodes.reverse(); },
     (r: ReturnType<typeof job>) => { r.result.completed_nodes[0] = "b"; },
     (r: ReturnType<typeof job>) => { r.result.failed_nodes.push("b"); },
     (r: ReturnType<typeof job>) => { r.result.skipped_nodes = []; },

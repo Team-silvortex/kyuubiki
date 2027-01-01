@@ -4,6 +4,7 @@ use serde::Deserialize;
 struct Report {
     format: Option<String>,
     progress: Option<serde_json::Value>,
+    selection: Option<serde_json::Value>,
     readout: Readout,
     #[serde(rename = "jobGroup")]
     group: String,
@@ -34,6 +35,7 @@ pub(super) fn render(json: &str) -> Result<String, String> {
     let Report {
         format,
         progress,
+        selection,
         readout: r,
         group,
     } = serde_json::from_str(json).map_err(|_| "study_document:readout")?;
@@ -56,12 +58,21 @@ pub(super) fn render(json: &str) -> Result<String, String> {
         Some(label) => (r.title.as_str(), label),
         None => (r.caption.as_str(), r.caption.as_str()),
     };
+    // Only a Harness report has exactly one fact per trial in trial order.
+    let comparison = format.as_deref() == Some("kyuubiki.harness-lese/v1");
+    let selected = selection.as_ref().and_then(|s| s.as_u64());
     let facts = r
         .facts
         .iter()
-        .map(|(label, value)| {
+        .enumerate()
+        .map(|(i, (label, value))| {
+            let marker = if comparison && selected == Some(i as u64 + 1) {
+                r#" aria-current="true""#
+            } else {
+                ""
+            };
             format!(
-                "<div><dt>{}</dt><dd>{}</dd></div>",
+                "<div{marker}><dt>{}</dt><dd>{}</dd></div>",
                 text(label),
                 text(value)
             )
@@ -72,6 +83,11 @@ pub(super) fn render(json: &str) -> Result<String, String> {
         .iter()
         .map(|s| format!("<p>{}</p>", text(s)))
         .collect::<String>();
+    let (layout, before, after) = if comparison {
+        (r#" class="trials""#, notes.as_str(), "")
+    } else {
+        ("", "", notes.as_str())
+    };
     let notice = r
         .caution
         .map(|s| format!("<aside>{}</aside>", text(&s)))
@@ -93,10 +109,17 @@ dl div{{background:white;padding:14px}}dt,footer{{font-size:14px;color:#486074}}
 aside{{padding:14px 16px;background:#fff3d8;border-left:4px solid #bc7622;color:#693606}}
 footer{{margin-top:24px;border-top:1px solid #c4d4dd}}
 summary{{cursor:pointer;color:#0b6666;padding:16px 0}}pre{{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}}
-@media print{{body{{background:white;padding:0}}details{{display:none}}aside,dl{{break-inside:avoid}}}}
+.trials>p{{margin:6px 0}}.trials>p:first-of-type{{color:#486074;font-size:14px}}
+.trials dl{{grid-template-columns:minmax(0,1fr);margin:18px 0}}
+.trials dl div{{display:grid;grid-template-columns:minmax(130px,25%) minmax(0,1fr);gap:12px;border-inline-start:4px solid transparent}}
+.trials dt{{font-weight:600}}.trials dd{{margin:0;font-size:16px;font-weight:500}}
+.trials [aria-current]{{border-inline-start-color:#117674;background:#eff9f7}}
+.trials [aria-current] dt{{color:#095f5d;text-decoration:underline;text-underline-offset:3px}}
+@media (max-width:600px){{.trials dl div{{grid-template-columns:minmax(0,1fr);gap:4px}}}}
+@media print{{body{{background:white;padding:0}}details{{display:none}}aside,dl{{break-inside:avoid}}.trials dl{{display:block;break-inside:auto}}.trials dl div{{break-inside:avoid;border-bottom:1px solid #d7e1e6}}}}
 </style></head><body>
-<header><b>KYUUBIKI</b><span>{}</span></header><main>
-<h1>{}</h1><dl>{facts}</dl>{notes}{notice}</main>
+<header><b>KYUUBIKI</b><span>{}</span></header><main{layout}>
+<h1>{}</h1>{before}<dl>{facts}</dl>{after}{notice}</main>
 <footer><p>{}</p><code>{}</code></footer>
 <details><summary>{} · JSON</summary><pre>{}</pre></details>
 </body></html>"#,
@@ -134,6 +157,29 @@ mod tests {
             raw["format"] = serde_json::json!("kyuubiki.beam-lese/v1");
             assert_eq!(render(&raw.to_string()).is_ok(), (1..=10).contains(&count));
         }
+    }
+
+    #[test]
+    fn harness_explains_the_decision_before_the_rows_and_marks_only_the_selected_record() {
+        let mut data = serde_json::json!({
+            "format": "kyuubiki.harness-lese/v1", "jobGroup": "p1", "selection": 2,
+            "readout": {
+                "language": "zh-CN", "caption": "Kyuubiki · Harness / Lese",
+                "title": "Trial #2", "details": "Data", "spec": "Project",
+                "notes": ["0.45 → 0.44", "Selection criteria: A < B"],
+                "facts": [["#1 · A", "0.44"], ["#2 · B", "0.41"]]
+            }
+        });
+        let json = data.to_string();
+        let html = render(&json).unwrap();
+        assert!(html.find("A &lt; B").unwrap() < html.find("<dl>").unwrap());
+        assert_eq!(html.matches("aria-current=\"true\"").count(), 1);
+        assert!(html.contains("<div aria-current=\"true\"><dt>#2 · B</dt>"));
+        assert!(html.contains(&format!("<pre>{}</pre>", text(&json))));
+        data["format"] = serde_json::json!("kyuubiki.beam-lese/v1");
+        let other = render(&data.to_string()).unwrap();
+        assert!(!other.contains("aria-current=\"true\""));
+        assert!(other.find("<dl>").unwrap() < other.find("A &lt; B").unwrap());
     }
 
     #[test]

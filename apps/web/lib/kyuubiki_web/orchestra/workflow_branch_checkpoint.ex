@@ -1,7 +1,7 @@
 defmodule KyuubikiWeb.Orchestra.WorkflowBranchCheckpoint do
   @moduledoc "Bounded branch decisions, never artifacts, scheduler snapshots, or replay authority."
 
-  alias KyuubikiWeb.Orchestra.{WorkflowRecoveryEnvelope, WorkflowSolveCheckpoint}
+  alias KyuubikiWeb.Orchestra.{WorkflowRecoveryRecord, WorkflowSolveCheckpoint}
   alias KyuubikiWeb.Storage.DurableJson
   alias KyuubikiWeb.{WorkflowCondition, WorkflowJsonBudget}
 
@@ -51,7 +51,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowBranchCheckpoint do
   end
 
   def verify(recovery, job_id) do
-    with {:ok, execution} <- WorkflowRecoveryEnvelope.execution(recovery),
+    with {:ok, execution} <- WorkflowRecoveryRecord.execution(recovery),
          do: verify_with_execution(recovery, job_id, execution)
   end
 
@@ -63,9 +63,9 @@ defmodule KyuubikiWeb.Orchestra.WorkflowBranchCheckpoint do
   end
 
   def lookup(recovery, request, claim) do
-    with {:ok, execution} <- WorkflowRecoveryEnvelope.execution(recovery),
+    with {:ok, execution} <- WorkflowRecoveryRecord.execution(recovery),
          true <- valid_claim?(claim),
-         true <- WorkflowRecoveryEnvelope.fenced?(recovery, claim),
+         true <- WorkflowRecoveryRecord.fenced?(recovery, claim),
          {:ok, _node} <- verify_request(execution, request),
          :ok <- verify_with_execution(recovery, parent(execution), execution) do
       case get_in(recovery, [@key, "entries", request["node_id"]]) do
@@ -86,12 +86,12 @@ defmodule KyuubikiWeb.Orchestra.WorkflowBranchCheckpoint do
   end
 
   def put(recovery, request, decision, claim) do
-    with {:ok, execution} <- WorkflowRecoveryEnvelope.execution(recovery),
+    with {:ok, execution} <- WorkflowRecoveryRecord.execution(recovery),
          {:ok, node} <- verify_request(execution, request),
          {:ok, _output} <- WorkflowCondition.validate_decision(node, decision),
          :ok <- verify_with_execution(recovery, parent(execution), execution),
          true <- valid_claim?(claim),
-         true <- WorkflowRecoveryEnvelope.fenced?(recovery, claim) do
+         true <- WorkflowRecoveryRecord.fenced?(recovery, claim) do
       bucket = Map.get(recovery, @key, new_bucket(recovery, execution))
       entry = Map.merge(request, %{"decision" => decision, "producer_claim" => claim})
 

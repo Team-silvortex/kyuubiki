@@ -149,6 +149,37 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRegistryOutageTest do
     assert Process.read_timer(retry.timer) == false
   end
 
+  test "a completion timer finding a live runner keeps it publication-only" do
+    f = staged()
+    manual_clock()
+
+    Outage.without(KyuubikiWeb.TaskSupervisor, fn ->
+      assert %{"skipped" => 1} = Coordinator.recover_now()
+    end)
+
+    timer = :sys.get_state(Coordinator).completion_retries[f.id]
+    owner = self()
+
+    runner =
+      Task.async(fn ->
+        {:ok, _} = Registry.register(@registry, f.id, f.claim)
+        send(owner, :registered)
+        receive do: (:finish -> :ok)
+      end)
+
+    assert_receive :registered, 2_000
+    send(Coordinator, {:retry_completion, f.id, timer.token})
+    assert Coordinator.snapshot()["pending_completion_retries"] == []
+    assert :sys.get_state(Coordinator).jobs[f.id].purpose == :finalizing
+    Fixture.unchanged(f)
+
+    send(runner.pid, :finish)
+    assert :ok = Task.await(runner)
+    Outage.eventually(fn -> Coordinator.snapshot()["pending_completion_retries"] == [f.id] end)
+    assert %{"recovered" => 1} = Coordinator.recover_now()
+    assert_completed(f)
+  end
+
   test "publication-only retry intent survives a registry outage" do
     f = staged()
     manual_clock()
@@ -257,7 +288,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRegistryOutageTest do
     replacement = idle_runner()
     :sys.replace_state(Coordinator, &Runners.track(f.id, old, &1, :finalizing))
     previous = :sys.get_state(Coordinator).jobs[f.id]
-    :sys.replace_state(Coordinator, &Runners.track(f.id, replacement, &1))
+    :sys.replace_state(Coordinator, &Runners.observe(f.id, replacement, &1, :process_restart))
     current = :sys.get_state(Coordinator).jobs[f.id]
     assert current.pid == replacement
     assert current.ref != previous.ref

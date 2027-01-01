@@ -24,6 +24,22 @@ pub enum OperatorKind {
     WorkflowBridge,
 }
 
+impl OperatorKind {
+    /// Older project manifests use the graph node spelling. Preserve the pin
+    /// verbatim; only the task and the loaded handler index use the wire name.
+    pub fn package_task_kind(kind: &str) -> &str {
+        match kind {
+            "solve" => "solver",
+            other => other,
+        }
+    }
+
+    pub fn from_task_kind(kind: &str) -> Option<Self> {
+        use serde::de::value::{Error, StrDeserializer};
+        Self::deserialize(StrDeserializer::<Error>::new(kind)).ok()
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OperatorOrigin {

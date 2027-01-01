@@ -9,6 +9,7 @@ import { createDesktopShellRegressionEnvironment, ROOT } from "./desktop-shell-r
 import { launchStudyBrowser, missionBrowser } from "./hub-research.shared.mjs";
 import { withStudyServices } from "./hub-research-live.shared.mjs";
 import { studyCarrier } from "./hub-lese-carrier.shared.mjs";
+import { describeLeselang } from "./leselang-version.shared.mjs";
 import { inspectEditor } from "./hub-lese-trial.shared.mjs";
 import { interceptTerminalReads, physicalInput } from "./hub-harness-readback.shared.mjs";
 import { checkOpticalSolution, checkSpatialTrial } from "./hub-harness-spatial-audit.shared.mjs";
@@ -18,6 +19,7 @@ import { driver, proposal } from "./hub-harness-author.shared.mjs";
 
 const root=process.env.KYUUBIKI_LESELANG_ROOT;
 assert.ok(root);
+const leseVersion=await describeLeselang(root);
 const tool="solve_truss_3d";
 // Reproduce the edge-on projection requested by the native planner in a
 // separate pass. Never substitute a more flattering angle for a requested one.
@@ -517,9 +519,10 @@ async function run(browser,desktop,suite,folder,index) {
   }
 }
 
-const out=path.join(ROOT,"outputs");
+const out=process.env.DEV_EVIDENCE_DIR || path.join(ROOT,"outputs");
 await mkdir(out,{recursive:true});
 const folder=await mkdtemp(path.join(out,"harness-live-"));
+await writeFile(path.join(folder,"lese-version.json"),JSON.stringify(leseVersion,null,2)+"\n",{flag:"wx"});
 await mkdir(path.join(folder,"optical"));
 console.log(path.relative(ROOT,folder));
 const desktop=await createDesktopShellRegressionEnvironment();

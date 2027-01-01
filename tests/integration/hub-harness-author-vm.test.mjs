@@ -10,6 +10,7 @@ import { runNativeLese, registeredVisit, runObservedLese, visitProgram } from ".
 import { dataProgram } from "../../apps/hub-gui/ui/shared/harness-checkpoint.js";
 import { navigation, observation } from "../../apps/hub-gui/ui/shared/leselang-gui-observation.js";
 import { driver, proposal } from "./hub-harness-author.shared.mjs";
+import { beamCheckpoint, digest } from "./workbench-beam-handoff.shared.mjs";
 
 const root=process.env.KYUUBIKI_LESELANG_ROOT;
 const tool="solve_spring_1d";
@@ -104,6 +105,31 @@ test("Lese checkpoint: Unicode, escaping and measurement precision survive the V
     assert.equal(report.result.type,"string");
     assert.equal(report.result.value,JSON.stringify(data));
   } finally { visit.close(); }
+});
+
+// Generate a trusted legacy fixture here. Never evaluate an imported project file.
+test("The v1 checkpoint still observes the exact job and version on the pinned VM",vmOptions,async t=>{
+  const {signal,invoke}=await vmHost(t);
+  const receipt={projectId:"project",modelId:"model",versionId:"v1",jobId:"j1",status:"completed"};
+  const stages=["project","section","geometry","support","load","save","solve","result"];
+  const timeline=stages.map(stage=>({event:"accepted",stage,sha256:digest(stage),receipt}));
+  const source=beamCheckpoint("Check saved result",timeline,JSON.stringify(receipt));
+  assert.ok(source.startsWith("// Kyuubiki beam checkpoint v1 | Lese 0.5.0 | read-only\n"));
+  for (const change of [null,{jobId:"j2"},{versionId:"v2"}]) {
+    const actual=JSON.stringify({...receipt,...change});
+    const scope={window:"workbench",epoch:freshId(),session:freshId()};
+    const visit=registeredVisit(scope,{receipt:observation("Receipt",()=>actual)},()=>{});
+    try {
+      const report=await runNativeLese(invoke,scope,source,request=>{
+        assert.ok(["gui.list","gui.find","gui.observe"].includes(request.operation),request.operation);
+        return visit.handle(request);
+      },signal);
+      const value=report.result.value;
+      assert.equal(value,change ? "mismatch" : actual);
+      if (change) assert.throws(()=>visit.verify(value,"receipt"),/lese:readback/);
+      else visit.verify(value,"receipt");
+    } finally { visit.close(); }
+  }
 });
 
 // An in-memory project, not an installed study. Only the host knows the

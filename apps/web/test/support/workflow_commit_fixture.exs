@@ -5,6 +5,7 @@ defmodule KyuubikiWeb.TestSupport.WorkflowCommitFixture do
   alias KyuubikiWeb.AnalysisResultStore
   alias KyuubikiWeb.Jobs.Store
   alias KyuubikiWeb.Orchestra.{WorkflowRecoveryCoordinator, WorkflowRecoveryEnvelope}
+  alias KyuubikiWeb.Orchestra.WorkflowRecoveryRunners
 
   def setup_coordinator do
     Store.reset()
@@ -41,7 +42,8 @@ defmodule KyuubikiWeb.TestSupport.WorkflowCommitFixture do
         "recovery_policy" => %{"retry_safety" => "idempotent"}
       })
 
-    assert {:ok, pending} = WorkflowRecoveryEnvelope.new(graph, %{}, %{"job_id" => id}, %{})
+    inputs = Keyword.get(opts, :input_artifacts, %{})
+    assert {:ok, pending} = WorkflowRecoveryEnvelope.new(graph, inputs, %{"job_id" => id}, %{})
     session = WorkflowRecoveryCoordinator.snapshot()["session_id"]
     assert {:ok, running, claim} = WorkflowRecoveryEnvelope.claim(pending, session, :initial)
 
@@ -77,6 +79,22 @@ defmodule KyuubikiWeb.TestSupport.WorkflowCommitFixture do
     assert job == fixture.job
     assert {:ok, runtime} = AnalysisResultStore.get(fixture.id)
     assert runtime == fixture.runtime
+  end
+
+  # Exercise the actual delayed notification, but hold delivery in the test
+  # process so owner changes never depend on racing the ten-millisecond timer.
+  def runner_loss_notice(job_id) do
+    state = :sys.get_state(WorkflowRecoveryCoordinator)
+    ref = make_ref()
+
+    state =
+      state
+      |> put_in([:refs, ref], job_id)
+      |> put_in([:jobs, job_id], %{purpose: :executing, ref: ref})
+
+    WorkflowRecoveryRunners.down(ref, state)
+    assert_receive notice when is_tuple(notice) and elem(notice, 0) == :recover_job, 1_000
+    notice
   end
 
   def restart_coordinator do

@@ -2,15 +2,16 @@ defmodule KyuubikiWeb.Orchestra.WorkflowNativeDispatchEvidence do
   @moduledoc "Bounded pre-RPC attempt identities in the existing private workflow record."
 
   alias KyuubikiWeb.Orchestra.OperatorDispatchJournal, as: Journal
-  alias KyuubikiWeb.Orchestra.WorkflowRecoveryEnvelope, as: Envelope
+  alias KyuubikiWeb.Orchestra.WorkflowRecoveryRecord
   alias KyuubikiWeb.Storage.DurableJson
-  alias KyuubikiWeb.WorkflowNativeOperatorRuntime, as: Native
+  alias KyuubikiWeb.WorkflowNativeOperatorSpec, as: Native
 
   @key "native_dispatch_evidence"
   @schema "kyuubiki.workflow-native-dispatch-evidence/v1"
   @max_entries 512
   @max_bytes 524_288
   @identity ~w(task_id task_digest operator_id program_id)
+  @attempt ["attempt_id" | @identity]
   @claim ~w(generation attempt owner_session_id)
   @bucket ~w(schema_version job_id envelope_sha256 entries sha256)
   @entry @identity ++ ~w(attempt_id producer_claim)
@@ -76,23 +77,49 @@ defmodule KyuubikiWeb.Orchestra.WorkflowNativeDispatchEvidence do
   end
 
   def verify(recovery, job_id) do
-    with {:ok, execution} <- Envelope.execution(recovery),
+    case verified_parent(recovery) do
+      {:ok, ^job_id} -> :ok
+      {:ok, _other} -> {:error, :invalid}
+      error -> error
+    end
+  end
+
+  # Return the parent only after verifying the entire bucket against the execution.
+  def verified_parent(recovery) do
+    with {:ok, execution} <- WorkflowRecoveryRecord.execution(recovery),
+         job_id = parent(execution),
          :ok <- verify_bucket(recovery[@key], recovery, job_id, execution),
-         do: :ok
+         do: {:ok, job_id}
   end
 
   def expected(recovery) do
     recovery[@key]["entries"]
     |> Map.values()
-    |> Enum.map(&Map.take(&1, ["attempt_id" | @identity]))
+    |> Enum.map(&Map.take(&1, @attempt))
   end
 
+  # The caller has verified this immutable record. Look up one attempt without
+  # materializing the journal or exposing the bucket layout to result readers.
+  def producer_for(recovery, %{"attempt_id" => id} = identity) when is_binary(id) do
+    with %{"producer_claim" => claim} = entry <- recovery[@key]["entries"][id],
+         true <- Map.take(entry, @attempt) === identity do
+      {:ok, claim}
+    else
+      _ -> :error
+    end
+  end
+
+  def producer_for(_, _), do: :error
+
   def lookup(recovery, request, claim) do
-    with {:ok, execution} <- Envelope.execution(recovery),
-         true <- Envelope.fenced?(recovery, claim),
+    with {:ok, execution} <- WorkflowRecoveryRecord.execution(recovery),
+         true <- WorkflowRecoveryRecord.fenced?(recovery, claim),
          true <- valid_request?(request, execution),
          :ok <- verify_bucket(recovery[@key], recovery, parent(execution), execution) do
-      entries = Enum.filter(expected(recovery), &(&1["task_id"] == request["task_id"]))
+      entries =
+        for entry <- Map.values(recovery[@key]["entries"]),
+            entry["task_id"] == request["task_id"],
+            do: Map.take(entry, @attempt)
 
       if Enum.all?(entries, &(Map.take(&1, @identity) == request)),
         do:
@@ -104,8 +131,8 @@ defmodule KyuubikiWeb.Orchestra.WorkflowNativeDispatchEvidence do
   end
 
   def put(recovery, request, attempt, claim) do
-    with {:ok, execution} <- Envelope.execution(recovery),
-         true <- valid_claim?(claim) and Envelope.fenced?(recovery, claim),
+    with {:ok, execution} <- WorkflowRecoveryRecord.execution(recovery),
+         true <- valid_claim?(claim) and WorkflowRecoveryRecord.fenced?(recovery, claim),
          true <- valid_request?(request, execution) and hex?(attempt, 32),
          :ok <- verify_bucket(recovery[@key], recovery, parent(execution), execution) do
       entry = Map.merge(request, %{"attempt_id" => attempt, "producer_claim" => claim})

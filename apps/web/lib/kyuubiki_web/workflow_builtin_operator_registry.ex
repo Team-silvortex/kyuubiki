@@ -339,15 +339,42 @@ defmodule KyuubikiWeb.WorkflowBuiltinOperatorRegistry do
      ["export", "markdown", "diagnostics", "bundle", "headless_safe"]}
   ]
 
-  def list do
+  @groups [
+    {"transform", WorkflowSummaryOperatorSpecs.transform_specs() ++ @transform_specs},
+    {"extract", @extract_specs},
+    {"export", @export_specs}
+  ]
+  @operators (for {kind, specs} <- @groups, {id, family, summary, tags} <- specs do
+                %{
+                  "id" => id,
+                  "domain" => "multi_domain",
+                  "family" => family,
+                  "kind" => kind,
+                  "summary" => summary,
+                  "capability_tags" => tags
+                }
+              end)
+  @by_id Map.new(@operators, &{&1["id"], &1})
+
+  def list, do: bridge_specs() ++ @operators
+
+  def fetch(id) do
+    case Map.fetch(@by_id, id) do
+      :error ->
+        case Enum.find(bridge_specs(), &(&1["id"] == id)) do
+          nil -> :error
+          spec -> {:ok, spec}
+        end
+
+      result ->
+        result
+    end
+  end
+
+  defp bridge_specs do
     heat_to_thermo_bridge_specs() ++
       electrostatic_to_heat_bridge_specs() ++
-      magnetostatic_to_heat_bridge_specs() ++
-      [solid_face_load_spec()] ++
-      Enum.map(WorkflowSummaryOperatorSpecs.transform_specs(), &transform_spec/1) ++
-      Enum.map(@transform_specs, &transform_spec/1) ++
-      Enum.map(@extract_specs, &extract_spec/1) ++
-      Enum.map(@export_specs, &export_spec/1)
+      magnetostatic_to_heat_bridge_specs() ++ [solid_face_load_spec()]
   end
 
   defp solid_face_load_spec do
@@ -563,26 +590,6 @@ defmodule KyuubikiWeb.WorkflowBuiltinOperatorRegistry do
       "target_artifact_type" => target_artifact_type,
       "input_description" => input_description,
       "output_description" => output_description
-    }
-  end
-
-  defp transform_spec({id, family, summary, capability_tags}),
-    do: simple_spec(id, "multi_domain", family, "transform", summary, capability_tags)
-
-  defp extract_spec({id, family, summary, capability_tags}),
-    do: simple_spec(id, "multi_domain", family, "extract", summary, capability_tags)
-
-  defp export_spec({id, family, summary, capability_tags}),
-    do: simple_spec(id, "multi_domain", family, "export", summary, capability_tags)
-
-  defp simple_spec(id, domain, family, kind, summary, capability_tags) do
-    %{
-      "id" => id,
-      "domain" => domain,
-      "family" => family,
-      "kind" => kind,
-      "summary" => summary,
-      "capability_tags" => capability_tags
     }
   end
 end

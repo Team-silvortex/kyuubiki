@@ -16,7 +16,6 @@ defmodule KyuubikiWeb.Orchestra.Engine do
   alias KyuubikiWeb.WorkflowGraphResponse
   alias KyuubikiWeb.WorkflowGraphRunner
   alias KyuubikiWeb.WorkflowNativeOperatorRuntime
-  alias KyuubikiWeb.WorkflowTaskDigestPolicy
   alias KyuubikiWeb.WorkflowOperatorCatalog
   alias KyuubikiWeb.WorkflowOperatorRuntime
   alias KyuubikiWeb.WorkflowTemplateCatalog
@@ -49,11 +48,11 @@ defmodule KyuubikiWeb.Orchestra.Engine do
 
     with %{} = graph <- Map.get(normalized, "graph"),
          %{} = input_artifacts <- Map.get(normalized, "input_artifacts"),
-         :ok <- WorkflowGraphPreflight.validate(graph, input_artifacts),
+         {:ok, plan} <- WorkflowGraphPreflight.execution_plan(graph, input_artifacts),
          response_options <-
            WorkflowGraphResponse.resolve_options(graph, Map.get(normalized, "response_options")),
          {:ok, result} <-
-           execute_workflow_graph(graph, input_artifacts, %{}, nil, response_options) do
+           run_graph(plan, %{}, nil, response_options, []) do
       {:ok, WorkflowGraphResponse.shape(graph, result, response_options)}
     else
       nil -> {:error, :invalid_workflow_graph_request}
@@ -85,14 +84,13 @@ defmodule KyuubikiWeb.Orchestra.Engine do
       when is_map(input_artifacts) and is_map(orchestration_context) and
              (is_nil(progress_callback) or is_function(progress_callback, 1)) and
              is_map(response_options) and is_list(execution_options) do
-    with {:ok, encoding} <- WorkflowTaskDigestPolicy.resolve(graph) do
+    with {:ok, plan} <- WorkflowGraphPreflight.execution_plan(graph, input_artifacts) do
       run_graph(
-        graph,
-        input_artifacts,
+        plan,
         orchestration_context,
         progress_callback,
         response_options,
-        Keyword.put(execution_options, :native_task_digest_encoding, encoding)
+        execution_options
       )
     end
   end
@@ -108,17 +106,22 @@ defmodule KyuubikiWeb.Orchestra.Engine do
       do: {:error, :invalid_workflow_graph}
 
   defp run_graph(
-         graph,
-         input_artifacts,
+         plan,
          orchestration_context,
          progress_callback,
          response_options,
          execution_options
        ) do
-    WorkflowGraphRunner.run(
-      graph,
-      input_artifacts,
-      dataset_contract: Map.get(graph, "dataset_contract"),
+    native_opts = [
+      native_task_digest_encoding: plan.encoding,
+      native_dispatch_evidence: Keyword.get(execution_options, :native_dispatch_evidence),
+      native_result_checkpoint: Keyword.get(execution_options, :native_result_checkpoint),
+      recover_native_results: Keyword.get(execution_options, :recover_native_results, false)
+    ]
+
+    WorkflowGraphRunner.run_plan(
+      plan,
+      dataset_contract: plan.dataset_contract,
       study_session: Keyword.get(execution_options, :study_session),
       result_options: response_options,
       progress_callback: progress_callback,
@@ -152,50 +155,48 @@ defmodule KyuubikiWeb.Orchestra.Engine do
           end
         )
       end,
-      execute_transform: fn id, payload, config, node, binding ->
-        if WorkflowNativeOperatorRuntime.supports?("transform", id),
-          do:
-            WorkflowNativeOperatorRuntime.run(
-              "transform",
-              id,
-              payload,
-              config,
-              node,
-              WorkflowGraphProvenance.bind_context(orchestration_context, binding),
-              on_progress: operator_activity_callback(node, progress_callback),
-              before_dispatch: operator_dispatch_callback(node, progress_callback),
-              native_dispatch_evidence: Keyword.get(execution_options, :native_dispatch_evidence),
-              native_result_checkpoint: Keyword.get(execution_options, :native_result_checkpoint),
-              native_task_digest_encoding:
-                Keyword.fetch!(execution_options, :native_task_digest_encoding),
-              recover_native_results:
-                Keyword.get(execution_options, :recover_native_results, false)
-            ),
-          else: WorkflowOperatorRuntime.run_transform_operator(id, payload, config)
-      end,
-      execute_extract: fn id, payload, config, node, binding ->
-        if WorkflowNativeOperatorRuntime.supports?("extract", id),
-          do:
-            WorkflowNativeOperatorRuntime.run(
-              "extract",
-              id,
-              payload,
-              config,
-              node,
-              WorkflowGraphProvenance.bind_context(orchestration_context, binding),
-              on_progress: operator_activity_callback(node, progress_callback),
-              before_dispatch: operator_dispatch_callback(node, progress_callback),
-              native_dispatch_evidence: Keyword.get(execution_options, :native_dispatch_evidence),
-              native_result_checkpoint: Keyword.get(execution_options, :native_result_checkpoint),
-              native_task_digest_encoding:
-                Keyword.fetch!(execution_options, :native_task_digest_encoding),
-              recover_native_results:
-                Keyword.get(execution_options, :recover_native_results, false)
-            ),
-          else: WorkflowOperatorRuntime.run_extract_operator(id, payload, config)
-      end,
+      execute_transform:
+        data_operator(
+          "transform",
+          &WorkflowOperatorRuntime.run_transform_operator/3,
+          orchestration_context,
+          progress_callback,
+          native_opts
+        ),
+      execute_extract:
+        data_operator(
+          "extract",
+          &WorkflowOperatorRuntime.run_extract_operator/3,
+          orchestration_context,
+          progress_callback,
+          native_opts
+        ),
       execute_export: &WorkflowOperatorRuntime.run_export_operator/3
     )
+  end
+
+  defp data_operator(kind, local, context, progress, native_opts) do
+    fn id, payload, config, node, binding ->
+      if WorkflowNativeOperatorRuntime.supports?(kind, id) do
+        opts = [
+          {:on_progress, operator_activity_callback(node, progress)},
+          {:before_dispatch, operator_dispatch_callback(node, progress)}
+          | native_opts
+        ]
+
+        WorkflowNativeOperatorRuntime.run(
+          kind,
+          id,
+          payload,
+          config,
+          node,
+          WorkflowGraphProvenance.bind_context(context, binding),
+          opts
+        )
+      else
+        local.(id, payload, config)
+      end
+    end
   end
 
   defp operator_dispatch_callback(node, progress_callback) do

@@ -9,6 +9,17 @@ defmodule KyuubikiWeb.WorkflowSolveBatch do
       else: callback.(operator, payload, node)
   end
 
+  def run_cases([{node, _, _, _} = request], callback) do
+    result = invoke(request, callback)
+    WorkflowGraphRecovery.check_barrier!(node["id"], result)
+    {[result], 0.0}
+  end
+
+  def run_cases(requests, callback) do
+    {results, overlap} = run(requests, callback)
+    {Enum.map(results, &elem(&1, 1)), overlap}
+  end
+
   # One bounded wave, never the full graph. Keep workers linked to the job owner:
   # the existing watchdog, Agent RPC deadline and dispatch guards still apply.
   def run(requests, callback) do

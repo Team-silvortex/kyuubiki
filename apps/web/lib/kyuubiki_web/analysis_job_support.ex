@@ -63,28 +63,30 @@ defmodule KyuubikiWeb.AnalysisJobSupport do
     end
   end
 
-  @spec serialize_payload(term()) :: map()
-  def serialize_payload(job) do
+  @spec serialize_payload(Job.t(), boolean()) :: map()
+  def serialize_payload(job, has_result? \\ false) do
+    %{"job" => Map.put(serialize_job(job), "has_result", has_result?)}
+  end
+
+  @spec serialize_job(Job.t()) :: map()
+  def serialize_job(job) do
     %{
-      "job" => %{
-        "job_id" => job.job_id,
-        "project_id" => job.project_id,
-        "model_version_id" => job.model_version_id,
-        "simulation_case_id" => job.simulation_case_id,
-        "worker_id" => job.worker_id,
-        "message" => job.message,
-        "status" => Atom.to_string(job.status),
-        "status_detail" => Job.status_detail(job),
-        "progress" => job.progress,
-        "residual" => job.residual,
-        "iteration" => job.iteration,
-        "queue_timeout_ms" => job.queue_timeout_ms,
-        "execution_timeout_ms" => job.execution_timeout_ms,
-        "execution_started_at" => format_datetime(job.execution_started_at),
-        "created_at" => DateTime.to_iso8601(job.created_at),
-        "updated_at" => DateTime.to_iso8601(job.updated_at),
-        "has_result" => false
-      }
+      "job_id" => job.job_id,
+      "project_id" => job.project_id,
+      "model_version_id" => job.model_version_id,
+      "simulation_case_id" => job.simulation_case_id,
+      "worker_id" => job.worker_id,
+      "message" => job.message,
+      "status" => Atom.to_string(job.status),
+      "status_detail" => Job.status_detail(job),
+      "progress" => job.progress,
+      "residual" => job.residual,
+      "iteration" => job.iteration,
+      "queue_timeout_ms" => job.queue_timeout_ms,
+      "execution_timeout_ms" => job.execution_timeout_ms,
+      "execution_started_at" => format_datetime(job.execution_started_at),
+      "created_at" => DateTime.to_iso8601(job.created_at),
+      "updated_at" => DateTime.to_iso8601(job.updated_at)
     }
   end
 

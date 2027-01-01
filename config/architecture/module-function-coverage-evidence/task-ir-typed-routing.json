@@ -23,7 +23,11 @@
       ],
       "required_text": [
         "agent_descriptor_explicitly_advertises_typed_digest_verification",
-        "enforce_digest_routing",
+        "AgentTaskRouting.for_task(task_ir, opts)",
+        "AgentTaskRouting.for_rpc(method, params, opts)",
+        "OperatorTaskExecutionSummary.verify_for_dispatch(task)",
+        "encoding adds an immutable derived requirement without rewriting signed runtime hints",
+        "generic routing rejects malformed integrity before selecting an Agent",
         "unknown old and role-only peers are not typed digest fallbacks",
         "generic task RPC cannot override the derived capability with empty caller requirements",
         "unavailable typed peer does not transport-failover to an old peer",

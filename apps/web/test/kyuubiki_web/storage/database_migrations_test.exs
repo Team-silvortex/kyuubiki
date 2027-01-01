@@ -36,6 +36,48 @@ defmodule KyuubikiWeb.Storage.DatabaseMigrationsTest do
     assert [["Thermal study"]] == MigrationQuery.rows!(db, "SELECT name FROM kyuubiki_projects")
   end
 
+  test "one plan reads one inventory and does not rebuild the recipe per table", %{connection: db} do
+    assert {%{"status" => "empty", "pending_columns" => []}, %{tables!: 1} = reads} =
+             plan_reads(db)
+
+    refute Map.has_key?(reads, :statements)
+
+    DatabaseMigrations.boot!(db, :sqlite)
+    {plan, initial} = plan_reads(db)
+    assert plan["managed_table_count"] == 16
+    for i <- 1..64, do: MigrationQuery.rows!(db, "CREATE TABLE other_#{i} (n INTEGER)")
+    {next, expanded} = plan_reads(db)
+    assert next == plan
+    assert initial == expanded
+    assert initial.tables! == 1
+    # One frozen baseline for the ledger checksum, at most one more for shape validation.
+    assert initial.statements in 1..2
+
+    MigrationQuery.rows!(db, "ALTER TABLE kyuubiki_projects ADD COLUMN unseen TEXT")
+
+    assert_raise RuntimeError, ~r/unknown columns in kyuubiki_projects/, fn ->
+      DatabaseMigrations.plan!(db, :sqlite)
+    end
+  end
+
+  test "a partial legacy job table plans only its missing columns, in migration order", %{
+    connection: db
+  } do
+    Fixture.legacy!(db, :sqlite, old_jobs: true)
+    MigrationQuery.rows!(db, "ALTER TABLE kyuubiki_jobs ADD COLUMN execution_timeout_ms INTEGER")
+    plan = DatabaseMigrations.plan!(db, :sqlite)
+
+    assert plan["pending_columns"] == [
+             "ALTER TABLE kyuubiki_jobs ADD COLUMN model_version_id TEXT",
+             "ALTER TABLE kyuubiki_jobs ADD COLUMN queue_timeout_ms INTEGER",
+             "ALTER TABLE kyuubiki_jobs ADD COLUMN execution_started_at TEXT"
+           ]
+
+    assert plan["managed_table_count"] == 13
+    assert DatabaseMigrations.upgrade_candidate!(db, :sqlite)["status"] == "current"
+    assert DatabaseMigrations.plan!(db, :sqlite)["pending_columns"] == []
+  end
+
   test "legacy migration records a baseline and preserves scientific payloads", %{connection: db} do
     Fixture.legacy!(db, :sqlite, old_jobs: true)
     payload = MigrationQuery.rows!(db, "SELECT payload FROM kyuubiki_analysis_results")
@@ -112,6 +154,12 @@ defmodule KyuubikiWeb.Storage.DatabaseMigrationsTest do
     assert_raise RuntimeError, ~r/unknown managed table/, fn ->
       DatabaseMigrations.boot!(db, :sqlite)
     end
+  end
+
+  test "a database with only a view is not an empty destination", %{connection: db} do
+    MigrationQuery.rows!(db, "CREATE VIEW existing AS SELECT 1 AS id")
+    assert_raise RuntimeError, ~r/unrelated/, fn -> DatabaseMigrations.boot!(db, :sqlite) end
+    assert DatabaseShape.tables!(db, :sqlite) == ["existing"]
   end
 
   test "unrelated database is not silently claimed", %{connection: db} do
@@ -232,5 +280,43 @@ defmodule KyuubikiWeb.Storage.DatabaseMigrationsTest do
     assert_raise MatchError, fn -> DatabaseMigrations.upgrade_candidate!(db, :sqlite) end
     assert MigrationQuery.rows!(db, "SELECT sql FROM sqlite_schema ORDER BY name") == before
     assert DatabaseMigrations.plan!(db, :sqlite)["data_version"] == 1
+  end
+
+  # Count calls in this reader alone. Trace neither SQL text nor database rows.
+  defp plan_reads(db) do
+    trace = :trace.session_create(__MODULE__, self(), [])
+
+    reader =
+      Task.async(fn ->
+        receive do
+          :read -> DatabaseMigrations.plan!(db, :sqlite)
+        end
+      end)
+
+    try do
+      for {mod, _, _} = mfa <- [{RuntimeSchema, :statements, 1}, {DatabaseShape, :tables!, 2}] do
+        Code.ensure_loaded!(mod)
+        1 = :trace.function(trace, mfa, true, [:local])
+      end
+
+      pid = reader.pid
+      1 = :trace.process(trace, pid, true, [:call, :arity])
+      send(pid, :read)
+      plan = Task.await(reader)
+      ref = :trace.delivered(trace, pid)
+      assert_receive {:trace_delivered, ^pid, ^ref}, 1_000
+      {plan, Enum.frequencies(reader_calls(pid))}
+    after
+      :trace.session_destroy(trace)
+      Task.shutdown(reader, :brutal_kill)
+    end
+  end
+
+  defp reader_calls(pid) do
+    receive do
+      {:trace, ^pid, :call, {_module, fun, _arity}} -> [fun | reader_calls(pid)]
+    after
+      0 -> []
+    end
   end
 end

@@ -126,7 +126,6 @@ export function buildWorkbenchSidebarDerived(props: Record<string, any>) {
   const libraryJobRows = buildLibraryJobRows({
     jobs: deferredJobHistory,
     updatedAtLabel: (value?: string) => formatTime(value, language),
-    hasResultLabel: (hasResult: boolean) => (hasResult ? t.yes : t.no),
   });
 
   const protocolAgentCards = buildProtocolAgentCards({

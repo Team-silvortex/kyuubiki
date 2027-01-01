@@ -3,8 +3,7 @@ import { checkedOutcome, type RecordOfTrial, type Trial } from "../../../../desk
 import type { JobState } from "../api/fem-shared";
 import type { ModelVersionRecord } from "../api/project-types";
 import type { WorkbenchStudyResult } from "../workbench/study-run-backend-service-core";
-import { InvalidStudyResult } from "../workbench/history-result-kind";
-import { checkedStudyResult } from "../workbench/study-result-records";
+import { matchesExperiment, StudyResultMismatch, trialReadings } from "../workbench/study-trial-record.ts";
 import type { ImportedModel } from "../models/model-import-types";
 import type { WorkbenchProjectContext } from "../workbench/project-context";
 import { parseModelPayload } from "../models/model-import";
@@ -18,26 +17,6 @@ function requiredId(value:unknown) {
   ensure(typeof value==="string" && /^[\w-]{1,128}$/.test(value),"identity");
   return value;
 }
-type Data = Record<string,unknown>;
-
-// UI-only material palettes are not submitted. Resolve references before
-// comparing the physics, including masks, positions, loads and connectivity.
-export function matchesExperiment(input:Experiment, raw:unknown) {
-  const expected=solverInput(input);
-  const model=raw as {nodes?:unknown;elements?:Data[];materials?:Data[]};
-  if (!model || !sameRecords(expected.nodes,model.nodes) || !Array.isArray(model.elements)) return false;
-  const actual=model.elements.map(item=>{
-    if (!item || typeof item!=="object") return null;
-    const {material_id,...values}=item;
-    if (material_id==null) return values;
-    if (typeof material_id!=="string" || !Array.isArray(model.materials)) return null;
-    const linked=model.materials.filter(m=>m?.id===material_id);
-    if (linked.length!==1 || linked[0].youngs_modulus!==values.youngs_modulus) return null;
-    return values;
-  });
-  return sameRecords(expected.elements,actual);
-}
-
 export function prepareImport(input:Experiment,name:string) {
   const payload=solverInput(input);
   const kind=toolFor(input.tool,[input.tool]).kind;
@@ -102,15 +81,17 @@ export function harnessEditorSession(c:Controls, verifyPool:()=>Promise<void>, a
   // Keep the already verified editor values local to this bounded session.
   // A model chooses an ordinal, never a project, job ID or result payload.
   const results:WorkbenchStudyResult[]=[];
-  type SavedInput=SolveRevision & {input:Experiment};
+  type SavedInput=SolveRevision & {input:Experiment;trial?:number};
   function rejectRecord(ref:SavedInput, code:string):never {
     // The editor may have displayed a terminal poll before independent
     // readback. Retract only that display, never an unrelated trial or edit.
     if (before.job && before.project===ref.projectId && before.model===ref.modelId && before.version===ref.versionId) {
       guard();
       c.editor().resetActiveResult();
-      throw Error("harness:result_mismatch");
+      code="result_mismatch";
     }
+    // During cold readback the archived row is not in editor history yet.
+    if (code==="result_mismatch" || ref.trial!==undefined) throw new StudyResultMismatch(ref.trial);
     throw Error("harness:"+code);
   }
   function verifyRecord(ref:SavedInput, matches:unknown, code:string):asserts matches {
@@ -132,6 +113,8 @@ export function harnessEditorSession(c:Controls, verifyPool:()=>Promise<void>, a
       if (before.model===ref.modelId) c.superseded();
       throw Error("harness:superseded");
     }
+    verifyRecord(ref,model.latest_version_number===version.version_number &&
+      matchesExperiment(ref.input,model.payload),"model");
     return {version,modelName:model.name};
   }
   async function verifyHistory() {
@@ -231,31 +214,20 @@ export function harnessEditorSession(c:Controls, verifyPool:()=>Promise<void>, a
     const {job,result:raw}=await c.readJob(jobId);
     const source=await verifyVersion(ref);
     const display=shown ?? raw as unknown as WorkbenchStudyResult;
-    const reading=raw as unknown as Data;
     verifyRecord(ref,job?.status==="completed" && job.job_id===jobId && job.project_id===ref.projectId &&
       job.model_version_id===ref.versionId && job.worker_id===worker && job.has_result!==false &&
-      matchesExperiment(trial.input,reading?.input) && sameRecords(reading,display),"readback");
-    const tool=toolFor(trial.input.tool,[trial.input.tool]);
-    const metrics=Object.fromEntries(Object.keys(tool.quantities).map(k=>[k,reading[k]]));
-    const nodes=reading.nodes;
-    verifyRecord(ref,Array.isArray(nodes) && nodes.every((node,index)=>
-      node?.index===index && node.id==="n"+index),"nodes");
-    const readings=nodes.map(node=>Object.keys(tool.probes).map(k=>node[k]));
+      sameRecords(raw,display),"readback");
+    const values=trialReadings(trial.input,job,display);
+    verifyRecord(ref,values,"readback");
     const outcome={trial:earlier.length+1,projectId:ref.projectId,modelId:ref.modelId,versionId:ref.versionId,
-      jobId,workerId:job.worker_id,metrics,readings};
-    // Matching responses can still share an invalid reading. Only commit a
-    // trial after the existing worker, quantity and boundary checks succeed.
-    let verified:RecordOfTrial;
+      jobId,workerId:job.worker_id,...values};
     try {
-      const checked=checkedStudyResult(job,display);
-      // Do not silently reorder a result already rendered by the live editor.
-      ensure(checked.kind===tool.kind && checked.result===display,"readback");
-      verified=checkedOutcome(outcome,trial,earlier,agents);
+      const verified=checkedOutcome(outcome,trial,earlier,agents);
+      return {verified,outcome,saved:{...source,job,result:display}};
     } catch (error) {
-      if (!(error instanceof InvalidStudyResult) && !(error instanceof Error && error.message.startsWith("harness:"))) throw error;
+      if (!(error instanceof Error && error.message.startsWith("harness:"))) throw error;
       rejectRecord(ref,"readback");
     }
-    return {verified,outcome,saved:{...source,job,result:display}};
   }
   function displaySaved(row:RecordOfTrial,saved:SavedTrial) {
     guard();
@@ -298,21 +270,50 @@ export function harnessEditorSession(c:Controls, verifyPool:()=>Promise<void>, a
     results.push(...recovered.map(s=>s.result));
     await c.beforeDispatch(verifyHistory);
   }
-  async function select(ordinal:number) {
+  async function verifyArchivedResults(read:()=>Promise<ReadonlyMap<string,unknown>>) {
+    const saved=await read().catch(error=>{
+      // A bad bundle can be rejected before this editor adopts any history.
+      if (error instanceof StudyResultMismatch && error.trial && history[error.trial-1])
+        rejectRecord(history[error.trial-1],"result_mismatch");
+      throw error;
+    });
+    guard();
+    for (const [i,row] of history.entries()) {
+      verifyRecord(row,sameRecords(saved.get(row.jobId),results[i]),"result_mismatch");
+    }
+  }
+  // The recommendation depends on the entire comparison set. Job identity,
+  // headline metrics and an unchanged model head do not prove that the full
+  // result (e.g. every member force) is still the one the planner saw.
+  async function verifyComparison(chosen:RecordOfTrial) {
+    guard();
+    let selected:JobState|undefined;
+    for (const [index,row] of history.entries()) {
+      const {job,result}=await c.readJob(row.jobId);
+      guard();
+      verifyRecord(row,job?.status==="completed" && job.job_id===row.jobId && job.worker_id===row.workerId &&
+        job.project_id===row.projectId && job.model_version_id===row.versionId && job.has_result!==false &&
+        sameRecords(result,results[index]),"result_mismatch");
+      if (chosen===row) selected=job;
+    }
+    ensure(selected,"selection_unconfirmed");
+    for (const row of history) if (row!==chosen) await verifyVersion(row);
+    return {...await verifyVersion(chosen),job:selected,result:results[chosen.trial-1]};
+  }
+  async function verifyDisplayedComparison() {
+    const row=history.find(r=>r.modelId===before.model);
+    ensure(row,"selection_unconfirmed");
+    await verifyComparison(row);
+  }
+  async function select(ordinal:number, verifySource?:()=>Promise<void>) {
     const row=history[ordinal-1], result=results[ordinal-1];
     ensure(row && result && row.trial===ordinal,"selection_unconfirmed");
     let saved:SavedTrial | undefined;
     await c.beforeDispatch(async()=>{
-      guard();
-      const {job,result:raw}=await c.readJob(row.jobId);
-      guard();
-      verifyRecord(row,job?.status==="completed" && job.job_id===row.jobId && job.worker_id===row.workerId &&
-        job.project_id===row.projectId && job.model_version_id===row.versionId && job.has_result!==false &&
-        sameRecords(raw,result),"selection_unconfirmed");
-      // Read the chosen version last, after checking every earlier receipt.
-      for (const other of history) if (other!==row) await verifyVersion(other);
-      const source=await verifyVersion(row);
-      saved={...source,job,result};
+      saved=await verifyComparison(row);
+      // Another visit may have consumed this checkpoint while the planner
+      // was thinking. Verify before changing the visible model, not at save.
+      await verifySource?.();
     });
     guard();
     ensure(saved,"selection_unconfirmed");
@@ -324,5 +325,5 @@ export function harnessEditorSession(c:Controls, verifyPool:()=>Promise<void>, a
     return {trial:ordinal,projectId:before.project,modelId:before.model,versionId:before.version,
       jobId:before.job.job_id,workerId:before.job.worker_id};
   }
-  return {guard,execute,restore,verifyHistory,history,select};
+  return {guard,execute,restore,verifyHistory,verifyArchivedResults,verifyDisplayedComparison,history,select};
 }

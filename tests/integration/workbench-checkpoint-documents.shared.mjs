@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -27,7 +28,8 @@ export async function documentPanelAssets({ library = false, panel = "recovery" 
     code.push(`parts["workbench-study-host"] = { WorkbenchHeadlessHost: React.createContext(null) };
       parts.model = { summarizeFields() { throw Error("unexpected result view"); } };`);
     files.push("src/lib/api/job-status.ts", "src/lib/workbench/same-records.ts", "src/lib/workbench/documents.ts",
-      "src/lib/workbench/workflow-executable.ts", "src/lib/workbench/study-session.ts",
+      "src/lib/workbench/workflow-executable.ts", "src/lib/workbench/study-session-receipt.ts",
+      "src/lib/workbench/study-session.ts",
       "src/lib/workbench/study-session-desk.ts", "src/components/workbench/workbench-file-helpers.ts",
       "src/components/workbench/workbench-workflow-documents.ts",
       "src/components/workbench/workbench-study-session-copy.ts", "src/components/workbench/workbench-study-session.tsx");
@@ -190,4 +192,57 @@ export async function loadPanel(page, options) {
   const { js, css } = await documentPanelAssets(options);
   await page.addScriptTag({ content: js });
   await page.addStyleTag({ content: css });
+}
+
+export async function sessionPage(t, receipt, holdWrites = false) {
+  const { page, unexpected } = await offlineDocumentPage(t);
+  await loadPanel(page, { panel: "session" });
+  await page.evaluate(({ receipt, holdWrites }) => {
+    const Host = parts["workbench-study-host"].WorkbenchHeadlessHost;
+    const Panel = parts["workbench-study-session"].default;
+    window.reads = [];
+    window.servedReceipt = receipt;
+    const port = {
+      lastId: () => null,
+      request: async (path, signal, body) => {
+        window.reads.push({ path, write: body !== undefined });
+        if (body || signal.aborted || path !== "/api/v1/study-sessions/" + receipt.session_id) throw Error("unexpected request");
+        return structuredClone(window.servedReceipt);
+      },
+    };
+    const documents = { ...parts["workbench-file-helpers"].browserWorkbenchDocuments };
+    window.sessionWrites = [];
+    if (holdWrites) documents.save = (name, data, signal) => new Promise(resolve => {
+      window.sessionWrites.push({ name, data, signal, resolve });
+    });
+    const host = {
+      documents,
+      backendService: { studySessions: port, readControl: () => ({ frontendRuntimeMode: "orchestrated_gui" }) },
+      session: {
+        capture: () => () => true,
+        context: { current: () => ({ projectId: receipt.project_id }), selection: {
+          subscribe: reset => { window.resetDesk = reset; return () => { window.resetDesk = null; }; },
+        } },
+      },
+    };
+    ReactDOM.createRoot(document.querySelector("main")).render(React.createElement(Host.Provider, { value: host },
+      React.createElement(Panel, { language: "zh" })));
+  }, { receipt, holdWrites });
+  const panel = page.locator("[data-study-session]");
+  await panel.locator("summary").first().click();
+  const stop = panel.locator("[data-session-stop]");
+  const idle = () => panel.locator('[data-session-phase][aria-busy="false"]').waitFor();
+  async function open(files) {
+    const event = page.waitForEvent("filechooser");
+    await panel.locator("[data-session-import]").click();
+    await (await event).setFiles(files);
+    await idle();
+    assert.equal(await page.locator('input[type="file"]').count(), 0);
+  }
+  async function verifyReads(count) {
+    assert.deepEqual(await page.evaluate(() => window.reads), Array.from({ length: count },
+      () => ({ path: "/api/v1/study-sessions/" + receipt.session_id, write: false })));
+    assert.deepEqual(unexpected, []);
+  }
+  return { page, panel, open, stop, idle, verifyReads };
 }

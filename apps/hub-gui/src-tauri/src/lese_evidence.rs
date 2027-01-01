@@ -2,6 +2,8 @@
 use serde_json::Value;
 use std::collections::HashSet;
 
+pub(super) const LESE_VERSION: &str = "0.5.2";
+
 pub(super) fn identifier(value: &Value) -> Option<&str> {
     value.as_str().filter(|v| {
         (1..=160).contains(&v.len())
@@ -110,7 +112,7 @@ pub(super) fn programs(data: &Value, cards: &[&str]) -> Option<bool> {
     let scripts = lese["programs"].as_array()?;
     if scripts.len() != cards.len()
         || !(cards.len()..=cards.len() + 3).contains(&calls.len())
-        || lese["version"] != "0.5.1"
+        || lese["version"] != LESE_VERSION
         || lese["model"].as_str()?.trim().is_empty()
         || !planner_lineage(data)?
     {

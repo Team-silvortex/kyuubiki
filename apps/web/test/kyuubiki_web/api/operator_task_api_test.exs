@@ -109,6 +109,44 @@ defmodule KyuubikiWeb.OperatorTaskApiTest do
     assert payload["result"]["material_thermal_shock_status"] == "pass"
   end
 
+  test "a bound project package cannot silently run an Orchestra export of the same name" do
+    {:ok, task} = OperatorTaskIR.build("export.summary_json", %{"value" => 14})
+    package = %{"package_ref" => "bundle://project-export", "package_version" => "0.1.0"}
+
+    hints =
+      Map.merge(package, %{
+        "authority_mode" => "agent_local",
+        "execution_mode" => "local_bundle",
+        "agent_fetchable" => false,
+        "cache_scope" => "agent"
+      })
+
+    task =
+      task
+      |> put_in(["operator", "execution"], hints)
+      |> update_in(["execution_program"], &Map.merge(&1, package))
+      |> update_in(["runtime_hints"], &Map.merge(&1, hints))
+      |> refresh_task_digest()
+
+    request = fn action ->
+      :post
+      |> conn("/api/v1/operator-tasks/#{action}", Jason.encode!(%{"task" => task}))
+      |> put_req_header("content-type", "application/json")
+      |> Router.call(@opts)
+    end
+
+    prepared = request.("prepare")
+    assert prepared.status == 200, prepared.resp_body
+    assert Jason.decode!(prepared.resp_body)["execution_mode"] == "local_bundle"
+
+    blocked = request.("execute")
+    assert blocked.status == 422, blocked.resp_body
+    assert Jason.decode!(blocked.resp_body)["error_code"] == "operator_task_requires_bound_agent"
+
+    assert {:error, :operator_task_requires_bound_agent} =
+             KyuubikiWeb.Playground.AgentClient.run_operator_task_ir(task, mode: :execute)
+  end
+
   test "dispatches Orchestra-fetched operator packages to a package-ready Agent" do
     task =
       fixture_task!()

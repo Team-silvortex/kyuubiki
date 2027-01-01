@@ -1,7 +1,7 @@
 defmodule KyuubikiWeb.Playground.TaskDigestRoutingTest do
   use ExUnit.Case, async: false
   alias KyuubikiWeb.Orchestra.OperatorTaskIR
-  alias KyuubikiWeb.Playground.{AgentClient, AgentPool, AgentPoolRouter}
+  alias KyuubikiWeb.Playground.{AgentClient, AgentPool, AgentPoolRouter, AgentTaskRouting}
   alias KyuubikiWeb.TaskDigestV2
   alias KyuubikiWeb.TestSupport.FakePlaygroundAgent
 
@@ -100,29 +100,29 @@ defmodule KyuubikiWeb.Playground.TaskDigestRoutingTest do
 
     refute TaskDigestV2.encoding() in OperatorTaskIR.required_agent_capabilities(legacy)
 
-    assert OperatorTaskIR.enforce_digest_routing(
-             "run_operator_task_ir",
-             %{"task_ir" => legacy},
-             []
-           ) == []
+    for task <- [legacy, explicit] do
+      assert {:ok, opts} =
+               AgentTaskRouting.for_rpc("run_operator_task_ir", %{"task_ir" => task}, [])
+
+      assert opts[:required_capabilities] == OperatorTaskIR.required_agent_capabilities(task)
+    end
   end
 
-  test "generic routing leaves malformed encoding to admission without crashing" do
+  test "generic routing rejects malformed integrity before selecting an Agent" do
     for integrity <- [nil, false, "invalid", [], %{}] do
-      assert OperatorTaskIR.enforce_digest_routing(
-               "run_operator_task_ir",
-               %{"task_ir" => %{"integrity" => integrity}},
-               []
-             ) == []
+      assert {:error, :missing_operator_task_digest} =
+               AgentTaskRouting.for_rpc(
+                 "run_operator_task_ir",
+                 %{"task_ir" => %{"integrity" => integrity}},
+                 []
+               )
     end
 
     malformed = put_in(task(), ["runtime_hints"], "invalid")
+    assert OperatorTaskIR.required_agent_capabilities(malformed) == [TaskDigestV2.encoding()]
 
-    assert OperatorTaskIR.enforce_digest_routing(
-             "run_operator_task_ir",
-             %{"task_ir" => malformed},
-             []
-           )[:required_capabilities] == [TaskDigestV2.encoding()]
+    assert {:error, {:operator_task_digest_mismatch, _}} =
+             AgentTaskRouting.for_rpc("run_operator_task_ir", %{"task_ir" => malformed}, [])
   end
 
   test "generic task RPC cannot override the derived capability with empty caller requirements" do

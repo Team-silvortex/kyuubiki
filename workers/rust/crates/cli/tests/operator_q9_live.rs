@@ -1,6 +1,8 @@
 #[path = "../../operator-thermal-q9/tests/support/bilayer.rs"]
 mod bilayer;
 mod support;
+use kyuubiki_installer::{install_operator_package_into, project_operator_in};
+use kyuubiki_protocol::{ProjectOperatorOperation as Op, ProjectOperatorRequest};
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -62,6 +64,19 @@ fn task(digest: &str, id: &str, kind: &str, input: Value) -> Value {
     task
 }
 
+fn bridge_payload(agent: &LiveAgent, case: &bilayer::Case) -> Value {
+    let heat = agent
+        .request(
+            "heat",
+            "solve_heat_plane_quad_2d",
+            serde_json::to_value(&case.heat).unwrap(),
+        )
+        .unwrap();
+    assert_eq!(heat["ok"], true, "{heat}");
+    json!({"schema_version":"kyuubiki.heat-to-thermal-q9-nodal/v1", "temperature_unit":"kelvin",
+            "reference_temperature":case.reference_temperature, "heat_result":heat["result"], "seed_model":case.seed})
+}
+
 fn send(agent: &LiveAgent, task: Value) -> Value {
     agent
         .request(
@@ -76,20 +91,85 @@ fn send(agent: &LiveAgent, task: Value) -> Value {
 #[ignore = "requires prebuilt Q9 cdylib and permission for local Agent test ports"]
 fn live_agent_executes_q9_task_and_recovers_after_invalid_mesh_and_digest() {
     let (package, digest) = package();
-    let agent = LiveAgent::start(&package.0).unwrap();
+    let store = package.0.join("store");
+    install_operator_package_into(&package.0.join("q9"), &store).unwrap();
+    let project = |operation| {
+        project_operator_in(
+            &store,
+            ProjectOperatorRequest {
+                project_id: "q9-project".into(),
+                scope: "a".repeat(64),
+                platform: None,
+                operation,
+            },
+        )
+    };
+    let listed = project(Op::List).unwrap();
+    assert_eq!(listed.installed_error, None);
+    let [pin] = listed.installed.as_slice() else {
+        panic!("expected the Q9 package")
+    };
+    assert_eq!(pin.entrypoint_sha256, digest);
+    let prepare = |id: &str, task_id: &str, input| {
+        project(Op::Prepare {
+            package: pin.clone(),
+            operator_id: id.into(),
+            task_id: task_id.into(),
+            input,
+            config: json!({}),
+        })
+    };
+    let solver = "solve.thermal_plane_q9_rect_2d";
+    assert_eq!(
+        prepare(solver, "disabled", json!({})).unwrap_err(),
+        "project_operator_not_enabled"
+    );
+    project(Op::Enable {
+        package: pin.clone(),
+    })
+    .unwrap();
+    let agent = LiveAgent::start(&PathBuf::from(&listed.packages_root)).unwrap();
+    let case = bilayer::Case::new(2, 2, [10.0, 40.0], [10e-6, 30e-6], [0.0, 20.0]);
+    let project_run = |id: &str, kind: &str, input: Value| {
+        let task = prepare(id, id, input).unwrap().task.unwrap();
+        assert_eq!(task["execution_program"]["program_kind"], kind);
+        let expected_digest = task["integrity"]["task_digest"].clone();
+        let result = send(&agent, task);
+        assert_eq!(result["ok"], true, "{result}");
+        let receipt = &result["result"];
+        assert_eq!(receipt["task_digest"], expected_digest);
+        assert_eq!(receipt["operator_id"], id);
+        assert_eq!(
+            receipt["operator_package_execution"]["entrypoint_sha256"],
+            digest
+        );
+        assert_eq!(
+            receipt["operator_package_execution"]["integrity_verified"],
+            true
+        );
+        receipt["result"]["summary"].clone()
+    };
+    let model = project_run(
+        "workflow_bridge.heat_to_thermal_q9_rect_2d",
+        "workflow_bridge",
+        bridge_payload(&agent, &case),
+    );
+    let output = project_run(solver, "solver", model);
+    assert!((output["total_strain_energy_j"].as_f64().unwrap() - case.energy).abs() < 1e-8);
     let nodes: Vec<_> = (0..9)
         .map(|i| {
             json!({"id":format!("n{i}"),"x":(i%3) as f64/2.0,"y":(i/3) as f64/2.0,
         "load_x":0.0,"load_y":0.0,"fix_x":i==0,"fix_y":i==0||i==2,"temperature_delta":10.0})
         })
         .collect();
-    let task = task(
-        &digest,
-        "solve.thermal_plane_q9_rect_2d",
-        "solver",
+    let task = prepare(
+        solver,
+        "uniform",
         json!({"schema_version":kyuubiki_protocol::THERMAL_Q9_RECT_SCHEMA,"nodes":nodes,
         "elements":[{"id":"e0","nodes":[0,1,2,3,4,5,6,7,8],"thickness":0.01,"youngs_modulus":70e9,"poisson_ratio":0.3,"thermal_expansion":12e-6}]}),
-    );
+    ).unwrap().task.unwrap();
+    assert_eq!(task["execution_program"]["program_kind"], "solver");
+    assert_eq!(task["execution_program"]["abi"]["kind"], "operator_task");
     let send = |t| send(&agent, t);
     for _ in 0..2 {
         let result = send(task.clone());
@@ -138,16 +218,7 @@ fn live_agent_heat_bridge_q9_chain_checks_bilayers_and_failed_transfer_recovery(
     ];
     for (nx, ny, k, alpha, rise) in cases {
         let case = bilayer::Case::new(nx, ny, k, alpha, rise);
-        let heat = agent
-            .request(
-                "heat",
-                "solve_heat_plane_quad_2d",
-                serde_json::to_value(&case.heat).unwrap(),
-            )
-            .unwrap();
-        assert_eq!(heat["ok"], true, "{heat}");
-        let payload = json!({"schema_version":"kyuubiki.heat-to-thermal-q9-nodal/v1", "temperature_unit":"kelvin",
-            "reference_temperature":case.reference_temperature, "heat_result":heat["result"], "seed_model":case.seed});
+        let payload = bridge_payload(&agent, &case);
         for (pointer, value) in [
             ("/temperature_unit", json!("celsius")),
             ("/heat_result/nodes/0/id", json!("stale-node")),

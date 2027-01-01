@@ -6,6 +6,8 @@ defmodule KyuubikiWeb.Jobs.Watchdog do
 
   use GenServer
 
+  require KyuubikiWeb.Jobs.Lifecycle, as: Lifecycle
+
   alias KyuubikiWeb.Jobs.Store
   alias KyuubikiWeb.Orchestra.WorkflowRecoveryCoordinator
   alias KyuubikiWeb.Playground.AgentExecutionGate
@@ -13,8 +15,6 @@ defmodule KyuubikiWeb.Jobs.Watchdog do
   alias KyuubikiWeb.Playground.AgentRegistry
   alias KyuubikiWeb.Storage.FailureBoundary
 
-  @active_statuses [:queued, :preprocessing, :partitioning, :solving, :postprocessing]
-  @stale_statuses [:preprocessing, :partitioning, :solving, :postprocessing]
   @state_rank %{"unknown" => 0, "healthy" => 1, "watch" => 2, "critical" => 3}
 
   def start_link(_opts) do
@@ -53,9 +53,10 @@ defmodule KyuubikiWeb.Jobs.Watchdog do
 
   defp status_snapshot(jobs, state) do
     agent_runtime = safe_agent_runtime()
-    orchestra_load = summarize_orchestra_load(jobs, state)
+    active_jobs = Enum.filter(jobs, &Lifecycle.active?(&1.status))
+    orchestra_load = summarize_orchestra_load(active_jobs, state)
     agent_load = summarize_agent_load(agent_runtime, state)
-    operator_load = summarize_operator_load(jobs, state)
+    operator_load = summarize_operator_load(active_jobs, state)
 
     %{
       available: true,
@@ -63,7 +64,7 @@ defmodule KyuubikiWeb.Jobs.Watchdog do
       stale_job_ms: state.stale_job_ms,
       queue_timeout_ms: state.queue_timeout_ms,
       job_timeout_ms: state.job_timeout_ms,
-      active_jobs: Enum.count(jobs, &(&1.status in @active_statuses)),
+      active_jobs: orchestra_load.active_jobs,
       stalled_jobs:
         Enum.count(jobs, fn job ->
           job.status == :failed and is_binary(job.message) and
@@ -152,33 +153,14 @@ defmodule KyuubikiWeb.Jobs.Watchdog do
     Enum.reduce_while(jobs, %{available: true, timed_out: 0, stalled: 0}, fn job, acc ->
       updated =
         cond do
-          job.status not in @active_statuses ->
+          not Lifecycle.active?(job.status) ->
             acc
 
-          job.status == :queued and
-              older_than?(job.created_at, now, queue_timeout_ms(job, state)) ->
-            timeout_ms = queue_timeout_ms(job, state)
+          budget = expired_budget(job, now, state) ->
+            {phase, limit_ms, origin} = budget
+            mark_failed(job, timeout_message(phase, limit_ms, origin), acc, :timed_out)
 
-            mark_failed(
-              job,
-              timeout_message("queue", timeout_ms, job.created_at),
-              acc,
-              :timed_out
-            )
-
-          job.status != :queued and
-              older_than?(execution_started_at(job), now, execution_timeout_ms(job, state)) ->
-            timeout_ms = execution_timeout_ms(job, state)
-
-            mark_failed(
-              job,
-              timeout_message("execution", timeout_ms, execution_started_at(job)),
-              acc,
-              :timed_out
-            )
-
-          job.status in @stale_statuses and
-              older_than?(job.updated_at, now, state.stale_job_ms) ->
+          stalled?(job, now, state) ->
             mark_failed(job, stall_message(state.stale_job_ms), acc, :stalled)
 
           true ->
@@ -230,20 +212,25 @@ defmodule KyuubikiWeb.Jobs.Watchdog do
 
   defp older_than?(_, _, _), do: false
 
-  defp job_timed_out?(%{status: :queued, created_at: created_at} = job, now, state),
-    do: older_than?(created_at, now, queue_timeout_ms(job, state))
+  defp expired_budget(%{status: :queued} = job, now, state) do
+    limit = positive_timeout(job.queue_timeout_ms, state.queue_timeout_ms)
+    if older_than?(job.created_at, now, limit), do: {"queue", limit, job.created_at}
+  end
 
-  defp job_timed_out?(job, now, state),
-    do: older_than?(execution_started_at(job), now, execution_timeout_ms(job, state))
+  defp expired_budget(job, now, state) do
+    origin = job.execution_started_at || job.created_at
+    limit = positive_timeout(job.execution_timeout_ms, state.job_timeout_ms)
+    if older_than?(origin, now, limit), do: {"execution", limit, origin}
+  end
 
-  defp summarize_orchestra_load(jobs, state) do
+  defp stalled?(job, now, state) do
+    Lifecycle.executing?(job.status) and older_than?(job.updated_at, now, state.stale_job_ms)
+  end
+
+  defp summarize_orchestra_load(active_jobs, state) do
     now = DateTime.utc_now()
-    active_jobs = Enum.filter(jobs, &(&1.status in @active_statuses))
-
-    stale_active_jobs =
-      Enum.count(active_jobs, &older_than?(&1.updated_at, now, state.stale_job_ms))
-
-    timed_out_active_jobs = Enum.count(active_jobs, &job_timed_out?(&1, now, state))
+    stale_active_jobs = Enum.count(active_jobs, &stalled?(&1, now, state))
+    timed_out_active_jobs = Enum.count(active_jobs, &expired_budget(&1, now, state))
 
     status =
       cond do
@@ -342,8 +329,7 @@ defmodule KyuubikiWeb.Jobs.Watchdog do
     }
   end
 
-  defp summarize_operator_load(jobs, state) do
-    active_jobs = Enum.filter(jobs, &(&1.status in @active_statuses))
+  defp summarize_operator_load(active_jobs, state) do
     counts = count_by(active_jobs, &operator_key/1)
 
     hotspots =
@@ -435,20 +421,8 @@ defmodule KyuubikiWeb.Jobs.Watchdog do
     Enum.max_by(states, &Map.get(@state_rank, &1, 0), fn -> "healthy" end)
   end
 
-  defp queue_timeout_ms(job, state) do
-    positive_timeout(Map.get(job, :queue_timeout_ms), state.queue_timeout_ms)
-  end
-
-  defp execution_timeout_ms(job, state) do
-    positive_timeout(Map.get(job, :execution_timeout_ms), state.job_timeout_ms)
-  end
-
   defp positive_timeout(value, _fallback) when is_integer(value) and value > 0, do: value
   defp positive_timeout(_value, fallback), do: fallback
-
-  defp execution_started_at(job) do
-    Map.get(job, :execution_started_at) || Map.get(job, :created_at)
-  end
 
   defp timeout_message(phase, limit_ms, started_at) do
     deadline =

@@ -1,3 +1,5 @@
+import type { Bound, LimitChange } from "./harness-assessment.ts";
+
 // Shared by the live editor and the Hub report. Limits are checked on the
 // original measurements, never on these rounded display strings.
 const titles:Record<string,[string,string]>={
@@ -12,6 +14,25 @@ const conversions:Record<string,[number,string]>={m:[1000,"mm"],Pa:[1e-6,"MPa"],
 
 export function metricName(key:string,language:string) {
   return titles[key]?.[Number(language.startsWith("zh"))]??key;
+}
+
+export function limitName(bound:Bound,language:string) {
+  const zh=language.startsWith("zh");
+  if (bound.stress==="axial") return zh?"最大轴向应力":"Peak axial stress";
+  if (bound.stress==="shear") return zh?"最大剪应力":"Peak shear stress";
+  return metricName(bound.metric,language);
+}
+
+export function limitChangeText(change:LimitChange,language:string) {
+  return limitName(change,language)+" ≤ "+change.limit+" → ≤ "+change.next+" "+change.unit;
+}
+
+// A short reading may round *past* either the original or the edited limit.
+// Preserve the three-way relation, including equality, for each comparison.
+export function comparisonReading(value:number, ...limits:number[]) {
+  const short=Number(value.toPrecision(8));
+  return !Number.isFinite(short) || limits.some(limit=>Math.sign(short-limit)!==Math.sign(value-limit))
+    ? value : short;
 }
 
 export function metricLabel(key:string,unit:string,value:number,language:string):[string,string] {

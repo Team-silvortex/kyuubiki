@@ -1,6 +1,10 @@
 defmodule KyuubikiWeb.Storage do
   @moduledoc false
 
+  # The declared SQL reader is independent of the running backend and app version.
+  def data_version, do: 4
+  def migration_ledger, do: "kyuubiki_data_migrations"
+
   def backend do
     Application.get_env(:kyuubiki_web, :storage_backend, :sqlite)
   end

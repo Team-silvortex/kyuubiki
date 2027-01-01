@@ -1,8 +1,7 @@
 use super::{OPERATOR_TASK_MODE_EXECUTE, OperatorTaskRuntimeError};
 use kyuubiki_engine::{EngineSolveRequest, solve};
 use kyuubiki_protocol::{
-    AgentBuiltinSolver, AnalysisResult, OperatorTaskExecutionSummary, SolverExecutionCapability,
-    check_operator_task_execution_capability,
+    AgentBuiltinSolver, AnalysisResult, PreparedOperatorTask, SolverExecutionCapability,
 };
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -16,9 +15,10 @@ pub(super) struct EngineSolverExecution {
 
 pub(super) fn try_execute(
     mode: &str,
-    summary: &OperatorTaskExecutionSummary,
+    prepared: &PreparedOperatorTask,
     task_ir: &Value,
 ) -> Result<Option<EngineSolverExecution>, OperatorTaskRuntimeError> {
+    let summary = &prepared.summary;
     if mode != OPERATOR_TASK_MODE_EXECUTE
         || summary.program_kind != "solver"
         || summary.abi_kind != "solver_rpc"
@@ -26,16 +26,7 @@ pub(super) fn try_execute(
         return Ok(None);
     }
 
-    let capability = SolverExecutionCapability::agent_builtin();
-    let report =
-        check_operator_task_execution_capability(task_ir, &capability).map_err(|error| {
-            OperatorTaskRuntimeError::with_task(
-                "operator_task_solver_capability_invalid",
-                error.message,
-                "check_solver_capability",
-                Some(task_ir),
-            )
-        })?;
+    let report = prepared.check_capability(&SolverExecutionCapability::agent_builtin());
     if !report.accepted {
         return Err(OperatorTaskRuntimeError::with_task(
             "operator_task_solver_capability_rejected",

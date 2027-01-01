@@ -71,17 +71,27 @@ defmodule KyuubikiWeb.Jobs.PostgresBackend do
   end
 
   def list do
-    query =
-      JobRecord
-      |> order_by([job], desc: job.updated_at)
+    for record <- repo_all(ordered_jobs()),
+        {:ok, job} <- [repo_record_to_job(record)],
+        do: job
+  end
 
-    repo_all(query)
-    |> Enum.flat_map(fn record ->
-      case repo_record_to_job(record) do
-        {:ok, job} -> [job]
-        {:error, _reason} -> []
-      end
-    end)
+  defp ordered_jobs, do: order_by(JobRecord, [job], desc: job.updated_at)
+
+  def summaries(scope) do
+    jobs =
+      if scope == :all, do: ordered_jobs(), else: where(JobRecord, [job], job.job_id == ^scope)
+
+    query =
+      from(job in jobs,
+        left_join: result in ResultRecord,
+        on: result.job_id == job.job_id,
+        select: {job, not is_nil(result.job_id)}
+      )
+
+    for {record, present?} <- repo_all(query),
+        {:ok, job} <- [repo_record_to_job(record)],
+        do: {job, present?}
   end
 
   def update_metadata(job_id, attrs) when is_binary(job_id) and is_map(attrs) do

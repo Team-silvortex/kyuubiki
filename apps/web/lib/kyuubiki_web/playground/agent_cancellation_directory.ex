@@ -1,6 +1,6 @@
 defmodule KyuubikiWeb.Playground.AgentCancellationDirectory do
   @moduledoc "Current original-endpoint membership within a cancellation delivery-start budget."
-  alias KyuubikiWeb.Playground.{AgentExecutionCancellation, AgentPool}
+  alias KyuubikiWeb.Playground.{AgentExecutionIdentity, AgentPool}
 
   def lookup(fingerprint, deadline, opts \\ []) do
     clock = Keyword.get(opts, :clock, fn -> System.monotonic_time(:millisecond) end)
@@ -14,7 +14,7 @@ defmodule KyuubikiWeb.Playground.AgentCancellationDirectory do
       endpoint =
         Enum.find(
           configured,
-          &(AgentExecutionCancellation.endpoint_fingerprint(&1) == fingerprint)
+          &(AgentExecutionIdentity.endpoint_fingerprint(&1) == fingerprint)
         )
 
       with {:ok, remaining} <- remaining_budget(deadline, clock) do

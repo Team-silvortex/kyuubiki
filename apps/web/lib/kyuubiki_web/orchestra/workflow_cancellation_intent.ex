@@ -1,6 +1,6 @@
 defmodule KyuubikiWeb.Orchestra.WorkflowCancellationIntent do
   @moduledoc "Bounded private workflow expiry cancellation intent; never an execution receipt."
-  alias KyuubikiWeb.Playground.{AgentDispatchCancellation, AgentExecutionCancellation}
+  alias KyuubikiWeb.Playground.AgentExecutionIdentity, as: Identity
   alias KyuubikiWeb.Storage.DurableJson
 
   @key "cancellation_intent"
@@ -27,17 +27,16 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCancellationIntent do
     }
 
   def attach(recovery, job, snapshot) do
-    with :ok <- AgentDispatchCancellation.validate_snapshot(job.job_id, snapshot),
+    with {:ok, identified} <- Identity.identify_snapshot(job.job_id, snapshot),
          false <- Map.has_key?(recovery, @key) do
-      if snapshot.requests == [] do
+      if identified == [] do
         {:ok, recovery}
       else
         entries =
-          Enum.map(snapshot.requests, fn request ->
+          Enum.map(identified, fn {request, fingerprint} ->
             %{
               "request_id" => request.request_id,
-              "endpoint_fingerprint" =>
-                AgentExecutionCancellation.endpoint_fingerprint(request.endpoint),
+              "endpoint_fingerprint" => fingerprint,
               "execution_target" => nil,
               "delivery_id" => nil,
               "attempts" => 0,
@@ -74,7 +73,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCancellationIntent do
          true <- bucket["schema_version"] == @schema and hex?(bucket["intent_id"], 32),
          true <-
            bucket["job_id"] == job.job_id and
-             AgentExecutionCancellation.valid_identity?(job.job_id),
+             Identity.valid_identity?(job.job_id),
          true <- bucket["job_created_at"] == DateTime.to_iso8601(job.created_at),
          true <-
            hex?(bucket["envelope_sha256"], 64) and
@@ -85,7 +84,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCancellationIntent do
          true <- bucket["owner_session_id"] == recovery["owner_session_id"],
          true <-
            is_nil(bucket["owner_session_id"]) or
-             AgentExecutionCancellation.valid_identity?(bucket["owner_session_id"]),
+             Identity.valid_identity?(bucket["owner_session_id"]),
          entries when is_list(entries) <- bucket["entries"],
          true <- length(entries) in 1..128 and Enum.all?(entries, &valid_entry?(&1, job.job_id)),
          true <- MapSet.size(MapSet.new(entries, &identity/1)) == length(entries),
@@ -130,7 +129,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCancellationIntent do
 
   def bind(bucket, token, target) do
     change_owned(bucket, token, fn entry ->
-      if AgentExecutionCancellation.valid_target?(target) and target["job_id"] == bucket["job_id"] and
+      if Identity.valid_target?(target) and target["job_id"] == bucket["job_id"] and
            target["request_id"] == entry["request_id"] and
            entry["execution_target"] in [nil, target],
          do: {:ok, Map.put(entry, "execution_target", target)},
@@ -218,7 +217,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCancellationIntent do
   end
 
   defp valid_entry?(entry, job_id) when is_map(entry) do
-    closed?(entry, @entry) and AgentExecutionCancellation.valid_identity?(entry["request_id"]) and
+    closed?(entry, @entry) and Identity.valid_identity?(entry["request_id"]) and
       hex?(entry["endpoint_fingerprint"], 64) and entry["status"] in @states and
       is_integer(entry["attempts"]) and entry["attempts"] in 0..@max_attempts and
       (is_nil(entry["reason"]) or entry["reason"] in @reasons) and
@@ -255,7 +254,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCancellationIntent do
   defp valid_target?(entry, job_id) do
     target = entry["execution_target"]
 
-    AgentExecutionCancellation.valid_target?(target) and target["job_id"] == job_id and
+    Identity.valid_target?(target) and target["job_id"] == job_id and
       target["request_id"] == entry["request_id"]
   end
 

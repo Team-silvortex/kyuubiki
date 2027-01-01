@@ -173,10 +173,19 @@ fn exposes_solve_operator_runtime_manifest() {
         "kyuubiki.engine-solve-operator-runtime-manifest/v1"
     );
     assert_eq!(manifest["runtime_api"], "workflow_solve_executor");
-    assert!(
-        manifest["operator_count"].as_u64().unwrap()
-            >= crate::workflow_solve_executor::SUPPORTED_SOLVE_OPERATORS.len() as u64
-    );
+    let ids = crate::workflow_solve_executor::SUPPORTED_SOLVE_OPERATORS;
+    let entries = manifest["operators"].as_array().unwrap();
+    assert_eq!(manifest["operator_count"], ids.len());
+    assert_eq!(entries.len(), ids.len());
+    for (entry, id) in entries.iter().zip(ids.iter().copied()) {
+        assert_eq!(entry["operator_id"], id);
+        let error = run_solve_operator(id, serde_json::Value::Null)
+            .expect_err("a missing payload must fail validation");
+        assert!(
+            !error.contains("unsupported solve operator"),
+            "{id}: {error}"
+        );
+    }
     assert_eq!(
         manifest["execution_contract"]["result_provenance_field"],
         "_solver_provenance"
@@ -343,6 +352,42 @@ fn built_in_workflow_descriptors_are_headless_supported() {
         unsupported.is_empty(),
         "built-in workflow descriptors missing headless support: {}",
         unsupported.join(", ")
+    );
+}
+
+#[test]
+fn workflow_handlers_match_catalog_kinds_and_are_unique() {
+    use crate::{BuiltInOperatorRegistryKind as Registry, built_in_operator_registry};
+
+    let mut handlers = BTreeSet::new();
+    for registry in [Registry::Transform, Registry::Extract, Registry::Export] {
+        for descriptor in built_in_operator_registry(registry).descriptors() {
+            let expected = match descriptor.kind {
+                OperatorKind::Transform | OperatorKind::WorkflowBridge => Registry::Transform,
+                OperatorKind::Extract => Registry::Extract,
+                OperatorKind::Export => Registry::Export,
+                OperatorKind::Solver => {
+                    panic!("solver registered as data operator: {}", descriptor.id)
+                }
+            };
+            assert_eq!(registry, expected, "{}", descriptor.id);
+            assert!(handlers.insert(descriptor.id.clone()), "{}", descriptor.id);
+            assert_eq!(
+                Some(&descriptor),
+                describe_built_in_operator(&descriptor.id).as_ref()
+            );
+        }
+    }
+    let declared: BTreeSet<_> = built_in_operator_descriptors()
+        .into_iter()
+        .filter(|op| op.kind != OperatorKind::Solver)
+        .map(|op| op.id)
+        .collect();
+    assert_eq!(handlers, declared);
+    let supported = supported_workflow_operator_ids();
+    assert_eq!(
+        supported.iter().collect::<BTreeSet<_>>().len(),
+        supported.len()
     );
 }
 

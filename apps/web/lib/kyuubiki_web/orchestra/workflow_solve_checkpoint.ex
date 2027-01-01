@@ -2,7 +2,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowSolveCheckpoint do
   @moduledoc "Bounded, internal successful-solve artifacts; not replay authority or a graph snapshot."
 
   alias KyuubikiWeb.Storage.DurableJson
-  alias KyuubikiWeb.Orchestra.WorkflowRecoveryEnvelope
+  alias KyuubikiWeb.Orchestra.WorkflowRecoveryRecord
   alias KyuubikiWeb.WorkflowJsonBudget
 
   @key "solve_checkpoints"
@@ -79,7 +79,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowSolveCheckpoint do
   end
 
   def verify(recovery, job_id) do
-    with {:ok, execution} <- WorkflowRecoveryEnvelope.execution(recovery),
+    with {:ok, execution} <- WorkflowRecoveryRecord.execution(recovery),
          do: verify_with_execution(recovery, job_id, execution)
   end
 
@@ -91,9 +91,9 @@ defmodule KyuubikiWeb.Orchestra.WorkflowSolveCheckpoint do
   end
 
   def lookup(recovery, request, claim) do
-    with {:ok, execution} <- WorkflowRecoveryEnvelope.execution(recovery),
+    with {:ok, execution} <- WorkflowRecoveryRecord.execution(recovery),
          true <- valid_claim?(claim),
-         true <- WorkflowRecoveryEnvelope.fenced?(recovery, claim),
+         true <- WorkflowRecoveryRecord.fenced?(recovery, claim),
          :ok <- verify_request(execution, request),
          :ok <- verify_with_execution(recovery, parent(execution), execution) do
       case get_in(recovery, [@key, "entries", request["node_id"]]) do
@@ -114,11 +114,11 @@ defmodule KyuubikiWeb.Orchestra.WorkflowSolveCheckpoint do
   end
 
   def put(recovery, request, result, claim) do
-    with {:ok, execution} <- WorkflowRecoveryEnvelope.execution(recovery),
+    with {:ok, execution} <- WorkflowRecoveryRecord.execution(recovery),
          :ok <- verify_request(execution, request),
          :ok <- verify_with_execution(recovery, parent(execution), execution),
          true <- valid_claim?(claim),
-         true <- WorkflowRecoveryEnvelope.fenced?(recovery, claim),
+         true <- WorkflowRecoveryRecord.fenced?(recovery, claim),
          :ok <- WorkflowJsonBudget.validate_output(result, "solve checkpoint output") do
       bucket = Map.get(recovery, @key, new_bucket(recovery, execution))
 

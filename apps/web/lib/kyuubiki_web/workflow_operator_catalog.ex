@@ -28,9 +28,21 @@ defmodule KyuubikiWeb.WorkflowOperatorCatalog do
   end
 
   def fetch(operator_id) when is_binary(operator_id) do
-    case Enum.find(list(), &(&1["id"] == operator_id)) do
-      nil -> {:error, {:operator_not_found, operator_id}}
-      operator -> {:ok, %{"operator" => operator}}
+    with {:ok, descriptor} <- descriptor(operator_id) do
+      {:ok, %{"operator" => WorkflowCatalogSupport.enrich_operator_descriptor(descriptor)}}
+    else
+      :error -> {:error, {:operator_not_found, operator_id}}
+    end
+  end
+
+  defp descriptor(id) do
+    case WorkflowSolverRegistry.fetch(id) do
+      {:ok, solver} ->
+        {:ok, WorkflowSolverRegistry.descriptor(solver)}
+
+      :error ->
+        with {:ok, spec} <- WorkflowBuiltinOperatorRegistry.fetch(id),
+             do: {:ok, built_in_descriptor(spec)}
     end
   end
 

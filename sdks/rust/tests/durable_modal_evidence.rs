@@ -3,7 +3,7 @@ mod evidence;
 
 use std::{
     env, fs, io,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
 };
 
@@ -13,9 +13,12 @@ struct Fixture(PathBuf);
 
 impl Fixture {
     fn new() -> io::Result<Self> {
-        // Keep the Unix socket case below macOS's short pathname limit.
+        Self::under(&env::temp_dir())
+    }
+
+    fn under(parent: &Path) -> io::Result<Self> {
         for _ in 0..64 {
-            let root = env::temp_dir().join(format!(
+            let root = parent.join(format!(
                 "kme-{}-{}",
                 std::process::id(),
                 NEXT.fetch_add(1, Ordering::Relaxed)
@@ -140,7 +143,9 @@ fn optional_evidence_requires_a_real_missing_leaf() -> io::Result<()> {
 #[test]
 fn evidence_links_and_special_files_are_rejected_without_following() -> io::Result<()> {
     use std::os::unix::{fs::symlink, net::UnixListener};
-    let fixture = Fixture::new()?;
+    // An isolated TMPDIR can already exceed sun_path. Keep the socket in Cargo's
+    // test scratch space and bind it relative to the crate when possible.
+    let fixture = Fixture::under(Path::new(env!("CARGO_TARGET_TMPDIR")))?;
     fs::write(fixture.0.join("target.json"), b"{}")?;
     for (name, target) in [
         ("valid.json", "target.json"),
@@ -154,7 +159,8 @@ fn evidence_links_and_special_files_are_rejected_without_following() -> io::Resu
     }
     symlink(&fixture.0, fixture.0.join("linked-root"))?;
     assert!(evidence::read_optional(&fixture.0.join("linked-root"), "absent.json").is_err());
-    let _socket = UnixListener::bind(fixture.0.join("socket.json"))?;
+    let socket = fixture.0.join("socket.json");
+    let _socket = UnixListener::bind(socket.strip_prefix(env::current_dir()?).unwrap_or(&socket))?;
     assert!(
         evidence::read(&fixture.0, "socket.json")
             .unwrap_err()

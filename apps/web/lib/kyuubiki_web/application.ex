@@ -15,7 +15,7 @@ defmodule KyuubikiWeb.Application do
           KyuubikiWeb.Orchestra.OperatorDispatchJournal,
           {Task.Supervisor, name: KyuubikiWeb.TaskSupervisor},
           KyuubikiWeb.Orchestra.HeadlessHandoffRegistry,
-          KyuubikiWeb.Orchestra.WorkflowRecoveryCoordinator,
+          KyuubikiWeb.Orchestra.WorkflowRecoveryServer,
           KyuubikiWeb.Jobs.Watchdog
         ] ++ maybe_http_server()
 

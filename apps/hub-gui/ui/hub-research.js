@@ -23,7 +23,7 @@ import { workbenchVisit } from "./hub-study-window.js";
 import { bindPlannerChoice } from "./hub-lese-choice.js";
 import { validModelPair } from "./hub-lese-planners.js";
 import { studyMeterRow } from "./hub-study-usage.js";
-import { harnessPanel, harnessStatus } from "./hub-harness-panel.js";
+import { harnessPanel, harnessStatus, reviewProjectId } from "./hub-harness-panel.js";
 import { renderStudyMeter, renderStudyPreview } from "./hub-study-view.js";
 
 // Resolve only a known mode, never a module name or entry point from the model.
@@ -43,7 +43,7 @@ export async function loadStudyRunner(mode) {
 
 export function bindResearch({ e, state, vault, picker, showStudyHome, setAssistantPanelOpen, syncAssistantSettingsFromInputs,
   show, active, start, finish, stops, clearStudyStatus, validateAssistantBaseUrl, ensureAssistantHostTrust,
-  assistantHostRequiresTrust, invokeTauri, runActionWithOptions, rememberHubAssistantAudit }) {
+  assistantHostRequiresTrust, invokeTauri, runActionWithOptions, rememberHubAssistantAudit, hubDynamic }) {
   const byId = id => document.getElementById("mission-" + id);
   const room = byId("room"), stage = byId("stage"), brief = byId("brief");
   const goal = byId("goal"), limit = byId("rounds"), boot = byId("start-local");
@@ -208,6 +208,7 @@ export function bindResearch({ e, state, vault, picker, showStudyHome, setAssist
     if (needsConnection()) byId("new").textContent = receipt?.failure?.status < 300 ? t.review : t.edit;
     if (receipt?.reason === "runtime") byId("new").textContent = t.retry;
     byId("services").textContent = t.services;
+    byId("project").textContent = byId("project").disabled ? t.openingProject : hubDynamic("handoffLaunch");
     byId("hide").textContent = !session ? t.hide : session.paused ? g.stayPaused : t.background;
     goal.placeholder = t.hint;
     context();
@@ -261,6 +262,8 @@ export function bindResearch({ e, state, vault, picker, showStudyHome, setAssist
     byId("design").hidden = !receipt?.documents?.design;
     for (const id of ["new", "report", "design", "format"]) byId(id).disabled = saving;
     byId("services").hidden = receipt?.reason !== "runtime";
+    byId("project").hidden = !free() || !reviewProjectId(receipt);
+    if (byId("project").hidden) byId("project-note").textContent = "";
     byId("clock").hidden = !session;
     byId("stop").hidden = !session;
     byId("stop").disabled = !!session?.controller.signal.aborted;
@@ -305,6 +308,33 @@ export function bindResearch({ e, state, vault, picker, showStudyHome, setAssist
     caption();
   });
   byId("hide").addEventListener("click", () => room.close());
+  byId("project").addEventListener("click", async () => {
+    const current = receipt, button = byId("project");
+    const id = free() && reviewProjectId(current);
+    if (!id || !room.open || session || active() || saving || state.isBusy || button.disabled) return;
+    button.disabled = true;
+    button.textContent = copy().openingProject;
+    const notice = byId("project-note");
+    notice.textContent = "";
+    // Selection confirms neither a result nor delivery of the interrupted call.
+    // Keep the original warning intact, including across repeated checks.
+    try {
+      let reply;
+      try {
+        reply = await runActionWithOptions("open-workbench", { existingProjectId: id });
+      } catch { /* No verified selection. */ }
+      if (receipt !== current || reply?.status === "cancelled") return;
+      const selected = reply?.action === "open-workbench" && reply.status === "completed" && reply.selectedProjectId === id;
+      notice.toggleAttribute("data-confirmed", selected);
+      notice.textContent = selected ? hubDynamic("handoffSelected", { id }) + " " + copy().projectReview :
+        reply?.reason === "handoff:project_not_found" ? copy().projectMissing(id) :
+        reply?.reason === "handoff:catalog_unavailable" ? hubDynamic("handoffLibraryUnavailable", { id }) :
+        copy().projectUnconfirmed(id);
+    } finally {
+      button.disabled = false;
+      button.textContent = hubDynamic("handoffLaunch");
+    }
+  });
   byId("services").addEventListener("click", async () => {
     if (receipt?.reason !== "runtime" || active() || state.isBusy) return;
     const current = receipt;
@@ -417,7 +447,7 @@ export function bindResearch({ e, state, vault, picker, showStudyHome, setAssist
       ? outcome.reason : "unconfirmed";
     const hint = diagnosis(outcome.failure);
     if (free()) {
-      feedback(harnessStatus(state.language,outcome,{hint,stage:lastStage}),outcome.phase);
+      feedback(harnessStatus(state.language,outcome,{hint,stage:lastStage,attempts:receipt.modelReceipt?.count}),outcome.phase);
       audit(outcome.phase==="done" ? "completed" : outcome.phase, "checked="+outcome.jobs);
       return;
     }
@@ -459,7 +489,12 @@ export function bindResearch({ e, state, vault, picker, showStudyHome, setAssist
     const handoff=free() ? continuation.choice() : undefined;
     if (handoff) {
       try { continuation.checkIndex(); }
-      catch { return feedback(harnessStatus(state.language,{issue:"checkpoint_index"}),"failed",false); }
+      catch (error) {
+        const issue=error.message==="harness:decision_budget" ? "decision_budget" :
+          error.message==="harness:attempts_changed" ? "attempts_changed" : "checkpoint_index";
+        if (issue==="decision_budget") byId("attempts").focus();
+        return feedback(harnessStatus(state.language,{issue}),"failed",false);
+      }
     }
     const bindScripts = scripted() && !free() && bind.checked;
     const partner = scripted() && !free() ? planners.value() : undefined;
@@ -537,11 +572,12 @@ export function bindResearch({ e, state, vault, picker, showStudyHome, setAssist
     feedback(t.checking);
     let outcome, boundary="flow";
     try {
-      audit("approved", "calls≤" + rounds + "; local-start=" + allowStart +
+      audit("approved", (handoff?.finish ? "calls≤1; final-only; prior="+handoff.finish.priorAttempts+
+        "; total≤"+handoff.finish.ceiling : "calls≤"+rounds) + "; local-start=" + allowStart +
         (partner ? "; models=2" : "") +
         (plan.route.family === "batch" ? "" : (handoff?.resume?"; resume-project":"; new-project") +
           (bounded() ? "; "+(stand?"minimum_volume; loads="+stand.brief.loadsN.length:note) : "") +
-          "; solves≤"+plan.jobs + (editor() ? "; load="+forceN+"N" : "") + (bindScripts ? "; bind-scripts" : "")));
+          "; solves≤"+(handoff?.finish?0:plan.jobs) + (editor() ? "; load="+forceN+"N" : "") + (bindScripts ? "; bind-scripts" : "")));
       // Inspect actual solver capability rather than trusting process counts.
       boundary="preflight";
       const pool = plan.route.pool ? await invokeTauri("check_study_pool",{kind:plan.route.pool}) : null;
@@ -606,18 +642,14 @@ export function bindResearch({ e, state, vault, picker, showStudyHome, setAssist
       }
       if (free()) {
         task.expires=approvedAt+beamMission.lifetimeMs;
-        task.panel=harnessPanel({stage,language,task,feedback,goal:note});
+        task.panel=harnessPanel({stage,language,task,feedback,goal:note,jobLabel:copy().projectJob});
         await task.panel.load();
         if (!current()) return;
         outcome=await run({pool,frame,language,signal,approvedAt,current,invoke:frame.invokeStudy,goal:note,
+          precharge:handoff?.resume ? round=>continuation.precharge(handoff.resume,round) : undefined,
           connection:config,authoredLese,handoff,record,notify:task.panel.notify});
-        if (outcome.saved || (handoff?.resume && (outcome.phase==="done" || outcome.archivedThrough))) {
-          try {
-            if (outcome.saved) continuation.saved(outcome.saved);
-            else continuation.consumed(handoff.resume);
-          } catch { outcome.issue="checkpoint_index"; }
-          continuation.reset();
-        }
+        try { continuation.settle(outcome,handoff?.resume); }
+        catch { outcome.issue="checkpoint_index"; }
         if (usage.length) outcome.requestId=usage.at(-1).requestId;
         if (outcome.phase==="done") {
           try {

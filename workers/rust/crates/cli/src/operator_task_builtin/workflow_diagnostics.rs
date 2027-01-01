@@ -1,10 +1,6 @@
 use serde_json::Value;
 
-pub(super) fn supports(id: &str) -> bool {
-    kind(id).is_some()
-}
-
-fn kind(id: &str) -> Option<&'static str> {
+pub(super) fn kind(id: &str) -> Option<&'static str> {
     match id {
         "extract.transport_result_diagnostics"
         | "extract.thermal_result_diagnostics"
@@ -21,9 +17,7 @@ fn kind(id: &str) -> Option<&'static str> {
     }
 }
 
-pub(super) fn run(id: &str, task: &Value) -> Result<Value, String> {
-    let kind =
-        kind(id).ok_or_else(|| format!("unsupported agent-native diagnostic operator: {id}"))?;
+pub(super) fn run(id: &str, kind: &str, task: &Value) -> Result<Value, String> {
     if task.pointer("/operator/kind").and_then(Value::as_str) != Some(kind) {
         return Err(format!("{id} requires operator kind {kind}"));
     }

@@ -48,7 +48,7 @@ fn check(data: &Value) -> Option<bool> {
         if !(1..=8).contains(&limit)
             || designs.len() != limit as usize
             || programs.len() != designs.len() + 3
-            || data["lese"]["version"] != "0.5.1"
+            || data["lese"]["version"] != super::lese_evidence::LESE_VERSION
             || !super::lese_evidence::planner_lineage(data)?
         {
             return None;
@@ -207,7 +207,7 @@ mod tests {
                 .map(|(i, stage)| json!({"stage":stage,"round":i+1,"status":200}))
                 .collect::<Vec<_>>()
         );
-        data["lese"] = json!({"version":"0.5.1","programs":stages.iter().enumerate().map(|(i,stage)|
+        data["lese"] = json!({"version":crate::lese_evidence::LESE_VERSION,"programs":stages.iter().enumerate().map(|(i,stage)|
             json!({"stage":stage,"round":i+1,"source":"fn main() = 1"})).collect::<Vec<_>>()});
         let trays = json!([
             [[8, 0, -90], [9, 0, -90]],
@@ -245,6 +245,7 @@ mod tests {
         );
         assert!(complete(&data));
         for (path, bad) in [
+            ("/lese/version", json!("0.5.1")),
             ("/brief/forcesN/5/0", json!(-140)),
             ("/brief/additionalLoadsN/6/1/2", json!(-90)),
             ("/designs/0/results/5/maxMm", json!(0.506)),

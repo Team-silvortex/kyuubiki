@@ -45,6 +45,7 @@ const SHARED_UI_FILES: &[(&str, &[&str])] = &[
     ("harness-readout.js", &[HUB]),
     ("harness-decision.js", &[HUB]),
     ("harness-checkpoint.js", &[HUB]),
+    ("harness-finish-checkpoint.js", &[HUB]),
     ("gui-command-panel.js", &[HUB, INSTALLER]),
     ("installer-report-counts.js", &[INSTALLER]),
     ("journal-session-client.js", &[WORKBENCH]),

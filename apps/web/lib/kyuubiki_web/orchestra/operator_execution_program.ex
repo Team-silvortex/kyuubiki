@@ -4,6 +4,7 @@ defmodule KyuubikiWeb.Orchestra.OperatorExecutionProgram do
   """
 
   @schema_version "kyuubiki.operator-execution-program/v1"
+  @kinds ~w(solver transform extract export workflow_bridge)
 
   alias KyuubikiWeb.WorkflowSolverRegistry
 
@@ -17,7 +18,14 @@ defmodule KyuubikiWeb.Orchestra.OperatorExecutionProgram do
       when is_map(operator) and is_map(execution) and is_map(node) do
     operator_id = Map.get(operator, "id")
     kind = Map.get(operator, "kind")
-    rpc_solver = kind == "solver" and not packaged_solver?(operator_id, kind, execution)
+    # Preserve the legacy display name for descriptor previews only.
+    {protocol, abi, entrypoint} =
+      program_binding(operator_id, kind, execution) ||
+        solver_binding(
+          operator_id
+          |> String.replace_prefix("solve.", "solve_")
+          |> String.replace(".", "_")
+        )
 
     %{
       "schema_version" => @schema_version,
@@ -28,9 +36,9 @@ defmodule KyuubikiWeb.Orchestra.OperatorExecutionProgram do
       "package_ref" => Map.get(execution, "package_ref"),
       "package_version" => Map.get(execution, "package_version", "library-managed"),
       "package_integrity" => package_integrity(Map.get(execution, "integrity")),
-      "runtime_protocol" => runtime_protocol(rpc_solver),
-      "abi" => execution_abi(rpc_solver),
-      "entrypoint" => entrypoint(operator_id, kind, rpc_solver),
+      "runtime_protocol" => protocol,
+      "abi" => %{"kind" => abi, "input_encoding" => "json", "output_encoding" => "json"},
+      "entrypoint" => entrypoint,
       "bindings" => bindings(),
       "node_binding" => node_binding(node)
     }
@@ -38,62 +46,98 @@ defmodule KyuubikiWeb.Orchestra.OperatorExecutionProgram do
 
   def build(_operator, _execution, _node), do: %{"schema_version" => @schema_version}
 
-  @doc false
-  def packaged_solver?(operator_id, "solver", execution) when is_binary(operator_id) do
-    ref = Map.get(execution, "package_ref")
-    version = Map.get(execution, "package_version")
+  def validate_descriptor(%{"kind" => kind}) when kind not in @kinds,
+    do: {:error, {:unsupported_operator_task_kind, kind}}
 
-    external =
+  def validate_descriptor(%{"execution" => %{"package_version" => value}})
+      when not is_nil(value) and not is_binary(value),
+      do: {:error, :missing_operator_task_package_version}
+
+  # Only registered solvers have an RPC. An external solver cannot use the
+  # catalog's placeholder version: there is no in-process fallback for it.
+  def validate_descriptor(%{"kind" => kind, "id" => id, "execution" => execution}) do
+    case program_binding(id, kind, execution) do
+      nil ->
+        {:error, :missing_operator_task_package_version}
+
+      {_, abi, _} ->
+        raw = execution["integrity"]
+        validate_artifact(abi, execution, package_integrity(raw) || raw)
+    end
+  end
+
+  def validate_descriptor(_), do: {:error, :missing_operator_task_execution}
+
+  # Re-resolve the binding from the verified identity, never from the supplied ABI.
+  def validate_binding(
+        %{
+          "program_kind" => kind,
+          "program_id" => id,
+          "runtime_protocol" => protocol,
+          "abi" => %{"kind" => abi},
+          "entrypoint" => %{"kind" => entry, "name" => name}
+        } = program
+      )
+      when kind in @kinds and is_binary(id) do
+    case program_binding(id, kind, program) do
+      {^protocol, ^abi, %{"kind" => ^entry, "name" => ^name}} ->
+        validate_artifact(abi, program, program["package_integrity"])
+
+      {^protocol, ^abi, %{"kind" => ^entry}} ->
+        {:error, :operator_task_entrypoint_mismatch}
+
+      _ ->
+        {:error, :operator_task_execution_abi_mismatch}
+    end
+  end
+
+  def validate_binding(_program), do: {:error, :operator_task_execution_abi_mismatch}
+
+  defp program_binding(id, "solver", execution) when is_binary(id) do
+    cond do
+      method = WorkflowSolverRegistry.rpc_method(id) ->
+        solver_binding(method)
+
+      packaged?(execution) ->
+        operator_binding(id, "solver")
+
+      true ->
+        nil
+    end
+  end
+
+  defp program_binding(id, kind, _execution), do: operator_binding(id, kind)
+
+  defp solver_binding(method) do
+    {"kyuubiki.solver-rpc/v1", "solver_rpc", %{"kind" => "solver_method", "name" => method}}
+  end
+
+  defp operator_binding(id, kind) do
+    {"kyuubiki.operator-execution/v1", "operator_task",
+     %{"kind" => "operator_id", "name" => id, "operator_kind" => kind}}
+  end
+
+  defp validate_artifact(_, _, nil), do: :ok
+
+  defp validate_artifact(abi, execution, integrity) do
+    cond do
+      abi != "operator_task" -> {:error, :operator_task_execution_abi_mismatch}
+      not packaged?(execution) -> {:error, :missing_operator_task_package_version}
+      not valid_integrity?(integrity) -> {:error, :invalid_operator_task_package_integrity}
+      true -> :ok
+    end
+  end
+
+  defp packaged?(%{"package_ref" => ref, "package_version" => version}) when is_binary(version) do
+    String.trim(version) not in ["", "library-managed"] and
       case ref do
         "bundle://" <> path -> String.trim(path) != ""
         "orchestra://" <> path -> String.trim(path) != ""
         _ -> false
       end
-
-    external and is_binary(version) and String.trim(version) != "" and
-      WorkflowSolverRegistry.fetch(operator_id) == :error
   end
 
-  def packaged_solver?(_operator_id, _kind, _execution), do: false
-
-  defp runtime_protocol(true), do: "kyuubiki.solver-rpc/v1"
-  defp runtime_protocol(_kind), do: "kyuubiki.operator-execution/v1"
-
-  defp execution_abi(true) do
-    %{
-      "kind" => "solver_rpc",
-      "input_encoding" => "json",
-      "output_encoding" => "json"
-    }
-  end
-
-  defp execution_abi(_kind) do
-    %{
-      "kind" => "operator_task",
-      "input_encoding" => "json",
-      "output_encoding" => "json"
-    }
-  end
-
-  defp entrypoint(operator_id, "solver", true) when is_binary(operator_id) do
-    %{
-      "kind" => "solver_method",
-      "name" => solver_method(operator_id)
-    }
-  end
-
-  defp entrypoint(operator_id, kind, _rpc_solver) do
-    %{
-      "kind" => "operator_id",
-      "name" => operator_id,
-      "operator_kind" => kind
-    }
-  end
-
-  defp solver_method(operator_id) do
-    WorkflowSolverRegistry.rpc_method(operator_id) ||
-      operator_id |> String.replace_prefix("solve.", "solve_") |> String.replace(".", "_")
-  end
+  defp packaged?(_), do: false
 
   defp bindings do
     %{
@@ -103,16 +147,20 @@ defmodule KyuubikiWeb.Orchestra.OperatorExecutionProgram do
     }
   end
 
-  defp package_integrity(%{"algorithm" => "sha256", "digest" => digest})
-       when is_binary(digest) do
-    %{"algorithm" => "sha256", "digest" => digest}
-  end
+  defp valid_integrity?(%{"algorithm" => "sha256", "digest" => digest} = pin)
+       when map_size(pin) == 2 and is_binary(digest),
+       do: Regex.match?(~r/\A[0-9a-f]{64}\z/, digest)
 
-  defp package_integrity(%{"sha256" => digest}) when is_binary(digest) do
-    %{"algorithm" => "sha256", "digest" => digest}
-  end
+  defp valid_integrity?(_), do: false
 
-  defp package_integrity(_integrity), do: nil
+  @doc false
+  def package_integrity(%{"algorithm" => "sha256", "digest" => digest}) when is_binary(digest),
+    do: %{"algorithm" => "sha256", "digest" => digest}
+
+  def package_integrity(%{"sha256" => digest} = pin) when not is_map_key(pin, "algorithm"),
+    do: package_integrity(%{"algorithm" => "sha256", "digest" => digest})
+
+  def package_integrity(_integrity), do: nil
 
   defp node_binding(%{"id" => node_id} = node) do
     %{

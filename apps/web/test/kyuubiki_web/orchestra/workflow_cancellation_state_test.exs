@@ -165,6 +165,37 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCancellationStateTest do
   defp summary_status("exhausted"), do: "unresolved"
   defp summary_status(_), do: "acknowledged"
 
+  test "retained dispatch and cancellation identities agree across Agent session changes" do
+    alias KyuubikiWeb.Orchestra.OperatorDispatchFiles
+    alias KyuubikiWeb.Playground.AgentExecutionCancellation
+
+    # Fixed values from the original journal writer, not calculated by the reader under test.
+    fingerprints = [
+      "7be3e09dd0ea3a87e6bf3d37404fefaf196b66835aaa3ee7f09b0ed16ed1f5ce",
+      "c9bfa4b53541066680e7bab4903b0b0d338a448593c67758221328b4e926b591",
+      "9392c17a370aba3a44cf636f3f1b34f72da27f36a734226996c2e99bbfd49d2b"
+    ]
+
+    endpoints = [
+      @endpoint,
+      Map.delete(@endpoint, :agent_session_id),
+      %{@endpoint | agent_session_id: "new"}
+    ]
+
+    requests = Enum.map(endpoints, &%{endpoint: &1, request_id: "same", job_id: @job.job_id})
+    snapshot = %{requests: requests, queued_cancelled_count: 0, reserved_cancelled_count: 0}
+    assert Enum.map(endpoints, &OperatorDispatchFiles.fingerprint/1) == fingerprints
+    assert Enum.map(endpoints, &AgentExecutionCancellation.endpoint_fingerprint/1) == fingerprints
+    assert {:ok, saved} = Intent.attach(@parent, @job, snapshot)
+    assert Enum.map(saved[@key]["entries"], & &1["endpoint_fingerprint"]) == fingerprints
+    assert :ok = Intent.verify(saved, @job)
+
+    duplicate = %{hd(requests) | endpoint: Map.put(@endpoint, :capacity, 8)}
+
+    assert {:error, :invalid_workflow_cancellation_intent} =
+             Intent.attach(@parent, @job, %{snapshot | requests: requests ++ [duplicate]})
+  end
+
   defp recovery do
     snapshot = %{
       requests: [%{endpoint: @endpoint, job_id: "state-job", request_id: "state-request"}],

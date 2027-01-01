@@ -20,21 +20,13 @@ defmodule KyuubikiWeb.Library.ProjectScripts do
   # Studio editors use revision-only saves. A generated study additionally
   # ties its first binding to the exact model head it just read back.
   # A cross-model workflow belongs to the project, not just the last model.
-  def validate(%{"expected_heads" => heads} = attrs)
-      when map_size(attrs) == 3 and is_list(heads) and length(heads) in 2..8 do
-    with {:ok, 0, assets, nil} <- validate(Map.delete(attrs, "expected_heads")),
-         true <-
-           assets["scripts"] != [] and length(assets["scripts"]) == length(assets["bindings"]),
-         true <- Enum.all?(assets["bindings"], &is_nil(&1["model_id"])),
-         true <- Enum.all?(heads, &valid_head?/1),
-         true <- MapSet.size(MapSet.new(heads, & &1["model_id"])) == length(heads),
-         true <- MapSet.size(MapSet.new(heads, & &1["version_id"])) == length(heads) do
-      pairs = heads |> Enum.map(&{&1["model_id"], &1["version_id"]}) |> Enum.sort()
-      {:ok, 0, assets, {:project, pairs}}
-    else
-      _ -> {:error, :invalid_project_scripts}
-    end
-  end
+  def validate(%{"expected_heads" => heads, "base_revision" => 0} = attrs)
+      when map_size(attrs) == 3,
+      do: project_update(Map.delete(attrs, "expected_heads"), heads)
+
+  def validate(%{"append_heads" => heads, "base_revision" => base} = attrs)
+      when map_size(attrs) == 3 and is_integer(base) and base > 0,
+      do: project_update(Map.delete(attrs, "append_heads"), heads)
 
   def validate(%{"expected_head" => %{"model_id" => id, "version_id" => version} = head} = attrs)
       when map_size(attrs) == 3 and map_size(head) == 2 and
@@ -79,6 +71,23 @@ defmodule KyuubikiWeb.Library.ProjectScripts do
 
   def validate(_), do: {:error, :invalid_project_scripts}
 
+  defp project_update(update, heads) when is_list(heads) and length(heads) in 2..8 do
+    with {:ok, base, assets, nil} <- validate(update),
+         true <-
+           assets["scripts"] != [] and length(assets["scripts"]) == length(assets["bindings"]),
+         true <- Enum.all?(assets["bindings"], &is_nil(&1["model_id"])),
+         true <- Enum.all?(heads, &valid_head?/1),
+         true <- MapSet.size(MapSet.new(heads, & &1["model_id"])) == length(heads),
+         true <- MapSet.size(MapSet.new(heads, & &1["version_id"])) == length(heads) do
+      pairs = heads |> Enum.map(&{&1["model_id"], &1["version_id"]}) |> Enum.sort()
+      {:ok, base, assets, {:project, pairs}}
+    else
+      _ -> {:error, :invalid_project_scripts}
+    end
+  end
+
+  defp project_update(_, _), do: {:error, :invalid_project_scripts}
+
   defp valid_head?(%{"model_id" => id, "version_id" => version} = head)
        when map_size(head) == 2 do
     Enum.all?(
@@ -89,18 +98,25 @@ defmodule KyuubikiWeb.Library.ProjectScripts do
 
   defp valid_head?(_), do: false
 
-  def check_head(nil, _latest, _owners), do: :ok
+  def change(current, base, assets, owners, head, latest) do
+    with :ok <- check_head(head, latest, owners) do
+      append = base > 0 and match?({:project, _}, head)
+      change_set(current, base, assets, owners, append)
+    end
+  end
+
+  defp check_head(nil, _latest, _owners), do: :ok
 
   # Both backends call this inside their write transaction. Compare the
   # complete owner set and acquire model locks in deterministic order.
-  def check_head({:project, heads}, latest, owners) do
+  defp check_head({:project, heads}, latest, owners) do
     if MapSet.new(heads, &elem(&1, 0)) == owners and
          Enum.all?(heads, fn {id, version} -> latest.(id) == version end),
        do: :ok,
        else: {:error, :project_script_head_changed}
   end
 
-  def check_head({id, version}, latest, _owners) do
+  defp check_head({id, version}, latest, _owners) do
     if latest.(id) == version, do: :ok, else: {:error, :project_script_head_changed}
   end
 
@@ -122,10 +138,13 @@ defmodule KyuubikiWeb.Library.ProjectScripts do
   defp valid_binding?(_, _), do: false
 
   # A repeated request after a lost response is safe only if the committed asset set matches.
-  def change(current, base, assets, existing_owners) do
+  defp change_set(current, base, assets, existing_owners, append) do
     cond do
       current["revision"] != base and
           not (current["revision"] == base + 1 and current["lese"] == assets) ->
+        {:error, :project_scripts_conflict}
+
+      append and current["revision"] == base and not extends?(current["lese"], assets) ->
         {:error, :project_scripts_conflict}
 
       current["lese"] == assets ->
@@ -140,6 +159,14 @@ defmodule KyuubikiWeb.Library.ProjectScripts do
       true ->
         {:error, :project_script_model_missing}
     end
+  end
+
+  # A continuing study can add receipts, never rewrite its baseline.
+  defp extends?(previous, assets) do
+    Enum.all?(["scripts", "bindings"], fn key ->
+      count = length(previous[key])
+      count > 0 and length(assets[key]) > count and Enum.take(assets[key], count) == previous[key]
+    end)
   end
 
   def detach(current, model_id) do

@@ -15,7 +15,7 @@ import {
 } from "@/components/workbench/workbench-admin-result-controller";
 import { createWorkbenchStudyActions, type StudyActionDeps } from "./workbench-study-actions";
 import { cancelWorkbenchAdminJobRecord, deleteWorkbenchAdminJobRecord, saveWorkbenchAdminJobRecord } from "./workbench-admin-job-controller";
-import type { JobEnvelope } from "@/lib/api/fem-shared";
+import type { JobEnvelope, JobState } from "@/lib/api/fem-shared";
 import type { WorkbenchAdminRecordMutations } from "./workbench-admin-record-mutations";
 import type { WorkbenchFeedback } from "./workbench-feedback";
 import type { WorkbenchAdminRecordSource } from "./workbench-admin-record-source";
@@ -55,6 +55,7 @@ type PrimaryActionsControllerDeps = StudyActionDeps & {
   setParametric: (value: any) => void;
   setPanelParametric: (value: any) => void;
   adminDataBackendService: WorkbenchAdminDataBackendService;
+  visibleJobHistory: { rows: readonly JobState[]; source: WorkbenchAdminRecordSource | null };
   adminRecordMutations: WorkbenchAdminRecordMutations;
   cancelJob: (jobId: string) => Promise<JobEnvelope>;
   feedback: WorkbenchFeedback;
@@ -126,9 +127,25 @@ export function createWorkbenchPrimaryActionsController(deps: PrimaryActionsCont
     return runWorkbenchTransitionOperation(deps.startTransition, async () => {
       try {
         dismissWorkbenchAlert(deps.setSystemAlerts, "history-open-error");
+        const history = deps.visibleJobHistory;
+        const listed = history?.rows.find(row => row.job_id === jobId);
+        const checkSource = () => {
+          if (listed && !history.source?.isCurrent()) throw new Error(sourceChanged);
+        };
+        checkSource();
         const payload = await deps.adminDataBackendService.fetchJob<HistoryJobResult>(jobId);
         if (!isCurrent()) return workbenchOperationFailure(workbenchProjectContextChangedError(), deps.t.initialFailed);
+        checkSource();
         if (payload.job?.job_id !== jobId) invalidHistoryResult("The response belongs to a different job.");
+        if (listed) {
+          const mismatch = (["project_id", "model_version_id", "simulation_case_id"] as const)
+            .some(key => listed[key] != null && listed[key] !== payload.job[key]);
+          if (mismatch || (listed.has_result === true && (payload.job.has_result === false || payload.result == null))) {
+            invalidHistoryResult(deps.language === "zh"
+              ? "记录和列表中的项目、版本、工况或结果不一致。请刷新任务列表后重试。"
+              : "The stored job no longer matches the listed project, version, case or result. Refresh the job list and retry.");
+          }
+        }
         applyHistoryJobPayload(payload, {
           // A failed archive read must leave the current submission/polling alive.
           commitObservation: () => { observation = ++deps.jobPollTokenRef.current; },

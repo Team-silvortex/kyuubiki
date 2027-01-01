@@ -11,6 +11,7 @@ defmodule KyuubikiWeb.Playground.AgentClient do
   alias KyuubikiWeb.Playground.AgentConnectionPreflight
   alias KyuubikiWeb.Playground.AgentJobCancellation
   alias KyuubikiWeb.Playground.AgentPool
+  alias KyuubikiWeb.Playground.AgentRpcLimits
   alias KyuubikiWeb.Playground.AgentRpcParams
   alias KyuubikiWeb.Playground.AgentRpcTransport
   alias KyuubikiWeb.Playground.AgentRegistry
@@ -212,10 +213,9 @@ defmodule KyuubikiWeb.Playground.AgentClient do
       when is_map(task_ir) do
     {opts, progress_handler} = normalize_operator_task_rpc_opts(opts_or_progress, on_progress)
 
-    with :ok <- OperatorTaskExecutionSummary.validate_digest(task_ir),
-         {:ok, _summary} <- OperatorTaskExecutionSummary.build(task_ir),
-         {:ok, result} <-
-           request(
+    with {:ok, _summary} <- OperatorTaskExecutionSummary.verify_for_dispatch(task_ir),
+         {:ok, result, _endpoint} <-
+           request_with_normalized_params(
              OperatorTaskIR.agent_rpc_method(),
              OperatorTaskIR.agent_rpc_params(task_ir, opts),
              progress_handler,
@@ -263,14 +263,14 @@ defmodule KyuubikiWeb.Playground.AgentClient do
           {:ok, map(), AgentPool.endpoint()} | {:error, term()}
   def request_with_agent(method, params, on_progress \\ fn _progress -> :ok end, opts \\ [])
       when is_binary(method) and is_map(params) and is_function(on_progress, 1) and is_list(opts) do
-    with {:ok, params} <- AgentRpcParams.normalize(method, params) do
+    with {:ok, params} <- AgentRpcParams.normalize(method, params),
+         {:ok, opts} <- AgentTaskRouting.for_rpc(method, params, opts) do
       request_with_normalized_params(method, params, on_progress, opts)
     end
   end
 
   defp request_with_normalized_params(method, params, on_progress, opts) do
     request_id = request_id()
-    opts = OperatorTaskIR.enforce_digest_routing(method, params, opts)
     opts = put_execution_lease(opts, request_id, method)
     request = build_request(request_id, method, params) |> put_rpc_job_id(method, opts)
 
@@ -494,7 +494,7 @@ defmodule KyuubikiWeb.Playground.AgentClient do
          opts,
          failures
        ) do
-    if match?({:agent_capacity_timeout, _}, reason) or AgentRpcTransport.local_failure?(reason) do
+    if match?({:agent_capacity_timeout, _}, reason) or AgentTaskDispatch.local_failure?(reason) do
       {:error, reason}
     else
       handle_recoverable_endpoint_failure(
@@ -702,16 +702,9 @@ defmodule KyuubikiWeb.Playground.AgentClient do
   defp capacity_wait_timeout(opts) do
     timeout = queue_timeout_ms(opts)
 
-    case Keyword.get(opts, :capacity_retry_deadline_ms) do
-      nil ->
-        {:ok, timeout}
-
-      deadline ->
-        remaining = deadline - System.monotonic_time(:millisecond)
-
-        if remaining > 0,
-          do: {:ok, min(timeout, remaining)},
-          else: {:error, {:agent_capacity_timeout, %{timeout_ms: timeout}}}
+    case AgentRpcLimits.capacity_wait_ms(opts, timeout, System.monotonic_time(:millisecond)) do
+      {:ok, _wait_ms} = wait -> wait
+      :expired -> {:error, {:agent_capacity_timeout, %{timeout_ms: timeout}}}
     end
   end
 

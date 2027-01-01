@@ -3,8 +3,8 @@ use kyuubiki_engine::{
     BuiltInOperatorRegistryKind, load_external_operator_packages_with_dynamic_host,
 };
 use kyuubiki_protocol::{
-    OperatorRunRequest, OperatorRunResult, OperatorValidationStatus, ProjectOperatorEntry,
-    ProjectOperatorPin,
+    OperatorKind, OperatorRunRequest, OperatorRunResult, OperatorValidationStatus,
+    ProjectOperatorEntry, ProjectOperatorPin,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -201,7 +201,12 @@ fn execute(request: Request) -> Result<Reply, (FailureKind, String)> {
                 operator_kinds: manifest
                     .operators
                     .iter()
-                    .map(|o| (o.operator_id.clone(), o.kind.clone()))
+                    .map(|o| {
+                        (
+                            o.operator_id.clone(),
+                            OperatorKind::package_task_kind(&o.kind).to_owned(),
+                        )
+                    })
                     .collect(),
             })
         })

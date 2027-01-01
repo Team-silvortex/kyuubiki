@@ -2,7 +2,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCancellationDelivery do
   @moduledoc "Bounded exact-target sweeps with coalesced busy-worker handoff, not solver replay."
   alias KyuubikiWeb.AnalysisResultStore
   alias KyuubikiWeb.Orchestra.WorkflowCancellationIntent, as: Intent
-  alias KyuubikiWeb.Orchestra.WorkflowCancellationHandoff, as: Handoff
+  alias KyuubikiWeb.Orchestra.WorkflowCancellationBatch, as: Batch
   alias KyuubikiWeb.Orchestra.WorkflowCancellationStore, as: Store
   alias KyuubikiWeb.Orchestra.WorkflowRecoveryCoordinator, as: Coordinator
   alias KyuubikiWeb.Playground.AgentExecutionCancellation
@@ -10,7 +10,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCancellationDelivery do
   alias KyuubikiWeb.Storage.FailureBoundary
   @registry KyuubikiWeb.Orchestra.WorkflowRunnerRegistry
   @budget_ms 15_000
-  @max_jobs 16
+  @max_jobs Batch.batch_jobs()
 
   def kick([]), do: :ok
 
@@ -24,7 +24,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCancellationDelivery do
   def kick([], _authority), do: :ok
 
   def kick(job_ids, authority) do
-    kick(job_ids, authority, now() + 30_000)
+    kick(job_ids, authority, now() + Batch.max_wait_ms())
   end
 
   def kick(job_ids, authority, handoff_deadline) do
@@ -41,7 +41,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCancellationDelivery do
             {:error, {:already_registered, holder}} ->
               # Bound the message by distinct IDs, not a duplicate-heavy input prefix.
               job_ids
-              |> Handoff.continuation_jobs(MapSet.new())
+              |> Batch.continuation_jobs(MapSet.new())
               |> defer(holder, authority, handoff_deadline)
 
             {:error, _} ->
@@ -57,17 +57,17 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCancellationDelivery do
   defp defer([], _holder, _authority, _deadline), do: :ok
 
   defp defer(ids, holder, authority, deadline),
-    do: GenServer.cast(Coordinator, {:cancellation_handoff, holder, ids, authority, deadline})
+    do: Coordinator.cancellation_handoff(holder, ids, authority, deadline)
 
   defp sweep([], _count, _deadline, _authority, _visited), do: []
 
   defp sweep([id | rest] = jobs, count, deadline, authority, visited) do
     cond do
       count >= @max_jobs or now() >= deadline ->
-        Handoff.continuation_jobs(jobs, visited)
+        Batch.continuation_jobs(jobs, visited)
 
       # Idle and deferred sweeps must reject the same IDs before storage lookup.
-      not Handoff.valid_job_id?(id) or MapSet.member?(visited, id) ->
+      not Batch.valid_job_id?(id) or MapSet.member?(visited, id) ->
         sweep(rest, count, deadline, authority, visited)
 
       true ->
@@ -79,7 +79,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCancellationDelivery do
               case deliver_job(id, deadline, authority) do
                 :halt -> []
                 # Do not retry a partially visited job's unknown deliveries implicitly.
-                :budget -> Handoff.continuation_jobs(rest, visited)
+                :budget -> Batch.continuation_jobs(rest, visited)
                 _ -> sweep(rest, count + 1, deadline, authority, visited)
               end
             else

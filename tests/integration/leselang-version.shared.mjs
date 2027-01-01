@@ -12,15 +12,26 @@ const digest = async file => createHash("sha256").update(await readFile(file)).d
 
 // Inspect the worker's actual resolved packages, not just the version advertised
 // by the JS bridge. A second, older VM must not be hidden by the first match.
-export function verifyLesePackages(lock) {
+export function verifyLesePackages(lock, consumer = "worker") {
+  const required = {
+    worker: ["leselang-vm", "leselang-registered-host", "leselang-tauri-host"],
+    desktop: ["leselang-vm", "leselang-registered-host"],
+    sdk: ["leselang-vm"],
+  }[consumer];
   const packages = lock.split(/^\[\[package\]\]\s*$/m).slice(1)
-    .map(p => [p.match(/^name = "([^"]+)"/m)?.[1], p.match(/^version = "([^"]+)"/m)?.[1]])
+    .map(p => [p.match(/^name = "([^"]+)"/m)?.[1], p.match(/^version = "([^"]+)"/m)?.[1],
+      p.match(/^source = "([^"]+)"/m)?.[1]])
     .filter(([name]) => name?.startsWith("leselang-"));
-  for (const name of ["leselang-vm", "leselang-registered-host", "leselang-tauri-host"]) {
+  for (const name of required) {
     assert.equal(packages.filter(([pkg]) => pkg === name).length, 1, "Expected exactly one " + name);
   }
-  for (const [name, version] of packages) {
+  for (const [name, version, source] of packages) {
     assert.equal(version, leseLock.projectVersion, name + " differs from the pinned Lese version");
+    // The upstream worker uses local crates; the desktop hosts and optional SDK adapter pin Git.
+    if (consumer !== "worker") {
+      assert.equal(source, "git+" + leseLock.repository + "?rev=" +
+        leseLock.revision + "#" + leseLock.revision, name + " differs from the pinned Lese commit");
+    }
   }
 }
 

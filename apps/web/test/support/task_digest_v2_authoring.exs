@@ -8,26 +8,36 @@ defmodule KyuubikiWeb.TestSupport.TaskDigestV2Authoring do
 
     tasks =
       Enum.map(inputs, fn input ->
-        descriptor = %{
-          "id" => input["operator_id"],
-          "family" => input["family"],
-          "kind" => "extract",
-          "execution" => %{
-            "package_ref" => "orchestra://operator-package/" <> input["operator_id"],
-            "package_version" => "test-v2",
-            "agent_fetchable" => true
-          }
-        }
-
-        {:ok, task} =
-          OperatorTaskIR.build_from_descriptor(descriptor, input["raw"], input["config"],
-            task_id: input["task_id"]
-          )
-
+        {:ok, task} = compile(input)
         {:ok, task} = OperatorTaskIR.seal_task_digest(task, TaskDigestV2.encoding())
         task
       end)
 
     IO.puts("TASK_DIGEST_V2_AUTHORED " <> Jason.encode!(tasks))
+  end
+
+  defp compile(%{"package_version" => version} = input) do
+    descriptor = %{
+      "id" => input["operator_id"],
+      "family" => input["family"],
+      "kind" => "extract",
+      "execution" =>
+        %{
+          "package_ref" => "orchestra://operator-package/" <> input["operator_id"],
+          "package_version" => version,
+          "agent_fetchable" => true
+        }
+        |> Map.merge(Map.take(input, ["integrity"]))
+    }
+
+    OperatorTaskIR.build_from_descriptor(descriptor, input["raw"], input["config"],
+      task_id: input["task_id"]
+    )
+  end
+
+  defp compile(input) do
+    OperatorTaskIR.build(input["operator_id"], input["raw"], input["config"],
+      task_id: input["task_id"]
+    )
   end
 end

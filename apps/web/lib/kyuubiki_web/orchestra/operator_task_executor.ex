@@ -16,7 +16,7 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskExecutor do
   alias KyuubikiWeb.WorkflowOperatorRuntime
   alias KyuubikiWeb.WorkflowQualityBatchAdmission
 
-  @schema_version "kyuubiki.operator-task-ir/v1"
+  @schema_version KyuubikiWeb.Orchestra.OperatorTaskIR.schema_version()
   @batch_contract "kyuubiki.quality_execution_batch/v1"
   @batch_execution_contract "kyuubiki.operator_task_batch_execution/v1"
   @failure_receipt_contract "kyuubiki.control-plane-operator-task-failure/v1"
@@ -38,8 +38,7 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskExecutor do
   def execute_receipt(task_ir, opts \\ [])
 
   def execute_receipt(%{"schema_version" => @schema_version} = task_ir, opts) do
-    with :ok <- OperatorTaskExecutionSummary.validate_digest(task_ir),
-         {:ok, summary} <- OperatorTaskExecutionSummary.build(task_ir) do
+    with {:ok, summary} <- OperatorTaskExecutionSummary.verify_for_dispatch(task_ir) do
       execute_verified(task_ir, summary, opts)
     end
   end
@@ -230,8 +229,7 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskExecutor do
          _index
        ) do
     with :ok <- validate_batch_entry_contract(entry, task_ir),
-         :ok <- OperatorTaskExecutionSummary.validate_digest(task_ir),
-         {:ok, summary} <- OperatorTaskExecutionSummary.build(task_ir) do
+         {:ok, summary} <- OperatorTaskExecutionSummary.verify(task_ir) do
       summary
       |> Map.put("case_id", Map.get(entry, "case_id"))
       |> Map.put("status", "verified")
@@ -301,11 +299,21 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskExecutor do
   defp failure_stage({:operator_task_digest_mismatch, _mismatch}), do: "verify_digest"
   defp failure_stage(:missing_operator_task_digest), do: "verify_digest"
 
+  defp failure_stage(reason)
+       when reason in [
+              :invalid_operator_task_ir,
+              :invalid_operator_execution_program,
+              :missing_operator_execution_program
+            ],
+       do: "summarize_execution_program"
+
   defp failure_stage(:operator_task_execution_abi_mismatch),
     do: "summarize_execution_program"
 
   defp failure_stage(:operator_task_program_mismatch), do: "summarize_execution_program"
   defp failure_stage(:operator_task_entrypoint_mismatch), do: "summarize_execution_program"
+  defp failure_stage(:missing_operator_task_package_version), do: "summarize_execution_program"
+  defp failure_stage(:invalid_operator_task_package_integrity), do: "summarize_execution_program"
 
   defp failure_stage({:operator_task_mirror_mismatch, _mismatch}),
     do: "summarize_execution_program"
@@ -316,6 +324,7 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskExecutor do
   defp failure_stage({:operator_task_execution_receipt_invalid, _field}),
     do: "validate_agent_completion"
 
+  defp failure_stage(:operator_task_requires_bound_agent), do: "select_execution_target"
   defp failure_stage(:operator_task_execution_failed), do: "agent_execute"
 
   defp failure_stage(_reason), do: "local_execute"
@@ -330,14 +339,22 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskExecutor do
   defp required_failure_action(code)
        when code in [
               "operator_task_mirror_mismatch",
+              "invalid_operator_task_ir",
+              "invalid_operator_execution_program",
+              "missing_operator_execution_program",
               "operator_task_execution_abi_mismatch",
               "operator_task_program_mismatch",
-              "operator_task_entrypoint_mismatch"
+              "operator_task_entrypoint_mismatch",
+              "missing_operator_task_package_version",
+              "invalid_operator_task_package_integrity"
             ],
        do: "fix_task_ir_contract_mirror_fields"
 
   defp required_failure_action("operator_task_admission_rejected"),
     do: "fix_task_ir_authority_and_routing_policy"
+
+  defp required_failure_action("operator_task_requires_bound_agent"),
+    do: "submit_to_bound_project_agent"
 
   defp required_failure_action("operator_task_execution_receipt_invalid"),
     do: "inspect_agent_execution_receipt"

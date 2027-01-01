@@ -51,6 +51,30 @@ pub fn exercise_live_agent_package_journey(packages_root: &Path, entrypoint_sha2
     assert_eq!(result["result"]["summary"]["count"], 3);
     assert_eq!(result["result"]["summary"]["sum"], 14.0);
 
+    let mut missing = external_operator_task(entrypoint_sha256);
+    // This ID exists in the Agent, but not in this package.
+    missing["operator"]["id"] = json!("extract.thermal_result_diagnostics");
+    missing["execution_program"]["program_id"] = missing["operator"]["id"].clone();
+    missing["execution_program"]["entrypoint"]["name"] = missing["operator"]["id"].clone();
+    let mut invalid = external_operator_task(entrypoint_sha256);
+    invalid["input_artifact"]["values"] = json!([]);
+    for (id, mut task, expected) in [
+        ("missing-handler", missing, "operator_package_not_loaded"),
+        ("invalid-input", invalid, "operator_package_dispatch_failed"),
+    ] {
+        task["task_id"] = json!(id);
+        refresh_task_digest(&mut task);
+        let rejected = agent
+            .request(
+                id,
+                "run_operator_task_ir",
+                json!({ "mode": "execute", "task_ir": task }),
+            )
+            .expect("receive isolated operator error");
+        assert_eq!(rejected["ok"], false, "{rejected}");
+        assert_eq!(rejected["error"]["code"], expected, "{rejected}");
+    }
+
     let mut tampered = external_operator_task(&"0".repeat(64));
     refresh_task_digest(&mut tampered);
     let rejected = agent
@@ -478,7 +502,7 @@ pub fn external_operator_task(entrypoint_sha256: &str) -> Value {
 
 pub fn refresh_task_digest(task: &mut Value) {
     let digest = compute_operator_task_digest(task).expect("digest external operator task");
-    task["integrity"] = json!({ "task_digest": digest });
+    task["integrity"]["task_digest"] = json!(digest);
 }
 
 fn reserve_port() -> Result<u16, Box<dyn Error>> {

@@ -35,6 +35,7 @@ type ScriptProjectModelControllerDeps = {
   selectedVersionId: string | null;
   projectNameDraft: string;
   projectDescriptionDraft: string;
+  getProjectDraftRevision?: () => number;
   loadedModelName: string;
   activeMaterial: string;
   studyKind: string;
@@ -47,6 +48,7 @@ type ScriptProjectModelControllerDeps = {
   setLoadedModelName: (value: string) => void;
   setActiveMaterial: (value: string) => void;
   refreshProjects: WorkbenchProjectRefresh;
+  onActiveProjectReconfirmed?: () => void;
   refreshVersions: (modelId: string) => Promise<void>;
   downloadProjectBundleJson: () => Promise<WorkbenchDownloadResult>;
   downloadProjectBundleZip: () => Promise<WorkbenchDownloadResult>;
@@ -71,6 +73,27 @@ type ScriptProjectModelControllerDeps = {
   setMessage: (value: string) => void;
 };
 
+type ProjectDraft = Pick<ScriptProjectModelControllerDeps,
+  "projects" | "selectedProjectId" | "projectNameDraft" | "projectDescriptionDraft" | "defaultProjectLabel">;
+
+function cleanProjectDraft({ projects, selectedProjectId, projectNameDraft, projectDescriptionDraft, defaultProjectLabel }: ProjectDraft) {
+  if (selectedProjectId === null)
+    return (projectNameDraft === "" || projectNameDraft === defaultProjectLabel) && projectDescriptionDraft === "";
+  const saved = projects.find(row => row.project_id === selectedProjectId);
+  return !!saved && projectNameDraft === saved.name && projectDescriptionDraft === (saved.description ?? "");
+}
+
+export async function selectWorkbenchLibraryProject(
+  draft: ProjectDraft,
+  projectId: string | null,
+  invoke: (action: string, payload: Record<string, unknown>) => Promise<Record<string, unknown>>,
+  confirmDiscard: () => Promise<boolean>,
+) {
+  // Only the manual picker may ask to discard edits. Hub handoffs must never ask on its behalf.
+  if (!cleanProjectDraft(draft) && !await confirmDiscard()) return;
+  return invoke("project/select", { projectId });
+}
+
 async function executeWorkbenchScriptProjectModelAction({
   signal,
   language = "en",
@@ -87,6 +110,7 @@ async function executeWorkbenchScriptProjectModelAction({
   selectedVersionId,
   projectNameDraft,
   projectDescriptionDraft,
+  getProjectDraftRevision,
   loadedModelName,
   activeMaterial,
   studyKind,
@@ -99,6 +123,7 @@ async function executeWorkbenchScriptProjectModelAction({
   setLoadedModelName,
   setActiveMaterial,
   refreshProjects,
+  onActiveProjectReconfirmed,
   refreshVersions,
   downloadProjectBundleJson,
   downloadProjectBundleZip,
@@ -220,18 +245,44 @@ async function executeWorkbenchScriptProjectModelAction({
         throw new Error(message);
       }
       if (reopen) {
-        // Publish the same validated read to the picker and the handoff; neither cached hits
-        // nor misses establish whether the project exists in this library now.
-        let fresh: ProjectRecord[] | undefined;
-        await refreshProjects(false, undefined, { preserveSelection: true, onValidated: rows => { fresh = rows; } });
-        if (!current() || !isWorkbenchAdminRecordSourceCurrent(source, source) ||
-            (payload.validUntil !== undefined && !(typeof payload.validUntil === "number" && Date.now() < payload.validUntil)))
-          throw workbenchProjectContextChangedError();
-        if (!fresh || !isWorkbenchAdminRecordSourceCurrent(workbenchLibraryRecordSources.sourceOf(fresh), source))
-          throw new Error("handoff:catalog_unavailable");
+        const active = projectContext.current();
+        if (active.projectId !== selectedProjectId) throw workbenchProjectContextChangedError();
+        const same = selectedProjectId === projectId;
+        if (!same) {
+          // captureDraft only detects later edits. A bound editor is not proof of a clean checkpoint.
+          if (active.modelId || active.versionId || selectedModelId || selectedVersionId || projectContext.navigation.current())
+            throw workbenchProjectContextChangedError();
+          if (!cleanProjectDraft({ projects, selectedProjectId, projectNameDraft, projectDescriptionDraft, defaultProjectLabel }))
+            throw workbenchProjectContextChangedError();
+        }
+        const draftCurrent = projectContext.captureDraft();
+        const revision = getProjectDraftRevision?.();
+        const canApply = () => current() && isWorkbenchAdminRecordSourceCurrent(source, source) &&
+          (same || (draftCurrent() && getProjectDraftRevision?.() === revision)) &&
+          (payload.validUntil === undefined || (typeof payload.validUntil === "number" && Date.now() < payload.validUntil));
+        // Publishing a catalog reinitializes the project text fields, even with preserveSelection.
+        // Confirm the active ID on the validated read without publishing it.
+        let fresh: readonly ProjectRecord[] | undefined;
+        await refreshProjects(false, undefined, {
+          preserveSelection: true,
+          accept: rows => {
+            if (!same && rows.some(row => row.project_id === projectId)) return canApply();
+            fresh = rows;
+            return false;
+          },
+          onValidated: rows => {
+            if (isWorkbenchAdminRecordSourceCurrent(workbenchLibraryRecordSources.sourceOf(rows), source)) fresh = rows;
+          },
+        });
+        if (!canApply()) throw workbenchProjectContextChangedError();
+        if (!fresh) throw new Error("handoff:catalog_unavailable");
         project = fresh.find(row => row.project_id === projectId);
         if (!project) throw new Error("handoff:project_not_found");
-        if (selectedProjectId === projectId && projectContext.current().projectId === projectId) return { ok: true, action, projectId };
+        if (same) {
+          // No selection change to wake a history panel left open across handoffs.
+          onActiveProjectReconfirmed?.();
+          return { ok: true, action, projectId };
+        }
       }
       // Choosing a project does not load geometry, even when another backend reused its ID.
       projectContext.begin();

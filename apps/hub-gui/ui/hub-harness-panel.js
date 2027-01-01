@@ -1,4 +1,5 @@
 import { harness } from "./shared/harness-channel.js";
+import { handoffAt } from "./shared/harness-checkpoint.js";
 import { guidedCopy } from "./shared/beam-guided-copy.js";
 
 const words=(language,zh,en)=>language.startsWith("zh") ? zh : en;
@@ -71,6 +72,15 @@ function scriptRejection(t,issue) {
 }
 
 function selectionRejection(t,issue) {
+  const volume=/^volume_not_minimum:(\d+):(\d+)$/.exec(issue);
+  if (volume) return t("试算 #"+volume[1]+" 不是体积最小的可行方案。同工况下，#"+volume[2]+" 的杆件体积更小。",
+    "Trial #"+volume[1]+" is not the minimum. Trial #"+volume[2]+" meets the checked limits with less member volume under the same loads.");
+  const noVolume=/^unmeasured_volume:(\d+)$/.exec(issue);
+  if (noVolume) return t("试算 #"+noVolume[1]+" 缺少可核对的杆件体积。",
+    "Member volume cannot be verified for trial #"+noVolume[1]+".");
+  const trials=/^incomplete_trials:(\d+):(\d+)$/.exec(issue);
+  if (trials) return t("已核对 "+trials[1]+" 组，至少需要 "+trials[2]+" 组试算。",
+    "Verified "+trials[1]+" trials; at least "+trials[2]+" required.");
   const limit=/^limit_exceeded:(\d+):/.exec(issue);
   if (limit) return t("试算 #"+limit[1]+" 超限",
     "Trial #"+limit[1]+" exceeded a limit");
@@ -82,25 +92,125 @@ function selectionRejection(t,issue) {
   return "";
 }
 
-export function harnessStatus(language,outcome,{hint,stage}={}) {
+// A resumed visit verifies the saved trials before asking Installer for a view
+// receipt. A new study has no checked rows at this point.
+function missedInspection({phase,issue,jobs,archivedThrough}) {
+  return phase==="failed" && jobs===handoffAt && archivedThrough===undefined &&
+    (issue==="inspection_unconfirmed" || issue==="inspection_timeout");
+}
+
+// Only navigate from the checked trial ledger, never a model proposal, an
+// unconfirmed write or the most recent item in the user's project library.
+export function reviewProjectId(outcome) {
+  const {phase,issue,jobs,history,archivedThrough}=outcome ?? {};
+  const interrupted=phase==="failed" && (issue==="provider" || missedInspection(outcome) ||
+    /^(?:resume|repair)_budget:\d+:\d+$/.test(issue));
+  const parked=phase==="stopped" && outcome.reason==="checkpoint" && jobs===handoffAt &&
+    /^resume_budget:\d+:\d+$/.test(issue) && outcome.saved?.projectId===history?.[0]?.projectId;
+  if (!(interrupted || parked) || !Number.isInteger(jobs) || jobs<1 || jobs>harness.maxSolves || !Array.isArray(history) ||
+      history.length!==jobs || (archivedThrough!==undefined && archivedThrough!==jobs)) return;
+  const id=history[0]?.projectId;
+  if (typeof id!=="string" || !/^[\w-]{1,128}$/.test(id)) return;
+  for (const [index,row] of history.entries()) {
+    if (row?.trial!==index+1 || row.projectId!==id) return;
+    for (const key of ["jobId","versionId","modelId"]) {
+      if (typeof row[key]!=="string" || !/^[\w-]{1,128}$/.test(row[key]) ||
+          history.some((other,i)=>i<index && other[key]===row[key])) return;
+    }
+  }
+  return id;
+}
+
+function interruptedStudy(t,outcome) {
+  const {jobs,issue}=outcome;
+  if (issue!=="provider" || jobs>=handoffAt) return;
+  const id=reviewProjectId(outcome);
+  if (!id) return;
+  return t("已核对 "+jobs+" 组结果，没有接续存档。请在 Workbench 核对工程 "+id+"，勿重复提交。",
+    jobs+" verified "+(jobs===1?"result":"results")+"; no resume checkpoint. Check Workbench project "+id+"; do not resubmit.");
+}
+
+function resumeReceipt(t,outcome) {
+  const {phase,reason,issue,jobs,history,archivedThrough:n}=outcome;
+  // Readback precedes the archive receipt. A proposal is not a checked trial.
+  if (!Number.isInteger(n) || n<handoffAt || !Number.isInteger(jobs) || jobs>harness.maxSolves ||
+      (jobs!==n && jobs!==n+1) || (history!==undefined && (!Array.isArray(history) || history.length!==jobs))) return;
+  const manual=phase==="stopped" && reason==="manual" && !issue;
+  if (manual && jobs===n && n===handoffAt) {
+    return t("接续已确认，自动操作已停止。已核对 "+jobs+" 组，已收 "+n+" 组存档回执。勿从旧存档重跑。",
+      "Resume confirmed; automation stopped. "+jobs+" trials verified. Archived through trial "+n+" (receipt confirmed). Do not replay the old checkpoint.");
+  }
+  // At the original checkpoint the claim and conclusion can share one write.
+  const missingWrite=phase==="failed" && issue==="checkpoint_write" && jobs>handoffAt;
+  if (!missingWrite && !(manual && jobs>n)) return;
+  const stopped=manual ? t("自动操作已停止。","Automation stopped. ") : "";
+  const pending=jobs>n ? t("第 "+jobs+" 组","Trial #"+jobs) : t("最终结论","Final decision");
+  return stopped+t("已核对 "+jobs+" 组试算，已收 "+n+" 组存档回执。"+pending+"的回执未确认。请在 Workbench 核对，勿重复提交或从旧存档重跑。",
+    jobs+" trials verified; archive receipts for "+n+". "+pending+": receipt unconfirmed. Check Workbench; do not resubmit or replay the old checkpoint.");
+}
+
+export function harnessStatus(language,outcome,{hint,stage,attempts}={}) {
   const t=(zh,en)=>words(language,zh,en);
+  const receipt=resumeReceipt(t,outcome);
+  if (receipt) return receipt;
+  if (missedInspection(outcome)) {
+    const id=reviewProjectId(outcome);
+    if (id) {
+      const why=outcome.issue==="inspection_timeout" ? t("Installer 核验超时。","Installer inspection timed out. ") :
+        t("Installer 未确认服务页。","Installer view not confirmed. ");
+      const count=Number.isSafeInteger(attempts) && attempts>0 ? "API × "+attempts : "";
+      return why+t("已回读工程 "+id+" 的 "+outcome.jobs+" 组，未提交新求解。","Read back "+outcome.jobs+" trials from "+id+". No new solve submitted. ")+
+        (count ? count+t(" 未计入存档。"," not in the checkpoint. ") : "")+
+        t("再次批准前请核对用量，核验时保持服务页在前台。","Check usage before approving again. Keep Services in front during inspection.");
+    }
+  }
   // Provider diagnostics describe the call, not the disposition of earlier
   // engineering work. Always keep the last confirmed archive visible.
   const n=outcome.archivedThrough;
   const archive=n && t("工程已存至第 "+n+" 组，请核对记录，勿从旧存档重跑。",
     "Archived through trial "+n+". Review the project; do not replay the old checkpoint.");
+  const unselected=n===harness.maxSolves && outcome.issue==="provider" && reviewProjectId(outcome) &&
+    t("未选定最终方案。","No final trial selected.");
   const detail=hint && [hint.evidence,hint.title,hint.action].filter(Boolean).join(" · ");
-  return [archive,detail || studyStatus(t,outcome,language,stage)].filter(Boolean).join(" · ");
+  return [archive || interruptedStudy(t,outcome),unselected,detail || studyStatus(t,outcome,language,stage)].filter(Boolean).join(" · ");
 }
 
 function studyStatus(t,outcome,language,stage) {
+  if (outcome.issue==="decision_budget") return t(
+    "请核对全部会话的累计调用次数（8–11 次），含断线及结果未知的请求。未发起调用。",
+    "Check the total across all visits (8–11), including interrupted and unknown requests. No call sent.");
+  if (outcome.issue==="attempts_changed") return t(
+    "无法确认剩余额度。请核对本机调用记录和工程存档，勿重复提交。",
+    "Cannot confirm remaining calls. Check local usage and project receipts. Do not resubmit.");
+  if (outcome.issue==="decision_only") return t(
+    "本轮只允许终选。已拒绝额外试算，没有重新求解。","Final choice only. Additional trials rejected; no new solves.");
+  const budget=/^trial_budget:(\d+):(\d+)$/.exec(outcome.issue);
+  if (budget) return t("要求至少 "+budget[1]+" 组试算，超出本次上限 "+budget[2]+" 组。请调整需求，尚未调用模型。",
+    "At least "+budget[1]+" trials requested; this study allows "+budget[2]+". Revise the request. No model call made.");
+  const repair=/^repair_budget:(\d+):(\d+)$/.exec(outcome.issue);
+  if (repair) return t("未请求纠错。完成任务还需至少 "+repair[1]+" 次模型调用，只剩 "+repair[2]+" 次。请核对已用次数。",
+    "Correction not sent. Finishing needs at least "+repair[1]+" model calls; "+repair[2]+" remain. Check usage.");
+  const resume=/^resume_budget:(\d+):(\d+)$/.exec(outcome.issue);
+  if (resume && outcome.saved) return t(
+    "已核对并存档 3 组。接续至少需要 "+resume[1]+" 次模型调用，只剩 "+resume[2]+" 次。请在 Workbench 查看已存结果。",
+    "3 trials saved and verified. Resuming needs at least "+resume[1]+" model calls; "+resume[2]+" remain. Review the saved results in Workbench.")+" · "+outcome.saved.projectId;
+  if (resume) return t("接续至少需要 "+resume[1]+" 次模型调用，只剩 "+resume[2]+" 次。未发起新调用，已保留原存档。",
+    "Resuming needs at least "+resume[1]+" model calls; "+resume[2]+" remain. No new request was sent. The checkpoint is unchanged.");
   if (outcome.issue==="checkpoint_index") return t("无法保存接续入口。请先核对工程脚本，勿重复提交。",
     "The resume shortcut could not be saved. Check the project scripts; do not resubmit.");
   if (outcome.saved) return t("已核对并存档 3 组。重开后在首页选择「接续试算」，再批准新模型。",
     "3 trials saved and verified. Reopen Hub, select Resume study and approve the next model.")+" · "+outcome.saved.projectId;
+  if (outcome.issue==="checkpoint_unsupported") return t("请先更新配套运行时，再从原存档接续。尚未调用模型。",
+    "Update the runtime before resuming this checkpoint. No model call made.");
   if (outcome.issue?.startsWith("checkpoint_")) return t(
     "工程存档、任务或版本未核对通过。请在 Workbench 核对记录，不要重新提交。",
     "Checkpoint not confirmed. Review project scripts, saved jobs and versions in Workbench. Do not resubmit.");
+  if (outcome.phase==="done" && outcome.previous?.decisionRecovery) {
+    const {ceiling}=outcome.previous.decisionRecovery;
+    return t("已保存终选 #"+outcome.selection+"。回读 6 组，新增 0 次求解。",
+      "Final choice #"+outcome.selection+" saved. 6 read back, 0 new solves.")+" API "+ceiling+"/"+ceiling+
+      (outcome.exportUnavailable?t(" · 记录不完整，无法导出"," · Incomplete record, cannot export"):"");
+  }
   if (outcome.phase==="done") return t("已核对 "+outcome.jobs+" 次保存结果，请复核设计条件",
     "Saved results matched: "+outcome.jobs+" · Review design conditions")+
     (outcome.exportUnavailable?t(" · 记录不完整，无法导出"," · Incomplete record, cannot export"):"");
@@ -110,9 +220,15 @@ function studyStatus(t,outcome,language,stage) {
   if (outcome.issue==="inspection_stopped") return t("已在 Installer 停止，未创建工程。","Stopped in Installer. No project created.");
   if (outcome.reason==="manual") return t("已交回工作台","Workbench handed back");
   if (outcome.issue==="superseded" || outcome.reason==="superseded") return guidedCopy(language).superseded;
+  if (outcome.issue==="result_mismatch" && outcome.mismatchTrial) return t(
+    "Workbench：第 "+outcome.mismatchTrial+" 组结果与回读记录不一致。请核对版本和任务历史，勿重复提交。",
+    "Workbench: Trial #"+outcome.mismatchTrial+" result mismatch. Check the saved version and job history; do not resubmit.");
   if (outcome.issue==="result_mismatch") return t(
     "工作台结果无效或与回读记录不一致。请核对版本和任务历史，勿重复提交。",
     "Invalid or inconsistent Workbench result. Check the saved version and job history; do not resubmit.");
+  if (outcome.issue==="selection_unsupported") return t(
+    "已请求规划，尚未创建工程。请更新 Workbench 和配套运行时，再核对调用记录。",
+    "Planning was requested. No project created. Update Workbench and its runtime, then check model usage.");
   if (outcome.issue==="selection_unconfirmed") return t(
     "结果已保存，工作台显示的所选方案未确认。请核对记录，勿重复提交。",
     "Selected trial not confirmed in Workbench. Review the saved jobs; do not resubmit.");
@@ -164,7 +280,7 @@ function studyStatus(t,outcome,language,stage) {
   return [t("未通过核对，已停止","Stopped before confirmation"),outcome.issue].filter(Boolean).join(" · ");
 }
 
-export function harnessPanel({stage,language,task,feedback,goal}) {
+export function harnessPanel({stage,language,task,feedback,goal,jobLabel}) {
   const t=(zh,en)=>words(language,zh,en);
   const top=tag("div","");
   top.className="harness-head";
@@ -178,17 +294,26 @@ export function harnessPanel({stage,language,task,feedback,goal}) {
   const entries=new Map(), limitReadouts=new Map();
   const reason=issue=>[scriptRejection(t,issue)||selectionRejection(t,issue)||issue,limitReadouts.get(issue)]
     .filter(Boolean).join(" · ");
-  let keys,trialFacts,scripts;
+  let keys,trialFacts,limitChangeText,scripts;
+  const reviewHint=()=>feedback(t("请在 Workbench 确认条件，再交回模型。","Confirm limits in Workbench before handing back."));
   async function load() {
     const {toolFor}=await import("./shared/harness-tools.js");
     ({trialFacts}=await import("./hub-harness-report.js"));
+    ({limitChangeText}=await import("./shared/harness-readout.js"));
     keys=id=>toolFor(id,[id]);
   }
   function notify(event) {
     if (task.controller.signal.aborted) return;
+    if (event.phase==="review") {
+      focus.hidden=false;
+      task.phase="review";
+      reviewHint();
+      return;
+    }
     if (event.phase==="restored") {
       goal=event.goal;
       text.textContent=goal;
+      if (event.change) list.before(tag("strong",limitChangeText(event.change,language)));
       for (const row of event.history) {
         notify({phase:"proposal",trial:row,index:row.trial,restored:true});
         notify({phase:"verified",row,restored:true});
@@ -196,7 +321,10 @@ export function harnessPanel({stage,language,task,feedback,goal}) {
         slot.dataset.restored="";
         slot.prepend(tag("strong",t("工程回读","Project readback")));
       }
-      list.before(tag("small",t("已回读 ","Read back ")+event.history.length+" · "+event.model+" · API × "+event.calls));
+      task.callLimit=event.ceiling ?? harness.maxCalls;
+      list.before(tag("small",t("已回读 ","Read back ")+event.history.length+" · "+
+        (event.ceiling ? t("仅终选 · 本轮前已占用 ","Final choice only · before this visit: ")+event.calls+"/"+event.ceiling :
+        event.model+" · API × "+event.calls)));
       return;
     }
     if (event.phase==="available") {
@@ -227,7 +355,7 @@ export function harnessPanel({stage,language,task,feedback,goal}) {
       task.paused=event.paused;
       task.waitingVisibility=event.hidden;
       if (event.paused) return feedback(t("已暂停 · 回到 Workbench 继续","Paused · resume in Workbench"));
-      return feedback(t("继续执行","Resuming"));
+      return task.phase==="review" ? reviewHint() : feedback(t("继续执行","Resuming"));
     }
     const autoScroll=stage.scrollTop+stage.clientHeight>=stage.scrollHeight-20;
     const {phase,trial,index,row}=event;
@@ -304,12 +432,22 @@ export function harnessPanel({stage,language,task,feedback,goal}) {
       if (!task.paused) feedback("#"+index+" · "+progress,"",false);
     }
     const title=(planningStages[event.step]??phases[phase])?.[Number(language.startsWith("zh"))];
-    if (title && !task.paused && !event.restored) feedback([title,event.round && event.round+"/"+harness.maxCalls,
+    if (title && !task.paused && !event.restored) feedback([title,event.round && event.round+"/"+(task.callLimit??harness.maxCalls),
       reason(event.feedback)].filter(Boolean).join(" · "));
     if (autoScroll) stage.scrollTop=stage.scrollHeight;
   }
   function complete(outcome) {
     focus.remove();
+    if (reviewProjectId(outcome)) {
+      for (const {trial,jobId} of outcome.history) {
+        const label=tag("span",jobLabel+" ");
+        label.className="verified-job";
+        const id=tag("code",jobId);
+        id.dir="ltr";
+        label.append(id);
+        entries.get(trial)?.querySelector("summary")?.append(label);
+      }
+    }
     if (outcome.selection && outcome.phase==="done") {
       const row=entries.get(outcome.selection);
       row?.setAttribute("data-selected","");

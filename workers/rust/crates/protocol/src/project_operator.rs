@@ -1,4 +1,5 @@
 //! Project intent and language-neutral task construction. No store login or engine loading.
+use crate::OperatorKind;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -111,7 +112,8 @@ impl ProjectOperatorPin {
             || self.operators.len() > 128
             || self.operators.iter().any(|o| {
                 !valid_operator_component(&o.operator_id)
-                    || !matches!(o.kind.as_str(), "extract" | "transform" | "solve")
+                    || OperatorKind::from_task_kind(OperatorKind::package_task_kind(&o.kind))
+                        .is_none()
                     || !ids.insert(&o.operator_id)
             })
         {
@@ -147,27 +149,28 @@ pub fn build_project_operator_task(
         .iter()
         .find(|o| o.operator_id == operator)
         .ok_or("project_operator_not_exported")?;
+    let kind = OperatorKind::package_task_kind(&entry.kind);
     let family = operator
         .split_once('.')
         .map_or(operator, |(_, family)| family);
     let package_ref = format!("bundle://{}", pin.package_id);
-    let mut task = json!({"schema_version":"kyuubiki.operator-task-ir/v1","task_id":task_id,
-        "operator":{"id":operator,"family":family,"kind":entry.kind},
+    let mut task = json!({"schema_version":crate::OPERATOR_TASK_IR_SCHEMA,"task_id":task_id,
+        "operator":{"id":operator,"family":family,"kind":kind},
         "descriptor_authoring":{"schema_version":"kyuubiki.operator-descriptor-authoring/v1","mode":"rust_native",
             "runtime":"rust","source":"project_operator","hot_reloadable":false,"execution_language":"language_neutral"},
         "node":{},"input_artifact":input,"config":config,
-        "execution_program":{"schema_version":"kyuubiki.operator-execution-program/v1","program_id":operator,
-            "program_family":family,"program_kind":entry.kind,"operator_category_id":null,
+        "execution_program":{"schema_version":crate::OPERATOR_EXECUTION_PROGRAM_SCHEMA,"program_id":operator,
+            "program_family":family,"program_kind":kind,"operator_category_id":null,
             "package_ref":package_ref,"package_version":pin.package_version,
             "package_integrity":{"algorithm":"sha256","digest":pin.entrypoint_sha256},
             "runtime_protocol":"kyuubiki.operator-execution/v1",
             "abi":{"kind":"operator_task","input_encoding":"json","output_encoding":"json"},
-            "entrypoint":{"kind":"operator_id","name":operator,"operator_kind":entry.kind},
+            "entrypoint":{"kind":"operator_id","name":operator,"operator_kind":kind},
             "bindings":{"input_artifact":"task.input_artifact","config":"task.config","output_artifact":"task.output_artifact"},
             "node_binding":{"node_id":null,"input_ports":[],"output_ports":[]}},
         "dataset_contract":{},"orchestration_context":{"project_id":project},
         "runtime_hints":{"authority_mode":"agent_local","execution_mode":"local_bundle","cache_scope":"agent",
-            "agent_fetchable":false,"operator_kind":entry.kind,"package_ref":package_ref,"package_version":pin.package_version}});
+            "agent_fetchable":false,"operator_kind":kind,"package_ref":package_ref,"package_version":pin.package_version}});
     crate::seal_operator_task_digest(&mut task, crate::TASK_DIGEST_TYPED_V2)?;
     let summary = crate::summarize_operator_task_execution_checked(&task)
         .map_err(|_| "project_operator_invalid_task")?;

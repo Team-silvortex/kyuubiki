@@ -213,7 +213,7 @@ export function buildWorkbenchSidebarMountProps(props: WorkbenchSidebarMountSour
         refreshWorkflowCatalog={props.refreshWorkflowCatalog}
         runWorkflowCatalogEntry={props.runWorkflowCatalogEntry}
         refreshJobHistory={props.refreshJobHistory}
-        refreshProjects={props.refreshProjects}
+        historyRead={props.historyRead}
         importModel={props.importModel}
       />,
     ),

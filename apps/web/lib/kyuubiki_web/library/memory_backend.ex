@@ -77,8 +77,7 @@ defmodule KyuubikiWeb.Library.MemoryBackend do
           if MapSet.member?(owners, key), do: state.models[key]["latest_version_id"]
         end
 
-        with :ok <- ProjectScripts.check_head(head, latest, owners),
-             {:ok, next} <- ProjectScripts.change(current, base, assets, owners) do
+        with {:ok, next} <- ProjectScripts.change(current, base, assets, owners, head, latest) do
           {{:ok, next}, put_in(state, [:scripts, id], next)}
         else
           error -> {error, state}

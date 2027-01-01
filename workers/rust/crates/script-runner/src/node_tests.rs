@@ -113,6 +113,8 @@ pub(crate) fn run_node_command(
                 "tests/integration/desktop-hub-research.test.mjs",
                 "tests/integration/hub-model-credentials.mjs",
                 "tests/integration/hub-harness-readback.test.mjs",
+                "tests/integration/hub-harness-cold-audit.test.mjs",
+                "tests/integration/hub-harness-decision-export.test.mjs",
                 "tests/integration/hub-study-layout.test.mjs",
                 "tests/integration/hub-study-intent.test.mjs",
                 "tests/integration/workbench-truss-authoring.test.mjs",

@@ -2,6 +2,7 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryEnvelopeTest do
   use ExUnit.Case, async: true
 
   alias KyuubikiWeb.Orchestra.WorkflowRecoveryEnvelope
+  alias KyuubikiWeb.Orchestra.WorkflowRecoveryDispatchGuard, as: Guard
 
   test "execution fencing rejects incomplete identities and mismatched attempts" do
     valid = %{
@@ -70,6 +71,50 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryEnvelopeTest do
              WorkflowRecoveryEnvelope.claim(running, "session-b", :process_restart)
   end
 
+  test "ordinary dispatch returns the bound execution separately and rechecks each claim" do
+    graph =
+      put_in(idempotent_graph(), ["defaults"], %{
+        "native_task_digest_encoding" => KyuubikiWeb.TaskDigestV2.encoding()
+      })
+
+    inputs = %{"input" => %{"value" => 1.0}}
+    context = %{"job_id" => "parent"}
+    assert {:ok, pending} = WorkflowRecoveryEnvelope.new(graph, inputs, context, %{})
+
+    assert {:ok, running, claim, execution} =
+             Guard.claim_with_execution("parent", pending, "owner", :initial, 3)
+
+    assert execution["input_artifacts"] === inputs
+    assert {:ok, ^execution} = WorkflowRecoveryEnvelope.execution(running)
+    changed = ~w(state generation attempt owner_session_id updated_at history)
+    assert Map.drop(running, changed) === Map.drop(pending, changed)
+    assert claim == Map.take(running, ~w(generation attempt owner_session_id))
+    assert {:ok, _, _} = Guard.claim("parent", running, "next", :runner_loss, 3)
+
+    assert {:error, :workflow_recovery_identity_mismatch} =
+             Guard.claim_with_execution("other", running, "next", :runner_loss, 3)
+
+    damaged = put_in(running, ["envelope", "execution_json"], "{}")
+
+    assert {:error, :workflow_recovery_digest_mismatch} =
+             Guard.claim_with_execution("parent", damaged, "next", :runner_loss, 3)
+  end
+
+  test "only absent checkpoint buckets are optional during dispatch" do
+    assert {:ok, pending} =
+             WorkflowRecoveryEnvelope.new(idempotent_graph(), %{}, %{"job_id" => "parent"}, %{})
+
+    for {key, reason} <- [
+          {"solve_checkpoints", :workflow_solve_checkpoint_invalid},
+          {"branch_checkpoints", :workflow_branch_checkpoint_invalid},
+          {"native_result_checkpoints", :workflow_native_result_checkpoint_invalid}
+        ],
+        invalid <- [nil, false, %{}] do
+      record = Map.put(pending, key, invalid)
+      assert {:error, ^reason} = Guard.claim("parent", record, "owner", :initial, 3)
+    end
+  end
+
   test "accepts checkpointed replay only with a verified checkpoint" do
     checkpoint = %{
       "operator_task_batch_checkpoint_verification_contract" =>
@@ -88,6 +133,27 @@ defmodule KyuubikiWeb.Orchestra.WorkflowRecoveryEnvelopeTest do
     assert {:ok, recovery} = WorkflowRecoveryEnvelope.new(graph, input_artifacts(), %{}, %{})
     assert :ok = WorkflowRecoveryEnvelope.verify(recovery)
     assert WorkflowRecoveryEnvelope.replayable?(recovery)
+
+    changed = Map.put(recovery, "checkpoint_digest", String.duplicate("b", 64))
+
+    assert {:error, :workflow_recovery_checkpoint_mismatch} =
+             WorkflowRecoveryEnvelope.verify(changed)
+
+    for invalid <- [
+          nil,
+          %{checkpoint | "status" => "pending"},
+          %{checkpoint | "checkpoint_digest" => "bad"}
+        ] do
+      graph = put_in(graph, ["recovery_policy", "checkpoint"], invalid)
+      assert {:ok, record} = WorkflowRecoveryEnvelope.new(graph, input_artifacts(), %{}, %{})
+      refute WorkflowRecoveryEnvelope.replayable?(record)
+
+      assert {:error, :workflow_recovery_checkpoint_missing_or_invalid} =
+               WorkflowRecoveryEnvelope.claim(record, "owner", :initial)
+
+      assert {:error, :study_requires_replayable_workflow} =
+               WorkflowRecoveryEnvelope.new(graph, %{}, %{"study_session" => %{}}, %{})
+    end
   end
 
   test "rejects execution payload and recovery policy tampering" do

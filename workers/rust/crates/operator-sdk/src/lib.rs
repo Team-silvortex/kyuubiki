@@ -219,6 +219,15 @@ impl OperatorRegistry {
         self.insert_handler(Arc::new(JsonOperatorAdapter::new(operator)))
     }
 
+    /// Read the handler set without cloning schemas and port descriptions.
+    pub fn operator_ids(&self) -> impl Iterator<Item = &str> {
+        self.handlers.keys().map(String::as_str)
+    }
+
+    pub fn contains(&self, operator_id: &str) -> bool {
+        self.handlers.contains_key(operator_id)
+    }
+
     pub fn descriptors(&self) -> Vec<OperatorDescriptor> {
         self.handlers
             .values()

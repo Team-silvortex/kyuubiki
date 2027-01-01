@@ -60,21 +60,86 @@ defmodule KyuubikiWeb.AgentNativeTaskApiTest do
     refute_receive {:fake_agent_request, _request}, 50
   end
 
-  test "native tasks with a package reference do not bypass package readiness" do
-    task =
-      native_task()
-      |> put_in(["execution_program", "package_ref"], "bundle://native/bar")
-      |> put_in(["operator", "execution", "package_ref"], "bundle://native/bar")
-      |> then(fn task ->
-        put_in(task, ["integrity", "task_digest"], OperatorTaskIR.compute_task_digest(task))
-      end)
+  test "neither dedicated nor generic RPC may send a project binding to the pool" do
+    task = native_with_ref("bundle://native/bar")
+    start_agent(receipt(task))
+    journal = KyuubikiWeb.Orchestra.OperatorDispatchJournal
 
+    for mode <- [:execute, :preflight] do
+      assert {:error, :operator_task_requires_bound_agent} =
+               AgentClient.run_operator_task_ir(task, mode: mode)
+
+      assert {:error, :operator_task_requires_bound_agent} =
+               AgentClient.request_with_agent("run_operator_task_ir", %{task_ir: task, mode: mode})
+    end
+
+    assert {:ok, []} = journal.lookup_task(task["task_id"])
+    refute_receive {:fake_agent_request, _request}, 50
+  end
+
+  test "non-project references still require package readiness on both RPC entry points" do
+    task = native_with_ref("builtin://native/bar")
     start_agent(receipt(task))
 
     assert {:error, {:no_matching_agent, %{required_operator_package_runtime: true}}} =
              AgentClient.run_operator_task_ir(task, mode: :execute)
 
+    assert {:error, {:no_matching_agent, %{required_operator_package_runtime: true}}} =
+             AgentClient.request_with_agent(
+               "run_operator_task_ir",
+               %{"mode" => "execute", "task_ir" => task},
+               fn _ -> :ok end,
+               requires_operator_package_runtime: false
+             )
+
     refute_receive {:fake_agent_request, _request}, 50
+  end
+
+  test "raw TaskIR RPC can narrow, but never erase, task placement and capability requirements" do
+    task =
+      native_task()
+      |> put_in(["runtime_hints", "required_capabilities"], ["special_extract"])
+      |> put_in(["runtime_hints", "placement_tags"], ["workshop", "office"])
+
+    start_agent(receipt(task))
+
+    for encoding <- ["kyuubiki.task-digest/fixed15-v1", "kyuubiki.task-digest/typed-ieee754-v2"] do
+      {:ok, signed} = OperatorTaskIR.seal_task_digest(task, encoding)
+
+      assert {:error, {:no_matching_agent, reason}} =
+               AgentClient.request_with_agent(
+                 "run_operator_task_ir",
+                 %{mode: :execute, task_ir: signed},
+                 fn _ -> :ok end,
+                 required_capabilities: ["solver_rpc"],
+                 placement_tags: ["operator_site", "workshop"]
+               )
+
+      assert "solver_rpc" in reason.required_capabilities
+      assert "special_extract" in reason.required_capabilities
+      assert reason.placement_tags == ["workshop"]
+      assert encoding in reason.required_capabilities == String.ends_with?(encoding, "-v2")
+
+      assert {:error, :operator_task_placement_conflict} =
+               AgentClient.request_with_agent(
+                 "run_operator_task_ir",
+                 %{mode: :execute, task_ir: signed},
+                 fn _ -> :ok end,
+                 placement_tags: ["operator_site"]
+               )
+    end
+
+    refute_receive {:fake_agent_request, _request}, 50
+  end
+
+  defp native_with_ref(ref) do
+    native_task()
+    |> Map.put("task_id", "bound-#{System.unique_integer([:positive])}")
+    |> put_in(["execution_program", "package_ref"], ref)
+    |> put_in(["operator", "execution", "package_ref"], ref)
+    |> then(fn task ->
+      put_in(task, ["integrity", "task_digest"], OperatorTaskIR.compute_task_digest(task))
+    end)
   end
 
   test "invalid native fetch declarations are rejected before contacting the Agent" do

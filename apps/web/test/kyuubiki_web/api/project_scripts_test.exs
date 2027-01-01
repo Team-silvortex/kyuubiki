@@ -92,6 +92,51 @@ defmodule KyuubikiWeb.Api.ProjectScriptsTest do
     assert call(route, 200) == saved
   end
 
+  test "continuation appends guard every head, the original scripts and the expected revision", %{
+    project: project,
+    route: route
+  } do
+    heads =
+      for _ <- 1..3 do
+        id = model(project)
+        {:ok, %{"latest_version_id" => version}} = Library.get_model(id)
+        %{"model_id" => id, "version_id" => version}
+      end
+
+    first = call(route, 200, Map.put(update([nil]), "expected_heads", heads))
+    guid = Ecto.UUID.generate()
+    script = %{"guid" => guid, "name" => "Conclusion.lese", "source" => "fn main() = 2"}
+    binding = %{"script_guid" => guid, "model_id" => nil}
+
+    append =
+      update([nil], 1)
+      |> update_in(["lese", "scripts"], &(&1 ++ [script]))
+      |> update_in(["lese", "bindings"], &(&1 ++ [binding]))
+      |> Map.put("append_heads", heads)
+
+    assert call(route, 422, %{append | "base_revision" => 0})["error"] ==
+             "invalid_project_scripts"
+
+    assert call(route, 409, %{append | "append_heads" => tl(heads)})["error"] ==
+             "project_script_head_changed"
+
+    for key <- ["scripts", "bindings"] do
+      changed = update_in(append, ["lese", key], &Enum.reverse/1)
+      assert call(route, 409, changed)["error"] == "project_scripts_conflict"
+    end
+
+    assert call(route, 200) == first
+    saved = call(route, 200, append)
+    assert saved["script_set"]["revision"] == 2
+    assert call(route, 200, append) == saved
+    assert call("/api/v1/project-asset-formats", 200)["lese_append_heads"] == true
+
+    id = hd(heads)["model_id"]
+    {:ok, _} = Library.create_version(id, %{"payload" => %{"v" => 2}})
+    assert call(route, 409, append)["error"] == "project_script_head_changed"
+    assert call(route, 200) == saved
+  end
+
   test "one of multiple distinct edits from the same revision wins", %{project: p, route: route} do
     start = update([nil])
 

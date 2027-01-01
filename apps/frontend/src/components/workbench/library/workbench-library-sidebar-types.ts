@@ -35,11 +35,11 @@ export type VersionRow = {
 
 export type JobRow = {
   id: string;
-  shortId: string;
+  projectId: string | null;
   status: string;
   statusDetail?: string | null;
   updatedAt: string;
-  hasResult: string;
+  hasResult: boolean;
 };
 
 export type LibraryLabels = {
@@ -81,6 +81,9 @@ export type LibraryLabels = {
   deleteVersion: string;
   noVersions: string;
   historyEmpty: string;
+  auditStatusOptions: { failed: string };
+  adminProjectId: string;
+  workflowCatalogFilterAllLabel: string;
   updatedAt: string;
   hasResult: string;
   yes: string;
@@ -151,6 +154,7 @@ export type WorkbenchLibrarySidebarProps = {
   onOpenSavedVersion: (versionId: string) => void;
   jobRows: JobRow[];
   jobCount: number;
+  historyRead: import("../workbench-job-history-controller").HistoryReadState;
   activeJobId: string | null;
   onOpenHistoryJob: (jobId: string) => void;
   onOpenSample: (href: string) => void;

@@ -8,13 +8,19 @@ mod workflow_transform_summary;
 mod workflow_transforms;
 
 use kyuubiki_protocol::OperatorDescriptor;
+use std::sync::LazyLock;
+
+// Only static metadata is shared. A package host still owns its own activated handlers.
+static BUILTINS: LazyLock<Vec<OperatorDescriptor>> =
+    LazyLock::new(builtins::built_in_operator_descriptors);
 
 pub fn built_in_operator_descriptors() -> Vec<OperatorDescriptor> {
-    builtins::built_in_operator_descriptors()
+    BUILTINS.clone()
 }
 
 pub fn describe_built_in_operator(id: &str) -> Option<OperatorDescriptor> {
-    built_in_operator_descriptors()
-        .into_iter()
+    BUILTINS
+        .iter()
         .find(|descriptor| descriptor.id == id)
+        .cloned()
 }

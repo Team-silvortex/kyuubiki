@@ -178,6 +178,19 @@ export function prepareProof(trial, count) {
     return { next: count + 1, base: trial.base, input: trial.input, ...(trial.inspect ? { inspect: trial.inspect } : {}),
         ...(trial.temperatureFrom ? { temperatureFrom: trial.temperatureFrom } : {}) };
 }
+// Keep the JSON and Lese planners aligned on requirements the host enforces.
+export function selectionGuide(rules) {
+    if (!rules)
+        return [];
+    const hints = [];
+    if (rules.minTrials)
+        hints.push("Before finish, verified must have at least requirements.minTrials rows. Count restored rows; do not repeat them.");
+    if (rules.minLoads > 1)
+        hints.push("Before finish, verify requirements.minLoads distinct load cases for the same design. Do not combine readings from different designs.");
+    if (rules.objective)
+        hints.push("For min_member_volume, select a trial with the smallest verified volumeMm3 among eligible designs using the same tool and applied load cases. Ties are allowed. volume_not_minimum:N:M means trial M has a smaller volume than N. Recheck the readings, do not repeat the solves. Volume is not mass.");
+    return hints;
+}
 export function harnessMessages(goal, methods, history, remainingCalls, feedback) {
     const rules = requirements(goal);
     const hasHeat = history.some(r => r.input.tool === conduction);
@@ -192,8 +205,9 @@ export function harnessMessages(goal, methods, history, remainingCalls, feedback
         "Finish only after verified results: {action:'finish',selection:trialNumber,note:string}. Select the most relevant verified trial, cite trial numbers, limits and units. If requirements cannot be met say so. Do not claim certification.",
         "Missing essential information: {action:'ask',note:string}. Unsupported physics or process: {action:'unsupported',note:string}. Never substitute a different problem. No external actions. Labels <=100 characters and notes <=600 in the user's language.",
         "Trials numbered from 1. Nodal readings use nodal property order. Values labelled verified are from the host, not predictions. Use a remaining call to finish; do not spend all calls on solves.",
+        ...selectionGuide(rules),
         ...(rules.upper.length ? [
-            "Host checks explicit upper bounds only. Each requirements.upper metric needs a verified check (in requested units); a missing check or within=false disqualifies a selection, including any measured load for the same design when allLoads. Verify remaining requirements yourself. If no design fits, ask or report unsupported; never label an unmeasured case as passing.",
+            "The host checks explicit upper bounds. Each requirements.upper metric needs a verified check (in requested units); a missing check or within=false disqualifies a selection, including any measured load for the same design when allLoads. Verify remaining requirements yourself. If no design fits, ask or report unsupported; never label an unmeasured case as passing.",
         ] : []),
         ...(history.some(row => toolFor(row.input.tool, methods).members.some(([field]) => field === "area")) ? [
             "volumeMm3 is the host sum of member length times area in cubic millimeters, not mass.",
@@ -215,7 +229,7 @@ export function harnessContext(goal, methods, history, remainingCalls, feedback)
         goal, tools: capabilityCards(methods), limits: { nodes: harness.maxNodes, members: harness.maxMembers,
             solvesLeft: harness.maxSolves - history.length, callsIncludingThis: remainingCalls },
         ...(Object.keys(limits).length ? { temperatureConstraints: limits } : {}),
-        ...(rules.upper.length ? { requirements: rules } : {}),
+        ...(rules.upper.length || rules.minTrials || rules.minLoads > 1 || rules.objective ? { requirements: rules } : {}),
         verified: history.map(row => {
             const { trial, input, metrics, readings, temperatureFrom, inspected } = row;
             return { trial, input, metrics, readings, temperatureFrom, inspected, ...assess(row, rules) };

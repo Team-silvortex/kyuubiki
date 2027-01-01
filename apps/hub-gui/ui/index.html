@@ -582,6 +582,18 @@
             <input type="checkbox" id="mission-checkpoint" />
             <span id="mission-checkpoint-label"></span>
           </label>
+          <label id="mission-decision-field" hidden>
+            <input type="checkbox" id="mission-decision" />
+            <span id="mission-decision-label"></span>
+          </label>
+          <label id="mission-attempts-field" hidden>
+            <span id="mission-attempts-label"></span>
+            <input type="number" id="mission-attempts" min="8" max="11" step="1" inputmode="numeric" autocomplete="off" aria-describedby="mission-scope" />
+          </label>
+          <label id="mission-review-field" hidden>
+            <input type="checkbox" id="mission-review" />
+            <span id="mission-review-label"></span>
+          </label>
           <p id="mission-scope"></p>
         </section>
         <div id="mission-stage" hidden></div>
@@ -591,11 +603,13 @@
             <span id="mission-request-ack"></span>
           </label>
           <output id="mission-status" role="status" aria-live="polite"></output>
+          <output id="mission-project-note" role="status" aria-live="polite"></output>
           <bdi id="mission-stand-budget" hidden></bdi>
           <bdi id="mission-usage" hidden></bdi>
           <code id="mission-request-id" hidden></code>
           <span id="mission-clock" role="timer" hidden></span>
           <button id="mission-services" type="button" hidden></button>
+          <button id="mission-project" type="button" hidden></button>
           <button type="button" id="mission-new" hidden></button>
           <button type="button" id="mission-design" hidden></button>
           <div id="mission-save" hidden>

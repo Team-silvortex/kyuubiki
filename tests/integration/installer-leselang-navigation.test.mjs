@@ -149,7 +149,7 @@ test("Installer: Leselang confirms the visible Services page but never controls 
   await visible("services");
   await home();
   // The shipped inspection uses a separate script from the tutorial.
-  // Nested GUI effects are rejected before any click in Lese 0.5.1.
+  // Nested GUI effects are rejected before any click in Lese 0.5.2.
   const inspection = await runShellLese({page,carrier,endpoint,sdk,program:openInspection});
   assert.deepEqual(inspection.report.result,{type:"string",value:"services"});
   assert.deepEqual(inspection.trace.filter(r=>r.op==="gui.click").map(r=>r.target),["open_services"]);

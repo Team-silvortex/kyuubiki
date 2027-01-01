@@ -1,8 +1,10 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { WorkbenchLibrarySidebar } from "@/components/workbench/library/workbench-library-sidebar";
 import { CheckpointRecoveryPanel, type CheckpointRecoveryInvoker } from "./library/checkpoint-recovery-panel";
+import { projectScriptCopy } from "./library/project-script-copy";
+import { selectWorkbenchLibraryProject } from "./workbench-script-project-model-controller";
 import type {
   JobRow,
   LibraryLabels,
@@ -17,7 +19,7 @@ import type { WorkbenchDownloadResult } from "@/components/workbench/workbench-e
 type WorkbenchLibrarySectionMountProps = {
   language: string;
   invokeScriptAction: CheckpointRecoveryInvoker;
-  labels: LibraryLabels & { offline: string; clusterHealth: string };
+  labels: LibraryLabels & { defaultProject: string; offline: string; clusterHealth: string };
   refreshOfflineHealth?: () => Promise<void>;
   libraryTab: LibraryPanelTab;
   onLibraryTabChange: (tab: LibraryPanelTab) => void;
@@ -60,7 +62,7 @@ type WorkbenchLibrarySectionMountProps = {
   refreshWorkflowCatalog: () => Promise<void>;
   runWorkflowCatalogEntry: (workflowId: string) => void;
   refreshJobHistory: () => Promise<void>;
-  refreshProjects: () => Promise<void>;
+  historyRead: import("./workbench-job-history-controller").HistoryReadState;
   importModel: (file: File) => Promise<string | undefined>;
 };
 
@@ -110,12 +112,49 @@ export function WorkbenchLibrarySectionMount({
   refreshWorkflowCatalog,
   runWorkflowCatalogEntry,
   refreshJobHistory,
-  refreshProjects,
+  historyRead,
   importModel,
 }: WorkbenchLibrarySectionMountProps) {
   const opening = useSyncExternalStore(navigation.subscribe, navigation.current, navigation.current);
+  const discardDialog = useRef<HTMLDialogElement>(null);
+  const decision = useRef<((discard: boolean) => void) | null>(null);
+  const copy = projectScriptCopy(language);
+
+  // A warm editor may predate the study Hub is handing over. Read only job
+  // history: publishing the project catalog would reset unsaved text fields.
+  useLayoutEffect(() => {
+    if (libraryTab === "results" || libraryTab === "jobs") void refreshJobHistory();
+  }, [libraryTab, selectedProjectId, refreshJobHistory]);
+
+  // The embedded Workbench cannot rely on window.confirm being displayed.
+  function confirmDiscard() {
+    return new Promise<boolean>(resolve => {
+      const dialog = discardDialog.current;
+      if (!dialog || dialog.open) return resolve(false);
+      dialog.showModal();
+      decision.current = resolve;
+    });
+  }
+  function finishDiscard(discard: boolean) {
+    const resolve = decision.current;
+    decision.current = null;
+    discardDialog.current?.close();
+    resolve?.(discard);
+  }
+  useLayoutEffect(() => () => finishDiscard(false),
+    [projects, selectedProjectId, projectNameDraft, projectDescriptionDraft, libraryTab, opening]);
+
   return (
     <>
+    <dialog ref={discardDialog} className="store-approval" aria-label={copy.confirmDiscard}
+      data-project-discard onCancel={() => finishDiscard(false)}>
+      <h3>{copy.confirmDiscard}</h3>
+      <p>{labels.projectNameField} / {labels.projectDescriptionField}</p>
+      <div className="button-row">
+        <button type="button" className="ghost-button" onClick={() => finishDiscard(false)}>{copy.cancel}</button>
+        <button type="button" className="primary-button" onClick={() => finishDiscard(true)}>{copy.discard}</button>
+      </div>
+    </dialog>
     <CheckpointRecoveryPanel language={language} invoke={invokeScriptAction} labels={labels}
       refreshOfflineHealth={refreshOfflineHealth} />
     <WorkbenchLibrarySidebar
@@ -129,7 +168,9 @@ export function WorkbenchLibrarySectionMount({
       projects={projects}
       selectedProjectId={selectedProjectId}
       onSelectedProjectChange={(projectId) => {
-        void invokeScriptAction("project/select", { projectId }).catch(() => {});
+        void selectWorkbenchLibraryProject({ projects, selectedProjectId, projectNameDraft, projectDescriptionDraft,
+          defaultProjectLabel: labels.defaultProject },
+          projectId, invokeScriptAction, confirmDiscard).catch(() => {});
       }}
       projectNameDraft={projectNameDraft}
       onProjectNameDraftChange={setProjectNameDraft}
@@ -168,15 +209,13 @@ export function WorkbenchLibrarySectionMount({
       }}
       jobRows={jobRows}
       jobCount={jobCount}
+      historyRead={historyRead}
       activeJobId={activeJobId}
       onOpenHistoryJob={openHistoryJob}
       onOpenSample={openSample}
       onRefreshWorkflowCatalog={() => void refreshWorkflowCatalog()}
       onRunWorkflowCatalog={runWorkflowCatalogEntry}
-      onRefresh={() => {
-        void refreshJobHistory();
-        void refreshProjects();
-      }}
+      onRefresh={() => void refreshJobHistory()}
       onImportModel={importModel}
     />
     </>

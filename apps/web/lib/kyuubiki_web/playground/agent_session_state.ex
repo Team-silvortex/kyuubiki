@@ -1,6 +1,14 @@
 defmodule KyuubikiWeb.Playground.AgentSessionState do
   @moduledoc false
 
+  def activity(%{last_seen_at: %DateTime{} = last_seen_at}, snapshot) do
+    if DateTime.diff(snapshot.now, last_seen_at, :millisecond) <= snapshot.stale_after_ms,
+      do: :active,
+      else: :stale
+  end
+
+  def activity(_agent, _snapshot), do: :unknown
+
   def state(agent) when is_map(agent) do
     case {Map.get(agent, :control_mode) || Map.get(agent, "control_mode"),
           Map.get(agent, :orch_session_id) || Map.get(agent, "orch_session_id")} do

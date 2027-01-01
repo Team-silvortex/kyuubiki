@@ -1,7 +1,7 @@
 defmodule KyuubikiWeb.Orchestra.WorkflowCompletionCheckpoint do
   @moduledoc "Private final-publication handoff, never authority to execute a graph again."
 
-  alias KyuubikiWeb.Orchestra.WorkflowRecoveryEnvelope, as: Envelope
+  alias KyuubikiWeb.Orchestra.WorkflowRecoveryRecord
   alias KyuubikiWeb.Storage.DurableJson
   alias KyuubikiWeb.WorkflowJsonBudget
 
@@ -16,9 +16,9 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCompletionCheckpoint do
 
   # Publication keeps the original claim, but must not reopen execution-side writes.
   def fenced?(%{"state" => "finalizing"} = recovery, claim),
-    do: Envelope.fenced?(%{recovery | "state" => "running"}, claim)
+    do: WorkflowRecoveryRecord.fenced?(%{recovery | "state" => "running"}, claim)
 
-  def fenced?(recovery, claim), do: Envelope.fenced?(recovery, claim)
+  def fenced?(recovery, claim), do: WorkflowRecoveryRecord.fenced?(recovery, claim)
 
   def policy do
     %{
@@ -105,16 +105,15 @@ defmodule KyuubikiWeb.Orchestra.WorkflowCompletionCheckpoint do
   defp verify(_job, _recovery, _record), do: {:error, :workflow_completion_checkpoint_invalid}
 
   defp retain(recovery, record) do
-    updated = recovery |> Map.put(@key, record) |> Envelope.transition("finalizing")
+    updated =
+      recovery |> Map.put(@key, record) |> WorkflowRecoveryRecord.record_state("finalizing")
+
     {:ok, updated, :retained}
   end
 
   defp valid_parent(job, recovery) do
-    with :ok <- Envelope.verify(recovery),
-         true <-
-           Envelope.execution_value(recovery, ["orchestration_context", "job_id"]) == job.job_id do
-      :ok
-    else
+    case WorkflowRecoveryRecord.verify_job(recovery, job.job_id) do
+      :ok -> :ok
       _ -> {:error, :workflow_completion_checkpoint_invalid}
     end
   end

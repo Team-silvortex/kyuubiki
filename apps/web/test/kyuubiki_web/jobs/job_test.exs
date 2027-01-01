@@ -31,6 +31,31 @@ defmodule KyuubikiWeb.Jobs.JobTest do
     assert updated.project_id == " project-2 "
   end
 
+  test "durable job and public progress stages match their respective contracts" do
+    enum = fn schema, field ->
+      path = Path.expand("../../../../../schemas/#{schema}.schema.json", __DIR__)
+      Jason.decode!(File.read!(path))["properties"][field]["enum"] |> Enum.sort()
+    end
+
+    durable = enum.("job", "status")
+    assert Enum.sort(Enum.map(Job.statuses(), &Atom.to_string/1)) == durable
+    assert enum.("progress-event", "stage") == durable -- ["paused"]
+
+    attrs = %{job_id: "0123456789abcdef", project_id: "p", simulation_case_id: "c", progress: 1.0}
+
+    for status <- Job.statuses(), value <- [status, Atom.to_string(status)] do
+      assert {:ok, %{status: ^status}} = Job.new(Map.put(attrs, :status, value))
+
+      event = %{job_id: attrs.job_id, stage: value, progress: 1.0, study_boundary: true}
+
+      if status == :paused do
+        assert {:error, {:invalid_stage, ^value}} = ProgressEvent.new(event)
+      else
+        assert {:ok, %{stage: ^status, study_boundary: false}} = ProgressEvent.new(event)
+      end
+    end
+  end
+
   test "rejects unknown statuses" do
     assert {:error, {:invalid_status, "mystery"}} =
              Job.new(%{

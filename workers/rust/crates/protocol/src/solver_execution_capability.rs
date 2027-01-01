@@ -1,6 +1,7 @@
 use crate::{
     OperatorTaskExecutionPreview, OperatorTaskExecutionSummary, OperatorTaskSummaryError,
-    preview_operator_task_execution, summarize_operator_task_execution_checked,
+    PreparedOperatorTask, operator_task_ir::preview_from_summary,
+    summarize_operator_task_execution_checked,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -99,8 +100,17 @@ pub fn check_operator_task_execution_capability(
     capability: &SolverExecutionCapability,
 ) -> Result<SolverExecutionCapabilityReport, OperatorTaskSummaryError> {
     let summary = summarize_operator_task_execution_checked(task)?;
-    let preview = preview_operator_task_execution(task)?;
+    let preview = preview_from_summary(task, &summary);
     Ok(build_capability_report(&summary, &preview, capability))
+}
+
+impl PreparedOperatorTask {
+    pub fn check_capability(
+        &self,
+        capability: &SolverExecutionCapability,
+    ) -> SolverExecutionCapabilityReport {
+        build_capability_report(&self.summary, &self.preview, capability)
+    }
 }
 
 fn build_capability_report(

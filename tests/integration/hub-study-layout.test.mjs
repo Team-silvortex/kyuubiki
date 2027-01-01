@@ -291,13 +291,16 @@ test("Hub: a portable reference selects only its study and still needs approval 
     try {
       await run.page.addInitScript(([key,items]) => localStorage.setItem(key, JSON.stringify(items)), [key,items]);
       await run.open(async page => {
+        const note=page.locator("#home-study-reference-note");
+        assert.ok(await note.isHidden(),"ordinary drafts need no reference instructions");
         await page.locator("#home-study-settings").click();
         const field = page.locator("#home-study-reference");
         const button = page.locator("#home-study-resume");
         await page.locator("#home-study-checkpoints").selectOption(items[1].digest);
         assert.equal(await field.inputValue(), "study-b#"+items[1].digest);
         await field.fill("study-b#" + "c".repeat(64));
-        assert.match(await page.locator("#home-study-reference-note").innerText(),
+        assert.ok(await note.isVisible());
+        assert.match(await note.innerText(),
           language === "en" ? /different local bookmark/ : /不同的存档/);
         assert.ok(await button.isDisabled());
         await field.press("Enter");

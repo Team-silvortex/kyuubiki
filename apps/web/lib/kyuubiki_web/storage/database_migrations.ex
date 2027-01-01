@@ -1,5 +1,7 @@
 defmodule KyuubikiWeb.Storage.DatabaseMigrations do
   @moduledoc "Versioned runtime storage gate. Application releases and data revisions are independent."
+  alias KyuubikiWeb.Storage
+
   alias KyuubikiWeb.Storage.{
     CheckpointSchema,
     DatabaseShape,
@@ -9,12 +11,12 @@ defmodule KyuubikiWeb.Storage.DatabaseMigrations do
     RuntimeSchema
   }
 
-  @ledger "kyuubiki_data_migrations"
+  @ledger Storage.migration_ledger()
   @migration_id "runtime-baseline-0001"
   @checkpoint_id "runtime-checkpoint-requests-0002"
   @project_id "runtime-project-requests-0003"
   @script_id "runtime-project-scripts-0004"
-  @version 4
+  @version Storage.data_version()
   @checksums %{
     sqlite: "47a5d48a814f16803536b3edbaa4e15542f496b15e49ac656f62452258a6e586",
     postgres: "7655c5ee1acdb0e82367ba730d72acbd48b24a5ea420c0adc1c0ad2622d7e5a7"
@@ -88,25 +90,29 @@ defmodule KyuubikiWeb.Storage.DatabaseMigrations do
   end
 
   def plan!(connection, backend) when backend in [:sqlite, :postgres] do
-    tables = DatabaseShape.tables!(connection, backend)
+    case DatabaseShape.tables!(connection, backend) do
+      [] -> migration_plan(backend, "empty", 0, 0, [])
+      tables -> plan_existing!(connection, backend, tables)
+    end
+  end
+
+  defp plan_existing!(connection, backend, tables) do
     ledger? = @ledger in tables
     data_version = if ledger?, do: validate_ledger!(connection, backend), else: 0
     state = if ledger?, do: :current, else: :legacy
-    DatabaseShape.validate!(connection, backend, state, max(data_version, 1))
 
-    managed = Enum.filter(tables, &Map.has_key?(DatabaseShape.contracts(backend), &1))
+    %{managed: count, pending: pending} =
+      DatabaseShape.inspect_tables!(connection, backend, tables, state, max(data_version, 1))
 
     status =
       cond do
         data_version == @version -> "current"
         ledger? -> "upgrade_required"
-        managed == [] and tables == [] -> "empty"
-        managed == [] -> raise "database has unrelated tables but no Kyuubiki schema"
+        count == 0 -> raise "database has unrelated tables but no Kyuubiki schema"
         true -> "legacy_unversioned"
       end
 
-    pending = if ledger?, do: [], else: DatabaseShape.legacy_additions(connection, backend)
-    migration_plan(backend, status, data_version, length(managed), pending)
+    migration_plan(backend, status, data_version, count, pending)
   end
 
   # The release declares its reader without opening a database or starting Orchestra.
@@ -136,7 +142,7 @@ defmodule KyuubikiWeb.Storage.DatabaseMigrations do
     MigrationQuery.transaction!(connection, backend, fn ->
       case plan!(connection, backend)["status"] do
         "empty" ->
-          apply_baseline!(connection, backend)
+          apply_baseline!(connection, backend, [])
           apply_checkpoint!(connection, backend)
           apply_project_requests!(connection, backend)
           apply_project_scripts!(connection, backend)
@@ -157,8 +163,8 @@ defmodule KyuubikiWeb.Storage.DatabaseMigrations do
   # Maintenance callers own a private, verified candidate; never pass the active database.
   def upgrade_candidate!(connection, backend) do
     MigrationQuery.transaction!(connection, backend, fn ->
-      version = plan!(connection, backend)["data_version"]
-      if version < 1, do: apply_baseline!(connection, backend)
+      %{"data_version" => version, "pending_columns" => pending} = plan!(connection, backend)
+      if version < 1, do: apply_baseline!(connection, backend, pending)
       if version < 2, do: apply_checkpoint!(connection, backend)
       if version < 3, do: apply_project_requests!(connection, backend)
       if version < 4, do: apply_project_scripts!(connection, backend)
@@ -167,9 +173,8 @@ defmodule KyuubikiWeb.Storage.DatabaseMigrations do
     end)
   end
 
-  defp apply_baseline!(connection, backend) do
-    additions = DatabaseShape.legacy_additions(connection, backend)
-
+  defp apply_baseline!(connection, backend, additions) do
+    # Additions come only from the immediately preceding inspection in this transaction.
     Enum.each(
       RuntimeSchema.statements(backend) ++ additions,
       &MigrationQuery.rows!(connection, &1)

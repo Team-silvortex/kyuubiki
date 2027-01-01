@@ -10,6 +10,7 @@ import { withStudyServices } from "./hub-research-live.shared.mjs";
 import { isolatedEditor, editorFingerprint } from "./hub-isolated-origin.shared.mjs";
 import { openTrial } from "./hub-lese-macos.shared.mjs";
 import { physicalInput, sampleTrial } from "./hub-harness-readback.shared.mjs";
+import { observeComparison } from "./hub-harness-comparison.shared.mjs";
 
 assert.equal(process.platform,"darwin");
 const loginSession=process.argv[2]==="--manual-login";
@@ -67,7 +68,13 @@ async function observe({api,builds,observeAgents}) {
   for(const {version,result} of rows) {
     console.log(version.kind,Object.fromEntries(Object.entries(result).filter(([,v])=>Number.isFinite(v))));
   }
-  return {agents:await observeAgents(),projects:projects.map(p=>p.project_id),catalog:projects.map(p=>({
+  const comparisons=[];
+  for (const id of new Set(rows.map(r=>r.job.project_id))) {
+    const {script_set:assets}=await get("projects/"+encodeURIComponent(id)+"/lese");
+    assert.equal(assets.project_id,id);
+    comparisons.push(await observeComparison(id,assets.lese,rows.filter(r=>r.job.project_id===id)));
+  }
+  return {comparisons,agents:await observeAgents(),projects:projects.map(p=>p.project_id),catalog:projects.map(p=>({
     projectId:p.project_id,models:p.models.map(m=>({modelId:m.model_id,latestVersion:m.latest_version_id})),
   })),jobs:jobs.map(j=>[j.job_id,j.status]),rows};
 }

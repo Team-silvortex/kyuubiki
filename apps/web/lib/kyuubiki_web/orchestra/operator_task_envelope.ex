@@ -8,14 +8,11 @@ defmodule KyuubikiWeb.Orchestra.OperatorTaskEnvelope do
   alias KyuubikiWeb.Orchestra.OperatorTaskExecutor
   alias KyuubikiWeb.Orchestra.OperatorTaskRequestBudget
 
-  @task_schema "kyuubiki.operator-task-ir/v1"
+  @task_schema KyuubikiWeb.Orchestra.OperatorTaskIR.schema_version()
 
   @spec prepare(map()) :: {:ok, map()} | {:error, term()}
   def prepare(%{"task" => %{"schema_version" => @task_schema} = task}) do
-    with :ok <- OperatorTaskExecutionSummary.validate_digest(task),
-         {:ok, summary} <- OperatorTaskExecutionSummary.build(task) do
-      {:ok, summary}
-    end
+    OperatorTaskExecutionSummary.verify(task)
   end
 
   def prepare(%{"task" => task}) when is_map(task), do: {:error, :invalid_operator_task_ir}

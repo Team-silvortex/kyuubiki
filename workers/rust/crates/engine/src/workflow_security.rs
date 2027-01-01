@@ -1,6 +1,6 @@
 use crate::workflow_executor::{
-    is_supported_workflow_operator, transform_operator_accepts_partial_inputs,
-    transform_operator_requires_port_map,
+    transform_operator_accepts_partial_inputs, transform_operator_requires_port_map,
+    workflow_operator_kind,
 };
 use kyuubiki_protocol::{WorkflowGraph, WorkflowGraphRunRequest, WorkflowNodeKind};
 use serde_json::Value;
@@ -427,7 +427,7 @@ fn validate_operator(
             let operator_id = operator_id
                 .ok_or_else(|| format!("workflow node {node_id} is missing operator_id"))?;
             validate_identifier("workflow operator_id", operator_id, true)?;
-            if !is_supported_workflow_operator(operator_id) {
+            if workflow_operator_kind(operator_id) != Some(*kind) {
                 return Err(format!(
                     "workflow node {node_id} uses unsupported operator {operator_id}"
                 ));

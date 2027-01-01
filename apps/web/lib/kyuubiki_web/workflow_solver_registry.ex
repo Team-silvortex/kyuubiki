@@ -209,18 +209,23 @@ defmodule KyuubikiWeb.WorkflowSolverRegistry do
 
   @solver_by_id Map.new(@solvers, &{&1.id, &1})
 
+  # The wire namespace is larger than the public workflow catalog. Reserving
+  # a method here neither lists a node nor enables it in the Agent task router.
+  @rpc_only ~w(solve_electric_conduction_plane_quad_2d solve_composite_thermo_electric_panel
+               solve_frame_2d_p_delta_path solve_frame_2d_material_p_delta)
+  @public_rpc Map.new(@solvers, &{&1.id, Atom.to_string(&1.method)})
+  @wire_rpc Map.new(@rpc_only ++ Map.values(@public_rpc), fn "solve_" <> suffix = method ->
+              {"solve." <> suffix, method}
+            end)
+  @rpc_by_id Map.merge(@wire_rpc, @public_rpc)
+
   def list, do: @solvers
 
   def fetch(operator_id) when is_binary(operator_id), do: Map.fetch(@solver_by_id, operator_id)
   def fetch(_operator_id), do: :error
 
   # The public solver family and the Agent wire name need not be identical.
-  def rpc_method(operator_id) do
-    case fetch(operator_id) do
-      {:ok, %{method: method}} -> Atom.to_string(method)
-      :error -> nil
-    end
-  end
+  def rpc_method(operator_id), do: Map.get(@rpc_by_id, operator_id)
 
   def descriptor(%{
         id: id,
